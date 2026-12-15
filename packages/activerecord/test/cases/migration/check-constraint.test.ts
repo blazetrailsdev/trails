@@ -2,7 +2,7 @@ import { assertNoChanges } from "@blazetrails/activesupport/testing/assertions";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { Base } from "../../../lib/base.js";
-import { NotImplementedError, StatementInvalid } from "../../../lib/errors.js";
+import { CheckViolation, NotImplementedError, StatementInvalid } from "../../../lib/errors.js";
 import type { CheckConstraintDefinition } from "../../../lib/connection-adapters/abstract/schema-definitions.js";
 import type { ValidateConstraintStatements } from "../../../lib/connection-adapters/abstract/schema-statements.js";
 import { ambientConnection } from "../../support/rocket-tables.js";
@@ -470,6 +470,34 @@ describe("Migration", () => {
       });
 
       expect((await connection.checkConstraints("trades")).length).toBe(0);
+    });
+  });
+
+  describeIfSupports("check_constraints", "CheckConstraintViolationTest", () => {
+    fixtures({}, { useTransactionalTests: false });
+
+    beforeEach(async () => {
+      const connection = await ambientConnection();
+      await connection.createTable("trades", { force: true }, (t) => {
+        t.integer("price");
+        t.integer("quantity");
+        t.checkConstraint("price > 0", { name: "price_check" });
+      });
+    });
+
+    afterEach(async () => {
+      const connection = await ambientConnection();
+      await connection.dropTable("trades", { ifExists: true });
+    });
+
+    it("check constraint violation on insert", async () => {
+      await expect(Trade.create({ price: -10, quantity: 5 })).rejects.toThrow(CheckViolation);
+    });
+
+    it("check constraint violation on update", async () => {
+      const trade = await Trade.create({ price: 100, quantity: 5 });
+
+      await expect(trade.update({ price: -10 })).rejects.toThrow(CheckViolation);
     });
   });
 

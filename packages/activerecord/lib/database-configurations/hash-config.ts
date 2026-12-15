@@ -5,10 +5,13 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ActiveRecord } from "../namespaces.js";
 import { deprecator } from "../deprecator.js";
 import { DatabaseConfig, type DatabaseConfigOptions } from "./database-config.js";
+import type { AbstractAdapter } from "../connection-adapters/abstract-adapter.js";
 import { schemaFormat } from "../active-record.js";
 import type { SchemaFormat } from "../tasks/database-tasks.js";
 
-export class HashConfig extends DatabaseConfig {
+export class HashConfig<
+  A extends typeof AbstractAdapter = typeof AbstractAdapter,
+> extends DatabaseConfig<A> {
   protected _configurationHash: DatabaseConfigOptions;
 
   constructor(envName: string, name: string, configurationHash: DatabaseConfigOptions = {}) {

@@ -373,6 +373,8 @@ export interface AbstractAdapter<RawResult = unknown>
     options?: { column?: string | string[]; name?: string; ifExists?: boolean },
   ): Promise<unknown>;
   renameIndex(tableName: string, oldName: string, newName: string): Promise<void>;
+  enableIndex(tableName: string, indexName: string): Promise<unknown>;
+  disableIndex(tableName: string, indexName: string): Promise<unknown>;
   indexName(
     tableName: string,
     options:
@@ -1329,6 +1331,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return false;
   }
 
+  supportsDisablingIndexes(): boolean {
+    return false;
+  }
+
   isReturnValueAfterInsert(column: Column): boolean {
     return column.isAutoPopulated();
   }
@@ -1358,6 +1364,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   async createVirtualTable(..._args: unknown[]): Promise<void> {}
 
   async dropVirtualTable(_name: string): Promise<void> {}
+
+  createOrFindByLock(): string | boolean | Promise<string | boolean> {
+    return true;
+  }
 
   isAdvisoryLocksEnabled(): boolean {
     return (

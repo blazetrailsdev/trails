@@ -182,7 +182,6 @@
 {"package":"activerecord","rubyFile":"relation/query_methods.rb","rubyName":"unscope!","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-relation-and-query"},
 {"package":"activerecord","rubyFile":"relation/where_clause.rb","rubyName":"predicates_with_wrapped_sql_literals","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-relation-and-query"},
 {"package":"activerecord","rubyFile":"relation/where_clause.rb","rubyName":"wrap_sql_literal","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-relation-and-query"},
-{"package":"activerecord","rubyFile":"schema_dumper.rb","rubyName":"index_parts","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-migrations-and-schema"},
 {"package":"activerecord","rubyFile":"store.rb","rubyName":"prepare","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-persistence-and-transactions"},
 {"package":"activerecord","rubyFile":"store.rb","rubyName":"read","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-persistence-and-transactions"},
 {"package":"activerecord","rubyFile":"store.rb","rubyName":"store_accessor","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-persistence-and-transactions"},
