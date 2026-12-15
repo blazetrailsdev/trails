@@ -1,5 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Concern, extend, isPresent, reverseMergeBang } from "@blazetrails/activesupport";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { lookup } from "./type.js";
@@ -72,20 +72,6 @@ export class DataAccessor {
     this._schema = schema;
     this._data = data;
     this.updateDataWithSchemaDefaults();
-
-    return new Proxy(this, {
-      get(target, prop, receiver) {
-        if (typeof prop === "symbol" || Reflect.has(target, prop))
-          return Reflect.get(target, prop, receiver);
-        return target.isRespondToMissing(prop) ? target.methodMissing(prop) : undefined;
-      },
-      set(target, prop, value, receiver) {
-        if (typeof prop === "symbol" || Reflect.has(target, prop))
-          return Reflect.set(target, prop, value, receiver);
-        target.methodMissing(`${prop}=`, value);
-        return true;
-      },
-    });
   }
 
   /** @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it */
@@ -109,9 +95,7 @@ export class DataAccessor {
         return this._data[key];
       }
     } else {
-      throw new NoMethodError(
-        `undefined method '${methodName}' for an instance of ActiveModel::SchematizedJson::DataAccessor`,
-      );
+      return rbCallSuper(this, DataAccessor.prototype.methodMissing, methodName, ...args);
     }
   }
 
@@ -119,8 +103,11 @@ export class DataAccessor {
    * @internal
    * @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it
    */
-  isRespondToMissing(methodName: string): boolean {
-    return Object.hasOwn(this._schema, methodName.replace(/[?=]/g, ""));
+  respondToMissing(methodName: string): boolean {
+    return (
+      Object.hasOwn(this._schema, methodName.replace(/[?=]/g, "")) ||
+      (rbCallSuper(this, DataAccessor.prototype.respondToMissing, methodName) as boolean)
+    );
   }
 
   /**
@@ -170,3 +157,19 @@ export const ClassMethods = { hasJson, hasDelegatedJson };
 /** @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it */
 export const SchematizedJson = { ClassMethods, DataAccessor };
 extend(SchematizedJson, Concern);
+
+Object.setPrototypeOf(
+  DataAccessor.prototype,
+  new Proxy(Object.create(Object.prototype) as object, {
+    get(target, prop, receiver: DataAccessor) {
+      if (typeof prop === "symbol" || Reflect.has(target, prop))
+        return Reflect.get(target, prop, receiver);
+      return receiver.respondToMissing(prop) ? receiver.methodMissing(prop) : undefined;
+    },
+    set(target, prop, value, receiver: DataAccessor) {
+      if (typeof prop === "symbol") return Reflect.set(target, prop, value, receiver);
+      receiver.methodMissing(`${prop}=`, value);
+      return true;
+    },
+  }),
+);

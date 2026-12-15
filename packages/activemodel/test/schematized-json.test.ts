@@ -6,12 +6,8 @@ import { Callbacks } from "../lib/callbacks.js";
 import { Attributes, type AttributesClassHalf } from "../lib/attributes.js";
 import { SchematizedJson, type DataAccessor } from "../lib/schematized-json.js";
 
-type Macro = (attr: string, schema: Record<string, unknown>) => void;
-
 class Account extends Model {
   declare static attribute: AttributesClassHalf["attribute"];
-  declare static hasJson: Macro;
-  declare static hasDelegatedJson: Macro;
 
   declare settings: DataAccessor;
   declare flags: DataAccessor;

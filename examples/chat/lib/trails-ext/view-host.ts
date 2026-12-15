@@ -1,18 +1,10 @@
 import type { SafeBuffer } from "@blazetrails/activesupport";
+import type { TagElement } from "@blazetrails/actionview/helpers/tag-helper";
 
 /** The view-context methods Chat's helpers call, typed for these modules. */
 export interface ViewHost {
-  tag(): Record<
-    string,
-    {
-      (...args: [...unknown[], (...a: never[]) => unknown]): Promise<SafeBuffer>;
-      (...args: unknown[]): SafeBuffer;
-    }
-  >;
-  linkTo: {
-    (...args: [...unknown[], (...a: never[]) => unknown]): Promise<SafeBuffer>;
-    (...args: unknown[]): SafeBuffer;
-  };
+  tag(): Record<string, TagElement>;
+  linkTo: TagElement;
   buttonTo(...args: unknown[]): Promise<SafeBuffer>;
   imageTag(source: unknown, options?: Record<string, unknown>): SafeBuffer;
   viteImageTag(name: string, options?: Record<string, unknown>): Promise<SafeBuffer>;
