@@ -390,7 +390,7 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
   };
 
   async beginIsolatedDbTransaction(isolation: string): Promise<unknown> {
-    if ((this as this & { isMultiStatementsEnabled(): boolean }).isMultiStatementsEnabled()) {
+    if (this.isMultiStatementsEnabled()) {
       return this.executeBatch(
         [
           `SET TRANSACTION ISOLATION LEVEL ${fetch<string>(transactionIsolationLevels(), isolation)}`,
@@ -1560,6 +1560,7 @@ export class StatementPool extends ConnectionStatementPool<MysqlPreparedStatemen
 /** @internal */
 export interface AbstractMysqlAdapter {
   get databaseVersion(): Version | Promise<Version>;
+  isMultiStatementsEnabled(): boolean;
 }
 
 export interface AbstractMysqlAdapter {

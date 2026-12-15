@@ -33,10 +33,10 @@ export interface DatabaseConfigOptions {
   [key: string]: unknown;
 }
 
-export class DatabaseConfig {
+export class DatabaseConfig<A extends typeof AbstractAdapter = typeof AbstractAdapter> {
   readonly envName: string;
   readonly name: string;
-  #adapterClass: typeof AbstractAdapter | null;
+  #adapterClass: A | null;
 
   constructor(envName: string, name: string) {
     this.envName = envName;
@@ -44,8 +44,8 @@ export class DatabaseConfig {
     this.#adapterClass = null;
   }
 
-  adapterClass(): typeof AbstractAdapter {
-    return (this.#adapterClass ||= ConnectionAdapters.resolve(this.adapter));
+  adapterClass(): A {
+    return (this.#adapterClass ||= ConnectionAdapters.resolve(this.adapter) as A);
   }
 
   inspect(): string {
