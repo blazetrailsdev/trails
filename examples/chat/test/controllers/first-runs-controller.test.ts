@@ -86,7 +86,7 @@ describe("FirstRunsControllerTest", () => {
           });
         }),
     );
-    await Promise.all(threads.map((thread) => thread.join()));
+    for (const thread of threads) await thread.join();
 
     expect(
       await Account.count(),
