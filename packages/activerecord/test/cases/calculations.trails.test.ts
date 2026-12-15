@@ -158,9 +158,9 @@ describe("grouped calculation HAVING on a composite-FK belongs_to", () => {
     await CpkChapter.create({ id: [1, 11], book_id: 1, title: "ch-2" });
     await CpkChapter.create({ id: [1, 12], book_id: 2, title: "ch-3" });
 
-    await expect(CpkChapter.group("book").having("COUNT(*) > 1").count()).rejects.toThrow(
-      'Expected corresponding value for ["author_id", "id"] to be an Array',
-    );
+    const result = await CpkChapter.group("book").having("COUNT(*) > 1").count();
+    expect([...result.values()]).toEqual([2]);
+    expect(([...result.keys()][0] as any).id).toEqual([1, 1]);
   });
 });
 

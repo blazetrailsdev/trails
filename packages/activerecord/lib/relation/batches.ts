@@ -510,8 +510,8 @@ export async function batchOnUnloadedRelation(
   },
   block: (yieldedRelation: LoadedRelation<Relation<Base>>) => unknown,
 ): Promise<null> {
-  const { start, load, cursor, order, useRanges, batchLimit } = opts;
-  let { relation, finish, remaining } = opts;
+  const { start, finish, load, cursor, order, useRanges, batchLimit } = opts;
+  let { relation, remaining } = opts;
   const batchOrders = buildBatchOrders.call(this, cursor, order);
   relation = relation.reorder(Object.fromEntries(batchOrders)).limit(batchLimit);
   relation = applyLimits.call(this, relation, cursor, start, finish, batchOrders);
@@ -521,29 +521,51 @@ export async function batchOnUnloadedRelation(
 
   while (true) {
     let values: unknown[];
+    let valuesSize: number;
+    let valuesLast: unknown;
     let yieldedRelation!: Relation<Base>;
     if (load) {
       const records = await batchRelation.records();
       values = pluck<any, any>(records, ...cursor);
-      yieldedRelation = this.where(new Map([[cursor, values]]));
+      valuesSize = values.length;
+      valuesLast = values.at(-1) ?? null;
+      yieldedRelation = this.rewhere(
+        new Map([[cursor, values]]) as unknown as Map<string, unknown>,
+      );
       yieldedRelation.loadRecords(records);
     } else if ((emptyScope && useRanges !== false) || useRanges) {
-      values = await batchRelation.pluck(...cursor);
+      valuesSize = remaining != null ? Math.min(batchLimit, remaining) : batchLimit;
+      valuesLast = await batchRelation.offset(valuesSize - 1).pick(...cursor);
 
-      finish = values[values.length - 1];
-      if (rtest(finish)) {
-        yieldedRelation = applyFinishLimit.call(this, batchRelation, cursor, finish, batchOrders);
+      if (!rtest(valuesLast)) {
+        values = await batchRelation.pluck(...cursor);
+        valuesSize = values.length;
+        valuesLast = values.at(-1) ?? null;
+      }
+
+      if (rtest(valuesLast)) {
+        yieldedRelation = applyFinishLimit.call(
+          this,
+          batchRelation,
+          cursor,
+          valuesLast,
+          batchOrders,
+        );
         yieldedRelation = yieldedRelation.except("limit", "order");
         yieldedRelation.skipQueryCacheBang(false);
       }
     } else {
       values = await batchRelation.pluck(...cursor);
-      yieldedRelation = this.where(new Map([[cursor, values]]));
+      valuesSize = values.length;
+      valuesLast = values.at(-1) ?? null;
+      yieldedRelation = this.rewhere(
+        new Map([[cursor, values]]) as unknown as Map<string, unknown>,
+      );
     }
 
-    if (values.length === 0) break;
+    if (valuesSize === 0) break;
 
-    if (values.flat(Infinity).some((value) => value == null)) {
+    if ([valuesLast].flat(Infinity).some((value) => value == null)) {
       throw new ArgumentError(
         "Not all of the batch cursor columns were included in the custom select clause " +
           "or some columns contain nil.",
@@ -552,10 +574,10 @@ export async function batchOnUnloadedRelation(
 
     await block(stripThenable(yieldedRelation));
 
-    if (values.length < batchLimit) break;
+    if (valuesSize < batchLimit) break;
 
     if (this.limitValue != null) {
-      remaining! -= values.length;
+      remaining! -= valuesSize;
 
       if (remaining === 0) {
         break;
@@ -571,7 +593,7 @@ export async function batchOnUnloadedRelation(
     );
     operators.push(lastOrder === ":desc" ? "lt" : "gt");
 
-    const cursorValue = values[values.length - 1];
+    const cursorValue = valuesLast;
     batchRelation = batchCondition.call(this, relation, cursor, cursorValue, operators);
   }
 

@@ -343,14 +343,16 @@ export async function castResult(this: CastResultHost, result: PG.Result): Promi
     return Result.empty();
   }
 
-  const types: Record<string | number, ValueType> = {};
   const fields = result.fields();
+  const types: ValueType[] = new Array(fields.length);
   await eachWithIndex(fields, async (fname, i) => {
     const ftype = result.ftype(i);
     const fmod = result.fmod(i);
-    types[fname] = types[i] = await this.getOidType(ftype, fmod, fname);
+    types[i] = await this.getOidType(ftype, fmod, fname);
   });
-  const arResult = new Result(fields, result.values(), Object.freeze(types));
+  const arResult = new Result(fields, result.values(), Object.freeze(types), {
+    affectedRows: result.cmdTuples(),
+  });
   result.clear();
   return arResult;
 }
