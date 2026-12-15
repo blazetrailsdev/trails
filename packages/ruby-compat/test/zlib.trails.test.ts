@@ -305,3 +305,29 @@ describe("Zlib::Inflate.new(MAX_WBITS + 16)", () => {
     ).toThrow("header crc mismatch");
   });
 });
+
+const BINARY = Uint8Array.from({ length: 0x88 }, (_, i) => 0x78 + i);
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join("");
+
+describe("Zlib.deflate", () => {
+  it("deflates each byte from 0x80 up as one byte", () => {
+    expect(hex(Zlib.deflate(BINARY))).toBe("789c01880077ff" + hex(BINARY) + "7655639d");
+  });
+
+  it("deflates a string's UTF-8 bytes", () => {
+    expect(hex(Zlib.deflate("café".repeat(3)))).toBe("789c4b4e4c3bbc32194e00003b5507c3");
+  });
+
+  it("compresses at the level it is given", () => {
+    expect(hex(Zlib.deflate("aaaaaaaaaa", Zlib.NO_COMPRESSION))).toBe(
+      "7801010a00f5ff6161616161616161616114e103cb",
+    );
+  });
+});
+
+describe("Zlib.inflate", () => {
+  it("inflates to the deflated bytes", () => {
+    expect(hex(Zlib.inflate(Zlib.deflate(BINARY)))).toBe(hex(BINARY));
+  });
+});
