@@ -185,23 +185,27 @@ export class Engine extends TrailsEngine {
         }
 
         try {
-          ActiveStorage.variantTransformer = await (async () => {
-            switch (ActiveStorage.variantProcessor) {
-              case "disabled":
-                await rbFRequire(
-                  Transformers.loadPath,
-                  "active_storage/transformers/null_transformer",
-                );
-                return Transformers.NullTransformer as typeof NullTransformer;
-              case "vips":
-                await rbFRequire(Transformers.loadPath, "active_storage/transformers/vips");
-                return Transformers.Vips as typeof VipsTransformer;
-              case "mini_magick":
-                await rbFRequire(Transformers.loadPath, "active_storage/transformers/image_magick");
-                return Transformers.ImageMagick as typeof ImageMagickTransformer;
-            }
-            return null;
-          })();
+          switch (ActiveStorage.variantProcessor) {
+            case "disabled":
+              await rbFRequire(
+                Transformers.loadPath,
+                "active_storage/transformers/null_transformer",
+              );
+              ActiveStorage.variantTransformer =
+                Transformers.NullTransformer as typeof NullTransformer;
+              break;
+            case "vips":
+              await rbFRequire(Transformers.loadPath, "active_storage/transformers/vips");
+              ActiveStorage.variantTransformer = Transformers.Vips as typeof VipsTransformer;
+              break;
+            case "mini_magick":
+              await rbFRequire(Transformers.loadPath, "active_storage/transformers/image_magick");
+              ActiveStorage.variantTransformer =
+                Transformers.ImageMagick as typeof ImageMagickTransformer;
+              break;
+            default:
+              ActiveStorage.variantTransformer = null;
+          }
         } catch (error) {
           if (!(error instanceof LoadError)) throw error;
           if (/libvips/.test(error.message)) {
