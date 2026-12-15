@@ -2116,16 +2116,16 @@ describe("BelongsToAssociationsTest", () => {
     const book = (await CpkBook.createBang({ id: [3, 4], order: oldOrder })) as any;
     await book.reload();
 
-    assertNot(book.orderChanged());
-    assertNot(book.orderPreviouslyChanged());
+    expect(book.orderChanged()).toBeFalsy();
+    expect(book.orderPreviouslyChanged()).toBeFalsy();
 
     book.order = newOrder;
-    expect(book.orderChanged()).toBe(true);
-    assertNot(book.orderPreviouslyChanged());
+    expect(book.orderChanged()).toBeTruthy();
+    expect(book.orderPreviouslyChanged()).toBeFalsy();
 
     await book.saveBang();
-    assertNot(book.orderChanged());
-    expect(book.orderPreviouslyChanged()).toBe(true);
+    expect(book.orderChanged()).toBeFalsy();
+    expect(book.orderPreviouslyChanged()).toBeTruthy();
   });
 
   it("tracking change from persisted record to new record", async () => {
@@ -2278,8 +2278,8 @@ describe("BelongsToAssociationsTest", () => {
       order_id: null,
       title: "Book",
     }) as any;
-    expect(await book.isValid()).toBe(false);
-    expect(book.errors.fullMessages).toContain("Order must exist");
+    expect(await book.isValid()).toBeFalsy();
+    expect(book.errors.fullMessages).toContainEqual("Order must exist");
   });
 
   it("validates composite foreign key belongs_to when foreign key column changes", async () => {
@@ -2292,8 +2292,8 @@ describe("BelongsToAssociationsTest", () => {
     await book.reload();
 
     book.order_id = 999999;
-    expect(await book.isValid()).toBe(false);
-    expect(book.errors.fullMessages).toContain("Order must exist");
+    expect(await book.isValid()).toBeFalsy();
+    expect(book.errors.fullMessages).toContainEqual("Order must exist");
   });
 
   it("runs parent presence check if parent has not changed and belongs_to_required_validates_foreign_key is set", async () => {

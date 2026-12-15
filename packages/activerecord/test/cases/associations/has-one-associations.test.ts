@@ -255,7 +255,7 @@ describe("HasOneAssociationsTest", () => {
     const book = await order.createBookBang({ id: [1, 100], title: "Some book" });
 
     const newOrder = new CpkOrder({ id: [1, 10] }) as any;
-    expect(newOrder.isNewRecord()).toBe(true);
+    expect(newOrder.isNewRecord()).toBeTruthy();
 
     expect(await newOrder.book).toEqual(book);
   });
@@ -265,8 +265,8 @@ describe("HasOneAssociationsTest", () => {
     await order.createBookBang({ id: [1, 100], title: "Some book" });
 
     const newOrder = new CpkOrder({ shop_id: 1 }) as any;
-    expect(newOrder.isNewRecord()).toBe(true);
-    expect(newOrder.attributePresent("id")).toBe(false);
+    expect(newOrder.isNewRecord()).toBeTruthy();
+    expect(newOrder.attributePresent("id")).toBeFalsy();
 
     expect(await newOrder.book).toBeNull();
   });

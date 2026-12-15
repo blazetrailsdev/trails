@@ -341,6 +341,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   override pluck(
     ...columnNames: Array<string | Arel.Attribute | Nodes.NamedFunction | Nodes.SqlLiteral>
   ): Promise<unknown[]>;
+  /** @missingRailsName class — PERMANENT */
   override async pluck(
     ...columnNames: Array<string | Arel.Attribute | Nodes.NamedFunction | Nodes.SqlLiteral>
   ): Promise<unknown[]> {

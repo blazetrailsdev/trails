@@ -257,7 +257,7 @@ describe("CounterCacheTest", () => {
   });
 
   it("reset counters with string id", async () => {
-    expect(topic.replies_count as number).toBeGreaterThan(0);
+    expect((topic.replies_count as number) > 0).toBeTruthy();
     await Topic.incrementCounter("replies_count", topic.id);
 
     await assertDifference([reloadRepliesCount], -1, async () => {
@@ -343,7 +343,7 @@ describe("CounterCacheTest", () => {
 
   it("reset counters for cpk model with string ids", async () => {
     const order = (await cpkOrders("cpk_book_order_1")) as CpkOrder;
-    expect(order.books_count as number).toBeGreaterThan(0);
+    expect((order.books_count as number) > 0).toBeTruthy();
 
     await CpkOrder.incrementCounter("books_count", order.id);
 

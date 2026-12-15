@@ -1609,7 +1609,7 @@ describe("HasManyAssociationsTest", () => {
     const chapter = await book.chapters.createBang({ id: [1, 100], title: "Some chapter" });
 
     const newBook = new CpkBook({ id: [1, 10] }) as any;
-    expect(newBook.isNewRecord()).toBe(true);
+    expect(newBook.isNewRecord()).toBeTruthy();
 
     expect(await newBook.chapters.toArray()).toEqual([chapter]);
   });
@@ -1619,10 +1619,10 @@ describe("HasManyAssociationsTest", () => {
     await book.chapters.createBang({ id: [1, 100], title: "Some chapter" });
 
     const newBook = new CpkBook({ author_id: 1 }) as any;
-    expect(newBook.isNewRecord()).toBe(true);
-    expect(newBook.attributePresent("id")).toBe(false);
+    expect(newBook.isNewRecord()).toBeTruthy();
+    expect(newBook.attributePresent("id")).toBeFalsy();
 
-    expect(await newBook.chapters.isEmpty()).toBe(true);
+    expect(await newBook.chapters.toArray()).toHaveLength(0);
   });
 
   it("ids writer with composite primary key and string ids", async () => {

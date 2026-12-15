@@ -393,7 +393,10 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName class — PERMANENT
+   */
   private associationPrimaryKeyValues(record: Base): unknown[] {
     return kernelArray(
       this.reflection.associationPrimaryKey(record.constructor as typeof Base),

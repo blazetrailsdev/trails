@@ -1994,11 +1994,6 @@ describe("EagerAssociationTest", () => {
   });
 
   it("eager with multiple associations with same table has many and habtm", async () => {
-    const sortIds = (records: Base[]) => records.map((r) => Number(r.id)).sort((a, b) => a - b);
-    function assertEqualAfterSort(item1: Base[], item2: Base[], item3?: Base[]) {
-      expect(sortIds(item1)).toEqual(sortIds(item2));
-      if (item3) expect(sortIds(item3)).toEqual(sortIds(item2));
-    }
     const postTypes = [":posts", ":otherPosts", ":specialPosts"] as const;
     const findAllOrdered = (klass: any, ...include: string[]) => {
       const relation = klass.order(`${klass.tableName}.${klass.primaryKey}`);
@@ -2699,3 +2694,9 @@ describe("EagerAssociationTest", () => {
     expect(actual).toEqual({ "great post1!": "post1", "great post2!": "post2" });
   });
 });
+
+function assertEqualAfterSort(item1: Base[], item2: Base[], item3?: Base[]) {
+  const sortIds = (records: Base[]) => records.map((r) => Number(r.id)).sort((a, b) => a - b);
+  expect(sortIds(item1)).toEqual(sortIds(item2));
+  if (item3) expect(sortIds(item3)).toEqual(sortIds(item2));
+}
