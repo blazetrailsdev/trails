@@ -1572,7 +1572,7 @@ export class SchemaStatements {
 
     let keys = await this.foreignKeys(fromTable);
 
-    if (rtest(options._skipColumnMatch)) {
+    if (rtest((options as Record<string, unknown>)["_skipColumnMatch"])) {
       return keys.find((fk) => fk.isDefinedFor(options));
     }
 
