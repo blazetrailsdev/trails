@@ -93,3 +93,43 @@ describe("Fiber", () => {
     expect(fiber.isAlive()).toBe(false);
   });
 });
+
+describe("Fiber storage", () => {
+  it("hands a new fiber a copy of the storage it was created under", () => {
+    new Fiber(() => {
+      Fiber.set("shop", 1);
+      const child = new Fiber(() => {
+        const inherited = Fiber.get("shop");
+        Fiber.set("shop", 2);
+        return inherited;
+      });
+      Fiber.set("shop", 3);
+      expect(child.resume()).toBe(1);
+      expect(Fiber.get("shop")).toBe(3);
+    }).resume();
+  });
+
+  it("hands a new thread a copy of the storage it was created under", async () => {
+    const thread = new Fiber(() => {
+      Fiber.set("shop", 1);
+      return new Thread(async () => {
+        await null;
+        return Fiber.get("shop");
+      });
+    }).resume() as Thread;
+    expect(await thread.value()).toBe(1);
+  });
+
+  it("keeps one forked key apart from a sibling block and leaves the others shared", () => {
+    new Fiber(() => {
+      Fiber.set("tags", "outer");
+      Fiber.fork("tags", () => {
+        Fiber.set("tags", "inner");
+        Fiber.set("context", "kept");
+        expect(Fiber.get("tags")).toBe("inner");
+      });
+      expect(Fiber.get("tags")).toBe("outer");
+      expect(Fiber.get("context")).toBe("kept");
+    }).resume();
+  });
+});
