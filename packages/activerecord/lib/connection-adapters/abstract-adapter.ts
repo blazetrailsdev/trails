@@ -1124,7 +1124,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   }
 
   get secondsSinceLastActivity(): number | null {
-    if (!this._rawConnection || !this._lastActivity) return null;
+    if (!this._rawConnection || this._lastActivity == null) return null;
     return Process.clockGettime(Process.CLOCK_MONOTONIC) - this._lastActivity;
   }
 

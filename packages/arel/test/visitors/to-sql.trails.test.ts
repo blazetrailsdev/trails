@@ -664,6 +664,13 @@ describe("the to_sql visitor", () => {
     expect(new Visitors.ToSql(fakeRecordConnection).accept(lit, collector).retryable).toBe(true);
   });
 
+  it("leaves the collector retryable for an aggregate over retryable operands", () => {
+    const node = new Nodes.Count([star()]);
+    const collector = new Collectors.SQLString();
+    collector.retryable = true;
+    expect(new Visitors.ToSql(fakeRecordConnection).accept(node, collector).retryable).toBe(true);
+  });
+
   describe("Nodes::DeleteStatement", () => {
     it("renders DELETE FROM via the table visitor", () => {
       const stmt = new DeleteManager().from(users).ast;

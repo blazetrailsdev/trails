@@ -197,8 +197,8 @@ export interface DatabaseStatementsHost {
   lastInsertedId?(result: Result): unknown;
   isWriteQuery(sql: string | null): boolean;
   currentTransaction(): Transaction | NullTransaction;
-  openTransactions?(): number;
-  transactionIsolationLevels?(): Readonly<Record<string, string>>;
+  openTransactions(): number;
+  transactionIsolationLevels(): Readonly<Record<string, string>>;
   withinNewTransaction<T>(
     options: { isolation?: string | null; joinable?: boolean },
     block: (tx?: unknown) => Promise<T> | T,
@@ -225,7 +225,7 @@ export interface DatabaseStatementsHost {
   transaction<T>(fn: (tx?: unknown) => Promise<T> | T, opts?: unknown): Promise<T | undefined>;
   pool: ConnectionPool | NullPool;
   /** @internal */
-  ensureWritesAreAllowed?(sql: string | null): void;
+  ensureWritesAreAllowed(sql: string | null): void;
   /** @internal */
   supportsInsertReturning?(): boolean;
   /** @internal */
@@ -399,12 +399,12 @@ export async function transaction<T>(
     if (
       isolation &&
       !requiresNew &&
-      this.openTransactions!() === 1 &&
+      this.openTransactions() === 1 &&
       !this.currentTransaction().joinable
     ) {
-      const iso = isolation;
+      const iso = isolation.startsWith(":") ? isolation : `:${isolation}`;
 
-      if (!Object.hasOwn(this.transactionIsolationLevels!(), iso)) {
+      if (!Object.hasOwn(this.transactionIsolationLevels(), iso)) {
         throw new TransactionIsolationError(`invalid transaction isolation level: ${iso}`);
       }
 
@@ -1056,7 +1056,7 @@ export function affectedRows(rawResult: any): never {
 /** @internal */
 export function preprocessQuery(this: DatabaseStatementsHost, sql: string | null): string | null {
   if (this.isWriteQuery(sql)) {
-    this.ensureWritesAreAllowed?.(sql);
+    this.ensureWritesAreAllowed(sql);
     markTransactionWritten.call(this);
   }
 

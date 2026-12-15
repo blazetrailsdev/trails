@@ -99,8 +99,14 @@ const hostDefaults: Pick<
   | "isWriteQuery"
   | "internalExecute"
   | "rawExecute"
+  | "openTransactions"
+  | "transactionIsolationLevels"
+  | "ensureWritesAreAllowed"
 > = {
   currentTransaction: () => TransactionManager.NULL_TRANSACTION,
+  openTransactions: () => 0,
+  transactionIsolationLevels: DatabaseStatements.transactionIsolationLevels,
+  ensureWritesAreAllowed: () => {},
   withinNewTransaction: async (_options, block) => block(),
   dirtyCurrentTransaction: () => {},
   castResult,

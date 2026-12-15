@@ -292,7 +292,7 @@ export class Transaction {
   private _lazyEnrollmentRecords: Map<TransactionRecord, TransactionRecord> | null = null;
   private _connection: TransactionConnection;
   private _joinable: boolean;
-  isolationLevel: string | null;
+  private _isolationLevel: string | null;
   protected _materialized = false;
   private _runCommitCallbacks: boolean;
   private _dirty = false;
@@ -306,6 +306,10 @@ export class Transaction {
     return this._connection;
   }
 
+  get isolationLevel(): string | null {
+    return this._isolationLevel;
+  }
+
   invalidateBang(): void {
     this.state.invalidateBang();
   }
@@ -315,11 +319,11 @@ export class Transaction {
   }
 
   get isolation(): string | null {
-    return this.isolationLevel;
+    return this._isolationLevel;
   }
 
   set isolation(isolation: string | null) {
-    this.isolationLevel = isolation;
+    this._isolationLevel = isolation;
   }
 
   constructor(
@@ -332,7 +336,7 @@ export class Transaction {
   ) {
     this._connection = connection;
     this._joinable = options.joinable ?? true;
-    this.isolationLevel = options.isolation ?? null;
+    this._isolationLevel = options.isolation ?? null;
     this._runCommitCallbacks = options.runCommitCallbacks ?? false;
     this.userTransaction = this._joinable
       ? new UserTransaction(this)
@@ -638,7 +642,7 @@ export class RestartParentTransaction extends Transaction {
   }
 
   override set isolation(isolation: string | null) {
-    this.isolationLevel = isolation;
+    super.isolation = isolation;
   }
 
   override async rollback(): Promise<void> {

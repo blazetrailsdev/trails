@@ -1823,7 +1823,7 @@ export class SchemaStatements {
 
   /** @internal */
   insertVersionsSql(versions: string | number | Array<string | number>): string {
-    const versionsFormatter = new (schemaVersionsFormatter())(this);
+    const versionsFormatter = new (schemaVersionsFormatter())(this as never);
     return versionsFormatter.format(versions);
   }
 
