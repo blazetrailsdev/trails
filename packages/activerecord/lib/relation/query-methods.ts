@@ -406,7 +406,7 @@ function groupBang<R extends QueryMethodsHost>(
   this: R,
   ...args: (string | import("@blazetrails/arel").ArelNode)[]
 ): R {
-  this.groupValues = [...this.groupValues, ...(args as string[])];
+  this.groupValues = uniq([...this.groupValues, ...(args as string[])]);
   return this;
 }
 
@@ -710,7 +710,7 @@ function whereBang<R extends QueryMethodsHost>(this: R, opts: unknown, ...rest: 
 
 function rewhere<R extends QueryMethodsHost>(
   this: R,
-  conditions: Record<string, unknown> | Map<string, unknown> | null,
+  conditions: Record<string, unknown> | Map<unknown, unknown> | null,
 ): R {
   if (conditions == null) return (unscope<R>).call(this, ":where");
   conditions = sanitizeForbiddenAttributes(conditions);
@@ -2052,7 +2052,7 @@ export function buildArel(
   if (this.offsetValue !== null) arel.skip(buildCastValue("OFFSET", toI(this.offsetValue)));
 
   if (this.groupValues.length > 0)
-    arel.group(...(arelColumns.call(this, uniq(this.groupValues)) as (ArelNode | string)[]));
+    arel.group(...(arelColumns.call(this, this.groupValues) as (ArelNode | string)[]));
 
   buildOrder.call(this, arel);
   buildWith.call(this, arel);
