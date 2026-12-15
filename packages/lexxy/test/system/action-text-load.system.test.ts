@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { assertSelector } from "../test-helpers/vitest-helper.js";
 import {
   findEditor,
   assertEditorHtml,
@@ -54,8 +53,8 @@ describe("ActionTextLoadTest", () => {
     await page.goto(t.editPostUrl(post));
 
     await assertEditorHtml(page, async (html) => {
-      await assertSelector(html, "action-text-attachment[content-type='image/webp']", { count: 2 });
-      await assertSelector(html, "action-text-attachment[content-type='video/mp4']", { count: 1 });
+      expect(html.css("action-text-attachment[content-type='image/webp']").toA().length).toBe(2);
+      expect(html.css("action-text-attachment[content-type='video/mp4']").toA().length).toBe(1);
     });
   }, 60_000);
 

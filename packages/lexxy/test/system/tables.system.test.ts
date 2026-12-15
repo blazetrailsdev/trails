@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
-import { findEditor, assertTableStructure, waitForEditor } from "../test-helpers/editor-helper.js";
+import {
+  findEditor,
+  assertTableStructure,
+  waitForEditor,
+  DEFAULT_MAX_WAIT_TIME,
+} from "../test-helpers/editor-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { assertNoSelector } from "../test-helpers/vitest-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
 describe("TableTest", () => {
@@ -32,7 +36,11 @@ describe("TableTest", () => {
     await findEditor(page).send("Hello");
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await assertNoSelector(page, "lexxy-editor");
+    await expect
+      .poll(() => page.locator("lexxy-editor").filter({ visible: true }).count(), {
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
+      })
+      .toBe(0);
     await assertTableStructure(page, 3, 3);
   }, 60_000);
 });

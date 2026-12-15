@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
-import { findEditor, assertEditorHtml, waitForEditor } from "../test-helpers/editor-helper.js";
-import { assertSelector } from "../test-helpers/vitest-helper.js";
+import {
+  findEditor,
+  assertEditorHtml,
+  waitForEditor,
+  DEFAULT_MAX_WAIT_TIME,
+} from "../test-helpers/editor-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -33,9 +37,17 @@ describe("OrderedListNumberingTest", () => {
 
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await assertSelector(page.locator("article.post"), "ol[start='2'] li", {
-      text: "Second item",
-    });
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("article.post")
+            .locator("ol[start='2'] li", { hasText: /Second item/ })
+            .filter({ visible: true })
+            .count(),
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
+      )
+      .toBeGreaterThan(0);
 
     await page.getByText("Edit this post").click();
     await waitForEditor(page);
