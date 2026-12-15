@@ -1929,7 +1929,7 @@ describe("RelationTest", () => {
       return results.shift();
     };
     vi.spyOn(Relation.prototype as any, "findBy").mockImplementation(findByMock);
-    vi.spyOn(Relation.prototype as any, "findByBang").mockImplementation(findByMock);
+    vi.spyOn(Relation.prototype as any, "takeBang").mockImplementation(findByMock);
 
     expect((await relation.findOrCreateBy({ nick: "bob" }))!.equals(bob)).toBe(true);
 
