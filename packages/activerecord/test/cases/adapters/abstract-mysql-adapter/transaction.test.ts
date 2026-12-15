@@ -1,11 +1,13 @@
-import { describe, it, beforeEach, afterEach, expect } from "vitest";
+import { describe, it, beforeEach, afterEach, expect, vi } from "vitest";
 import {
   assertDifference,
   assertNoDifference,
   assertPredicate,
   assertRaises,
 } from "@blazetrails/activesupport/testing/assertions";
+import { captureNotifications } from "@blazetrails/activesupport/testing/notification-assertions";
 import { rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
+import { runWithoutConnection } from "../../../support/connection-helper.js";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { leaseMysqlAdapter, Mysql2Adapter } from "./test-helper.js";
 import { fixtures } from "../../../support/use-fixtures.js";
@@ -190,6 +192,52 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
         }
       });
       expect(error).toBeInstanceOf(QueryAborted);
+    });
+
+    it("begins isolated transactions with separate queries if multi statement disabled", async () => {
+      const connection = (await Sample.leaseConnection()) as unknown as Mysql2Adapter;
+      await connection.connectBang();
+
+      vi.spyOn(connection._rawConnection!, "setServerOption").mockImplementation(() => {
+        expect.fail("Server option changed!");
+      });
+      try {
+        const queries = (
+          await captureNotifications("sql.active_record", () =>
+            connection.beginIsolatedDbTransaction(":read_committed"),
+          )
+        ).map((event) => (event.payload as { sql: string }).sql);
+
+        expect(queries).toEqual(["SET TRANSACTION ISOLATION LEVEL READ COMMITTED", "BEGIN"]);
+      } finally {
+        vi.restoreAllMocks();
+        await connection?.rollbackDbTransaction();
+      }
+    });
+
+    it("begins isolated transactions with one query if multi statement enabled", async () => {
+      await runWithoutConnection(async (origConnection) => {
+        await Base.establishConnection({ ...origConnection, flags: ["MULTI_STATEMENTS"] });
+
+        const connection = (await Sample.leaseConnection()) as unknown as Mysql2Adapter;
+        await connection.maxAllowedPacket();
+
+        vi.spyOn(connection._rawConnection!, "setServerOption").mockImplementation(() => {
+          expect.fail("Server option changed!");
+        });
+        try {
+          const queries = (
+            await captureNotifications("sql.active_record", () =>
+              connection.beginIsolatedDbTransaction(":read_committed"),
+            )
+          ).map((event) => (event.payload as { sql: string }).sql);
+
+          expect(queries).toEqual(["SET TRANSACTION ISOLATION LEVEL READ COMMITTED;\nBEGIN"]);
+        } finally {
+          vi.restoreAllMocks();
+          await connection?.rollbackDbTransaction();
+        }
+      });
     });
 
     it("reconnect preserves isolation level", async () => {

@@ -37,6 +37,7 @@ import {
   markTransactionWrittenIfWrite,
   isTransactionOpen,
   performQuery,
+  handleWarnings,
   preprocessQuery,
   select,
   sqlForInsert,
@@ -347,6 +348,7 @@ describe("DatabaseStatements", () => {
         },
         withRawConnection: async (_opts: unknown, block: (conn: unknown) => Promise<unknown>) =>
           block(null),
+        handleWarnings,
         performQuery: (
           _conn: unknown,
           _sql: string,
@@ -387,6 +389,7 @@ describe("DatabaseStatements", () => {
         },
         withRawConnection: async (_opts: unknown, block: (conn: unknown) => Promise<unknown>) =>
           block(null),
+        handleWarnings,
         performQuery: (
           _conn: unknown,
           _sql: string,
