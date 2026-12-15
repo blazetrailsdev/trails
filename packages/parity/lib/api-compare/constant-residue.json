@@ -647,6 +647,7 @@
       "relation/query-methods.ts::WhereChain": "ActiveRecord::QueryMethods::WhereChain",
       "relation/where-clause.ts::WhereClause": "ActiveRecord::Relation::WhereClause",
       "result.ts::IndexedRow": "ActiveRecord::Result::IndexedRow",
+      "runtime-registry.ts::Stats": "ActiveRecord::RuntimeRegistry::Stats",
       "sanitization.ts::ClassMethods": "ActiveRecord::Sanitization::ClassMethods",
       "schema-migration.ts::NullSchemaMigration": "ActiveRecord::SchemaMigration::NullSchemaMigration",
       "schema.ts::Definition": "ActiveRecord::Schema::Definition",

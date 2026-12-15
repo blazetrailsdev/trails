@@ -10,9 +10,12 @@ export interface DatabaseConfigOptions {
   username?: string;
   password?: string;
   encoding?: string;
-  pool?: number | string;
+  pool?: number | string | null;
   minThreads?: number | string;
+  maxConnections?: number | string | null;
   minConnections?: number | string;
+  maxAge?: number | string | null;
+  keepalive?: number | string | boolean | null;
   maxThreads?: number | string;
   checkoutTimeout?: number | string;
   idleTimeout?: number | string | null;
@@ -81,12 +84,12 @@ export class DatabaseConfig {
     throw new NotImplementedError();
   }
 
-  get pool(): number {
+  get minConnections(): number {
     // @nie disposition=TODO
     throw new NotImplementedError();
   }
 
-  get minConnections(): number {
+  get maxConnections(): number | null {
     // @nie disposition=TODO
     throw new NotImplementedError();
   }
