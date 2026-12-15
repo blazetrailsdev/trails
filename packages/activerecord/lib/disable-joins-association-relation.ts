@@ -9,10 +9,10 @@ import type { Base } from "./base.js";
 export type DjarIds = unknown[] | PromiseLike<unknown[]>;
 
 export class DisableJoinsAssociationRelation<T extends Base> extends Relation<T, boolean> {
-  readonly key: string;
+  readonly key: string | string[];
   private readonly _ids: DjarIds;
 
-  constructor(klass: Relation<T>["model"], key: string, ids: DjarIds) {
+  constructor(klass: Relation<T>["model"], key: string | string[], ids: DjarIds) {
     super(klass);
     this._ids = ids;
     this.key = key;
@@ -44,7 +44,9 @@ export class DisableJoinsAssociationRelation<T extends Base> extends Relation<T,
     await super.load(block);
     let records: (T | undefined)[] = this._records;
 
-    const recordsById = groupBy(records as T[], (record) => record.get(this.key));
+    const recordsById = groupBy(records as T[], (record) =>
+      Array.isArray(this.key) ? this.key.map((column) => record.get(column)) : record.get(this.key),
+    );
 
     records = (await this.ids()).flatMap((id) => recordsById.get(id));
     records = records.filter((x) => x != null);

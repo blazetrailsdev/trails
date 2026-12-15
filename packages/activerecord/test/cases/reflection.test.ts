@@ -21,6 +21,7 @@ import {
 import { Post as CanonicalPost } from "../models/post.js";
 import { Topic as CanonicalTopic } from "../models/topic.js";
 import { Subscriber } from "../models/subscriber.js";
+import { CpkBook } from "../models/cpk.js";
 import { NullColumn } from "../../lib/connection-adapters/column.js";
 import { create as createReflection } from "../../lib/reflection.js";
 import { Customer } from "../models/customer.js";
@@ -232,6 +233,39 @@ describe("ReflectionTest", () => {
       "updated_at",
     ]);
   });
+  it("content columns excludes all composite primary key components", () => {
+    expect(CpkBook.contentColumns().map((c: { name: string }) => c.name)).toEqual([
+      "title",
+      "revision",
+    ]);
+  });
+
+  it("counter cache column defaults when counter cache is true", () => {
+    class CounterCacheTrueAuthor extends Base {
+      static {
+        this.tableName = "authors";
+        this.hasMany("books", { foreignKey: "author_id", counterCache: true });
+      }
+    }
+
+    expect(CounterCacheTrueAuthor.reflectOnAssociation("books")!.counterCacheColumn()).toBe(
+      "books_count",
+    );
+  });
+
+  it("counter cache column defaults when counter cache hash omits column", () => {
+    class CounterCacheActiveFalseAuthor extends Base {
+      static {
+        this.tableName = "authors";
+        this.hasMany("books", { foreignKey: "author_id", counterCache: { active: false } });
+      }
+    }
+
+    expect(CounterCacheActiveFalseAuthor.reflectOnAssociation("books")!.counterCacheColumn()).toBe(
+      "books_count",
+    );
+  });
+
   it("content columns", () => {
     const contentColumns = CanonicalTopic.contentColumns();
     const contentColumnNames = contentColumns.map((c: { name: string }) => c.name);
@@ -576,7 +610,7 @@ describe("ReflectionTest", () => {
       expect(CanonicalHotel.reflectOnAssociation("departments")!.name).toBe("departments");
     });
   });
-  it("reflect on missing source assocation raise exception", () => {
+  it("reflect on missing source association raise exception", () => {
     expect(() => CanonicalHotel.reflectOnAssociation("lostItems")!.checkValidityBang()).toThrow(
       HasManyThroughSourceAssociationNotFoundError,
     );
@@ -743,7 +777,7 @@ describe("ReflectionTest", () => {
     expect(Firm._reflections["clients"]).not.toEqual(new Object());
   });
 
-  it("reflect on missing source assocation", async () => {
+  it("reflect on missing source association", async () => {
     await assertNothingRaised(() => {
       expect(
         (CanonicalHotel.reflectOnAssociation("lostItems") as ThroughReflection).sourceReflection,

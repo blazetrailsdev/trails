@@ -13,6 +13,7 @@ import {
   type Statement as Mysql2Statement,
 } from "@blazetrails/mysql2";
 import { defaultTimezone } from "../../active-record.js";
+import type { Mysql2Adapter } from "../mysql2-adapter.js";
 import { ExplainRegistry } from "../../explain-registry.js";
 
 export interface DatabaseStatementsHost {
@@ -28,7 +29,6 @@ interface PerformQueryHost {
   _statements: StatementPool<Mysql2Statement>;
   isMultiStatementsEnabled(): boolean;
   active(): Promise<boolean>;
-  handleWarnings(sql: string): Promise<void>;
   verifiedBang(): void;
 }
 
@@ -147,16 +147,28 @@ export async function performQuery(
       result = await rawConnection.query(sql);
       this._affectedRowsBeforeWarnings = result?.size ?? rawConnection.affectedRows;
     } else if (prepare) {
-      const stmt =
-        this._statements.get(sql) ??
-        (await this._statements.set(sql, await rawConnection.prepare(sql)));
-      try {
-        result = await stmt.execute(...typeCastedBinds);
-        this._affectedRowsBeforeWarnings = stmt.affectedRows;
-      } catch (e) {
-        if (!(e instanceof Mysql2.Error)) throw e;
-        await this._statements.delete(sql);
-        throw e;
+      let retryCount = 1;
+      for (;;) {
+        try {
+          const stmt =
+            this._statements.get(sql) ??
+            (await this._statements.set(sql, await rawConnection.prepare(sql)));
+          result = await stmt.execute(...typeCastedBinds);
+          this._affectedRowsBeforeWarnings = stmt.affectedRows;
+          break;
+        } catch (error) {
+          if (!(error instanceof Mysql2.Error)) throw error;
+          await this._statements.delete(sql);
+          if (
+            error.errorNumber === (this.constructor as typeof Mysql2Adapter).ER_UNKNOWN_STMT_HANDLER
+          ) {
+            if (retryCount > 0) {
+              retryCount -= 1;
+              continue;
+            }
+          }
+          throw error;
+        }
       }
     } else {
       const stmt = await rawConnection.prepare(sql);
@@ -181,7 +193,6 @@ export async function performQuery(
     rawConnection.abandonResultsBang();
 
     this.verifiedBang();
-    await this.handleWarnings(sql);
     return result;
   } finally {
     if (resetMultiStatement && (await this.active())) {

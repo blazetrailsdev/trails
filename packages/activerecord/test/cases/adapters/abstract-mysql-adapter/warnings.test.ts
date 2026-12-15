@@ -130,7 +130,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
         ).mockReturnValue(1);
         const error = await assertRaises([SQLWarning], {}, () => adapter.execute(`SELECT 'x'`));
 
-        const expected = `Query had warning_count=1 but ‘SHOW WARNINGS’ did not return the warnings. Check MySQL logs or database configuration.`;
+        const expected = `Query had warning_count=1 but \`SHOW WARNINGS\` did not return the warnings. Check MySQL logs or database configuration.`;
         expect(error.message).toEqual(expected);
       });
     });

@@ -597,6 +597,29 @@ function unscopeBang<R extends QueryMethodsHost>(this: R, ...args: UnscopeArg[])
   return this;
 }
 
+function tableNameQualifiedUnscopeValues<R extends QueryMethodsHost>(this: R): UnscopeArg[] {
+  return this.unscopeValues.map((scope) => {
+    if (rbObjIsKindOf(scope, Hash)) {
+      return Object.fromEntries(
+        Object.entries(scope as object).map(([key, targetValue]) => {
+          if (Array.isArray(targetValue)) {
+            return [
+              key,
+              targetValue.map((value) => qualifyAttributeWithTableName.call(this, value)),
+            ];
+          } else if (typeof targetValue === "string") {
+            return [key, qualifyAttributeWithTableName.call(this, targetValue)];
+          } else {
+            return [key, targetValue];
+          }
+        }),
+      ) as UnscopeArg;
+    } else {
+      return scope;
+    }
+  });
+}
+
 function joins<R extends QueryMethodsHost>(this: R, ...args: JoinSpec[]): R {
   checkIfMethodHasArgumentsBang.call(this, ":joins", args);
   return (joinsBang<R>).apply(this.spawn(), args as (string | Nodes.Join)[]);
@@ -1591,6 +1614,16 @@ export function resolveArelAttributes<R extends QueryMethodsHost>(
 }
 
 /** @internal */
+function qualifyAttributeWithTableName<R extends QueryMethodsHost>(
+  this: R,
+  attr: unknown,
+): unknown | Arel.Attribute {
+  return String(attr).includes(".")
+    ? attr
+    : this.predicateBuilder.resolveArelAttribute(this.model.tableName!, String(attr));
+}
+
+/** @internal */
 export const QueryMethodsPublicInstanceMethods = {
   includes,
   all,
@@ -1625,6 +1658,7 @@ export const QueryMethodsPublicInstanceMethods = {
   reorderBang,
   unscope,
   unscopeBang,
+  tableNameQualifiedUnscopeValues,
   joinsBang,
   leftOuterJoinsBang,
   where,

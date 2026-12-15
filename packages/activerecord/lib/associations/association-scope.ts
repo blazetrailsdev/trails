@@ -208,7 +208,7 @@ export class AssociationScope {
           scope.includesValues = union(scope.includesValues, item.includesValues);
         });
 
-        scope.unscopeBang(...item.unscopeValues);
+        scope.unscopeBang(...item.tableNameQualifiedUnscopeValues());
         scope.whereClause = scope.whereClause.plus(item.whereClause);
         scope.orderValues = union(item.orderValues, scope.orderValues);
       }

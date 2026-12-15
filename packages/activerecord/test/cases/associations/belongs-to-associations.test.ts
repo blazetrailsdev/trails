@@ -49,6 +49,7 @@ import { LineItem } from "../../models/line-item.js";
 import {
   CpkAuthor,
   CpkBook,
+  CpkBookWithRequiredOrder,
   CpkBrokenBook,
   CpkBrokenBookWithNonCpkOrder,
   CpkComment,
@@ -2109,6 +2110,24 @@ describe("BelongsToAssociationsTest", () => {
     expect((node as any).parentPreviouslyChanged?.()).toBeTruthy();
   });
 
+  it("tracking change for composite foreign key from one persisted record to another", async () => {
+    const oldOrder = await CpkOrder.createBang({ id: [1, 2] });
+    const newOrder = await CpkOrder.createBang({ id: [1, 3] });
+    const book = await CpkBook.createBang({ id: [3, 4], order: oldOrder });
+    await book.reload();
+
+    expect(book.orderChanged()).toBeFalsy();
+    expect(book.orderPreviouslyChanged()).toBeFalsy();
+
+    book.order = newOrder;
+    expect(book.orderChanged()).toBeTruthy();
+    expect(book.orderPreviouslyChanged()).toBeFalsy();
+
+    await book.saveBang();
+    expect(book.orderChanged()).toBeFalsy();
+    expect(book.orderPreviouslyChanged()).toBeTruthy();
+  });
+
   it("tracking change from persisted record to new record", async () => {
     const node = nodes("child_one_of_a");
     expect(node.parent).not.toBeNull();
@@ -2250,6 +2269,31 @@ describe("BelongsToAssociationsTest", () => {
     await assertQueriesCount(3, async () => {
       await ship.update({ name: "Leviathan" });
     });
+  });
+
+  it("validates composite foreign key belongs_to when foreign key column is nil", async () => {
+    const book = new CpkBookWithRequiredOrder({
+      id: [1, 1],
+      shop_id: null,
+      order_id: null,
+      title: "Book",
+    });
+    expect(await book.isValid()).toBeFalsy();
+    expect(book.errors.fullMessages).toContainEqual("Order must exist");
+  });
+
+  it("validates composite foreign key belongs_to when foreign key column changes", async () => {
+    const order = await CpkOrder.createBang({ id: [1, 2] });
+    const book = await CpkBookWithRequiredOrder.createBang({
+      id: [3, 4],
+      order,
+      title: "Book",
+    });
+    await book.reload();
+
+    book.order_id = 999999;
+    expect(await book.isValid()).toBeFalsy();
+    expect(book.errors.fullMessages).toContainEqual("Order must exist");
   });
 
   it("runs parent presence check if parent has not changed and belongs_to_required_validates_foreign_key is set", async () => {

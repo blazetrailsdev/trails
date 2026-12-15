@@ -14,6 +14,7 @@ import {
   MismatchedForeignKey,
   QueryAborted,
   StatementTimeout,
+  ConnectionFailed,
 } from "../../../../lib/errors.js";
 import { AbstractMysqlAdapter } from "../../../../lib/connection-adapters/abstract-mysql-adapter.js";
 import { NullPool } from "../../../../lib/connection-adapters/abstract/connection-pool.js";
@@ -301,6 +302,17 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterTest", () => {
       Object.assign(new Error("fail"), { errno: AbstractMysqlAdapter.ER_QUERY_TIMEOUT }),
     );
     error = await assertRaises([StatementTimeout], {}, () => adapter.execute("SELECT 1"));
+    expect(error.connectionPool).toBe(adapter.pool);
+  });
+
+  it("no database selected error translates to connection failed", async () => {
+    const rawConn = adapter._rawConnection!;
+    vi.spyOn(rawConn, "query").mockRejectedValueOnce(
+      Object.assign(new Error("No database selected"), {
+        errno: AbstractMysqlAdapter.ER_NO_DB_ERROR,
+      }),
+    );
+    const error = await assertRaises([ConnectionFailed], {}, () => adapter.execute("SELECT 1"));
     expect(error.connectionPool).toBe(adapter.pool);
   });
 

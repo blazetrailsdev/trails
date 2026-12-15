@@ -12,7 +12,7 @@ import { extend, include } from "@blazetrails/ruby-compat/include";
 import { Entry } from "./entry.js";
 import { DeserializationError } from "./deserialization-error.js";
 import { Store } from "./store.js";
-import { deflate, inflate } from "../gzip.js";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { ActiveSupport } from "../namespaces.js";
 
 /**
@@ -115,7 +115,7 @@ export const Marshal70WithFallback = {
     const dumped = Marshal.dump(entry.pack(), -1, true);
 
     if (dumped.length >= threshold) {
-      const compressed = deflate(dumped);
+      const compressed = Zlib.Deflate.deflate(dumped);
       if (compressed.length < dumped.length) {
         return rbStrPlus(b(MARK_COMPRESSED), compressed) as Uint8Array;
       }
@@ -126,7 +126,8 @@ export const Marshal70WithFallback = {
 
   _load(this: Serializer, marked: string | Uint8Array | Entry): Entry {
     let dumped = b(marked as string | Uint8Array).subarray(1);
-    if (rbStrStartWith(marked as string | Uint8Array, MARK_COMPRESSED)) dumped = inflate(dumped);
+    if (rbStrStartWith(marked as string | Uint8Array, MARK_COMPRESSED))
+      dumped = Zlib.Inflate.inflate(dumped);
     return Entry.unpack(this.marshalLoad(dumped) as unknown[]);
   },
 

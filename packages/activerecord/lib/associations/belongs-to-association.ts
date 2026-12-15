@@ -111,13 +111,17 @@ export class BelongsToAssociation extends SingularAssociation {
 
   isTargetChanged(): boolean | undefined {
     return (
-      this.owner.attributeChanged(this.reflection.foreignKey()) ||
+      kernelArray(this.reflection.foreignKey()).some((fk) =>
+        this.owner.attributeChanged(String(fk)),
+      ) ||
       (!this.foreignKeyPresent() && this.target?.isNewRecord())
     );
   }
 
   isTargetPreviouslyChanged(): boolean | undefined {
-    return this.owner.attributePreviouslyChanged(this.reflection.foreignKey());
+    return kernelArray(this.reflection.foreignKey()).some((fk) =>
+      this.owner.attributePreviouslyChanged(String(fk)),
+    );
   }
 
   isSavedChangeToTarget(): boolean | undefined {

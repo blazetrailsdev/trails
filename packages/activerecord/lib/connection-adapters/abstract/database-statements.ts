@@ -126,6 +126,8 @@ export interface DatabaseStatementsHost {
   /** @internal */
   performQuery?: typeof performQuery;
   /** @internal */
+  handleWarnings?(rawResult: unknown, sql: string): void | Promise<void>;
+  /** @internal */
   _transactionManager?: TransactionManager;
   readonly transactionManager?: TransactionManager;
   preparedStatements?: boolean;
@@ -713,13 +715,24 @@ export async function rawExecute(
     async,
     allowRetry,
     (notificationPayload) =>
-      this.withRawConnection!({ allowRetry, materializeTransactions }, (conn: unknown) =>
-        this.performQuery!(conn, sql, binds ?? [], typeCastedBinds, {
-          prepare,
-          notificationPayload,
-          batch,
-        }),
-      ),
+      this.withRawConnection!({ allowRetry, materializeTransactions }, async (conn: unknown) => {
+        let result: unknown;
+        try {
+          result = await this.performQuery!(conn, sql, binds ?? [], typeCastedBinds, {
+            prepare,
+            notificationPayload,
+            batch,
+          });
+        } catch (error) {
+          try {
+            await this.handleWarnings!(result, sql);
+          } catch {}
+          throw error;
+        }
+        await this.handleWarnings!(result, sql);
+
+        return result;
+      }),
   );
 }
 
@@ -739,6 +752,13 @@ export function performQuery(
   // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:561
   throw new NotImplementedError();
 }
+
+/** @internal */
+export function handleWarnings(
+  this: DatabaseStatementsHost,
+  _rawResult: unknown,
+  _sql: string,
+): void | Promise<void> {}
 
 interface DatabaseStatementsDefaultsHost {
   pool: ConnectionPool | NullPool;
@@ -1029,6 +1049,7 @@ export const DatabaseStatements = {
   rawExecQuery,
   internalExecQuery,
   performQuery,
+  handleWarnings,
   castResult,
   affectedRows,
   preprocessQuery,

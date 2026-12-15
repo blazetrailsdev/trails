@@ -1289,6 +1289,16 @@ function limitTests(makePirate: () => Promise<Pirate>): void {
       }),
     ).toThrow(TooManyRecords);
   });
+
+  it("limit does not count the attributes of a single record hash", async () => {
+    const pirate = await makePirate();
+    const parrot = await pirate.parrots.createBang({ name: "Polly" });
+
+    await pirate.setAttributes({
+      parrots_attributes: { id: parrot.id, name: "New Name", color: "green", breed: 1 },
+    });
+    expect(parrot.name).toBe("New Name");
+  });
 }
 
 describe("TestNestedAttributesLimitNumeric", () => {

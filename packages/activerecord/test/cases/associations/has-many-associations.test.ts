@@ -1,3 +1,4 @@
+import type { CollectionAssociation } from "../../../lib/associations/collection-association.js";
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
@@ -1602,6 +1603,40 @@ describe("HasManyAssociationsTest", () => {
     expect(await newFirm.clientsOfFirm.size()).toBe(1);
     await newFirm.clientsOfFirm.delete(newClient);
     expect(await newFirm.clientsOfFirm.size()).toBe(0);
+  });
+
+  it("collection for new record owner with composite primary key present", async () => {
+    const book = await CpkBook.createBang({ id: [1, 10], title: "Some book" });
+    const chapter = await book.chapters.createBang({ id: [1, 100], title: "Some chapter" });
+
+    const newBook = new CpkBook({ id: [1, 10] });
+    expect(newBook.isNewRecord()).toBeTruthy();
+
+    expect(await newBook.chapters).toEqual([chapter]);
+  });
+
+  it("collection for new record owner with composite primary key missing", async () => {
+    const book = await CpkBook.createBang({ id: [1, 10], title: "Some book" });
+    await book.chapters.createBang({ id: [1, 100], title: "Some chapter" });
+
+    const newBook = new CpkBook({ author_id: 1 });
+    expect(newBook.isNewRecord()).toBeTruthy();
+    expect(newBook.attributePresent("id")).toBeFalsy();
+
+    expect(await newBook.chapters).toHaveLength(0);
+  });
+
+  it("ids writer with composite primary key and string ids", async () => {
+    const greatAuthor = cpkAuthors("cpk_great_author") as CpkAuthor;
+    const bookIds = (await greatAuthor.books.ids()) as unknown[][];
+
+    await (greatAuthor.association("books") as CollectionAssociation).idsWriter(
+      bookIds.map((id) => id.map((v) => String(v))),
+    );
+
+    await greatAuthor.reload();
+    const sort = (a: unknown[][]) => [...a].sort((x, y) => String(x).localeCompare(String(y)));
+    expect(sort((await greatAuthor.books.ids()) as unknown[][])).toEqual(sort(bookIds));
   });
 
   it("deleting models with composite keys", async () => {

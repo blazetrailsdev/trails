@@ -429,8 +429,7 @@ export class JoinDependency {
       map(eachWithIndex(this.joinRoot), (joinPart, i) => {
         let columnNames: string[];
         if (joinPart === this.joinRoot && !rtest(this.joinRootAlias)) {
-          const primaryKey = this.joinRoot.primaryKey;
-          columnNames = primaryKey != null ? [primaryKey] : [];
+          columnNames = kernelArray(this.joinRoot.primaryKey);
         } else {
           columnNames = joinPart.columnNames();
         }

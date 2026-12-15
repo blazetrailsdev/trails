@@ -16,7 +16,7 @@ import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Coder, type CoderCompressor, type CoderSerializer } from "./coder.js";
 import { SerializerWithFallback, type Serializer } from "./serializer-with-fallback.js";
 import { Digest } from "../digest.js";
-import { deflate, inflate } from "../gzip.js";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { DeserializationError } from "./deserialization-error.js";
 import { Notifications } from "../notifications.js";
 import { isPlainObject, toParam } from "../hash-utils.js";
@@ -53,8 +53,6 @@ export const OPTION_ALIASES: Readonly<Record<string, readonly string[]>> = Objec
 export const DEFAULT_POOL_OPTIONS: Readonly<StoreOptions> = Object.freeze({ size: 5, timeout: 5 });
 
 export const MAX_KEY_SIZE = 250;
-
-const Zlib: CoderCompressor = { deflate, inflate };
 
 export { ArgumentError };
 

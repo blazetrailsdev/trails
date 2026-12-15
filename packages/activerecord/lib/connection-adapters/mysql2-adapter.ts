@@ -42,6 +42,7 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
   static readonly ER_BAD_DB_ERROR = 1049;
   static readonly ER_DBACCESS_DENIED_ERROR = 1044;
   static readonly ER_ACCESS_DENIED_ERROR = 1045;
+  static readonly ER_UNKNOWN_STMT_HANDLER = 1243;
   static readonly ER_CONN_HOST_ERROR = 2003;
   static readonly ER_UNKNOWN_HOST_ERROR = 2005;
 
@@ -218,7 +219,7 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
   }
 
   /** @internal */
-  isMultiStatementsEnabled = mysql2IsMultiStatementsEnabled;
+  declare isMultiStatementsEnabled: typeof mysql2IsMultiStatementsEnabled;
 
   /** @internal */
   declare performQuery: typeof mysql2PerformQuery;
@@ -310,6 +311,7 @@ function parseUriField(
 (Mysql2Adapter.prototype as unknown as { castResult: typeof mysql2CastResult }).castResult =
   mysql2CastResult;
 
+Mysql2Adapter.prototype.isMultiStatementsEnabled = mysql2IsMultiStatementsEnabled;
 Mysql2Adapter.prototype.performQuery = mysql2PerformQuery;
 
 Mysql2Adapter.prototype.resetBang = Mysql2Adapter.prototype.reconnectBang;
