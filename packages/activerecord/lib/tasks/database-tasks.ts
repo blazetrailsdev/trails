@@ -530,35 +530,35 @@ export class DatabaseTasks {
     const filename = this.schemaDumpPath(dbConfig, format);
     if (filename == null) return;
 
-    FileUtils.mkdirP(this.dbDir);
-    switch (format) {
-      case "ts":
-      case "js": {
-        const { SchemaDumper } = await import("../connection-adapters/abstract/schema-dumper.js");
-        const migrationConnectionPool = this.migrationConnectionPool();
-        await File.open(filename, "w:utf-8", async (file) => {
-          await SchemaDumper.dump(migrationConnectionPool, file, {
-            tableNamePrefix: Base.tableNamePrefix,
-            tableNameSuffix: Base.tableNameSuffix,
-            schemaFormat: format,
-          });
-        });
-        break;
-      }
-      case "sql": {
-        await this.structureDump(dbConfig, filename);
-        const pool = this.migrationConnectionPool();
-        if (await pool.schemaMigration.tableExists()) {
-          await File.open(filename, "a", async (f) => {
-            await pool.withConnection(async (connection) => {
-              f.puts(await connection.dumpSchemaVersions!());
+    await this.withTemporaryPool(dbConfig, async (pool) => {
+      FileUtils.mkdirP(this.dbDir);
+      switch (format) {
+        case "ts":
+        case "js": {
+          const { SchemaDumper } = await import("../connection-adapters/abstract/schema-dumper.js");
+          await File.open(filename, "w:utf-8", async (file) => {
+            await SchemaDumper.dump(pool, file, {
+              tableNamePrefix: Base.tableNamePrefix,
+              tableNameSuffix: Base.tableNameSuffix,
+              schemaFormat: format,
             });
-            f.print("\n");
           });
+          break;
         }
-        break;
+        case "sql": {
+          await this.structureDump(dbConfig, filename);
+          if (await pool.schemaMigration.tableExists()) {
+            await File.open(filename, "a", async (f) => {
+              await pool.withConnection(async (connection) => {
+                f.puts(await connection.dumpSchemaVersions!());
+              });
+              f.print("\n");
+            });
+          }
+          break;
+        }
       }
-    }
+    });
   }
 
   /** @inventedArm resolveTsThenJs — PERMANENT */
@@ -825,8 +825,6 @@ export class DatabaseTasks {
     if (databaseConfigs.length === 1) return;
 
     for (const dbConfig of databaseConfigs) {
-      if (dbConfig instanceof HashConfig && !dbConfig.databaseTasks()) continue;
-
       fn(dbConfig.name);
     }
   }
@@ -889,13 +887,24 @@ export class DatabaseTasks {
   }
 
   static async dumpAll(): Promise<void> {
-    await this.withTemporaryPoolForEach({}, async (pool) => {
-      const dbConfig = pool.dbConfig;
-      await DatabaseTasks.dumpSchema(
+    const seenSchemas: (string | null)[] = [];
+
+    for (const dbConfig of Base.configurations().configsFor({
+      envName: ActiveRecord.Tasks.DatabaseTasks.env,
+    })) {
+      const schemaPath = this.schemaDumpPath(
         dbConfig,
         (getEnv("SCHEMA_FORMAT") as SchemaFormat | undefined) || dbConfig.schemaFormat(),
       );
-    });
+
+      if (seenSchemas.includes(schemaPath)) continue;
+
+      await ActiveRecord.Tasks.DatabaseTasks.dumpSchema(
+        dbConfig,
+        (getEnv("SCHEMA_FORMAT") as SchemaFormat | undefined) || dbConfig.schemaFormat(),
+      );
+      seenSchemas.push(schemaPath);
+    }
   }
 }
 

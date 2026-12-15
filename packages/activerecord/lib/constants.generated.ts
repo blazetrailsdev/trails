@@ -683,6 +683,11 @@ defineConstants([
   [() => m134, "V7_1", "ActiveRecord::Migration::Compatibility::V7_1"],
   [() => m134, "V7_2", "ActiveRecord::Migration::Compatibility::V7_2"],
   [() => m134, "V8_0", "ActiveRecord::Migration::Compatibility::V8_0"],
+  [
+    () => m134,
+    "V8_0.RemoveForeignKeyColumnMatch",
+    "ActiveRecord::Migration::Compatibility::V8_0::RemoveForeignKeyColumnMatch",
+  ],
   [() => m132, "Current", "ActiveRecord::Migration::Current"],
   [
     () => m135,

@@ -284,6 +284,20 @@ describe("Migration", () => {
       expect(remove).toEqual(["removeColumn", ["table", "column", "type", {}], undefined]);
     });
 
+    it("invert add column if not exists", async () => {
+      const remove = await recorder.inverseOf("addColumn", [
+        "table",
+        "column",
+        "type",
+        { ifNotExists: true },
+      ]);
+      expect(remove).toEqual([
+        "removeColumn",
+        ["table", "column", "type", { ifExists: true }],
+        undefined,
+      ]);
+    });
+
     it("invert change column", async () => {
       await expect(
         recorder.inverseOf("changeColumn", ["table", "column", "type", {}]),
@@ -392,6 +406,12 @@ describe("Migration", () => {
       await expect(recorder.inverseOf("removeColumn", ["table", "column"])).rejects.toThrow(
         IrreversibleMigration,
       );
+    });
+
+    it("invert remove column with options but no type", async () => {
+      await expect(
+        recorder.inverseOf("removeColumn", ["table", "column", { null: false }]),
+      ).rejects.toThrow(IrreversibleMigration);
     });
 
     it("invert rename column", async () => {
@@ -563,6 +583,15 @@ describe("Migration", () => {
     it("invert remove foreign key", async () => {
       const enable = await recorder.inverseOf("removeForeignKey", ["dogs", "people"]);
       expect(enable).toEqual(["addForeignKey", ["dogs", "people"]]);
+    });
+
+    it("invert remove foreign key if exists", async () => {
+      const enable = await recorder.inverseOf("removeForeignKey", [
+        "dogs",
+        "people",
+        { ifExists: true },
+      ]);
+      expect(enable).toEqual(["addForeignKey", ["dogs", "people", { ifNotExists: true }]]);
     });
 
     it("invert add foreign key with column", async () => {
@@ -851,6 +880,12 @@ describe("Migration", () => {
 
     it("invert drop virtual table without options", async () => {
       await expect(recorder.inverseOf("dropVirtualTable", ["searchables"])).rejects.toThrow(
+        IrreversibleMigration,
+      );
+    });
+
+    it("invert drop virtual table without values", async () => {
+      await expect(recorder.inverseOf("dropVirtualTable", ["searchables", "fts5"])).rejects.toThrow(
         IrreversibleMigration,
       );
     });
