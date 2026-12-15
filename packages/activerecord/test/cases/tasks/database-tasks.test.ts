@@ -479,6 +479,83 @@ describe("DatabaseTasksDumpSchemaTest", () => {
       await Base.clearCacheBang();
     }
   });
+
+  it("dump all only dumps same schema once", async () => {
+    let counter = 0;
+
+    const configurations = {
+      test: {
+        primary: {
+          schemaDump: "structure.sql",
+        },
+        secondary: {
+          schemaDump: "structure.sql",
+        },
+      },
+    };
+
+    await stub(DatabaseTasks, "dbDir", "/db", undefined, () =>
+      withStubbedConfigurations(configurations, () =>
+        stub(
+          DatabaseTasks,
+          "dumpSchema",
+          () => {
+            counter += 1;
+          },
+          undefined,
+          () => DatabaseTasks.dumpAll(),
+        ),
+      ),
+    );
+    expect(counter).toBe(1);
+  });
+
+  it("dump all handles path normalization for deduplication", async () => {
+    let counter = 0;
+
+    const configurations = {
+      test: {
+        primary: {
+          schemaDump: "structure.sql",
+        },
+        secondary: {
+          schemaDump: "db/structure.sql",
+        },
+      },
+    };
+
+    await stub(DatabaseTasks, "dbDir", "db", undefined, () =>
+      withStubbedConfigurations(configurations, () =>
+        stub(
+          DatabaseTasks,
+          "dumpSchema",
+          () => {
+            counter += 1;
+          },
+          undefined,
+          () => DatabaseTasks.dumpAll(),
+        ),
+      ),
+    );
+    expect(counter).toBe(1);
+  });
+
+  const withStubbedConfigurations = async (
+    configurations: Record<string, Record<string, Record<string, unknown>>>,
+    block: () => void | Promise<void>,
+    env = "test",
+  ): Promise<void> => {
+    const oldConfigurations = Base.configurations();
+    Base.configurations(configurations);
+    DatabaseTasks.env = env;
+
+    try {
+      await block();
+    } finally {
+      Base.configurations(oldConfigurations);
+      DatabaseTasks.env = null;
+    }
+  };
 });
 
 function captureStdoutAndStderr(): { stdout: StringIO; stderr: StringIO } {
