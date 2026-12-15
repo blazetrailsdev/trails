@@ -1664,7 +1664,7 @@ describe("RequestIfModifiedSince", () => {
         `expected ${format} If-Modified-Since to be parsed`,
       );
       assert(
-        request.notModified(new Date(expected.toF() * 1000)),
+        request.notModified(expected),
         `expected ${format} If-Modified-Since to satisfy not_modified?`,
       );
     }
