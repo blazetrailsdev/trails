@@ -6,6 +6,7 @@ import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { extractOptionsBang, isExtractableOptions } from "./core-ext/array/extract-options.js";
 import { currentErrorReporter } from "./error-reporter.js";
@@ -18,8 +19,7 @@ type Tags = Readonly<Record<string, unknown>>;
 
 type Context = Readonly<Record<string, unknown>>;
 
-/** @internal */
-function _isThenable(value: unknown): value is PromiseLike<unknown> {
+function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
     value != null &&
     (typeof value === "object" || typeof value === "function") &&
@@ -27,12 +27,13 @@ function _isThenable(value: unknown): value is PromiseLike<unknown> {
   );
 }
 
-function _isKeywordOptions(value: unknown): value is { raiseOnError?: unknown } {
+function isKeywordOptions(value: unknown): value is { raiseOnError?: unknown } {
   if (value == null || typeof value !== "object" || Array.isArray(value)) return false;
   const keys = Object.keys(value);
   return keys.length > 0 && keys.every((key) => key === "raiseOnError");
 }
 
+/** @internal */
 export class TagStack {
   static readonly EMPTY_TAGS: Tags = Object.freeze({});
   static readonly FIBER_KEY = "event_reporter_tags";
@@ -148,7 +149,7 @@ export class EventReporter {
 
   constructor(...args: [...EventSubscriber[], { raiseOnError?: boolean }] | EventSubscriber[]) {
     const { raiseOnError = false } = (
-      _isKeywordOptions(args.at(-1)) ? extractOptionsBang(args as unknown[]) : {}
+      isKeywordOptions(args.at(-1)) ? extractOptionsBang(args as unknown[]) : {}
     ) as { raiseOnError?: boolean };
     const subscribers = args as EventSubscriber[];
     this.subscribers = [];
@@ -215,13 +216,28 @@ export class EventReporter {
 
         if (filter) {
           const matched = filter(event);
-          if (_isThenable(matched))
+          if (isThenable(matched)) {
+            new Thread(async () => {
+              try {
+                await matched;
+              } catch (error) {
+                currentErrorReporter.report(error as Error, { handled: true });
+              }
+            });
             throw new ArgumentError("an event filter must answer synchronously");
+          }
           if (matched == null || matched === false) continue;
         }
 
         const emitted = subscriber.emit(event);
-        if (_isThenable(emitted)) {
+        if (isThenable(emitted)) {
+          new Thread(async () => {
+            try {
+              await emitted;
+            } catch (error) {
+              currentErrorReporter.report(error as Error, { handled: true });
+            }
+          });
           throw new ArgumentError("an event subscriber's emit must answer synchronously");
         }
       } catch (subscriberError) {
