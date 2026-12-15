@@ -36,6 +36,7 @@ export interface BootstrapConfig {
   paths(): { get(path: string): { first(): string | undefined } | undefined };
   cacheStore?: unknown;
   activeSupport: { cacheFormatVersion?: number };
+  considerAllRequestsLocal?: boolean;
   middleware?: { insertBefore(...args: unknown[]): void };
 }
 
@@ -106,6 +107,11 @@ Bootstrap.initializer<BootstrapHost>("initialize_logger", { group: "all" }, asyn
     broadcastLogger.formatter = TopLevel.Trails!.logger.formatter;
     TopLevel.Trails!.logger = broadcastLogger as unknown as Logger;
   }
+});
+
+Bootstrap.initializer<BootstrapHost>("initialize_event_reporter", { group: "all" }, function () {
+  TopLevel.Trails!.event.raiseOnError = this.config.considerAllRequestsLocal;
+  TopLevel.Trails!.event.debugMode = TopLevel.Trails!.env.isDevelopment();
 });
 
 Bootstrap.initializer<BootstrapHost>("initialize_cache", { group: "all" }, async function () {

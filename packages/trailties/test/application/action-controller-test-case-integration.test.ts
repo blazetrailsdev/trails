@@ -21,6 +21,7 @@ class ActionControllerTestCaseIntegrationTest extends TestCase {
       "app/models/current.ts",
       `
         import { CurrentAttributes, setZone } from "@blazetrails/activesupport";
+        import { rbCallSuper } from "@blazetrails/ruby-compat/include";
         export class Current extends CurrentAttributes {
           static {
             this.attribute("customer");
@@ -29,10 +30,10 @@ class ActionControllerTestCaseIntegrationTest extends TestCase {
           }
 
           get customer() {
-            return this.attributes["customer"];
+            return rbCallSuper(this, Object.getOwnPropertyDescriptor(Current.prototype, "customer").get);
           }
           set customer(customer) {
-            this.attributes["customer"] = customer;
+            rbCallSuper(this, Object.getOwnPropertyDescriptor(Current.prototype, "customer").set, customer);
             setZone(customer?.timeZone ?? null);
           }
         }

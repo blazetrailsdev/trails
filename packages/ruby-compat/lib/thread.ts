@@ -1,4 +1,5 @@
 import { excBacktraceLocations, type Location } from "./backtrace-location.js";
+import { rbFiberInheritStorage } from "./fiber.js";
 import { Process } from "./process.js";
 import { ThreadError } from "./thread-error.js";
 import { RuntimeError } from "./runtime-error.js";
@@ -235,6 +236,7 @@ export class Thread<R = unknown> {
     _threads.add(this);
     this.status = "run";
     _locations.set(this, _creationFrame(new.target));
+    rbFiberInheritStorage(this);
     try {
       const slot = currentSlot();
       const start = () => slot.run(this, () => block(...args));
