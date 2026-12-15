@@ -1,6 +1,7 @@
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape, regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
 import { I18n } from "../i18n.js";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
@@ -42,6 +43,10 @@ export class Uncountables {
     return rbInspect(this._members);
   }
 
+  equals(other: unknown): boolean {
+    return rbEqual(this._members, other);
+  }
+
   toA(): string[] {
     return this._members;
   }
@@ -54,6 +59,13 @@ export class Uncountables {
     let index: number;
     while ((index = this._members.indexOf(entry)) !== -1) this._members.splice(index, 1);
     this._pattern = null;
+  }
+
+  append(word: string): this {
+    word = word.toLowerCase();
+    this._members.push(word);
+    this._pattern = null;
+    return this;
   }
 
   flatten(): string[] {

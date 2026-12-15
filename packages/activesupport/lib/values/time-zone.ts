@@ -1,4 +1,3 @@
-import { rbPlus } from "@blazetrails/ruby-compat/numeric";
 /**
  * ActiveSupport::TimeZone — mirrors the Rails API.
  *
@@ -30,8 +29,8 @@ import { Rational } from "@blazetrails/ruby-compat/rational";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import type { DateParts } from "@blazetrails/date";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
-import { instantFrom } from "../temporal.js";
 import { utcToLocalReturnsUtcOffsetTimes } from "../core-ext/date-and-time/compatibility.js";
+import { rbPlus } from "@blazetrails/ruby-compat/numeric";
 
 const MAPPING: Record<string, string> = {
   "International Date Line West": "Etc/GMT+12",
@@ -460,9 +459,8 @@ export class TimeZone {
       }
     }
     return new TimeWithZone(
-      instantFrom(
-        // boundary: instantFrom reads a JS Date.
-        new Date(time.toZonedDateTime().epochMilliseconds - period.observedUtcOffset * 1000),
+      Temporal.Instant.fromEpochMilliseconds(
+        time.toZonedDateTime().epochMilliseconds - period.observedUtcOffset * 1000,
       ),
       this,
     );

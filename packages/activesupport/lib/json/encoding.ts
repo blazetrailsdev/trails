@@ -3,21 +3,6 @@ import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import { asJson, Float, isPlainObject, Numeric } from "../core-ext/object/json.js";
 
-export const U2028 = "\u2028";
-export const U2029 = "\u2029";
-
-export const ESCAPED_CHARS: Record<string, string> = {
-  [U2028]: "\\u2028",
-  [U2029]: "\\u2029",
-  ">": "\\u003e",
-  "<": "\\u003c",
-  "&": "\\u0026",
-};
-
-export const HTML_ENTITIES_REGEX = /[><&]/g;
-export const FULL_ESCAPE_REGEX = /[\u2028\u2029><&]/g;
-export const JS_SEPARATORS_REGEX = /[\u2028\u2029]/g;
-
 export interface EncodeOptions {
   only?: string | number | Array<string | number>;
   except?: string | number | Array<string | number>;
@@ -39,7 +24,7 @@ export class JSONGemEncoder {
     }
     let json = this.stringify(this.jsonify(value));
 
-    const escape = fetch<unknown>(this.options as Record<string, unknown>, "escape", true);
+    const escape = Object.hasOwn(this.options, "escape") ? this.options.escape : true;
     if (escape == null || escape === false) return json;
 
     const escapeHtmlEntities = fetch<unknown>(
@@ -49,12 +34,12 @@ export class JSONGemEncoder {
     );
     if (escapeHtmlEntities != null && escapeHtmlEntities !== false) {
       if (Encoding.escapeJsSeparatorsInJson) {
-        json = json.replace(FULL_ESCAPE_REGEX, (c) => ESCAPED_CHARS[c]);
+        json = json.replace(Encoding.FULL_ESCAPE_REGEX, (c) => Encoding.ESCAPED_CHARS[c]);
       } else {
-        json = json.replace(HTML_ENTITIES_REGEX, (c) => ESCAPED_CHARS[c]);
+        json = json.replace(Encoding.HTML_ENTITIES_REGEX, (c) => Encoding.ESCAPED_CHARS[c]);
       }
     } else if (Encoding.escapeJsSeparatorsInJson) {
-      json = json.replace(JS_SEPARATORS_REGEX, (c) => ESCAPED_CHARS[c]);
+      json = json.replace(Encoding.JS_SEPARATORS_REGEX, (c) => Encoding.ESCAPED_CHARS[c]);
     }
     return json;
   }
@@ -159,6 +144,21 @@ let _encoderWithoutEscape: JSONGemEncoder = new JSONGemEncoder({ escape: false }
 let _timePrecision = 3;
 
 export class Encoding {
+  static readonly U2028 = "\u2028";
+  static readonly U2029 = "\u2029";
+
+  static readonly ESCAPED_CHARS: Record<string, string> = {
+    [Encoding.U2028]: "\\u2028",
+    [Encoding.U2029]: "\\u2029",
+    ">": "\\u003e",
+    "<": "\\u003c",
+    "&": "\\u0026",
+  };
+
+  static readonly HTML_ENTITIES_REGEX = /[><&]/g;
+  static readonly FULL_ESCAPE_REGEX = /[\u2028\u2029><&]/g;
+  static readonly JS_SEPARATORS_REGEX = /[\u2028\u2029]/g;
+
   static get useStandardJsonTimeFormat(): boolean {
     return _useStandardJsonTimeFormat;
   }

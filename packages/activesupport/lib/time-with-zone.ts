@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { TimeZone } from "./values/time-zone.js";
 import { PeriodNotFound, Timezone, TimezonePeriod } from "@blazetrails/tzinfo";
 import { Comparable } from "@blazetrails/ruby-compat/comparable";
@@ -67,6 +68,13 @@ function daysInMonth(year: number, month: number): number {
   // boundary: classic JS days-in-month trick (day 0 of next month).
   return new Date(year, month, 0).getDate();
 }
+
+export const PRECISIONS = new Hash<number, string>((h, n) => {
+  const format = `%FT%T.%${n}N`;
+  h.set(n, format);
+  return format;
+});
+PRECISIONS.set(0, "%FT%T");
 
 function signOf(diff: bigint): number {
   return diff < 0n ? -1 : diff > 0n ? 1 : 0;
