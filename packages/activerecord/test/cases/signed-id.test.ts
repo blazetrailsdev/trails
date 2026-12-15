@@ -312,7 +312,7 @@ describe("SignedIdTest", () => {
     const legacyVerifier = new MessageVerifier("secret", {
       digest: "SHA256",
       serializer: JSON,
-      url_safe: true,
+      urlSafe: true,
     });
 
     expect(legacyVerifier.verify(modelClass().signedIdVerifier.generate("message"))).toBe(

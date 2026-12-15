@@ -481,7 +481,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
       const legacyOptions: Record<string, unknown> = {
         digest: "SHA256",
         serializer: JSON,
-        url_safe: true,
+        urlSafe: true,
       };
 
       if (useLegacySignedIdVerifier === "generateAndVerify") {

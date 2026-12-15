@@ -78,7 +78,7 @@ export class ClassMethods {
         verifier = new MessageVerifier(secret, {
           digest: "SHA256",
           serializer: JSON,
-          url_safe: true,
+          urlSafe: true,
         });
         rbObjIvarSet(this, "@signed_id_verifier", verifier);
       }

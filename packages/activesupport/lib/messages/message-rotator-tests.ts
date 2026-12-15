@@ -56,7 +56,7 @@ export function messageRotatorTests<T>(hooks: RotatorCodecHooks<T>): void {
   });
 
   it("rotate url_safe", () => {
-    assertRotate(hooks, [{ url_safe: true }], [[{ url_safe: false }]]);
+    assertRotate(hooks, [{ urlSafe: true }], [[{ urlSafe: false }]]);
   });
 
   it("rotate serializer", () => {
@@ -83,11 +83,7 @@ export function messageRotatorTests<T>(hooks: RotatorCodecHooks<T>): void {
   });
 
   it("rotate secret and options", () => {
-    assertRotate(
-      hooks,
-      [secret("new"), { url_safe: true }],
-      [[secret("old"), { url_safe: false }]],
-    );
+    assertRotate(hooks, [secret("new"), { urlSafe: true }], [[secret("old"), { urlSafe: false }]]);
   });
 
   it("on_rotation is called on successful rotation", () => {

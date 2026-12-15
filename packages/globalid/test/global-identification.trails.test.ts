@@ -7,7 +7,7 @@ import { toGidParam, toSgidParam } from "../lib/identification.js";
 import { Locator } from "../lib/locator.js";
 
 function makeVerifier(): MessageVerifier {
-  return new MessageVerifier("test-secret", { digest: "sha256", url_safe: true });
+  return new MessageVerifier("test-secret", { digest: "sha256", urlSafe: true });
 }
 
 class Person {
@@ -83,7 +83,7 @@ describe("Locator.locateSigned + locateManySigned", () => {
 
   it("locate_signed returns null for invalid signature or purpose mismatch", async () => {
     const v1 = makeVerifier();
-    const v2 = new MessageVerifier("other", { digest: "sha256", url_safe: true });
+    const v2 = new MessageVerifier("other", { digest: "sha256", urlSafe: true });
     const sgid = SignedGlobalID.create(new Person("7"), { verifier: v1, for: "login" });
     expect(await Locator.locateSigned(sgid.toString(), { verifier: v2 })).toBeNull();
     expect(await Locator.locateSigned(sgid.toString(), { verifier: v1, for: "signup" })).toBeNull();
@@ -118,7 +118,7 @@ describe("Locator.locateSigned + locateManySigned", () => {
   it("locate_many_signed locates the valid subset", async () => {
     const verifier = makeVerifier();
     SignedGlobalID.verifier = verifier;
-    const wrongVerifier = new MessageVerifier("other", { digest: "sha256", url_safe: true });
+    const wrongVerifier = new MessageVerifier("other", { digest: "sha256", urlSafe: true });
     const validSgid = SignedGlobalID.create(new Person("1"), { verifier });
     const invalidSgid = SignedGlobalID.create(new Person("2"), { verifier: wrongVerifier });
     const validSgid2 = SignedGlobalID.create(new Person("3"), { verifier });
