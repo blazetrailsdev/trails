@@ -70,7 +70,7 @@ export async function resetCounters(
     ids = ids.map((idValue) => (idValue as unknown[]).map((id, i) => types[i].cast(id)));
   } else {
     ids = kernelArray(id);
-    const type = this.typeForAttribute(this.primaryKey as string);
+    const type = this.typeForAttribute(this.primaryKey);
     ids = ids.map((id) => type.cast(id));
   }
 
@@ -110,11 +110,11 @@ export async function resetCounters(
     )!;
     const counterName = reflection.counterCacheColumn()!;
 
-    const counts = (await this.unscoped()
+    const counts = await this.unscoped()
       .joins(counterAssociation)
       .where(new Map([[this.primaryKey, ids]]))
       .group(...kernelArray(this.primaryKey))
-      .count(":all")) as Hash<unknown, number>;
+      .count(":all");
 
     for (const id of ids) {
       Object.assign(updates.get(id)!, { [counterName]: counts.get(id) ?? 0 });

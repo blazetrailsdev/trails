@@ -1,6 +1,6 @@
 import { Nodes } from "@blazetrails/arel";
 import { loadSerializedAttributes } from "./type/serialized.js";
-import { type Block, hasKey, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { type Block, type Hash, hasKey, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import type { TouchAllArgs } from "./timestamp.js";
 import {
@@ -590,18 +590,18 @@ export function sum<T extends typeof Base>(
 export function sum<T extends typeof Base>(
   this: T,
   column?: string | import("@blazetrails/arel").ArelNode | number,
-): Promise<number | bigint | Map<unknown, number | bigint>>;
+): Promise<number | bigint | Hash<unknown, number | bigint>>;
 export function sum<T extends typeof Base>(
   this: T,
   column?: string | import("@blazetrails/arel").ArelNode | number | SumBlock,
   block?: SumBlock,
-): Promise<number | bigint | Map<unknown, number | bigint>> {
+): Promise<number | bigint | Hash<unknown, number | bigint>> {
   const rel = this.all() as ReturnType<T["all"]>;
   return (
     rel.sum as (
       c?: unknown,
       b?: unknown,
-    ) => Promise<number | bigint | Map<unknown, number | bigint>>
+    ) => Promise<number | bigint | Hash<unknown, number | bigint>>
   )(column, block);
 }
 

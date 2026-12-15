@@ -311,7 +311,7 @@ describe("calculation result type follows group_values", () => {
     const { Account } = await import("../models/account.js");
     const n: number = await Account.count();
     const grouped = await Account.where({ firm_id: 6 }).group("firm_id").count();
-    expectTypeOf(grouped).toEqualTypeOf<Map<unknown, number>>();
+    expectTypeOf(grouped).toEqualTypeOf<Hash<unknown, number>>();
     expect(n).toBe(await Account.all().count());
     expect(grouped.get(6)).toBe(2);
   });
@@ -319,7 +319,7 @@ describe("calculation result type follows group_values", () => {
   it("keeps a grouped relation's Map type through the chainables that follow group", async () => {
     const { Account } = await import("../models/account.js");
     const grouped = Account.group("firm_id");
-    type GroupedCount = Map<unknown, number>;
+    type GroupedCount = Hash<unknown, number>;
     expectTypeOf(
       grouped.where({ firm_id: 6 }).count,
     ).returns.resolves.toEqualTypeOf<GroupedCount>();

@@ -199,13 +199,13 @@ interface CalculationRelation {
   count(
     columnName?: string | ArelNode | null | CountBlock,
     block?: CountBlock,
-  ): Promise<number | Map<unknown, number>>;
+  ): Promise<number | Hash<unknown, number>>;
   sum(
     initialValueOrColumn?: string | ArelNode | number | null,
-  ): Promise<number | bigint | Map<unknown, number | bigint>>;
-  average(columnName: string | ArelNode): Promise<unknown | null | Map<unknown, unknown>>;
-  minimum(columnName: string | ArelNode): Promise<unknown | null | Map<unknown, unknown>>;
-  maximum(columnName: string | ArelNode): Promise<unknown | null | Map<unknown, unknown>>;
+  ): Promise<number | bigint | Hash<unknown, number | bigint>>;
+  average(columnName: string | ArelNode): Promise<unknown | null | Hash<unknown, unknown>>;
+  minimum(columnName: string | ArelNode): Promise<unknown | null | Hash<unknown, unknown>>;
+  maximum(columnName: string | ArelNode): Promise<unknown | null | Hash<unknown, unknown>>;
   arelColumns(columns: unknown[]): unknown[];
   flattenedArgs(args: unknown[]): unknown[];
   skipQueryCacheIfNecessary<R>(block: () => R): R;
@@ -236,7 +236,7 @@ export async function count(
   this: CalculationRelation,
   columnName?: string | ArelNode | null | CountBlock,
   block?: CountBlock,
-): Promise<number | Map<unknown, number>> {
+): Promise<number | Hash<unknown, number>> {
   if (arguments.length > 2) {
     throw new ArgumentError(`wrong number of arguments (given ${arguments.length}, expected 0..1)`);
   }
@@ -254,56 +254,56 @@ export async function count(
       return result != null && result !== false;
     }).length;
   } else {
-    return this.calculate("count", columnName) as Promise<number | Map<unknown, number>>;
+    return this.calculate("count", columnName) as Promise<number | Hash<unknown, number>>;
   }
 }
 
 export function asyncCount(
   this: CalculationRelation,
   columnName?: string,
-): Promise<number | Map<unknown, number>> {
+): Promise<number | Hash<unknown, number>> {
   return this.async().count(columnName);
 }
 
 export async function average(
   this: CalculationRelation,
   columnName: string | ArelNode,
-): Promise<unknown | null | Map<unknown, unknown>> {
+): Promise<unknown | null | Hash<unknown, unknown>> {
   return this.calculate("average", columnName);
 }
 
 export function asyncAverage(
   this: CalculationRelation,
   columnName: string | ArelNode,
-): Promise<unknown | null | Map<unknown, unknown>> {
+): Promise<unknown | null | Hash<unknown, unknown>> {
   return this.async().average(columnName);
 }
 
 export async function minimum(
   this: CalculationRelation,
   columnName: string | ArelNode,
-): Promise<unknown | null | Map<unknown, unknown>> {
+): Promise<unknown | null | Hash<unknown, unknown>> {
   return this.calculate("minimum", columnName);
 }
 
 export function asyncMinimum(
   this: CalculationRelation,
   columnName: string | ArelNode,
-): Promise<unknown | null | Map<unknown, unknown>> {
+): Promise<unknown | null | Hash<unknown, unknown>> {
   return this.async().minimum(columnName);
 }
 
 export async function maximum(
   this: CalculationRelation,
   columnName: string | ArelNode,
-): Promise<unknown | null | Map<unknown, unknown>> {
+): Promise<unknown | null | Hash<unknown, unknown>> {
   return this.calculate("maximum", columnName);
 }
 
 export function asyncMaximum(
   this: CalculationRelation,
   columnName: string | ArelNode,
-): Promise<unknown | null | Map<unknown, unknown>> {
+): Promise<unknown | null | Hash<unknown, unknown>> {
   return this.async().maximum(columnName);
 }
 
@@ -345,7 +345,7 @@ export async function sum(
   this: CalculationRelation,
   initialValueOrColumn: string | ArelNode | number | null | SumBlock = 0,
   block?: SumBlock,
-): Promise<number | bigint | Map<unknown, number | bigint>> {
+): Promise<number | bigint | Hash<unknown, number | bigint>> {
   if (typeof initialValueOrColumn === "function") {
     block = initialValueOrColumn;
     initialValueOrColumn = 0;
@@ -357,14 +357,14 @@ export async function sum(
       | bigint;
   }
   return this.calculate("sum", initialValueOrColumn) as Promise<
-    number | bigint | Map<unknown, number | bigint>
+    number | bigint | Hash<unknown, number | bigint>
   >;
 }
 
 export function asyncSum(
   this: CalculationRelation,
   identityOrColumn: string | ArelNode | number | null = null,
-): Promise<number | bigint | Map<unknown, number | bigint>> {
+): Promise<number | bigint | Hash<unknown, number | bigint>> {
   return this.async().sum(identityOrColumn);
 }
 
@@ -552,35 +552,38 @@ export type PluckedRow<T, K extends readonly unknown[]> = { [I in keyof K]: T[K[
 type Grouped<G extends boolean, S, M> = boolean extends G ? S | M : G extends true ? M : S;
 
 export interface CalculationMethods<G extends boolean = boolean> {
-  calculate(operation: "count", column?: string): Promise<Grouped<G, number, Map<unknown, number>>>;
+  calculate(
+    operation: "count",
+    column?: string,
+  ): Promise<Grouped<G, number, Hash<unknown, number>>>;
   calculate(
     operation: "sum",
     column: string | ArelNode | number | null,
-  ): Promise<Grouped<G, number | bigint, Map<unknown, number | bigint>>>;
+  ): Promise<Grouped<G, number | bigint, Hash<unknown, number | bigint>>>;
   calculate(
     operation: "average" | "minimum" | "maximum",
     column: string,
-  ): Promise<Grouped<G, unknown, Map<unknown, unknown>>>;
+  ): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
   calculate(operation: string, column?: string | ArelNode | number | null): Promise<unknown>;
   count(
     column?: string | ArelNode | null | CountBlock,
     block?: CountBlock,
-  ): Promise<Grouped<G, number, Map<unknown, number>>>;
+  ): Promise<Grouped<G, number, Hash<unknown, number>>>;
   sum(block: SumBlock): Promise<number | bigint>;
   sum(initialValue: number | string, block: SumBlock): Promise<number | bigint>;
   sum(
     initialValueOrColumn?: string | ArelNode | number | null,
-  ): Promise<Grouped<G, number | bigint, Map<unknown, number | bigint>>>;
-  average(column: string | ArelNode): Promise<Grouped<G, unknown, Map<unknown, unknown>>>;
-  minimum(column: string | ArelNode): Promise<Grouped<G, unknown, Map<unknown, unknown>>>;
-  maximum(column: string | ArelNode): Promise<Grouped<G, unknown, Map<unknown, unknown>>>;
-  asyncCount(columnName?: string): Promise<Grouped<G, number, Map<unknown, number>>>;
+  ): Promise<Grouped<G, number | bigint, Hash<unknown, number | bigint>>>;
+  average(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
+  minimum(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
+  maximum(column: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
+  asyncCount(columnName?: string): Promise<Grouped<G, number, Hash<unknown, number>>>;
   asyncSum(
     identityOrColumn?: string | ArelNode | number | null,
-  ): Promise<Grouped<G, number | bigint, Map<unknown, number | bigint>>>;
-  asyncAverage(columnName: string | ArelNode): Promise<Grouped<G, unknown, Map<unknown, unknown>>>;
-  asyncMinimum(columnName: string | ArelNode): Promise<Grouped<G, unknown, Map<unknown, unknown>>>;
-  asyncMaximum(columnName: string | ArelNode): Promise<Grouped<G, unknown, Map<unknown, unknown>>>;
+  ): Promise<Grouped<G, number | bigint, Hash<unknown, number | bigint>>>;
+  asyncAverage(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
+  asyncMinimum(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
+  asyncMaximum(columnName: string | ArelNode): Promise<Grouped<G, unknown, Hash<unknown, unknown>>>;
   pluck(
     ...columns: Array<
       | string
@@ -907,7 +910,7 @@ export async function executeGroupedCalculation(
   operation: string,
   columnName: string | string[] | ArelNode | number | null,
   distinct: boolean | null,
-): Promise<Map<unknown, unknown>> {
+): Promise<Hash<unknown, unknown>> {
   const fn = operation.toLowerCase() as AggFn;
   columnName = aggregateTarget(columnName);
   let groupFields: unknown[] = this.groupValues;
