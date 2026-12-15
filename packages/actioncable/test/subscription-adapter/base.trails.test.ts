@@ -23,10 +23,10 @@ describe("SubscriptionAdapter::Base", () => {
 });
 
 describe("SubscriptionAdapter::Base#identifier", () => {
-  it("overwrites a stored false, as Ruby ||= does", () => {
-    const cable: Record<string, unknown> = { id: false };
-    expect(new Base({ logger: null, config: { cable } }).identifier()).toBe(
-      `ActionCable-PID-${Process.pid}`,
-    );
+  it("keeps a stored nil or false, as key?(:id) does", () => {
+    for (const id of [null, false]) {
+      const cable: Record<string, unknown> = { id };
+      expect(new Base({ logger: null, config: { cable } }).identifier()).toBe(id);
+    }
   });
 });

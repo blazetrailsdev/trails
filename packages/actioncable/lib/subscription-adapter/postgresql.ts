@@ -5,6 +5,7 @@ import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch"
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { Queue } from "@blazetrails/ruby-compat/queue";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { StreamEventLoop } from "../connection/stream-event-loop.js";
 import { SubscriptionAdapter } from "../namespaces.js";
@@ -107,7 +108,7 @@ export class PostgreSQL extends Base {
 
   /** @internal */
   private channelIdentifier(channel: string): string {
-    return [...channel].length > 63 ? OpenSSL.Digest.SHA1.hexdigest(channel) : channel;
+    return rbStrBytesize(channel) > 63 ? OpenSSL.Digest.SHA1.hexdigest(channel) : channel;
   }
 
   /** @internal */

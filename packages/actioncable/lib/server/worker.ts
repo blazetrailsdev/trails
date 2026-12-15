@@ -38,7 +38,7 @@ export class Worker {
 
   constructor({ maxSize = 5 }: { maxSize?: number } = {}) {
     this._executor = new ThreadPoolExecutor({
-      name: "ActionCable",
+      name: "ActionCable-server",
       minThreads: 1,
       maxThreads: maxSize,
       maxQueue: 0,

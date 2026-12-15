@@ -82,7 +82,7 @@ function streamFrom(
 
 function streamFor(
   this: StreamsChannel,
-  model: unknown,
+  broadcastables: unknown,
   callback: Handler | StreamOptions | null = null,
   { coder = null }: StreamOptions = {},
   block?: Handler,
@@ -91,7 +91,7 @@ function streamFor(
     ({ coder = null } = callback);
     callback = null;
   }
-  this.streamFrom(this.broadcastingFor(model), callback || block, { coder });
+  this.streamFrom(this.broadcastingFor(broadcastables), callback || block, { coder });
 }
 
 async function stopStreamFrom(this: StreamsChannel, broadcasting: string): Promise<void> {
