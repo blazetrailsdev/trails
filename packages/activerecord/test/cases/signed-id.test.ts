@@ -106,11 +106,11 @@ describe("SignedIdTest", () => {
   });
 
   it("find signed record with a bang", async () => {
-    expect((await Account.findSignedBang(account.signedId()))!.id).toBe(account.id);
+    expect((await Account.findSignedBang(account.signedId())).id).toBe(account.id);
   });
 
   it("find signed record with a bang on relation", async () => {
-    expect((await Account.where("1=1").findSignedBang(account.signedId()))!.id).toBe(account.id);
+    expect((await Account.where("1=1").findSignedBang(account.signedId())).id).toBe(account.id);
 
     await expect(Account.where("1=0").findSignedBang(account.signedId())).rejects.toThrow(
       RecordNotFound,
@@ -118,16 +118,16 @@ describe("SignedIdTest", () => {
   });
 
   it("find signed record with a bang with custom primary key", async () => {
-    expect((await Toy.findSignedBang(toy.signedId()))!.id).toEqual(toy.id);
+    expect((await Toy.findSignedBang(toy.signedId())).id).toEqual(toy.id);
   });
 
   it("find signed record with a bang with composite primary key", async () => {
-    expect((await CpkOrder.findSignedBang(cpkOrder.signedId()))!.id).toEqual(cpkOrder.id);
+    expect((await CpkOrder.findSignedBang(cpkOrder.signedId())).id).toEqual(cpkOrder.id);
   });
 
   it("find signed record with a bang for single table inheritance (STI Models)", async () => {
     const company = (await Company.first())!;
-    expect((await Company.findSignedBang(company.signedId()))!.id).toBe(company.id);
+    expect((await Company.findSignedBang(company.signedId())).id).toBe(company.id);
   });
 
   it("fail to find record from broken signed id", async () => {
@@ -189,7 +189,7 @@ describe("SignedIdTest", () => {
   });
 
   it("find signed record with a bang within expiration duration", async () => {
-    expect((await Account.findSignedBang(account.signedId({ expiresIn: MINUTE })))!.id).toBe(
+    expect((await Account.findSignedBang(account.signedId({ expiresIn: MINUTE }))).id).toBe(
       account.id,
     );
   });
@@ -210,9 +210,11 @@ describe("SignedIdTest", () => {
 
   it("find signed record with bang with purpose", async () => {
     expect(
-      (await Account.findSignedBang(account.signedId({ purpose: "v1" }), {
-        purpose: "v1",
-      }))!.id,
+      (
+        await Account.findSignedBang(account.signedId({ purpose: "v1" }), {
+          purpose: "v1",
+        })
+      ).id,
     ).toBe(account.id);
   });
 

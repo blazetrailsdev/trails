@@ -1680,11 +1680,11 @@ export class Base extends Model {
     this: T,
     signedId: string,
     options?: { purpose?: string; onRotation?: (() => void) | null },
-  ): Promise<InstanceType<T> | null> {
+  ): Promise<InstanceType<T>> {
     return _findSignedBang.call<
       T,
       [string, { purpose?: string; onRotation?: (() => void) | null } | undefined],
-      Promise<InstanceType<T> | null>
+      Promise<InstanceType<T>>
     >(this, signedId, options);
   }
 

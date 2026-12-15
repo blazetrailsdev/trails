@@ -80,7 +80,7 @@ describe("basic CRUD DX — defining and using a model", () => {
 
   it("findSigned / findSignedBang and bang methods carry User through", async () => {
     expectTypeOf(await User.findSigned("tok")).toEqualTypeOf<User | null>();
-    expectTypeOf(await User.findSignedBang("tok")).toEqualTypeOf<User | null>();
+    expectTypeOf(await User.findSignedBang("tok")).toEqualTypeOf<User>();
     expectTypeOf(await User.firstBang()).toEqualTypeOf<User>();
     expectTypeOf(await User.lastBang()).toEqualTypeOf<User>();
     expectTypeOf(await User.takeBang()).toEqualTypeOf<User>();
