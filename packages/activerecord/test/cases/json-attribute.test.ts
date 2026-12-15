@@ -5,6 +5,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { assertErrorReported } from "@blazetrails/activesupport/testing/error-reporter-assertions";
 import { Base } from "../../lib/index.js";
 import type { AbstractAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
+import type { TableDefinition } from "../../lib/connection-adapters/abstract/schema-definitions.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { jsonSharedTestCases, JsonDataType } from "./json-shared-test-cases.js";
 
@@ -29,7 +30,7 @@ describe("JsonAttributeTest", () => {
     connection = await Base.leaseConnection();
     await connection.dropTable("json_data_type", { ifExists: true });
 
-    await connection.createTable("json_data_type", {}, (t: any) => {
+    await connection.createTable("json_data_type", {}, (t: TableDefinition) => {
       t.string("payload");
       t.string("settings");
     });
@@ -38,7 +39,7 @@ describe("JsonAttributeTest", () => {
   jsonSharedTestCases({ columnType: "string", klass: () => klass() });
 
   it("invalid json can be updated", async () => {
-    const model = (await klass().createBang()) as any;
+    const model = await klass().createBang();
     await connection.execute(`UPDATE ${klass().tableName} SET payload = '---'`);
 
     await model.reload();

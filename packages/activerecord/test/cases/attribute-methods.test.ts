@@ -1,3 +1,4 @@
+import { AttributeMethods as AMAttributeMethods } from "@blazetrails/activemodel";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { Time as RubyTime } from "@blazetrails/date";
 import { TimeWithZone, TimeZone, toFs, zone } from "@blazetrails/activesupport";
@@ -244,7 +245,9 @@ describe("AttributeMethodsTest", () => {
     klass.tableName = "topics";
     await klass.first();
 
-    expect((klass as any).aliasesByAttributeName().get("id")).toEqual(["id_value"]);
+    expect(
+      AMAttributeMethods.ClassMethods.aliasesByAttributeName.call(klass as never).get("id"),
+    ).toEqual(["id_value"]);
   });
 
   it("#id_value alias is not defined if id_value column exist", async () => {

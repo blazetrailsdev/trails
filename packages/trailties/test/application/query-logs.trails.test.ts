@@ -1,3 +1,4 @@
+import { MessageVerifiers } from "@blazetrails/activesupport";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Trailtie as I18nTrailtie } from "../../lib/trailties/i18n.js";
@@ -63,6 +64,7 @@ describe("QueryLogsTrailsTest", () => {
         config,
         credentials,
         executor: { toRun() {} },
+        messageVerifiers: () => new MessageVerifiers(() => "secret").rotateDefaults(),
       };
       await runTrailtieInitializers(Trailtie, app);
       await runLoadHooks("after_initialize", app);

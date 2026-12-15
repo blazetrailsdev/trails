@@ -38,6 +38,10 @@ interface OverloadedType {
   set non_existent_decimal(value: unknown);
   get overloaded_float(): number | null;
   set overloaded_float(value: unknown);
+  get overloaded_boolean(): number | null;
+  set overloaded_boolean(value: unknown);
+  get unoverloaded_float(): number | null;
+  set unoverloaded_float(value: unknown);
 }
 
 class ChildOfOverloadedType extends OverloadedType {}
@@ -80,17 +84,17 @@ describe("CustomPropertiesTest", () => {
     const data = new OverloadedType();
 
     expect(data.overloaded_float).toBe(500);
-    expect((data as any).unoverloaded_float).toBeNull();
+    expect(data.unoverloaded_float).toBeNull();
 
     data.overloaded_float = "1.1";
-    (data as any).unoverloaded_float = "1.1";
+    data.unoverloaded_float = "1.1";
 
     expect(data.overloaded_float).toBe(1);
-    expect((data as any).unoverloaded_float).toBe(1.1);
+    expect(data.unoverloaded_float).toBe(1.1);
   });
 
   it.runIf(currentAdapter("Mysql2Adapter"))("overloading boolean types", async () => {
-    const data = new OverloadedType() as any;
+    const data = new OverloadedType();
 
     expect(data.overloaded_boolean).toBe(0);
     data.overloaded_boolean = "2";

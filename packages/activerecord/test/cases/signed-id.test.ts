@@ -27,7 +27,7 @@ describe("SignedIdTest", () => {
     signedIdFromCallback: string | null = null;
     static {
       this.afterCreate(function (record: GetSignedIDInCallback) {
-        record.signedIdFromCallback = (record as any).signedId();
+        record.signedIdFromCallback = record.signedId();
       });
     }
   }
@@ -70,36 +70,32 @@ describe("SignedIdTest", () => {
   });
 
   it("find signed record", async () => {
-    expect((await Account.findSigned((account as any).signedId()))?.id).toBe(account.id);
+    expect((await Account.findSigned(account.signedId()))?.id).toBe(account.id);
   });
 
   it("find signed record on relation", async () => {
-    expect((await Account.where("1=1").findSigned((account as any).signedId()))?.id).toBe(
-      account.id,
-    );
+    expect((await Account.where("1=1").findSigned(account.signedId()))?.id).toBe(account.id);
 
-    expect(await Account.where("1=0").findSigned((account as any).signedId())).toBeNull();
+    expect(await Account.where("1=0").findSigned(account.signedId())).toBeNull();
   });
 
   it("find signed record with custom primary key", async () => {
-    expect((await Toy.findSigned((toy as any).signedId()))?.id).toEqual((toy as any).id);
+    expect((await Toy.findSigned(toy.signedId()))?.id).toEqual(toy.id);
   });
 
   it("find signed record with composite primary key", async () => {
-    expect((await CpkOrder.findSigned((cpkOrder as any).signedId()))?.id).toEqual(cpkOrder.id);
+    expect((await CpkOrder.findSigned(cpkOrder.signedId()))?.id).toEqual(cpkOrder.id);
   });
 
   it("find signed record on relation with composite primary key", async () => {
-    expect((await CpkOrder.where("1=1").findSigned((cpkOrder as any).signedId()))?.id).toEqual(
-      cpkOrder.id,
-    );
+    expect((await CpkOrder.where("1=1").findSigned(cpkOrder.signedId()))?.id).toEqual(cpkOrder.id);
 
-    expect(await CpkOrder.where("1=0").findSigned((cpkOrder as any).signedId())).toBeNull();
+    expect(await CpkOrder.where("1=0").findSigned(cpkOrder.signedId())).toBeNull();
   });
 
   it("find signed record for single table inheritance (STI Models)", async () => {
     const company = (await Company.first())!;
-    expect((await Company.findSigned((company as any).signedId()))?.id).toBe(company.id);
+    expect((await Company.findSigned(company.signedId()))?.id).toBe(company.id);
   });
 
   it("find signed record raises UnknownPrimaryKey when a model has no primary key", async () => {
@@ -110,30 +106,28 @@ describe("SignedIdTest", () => {
   });
 
   it("find signed record with a bang", async () => {
-    expect((await Account.findSignedBang((account as any).signedId()))!.id).toBe(account.id);
+    expect((await Account.findSignedBang(account.signedId()))!.id).toBe(account.id);
   });
 
   it("find signed record with a bang on relation", async () => {
-    expect((await Account.where("1=1").findSignedBang((account as any).signedId()))!.id).toBe(
-      account.id,
-    );
+    expect((await Account.where("1=1").findSignedBang(account.signedId()))!.id).toBe(account.id);
 
-    await expect(Account.where("1=0").findSignedBang((account as any).signedId())).rejects.toThrow(
+    await expect(Account.where("1=0").findSignedBang(account.signedId())).rejects.toThrow(
       RecordNotFound,
     );
   });
 
   it("find signed record with a bang with custom primary key", async () => {
-    expect((await Toy.findSignedBang((toy as any).signedId()))!.id).toEqual((toy as any).id);
+    expect((await Toy.findSignedBang(toy.signedId()))!.id).toEqual(toy.id);
   });
 
   it("find signed record with a bang with composite primary key", async () => {
-    expect((await CpkOrder.findSignedBang((cpkOrder as any).signedId()))!.id).toEqual(cpkOrder.id);
+    expect((await CpkOrder.findSignedBang(cpkOrder.signedId()))!.id).toEqual(cpkOrder.id);
   });
 
   it("find signed record with a bang for single table inheritance (STI Models)", async () => {
     const company = (await Company.first())!;
-    expect((await Company.findSignedBang((company as any).signedId()))!.id).toBe(company.id);
+    expect((await Company.findSignedBang(company.signedId()))!.id).toBe(company.id);
   });
 
   it("fail to find record from broken signed id", async () => {
@@ -141,19 +135,19 @@ describe("SignedIdTest", () => {
   });
 
   it("find signed record within expiration duration", async () => {
-    expect((await Account.findSigned((account as any).signedId({ expiresIn: MINUTE })))?.id).toBe(
+    expect((await Account.findSigned(account.signedId({ expiresIn: MINUTE })))?.id).toBe(
       account.id,
     );
   });
 
   it("fail to find signed record within expiration duration", async () => {
-    const signedId = (account as any).signedId({ expiresIn: MINUTE });
+    const signedId = account.signedId({ expiresIn: MINUTE });
     travel(2 * MINUTE);
     expect(await Account.findSigned(signedId)).toBeNull();
   });
 
   it("fail to find record from that has since been destroyed", async () => {
-    const signedId = (account as any).signedId({ expiresIn: MINUTE });
+    const signedId = account.signedId({ expiresIn: MINUTE });
     await account.destroy();
     expect(await Account.findSigned(signedId)).toBeNull();
   });
@@ -162,14 +156,14 @@ describe("SignedIdTest", () => {
     expect(
       (
         await Account.findSigned(
-          (account as any).signedId({ expiresAt: Temporal.Now.instant().add({ minutes: 1 }) }),
+          account.signedId({ expiresAt: Temporal.Now.instant().add({ minutes: 1 }) }),
         )
       )?.id,
     ).toBe(account.id);
   });
 
   it("fail to find signed record within expiration time", async () => {
-    const signedId = (account as any).signedId({
+    const signedId = account.signedId({
       expiresAt: Temporal.Now.instant().add({ minutes: 1 }),
     });
     travel(2 * MINUTE);
@@ -178,16 +172,15 @@ describe("SignedIdTest", () => {
 
   it("find signed record with purpose", async () => {
     expect(
-      (await Account.findSigned((account as any).signedId({ purpose: "v1" }), { purpose: "v1" }))
-        ?.id,
+      (await Account.findSigned(account.signedId({ purpose: "v1" }), { purpose: "v1" }))?.id,
     ).toBe(account.id);
   });
 
   it("fail to find signed record with purpose", async () => {
-    expect(await Account.findSigned((account as any).signedId({ purpose: "v1" }))).toBeNull();
+    expect(await Account.findSigned(account.signedId({ purpose: "v1" }))).toBeNull();
 
     expect(
-      await Account.findSigned((account as any).signedId({ purpose: "v1" }), { purpose: "v2" }),
+      await Account.findSigned(account.signedId({ purpose: "v1" }), { purpose: "v2" }),
     ).toBeNull();
   });
 
@@ -196,20 +189,20 @@ describe("SignedIdTest", () => {
   });
 
   it("find signed record with a bang within expiration duration", async () => {
-    expect(
-      (await Account.findSignedBang((account as any).signedId({ expiresIn: MINUTE })))!.id,
-    ).toBe(account.id);
+    expect((await Account.findSignedBang(account.signedId({ expiresIn: MINUTE })))!.id).toBe(
+      account.id,
+    );
   });
 
   it("finding signed record outside expiration duration raises on the bang", async () => {
-    const signedId = (account as any).signedId({ expiresIn: MINUTE });
+    const signedId = account.signedId({ expiresIn: MINUTE });
     travel(2 * MINUTE);
 
     await expect(Account.findSignedBang(signedId)).rejects.toThrow();
   });
 
   it("finding signed record that has been destroyed raises on the bang", async () => {
-    const signedId = (account as any).signedId({ expiresIn: MINUTE });
+    const signedId = account.signedId({ expiresIn: MINUTE });
     await account.destroy();
 
     await expect(Account.findSignedBang(signedId)).rejects.toThrow(RecordNotFound);
@@ -217,19 +210,17 @@ describe("SignedIdTest", () => {
 
   it("find signed record with bang with purpose", async () => {
     expect(
-      (await Account.findSignedBang((account as any).signedId({ purpose: "v1" }), {
+      (await Account.findSignedBang(account.signedId({ purpose: "v1" }), {
         purpose: "v1",
       }))!.id,
     ).toBe(account.id);
   });
 
   it("find signed record with bang with purpose raises", async () => {
-    await expect(
-      Account.findSignedBang((account as any).signedId({ purpose: "v1" })),
-    ).rejects.toThrow();
+    await expect(Account.findSignedBang(account.signedId({ purpose: "v1" }))).rejects.toThrow();
 
     await expect(
-      Account.findSignedBang((account as any).signedId({ purpose: "v1" }), { purpose: "v2" }),
+      Account.findSignedBang(account.signedId({ purpose: "v1" }), { purpose: "v2" }),
     ).rejects.toThrow();
   });
 
@@ -254,7 +245,7 @@ describe("SignedIdTest", () => {
 
     try {
       const record = await model();
-      expect(() => (record as any).signedId()).toThrow(ArgumentError);
+      expect(() => record.signedId()).toThrow(ArgumentError);
     } finally {
       deprecator().silence(() => {
         Base.signedIdVerifierSecret = originalSecret;
@@ -270,13 +261,13 @@ describe("SignedIdTest", () => {
     const record = await model();
     setMessageVerifiers(null);
 
-    expect(() => (record as any).signedId()).toThrow(/to use signed IDs/);
+    expect(() => record.signedId()).toThrow(/to use signed IDs/);
   });
 
   it("using custom signed_id_verifier", async () => {
     modelClass().signedIdVerifier = new MessageVerifier("custom secret");
     const record = await model();
-    expect((await modelClass().findSigned((record as any).signedId()))?.id).toBe(record.id);
+    expect((await modelClass().findSigned(record.signedId()))?.id).toBe(record.id);
   });
 
   it("signed_id_verifier behaves as class_attribute", () => {
@@ -325,7 +316,7 @@ describe("SignedIdTest", () => {
 
   it("on_rotation callback using custom verifier", async () => {
     modelClass().signedIdVerifier = new MessageVerifier("old secret");
-    const oldSignedId = ((await model()) as any).signedId();
+    const oldSignedId = (await model()).signedId();
 
     let onRotationIsCalled = false;
     modelClass().signedIdVerifier = new MessageVerifier("new secret", {
@@ -341,7 +332,7 @@ describe("SignedIdTest", () => {
 
   it("on_rotation callback using find_signed & find_signed!", async () => {
     modelClass().signedIdVerifier = new MessageVerifier("old secret");
-    const oldSignedId = ((await model()) as any).signedId();
+    const oldSignedId = (await model()).signedId();
 
     modelClass().signedIdVerifier = new MessageVerifier("new secret");
     modelClass().signedIdVerifier.rotate("old secret");

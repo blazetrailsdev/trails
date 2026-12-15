@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { setZone, zone } from "@blazetrails/activesupport";
+import { setZone, zone, type TimeWithZone } from "@blazetrails/activesupport";
 import { TimeZoneConverter } from "../../../lib/attribute-methods/time-zone-conversion.js";
 import { DateTime } from "../../../lib/type/date-time.js";
 import { Time } from "../../../lib/type/time.js";
@@ -26,7 +26,7 @@ describe("TimeZoneConverterTest", () => {
       const subtype = new Time();
       const converter = new TimeZoneConverter(subtype);
 
-      const timeValue = converter.cast("14:30") as any;
+      const timeValue = converter.cast("14:30") as TimeWithZone;
 
       expect(timeValue.year).toBe(2000);
       expect(timeValue.month).toBe(1);
@@ -34,7 +34,7 @@ describe("TimeZoneConverterTest", () => {
       expect(timeValue.hour).toBe(14);
       expect(timeValue.min).toBe(30);
 
-      const timeValue2 = converter.cast("14:30") as any;
+      const timeValue2 = converter.cast("14:30") as TimeWithZone;
 
       expect(timeValue2.year).toBe(timeValue.year);
       expect(timeValue2.month).toBe(timeValue.month);
@@ -52,6 +52,8 @@ describe("TimeZoneConverterTest", () => {
       setDefaultTimezone("utc");
 
       const timezoneAwareTopic = class extends Base {
+        declare bonus_time: TimeWithZone | string | null;
+
         static {
           this.tableName = "topics";
           this.timeZoneAwareAttributes = true;
@@ -60,7 +62,7 @@ describe("TimeZoneConverterTest", () => {
         }
       };
 
-      const topic = (await timezoneAwareTopic.createBang({ bonus_time: "08:00" })) as any;
+      const topic = await timezoneAwareTopic.createBang({ bonus_time: "08:00" });
       await topic.reload();
       topic.bonus_time = "08:00";
       expect(topic.attributeChanged("bonus_time")).toBeFalsy();
