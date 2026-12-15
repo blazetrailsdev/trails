@@ -331,7 +331,13 @@ export class ExceptionWrapper {
 
     return (excBacktraceLocations(this.exception) ?? []).map((loc) => {
       if (builtMethods.has(loc.baseLabel() ?? "")) {
-        return new SourceMapLocation(loc, builtMethods.get(loc.baseLabel() ?? "")!);
+        const threadBacktraceLocation = rbObjRespondTo(loc, "__getobj__")
+          ? (loc as unknown as { __getobj__(): Location }).__getobj__()
+          : loc;
+        return new SourceMapLocation(
+          threadBacktraceLocation,
+          builtMethods.get(loc.baseLabel() ?? "")!,
+        );
       } else {
         return loc;
       }
