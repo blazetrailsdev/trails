@@ -45,6 +45,11 @@ describe("NumberHelperTest", () => {
     );
     expect(numberToPhone(8005551212, { extension: "  " })).toEqual("800-555-1212");
     expect(numberToPhone(5551212, { delimiter: "." })).toEqual("555.1212");
+    expect(numberToPhone(5551234, { delimiter: " - " })).toEqual("555 - 1234");
+    expect(numberToPhone(9001234, { delimiter: "900" })).toEqual("9009001234");
+    expect(numberToPhone(9009001234, { delimiter: "900" })).toEqual("9009009009001234");
+    expect(numberToPhone(8005551212, { delimiter: " - " })).toEqual("800 - 555 - 1212");
+    expect(numberToPhone(5551234, { delimiter: "—" })).toEqual("555—1234");
     expect(numberToPhone("8005551212")).toEqual("800-555-1212");
     expect(numberToPhone(8005551212, { countryCode: 1 })).toEqual("+1-800-555-1212");
     expect(numberToPhone(8005551212, { countryCode: 1, delimiter: "" })).toEqual("+18005551212");
@@ -100,6 +105,9 @@ describe("NumberHelperTest", () => {
     expect(numberToCurrency(-0.0)).toEqual("$0.00");
     expect(numberToCurrency("-0.0")).toEqual("$0.00");
     expect(numberToCurrency(new NumberWithToD(1.23))).toEqual("$1.23");
+    expect(numberToCurrency(1234.5678, { precision: null })).toEqual("$1,234.5678");
+    expect(numberToCurrency(-1234.5678, { precision: null })).toEqual("-$1,234.5678");
+    expect(numberToCurrency("-1234.5678", { precision: null })).toEqual("-$1,234.5678");
   });
 
   it("number to percentage", () => {
@@ -144,6 +152,24 @@ describe("NumberHelperTest", () => {
       numberToDelimited("123456.78", { delimiterPattern: /(\d+?)(?=(\d\d)+(\d)(?!\d))/ }),
     ).toEqual("1,23,456.78");
     expect(numberToDelimited(new SafeBuffer("123456.78"))).toEqual("123,456.78");
+  });
+
+  it("to delimited with negative numbers", () => {
+    expect(numberToDelimited(-1)).toEqual("-1");
+    expect(numberToDelimited(-12)).toEqual("-12");
+    expect(numberToDelimited(-123)).toEqual("-123");
+    expect(numberToDelimited(-1234)).toEqual("-1,234");
+    expect(numberToDelimited(-123456)).toEqual("-123,456");
+    expect(numberToDelimited(-123456789)).toEqual("-123,456,789");
+    expect(numberToDelimited(-123456.78)).toEqual("-123,456.78");
+    expect(numberToDelimited("-123456")).toEqual("-123,456");
+  });
+
+  it("to delimited with leading plus sign", () => {
+    expect(numberToDelimited("+123")).toEqual("+123");
+    expect(numberToDelimited("+1234")).toEqual("+1,234");
+    expect(numberToDelimited("+123456")).toEqual("+123,456");
+    expect(numberToDelimited("+123456.78")).toEqual("+123,456.78");
   });
 
   it("to delimited with options hash", () => {
@@ -326,6 +352,7 @@ describe("NumberHelperTest", () => {
     expect(numberToHumanSize(kilobytes(1.0123), { precision: 0, significant: true })).toEqual(
       "1 KB",
     );
+    expect(numberToHumanSize(123456, { precision: null })).toEqual("120.5625 KB");
   });
 
   it("number to human size with custom delimiter and separator", () => {
@@ -367,6 +394,7 @@ describe("NumberHelperTest", () => {
     );
     expect(numberToHuman(999999)).toEqual("1 Million");
     expect(numberToHuman(999999999)).toEqual("1 Billion");
+    expect(numberToHuman(123456, { precision: null })).toEqual("123.456 Thousand");
   });
 
   it("number to human with custom units", () => {

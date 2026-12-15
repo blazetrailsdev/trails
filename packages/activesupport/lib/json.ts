@@ -1,4 +1,5 @@
 import { Date as RubyDate } from "@blazetrails/date";
+import { Hash, transformValuesBang } from "@blazetrails/ruby-compat/hash";
 import { JSON as RbJSON } from "@blazetrails/ruby-compat/json";
 import { ArgumentError } from "./hash-utils.js";
 import * as JsonEncoding from "./json/encoding.js";
@@ -38,6 +39,8 @@ function convertDatesFrom(data: unknown): unknown {
   } else if (Array.isArray(data)) {
     for (let i = 0; i < data.length; i++) data[i] = convertDatesFrom(data[i]);
     return data;
+  } else if (data instanceof Hash) {
+    return transformValuesBang(data, (value) => convertDatesFrom(value));
   } else if (
     data !== null &&
     typeof data === "object" &&
@@ -56,8 +59,11 @@ export namespace ActiveSupportJSON {
 
   export import dump = JsonEncoding.dump;
 
-  export function decode(json: string | Uint8Array): unknown {
-    const data = RbJSON.parse(json, { quirksMode: true });
+  export function decode(
+    json: string | Uint8Array,
+    options: Parameters<typeof RbJSON.parse>[1] | null = null,
+  ): unknown {
+    const data = options ? RbJSON.parse(json, { ...options }) : RbJSON.parse(json);
 
     if (parseJsonTimes != null && parseJsonTimes !== false) {
       return convertDatesFrom(data);

@@ -13,6 +13,9 @@ import { JSON as RubyJSON } from "@blazetrails/ruby-compat/json";
 import { Data, Struct } from "@blazetrails/ruby-compat/struct";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { toS } from "@blazetrails/ruby-compat/object";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { useZone } from "../../lib/time-zone-config.js";
+import { inTimeZone } from "../../lib/core-ext/date-and-time/zones.js";
 import { Date as RubyDate } from "@blazetrails/date";
 import { assertNil } from "../../lib/testing/assertions.js";
 import { withEnvTz } from "../../lib/time-zone-test-helpers.js";
@@ -125,6 +128,20 @@ describe("TestJSONEncoding", () => {
     expect(ActiveSupportJSON.encode(new URL("http://example.com"))).toBe('"http://example.com/"');
   });
 
+  it("unicode escape", () => {
+    expect(ActiveSupportJSON.encode({ "\u2028": "\u2029" })).toBe('{"\\u2028":"\\u2029"}');
+    expect(ActiveSupportJSON.encode({ "\u2028": "\u2029" }, { escape: false })).toBe(
+      '{"\u2028":"\u2029"}',
+    );
+    const original = Encoding.escapeJsSeparatorsInJson;
+    Encoding.escapeJsSeparatorsInJson = false;
+    try {
+      expect(ActiveSupportJSON.encode({ "\u2028": "\u2029" })).toBe('{"\u2028":"\u2029"}');
+    } finally {
+      Encoding.escapeJsSeparatorsInJson = original;
+    }
+  });
+
   it("hash encoding", () => {
     expect(ActiveSupportJSON.encode({ a: "b" })).toBe('{"a":"b"}');
     expect(ActiveSupportJSON.encode({ a: 1 })).toBe('{"a":1}');
@@ -183,6 +200,24 @@ describe("TestJSONEncoding", () => {
     expect(objectKeys(ActiveSupportJSON.encode(values))).toEqual(
       ['"$"', '"A"', '"A0"', '"A0B"', '"_"', '"a"', '"0"', '"1"'].sort(),
     );
+  });
+
+  // BLOCKED: json-gem-coder-encoder
+  it.skip("hash with object keys that have complex as json", () => {});
+
+  it("hash with keys whose as json returns a string", () => {
+    withStandardJsonTimeFormat(true, () => {
+      const time = Time.utc(2009, 1, 1, 12, 30, 0);
+      expect(ActiveSupportJSON.encode(new Map([[time, 1]]))).toBe(`{"${toS(time)}":1}`);
+
+      const datetime = new DateTime(2009, 1, 1, 12, 30, 0);
+      expect(ActiveSupportJSON.encode(new Map([[datetime, 1]]))).toBe(`{"${toS(datetime)}":1}`);
+
+      useZone("Tokyo", () => {
+        const twz = inTimeZone.call(Time.utc(2009, 1, 1, 12, 30, 0));
+        expect(ActiveSupportJSON.encode(new Map([[twz, 1]]))).toBe(`{"${toS(twz)}":1}`);
+      });
+    });
   });
 
   it("hash should allow key filtering with only", () => {
@@ -476,5 +511,42 @@ describe("TestJSONEncoding", () => {
 
   it("to json works on io objects", () => {
     expect(ActiveSupportJSON.encode(STDOUT)).toBe(ActiveSupportJSON.encode(toS(STDOUT)));
+  });
+
+  class AsJSONLoop {
+    count: number;
+
+    constructor(count: number) {
+      this.count = count;
+    }
+
+    asJson(): unknown {
+      if (this.count > 0) {
+        this.count -= 1;
+        return rbObjDup(this);
+      } else {
+        return this;
+      }
+    }
+  }
+
+  it("as json infinite loop", () => {
+    expect(() => ActiveSupportJSON.encode(new AsJSONLoop(Infinity))).toThrow(RangeError);
+  });
+
+  it("as json too recursive", () => {
+    expect(() => ActiveSupportJSON.encode(new AsJSONLoop(20))).toThrow(RangeError);
+  });
+
+  it("no nesting error on consecutive encoding calls", () => {
+    const hash = { a: 1 };
+    expect(ActiveSupportJSON.encode(hash)).toBe('{"a":1}');
+
+    const circularArray: unknown[] = [];
+    circularArray.push(circularArray);
+
+    expect(() => ActiveSupportJSON.encode(circularArray)).toThrow(RangeError);
+
+    expect(ActiveSupportJSON.encode(hash)).toBe('{"a":1}');
   });
 });

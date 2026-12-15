@@ -151,6 +151,9 @@ describe("NumberHelperI18nTest", () => {
   it("number to i18n human size with empty i18n store", () => {
     expect(numberToHumanSize(2048, { locale: "empty" })).toBe("2 KB");
     expect(numberToHumanSize(42, { locale: "empty" })).toBe("42 Bytes");
+    expect(numberToHumanSize(2 * 1024 ** 5, { locale: "empty" })).toBe("2 PB");
+    expect(numberToHumanSize(2 * 1024 ** 6, { locale: "empty" })).toBe("2 EB");
+    expect(numberToHumanSize(2 * 1024 ** 7, { locale: "empty" })).toBe("2 ZB");
   });
 
   it("number to human with default translation scope", () => {

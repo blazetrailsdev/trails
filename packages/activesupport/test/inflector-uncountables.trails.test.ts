@@ -31,4 +31,19 @@ describe("Uncountables (trails)", () => {
     uncountables.delete("Fish");
     expect([...uncountables]).toEqual(["fish"]);
   });
+
+  it("== compares members against an Array or another Uncountables", () => {
+    const a = new Uncountables().add(["x"]);
+    const b = new Uncountables().add(["x"]);
+    expect(a.equals(["x"])).toBe(true);
+    expect(a.equals(b)).toBe(true);
+    expect(a.equals(a)).toBe(true);
+    expect(a.equals(new Uncountables().add(["y"]))).toBe(false);
+  });
+
+  it("<< downcases and appends one word", () => {
+    const uncountables = new Uncountables().append("Fish");
+    expect(uncountables.toA()).toEqual(["fish"]);
+    expect(uncountables.isUncountable("fish")).toBe(true);
+  });
 });
