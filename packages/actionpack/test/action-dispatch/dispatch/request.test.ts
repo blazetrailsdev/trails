@@ -215,26 +215,26 @@ describe("RequestIP", () => {
 
     request = await stubRequest({
       REMOTE_ADDR:
-        "fe80:0000:0000:0000:0202:b3ff:fe1e:8329,2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+        "2001:0db8:85a3:0000:0000:8a2e:0370:7335,2001:0db8:85a3:0000:0000:8a2e:0370:7334",
     });
     assertEqual("2001:0db8:85a3:0000:0000:8a2e:0370:7334", request.remoteIp);
 
     request = await stubRequest({
       REMOTE_ADDR: "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
-      HTTP_X_FORWARDED_FOR: "fe80:0000:0000:0000:0202:b3ff:fe1e:8329",
+      HTTP_X_FORWARDED_FOR: "2001:0db8:85a3:0000:0000:8a2e:0370:7335",
     });
-    assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
+    assertEqual("2001:0db8:85a3:0000:0000:8a2e:0370:7335", request.remoteIp);
 
     request = await stubRequest({
       REMOTE_ADDR: "::1",
-      HTTP_X_FORWARDED_FOR: "fe80:0000:0000:0000:0202:b3ff:fe1e:8329",
+      HTTP_X_FORWARDED_FOR: "2001:0db8:85a3:0000:0000:8a2e:0370:7335",
     });
-    assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
+    assertEqual("2001:0db8:85a3:0000:0000:8a2e:0370:7335", request.remoteIp);
 
     request = await stubRequest({
-      HTTP_X_FORWARDED_FOR: "fe80:0000:0000:0000:0202:b3ff:fe1e:8329,unknown",
+      HTTP_X_FORWARDED_FOR: "2001:0db8:85a3:0000:0000:8a2e:0370:7335,unknown",
     });
-    assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
+    assertEqual("2001:0db8:85a3:0000:0000:8a2e:0370:7335", request.remoteIp);
 
     request = await stubRequest({
       HTTP_X_FORWARDED_FOR: "fe80:0000:0000:0000:0202:b3ff:fe1e:8329,::1",
@@ -242,18 +242,18 @@ describe("RequestIP", () => {
     assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
 
     request = await stubRequest({
-      HTTP_X_FORWARDED_FOR: "fe80:0000:0000:0000:0202:b3ff:fe1e:8329, ::1, ::1",
+      HTTP_X_FORWARDED_FOR: "2001:0db8:85a3:0000:0000:8a2e:0370:7335, ::1, ::1",
     });
-    assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
+    assertEqual("2001:0db8:85a3:0000:0000:8a2e:0370:7335", request.remoteIp);
 
     request = await stubRequest({ HTTP_X_FORWARDED_FOR: "unknown,::1" });
     assertEqual("::1", request.remoteIp);
 
     request = await stubRequest({
       HTTP_X_FORWARDED_FOR:
-        "2001:0db8:85a3:0000:0000:8a2e:0370:7334, fe80:0000:0000:0000:0202:b3ff:fe1e:8329, ::1, fc00::, fc01::, fdff",
+        "2001:0db8:85a3:0000:0000:8a2e:0370:7334, 2001:0db8:85a3:0000:0000:8a2e:0370:7335, ::1, fc00::, fc01::, fdff",
     });
-    assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
+    assertEqual("2001:0db8:85a3:0000:0000:8a2e:0370:7335", request.remoteIp);
 
     request = await stubRequest({ HTTP_X_FORWARDED_FOR: "FE00::, FDFF::" });
     assertEqual("FE00::", request.remoteIp);
@@ -294,22 +294,22 @@ describe("RequestIP", () => {
 
   it("remote ip v6 spoof detection", async () => {
     const request = await stubRequest({
-      HTTP_X_FORWARDED_FOR: "fe80:0000:0000:0000:0202:b3ff:fe1e:8329",
+      HTTP_X_FORWARDED_FOR: "2001:0db8:85a3:0000:0000:8a2e:0370:7335",
       HTTP_CLIENT_IP: "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
     });
     const e = await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
     assertMatch(/IP spoofing attack/, e.message);
-    assertMatch(/HTTP_X_FORWARDED_FOR="fe80:0000:0000:0000:0202:b3ff:fe1e:8329"/, e.message);
+    assertMatch(/HTTP_X_FORWARDED_FOR="2001:0db8:85a3:0000:0000:8a2e:0370:7335"/, e.message);
     assertMatch(/HTTP_CLIENT_IP="2001:0db8:85a3:0000:0000:8a2e:0370:7334"/, e.message);
   });
 
   it("remote ip v6 spoof detection disabled", async () => {
     const request = await stubRequest({
-      HTTP_X_FORWARDED_FOR: "fe80:0000:0000:0000:0202:b3ff:fe1e:8329",
+      HTTP_X_FORWARDED_FOR: "2001:0db8:85a3:0000:0000:8a2e:0370:7335",
       HTTP_CLIENT_IP: "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
       ":ip_spoofing_check": false,
     });
-    assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
+    assertEqual("2001:0db8:85a3:0000:0000:8a2e:0370:7335", request.remoteIp);
   });
 
   it("remote ip with user specified trusted proxies String", async () => {
