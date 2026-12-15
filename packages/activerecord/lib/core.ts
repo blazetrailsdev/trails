@@ -956,7 +956,7 @@ async function cachedFindBy(
       return this.where(wheres).limit(1);
     });
     try {
-      const records = await statement.execute(values.flat(), connection, { allowRetry: true });
+      const records = await statement.execute(values.flat(), connection);
       return records[0] ?? null;
     } catch (e) {
       if (e instanceof ActiveModelRangeError) return null;

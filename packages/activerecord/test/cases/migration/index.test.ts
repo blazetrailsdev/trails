@@ -65,7 +65,9 @@ describe("Migration", () => {
         }),
       ).rejects.toThrow(ArgumentError);
       expect(e?.message).toMatch(
-        new RegExp(`too long; the limit is ${connection.indexNameLength()} characters`),
+        new RegExp(
+          `too long \\(${tooLongIndexName.length} characters\\); the limit is ${connection.indexNameLength()} characters`,
+        ),
       );
 
       expect(await connection.indexNameExists(tableName, "old_idx")).toBeTruthy();
@@ -98,7 +100,9 @@ describe("Migration", () => {
         }),
       ).rejects.toThrow(ArgumentError);
       expect(e?.message).toMatch(
-        new RegExp(`too long; the limit is ${connection.indexNameLength()} characters`),
+        new RegExp(
+          `too long \\(${tooLongIndexName.length} characters\\); the limit is ${connection.indexNameLength()} characters`,
+        ),
       );
 
       expect(await connection.indexNameExists(tableName, tooLongIndexName)).toBeFalsy();

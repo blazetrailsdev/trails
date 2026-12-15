@@ -141,6 +141,7 @@ export interface DatabaseStatementsHost {
     binds: unknown[],
     typeCastedBinds: unknown[],
     async: boolean,
+    allowRetry: boolean,
     block: (payload: Record<string, unknown>) => Promise<T>,
   ): Promise<T>;
   execute(sql: string, name?: string | null, kwargs?: { allowRetry?: boolean }): Promise<unknown>;
@@ -196,6 +197,8 @@ export interface DatabaseStatementsHost {
   lastInsertedId?(result: Result): unknown;
   isWriteQuery(sql: string | null): boolean;
   currentTransaction(): Transaction | NullTransaction;
+  openTransactions(): number;
+  transactionIsolationLevels(): Readonly<Record<string, string>>;
   withinNewTransaction<T>(
     options: { isolation?: string | null; joinable?: boolean },
     block: (tx?: unknown) => Promise<T> | T,
@@ -222,7 +225,7 @@ export interface DatabaseStatementsHost {
   transaction<T>(fn: (tx?: unknown) => Promise<T> | T, opts?: unknown): Promise<T | undefined>;
   pool: ConnectionPool | NullPool;
   /** @internal */
-  checkIfWriteQuery?(sql: string | null): void;
+  ensureWritesAreAllowed(sql: string | null): void;
   /** @internal */
   supportsInsertReturning?(): boolean;
   /** @internal */
@@ -243,8 +246,8 @@ export interface DatabaseStatementsHost {
 export function cacheableQuery(
   this: DatabaseStatementsHost | void,
   klass: {
-    query(sql: string): unknown;
-    partialQuery(parts: unknown): unknown;
+    query(sql: string, options: { retryable: boolean }): unknown;
+    partialQuery(parts: unknown, options: { retryable: boolean }): unknown;
     partialQueryCollector(): unknown;
   },
   arel: unknown,
@@ -257,20 +260,20 @@ export function cacheableQuery(
   let query: unknown;
   let binds: unknown[];
   if (host.preparedStatements) {
-    const [sql, compiledBinds] = visitor.compile(
-      ast,
-      host.collector!() as Collectors.Composite,
-    ) as unknown as [string, unknown[]];
+    const collector = host.collector!() as Collectors.Composite;
+    collector.retryable = true;
+    const [sql, compiledBinds] = visitor.compile(ast, collector) as unknown as [string, unknown[]];
     binds = compiledBinds;
-    query = klass.query(sql);
+    query = klass.query(sql, { retryable: collector.retryable! });
   } else {
     const collector = klass.partialQueryCollector() as Collectors.Composite;
+    collector.retryable = true;
     const [parts, compiledBinds] = visitor.compile(ast, collector) as unknown as [
       unknown,
       unknown[],
     ];
     binds = compiledBinds;
-    query = klass.partialQuery(parts);
+    query = klass.partialQuery(parts, { retryable: collector.retryable! });
   }
   return [query, binds];
 }
@@ -389,11 +392,28 @@ export async function transaction<T>(
   options: { requiresNew?: boolean; isolation?: string; joinable?: boolean } = {},
 ): Promise<T | undefined> {
   rbGetKwargs(options, ["requiresNew", "isolation", "joinable"]);
-  const { requiresNew, isolation, joinable = true } = options;
+  const { requiresNew, joinable = true } = options;
+  let isolation: string | null | undefined = options.isolation;
 
   try {
+    if (
+      isolation &&
+      !requiresNew &&
+      this.openTransactions() === 1 &&
+      !this.currentTransaction().joinable
+    ) {
+      const iso = isolation.startsWith(":") ? isolation : `:${isolation}`;
+
+      if (!Object.hasOwn(this.transactionIsolationLevels(), iso)) {
+        throw new TransactionIsolationError(`invalid transaction isolation level: ${iso}`);
+      }
+
+      this.currentTransaction().isolation = iso;
+      isolation = null;
+    }
+
     if (!requiresNew && this.currentTransaction().joinable) {
-      if (isolation) {
+      if (isolation && this.currentTransaction().isolation !== isolation) {
         throw new TransactionIsolationError("cannot set isolation when joining a transaction");
       }
       return await block(this.currentTransaction().userTransaction);
@@ -459,6 +479,13 @@ export function dirtyCurrentTransaction(this: DatabaseStatementsHost): void {
   this.transactionManager!.dirtyCurrentTransaction();
 }
 
+export function markTransactionWritten(this: DatabaseStatementsHost): void {
+  const transaction = this.currentTransaction();
+  if (transaction.open) {
+    (transaction as Transaction).written ||= true;
+  }
+}
+
 export function isTransactionOpen(this: DatabaseStatementsHost): boolean {
   return this.currentTransaction().open;
 }
@@ -505,6 +532,13 @@ export function addTransactionRecord(
 
 export async function beginDbTransaction(): Promise<void> {}
 
+const TRANSACTION_ISOLATION_LEVELS: Readonly<Record<string, string>> = Object.freeze({
+  ":read_uncommitted": "READ UNCOMMITTED",
+  ":read_committed": "READ COMMITTED",
+  ":repeatable_read": "REPEATABLE READ",
+  ":serializable": "SERIALIZABLE",
+});
+
 export async function beginDeferredTransaction(
   this: DatabaseStatementsHost,
   isolationLevel: string | null = null,
@@ -516,13 +550,8 @@ export async function beginDeferredTransaction(
   }
 }
 
-export function transactionIsolationLevels(): Record<string, string> {
-  return {
-    ":read_uncommitted": "READ UNCOMMITTED",
-    ":read_committed": "READ COMMITTED",
-    ":repeatable_read": "REPEATABLE READ",
-    ":serializable": "SERIALIZABLE",
-  };
+export function transactionIsolationLevels(): Readonly<Record<string, string>> {
+  return TRANSACTION_ISOLATION_LEVELS;
 }
 
 export async function beginIsolatedDbTransaction(
@@ -676,14 +705,21 @@ export async function rawExecute(
   batch = false,
 ): Promise<unknown> {
   const typeCastedBinds = this.typeCastedBinds(binds ?? []) ?? [];
-  return this.log!(sql, name, binds ?? [], typeCastedBinds, async, (notificationPayload) =>
-    this.withRawConnection!({ allowRetry, materializeTransactions }, (conn: unknown) =>
-      this.performQuery!(conn, sql, binds ?? [], typeCastedBinds, {
-        prepare,
-        notificationPayload,
-        batch,
-      }),
-    ),
+  return this.log!(
+    sql,
+    name,
+    binds ?? [],
+    typeCastedBinds,
+    async,
+    allowRetry,
+    (notificationPayload) =>
+      this.withRawConnection!({ allowRetry, materializeTransactions }, (conn: unknown) =>
+        this.performQuery!(conn, sql, binds ?? [], typeCastedBinds, {
+          prepare,
+          notificationPayload,
+          batch,
+        }),
+      ),
   );
 }
 
@@ -701,12 +737,6 @@ export function performQuery(
   },
 ): never {
   // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:561
-  throw new NotImplementedError();
-}
-
-/** @internal */
-export function castResult(rawResult: any): never {
-  // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:566
   throw new NotImplementedError();
 }
 
@@ -774,8 +804,8 @@ interface DatabaseStatementsDefaultsHost {
 }
 
 /** @internal */
-export function affectedRows(rawResult: any): never {
-  // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:570
+export function castResult(rawResult: any): never {
+  // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:566
   throw new NotImplementedError();
 }
 
@@ -976,7 +1006,7 @@ export const DatabaseStatements = {
   enableLazyTransactionsBang,
   dirtyCurrentTransaction,
   isTransactionOpen,
-  markTransactionWrittenIfWrite,
+  markTransactionWritten,
   addTransactionRecord,
   beginDbTransaction,
   beginDeferredTransaction,
@@ -1018,9 +1048,18 @@ export const DatabaseStatements = {
 };
 
 /** @internal */
+export function affectedRows(rawResult: any): never {
+  // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/connection_adapters/abstract/database_statements.rb:570
+  throw new NotImplementedError();
+}
+
+/** @internal */
 export function preprocessQuery(this: DatabaseStatementsHost, sql: string | null): string | null {
-  this.checkIfWriteQuery?.(sql);
-  markTransactionWrittenIfWrite.call(this, sql);
+  if (this.isWriteQuery(sql)) {
+    this.ensureWritesAreAllowed(sql);
+    markTransactionWritten.call(this);
+  }
+
   for (const transformer of queryTransformers()) {
     sql = transformer.call(sql as string, this);
   }
@@ -1153,6 +1192,8 @@ export function buildTruncateStatement(
   return `TRUNCATE TABLE ${this.quoteTableName(tableName)}`;
 }
 
+const DEFAULT_INSERT_VALUE = arelSql("DEFAULT");
+
 /** @internal */
 export function buildTruncateStatements(
   this: Pick<Quoting, "quoteTableName"> & {
@@ -1163,13 +1204,6 @@ export function buildTruncateStatements(
   return tableNames.map((t) =>
     (this.buildTruncateStatement ?? buildTruncateStatement).call(this, t),
   );
-}
-
-const DEFAULT_INSERT_VALUE = arelSql("DEFAULT");
-
-/** @internal */
-export function combineMultiStatements(totalSql: string[]): string {
-  return totalSql.join(";\n");
 }
 
 /** @internal */
@@ -1183,6 +1217,11 @@ type BuildFixtureHost = Omit<DatabaseStatementsHost, "schemaCache"> &
     typeMap?: unknown;
     verifyBang?(): Promise<void>;
   };
+
+/** @internal */
+export function combineMultiStatements(totalSql: string[]): string {
+  return totalSql.join(";\n");
+}
 
 /** @internal */
 export function select(
@@ -1270,6 +1309,12 @@ function singleValueFromRows(rows: unknown[][]): unknown {
   return row == null ? null : (row[0] ?? null);
 }
 
+type FutureResultClass = new (
+  pool: FutureResultPool,
+  args: unknown[],
+  kwargs: Record<string, unknown>,
+) => FutureResult;
+
 /** @internal */
 export function arelFromRelation(relation: unknown): unknown {
   if (relation != null && typeof (relation as any).arel === "function") {
@@ -1277,12 +1322,6 @@ export function arelFromRelation(relation: unknown): unknown {
   }
   return relation;
 }
-
-type FutureResultClass = new (
-  pool: FutureResultPool,
-  args: unknown[],
-  kwargs: Record<string, unknown>,
-) => FutureResult;
 
 /** @internal */
 export function extractTableRefFromInsertSql(
@@ -1292,16 +1331,6 @@ export function extractTableRefFromInsertSql(
   const match = sql.match(/into\s("[-A-Za-z0-9_."[\]\s]+"|[A-Za-z0-9_.[\]"]+)\s*/im);
   if (!match) return null;
   return match[1].replace(/"/g, "").trim();
-}
-
-export function markTransactionWrittenIfWrite(
-  this: DatabaseStatementsHost,
-  sql: string | null,
-): void {
-  const transaction = this.currentTransaction();
-  if (transaction.open) {
-    (transaction as Transaction).written ||= this.isWriteQuery(sql);
-  }
 }
 
 export function sanitizeLimit(limit: unknown): number | bigint | Nodes.SqlLiteral {
