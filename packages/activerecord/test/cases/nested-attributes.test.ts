@@ -5,6 +5,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import "../models/dats.js";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import {
   assertDeprecatedAssociation,
   assertNotDeprecatedAssociation,
@@ -1664,7 +1665,10 @@ describe("NestedAttributesForDeprecatedAssociationsTest", () => {
       () => car.setDeprecatedTiresAttributes([tireAttributes]),
     );
 
-    expect((await car.deprecatedTires.toArray())[0].attributes).toMatchObject(tireAttributes);
+    const tire = (await car.deprecatedTires.toArray())[0];
+    expect(
+      Object.entries(tireAttributes).every(([k, v]) => rbEqual(tire.attributes[k], v)),
+    ).toBeTruthy();
   });
 
   it("has_one", async () => {
@@ -1678,6 +1682,9 @@ describe("NestedAttributesForDeprecatedAssociationsTest", () => {
       () => car.setDeprecatedBulbAttributes(bulbAttributes),
     );
 
-    expect((await car.deprecatedBulb).attributes).toMatchObject(bulbAttributes);
+    const bulb = await car.deprecatedBulb;
+    expect(
+      Object.entries(bulbAttributes).every(([k, v]) => rbEqual(bulb.attributes[k], v)),
+    ).toBeTruthy();
   });
 });

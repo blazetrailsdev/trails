@@ -1419,7 +1419,7 @@ describe("DeprecatedHasOneAssociationsTest", () => {
       "deprecatedBulb",
       { model, context: contextForMethod("createDeprecatedBulb") },
       async () => {
-        expect((await car.createDeprecatedBulb()).isPersisted()).toBe(true);
+        expect((await car.createDeprecatedBulb()).isPersisted()).toBeTruthy();
       },
     );
   });
@@ -1432,14 +1432,14 @@ describe("DeprecatedHasOneAssociationsTest", () => {
       { model, context: contextForMethod("createDeprecatedBulbBang") },
       () => car.createDeprecatedBulbBang(),
     );
-    expect((await car.deprecatedBulb).isPersisted()).toBe(true);
+    expect((await car.deprecatedBulb).isPersisted()).toBeTruthy();
   });
 
   it("parent destroy (not deprecated)", async () => {
     await createBulbBang();
 
     await assertNotDeprecatedAssociation("bulb", { model }, () => car.destroy());
-    expect(car.isDestroyed()).toBe(true);
+    expect(car.isDestroyed()).toBeTruthy();
   });
 
   it("parent destroy (deprecated)", async () => {
@@ -1451,7 +1451,7 @@ describe("DeprecatedHasOneAssociationsTest", () => {
       { model, context: contextForDependent() },
       () => car.destroy(),
     );
-    expect(car.isDestroyed()).toBe(true);
-    expect(deprecatedBulb.isDestroyed()).toBe(true);
+    expect(car.isDestroyed()).toBeTruthy();
+    expect(deprecatedBulb.isDestroyed()).toBeTruthy();
   });
 });

@@ -1439,7 +1439,6 @@
 {"package":"activerecord","rubyFile":"connection_adapters/abstract_adapter.rb","rubyName":"find_cmd_and_exec","digest":"ad5665efa21b5ea7","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"connection_adapters/abstract_adapter.rb","rubyName":"find_join_table_name","digest":"384616a47c5cbd25","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"connection_adapters/abstract_adapter.rb","rubyName":"foreign_key_for","digest":"b679a9de9f8e40b6","ref":"v8.0.2"},
-{"package":"activerecord","rubyFile":"connection_adapters/abstract_adapter.rb","rubyName":"foreign_key_for!","digest":"57628a04d7a2bd0f","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"connection_adapters/abstract_adapter.rb","rubyName":"foreign_key_name","digest":"8df8b70b7b1e3e0a","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"connection_adapters/abstract_adapter.rb","rubyName":"foreign_keys_enabled?","digest":"56739cb82cd729cd","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"connection_adapters/abstract_adapter.rb","rubyName":"get_advisory_lock","digest":"c379738c3a38aa9c","ref":"v8.0.2"},
