@@ -1,3 +1,4 @@
+import "./constants.gzip.generated.js";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
@@ -38,9 +39,3 @@ export namespace Gzip {
     return output.string();
   }
 }
-
-import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([
-  [() => Gzip, null, "ActiveSupport::Gzip"],
-  [() => Stream, null, "ActiveSupport::Gzip::Stream"],
-]);

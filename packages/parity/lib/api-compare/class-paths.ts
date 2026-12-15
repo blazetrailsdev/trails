@@ -215,7 +215,12 @@ const SUBPATH_EXPORT_TABLES: Record<string, string[]> = {
     "app/models/active-storage/variant-record.ts",
     "engine.ts",
   ],
-  activesupport: ["cache/file-store.ts", "cache/mem-cache-store.ts", "cache/redis-cache-store.ts"],
+  activesupport: [
+    "cache/file-store.ts",
+    "cache/mem-cache-store.ts",
+    "cache/redis-cache-store.ts",
+    "gzip.ts",
+  ],
   trailties: [
     "autoloaders.ts",
     "autoloaders/inflector.ts",
