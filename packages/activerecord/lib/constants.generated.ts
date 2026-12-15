@@ -332,6 +332,7 @@ defineConstants([
   [() => m152, "ColumnAliasTracker", "ActiveRecord::Calculations::ColumnAliasTracker"],
   [() => m52, "Callbacks", "ActiveRecord::Callbacks"],
   [() => m52, "ClassMethods", "ActiveRecord::Callbacks::ClassMethods"],
+  [() => m114, "CheckViolation", "ActiveRecord::CheckViolation"],
   [() => m53, "ColumnSerializer", "ActiveRecord::Coders::ColumnSerializer"],
   [() => m54, "JSON", "ActiveRecord::Coders::JSON"],
   [() => m55, "YAMLColumn", "ActiveRecord::Coders::YAMLColumn"],
