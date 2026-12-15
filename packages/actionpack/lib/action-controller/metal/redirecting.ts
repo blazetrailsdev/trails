@@ -23,6 +23,7 @@ import {
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
@@ -74,7 +75,7 @@ export interface RedirectingHost {
   urlFor(options: unknown): string;
 }
 
-export interface RedirectingClassHost {
+interface RedirectingClassHost {
   _allowedRedirectHosts: string[] | null;
   allowedRedirectHostsPermissions: Permissions | null;
 }
@@ -300,7 +301,7 @@ export const Redirecting = {
 
     set allowedRedirectHosts(hosts: string[] | null) {
       const host = this as unknown as RedirectingClassHost;
-      hosts = hosts == null ? hosts : (Object.freeze([...hosts]) as string[]);
+      hosts = Object.freeze(rbObjDup(hosts)) as string[] | null;
       host._allowedRedirectHosts = hosts;
       host.allowedRedirectHostsPermissions = isPresent(hosts) ? new Permissions(hosts) : null;
     },
