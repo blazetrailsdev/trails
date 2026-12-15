@@ -1331,7 +1331,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return false;
   }
 
-  async supportsDisablingIndexes(): Promise<boolean> {
+  supportsDisablingIndexes(): boolean {
     return false;
   }
 

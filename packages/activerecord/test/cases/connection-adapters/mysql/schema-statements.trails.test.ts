@@ -491,7 +491,7 @@ describe("MySQL::SchemaStatements", () => {
       quoteTableName: (n: string) => `\`${n}\``,
       quoteColumnName: (n: string) => `\`${n}\``,
       supportsIndexSortOrder: async () => sortOrderSupported,
-      supportsDisablingIndexes: async () => false,
+      supportsDisablingIndexes: () => false,
       isMariadb: () => false,
     }) as unknown as SchemaStatements & AbstractMysqlAdapter;
 
