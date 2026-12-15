@@ -1,11 +1,13 @@
 import {
   Logger,
-  Notifications,
   withIndifferentAccess,
   type HashWithIndifferentAccess,
-  type NotificationEvent,
 } from "@blazetrails/activesupport";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import {
   StandardError,
   StringIO,
@@ -297,81 +299,81 @@ describe("ActionCable::Channel::BaseTest", () => {
   });
 
   it("notification for perform_action", async () => {
-    const events: NotificationEvent[] = [];
-    Notifications.subscribe("perform_action.action_cable", (event) => events.push(event));
-    try {
-      const data = { action: "speak", content: "hello" };
-      await channel.performAction(data);
+    const data = { action: "speak", content: "hello" };
+    const expectedPayload = {
+      channelClass: "ActionCable::Channel::BaseTest::ChatChannel",
+      action: "speak",
+      data,
+    };
 
-      expect(events.length).toBe(1);
-      expect(events[0].name).toBe("perform_action.action_cable");
-      expect(events[0].payload.channelClass).toBe("ActionCable::Channel::BaseTest::ChatChannel");
-      expect(events[0].payload.action).toBe("speak");
-      expect(events[0].payload.data).toEqual(data);
-    } finally {
-      Notifications.unsubscribe("perform_action.action_cable");
-    }
+    await assertNotificationsCount("perform_action.action_cable", 1, async () => {
+      await assertNotification("perform_action.action_cable", expectedPayload, async () => {
+        await channel.performAction(data);
+      });
+    });
   });
 
   it("notification for transmit", async () => {
-    const events: NotificationEvent[] = [];
-    Notifications.subscribe("transmit.action_cable", (event) => events.push(event));
-    try {
-      await channel.performAction({ action: "getLatest" });
-      const expectedData = { data: "latest" };
+    const data = { data: "latest" };
+    const expectedPayload = {
+      channelClass: "ActionCable::Channel::BaseTest::ChatChannel",
+      data,
+      via: null,
+    };
 
-      expect(events.length).toBe(1);
-      expect(events[0].name).toBe("transmit.action_cable");
-      expect(events[0].payload.channelClass).toBe("ActionCable::Channel::BaseTest::ChatChannel");
-      expect(events[0].payload.data).toEqual(expectedData);
-      expect(events[0].payload.via).toBeNull();
-    } finally {
-      Notifications.unsubscribe("transmit.action_cable");
-    }
+    await assertNotificationsCount("transmit.action_cable", 1, async () => {
+      await assertNotification("transmit.action_cable", expectedPayload, async () => {
+        await channel.performAction({ action: "getLatest" });
+      });
+    });
   });
 
   it("notification for transmit_subscription_confirmation", async () => {
+    const expectedPayload = {
+      channelClass: "ActionCable::Channel::BaseTest::ChatChannel",
+      identifier: "{id: 1}",
+    };
+
     await channel.subscribeToChannel();
 
-    const events: NotificationEvent[] = [];
-    Notifications.subscribe("transmit_subscription_confirmation.action_cable", (e) =>
-      events.push(e),
+    const host = channel as unknown as {
+      isSubscriptionConfirmationSent(): boolean;
+      transmitSubscriptionConfirmation(): unknown;
+    };
+    await assertNotificationsCount(
+      "transmit_subscription_confirmation.action_cable",
+      1,
+      async () => {
+        await assertNotification(
+          "transmit_subscription_confirmation.action_cable",
+          expectedPayload,
+          () => {
+            stub(host, "isSubscriptionConfirmationSent", false, [], () => {
+              host.transmitSubscriptionConfirmation();
+            });
+          },
+        );
+      },
     );
-    try {
-      const host = channel as unknown as {
-        isSubscriptionConfirmationSent(): boolean;
-        transmitSubscriptionConfirmation(): unknown;
-      };
-      stub(host, "isSubscriptionConfirmationSent", false, [], () => {
-        host.transmitSubscriptionConfirmation();
-
-        expect(events.length).toBe(1);
-        expect(events[0].name).toBe("transmit_subscription_confirmation.action_cable");
-        expect(events[0].payload.channelClass).toBe("ActionCable::Channel::BaseTest::ChatChannel");
-        expect(events[0].payload.identifier).toBe("{id: 1}");
-      });
-    } finally {
-      Notifications.unsubscribe("transmit_subscription_confirmation.action_cable");
-    }
   });
 
-  it("notification for transmit_subscription_rejection", () => {
-    const events: NotificationEvent[] = [];
-    Notifications.subscribe("transmit_subscription_rejection.action_cable", (event) =>
-      events.push(event),
-    );
-    try {
-      (
-        channel as unknown as { transmitSubscriptionRejection(): unknown }
-      ).transmitSubscriptionRejection();
+  it("notification for transmit_subscription_rejection", async () => {
+    const expectedPayload = {
+      channelClass: "ActionCable::Channel::BaseTest::ChatChannel",
+      identifier: "{id: 1}",
+    };
 
-      expect(events.length).toBe(1);
-      expect(events[0].name).toBe("transmit_subscription_rejection.action_cable");
-      expect(events[0].payload.channelClass).toBe("ActionCable::Channel::BaseTest::ChatChannel");
-      expect(events[0].payload.identifier).toBe("{id: 1}");
-    } finally {
-      Notifications.unsubscribe("transmit_subscription_rejection.action_cable");
-    }
+    await assertNotificationsCount("transmit_subscription_rejection.action_cable", 1, async () => {
+      await assertNotification(
+        "transmit_subscription_rejection.action_cable",
+        expectedPayload,
+        () => {
+          (
+            channel as unknown as { transmitSubscriptionRejection(): unknown }
+          ).transmitSubscriptionRejection();
+        },
+      );
+    });
   });
 
   it("behaves like rescuable", async () => {

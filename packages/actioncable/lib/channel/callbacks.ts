@@ -14,6 +14,8 @@ interface CallbacksClassMethodsHost {
   setCallback(name: string, ...filterList: FilterListEntry[]): unknown[];
 }
 
+const INTERNAL_METHODS = ["_runSubscribeCallbacks", "_runUnsubscribeCallbacks"];
+
 export class ClassMethods {
   static beforeSubscribe(
     this: CallbacksClassMethodsHost,
@@ -41,6 +43,11 @@ export class ClassMethods {
     return this.setCallback("unsubscribe", "after", ...methods);
   }
   static onUnsubscribe = ClassMethods.afterUnsubscribe;
+
+  /** @internal */
+  protected static internalMethods(): string[] {
+    return INTERNAL_METHODS;
+  }
 }
 
 export const Callbacks = defineModule({}) as {

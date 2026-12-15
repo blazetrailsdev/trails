@@ -40,8 +40,7 @@ export class Base {
 
   identifier(): unknown {
     const cable = this.server.config.cable;
-    return cable.id != null && cable.id !== false
-      ? cable.id
-      : (cable.id = `ActionCable-PID-${Process.pid}`);
+    if (!Object.hasOwn(cable, "id")) cable.id = `ActionCable-PID-${Process.pid}`;
+    return cable.id;
   }
 }

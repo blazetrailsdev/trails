@@ -8,6 +8,8 @@ import { Base as Server } from "../../lib/server/base.js";
 import {
   commonSubscriptionAdapterTest,
   subscribeAsQueue,
+  WAIT_WHEN_EXPECTING_EVENT,
+  WAIT_WHEN_NOT_EXPECTING_EVENT,
   type CommonSubscriptionAdapterTestHost,
   type SubscriptionAdapter,
 } from "../support/subscription-adapter/common.js";
@@ -83,6 +85,27 @@ describe("PostgresqlAdapterTest", () => {
     await ActiveRecordBase.connectionHandler.clearReloadableConnectionsBang();
 
     expect(adapter.isActive()).toBeTruthy();
+  });
+
+  it("long multibyte identifiers", async () => {
+    const long = "あ".repeat(30) + "X";
+    const short = "あ".repeat(21);
+
+    await subscribeAsQueue(host, long, undefined, async (longQueue) => {
+      await subscribeAsQueue(host, short, undefined, async (shortQueue) => {
+        await host.txAdapter.broadcast(long, "long payload");
+
+        expect(
+          await longQueue.pop(false, { timeout: WAIT_WHEN_EXPECTING_EVENT }),
+          "broadcast to a >63-byte multibyte channel must reach its own subscribers",
+        ).toBe("long payload");
+
+        expect(
+          await shortQueue.pop(false, { timeout: WAIT_WHEN_NOT_EXPECTING_EVENT }),
+          "broadcast must not leak to a channel sharing long's 63-byte truncation",
+        ).toBeNull();
+      });
+    });
   });
 
   it("default subscription connection identifier", async () => {
