@@ -2,6 +2,7 @@ import "../constants.mysql-database-tasks.generated.js";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { kernelArray } from "@blazetrails/activesupport";
 import type { Mysql2Adapter } from "../connection-adapters/mysql2-adapter.js";
+import type { AbstractMysqlAdapter } from "../connection-adapters/abstract-mysql-adapter.js";
 import type { ConnectionPool } from "../connection-adapters/abstract/connection-pool.js";
 import type { HashConfig } from "../database-configurations/hash-config.js";
 import { AbstractTasks } from "./abstract-tasks.js";
@@ -90,25 +91,9 @@ export class MySQLDatabaseTasks extends AbstractTasks {
   }
 
   private prepareCommandOptions(): string[] {
-    const args = Object.entries({
-      host: "--host",
-      port: "--port",
-      socket: "--socket",
-      username: "--user",
-      password: "--password",
-      encoding: "--default-character-set",
-      sslca: "--ssl-ca",
-      sslcert: "--ssl-cert",
-      sslcapath: "--ssl-capath",
-      sslcipher: "--ssl-cipher",
-      sslkey: "--ssl-key",
-      sslMode: "--ssl-mode",
-    }).flatMap(([opt, arg]) => {
-      const value = this.configurationHash[opt];
-      return value != null && value !== false ? [`${arg}=${String(value)}`] : [];
-    });
-
-    return args;
+    return (this.dbConfig.adapterClass() as unknown as typeof AbstractMysqlAdapter).cliArgs(
+      this.configurationHash,
+    );
   }
 }
 

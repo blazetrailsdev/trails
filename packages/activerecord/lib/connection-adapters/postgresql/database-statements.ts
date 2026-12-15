@@ -113,33 +113,6 @@ interface ExecInsertHost extends LastInsertIdResultHost {
   lastInsertIdResult(sequenceName: string): Promise<Result>;
 }
 
-export async function execute(
-  this: ExecuteHost,
-  sql: string | null,
-  name: string | null = null,
-  { allowRetry = false }: { allowRetry?: boolean } = {},
-): Promise<PG.Result> {
-  try {
-    return (await AbstractAdapter.prototype.execute.call(this, sql, name, {
-      allowRetry,
-    })) as PG.Result;
-  } finally {
-    this._noticeReceiverSqlWarnings = [];
-  }
-}
-
-/** @internal */
-interface TransactionHost {
-  internalExecute(
-    sql: string,
-    name?: string | null,
-    binds?: unknown[],
-    options?: { allowRetry?: boolean; materializeTransactions?: boolean },
-  ): Promise<unknown>;
-  /** @internal */
-  cancelAnyRunningQuery(): Promise<void>;
-}
-
 export async function execInsert(
   this: ExecInsertHost,
   sql: string,
@@ -173,6 +146,18 @@ export async function execInsert(
     }
     return this.lastInsertIdResult(sequenceName);
   });
+}
+
+/** @internal */
+interface TransactionHost {
+  internalExecute(
+    sql: string,
+    name?: string | null,
+    binds?: unknown[],
+    options?: { allowRetry?: boolean; materializeTransactions?: boolean },
+  ): Promise<unknown>;
+  /** @internal */
+  cancelAnyRunningQuery(): Promise<void>;
 }
 
 export async function beginDbTransaction(this: TransactionHost): Promise<unknown> {
@@ -221,25 +206,15 @@ export function highPrecisionCurrentTimestamp(): Nodes.SqlLiteral {
   return arelSql("CURRENT_TIMESTAMP");
 }
 
-/** @internal */
-interface SetConstraintsHost {
-  quoteTableName(name: unknown): string;
-  execute(sql: string, name?: string | null): Promise<unknown>;
-}
-
 export async function buildExplainClause(options: ExplainOption[] = []): Promise<string> {
   if (options.length === 0) return "EXPLAIN";
   return `EXPLAIN (${aryJoin(options, ", ").toUpperCase()})`;
 }
 
 /** @internal */
-interface CancelAnyRunningQueryHost {
-  /** @internal */
-  _rawConnection: {
-    transactionStatus(): number;
-    cancel(): Promise<string | null>;
-    block(): Promise<boolean>;
-  } | null;
+interface SetConstraintsHost {
+  quoteTableName(name: unknown): string;
+  execute(sql: string, name?: string | null): Promise<unknown>;
 }
 
 export async function setConstraints(
@@ -255,7 +230,15 @@ export async function setConstraints(
   await this.execute(`SET CONSTRAINTS ${list} ${deferred.toUpperCase()}`);
 }
 
-const IDLE_TRANSACTION_STATUSES = [PG.PQTRANS_IDLE, PG.PQTRANS_INTRANS, PG.PQTRANS_INERROR];
+/** @internal */
+interface CancelAnyRunningQueryHost {
+  /** @internal */
+  _rawConnection: {
+    transactionStatus(): number;
+    cancel(): Promise<string | null>;
+    block(): Promise<boolean>;
+  } | null;
+}
 
 /**
  * @internal
@@ -277,27 +260,7 @@ export async function cancelAnyRunningQuery(this: CancelAnyRunningQueryHost): Pr
   }
 }
 
-/** @internal */
-export interface PerformQueryHost extends HandleWarningsHost {
-  updateTypemapForDefaultTimezone(): Promise<true | undefined>;
-  prepareStatement(
-    sql: string | null,
-    binds: unknown[],
-    rawConnection: PGConnection,
-  ): Promise<string>;
-  isCachedPlanFailure(pgerror: {
-    result: { resultErrorField(fieldcode: number): string | null } | null;
-  }): boolean;
-  isInTransaction(): boolean;
-  sqlKey(sql: string | null): string;
-  /** @internal */
-  _statements: StatementPool;
-  lock: { synchronize<T>(block: () => Promise<T>): Promise<T> };
-  pool: ConnectionPool | NullPool;
-  verifiedBang(): void;
-  /** @internal */
-  handleWarnings(sql: unknown): void;
-}
+const IDLE_TRANSACTION_STATUSES = [PG.PQTRANS_IDLE, PG.PQTRANS_INTRANS, PG.PQTRANS_INERROR];
 
 /** @internal */
 export async function performQuery(
@@ -347,9 +310,30 @@ export async function performQuery(
   }
 
   this.verifiedBang();
-  this.handleWarnings(result);
   notificationPayload.row_count = result.ntuples();
   return result;
+}
+
+/** @internal */
+export interface PerformQueryHost extends HandleWarningsHost {
+  updateTypemapForDefaultTimezone(): Promise<true | undefined>;
+  prepareStatement(
+    sql: string | null,
+    binds: unknown[],
+    rawConnection: PGConnection,
+  ): Promise<string>;
+  isCachedPlanFailure(pgerror: {
+    result: { resultErrorField(fieldcode: number): string | null } | null;
+  }): boolean;
+  isInTransaction(): boolean;
+  sqlKey(sql: string | null): string;
+  /** @internal */
+  _statements: StatementPool;
+  lock: { synchronize<T>(block: () => Promise<T>): Promise<T> };
+  pool: ConnectionPool | NullPool;
+  verifiedBang(): void;
+  /** @internal */
+  handleWarnings(result: unknown, sql: string): void;
 }
 
 /** @internal */
@@ -379,20 +363,6 @@ export function affectedRows(result: PG.Result): number {
 }
 
 /** @internal */
-interface ExecuteBatchHost {
-  rawExecute(
-    sql: string,
-    name?: string | null,
-    binds?: unknown[],
-    prepare?: boolean,
-    async?: boolean,
-    allowRetry?: boolean,
-    materializeTransactions?: boolean,
-    batch?: boolean,
-  ): Promise<unknown>;
-}
-
-/** @internal */
 export async function executeBatch(
   this: ExecuteBatchHost,
   statements: string[],
@@ -415,8 +385,17 @@ export async function executeBatch(
 }
 
 /** @internal */
-interface BuildTruncateStatementsHost {
-  quoteTableName(name: unknown): string;
+interface ExecuteBatchHost {
+  rawExecute(
+    sql: string,
+    name?: string | null,
+    binds?: unknown[],
+    prepare?: boolean,
+    async?: boolean,
+    allowRetry?: boolean,
+    materializeTransactions?: boolean,
+    batch?: boolean,
+  ): Promise<unknown>;
 }
 
 /** @internal */
@@ -430,9 +409,8 @@ export function buildTruncateStatements(
 }
 
 /** @internal */
-interface LastInsertIdResultHost {
-  internalExecQuery(sql: string, name?: string | null, binds?: unknown[]): Promise<Result>;
-  quote(value: unknown): string;
+interface BuildTruncateStatementsHost {
+  quoteTableName(name: unknown): string;
 }
 
 /** @internal */
@@ -444,6 +422,12 @@ export async function lastInsertIdResult(
 }
 
 /** @internal */
+interface LastInsertIdResultHost {
+  internalExecQuery(sql: string, name?: string | null, binds?: unknown[]): Promise<Result>;
+  quote(value: unknown): string;
+}
+
+/** @internal */
 export function returningColumnValues(result: Result): unknown[] | null {
   return result.rows[0] ?? null;
 }
@@ -451,6 +435,19 @@ export function returningColumnValues(result: Result): unknown[] | null {
 /** @internal */
 export function suppressCompositePrimaryKey(pk: string | string[] | null): string | null {
   return Array.isArray(pk) ? null : pk;
+}
+
+/** @internal */
+export function handleWarnings(this: HandleWarningsHost, _result: unknown, sql: string): void {
+  const warnings = this._noticeReceiverSqlWarnings ?? [];
+  this._noticeReceiverSqlWarnings = [];
+
+  for (const warning of warnings) {
+    if (this.isWarningIgnored(warning as unknown as { message: string })) continue;
+
+    warning.sql = sql;
+    dbWarningsAction()!.call(this, warning);
+  }
 }
 
 const ACTIONABLE_LEVELS = new Set(["WARNING", "ERROR", "FATAL", "PANIC"]);
@@ -467,13 +464,9 @@ interface HandleWarningsHost {
 }
 
 /** @internal */
-export function handleWarnings(this: HandleWarningsHost, sql: unknown): void {
-  for (const warning of this._noticeReceiverSqlWarnings ?? []) {
-    if (this.isWarningIgnored(warning as unknown as { message: string })) continue;
-
-    warning.sql = sql;
-    dbWarningsAction()!.call(this, warning);
-  }
+export function isWarningIgnored(this: IsWarningIgnoredHost | void, warning: SqlWarning): boolean {
+  const belowThreshold = !ACTIONABLE_LEVELS.has(warning.level ?? "");
+  return belowThreshold || (this?._abstractIsWarningIgnored?.(warning) ?? false);
 }
 
 /** @internal */
@@ -481,8 +474,17 @@ interface IsWarningIgnoredHost {
   _abstractIsWarningIgnored?(warning: SqlWarning): boolean;
 }
 
-/** @internal */
-export function isWarningIgnored(this: IsWarningIgnoredHost | void, warning: SqlWarning): boolean {
-  const belowThreshold = !ACTIONABLE_LEVELS.has(warning.level ?? "");
-  return belowThreshold || (this?._abstractIsWarningIgnored?.(warning) ?? false);
+export async function execute(
+  this: ExecuteHost,
+  sql: string | null,
+  name: string | null = null,
+  { allowRetry = false }: { allowRetry?: boolean } = {},
+): Promise<PG.Result> {
+  try {
+    return (await AbstractAdapter.prototype.execute.call(this, sql, name, {
+      allowRetry,
+    })) as PG.Result;
+  } finally {
+    this._noticeReceiverSqlWarnings = [];
+  }
 }

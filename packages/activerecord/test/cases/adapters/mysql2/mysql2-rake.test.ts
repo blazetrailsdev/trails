@@ -419,6 +419,43 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MySQLStructureDumpTest", () => 
     expect(message).toMatch(/^failed to execute:\nmysqldump/);
   });
 
+  it("structure dump command failure does not leak the password", async () => {
+    system.mockResolvedValue({ pid: 1, status: 1, signal: null });
+    const config = new HashConfig("default_env", "primary", {
+      adapter: "mysql2",
+      database: "test-db",
+      username: "pat",
+      password: "wossname",
+    });
+
+    let message = "";
+    await expect(
+      DatabaseTasks.structureDump(config, filename).catch((e: Error) => {
+        message = e.message;
+        throw e;
+      }),
+    ).rejects.toThrow(Error);
+
+    expect(system).toHaveBeenCalledWith(
+      "mysqldump",
+      expect.anything(),
+      [
+        "--user=pat",
+        "--password=wossname",
+        "--result-file",
+        filename,
+        "--no-data",
+        "--routines",
+        "--skip-comments",
+        "test-db",
+      ],
+      {},
+      null,
+    );
+    expect(message).not.toMatch(/wossname/);
+    expect(message).toContain("--password=[FILTERED]");
+  });
+
   it("structure dump with port number", async () => {
     const config = new HashConfig("default_env", "primary", {
       adapter: "mysql2",
@@ -466,6 +503,24 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MySQLStructureDumpTest", () => 
         "--skip-comments",
         "test-db",
       ],
+      {},
+      null,
+    );
+  });
+
+  it("structure dump ignores ssl options mysql2 does not accept", async () => {
+    const config = new HashConfig("default_env", "primary", {
+      adapter: "mysql2",
+      database: "test-db",
+      sslCa: "ca.crt",
+    });
+
+    await DatabaseTasks.structureDump(config, filename);
+
+    expect(system).toHaveBeenCalledWith(
+      "mysqldump",
+      expect.anything(),
+      ["--result-file", filename, "--no-data", "--routines", "--skip-comments", "test-db"],
       {},
       null,
     );

@@ -121,6 +121,7 @@ export {
   InvalidForeignKey,
   MismatchedForeignKey,
   NotNullViolation,
+  CheckViolation,
   StaleObjectError,
   ConfigurationError,
   ReadOnlyRecord,

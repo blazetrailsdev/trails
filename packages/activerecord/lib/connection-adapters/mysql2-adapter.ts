@@ -42,6 +42,7 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
   static readonly ER_BAD_DB_ERROR = 1049;
   static readonly ER_DBACCESS_DENIED_ERROR = 1044;
   static readonly ER_ACCESS_DENIED_ERROR = 1045;
+  static readonly ER_UNKNOWN_STMT_HANDLER = 1243;
   static readonly ER_CONN_HOST_ERROR = 2003;
   static readonly ER_UNKNOWN_HOST_ERROR = 2005;
 
