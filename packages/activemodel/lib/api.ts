@@ -13,6 +13,7 @@ import type { validatesWith as withValidatesWith } from "./validations/with.js";
 import { Conversion } from "./conversion.js";
 import { Naming } from "./naming.js";
 import { Translation } from "./translation.js";
+import { SchematizedJson } from "./schematized-json.js";
 
 type IncludingClass = (new (...args: never[]) => unknown) & { prototype: object };
 
@@ -32,6 +33,8 @@ export class API {
     include(base, Validations);
 
     include(base, Conversion);
+
+    include(base, SchematizedJson);
 
     extend(base, Naming);
     extend(base, Translation);

@@ -1,4 +1,5 @@
 import type { One } from "@blazetrails/activestorage";
+import type { DataAccessor } from "@blazetrails/activemodel/schematized-json";
 import { include, type Included } from "@blazetrails/activesupport";
 import { ApplicationRecord } from "./application-record.ts";
 import { Joinable } from "./account/joinable.ts";
@@ -11,9 +12,8 @@ export class Account extends ApplicationRecord {
   declare name: string;
   declare join_code: string;
   declare custom_styles: string | null;
-  declare settings: Record<string, unknown> | null;
+  declare settings: DataAccessor;
   declare logo: One;
-  declare restrictRoomCreationToAdministrators: boolean;
 
   static {
     include(this, Joinable);
@@ -27,20 +27,7 @@ export class Account extends ApplicationRecord {
       },
     );
 
-    Object.defineProperty(this.prototype, "restrictRoomCreationToAdministrators", {
-      get(this: Account): boolean {
-        const value = this.settings?.["restrict_room_creation_to_administrators"];
-        return value == null ? false : value === true || value === "true" || value === "1";
-      },
-      set(this: Account, value: unknown) {
-        this.settings = {
-          ...(this.settings ?? {}),
-          restrict_room_creation_to_administrators:
-            value === true || value === "true" || value === "1",
-        };
-      },
-      configurable: true,
-    });
+    this.hasJson("settings", { restrict_room_creation_to_administrators: false });
   }
 
   async logoVariant(size: string): Promise<unknown> {

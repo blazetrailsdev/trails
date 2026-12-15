@@ -35,7 +35,7 @@ describe("Rooms::OpensControllerTest", () => {
   });
 
   it("create forbidden by non-admin when account restricts creation to admins", async () => {
-    (await accounts("signal")).restrictRoomCreationToAdministrators = true;
+    (await accounts("signal")).settings.restrict_room_creation_to_administrators = true;
     await (await accounts("signal")).saveBang();
 
     await t().signIn("jz");
