@@ -881,7 +881,6 @@
 {"package":"actiondispatch","rubyFile":"http/request.rb","rubyName":"reset_stream","digest":"60384abd9d671647","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"http/request.rb","rubyName":"route=","digest":"055d67ab52d561e9","ref":"v8.1.4.1"},
 {"package":"actiondispatch","rubyFile":"http/request.rb","rubyName":"route_uri_pattern","digest":"4fac32ecfe9e778a","ref":"v8.1.4.1"},
-{"package":"actiondispatch","rubyFile":"http/request.rb","rubyName":"route_uri_pattern=","digest":"35363baea86508a0","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"http/request.rb","rubyName":"routes","digest":"b95402ab12b2281d","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"http/request.rb","rubyName":"routes=","digest":"377f2537091baa3a","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"http/request.rb","rubyName":"send_early_hints","digest":"c4f8bcf2c40aca95","ref":"v8.0.2"},

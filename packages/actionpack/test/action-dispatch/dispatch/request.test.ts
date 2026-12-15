@@ -38,6 +38,8 @@ import {
   assertRaise,
   assertNotNil,
   assertNothingRaised,
+  assertIncludes,
+  assertNotIncludes,
 } from "@blazetrails/activesupport/testing/assertions";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { MockRequest, release } from "@blazetrails/rack";
@@ -1657,8 +1659,10 @@ describe("RequestIfModifiedSince", () => {
     })) {
       const request = await stubRequest({ HTTP_IF_MODIFIED_SINCE: header });
       const expectedDate = new Date(expected.toF() * 1000);
-      expect(request.ifModifiedSince, `expected ${format} If-Modified-Since to be parsed`).toEqual(
+      assertEqual(
         expectedDate,
+        request.ifModifiedSince,
+        `expected ${format} If-Modified-Since to be parsed`,
       );
       assert(
         request.notModified(expectedDate),
@@ -1680,10 +1684,10 @@ describe("RequestIfModifiedSince", () => {
 describe("RequestCacheControlDirectives", () => {
   it("lazily initializes cache_control_directives", async () => {
     const request = await stubRequest();
-    expect(Object.hasOwn(request, "_cacheControlDirectives")).toBe(false);
+    assertNotIncludes(Object.keys(request), "_cacheControlDirectives");
 
     request.cacheControlDirectives();
-    expect(Object.hasOwn(request, "_cacheControlDirectives")).toBe(true);
+    assertIncludes(Object.keys(request), "_cacheControlDirectives");
   });
 
   it("only_if_cached? is true when only-if-cached is the sole directive", async () => {

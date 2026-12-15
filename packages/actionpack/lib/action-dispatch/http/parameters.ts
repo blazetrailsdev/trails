@@ -53,7 +53,7 @@ export class Parameters {
   declare controllerClassFor: ParametersHost["controllerClassFor"];
   declare protected setHeader: ParametersHost["setHeader"];
   declare protected deleteHeader: ParametersHost["deleteHeader"];
-  declare env: ParametersHost["env"];
+  declare protected env: ParametersHost["env"];
 
   /** @internal */
   private static _parameterParsers: ParameterParsers = DEFAULT_PARSERS;

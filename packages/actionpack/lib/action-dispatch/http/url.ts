@@ -155,11 +155,11 @@ function buildHostUrl(
     if (!("port" in options)) port = match[3] ?? null;
   }
 
-  const normalizedProtocol = protocolFromHost || normalizeProtocol(protocol);
+  protocol = protocolFromHost || normalizeProtocol(protocol);
   host = normalizeHost(host, options);
-  const normalizedPort = normalizePort(port, normalizedProtocol);
+  port = normalizePort(port, protocol);
 
-  let result = normalizedProtocol;
+  let result = protocol;
 
   if (options.user && options.password) {
     result += `${RackUtils.escape(options.user)}:${RackUtils.escape(options.password)}@`;
@@ -167,7 +167,7 @@ function buildHostUrl(
 
   result += host;
 
-  if (normalizedPort != null) result += ":" + String(normalizedPort);
+  if (port != null) result += ":" + String(port);
 
   result += path;
   return result;
