@@ -117,3 +117,18 @@ describe("ActionCable::Channel::Base", () => {
     expect(events[0].duration).toBeGreaterThanOrEqual(15);
   });
 });
+
+describe("ActionCable::Channel::Base internal methods", () => {
+  it("action methods exclude the generated callback runners", () => {
+    class RunnerChannel extends Base {
+      _runSubscribeCallbacks(): void {}
+      _runUnsubscribeCallbacks(): void {}
+      speak(): void {}
+    }
+
+    const methods = RunnerChannel.actionMethods();
+    expect(methods.has("speak")).toBe(true);
+    expect(methods.has("_runSubscribeCallbacks")).toBe(false);
+    expect(methods.has("_runUnsubscribeCallbacks")).toBe(false);
+  });
+});
