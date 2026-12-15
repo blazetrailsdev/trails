@@ -54,6 +54,7 @@ import {
   InvalidForeignKey,
   CheckViolation,
   NotNullViolation,
+  CheckViolation,
   NoDatabaseError,
   ConnectionNotEstablished,
   StatementTimeout,
