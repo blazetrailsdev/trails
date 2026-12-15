@@ -124,7 +124,6 @@ export interface AddForeignKeyOptions {
 export interface RemoveForeignKeyOptions extends AddForeignKeyOptions {
   toTable?: string;
   ifExists?: boolean;
-  _skipColumnMatch?: boolean;
 }
 
 export interface ReferenceForeignKeyOptions extends AddForeignKeyOptions {
@@ -140,7 +139,6 @@ export interface ForeignKeyLookupOptions {
   onDelete?: ReferentialAction;
   onUpdate?: ReferentialAction;
   deferrable?: "immediate" | "deferred" | false;
-  _skipColumnMatch?: boolean;
 }
 
 export class ForeignKeyDefinition {
