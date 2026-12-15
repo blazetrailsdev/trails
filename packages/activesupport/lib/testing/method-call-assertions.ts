@@ -139,13 +139,13 @@ export class Mock {
 }
 
 /** @internal */
-export function assertCalled<T extends object>(
+export function assertCalled<T extends object, R extends void | Promise<void> = void>(
   object: T,
   methodName: keyof T & string,
   message: string | null,
   { times = 1, returns = null }: { times?: number; returns?: unknown } = {},
-  block?: () => void | Promise<void>,
-): void | Promise<void> {
+  block?: () => R,
+): R extends Promise<void> ? Promise<void> : void {
   let timesCalled = 0;
 
   const check = () => {
@@ -164,18 +164,19 @@ export function assertCalled<T extends object>(
     undefined,
     block,
   );
-  if (result) return result.then(check);
+  if (result) return result.then(check) as never;
   check();
+  return undefined as never;
 }
 
 /** @internal */
-export function assertCalledWith<T extends object>(
+export function assertCalledWith<T extends object, R extends void | Promise<void> = void>(
   object: T,
   methodName: keyof T & string,
   args: unknown[],
   { returns = false, ...kwargs }: { returns?: unknown; [kwarg: string]: unknown } = {},
-  block?: () => void | Promise<void>,
-): void | Promise<void> {
+  block?: () => R,
+): R extends Promise<void> ? Promise<void> : void {
   const mock = new Mock();
   expectCalledWith(mock, args, { returns, ...kwargs });
 
@@ -187,17 +188,18 @@ export function assertCalledWith<T extends object>(
     block,
   );
 
-  if (result) return result.then(() => assertMock(mock));
+  if (result) return result.then(() => assertMock(mock)) as never;
   assertMock(mock);
+  return undefined as never;
 }
 
 /** @internal */
-export function assertNotCalled<T extends object>(
+export function assertNotCalled<T extends object, R extends void | Promise<void> = void>(
   object: T,
   methodName: keyof T & string,
   message: string | null,
-  block?: () => void | Promise<void>,
-): void | Promise<void> {
+  block?: () => R,
+): R extends Promise<void> ? Promise<void> : void {
   return assertCalled(object, methodName, message, { times: 0 }, block);
 }
 

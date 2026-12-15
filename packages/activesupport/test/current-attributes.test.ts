@@ -348,8 +348,8 @@ describe("CurrentAttributesTest", () => {
     expect(delegator.set!.length).toBe(1);
   });
 
-  it("set and restore attributes when re-entering the executor", () => {
-    with_(ExecutionContext, { nestable: true }, () => {
+  it("set and restore attributes when re-entering the executor", async () => {
+    await with_(ExecutionContext, { nestable: true }, async () => {
       const executor = class extends Executor {};
       executor.toRun(() => {
         ExecutionContext.push();
@@ -366,11 +366,11 @@ describe("CurrentAttributesTest", () => {
       expect(Current.world).toBe("world/1");
       expect(Current.account).toBe("account/1");
 
-      Current.set({ world: "world/2", account: "account/2" }, () => {
+      await Current.set({ world: "world/2", account: "account/2" }, async () => {
         expect(Current.world).toBe("world/2");
         expect(Current.account).toBe("account/2");
 
-        executor.wrap(() => {
+        await executor.wrap(() => {
           assertNil(Current.world);
           assertNil(Current.account);
 
