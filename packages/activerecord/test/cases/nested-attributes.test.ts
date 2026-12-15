@@ -3,7 +3,15 @@ import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
-import { describe, it, expect, beforeAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import "../models/dats.js";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import {
+  assertDeprecatedAssociation,
+  assertNotDeprecatedAssociation,
+  contextForMethod,
+} from "../support/deprecated-associations-test-helpers.js";
+import { DATSCar } from "../models/dats/car.js";
 import { Base, RecordNotFound, REJECT_ALL_BLANK_PROC, TooManyRecords } from "../../lib/index.js";
 import { ArgumentError, UnknownAttributeError } from "@blazetrails/activemodel";
 import { fixtures } from "../support/use-fixtures.js";
@@ -1629,5 +1637,54 @@ describe("TestNestedAttributesForDelegatedType", () => {
     const target = (entry.association("entryable") as any).target;
     expect(target.isPersisted()).toBeFalsy();
     expect(target.subject).toBe("Hello world!");
+  });
+});
+
+describe("NestedAttributesForDeprecatedAssociationsTest", () => {
+  fixtures(["cars"]);
+
+  const model = DATSCar;
+  let car: any;
+  let tireAttributes: Record<string, unknown>;
+  let bulbAttributes: Record<string, unknown>;
+
+  beforeEach(async () => {
+    car = await model.first();
+    tireAttributes = {};
+    bulbAttributes = { name: "name for deprecated nested attributes" };
+  });
+
+  it("has_many", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      car.setTiresAttributes([tireAttributes]),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForMethod("deprecatedTires_attributes=") },
+      () => car.setDeprecatedTiresAttributes([tireAttributes]),
+    );
+
+    const tire = (await car.deprecatedTires.toArray())[0];
+    expect(
+      Object.entries(tireAttributes).every(([k, v]) => rbEqual(tire.attributes[k], v)),
+    ).toBeTruthy();
+  });
+
+  it("has_one", async () => {
+    await assertNotDeprecatedAssociation("bulb", { model }, () =>
+      car.setBulbAttributes(bulbAttributes),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForMethod("deprecatedBulb_attributes=") },
+      () => car.setDeprecatedBulbAttributes(bulbAttributes),
+    );
+
+    const bulb = await car.deprecatedBulb;
+    expect(
+      Object.entries(bulbAttributes).every(([k, v]) => rbEqual(bulb.attributes[k], v)),
+    ).toBeTruthy();
   });
 });

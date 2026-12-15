@@ -5,6 +5,15 @@ import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Notifications, type NotificationEvent } from "@blazetrails/activesupport";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import "../../models/dats.js";
+import {
+  assertDeprecatedAssociation,
+  assertNotDeprecatedAssociation,
+  contextForDependent,
+  contextForMethod,
+} from "../../support/deprecated-associations-test-helpers.js";
+import { DATSBulb } from "../../models/dats/bulb.js";
+import { DATSCar } from "../../models/dats/car.js";
 import { SingularAssociation } from "../../../lib/associations/singular-association.js";
 import { ArgumentError, I18n, UnknownAttributeError } from "@blazetrails/activemodel";
 import {
@@ -1307,5 +1316,142 @@ describe("AsyncHasOneAssociationsTest", () => {
 
     expect(events.length).toEqual(1);
     expect(events[0].payload.async).toEqual(true);
+  });
+});
+
+describe("DeprecatedHasOneAssociationsTest", () => {
+  fixtures(["cars"]);
+
+  const model = DATSCar;
+  let car: any;
+  let bulb: any;
+
+  async function createBulbBang(): Promise<void> {
+    bulb = await car.createBulbBang({ name: "for has_one deprecated test suite" });
+  }
+
+  async function modifyBulbNameDirectlyInTheDatabase(bulb: any): Promise<string> {
+    const newName = `${bulb.name} edited`;
+    await (await DATSBulb.leaseConnection()).execute(`UPDATE bulbs SET name = '${newName}'`);
+    return newName;
+  }
+
+  beforeEach(async () => {
+    car = await model.first();
+  });
+
+  it("<association>", async () => {
+    await createBulbBang();
+
+    await assertNotDeprecatedAssociation("bulb", { model }, () => car.bulb);
+
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForMethod("deprecatedBulb") },
+      async () => {
+        expect(await car.deprecatedBulb).toEqual(bulb);
+      },
+    );
+  });
+
+  it("<association>=", async () => {
+    const bulb = new DATSBulb();
+
+    await assertNotDeprecatedAssociation("bulb", { model }, () => car.setBulb(bulb));
+
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForMethod("deprecatedBulb=") },
+      () => car.setDeprecatedBulb(bulb),
+    );
+    expect(await car.deprecatedBulb).toBe(bulb);
+  });
+
+  it("reload_<association>", async () => {
+    await createBulbBang();
+
+    await assertNotDeprecatedAssociation("bulb", { model }, () => car.reloadBulb());
+
+    const deprecatedBulb = await car.deprecatedBulb;
+    const newName = await modifyBulbNameDirectlyInTheDatabase(deprecatedBulb);
+
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForMethod("reloadDeprecatedBulb") },
+      async () => {
+        expect((await car.reloadDeprecatedBulb()).name).toEqual(newName);
+      },
+    );
+  });
+
+  it("reset_<association>", async () => {
+    await createBulbBang();
+
+    await assertNotDeprecatedAssociation("bulb", { model }, () => car.resetBulb());
+
+    const deprecatedBulb = await car.deprecatedBulb;
+    const newName = await modifyBulbNameDirectlyInTheDatabase(deprecatedBulb);
+
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForMethod("resetDeprecatedBulb") },
+      () => car.resetDeprecatedBulb(),
+    );
+    expect((await car.deprecatedBulb).name).toEqual(newName);
+  });
+
+  it("build_<association>", async () => {
+    await assertNotDeprecatedAssociation("bulb", { model }, () => car.buildBulb());
+
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForMethod("buildDeprecatedBulb") },
+      async () => {
+        expect(await car.buildDeprecatedBulb()).toBeInstanceOf(DATSBulb);
+      },
+    );
+  });
+
+  it("create_<association>", async () => {
+    await assertNotDeprecatedAssociation("bulb", { model }, () => car.createBulb());
+
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForMethod("createDeprecatedBulb") },
+      async () => {
+        expect((await car.createDeprecatedBulb()).isPersisted()).toBeTruthy();
+      },
+    );
+  });
+
+  it("create_<association>!", async () => {
+    await assertNotDeprecatedAssociation("bulb", { model }, () => car.createBulbBang());
+
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForMethod("createDeprecatedBulbBang") },
+      () => car.createDeprecatedBulbBang(),
+    );
+    expect((await car.deprecatedBulb).isPersisted()).toBeTruthy();
+  });
+
+  it("parent destroy (not deprecated)", async () => {
+    await createBulbBang();
+
+    await assertNotDeprecatedAssociation("bulb", { model }, () => car.destroy());
+    expect(car.isDestroyed()).toBeTruthy();
+  });
+
+  it("parent destroy (deprecated)", async () => {
+    await createBulbBang();
+
+    const deprecatedBulb = await car.deprecatedBulb;
+    await assertDeprecatedAssociation(
+      "deprecatedBulb",
+      { model, context: contextForDependent() },
+      () => car.destroy(),
+    );
+    expect(car.isDestroyed()).toBeTruthy();
+    expect(deprecatedBulb.isDestroyed()).toBeTruthy();
   });
 });

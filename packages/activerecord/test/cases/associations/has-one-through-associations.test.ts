@@ -1,5 +1,14 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
+import "../../models/dats.js";
+import {
+  assertDeprecatedAssociation,
+  assertNotDeprecatedAssociation,
+  contextForMethod,
+  contextForThrough,
+} from "../../support/deprecated-associations-test-helpers.js";
+import { DATSAuthor } from "../../models/dats/author.js";
+import { DATSPost } from "../../models/dats/post.js";
 import { SingularAssociation } from "../../../lib/associations/singular-association.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { constSet } from "@blazetrails/ruby-compat/include";
@@ -689,5 +698,70 @@ describe("HasOneThroughAssociationsTest", () => {
     await readHasOne(book, "orderAgreement");
     await (book.association("order") as SingularAssociation).writer(new CpkOrder());
     assertPredicate(book.association("orderAgreement"), (a: any) => a.isStaleTarget());
+  });
+});
+
+describe("DeprecatedHasOneThroughAssociationsTest", () => {
+  fixtures(["authors", "authorAddresses"]);
+
+  const model = DATSAuthor;
+  let author: any;
+
+  beforeEach(() => {
+    author = new model();
+  });
+
+  it("the has_one itself is deprecated", async () => {
+    await assertNotDeprecatedAssociation("comment", { model }, () => author.comment);
+
+    await assertDeprecatedAssociation(
+      "deprecatedHasOneThrough",
+      { model, context: contextForMethod("deprecatedHasOneThrough") },
+      () => author.deprecatedHasOneThrough,
+    );
+  });
+
+  it("the through association is deprecated", async () => {
+    await assertDeprecatedAssociation(
+      "deprecatedPost",
+      { model, context: contextForThrough("deprecatedThrough1", { model }) },
+      () => author.deprecatedThrough1,
+    );
+  });
+
+  it("the source association is deprecated", async () => {
+    await assertDeprecatedAssociation(
+      "deprecatedComment",
+      { model: DATSPost, context: contextForThrough("deprecatedSource1", { model }) },
+      () => author.deprecatedSource1,
+    );
+  });
+
+  it("all deprecated", async () => {
+    await assertDeprecatedAssociation(
+      "deprecatedAll1",
+      { model, context: contextForMethod("deprecatedAll1") },
+      () => author.deprecatedAll1,
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedPost",
+      { model, context: contextForThrough("deprecatedAll1", { model }) },
+      () => author.deprecatedAll1,
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComment",
+      { model: DATSPost, context: contextForThrough("deprecatedAll1", { model }) },
+      () => author.deprecatedAll1,
+    );
+  });
+
+  it("deprecated nested association", async () => {
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorite",
+      { model, context: contextForThrough("deprecatedNested1", { model }) },
+      () => author.deprecatedNested1,
+    );
   });
 });
