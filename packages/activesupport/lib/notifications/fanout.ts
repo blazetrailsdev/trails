@@ -1,5 +1,6 @@
-import { rbModName } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { partition } from "@blazetrails/ruby-compat/enumerable";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { Time } from "@blazetrails/date";
 import { Event } from "./instrumenter.js";
@@ -20,25 +21,35 @@ export class InstrumentationSubscriberError extends Error {
 
 /** @internal */
 export function iterateGuardingExceptions<T>(collection: T[], fn: (item: T) => void): T[] {
-  let exceptions: Error[] | null = null;
+  switch (collection.length) {
+    case 0:
+      break;
+    case 1:
+      collection.forEach((item) => fn(item));
+      break;
+    default: {
+      let exceptions: Error[] | null = null;
 
-  for (const item of collection) {
-    try {
-      fn(item);
-    } catch (e) {
-      exceptions ??= [];
-      exceptions.push(e instanceof Error ? e : new Error(String(e)));
-    }
-  }
+      for (const item of collection) {
+        try {
+          fn(item);
+        } catch (e) {
+          exceptions ??= [];
+          exceptions.push(e instanceof Error ? e : new Error(String(e)));
+        }
+      }
 
-  if (exceptions) {
-    const flat = exceptions.flatMap((e) =>
-      e instanceof InstrumentationSubscriberError ? e.exceptions : [e],
-    );
-    if (flat.length === 1) {
-      throw flat[0];
+      if (exceptions) {
+        exceptions = exceptions.flatMap((exception) =>
+          exception instanceof InstrumentationSubscriberError ? exception.exceptions : [exception],
+        );
+        if (exceptions.length === 1) {
+          throw exceptions[0];
+        } else {
+          throw new InstrumentationSubscriberError(exceptions);
+        }
+      }
     }
-    throw new InstrumentationSubscriberError(flat);
   }
 
   return collection;
@@ -49,15 +60,17 @@ export type EventedListener = {
   finish(name: string, id: unknown, payload: Record<string, unknown>): void;
 };
 
-type TimedCallback = (
+type TimedArguments = [
   name: string,
   start: Time | number | null,
   finish: Time | number | null,
   id: unknown,
   payload: Record<string, unknown>,
-) => void;
+];
 
-type EventObjectCallback = (event: Event) => void;
+type TimedCallback = ((...args: TimedArguments) => void) | { call(...args: TimedArguments): void };
+
+type EventObjectCallback = ((event: Event) => void) | { call(event: Event): void };
 
 type Delegate = EventedListener | TimedCallback | EventObjectCallback;
 
@@ -149,7 +162,7 @@ export abstract class BaseTimeGroup extends BaseGroup<TimedCallback> {
   override finish(name: string, id: unknown, payload: Record<string, unknown>): void {
     const stopTime = this.now();
     this.each((listener) => {
-      listener(name, this.startTime, stopTime, id, payload);
+      rbProcCall(listener, name, this.startTime, stopTime, id, payload);
     });
   }
 
@@ -199,7 +212,7 @@ export class EventObjectGroup extends BaseGroup<EventObjectCallback> {
     this._event!.finishBang();
 
     this.each((s) => {
-      s(this._event!);
+      rbProcCall(s, this._event);
     });
   }
 
@@ -215,21 +228,17 @@ export class Handle {
   private groups: BaseGroup[];
   private state: ":initialized" | ":started" | ":finished" = ":initialized";
 
-  constructor(notifier: Fanout, name: string, id: unknown, payload: Record<string, unknown>) {
+  constructor(
+    _notifier: Fanout,
+    name: string,
+    id: unknown,
+    groups: BaseGroup[],
+    payload: Record<string, unknown>,
+  ) {
     this._name = name;
     this._id = id;
     this._payload = payload;
-    this.groups = [...notifier.groupsFor(name)].map(
-      ([groupKlass, groupedListeners]) =>
-        new groupKlass(groupedListeners as never[], name, id, payload),
-    );
-  }
-
-  get event(): Event | null {
-    for (const g of this.groups) {
-      if (g instanceof EventObjectGroup) return g.event;
-    }
-    return null;
+    this.groups = groups;
   }
 
   start(): void {
@@ -261,18 +270,28 @@ export class Handle {
   }
 }
 
+/** @internal */
+export const NullHandle = {
+  start(): void {},
+
+  finish(): void {},
+
+  finishWithValues(_name: string, _id: unknown, _payload: Record<string, unknown>): void {},
+};
+
+type PartitionedGroups = [Map<GroupClass, Delegate[]>, Map<GroupClass, Delegate[]>];
+
 export class Fanout {
   private stringSubscribers = new Map<string, Evented[]>();
   private otherSubscribers: Evented[] = [];
   private allListenersForCache = new Map<string, Evented[]>();
-  private groupsForCache = new Map<string, Map<GroupClass, Delegate[]>>();
-  private silenceableGroupsForCache = new Map<string, Map<GroupClass, Delegate[]>>();
+  private groupsForCache = new Map<string, PartitionedGroups>();
 
   private readonly _handleStackKey = Symbol("as_fanout_handle_stack");
 
-  private handleStack(): Handle[] {
+  private handleStack(): (Handle | typeof NullHandle)[] {
     return (
-      IsolatedExecutionState.get<Handle[]>(this._handleStackKey) ??
+      IsolatedExecutionState.get<(Handle | typeof NullHandle)[]>(this._handleStackKey) ??
       IsolatedExecutionState.set(this._handleStackKey, [])
     );
   }
@@ -336,37 +355,52 @@ export class Fanout {
     if (key) {
       this.allListenersForCache.delete(key);
       this.groupsForCache.delete(key);
-      this.silenceableGroupsForCache.delete(key);
     } else {
       this.allListenersForCache.clear();
       this.groupsForCache.clear();
-      this.silenceableGroupsForCache.clear();
     }
   }
 
   /** @missingRailsCall transform_values — PERMANENT */
-  groupsFor(name: string): Map<GroupClass, Delegate[]> {
-    let groups = this.groupsForCache.get(name);
-    if (!groups) {
-      groups = groupBy(this.allListenersFor(name).filter((s) => !s.silenceable));
-      this.groupsForCache.set(name, groups);
+  groupListeners(listeners: Evented[]): Map<GroupClass, Delegate[]> {
+    const groups = new Map<GroupClass, Delegate[]>();
+    for (const s of listeners) {
+      const groupClass = s.groupClass();
+      let list = groups.get(groupClass);
+      if (!list) {
+        list = [];
+        groups.set(groupClass, list);
+      }
+      list.push(s.delegate);
     }
+    return groups;
+  }
 
-    let silenceableGroups = this.silenceableGroupsForCache.get(name);
-    if (!silenceableGroups) {
-      silenceableGroups = groupBy(this.allListenersFor(name).filter((s) => s.silenceable));
-      this.silenceableGroupsForCache.set(name, silenceableGroups);
+  groupsFor(name: string): Map<GroupClass, Delegate[]> {
+    let partitioned = this.groupsForCache.get(name);
+    if (!partitioned) {
+      const listeners = this.allListenersFor(name);
+      partitioned = partition(listeners, (l) => l.silenceable).map((l) =>
+        this.groupListeners(l),
+      ) as PartitionedGroups;
+      this.groupsForCache.set(name, partitioned);
     }
+    const [silenceableGroups, cachedGroups] = partitioned;
+    let groups = cachedGroups;
 
     if (silenceableGroups.size > 0) {
-      groups = new Map(groups);
       for (const [groupClass, subscriptions] of silenceableGroups) {
         const activeSubscriptions = subscriptions.filter((s) => {
           const silenced = (s as unknown as { isSilenced(name: string): unknown }).isSilenced(name);
           return silenced == null || silenced === false;
         });
         if (activeSubscriptions.length > 0) {
-          groups.set(groupClass, [...(groups.get(groupClass) ?? []), ...activeSubscriptions]);
+          if (groups === cachedGroups) groups = new Map(groups);
+          const baseGroups = groups.get(groupClass);
+          groups.set(
+            groupClass,
+            baseGroups ? [...baseGroups, ...activeSubscriptions] : activeSubscriptions,
+          );
         }
       }
     }
@@ -374,8 +408,21 @@ export class Fanout {
     return groups;
   }
 
-  buildHandle(name: string, id: unknown, payload: Record<string, unknown>): Handle {
-    return new Handle(this, name, id, payload);
+  buildHandle(
+    name: string,
+    id: unknown,
+    payload: Record<string, unknown>,
+  ): Handle | typeof NullHandle {
+    const groups = [...this.groupsFor(name)].map(
+      ([groupKlass, groupedListeners]) =>
+        new groupKlass(groupedListeners as never[], name, id, payload),
+    );
+
+    if (groups.length === 0) {
+      return NullHandle;
+    } else {
+      return new Handle(this, name, id, groups, payload);
+    }
   }
 
   start(name: string, id: unknown, payload: Record<string, unknown>): void {
@@ -438,20 +485,6 @@ export class Fanout {
   }
 }
 
-function groupBy(subscribers: Evented[]): Map<GroupClass, Delegate[]> {
-  const groups = new Map<GroupClass, Delegate[]>();
-  for (const s of subscribers) {
-    const groupClass = s.groupClass();
-    let list = groups.get(groupClass);
-    if (!list) {
-      list = [];
-      groups.set(groupClass, list);
-    }
-    list.push(s.delegate);
-  }
-  return groups;
-}
-
 export class Evented<D = Delegate> {
   readonly pattern: AnyMatcher;
   readonly delegate: D;
@@ -507,7 +540,7 @@ export class Timed extends Evented<TimedCallback> {
   }
 
   override publish(name: string, ...args: unknown[]): void {
-    (this.delegate as (...args: unknown[]) => void)(name, ...args);
+    rbProcCall(this.delegate, name, ...args);
   }
 }
 
@@ -523,7 +556,7 @@ export class EventObject extends Evented<EventObjectCallback> {
   }
 
   override publishEvent(event: Event): void {
-    this.delegate(event);
+    rbProcCall(this.delegate, event);
   }
 }
 
@@ -545,14 +578,13 @@ export class Subscribers {
     const procish = (typeof listener === "function" ? listener : listener.call) as (
       ...args: never[]
     ) => void;
-    const delegate = typeof listener === "function" ? procish : procish.bind(listener);
 
     if (procish.length === 1) {
-      return new EventObject(pattern, delegate as EventObjectCallback);
+      return new EventObject(pattern, listener as EventObjectCallback);
     }
     return monotonic
-      ? new MonotonicTimed(pattern, delegate as TimedCallback)
-      : new Timed(pattern, delegate as TimedCallback);
+      ? new MonotonicTimed(pattern, listener as TimedCallback)
+      : new Timed(pattern, listener as TimedCallback);
   }
 
   static readonly Matcher = Matcher;
@@ -571,6 +603,7 @@ defineConstants([
   [() => EventObjectGroup, null, "ActiveSupport::Notifications::Fanout::EventObjectGroup"],
   [() => Handle, null, "ActiveSupport::Notifications::Fanout::Handle"],
   [() => MonotonicTimedGroup, null, "ActiveSupport::Notifications::Fanout::MonotonicTimedGroup"],
+  [() => NullHandle, null, "ActiveSupport::Notifications::Fanout::NullHandle"],
   [() => Subscribers, null, "ActiveSupport::Notifications::Fanout::Subscribers"],
   [() => Evented, null, "ActiveSupport::Notifications::Fanout::Subscribers::Evented"],
   [() => EventObject, null, "ActiveSupport::Notifications::Fanout::Subscribers::EventObject"],

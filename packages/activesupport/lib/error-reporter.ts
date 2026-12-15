@@ -1,4 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
+import { rbInspect, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ExecutionContext } from "./execution-context.js";
 import { IsolatedExecutionState } from "./isolated-execution-state.js";
@@ -48,6 +50,7 @@ export class ErrorReporter {
   debugMode: boolean;
 
   private subscribers: ErrorSubscriber[];
+  private contextMiddlewares: ErrorContextMiddlewareStack;
 
   constructor(...subscribers: (ErrorSubscriber | ErrorSubscriber[])[]);
   constructor(
@@ -63,6 +66,7 @@ export class ErrorReporter {
     this.subscribers = (subscribers as (ErrorSubscriber | ErrorSubscriber[])[]).flat();
     this.logger = logger;
     this.debugMode = false;
+    this.contextMiddlewares = new ErrorContextMiddlewareStack();
   }
 
   handle<T>(...args: [fn: () => T]): T | null;
@@ -153,6 +157,10 @@ export class ErrorReporter {
     ExecutionContext.set(attrs);
   }
 
+  addMiddleware(middleware: ErrorContextMiddleware): ErrorContextMiddleware[] {
+    return this.contextMiddlewares.use(middleware);
+  }
+
   report(
     error: Error,
     {
@@ -163,12 +171,16 @@ export class ErrorReporter {
     }: {
       handled?: boolean;
       severity?: ErrorSeverity;
-      context?: ErrorContext;
+      context?: ErrorContext | null;
       source?: string;
     } = {},
   ): null {
     if ((error as unknown as Record<symbol, unknown>)?.[TRAILS_ERROR_REPORTED] !== undefined)
       return null;
+    if (!(error instanceof Error)) {
+      throw new ArgumentError(`Reported error must be an Exception, got: ${rbInspect(error)}`);
+    }
+
     this.ensureBacktrace(error);
 
     if (!ErrorReporter.SEVERITIES.includes(severity)) {
@@ -177,7 +189,13 @@ export class ErrorReporter {
       );
     }
 
-    const fullContext = { ...ExecutionContext.toH(), ...context };
+    const fullContext = this.contextMiddlewares.execute(error, {
+      context: { ...ExecutionContext.toH(), ...(context ?? {}) },
+      handled,
+      severity,
+      source,
+    });
+
     const disabledSubscribers =
       IsolatedExecutionState.get<Array<ErrorSubscriber | ErrorSubscriberClass>>(this);
     for (const subscriber of this.subscribers) {
@@ -208,12 +226,67 @@ export class ErrorReporter {
     return null;
   }
 
-  /** @missingRailsCall first — PERMANENT */
   private ensureBacktrace(error: Error): void {
     if (Object.isFrozen(error)) return;
     if (error?.stack != null) return;
 
-    Error.captureStackTrace?.(error, this.ensureBacktrace);
+    if (Error.captureStackTrace == null) return;
+    Error.captureStackTrace(error);
+
+    const backtraceLocations = excBacktraceLocations(error)!;
+    const __FILE__ = backtraceLocations[0]?.path;
+    let count = 0;
+    while (backtraceLocations.length > 0 && backtraceLocations[0].path === __FILE__) {
+      count += 1;
+      backtraceLocations.shift();
+    }
+
+    const backtrace = error.stack!.split("\n");
+    backtrace.splice(
+      backtrace.findIndex((line) => /^\s+at /.test(line)),
+      count,
+    );
+    error.stack = backtrace.join("\n");
+  }
+}
+
+interface ErrorContextMiddlewareOptions {
+  handled: boolean;
+  severity: ErrorSeverity;
+  context: ErrorContext;
+  source: string;
+}
+
+type ErrorContextMiddleware =
+  | ((error: Error, options: ErrorContextMiddlewareOptions) => ErrorContext)
+  | { call(error: Error, options: ErrorContextMiddlewareOptions): ErrorContext };
+
+/** @internal */
+export class ErrorContextMiddlewareStack {
+  private stack: ErrorContextMiddleware[];
+
+  constructor() {
+    this.stack = [];
+  }
+
+  use(middleware: ErrorContextMiddleware): ErrorContextMiddleware[] {
+    if (!rbObjRespondTo(middleware, "call")) {
+      throw new ArgumentError("Error context middleware must respond to #call");
+    }
+
+    this.stack.push(middleware);
+    return this.stack;
+  }
+
+  execute(
+    error: Error,
+    { handled, severity, context, source }: ErrorContextMiddlewareOptions,
+  ): ErrorContext {
+    return this.stack.reduce(
+      (c, middleware) =>
+        rbProcCall(middleware, error, { context: c, handled, severity, source }) as ErrorContext,
+      context,
+    );
   }
 }
 
@@ -304,5 +377,10 @@ export function _setErrorReporter(reporter: ErrorReporter): void {
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
   [() => ErrorReporter, null, "ActiveSupport::ErrorReporter"],
+  [
+    () => ErrorContextMiddlewareStack,
+    null,
+    "ActiveSupport::ErrorReporter::ErrorContextMiddlewareStack",
+  ],
   [() => ErrorReporter, "UnexpectedError", "ActiveSupport::ErrorReporter::UnexpectedError"],
 ]);

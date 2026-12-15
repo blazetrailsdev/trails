@@ -30,8 +30,9 @@ describe("execution context per IsolatedExecutionState.run", () => {
     IsolatedExecutionState.set("scoped_key", "scoped");
     const other = Thread.current();
     const seen = new Thread(() => {
-      IsolatedExecutionState.shareWith(other);
-      return IsolatedExecutionState.get("scoped_key");
+      return IsolatedExecutionState.shareWith(other, () =>
+        IsolatedExecutionState.get("scoped_key"),
+      );
     }).value();
     expect(seen).toBe("scoped");
   });

@@ -205,12 +205,13 @@ export function rbFCaller(): string[] {
 
 /**
  * `Kernel#caller_locations` (`vendor/ruby/v3.3.11/vm_backtrace.c:1261`
- * `rb_f_caller_locations`): the frames `caller` answers, each a `Location`.
+ * `rb_f_caller_locations`): the frames `caller` answers, each a `Location`,
+ * from the `start`th above the method calling it, and at most `length` of them.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbFCallerLocations(): Location[] {
+export function rbFCallerLocations(start = 1, length: number | null = null): Location[] {
   const V8Error = Error as {
     stackTraceLimit?: number;
     captureStackTrace?: (exc: object, fn: unknown) => void;
@@ -223,5 +224,8 @@ export function rbFCallerLocations(): Location[] {
   } finally {
     V8Error.stackTraceLimit = stackTraceLimit;
   }
-  return (excBacktraceLocations(exc) ?? []).slice(1);
+  return (excBacktraceLocations(exc) ?? []).slice(
+    start,
+    length === null ? undefined : start + length,
+  );
 }

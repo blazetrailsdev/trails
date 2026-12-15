@@ -4,7 +4,12 @@ import { extend } from "@blazetrails/ruby-compat/include";
 import { kernelCatchFrame, kernelCatchFramed } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbClassSuperclass, rbModSingletonP, rbModName } from "@blazetrails/ruby-compat/object";
+import {
+  rbClassSuperclass,
+  rbModName,
+  rbModSingletonP,
+  rbProcCall,
+} from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
 import { Struct } from "@blazetrails/ruby-compat/struct";
@@ -34,7 +39,9 @@ export interface CallbackOptions<T extends object = object> {
 }
 
 export interface DefineCallbacksOptions<T extends object = object> {
-  terminator?: (target: T, fn: () => unknown) => boolean | Promise<boolean>;
+  terminator?:
+    | ((target: T, fn: () => unknown) => boolean | Promise<boolean>)
+    | { call(target: T, fn: () => unknown): boolean | Promise<boolean> };
   skipAfterCallbacksIfTerminated?: boolean;
   scope?: string[];
   strict?: "sync";
@@ -336,18 +343,14 @@ export class Environment extends Struct.new("target", "halted", "value") {
 export class Before {
   readonly userCallback: (target: object, value: unknown) => unknown;
   readonly userConditions: Array<(target: object, value: unknown) => boolean>;
-  readonly haltedLambda:
-    | ((target: object, fn: () => unknown) => boolean | Promise<boolean>)
-    | undefined;
+  readonly haltedLambda: DefineCallbacksOptions["terminator"];
   readonly filter: AnyCallback | string | symbol | CallbackObject;
   readonly name: string;
 
   constructor(
     userCallback: (target: object, value: unknown) => unknown,
     userConditions: Array<(target: object, value: unknown) => boolean>,
-    chainConfig: {
-      terminator?: (target: object, fn: () => unknown) => boolean | Promise<boolean>;
-    },
+    chainConfig: Pick<DefineCallbacksOptions, "terminator">,
     filter: AnyCallback | string | symbol | CallbackObject = "",
     name: string = "",
   ) {
@@ -402,7 +405,7 @@ export class Before {
     const resultLambda = () => this.userCallback(target, value);
 
     let cbResult: unknown;
-    const halt = haltedLambda!(target, () => {
+    const halt = rbProcCall(haltedLambda, target, () => {
       cbResult = resultLambda();
       return cbResult;
     });
@@ -818,7 +821,7 @@ export class CallbackChain {
 
   constructor(name: string, config: DefineCallbacksOptions = {}) {
     this.name = name;
-    this.config = { scope: ["kind"], terminator: this.defaultTerminator(), ...config };
+    this.config = { scope: ["kind"], terminator: CallbackChain.DEFAULT_TERMINATOR, ...config };
     this.chain = [];
   }
 
@@ -927,12 +930,8 @@ export class CallbackChain {
     return this.chain.length === 0;
   }
 
-  /** @internal */
-  private defaultTerminator(): (
-    target: object,
-    resultLambda: () => unknown,
-  ) => boolean | Promise<boolean> {
-    return (target, resultLambda) => {
+  static readonly DefaultTerminator = class DefaultTerminator {
+    call(target: object, resultLambda: () => unknown): boolean | Promise<boolean> {
       let terminate = true;
       const caught = kernelCatchFramed(":abort", () => {
         const result = resultLambda();
@@ -945,8 +944,10 @@ export class CallbackChain {
       });
       if (isThenable(caught)) return Promise.resolve(caught).then(() => terminate);
       return terminate;
-    };
-  }
+    }
+  };
+
+  static readonly DEFAULT_TERMINATOR = Object.freeze(new CallbackChain.DefaultTerminator());
 }
 
 const CALLBACK_FILTER_TYPES: CallbackKind[] = ["before", "after", "around"];
@@ -1213,11 +1214,15 @@ export const ClassMethods = {
     const options = extractOptionsBang(names) as DefineCallbacksOptions;
 
     (names as string[]).forEach((name) => {
-      [this, ...this.descendants].forEach((target) => {
-        target.setCallbacks(name, new CallbackChain(name, options));
+      Object.defineProperty(this.prototype, `_run${camelize(name)}Callbacks`, {
+        value(block?: () => unknown) {
+          return block?.();
+        },
+        writable: true,
+        configurable: true,
       });
 
-      Object.defineProperty(this.prototype, `_run${camelize(name)}Callbacks`, {
+      Object.defineProperty(this.prototype, `_run${camelize(name)}CallbacksBang`, {
         value(
           this: { runCallbacks: typeof runCallbacks },
           block?: () => unknown,
@@ -1247,6 +1252,10 @@ export const ClassMethods = {
         configurable: true,
       });
       rbClearMethodCache();
+
+      [this, ...this.descendants].forEach((target) => {
+        target.setCallbacks(name, new CallbackChain(name, options));
+      });
     });
   },
 
@@ -1269,6 +1278,15 @@ export const ClassMethods = {
           DescendantsTracker.registerSubclass(superclass, klass);
         }
       }
+    }
+    const callbacksWas = this.__callbacks[name];
+    if ((callbacksWas == null || callbacksWas.isEmpty) && !callbacks.isEmpty) {
+      Object.defineProperty(this.prototype, `_run${camelize(name)}Callbacks`, {
+        value: Reflect.get(this.prototype, `_run${camelize(name)}CallbacksBang`),
+        writable: true,
+        configurable: true,
+      });
+      rbClearMethodCache();
     }
     this.__callbacks[name] = callbacks;
     return this.__callbacks;
@@ -1494,6 +1512,11 @@ defineConstants([
   [() => Callbacks, null, "ActiveSupport::Callbacks"],
   [() => Callback, null, "ActiveSupport::Callbacks::Callback"],
   [() => CallbackChain, null, "ActiveSupport::Callbacks::CallbackChain"],
+  [
+    () => CallbackChain,
+    "DefaultTerminator",
+    "ActiveSupport::Callbacks::CallbackChain::DefaultTerminator",
+  ],
   [() => CallbackSequence, null, "ActiveSupport::Callbacks::CallbackSequence"],
   [() => CallTemplate, null, "ActiveSupport::Callbacks::CallTemplate"],
   [() => InstanceExec0, null, "ActiveSupport::Callbacks::CallTemplate::InstanceExec0"],

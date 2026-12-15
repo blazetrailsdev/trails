@@ -246,37 +246,40 @@ export async function process(this: LiveControllerHost, name: string): Promise<v
     const t2 = Thread.current();
 
     locals.forEach(([k, v]) => t2.set(k, v));
-    IsolatedExecutionState.shareWith(t1, {
-      except: (this.constructor as typeof Base & { liveStreamingExcludedKeys: string[] | null })
-        .liveStreamingExcludedKeys,
-    });
-
-    try {
-      await rbCallSuper(this, process, name);
-    } catch (e) {
-      const resp = this.response;
-      if (resp.committed) {
+    await IsolatedExecutionState.shareWith(
+      t1,
+      {
+        except: (this.constructor as typeof Base & { liveStreamingExcludedKeys: string[] | null })
+          .liveStreamingExcludedKeys,
+      },
+      async () => {
         try {
-          if (this.request.format().symbol === ":html") {
-            await (resp.stream as Buffer).write(ActionViewBase.streamingCompletionOnException);
+          await rbCallSuper(this, process, name);
+        } catch (e) {
+          const resp = this.response;
+          if (resp.committed) {
+            try {
+              if (this.request.format().symbol === ":html") {
+                await (resp.stream as Buffer).write(ActionViewBase.streamingCompletionOnException);
+              }
+              (resp.stream as Buffer).callOnError();
+            } catch (exception) {
+              this.logError(exception as Error);
+            } finally {
+              this.logError(e as Error);
+              await (resp.stream as Buffer).close();
+            }
+          } else {
+            error = e;
+            errorSet = true;
           }
-          (resp.stream as Buffer).callOnError();
-        } catch (exception) {
-          this.logError(exception as Error);
         } finally {
-          this.logError(e as Error);
-          await (resp.stream as Buffer).close();
-        }
-      } else {
-        error = e;
-        errorSet = true;
-      }
-    } finally {
-      IsolatedExecutionState.clear();
-      this.cleanUpThreadLocals(locals, t2);
+          this.cleanUpThreadLocals(locals, t2);
 
-      this.response.commitBang();
-    }
+          this.response.commitBang();
+        }
+      },
+    );
   });
 
   await this.response.awaitCommit();

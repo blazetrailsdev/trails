@@ -10,6 +10,11 @@ import { Dir } from "../lib/dir.js";
 import { File } from "../lib/file.js";
 
 describe("Process", () => {
+  it("reads the wall clock for CLOCK_REALTIME", () => {
+    const now = Process.clockGettime(Process.CLOCK_REALTIME, ":float_millisecond");
+    expect(Math.abs(now - Date.now())).toBeLessThan(5_000);
+  });
+
   it("clock_gettime answers a non-decreasing float second reading", () => {
     const first = Process.clockGettime(Process.CLOCK_MONOTONIC);
     const second = Process.clockGettime(Process.CLOCK_MONOTONIC);
