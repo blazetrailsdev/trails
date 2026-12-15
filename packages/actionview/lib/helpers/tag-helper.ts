@@ -365,8 +365,8 @@ type TagElementName =
   | "var"
   | "video";
 
-type TagElement = {
-  (...args: [...unknown[], (tagBuilder: TagBuilder) => PromiseLike<unknown>]): Promise<SafeBuffer>;
+export type TagElement = {
+  (...args: [...unknown[], (tagBuilder: TagBuilder) => unknown]): Promise<SafeBuffer>;
   (...args: unknown[]): SafeBuffer;
 };
 

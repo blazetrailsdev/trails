@@ -92,7 +92,7 @@ export const RoomsHelper = {
     );
   },
 
-  buttonToJumpToNewestMessage(this: Host): SafeBuffer {
+  buttonToJumpToNewestMessage(this: Host): Promise<SafeBuffer> {
     return this.tag().button(
       {
         class: "message-area__return-to-latest btn",

@@ -94,7 +94,7 @@ export const TranslationsHelper = {
     },
   } as Record<string, Record<string, string>>,
 
-  translationsFor(this: ViewHost, translationKey: string): SafeBuffer {
+  translationsFor(this: ViewHost, translationKey: string): Promise<SafeBuffer> {
     return this.tag().dl({ class: "language-list" }, () =>
       safeJoin(
         Object.entries(TranslationsHelper.TRANSLATIONS[translationKey]).flatMap(
@@ -131,7 +131,7 @@ export const TranslationsHelper = {
                 this.tag().span("Translate", { class: "for-screen-reader" }),
               ]),
           ),
-          this.tag().dialog(
+          await this.tag().dialog(
             { class: "lanuage-list-menu popover shadow", data: { popoverTarget: "menu" } },
             () => (this.translationsFor as (k: string) => SafeBuffer)(translationKey),
           ),

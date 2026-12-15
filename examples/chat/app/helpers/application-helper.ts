@@ -63,13 +63,13 @@ export const ApplicationHelper = {
       .join(" ");
   },
 
-  linkBack(this: Host): SafeBuffer {
+  linkBack(this: Host): Promise<SafeBuffer> {
     let backUrl = this.request.referrer;
     if (backUrl == null || backUrl === this.request.url) backUrl = this.rootPath();
     return ApplicationHelper.linkBackTo.call(this, backUrl);
   },
 
-  linkBackTo(this: Host, destination: string): SafeBuffer {
+  linkBackTo(this: Host, destination: string): Promise<SafeBuffer> {
     return this.linkTo(destination, { class: "btn" }, null, async () =>
       (
         await this.viteImageTag("images/arrow-left.svg", { aria: { hidden: "true" }, size: 20 })

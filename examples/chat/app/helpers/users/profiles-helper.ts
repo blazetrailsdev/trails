@@ -21,7 +21,7 @@ export const ProfilesHelper = {
     );
   },
 
-  profileFormSubmitButton(this: ViewHost): SafeBuffer {
+  profileFormSubmitButton(this: ViewHost): Promise<SafeBuffer> {
     return this.tag().button(
       { class: "btn btn--reversed center txt-large", type: "submit" },
       async () =>

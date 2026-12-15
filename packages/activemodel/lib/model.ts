@@ -1,4 +1,5 @@
 import type { Errors } from "./errors.js";
+import type { hasJson, hasDelegatedJson } from "./schematized-json.js";
 import { ValidationContext, ClassMethods as ValidationsClassMethods } from "./validations.js";
 import { HelperMethods } from "./validations/helper-methods.js";
 import {
@@ -118,6 +119,11 @@ export class Model {
   declare static defineModelCallbacks: typeof defineModelCallbacksImpl;
 
   declare static humanAttributeName: Translation["humanAttributeName"];
+
+  /** @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it */
+  declare static hasJson: typeof hasJson;
+  /** @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it */
+  declare static hasDelegatedJson: typeof hasDelegatedJson;
 
   declare static i18nScope: string;
 

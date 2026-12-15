@@ -19,7 +19,7 @@ export const AvatarsHelper = {
     this: ViewHost,
     user: { title(): string },
     options: Record<string, unknown> = {},
-  ): SafeBuffer {
+  ): Promise<SafeBuffer> {
     return this.linkTo(
       (this.userPath as (u: unknown) => string)(user),
       { title: user.title(), class: "btn avatar", data: { turboFrame: "_top" } },

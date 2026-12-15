@@ -134,7 +134,7 @@ const TRANSLATIONS: Readonly<Record<string, Readonly<Record<string, string>>>> =
 export const TranslationsHelper = {
   TRANSLATIONS,
 
-  translationsFor(this: ViewHost, translationKey: string): SafeBuffer {
+  translationsFor(this: ViewHost, translationKey: string): Promise<SafeBuffer> {
     return this.tag().dl({ class: "language-list" }, () => {
       for (const [language, translation] of Object.entries(TRANSLATIONS[translationKey])) {
         this.concat(this.tag().dt(language));
