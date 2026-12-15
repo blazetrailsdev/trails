@@ -5,6 +5,15 @@ import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { AssociationProxy } from "../../../lib/associations/collection-proxy.js";
 import { describe, it, expect, beforeEach } from "vitest";
+import "../../models/dats.js";
+import {
+  assertDeprecatedAssociation,
+  assertNotDeprecatedAssociation,
+  contextForDependent,
+  contextForMethod,
+} from "../../support/deprecated-associations-test-helpers.js";
+import { DATSCar } from "../../models/dats/car.js";
+import { DATSTire } from "../../models/dats/tire.js";
 import { ArgumentError, I18n } from "@blazetrails/activemodel";
 import {
   SubclassNotFound,
@@ -3934,5 +3943,80 @@ describe("AsyncHasManyAssociationsTest", () => {
 
     expect(events.length).toEqual(1);
     expect(events[0].payload.async).toEqual(true);
+  });
+});
+
+describe("DeprecatedHasManyAssociationsTest", () => {
+  fixtures(["cars"]);
+
+  const model = DATSCar;
+  let car: any;
+
+  beforeEach(async () => {
+    car = await model.first();
+  });
+
+  it("<association>", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () => car.tires);
+
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForMethod("deprecatedTires") },
+      async () => {
+        expect(await car.deprecatedTires.toArray()).toEqual(await car.tires.toArray());
+      },
+    );
+  });
+
+  it("<association>=", async () => {
+    const tire = new DATSTire();
+
+    await assertNotDeprecatedAssociation("tires", { model }, () => car.setTires([tire]));
+
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForMethod("deprecatedTires=") },
+      () => car.setDeprecatedTires([tire]),
+    );
+    expect(await car.deprecatedTires.toArray()).toEqual([tire]);
+  });
+
+  it("<singular_association>_ids", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () => car.tireIds);
+
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForMethod("deprecatedTireIds") },
+      async () => {
+        expect(await car.deprecatedTireIds).toEqual(await car.tireIds);
+      },
+    );
+  });
+
+  it("<singular_association>_ids=", async () => {
+    const tire = await car.tires.createBang();
+
+    await assertNotDeprecatedAssociation("tires", { model }, () => car["tireIds="]([tire.id]));
+
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForMethod("deprecatedTireIds=") },
+      () => car["deprecatedTireIds="]([tire.id]),
+    );
+    expect(await car.deprecatedTireIds).toEqual([tire.id]);
+  });
+
+  it("destroy (not deprecated)", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () => car.destroy());
+    expect(car.isDestroyed()).toBe(true);
+  });
+
+  it("destroy (deprecated)", async () => {
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForDependent() },
+      () => car.destroy(),
+    );
+    expect(car.isDestroyed()).toBe(true);
   });
 });
