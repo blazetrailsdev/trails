@@ -26,7 +26,7 @@ export class CacheStore extends AbstractSecureStore {
   /** @internal */
   readonly options: CacheStoreSessionOptions;
   /** @internal */
-  private readonly checkCollisions: boolean;
+  private readonly _checkCollisions: boolean;
 
   constructor(app?: RackApp, options: CacheStoreSessionOptions = {}) {
     super(app, options);
@@ -41,7 +41,7 @@ export class CacheStore extends AbstractSecureStore {
     if (options.expireAfter == null && cacheExpiresInMs != null) {
       options.expireAfter = Math.floor(cacheExpiresInMs / 1000);
     }
-    this.checkCollisions = options.checkCollisions || false;
+    this._checkCollisions = options.checkCollisions || false;
     this.options = options;
   }
 
@@ -124,7 +124,7 @@ export class CacheStore extends AbstractSecureStore {
 
   /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". @internal */
   override async generateSid(): Promise<SessionId> {
-    if (this.checkCollisions) {
+    if (this._checkCollisions) {
       for (;;) {
         const sid = super.generateSid();
         const key = this.cacheKey(sid.privateId);
