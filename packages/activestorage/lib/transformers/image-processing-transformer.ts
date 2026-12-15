@@ -2,6 +2,7 @@ import { camelize, isPresent } from "@blazetrails/activesupport";
 import type { ChainableHost, ImageProcessing as Namespace } from "@blazetrails/image-processing";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -30,13 +31,17 @@ export class ImageProcessingTransformer extends Transformer {
 
   /**
    * @internal
-   * @inventedArm loadPath — PERMANENT
+   * @inventedArm rbFRequire — PERMANENT
+   * @inventedArm if — PERMANENT
    */
   protected override async process(
     file: unknown,
     { format }: { format: string },
   ): Promise<Tempfile> {
-    await ImageProcessing.loadPath[`image_processing/${ActiveStorage.variantProcessor}`]?.();
+    const feature = `image_processing/${ActiveStorage.variantProcessor}`;
+    if (Object.hasOwn(ImageProcessing.loadPath, feature)) {
+      await rbFRequire(ImageProcessing.loadPath, feature);
+    }
     return (await this.processor()
       .source(file)
       .loader({ page: 0 })

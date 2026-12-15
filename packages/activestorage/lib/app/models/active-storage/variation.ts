@@ -2,6 +2,7 @@ import { except } from "@blazetrails/ruby-compat/hash";
 import { Notifications, reverseMerge } from "@blazetrails/activesupport";
 import { Marcel } from "@blazetrails/marcel";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -42,9 +43,12 @@ export class Variation {
     return new (this.constructor as typeof Variation)(reverseMerge(this.transformations, defaults));
   }
 
-  /** @inventedArm loadPath — PERMANENT */
+  /** @inventedArm rbFRequire — PERMANENT */
   async transform<T>(file: unknown, block: (output: Tempfile) => T): Promise<Awaited<T>> {
-    await Transformers.loadPath["active_storage/transformers/image_processing_transformer"]();
+    await rbFRequire(
+      Transformers.loadPath,
+      "active_storage/transformers/image_processing_transformer",
+    );
     return await Notifications.instrument("transform.active_storage", {}, async () => {
       return await this.transformer().transform(file, { format: this.format }, block);
     });
