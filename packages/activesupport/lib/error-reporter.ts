@@ -242,10 +242,8 @@ export class ErrorReporter {
     }
 
     const backtrace = error.stack!.split("\n");
-    backtrace.splice(
-      backtrace.findIndex((line) => /^\s+at /.test(line)),
-      count,
-    );
+    const firstFrame = backtrace.findIndex((line) => /^\s+at /.test(line));
+    backtrace.splice(firstFrame === -1 ? 0 : firstFrame, count);
     error.stack = backtrace.join("\n");
   }
 }

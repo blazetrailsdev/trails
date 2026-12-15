@@ -19,6 +19,20 @@ type Tags = Readonly<Record<string, unknown>>;
 type Context = Readonly<Record<string, unknown>>;
 
 /** @internal */
+function _isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value != null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as PromiseLike<unknown>).then === "function"
+  );
+}
+
+function _isKeywordOptions(value: unknown): value is { raiseOnError?: unknown } {
+  if (value == null || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return keys.length > 0 && keys.every((key) => key === "raiseOnError");
+}
+
 export class TagStack {
   static readonly EMPTY_TAGS: Tags = Object.freeze({});
   static readonly FIBER_KEY = "event_reporter_tags";
@@ -134,7 +148,7 @@ export class EventReporter {
 
   constructor(...args: [...EventSubscriber[], { raiseOnError?: boolean }] | EventSubscriber[]) {
     const { raiseOnError = false } = (
-      rbObjRespondTo(args.at(-1), "emit") ? {} : extractOptionsBang(args as unknown[])
+      _isKeywordOptions(args.at(-1)) ? extractOptionsBang(args as unknown[]) : {}
     ) as { raiseOnError?: boolean };
     const subscribers = args as EventSubscriber[];
     this.subscribers = [];
@@ -166,6 +180,7 @@ export class EventReporter {
     return this.subscribers;
   }
 
+  /** @inventedArm if — PERMANENT */
   notify(
     nameOrObject: unknown,
     payload: unknown = null,
@@ -200,10 +215,15 @@ export class EventReporter {
 
         if (filter) {
           const matched = filter(event);
+          if (_isThenable(matched))
+            throw new ArgumentError("an event filter must answer synchronously");
           if (matched == null || matched === false) continue;
         }
 
-        subscriber.emit(event);
+        const emitted = subscriber.emit(event);
+        if (_isThenable(emitted)) {
+          throw new ArgumentError("an event subscriber's emit must answer synchronously");
+        }
       } catch (subscriberError) {
         if (!(subscriberError instanceof Error)) throw subscriberError;
         if (this.isRaiseOnError()) {
@@ -304,17 +324,19 @@ export class EventReporter {
   ): unknown {
     const anyKwargs = Object.keys(kwargs).length > 0;
     if (typeof nameOrObject === "string") {
-      if (payload != null && anyKwargs) this.handleUnexpectedArgs(nameOrObject, payload, kwargs);
+      if (payload != null && payload !== false && anyKwargs)
+        this.handleUnexpectedArgs(nameOrObject, payload, kwargs);
       if (anyKwargs) {
         return this.payloadFilter().filter(transformKeys(kwargs, (key) => key));
-      } else if (payload != null) {
+      } else if (payload != null && payload !== false) {
         return this.payloadFilter().filter(
           transformKeys(payload as Record<string, unknown>, (key) => key),
         );
       }
       return null;
     } else {
-      if (payload != null || anyKwargs) this.handleUnexpectedArgs(nameOrObject, payload, kwargs);
+      if ((payload != null && payload !== false) || anyKwargs)
+        this.handleUnexpectedArgs(nameOrObject, payload, kwargs);
       return nameOrObject;
     }
   }
