@@ -1,15 +1,3 @@
-// Gives each package's GitHub Trusted Publisher the "Allow npm dist-tag"
-// permission (`manageDistTags`), which `npm trust github` has no flag for.
-// docs/releasing.md, "Dist-tags".
-//
-// Usage (through trust-dist-tags.sh, which finds npm's own install):
-//   trust-dist-tags.sh [--check] [<pkg>...]     no <pkg>: every public package
-//
-// npm cannot edit a configuration, and refuses a second one matching the same
-// workflow (E409), so each is deleted and recreated with the permission. The
-// old one is written to a backup file first and put back if the create fails.
-// A package with no configuration gets a new one. Every request needs 2FA;
-// `npmCommand: "trust"` lets npm's approval page offer "skip for 5 minutes".
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 
 const REPOSITORY = "blazetrailsdev/trails";

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Runs trust-dist-tags.mjs against npm's own install, whose trust API helpers it
-# uses. Needs npm 11.10+ (`npm trust`). Usage: pnpm release:trust [--check] [<pkg>...]
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 NPM_DIR=$(dirname "$(dirname "$(readlink -f "$(command -v npm)")")")

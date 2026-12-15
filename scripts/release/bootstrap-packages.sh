@@ -13,9 +13,6 @@ cd "$TRAILS"
 tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main)
 version=${tag#v}
 
-# A package is on npm when its release version is. The packument answers 404
-# for minutes after a first publish, and a staged publish's 0.0.0-stage
-# placeholder answers `npm view` before the real version lands.
 echo "Checking which public packages have $version on npm..."
 missing=()
 while IFS= read -r name; do missing+=("$name"); done < <(
@@ -86,7 +83,5 @@ while [ ${#remaining[@]} -gt 0 ]; do
 done
 fi
 
-# Adds a Trusted Publisher, with the dist-tag permission, to every package
-# without one, so a re-run repairs a package whose earlier trust step failed.
 echo "Checking Trusted Publishers (npm asks for 2FA)..."
 scripts/release/trust-dist-tags.sh
