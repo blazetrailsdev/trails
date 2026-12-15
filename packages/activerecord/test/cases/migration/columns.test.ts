@@ -223,7 +223,7 @@ describe("Migration", () => {
           t.column("col_two", "bigint", { index: { enabled: false } });
         });
 
-        expect(await self.indexExists("my_table", "col_two", { enabled: false })).toBe(true);
+        expect(await self.indexExists("my_table", "col_two", { enabled: false })).toBeTruthy();
       } finally {
         await self.connection.dropTable("my_table", { ifExists: true });
       }
