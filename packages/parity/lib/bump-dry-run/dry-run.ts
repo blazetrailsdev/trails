@@ -66,7 +66,12 @@ import {
   type BumpReport,
 } from "./report.js";
 import { LEDGERED_STEPS, NOT_EXERCISED, STEPS, TSX, offLedgerReds, parseArgs } from "./steps.js";
-import { ledgerPath, serializeLedger, testLedgerPath } from "../api-compare/bump-ledger.js";
+import {
+  loadLedgerSource,
+  saveLedger,
+  serializeLedger,
+  testLedgerPath,
+} from "../api-compare/bump-ledger.js";
 
 export const description =
   "dry-run a vendored source bump: every gate against the new upstream tree";
@@ -101,7 +106,7 @@ const { SOURCES, targetLibPaths, testPathsManifest, vendoredRoot } =
 const { extractTargetApi } = await import("../api-compare/drift.js");
 const { compareArms } = await import("../api-compare/report-arms.js");
 const { buildReport, loadConcernHooks } = await import("../api-compare/extra-surface.js");
-const { comparePinKeys, loadManifest } = await import("../api-compare/body-pins.js");
+const { loadManifest } = await import("../api-compare/body-pins.js");
 const { rubyFileToTs, rubyMethodToTs } = await import("../conventions.js");
 const { normTestPath } = await import("../test-compare/compare.js");
 const { unresolvedLockCitations } = await import("../vendor-lock-citations.js");
@@ -344,8 +349,8 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
 
   let candidateSteps: StepResult[];
   let ledgeredSteps: StepResult[];
-  const ledgerFile = ledgerPath(source.name, path.join(ROOT, "vendor"));
-  const priorLedger = await fs.readFile(ledgerFile, "utf8").catch(() => null);
+  const ledgerRoot = path.join(ROOT, "vendor");
+  const priorLedger = await loadLedgerSource(source.name, ledgerRoot);
   const testLedgerFile = testLedgerPath(source.name, path.join(ROOT, "vendor"));
   const priorTestLedger = await fs.readFile(testLedgerFile, "utf8").catch(() => null);
   const testRows: ReturnType<typeof testSeed> = [];
@@ -438,8 +443,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
         ref,
       ),
     );
-    await fs.mkdir(path.dirname(ledgerFile), { recursive: true });
-    await fs.writeFile(ledgerFile, serializeLedger([...pairRows].sort(comparePinKeys)));
+    await saveLedger(source.name, pairRows, ledgerRoot);
     const candidateComparison = path.join(outDir, "candidate/test/convention-comparison.json");
     const missing = await missingOf(candidateComparison);
     const mergedTests = await readJson<RubyTestManifest>(
@@ -476,8 +480,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       false,
     );
   } finally {
-    if (priorLedger === null) await fs.rm(ledgerFile, { force: true });
-    else await fs.writeFile(ledgerFile, priorLedger);
+    await saveLedger(source.name, priorLedger, ledgerRoot);
     if (priorTestLedger === null) await fs.rm(testLedgerFile, { force: true });
     else await fs.writeFile(testLedgerFile, priorTestLedger);
     await restore(path.join(outDir, "active"));

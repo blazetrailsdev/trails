@@ -298,7 +298,7 @@ reason, are listed in the step's `SKIP` variable.
 
 ## Bump ledger (`parity:api:pins:ledger`)
 
-RFC 0191 § 3. `vendor/<source>/bump-ledger/<source>.json` lists the pairs a
+RFC 0191 § 3. `vendor/<source>/bump-ledger/pairs/<package>.json` lists the pairs a
 `ref` bump drifted or removed. `parity:api:pins` passes a ledgered pair;
 `parity:api:pins:ledger` keeps the ledger only-shrink. See CONTRIBUTING.md
 § "Body pins".

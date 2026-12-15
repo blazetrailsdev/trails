@@ -103,7 +103,7 @@ import {
   type LedgerRow,
   definedMethods,
   heldPairs,
-  ledgerPath,
+  ledgerDir,
   ledgeredTsNames,
   mixinHosts,
   type MixinManifest,
@@ -157,8 +157,13 @@ function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
 /** Every committed bump-ledger row under `root`; none where no ledger file exists. */
 function ledgerRows(root: string): LedgerRow[] {
   return SOURCES.flatMap((s) => {
-    const file = ledgerPath(s.name, path.join(root, "vendor"));
-    return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as LedgerRow[]) : [];
+    const dir = ledgerDir(s.name, path.join(root, "vendor"));
+    if (!fs.existsSync(dir)) return [];
+    return fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith(".json"))
+      .sort()
+      .flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as LedgerRow[]);
   });
 }
 

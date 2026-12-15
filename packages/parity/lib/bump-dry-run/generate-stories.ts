@@ -4,7 +4,7 @@
  *   --from-tests <rails-tests.json> --rfc <rfc-id> --out <stories dir>
  *   [--to-tests <rails-tests.json>] [--config <json>]`
  * (RFC 0191 § 7, item 4): writes the burn-down stories for a bump from its
- * seeded ledger (`vendor/<source>/bump-ledger/<source>.json`, `.tests.json`).
+ * seeded ledger (`vendor/<source>/bump-ledger/pairs/<package>.json`, `<source>.tests.json`).
  * `--from-tests` is test-compare's `rails-tests.json` extracted at `--from`;
  * `--to-tests` defaults to the current one. `--config` holds `order`,
  * `subsystems`, `fileDeps`, `splitThreshold`, `trailsPackage` and `cluster` (`stories.ts`).
@@ -16,9 +16,9 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
 
-import type { PairSeedRow, RubyTestManifest, TestSeedRow } from "./ledger.js";
+import type { RubyTestManifest, TestSeedRow } from "./ledger.js";
 import { planStories, renderStory, type StoryInput } from "./stories.js";
-import { ledgerPath, testLedgerPath } from "../api-compare/bump-ledger.js";
+import { loadLedgerSource, testLedgerPath } from "../api-compare/bump-ledger.js";
 
 export const description = "file one story per unit a source bump touched";
 
@@ -110,7 +110,7 @@ export async function main(args: readonly string[] = []): Promise<number> {
     from,
     to,
     rfc,
-    pairRows: await readJson<PairSeedRow[]>(ledgerPath(source.name, "vendor")),
+    pairRows: await loadLedgerSource(source.name, "vendor"),
     testRows: await readJson<TestSeedRow[]>(testLedgerPath(source.name, "vendor")).catch(
       (e: NodeJS.ErrnoException) => {
         if (e.code === "ENOENT") return [];

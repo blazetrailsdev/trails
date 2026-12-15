@@ -45,7 +45,7 @@ import {
   bumpOf,
   resolveRevisions,
   checkRows,
-  ledgerPath,
+  ledgerDir,
   liveRows,
   loadLedgers,
   seedDiff,
@@ -73,6 +73,16 @@ async function git(args: string[]): Promise<string | null> {
 async function showJson<T>(rev: string, file: string, fallback: T): Promise<T> {
   const text = await git(["show", `${rev}:${file}`]);
   return text === null ? fallback : (JSON.parse(text) as T);
+}
+
+async function showLedger(rev: string, source: string): Promise<LedgerRow[]> {
+  const dir = path.relative(ROOT_DIR, ledgerDir(source));
+  const listing = await git(["ls-tree", "--name-only", `${rev}:${dir}`]);
+  if (listing === null)
+    return showJson<LedgerRow[]>(rev, `${path.dirname(dir)}/${source}.json`, []);
+  const files = listing.split("\n").filter((f) => f.endsWith(".json"));
+  const shards = await Promise.all(files.map((f) => showJson<LedgerRow[]>(rev, `${dir}/${f}`, [])));
+  return shards.flat();
 }
 
 function describe(p: LedgerProblem): string {
@@ -129,9 +139,8 @@ export async function main(argv: string[]): Promise<number> {
 
   const { pairSeed } = await import("../bump-dry-run/ledger.js");
   for (const s of SOURCES) {
-    const file = path.relative(ROOT_DIR, ledgerPath(s.name));
     const [fork, base, head] = await Promise.all(
-      [revs.fork, revs.base, revs.head].map((rev) => showJson<LedgerRow[]>(rev, file, [])),
+      [revs.fork, revs.base, revs.head].map((rev) => showLedger(rev, s.name)),
     );
     const bump = bumpOf(s.name, forkLock, baseLock, headLock);
     if (bump.kind === "none") {
@@ -160,7 +169,7 @@ export async function main(argv: string[]): Promise<number> {
 
   if (problems.length > 0) {
     errors.push(
-      `bump-ledger gate: ${problems.length} problem row(s) in vendor/<source>/bump-ledger/:\n` +
+      `bump-ledger gate: ${problems.length} problem row(s) in vendor/<source>/bump-ledger/pairs/<package>.json:\n` +
         problems.map(describe).join("\n"),
     );
   }

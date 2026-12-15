@@ -41,7 +41,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  await writeJson("vendor/rails/bump-ledger/rails.json", [
+  await writeJson("vendor/rails/bump-ledger/pairs/activerecord.json", [
     {
       package: "activerecord",
       rubyFile: RUBY_FILE,
@@ -50,6 +50,8 @@ beforeEach(async () => {
       from: "v8.0.2",
       to: "v8.0.5",
     },
+  ]);
+  await writeJson("vendor/rails/bump-ledger/pairs/activesupport.json", [
     {
       package: "activesupport",
       rubyFile: "activesupport/lib/active_support/inflector/inflections.rb",
@@ -295,7 +297,7 @@ describe("receipt-audit main", () => {
 });
 
 describe("lint-bump-ledger main", () => {
-  const LEDGER = "vendor/rails/bump-ledger/rails.json";
+  const LEDGER = "vendor/rails/bump-ledger/pairs/activerecord.json";
   const ledgerRow = (rubyName: string) => ({
     package: "activerecord",
     rubyFile: RUBY_FILE,
@@ -334,6 +336,7 @@ describe("lint-bump-ledger main", () => {
         digest: "old",
       })),
     );
+    await fs.rm(path.join(root.dir, "vendor/rails/bump-ledger/pairs/activesupport.json"));
     await writeJson(LEDGER, [ledgerRow(LEDGERED)]);
     await git("init", "-q", "-b", "main");
     await commit("fork");
@@ -352,6 +355,22 @@ describe("lint-bump-ledger main", () => {
   it("does not blame the PR for a row main deleted after the fork", async () => {
     const { main } = await import("../../lib/api-compare/lint-bump-ledger.js");
     await mergeCheckout([LEDGERED]);
+    expect(await main([])).toBe(0);
+  });
+
+  it("reads a revision from before the split from the single ledger file", async () => {
+    const { main } = await import("../../lib/api-compare/lint-bump-ledger.js");
+    await mergeCheckout([LEDGERED]);
+    await git("checkout", "-q", "-b", "split", "HEAD^1");
+    await fs.rm(path.join(root.dir, "vendor/rails/bump-ledger/pairs"), { recursive: true });
+    await writeJson("vendor/rails/bump-ledger/rails.json", [ledgerRow(LEDGERED)]);
+    await commit("single file");
+    await git("checkout", "-q", "-b", "pr2");
+    await fs.rm(path.join(root.dir, "vendor/rails/bump-ledger/rails.json"));
+    await writeJson(LEDGER, [ledgerRow(LEDGERED)]);
+    await commit("split");
+    await git("checkout", "-q", "split");
+    await git("merge", "-q", "--no-ff", "-m", "merge", "pr2");
     expect(await main([])).toBe(0);
   });
 

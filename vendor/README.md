@@ -339,7 +339,7 @@ bump inside a line moves only `TINY` / `PRE`.
      `examples/**/parity.config.ts`) naming the source: `checkPackageSources`
      refuses to load the root `parity.config.ts` until they all agree.
    - The dry-run report and, if one is needed, the seeded ledger
-     (`vendor/<source>/bump-ledger/<source>.json` and `<source>.tests.json`).
+     (`vendor/<source>/bump-ledger/pairs/<package>.json` and `<source>.tests.json`).
    - `pnpm vendor:recite --check`, saved as
      `vendor/<source>/bump-ledger/reports/<source>-<from>-<to>.recite-check.txt`, then
      `pnpm vendor:recite`, as its own commit, so a reviewer reads it as the

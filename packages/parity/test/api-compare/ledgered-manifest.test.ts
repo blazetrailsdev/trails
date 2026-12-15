@@ -9,9 +9,9 @@ describe("ledgeredManifest", () => {
   it("holds a ledgered removed row at the cross-file tsFiles its Ruby file's pins record", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "ledgered-manifest-"));
     const rubyFile = "active_record/core.rb";
-    await fs.mkdir(path.join(root, "vendor/rails/bump-ledger"), { recursive: true });
+    await fs.mkdir(path.join(root, "vendor/rails/bump-ledger/pairs"), { recursive: true });
     await fs.writeFile(
-      path.join(root, "vendor/rails/bump-ledger/rails.json"),
+      path.join(root, "vendor/rails/bump-ledger/pairs/activerecord.json"),
       JSON.stringify([
         {
           package: "activerecord",

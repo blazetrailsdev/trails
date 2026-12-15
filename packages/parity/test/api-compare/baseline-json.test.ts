@@ -155,6 +155,13 @@ describe("committed api-compare baselines", () => {
         const ordered = name.endsWith(".tests.json") ? rows : [...rows].sort(comparePinKeys);
         expect(text, name).toBe(serializeLedger(ordered));
       }
+      const pairs = path.join(dir, "pairs");
+      for (const name of await fs.readdir(pairs).catch(() => [] as string[])) {
+        const text = await fs.readFile(path.join(pairs, name), "utf-8");
+        const rows = JSON.parse(text) as LedgerRow[];
+        expect(text, name).toBe(serializeLedger([...rows].sort(comparePinKeys)));
+        expect(new Set(rows.map((r) => `${r.package}.json`)), name).toEqual(new Set([name]));
+      }
     }
   });
 

@@ -135,7 +135,7 @@ describe("offLedgerReds", () => {
   it("lists stale and unmatched ledger rows", () => {
     const err = [
       "",
-      "param-name gate: 1 STALE signature ledger row(s): the port's signature now agrees with Rails. Delete each from vendor/<source>/bump-ledger/:",
+      "param-name gate: 1 STALE signature ledger row(s): the port's signature now agrees with Rails. Delete each from vendor/<source>/bump-ledger/pairs/<package>.json:",
       "  - activerecord core.rb:inspect",
       "UNMATCHED bump-ledger test row: activerecord a_test.rb x matches no TS test; delete the row",
     ].join("\n");
