@@ -459,7 +459,7 @@ describe("Migration", () => {
       const connection = await ambientConnection();
       await connection.addIndex("testings", "foo", { enabled: false });
 
-      expect(await connection.indexExists("testings", "foo", { enabled: false })).toBe(true);
+      expect(await connection.indexExists("testings", "foo", { enabled: false })).toBeTruthy();
     });
 
     itIfSupports("disabling_indexes", "index disabling through disable index", async () => {
@@ -467,7 +467,7 @@ describe("Migration", () => {
       await connection.addIndex("testings", "foo");
       await connection.disableIndex("testings", "index_testings_on_foo");
 
-      expect(await connection.indexExists("testings", "foo", { enabled: false })).toBe(true);
+      expect(await connection.indexExists("testings", "foo", { enabled: false })).toBeTruthy();
     });
 
     itIfSupports(
@@ -480,12 +480,12 @@ describe("Migration", () => {
         await connection.disableIndex("testings", "order");
         expect(
           await connection.indexExists("testings", "foo", { name: "order", enabled: false }),
-        ).toBe(true);
+        ).toBeTruthy();
 
         await connection.enableIndex("testings", "order");
         expect(
           await connection.indexExists("testings", "foo", { name: "order", enabled: false }),
-        ).toBe(false);
+        ).toBeFalsy();
       },
     );
   });

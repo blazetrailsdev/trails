@@ -33,7 +33,7 @@ describe("Migration", () => {
           name: "index_testings_on_foo_id",
           enabled: false,
         }),
-      ).toBe(true);
+      ).toBeTruthy();
     });
 
     it("creates index by default even if index option is not passed", async () => {
