@@ -123,10 +123,6 @@ export class GetIp {
     this.proxies = proxies;
   }
 
-  toString(): string | null {
-    return (this.ip ??= this.calculateIp());
-  }
-
   calculateIp(): string | null {
     const remoteAddrs = this.sanitizeIps(this.ipsFrom(this.req.remoteAddr));
     const remoteAddr = remoteAddrs[remoteAddrs.length - 1];
@@ -139,6 +135,10 @@ export class GetIp {
     const ips = [...forwardedIps, ...clientIps].filter((ip) => ip != null);
 
     return this.filterProxies([...ips, remoteAddr])[0] ?? ips[ips.length - 1] ?? remoteAddr ?? null;
+  }
+
+  toString(): string | null {
+    return (this.ip ??= this.calculateIp());
   }
 
   /** @internal */
@@ -187,7 +187,7 @@ export class GetIp {
   private sanitizeIps(ips: Array<string | undefined>): Array<string | undefined> {
     return ips.filter((ip) => {
       try {
-        const range = new IPAddr(ip).toRange();
+        const range = new IPAddr(ip ?? null).toRange();
         return range.begin!.equals(range.end);
       } catch (e) {
         if (e instanceof ArgumentError) return false;

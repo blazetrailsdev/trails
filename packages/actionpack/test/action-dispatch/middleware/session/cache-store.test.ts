@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MemoryStore } from "@blazetrails/activesupport";
 import { CacheStore } from "../../../../lib/action-dispatch/middleware/session/cache-store.js";
 import { SessionId } from "@blazetrails/rack-session";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { Session } from "../../../../lib/action-dispatch/request/session.js";
 
 const opts = (o: Record<string, unknown> = {}) => new Session.Options(null, o);
@@ -24,6 +25,12 @@ function req() {
 }
 
 describe("ActionDispatch::Session::CacheStore", () => {
+  it("defaults expireAfter to the cache's expiresIn before the store copies its options", () => {
+    const cache = new MemoryStore({ expiresIn: 300 });
+    const store = new CacheStore(undefined, { cache });
+    expect(hashAref(store.defaultOptions, "expireAfter")).toBe(300);
+  });
+
   it("requires a cache option", async () => {
     expect(() => new CacheStore(undefined, {})).toThrow(/cache/);
   });

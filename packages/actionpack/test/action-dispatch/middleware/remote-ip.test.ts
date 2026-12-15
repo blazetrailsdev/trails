@@ -41,6 +41,15 @@ describe("RemoteIp middleware (smoke)", () => {
     expect((await callMw({ REMOTE_ADDR: "::1", HTTP_X_FORWARDED_FOR: v6 })).remoteIp).toBe(v6);
   });
 
+  it("drops an unparsable X-Forwarded-For entry before the spoof check", async () => {
+    const req = await callMw({
+      REMOTE_ADDR: "127.0.0.1",
+      HTTP_X_FORWARDED_FOR: "[bad, 3.3.3.3",
+      HTTP_CLIENT_IP: "2.2.2.2",
+    });
+    expect(() => req.remoteIp).toThrow(IpSpoofAttackError);
+  });
+
   it("raises IpSpoofAttackError when Client-Ip and X-Forwarded-For disagree", async () => {
     const req = await callMw({ HTTP_X_FORWARDED_FOR: "1.1.1.1", HTTP_CLIENT_IP: "2.2.2.2" });
     expect(() => req.remoteIp).toThrow(IpSpoofAttackError);
