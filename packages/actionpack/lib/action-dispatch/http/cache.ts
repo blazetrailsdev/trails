@@ -150,7 +150,7 @@ export interface RequestCacheHost {
 
 export interface CacheResponseLike {
   etag?: string;
-  lastModified?: Date;
+  lastModified?: Time;
 }
 
 export function ifModifiedSince(this: RequestCacheHost): Time | undefined {
@@ -175,9 +175,9 @@ export function ifNoneMatchEtags(this: RequestCacheHost): string[] {
   return h ? h.split(",").map((s) => s.trim()) : [];
 }
 
-export function notModified(this: RequestCacheHost, modifiedAt: Date | undefined): boolean {
+export function notModified(this: RequestCacheHost, modifiedAt: Time | undefined): boolean {
   const since = ifModifiedSince.call(this);
-  return !!(since && modifiedAt && since.toF() * 1000 >= modifiedAt.getTime());
+  return !!(since && modifiedAt && since.greaterThanOrEqual(modifiedAt));
 }
 
 export function etagMatches(
@@ -210,43 +210,6 @@ export interface ResponseCacheHost {
   hasHeader(key: string): boolean;
 }
 
-const RFC1123_RE =
-  /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
-const MONTHS: Record<string, number> = {
-  Jan: 0,
-  Feb: 1,
-  Mar: 2,
-  Apr: 3,
-  May: 4,
-  Jun: 5,
-  Jul: 6,
-  Aug: 7,
-  Sep: 8,
-  Oct: 9,
-  Nov: 10,
-  Dec: 11,
-};
-
-/** @internal */
-export function parseHttpDate(s: string | undefined): Date | undefined {
-  if (!s) return undefined;
-  const m = RFC1123_RE.exec(s);
-  if (!m) return undefined;
-  const [, day, mon, year, hh, mm, ss] = m;
-  const d = Number(day),
-    h = Number(hh),
-    mi = Number(mm),
-    s2 = Number(ss);
-  if (d < 1 || d > 31 || h > 23 || mi > 59 || s2 > 60) return undefined;
-  const yr = Number(year);
-  // boundary: probe Date used only to read normalized UTC components.
-  const probe = new Date(Date.UTC(yr, MONTHS[mon], d));
-  if (probe.getUTCMonth() !== MONTHS[mon] || probe.getUTCDate() !== d) return undefined;
-  const t = Date.UTC(yr, MONTHS[mon], d, h, mi, s2);
-  // boundary: HTTP-date wire-format header value parsed as JS Date.
-  return Number.isNaN(t) ? undefined : new Date(t);
-}
-
 type R = ResponseCacheHost;
 
 export class Response {
@@ -263,8 +226,10 @@ export class Response {
     return this._cacheControlHash;
   }
 
-  get lastModified(): Date | undefined {
-    return parseHttpDate(this.getHeader(LAST_MODIFIED));
+  get lastModified(): Time | undefined {
+    const last = this.getHeader(LAST_MODIFIED);
+    if (last) return Time.httpdate(last);
+    return undefined;
   }
 
   set lastModified(t: Date | Time | { epochMilliseconds: number }) {
@@ -277,8 +242,10 @@ export class Response {
     this.setHeader(LAST_MODIFIED, utc.toUTCString());
   }
 
-  get date(): Date | undefined {
-    return parseHttpDate(this.getHeader(DATE));
+  get date(): Time | undefined {
+    const dateHeader = this.getHeader(DATE);
+    if (dateHeader) return Time.httpdate(dateHeader);
+    return undefined;
   }
 
   set date(t: Date | Time) {
