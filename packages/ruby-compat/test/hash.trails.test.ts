@@ -49,6 +49,14 @@ describe("Hash#fetch", () => {
     expect(() => fetch(null as never, "k")).toThrow(NoMethodError);
     expect(() => fetch("abc" as never, "length")).toThrow(NoMethodError);
     expect(() => fetch(42 as never, "k")).toThrow(NoMethodError);
+    expect(() => fetch(true as never, "k")).toThrow("undefined method 'fetch' for true");
+  });
+
+  it("raises TypeError for an Array receiver and a String index, as NUM2LONG does", () => {
+    expect(() => fetch(["a"] as never, "0")).toThrow(TypeError);
+    expect(() => fetch(["a"] as never, "length")).toThrow(
+      "no implicit conversion of String into Integer",
+    );
   });
 
   it("looks up an object key in a Map, keeping a stored nil or false", () => {

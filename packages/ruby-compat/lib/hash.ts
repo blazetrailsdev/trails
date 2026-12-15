@@ -173,7 +173,14 @@ export function fetch(
     throw new NoMethodError(
       receiver == null
         ? "undefined method 'fetch' for nil"
-        : `undefined method 'fetch' for an instance of ${rbObjClassname(receiver)}`,
+        : typeof receiver === "boolean"
+          ? `undefined method 'fetch' for ${receiver}`
+          : `undefined method 'fetch' for an instance of ${rbObjClassname(receiver)}`,
+    );
+  }
+  if (Array.isArray(receiver) && typeof key !== "number") {
+    throw new TypeError(
+      `no implicit conversion of ${key == null ? "nil" : rbObjClassname(key)} into Integer`,
     );
   }
   const plain = Object.getPrototypeOf(receiver) === Object.prototype;

@@ -12,7 +12,7 @@ import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { atExit, trap, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { atExit, env, trap, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import {
   Handler,
@@ -369,7 +369,10 @@ export class ServerCommand extends Base {
 
   /** @internal */
   private port(): number {
-    return this.options.port ?? Number(toI(getEnv("PORT", String(ServerCommand.DEFAULT_PORT))));
+    return (
+      this.options.port ??
+      Number(toI(Object.hasOwn(env, "PORT") ? env.PORT! : ServerCommand.DEFAULT_PORT))
+    );
   }
 
   /** @internal */
@@ -379,7 +382,7 @@ export class ServerCommand extends Base {
     } else {
       const defaultHost = this.environment() === "development" ? "localhost" : "0.0.0.0";
 
-      return getEnv("BINDING", defaultHost);
+      return Object.hasOwn(env, "BINDING") ? env.BINDING! : defaultHost;
     }
   }
 
