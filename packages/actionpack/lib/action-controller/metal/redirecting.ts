@@ -83,6 +83,7 @@ interface RedirectingClassHost {
 export type ActionOnRedirect = ":log" | ":notify" | ":raise";
 
 interface PrivateHost extends RedirectingHost {
+  constructor: RedirectingClassHost;
   raiseOnOpenRedirects?: boolean;
   actionOnOpenRedirect: ActionOnRedirect;
   actionOnPathRelativeRedirect: ActionOnRedirect;
@@ -241,7 +242,7 @@ export function _enforceOpenRedirectProtection(
 }
 
 /** @internal */
-export function _urlHostAllowed(this: RedirectingHost, url: unknown): boolean {
+export function _urlHostAllowed(this: PrivateHost, url: unknown): boolean {
   try {
     const urlToS = rbObjAsString(url);
     const host = URI.parse(urlToS).host;
@@ -251,10 +252,7 @@ export function _urlHostAllowed(this: RedirectingHost, url: unknown): boolean {
     } else {
       return (
         host === this.request.host ||
-        ((
-          this.constructor as unknown as RedirectingClassHost
-        ).allowedRedirectHostsPermissions?.allows(host) ??
-          false)
+        (this.constructor.allowedRedirectHostsPermissions?.allows(host) ?? false)
       );
     }
   } catch (e) {
@@ -293,19 +291,20 @@ export function _handlePathRelativeRedirect(this: PrivateHost, url: string): voi
   }
 }
 
-export const Redirecting = {
-  ClassMethods: {
-    get allowedRedirectHosts(): string[] | null {
-      return (this as unknown as RedirectingClassHost)._allowedRedirectHosts;
-    },
-
-    set allowedRedirectHosts(hosts: string[] | null) {
-      const host = this as unknown as RedirectingClassHost;
-      hosts = Object.freeze(rbObjDup(hosts)) as string[] | null;
-      host._allowedRedirectHosts = hosts;
-      host.allowedRedirectHostsPermissions = isPresent(hosts) ? new Permissions(hosts) : null;
-    },
+const ClassMethods: { allowedRedirectHosts: string[] | null } & ThisType<RedirectingClassHost> = {
+  get allowedRedirectHosts(): string[] | null {
+    return this._allowedRedirectHosts;
   },
+
+  set allowedRedirectHosts(hosts: string[] | null) {
+    hosts = Object.freeze(rbObjDup(hosts)) as string[] | null;
+    this._allowedRedirectHosts = hosts;
+    this.allowedRedirectHostsPermissions = isPresent(hosts) ? new Permissions(hosts) : null;
+  },
+};
+
+export const Redirecting = {
+  ClassMethods,
   redirectTo,
   redirectBack,
   redirectBackOrTo,

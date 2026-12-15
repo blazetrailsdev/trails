@@ -61,7 +61,7 @@ export const ClassMethods = {
           with: with_,
           store: store,
           name: name,
-          scope: scope ?? (controller as unknown as RateLimitingHost).controllerPath(),
+          scope: scope ?? controller.controllerPath(),
         }),
       options,
     );
