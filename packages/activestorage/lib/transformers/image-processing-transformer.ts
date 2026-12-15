@@ -32,6 +32,7 @@ export class ImageProcessingTransformer extends Transformer {
   /**
    * @internal
    * @inventedArm rbFRequire — PERMANENT
+   * @inventedArm if — PERMANENT
    */
   protected override async process(
     file: unknown,
