@@ -173,10 +173,12 @@ export const engine: EngineOpenV2 = Object.assign((file: string, mode: number) =
   let opened: ExpoDatabase | null = null;
   let closed = false;
   let changes = 0;
+  let totalChanges = 0;
   let handler: BusyHandler | null = null;
   const opening = () => (raw ??= open(file).then((d) => (opened = d)));
   const setChanges = (n: number) => {
     changes = n;
+    totalChanges += n;
   };
   let liveStatements = 0;
   const finalize = async () => {
@@ -192,6 +194,7 @@ export const engine: EngineOpenV2 = Object.assign((file: string, mode: number) =
       if (liveStatements === 0 && raw) await (await raw).closeAsync();
     },
     changes: () => changes,
+    totalChanges: () => totalChanges,
     disableQuirkMode: () => {},
     loadExtensionInternal: () => {
       throw new RuntimeError("load_extension is not supported by the expo-sqlite driver");

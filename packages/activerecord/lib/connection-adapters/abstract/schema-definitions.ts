@@ -3,6 +3,7 @@ import { include, included, rbClearMethodCache } from "@blazetrails/ruby-compat/
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { keywordSplat } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { SchemaQuoter } from "./assert-schema-adapter.js";
 import type { SchemaStatementsLike } from "./schema-statements-like.js";
 import type { Column } from "../column.js";
@@ -147,6 +148,15 @@ export class ForeignKeyDefinition {
     readonly toTable: string,
     readonly options: Partial<AddForeignKeyOptions>,
   ) {}
+
+  equals(other: unknown): boolean {
+    return (
+      other instanceof ForeignKeyDefinition &&
+      rbEqual(this.fromTable, other.fromTable) &&
+      rbEqual(this.toTable, other.toTable) &&
+      rbEqual(this.options, other.options)
+    );
+  }
 
   get name(): string | undefined {
     return this.options["name"];
