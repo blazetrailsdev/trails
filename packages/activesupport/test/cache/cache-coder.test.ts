@@ -3,7 +3,7 @@ import { pack } from "@blazetrails/ruby-compat/array";
 import { Coder } from "../../lib/cache/coder.js";
 import { coder } from "../../lib/cache/marshal-coder.js";
 import { Entry } from "../../lib/cache/entry.js";
-import { deflate, inflate } from "../../lib/gzip.js";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 
 const Serializer = {
   dump(value: unknown): string {
@@ -18,7 +18,7 @@ const Serializer = {
   },
 };
 
-const Compressor = { deflate, inflate };
+const Compressor = { deflate: Zlib.deflate, inflate: Zlib.inflate };
 
 const STRING = "x".repeat(100);
 const COMPRESSIBLE_VALUES: unknown[] = [{ string: STRING }, STRING];

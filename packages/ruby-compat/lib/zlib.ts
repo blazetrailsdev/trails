@@ -807,16 +807,16 @@ export const Zlib = {
    * `rb_define_singleton_method(mZlib, "deflate", rb_deflate_s_deflate, -1)`
    * (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4715`): `Zlib::Deflate.deflate`.
    */
-  deflate(string: string | Uint8Array, level = -1): Uint8Array {
-    return Deflate.deflate(string, level);
+  deflate(src: string | Uint8Array, level = -1): Uint8Array {
+    return Deflate.deflate(src, level);
   },
 
   /**
    * `rb_define_singleton_method(mZlib, "inflate", rb_inflate_s_inflate, 1)`
    * (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4727`): `Zlib::Inflate.inflate`.
    */
-  inflate(string: string | Uint8Array): Uint8Array {
-    return Inflate.inflate(string);
+  inflate(src: string | Uint8Array): Uint8Array {
+    return Inflate.inflate(src);
   },
 
   /**

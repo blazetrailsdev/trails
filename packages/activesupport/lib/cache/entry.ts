@@ -2,7 +2,7 @@ import { Time } from "@blazetrails/date";
 import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbCNumeric } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { deflate, inflate } from "../gzip.js";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { DeserializationError } from "./deserialization-error.js";
 import { coder } from "./marshal-coder.js";
 import type { Duration } from "../duration.js";
@@ -130,7 +130,7 @@ export class Entry {
 
     if (uncompressedSize >= compressThreshold) {
       serialized ??= coder.dump(this._value);
-      const compressed = deflate(serialized);
+      const compressed = Zlib.Deflate.deflate(serialized);
       if (compressed.length < uncompressedSize) {
         return new Entry(compressed, {
           compressed: true,
@@ -143,7 +143,7 @@ export class Entry {
   }
 
   private uncompress(value: string | Uint8Array): unknown {
-    return this.marshalLoad(inflate(value));
+    return this.marshalLoad(Zlib.Inflate.inflate(value));
   }
 
   private marshalLoad(payload: string | Uint8Array): unknown {
