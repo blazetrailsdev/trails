@@ -55,6 +55,20 @@ export class All {
   }
 }
 
+export class Or implements VerbMatcher {
+  readonly verb: string;
+  /** @internal */
+  private readonly _verbs: readonly VerbMatcher[];
+
+  constructor(verbs: readonly VerbMatcher[]) {
+    this._verbs = verbs;
+    this.verb = this._verbs.map((v) => v.verb).join("|");
+  }
+
+  call(req: VerbRequest): boolean {
+    return this._verbs.some((v) => v.call(req));
+  }
+}
 export const VerbMatchers = {
   VERBS,
   DELETE: class {
@@ -139,8 +153,30 @@ export const VerbMatchers = {
   },
   Unknown,
   All,
+  Or,
   VERB_TO_CLASS: {} as Record<string, VerbMatcher>,
+  for(verbs: readonly string[]): VerbMatcher {
+    if (verbs.some((v) => verbToClass(v) === All)) {
+      return All;
+    } else if (verbs.length === 1) {
+      return verbToClass(verbs[0]);
+    } else {
+      return new Or(verbs.map((v) => verbToClass(v)));
+    }
+  },
 };
+
+/** @noRailsEquivalent PERMANENT */
+function verbToClass(verb: string): VerbMatcher {
+  return fetch<VerbMatcher>(
+    VerbMatchers.VERB_TO_CLASS as Record<string, unknown>,
+    verb,
+    block<VerbMatcher>(
+      () =>
+        new VerbMatchers.Unknown(dasherize(isSymbol(verb) ? symbolToS(verb) : verb).toUpperCase()),
+    ),
+  );
+}
 VerbMatchers.VERB_TO_CLASS = VERBS.reduce<Record<string, VerbMatcher>>(
   (hash, verb) => {
     const klass = VerbMatchers[verb];
@@ -159,7 +195,7 @@ export interface RouteOptions {
   constraints?: Record<string, unknown>;
   requiredDefaults?: readonly string[];
   defaults?: Record<string, unknown>;
-  requestMethodMatch?: readonly VerbMatcher[];
+  via?: readonly string[] | null;
   precedence?: number;
   scopeOptions?: Record<string, unknown>;
   internal?: boolean;
@@ -183,7 +219,7 @@ export class Route {
   readonly ast: Node;
 
   /** @internal */
-  private readonly _requestMethodMatch: readonly VerbMatcher[];
+  private readonly _requestMethodMatch: VerbMatcher;
   /** @internal */
   private readonly _requiredDefaults: readonly string[];
   /** @internal */
@@ -195,19 +231,6 @@ export class Route {
   /** @internal */
   private _requiredDefaultsCache: Record<string, unknown> | null = null;
 
-  static verbMatcher(verb: string): VerbMatcher {
-    return fetch<VerbMatcher>(
-      VerbMatchers.VERB_TO_CLASS as Record<string, unknown>,
-      verb,
-      block<VerbMatcher>(
-        () =>
-          new VerbMatchers.Unknown(
-            dasherize(isSymbol(verb) ? symbolToS(verb) : verb).toUpperCase(),
-          ),
-      ),
-    );
-  }
-
   constructor(opts: RouteOptions) {
     this.name = opts.name;
     this.app = opts.app;
@@ -218,7 +241,7 @@ export class Route {
     this.scopeOptions = opts.scopeOptions ?? {};
     this.internal = opts.internal ?? false;
     this.sourceLocation = opts.sourceLocation ?? null;
-    this._requestMethodMatch = opts.requestMethodMatch ?? [VerbMatchers.All];
+    this._requestMethodMatch = opts.via ? VerbMatchers.for(opts.via) : VerbMatchers.All;
     this._requiredDefaults = opts.requiredDefaults ?? [];
     this._pathFormatter = this.path.buildFormatter();
     this.ast = this.path.ast!.root;
@@ -299,7 +322,8 @@ export class Route {
   }
 
   matches(request: VerbRequest): boolean {
-    if (!this.matchVerb(request)) return false;
+    if (!this._requestMethodMatch.call(request)) return false;
+    if (Object.keys(this.constraints).length === 0) return true;
     for (const [method, value] of Object.entries(this.constraints)) {
       if (value instanceof RegExp || typeof value === "string") {
         if (!rbEqq(value, String(rbFSend(request, method) ?? ""))) return false;
@@ -323,20 +347,10 @@ export class Route {
   }
 
   isRequiresMatchingVerb(): boolean {
-    return !this._requestMethodMatch.every((m) => m === VerbMatchers.All);
+    return this._requestMethodMatch !== VerbMatchers.All;
   }
 
   get verb(): string {
-    return this.verbs().join("|");
-  }
-
-  /** @internal */
-  private verbs(): string[] {
-    return this._requestMethodMatch.map((m) => m.verb);
-  }
-
-  /** @internal */
-  private matchVerb(request: VerbRequest): boolean {
-    return this._requestMethodMatch.some((m) => m.call(request));
+    return this._requestMethodMatch.verb;
   }
 }

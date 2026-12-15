@@ -12,6 +12,7 @@ export { toDot, type DotHost, type DotTransition } from "./nfa/dot.js";
 export {
   Route,
   VerbMatchers,
+  Or,
   type VerbMatcher,
   type VerbRequest,
   type RouteOptions,

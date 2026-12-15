@@ -123,13 +123,13 @@ describe("ActionDispatch::Journey::Router", () => {
       name: "g",
       app: okApp("get"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("GET")],
+      via: ["GET"],
     });
     const postRoute = new Route({
       name: "p",
       app: okApp("post"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("POST")],
+      via: ["POST"],
     });
     const router = new Router(buildRoutes([getRoute, postRoute]));
     expect((await router.serve(req({ pathInfo: "/x", requestMethod: "POST" })))[2]).toEqual([
@@ -143,7 +143,7 @@ describe("ActionDispatch::Journey::Router", () => {
       name: "g",
       app: okApp("get"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("GET")],
+      via: ["GET"],
     });
     const router = new Router(buildRoutes([getRoute]));
     expect((await router.serve(req({ pathInfo: "/x", requestMethod: "HEAD" })))[0]).toBe(200);
@@ -154,14 +154,14 @@ describe("ActionDispatch::Journey::Router", () => {
       name: "g",
       app: okApp("get"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("GET")],
+      via: ["GET"],
       precedence: 0,
     });
     const headRoute = new Route({
       name: "h",
       app: okApp("head"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("HEAD")],
+      via: ["HEAD"],
       precedence: 1,
     });
     const router = new Router(buildRoutes([getRoute, headRoute]));

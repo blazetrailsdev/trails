@@ -72,7 +72,7 @@
     }
   },
   "actionpack": {
-    "rows": 339,
+    "rows": 340,
     "excluded": [
       "action-dispatch/journey/scanner.ts::Scanner",
       "action-dispatch/testing/test-helpers/page-dump-helper.ts::Launchy"
@@ -186,6 +186,7 @@
       "action-dispatch/journey/nodes/node.ts::Terminal": "ActionDispatch::Journey::Nodes::Terminal",
       "action-dispatch/journey/nodes/node.ts::Unary": "ActionDispatch::Journey::Nodes::Unary",
       "action-dispatch/journey/route.ts::All": "ActionDispatch::Journey::Route::VerbMatchers::All",
+      "action-dispatch/journey/route.ts::Or": "ActionDispatch::Journey::Route::VerbMatchers::Or",
       "action-dispatch/journey/route.ts::Unknown": "ActionDispatch::Journey::Route::VerbMatchers::Unknown",
       "action-dispatch/journey/visitors.ts::Format": "ActionDispatch::Journey::Format",
       "action-dispatch/journey/visitors.ts::Parameter": "ActionDispatch::Journey::Format::Parameter",
