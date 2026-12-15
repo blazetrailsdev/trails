@@ -2,7 +2,7 @@ import { extractBang } from "@blazetrails/activesupport/core-ext/hash/slice";
 import { block, fetch, hashDelete, slice, hasKey } from "@blazetrails/ruby-compat/hash";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { partition, eachWithObject } from "@blazetrails/ruby-compat/enumerable";
-import { rbInspect, rbObjAsString, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rtest, toS } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
