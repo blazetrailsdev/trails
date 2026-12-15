@@ -43,9 +43,9 @@ export class Redirect<B = unknown> extends Endpoint {
   readonly status: number;
   readonly block: B;
   /** @internal */
-  protected _sourceLocation: string | null | undefined;
+  protected _sourceLocation: string | null;
 
-  constructor(status: number, block: B, sourceLocation?: string | null) {
+  constructor(status: number, block: B, sourceLocation: string | null) {
     super();
     this.status = status;
     this.block = block;
@@ -173,7 +173,7 @@ export interface OptionRedirectOptions {
 export class OptionRedirect extends Redirect {
   readonly options: OptionRedirectOptions;
 
-  constructor(status: number, options: OptionRedirectOptions, sourceLocation?: string | null) {
+  constructor(status: number, options: OptionRedirectOptions, sourceLocation: string | null) {
     super(status, () => "", sourceLocation);
     this.options = options;
   }
@@ -232,7 +232,7 @@ export function redirect(
   const deleted = hashDelete(options, "status") as number | false | null;
   const status = deleted != null && deleted !== false ? deleted : 301;
   const path = args.shift();
-  const sourceLocation = ActionDispatch.verboseRedirectLogs ? rbFCaller()[0] : undefined;
+  const sourceLocation = ActionDispatch.verboseRedirectLogs ? rbFCaller()[0] : null;
 
   if (Object.keys(options).length > 0) {
     return new OptionRedirect(status, options, sourceLocation);

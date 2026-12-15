@@ -127,7 +127,7 @@ export class Router {
 
   /** @internal */
   private filterRoutes(path: string): Route[] {
-    return [...(this.simulator().memos(path, () => []) as Route[])];
+    return this.simulator().memos(path, () => []) as Route[];
   }
 
   /** @internal */
@@ -143,11 +143,4 @@ export class Router {
       req.requestMethod = original;
     }
   }
-}
-
-interface PatternMatch {
-  names: readonly string[];
-  at(i: number): string | undefined;
-  postMatch(): string;
-  toString(): string;
 }

@@ -384,7 +384,6 @@ defineConstants([
   [() => m77, "Route", "ActionDispatch::Journey::Route"],
   [() => m77, "VerbMatchers", "ActionDispatch::Journey::Route::VerbMatchers"],
   [() => m77, "All", "ActionDispatch::Journey::Route::VerbMatchers::All"],
-  [() => m77, "Or", "ActionDispatch::Journey::Route::VerbMatchers::Or"],
   [() => m77, "Unknown", "ActionDispatch::Journey::Route::VerbMatchers::Unknown"],
   [() => m78, "Router", "ActionDispatch::Journey::Router"],
   [() => m79, "Utils", "ActionDispatch::Journey::Router::Utils"],

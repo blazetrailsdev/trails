@@ -1183,7 +1183,7 @@
 {"package":"actiondispatch","rubyFile":"journey/visitors.rb","rubyName":"visit_SLASH","digest":"32c8398c34e0d457","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"journey/visitors.rb","rubyName":"visit_STAR","digest":"2c597dfe621cd20b","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"journey/visitors.rb","rubyName":"visit_SYMBOL","digest":"32c8398c34e0d457","ref":"v8.0.2"},
-{"package":"actiondispatch","rubyFile":"log_subscriber.rb","rubyName":"redirect","digest":"4abc1f23d6885f51","ref":"v8.0.2"},
+{"package":"actiondispatch","rubyFile":"log_subscriber.rb","rubyName":"redirect","digest":"309cb50ce7a0feca","ref":"v8.1.4.1"},
 {"package":"actiondispatch","rubyFile":"middleware/actionable_exceptions.rb","rubyName":"actionable_request?","digest":"ed10d346155709f7","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"middleware/actionable_exceptions.rb","rubyName":"call","digest":"2116c2b56bd1ccb8","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"middleware/actionable_exceptions.rb","rubyName":"initialize","digest":"906bc9f4b7510ad3","ref":"v8.0.2"},

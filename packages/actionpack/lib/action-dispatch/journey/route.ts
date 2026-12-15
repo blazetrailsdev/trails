@@ -1,5 +1,5 @@
 import { dasherize, isBlank, isPresent } from "@blazetrails/activesupport";
-import { block, deleteIf, fetch } from "@blazetrails/ruby-compat/hash";
+import { deleteIf, Hash } from "@blazetrails/ruby-compat/hash";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
@@ -55,20 +55,6 @@ export class All {
   }
 }
 
-export class Or implements VerbMatcher {
-  readonly verb: string;
-  /** @internal */
-  private readonly _verbs: readonly VerbMatcher[];
-
-  constructor(verbs: readonly VerbMatcher[]) {
-    this._verbs = verbs;
-    this.verb = this._verbs.map((v) => v.verb).join("|");
-  }
-
-  call(req: VerbRequest): boolean {
-    return this._verbs.some((v) => v.call(req));
-  }
-}
 export const VerbMatchers = {
   VERBS,
   DELETE: class {
@@ -153,39 +139,44 @@ export const VerbMatchers = {
   },
   Unknown,
   All,
-  Or,
-  VERB_TO_CLASS: {} as Record<string, VerbMatcher>,
+  Or: class Or implements VerbMatcher {
+    readonly verb: string;
+    /** @internal */
+    readonly _verbs: readonly VerbMatcher[];
+
+    constructor(verbs: readonly VerbMatcher[]) {
+      this._verbs = verbs;
+      this.verb = this._verbs.map((v) => v.verb).join("|");
+    }
+
+    call(req: VerbRequest): boolean {
+      return this._verbs.some((v) => v.call(req));
+    }
+  },
+  VERB_TO_CLASS: new Hash<string, VerbMatcher>(),
   for(verbs: readonly string[]): VerbMatcher {
-    if (verbs.some((v) => verbToClass(v) === All)) {
+    const VERB_TO_CLASS = VerbMatchers.VERB_TO_CLASS;
+    if (verbs.some((v) => VERB_TO_CLASS.get(v) === All)) {
       return All;
     } else if (verbs.length === 1) {
-      return verbToClass(verbs[0]);
+      return VERB_TO_CLASS.get(verbs[0])!;
     } else {
-      return new Or(verbs.map((v) => verbToClass(v)));
+      return new VerbMatchers.Or(verbs.map((v) => VERB_TO_CLASS.get(v)!));
     }
   },
 };
 
-/** @noRailsEquivalent PERMANENT */
-function verbToClass(verb: string): VerbMatcher {
-  return fetch<VerbMatcher>(
-    VerbMatchers.VERB_TO_CLASS as Record<string, unknown>,
-    verb,
-    block<VerbMatcher>(
-      () =>
-        new VerbMatchers.Unknown(dasherize(isSymbol(verb) ? symbolToS(verb) : verb).toUpperCase()),
-    ),
-  );
+VerbMatchers.VERB_TO_CLASS.set(":all", VerbMatchers.All);
+for (const verb of VERBS) {
+  const klass = VerbMatchers[verb];
+  VerbMatchers.VERB_TO_CLASS.set(verb, klass);
+  VerbMatchers.VERB_TO_CLASS.set(verb.toLowerCase(), klass);
+  VerbMatchers.VERB_TO_CLASS.set(`:${verb.toLowerCase()}`, klass);
 }
-VerbMatchers.VERB_TO_CLASS = VERBS.reduce<Record<string, VerbMatcher>>(
-  (hash, verb) => {
-    const klass = VerbMatchers[verb];
-    hash[verb] = klass;
-    hash[verb.toLowerCase()] = klass;
-    hash[`:${verb.toLowerCase()}`] = klass;
-    return hash;
-  },
-  { ":all": VerbMatchers.All },
+
+VerbMatchers.VERB_TO_CLASS.setDefaultProc(
+  (_, verb) =>
+    new VerbMatchers.Unknown(dasherize(isSymbol(verb) ? symbolToS(verb) : verb).toUpperCase()),
 );
 
 export interface RouteOptions {
