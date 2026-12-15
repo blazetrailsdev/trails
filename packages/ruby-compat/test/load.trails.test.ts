@@ -7,6 +7,7 @@ import {
   isCompiledFile,
   loadIseqEval,
   rbFLoad,
+  rbFRequire,
   rbFRequireFile,
   registerCompiledFiles,
   resolveTsThenJs,
@@ -236,5 +237,31 @@ describe("loadImport", () => {
       own: 1,
     });
     vi.resetModules();
+  });
+});
+
+describe("rbFRequire", () => {
+  it("makes a concurrent require wait for the load in flight", async () => {
+    const seat: { Klass?: unknown } = {};
+    let finish!: () => void;
+    const evaluated = new Promise<void>((resolve) => (finish = resolve));
+    let calls = 0;
+    const loadPath = {
+      "concurrent/probe": async () => {
+        calls += 1;
+        if (calls > 1) return {};
+        await evaluated;
+        seat.Klass = class {};
+        return {};
+      },
+    };
+    const first = rbFRequire(loadPath, "concurrent/probe");
+    const second = rbFRequire(loadPath, "concurrent/probe").then((loaded) => {
+      expect(seat.Klass).toBeDefined();
+      return loaded;
+    });
+    finish();
+    expect(await Promise.all([first, second])).toEqual([true, false]);
+    expect(calls).toBe(1);
   });
 });
