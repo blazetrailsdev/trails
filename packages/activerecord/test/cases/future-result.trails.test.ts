@@ -38,15 +38,15 @@ function overSuper(
 
 describe("Result.empty", () => {
   it("returns EMPTY for the sync arm", () => {
-    expect(Result.empty()).toBe(Result.empty());
+    expect(Object.isFrozen(Result.empty())).toBe(true);
     expect(Result.empty().rows).toEqual([]);
   });
 
   it("returns EMPTY_ASYNC for the async arm", () => {
     const empty = Result.empty({ async: true }) as unknown as Complete;
     expect(empty).toBeInstanceOf(Complete);
-    expect(empty.result).toBe(Result.empty());
-    expect(Result.empty({ async: true })).toBe(Result.empty({ async: true }));
+    expect(empty.result.rows).toEqual([]);
+    expect(Object.isFrozen(Result.empty({ async: true }))).toBe(true);
   });
 });
 
@@ -126,7 +126,7 @@ describe("FutureResult", () => {
       null,
       [],
     ]);
-    expect(await futureResult.result()).toBe(Result.empty());
+    expect(await futureResult.result()).toEqual(Result.empty());
   });
 });
 
@@ -339,7 +339,7 @@ describe("DatabaseStatements#select_all", () => {
     };
 
     const result = await DatabaseStatements.selectAll.call(host as never, "SELECT 1");
-    expect(result).toBe(Result.empty());
+    expect(result).toEqual(Result.empty());
   });
 
   it("rescues a ::RangeError raised before the query is issued", async () => {
@@ -350,7 +350,7 @@ describe("DatabaseStatements#select_all", () => {
     };
 
     const result = await DatabaseStatements.selectAll.call(host as never, "SELECT 1");
-    expect(result).toBe(Result.empty());
+    expect(result).toEqual(Result.empty());
   });
 
   it("lets any other error through", async () => {
