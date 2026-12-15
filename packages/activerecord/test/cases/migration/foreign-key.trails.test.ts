@@ -26,7 +26,7 @@ describe("removeForeignKey option narrowing", () => {
     });
   };
 
-  it("narrows on onDelete: nullify when no column is given, per adapter", async () => {
+  it("raises on onDelete: nullify when no column is given", async () => {
     const conn = await ambientConnection();
     await withRocketTables(conn, async () => {
       await addBothRocketForeignKeys(conn);
