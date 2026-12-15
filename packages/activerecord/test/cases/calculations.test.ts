@@ -300,7 +300,7 @@ describe("CalculationsTest", () => {
     );
     expect(
       await Account.where({ firm_id: 1 }).group("firm_id").distinct().average("credit_limit"),
-    ).toEqual(new Map([[1, new BigDecimal("55")]]));
+    ).toEqual(new Hash().replace([[1, new BigDecimal("55")]]));
   });
 
   it("should group by distinct summed field", async () => {
@@ -312,7 +312,7 @@ describe("CalculationsTest", () => {
     expect(await Account.where({ firm_id: 1 }).distinct().sum("credit_limit")).toEqual(110);
     expect(
       await Account.where({ firm_id: 1 }).group("firm_id").distinct().sum("credit_limit"),
-    ).toEqual(new Map([[1, 110]]));
+    ).toEqual(new Hash().replace([[1, 110]]));
   });
 
   it("group by a belongs to association with a composite primary key model", async () => {
