@@ -196,7 +196,7 @@ export class SSE {
     json: string,
     options: { retry?: number | string; event?: string; id?: number | string },
   ): Promise<void> {
-    const currentOptions: Record<string, string | number | undefined> = {
+    const currentOptions: Record<string, string | number | boolean | null | undefined> = {
       ...this._options,
       ...options,
     };
@@ -204,7 +204,7 @@ export class SSE {
     let event = "";
     for (const optionName of SSE.PERMITTED_OPTIONS) {
       const optionValue = currentOptions[optionName];
-      if (optionValue !== undefined && optionValue !== null) {
+      if (optionValue != null && optionValue !== false) {
         event += `${optionName}: ${optionValue}\n`;
       }
     }

@@ -85,7 +85,7 @@ export async function rateLimiting(
   }: {
     to: number;
     within: number | Duration;
-    by: Block | string | unknown;
+    by: Block | string;
     with: Block | string;
     store: CacheStore;
     name: string | null;
@@ -94,8 +94,8 @@ export async function rateLimiting(
 ): Promise<void> {
   by =
     typeof by === "string" && by.startsWith(":")
-      ? rbFSend(this, by.slice(1))
-      : (by as Block).call(this);
+      ? (rbFSend(this, by.slice(1)) as string)
+      : ((by as Block).call(this) as string);
 
   const cacheKey = ["rate-limit", scope, name, by].filter((x) => x != null).join(":");
   const count = await store.increment(cacheKey, 1, { expiresIn: within });
