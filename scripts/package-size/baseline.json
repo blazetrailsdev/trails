@@ -5,8 +5,8 @@
       "reason": "Rails 8.1 convergence: activerecord connection-adapters burn-down (rails-8-1-4-1-activerecord-connection-adapters)"
     },
     "unpacked": {
-      "value": 5143045,
-      "reason": "Rails 8.1 convergence: activerecord associations burn-down (rails-8-1-4-1-activerecord-associations)"
+      "value": 5199596,
+      "reason": "Rails 8.1 convergence: MySQL index disabling, ExclusionViolation and check/exclusion violation translation (rails-8-1-4-1-activerecord-index-disabling)"
     },
     "entries": {
       "value": 1165,
