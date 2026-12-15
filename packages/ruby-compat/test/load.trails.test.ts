@@ -264,4 +264,23 @@ describe("rbFRequire", () => {
     expect(await Promise.all([first, second])).toEqual([true, false]);
     expect(calls).toBe(1);
   });
+
+  it("lets a waiter load the feature itself when the load in flight fails", async () => {
+    let fail!: () => void;
+    const failed = new Promise<void>((_, reject) => (fail = () => reject(new Error("boom"))));
+    let calls = 0;
+    const loadPath = {
+      "concurrent/failing": async () => {
+        calls += 1;
+        if (calls === 1) await failed;
+        return {};
+      },
+    };
+    const first = rbFRequire(loadPath, "concurrent/failing");
+    const second = rbFRequire(loadPath, "concurrent/failing");
+    fail();
+    await expect(first).rejects.toThrow("boom");
+    expect(await second).toBe(true);
+    expect(calls).toBe(2);
+  });
 });

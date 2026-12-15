@@ -333,10 +333,16 @@ const loadLocks = new Map<string, Promise<boolean>>();
  * synchronously. A miss raises `LoadError` whose `path` is `feature`, and a
  * dependency the file cannot load raises one whose `path` is that module's.
  * The failure is kept, so the synchronous read raises it again. A second
- * caller while the load is in flight waits for it and answers `false`, as
- * `load_lock` (`vendor/ruby/v3.3.11/load.c:927-951`) waits on the loading
- * thread's shield: an `import()` a cycle reaches again can answer before the
- * module has finished evaluating (Vite's module runner does).
+ * caller while the load is in flight waits for it, as `load_lock`
+ * (`vendor/ruby/v3.3.11/load.c:927-951`) waits on the loading thread's
+ * shield: an `import()` a cycle reaches again can answer before the module
+ * has finished evaluating (Vite's module runner does). It then answers
+ * `false` when the load succeeded, and loads `feature` itself when it
+ * failed, as a released shield lets the waiter take it
+ * (`release_thread_shield`, `load.c:954-968`). The owning thread's own
+ * re-entry, `load_lock`'s `Qnil` arm, has no JS signal to tell it apart from
+ * a concurrent caller, so a module must not await `rbFRequire` of its own
+ * feature while it evaluates; none does, every call sits in a function body.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -345,46 +351,39 @@ export async function rbFRequire(
   loadPath: Record<string, (() => Promise<unknown>) | undefined>,
   feature: string,
 ): Promise<boolean> {
-  if (loadedFeatures.has(feature)) return false;
-  const shield = loadLocks.get(feature);
-  if (shield !== undefined) {
-    await shield;
-    return false;
+  for (let shield = loadLocks.get(feature); shield !== undefined; shield = loadLocks.get(feature)) {
+    await shield.catch(() => null);
   }
-  const required = requireInternal(loadPath, feature);
+  if (loadedFeatures.has(feature)) return false;
+  const required = (async () => {
+    const load = loadPath[feature];
+    try {
+      if (load === undefined) {
+        const error = new LoadError(`cannot load such file -- ${feature}`);
+        error.path = feature;
+        throw error;
+      }
+      try {
+        loadedFeatures.set(feature, (await load()) as Record<string, unknown>);
+      } catch (e) {
+        if ((e as { code?: unknown }).code !== "ERR_MODULE_NOT_FOUND") throw e;
+        const error = new LoadError((e as Error).message, { cause: e });
+        error.path = (e as { url?: string }).url ?? null;
+        throw error;
+      }
+    } catch (e) {
+      if (e instanceof LoadError) loadFailures.set(feature, e);
+      throw e;
+    }
+    loadFailures.delete(feature);
+    return true;
+  })();
   loadLocks.set(feature, required);
   try {
     return await required;
   } finally {
     loadLocks.delete(feature);
   }
-}
-
-async function requireInternal(
-  loadPath: Record<string, (() => Promise<unknown>) | undefined>,
-  feature: string,
-): Promise<boolean> {
-  const load = loadPath[feature];
-  try {
-    if (load === undefined) {
-      const error = new LoadError(`cannot load such file -- ${feature}`);
-      error.path = feature;
-      throw error;
-    }
-    try {
-      loadedFeatures.set(feature, (await load()) as Record<string, unknown>);
-    } catch (e) {
-      if ((e as { code?: unknown }).code !== "ERR_MODULE_NOT_FOUND") throw e;
-      const error = new LoadError((e as Error).message, { cause: e });
-      error.path = (e as { url?: string }).url ?? null;
-      throw error;
-    }
-  } catch (e) {
-    if (e instanceof LoadError) loadFailures.set(feature, e);
-    throw e;
-  }
-  loadFailures.delete(feature);
-  return true;
 }
 
 /**

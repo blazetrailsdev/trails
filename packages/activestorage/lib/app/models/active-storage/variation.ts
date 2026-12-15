@@ -43,7 +43,7 @@ export class Variation {
     return new (this.constructor as typeof Variation)(reverseMerge(this.transformations, defaults));
   }
 
-  /** @inventedArm loadPath — PERMANENT */
+  /** @inventedArm rbFRequire — PERMANENT */
   async transform<T>(file: unknown, block: (output: Tempfile) => T): Promise<Awaited<T>> {
     await rbFRequire(
       Transformers.loadPath,
