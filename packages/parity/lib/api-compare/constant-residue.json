@@ -679,7 +679,7 @@
   },
   "activestorage": {
     "rows": 93,
-    "excluded": ["service/azure-storage-service.ts::AzureStorageService"],
+    "excluded": [],
     "unwalked": [
       "active-storage.ts::Transformers",
       "attached/changes.ts::Changes",
@@ -698,9 +698,6 @@
       "service/gcs-service.ts::MetadataServerNotFoundError": "ActiveStorage::Service::GCSService::MetadataServerNotFoundError",
       "transformers/image-processing-transformer.ts::UnsupportedImageProcessingArgument": "ActiveStorage::Transformers::ImageProcessingTransformer::UnsupportedImageProcessingArgument",
       "transformers/image-processing-transformer.ts::UnsupportedImageProcessingMethod": "ActiveStorage::Transformers::ImageProcessingTransformer::UnsupportedImageProcessingMethod"
-    },
-    "kept": {
-      "service/azure-storage-service.ts::AzureStorageService": "ActiveStorage::Service::AzureStorageService"
     }
   },
   "activesupport": {

@@ -1,13 +1,12 @@
-import { Notifications, presenceIn } from "@blazetrails/activesupport";
+import { Notifications, isPresent, presenceIn } from "@blazetrails/activesupport";
 import { ContentDisposition } from "@blazetrails/actionpack";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbModName } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Downloader } from "./downloader.js";
 import { ActiveStorage } from "./active-storage.js";
 import type { Filename } from "./app/models/active-storage/filename.js";
 import type { Configurator } from "./service/configurator.js";
-import type { AzureStorageService } from "./service/azure-storage-service.js";
 import type { DiskService } from "./service/disk-service.js";
 import type { GCSService } from "./service/gcs-service.js";
 import type { MirrorService } from "./service/mirror-service.js";
@@ -15,7 +14,6 @@ import type { S3Service } from "./service/s3-service.js";
 
 export class Service {
   declare static Configurator: typeof Configurator;
-  declare static AzureStorageService: typeof AzureStorageService;
   declare static DiskService: typeof DiskService;
   declare static MirrorService: typeof MirrorService;
   declare static GCSService: typeof GCSService;
@@ -146,6 +144,11 @@ export class Service {
 
   isPublic(): boolean | undefined {
     return this.public;
+  }
+
+  /** @internal */
+  inspect(): string {
+    return `#<${rbModName(rbObjClass(this))}${isPresent(this.name) ? ` name=${rbInspect(this.name)}` : ""}>`;
   }
 
   /** @internal */

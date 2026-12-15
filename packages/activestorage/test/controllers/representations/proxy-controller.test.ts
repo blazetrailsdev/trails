@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TopLevel } from "@blazetrails/activesupport";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
@@ -112,6 +113,21 @@ describe("ActiveStorage::Representations::ProxyControllerWithVariantsTest", () =
   it("showing variant with invalid variation key", async () => {
     await getRepresentationProxy(t, blob, blob.signedId(), "invalid");
     t.assertResponse(":not_found");
+  });
+
+  // BLOCKED: representations-proxy-session-options-skip-lost
+  it.skip("sessions are disabled", async () => {
+    await getRepresentationProxy(
+      t,
+      blob,
+      blob.signedId(),
+      Variation.encode(transformations),
+      "attachment",
+    );
+    expect(
+      hashAref(t.request.sessionOptions, "skip"),
+      "Expected request.session_options[:skip] to be true",
+    ).toBeTruthy();
   });
 });
 
