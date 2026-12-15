@@ -1317,10 +1317,10 @@ describe("DeprecatedHasAndBelongsToManyAssociationsTest", () => {
   fixtures(["categories"]);
 
   const model = DATSCategory;
-  let category: any;
+  let category: DATSCategory;
 
   beforeEach(async () => {
-    category = await model.first();
+    category = (await model.first())!;
   });
 
   it("<association>", async () => {
@@ -1330,8 +1330,8 @@ describe("DeprecatedHasAndBelongsToManyAssociationsTest", () => {
       "deprecatedPosts",
       { model, context: contextForMethod("deprecatedPosts") },
       async () => {
-        expect(await category.deprecatedPosts.order("id").toArray()).toEqual(
-          await category.posts.order("id").toArray(),
+        expect(await category.deprecatedPosts.order("id")).toEqual(
+          await category.posts.order("id"),
         );
       },
     );
@@ -1347,7 +1347,7 @@ describe("DeprecatedHasAndBelongsToManyAssociationsTest", () => {
       { model, context: contextForMethod("deprecatedPosts=") },
       () => category.setDeprecatedPosts([post]),
     );
-    expect(await category.deprecatedPosts.toArray()).toEqual([post]);
+    expect(await category.deprecatedPosts).toEqual([post]);
   });
 
   it("<singular_association>_ids", async () => {

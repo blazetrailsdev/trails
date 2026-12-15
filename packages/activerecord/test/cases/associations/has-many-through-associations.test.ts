@@ -2363,7 +2363,7 @@ describe("HasManyThroughAssociationsTest", () => {
       deleted_at: new Date(),
     });
 
-    expect(await (author as any).commentsOnPostsWithWhereDefaultScope.count()).toBe(2);
+    expect(await author.commentsOnPostsWithWhereDefaultScope.count()).toBe(2);
   });
 
   it("has many through add with sti middle relation", async () => {
@@ -2725,10 +2725,10 @@ describe("DeprecatedHasManyThroughAssociationsTest", () => {
   fixtures(["authors", "authorAddresses"]);
 
   const model = DATSAuthor;
-  let author: any;
+  let author: DATSAuthor;
 
   beforeEach(async () => {
-    author = await model.first();
+    author = (await model.first())!;
   });
 
   it("the has_many itself is deprecated", async () => {

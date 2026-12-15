@@ -40,12 +40,12 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3JSONTest", () => {
   });
 
   it("default before type cast", () => {
-    expect((new klass() as any).with_defaultsBeforeTypeCast).toBe('{"list":[]}');
+    expect(new klass().with_defaultsBeforeTypeCast).toBe('{"list":[]}');
   });
 
   // BLOCKED: rails-8-1-4-1-activerecord-core-and-attributes
   it.skip("invalid json can be updated", async () => {
-    const model = (await klass.createBang()) as any;
+    const model = await klass.createBang();
     await connection.execute(`UPDATE ${klass.tableName} SET payload = '---'`);
 
     await model.reload();

@@ -1644,12 +1644,12 @@ describe("NestedAttributesForDeprecatedAssociationsTest", () => {
   fixtures(["cars"]);
 
   const model = DATSCar;
-  let car: any;
+  let car: DATSCar;
   let tireAttributes: Record<string, unknown>;
   let bulbAttributes: Record<string, unknown>;
 
   beforeEach(async () => {
-    car = await model.first();
+    car = (await model.first())!;
     tireAttributes = {};
     bulbAttributes = { name: "name for deprecated nested attributes" };
   });
@@ -1665,7 +1665,7 @@ describe("NestedAttributesForDeprecatedAssociationsTest", () => {
       () => car.setDeprecatedTiresAttributes([tireAttributes]),
     );
 
-    const tire = (await car.deprecatedTires.toArray())[0];
+    const tire = (await car.deprecatedTires)[0];
     expect(
       Object.entries(tireAttributes).every(([k, v]) => rbEqual(tire.attributes[k], v)),
     ).toBeTruthy();
@@ -1684,7 +1684,7 @@ describe("NestedAttributesForDeprecatedAssociationsTest", () => {
 
     const bulb = await car.deprecatedBulb;
     expect(
-      Object.entries(bulbAttributes).every(([k, v]) => rbEqual(bulb.attributes[k], v)),
+      Object.entries(bulbAttributes).every(([k, v]) => rbEqual(bulb!.attributes[k], v)),
     ).toBeTruthy();
   });
 });

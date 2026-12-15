@@ -483,7 +483,7 @@ describe("EagerAssociationTest", () => {
     });
   });
   it("finding with includes on null composite belongs to association includes only once", async () => {
-    let book: any = cpkBooks("cpk_great_author_first_book");
+    let book = cpkBooks("cpk_great_author_first_book");
     await book.updateColumns({ shop_id: null, order_id: null });
     await assertQueriesCount(1, async () => {
       book = await CpkBook.all().mergeBang({ includes: "order" }).find(book.id);
@@ -1109,16 +1109,16 @@ describe("EagerAssociationTest", () => {
   });
 
   it("preloading has_many with cpk and explicit select", async () => {
-    const order = (await CpkOrder.createBang({ shop_id: 200 })) as any;
+    const order = await CpkOrder.createBang({ shop_id: 200 });
     const agreement = await order.orderAgreements.createBang({ signature: "A" });
 
     const relation = CpkOrder.where({ id: order.id })
       .eagerLoad("orderAgreements")
       .select("cpk_orders.status");
-    const loadedOrder = (await relation)[0] as any;
+    const loadedOrder = (await relation)[0];
 
     expect(loadedOrder).toEqual(order);
-    expect(await loadedOrder.orderAgreements.toArray()).toEqual([agreement]);
+    expect(await loadedOrder.orderAgreements).toEqual([agreement]);
   });
 
   it("preloading has_one with cpk", async () => {

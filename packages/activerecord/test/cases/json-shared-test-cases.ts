@@ -15,6 +15,10 @@ export interface JSONSharedTestCasesHost {
 }
 
 export class JsonDataType extends Base {
+  declare payload: unknown;
+  declare payloadBeforeTypeCast: unknown;
+  declare with_defaultsBeforeTypeCast: unknown;
+
   static {
     this.tableName = "json_data_type";
     this.storeAccessor("settings", "resolution");
