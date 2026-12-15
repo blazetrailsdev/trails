@@ -143,7 +143,7 @@ export function optionsForSelect(
           htmlAttributes["disabled"] = rtest(disabled) && isOptionValueSelected(value, disabled);
         htmlAttributes["value"] = value;
 
-        return tagBuilder.call(this).contentTagString("option", text, htmlAttributes);
+        return tagBuilder.call(this).option(text, htmlAttributes);
       })
       .join("\n"),
   );

@@ -53,6 +53,7 @@ export type { Sanitizer, SanitizerClass, SanitizerVendor } from "./sanitize-help
 export {
   distanceOfTimeInWords,
   timeAgoInWords,
+  relativeTimeInWords,
   distanceOfTimeInWordsToNow,
 } from "./date-helper.js";
 export type { DistanceOfTimeInput, DistanceOfTimeOptions } from "./date-helper.js";

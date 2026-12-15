@@ -12,7 +12,7 @@ import { Date as RubyDate, Time } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { format, sprintf } from "@blazetrails/ruby-compat/kernel-format";
-import { hashDelete, rbBlockGivenP, type Block } from "@blazetrails/ruby-compat/hash";
+import { except, hashDelete, rbBlockGivenP, type Block } from "@blazetrails/ruby-compat/hash";
 import {
   include,
   type Included,
@@ -135,6 +135,25 @@ export function timeAgoInWords(
 
 export const distanceOfTimeInWordsToNow = timeAgoInWords;
 
+export function relativeTimeInWords(
+  fromTime: Exclude<DistanceOfTimeInput, number>,
+  options: DistanceOfTimeOptions = {},
+): string {
+  const now = Time.now();
+  const time = distanceOfTimeInWords(
+    fromTime,
+    now,
+    except(options as Record<string, unknown>, "scope"),
+  );
+  const key = normalizeDistanceOfTimeArgumentToTime(fromTime).compare(now)! > 0 ? "future" : "past";
+
+  return I18n.t(key, {
+    time,
+    scope: Object.hasOwn(options, "scope") ? options.scope : "datetime.relative",
+    locale: options.locale,
+  }) as string;
+}
+
 type Opts = Record<string, unknown>;
 
 export function dateSelect(
@@ -251,6 +270,7 @@ export const DateHelper = defineModule({
   distanceOfTimeInWords,
   distanceOfTimeInWordsToNow,
   timeAgoInWords,
+  relativeTimeInWords,
   dateSelect,
   timeSelect,
   datetimeSelect,

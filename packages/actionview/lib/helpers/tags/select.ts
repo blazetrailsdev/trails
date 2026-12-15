@@ -3,7 +3,9 @@ import { isBlank, isPlainObject } from "@blazetrails/activesupport";
 import { block as rbBlock, fetch } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Range } from "@blazetrails/ruby-compat/range";
-import { rbFSend, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rtest } from "@blazetrails/ruby-compat/object";
+import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
+import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 
 import { FormOptionsHelper } from "../form-options-helper.js";
 import { Base } from "./base.js";
@@ -66,11 +68,25 @@ export class Select extends Base {
   /** @internal */
   private isGroupedChoices(): boolean {
     if (isBlank(this._choices)) return false;
-    const head =
+
+    const firstChoice =
       (isPlainObject(this._choices)
         ? Object.entries(this._choices)
         : (this._choices as unknown[]))[0] ?? null;
-    return rbObjRespondTo(head, "second") && Array.isArray(rbFSend(head, "second"));
+    if (
+      !Array.isArray(firstChoice) &&
+      !(
+        firstChoice != null &&
+        typeof firstChoice === "object" &&
+        isModuleIncluded(firstChoice.constructor, Enumerable)
+      )
+    ) {
+      return false;
+    }
+
+    return Array.isArray(
+      Array.isArray(firstChoice) ? (firstChoice[1] ?? null) : rbFSend(firstChoice, "second"),
+    );
   }
 }
 

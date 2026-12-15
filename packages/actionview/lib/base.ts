@@ -95,6 +95,8 @@ export class Base {
   declare static logger: unknown;
   declare static isLogger: boolean;
   declare logger: unknown;
+  declare static removeHiddenFieldAutocomplete: boolean;
+  declare removeHiddenFieldAutocomplete: boolean;
   declare static tseTrimMode: string;
 
   static {
@@ -113,6 +115,7 @@ export class Base {
     cattrAccessor.call(this, "annotateRenderedViewWithFilenames", { default: false });
     classAttribute.call(this, "_routes");
     classAttribute.call(this, "logger");
+    cattrAccessor.call(this, "removeHiddenFieldAutocomplete", { default: false });
     delegate.call(this, "tseTrimMode=", { to: "::ActionView::Template::Handlers::TSE" });
   }
 

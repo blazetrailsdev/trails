@@ -1,4 +1,4 @@
-import { Tags } from "../../namespaces.js";
+import { ActionView, Tags } from "../../namespaces.js";
 import { htmlSafe, stringifyKeys, type SafeBuffer } from "@blazetrails/activesupport";
 import { hashDelete, slice } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -68,7 +68,7 @@ export class CheckBox extends Base {
     if (this._uncheckedValue != null && this._uncheckedValue !== false) {
       const tagOptions = slice(options, "name", "disabled", "form");
       Object.assign(tagOptions, { type: "hidden", value: this._uncheckedValue });
-      tagOptions["autocomplete"] = "off";
+      if (!ActionView.Base.removeHiddenFieldAutocomplete) tagOptions["autocomplete"] = "off";
       return this.tag("input", tagOptions) as SafeBuffer;
     } else {
       return htmlSafe("");

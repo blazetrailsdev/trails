@@ -16,6 +16,7 @@ import {
   isPresent,
   setZone,
   zone,
+  with as with_,
 } from "@blazetrails/activesupport";
 import {
   Mock,
@@ -982,6 +983,30 @@ describe("FormHelperTest", () => {
     }
   });
 
+  it("file field with multiple include hidden includes autocomplete", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: false }, () => {
+      const expected =
+        '<input type="hidden" name="import[file][]" value="" autocomplete="off">' +
+        '<input id="import_file" multiple="multiple" name="import[file][]" type="file" />';
+      assertDomEqual(
+        expected,
+        view.fileField("import", "file", { multiple: true, includeHidden: true }),
+      );
+    });
+  });
+
+  it("file field with multiple include hidden omits autocomplete", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: true }, () => {
+      const expected =
+        '<input type="hidden" name="import[file][]" value="">' +
+        '<input id="import_file" multiple="multiple" name="import[file][]" type="file" />';
+      assertDomEqual(
+        expected,
+        view.fileField("import", "file", { multiple: true, includeHidden: true }),
+      );
+    });
+  });
+
   it("file field with direct upload when trails direct uploads url is not defined", () => {
     const expected = '<input type="file" name="import[file]" id="import_file" />';
     assertDomEqual(expected, view.fileField("import", "file", { directUpload: true }));
@@ -1040,6 +1065,44 @@ describe("FormHelperTest", () => {
       '<input id="post_title" name="post[title]" type="hidden" value="Something Else" autocomplete="off" />',
       view.hiddenField("post", "title", { value: "Something Else" }),
     );
+  });
+
+  it("hidden field with autocomplete", () => {
+    assertDomEqual(
+      '<input id="session_username" name="session[username]" type="hidden" value="me@example.com" autocomplete="username" />',
+      view.hiddenField("session", "username", {
+        value: "me@example.com",
+        autocomplete: "username",
+      }),
+    );
+  });
+
+  it("hidden field with autocomplete false", () => {
+    assertDomEqual(
+      '<input id="post_title" name="post[title]" type="hidden" value="Something Else" />',
+      view.hiddenField("post", "title", { value: "Something Else", autocomplete: null }),
+    );
+  });
+
+  it("hidden field omits autocomplete when remove hidden field autocomplete is true", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: true }, () => {
+      assertDomEqual(
+        '<input id="post_title" name="post[title]" type="hidden" value="Hello World" />',
+        view.hiddenField("post", "title"),
+      );
+    });
+  });
+
+  it("hidden field respects explicit autocomplete when remove hidden field autocomplete is true", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: true }, () => {
+      assertDomEqual(
+        '<input id="session_username" name="session[username]" type="hidden" value="me@example.com" autocomplete="username" />',
+        view.hiddenField("session", "username", {
+          value: "me@example.com",
+          autocomplete: "username",
+        }),
+      );
+    });
   });
 
   it("text field with custom type", () => {
@@ -1202,6 +1265,24 @@ describe("FormHelperTest", () => {
       '<input name="post[secret]" type="hidden" value="1" autocomplete="off" /><input id="post_secret" name="post[secret]" type="checkbox" value="0" />',
       view.checkbox("post", "secret", {}, 0, 1),
     );
+  });
+
+  it("checkbox with unchecked value hidden autocomplete", () => {
+    post.secret = true;
+    assertDomEqual(
+      '<input name="post[secret]" type="hidden" value="true" autocomplete="off" /><input checked="checked" id="post_secret" name="post[secret]" type="checkbox" value="true" />',
+      view.checkbox("post", "secret", {}, true, true),
+    );
+  });
+
+  it("checkbox with unchecked value omits hidden autocomplete", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: true }, () => {
+      post.secret = true;
+      assertDomEqual(
+        '<input name="post[secret]" type="hidden" value="true" /><input checked="checked" id="post_secret" name="post[secret]" type="checkbox" value="true" />',
+        view.checkbox("post", "secret", {}, true, true),
+      );
+    });
   });
 
   it("checkbox with nil unchecked value", () => {
@@ -1511,6 +1592,11 @@ describe("FormHelperTest", () => {
       '<input id="post_written_on" name="post[written_on]" type="date" value="2013-06-29" />';
     const value = RubyDate.civil(2013, 6, 29);
     assertDomEqual(expected, view.dateField("post", "written_on", { value: value }));
+  });
+
+  it("date field with nil value attr", () => {
+    const expected = '<input id="post_written_on" name="post[written_on]" type="date"/>';
+    assertDomEqual(expected, view.dateField("post", "written_on", { value: null }));
   });
 
   it("date field with datetime value attr", () => {
@@ -1865,6 +1951,13 @@ describe("FormHelperTest", () => {
     const expected =
       '<input id="post_written_on" name="post[written_on]" type="week" value="2015-W01" />';
     post.written_on = DateTime.civil(2015, 1, 1, 1, 2, 3);
+    assertDomEqual(expected, view.weekField("post", "written_on"));
+  });
+
+  it("week field with iso week year boundary", () => {
+    const expected =
+      '<input id="post_written_on" name="post[written_on]" type="week" value="2015-W53" />';
+    post.written_on = DateTime.civil(2016, 1, 1, 1, 2, 3);
     assertDomEqual(expected, view.weekField("post", "written_on"));
   });
 
@@ -2656,6 +2749,17 @@ describe("FormHelperTest", () => {
   });
 
   class LabelledFormBuilderSubclass extends LabelledFormBuilder {}
+
+  it("to partial path for subclass without builder suffix", async () => {
+    let path: unknown = null;
+
+    await formFor(post, { builder: LabelledFormBuilderSubclass }, (f) => {
+      path = f.toPartialPath();
+      return "";
+    });
+
+    expect(path).toBe("labelled_form_builder_subclass");
+  });
 
   it("form for with labelled builder with nested fields for with custom builder", async () => {
     let klass: unknown = null;

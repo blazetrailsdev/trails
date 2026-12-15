@@ -20,6 +20,7 @@ import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 
+import { ActionView } from "../namespaces.js";
 import { RoutingUrlFor } from "../routing-url-for.js";
 import { capture, type CaptureHelperHost } from "./capture-helper.js";
 import {
@@ -47,6 +48,7 @@ interface UrlHelperController {
 interface UrlHelperRequest {
   isGet(): boolean;
   isHead(): boolean;
+  readonly methodSymbol: string | undefined;
   readonly fullpath: string;
   readonly path: string;
   readonly protocol: string;
@@ -186,14 +188,13 @@ export async function buttonTo(
   const innerTags = methodTagValue.safeConcat(button).safeConcat(requestTokenTag);
   if (rtest(params)) {
     for (const param of toFormParams(params)) {
-      innerTags.safeConcat(
-        tag.call(this, "input", {
-          type: "hidden",
-          name: param.name,
-          value: param.value,
-          autocomplete: "off",
-        }),
-      );
+      const options: Record<string, unknown> = {
+        type: "hidden",
+        name: param.name,
+        value: param.value,
+      };
+      if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
+      innerTags.safeConcat(tag.call(this, "input", options));
     }
   }
   const html = this.contentTag("form", innerTags, formOptions);
@@ -279,8 +280,9 @@ export function isCurrentPage(
   options: unknown = null,
   {
     checkParameters = false,
+    method = "get",
     ...optionsAsKwargs
-  }: { checkParameters?: unknown; [key: string]: unknown } = {},
+  }: { checkParameters?: unknown; method?: unknown; [key: string]: unknown } = {},
 ): boolean {
   const request = this.request as UrlHelperRequest | null | undefined;
   if (request == null) {
@@ -291,12 +293,29 @@ export function isCurrentPage(
     );
   }
 
-  if (!(request.isGet() || request.isHead())) return false;
-
-  if (!rtest(options)) options = optionsAsKwargs;
-  if (!rtest(checkParameters)) {
-    checkParameters = isPlainObject(options) && hashDelete(options, "checkParameters");
+  if (isPlainObject(options)) {
+    if (Object.hasOwn(options, "checkParameters")) {
+      checkParameters = options.checkParameters;
+      delete options.checkParameters;
+    }
+    if (Object.hasOwn(options, "method")) {
+      method = options.method;
+      delete options.method;
+    }
+  } else {
+    if (options == null || options === false) options = optionsAsKwargs;
   }
+
+  let methodMatches: boolean;
+  if (method === "get") {
+    methodMatches = request.isGet() || request.isHead();
+  } else if (Array.isArray(method)) {
+    methodMatches =
+      method.includes(request.methodSymbol) || (method.includes("get") && request.isHead());
+  } else {
+    methodMatches = method === request.methodSymbol;
+  }
+  if (!methodMatches) return false;
 
   let urlString = RFC2396_PARSER.unescape(this.urlFor(options));
 
@@ -453,12 +472,13 @@ export async function tokenTag(
             formOptions: { ...formOptions, authenticityToken: token },
           })
         : token;
-    return tag.call(this, "input", {
+    const options: Record<string, unknown> = {
       type: "hidden",
       name: String(this.requestForgeryProtectionToken),
       value: token,
-      autocomplete: "off",
-    }) as SafeBuffer;
+    };
+    if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
+    return tag.call(this, "input", options) as SafeBuffer;
   } else {
     return "";
   }
@@ -466,12 +486,13 @@ export async function tokenTag(
 
 /** @internal */
 export function methodTag(this: TagHelperHost, method: unknown): SafeBuffer {
-  return tag.call(this, "input", {
+  const options: Record<string, unknown> = {
     type: "hidden",
     name: "_method",
     value: String(method),
-    autocomplete: "off",
-  }) as SafeBuffer;
+  };
+  if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
+  return tag.call(this, "input", options) as SafeBuffer;
 }
 
 /** @internal */

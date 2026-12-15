@@ -1,17 +1,17 @@
-import { Tags } from "../../namespaces.js";
+import { ActionView, Tags } from "../../namespaces.js";
 import { isBlank, stringifyKeys, type SafeBuffer } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { block, fetch, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 
-import type { TagBuilder } from "../tag-helper.js";
+import type { tagBuilder } from "../tag-helper.js";
 
 interface SelectRendererHost {
   addDefaultNameAndField(options: Record<string, unknown>): void;
   contentTag(name: string, content: unknown, options: Record<string, unknown>): unknown;
   tag(name: string, options: Record<string, unknown>): unknown;
-  tagBuilder(): TagBuilder;
+  tagBuilder(): ReturnType<typeof tagBuilder>;
   value(): unknown;
   promptText(prompt: unknown): unknown;
   isPlaceholderRequired(htmlOptions: Record<string, unknown>): boolean;
@@ -55,15 +55,14 @@ export const SelectRenderer = {
       rtest(htmlOptions["multiple"]) &&
       rtest(Object.hasOwn(options, "includeHidden") ? options.includeHidden : true)
     ) {
-      return (
-        this.tag("input", {
-          disabled: htmlOptions["disabled"],
-          name: htmlOptions["name"],
-          type: "hidden",
-          value: "",
-          autocomplete: "off",
-        }) as SafeBuffer
-      ).plus(select);
+      const tagOptions: Record<string, unknown> = {
+        disabled: htmlOptions["disabled"],
+        name: htmlOptions["name"],
+        type: "hidden",
+        value: "",
+      };
+      if (!ActionView.Base.removeHiddenFieldAutocomplete) tagOptions["autocomplete"] = "off";
+      return (this.tag("input", tagOptions) as SafeBuffer).plus(select);
     } else {
       return select;
     }
@@ -89,7 +88,7 @@ export const SelectRenderer = {
       const content = typeof options["includeBlank"] === "string" ? options["includeBlank"] : null;
       const label = content == null ? " " : null;
       optionTags = this.tagBuilder()
-        .contentTagString("option", content, { value: "", label })
+        .option(content, { value: "", label })
         .plus("\n")
         .plus(optionTags);
     }
@@ -99,7 +98,7 @@ export const SelectRenderer = {
       if (options["disabled"] === "") tagOptions["disabled"] = true;
       if (options["selected"] === "") tagOptions["selected"] = true;
       optionTags = this.tagBuilder()
-        .contentTagString("option", this.promptText(options["prompt"]), tagOptions)
+        .option(this.promptText(options["prompt"]), tagOptions)
         .plus("\n")
         .plus(optionTags);
     }

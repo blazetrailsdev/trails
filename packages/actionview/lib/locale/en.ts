@@ -22,6 +22,10 @@ export const en = {
       minute: "Minute",
       second: "Seconds",
     },
+    relative: {
+      future: "in %{time}",
+      past: "%{time} ago",
+    },
   },
 
   helpers: {

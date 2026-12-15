@@ -26,6 +26,7 @@ import {
   selectSecond,
   selectTime,
   selectYear,
+  relativeTimeInWords,
   timeAgoInWords,
 } from "../../lib/helpers/date-helper.js";
 import { Base } from "../../lib/base.js";
@@ -476,6 +477,20 @@ describe("DateHelperTest", () => {
   it("time ago in words", () => {
     const oneYearAndOneDayAgo = new Date(Date.now() - (365 * DAY + 1 * DAY));
     expect(timeAgoInWords(oneYearAndOneDayAgo)).toBe("about 1 year");
+  });
+
+  it("relative time when time is in the past", () => {
+    expect(relativeTimeInWords(Duration.minutes(3).ago())).toBe("3 minutes ago");
+  });
+
+  it("relative time when time is in the future", () => {
+    expect(relativeTimeInWords(Duration.minutes(3).fromNow())).toBe("in 3 minutes");
+  });
+
+  it("relative time delegates options to time ago in words", () => {
+    expect(relativeTimeInWords(Duration.seconds(10).ago(), { includeSeconds: true })).toBe(
+      "less than 20 seconds ago",
+    );
   });
 
   it("select day", () => {

@@ -783,8 +783,8 @@ Object.setPrototypeOf(
 );
 
 /** @internal */
-export function tagBuilder(this: TagHelperHost): TagBuilder {
-  return (this._tagBuilder ??= new TagBuilder(this));
+export function tagBuilder(this: TagHelperHost): ElementTagBuilder {
+  return (this._tagBuilder ??= new TagBuilder(this)) as ElementTagBuilder;
 }
 
 export const TagHelper = {

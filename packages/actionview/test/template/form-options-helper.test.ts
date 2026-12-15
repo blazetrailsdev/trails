@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import "../support/abstract-unit.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TimeZone, isHtmlSafe } from "@blazetrails/activesupport";
+import { TimeZone, isHtmlSafe, with as with_ } from "@blazetrails/activesupport";
 import { assertMatch, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError, Enumerable, Hash, Range, Struct, include } from "@blazetrails/ruby-compat";
 import { Date as RubyDate } from "@blazetrails/date";
@@ -1361,6 +1361,36 @@ describe("FormOptionsHelperTest", () => {
       '<input disabled="disabled"type="hidden" name="post[category][]" value="" autocomplete="off"/><select multiple="multiple" disabled="disabled" id="post_category" name="post[category][]"></select>',
       outputBuffer,
     );
+  });
+
+  it("select with multiple and include hidden", () => {
+    const outputBuffer = select(
+      "post",
+      "category",
+      "",
+      { includeHidden: true },
+      { multiple: true },
+    );
+    assertDomEqual(
+      '<input name="post[category][]" type="hidden" value="" autocomplete="off" /><select multiple="multiple" name="post[category][]" id="post_category"></select>',
+      outputBuffer,
+    );
+  });
+
+  it("select with multiple and include hidden omits autocomplete", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: true }, () => {
+      const outputBuffer = select(
+        "post",
+        "category",
+        "",
+        { includeHidden: true },
+        { multiple: true },
+      );
+      assertDomEqual(
+        '<input name="post[category][]" type="hidden" value="" /><select multiple="multiple" name="post[category][]" id="post_category"></select>',
+        outputBuffer,
+      );
+    });
   });
 
   it("select with blank", () => {

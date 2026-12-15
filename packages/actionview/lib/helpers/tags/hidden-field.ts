@@ -1,9 +1,12 @@
-import { Tags } from "../../namespaces.js";
+import { reverseMergeBang } from "@blazetrails/activesupport";
+import { ActionView, Tags } from "../../namespaces.js";
 import { TextField } from "./text-field.js";
 
 export class HiddenField extends TextField {
   override render(): unknown {
-    this._options["autocomplete"] = "off";
+    if (!ActionView.Base.removeHiddenFieldAutocomplete) {
+      reverseMergeBang(this._options, { autocomplete: "off" });
+    }
     return super.render();
   }
 }

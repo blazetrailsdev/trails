@@ -7,11 +7,10 @@ import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { TextField } from "./text-field.js";
 
 export class DatetimeField extends TextField {
-  /** @missingRailsName options — PERMANENT */
   override render(): unknown {
     const options = stringifyKeys(this._options);
     options["value"] = this.datetimeValue(
-      options["value"] != null && options["value"] !== false ? options["value"] : this.value(),
+      Object.hasOwn(options, "value") ? options["value"] : this.value(),
     );
     options["min"] = this.formatDatetime(this.parseDatetime(options["min"]));
     options["max"] = this.formatDatetime(this.parseDatetime(options["max"]));

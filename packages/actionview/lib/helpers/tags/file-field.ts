@@ -1,4 +1,4 @@
-import { Tags } from "../../namespaces.js";
+import { ActionView, Tags } from "../../namespaces.js";
 import { stringifyKeys, type SafeBuffer } from "@blazetrails/activesupport";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 
@@ -26,12 +26,13 @@ export class FileField extends TextField {
   }
 
   private hiddenFieldForMultipleFile(options: Record<string, unknown>): SafeBuffer {
-    return this.tag("input", {
+    const tagOptions: Record<string, unknown> = {
       name: options["name"],
       type: "hidden",
       value: "",
-      autocomplete: "off",
-    }) as SafeBuffer;
+    };
+    if (!ActionView.Base.removeHiddenFieldAutocomplete) tagOptions["autocomplete"] = "off";
+    return this.tag("input", tagOptions) as SafeBuffer;
   }
 }
 

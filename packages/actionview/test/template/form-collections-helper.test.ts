@@ -408,6 +408,25 @@ describe("FormCollectionsHelperTest", () => {
     tc.assertSelect("input[type=hidden][name='user[category_ids]'][value='']", { count: 0 });
   });
 
+  it("collection radio label for attribute matches input id when collection value is nil", async () => {
+    await tc.withCollectionRadioButtons(
+      "user",
+      "active",
+      [
+        ["Yes", true],
+        ["Undefined", null],
+      ],
+      "last",
+      "first",
+    );
+
+    tc.assertSelect("input[type=radio][value=true]#user_active_true");
+    tc.assertSelect("label[for=user_active_true]", "Yes");
+    tc.assertSelect("input[type=radio]#user_active");
+    tc.assertSelect("label[for=user_active]", "Undefined");
+    tc.assertNoSelect("label[for=user_active_]");
+  });
+
   it("collection check boxes accepts a collection and generate a series of checkboxes for value method", async () => {
     const collection = categories();
     await tc.withCollectionCheckboxes("user", "category_ids", collection, "id", "name");
@@ -838,5 +857,24 @@ describe("FormCollectionsHelperTest", () => {
         tc.assertSelect("input#user_active_false[type=checkbox]");
       }),
     );
+  });
+
+  it("collection check boxes label for attribute matches input id when collection value is nil", async () => {
+    await tc.withCollectionCheckboxes(
+      "user",
+      "active",
+      [
+        ["Yes", true],
+        ["Undefined", null],
+      ],
+      "last",
+      "first",
+    );
+
+    tc.assertSelect("input[type=checkbox][value=true]#user_active_true");
+    tc.assertSelect("label[for=user_active_true]", "Yes");
+    tc.assertSelect("input[type=checkbox]#user_active");
+    tc.assertSelect("label[for=user_active]", "Undefined");
+    tc.assertNoSelect("label[for=user_active_]");
   });
 });
