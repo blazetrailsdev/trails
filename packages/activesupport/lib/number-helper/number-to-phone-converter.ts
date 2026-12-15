@@ -2,7 +2,7 @@ import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { NumberConverter } from "./number-converter.js";
 import type { NumberToPhoneOptions } from "../number-helper.js";
-import { isBlank, isPresent } from "../core-ext/object/blank.js";
+import { isBlank } from "../core-ext/object/blank.js";
 
 export class NumberToPhoneConverter extends NumberConverter<NumberToPhoneOptions> {
   protected convert(): string {
@@ -33,14 +33,12 @@ export class NumberToPhoneConverter extends NumberConverter<NumberToPhoneOptions
     const defaultPattern = /(\d{0,3})(\d{3})(\d{4})$/;
     number = number.replace(
       new RegExp(this.regexpPattern(defaultPattern), "g"),
-      `$1${this.delimiter.replace(/\$/g, "$$$$")}$2${this.delimiter.replace(/\$/g, "$$$$")}$3`,
+      (_match, $1: string, $2: string, $3: string) =>
+        $1 === ""
+          ? `${$2}${this.delimiter}${$3}`
+          : `${$1}${this.delimiter}${$2}${this.delimiter}${$3}`,
     );
-    if (this.isStartWithDelimiter(number)) number = number.slice(1);
     return number;
-  }
-
-  private isStartWithDelimiter(number: string): boolean {
-    return isPresent(this.delimiter) && number.startsWith(this.delimiter);
   }
 
   private get delimiter(): string {

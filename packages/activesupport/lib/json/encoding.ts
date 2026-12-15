@@ -3,10 +3,26 @@ import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import { asJson, Float, isPlainObject, Numeric } from "../core-ext/object/json.js";
 
+export const U2028 = "\u2028";
+export const U2029 = "\u2029";
+
+export const ESCAPED_CHARS: Record<string, string> = {
+  [U2028]: "\\u2028",
+  [U2029]: "\\u2029",
+  ">": "\\u003e",
+  "<": "\\u003c",
+  "&": "\\u0026",
+};
+
+export const HTML_ENTITIES_REGEX = /[><&]/g;
+export const FULL_ESCAPE_REGEX = /[\u2028\u2029><&]/g;
+export const JS_SEPARATORS_REGEX = /[\u2028\u2029]/g;
+
 export interface EncodeOptions {
   only?: string | number | Array<string | number>;
   except?: string | number | Array<string | number>;
   escapeHtmlEntities?: boolean;
+  escape?: boolean;
   [key: string]: unknown;
 }
 
@@ -23,18 +39,23 @@ export class JSONGemEncoder {
     }
     let json = this.stringify(this.jsonify(value));
 
+    const escape = fetch<unknown>(this.options as Record<string, unknown>, "escape", true);
+    if (escape == null || escape === false) return json;
+
     const escapeHtmlEntities = fetch<unknown>(
       this.options as Record<string, unknown>,
       "escapeHtmlEntities",
       Encoding.escapeHtmlEntitiesInJson,
     );
     if (escapeHtmlEntities != null && escapeHtmlEntities !== false) {
-      json = json.replaceAll(">", "\\u003e");
-      json = json.replaceAll("<", "\\u003c");
-      json = json.replaceAll("&", "\\u0026");
+      if (Encoding.escapeJsSeparatorsInJson) {
+        json = json.replace(FULL_ESCAPE_REGEX, (c) => ESCAPED_CHARS[c]);
+      } else {
+        json = json.replace(HTML_ENTITIES_REGEX, (c) => ESCAPED_CHARS[c]);
+      }
+    } else if (Encoding.escapeJsSeparatorsInJson) {
+      json = json.replace(JS_SEPARATORS_REGEX, (c) => ESCAPED_CHARS[c]);
     }
-    json = json.replaceAll("\u2028", "\\u2028");
-    json = json.replaceAll("\u2029", "\\u2029");
     return json;
   }
 
@@ -117,15 +138,24 @@ export class JSONGemEncoder {
   }
 }
 
-export function encode(value: unknown, options?: EncodeOptions): string {
-  return new Encoding.jsonEncoder(options).encode(value);
+export function encode(value: unknown, options?: EncodeOptions | null): string {
+  if (options == null || Object.keys(options).length === 0) {
+    return Encoding.encodeWithoutOptions(value);
+  } else if (Object.keys(options).length === 1 && options.escape === false) {
+    return Encoding.encodeWithoutEscape(value);
+  } else {
+    return new Encoding.jsonEncoder(options).encode(value);
+  }
 }
 
 export { encode as dump };
 
 let _useStandardJsonTimeFormat = true;
 let _escapeHtmlEntitiesInJson = true;
+let _escapeJsSeparatorsInJson = true;
 let _jsonEncoder: typeof JSONGemEncoder = JSONGemEncoder;
+let _encoderWithoutOptions: JSONGemEncoder = new JSONGemEncoder();
+let _encoderWithoutEscape: JSONGemEncoder = new JSONGemEncoder({ escape: false });
 let _timePrecision = 3;
 
 export class Encoding {
@@ -145,6 +175,14 @@ export class Encoding {
     _escapeHtmlEntitiesInJson = value;
   }
 
+  static get escapeJsSeparatorsInJson(): boolean {
+    return _escapeJsSeparatorsInJson;
+  }
+
+  static set escapeJsSeparatorsInJson(value: boolean) {
+    _escapeJsSeparatorsInJson = value;
+  }
+
   static get timePrecision(): number {
     return _timePrecision;
   }
@@ -157,8 +195,20 @@ export class Encoding {
     return _jsonEncoder;
   }
 
-  static set jsonEncoder(value: typeof JSONGemEncoder) {
-    _jsonEncoder = value;
+  static set jsonEncoder(encoder: typeof JSONGemEncoder) {
+    _jsonEncoder = encoder;
+    _encoderWithoutOptions = new encoder();
+    _encoderWithoutEscape = new encoder({ escape: false });
+  }
+
+  /** @internal */
+  static encodeWithoutOptions(value: unknown): string {
+    return _encoderWithoutOptions.encode(value);
+  }
+
+  /** @internal */
+  static encodeWithoutEscape(value: unknown): string {
+    return _encoderWithoutEscape.encode(value);
   }
 }
 
