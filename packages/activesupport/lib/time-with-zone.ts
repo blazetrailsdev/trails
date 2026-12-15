@@ -69,13 +69,6 @@ function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
 
-export const PRECISIONS = new Hash<number, string>((h, n) => {
-  const format = `%FT%T.%${n}N`;
-  h.set(n, format);
-  return format;
-});
-PRECISIONS.set(0, "%FT%T");
-
 function signOf(diff: bigint): number {
   return diff < 0n ? -1 : diff > 0n ? 1 : 0;
 }
@@ -106,6 +99,12 @@ export interface TimeWithZone extends Included<typeof Comparable> {}
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class TimeWithZone {
+  static readonly PRECISIONS = new Hash<number, string>((h, n) => {
+    const format = `%FT%T.%${n}N`;
+    h.set(n, format);
+    return format;
+  }).set(0, "%FT%T");
+
   private _utc!: Time | null;
   private _time!: TimeLike | null;
   private _toDatetime: DateTime | null = null;

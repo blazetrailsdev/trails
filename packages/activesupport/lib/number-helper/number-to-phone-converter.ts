@@ -1,3 +1,4 @@
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { NumberConverter } from "./number-converter.js";
@@ -38,7 +39,9 @@ export class NumberToPhoneConverter extends NumberConverter<NumberToPhoneOptions
           0,
           captures.findIndex((c) => typeof c === "number"),
         );
-        const [$1, $2, $3] = [groups[0], groups[1], groups[2]].map((g) => (g ?? "") as string);
+        const $1 = groups[0] as string | undefined;
+        const [$2, $3] = [groups[1], groups[2]].map((g) => (g ?? "") as string);
+        if ($1 == null) throw new NoMethodError("undefined method 'empty?' for nil");
         return $1 === ""
           ? `${$2}${this.delimiter}${$3}`
           : `${$1}${this.delimiter}${$2}${this.delimiter}${$3}`;
