@@ -45,6 +45,7 @@ function fakeDatabase(rows: unknown[][], names: string[], async: boolean) {
     prepare: () => [engine, ""],
     execBatch: () => [],
     changes: () => 0,
+    totalChanges: () => 0,
     close: () => undefined,
     disableQuirkMode: () => undefined,
     busyHandler: () => undefined,

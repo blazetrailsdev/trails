@@ -1,6 +1,7 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { CollectionAssociation } from "../../../lib/associations/collection-association.js";
+import { CpkAuthor, CpkBook, CpkOrder } from "../../models/cpk.js";
 import { describe, it, expect, beforeEach } from "vitest";
 import { Base } from "../../../lib/index.js";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -357,5 +358,16 @@ describe("HasManyThroughDisableJoinsAssociationsTest", () => {
       await author.noJoinsMembers.unnamed().first();
     });
     expect(disableJoinsSql[disableJoinsSql.length - 1]).not.toMatch(/LIMIT 1/);
+  });
+
+  it("ordered disable joins through with composite primary key source", async () => {
+    const author = (await CpkAuthor.createBang({ name: "Eddie" })) as any;
+    const order1 = await CpkOrder.createBang({ shop_id: 1, status: "open" });
+    const order2 = await CpkOrder.createBang({ shop_id: 1, status: "closed" });
+    await CpkBook.createBang({ id: [author.id, 1], title: "first", order: order1 });
+    await CpkBook.createBang({ id: [author.id, 2], title: "second", order: order2 });
+
+    expect(await author.noJoinsOrders.toArray()).toEqual(await author.orders.toArray());
+    expect(await author.noJoinsOrders.toArray()).toEqual([order2, order1]);
   });
 });

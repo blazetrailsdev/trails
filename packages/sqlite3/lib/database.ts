@@ -49,6 +49,7 @@ export interface EngineDatabase extends EngineErrors {
   prepare(sql: string): [EngineStatement, string] | Promise<[EngineStatement, string]>;
   execBatch(sql: string, resultsAsHash: boolean | null): unknown[] | Promise<unknown[]>;
   changes(): number | Promise<number>;
+  totalChanges(): number | Promise<number>;
   close(): void | Promise<void>;
   disableQuirkMode(): void;
   busyHandler(handler: BusyHandler | null): void;
@@ -576,6 +577,10 @@ export class Database<E extends EngineDatabase = EngineDatabase> {
 
   changes(): number | Promise<number> {
     return this._engine.changes();
+  }
+
+  totalChanges(): number | Promise<number> {
+    return this._engine.totalChanges();
   }
 
   setAuthorizer(authorizer: Authorizer | null): this {

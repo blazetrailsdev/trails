@@ -11,6 +11,16 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
           'adapters/sqlite3/sqlite3_adapter_test.rb:485 `assert_equal Encoding::ASCII_8BIT, name.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
       },
     ],
+  "activerecord:adapters/sqlite3/sqlite3_adapter_test.rb › SQLite3AdapterTest › schema dump with multiline expression index":
+    [
+      {
+        kind: "assert_includes",
+        value: 's:t.index "number % 10", name: "expression"',
+        as: "assert_includes",
+        reason:
+          'adapters/sqlite3/sqlite3_adapter_test.rb:790 `assert_includes stream.string, \'t.index "number % 10", name: "expression"\'` — the dump is a TypeScript call, so its options are one braced object literal (CLAUDE.md, "A dumped statement wraps its trailing options in braces")',
+      },
+    ],
   "activerecord:asynchronous_queries_test.rb › AsynchronousQueriesTest › async select all": [
     {
       kind: "assert_kind_of",
