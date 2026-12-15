@@ -12,6 +12,11 @@ const { default: npmFetch } = await import(
 );
 
 const args = process.argv.slice(2);
+const unknown = args.filter((a) => a.startsWith("--") && a !== "--check");
+if (unknown.length) {
+  console.error(`Unknown option: ${unknown.join(" ")}. Usage: release:trust [--check] [<pkg>...]`);
+  process.exit(1);
+}
 const check = args.includes("--check");
 let names = args.filter((a) => !a.startsWith("--"));
 if (names.length === 0) {
@@ -67,7 +72,8 @@ for (const name of names) {
       continue;
     }
     await mkdir(backupDir, { recursive: true });
-    await writeFile(`${backupDir}/${name.replace("/", "__")}.json`, JSON.stringify(ours, null, 2));
+    const backup = `${backupDir}/${name.replace("/", "__")}.json`;
+    await writeFile(backup, JSON.stringify(ours, null, 2));
     console.log(`${name}: replacing its Trusted Publisher with one that may move dist-tags.`);
     await request(`${trustUri(name)}/${encodeURIComponent(ours.id)}`, "DELETE");
     const permissions = [...new Set([...(ours.permissions ?? []), "manageDistTags"])];
@@ -75,7 +81,14 @@ for (const name of names) {
       await create(name, { ...ours, permissions });
     } catch (error) {
       console.error(`${name}: create failed (${error.message}); restoring the old configuration.`);
-      await create(name, ours);
+      try {
+        await create(name, ours);
+      } catch (restoreError) {
+        throw new Error(
+          `create failed (${error.message}) and restore failed (${restoreError.message}); the old configuration is in ${backup}, and the next run adds a new one`,
+          { cause: restoreError },
+        );
+      }
       throw error;
     }
   } catch (error) {

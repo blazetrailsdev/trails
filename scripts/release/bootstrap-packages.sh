@@ -14,14 +14,16 @@ tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main)
 version=${tag#v}
 
 echo "Checking which public packages have $version on npm..."
+probe=$(jq -r 'select(.private != true) | .name' packages/*/package.json |
+  xargs -P 16 -I{} sh -c 'echo "$(curl -sS -o /dev/null -w "%{http_code}" -H "Cache-Control: no-cache" \
+    "https://registry.npmjs.org/$(echo "{}" | sed "s|/|%2f|")/'"$version"'?t=$(date +%s%N)" 2>/dev/null) {}"' | sort -k2)
+if grep -qvE '^(200|404) ' <<<"$probe"; then
+  echo "The registry did not answer 200 or 404 for:" >&2
+  grep -vE '^(200|404) ' <<<"$probe" >&2
+  exit 1
+fi
 missing=()
-while IFS= read -r name; do missing+=("$name"); done < <(
-  jq -r 'select(.private != true) | .name' packages/*/package.json |
-    xargs -P 16 -I{} sh -c 'curl -fsS -o /dev/null -H "Cache-Control: no-cache" \
-      "https://registry.npmjs.org/$(echo "{}" | sed "s|/|%2f|")/'"$version"'?t=$(date +%s%N)" 2>/dev/null || echo "{}"' |
-    sort
-)
-
+while IFS= read -r name; do missing+=("$name"); done < <(sed -n 's/^404 //p' <<<"$probe")
 if [ ${#missing[@]} -eq 0 ]; then
   echo "Every public package has $version on npm."
 else
