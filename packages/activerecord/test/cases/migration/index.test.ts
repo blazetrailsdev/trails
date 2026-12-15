@@ -5,7 +5,6 @@ import type { AbstractAdapter } from "../../../lib/connection-adapters/abstract-
 import type { AddIndexOptions } from "../../../lib/connection-adapters/abstract/schema-definitions.js";
 import { ambientConnection } from "../../support/rocket-tables.js";
 import { adapterSupports } from "../../support/supports.js";
-import { adapterType } from "../../support/test-adapter.js";
 
 function goodIndexName(connection: AbstractAdapter): string {
   return "x".repeat(connection.indexNameLength());
@@ -52,6 +51,23 @@ describe("Migration", () => {
       expect(await connection.indexNameExists(tableName, "old_idx")).toBeFalsy();
       expect(await connection.indexNameExists(tableName, "new_idx")).toBeTruthy();
     });
+
+    it.skipIf(!adapterSupports("partial_index"))(
+      "rename index preserves where clause",
+      async () => {
+        const connection = await ambientConnection();
+        await connection.addIndex(tableName, ["foo"], { name: "old_idx", where: "administrator" });
+        const oldWhere = (await connection.indexes(tableName)).find(
+          (i) => i.name === "old_idx",
+        )!.where;
+
+        await connection.renameIndex(tableName, "old_idx", "new_idx");
+
+        const newIndex = (await connection.indexes(tableName)).find((i) => i.name === "new_idx");
+        expect(newIndex).not.toBeUndefined();
+        expect(newIndex!.where).toBe(oldWhere);
+      },
+    );
 
     it("rename index too long", async () => {
       const connection = await ambientConnection();
@@ -239,6 +255,9 @@ describe("Migration", () => {
         await connection.indexExists("testings", ["foo", "bar"], { name: "my_index" }),
       ).toBeTruthy();
       expect(await connection.indexExists("testings", [], { name: "my_index" })).toBeTruthy();
+      expect(
+        await connection.indexExists("testings", undefined, { name: "my_index" }),
+      ).toBeTruthy();
       expect(await connection.indexExists("testings", ["foo"], { name: "my_index" })).toBeFalsy();
     });
 
@@ -355,7 +374,7 @@ describe("Migration", () => {
       await connection.removeIndex("testings", ["last_name", "first_name"]);
     });
 
-    it.skipIf(adapterType !== "postgres")("add partial index", async () => {
+    it.skipIf(!adapterSupports("partial_index"))("add partial index", async () => {
       const connection = await ambientConnection();
       await connection.addIndex("testings", "last_name", { where: "first_name = 'john doe'" });
       expect(await connection.indexExists("testings", "last_name")).toBeTruthy();
@@ -364,21 +383,18 @@ describe("Migration", () => {
       expect(await connection.indexExists("testings", "last_name")).toBeFalsy();
     });
 
-    it.skipIf(adapterType !== "postgres" || !adapterSupports("index_include"))(
-      "add index with included column",
-      async () => {
-        const connection = await ambientConnection();
-        await connection.addIndex("testings", "last_name", { include: ["foo"] });
-        expect(
-          await connection.indexExists("testings", "last_name", { include: ["foo"] }),
-        ).toBeTruthy();
+    it.skipIf(!adapterSupports("index_include"))("add index with included column", async () => {
+      const connection = await ambientConnection();
+      await connection.addIndex("testings", "last_name", { include: ["foo"] });
+      expect(
+        await connection.indexExists("testings", "last_name", { include: ["foo"] }),
+      ).toBeTruthy();
 
-        await connection.removeIndex("testings", "last_name");
-        expect(await connection.indexExists("testings", "last_name")).toBeFalsy();
-      },
-    );
+      await connection.removeIndex("testings", "last_name");
+      expect(await connection.indexExists("testings", "last_name")).toBeFalsy();
+    });
 
-    it.skipIf(adapterType !== "postgres" || !adapterSupports("index_include"))(
+    it.skipIf(!adapterSupports("index_include"))(
       "add index with multiple included columns",
       async () => {
         const connection = await ambientConnection();
@@ -392,7 +408,7 @@ describe("Migration", () => {
       },
     );
 
-    it.skipIf(adapterType !== "postgres" || !adapterSupports("index_include"))(
+    it.skipIf(!adapterSupports("index_include"))(
       "add index with included column and where clause",
       async () => {
         const connection = await ambientConnection();
@@ -417,7 +433,7 @@ describe("Migration", () => {
       },
     );
 
-    it.skipIf(adapterType !== "postgres" || !adapterSupports("nulls_not_distinct"))(
+    it.skipIf(!adapterSupports("nulls_not_distinct"))(
       "add index with nulls not distinct assert exists with same values",
       async () => {
         const connection = await ambientConnection();
@@ -428,7 +444,7 @@ describe("Migration", () => {
       },
     );
 
-    it.skipIf(adapterType !== "postgres" || !adapterSupports("nulls_not_distinct"))(
+    it.skipIf(!adapterSupports("nulls_not_distinct"))(
       "add index with nulls not distinct assert exists with different values",
       async () => {
         const connection = await ambientConnection();

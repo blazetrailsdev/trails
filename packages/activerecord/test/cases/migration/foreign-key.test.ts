@@ -56,8 +56,10 @@ class CreateCitiesAndHousesMigration extends SilentMigration {
 
 class CreateSchoolsAndClassesMigration extends SilentMigration {
   async change(): Promise<void> {
+    // eslint-disable-next-line blazetrails/require-table-teardown
     await this.createTable("schools");
 
+    // eslint-disable-next-line blazetrails/require-table-teardown
     await this.createTable("classes", (t) => {
       t.references("school");
     });
@@ -184,6 +186,46 @@ describeIfSupports("foreign_keys", "Migration", () => {
           "favorite_rocket_id",
           "rocket_id",
         ]);
+      });
+    });
+
+    it("add foreign key with if not exists considers primary key option", async () => {
+      const conn = await ambientConnection();
+      await withRocketTables(conn, async () => {
+        await conn.addColumn("rockets", "id_for_type_change", "bigint");
+
+        await conn.addIndex("rockets", "id_for_type_change", { unique: true });
+
+        await conn.addForeignKey("astronauts", "rockets");
+        await conn.addForeignKey("astronauts", "rockets", {
+          primaryKey: "id_for_type_change",
+          name: "custom_pk",
+          ifNotExists: true,
+        });
+
+        const foreignKeys = await conn.foreignKeys("astronauts");
+        expect(foreignKeys.length).toBe(2);
+        expect(foreignKeys.every((fk) => fk.toTable === "rockets")).toBeTruthy();
+        expect(foreignKeys.map((fk) => fk.primaryKey).sort()).toEqual(["id", "id_for_type_change"]);
+      });
+    });
+
+    it("remove foreign key with multiple keys between tables", async () => {
+      const conn = await ambientConnection();
+      await withRocketTables(conn, async () => {
+        await conn.addColumn("astronauts", "backup_rocket_id", "bigint");
+
+        await conn.addForeignKey("astronauts", "rockets", { column: "rocket_id" });
+        await conn.addForeignKey("astronauts", "rockets", { column: "backup_rocket_id" });
+
+        await conn.removeForeignKey("astronauts", "rockets");
+
+        const foreignKeys = await conn.foreignKeys("astronauts");
+        expect(foreignKeys.length).toBe(1);
+        expect(foreignKeys[0].column).toBe("backup_rocket_id");
+
+        await conn.removeForeignKey("astronauts", "rockets", { column: "backup_rocket_id" });
+        expect(await conn.foreignKeys("astronauts")).toHaveLength(0);
       });
     });
 
@@ -675,6 +717,21 @@ describeIfSupports("foreign_keys", "Migration", () => {
       });
     });
 
+    it("remove foreign key if exists and custom column", async () => {
+      const conn = await ambientConnection();
+      await withRocketTables(conn, async () => {
+        await conn.addColumn("astronauts", "myrocket_id", "bigint");
+        await conn.addForeignKey("astronauts", "rockets");
+        expect((await conn.foreignKeys("astronauts")).length).toBe(1);
+
+        await conn.removeForeignKey("astronauts", "rockets", {
+          column: "myrocket_id",
+          ifExists: true,
+        });
+        expect((await conn.foreignKeys("astronauts")).length).toBe(1);
+      });
+    });
+
     it("does not create foreign keys when bypassed by config", async () => {
       const pool = newSqlitePool(":memory:", { foreignKeys: false });
       const connection = await pool.checkout();
@@ -860,6 +917,23 @@ describeIfSupports("foreign_keys", "Migration", () => {
       }
     });
 
+    it("remove foreign key with prefix", async () => {
+      Base.tableNamePrefix = "p_";
+      const conn = await ambientConnection();
+      try {
+        const migration = new CreateSchoolsAndClassesMigration();
+        await migration.migrate("up");
+        expect((await conn.foreignKeys("p_classes")).length).toBe(1);
+
+        await conn.removeForeignKey("p_classes");
+
+        expect(await conn.foreignKeys("p_classes")).toHaveLength(0);
+      } finally {
+        await conn.dropTable("p_classes", "p_schools");
+        Base.tableNamePrefix = "";
+      }
+    });
+
     it("add foreign key with suffix", async () => {
       Base.tableNameSuffix = "_s";
       const migration = new CreateSchoolsAndClassesMigration();
@@ -869,6 +943,23 @@ describeIfSupports("foreign_keys", "Migration", () => {
         expect((await conn.foreignKeys("classes_s")).length).toBe(1);
       } finally {
         await migration.migrate("down");
+        Base.tableNameSuffix = "";
+      }
+    });
+
+    it("remove foreign key with suffix", async () => {
+      Base.tableNameSuffix = "_s";
+      const conn = await ambientConnection();
+      try {
+        const migration = new CreateSchoolsAndClassesMigration();
+        await migration.migrate("up");
+        expect((await conn.foreignKeys("classes_s")).length).toBe(1);
+
+        await conn.removeForeignKey("classes_s");
+
+        expect(await conn.foreignKeys("classes_s")).toHaveLength(0);
+      } finally {
+        await conn.dropTable("classes_s", "schools_s");
         Base.tableNameSuffix = "";
       }
     });
@@ -1030,6 +1121,30 @@ describeIfSupports("foreign_keys", "Migration", () => {
           expect(output).toMatch(
             /\s+await ctx\.addForeignKey\("astronauts", "rockets", \{ column: "røcket_id", deferrable: "deferred" \}\);$/m,
           );
+        });
+      },
+    );
+
+    it.skipIf(!currentAdapter("PostgreSQLAdapter"))(
+      "foreign key to table in quoted schema",
+      async () => {
+        const conn = await ambientConnection();
+        await withRocketTables(conn, async () => {
+          try {
+            await conn.execute('DROP SCHEMA IF EXISTS "Aerospace" CASCADE');
+            await conn.execute('CREATE SCHEMA "Aerospace"');
+            await conn.execute('CREATE TABLE "Aerospace".boosters (id serial primary key)');
+            await conn.addColumn("astronauts", "booster_id", "integer");
+            await conn.execute(`ALTER TABLE astronauts
+ADD CONSTRAINT fk_booster FOREIGN KEY (booster_id) REFERENCES "Aerospace".boosters(id)
+`);
+
+            const fk = (await conn.foreignKeys("astronauts")).find((k) => k.name === "fk_booster");
+            expect(fk).not.toBeUndefined();
+            expect(fk!.toTable).toBe("Aerospace.boosters");
+          } finally {
+            await conn.execute('DROP SCHEMA IF EXISTS "Aerospace" CASCADE');
+          }
         });
       },
     );
