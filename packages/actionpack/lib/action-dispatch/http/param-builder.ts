@@ -168,9 +168,7 @@ export class ParamBuilder {
     if (k === "") return null;
 
     if (/\p{Cs}/u.test(k)) {
-      throw new InvalidParameterError(
-        `Invalid encoding for parameter: ${k.replace(/\p{Cs}/gu, "\uFFFD")}`,
-      );
+      throw new InvalidParameterError(`Invalid encoding for parameter: ${k}`);
     }
 
     if (depth === 0 && typeof v === "string") {
