@@ -97,7 +97,7 @@ export class Result {
   readonly affectedRows: number | null;
 
   /** @internal */
-  protected _columnTypes: readonly (ColumnType | null | undefined)[] | null;
+  protected _columnTypes: readonly (ColumnType | null | undefined)[] | ColumnTypes | null;
   /** @internal */
   protected _typesHash: ColumnTypes | null = null;
 
@@ -111,7 +111,7 @@ export class Result {
   constructor(
     columns: string[],
     rows: unknown[][],
-    columnTypes: readonly (ColumnType | null | undefined)[] | null = null,
+    columnTypes: readonly (ColumnType | null | undefined)[] | ColumnTypes | null = null,
     { affectedRows = null }: { affectedRows?: number | null } = {},
   ) {
     this.columns = Object.freeze(columns) as string[];
@@ -128,8 +128,8 @@ export class Result {
     affectedRows = null,
   }: { async?: boolean; affectedRows?: number | null } = {}): Result {
     if (async) {
-      return FutureResult.wrap(
-        new Result(EMPTY_ARRAY, EMPTY_ARRAY, EMPTY_HASH, { affectedRows }),
+      return Object.freeze(
+        FutureResult.wrap(new Result(EMPTY_ARRAY, EMPTY_ARRAY, EMPTY_HASH, { affectedRows })),
       ) as unknown as Result;
     } else {
       return new Result(EMPTY_ARRAY, EMPTY_ARRAY, EMPTY_HASH, { affectedRows }).freeze();
@@ -222,7 +222,7 @@ export class Result {
         return Object.freeze(types);
       })());
     } else {
-      return EMPTY_HASH_OBJECT;
+      return EMPTY_HASH;
     }
   }
 
@@ -318,8 +318,7 @@ export class Result {
 }
 
 const EMPTY_ARRAY = Object.freeze([]) as unknown as never[];
-const EMPTY_HASH = EMPTY_ARRAY;
-const EMPTY_HASH_OBJECT: ColumnTypes = Object.freeze({});
+const EMPTY_HASH: ColumnTypes = Object.freeze({});
 
 ActiveRecord.Result = Result;
 Result.IndexedRow = IndexedRow;

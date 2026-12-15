@@ -406,7 +406,7 @@ function groupBang<R extends QueryMethodsHost>(
   this: R,
   ...args: (string | import("@blazetrails/arel").ArelNode)[]
 ): R {
-  this.groupValues = uniq([...this.groupValues, ...(args as string[])]);
+  this.groupValues = union(this.groupValues, args as string[]);
   return this;
 }
 
