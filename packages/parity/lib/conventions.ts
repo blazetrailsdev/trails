@@ -942,7 +942,11 @@ export function explainConventions(conventions: Conventions = TRAILS): string {
     })
     .join("\n");
 
-  const scopedSkipSections = tables.scopedSkipGroups
+  const scopedSkipSections = [...tables.scopedSkipGroups]
+    .sort(
+      (a, b) =>
+        a.rubyFiles[0].localeCompare(b.rubyFiles[0]) || a.names[0].localeCompare(b.names[0]),
+    )
     .map((g) => {
       const names = g.names.map((n) => `\`${n}\``).join(", ");
       const files = g.rubyFiles.map((f) => `\`${f}\``).join(", ");

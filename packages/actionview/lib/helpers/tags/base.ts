@@ -188,7 +188,6 @@ export class Base {
     this.prototype.addDefaultNameAndId = this.prototype.addDefaultNameAndField;
   }
 
-  /** @missingRailsName objectName — PERMANENT */
   protected tagName(multiple: unknown = false, index: unknown = null): string {
     return this._templateObject.fieldName(this._objectName, this.sanitizedMethodName(), {
       multiple: multiple,
@@ -196,10 +195,6 @@ export class Base {
     });
   }
 
-  /**
-   * @missingRailsName objectName — PERMANENT
-   * @missingRailsName methodName — PERMANENT
-   */
   protected tagId(index: unknown = null, namespace: unknown = null): string {
     return this._templateObject.fieldId(this._objectName, this._methodName, {
       index: index,

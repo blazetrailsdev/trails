@@ -219,19 +219,11 @@ describe("gate exemptions", () => {
   });
 
   it("exempts exactly these units: the set only shrinks", () => {
-    const protocol = ["chat", "nokogiri", "platform-agent", "surfguard"];
     const pinned = {
-      protocolDefinition: protocol,
-      protocolCall: protocol,
+      protocolDefinition: ["nokogiri"],
+      protocolCall: ["nokogiri"],
       rubyCompatCalls: ["ruby-compat"],
-      namingShape: ["chat", "platform-agent", "surfguard"],
-      callArgsNaming: [
-        ...["actionmailbox", "actionpackversion", "actionview", "autolink", "chat"],
-        ...["erubi", "geared-pagination", "image-processing", "libxml-ruby", "listen", "loofah"],
-        ...["mini-mime", "msgpack", "mysql2", "pg", "platform-agent", "rack-cors", "rackup"],
-        ...["rails-html-sanitizer", "rqrcode", "ruby-compat", "stimulus-rails", "surfguard"],
-        "vite-trails",
-      ],
+      callArgsNaming: ["chat", "listen", "ruby-compat"],
     };
     const exempt = Object.entries(parityConfig.exempt).map(([gate, units]) => [
       gate,

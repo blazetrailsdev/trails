@@ -18,6 +18,7 @@ type Host = ViewHost & {
   lastRoomVisited(): Promise<Room | null>;
   linkBackTo(destination: string): SafeBuffer;
   buttonTag(options: object, block: () => unknown): SafeBuffer;
+  roomDisplayName(room: Room): Promise<string | null>;
 };
 
 export const RoomsHelper = {
@@ -72,7 +73,6 @@ export const RoomsHelper = {
     room: Room,
     { url = null }: { url?: string | null } = {},
   ): Promise<SafeBuffer> {
-    const name = await RoomsHelper.roomDisplayName.call(this, room);
     return await this.buttonTo(
       url ?? this.roomUrl(room),
       {
@@ -87,7 +87,7 @@ export const RoomsHelper = {
       async () =>
         safeJoin([
           await this.viteImageTag("images/trash.svg", { aria: { hidden: "true" }, size: 20 }),
-          this.tag().span(name, { class: "overflow-ellipsis" }),
+          this.tag().span(await this.roomDisplayName(room), { class: "overflow-ellipsis" }),
         ]),
     );
   },
