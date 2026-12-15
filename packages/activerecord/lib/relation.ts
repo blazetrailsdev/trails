@@ -2098,7 +2098,7 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   lock(locks?: string | Nodes.SqlLiteral | boolean | null): Relation<T, G, M>;
   maximum<K extends keyof T & string>(
     columnName: K,
-  ): Promise<G extends true ? Map<unknown, T[K]> : T[K] | null>;
+  ): Promise<G extends true ? Hash<unknown, T[K]> : T[K] | null>;
   maximum(columnName: string | ArelNode): Promise<unknown>;
   none(): Relation<T, G, M>;
   readonly(value?: boolean): Relation<T, G, M>;
