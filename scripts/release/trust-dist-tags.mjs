@@ -40,7 +40,12 @@ const npm = new Npm();
 await npm.load();
 const request = (uri, method, body) =>
   otplease(npm, npm.flatOptions, (opts) =>
-    npmFetch.json(uri, { ...opts, npmCommand: "trust", method, ...(body && { body }) }),
+    (method === "DELETE" ? npmFetch : npmFetch.json)(uri, {
+      ...opts,
+      npmCommand: "trust",
+      method,
+      ...(body && { body }),
+    }),
   );
 const trustUri = (name) => `/-/package/${name.replace("/", "%2f")}/trust`;
 const isOurs = (config) =>
