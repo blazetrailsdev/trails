@@ -52,12 +52,10 @@ export class AttachmentPresentation {
 
   private async videoPreviewTag(): Promise<SafeBuffer> {
     const [width, height] = this.previewDimensions();
-    const poster = await this.videoPosterUrl();
-
-    return this.inlineMediaDimensionConstraints(width, height, () =>
+    return this.inlineMediaDimensionConstraints(width, height, async () =>
       this.tag().video({
         src: this.context.trailsBlobPath(this.message.attachment),
-        poster,
+        poster: await this.videoPosterUrl(),
         controls: true,
         preload: "none",
         width: "100%",

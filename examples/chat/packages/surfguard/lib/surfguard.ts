@@ -1,5 +1,6 @@
 import { ArgumentError, IOError, StandardError, SystemCallError } from "@blazetrails/ruby-compat";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { deleteSuffix } from "@blazetrails/ruby-compat/string/method-table";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { Resolv } from "@blazetrails/ruby-compat/resolv";
 import { Socket, SocketError } from "@blazetrails/ruby-compat/socket";
@@ -12,8 +13,6 @@ class Violation extends StandardError {}
 class Unresolvable extends StandardError {}
 class InvalidInput extends ArgumentError {}
 class InvalidResolverResult extends StandardError {}
-
-const ip = (cidr: string): IPAddr => Object.freeze(new IPAddr(cidr)) as IPAddr;
 
 const IANA_ALLOCATED_IPV6_UNICAST = Object.freeze(
   [
@@ -53,7 +52,7 @@ const IANA_ALLOCATED_IPV6_UNICAST = Object.freeze(
     "2a00::/12",
     "2a10::/12",
     "2c00::/12",
-  ].map(ip),
+  ].map((cidr) => Object.freeze(new IPAddr(cidr))),
 );
 
 const DISALLOWED_IPV4 = Object.freeze(
@@ -74,7 +73,7 @@ const DISALLOWED_IPV4 = Object.freeze(
     "203.0.113.0/24",
     "224.0.0.0/4",
     "240.0.0.0/4",
-  ].map(ip),
+  ].map((cidr) => Object.freeze(new IPAddr(cidr))),
 );
 
 const DISALLOWED_IPV6 = Object.freeze(
@@ -90,7 +89,7 @@ const DISALLOWED_IPV6 = Object.freeze(
     "5f00::/16",
     "fec0::/10",
     "ff00::/8",
-  ].map(ip),
+  ].map((cidr) => Object.freeze(new IPAddr(cidr))),
 );
 
 const IANA_SPECIAL_USE_IPV4 = Object.freeze(
@@ -121,7 +120,7 @@ const IANA_SPECIAL_USE_IPV4 = Object.freeze(
     "203.0.113.0/24",
     "240.0.0.0/4",
     "255.255.255.255/32",
-  ].map(ip),
+  ].map((cidr) => Object.freeze(new IPAddr(cidr))),
 );
 
 const IANA_SPECIAL_USE_IPV6 = Object.freeze(
@@ -151,17 +150,17 @@ const IANA_SPECIAL_USE_IPV6 = Object.freeze(
     "5f00::/16",
     "fc00::/7",
     "fe80::/10",
-  ].map(ip),
+  ].map((cidr) => Object.freeze(new IPAddr(cidr))),
 );
 
-const IETF_PROTOCOL_ASSIGNMENTS = ip("2001::/23");
+const IETF_PROTOCOL_ASSIGNMENTS = Object.freeze(new IPAddr("2001::/23"));
 const GLOBALLY_REACHABLE_IETF_ASSIGNMENTS = Object.freeze(
-  ["2001:3::/32", "2001:4:112::/48"].map(ip),
+  ["2001:3::/32", "2001:4:112::/48"].map((cidr) => Object.freeze(new IPAddr(cidr))),
 );
-const NAT64_WELL_KNOWN = ip("64:ff9b::/96");
-const NAT64_LOCAL_USE = ip("64:ff9b:1::/48");
-const IPV4_TRANSLATABLE = ip("::ffff:0:0:0/96");
-const IPV4_COMPATIBLE = ip("::/96");
+const NAT64_WELL_KNOWN = Object.freeze(new IPAddr("64:ff9b::/96"));
+const NAT64_LOCAL_USE = Object.freeze(new IPAddr("64:ff9b:1::/48"));
+const IPV4_TRANSLATABLE = Object.freeze(new IPAddr("::ffff:0:0:0/96"));
+const IPV4_COMPATIBLE = Object.freeze(new IPAddr("::/96"));
 
 const POLICIES: readonly Policy[] = Object.freeze(["default", "iana_special_use"]);
 
@@ -179,10 +178,10 @@ function normalizeUrl(url: unknown): string {
 
 function normalizeHost(host: unknown): IPAddr | string {
   if (host instanceof IPAddr) {
-    const ip_ = copyIpaddr(host);
-    if (!isHostAddress(ip_)) throw new InvalidInput();
+    const ip = copyIpaddr(host);
+    if (!isHostAddress(ip)) throw new InvalidInput();
 
-    return ip_;
+    return ip;
   } else if (typeof host === "string") {
     const text = ownedString(host);
     if (text === "" || new TextEncoder().encode(text).length > Surfguard.MAX_HOST_BYTES) {
@@ -197,12 +196,12 @@ function normalizeHost(host: unknown): IPAddr | string {
 }
 
 function normalizeIp(value: unknown): IPAddr {
-  let ip_: IPAddr;
+  let ip: IPAddr;
   try {
     if (value instanceof IPAddr) {
-      ip_ = copyIpaddr(value);
+      ip = copyIpaddr(value);
     } else if (typeof value === "string") {
-      ip_ = copyIpaddr(new IPAddr(ownedString(value)));
+      ip = copyIpaddr(new IPAddr(ownedString(value)));
     } else {
       throw new InvalidInput();
     }
@@ -210,13 +209,13 @@ function normalizeIp(value: unknown): IPAddr {
     if (e instanceof IPAddr.Error) throw new InvalidInput();
     throw e;
   }
-  if (!isHostAddress(ip_)) throw new InvalidInput();
+  if (!isHostAddress(ip)) throw new InvalidInput();
 
-  return Object.freeze(ip_) as IPAddr;
+  return Object.freeze(ip) as IPAddr;
 }
 
-function copyIpaddr(ip_: IPAddr): IPAddr {
-  const family = ip_.family;
+function copyIpaddr(ip: IPAddr): IPAddr {
+  const family = ip.family;
   if (typeof family !== "number") throw new InvalidInput();
 
   let canonicalFamily: number;
@@ -231,15 +230,15 @@ function copyIpaddr(ip_: IPAddr): IPAddr {
       throw new InvalidInput();
   }
 
-  const integer = ip_.toI();
+  const integer = ip.toI();
   if (typeof integer !== "bigint") throw new InvalidInput();
 
-  const prefix = ip_.prefix;
+  const prefix = ip.prefix;
   const bits = canonicalFamily === Socket.AF_INET ? 32 : 128;
   if (!(prefix >= 0 && prefix <= bits)) throw new InvalidInput();
   if (!(integer >= 0n && integer < 1n << BigInt(bits))) throw new InvalidInput();
 
-  if (ip_.toString().includes("%")) throw new InvalidInput();
+  if (ip.toString().includes("%")) throw new InvalidInput();
 
   return new IPAddr(integer, canonicalFamily).mask(prefix);
 }
@@ -284,12 +283,12 @@ function normalizeAnswers(raw: unknown): readonly IPAddr[] {
     rawCount += 1;
     if (rawCount > Surfguard.MAX_ADDRESSES) throw new InvalidResolverResult();
 
-    const ip_ = normalizeResolverAnswer(answer);
-    const key = `${ip_.family}:${ip_.toI()}`;
+    const ip = normalizeResolverAnswer(answer);
+    const key = `${ip.family}:${ip.toI()}`;
     if (seen.has(key)) continue;
 
     seen.add(key);
-    answers.push(ip_);
+    answers.push(ip);
   }
   if (answers.length === 0) throw new Unresolvable(Surfguard.UNRESOLVABLE_MESSAGE);
 
@@ -395,8 +394,8 @@ function ipLiteral(host: string): IPAddr | null {
   }
 }
 
-function isHostAddress(ip_: IPAddr): boolean {
-  return ip_.prefix === (ip_.isIpv4() ? 32 : 128);
+function isHostAddress(ip: IPAddr): boolean {
+  return ip.prefix === (ip.isIpv4() ? 32 : 128);
 }
 
 function hostOf(url: string): IPAddr | string {
@@ -411,35 +410,35 @@ function hostOf(url: string): IPAddr | string {
   if (host == null || host === "") throw new InvalidInput();
   if (/^\[v[0-9A-F]+\./i.test(host)) throw new InvalidInput();
 
-  return normalizeHost(host.replace(/^\[/, "").replace(/\]$/, ""));
+  return normalizeHost(deleteSuffix(host.replace(/^\[/, ""), "]"));
 }
 
-function isIanaSpecialUse(ip_: IPAddr): boolean {
-  const ranges = ip_.isIpv4() ? IANA_SPECIAL_USE_IPV4 : IANA_SPECIAL_USE_IPV6;
-  return ranges.some((range) => range.includes(ip_));
+function isIanaSpecialUse(ip: IPAddr): boolean {
+  const ranges = ip.isIpv4() ? IANA_SPECIAL_USE_IPV4 : IANA_SPECIAL_USE_IPV6;
+  return ranges.some((range) => range.includes(ip));
 }
 
-function isDisallowedIpv4(ip_: IPAddr, { policy = "default" }: { policy?: Policy } = {}): boolean {
+function isDisallowedIpv4(ip: IPAddr, { policy = "default" }: { policy?: Policy } = {}): boolean {
   return (
-    (policy === "iana_special_use" && isIanaSpecialUse(ip_)) ||
-    ip_.isPrivate() ||
-    ip_.isLoopback() ||
-    ip_.isLinkLocal() ||
-    DISALLOWED_IPV4.some((range) => range.includes(ip_))
+    (policy === "iana_special_use" && isIanaSpecialUse(ip)) ||
+    ip.isPrivate() ||
+    ip.isLoopback() ||
+    ip.isLinkLocal() ||
+    DISALLOWED_IPV4.some((range) => range.includes(ip))
   );
 }
 
-function isDisallowedIpv6(ip_: IPAddr): boolean {
-  if (GLOBALLY_REACHABLE_IETF_ASSIGNMENTS.some((range) => range.includes(ip_))) return false;
-  if (ip_.isPrivate() || ip_.isLoopback() || ip_.isLinkLocal()) return true;
-  if (IETF_PROTOCOL_ASSIGNMENTS.includes(ip_)) return true;
-  if (DISALLOWED_IPV6.some((range) => range.includes(ip_))) return true;
+function isDisallowedIpv6(ip: IPAddr): boolean {
+  if (GLOBALLY_REACHABLE_IETF_ASSIGNMENTS.some((range) => range.includes(ip))) return false;
+  if (ip.isPrivate() || ip.isLoopback() || ip.isLinkLocal()) return true;
+  if (IETF_PROTOCOL_ASSIGNMENTS.includes(ip)) return true;
+  if (DISALLOWED_IPV6.some((range) => range.includes(ip))) return true;
 
-  return !IANA_ALLOCATED_IPV6_UNICAST.some((range) => range.includes(ip_));
+  return !IANA_ALLOCATED_IPV6_UNICAST.some((range) => range.includes(ip));
 }
 
-function embeddedIpv4(ip_: IPAddr): IPAddr {
-  const v = Number(ip_.toI() & 0xffffffffn);
+function embeddedIpv4(ip: IPAddr): IPAddr {
+  const v = Number(ip.toI() & 0xffffffffn);
   return new IPAddr([24, 16, 8, 0].map((shift) => Math.floor(v / 2 ** shift) % 256).join("."));
 }
 
@@ -486,12 +485,10 @@ export const Surfguard = {
     validatePolicyBang(policy);
     try {
       const addresses = await resolve(normalizeHost(host));
-      const publicAddresses = addresses.filter(
-        (ip_) => !Surfguard.isBlockedAddress(ip_, { policy }),
-      );
-      const ipv4 = publicAddresses.filter((ip_) => ip_.isIpv4());
-      const ipv6 = publicAddresses.filter((ip_) => !ip_.isIpv4());
-      return Object.freeze([...ipv4, ...ipv6].map((ip_) => ip_.toString()));
+      const publicAddresses = addresses.filter((ip) => !Surfguard.isBlockedAddress(ip, { policy }));
+      const ipv4 = publicAddresses.filter((ip) => ip.isIpv4());
+      const ipv6 = publicAddresses.filter((ip) => !ip.isIpv4());
+      return Object.freeze([...ipv4, ...ipv6].map((ip) => ip.toString()));
     } catch (e) {
       if (e instanceof InvalidInput) return Object.freeze([]);
       throw e;
@@ -505,7 +502,7 @@ export const Surfguard = {
     validatePolicyBang(policy);
     try {
       const addresses = await resolve(hostOf(normalizeUrl(url)));
-      return !addresses.some((ip_) => Surfguard.isBlockedAddress(ip_, { policy }));
+      return !addresses.some((ip) => Surfguard.isBlockedAddress(ip, { policy }));
     } catch (e) {
       if (e instanceof InvalidInput || e instanceof Unresolvable) return false;
       throw e;
@@ -524,7 +521,7 @@ export const Surfguard = {
       if (e instanceof InvalidInput) throw new Violation(Surfguard.MALFORMED_MESSAGE);
       throw e;
     }
-    if (addresses.some((ip_) => Surfguard.isBlockedAddress(ip_, { policy }))) {
+    if (addresses.some((ip) => Surfguard.isBlockedAddress(ip, { policy }))) {
       throw new Violation(Surfguard.BLOCKED_MESSAGE);
     }
 
@@ -538,7 +535,7 @@ export const Surfguard = {
     validatePolicyBang(policy);
     try {
       const addresses = await resolve(hostOf(normalizeUrl(url)));
-      if (addresses.some((ip_) => Surfguard.isBlockedAddress(ip_, { policy }))) return null;
+      if (addresses.some((ip) => Surfguard.isBlockedAddress(ip, { policy }))) return null;
 
       return addresses[0].toString();
     } catch (e) {
@@ -547,11 +544,11 @@ export const Surfguard = {
     }
   },
 
-  isBlockedAddress(ip_: unknown, { policy = "default" }: { policy?: Policy } = {}): boolean {
+  isBlockedAddress(ip: unknown, { policy = "default" }: { policy?: Policy } = {}): boolean {
     validatePolicyBang(policy);
     let ipaddr: IPAddr;
     try {
-      ipaddr = normalizeIp(ip_);
+      ipaddr = normalizeIp(ip);
     } catch (e) {
       if (e instanceof InvalidInput) return true;
       throw e;

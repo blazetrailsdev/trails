@@ -270,7 +270,6 @@ export class LookupContext {
     this._detailsCache = value;
   }
 
-  /** @missingRailsName details — PERMANENT */
   detailsKey(): Requested | null {
     if (!this._detailsCache) return null;
     if (!this._detailsKey) this._detailsKey = DetailsKey.detailsCacheKey(this._details);
@@ -287,15 +286,10 @@ export class LookupContext {
     }
   }
 
-  /** @missingRailsName details — PERMANENT */
   digestCache(): DigestCache {
     return DetailsKey.digestCache(this._details);
   }
 
-  /**
-   * @missingRailsName viewPaths — PERMANENT
-   * @missingRailsName prefixes — PERMANENT
-   */
   withPrependedFormats(formats: DetailValue): LookupContext {
     const details = { ...this._details, formats };
     return new LookupContext(this._viewPaths, details, this._prefixes);

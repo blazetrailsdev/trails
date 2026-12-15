@@ -942,7 +942,12 @@ export function explainConventions(conventions: Conventions = TRAILS): string {
     })
     .join("\n");
 
-  const scopedSkipSections = tables.scopedSkipGroups
+  // Sorted, so a group moving from the root table to a package config leaves the doc unchanged.
+  const scopedSkipSections = [...tables.scopedSkipGroups]
+    .sort(
+      (a, b) =>
+        a.rubyFiles[0].localeCompare(b.rubyFiles[0]) || a.names[0].localeCompare(b.names[0]),
+    )
     .map((g) => {
       const names = g.names.map((n) => `\`${n}\``).join(", ");
       const files = g.rubyFiles.map((f) => `\`${f}\``).join(", ");

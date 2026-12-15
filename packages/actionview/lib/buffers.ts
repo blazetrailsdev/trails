@@ -31,7 +31,6 @@ export class OutputBuffer {
     return /^\s*$/.test(this._rawBuffer);
   }
 
-  /** @missingRailsName rawBuffer — PERMANENT */
   toString(): SafeBuffer {
     return htmlSafe(this._rawBuffer);
   }

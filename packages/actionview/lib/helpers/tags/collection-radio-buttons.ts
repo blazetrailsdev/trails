@@ -7,10 +7,6 @@ import { Base } from "./base.js";
 import { Builder, CollectionHelpers } from "./collection-helpers.js";
 
 export class RadioButtonBuilder extends Builder {
-  /**
-   * @missingRailsName objectName — PERMANENT
-   * @missingRailsName methodName — PERMANENT
-   */
   radioButton(extraHtmlOptions: Record<string, unknown> = {}): SafeBuffer {
     const htmlOptions = { ...extraHtmlOptions, ...this._inputHtmlOptions };
     htmlOptions["skipDefaultIds"] = false;

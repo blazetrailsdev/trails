@@ -5,7 +5,7 @@ const PARCEL_WATCHER = "PERMANENT: @parcel/watcher supplies listen's backends, e
 export default {
   sources: [{ name: "listen", version: "v3.10.0" }],
   units: [{ name: "listen", tsRoot: "packages/listen/lib", testRoot: "packages/listen/test/", privates: true }],
-  exempt: { callArgsNaming: "CONVERGEABLE call-args-naming-actionview-listen-enroll" },
+  exempt: { callArgsNaming: "CONVERGEABLE listen-kernel-pathname-call-args" },
   unportedFiles: [
     {
       pattern: "/adapter/base.rb",
