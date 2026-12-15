@@ -1,10 +1,10 @@
+import { regexpEscape } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { isPresent } from "@blazetrails/activesupport";
 import { CGI } from "@blazetrails/ruby-compat";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { findEditor, waitForEditor } from "../test-helpers/editor-helper.js";
-import { assertSelector } from "../test-helpers/vitest-helper.js";
 import type { Person } from "../dummy/app/models/person.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
@@ -40,11 +40,20 @@ describe("MentionRoundTripTest", () => {
 
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await assertSelector(
-      page.locator("article.post"),
-      `action-text-attachment[sgid][content-type="application/vnd.actiontext.mention"] bc-mention[gid="${person.toGid()}"]`,
-      { text: person.name! },
-    );
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("article.post")
+            .locator(
+              `action-text-attachment[sgid][content-type="application/vnd.actiontext.mention"] bc-mention[gid="${person.toGid()}"]`,
+              { hasText: new RegExp(regexpEscape(person.name!)) },
+            )
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
 
     await page.getByText("Edit this post").click();
     await waitForEditor(page);
@@ -61,8 +70,11 @@ describe("MentionRoundTripTest", () => {
 
     const mentionMarkup = CGI.unescapeHTML(attachment.get("content")!);
     const mentionFragment = Nokogiri.HTML5.fragment(mentionMarkup);
-    await assertSelector(mentionFragment, `bc-mention[gid="${person.toGid()}"]`, {
-      text: person.name!,
-    });
+    expect(
+      mentionFragment
+        .css(`bc-mention[gid="${person.toGid()}"]`)
+        .toA()
+        .filter((node) => node.text().includes(person.name!)).length,
+    ).toBeGreaterThan(0);
   }
 });

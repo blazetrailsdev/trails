@@ -2,13 +2,6 @@ import { expect } from "vitest";
 import type { Locator, Page } from "playwright";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { Timeout } from "@blazetrails/ruby-compat";
-import {
-  DEFAULT_MAX_WAIT_TIME,
-  assertNoCss,
-  assertNoSelector,
-  assertSelector,
-  assertText,
-} from "./vitest-helper.js";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
 
@@ -55,7 +48,7 @@ export async function assertEditorHtml(
 export async function waitUntil(
   page: Page,
   block: () => Promise<boolean>,
-  { timeout = DEFAULT_MAX_WAIT_TIME }: { timeout?: number } = {},
+  { timeout = 2 }: { timeout?: number } = {},
 ): Promise<void> {
   let expired = false;
   try {
@@ -82,8 +75,23 @@ export async function assertImageFigureAttachment(
   { contentType = "image/png", caption }: { contentType?: string; caption: string },
 ): Promise<void> {
   await assertFigureAttachment(page, { contentType }, async (figure) => {
-    await assertSelector(figure, "img[src*='/trails/active_storage']");
-    await assertSelector(figure, `figcaption textarea[placeholder='${caption}']`);
+    await expect
+      .poll(
+        () =>
+          figure.locator("img[src*='/trails/active_storage']").filter({ visible: true }).count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
+    await expect
+      .poll(
+        () =>
+          figure
+            .locator(`figcaption textarea[placeholder='${caption}']`)
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
   });
 }
 
@@ -91,24 +99,45 @@ export async function assertNoAttachment(
   page: Page,
   { contentType }: { contentType: string },
 ): Promise<void> {
-  await assertNoSelector(page, `figure.attachment[data-content-type='${contentType}']`);
+  await expect
+    .poll(
+      () =>
+        page
+          .locator(`figure.attachment[data-content-type='${contentType}']`)
+          .filter({ visible: true })
+          .count(),
+      { timeout: 2000 },
+    )
+    .toBe(0);
 }
 
 export async function assertMentionAttachment(
   page: Page,
   user: { name: string | null },
 ): Promise<void> {
-  await assertText(
-    page.locator("action-text-attachment[content-type='application/vnd.actiontext.mention']"),
-    user.name!,
-  );
+  await expect
+    .poll(
+      () =>
+        page
+          .locator("action-text-attachment[content-type='application/vnd.actiontext.mention']")
+          .first()
+          .innerText(),
+      { timeout: 2000 },
+    )
+    .toContain(user.name!);
 }
 
 export async function assertNoMentionAttachments(page: Page): Promise<void> {
-  await assertNoCss(
-    page,
-    "action-text-attachment[content-type='application/vnd.actiontext.mention']",
-  );
+  await expect
+    .poll(
+      () =>
+        page
+          .locator("action-text-attachment[content-type='application/vnd.actiontext.mention']")
+          .filter({ visible: true })
+          .count(),
+      { timeout: 2000 },
+    )
+    .toBe(0);
 }
 
 export async function clickOnPrompt(page: Page, name: string): Promise<void> {
@@ -125,10 +154,22 @@ export async function assertTableStructure(
   cols: number,
   rows: number,
 ): Promise<void> {
-  await assertSelector(page, "tr", { count: rows });
-  await assertSelector(page.locator("tr").filter({ visible: true }).first(), "td, th", {
-    count: cols,
-  });
+  await expect
+    .poll(() => page.locator("tr").filter({ visible: true }).count(), { timeout: 2000 })
+    .toBe(rows);
+  await expect
+    .poll(
+      () =>
+        page
+          .locator("tr")
+          .filter({ visible: true })
+          .first()
+          .locator("td, th")
+          .filter({ visible: true })
+          .count(),
+      { timeout: 2000 },
+    )
+    .toBe(cols);
 }
 
 export async function assertCurrentPath(page: Page, path: string): Promise<void> {
@@ -138,17 +179,14 @@ export async function assertCurrentPath(page: Page, path: string): Promise<void>
         const url = new URL(page.url());
         return url.pathname + url.search;
       },
-      { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
+      { timeout: 2000 },
     )
     .toBe(path);
 }
 
 async function hasCss(page: Page, selector: string): Promise<boolean> {
   try {
-    await page
-      .locator(selector)
-      .first()
-      .waitFor({ state: "visible", timeout: DEFAULT_MAX_WAIT_TIME * 1000 });
+    await page.locator(selector).first().waitFor({ state: "visible", timeout: 2000 });
     return true;
   } catch {
     return false;

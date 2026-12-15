@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { assertButton, assertNoButton, assertSelector } from "../test-helpers/vitest-helper.js";
 import {
   findEditor,
   assertEditorHtml,
@@ -47,11 +46,18 @@ describe("AttachmentsTest", () => {
       page.getByRole("button", { name: "Upload files" }).click(),
     );
 
-    await assertSelector(
-      page,
-      "figure.attachment--preview[data-content-type='application/pdf'] .attachment__container img",
-      { wait: 10 },
-    );
+    await expect
+      .poll(
+        () =>
+          page
+            .locator(
+              "figure.attachment--preview[data-content-type='application/pdf'] .attachment__container img",
+            )
+            .filter({ visible: true })
+            .count(),
+        { timeout: 10000 },
+      )
+      .toBeGreaterThan(0);
   }, 60_000);
 
   it("upload image via image button", async () => {
@@ -68,16 +74,29 @@ describe("AttachmentsTest", () => {
     );
 
     await assertFigureAttachment(page, { contentType: "text/plain" }, async (figure) => {
-      await assertSelector(figure, ".attachment__name", { text: "note.txt" });
+      await expect
+        .poll(
+          () =>
+            figure
+              .locator(".attachment__name", { hasText: /note\.txt/ })
+              .filter({ visible: true })
+              .count(),
+          { timeout: 2000 },
+        )
+        .toBeGreaterThan(0);
     });
   }, 60_000);
 
   it("disable attachments", async () => {
     await page.goto(t.editPostUrl(await fx.posts("empty")));
-    await assertButton(page, "Upload files");
+    await expect
+      .poll(() => page.getByRole("button", { name: "Upload files" }).count(), { timeout: 2000 })
+      .toBeGreaterThan(0);
 
     await page.goto(t.editPostUrl(await fx.posts("empty"), { attachments_disabled: true }));
-    await assertNoButton(page, "Upload files");
+    await expect
+      .poll(() => page.getByRole("button", { name: "Upload files" }).count(), { timeout: 2000 })
+      .toBe(0);
   }, 60_000);
 
   it("configure attachment tag name", async () => {
@@ -86,7 +105,11 @@ describe("AttachmentsTest", () => {
     );
     await findEditor(page).send("1");
     await findEditor(page).send("peter ");
-    await assertSelector(page, "test-attachment");
+    await expect
+      .poll(() => page.locator("test-attachment").filter({ visible: true }).count(), {
+        timeout: 2000,
+      })
+      .toBeGreaterThan(0);
   }, 60_000);
 
   it("authenticated uploads use storage subdomain URL", async () => {
@@ -127,7 +150,11 @@ describe("AttachmentsTest", () => {
       page.getByRole("button", { name: "Upload files" }).click(),
     );
 
-    await assertSelector(page, "figure.attachment--error");
+    await expect
+      .poll(() => page.locator("figure.attachment--error").filter({ visible: true }).count(), {
+        timeout: 2000,
+      })
+      .toBeGreaterThan(0);
   }, 60_000);
 
   it("load attachment with custom tag", async () => {
@@ -141,7 +168,7 @@ describe("AttachmentsTest", () => {
     );
 
     await assertEditorHtml(page, async (html) => {
-      await assertSelector(html, "bc-attachment");
+      expect(html.css("bc-attachment").toA().length).toBeGreaterThan(0);
     });
   }, 60_000);
 

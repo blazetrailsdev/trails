@@ -10,12 +10,6 @@ import {
   clickOnPrompt,
   waitUntil,
 } from "../test-helpers/editor-helper.js";
-import {
-  assertNoCss,
-  assertNoSelector,
-  assertSelector,
-  assertText,
-} from "../test-helpers/vitest-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
 describe("ActionTextLoadTest", () => {
@@ -78,7 +72,7 @@ describe("ActionTextLoadTest", () => {
 
     const peter = await fx.people("peter");
     await findEditor(page).withinContents(async (contents) => {
-      await assertText(contents, peter.name!);
+      await expect.poll(() => contents.innerText(), { timeout: 2000 }).toContain(peter.name!);
     });
   }, 60_000);
 
@@ -94,7 +88,7 @@ describe("ActionTextLoadTest", () => {
     await assertMentionAttachment(page, await fx.people("peter"));
 
     await findEditor(page).withinContents(async (contents) => {
-      await assertText(contents, ",");
+      await expect.poll(() => contents.innerText(), { timeout: 2000 }).toContain(",");
     });
   }, 60_000);
 
@@ -115,7 +109,7 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("peter johnson");
 
     await withinPopover(async (popover) => {
-      await assertText(popover, "Peter Johnson");
+      await expect.poll(() => popover.innerText(), { timeout: 2000 }).toContain("Peter Johnson");
     });
 
     await assertNoMentionAttachments(page);
@@ -127,11 +121,18 @@ describe("ActionTextLoadTest", () => {
     await clickOnPrompt(page, "Group 0");
 
     await findEditor(page).withinContents(async (contents) => {
-      await assertSelector(
-        contents,
-        'action-text-attachment[content-type="application/vnd.actiontext.group_mention"]',
-        { count: 5 },
-      );
+      await expect
+        .poll(
+          () =>
+            contents
+              .locator(
+                'action-text-attachment[content-type="application/vnd.actiontext.group_mention"]',
+              )
+              .filter({ visible: true })
+              .count(),
+          { timeout: 2000 },
+        )
+        .toBe(5);
     });
 
     await page
@@ -143,21 +144,29 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("hello group:");
 
     await withinPopover(async (popover) => {
-      await assertText(popover, "Group 0");
+      await expect.poll(() => popover.innerText(), { timeout: 2000 }).toContain("Group 0");
     });
   }, 60_000);
 
   it("multichar prompt not triggered without space", async () => {
     await findEditor(page).send("hellogroup:");
 
-    await assertNoCss(page, ".lexxy-prompt-menu--visible");
+    await expect
+      .poll(() => page.locator(".lexxy-prompt-menu--visible").filter({ visible: true }).count(), {
+        timeout: 2000,
+      })
+      .toBe(0);
   }, 60_000);
 
   it("prompt does not trigger inside code block", async () => {
     await findEditor(page).toggleCommand("insertCodeBlock");
     await findEditor(page).send("1");
 
-    await assertNoCss(page, ".lexxy-prompt-menu--visible");
+    await expect
+      .poll(() => page.locator(".lexxy-prompt-menu--visible").filter({ visible: true }).count(), {
+        timeout: 2000,
+      })
+      .toBe(0);
   }, 60_000);
 
   it("space support in multichar triggers", async () => {
@@ -165,7 +174,7 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("peter johnson");
 
     await withinPopover(async (popover) => {
-      await assertText(popover, "Peter Johnson");
+      await expect.poll(() => popover.innerText(), { timeout: 2000 }).toContain("Peter Johnson");
     });
 
     await assertNoMentionAttachments(page);
@@ -236,14 +245,26 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("1");
     await clickOnPrompt(page, "Peter Johnson");
 
-    await assertSelector(
-      page,
-      'action-text-attachment[content-type="application/vnd.myapp.mention"]',
-    );
-    await assertNoSelector(
-      page,
-      'action-text-attachment[content-type="application/vnd.actiontext.mention"]',
-    );
+    await expect
+      .poll(
+        () =>
+          page
+            .locator('action-text-attachment[content-type="application/vnd.myapp.mention"]')
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
+    await expect
+      .poll(
+        () =>
+          page
+            .locator('action-text-attachment[content-type="application/vnd.actiontext.mention"]')
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBe(0);
   }, 60_000);
 
   async function startBoldPromptInsertion(): Promise<void> {
@@ -255,12 +276,23 @@ describe("ActionTextLoadTest", () => {
 
   async function assertBoldMentionSurroundedByBoldText(): Promise<void> {
     await assertEditorHtml(page, async (html) => {
-      await assertSelector(html, "p > strong", { text: "Hello " });
-      await assertSelector(
-        html,
-        'p > action-text-attachment[content-type="application/vnd.actiontext.mention"]',
-      );
-      await assertSelector(html, "p > strong", { text: " there" });
+      expect(
+        html
+          .css("p > strong")
+          .toA()
+          .filter((node) => node.text().includes("Hello ")).length,
+      ).toBeGreaterThan(0);
+      expect(
+        html
+          .css('p > action-text-attachment[content-type="application/vnd.actiontext.mention"]')
+          .toA().length,
+      ).toBeGreaterThan(0);
+      expect(
+        html
+          .css("p > strong")
+          .toA()
+          .filter((node) => node.text().includes(" there")).length,
+      ).toBeGreaterThan(0);
     });
   }
 

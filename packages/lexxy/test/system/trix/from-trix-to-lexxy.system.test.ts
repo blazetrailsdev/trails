@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
 import { ApplicationSystemTestCase } from "../../application-system-test-case.js";
-import { assertSelector, assertText } from "../../test-helpers/vitest-helper.js";
 import { findEditor, assertEditorHtml } from "../../test-helpers/editor-helper.js";
 import { fillTrixEditor, uploadTrixFile } from "../../test-helpers/trix-helper.js";
 import { Post } from "../../dummy/app/models/post.js";
@@ -36,8 +35,12 @@ describe("Trix::FromTrixToLexxyTest", () => {
     await fillTrixEditor(page, { with: "Hello from Trix" });
     await page.getByRole("button", { name: "Create Post" }).click();
 
-    await assertText(page, "Post was successfully created.");
-    await assertText(page, "Hello from Trix");
+    await expect
+      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .toContain("Post was successfully created.");
+    await expect
+      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .toContain("Hello from Trix");
 
     await page.goto(t.editPostUrl((await Post.last())!));
 
@@ -47,7 +50,9 @@ describe("Trix::FromTrixToLexxyTest", () => {
     await findEditor(page).send(" and Lexxy");
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await assertText(page, "Hello from Trix and Lexxy");
+    await expect
+      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .toContain("Hello from Trix and Lexxy");
   }, 60_000);
 
   it("attachment", async () => {
@@ -58,19 +63,36 @@ describe("Trix::FromTrixToLexxyTest", () => {
     await fillTrixEditor(page, { with: "Hello from Trix" });
 
     const trixEditor = page.locator("trix-editor");
-    await assertText(trixEditor, "Hello from Trix");
-    await assertSelector(trixEditor, "figure.attachment", { wait: 5 });
+    await expect.poll(() => trixEditor.innerText(), { timeout: 2000 }).toContain("Hello from Trix");
+    await expect
+      .poll(() => trixEditor.locator("figure.attachment").filter({ visible: true }).count(), {
+        timeout: 5000,
+      })
+      .toBeGreaterThan(0);
 
     await page.getByRole("button", { name: "Create Post" }).click();
 
-    await assertText(page, "Post was successfully created.");
-    await assertSelector(page, "action-text-attachment[content-type='image/png']");
+    await expect
+      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .toContain("Post was successfully created.");
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("action-text-attachment[content-type='image/png']")
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
 
     await page.goto(t.editPostUrl((await Post.last())!));
 
     await assertEditorHtml(page, async (html) => {
-      await assertText(html, "Hello from Trix");
-      await assertSelector(html, "action-text-attachment[content-type='image/png']");
+      expect(html.text()).toContain("Hello from Trix");
+      expect(
+        html.css("action-text-attachment[content-type='image/png']").toA().length,
+      ).toBeGreaterThan(0);
     });
   }, 60_000);
 
@@ -83,19 +105,34 @@ describe("Trix::FromTrixToLexxyTest", () => {
     await uploadTrixFile(page, new FixtureSet().fileFixture("example2.png").toString());
 
     const trixEditor = page.locator("trix-editor");
-    await assertText(trixEditor, "Hello from Trix");
-    await assertSelector(trixEditor, "figure.attachment", { count: 2, wait: 5 });
+    await expect.poll(() => trixEditor.innerText(), { timeout: 2000 }).toContain("Hello from Trix");
+    await expect
+      .poll(() => trixEditor.locator("figure.attachment").filter({ visible: true }).count(), {
+        timeout: 5000,
+      })
+      .toBe(2);
 
     await page.getByRole("button", { name: "Create Post" }).click();
 
-    await assertText(page, "Post was successfully created.");
-    await assertSelector(page, "action-text-attachment[content-type='image/png']", { count: 2 });
+    await expect
+      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .toContain("Post was successfully created.");
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("action-text-attachment[content-type='image/png']")
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBe(2);
 
     await page.goto(t.editPostUrl((await Post.last())!));
 
     await assertEditorHtml(page, async (html) => {
-      await assertText(html, "Hello from Trix");
-      await assertSelector(html, "action-text-attachment[content-type='image/png']", { count: 2 });
+      expect(html.text()).toContain("Hello from Trix");
+      expect(html.css("action-text-attachment[content-type='image/png']").toA().length).toBe(2);
     });
   }, 60_000);
 });

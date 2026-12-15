@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { assertSelector } from "../test-helpers/vitest-helper.js";
 import {
   assertImageFigureAttachment,
   assertNoAttachment,
@@ -64,6 +63,10 @@ describe("EventsTest", () => {
   }, 60_000);
 
   async function assertDispatchedEvent(type: string): Promise<void> {
-    await assertSelector(page, `[data-event='${type}']`);
+    await expect
+      .poll(() => page.locator(`[data-event='${type}']`).filter({ visible: true }).count(), {
+        timeout: 2000,
+      })
+      .toBeGreaterThan(0);
   }
 });

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { assertSelector } from "../test-helpers/vitest-helper.js";
 import { findEditor } from "../test-helpers/editor-helper.js";
 import { applyHighlightOption } from "../test-helpers/toolbar-helper.js";
 import { fixturesAll } from "../test-helper.js";
@@ -34,12 +33,34 @@ describe("CodeHighlightingTest", () => {
     expect(await page.locator("select[name=lexxy-code-language]").inputValue()).toBe("plain");
 
     await page.locator("select[name=lexxy-code-language]").selectOption({ label: "Ruby" });
-    await assertSelector(page, "span.code-token__attr", { text: "def" });
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("span.code-token__attr", { hasText: /def/ })
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
 
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await assertSelector(page, "pre[data-language='ruby']");
-    await assertSelector(page, "pre span.token.keyword", { text: "def" });
+    await expect
+      .poll(() => page.locator("pre[data-language='ruby']").filter({ visible: true }).count(), {
+        timeout: 2000,
+      })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("pre span.token.keyword", { hasText: /def/ })
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
   }, 60_000);
 
   it("color highlights inside code blocks are preserved in rendered view", async () => {
@@ -53,8 +74,21 @@ describe("CodeHighlightingTest", () => {
 
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await assertSelector(page, "pre[data-language='ruby']");
-    await assertSelector(page, "pre mark[style*='background-color']", { text: "hello" });
+    await expect
+      .poll(() => page.locator("pre[data-language='ruby']").filter({ visible: true }).count(), {
+        timeout: 2000,
+      })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("pre mark[style*='background-color']", { hasText: /hello/ })
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
   }, 60_000);
 
   it("color highlights survive editing the code block and saving", async () => {
@@ -65,15 +99,46 @@ describe("CodeHighlightingTest", () => {
 
     await findEditor(page).select("hello");
     await applyHighlightOption(page, "background-color", 1);
-    await assertSelector(page, "code mark[style*='background-color']", { text: "hello" });
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("code mark[style*='background-color']", { hasText: /hello/ })
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
 
     await findEditor(page).placeCursorAtEnd();
     await findEditor(page).send("s");
-    await assertSelector(page, "code", { text: "def hello_worlds" });
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("code", { hasText: /def hello_worlds/ })
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
 
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await assertSelector(page, "pre[data-language='ruby']");
-    await assertSelector(page, "pre mark[style*='background-color']", { text: "hello" });
+    await expect
+      .poll(() => page.locator("pre[data-language='ruby']").filter({ visible: true }).count(), {
+        timeout: 2000,
+      })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("pre mark[style*='background-color']", { hasText: /hello/ })
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
   }, 60_000);
 });

@@ -3,7 +3,6 @@ import type { Page } from "playwright";
 import { findEditor } from "../test-helpers/editor-helper.js";
 import { assertEqualHtml } from "../test-helpers/html-helper.js";
 import { applyHighlightOption } from "../test-helpers/toolbar-helper.js";
-import { assertSelector } from "../test-helpers/vitest-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -48,8 +47,17 @@ describe("ColorHighlighterTest", () => {
 
     await page.getByRole("button", { name: "Update Post" }).click();
 
-    await assertSelector(page, "mark[style='background-color:var(--highlight-bg-1);']", {
-      text: "everyone",
-    });
+    await expect
+      .poll(
+        () =>
+          page
+            .locator("mark[style='background-color:var(--highlight-bg-1);']", {
+              hasText: /everyone/,
+            })
+            .filter({ visible: true })
+            .count(),
+        { timeout: 2000 },
+      )
+      .toBeGreaterThan(0);
   }, 60_000);
 });
