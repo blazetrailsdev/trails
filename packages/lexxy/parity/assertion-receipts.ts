@@ -45,7 +45,7 @@ const capybaraMatchers: Record<string, Row[]> = {
   "lexxy:system/code_highlighting_test.rb › CodeHighlightingTest › color highlights survive editing the code block and saving":
     [
       [49, "assert_selector", "s:code mark[style*='background-color']", "assert_operator"],
-      [49, "assert_selector", "s:code", "assert_operator"],
+      [55, "assert_selector", "s:code", "assert_operator"],
       [59, "assert_selector", "s:pre[data-language='ruby']", "assert_operator"],
       [60, "assert_selector", "s:pre mark[style*='background-color']", "assert_operator"],
     ],
@@ -130,7 +130,7 @@ const capybaraMatchers: Record<string, Row[]> = {
     [49, "assert_text", "s:Post was successfully updated.", "assert_includes"],
     [50, "assert_text", "s:With image edited", "assert_includes"],
     [
-      41,
+      51,
       "assert_selector",
       "s:action-text-attachment[content-type='image/png']",
       "assert_operator",
@@ -143,7 +143,7 @@ const capybaraMatchers: Record<string, Row[]> = {
     [68, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
     [76, "assert_text", "s:Post was successfully updated.", "assert_includes"],
     [77, "assert_text", "s:With gallery edited", "assert_includes"],
-    [68, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
+    [78, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
   ],
   "lexxy:system/trix/from_lexxy_to_trix_test.rb › Trix::FromLexxyToTrixTest › rich text": [
     [15, "assert_text", "s:Post was successfully created.", "assert_includes"],
@@ -160,9 +160,9 @@ const capybaraMatchers: Record<string, Row[]> = {
       "s:action-text-attachment[content-type='image/png']",
       "assert_operator",
     ],
-    [37, "assert_text", "s:Hello from Trix", "assert_includes"],
+    [49, "assert_text", "s:Hello from Trix", "assert_includes"],
     [
-      44,
+      50,
       "assert_selector",
       "s:action-text-attachment[content-type='image/png']",
       "assert_operator",
@@ -173,8 +173,8 @@ const capybaraMatchers: Record<string, Row[]> = {
     [64, "assert_selector", "s:figure.attachment", "assert_equal"],
     [69, "assert_text", "s:Post was successfully created.", "assert_includes"],
     [70, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
-    [63, "assert_text", "s:Hello from Trix", "assert_includes"],
-    [70, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
+    [75, "assert_text", "s:Hello from Trix", "assert_includes"],
+    [76, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
   ],
   "lexxy:system/trix/from_trix_to_lexxy_test.rb › Trix::FromTrixToLexxyTest › rich text": [
     [15, "assert_text", "s:Post was successfully created.", "assert_includes"],
