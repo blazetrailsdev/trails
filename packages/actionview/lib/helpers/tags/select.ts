@@ -3,7 +3,9 @@ import { isBlank, isPlainObject } from "@blazetrails/activesupport";
 import { block as rbBlock, fetch } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Range } from "@blazetrails/ruby-compat/range";
-import { rtest } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rtest } from "@blazetrails/ruby-compat/object";
+import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
+import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 
 import { FormOptionsHelper } from "../form-options-helper.js";
 import { Base } from "./base.js";
@@ -71,9 +73,20 @@ export class Select extends Base {
       (isPlainObject(this._choices)
         ? Object.entries(this._choices)
         : (this._choices as unknown[]))[0] ?? null;
-    if (!Array.isArray(firstChoice)) return false;
+    if (
+      !Array.isArray(firstChoice) &&
+      !(
+        firstChoice != null &&
+        typeof firstChoice === "object" &&
+        isModuleIncluded(firstChoice.constructor, Enumerable)
+      )
+    ) {
+      return false;
+    }
 
-    return Array.isArray(firstChoice[1]);
+    return Array.isArray(
+      Array.isArray(firstChoice) ? (firstChoice[1] ?? null) : rbFSend(firstChoice, "second"),
+    );
   }
 }
 

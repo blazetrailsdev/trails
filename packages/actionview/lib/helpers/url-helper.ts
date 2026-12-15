@@ -48,6 +48,7 @@ interface UrlHelperController {
 interface UrlHelperRequest {
   isGet(): boolean;
   isHead(): boolean;
+  readonly methodSymbol: string | undefined;
   readonly fullpath: string;
   readonly path: string;
   readonly protocol: string;
@@ -279,8 +280,9 @@ export function isCurrentPage(
   options: unknown = null,
   {
     checkParameters = false,
+    method = "get",
     ...optionsAsKwargs
-  }: { checkParameters?: unknown; [key: string]: unknown } = {},
+  }: { checkParameters?: unknown; method?: unknown; [key: string]: unknown } = {},
 ): boolean {
   const request = this.request as UrlHelperRequest | null | undefined;
   if (request == null) {
@@ -291,12 +293,29 @@ export function isCurrentPage(
     );
   }
 
-  if (!(request.isGet() || request.isHead())) return false;
-
-  if (!rtest(options)) options = optionsAsKwargs;
-  if (!rtest(checkParameters)) {
-    checkParameters = isPlainObject(options) && hashDelete(options, "checkParameters");
+  if (isPlainObject(options)) {
+    if (Object.hasOwn(options, "checkParameters")) {
+      checkParameters = options.checkParameters;
+      delete options.checkParameters;
+    }
+    if (Object.hasOwn(options, "method")) {
+      method = options.method;
+      delete options.method;
+    }
+  } else {
+    options ??= optionsAsKwargs;
   }
+
+  let methodMatches: boolean;
+  if (method === "get") {
+    methodMatches = request.isGet() || request.isHead();
+  } else if (Array.isArray(method)) {
+    methodMatches =
+      method.includes(request.methodSymbol) || (method.includes("get") && request.isHead());
+  } else {
+    methodMatches = method === request.methodSymbol;
+  }
+  if (!methodMatches) return false;
 
   let urlString = RFC2396_PARSER.unescape(this.urlFor(options));
 
