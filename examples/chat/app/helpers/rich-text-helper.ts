@@ -24,7 +24,7 @@ export const RichTextHelper = {
 
   async editableBody(this: ViewHost, message: Message): Promise<RichText> {
     const body = await message.body;
-    const fragment = Fragment.wrap(body.readAttributeBeforeTypeCast("body"));
+    const fragment = Fragment.wrap(body.bodyBeforeTypeCast);
 
     const transformed = await fragment.replace(ActionText.Attachment!.tagName, async (node) => {
       const attachment = await ActionText.Attachment!.fromNode(node);

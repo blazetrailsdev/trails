@@ -3,11 +3,11 @@ import type { ViewHost } from "../../lib/trails-ext/view-host.ts";
 
 export const BroadcastsHelper = {
   async broadcastImageTag(
-    this: ViewHost,
+    this: ViewHost & { broadcastImagePath(image: unknown): Promise<string> },
     image: unknown,
     options: Record<string, unknown>,
   ): Promise<SafeBuffer> {
-    return this.imageTag(await BroadcastsHelper.broadcastImagePath.call(this, image), options);
+    return this.imageTag(await this.broadcastImagePath(image), options);
   },
 
   async broadcastImagePath(this: ViewHost, image: unknown): Promise<string> {
