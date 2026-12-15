@@ -24,21 +24,15 @@ describe("removeForeignKey option narrowing", () => {
     });
   };
 
-  it("narrows on onDelete: nullify when no column is given, per adapter", async () => {
+  it("raises on onDelete: nullify when no column is given", async () => {
     const conn = await ambientConnection();
     await withRocketTables(conn, async () => {
       await addBothRocketForeignKeys(conn);
 
-      if (adapterType === "sqlite") {
-        await conn.removeForeignKey("astronauts", "rockets", { onDelete: "nullify" });
-        const remaining = await conn.foreignKeys("astronauts");
-        expect(remaining.map((fk) => fk.column)).toEqual(["rocket_id"]);
-      } else {
-        await expect(
-          conn.removeForeignKey("astronauts", "rockets", { onDelete: "nullify" }),
-        ).rejects.toThrow(ArgumentError);
-        expect(await conn.foreignKeys("astronauts")).toHaveLength(2);
-      }
+      await expect(
+        conn.removeForeignKey("astronauts", "rockets", { onDelete: "nullify" }),
+      ).rejects.toThrow(ArgumentError);
+      expect(await conn.foreignKeys("astronauts")).toHaveLength(2);
     });
   });
 
