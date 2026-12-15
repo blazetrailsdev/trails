@@ -11,6 +11,7 @@ function sqlHost(klass: typeof Mysql2Adapter | typeof PostgreSQLAdapter) {
     executeBatch: { value: vi.fn(async (stmts: string[]) => void sql.push(...stmts)) },
     withRawConnection: { value: async (_o: unknown, f: () => unknown) => f() },
     _client: { value: null, writable: true },
+    _config: { value: { flags: ["MULTI_STATEMENTS"] } },
   });
   return { host: host as Host & { executeBatch: ReturnType<typeof vi.fn> }, sql };
 }

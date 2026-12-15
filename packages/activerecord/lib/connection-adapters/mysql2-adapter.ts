@@ -219,7 +219,7 @@ export class Mysql2Adapter extends AbstractMysqlAdapter implements DatabaseAdapt
   }
 
   /** @internal */
-  isMultiStatementsEnabled = mysql2IsMultiStatementsEnabled;
+  declare isMultiStatementsEnabled: typeof mysql2IsMultiStatementsEnabled;
 
   /** @internal */
   declare performQuery: typeof mysql2PerformQuery;
@@ -311,6 +311,7 @@ function parseUriField(
 (Mysql2Adapter.prototype as unknown as { castResult: typeof mysql2CastResult }).castResult =
   mysql2CastResult;
 
+Mysql2Adapter.prototype.isMultiStatementsEnabled = mysql2IsMultiStatementsEnabled;
 Mysql2Adapter.prototype.performQuery = mysql2PerformQuery;
 
 Mysql2Adapter.prototype.resetBang = Mysql2Adapter.prototype.reconnectBang;
