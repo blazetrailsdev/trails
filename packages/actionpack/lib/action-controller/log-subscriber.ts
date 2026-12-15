@@ -1,4 +1,6 @@
 import {
+  BacktraceCleaner,
+  classAttribute,
   LogSubscriber as BaseLogSubscriber,
   NotificationEvent as Event,
   TopLevel,
@@ -8,12 +10,17 @@ import { HTTP_STATUS_CODES } from "@blazetrails/rack";
 import { Base } from "./base.js";
 import { ExceptionWrapper } from "../action-dispatch/middleware/exception-wrapper.js";
 import { round } from "@blazetrails/ruby-compat/numeric";
-import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { rbInspect, rbObjAsString, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { ActionDispatch } from "../namespaces.js";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 const INTERNAL_PARAMS = ["controller", "action", "format", "_method", "only_path"];
 
 export class LogSubscriber extends BaseLogSubscriber {
+  declare static backtraceCleaner: BacktraceCleaner;
+  declare backtraceCleaner: BacktraceCleaner;
+
   /** @internal */
   override get logger() {
     return Base.logger as BaseLogSubscriber["logger"];
@@ -73,6 +80,25 @@ export class LogSubscriber extends BaseLogSubscriber {
     );
   }
 
+  rescueFromCallback(event: Event): void {
+    const exception = event.payload.exception as Error;
+
+    let exceptionBacktrace = excBacktrace(exception)?.[0];
+    const root = TopLevel.Trails?.root?.();
+    if (root != null) {
+      const prefix = `${rbObjAsString(root)}/`;
+      if (exceptionBacktrace?.startsWith(prefix)) {
+        exceptionBacktrace = exceptionBacktrace.slice(prefix.length);
+      }
+    }
+
+    this.info(
+      undefined,
+      () =>
+        `rescue_from handled ${rbObjAsString(rbObjClass(exception))} (${exception.message}) - ${rbObjAsString(exceptionBacktrace)}`,
+    );
+  }
+
   sendFile(event: Event): void {
     this.info(
       undefined,
@@ -82,6 +108,11 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   redirectTo(event: Event): void {
     this.info(undefined, () => `Redirected to ${rbObjAsString(event.payload.location)}`);
+
+    let source: string | null;
+    if (ActionDispatch.verboseRedirectLogs && (source = this.redirectSourceLocation()) != null) {
+      this.info(undefined, () => `↳ ${source}`);
+    }
   }
 
   sendData(event: Event): void {
@@ -103,6 +134,11 @@ export class LogSubscriber extends BaseLogSubscriber {
         LogSubscriber.RED,
       );
     });
+  }
+
+  /** @internal */
+  redirectSourceLocation(): string | null {
+    return this.backtraceCleaner.firstCleanFrame();
   }
 
   writeFragment(event: Event): void {
@@ -134,9 +170,12 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 }
 
+classAttribute.call(LogSubscriber, "backtraceCleaner", { default: new BacktraceCleaner() });
+
 LogSubscriber.subscribeLogLevel("start_processing", "info");
 LogSubscriber.subscribeLogLevel("process_action", "info");
 LogSubscriber.subscribeLogLevel("halted_callback", "info");
+LogSubscriber.subscribeLogLevel("rescue_from_callback", "info");
 LogSubscriber.subscribeLogLevel("send_file", "info");
 LogSubscriber.subscribeLogLevel("redirect_to", "info");
 LogSubscriber.subscribeLogLevel("send_data", "info");

@@ -1,4 +1,5 @@
 import { ActionController } from "../../namespaces.js";
+import { Permissions } from "../../action-dispatch/middleware/host-authorization.js";
 import { Response } from "../../action-dispatch/http/response.js";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { type StatusSymbol } from "@blazetrails/rack";
@@ -10,24 +11,39 @@ import type { Parameters } from "./strong-parameters.js";
 import type { RedirectToResponseOptionsAndFlash } from "./flash.js";
 import {
   Concern,
+  Notifications,
+  classAttribute,
   extend,
   include,
+  isPresent,
   mattrAccessor,
   presence,
   truncate,
+  type Logger as ActiveSupportLogger,
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
 import { rbCheckStringType } from "@blazetrails/ruby-compat/string/support";
 import { Error as URIError, URI } from "@blazetrails/ruby-compat/uri/common";
 import { Logger } from "../../abstract-controller/logger.js";
 import { UrlFor } from "./url-for.js";
 
-export class UnsafeRedirectError extends Error {
-  constructor(message?: string) {
-    super(message ?? "Unsafe redirect");
-    this.name = "UnsafeRedirectError";
+export class UnsafeRedirectError extends StandardError {}
+
+export class OpenRedirectError extends UnsafeRedirectError {
+  constructor(location: unknown) {
+    super(
+      `Unsafe redirect to ${rbInspect(truncate(rbObjAsString(location), 100))}, pass allow_other_host: true to redirect anyway.`,
+    );
+  }
+}
+
+export class PathRelativeRedirectError extends UnsafeRedirectError {
+  constructor(url: string) {
+    super(`Path relative URL redirect detected: ${rbInspect(url)}`);
   }
 }
 
@@ -58,8 +74,20 @@ export interface RedirectingHost {
   urlFor(options: unknown): string;
 }
 
+/** @internal */
+export interface RedirectingClassHost {
+  _allowedRedirectHosts: string[] | null;
+  allowedRedirectHostsPermissions: Permissions | null;
+}
+
+export type ActionOnRedirect = ":log" | ":notify" | ":raise";
+
 interface PrivateHost extends RedirectingHost {
   raiseOnOpenRedirects?: boolean;
+  actionOnOpenRedirect: ActionOnRedirect;
+  actionOnPathRelativeRedirect: ActionOnRedirect;
+  logger: ActiveSupportLogger | null;
+  _handlePathRelativeRedirect: OmitThisParameter<typeof _handlePathRelativeRedirect>;
   redirectBackOrTo: OmitThisParameter<typeof redirectBackOrTo>;
   _computeRedirectToLocation: OmitThisParameter<typeof _computeRedirectToLocation>;
   _allowOtherHost: OmitThisParameter<typeof _allowOtherHost>;
@@ -86,9 +114,7 @@ export async function redirectTo(
   }
   if (this.responseBody != null && this.responseBody !== false) throw new DoubleRenderError();
 
-  const allowOtherHost = Object.hasOwn(responseOptions, "allowOtherHost")
-    ? (responseOptions.allowOtherHost as boolean)
-    : this._allowOtherHost();
+  const allowOtherHost = responseOptions.allowOtherHost;
   delete responseOptions.allowOtherHost;
 
   const proposedStatus = this._extractRedirectToStatus(options, responseOptions);
@@ -139,7 +165,7 @@ export function urlFrom(this: PrivateHost, location: string | null | undefined):
 
 /** @internal */
 export function _computeRedirectToLocation(
-  this: Pick<PrivateHost, "_computeRedirectToLocation" | "urlFor">,
+  this: Pick<PrivateHost, "_computeRedirectToLocation" | "urlFor" | "_handlePathRelativeRedirect">,
   request: RedirectingHost["request"],
   options: unknown,
 ): string {
@@ -147,6 +173,10 @@ export function _computeRedirectToLocation(
   if (SCHEME_OR_PROTOCOL_RELATIVE_RE.test(rbCheckStringType(options) ?? "")) {
     location = rbCheckStringType(options)!;
   } else if (typeof options === "string") {
+    if (!(options.startsWith("/") || options.startsWith("?")) && options.length !== 0) {
+      this._handlePathRelativeRedirect(options);
+    }
+
     location = request.protocol + request.hostWithPort() + options;
   } else if (typeof options === "function") {
     location = this._computeRedirectToLocation(request, options.call(this, this));
@@ -158,7 +188,9 @@ export function _computeRedirectToLocation(
 
 /** @internal */
 export function _allowOtherHost(this: PrivateHost): boolean {
-  return !this.raiseOnOpenRedirects;
+  if (this.raiseOnOpenRedirects) return false;
+
+  return this.actionOnOpenRedirect !== ":raise";
 }
 
 /** @internal */
@@ -185,26 +217,46 @@ export function _extractRedirectToStatus(
 export function _enforceOpenRedirectProtection(
   this: PrivateHost,
   location: string,
-  { allowOtherHost }: { allowOtherHost: boolean },
+  { allowOtherHost }: { allowOtherHost: boolean | null | undefined },
 ): string {
   if (allowOtherHost || this._urlHostAllowed(location)) {
     return location;
+  } else if (allowOtherHost === false) {
+    throw new OpenRedirectError(location);
+  } else if (!this._allowOtherHost()) {
+    throw new OpenRedirectError(location);
+  } else if (this.actionOnOpenRedirect === ":log") {
+    if (this.logger) this.logger.warn(`Open redirect to ${rbInspect(location)} detected`);
+    return location;
+  } else if (this.actionOnOpenRedirect === ":notify") {
+    Notifications.instrument("open_redirect.action_controller", {
+      location: location,
+      request: this.request,
+      stackTrace: rbFCaller(),
+    });
+    return location;
   } else {
-    throw new UnsafeRedirectError(
-      `Unsafe redirect to ${rbInspect(truncate(location, 100))}, pass allow_other_host: true to redirect anyway.`,
-    );
+    throw new OpenRedirectError(location);
   }
 }
 
 /** @internal */
 export function _urlHostAllowed(this: RedirectingHost, url: unknown): boolean {
   try {
-    const host = URI.parse(String(url)).host;
+    const urlToS = rbObjAsString(url);
+    const host = URI.parse(urlToS).host;
 
-    if (host === this.request.host) return true;
-    if (host != null) return false;
-    if (!String(url).startsWith("/")) return false;
-    return !String(url).startsWith("//");
+    if (host == null) {
+      return urlToS.startsWith("/") && !urlToS.startsWith("//");
+    } else {
+      return (
+        host === this.request.host ||
+        ((
+          this.constructor as unknown as RedirectingClassHost
+        ).allowedRedirectHostsPermissions?.allows(host) ??
+          false)
+      );
+    }
   } catch (e) {
     if (e instanceof ArgumentError || e instanceof URIError) return false;
     throw e;
@@ -221,7 +273,41 @@ export function _ensureUrlIsHttpHeaderSafe(this: unknown, url: string): void {
   }
 }
 
+/** @internal */
+export function _handlePathRelativeRedirect(this: PrivateHost, url: string): void {
+  const message = `Path relative URL redirect detected: ${rbInspect(url)}`;
+
+  switch (this.actionOnPathRelativeRedirect) {
+    case ":log":
+      this.logger?.warn(message);
+      break;
+    case ":notify":
+      Notifications.instrument("unsafe_redirect.action_controller", {
+        url: url,
+        message: message,
+        stackTrace: rbFCaller(),
+      });
+      break;
+    case ":raise":
+      throw new PathRelativeRedirectError(url);
+  }
+}
+
+export const ClassMethods = {
+  get allowedRedirectHosts(): string[] | null {
+    return (this as unknown as RedirectingClassHost)._allowedRedirectHosts;
+  },
+
+  set allowedRedirectHosts(hosts: string[] | null) {
+    const host = this as unknown as RedirectingClassHost;
+    hosts = hosts == null ? hosts : (Object.freeze([...hosts]) as string[]);
+    host._allowedRedirectHosts = hosts;
+    host.allowedRedirectHostsPermissions = isPresent(hosts) ? new Permissions(hosts) : null;
+  },
+};
+
 export const Redirecting = {
+  ClassMethods,
   redirectTo,
   redirectBack,
   redirectBackOrTo,
@@ -235,12 +321,19 @@ export const Redirecting = {
   _enforceOpenRedirectProtection,
   _urlHostAllowed,
   _ensureUrlIsHttpHeaderSafe,
+  _handlePathRelativeRedirect,
 };
 extend(Redirecting, Concern);
 include(Redirecting, Logger);
 include(Redirecting, UrlFor);
 Concern.included.call(Redirecting, null, function (this: object) {
   mattrAccessor.call(this, "raiseOnOpenRedirects", { default: false });
+  mattrAccessor.call(this, "actionOnOpenRedirect", { default: ":log" });
+  mattrAccessor.call(this, "actionOnPathRelativeRedirect", { default: ":log" });
+  classAttribute.call(this, "_allowedRedirectHosts", "allowedRedirectHostsPermissions", {
+    instanceAccessor: false,
+    instancePredicate: false,
+  });
 });
 
 ActionController.Redirecting = Redirecting;

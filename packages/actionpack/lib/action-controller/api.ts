@@ -20,7 +20,7 @@ import { Caching } from "./caching.js";
 import { ConditionalGet } from "./metal/conditional-get.js";
 import { BasicImplicitRender } from "./metal/basic-implicit-render.js";
 import { DataStreaming } from "./metal/data-streaming.js";
-import { Redirecting } from "./metal/redirecting.js";
+import { Redirecting, type ActionOnRedirect } from "./metal/redirecting.js";
 import { Renderers } from "./metal/renderers.js";
 import { DefaultHeaders } from "./metal/default-headers.js";
 import {
@@ -110,6 +110,9 @@ export class API extends Metal {
   ];
 
   declare static raiseOnOpenRedirects: boolean;
+  declare static actionOnOpenRedirect: ActionOnRedirect;
+  declare static actionOnPathRelativeRedirect: ActionOnRedirect;
+  declare static allowedRedirectHosts: string[] | null;
 
   declare static defineCallbacks: Extended<typeof ASCallbacks.ClassMethods>["defineCallbacks"];
   declare static setCallback: Extended<typeof ASCallbacks.ClassMethods>["setCallback"];
