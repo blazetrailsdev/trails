@@ -16,15 +16,15 @@
   "activemodel": {
     "tarball": {
       "value": 119644,
-      "reason": "ActiveModel::SchematizedJson (has_json) ported from Rails main for Campfire's Account settings"
+      "reason": "ActiveModel package size ceiling"
     },
     "unpacked": {
       "value": 613267,
-      "reason": "ActiveModel::SchematizedJson (has_json) ported from Rails main for Campfire's Account settings"
+      "reason": "ActiveModel package size ceiling"
     },
     "entries": {
       "value": 237,
-      "reason": "ActiveModel::SchematizedJson (has_json) ported from Rails main for Campfire's Account settings"
+      "reason": "ActiveModel package size ceiling"
     }
   },
   "activesupport": {
