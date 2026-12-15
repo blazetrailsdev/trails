@@ -48,6 +48,10 @@ const Backoffice = {
   },
 };
 
+const Products = {
+  ImagesController: class ImagesController extends ResourcesController {},
+};
+
 beforeAll(() => {
   for (const [name, klass] of Object.entries({
     accounts: AccountsController,
@@ -60,6 +64,7 @@ beforeAll(() => {
     "backoffice/images": Backoffice.ImagesController,
     "backoffice/admin/products": Backoffice.Admin.ProductsController,
     "backoffice/admin/images": Backoffice.Admin.ImagesController,
+    "products/images": Products.ImagesController,
   })) {
     constSetPath(`${camelize(name)}Controller`, klass);
     constSetPath(`${camelize(name).replace(/\//g, "::")}Controller`, klass);
@@ -1254,6 +1259,24 @@ describe("ResourcesTest", () => {
         namespace: "backoffice/admin/",
         namePrefix: "backoffice_admin_product_",
         pathPrefix: "backoffice/admin/products/1/",
+        shallow: true,
+        options: { product_id: "1" },
+      });
+    });
+  });
+
+  it("shallow with module", async () => {
+    await tc.withRouting(async (set: RouteSet) => {
+      set.draw(function () {
+        this.resources("products", () => {
+          this.resources("images", { module: "products", shallow: true });
+        });
+      });
+
+      await tc.assertSimplyRestfulFor("images", {
+        controller: "products/images",
+        namePrefix: "product_",
+        pathPrefix: "products/1/",
         shallow: true,
         options: { product_id: "1" },
       });

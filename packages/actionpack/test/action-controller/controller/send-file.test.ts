@@ -1,5 +1,6 @@
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import { describe, it, beforeEach } from "vitest";
-import { include, Notifications } from "@blazetrails/activesupport";
+import { include } from "@blazetrails/activesupport";
 import {
   assertEqual,
   assertKindOf,
@@ -283,33 +284,26 @@ describe("SendFileTest", () => {
 
   it("send file instrumentation", async () => {
     tc.controller.options = { disposition: "inline" };
-    let payload: Record<string, unknown> | null = null;
 
-    const subscriber = (event: { payload: Record<string, unknown> }) => {
-      payload = event.payload;
-    };
-
-    await Notifications.subscribed(subscriber, "send_file.action_controller", async () => {
-      await tc.process("file");
-    });
-
-    assertEqual(tc.filePath(), payload!.path);
-    assertEqual("inline", payload!.disposition);
+    await assertNotification(
+      "send_file.action_controller",
+      { path: tc.filePath(), disposition: "inline" },
+      async () => {
+        await tc.process("file");
+      },
+    );
   });
 
   it("send data instrumentation", async () => {
     tc.controller.options = { contentType: "application/x-ruby" };
-    let payload: Record<string, unknown> | null = null;
 
-    const subscriber = (event: { payload: Record<string, unknown> }) => {
-      payload = event.payload;
-    };
-
-    await Notifications.subscribed(subscriber, "send_data.action_controller", async () => {
-      await tc.process("data");
-    });
-
-    assertEqual("application/x-ruby", payload!.contentType);
+    await assertNotification(
+      "send_data.action_controller",
+      { contentType: "application/x-ruby" },
+      async () => {
+        await tc.process("data");
+      },
+    );
   });
 
   for (const method of ["file", "data"]) {

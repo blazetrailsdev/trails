@@ -1,19 +1,35 @@
 import { beforeEach, describe, it } from "vitest";
 import { Conversion, Naming } from "@blazetrails/activemodel";
-import { extend, include, isPresent, Notifications } from "@blazetrails/activesupport";
 import {
+  extend,
+  include,
+  isPresent,
+  Notifications,
+  type NotificationEvent,
+} from "@blazetrails/activesupport";
+import {
+  assert,
+  assertEmpty,
   assertEqual,
+  assertKindOf,
+  assertMatch,
   assertRaise,
   assertRaises,
 } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { rbObjSingletonClass, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjSingletonClass, TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import "../../support/abstract-unit.js";
 import { Base } from "../../../lib/action-controller/base.js";
 import { ActionControllerError } from "../../../lib/action-controller/metal/exceptions.js";
-import { UnsafeRedirectError } from "../../../lib/action-controller/metal/redirecting.js";
+import {
+  UnsafeRedirectError,
+  type ActionOnRedirect,
+} from "../../../lib/action-controller/metal/redirecting.js";
+import { Request } from "../../../lib/action-dispatch/http/request.js";
+import { MockLogger } from "@blazetrails/activesupport/log-subscriber/test-helper";
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import {
   Parameters,
   UnfilteredParameters,
@@ -192,6 +208,18 @@ class RedirectController extends Base {
     await this.redirectTo("//www.rubyonrails.org/");
   }
 
+  async redirectToPathRelativeUrl() {
+    await this.redirectTo("example.com");
+  }
+
+  async redirectToPathRelativeUrlStartingWithAnAt() {
+    await this.redirectTo("@example.com");
+  }
+
+  async redirectToQueryStringUrl() {
+    await this.redirectTo("?foo=bar");
+  }
+
   async redirectToExistingRecord() {
     await this.redirectTo(new Workshop(5));
   }
@@ -263,6 +291,44 @@ class RedirectController extends Base {
   }
 }
 
+async function withLogger(block: (logger: MockLogger) => Promise<void>): Promise<void> {
+  const logger = new MockLogger();
+  const oldLogger = Base.logger;
+  Base.logger = logger as unknown as typeof Base.logger;
+  try {
+    await block(logger);
+  } finally {
+    Base.logger = oldLogger;
+  }
+}
+
+function assertLogged(pattern: RegExp, logger: MockLogger): void {
+  assert(
+    logger.logged(":warn").some((msg) => pattern.test(msg)),
+    `Expected to find log matching ${rbInspect(pattern)} in: ${rbInspect(logger.logged(":warn"))}`,
+  );
+}
+
+function assertNotLogged(pattern: RegExp, logger: MockLogger): void {
+  assert(
+    !logger.logged(":warn").some((msg) => pattern.test(msg)),
+    `Expected not to find log matching ${rbInspect(pattern)} in: ${rbInspect(logger.logged(":warn"))}`,
+  );
+}
+
+async function withPathRelativeRedirect(
+  action: ActionOnRedirect,
+  block: () => Promise<void>,
+): Promise<void> {
+  const oldConfig = Base.actionOnPathRelativeRedirect;
+  Base.actionOnPathRelativeRedirect = action;
+  try {
+    await block();
+  } finally {
+    Base.actionOnPathRelativeRedirect = oldConfig;
+  }
+}
+
 async function withRaiseOnOpenRedirects(block: () => Promise<void>): Promise<void> {
   const oldRaiseOnOpenRedirects = Base.raiseOnOpenRedirects;
   Base.raiseOnOpenRedirects = true;
@@ -270,6 +336,32 @@ async function withRaiseOnOpenRedirects(block: () => Promise<void>): Promise<voi
     await block();
   } finally {
     Base.raiseOnOpenRedirects = oldRaiseOnOpenRedirects;
+  }
+}
+
+async function withActionOnOpenRedirect(
+  action: ActionOnRedirect,
+  block: () => Promise<void>,
+): Promise<void> {
+  const oldAction = Base.actionOnOpenRedirect;
+  Base.actionOnOpenRedirect = action;
+  try {
+    await block();
+  } finally {
+    Base.actionOnOpenRedirect = oldAction;
+  }
+}
+
+async function withAllowedRedirectHosts(
+  { hosts }: { hosts: string[] },
+  block: () => Promise<void>,
+): Promise<void> {
+  const oldAllowedRedirectHosts = Base.allowedRedirectHosts;
+  Base.allowedRedirectHosts = hosts;
+  try {
+    await block();
+  } finally {
+    Base.allowedRedirectHosts = oldAllowedRedirectHosts;
   }
 }
 
@@ -404,6 +496,24 @@ describe("RedirectTest", () => {
     await tc.get("redirectToUrlWithComplexScheme");
     assertResponse(":redirect");
     assertEqual("x-test+scheme.complex:redirect", tc.redirectToUrl());
+  });
+
+  it("redirect to path relative url", async () => {
+    await tc.get("redirectToPathRelativeUrl");
+    assertResponse(":redirect");
+    assertEqual("http://test.hostexample.com", tc.redirectToUrl());
+  });
+
+  it("redirect to url with path relative url starting with an at", async () => {
+    await tc.get("redirectToPathRelativeUrlStartingWithAnAt");
+    assertResponse(":redirect");
+    assertEqual("http://test.host@example.com", tc.redirectToUrl());
+  });
+
+  it("redirect to query string url", async () => {
+    await tc.get("redirectToQueryStringUrl");
+    assertResponse(":redirect");
+    assertEqual("http://test.host?foo=bar", tc.redirectToUrl());
   });
 
   it("redirect to url with network path reference", async () => {
@@ -699,24 +809,382 @@ describe("RedirectTest", () => {
   });
 
   it("redirect to instrumentation", async () => {
-    let payload: Record<string, unknown> | null = null;
+    const notification = await assertNotification(
+      "redirect_to.action_controller",
+      { status: 302, location: "http://test.host/redirect/hello_world" },
+      async () => {
+        await tc.get("simpleRedirect");
+      },
+    );
 
-    const subscriber = (event: { payload: Record<string, unknown> }) => {
-      payload = event.payload;
-    };
-
-    await Notifications.subscribed(subscriber, "redirect_to.action_controller", async () => {
-      await tc.get("simpleRedirect");
-    });
-
-    assertEqual(tc.request, payload!.request);
-    assertEqual(302, payload!.status);
-    assertEqual("http://test.host/redirect/hello_world", payload!.location);
+    assertKindOf(Request, notification.payload.request);
   });
 
   it("redirect to external with rescue", async () => {
     await tc.get("redirectToExternalWithRescue");
     assertResponse(":ok");
+  });
+
+  it("redirect to path relative url with log", async () => {
+    await withPathRelativeRedirect(":log", async () => {
+      await withLogger(async (logger) => {
+        await tc.get("redirectToPathRelativeUrl");
+        assertResponse(":redirect");
+        assertEqual("http://test.hostexample.com", tc.redirectToUrl());
+        assertLogged(/Path relative URL redirect detected: "example.com"/, logger);
+      });
+    });
+  });
+
+  it("redirect to path relative url starting with an at with log", async () => {
+    await withPathRelativeRedirect(":log", async () => {
+      await withLogger(async (logger) => {
+        await tc.get("redirectToPathRelativeUrlStartingWithAnAt");
+        assertResponse(":redirect");
+        assertEqual("http://test.host@example.com", tc.redirectToUrl());
+        assertLogged(/Path relative URL redirect detected: "@example.com"/, logger);
+      });
+    });
+  });
+
+  it("redirect to path relative url starting with an at with notify", async () => {
+    await withPathRelativeRedirect(":notify", async () => {
+      const events: NotificationEvent[] = [];
+      const subscriber = Notifications.subscribe(
+        "unsafe_redirect.action_controller",
+        (event: NotificationEvent) => {
+          events.push(event);
+        },
+      );
+      try {
+        await tc.get("redirectToPathRelativeUrlStartingWithAnAt");
+
+        assertResponse(":redirect");
+        assertEqual("http://test.host@example.com", tc.redirectToUrl());
+
+        assertEqual(1, events.length);
+        const event = events[0];
+        assertEqual("@example.com", event.payload.url);
+        assertEqual('Path relative URL redirect detected: "@example.com"', event.payload.message);
+        assertKindOf(Array, event.payload.stackTrace);
+        assert(
+          (event.payload.stackTrace as string[]).some((line) =>
+            line.includes("redirectToPathRelativeUrlStartingWithAnAt"),
+          ),
+        );
+      } finally {
+        if (subscriber) Notifications.unsubscribe(subscriber);
+      }
+    });
+  });
+
+  it("redirect to path relative url with notify", async () => {
+    await withPathRelativeRedirect(":notify", async () => {
+      const events: NotificationEvent[] = [];
+      const subscriber = Notifications.subscribe(
+        "unsafe_redirect.action_controller",
+        (event: NotificationEvent) => {
+          events.push(event);
+        },
+      );
+      try {
+        await tc.get("redirectToPathRelativeUrl");
+
+        assertResponse(":redirect");
+        assertEqual("http://test.hostexample.com", tc.redirectToUrl());
+
+        assertEqual(1, events.length);
+        const event = events[0];
+        assertEqual("example.com", event.payload.url);
+        assertEqual('Path relative URL redirect detected: "example.com"', event.payload.message);
+        assertKindOf(Array, event.payload.stackTrace);
+        assert(
+          (event.payload.stackTrace as string[]).some((line) =>
+            line.includes("redirectToPathRelativeUrl"),
+          ),
+        );
+      } finally {
+        if (subscriber) Notifications.unsubscribe(subscriber);
+      }
+    });
+  });
+
+  it("redirect to path relative url with raise", async () => {
+    await withPathRelativeRedirect(":raise", async () => {
+      const error = await assertRaise([UnsafeRedirectError], {}, async () => {
+        await tc.get("redirectToPathRelativeUrl");
+      });
+
+      assertEqual('Path relative URL redirect detected: "example.com"', error.message);
+    });
+  });
+
+  it("redirect to path relative url starting with an at with raise", async () => {
+    await withPathRelativeRedirect(":raise", async () => {
+      const error = await assertRaise([UnsafeRedirectError], {}, async () => {
+        await tc.get("redirectToPathRelativeUrlStartingWithAnAt");
+      });
+
+      assertEqual('Path relative URL redirect detected: "@example.com"', error.message);
+    });
+  });
+
+  it("redirect to absolute url does not log", async () => {
+    await withPathRelativeRedirect(":log", async () => {
+      await withLogger(async (logger) => {
+        await tc.get("redirectToUrl");
+        assertResponse(":redirect");
+        assertEqual("http://www.rubyonrails.org/", tc.redirectToUrl());
+        assertNotLogged(/Path relative URL redirect detected/, logger);
+      });
+
+      await withLogger(async (logger) => {
+        await tc.get("relativeUrlRedirectWithStatus");
+        assertResponse(":redirect");
+        assertEqual("http://test.host/things/stuff", tc.redirectToUrl());
+        assertEmpty(logger.logged(":warn"));
+      });
+    });
+  });
+
+  it("redirect to absolute url does not notify", async () => {
+    await withPathRelativeRedirect(":notify", async () => {
+      const events: NotificationEvent[] = [];
+      const subscriber = Notifications.subscribe(
+        "unsafe_redirect.action_controller",
+        (event: NotificationEvent) => {
+          events.push(event);
+        },
+      );
+      try {
+        await tc.get("redirectToUrl");
+        assertResponse(":redirect");
+        assertEqual("http://www.rubyonrails.org/", tc.redirectToUrl());
+        assertEmpty(events);
+
+        await tc.get("relativeUrlRedirectWithStatus");
+        assertResponse(":redirect");
+        assertEqual("http://test.host/things/stuff", tc.redirectToUrl());
+        assertEmpty(events);
+      } finally {
+        if (subscriber) Notifications.unsubscribe(subscriber);
+      }
+    });
+  });
+
+  it("redirect to absolute url does not raise", async () => {
+    await withPathRelativeRedirect(":raise", async () => {
+      await tc.get("redirectToUrl");
+      assertResponse(":redirect");
+      assertEqual("http://www.rubyonrails.org/", tc.redirectToUrl());
+
+      await tc.get("relativeUrlRedirectWithStatus");
+      assertResponse(":redirect");
+      assertEqual("http://test.host/things/stuff", tc.redirectToUrl());
+
+      await tc.get("redirectToUrlWithNetworkPathReference");
+      assertResponse(":redirect");
+      assertEqual("//www.rubyonrails.org/", tc.redirectToUrl());
+    });
+  });
+
+  it("redirect to query string url does not trigger path relative warning with log", async () => {
+    await withPathRelativeRedirect(":log", async () => {
+      await withLogger(async (logger) => {
+        await tc.get("redirectToQueryStringUrl");
+        assertResponse(":redirect");
+        assertEqual("http://test.host?foo=bar", tc.redirectToUrl());
+        assertNotLogged(/Path relative URL redirect detected/, logger);
+      });
+    });
+  });
+
+  it("redirect to query string url does not trigger path relative warning with notify", async () => {
+    await withPathRelativeRedirect(":notify", async () => {
+      const events: NotificationEvent[] = [];
+      const subscriber = Notifications.subscribe(
+        "unsafe_redirect.action_controller",
+        (event: NotificationEvent) => {
+          events.push(event);
+        },
+      );
+      try {
+        await tc.get("redirectToQueryStringUrl");
+        assertResponse(":redirect");
+        assertEqual("http://test.host?foo=bar", tc.redirectToUrl());
+
+        assertEmpty(
+          events.filter((e) =>
+            (e.payload.message as string | undefined)?.includes(
+              "Path relative URL redirect detected",
+            ),
+          ),
+        );
+      } finally {
+        if (subscriber) Notifications.unsubscribe(subscriber);
+      }
+    });
+  });
+
+  it("redirect to query string url does not trigger path relative warning with raise", async () => {
+    await withPathRelativeRedirect(":raise", async () => {
+      await tc.get("redirectToQueryStringUrl");
+      assertResponse(":redirect");
+      assertEqual("http://test.host?foo=bar", tc.redirectToUrl());
+    });
+  });
+
+  it("redirect with allowed redirect hosts", async () => {
+    await withRaiseOnOpenRedirects(async () => {
+      await withAllowedRedirectHosts({ hosts: ["www.rubyonrails.org"] }, async () => {
+        await tc.get("redirectToUrl");
+        assertResponse(":redirect");
+        assertRedirectedTo("http://www.rubyonrails.org/");
+      });
+    });
+  });
+
+  it("not redirect with allowed redirect hosts", async () => {
+    await withRaiseOnOpenRedirects(async () => {
+      await withAllowedRedirectHosts({ hosts: ["www.ruby-lang.org"] }, async () => {
+        await assertRaise([UnsafeRedirectError], {}, async () => {
+          await tc.get("redirectToUrl");
+        });
+      });
+    });
+  });
+
+  it("redirect to external with action on open redirect log", async () => {
+    await withActionOnOpenRedirect(":log", async () => {
+      await withLogger(async (logger) => {
+        await tc.get("redirectToUrl");
+        assertResponse(":redirect");
+        assertEqual("http://www.rubyonrails.org/", tc.redirectToUrl());
+        assertLogged(/Open redirect to "http:\/\/www.rubyonrails.org\/" detected/, logger);
+      });
+    });
+  });
+
+  it("redirect to external with action on open redirect notify", async () => {
+    await withActionOnOpenRedirect(":notify", async () => {
+      const events: NotificationEvent[] = [];
+      const subscriber = Notifications.subscribe(
+        "open_redirect.action_controller",
+        (event: NotificationEvent) => {
+          events.push(event);
+        },
+      );
+      try {
+        await tc.get("redirectToUrl");
+        assertResponse(":redirect");
+        assertEqual("http://www.rubyonrails.org/", tc.redirectToUrl());
+
+        assertEqual(1, events.length);
+        const event = events[0];
+        assertEqual("http://www.rubyonrails.org/", event.payload.location);
+        assertKindOf(Request, event.payload.request);
+        assertKindOf(Array, event.payload.stackTrace);
+      } finally {
+        if (subscriber) Notifications.unsubscribe(subscriber);
+      }
+    });
+  });
+
+  it("redirect to external with action on open redirect raise", async () => {
+    await withActionOnOpenRedirect(":raise", async () => {
+      const error = await assertRaise([UnsafeRedirectError], {}, async () => {
+        await tc.get("redirectToUrl");
+      });
+      assertEqual(
+        'Unsafe redirect to "http://www.rubyonrails.org/", pass allow_other_host: true to redirect anyway.',
+        error.message,
+      );
+    });
+  });
+
+  it("redirect to external with explicit allow other host false always raises", async () => {
+    await withActionOnOpenRedirect(":log", async () => {
+      await tc.get("redirectToExternalWithRescue");
+      assertResponse(":ok");
+      assertEqual("caught error", tc.response.body);
+    });
+
+    await withActionOnOpenRedirect(":notify", async () => {
+      await tc.get("redirectToExternalWithRescue");
+      assertResponse(":ok");
+      assertEqual("caught error", tc.response.body);
+    });
+
+    await withActionOnOpenRedirect(":raise", async () => {
+      await tc.get("redirectToExternalWithRescue");
+      assertResponse(":ok");
+      assertEqual("caught error", tc.response.body);
+    });
+  });
+
+  it("redirect back with external referer and action on open redirect log", async () => {
+    await withActionOnOpenRedirect(":log", async () => {
+      tc.request.env["HTTP_REFERER"] = "http://www.rubyonrails.org/";
+      await tc.get("redirectBackWithStatus");
+      assertResponse(307);
+      assertEqual("http://www.rubyonrails.org/", tc.redirectToUrl());
+    });
+  });
+
+  it("redirect back with external referer and action on open redirect notify", async () => {
+    await withActionOnOpenRedirect(":notify", async () => {
+      tc.request.env["HTTP_REFERER"] = "http://www.rubyonrails.org/";
+      await tc.get("redirectBackWithStatus");
+      assertResponse(307);
+      assertEqual("http://www.rubyonrails.org/", tc.redirectToUrl());
+    });
+  });
+
+  it("redirect back with external referer and action on open redirect raise", async () => {
+    await withActionOnOpenRedirect(":raise", async () => {
+      tc.request.env["HTTP_REFERER"] = "http://www.rubyonrails.org/";
+      await tc.get("redirectBackWithStatus");
+      assertResponse(307);
+      assertEqual("http://test.host/things/stuff", tc.redirectToUrl());
+    });
+  });
+
+  it("redirect back with external referer and explicit allow other host false", async () => {
+    await withActionOnOpenRedirect(":log", async () => {
+      tc.request.env["HTTP_REFERER"] = "http://another.host/coming/from";
+      await tc.get("safeRedirectBackWithStatus");
+      assertResponse(307);
+      assertEqual("http://test.host/things/stuff", tc.redirectToUrl());
+    });
+  });
+
+  it("raise on open redirects overrides action on open redirect", async () => {
+    await withActionOnOpenRedirect(":log", async () => {
+      await withRaiseOnOpenRedirects(async () => {
+        const error = await assertRaise([UnsafeRedirectError], {}, async () => {
+          await tc.get("redirectToUrl");
+        });
+        assertMatch(/Unsafe redirect/, error.message);
+      });
+    });
+  });
+
+  it("action on open redirect does not affect internal redirects", async () => {
+    await withActionOnOpenRedirect(":raise", async () => {
+      await tc.get("simpleRedirect");
+      assertResponse(":redirect");
+      assertEqual("http://test.host/redirect/hello_world", tc.redirectToUrl());
+    });
+  });
+
+  it("action on open redirect with allowed redirect hosts", async () => {
+    await withActionOnOpenRedirect(":raise", async () => {
+      await withAllowedRedirectHosts({ hosts: ["www.rubyonrails.org"] }, async () => {
+        await tc.get("redirectToUrl");
+        assertResponse(":redirect");
+        assertRedirectedTo("http://www.rubyonrails.org/");
+      });
+    });
   });
 });
 

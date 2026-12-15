@@ -132,6 +132,11 @@ export function noStore(this: ConditionalGetHost): void {
   hashReplace(this.response.cacheControl, { noStore: true });
 }
 
+export function mustUnderstand(this: ConditionalGetHost): void {
+  this.response.cacheControl.mustUnderstand = true;
+  this.response.cacheControl.noStore = true;
+}
+
 export type Etagger = (this: unknown, options: Record<string, unknown>) => unknown;
 
 export const ClassMethods = {
@@ -148,6 +153,7 @@ export const ConditionalGet = {
   expiresNow,
   httpCacheForever,
   noStore,
+  mustUnderstand,
   combineEtags,
 };
 extend(ConditionalGet, Concern);

@@ -1,11 +1,6 @@
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import {
-  htmlSafe,
-  isHtmlSafe,
-  MemoryStore,
-  extend,
-  Notifications,
-} from "@blazetrails/activesupport";
+import { htmlSafe, isHtmlSafe, MemoryStore, extend } from "@blazetrails/activesupport";
 import {
   assert,
   assertEmpty,
@@ -312,18 +307,13 @@ describe("FunctionalFragmentCachingTest", () => {
   });
 
   it("fragment cache instrumentation", async () => {
-    let payload: Record<string, unknown> | null = null;
-
-    const subscriber = (event: { payload: Record<string, unknown> }) => {
-      payload = event.payload;
-    };
-
-    await Notifications.subscribed(subscriber, "read_fragment.action_controller", async () => {
-      await tc.get("inlineFragmentCached");
-    });
-
-    assertEqual("functional_caching", payload!.controller);
-    assertEqual("inlineFragmentCached", payload!.action);
+    await assertNotification(
+      "read_fragment.action_controller",
+      { controller: "functional_caching", action: "inlineFragmentCached" },
+      async () => {
+        await tc.get("inlineFragmentCached");
+      },
+    );
   });
 
   it("html formatted fragment caching", async () => {

@@ -45,6 +45,7 @@ export interface ActionDispatchConfig {
   strictFreshness: boolean;
   ignoreLeadingBrackets: boolean | null;
   strictQueryStringSeparator: boolean | null;
+  verboseRedirectLogs: boolean;
   defaultHeaders: Record<string, string>;
   cookiesRotations: RotationConfiguration;
   alwaysWriteCookie?: boolean;
@@ -89,6 +90,7 @@ export class Trailtie extends BaseTrailtie {
       strictFreshness: false,
       ignoreLeadingBrackets: null,
       strictQueryStringSeparator: null,
+      verboseRedirectLogs: false,
       defaultHeaders: {
         "X-Frame-Options": "SAMEORIGIN",
         "X-XSS-Protection": "1; mode=block",
@@ -122,6 +124,8 @@ export class Trailtie extends BaseTrailtie {
 
       ParamBuilder.ignoreLeadingBrackets = app.config.actionDispatch.ignoreLeadingBrackets;
       QueryParser.strictQueryStringSeparator = app.config.actionDispatch.strictQueryStringSeparator;
+
+      ActionDispatch.verboseRedirectLogs = app.config.actionDispatch.verboseRedirectLogs;
 
       onLoad("action_dispatch_request", function (this: typeof Request) {
         this.ignoreAcceptHeader = app.config.actionDispatch.ignoreAcceptHeader;

@@ -1,5 +1,5 @@
 import { block } from "@blazetrails/ruby-compat/hash";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constSet, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, beforeEach, afterEach } from "vitest";
 import { LogSubscriber as ActiveSupportLogSubscriber } from "@blazetrails/activesupport";
@@ -23,6 +23,8 @@ import { include } from "@blazetrails/ruby-compat/include";
 import type { Included } from "@blazetrails/ruby-compat/include";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { ActionDispatch } from "../../../lib/namespaces.js";
 import type { Headers } from "../../../lib/action-dispatch/http/headers.js";
 import { LogSubscriber } from "../../../lib/action-controller/log-subscriber.js";
 import { Base } from "../../../lib/action-controller/base.js";
@@ -32,7 +34,8 @@ import type { CachingClassMethods } from "../../../lib/abstract-controller/cachi
 import { FIXTURE_LOAD_PATH } from "../../support/abstract-unit.js";
 import { ActionNotFound } from "../../../lib/abstract-controller/base.js";
 
-constSet(TopLevel, "Another", { name: "Another" });
+const Another = { name: "Another" };
+constSet(TopLevel, "Another", Another);
 
 class SpecialException extends Exception {}
 
@@ -115,11 +118,11 @@ class LogSubscribersController extends Base {
   }
 
   withException() {
-    throw new Exception();
+    throw new Exception("Oopsie");
   }
 
   withRescuedException() {
-    throw new SpecialException();
+    throw new SpecialException("Oops");
   }
 
   withActionNotFound() {
@@ -137,6 +140,8 @@ LogSubscribersController.prototype.appendInfoToPayload = function (payload) {
 Object.defineProperty(LogSubscribersController, "name", {
   value: "Another::LogSubscribersController",
 });
+constSet(Another, "LogSubscribersController", LogSubscribersController);
+constSet(LogSubscribersController, "SpecialException", SpecialException);
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include ActiveSupport::LogSubscriber::TestHelper` (`log_subscriber_test.rb:105`); the class/interface merge is how a mixin surfaces on the type side.
 interface ACLogSubscriberTest extends Omit<
@@ -225,6 +230,16 @@ describe("ACLogSubscriberTest", () => {
     tc.wait();
     assertEqual(4, tc.logs().length);
     assertEqual("Filter chain halted as :redirector rendered or redirected", tc.logs()[2]);
+  });
+
+  it("rescue from callback", async () => {
+    await tc.get("withRescuedException");
+    tc.wait();
+    assertEqual(3, tc.logs().length);
+    assertMatch(
+      /rescue_from handled Another::LogSubscribersController::SpecialException \(Oops\) - .*log-subscriber\.test/,
+      tc.logs()[1],
+    );
   });
 
   it("process action", async () => {
@@ -380,6 +395,24 @@ describe("ACLogSubscriberTest", () => {
     );
   });
 
+  it("verbose redirect logs", async () => {
+    const file = new URL(import.meta.url).pathname;
+    const oldCleaner = LogSubscriber.backtraceCleaner;
+    LogSubscriber.backtraceCleaner = rbObjDup(LogSubscriber.backtraceCleaner);
+    LogSubscriber.backtraceCleaner.addSilencer((location) => !location.includes(file));
+    ActionDispatch.verboseRedirectLogs = true;
+    try {
+      await tc.get("redirector");
+      tc.wait();
+
+      assertEqual(4, tc.logs().length);
+      assertMatch(new RegExp(`↳ ${regexpEscape(file)}:\\d+`), tc.logs()[2]);
+    } finally {
+      ActionDispatch.verboseRedirectLogs = false;
+      LogSubscriber.backtraceCleaner = oldCleaner;
+    }
+  });
+
   it("filter redirect bad uri", async () => {
     tc.request.env["action_dispatch.parameter_filter"] = [/pass.+/];
 
@@ -490,7 +523,7 @@ describe("ACLogSubscriberTest", () => {
     await tc.get("withRescuedException");
     tc.wait();
 
-    assertEqual(2, tc.logs().length);
+    assertEqual(3, tc.logs().length);
     assertMatch(/Completed 406/, tc.logs().at(-1)!);
   });
 

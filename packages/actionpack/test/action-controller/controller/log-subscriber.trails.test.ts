@@ -74,6 +74,7 @@ describe("ACLogSubscriberTest", () => {
       "start_processing",
       "process_action",
       "halted_callback",
+      "rescue_from_callback",
       "send_file",
       "redirect_to",
       "send_data",

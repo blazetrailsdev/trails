@@ -115,7 +115,7 @@ describe("ActionController::Live::Buffer", () => {
     const buf = new Buffer(await makeResponse());
     buf.ignoreDisconnect = true;
     buf.abort();
-    await expect(buf.write("x")).resolves.toBeUndefined();
+    await expect(buf.write("x")).resolves.toBe(1);
   });
 
   it("onError + callOnError fires the registered callback", async () => {

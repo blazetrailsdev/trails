@@ -56,6 +56,11 @@ class OldContentTypeController extends Base {
     this.response.contentType = "text/html; fragment; charset=utf-16";
     await this.render({ body: "hello world!" });
   }
+
+  async renderContentTypeWithSymbol() {
+    this.response.contentType = ":rss";
+    await this.render({ body: "hello world!" });
+  }
 }
 
 describe("ContentTypeTest", () => {
@@ -158,6 +163,12 @@ describe("ContentTypeTest", () => {
     await tc.get("renderContentTypeWithCharset");
     assertEqual("text/html; fragment", tc.response.mediaType);
     assertEqual("utf-16", tc.response.charset);
+  });
+
+  it("content type with symbol", async () => {
+    await tc.get("renderContentTypeWithSymbol");
+    assertEqual(Mime.get("rss"), tc.response.mediaType);
+    assertEqual("utf-8", tc.response.charset);
   });
 });
 

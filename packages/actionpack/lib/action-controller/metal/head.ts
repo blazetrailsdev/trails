@@ -2,12 +2,19 @@ import { isPlainObject, underscore } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { DoubleRenderError } from "../../abstract-controller/rendering.js";
 import { Mime, type MimeType } from "../../action-dispatch/http/mime-type.js";
 import type { Metal } from "../metal.js";
 
 type HeadHost = Pick<
   Metal,
-  "headers" | "urlFor" | "responseCode" | "mediaType" | "response" | "setResponseBody"
+  | "headers"
+  | "urlFor"
+  | "responseCode"
+  | "mediaType"
+  | "response"
+  | "responseBody"
+  | "setResponseBody"
 > & {
   set status(value: number | string);
   set location(value: string);
@@ -24,6 +31,8 @@ export async function head(
   if (isPlainObject(status) || (status as unknown) instanceof Map) {
     throw new ArgumentError(`${rbInspect(status)} is not a valid value for \`status\`.`);
   }
+
+  if (this.responseBody != null && this.responseBody !== false) throw new DoubleRenderError();
 
   if (status == null || status === false) status = ":ok";
 
@@ -53,7 +62,7 @@ export async function head(
       this.contentType =
         (contentType != null && contentType !== false ? (contentType as string) : null) ??
         ((f = this.formats) != null ? Mime.get(f[0] ?? null) : null) ??
-        Mime.get(":html");
+        ":html";
     }
 
     this.response.charset = false;

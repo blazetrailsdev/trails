@@ -695,7 +695,7 @@ describe("LegacyRouteSetTests", () => {
     expect(tc.setupForNamedRoute().usersUrl()).toBe("http://test.host/admin/user");
   });
 
-  it("optimised named route with host", () => {
+  it("optimized named route with host", () => {
     rs.draw(function () {
       this.get({ page: "content#show_page", as: "pages", host: "foo.com" });
     });

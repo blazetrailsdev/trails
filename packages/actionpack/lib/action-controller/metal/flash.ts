@@ -62,17 +62,7 @@ export function addFlashTypes(this: FlashClassHost, ...types: string[]): void {
   }
 }
 
-export function actionMethods(this: FlashClassHost): ReadonlySet<string> {
-  const host = this as FlashClassHost & { _actionMethodCache?: ReadonlySet<string> };
-  if (!Object.hasOwn(host, "_actionMethodCache") || !host._actionMethodCache) {
-    const flashTypes = new Set(host._flashTypes.map(String));
-    const methods = rbCallSuper(this, actionMethods) as ReadonlySet<string>;
-    host._actionMethodCache = new Set([...methods].filter((name) => !flashTypes.has(name)));
-  }
-  return host._actionMethodCache;
-}
-
-export const ClassMethods = { addFlashTypes, actionMethods };
+export const ClassMethods = { addFlashTypes };
 
 export const Flash = { ClassMethods, redirectTo };
 extend(Flash, Concern);

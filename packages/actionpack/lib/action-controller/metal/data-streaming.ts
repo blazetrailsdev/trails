@@ -5,7 +5,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { slice } from "@blazetrails/ruby-compat/hash";
 import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
 import { ContentDisposition } from "../../action-dispatch/http/content-disposition.js";
-import { Mime, MimeType } from "../../action-dispatch/http/mime-type.js";
+import { MimeType } from "../../action-dispatch/http/mime-type.js";
 import type { Base, RenderOptions } from "../base.js";
 import { MissingFile } from "./exceptions.js";
 
@@ -88,9 +88,7 @@ export function sendFileHeadersBang(
   if (contentType == null) throw new ArgumentError(":type option required");
 
   if (typeof contentType === "string" && contentType.startsWith(":")) {
-    const extension = Mime.get(contentType.slice(1));
-    if (!extension) throw new ArgumentError(`Unknown MIME type ${contentType.slice(1)}`);
-    this.contentType = extension;
+    this.contentType = contentType;
   } else {
     if (!typeProvided && options.filename != null) {
       contentType =

@@ -15,6 +15,7 @@ import {
   rbObjRespondTo,
   rbProcCall,
 } from "@blazetrails/ruby-compat/object";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
@@ -31,7 +32,7 @@ import {
 import { UNPROCESSABLE_CONTENT } from "../constants.js";
 import type { CookieExpires, SetCookieOptions } from "../middleware/cookies.js";
 import type { Request } from "./request.js";
-import type { MimeType } from "./mime-type.js";
+import { Mime, type MimeType } from "./mime-type.js";
 import {
   type CacheControlHash,
   cacheControlHeaders as _cacheControlHeaders,
@@ -434,8 +435,16 @@ export class Response {
   }
 
   set contentType(value: string | MimeType | undefined) {
-    if (value == null) return;
-    const newHeaderInfo = this.parseContentType(String(value));
+    let newHeaderInfo: ContentTypeHeader;
+    if (value == null) {
+      return;
+    } else if (typeof value === "string" && value.startsWith(":")) {
+      const mimeType = Mime.get(value.slice(1));
+      if (!mimeType) throw new ArgumentError(`Unknown MIME type ${value.slice(1)}`);
+      newHeaderInfo = new ContentTypeHeader(mimeType.toString(), null);
+    } else {
+      newHeaderInfo = this.parseContentType(String(value));
+    }
     const prevHeaderInfo = this.parsedContentTypeHeader();
     let charset: string | null | undefined = newHeaderInfo.charset || prevHeaderInfo.charset;
     if (!charset && !prevHeaderInfo.mimeType) {
