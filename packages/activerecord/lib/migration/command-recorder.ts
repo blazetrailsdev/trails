@@ -171,6 +171,18 @@ export class CommandRecorder {
   }
 
   /** @internal */
+  invertEnableIndex(args: unknown[]): [string, unknown[]] {
+    const [tableName, indexName] = args;
+    return ["disableIndex", [tableName, indexName]];
+  }
+
+  /** @internal */
+  invertDisableIndex(args: unknown[]): [string, unknown[]] {
+    const [tableName, indexName] = args;
+    return ["enableIndex", [tableName, indexName]];
+  }
+
+  /** @internal */
   invertCreateTable(args: unknown[], block?: MigrationBlock): MigrationCommand {
     if (isPlainObject(args.at(-1) ?? null)) {
       delete ((args.at(-1) ?? null) as Record<string, unknown>).ifNotExists;
@@ -202,12 +214,12 @@ export class CommandRecorder {
 
   /** @internal */
   invertRemoveColumn(args: unknown[], block?: MigrationBlock): MigrationCommand {
-    if (args.length <= 2) {
+    if (args.length <= 2 || isPlainObject(args[2])) {
       throw new ActiveRecord.IrreversibleMigration(
         "remove_column is only reversible if given a type.",
       );
     }
-    return ["addColumn", args, block];
+    return CommandRecorder.StraightReversions.invertRemoveColumn(args, block);
   }
 
   /** @internal */
@@ -243,6 +255,15 @@ export class CommandRecorder {
   }
 
   /** @internal */
+  invertAddColumn(args: unknown[], block?: MigrationBlock): MigrationCommand {
+    const options = args.at(-1) ?? null;
+    if (isPlainObject(options)) {
+      if ("ifNotExists" in options) options["ifExists"] = hashDelete(options, "ifNotExists");
+    }
+    return CommandRecorder.StraightReversions.invertAddColumn(args, block);
+  }
+
+  /** @internal */
   invertAddForeignKey(args: unknown[], block?: MigrationBlock): MigrationCommand {
     if (isPlainObject(args.at(-1) ?? null))
       delete ((args.at(-1) ?? null) as Record<string, unknown>).validate;
@@ -256,6 +277,7 @@ export class CommandRecorder {
     let toTable = args[1];
 
     if (!rtest(toTable)) toTable = hashDelete(options, "toTable");
+    if ("ifExists" in options) options["ifNotExists"] = hashDelete(options, "ifExists");
 
     if (toTable == null) {
       throw new ActiveRecord.IrreversibleMigration(
@@ -487,7 +509,7 @@ export class CommandRecorder {
   invertDropVirtualTable(args: unknown[], block?: MigrationBlock): MigrationCommand {
     const dup = rbObjDup(args);
     extractOptionsBang(dup);
-    const [_enum, values] = dup;
+    const [_tableName, _moduleName, values] = dup;
     if (!rtest(values)) {
       throw new ActiveRecord.IrreversibleMigration(
         "drop_virtual_table is only reversible if given options.",
@@ -587,6 +609,8 @@ const REVERSIBLE_AND_IRREVERSIBLE_METHODS = [
   "dropSchema",
   "createVirtualTable",
   "dropVirtualTable",
+  "enableIndex",
+  "disableIndex",
 ] as const;
 
 for (const method of REVERSIBLE_AND_IRREVERSIBLE_METHODS) {
