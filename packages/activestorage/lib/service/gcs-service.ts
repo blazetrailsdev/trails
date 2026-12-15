@@ -31,7 +31,7 @@ export class GCSService extends Service {
   /** @internal */
   private _iamBucket: Bucket | undefined;
   /** @internal */
-  private _iamClient: GoogleAuth | null | undefined;
+  private _iamClient: GoogleAuth | undefined;
 
   constructor({ public: public_ = false, ...config }: Record<string, unknown>) {
     super();
@@ -291,6 +291,15 @@ export class GCSService extends Service {
     await composed.setMetadata(file);
   }
 
+  /** @missingRailsArgs new — PERMANENT */
+  iamClient(): GoogleAuth {
+    if (this._iamClient === undefined) {
+      const GoogleAuth = this.client().authClient.constructor as GoogleAuthClass;
+      this._iamClient = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/iam"] });
+    }
+    return this._iamClient;
+  }
+
   /** @internal */
   protected override async privateUrl(
     key: string,
@@ -389,19 +398,6 @@ export class GCSService extends Service {
     return this._client;
   }
 
-  /** @missingRailsArgs new — PERMANENT */
-  iamClient(): GoogleAuth | null {
-    if (this._iamClient !== undefined) return this._iamClient;
-    try {
-      const GoogleAuth = this.client().authClient.constructor as GoogleAuthClass;
-      return (this._iamClient = new GoogleAuth({
-        scopes: ["https://www.googleapis.com/auth/iam"],
-      }));
-    } catch {
-      return (this._iamClient = null);
-    }
-  }
-
   /** @internal */
   private iamBucket({
     issuer,
@@ -462,7 +458,7 @@ export class GCSService extends Service {
     return async (stringToSign: string) => {
       const request = { payload: btoa(stringToSign) };
       const resource = `projects/-/serviceAccounts/${await this.issuer()}`;
-      const response = await this.iamClient()!.request<{ signedBlob: string }>({
+      const response = await this.iamClient().request<{ signedBlob: string }>({
         url: `https://iamcredentials.googleapis.com/v1/${resource}:signBlob`,
         method: "POST",
         data: request,

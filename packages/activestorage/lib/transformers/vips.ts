@@ -10,8 +10,7 @@ const { ImageProcessing } = (await import("@blazetrails/image-processing")) as {
 await rbFRequire(ImageProcessing.loadPath, "image_processing/vips");
 
 export class Vips extends ImageProcessingTransformer {
-  /** @internal */
-  protected override processor(): ChainableHost {
+  override processor(): ChainableHost {
     return ImageProcessing.Vips as unknown as ChainableHost;
   }
 }

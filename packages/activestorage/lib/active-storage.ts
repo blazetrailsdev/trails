@@ -26,6 +26,7 @@ import type * as RepresentationsRedirect from "./app/controllers/active-storage/
 import type * as RepresentationsBase from "./app/controllers/active-storage/representations/base-controller.js";
 import type * as Errors from "./errors.js";
 import type { LogSubscriber } from "./log-subscriber.js";
+import type { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 import type { Previewer } from "./previewer.js";
 import type { FixtureSet } from "./fixture-set.js";
 import type { Engine } from "./engine.js";
@@ -92,6 +93,7 @@ export const ActiveStorage = {
   PreviewError: typeof Errors.PreviewError;
   InvalidKeyError: typeof Errors.InvalidKeyError;
   LogSubscriber: typeof LogSubscriber;
+  StructuredEventSubscriber: typeof StructuredEventSubscriber;
   deprecator(): Deprecation;
   logger: Logger | null;
   verifier: MessageVerifier;

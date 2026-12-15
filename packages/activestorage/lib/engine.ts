@@ -71,6 +71,7 @@ export interface ActiveStorageConfig extends OrderedOptions {
   precompileAssets?: boolean;
   serviceConfigurations?: Record<string, Record<string, unknown>>;
   service?: string | null;
+  multipleFileFieldIncludeHidden?: boolean | null;
 }
 
 declare module "@blazetrails/trailties/trailtie/configuration" {
@@ -215,7 +216,7 @@ export class Engine extends TrailsEngine {
                 Please install libvips using the instructions on the libvips website.
               `),
             );
-          } else if (/image_processing/.test(error.message)) {
+          } else if (/'@blazetrails\/image-processing'/.test(error.message)) {
             ActiveStorage.logger!.warn(
               squish(`
                 Generating image variants require the image_processing gem.
@@ -223,14 +224,14 @@ export class Engine extends TrailsEngine {
                 or set \`config.active_storage.variant_processor = :disabled\`.
               `),
             );
-          } else if (/ruby-vips/.test(error.message)) {
+          } else if (/'wasm-vips'/.test(error.message)) {
             ActiveStorage.logger!.warn(
               squish(`
                 Generating image variants with libvips requires the ruby-vips gem.
                 Please add \`gem "ruby-vips", "~> 2.3"\` to your Gemfile.
               `),
             );
-          } else if (/mini_magick/.test(error.message)) {
+          } else if (/'@blazetrails\/mini-magick'/.test(error.message)) {
             ActiveStorage.logger!.warn(
               squish(`
                 Generating image variants with ImageMagick requires the mini_magick gem.
@@ -296,7 +297,7 @@ export class Engine extends TrailsEngine {
       });
     });
 
-    this.initializer("active_storage.services", async () => {
+    this.initializer("active_storage.services", async (app) => {
       /** @inventedArm resolveTsThenJs — PERMANENT */
       let configFile = resolveTsThenJs(
         File.join(TopLevel.Trails!.root()!, `config/storage/${TopLevel.Trails!.env}.ts`),
@@ -305,16 +306,14 @@ export class Engine extends TrailsEngine {
         configFile = resolveTsThenJs(File.join(TopLevel.Trails!.root()!, "config/storage.ts"));
       const configFileExist = await File.isExistAsync(configFile);
       const mod: { default?: Record<string, Record<string, unknown>> } | null =
-        configFileExist &&
-        TopLevel.Trails!.configuration!.activeStorage.serviceConfigurations == null
+        configFileExist && app.config.activeStorage.serviceConfigurations == null
           ? await loadIseqEval(configFile)
           : null;
       /** @inventedArm load — PERMANENT */
       await Configurator.load();
 
       onLoad("active_storage_blob", () => {
-        const activeStorage = TopLevel.Trails!.configuration!.activeStorage;
-        const configs = (activeStorage.serviceConfigurations ||= (() => {
+        const configs = (app.config.activeStorage.serviceConfigurations ||= (() => {
           if (!configFileExist)
             throw new RuntimeError(`Couldn't find Active Storage configuration in ${configFile}`);
 
@@ -324,7 +323,7 @@ export class Engine extends TrailsEngine {
         const blob = ActiveStorage.Blob as typeof Blob;
         blob.services = new Registry(configs);
 
-        const configChoice = activeStorage.service;
+        const configChoice = app.config.activeStorage.service;
         if (configChoice != null) {
           blob.service = blob.services.fetch(configChoice);
         }
@@ -348,9 +347,8 @@ export class Engine extends TrailsEngine {
     this.initializer("action_view.configuration", () => {
       this.config.afterInitialize((app) => {
         onLoad("action_view", () => {
-          const multipleFileFieldIncludeHidden = app.config.activeStorage.delete(
-            "multipleFileFieldIncludeHidden",
-          ) as boolean | null | undefined;
+          const multipleFileFieldIncludeHidden =
+            app.config.activeStorage.multipleFileFieldIncludeHidden;
 
           if (multipleFileFieldIncludeHidden != null) {
             setMultipleFileFieldIncludeHidden(multipleFileFieldIncludeHidden);

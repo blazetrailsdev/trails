@@ -3,6 +3,7 @@ import { ContentDisposition } from "@blazetrails/actionpack";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
+import "./structured-event-subscriber.js";
 import { Downloader } from "./downloader.js";
 import { ActiveStorage } from "./active-storage.js";
 import type { Filename } from "./app/models/active-storage/filename.js";

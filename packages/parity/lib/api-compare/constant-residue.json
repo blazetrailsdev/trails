@@ -678,7 +678,7 @@
     }
   },
   "activestorage": {
-    "rows": 93,
+    "rows": 94,
     "excluded": [],
     "unwalked": [
       "active-storage.ts::Transformers",

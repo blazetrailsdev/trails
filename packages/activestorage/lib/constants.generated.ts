@@ -64,6 +64,7 @@ import * as m61 from "./service/configurator.js";
 import * as m62 from "./service/disk-service.js";
 import * as m63 from "./service/mirror-service.js";
 import * as m64 from "./service/registry.js";
+import * as m65 from "./structured-event-subscriber.js";
 
 defineConstants([
   [() => m21, "AnalyzeJob", "ActiveStorage::AnalyzeJob"],
@@ -136,6 +137,7 @@ defineConstants([
   [() => m18, "SetBlob", "ActiveStorage::SetBlob"],
   [() => m19, "SetCurrent", "ActiveStorage::SetCurrent"],
   [() => m20, "Streaming", "ActiveStorage::Streaming"],
+  [() => m65, "StructuredEventSubscriber", "ActiveStorage::StructuredEventSubscriber"],
   [() => m0, "Transformers", "ActiveStorage::Transformers"],
   [() => m26, "TransformJob", "ActiveStorage::TransformJob"],
   [() => m52, "UnpreviewableError", "ActiveStorage::UnpreviewableError"],

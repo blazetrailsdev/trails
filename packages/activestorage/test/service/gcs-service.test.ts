@@ -429,6 +429,27 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       );
     },
   );
+  // BLOCKED: gcs-iam-client-authorization-writer
+  it.skip("default IAM client ADC", async () => {
+    const service = Service.configure("gcs", { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } });
+    await service.url(base58(24), {
+      expiresIn: minutes(2),
+      disposition: "inline",
+      filename: new Filename("test.txt"),
+      contentType: "text/plain",
+    });
+  });
+
+  // BLOCKED: gcs-iam-client-authorization-writer
+  it.skip("overridden IAM client credentials", async () => {
+    const service = Service.configure("gcs", { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } });
+    await service.url(base58(24), {
+      expiresIn: minutes(2),
+      disposition: "inline",
+      filename: new Filename("test.txt"),
+      contentType: "text/plain",
+    });
+  });
 });
 
 describe("ActiveStorage::Service::GCSServiceDirectUploadSignatureTest", () => {
