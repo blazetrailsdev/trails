@@ -49,7 +49,11 @@ export class TypeMap {
     const matchingPair = [...this._mapping].reverse().find(([key]) => rbEqq(key, lookupKey));
 
     if (matchingPair) {
-      return ((matchingPair.at(-1) ?? null) as (key: string) => ValueType)(lookupKey as string);
+      const type = ((matchingPair.at(-1) ?? null) as (key: string) => ValueType)(
+        lookupKey as string,
+      );
+      Object.freeze(type);
+      return type;
     } else if (this._parent) {
       return this._parent.performFetch(lookupKey, block);
     } else {

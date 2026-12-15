@@ -140,6 +140,10 @@ const alias = {
     __dirname,
     "packages/activesupport/lib/hash-utils.ts",
   ),
+  "@blazetrails/activesupport/json/encoding": path.resolve(
+    __dirname,
+    "packages/activesupport/lib/json/encoding.ts",
+  ),
   "@blazetrails/activesupport/ordered-hash": path.resolve(
     __dirname,
     "packages/activesupport/lib/ordered-hash.ts",

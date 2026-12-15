@@ -5,7 +5,7 @@ import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { SignedGlobalID, ExpiredMessage } from "../lib/signed-global-id.js";
 
 function makeVerifier(secret = "test-secret"): MessageVerifier {
-  return new MessageVerifier(secret, { digest: "sha256", url_safe: true });
+  return new MessageVerifier(secret, { digest: "sha256", urlSafe: true });
 }
 
 const person = (id: unknown = 5) => ({ id, constructor: { name: "Person" } });
@@ -206,7 +206,7 @@ describe("SignedGlobalID (non-Rails coverage)", () => {
 });
 
 describe("SignedGlobalID pick_purpose explicit-null semantics", () => {
-  const verifier = new MessageVerifier("test-secret", { digest: "sha256", url_safe: true });
+  const verifier = new MessageVerifier("test-secret", { digest: "sha256", urlSafe: true });
   const person = { id: 5, constructor: { name: "Person" } };
 
   beforeEach(() => GlobalID.setApp("bcx"));
@@ -231,7 +231,7 @@ describe("SignedGlobalID pick_purpose explicit-null semantics", () => {
 });
 
 describe("SignedGlobalID.parse verifier resolution", () => {
-  const verifier = new MessageVerifier("test-secret", { digest: "sha256", url_safe: true });
+  const verifier = new MessageVerifier("test-secret", { digest: "sha256", urlSafe: true });
   const person = { id: 5, constructor: { name: "Person" } };
 
   beforeEach(() => GlobalID.setApp("bcx"));
@@ -255,7 +255,7 @@ describe("SignedGlobalID.parse verifier resolution", () => {
 });
 
 describe("SignedGlobalID implicit string coercion", () => {
-  const verifier = new MessageVerifier("test-secret", { digest: "sha256", url_safe: true });
+  const verifier = new MessageVerifier("test-secret", { digest: "sha256", urlSafe: true });
   const person = { id: 5, constructor: { name: "Person" } };
 
   beforeEach(() => GlobalID.setApp("bcx"));

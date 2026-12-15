@@ -120,7 +120,7 @@ describe("MessageEncryptorTest", () => {
 
   it("supports URL-safe encoding when using authenticated encryption", () => {
     const encryptor = new MessageEncryptor(secret, undefined, {
-      url_safe: true,
+      urlSafe: true,
       cipher: "aes-256-gcm",
     });
 
@@ -133,7 +133,7 @@ describe("MessageEncryptorTest", () => {
 
   it("supports URL-safe encoding when using unauthenticated encryption", () => {
     const encryptor = new MessageEncryptor(secret, undefined, {
-      url_safe: true,
+      urlSafe: true,
       cipher: "aes-256-cbc",
     });
 

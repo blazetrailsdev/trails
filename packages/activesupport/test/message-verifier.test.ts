@@ -56,7 +56,7 @@ describe("MessageVerifierTest", () => {
   });
 
   it("supports URL-safe encoding", () => {
-    const urlSafeVerifier = new MessageVerifier(secret, { url_safe: true, serializer: "json" });
+    const urlSafeVerifier = new MessageVerifier(secret, { urlSafe: true, serializer: "json" });
 
     const payload = "??";
     const message = urlSafeVerifier.generate(payload);
@@ -70,8 +70,8 @@ describe("MessageVerifierTest", () => {
   });
 
   it("URL-safe and URL-unsafe can decode each other messages", () => {
-    const safeVerifier = new MessageVerifier(secret, { url_safe: true, serializer: "json" });
-    const unsafeVerifier = new MessageVerifier(secret, { url_safe: false, serializer: "json" });
+    const safeVerifier = new MessageVerifier(secret, { urlSafe: true, serializer: "json" });
+    const unsafeVerifier = new MessageVerifier(secret, { urlSafe: false, serializer: "json" });
 
     const payload = "??";
 

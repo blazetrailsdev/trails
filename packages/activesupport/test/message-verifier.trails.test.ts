@@ -9,7 +9,7 @@ const Latin1Serializer = {
 describe("MessageVerifier separator index", () => {
   it("verifies a message whose encoded body contains the separator", () => {
     const verifier = new MessageVerifier("Hey, I'm a secret!", {
-      url_safe: true,
+      urlSafe: true,
       serializer: Latin1Serializer,
     });
     const data = "ûï¾ûï¾";

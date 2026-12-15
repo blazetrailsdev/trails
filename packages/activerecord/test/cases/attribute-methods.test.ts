@@ -1,3 +1,4 @@
+import { AttributeMethods as AMAttributeMethods } from "@blazetrails/activemodel";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { Time as RubyTime } from "@blazetrails/date";
 import { TimeWithZone, TimeZone, toFs, zone } from "@blazetrails/activesupport";
@@ -230,6 +231,23 @@ describe("AttributeMethodsTest", () => {
     (Post as any).defineAttributeMethods();
     expect(Post.attributeNames()).toContain("id");
     expect(Object.keys((Post as any).attributeAliases ?? {})).toContain("id_value");
+  });
+
+  it("#id_value alias does not accumulate duplicates when table_name is reassigned", async () => {
+    const klass = class extends Base {};
+
+    klass.tableName = "topics";
+    await klass.first();
+
+    klass.tableName = "authors";
+    await klass.first();
+
+    klass.tableName = "topics";
+    await klass.first();
+
+    expect(
+      AMAttributeMethods.ClassMethods.aliasesByAttributeName.call(klass as never).get("id"),
+    ).toEqual(["id_value"]);
   });
 
   it("#id_value alias is not defined if id_value column exist", async () => {

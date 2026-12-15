@@ -123,8 +123,8 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4770750,
-      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
+      "value": 4820179,
+      "reason": "Rails 8.1 convergence: FilterAttributeHandler, Coders::JSON instance coder and ActiveRecord.message_verifiers signed ids ported"
     },
     "gzip": {
       "value": 1369000,

@@ -17,7 +17,7 @@ export class QrCodeLink {
   }
 
   private static verifier(): MessageVerifier {
-    return new MessageVerifier(QrCodeLink.secret(), { url_safe: true });
+    return new MessageVerifier(QrCodeLink.secret(), { urlSafe: true });
   }
 
   private static secret() {

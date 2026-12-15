@@ -20,7 +20,7 @@ describe("VerifierTest", () => {
 
   it("verifies non-URL-safe messages", () => {
     const verifier = new Verifier(SECRET);
-    const nonUrlSafe = new MessageVerifier(SECRET, { url_safe: false });
+    const nonUrlSafe = new MessageVerifier(SECRET, { urlSafe: false });
     const payload = { gid: "gid://bcx/Person/115186?expires_in", expires_at: null };
     const stdToken = nonUrlSafe.generate(payload);
     expect(verifier.verified(stdToken)).toEqual(payload);

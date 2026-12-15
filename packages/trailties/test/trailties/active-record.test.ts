@@ -1,9 +1,10 @@
+import { MessageVerifiers } from "@blazetrails/activesupport";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { Configuration } from "../../lib/application/configuration.js";
 import { Trailtie as BaseTrailtie } from "../../lib/trailtie.js";
 import { runTrailtieInitializers } from "../support/trailtie-initializers.js";
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { Trailtie as I18nTrailtie } from "../../lib/trailties/i18n.js";
 
 beforeEach(() => {
@@ -32,6 +33,7 @@ import { Encryption } from "@blazetrails/activerecord/encryption";
 import { ExtendedDeterministicUniquenessValidator } from "@blazetrails/activerecord";
 import { UniquenessValidator } from "@blazetrails/activerecord";
 import { deprecator } from "@blazetrails/activerecord";
+import * as ActiveRecord from "@blazetrails/activerecord";
 import { Deprecators, EncryptedConfiguration, Executor } from "@blazetrails/activesupport";
 import {
   raiseOnAssignToAttrReadonly,
@@ -53,11 +55,16 @@ const blogApp = (): {
   config: Configuration;
   deprecators: Deprecators;
   credentials: typeof credentials;
+  messageVerifiers(): MessageVerifiers;
   executor: typeof Executor;
   messageVerifier(name: string): MessageVerifier;
 } => ({
   executor: class extends Executor {},
   messageVerifier: (name: string) => new MessageVerifier(`secret-${name}`),
+  messageVerifiers: (
+    (verifiers) => () =>
+      verifiers
+  )(new MessageVerifiers((salt: unknown) => `secret-${String(salt)}`).rotateDefaults()),
   deprecators: new Deprecators(),
   config: Object.assign(new Configuration(new Pathname("/nonexistent-app")), {
     filterParameters: [],
@@ -222,14 +229,14 @@ describe("RailtieTest", () => {
     }
   });
 
-  it("runInitializers seats a signed id verifier secret derived from the app's key generator", async () => {
-    const saved = Object.getOwnPropertyDescriptor(Base, "signedIdVerifierSecret");
-    Base.signedIdVerifierSecret = null;
+  it("runInitializers seats the app's message verifiers on ActiveRecord", async () => {
+    const saved = ActiveRecord.messageVerifiers();
     try {
-      await runTrailtieInitializers(Trailtie, blogApp());
-      expect(typeof Base.signedIdVerifierSecret).toBe("function");
+      const app = blogApp();
+      await runTrailtieInitializers(Trailtie, app);
+      expect(ActiveRecord.messageVerifiers()).toBe(app.messageVerifiers());
     } finally {
-      if (saved) Object.defineProperty(Base, "signedIdVerifierSecret", saved);
+      ActiveRecord.setMessageVerifiers(saved);
     }
   });
 
@@ -242,6 +249,7 @@ describe("RailtieTest", () => {
 
   it("runInitializers enables auto filtered parameters when add_to_filter_parameters is set", async () => {
     const app = {
+      ...blogApp(),
       deprecators: new Deprecators(),
       config: Object.assign(new Configuration(new Pathname("/nonexistent-app")), {
         filterParameters: [] as Array<string | RegExp>,
@@ -258,6 +266,7 @@ describe("RailtieTest", () => {
 
   it("runInitializers does not enable auto filtered parameters when add_to_filter_parameters is unset", async () => {
     const app = {
+      ...blogApp(),
       deprecators: new Deprecators(),
       config: Object.assign(new Configuration(new Pathname("/nonexistent-app")), {
         filterParameters: [] as Array<string | RegExp>,
@@ -265,11 +274,16 @@ describe("RailtieTest", () => {
       credentials,
     };
     Encryption.config.addToFilterParameters = false;
+    vi.spyOn(
+      ActiveRecord.FilterAttributeHandler,
+      "sensitiveAttributeWasDeclared",
+    ).mockImplementation(() => {});
 
     await runTrailtieInitializers(Trailtie, app);
     Encryption.encryptedAttributeWasDeclared(class Person extends Base {}, "name");
 
     expect(app.config.filterParameters).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it("runInitializers installs extended deterministic query support when extend_queries is set", async () => {

@@ -39,6 +39,7 @@ export class HashLookupTypeMap {
     if (block) {
       this.mapping.set(key, block);
     } else {
+      Object.freeze(value);
       this.mapping.set(key, () => value!);
     }
     this._cache.clear();
@@ -67,6 +68,8 @@ export class HashLookupTypeMap {
   private performFetch(type: Key, ...args: unknown[]): ValueType;
   private performFetch(type: Key, ...args: unknown[]): ValueType {
     const block = typeof args[args.length - 1] === "function" ? args.pop() : undefined;
-    return (fetch(this.mapping, type, block) as Callable)(type, ...args);
+    const type_ = (fetch(this.mapping, type, block) as Callable)(type, ...args);
+    Object.freeze(type_);
+    return type_;
   }
 }

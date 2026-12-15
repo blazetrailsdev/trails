@@ -37,7 +37,7 @@ describe("GlobalID::FixtureSet", () => {
 
   it("signed_global_id builds a SignedGlobalID over the same GID", () => {
     GlobalID.setApp("bcx");
-    const verifier = new MessageVerifier("s", { digest: "sha256", url_safe: true });
+    const verifier = new MessageVerifier("s", { digest: "sha256", urlSafe: true });
     const sgid = host.signedGlobalId("users", "dhh", { verifier });
     expect(SignedGlobalID.parse(sgid.toString(), { verifier })!.uri.toString()).toBe(
       "gid://bcx/User/3",

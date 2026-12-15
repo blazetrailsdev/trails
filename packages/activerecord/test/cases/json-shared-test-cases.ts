@@ -12,6 +12,7 @@ import { dumpTableSchema } from "../support/schema-dumping-helper.js";
 export interface JSONSharedTestCasesHost {
   columnType: string;
   insertStatementPerDatabase?: (values: string) => string;
+  klass?: () => typeof JsonDataType;
 }
 
 export class JsonDataType extends Base {
@@ -314,7 +315,7 @@ export function jsonSharedTestCases(host: JSONSharedTestCasesHost): void {
   });
 
   function klass(): typeof JsonDataType {
-    return JsonDataType;
+    return host.klass ? host.klass() : JsonDataType;
   }
 
   const insertStatementPerDatabase =
