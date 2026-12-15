@@ -36,7 +36,8 @@ export {
   UnfilteredParameters,
   InvalidParameterKey,
 } from "../action-controller/metal/strong-parameters.js";
-export { URL, type UrlOptions } from "./http/url.js";
+export { URL, DomainExtractor, type UrlOptions } from "./http/url.js";
+export { CacheControlDirectives } from "./http/cache.js";
 export {
   Cookies,
   CookieJar,
