@@ -327,12 +327,11 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
       : (column as MysqlColumn).isAutoIncrement();
   }
 
-  async supportsDisablingIndexes(): Promise<boolean> {
-    const databaseVersion = await this.databaseVersion;
+  supportsDisablingIndexes(): boolean {
     if (this.isMariadb()) {
-      return databaseVersion.compare("10.6.0") >= 0;
+      return (this.databaseVersion as Version).compare("10.6.0") >= 0;
     } else {
-      return databaseVersion.compare("8.0.0") >= 0;
+      return (this.databaseVersion as Version).compare("8.0.0") >= 0;
     }
   }
 
@@ -722,7 +721,7 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
   }
 
   async enableIndex(tableName: string, indexName: string): Promise<unknown> {
-    if (!(await this.supportsDisablingIndexes()))
+    if (!this.supportsDisablingIndexes())
       // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_mysql_adapter.rb:498
       throw new NotImplementedError();
 
@@ -731,7 +730,7 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
   }
 
   async disableIndex(tableName: string, indexName: string): Promise<unknown> {
-    if (!(await this.supportsDisablingIndexes()))
+    if (!this.supportsDisablingIndexes())
       // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_mysql_adapter.rb:507
       throw new NotImplementedError();
 

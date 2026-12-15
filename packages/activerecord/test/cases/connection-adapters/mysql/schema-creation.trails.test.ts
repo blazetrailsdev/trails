@@ -10,12 +10,14 @@ import {
   ChangeColumnDefinition,
   ChangeColumnDefaultDefinition,
   CreateIndexDefinition,
-  IndexDefinition,
   ColumnDefinition,
   TableDefinition,
   AlterTable,
 } from "../../../../lib/connection-adapters/abstract/schema-definitions.js";
-import { TableDefinition as MyTd } from "../../../../lib/connection-adapters/mysql/schema-definitions.js";
+import {
+  IndexDefinition,
+  TableDefinition as MyTd,
+} from "../../../../lib/connection-adapters/mysql/schema-definitions.js";
 import { Column } from "../../../../lib/connection-adapters/mysql/column.js";
 import { Base } from "../../../../lib/base.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";

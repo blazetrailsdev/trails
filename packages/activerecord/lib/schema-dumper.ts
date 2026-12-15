@@ -420,7 +420,7 @@ export abstract class SchemaDumper {
   protected abstract schemaCollation(column: Column): Promise<string | undefined>;
 
   /** @internal */
-  async indexParts(index: IndexDefinition): Promise<string[]> {
+  indexParts(index: IndexDefinition): string[] {
     const indexParts = [rbInspect(index.columns), `name: ${JSON.stringify(index.name)}`];
     if (index.unique) indexParts.push("unique: true");
     if (isPresent(index.lengths))
@@ -436,7 +436,7 @@ export abstract class SchemaDumper {
     if (index.type) indexParts.push(`type: ${JSON.stringify(index.type)}`);
     if (index.comment) indexParts.push(`comment: ${JSON.stringify(index.comment)}`);
     if (
-      (await this.connection.supportsDisablingIndexes()) &&
+      this.connection.supportsDisablingIndexes() &&
       (index as MysqlIndexDefinition).isDisabled()
     ) {
       indexParts.push(`enabled: ${rbInspect((index as MysqlIndexDefinition).enabled)}`);
@@ -448,14 +448,12 @@ export abstract class SchemaDumper {
   async indexes(table: string, stream: IO | StringIO): Promise<void> {
     const indexes = await this.connection.indexes(table);
     if (any(indexes)) {
-      const addIndexStatements = await Promise.all(
-        indexes.map(async (index) => {
-          const tableName = this.removePrefixAndSuffix(index.table);
-          const relation = JSON.stringify(this.relationName(tableName));
-          const [columns, ...options] = await this.indexParts(index);
-          return `  addIndex(${relation}, ${columns}, { ${options.join(", ")} });`;
-        }),
-      );
+      const addIndexStatements = indexes.map((index) => {
+        const tableName = this.removePrefixAndSuffix(index.table);
+        const relation = JSON.stringify(this.relationName(tableName));
+        const [columns, ...options] = this.indexParts(index);
+        return `  addIndex(${relation}, ${columns}, { ${options.join(", ")} });`;
+      });
       stream.puts(addIndexStatements.sort().join("\n"));
       stream.puts("");
     }
@@ -491,12 +489,10 @@ export abstract class SchemaDumper {
         indexes = indexes.filter((index) => !uniqueConstraintNames.includes(index.name));
       }
 
-      const indexStatements = await Promise.all(
-        indexes.map(async (index) => {
-          const [columns, ...options] = await this.indexParts(index);
-          return `    t.index(${columns}, { ${options.join(", ")} });`;
-        }),
-      );
+      const indexStatements = indexes.map((index) => {
+        const [columns, ...options] = this.indexParts(index);
+        return `    t.index(${columns}, { ${options.join(", ")} });`;
+      });
       stream.puts(indexStatements.sort().join("\n"));
     }
   }
