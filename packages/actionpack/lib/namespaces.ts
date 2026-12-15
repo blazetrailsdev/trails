@@ -112,7 +112,9 @@ export const ActionDispatch = {
   name: "ActionDispatch",
   loadPath,
   testApp: null,
+  verboseRedirectLogs: false,
 } as AutoloadModule & {
+  verboseRedirectLogs: boolean;
   Railtie?: unknown;
   Request: typeof Request;
   ActionableExceptions: typeof ActionableExceptions;

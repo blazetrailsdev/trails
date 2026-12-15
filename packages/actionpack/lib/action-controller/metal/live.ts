@@ -1,4 +1,3 @@
-import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { ContentDisposition } from "../../action-dispatch/http/content-disposition.js";
 import { Mime, MimeType } from "../../action-dispatch/http/mime-type.js";
 import type { Request } from "../../action-dispatch/http/request.js";
@@ -16,6 +15,7 @@ import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { rbObjClassname, rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Queue, SizedQueue } from "@blazetrails/ruby-compat/queue";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -28,6 +28,7 @@ import {
   classAttribute,
   extend,
   mattrAccessor,
+  runLoadHooks,
 } from "@blazetrails/activesupport";
 import { Base as ActionViewBase } from "@blazetrails/actionview";
 import { Base } from "../base.js";
@@ -190,28 +191,27 @@ export class SSE {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName options — PERMANENT
-   */
+  /** @internal */
   private async performWrite(
     json: string,
     options: { retry?: number | string; event?: string; id?: number | string },
   ): Promise<void> {
-    const currentOptions: Record<string, string | number | undefined> = {
+    const currentOptions: Record<string, string | number | boolean | null | undefined> = {
       ...this._options,
       ...options,
     };
 
-    for (const name of SSE.PERMITTED_OPTIONS) {
-      const optionValue = currentOptions[name];
-      if (optionValue !== undefined && optionValue !== null) {
-        await this._stream.write(`${name}: ${optionValue}\n`);
+    let event = "";
+    for (const optionName of SSE.PERMITTED_OPTIONS) {
+      const optionValue = currentOptions[optionName];
+      if (optionValue != null && optionValue !== false) {
+        event += `${optionName}: ${optionValue}\n`;
       }
     }
 
     const message = json.replace(/\n/g, "\ndata: ");
-    await this._stream.write(`data: ${message}\n\n`);
+    event += `data: ${message}\n\n`;
+    await this._stream.write(event);
   }
 }
 
@@ -304,7 +304,7 @@ export interface SendStreamOptions {
 export async function sendStream(
   this: LiveControllerHost,
   { filename, disposition = "attachment", type = null }: SendStreamOptions,
-  block: (stream: Buffer) => void | Promise<void>,
+  block: (stream: Buffer) => unknown,
 ): Promise<void> {
   try {
     const payload = { filename, disposition, type };
@@ -405,3 +405,5 @@ Concern.included.call(Live, null, function (this: object) {
       .liveStreamingExcludedKeys,
   });
 });
+
+runLoadHooks("action_controller_live", Live);

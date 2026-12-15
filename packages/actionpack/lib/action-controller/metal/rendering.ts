@@ -3,7 +3,6 @@ import { Response } from "../../action-dispatch/http/response.js";
 import { Concern, extend, htmlEscape, isBlank, isPresent } from "@blazetrails/activesupport";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { Mime } from "../../action-dispatch/http/mime-type.js";
 import {
   DoubleRenderError,
   type RenderingHost as AbstractRenderHost,
@@ -75,7 +74,7 @@ export function _processVariant(
 
 /** @internal */
 export function _setHtmlContentType(this: Pick<RenderingHost, "contentType">): void {
-  this.contentType = Mime.get("html")!.toString();
+  this.contentType = ":html";
 }
 
 /** @internal */

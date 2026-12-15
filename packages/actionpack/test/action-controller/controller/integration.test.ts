@@ -3,7 +3,7 @@ import { constSetPath } from "../../support/const-set-path.js";
 import { camelize } from "@blazetrails/activesupport";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Lint, type RackEnv, type RackResponse } from "@blazetrails/rack";
-import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
+import { assertEqual, assertNil } from "@blazetrails/activesupport/testing/assertions";
 import { include, type Included, sole, TopLevel, underscore } from "@blazetrails/activesupport";
 import {
   assert,
@@ -631,7 +631,7 @@ describe("IntegrationProcessTest", () => {
       expect(t.request.env["QUERY_STRING"]).toBe("foo=bar");
       expect(t.request.queryString).toBe("foo=bar");
       expect(t.request.parameters["foo"]).toBe("bar");
-      expect(t.request.parameters["leaks"] == null).toBeTruthy();
+      assertNil(t.request.parameters["leaks"]);
     });
   });
 

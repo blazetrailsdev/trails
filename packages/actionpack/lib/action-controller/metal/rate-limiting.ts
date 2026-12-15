@@ -8,7 +8,9 @@ import {
   type Included,
 } from "@blazetrails/activesupport";
 
+import { rbFSend } from "@blazetrails/ruby-compat/object";
 import type { Request } from "../../action-dispatch/http/request.js";
+import { TooManyRequests } from "./exceptions.js";
 import type { CallbackOptions, beforeAction } from "../../abstract-controller/callbacks.js";
 
 type Block = (this: any) => unknown;
@@ -22,7 +24,6 @@ export interface RateLimitingClassHost {
 interface RateLimitingHost {
   request: Request;
   controllerPath(): string;
-  head(status: number | string): unknown;
 }
 
 export const ClassMethods = {
@@ -35,18 +36,20 @@ export const ClassMethods = {
         return this.request.remoteIp;
       },
       with: with_ = function (this: RateLimitingHost) {
-        return this.head(":too_many_requests");
+        throw new TooManyRequests();
       },
       store = this.cacheStore!,
       name = null,
+      scope = null,
       ...options
     }: {
       to: number;
       within: number | Duration;
-      by?: Block;
-      with?: Block;
+      by?: Block | string;
+      with?: Block | string;
       store?: CacheStore;
       name?: string | null;
+      scope?: string | null;
     } & CallbackOptions,
   ): void {
     this.beforeAction(
@@ -58,6 +61,7 @@ export const ClassMethods = {
           with: with_,
           store: store,
           name: name,
+          scope: scope ?? controller.controllerPath(),
         }),
       options,
     );
@@ -77,22 +81,41 @@ export async function rateLimiting(
     with: with_,
     store,
     name,
+    scope,
   }: {
     to: number;
     within: number | Duration;
-    by: Block;
-    with: Block;
+    by: Block | string;
+    with: Block | string;
     store: CacheStore;
     name: string | null;
+    scope: string;
   },
 ): Promise<void> {
-  const cacheKey = ["rate-limit", this.controllerPath(), name, by.call(this)]
-    .filter((x) => x != null)
-    .join(":");
+  by =
+    typeof by === "string" && by.startsWith(":")
+      ? (rbFSend(this, by.slice(1)) as string)
+      : ((by as Block).call(this) as string);
+
+  const cacheKey = ["rate-limit", scope, name, by].filter((x) => x != null).join(":");
   const count = await store.increment(cacheKey, 1, { expiresIn: within });
   if (count != null && count > to) {
-    await Notifications.instrument("rate_limit.action_controller", { request: this.request }, () =>
-      with_.call(this),
+    await Notifications.instrument(
+      "rate_limit.action_controller",
+      {
+        request: this.request,
+        count: count,
+        to: to,
+        within: within,
+        by: by,
+        name: name,
+        scope: scope,
+        cacheKey: cacheKey,
+      },
+      () =>
+        typeof with_ === "string" && with_.startsWith(":")
+          ? rbFSend(this, with_.slice(1))
+          : (with_ as Block).call(this),
     );
   }
 }

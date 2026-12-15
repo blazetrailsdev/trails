@@ -1,5 +1,4 @@
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Time } from "@blazetrails/date";
 import { cattrAccessor, include, presence, runLoadHooks } from "@blazetrails/activesupport";
 import { aryJoin, rbCheckArrayType } from "@blazetrails/ruby-compat/array";
@@ -17,6 +16,7 @@ import {
   rbObjRespondTo,
   rbProcCall,
 } from "@blazetrails/ruby-compat/object";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";

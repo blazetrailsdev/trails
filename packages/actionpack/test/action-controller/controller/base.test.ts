@@ -10,6 +10,7 @@ import {
   assertMatch,
   assertNot,
   assertNotIncludes,
+  assertNothingRaised,
   assertRaise,
 } from "@blazetrails/activesupport/testing/assertions";
 import { assertNotDeprecated } from "@blazetrails/activesupport/testing/deprecation";
@@ -125,6 +126,43 @@ include(RecordIdentifierIncludedController, { domId, domClass });
 
 constSet(TopLevel, "UrlOptionsController", UrlOptionsController);
 constSet(TopLevel, "DefaultUrlOptionsController", DefaultUrlOptionsController);
+
+class WithoutRouterController extends Base {
+  static {
+    this.afterAction(":_logRequestDetails");
+  }
+
+  async index(): Promise<void> {
+    await this.head(":ok");
+  }
+
+  /** @internal */
+  _logRequestDetails(): unknown {
+    return this.request.routeUriPattern;
+  }
+}
+
+describe("WithoutRouterTest", () => {
+  class WithoutRouterTest extends TestCase {
+    static {
+      this.tests(WithoutRouterController);
+    }
+  }
+
+  let tc: WithoutRouterTest;
+
+  beforeEach(async ({ task }) => {
+    tc = new WithoutRouterTest(task.name);
+    await tc.beforeSetup();
+    tc.setup();
+  });
+
+  it("request route uri pattern in after action callback", async () => {
+    await assertNothingRaised(async () => {
+      await tc.get("index");
+    });
+  });
+});
 
 describe("ControllerClassTests", () => {
   it("controller path", () => {

@@ -17,9 +17,15 @@ function ownPublicMethodNames(proto: object | null | undefined): string[] {
 
 function allPublicMethodNames(proto: object | null | undefined): string[] {
   const out = new Set<string>();
+  const seen = new Set<string>();
   let cur: object | null = proto ?? null;
   while (cur && cur !== Object.prototype) {
-    for (const name of ownPublicMethodNames(cur)) out.add(name);
+    const own = new Set(ownPublicMethodNames(cur));
+    for (const name of Object.getOwnPropertyNames(cur)) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      if (own.has(name)) out.add(name);
+    }
     cur = Object.getPrototypeOf(cur);
   }
   return [...out];

@@ -67,6 +67,17 @@ class DoubleRenderController extends Base {
   }
 }
 
+class DoubleRenderWithHeadController extends Base {
+  static {
+    Object.defineProperty(this, "name", { value: "Render::DoubleRenderWithHeadController" });
+  }
+
+  async index(): Promise<void> {
+    await this.render({ plain: "hello" });
+    await this.head(":bad_request");
+  }
+}
+
 class ChildRenderController extends BlankRenderController {
   static {
     Object.defineProperty(this, "name", { value: "Render::ChildRenderController" });
@@ -85,6 +96,7 @@ class ChildRenderController extends BlankRenderController {
 
 constSetPath("Render::BlankRenderController", BlankRenderController);
 constSetPath("Render::DoubleRenderController", DoubleRenderController);
+constSetPath("Render::DoubleRenderWithHeadController", DoubleRenderWithHeadController);
 constSetPath("Render::ChildRenderController", ChildRenderController);
 
 class RenderTest extends Rack.TestCase {}
@@ -125,6 +137,22 @@ describe("RenderTest", () => {
 
       await assertRaises([DoubleRenderError], {}, async () => {
         await t.get("/render/double_render", {
+          headers: { "action_dispatch.show_exceptions": "none" },
+        });
+      });
+    });
+  });
+
+  it("using head after rendering raises an exception", async () => {
+    await t.withRouting(async (set: RouteSet) => {
+      set.draw(function () {
+        deprecator().silence(() => {
+          this.get("/:controller", { action: "index" });
+        });
+      });
+
+      await assertRaises([DoubleRenderError], {}, async () => {
+        await t.get("/render/double_render_with_head", {
           headers: { "action_dispatch.show_exceptions": "none" },
         });
       });
