@@ -225,10 +225,6 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     return AbstractMysqlAdapter.NATIVE_DATABASE_TYPES;
   }
 
-  nativeDatabaseTypes(): NativeDatabaseTypes {
-    return (this.constructor as typeof AbstractMysqlAdapter).nativeDatabaseTypes();
-  }
-
   override async getDatabaseVersion(): Promise<Version> {
     const fullVersionString = await this.getFullVersion();
     const versionString = this.versionString(fullVersionString);
@@ -247,16 +243,6 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     const databaseVersion = await this.databaseVersion;
     if (this.isMariadb()) return databaseVersion.compare("10.8.1") >= 0;
     return databaseVersion.compare("8.0.1") >= 0;
-  }
-
-  /** @internal */
-  override async createOrFindByLock(): Promise<string> {
-    const databaseVersion = await this.databaseVersion;
-    if (this.isMariadb() || databaseVersion.compare("8.0.1") < 0) {
-      return "LOCK IN SHARE MODE";
-    } else {
-      return "FOR SHARE";
-    }
   }
 
   async supportsExpressionIndex(): Promise<boolean> {
@@ -341,6 +327,24 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
       : (column as MysqlColumn).isAutoIncrement();
   }
 
+  async supportsDisablingIndexes(): Promise<boolean> {
+    const databaseVersion = await this.databaseVersion;
+    if (this.isMariadb()) {
+      return databaseVersion.compare("10.6.0") >= 0;
+    } else {
+      return databaseVersion.compare("8.0.0") >= 0;
+    }
+  }
+
+  override async createOrFindByLock(): Promise<string> {
+    const databaseVersion = await this.databaseVersion;
+    if (this.isMariadb() || databaseVersion.compare("8.0.1") < 0) {
+      return "LOCK IN SHARE MODE";
+    } else {
+      return "FOR SHARE";
+    }
+  }
+
   override async getAdvisoryLock(
     lockName: number | bigint | string,
     timeout = 0,
@@ -385,24 +389,6 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     });
   }
 
-  static readonly NATIVE_DATABASE_TYPES: NativeDatabaseTypes = {
-    primary_key: "bigint auto_increment PRIMARY KEY",
-    string: { name: "varchar", limit: 255 },
-    text: { name: "text" },
-    integer: { name: "int", limit: 4 },
-    bigint: { name: "bigint" },
-    float: { name: "float", limit: 24 },
-    decimal: { name: "decimal" },
-    datetime: { name: "datetime" },
-    timestamp: { name: "timestamp" },
-    time: { name: "time" },
-    date: { name: "date" },
-    binary: { name: "blob" },
-    blob: { name: "blob" },
-    boolean: { name: "boolean" },
-    json: { name: "json" },
-  };
-
   async beginIsolatedDbTransaction(isolation: string): Promise<unknown> {
     if (this.isMultiStatementsEnabled()) {
       return this.executeBatch(
@@ -431,6 +417,24 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
       );
     }
   }
+
+  static readonly NATIVE_DATABASE_TYPES: NativeDatabaseTypes = {
+    primary_key: "bigint auto_increment PRIMARY KEY",
+    string: { name: "varchar", limit: 255 },
+    text: { name: "text" },
+    integer: { name: "int", limit: 4 },
+    bigint: { name: "bigint" },
+    float: { name: "float", limit: 24 },
+    decimal: { name: "decimal" },
+    datetime: { name: "datetime" },
+    timestamp: { name: "timestamp" },
+    time: { name: "time" },
+    date: { name: "date" },
+    binary: { name: "blob" },
+    blob: { name: "blob" },
+    boolean: { name: "boolean" },
+    json: { name: "json" },
+  };
 
   async commitDbTransaction(): Promise<unknown> {
     return this.internalExecute("COMMIT", "TRANSACTION", [], {
@@ -715,6 +719,24 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
       return undefined;
     }
     return new CreateIndexDefinition(index, algorithm);
+  }
+
+  async enableIndex(tableName: string, indexName: string): Promise<unknown> {
+    if (!(await this.supportsDisablingIndexes()))
+      // @nie disposition=TODO
+      throw new NotImplementedError();
+
+    const query = `ALTER TABLE ${this.quoteTableName(tableName)} ALTER INDEX ${this.quoteColumnName(indexName)} ${this.isMariadb() ? "NOT IGNORED" : "VISIBLE"}\n`;
+    return this.execute(query);
+  }
+
+  async disableIndex(tableName: string, indexName: string): Promise<unknown> {
+    if (!(await this.supportsDisablingIndexes()))
+      // @nie disposition=TODO
+      throw new NotImplementedError();
+
+    const query = `ALTER TABLE ${this.quoteTableName(tableName)} ALTER INDEX ${this.quoteColumnName(indexName)} ${this.isMariadb() ? "IGNORED" : "INVISIBLE"}\n`;
+    return this.execute(query);
   }
 
   addSqlCommentBang(sql: string, comment: string): string {
@@ -1005,14 +1027,6 @@ WHERE fk.referenced_column_name IS NOT NULL
   }
 
   /** @internal */
-  declare newColumnFromField: typeof newColumnFromField;
-
-  declare explain: typeof mysqlExplain;
-
-  /** @internal */
-  declare extractForeignKeyAction: typeof mysqlExtractForeignKeyAction;
-
-  /** @internal */
   static override initializeTypeMap(m: TypeMap): void {
     super.initializeTypeMap(m);
 
@@ -1034,6 +1048,14 @@ WHERE fk.referenced_column_name IS NOT NULL
     m.aliasType(/year/i, "integer");
     m.aliasType(/bit/i, "binary");
   }
+
+  /** @internal */
+  declare newColumnFromField: typeof newColumnFromField;
+
+  declare explain: typeof mysqlExplain;
+
+  /** @internal */
+  declare extractForeignKeyAction: typeof mysqlExtractForeignKeyAction;
 
   /** @internal */
   protected static registerIntegerType(
@@ -1250,14 +1272,14 @@ WHERE fk.referenced_column_name IS NOT NULL
     return databaseVersion.compare("5.7.6") >= 0;
   }
 
-  protected _escapeState: EscapeState = { noBackslashEscapes: false };
-
   /** @internal */
   async supportsRenameColumn(): Promise<boolean> {
     const databaseVersion = await this.databaseVersion;
     if (this.isMariadb()) return databaseVersion.compare("10.5.2") >= 0;
     return databaseVersion.compare("8.0.3") >= 0;
   }
+
+  protected _escapeState: EscapeState = { noBackslashEscapes: false };
 
   /** @internal */
   override async configureConnection(): Promise<void> {
@@ -1356,10 +1378,6 @@ WHERE fk.referenced_column_name IS NOT NULL
     }
   }
 
-  static override readonly EXTENDED_TYPE_MAPS: InstanceType<
-    typeof Concurrent.Map<Record<string, unknown>, unknown>
-  > = new Concurrent.Map();
-
   /** @internal */
   async createTableInfo(tableName: string): Promise<string | null> {
     const result = await this.internalExecQuery(
@@ -1367,6 +1385,15 @@ WHERE fk.referenced_column_name IS NOT NULL
       "SCHEMA",
     );
     return (result.first()?.["Create Table"] as string | null | undefined) ?? null;
+  }
+
+  static override readonly EXTENDED_TYPE_MAPS: InstanceType<
+    typeof Concurrent.Map<Record<string, unknown>, unknown>
+  > = new Concurrent.Map();
+
+  /** @internal */
+  override arelVisitor(): Visitors.ToSql {
+    return new Visitors.MySQL(this);
   }
 
   static readonly ER_NO_DB_ERROR = ER_NO_DB_ERROR;
@@ -1389,11 +1416,6 @@ WHERE fk.referenced_column_name IS NOT NULL
   static readonly CR_SERVER_GONE_ERROR = CR_SERVER_GONE_ERROR;
   static readonly CR_SERVER_LOST = CR_SERVER_LOST;
   static readonly ER_CLIENT_INTERACTION_TIMEOUT = ER_CLIENT_INTERACTION_TIMEOUT;
-
-  /** @internal */
-  override arelVisitor(): Visitors.ToSql {
-    return new Visitors.MySQL(this);
-  }
 
   /** @internal */
   buildStatementPool(): StatementPool {
@@ -1474,6 +1496,10 @@ WHERE fk.referenced_column_name IS NOT NULL
         `Unable to parse MySQL version from ${rbInspect(fullVersionString)}`,
       );
     }
+  }
+
+  nativeDatabaseTypes(): NativeDatabaseTypes {
+    return (this.constructor as typeof AbstractMysqlAdapter).nativeDatabaseTypes();
   }
 
   /** @internal */

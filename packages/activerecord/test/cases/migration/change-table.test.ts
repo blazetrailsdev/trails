@@ -1,8 +1,10 @@
 import { describe, it, expect, expect as vitestExpect } from "vitest";
 import { assertNot } from "@blazetrails/activesupport/testing/assertions";
 import { currentAdapter } from "../../support/adapter-helper.js";
+import { itIfSupports } from "../../support/supports.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { Table } from "../../../lib/connection-adapters/abstract/schema-definitions.js";
+import type { Table as MysqlTable } from "../../../lib/connection-adapters/mysql/schema-definitions.js";
 import {
   Table as PgTable,
   type SchemaStatementsConstraintLike,
@@ -237,6 +239,35 @@ describe("Migration", () => {
       await withChangeTable(async (t, expect) => {
         expect("addIndex", null, ["delete_me", "bar"]);
         await t.index("bar");
+      });
+    });
+
+    itIfSupports("disabling_indexes", "column creates column with disabled index", async () => {
+      await withChangeTable(async (t, expect) => {
+        expect("addColumn", null, ["delete_me", "bar", "integer"]);
+        expect("addIndex", null, ["delete_me", "bar", { enabled: false }]);
+        await t.column("bar", "integer", { index: { enabled: false } });
+      });
+    });
+
+    itIfSupports("disabling_indexes", "index creates disabled index", async () => {
+      await withChangeTable(async (t, expect) => {
+        expect("addIndex", null, ["delete_me", "bar", { enabled: false }]);
+        await t.index("bar", { enabled: false });
+      });
+    });
+
+    itIfSupports("disabling_indexes", "disable index disables index", async () => {
+      await withChangeTable(async (t, expect) => {
+        expect("disableIndex", null, ["delete_me", "bar"]);
+        await (t as unknown as MysqlTable).disableIndex("bar");
+      });
+    });
+
+    itIfSupports("disabling_indexes", "enable index enables index", async () => {
+      await withChangeTable(async (t, expect) => {
+        expect("enableIndex", null, ["delete_me", "bar"]);
+        await (t as unknown as MysqlTable).enableIndex("bar");
       });
     });
 

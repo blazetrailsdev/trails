@@ -4,7 +4,7 @@ import { Base } from "../../../lib/base.js";
 import type { AbstractAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
 import type { AddIndexOptions } from "../../../lib/connection-adapters/abstract/schema-definitions.js";
 import { ambientConnection } from "../../support/rocket-tables.js";
-import { adapterSupports } from "../../support/supports.js";
+import { adapterSupports, itIfSupports } from "../../support/supports.js";
 
 function goodIndexName(connection: AbstractAdapter): string {
   return "x".repeat(connection.indexNameLength());
@@ -452,6 +452,40 @@ describe("Migration", () => {
         expect(
           await connection.indexExists("testings", "last_name", { nullsNotDistinct: true }),
         ).toBeFalsy();
+      },
+    );
+
+    itIfSupports("disabling_indexes", "index visibility through add index", async () => {
+      const connection = await ambientConnection();
+      await connection.addIndex("testings", "foo", { enabled: false });
+
+      expect(await connection.indexExists("testings", "foo", { enabled: false })).toBe(true);
+    });
+
+    itIfSupports("disabling_indexes", "index disabling through disable index", async () => {
+      const connection = await ambientConnection();
+      await connection.addIndex("testings", "foo");
+      await connection.disableIndex("testings", "index_testings_on_foo");
+
+      expect(await connection.indexExists("testings", "foo", { enabled: false })).toBe(true);
+    });
+
+    itIfSupports(
+      "disabling_indexes",
+      "disable and enable index with reserved word name",
+      async () => {
+        const connection = await ambientConnection();
+        await connection.addIndex("testings", "foo", { name: "order" });
+
+        await connection.disableIndex("testings", "order");
+        expect(
+          await connection.indexExists("testings", "foo", { name: "order", enabled: false }),
+        ).toBe(true);
+
+        await connection.enableIndex("testings", "order");
+        expect(
+          await connection.indexExists("testings", "foo", { name: "order", enabled: false }),
+        ).toBe(false);
       },
     );
   });

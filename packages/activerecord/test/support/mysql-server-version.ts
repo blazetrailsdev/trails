@@ -38,6 +38,10 @@ export const supportsOptimizerHints = !mariaDb && (_serverVersion?.compare("5.7.
 
 export const supportsExpressionIndex = !mariaDb && (_serverVersion?.compare("8.0.13") ?? -1) >= 0;
 
+export const supportsDisablingIndexes = mariaDb
+  ? (_serverVersion?.compare("10.6.0") ?? -1) >= 0
+  : (_serverVersion?.compare("8.0.0") ?? -1) >= 0;
+
 export const supportsRenameIndex = mariaDb
   ? (_serverVersion?.compare("10.5.2") ?? -1) >= 0
   : (_serverVersion?.compare("5.7.6") ?? -1) >= 0;
