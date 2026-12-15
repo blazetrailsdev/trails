@@ -25,7 +25,7 @@ describe("ActionCable::Channel::BroadcastingTest", () => {
     _connection = new TestConnection();
   });
 
-  it("broadcasts_to", async () => {
+  it("broadcasts_to with an object", async () => {
     await tc.assertCalledWith(
       ActionCable.server() as object,
       "broadcast" as never,
@@ -33,6 +33,33 @@ describe("ActionCable::Channel::BroadcastingTest", () => {
       {},
       async () => {
         await Chat.broadcastTo(new Room(1), "Hello World");
+      },
+    );
+  });
+
+  it("broadcasts_to with an array", async () => {
+    await tc.assertCalledWith(
+      ActionCable.server() as object,
+      "broadcast" as never,
+      [
+        "action_cable:channel:broadcasting_test:chat:Room#1-Campfire:Room#2-Campfire",
+        "Hello World",
+      ],
+      {},
+      async () => {
+        await Chat.broadcastTo([new Room(1), new Room(2)], "Hello World");
+      },
+    );
+  });
+
+  it("broadcasts_to with a string", async () => {
+    await tc.assertCalledWith(
+      ActionCable.server() as object,
+      "broadcast" as never,
+      ["action_cable:channel:broadcasting_test:chat:hello", "Hello World"],
+      {},
+      async () => {
+        await Chat.broadcastTo("hello", "Hello World");
       },
     );
   });

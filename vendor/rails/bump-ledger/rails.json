@@ -1,9 +1,4 @@
 [
-{"package":"actioncable","rubyFile":"channel/base.rb","rubyName":"action_methods","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actioncable"},
-{"package":"actioncable","rubyFile":"channel/streams.rb","rubyName":"stream_for","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actioncable"},
-{"package":"actioncable","rubyFile":"server/worker.rb","rubyName":"initialize","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actioncable"},
-{"package":"actioncable","rubyFile":"subscription_adapter/base.rb","rubyName":"identifier","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actioncable"},
-{"package":"actioncable","rubyFile":"subscription_adapter/postgresql.rb","rubyName":"channel_identifier","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actioncable"},
 {"package":"actioncontroller","rubyFile":"base.rb","rubyName":"_set_html_content_type","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actioncontroller"},
 {"package":"actioncontroller","rubyFile":"base.rb","rubyName":"head","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actioncontroller"},
 {"package":"actioncontroller","rubyFile":"base.rb","rubyName":"send_file_headers!","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actioncontroller"},

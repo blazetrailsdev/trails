@@ -112,7 +112,7 @@ describe("RedisAdapterTest", () => {
 
 interface ConnectorHost {
   cableConfig(): Record<string, unknown>;
-  connectionId(): string;
+  connectionId(): string | null;
   expectedConnection(): Record<string, unknown>;
 }
 
@@ -198,6 +198,21 @@ describe("RedisAdapterTest::ConnectorCustomID", () => {
     },
     connectionId() {
       return "Some custom ID";
+    },
+  };
+  const adapter = connectorTests(host);
+
+  it("sets connection id for connection", () => testSetsConnectionIdForConnection(host, adapter()));
+});
+
+describe("RedisAdapterTest::ConnectorCustomIDNil", () => {
+  const host: ConnectorHost = {
+    ...connectorDefaultID,
+    cableConfig() {
+      return { ...connectorDefaultID.cableConfig.call(this), id: this.connectionId() };
+    },
+    connectionId() {
+      return null;
     },
   };
   const adapter = connectorTests(host);

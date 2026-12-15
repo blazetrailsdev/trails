@@ -75,6 +75,8 @@ export class Base {
   declare static beforeUnsubscribe: (typeof CallbacksClassMethods)["beforeUnsubscribe"];
   declare static afterUnsubscribe: (typeof CallbacksClassMethods)["afterUnsubscribe"];
   declare static onUnsubscribe: (typeof CallbacksClassMethods)["onUnsubscribe"];
+  /** @internal */
+  declare protected static internalMethods: () => string[];
   declare static periodically: (typeof PeriodicTimersClassMethods)["periodically"];
   declare static rescueHandlers: unknown[][];
   declare static rescueFrom: (typeof Rescuable.ClassMethods)["rescueFrom"];
@@ -120,7 +122,8 @@ export class Base {
         ...publicInstanceMethods(this, true).filter((name) => !internal.has(name)),
         ...publicInstanceMethods(this, false),
       ];
-      this._actionMethods = new Set(methods);
+      const internalMethods = new Set(this.internalMethods());
+      this._actionMethods = new Set(methods.filter((name) => !internalMethods.has(name)));
     }
     return this._actionMethods;
   }
