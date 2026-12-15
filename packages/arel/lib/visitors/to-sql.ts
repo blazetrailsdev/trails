@@ -1185,7 +1185,6 @@ export class ToSql extends Visitor {
   }
 
   protected aggregate(name: string, o: Nodes.Function, collector: SQLString): SQLString {
-    collector.retryable = false;
     collector.append(`${name}(`);
     if (o.distinct) collector.append("DISTINCT ");
     this.injectJoin(o.expressions as Nodes.NodeOrValue[], collector, ", ");

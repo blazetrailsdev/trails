@@ -1,8 +1,8 @@
 {
   "activerecord": {
     "tarball": {
-      "value": 965935,
-      "reason": "Rails 8.1 convergence: activerecord connection config and runtime registry burn-down (rails-8-1-4-1-activerecord-connection-pool)"
+      "value": 966000,
+      "reason": "Rails 8.1 convergence: activerecord connection-adapters burn-down (rails-8-1-4-1-activerecord-connection-adapters)"
     },
     "unpacked": {
       "value": 5143045,

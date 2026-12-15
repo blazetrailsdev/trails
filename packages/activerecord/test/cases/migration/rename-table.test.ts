@@ -80,7 +80,7 @@ describe("Migration", () => {
           connection.renameTable("test_models", longName),
         );
         expect(error.message).toBe(
-          `Table name '${longName}' is too long; the limit is ${nameLimit} characters`,
+          `Table name '${longName}' is too long (${longName.length} characters); the limit is ${nameLimit} characters`,
         );
 
         await connection.renameTable("test_models", shortName);

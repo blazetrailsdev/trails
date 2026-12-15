@@ -79,7 +79,7 @@ describe("Association#find_target statement-cache execute block", () => {
       ).asyncLoadTarget();
 
       expect(asyncFindBySql).toHaveBeenCalledTimes(1);
-      expect(asyncFindBySql.mock.calls[0][2]).toEqual({ preparable: true, allowRetry: false });
+      expect(asyncFindBySql.mock.calls[0][2]).toEqual({ preparable: true, allowRetry: true });
       expect(findBySql).not.toHaveBeenCalled();
       expect(association(face, "human").target).toBeInstanceOf(Human);
     } finally {
@@ -92,10 +92,9 @@ describe("Association#find_target statement-cache execute block", () => {
 describe("StatementCache::PartialQuery#sql_for", () => {
   it("shifts each substituted value off the binds it is given", () => {
     const binds = [1, 2];
-    const sql = new PartialQuery(["a = ", new Substitute(), " AND b = ", new Substitute()]).sqlFor(
-      binds,
-      { quote: (value: unknown) => String(value) },
-    );
+    const sql = new PartialQuery(["a = ", new Substitute(), " AND b = ", new Substitute()], {
+      retryable: false,
+    }).sqlFor(binds, { quote: (value: unknown) => String(value) });
 
     expect(sql).toBe("a = 1 AND b = 2");
     expect(binds).toEqual([]);
