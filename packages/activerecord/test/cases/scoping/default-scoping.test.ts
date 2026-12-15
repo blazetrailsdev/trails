@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { ArgumentError } from "@blazetrails/activemodel";
@@ -582,7 +583,7 @@ describe("DefaultScopingTest", () => {
 
   it("default scope select ignored by grouped aggregations", async () => {
     const all = await Developer.all();
-    const expected = new Map<unknown, number>();
+    const expected = new Hash<unknown, number>();
     for (const d of all as any[]) expected.set(d.salary, (expected.get(d.salary) ?? 0) + 1);
     const received = await DeveloperWithSelect.group("salary").count();
     expect(received).toEqual(expected);
