@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { assertDifference } from "@blazetrails/activesupport/testing/assertions";
 import { ActionDispatch } from "@blazetrails/actionpack";
 import { Trails } from "@blazetrails/trailties";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { useIntegrationTest } from "../test-helper.ts";
 import { Account } from "../../app/models/account.ts";
 import { Room } from "../../app/models/room.ts";
@@ -65,20 +66,23 @@ describe("FirstRunsControllerTest", () => {
     const numAttackers = 5;
     const url = t().firstRunUrl();
 
-    await Promise.all(
-      Array.from({ length: numAttackers }, async (_, i) => {
-        const session = new ActionDispatch.Integration.Session(Trails.application);
-        await session.post(url, {
-          params: {
-            user: {
-              name: `Attacker${i}`,
-              email_address: `attacker${i}@example.com`,
-              password: "password123",
+    const threads = Array.from(
+      { length: numAttackers },
+      (_, i) =>
+        new Thread(async () => {
+          const session = new ActionDispatch.Integration.Session(Trails.application);
+          await session.post(url, {
+            params: {
+              user: {
+                name: `Attacker${i}`,
+                email_address: `attacker${i}@example.com`,
+                password: "password123",
+              },
             },
-          },
-        });
-      }),
+          });
+        }),
     );
+    await Promise.all(threads.map((thread) => thread.join()));
 
     expect(
       await Account.count(),
