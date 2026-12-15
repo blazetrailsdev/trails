@@ -11,11 +11,13 @@ import {
 } from "@blazetrails/activesupport";
 import { UnknownPrimaryKey } from "./errors.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { rbObjIvarGet, rbObjIvarSet, rtest, toS } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-type OnRotation = () => void;
 import { deprecator } from "./deprecator.js";
 import { messageVerifiers } from "./active-record.js";
+import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
+
+type OnRotation = () => void;
 
 export interface SignedId {
   readonly signedIdVerifierSecret:
@@ -27,27 +29,21 @@ export interface SignedId {
 }
 
 export const DeprecateSignedIdVerifierSecret = {
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  wrap(base: object): void {
-    const descriptor = Object.getOwnPropertyDescriptor(base, "signedIdVerifierSecret")!;
-    const superSet = descriptor.set!;
-    Object.defineProperty(base, "signedIdVerifierSecret", {
-      ...descriptor,
-      set(this: object, secret: unknown) {
-        deprecator().warn(
-          "ActiveRecord::Base.signed_id_verifier_secret is deprecated and will be removed in Rails 8.2.\n\n" +
-            "If the secret is model-specific, set Model.signed_id_verifier instead.\n\n" +
-            "Otherwise, configure Rails.application.message_verifiers (or ActiveRecord.message_verifiers) with the secret.\n",
-        );
+  set signedIdVerifierSecret(secret: SignedId["signedIdVerifierSecret"]) {
+    deprecator().warn(
+      "ActiveRecord::Base.signed_id_verifier_secret is deprecated and will be removed in Rails 8.2.\n\n" +
+        "If the secret is model-specific, set Model.signed_id_verifier instead.\n\n" +
+        "Otherwise, configure Rails.application.message_verifiers (or ActiveRecord.message_verifiers) with the secret.\n",
+    );
 
-        superSet.call(this, secret);
-      },
-    });
+    rbCallSuper(this, _deprecateSignedIdVerifierSecretWriter, secret);
   },
 };
+
+const _deprecateSignedIdVerifierSecretWriter = Object.getOwnPropertyDescriptor(
+  DeprecateSignedIdVerifierSecret,
+  "signedIdVerifierSecret",
+)!.set!;
 
 export const SignedId = {
   [included](base: object): void {
@@ -57,12 +53,9 @@ export const SignedId = {
     });
 
     classAttribute.call(base, "signedIdVerifierSecret", { instanceWriter: false });
-    DeprecateSignedIdVerifierSecret.wrap(base);
+    prepend({ prototype: base }, DeprecateSignedIdVerifierSecret);
   },
 };
-
-/** @internal */
-const _signedIdVerifierIvar = new WeakMap<object, MessageVerifier>();
 
 export class ClassMethods {
   /** @internal */
@@ -71,7 +64,7 @@ export class ClassMethods {
 
   static get signedIdVerifier(): MessageVerifier {
     if (rtest(this.signedIdVerifierSecret)) {
-      let verifier = _signedIdVerifierIvar.get(this);
+      let verifier = rbObjIvarGet(this, "@signed_id_verifier") as MessageVerifier | null;
       if (verifier == null) {
         let secret: SignedId["signedIdVerifierSecret"] = this.signedIdVerifierSecret;
         if (typeof secret === "function") secret = secret();
@@ -87,7 +80,7 @@ export class ClassMethods {
           serializer: JSON,
           url_safe: true,
         });
-        _signedIdVerifierIvar.set(this, verifier);
+        rbObjIvarSet(this, "@signed_id_verifier", verifier);
       }
       return verifier;
     } else {
@@ -103,7 +96,7 @@ export class ClassMethods {
 
   static set signedIdVerifier(verifier: MessageVerifier) {
     if (rtest(this.signedIdVerifierSecret)) {
-      _signedIdVerifierIvar.set(this, verifier);
+      rbObjIvarSet(this, "@signed_id_verifier", verifier);
     } else {
       this._signedIdVerifier = verifier;
     }
@@ -146,7 +139,7 @@ export class RelationMethods<T extends Base = Base> {
   findSignedBang(
     this: Relation<T>,
     ...args: [signedId: string, options?: { purpose?: string; onRotation?: OnRotation | null }]
-  ): Promise<T> {
+  ): Promise<T | null> {
     return this.scoping(() => this.model.findSignedBang(...args));
   }
 }
@@ -167,14 +160,7 @@ export async function findSigned<T extends typeof Base>(
     ...options,
   });
   if (id != null && id !== false) {
-    if (Array.isArray(pk)) {
-      const conditions: Record<string, unknown> = {};
-      pk.forEach((col, i) => {
-        conditions[col] = (id as unknown[])[i];
-      });
-      return this.findBy(conditions);
-    }
-    return this.findBy({ [pk]: [id] });
+    return this.findBy(new Map([[pk, [id]]]));
   }
   return null;
 }
@@ -183,13 +169,16 @@ export async function findSignedBang<T extends typeof Base>(
   this: T,
   signedId: string,
   { purpose, onRotation }: { purpose?: string; onRotation?: OnRotation | null } = {},
-): Promise<InstanceType<T>> {
+): Promise<InstanceType<T> | null> {
   const options = onRotation != null ? { onRotation } : {};
   const id = this.signedIdVerifier.verify(signedId, {
     purpose: this.combineSignedIdPurposes(purpose),
     ...options,
   });
-  return this.find(id);
+  if (id != null && id !== false) {
+    return this.find(id);
+  }
+  return null;
 }
 
 export function combineSignedIdPurposes(modelClass: typeof Base, purpose?: string): string {

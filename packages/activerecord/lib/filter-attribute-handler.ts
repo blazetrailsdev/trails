@@ -1,7 +1,8 @@
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveRecord } from "./namespaces.js";
+import type { Base } from "./base.js";
 
-type Listener = (klass: any, list: unknown[]) => void;
+type Listener = (klass: typeof Base, list: unknown[]) => void;
 
 export interface FilterAttributeHandlerApp {
   config: { filterParameters: unknown[] };
@@ -15,14 +16,14 @@ export class FilterAttributeHandler {
     _sensitiveAttributeDeclarationListeners.push(block);
   }
 
-  static sensitiveAttributeWasDeclared(klass: unknown, list: unknown[]): void {
+  static sensitiveAttributeWasDeclared(klass: typeof Base, list: unknown[]): void {
     _sensitiveAttributeDeclarationListeners?.forEach((block) => block(klass, list));
   }
 
   /** @internal */
   private _app: FilterAttributeHandlerApp;
   /** @internal */
-  private _attributesByClass: Map<any, unknown[]>;
+  private _attributesByClass: Map<typeof Base, unknown[]>;
   /** @internal */
   private _collecting: boolean;
 
@@ -52,7 +53,7 @@ export class FilterAttributeHandler {
   }
 
   /** @internal */
-  private attributeWasDeclared(klass: any, list: unknown[]): void {
+  private attributeWasDeclared(klass: typeof Base, list: unknown[]): void {
     if (this.isCollecting()) {
       this.collectForLater(klass, list);
     } else {
@@ -73,15 +74,15 @@ export class FilterAttributeHandler {
   }
 
   /** @internal */
-  private collectForLater(klass: any, list: unknown[]): void {
+  private collectForLater(klass: typeof Base, list: unknown[]): void {
     if (!this._attributesByClass.has(klass)) this._attributesByClass.set(klass, []);
     this._attributesByClass.set(klass, [...this._attributesByClass.get(klass)!, ...list]);
   }
 
   /** @internal */
-  private applyFilter(klass: any, list: unknown[]): void {
+  private applyFilter(klass: typeof Base, list: unknown[]): void {
     for (const attribute of list) {
-      if (klass.abstractClass || klass === ActiveRecord.Base) continue;
+      if (klass.isAbstractClass() || klass === ActiveRecord.Base) continue;
 
       if (typeof attribute === "string") {
         const klassName = rbModName(klass) != null ? klass.modelName.element : null;

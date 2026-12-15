@@ -174,7 +174,10 @@ export class ClassMethods {
     host._inspectionFilter = null;
     host._filterAttributes = filterAttributes;
 
-    FilterAttributeHandler.sensitiveAttributeWasDeclared(this, filterAttributes);
+    FilterAttributeHandler.sensitiveAttributeWasDeclared(
+      this as unknown as typeof Base,
+      filterAttributes,
+    );
   }
 
   static inspectionFilter(): ParameterFilter {
