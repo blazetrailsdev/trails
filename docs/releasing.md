@@ -42,10 +42,11 @@ before the tag makes the version immutable. The Publish job's `version` output
 is the rc version. Runs for one ref are serialized, so a later push cannot
 be overtaken by an earlier one.
 
-The `release` environment has no deployment-branch rule or required
-reviewers, and each package's Trusted Publisher names only the repository and
-`release.yml`, not a ref. So anyone who can push a `release/v*` branch can
-publish an rc: protect that branch pattern with a ruleset.
+Each package's Trusted Publisher names only the repository and `release.yml`,
+not a ref, so whoever can push a `release/v*` branch can publish an rc. The
+repository ruleset "release branches" restricts creating, updating, deleting
+and force-pushing `refs/heads/release/v*` to repository admins, who bypass it;
+nobody else can start an rc publish.
 
 Run `pnpm release:bootstrap` before pushing the release branch: a package npm
 does not have cannot be published by trusted publishing, and the job's
