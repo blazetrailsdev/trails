@@ -4,6 +4,12 @@ import { InvalidContentError, type EncryptedConfiguration } from "@blazetrails/a
 import { MissingKeyError } from "@blazetrails/activesupport/encrypted-file";
 import { InvalidMessage } from "@blazetrails/activesupport/message-encryptor";
 import { File } from "@blazetrails/ruby-compat/file";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { KeyError } from "@blazetrails/ruby-compat/key-error";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { toS } from "@blazetrails/ruby-compat/object";
+import { exit } from "@blazetrails/ruby-compat/process-adapter";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import type { ThorClass } from "@blazetrails/thor";
@@ -72,6 +78,9 @@ export class CredentialsCommand extends Base {
       desc: "Disenroll project from credentials file diffing",
     });
     klass.methodAdded("diff");
+
+    klass.desc("fetch PATH", "Fetch a value in the decrypted credentials");
+    klass.methodAdded("fetch");
   }
 
   /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */
@@ -111,7 +120,7 @@ export class CredentialsCommand extends Base {
     await this.loadEnvironmentConfigBang();
 
     const credentials = await this.credentials();
-    this.say(presence(await credentials.read()) ?? (await this.missingCredentialsMessage()));
+    this.say(presence(await credentials.read()) ?? (await this.missingCredentialsBang()));
   }
 
   async diff(contentPath: string | null = null): Promise<void> {
@@ -132,6 +141,24 @@ export class CredentialsCommand extends Base {
     } catch (e) {
       if (!(e instanceof InvalidMessage)) throw e;
       this.say(await File.readAsync((await this.credentials()).contentPath));
+    }
+  }
+  async fetch(path: string): Promise<void> {
+    await this.loadEnvironmentConfigBang();
+
+    const yaml = await (await this.credentials()).read();
+    if (yaml != null) {
+      try {
+        let value = YAML.load(yaml);
+        value = path.split(".").reduce((doc, key) => fetch(doc as never, key), value);
+        this.say(toS(value));
+      } catch (e) {
+        if (!(e instanceof KeyError || e instanceof NoMethodError)) throw e;
+        this.sayError(`Invalid or missing credential path: ${path}`);
+        exit(1);
+      }
+    } else {
+      await this.missingCredentialsBang();
     }
   }
 
@@ -215,12 +242,17 @@ export class CredentialsCommand extends Base {
   }
 
   /** @internal */
-  private async missingCredentialsMessage(): Promise<string> {
+  private async missingCredentialsBang(): Promise<never> {
     if (!(await (await this.credentials()).isKey())) {
-      return `Missing '${this.keyPath()}' to decrypt credentials. See \`${this.executable("help")}\`.`;
+      this.sayError(
+        `Missing '${this.keyPath()}' to decrypt credentials. See \`${this.executable("help")}\`.`,
+      );
     } else {
-      return `File '${this.contentPath()}' does not exist. Use \`${this.executable("edit")}\` to change that.`;
+      this.sayError(
+        `File '${this.contentPath()}' does not exist. Use \`${this.executable("edit")}\` to change that.`,
+      );
     }
+    return exit(1);
   }
 
   /** @internal */

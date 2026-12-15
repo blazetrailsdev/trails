@@ -261,6 +261,13 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
     ).toEqual([{ redirect: { host: "example.com" }, sslDefaultRedirectStatus: 308 }]);
   });
 
+  it("ActionDispatch::PermissionsPolicy::MiddlewareStack is included if permissions_policy set", async () => {
+    await t.addToConfig("this.config.permissionsPolicy(() => {});");
+    await t.bootBang();
+
+    expect(t.middleware()).toContain("ActionDispatch::PermissionsPolicy::Middleware");
+  });
+
   it("removing Active Record omits its middleware", async () => {
     await t.useFrameworks([]);
     await t.bootBang();

@@ -1,5 +1,6 @@
 import "../constants.plugin.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
+import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../command/base.js";
 import { PluginGenerator } from "../generators/trails/plugin/plugin-generator.js";
@@ -33,7 +34,15 @@ export class PluginCommand extends Base {
   }
 
   async perform(type: string | null = null, ...pluginArgs: string[]): Promise<void> {
-    if (type !== "new") pluginArgs.push("--help");
+    if (type != null) {
+      if (type !== "new") {
+        this.error(`'${type}' is not a valid plugin subcommand. Valid subcommand: new.`);
+        this.error(`Run '${(this.constructor as typeof PluginCommand).executable()} -h' for help.`);
+        exit(1);
+      }
+    } else {
+      pluginArgs.push("--help");
+    }
 
     if (!this.options.hasKey("noRc")) {
       const railsrc = File.expandPath(this.options.rc as string);
