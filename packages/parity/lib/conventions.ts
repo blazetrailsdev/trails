@@ -942,7 +942,6 @@ export function explainConventions(conventions: Conventions = TRAILS): string {
     })
     .join("\n");
 
-  // Sorted, so a group moving from the root table to a package config leaves the doc unchanged.
   const scopedSkipSections = [...tables.scopedSkipGroups]
     .sort(
       (a, b) =>
