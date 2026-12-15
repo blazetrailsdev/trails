@@ -7,6 +7,10 @@ describe("Included<> mixin members are overridable with methods", () => {
   it("a model subclass overrides runCallbacks and validatesWith", async () => {
     const seen: string[] = [];
     class Audit extends Model {
+      static {
+        this.validate(() => {});
+      }
+
       override runCallbacks(...args: Parameters<Model["runCallbacks"]>): unknown {
         seen.push(args[0]);
         return super.runCallbacks(...args);

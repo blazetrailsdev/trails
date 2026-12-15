@@ -698,7 +698,7 @@
     }
   },
   "activesupport": {
-    "rows": 206,
+    "rows": 214,
     "excluded": [
       "cache/deserialization-error.ts::DeserializationError",
       "cache/store.ts::Store",
@@ -752,6 +752,7 @@
       "cache/serializer-with-fallback.ts::PassthroughWithFallback",
       "cache/serializer-with-fallback.ts::SerializerWithFallback",
       "callbacks.ts::CallTemplate",
+      "callbacks.ts::CallbackChain.DefaultTerminator",
       "callbacks.ts::Callbacks",
       "callbacks.ts::Conditionals",
       "callbacks.ts::Filters",
@@ -814,6 +815,8 @@
       "duration/iso8601-parser.ts::ISO8601Parser": "ActiveSupport::Duration::ISO8601Parser",
       "duration/iso8601-parser.ts::ParsingError": "ActiveSupport::Duration::ISO8601Parser::ParsingError",
       "duration/iso8601-serializer.ts::ISO8601Serializer": "ActiveSupport::Duration::ISO8601Serializer",
+      "event-reporter.ts::EventContext": "ActiveSupport::EventContext",
+      "event-reporter.ts::TagStack": "ActiveSupport::TagStack",
       "json/encoding.ts::Encoding": "ActiveSupport::JSON::Encoding",
       "json/encoding.ts::JSONGemEncoder": "ActiveSupport::JSON::Encoding::JSONGemEncoder",
       "notifications/fanout.ts::AllMessages": "ActiveSupport::Notifications::Fanout::Subscribers::Matcher::AllMessages",

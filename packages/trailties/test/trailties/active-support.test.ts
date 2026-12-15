@@ -41,6 +41,7 @@ describe("RailtieTest", () => {
     deprecators = new Deprecators();
     Trailtie.config.set("timeZone", "UTC");
     Trailtie.config.set("beginningOfWeek", ":monday");
+    Trailtie.config.set("filterParameters", []);
     app = {
       config: Trailtie.config,
       deprecators,
@@ -154,6 +155,7 @@ describe("RailtieTest", () => {
       activeSupport: { hashDigestClass: custom } satisfies ActiveSupportConfig,
       timeZone: "UTC",
       beginningOfWeek: ":monday",
+      filterParameters: [],
     };
     const yieldedApp = {
       config: appConfig,

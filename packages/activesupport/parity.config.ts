@@ -62,15 +62,6 @@ export default {
         "the error can be constructed.",
     },
     {
-      testFile: "concurrency/load_interlock_aware_monitor_test.rb",
-      tests: ["lock owned by thread"],
-      reason:
-        "LoadInterlockAwareMonitor#synchronize hands the GVL back to the autoload interlock " +
-        "while a second `Thread` contends for the monitor " +
-        "(concurrency/load_interlock_aware_monitor.rb:8-25). The cases assert that hand-off from a " +
-        "spawned thread; JS is single-threaded and has no monitor to contend for.",
-    },
-    {
       testFile: "attribute_accessor_per_thread_test.rb",
       tests: ["is shared between fibers", "is not shared between fibers if isolation level is fiber", "values should not bleed between threads"],
       reason:

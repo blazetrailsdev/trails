@@ -29,16 +29,16 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 473112,
-      "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
+      "value": 479930,
+      "reason": "Rails 8.1 convergence: event_reporter.rb, structured_event_subscriber.rb and testing/event_reporter_assertions.rb ported, with their .d.ts and maps (trails#11448)"
     },
     "unpacked": {
-      "value": 2406814,
-      "reason": "class paths seated beside each class, in .js, .d.ts and maps (trails#11130)"
+      "value": 2441594,
+      "reason": "Rails 8.1 convergence: event_reporter.rb, structured_event_subscriber.rb and testing/event_reporter_assertions.rb ported, with their .d.ts and maps (trails#11448)"
     },
     "entries": {
-      "value": 768,
-      "reason": "Rails 8.1 convergence: testing/notification_assertions.rb ported, four files with its .d.ts and maps (trails#11439)"
+      "value": 780,
+      "reason": "Rails 8.1 convergence: event_reporter.rb, structured_event_subscriber.rb and testing/event_reporter_assertions.rb ported, with their .d.ts and maps (trails#11448)"
     }
   },
   "arel": {

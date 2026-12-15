@@ -313,6 +313,7 @@ export { BroadcastLogger } from "./broadcast-logger.js";
 export type { LogLevel, LoggerOutput } from "./logger.js";
 export { Subscriber } from "./subscriber.js";
 export { LogSubscriber } from "./log-subscriber.js";
+export { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 
 export { MemoryStore } from "./cache/memory-store.js";
 export { DupCoder } from "./cache/memory-store.js";
@@ -433,6 +434,13 @@ export { ContinuousIntegration } from "./continuous-integration.js";
 export { Editor } from "./editor.js";
 export { SyntaxErrorProxy } from "./syntax-error-proxy.js";
 export { ErrorReporter } from "./error-reporter.js";
+export { EventReporter } from "./event-reporter.js";
+export type {
+  EventContextStore,
+  EventSubscriber,
+  NotifyOptions,
+  ReportedEvent,
+} from "./event-reporter.js";
 export { TopLevel } from "./namespaces.js";
 export type {
   ErrorSeverity,

@@ -1,3 +1,4 @@
+import { currentErrorReporter } from "./error-reporter.js";
 import { Subscriber } from "./subscriber.js";
 import type { Event } from "./notifications/instrumenter.js";
 import type { Logger } from "./logger.js";
@@ -163,20 +164,8 @@ export class LogSubscriber extends Subscriber {
 
   override call(event: Event): void {
     if (!this.logger) return;
-    if (this.isSilenced(event)) return;
     try {
       super.call(event);
-    } catch (e) {
-      if (!(e instanceof Error)) throw e;
-      this._logException(event.name, e);
-    }
-  }
-
-  override publishEvent(event: Event): void {
-    if (!this.logger) return;
-    if (this.isSilenced(event)) return;
-    try {
-      super.publishEvent(event);
     } catch (e) {
       if (!(e instanceof Error)) throw e;
       this._logException(event.name, e);
@@ -237,6 +226,8 @@ export class LogSubscriber extends Subscriber {
   }
 
   private _logException(name: string, e: Error): void {
+    currentErrorReporter.report(e, { source: name });
+
     const l = this.logger;
     if (l) {
       l.error(

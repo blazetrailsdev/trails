@@ -240,7 +240,10 @@ afterEach(async (context: TestContext) => {
       await testCase.captureExceptions(() => rbFSend(testCase, hook));
     }
   } finally {
-    await executions.get(testCase)?.completeBang();
+    const execution = executions.get(testCase);
+    if (execution !== undefined && TopLevel.Trails!.application!.executor.active()) {
+      await execution.completeBang();
+    }
     executions.delete(testCase);
   }
   if (testCase.failures.length > failures) throw testCase.failures[failures];
