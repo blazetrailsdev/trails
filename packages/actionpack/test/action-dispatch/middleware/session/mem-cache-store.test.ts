@@ -55,6 +55,6 @@ describe("ActionDispatch::Session::MemCacheStore", () => {
   it("keeps generateSid returning SessionId after mixin inclusion", async () => {
     const cache = new MemoryStore();
     const store = new MemCacheStore(undefined, { cache });
-    expect(store.generateSid()).toBeInstanceOf(SessionId);
+    expect(await store.generateSid()).toBeInstanceOf(SessionId);
   });
 });

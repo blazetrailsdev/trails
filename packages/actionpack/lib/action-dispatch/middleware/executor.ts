@@ -30,7 +30,12 @@ export class Executor {
 
   async call(env: RackEnv): Promise<RackResponse> {
     const state = await this.executor.runBang({ reset: true });
-    let returned: RackResponse | null = null;
+    const responseFinished = env["rack.response_finished"] as unknown[] | null | undefined;
+    if (responseFinished) {
+      responseFinished.push(() => state.completeBang());
+    }
+
+    let returned = false;
     try {
       const response = await (rbProcCall(this.app, env) as Promise<RackResponse>);
 
@@ -42,10 +47,12 @@ export class Executor {
         });
       }
 
-      const parts = response as unknown[];
-      parts.push(new BodyProxy(parts.pop() as RackResponse[2], () => state.completeBang()));
-      returned = response;
-      return returned;
+      if (!responseFinished) {
+        const parts = response as unknown[];
+        parts.push(new BodyProxy(parts.pop() as RackResponse[2], () => state.completeBang()));
+      }
+      returned = true;
+      return response;
     } catch (error) {
       if (throwDataP(error)) throw error;
       const request = new Request(env);
@@ -60,7 +67,9 @@ export class Executor {
       });
       throw error;
     } finally {
-      if (!returned) await state.completeBang();
+      if (!returned && !responseFinished) {
+        await state.completeBang();
+      }
     }
   }
 }

@@ -9,6 +9,7 @@ import { Session } from "../../../namespaces.js";
 export interface CacheStoreSessionOptions {
   cache?: CacheStoreLike;
   expireAfter?: number;
+  checkCollisions?: boolean;
   [key: string]: unknown;
 }
 
@@ -24,20 +25,25 @@ export class CacheStore extends AbstractSecureStore {
   private readonly cache: CacheStoreLike;
   /** @internal */
   readonly options: CacheStoreSessionOptions;
+  /** @internal */
+  private readonly _checkCollisions: boolean;
 
   constructor(app?: RackApp, options: CacheStoreSessionOptions = {}) {
-    super(app, options);
     const cache = options.cache;
     if (!cache) {
       throw new Error(
         "ActionDispatch::Session::CacheStore requires a `cache` option until Trails.cache is wired.",
       );
     }
-    this.cache = cache;
-    const cacheExpiresInMs = (cache as { options?: { expiresIn?: number } }).options?.expiresIn;
-    if (options.expireAfter == null && cacheExpiresInMs != null) {
-      options.expireAfter = Math.floor(cacheExpiresInMs / 1000);
+    if (options.expireAfter == null || (options.expireAfter as unknown) === false) {
+      options.expireAfter = (
+        cache as { options?: { expiresIn?: CacheStoreSessionOptions["expireAfter"] } }
+      ).options?.expiresIn;
     }
+    const checkCollisions = options.checkCollisions || false;
+    super(app, options);
+    this.cache = cache;
+    this._checkCollisions = checkCollisions;
     this.options = options;
   }
 
@@ -49,7 +55,7 @@ export class CacheStore extends AbstractSecureStore {
     if (sid && (session = await this.getSessionWithFallback(sid))) {
       req.setHeader(CacheStore.LOADED_SESSION_ID, sid.privateId);
     } else {
-      [sid, session] = [this.generateSid(), {}];
+      [sid, session] = [await this.generateSid(), {}];
     }
     return [sid, session];
   }
@@ -63,22 +69,20 @@ export class CacheStore extends AbstractSecureStore {
     const key = this.cacheKey(sid.privateId);
     if (session) {
       if (await this.isDestroyedSinceLoaded(req, sid)) return false;
-      const expireAfter = (options == null ? undefined : hashAref(options, "expireAfter")) as
-        | number
-        | null
-        | undefined;
-      const expiresIn = expireAfter != null ? expireAfter * 1000 : undefined;
-      await this.cache.write(key, session, { expiresIn });
+      await this.cache.write(key, session, {
+        expiresIn: (options == null ? undefined : hashAref(options, "expireAfter")) as number,
+      });
     } else {
       await this.cache.delete(key);
     }
     return sid;
   }
 
-  async deleteSession(_env: unknown, sid: SessionId, _options?: object): Promise<SessionId> {
+  async deleteSession(_env: unknown, sid: SessionId, options?: object): Promise<SessionId | null> {
     await this.cache.delete(this.cacheKey(sid.privateId));
     await this.cache.delete(this.cacheKey(sid.publicId));
-    return this.generateSid();
+    if (options != null && hashAref(options, "drop")) return null;
+    return await this.generateSid();
   }
 
   /** @internal */
@@ -114,6 +118,30 @@ export class CacheStore extends AbstractSecureStore {
       return await cache.withLocalCache(() => cache.isExist(key));
     } else {
       return await cache.isExist(key);
+    }
+  }
+
+  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". @internal */
+  override async generateSid(): Promise<SessionId> {
+    if (this._checkCollisions) {
+      for (;;) {
+        const sid = super.generateSid();
+        const key = this.cacheKey(sid.privateId);
+        if (
+          await this.cache.write(
+            key,
+            {},
+            {
+              unlessExist: true,
+              expiresIn: hashAref(this.defaultOptions, "expireAfter") as number,
+            },
+          )
+        ) {
+          return sid;
+        }
+      }
+    } else {
+      return super.generateSid();
     }
   }
 }

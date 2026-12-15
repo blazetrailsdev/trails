@@ -4,6 +4,9 @@
 <% } %>
 
 <%= this.exception.message %>
+<% if (TopLevel.ActionText != null && new RegExp(`${TopLevel.ActionText.RichText.tableName}`).test(this.exception.message)) { %>
+To resolve this issue run: bin/trails action_text:install
+<% } %>
 <% if (TopLevel.ActiveStorage != null && new RegExp(`${TopLevel.ActiveStorage.Blob.tableName}|${TopLevel.ActiveStorage.Attachment.tableName}`).test(this.exception.message)) { %>
 To resolve this issue run: bin/trails active_storage:install
 <% } %>

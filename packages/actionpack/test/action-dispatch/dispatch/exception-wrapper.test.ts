@@ -4,10 +4,15 @@ import { ActionNotFound } from "../../../lib/abstract-controller/base.js";
 import { RoutingError } from "../../../lib/action-controller/metal/exceptions.js";
 import { BacktraceCleaner } from "@blazetrails/activesupport";
 import { assertCalledWith } from "@blazetrails/activesupport/testing/method-call-assertions";
-import { assertEmpty } from "@blazetrails/activesupport/testing/assertions";
+import { assertEmpty, assertNot } from "@blazetrails/activesupport/testing/assertions";
 import { excBacktrace, excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
 import type { Location } from "@blazetrails/ruby-compat/backtrace-location";
 import { ExceptionWrapper } from "../../../lib/action-dispatch/middleware/exception-wrapper.js";
+import { PathRegistry } from "@blazetrails/actionview";
+import { assertCalled } from "@blazetrails/activesupport/testing/method-call-assertions";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { File } from "@blazetrails/ruby-compat/file";
 
 const BACKTRACE =
   "TestError\n    at index (lib/file.ts:42:1)\n    at run (node_modules/vitest/index.js:7:3)";
@@ -36,6 +41,30 @@ class TopErrorProxy extends Error {
   }
 }
 
+class TestTemplate {
+  constructor(readonly _methodName: string) {}
+
+  methodName(): string {
+    return this._methodName;
+  }
+
+  spot(backtraceLocation: Location) {
+    return {
+      firstLineno: 1,
+      scriptLines: [`compiled @ ${backtraceLocation.baseLabel()}:${backtraceLocation.lineno}`],
+    };
+  }
+
+  translateLocation(backtraceLocation: Location, _spot: unknown) {
+    return {
+      firstLineno: 1,
+      scriptLines: [`translated @ ${backtraceLocation.baseLabel()}:${backtraceLocation.lineno}`],
+    };
+  }
+}
+
+class MultilineMessageSyntaxError extends SyntaxError {}
+
 function raised(klass: ErrorConstructor, ...frames: string[]): Error {
   const ex = new klass();
   ex.stack = [klass.name, ...frames.map((frame) => `    at ${frame}`)].join("\n");
@@ -52,6 +81,7 @@ describe("ExceptionWrapperTest", () => {
   it("#source_extracts fetches source fragments for every backtrace entry", async () => {
     const exception = raised(Error, "index (lib/file.rb:42:1)");
     const wrapper = new ExceptionWrapper(null, exception);
+    const trace = wrapper.sourceExtracts[0].trace;
 
     await assertCalledWith(
       wrapper,
@@ -59,7 +89,7 @@ describe("ExceptionWrapperTest", () => {
       ["lib/file.rb", 42],
       { returns: "foo" },
       () => {
-        expect(wrapper.sourceExtracts).toEqual([{ code: "foo", lineNumber: 42 }]);
+        expect(wrapper.sourceExtracts).toEqual([{ code: "foo", lineNumber: 42, trace: trace }]);
       },
     );
   });
@@ -68,6 +98,7 @@ describe("ExceptionWrapperTest", () => {
     const exc = raised(Error, "ms_index (c:/path/to/rails/app/controller.rb:27:1)");
 
     const wrapper = new ExceptionWrapper(null, exc);
+    const trace = wrapper.sourceExtracts[0].trace;
 
     await assertCalledWith(
       wrapper,
@@ -75,7 +106,7 @@ describe("ExceptionWrapperTest", () => {
       ["c:/path/to/rails/app/controller.rb", 27],
       { returns: "nothing" },
       () => {
-        expect(wrapper.sourceExtracts).toEqual([{ code: "nothing", lineNumber: 27 }]);
+        expect(wrapper.sourceExtracts).toEqual([{ code: "nothing", lineNumber: 27, trace: trace }]);
       },
     );
   });
@@ -84,6 +115,7 @@ describe("ExceptionWrapperTest", () => {
     const exc = raised(Error, "invalid_ex (invalid:0:1)");
 
     const wrapper = new ExceptionWrapper(null, exc);
+    const trace = wrapper.sourceExtracts[0].trace;
 
     await assertCalledWith(
       wrapper,
@@ -91,7 +123,7 @@ describe("ExceptionWrapperTest", () => {
       ["invalid", 0],
       { returns: "nothing" },
       () => {
-        expect(wrapper.sourceExtracts).toEqual([{ code: "nothing", lineNumber: 0 }]);
+        expect(wrapper.sourceExtracts).toEqual([{ code: "nothing", lineNumber: 0, trace: trace }]);
       },
     );
   });
@@ -100,6 +132,7 @@ describe("ExceptionWrapperTest", () => {
     const exception = raised(SyntaxError, "throw_syntax_error (lib/file.rb:42:1)");
 
     const wrapper = new ExceptionWrapper(null, new TopErrorProxy(exception, 1));
+    const trace = wrapper.sourceExtracts[0].trace;
 
     await assertCalledWith(
       wrapper,
@@ -107,9 +140,106 @@ describe("ExceptionWrapperTest", () => {
       ["lib/file.rb", 42],
       { returns: "foo" },
       () => {
-        expect(wrapper.sourceExtracts).toEqual([{ code: "foo", lineNumber: 42 }]);
+        expect(wrapper.sourceExtracts).toEqual([{ code: "foo", lineNumber: 42, trace: trace }]);
       },
     );
+  });
+
+  it("#source_extracts only treats message lines with a location as trace entries", () => {
+    const exception = new MultilineMessageSyntaxError(
+      [
+        "Compilation Errors:",
+        "",
+        "Error #1: RubyParse",
+        "  File: [source]",
+        "  Location: Line 1, Column 8",
+        "lib/file.rb:42: unexpected end-of-input",
+        "",
+      ].join("\n"),
+    );
+
+    const wrapper = new ExceptionWrapper(null, exception);
+    const traces = wrapper.sourceExtracts.map((extract) => String(extract.trace));
+
+    expect(traces).toContain("lib/file.rb:42: unexpected end-of-input");
+    assertNot(traces.some((trace) => trace.includes("Compilation Errors")));
+  });
+
+  it("#source_fragment skips a path that is not a file", () => {
+    const exception = raised(Error, "index (lib/file.rb:42:1)");
+
+    const wrapper = new ExceptionWrapper(null, exception);
+
+    const trails = TopLevel.Trails;
+    TopLevel.Trails = {
+      root: () => new Pathname(File.expandPath("..", import.meta.dirname)),
+    } as unknown as typeof TopLevel.Trails;
+    try {
+      expect(wrapper.sourceFragment("dispatch", 1)).toBeNull();
+    } finally {
+      TopLevel.Trails = trails;
+    }
+  });
+
+  it("#source_extracts wraps template lines in a SourceMapLocation", () => {
+    const exception = raised(
+      Error,
+      "_app_views_tests_show_html_erb (app/views/tests/show.html.erb:3:1)",
+      "run (lib/file.rb:42:1)",
+    );
+
+    const template = new TestTemplate("_app_views_tests_show_html_erb");
+    const resolver = { builtTemplates: () => [template] };
+
+    let wrapper!: ExceptionWrapper;
+    assertCalled(PathRegistry, "allResolvers", null, { returns: [resolver] }, () => {
+      wrapper = new ExceptionWrapper(null, new TopErrorProxy(exception, 1));
+    });
+
+    expect(wrapper.sourceExtracts).toEqual([
+      {
+        code: { 1: "translated @ _app_views_tests_show_html_erb:3" },
+        lineNumber: 1,
+        trace: wrapper.sourceExtracts[0].trace,
+      },
+    ]);
+  });
+
+  it("#source_extracts works with nested template code", () => {
+    const frames = [
+      "app/views/tests/nested.html.erb:5:in `block (2 levels) in _app_views_tests_nested_html_erb'",
+      "lib/array.rb:42:in `each'",
+      "app/views/tests/nested.html.erb:4:in `block in _app_views_tests_nested_html_erb'",
+      "lib/array.rb:42:in `each'",
+      "app/views/tests/nested.html.erb:3:in `_app_views_tests_nested_html_erb'",
+    ];
+    const exception = new Error();
+    exception.stack = ["Error", ...frames.map((frame) => `    ${frame}`)].join("\n");
+
+    const template = new TestTemplate("_app_views_tests_nested_html_erb");
+    const resolver = { builtTemplates: () => [template] };
+
+    let wrapper!: ExceptionWrapper;
+    assertCalled(PathRegistry, "allResolvers", null, { returns: [resolver] }, () => {
+      wrapper = new ExceptionWrapper(null, new TopErrorProxy(exception, 5));
+    });
+
+    const extracts = wrapper.sourceExtracts;
+    expect(extracts[0]).toEqual({
+      code: { 1: "translated @ _app_views_tests_nested_html_erb:5" },
+      lineNumber: 1,
+      trace: extracts[0].trace,
+    });
+    expect(extracts[2]).toEqual({
+      code: { 1: "translated @ _app_views_tests_nested_html_erb:4" },
+      lineNumber: 1,
+      trace: extracts[2].trace,
+    });
+    expect(extracts[4]).toEqual({
+      code: { 1: "translated @ _app_views_tests_nested_html_erb:3" },
+      lineNumber: 1,
+      trace: extracts[4].trace,
+    });
   });
 
   it("#source_extracts works with nil backtrace_locations", () => {
@@ -193,13 +323,17 @@ describe("ExceptionWrapperTest", () => {
     const wrapper = new ExceptionWrapper(makeCleaner(), exception);
     const exceptionObjectId = wrapper.exceptionId();
 
-    const [index, inRack] = wrapper.fullTrace;
+    const [first, second] = wrapper.sourceExtracts.map((extract) => extract.trace);
     expect(wrapper.traces).toEqual({
-      "Application Trace": [{ exceptionObjectId, id: 0, trace: index }],
-      "Framework Trace": [{ exceptionObjectId, id: 1, trace: inRack }],
+      "Application Trace": [
+        { exceptionObjectId, id: 0, trace: first, filteredTrace: "lib/file.rb:42:in `index'" },
+      ],
+      "Framework Trace": [
+        { exceptionObjectId, id: 1, trace: second, filteredTrace: "/gems/rack.rb:43:in `in_rack'" },
+      ],
       "Full Trace": [
-        { exceptionObjectId, id: 0, trace: index },
-        { exceptionObjectId, id: 1, trace: inRack },
+        { exceptionObjectId, id: 0, trace: first, filteredTrace: "lib/file.rb:42:in `index'" },
+        { exceptionObjectId, id: 1, trace: second, filteredTrace: "/gems/rack.rb:43:in `in_rack'" },
       ],
     });
   });
