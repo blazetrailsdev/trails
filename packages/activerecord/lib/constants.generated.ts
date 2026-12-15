@@ -546,6 +546,7 @@ defineConstants([
   [() => m113, "EnumType", "ActiveRecord::Enum::EnumType"],
   [() => m132, "EnvironmentMismatchError", "ActiveRecord::EnvironmentMismatchError"],
   [() => m132, "EnvironmentStorageError", "ActiveRecord::EnvironmentStorageError"],
+  [() => m114, "ExclusionViolation", "ActiveRecord::ExclusionViolation"],
   [() => m114, "ExclusiveConnectionTimeoutError", "ActiveRecord::ExclusiveConnectionTimeoutError"],
   [() => m116, "Explain", "ActiveRecord::Explain"],
   [() => m115, "ExplainRegistry", "ActiveRecord::ExplainRegistry"],
