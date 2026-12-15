@@ -433,6 +433,16 @@ export class NotNullViolation extends StatementInvalid {
   }
 }
 
+export class CheckViolation extends StatementInvalid {
+  constructor(
+    message?: string,
+    options?: { sql?: string; binds?: unknown[]; connectionPool?: unknown; cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "ActiveRecord::CheckViolation";
+  }
+}
+
 export class ValueTooLong extends StatementInvalid {
   constructor(
     message?: string,

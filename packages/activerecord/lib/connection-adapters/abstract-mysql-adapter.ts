@@ -13,7 +13,7 @@ import {
 } from "./mysql/database-statements.js";
 import type { ExplainOption } from "./abstract/database-statements.js";
 import { sortByBang, first } from "@blazetrails/ruby-compat/array";
-import { fetch } from "@blazetrails/ruby-compat/hash";
+import { except, fetch } from "@blazetrails/ruby-compat/hash";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { rbInspect, rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -36,6 +36,7 @@ import {
   MismatchedForeignKey,
   type MismatchedForeignKeyOptions,
   NotNullViolation,
+  CheckViolation,
   QueryCanceled,
   RangeError as ARRangeError,
   NotImplementedError,
@@ -117,6 +118,7 @@ import { type NativeDatabaseTypes } from "./abstract/native-database-types.js";
 import { databaseCli } from "../active-record.js";
 import { dbWarningsAction } from "../active-record.js";
 
+const ER_NO_DB_ERROR = 1046;
 const ER_DUP_ENTRY = 1062;
 const ER_CANNOT_ADD_FOREIGN = 1215;
 const ER_CANNOT_CREATE_TABLE = 1005;
@@ -139,6 +141,8 @@ const ER_SERVER_SHUTDOWN = 1053;
 const ER_CONNECTION_KILLED = 1927;
 const CR_SERVER_GONE_ERROR = 2006;
 const CR_SERVER_LOST = 2013;
+const ER_CHECK_CONSTRAINT_VIOLATED = 3819;
+const ER_CONSTRAINT_FAILED = 4025;
 const ER_CLIENT_INTERACTION_TIMEOUT = 4031;
 
 type CreateTableArgs = Parameters<SchemaStatements["createTable"]>;
@@ -172,25 +176,39 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     classAttribute.call(this, "emulateBooleans", { default: true });
   }
 
+  declare static cliArgMap: Readonly<Record<string, string>>;
+
+  static {
+    classAttribute.call(this, "cliArgMap", {
+      instanceAccessor: false,
+      default: Object.freeze({
+        host: "--host",
+        port: "--port",
+        socket: "--socket",
+        username: "--user",
+        password: "--password",
+        encoding: "--default-character-set",
+        sslca: "--ssl-ca",
+        sslcert: "--ssl-cert",
+        sslcapath: "--ssl-capath",
+        sslcipher: "--ssl-cipher",
+        sslkey: "--ssl-key",
+        sslMode: "--ssl-mode",
+      }),
+    });
+  }
+
+  static cliArgs(config: Record<string, unknown>): string[] {
+    return Object.entries(this.cliArgMap).flatMap(([opt, arg]) =>
+      rtest(config[opt]) ? [`${arg}=${String(config[opt])}`] : [],
+    );
+  }
+
   static dbconsole(config: DatabaseConfig, options: Record<string, unknown> = {}): never {
     const mysqlConfig = (config as unknown as { configurationHash: DatabaseConfigOptions })
       .configurationHash;
 
-    const args = Object.entries({
-      host: "--host",
-      port: "--port",
-      socket: "--socket",
-      username: "--user",
-      encoding: "--default-character-set",
-      sslca: "--ssl-ca",
-      sslcert: "--ssl-cert",
-      sslcapath: "--ssl-capath",
-      sslcipher: "--ssl-cipher",
-      sslkey: "--ssl-key",
-      sslMode: "--ssl-mode",
-    }).flatMap(([opt, arg]) =>
-      rtest(mysqlConfig[opt]) ? [`${arg}=${String(mysqlConfig[opt])}`] : [],
-    );
+    const args = this.cliArgs(except(mysqlConfig as Record<string, unknown>, "password"));
 
     if (rtest(mysqlConfig.password) && options.includePassword) {
       args.push(`--password=${String(mysqlConfig.password)}`);
@@ -372,11 +390,32 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
   };
 
   async beginIsolatedDbTransaction(isolation: string): Promise<unknown> {
-    const level = fetch<string>(transactionIsolationLevels(), isolation);
-    return this.executeBatch([`SET TRANSACTION ISOLATION LEVEL ${level}`, "BEGIN"], "TRANSACTION", {
-      allowRetry: true,
-      materializeTransactions: false,
-    });
+    if ((this as this & { isMultiStatementsEnabled(): boolean }).isMultiStatementsEnabled()) {
+      return this.executeBatch(
+        [
+          `SET TRANSACTION ISOLATION LEVEL ${fetch<string>(transactionIsolationLevels(), isolation)}`,
+          "BEGIN",
+        ],
+        "TRANSACTION",
+        { allowRetry: true, materializeTransactions: false },
+      );
+    } else {
+      return this.withRawConnection(
+        { allowRetry: true, materializeTransactions: false },
+        async () => {
+          await this.internalExecute(
+            `SET TRANSACTION ISOLATION LEVEL ${fetch<string>(transactionIsolationLevels(), isolation)}`,
+            "TRANSACTION",
+            [],
+            { allowRetry: false, materializeTransactions: false },
+          );
+          return this.internalExecute("BEGIN", "TRANSACTION", [], {
+            allowRetry: false,
+            materializeTransactions: false,
+          });
+        },
+      );
+    }
   }
 
   async commitDbTransaction(): Promise<unknown> {
@@ -986,11 +1025,14 @@ WHERE fk.referenced_column_name IS NOT NULL
   protected static registerIntegerType(
     mapping: TypeMap,
     key: RegExp | string,
-    options: { limit: number },
+    { limit }: { limit: number },
   ): void {
     mapping.registerType(key, undefined, (sqlType: string) => {
-      if (/\bunsigned\b/i.test(sqlType)) return new UnsignedInteger(options);
-      return new IntegerType(options);
+      if (/\bunsigned\b/.test(sqlType)) {
+        return new UnsignedInteger({ limit });
+      } else {
+        return new IntegerType({ limit });
+      }
     });
   }
 
@@ -1016,7 +1058,7 @@ WHERE fk.referenced_column_name IS NOT NULL
   }
 
   /** @internal */
-  async handleWarnings(sql: string): Promise<void> {
+  async handleWarnings(_initialResult: unknown, sql: string): Promise<void> {
     const rawConnection = this._rawConnection as WarningsConnection;
     if (dbWarningsAction() == null || rawConnection.warningCount === 0) return;
 
@@ -1032,7 +1074,7 @@ WHERE fk.referenced_column_name IS NOT NULL
         [
           "Warning",
           null,
-          `Query had warning_count=${warningCount} but ‘SHOW WARNINGS’ did not return the warnings. Check MySQL logs or database configuration.`,
+          `Query had warning_count=${warningCount} but \`SHOW WARNINGS\` did not return the warnings. Check MySQL logs or database configuration.`,
         ],
       ];
     }
@@ -1077,6 +1119,7 @@ WHERE fk.referenced_column_name IS NOT NULL
       case CR_SERVER_GONE_ERROR:
       case CR_SERVER_LOST:
       case ER_CLIENT_INTERACTION_TIMEOUT:
+      case ER_NO_DB_ERROR:
         return new ConnectionFailed(message, { sql, binds, connectionPool: this.pool });
       case ER_DB_CREATE_EXISTS:
         return new DatabaseAlreadyExists(message, { sql, binds, connectionPool: this.pool });
@@ -1103,6 +1146,9 @@ WHERE fk.referenced_column_name IS NOT NULL
       case ER_NOT_NULL_VIOLATION:
       case ER_DO_NOT_HAVE_DEFAULT:
         return new NotNullViolation(message, { sql, binds, connectionPool: this.pool });
+      case ER_CHECK_CONSTRAINT_VIOLATED:
+      case ER_CONSTRAINT_FAILED:
+        return new CheckViolation(message, { sql, binds, connectionPool: this.pool });
       case ER_LOCK_DEADLOCK:
         return new Deadlocked(message, { sql, binds, connectionPool: this.pool });
       case ER_LOCK_WAIT_TIMEOUT:
@@ -1309,7 +1355,10 @@ WHERE fk.referenced_column_name IS NOT NULL
     return (result.first()?.["Create Table"] as string | null | undefined) ?? null;
   }
 
+  static readonly ER_NO_DB_ERROR = ER_NO_DB_ERROR;
   static readonly ER_DUP_ENTRY = ER_DUP_ENTRY;
+  static readonly ER_CHECK_CONSTRAINT_VIOLATED = ER_CHECK_CONSTRAINT_VIOLATED;
+  static readonly ER_CONSTRAINT_FAILED = ER_CONSTRAINT_FAILED;
   static readonly ER_NOT_NULL_VIOLATION = ER_NOT_NULL_VIOLATION;
   static readonly ER_DO_NOT_HAVE_DEFAULT = ER_DO_NOT_HAVE_DEFAULT;
   static readonly ER_NO_REFERENCED_ROW_2 = ER_NO_REFERENCED_ROW_2;

@@ -792,6 +792,7 @@ describe("AbstractMysqlAdapter#beginIsolatedDbTransaction", () => {
   it("raises KeyError naming the Symbol key for an unknown isolation level", async () => {
     const adapter = Object.assign(Object.create(AbstractMysqlAdapter.prototype), {
       _escapeState: { noBackslashEscapes: false },
+      isMultiStatementsEnabled: () => true,
     }) as AbstractMysqlAdapter;
     await expect(adapter.beginIsolatedDbTransaction(":bogus")).rejects.toThrow(
       "key not found: :bogus",
@@ -801,6 +802,7 @@ describe("AbstractMysqlAdapter#beginIsolatedDbTransaction", () => {
   it("looks the level up under its Symbol key", async () => {
     const adapter = Object.assign(Object.create(AbstractMysqlAdapter.prototype), {
       _escapeState: { noBackslashEscapes: false },
+      isMultiStatementsEnabled: () => true,
     }) as AbstractMysqlAdapter & {
       executeBatch(statements: string[], name: string, options: unknown): Promise<void>;
     };
