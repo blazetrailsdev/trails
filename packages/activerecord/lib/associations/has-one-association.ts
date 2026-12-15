@@ -7,7 +7,7 @@ import { Associations } from "../namespaces.js";
 import type { Base } from "../base.js";
 import { DeleteRestrictionError } from "./errors.js";
 import { RecordNotSaved } from "../errors.js";
-import { kernelArray } from "@blazetrails/activesupport";
+import { isPresent, kernelArray } from "@blazetrails/activesupport";
 import { ForeignAssociation } from "./foreign-association.js";
 import { SingularAssociation } from "./singular-association.js";
 import { queryConstraintsList } from "../persistence.js";
@@ -279,6 +279,7 @@ export class HasOneAssociation extends SingularAssociation {
         record.writeAttribute(foreignKeyColumn, null);
       }
     }
+    if (isPresent(this.reflection.type)) record.writeAttribute(this.reflection.type!, null);
   }
 }
 

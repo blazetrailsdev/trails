@@ -33,6 +33,9 @@ import {
 } from "@blazetrails/activesupport";
 import type { AssociationDefinition } from "../associations.js";
 import { Associations } from "../namespaces.js";
+import { strictLoadingViolationBang } from "../core.js";
+import type { Result } from "../result.js";
+import { deprecator } from "../deprecator.js";
 
 /** @ts-expect-error TS2430: CLAUDE.md, "Override signature on the instance side". */
 export interface CollectionProxy<T extends Base = Base> {
@@ -339,9 +342,17 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   override pluck(
     ...columnNames: Array<string | Arel.Attribute | Nodes.NamedFunction | Nodes.SqlLiteral>
   ): Promise<unknown[]>;
+  /** @missingRailsName class — PERMANENT */
   override async pluck(
     ...columnNames: Array<string | Arel.Attribute | Nodes.NamedFunction | Nodes.SqlLiteral>
   ): Promise<unknown[]> {
+    if (this.proxyAssociation.isViolatesStrictLoading()) {
+      strictLoadingViolationBang({
+        owner: this.proxyAssociation.owner.constructor,
+        reflection: this.proxyAssociation.reflection,
+      });
+    }
+
     return this.isNullScope() ? this.scope().pluck(...columnNames) : super.pluck(...columnNames);
   }
 
@@ -471,6 +482,103 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     this._scope = null;
     return this;
   }
+
+  override async insert(...args: Parameters<Relation<T>["insert"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using insert on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling insert.
+`);
+      return this.scope().insert(...args);
+    } else {
+      const result = await this.scope().insert(...args);
+      return (this.reset(), result);
+    }
+  }
+
+  override async insertAll(...args: Parameters<Relation<T>["insertAll"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using insertAll on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling insertAll.
+`);
+      return this.scope().insertAll(...args);
+    } else {
+      const result = await this.scope().insertAll(...args);
+      return (this.reset(), result);
+    }
+  }
+
+  override async insertBang(...args: Parameters<Relation<T>["insertBang"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using insertBang on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling insertBang.
+`);
+      return this.scope().insertBang(...args);
+    } else {
+      const result = await this.scope().insertBang(...args);
+      return (this.reset(), result);
+    }
+  }
+
+  override async insertAllBang(...args: Parameters<Relation<T>["insertAllBang"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator()
+        .warn(`Using insertAllBang on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling insertAllBang.
+`);
+      return this.scope().insertAllBang(...args);
+    } else {
+      const result = await this.scope().insertAllBang(...args);
+      return (this.reset(), result);
+    }
+  }
+
+  override async upsert(...args: Parameters<Relation<T>["upsert"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using upsert on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling upsert.
+`);
+      return this.scope().upsert(...args);
+    } else {
+      const result = await this.scope().upsert(...args);
+      return (this.reset(), result);
+    }
+  }
+
+  override async upsertAll(...args: Parameters<Relation<T>["upsertAll"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using upsertAll on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling upsertAll.
+`);
+      return this.scope().upsertAll(...args);
+    } else {
+      const result = await this.scope().upsertAll(...args);
+      return (this.reset(), result);
+    }
+  }
 }
 
 /** @internal */
@@ -482,17 +590,7 @@ const ownPublicInstanceMethods = publicInstanceMethods(CollectionProxy, false);
 
 const delegateMethods = MIXIN_PUBLIC_INSTANCE_METHODS.filter(
   (name) => !ownPublicInstanceMethods.includes(name) && name !== "select",
-).concat([
-  "scoping",
-  "values",
-  "insert",
-  "insertAll",
-  "insertBang",
-  "insertAllBang",
-  "upsert",
-  "upsertAll",
-  "loadAsync",
-]);
+).concat(["scoping", "values", "loadAsync"]);
 
 const valueAccessorNames = [
   ...Relation.MULTI_VALUE_METHODS.map((name) => `${name}Values`),

@@ -352,8 +352,6 @@ export function assignNestedAttributesForCollectionAssociation(
     );
   }
 
-  checkRecordLimitBang.call(this, options.limit, attributesCollection);
-
   let attrs: (Record<string, unknown> | HashWithIndifferentAccess)[];
   if (Array.isArray(attributesCollection)) {
     attrs = attributesCollection;
@@ -368,6 +366,8 @@ export function assignNestedAttributesForCollectionAssociation(
       );
     }
   }
+
+  checkRecordLimitBang.call(this, options.limit, attrs);
 
   const association = this.association(associationName) as CollectionAssociation;
 

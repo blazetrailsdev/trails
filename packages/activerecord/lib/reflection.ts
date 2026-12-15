@@ -799,7 +799,12 @@ export class AssociationReflection extends MacroReflection {
     );
   }
 
+  /** @internal */
+  private _validated = false;
+
   checkValidityBang(): void {
+    if (this._validated) return;
+
     this.checkValidityOfInverseBang();
 
     if (
@@ -817,6 +822,8 @@ export class AssociationReflection extends MacroReflection {
         }
       }
     }
+
+    this._validated = true;
   }
 
   checkEagerLoadableBang(): void {
@@ -1339,7 +1346,12 @@ export class ThroughReflection extends AbstractReflection {
     return this.throughReflection?.options ?? {};
   }
 
+  /** @internal */
+  private _validated = false;
+
   checkValidityBang(): void {
+    if (this._validated) return;
+
     if (!this.throughReflection) {
       throw new HasManyThroughAssociationNotFoundError(this.activeRecord, this);
     }
@@ -1397,6 +1409,8 @@ export class ThroughReflection extends AbstractReflection {
     }
 
     this.checkValidityOfInverseBang();
+
+    this._validated = true;
   }
 
   constraints(): Array<ScopeBlock> {
