@@ -157,6 +157,29 @@ export interface CpkNonCpkBook {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class CpkBookWithNonCpkOrder extends Base {
+  static {
+    constSet(Cpk, "BookWithNonCpkOrder", this);
+    DescendantsTracker.registerSubclass(Base, this);
+  }
+  static tableName = "cpk_books";
+
+  static {
+    this.belongsTo("nonCpkOrder", {
+      className: "Cpk::NonCpkOrder",
+      foreignKey: ["shop_id", "order_id"],
+      primaryKey: ["shop_id", "id"],
+      inverseOf: "booksWithCompositePrimaryKey",
+    });
+  }
+}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface CpkBookWithNonCpkOrder {
+  get nonCpkOrder(): CpkNonCpkOrder | null | Promise<CpkNonCpkOrder | null>;
+  set nonCpkOrder(value: CpkNonCpkOrder | null);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CpkNullifiedBook extends CpkBook {
   static {
     constSet(Cpk, "NullifiedBook", this);
@@ -387,12 +410,21 @@ export interface CpkBrokenOrderWithNonCpkBooks {
 }
 
 export class CpkNonCpkOrder extends CpkOrder {
+  declare booksWithCompositePrimaryKey: AssociationProxy<CpkBookWithNonCpkOrder>;
+
   static {
     constSet(Cpk, "NonCpkOrder", this);
     DescendantsTracker.registerSubclass(CpkOrder, this);
   }
   static {
     this.primaryKey = "id";
+
+    this.hasMany("booksWithCompositePrimaryKey", {
+      className: "Cpk::BookWithNonCpkOrder",
+      foreignKey: ["shop_id", "order_id"],
+      primaryKey: ["shop_id", "id"],
+      inverseOf: "nonCpkOrder",
+    });
   }
 }
 
