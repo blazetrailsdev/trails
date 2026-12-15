@@ -174,10 +174,7 @@ export class ClassMethods {
     host._inspectionFilter = null;
     host._filterAttributes = filterAttributes;
 
-    FilterAttributeHandler.sensitiveAttributeWasDeclared(
-      this as unknown as typeof Base,
-      filterAttributes,
-    );
+    FilterAttributeHandler.sensitiveAttributeWasDeclared(host, filterAttributes);
   }
 
   static inspectionFilter(): ParameterFilter {
@@ -483,6 +480,8 @@ export function fullInspect(this: Base): string {
 }
 
 interface CoreHost {
+  isAbstractClass(): boolean;
+  readonly modelName: { element: string };
   /** @internal */
   _reflectOnAssociation(association: string): AssociationReflection | ThroughReflection | null;
   name: string;

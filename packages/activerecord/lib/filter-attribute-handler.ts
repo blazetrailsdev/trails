@@ -1,8 +1,9 @@
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { ActiveRecord } from "./namespaces.js";
-import type { Base } from "./base.js";
 
-type Listener = (klass: typeof Base, list: unknown[]) => void;
+type DeclaringClass = { isAbstractClass(): boolean; readonly modelName: { element: string } };
+
+type Listener = (klass: DeclaringClass, list: unknown[]) => void;
 
 export interface FilterAttributeHandlerApp {
   config: { filterParameters: unknown[] };
@@ -16,14 +17,14 @@ export class FilterAttributeHandler {
     _sensitiveAttributeDeclarationListeners.push(block);
   }
 
-  static sensitiveAttributeWasDeclared(klass: typeof Base, list: unknown[]): void {
+  static sensitiveAttributeWasDeclared(klass: DeclaringClass, list: unknown[]): void {
     _sensitiveAttributeDeclarationListeners?.forEach((block) => block(klass, list));
   }
 
   /** @internal */
   private _app: FilterAttributeHandlerApp;
   /** @internal */
-  private _attributesByClass: Map<typeof Base, unknown[]>;
+  private _attributesByClass: Map<DeclaringClass, unknown[]>;
   /** @internal */
   private _collecting: boolean;
 
@@ -53,7 +54,7 @@ export class FilterAttributeHandler {
   }
 
   /** @internal */
-  private attributeWasDeclared(klass: typeof Base, list: unknown[]): void {
+  private attributeWasDeclared(klass: DeclaringClass, list: unknown[]): void {
     if (this.isCollecting()) {
       this.collectForLater(klass, list);
     } else {
@@ -74,13 +75,13 @@ export class FilterAttributeHandler {
   }
 
   /** @internal */
-  private collectForLater(klass: typeof Base, list: unknown[]): void {
+  private collectForLater(klass: DeclaringClass, list: unknown[]): void {
     if (!this._attributesByClass.has(klass)) this._attributesByClass.set(klass, []);
     this._attributesByClass.set(klass, [...this._attributesByClass.get(klass)!, ...list]);
   }
 
   /** @internal */
-  private applyFilter(klass: typeof Base, list: unknown[]): void {
+  private applyFilter(klass: DeclaringClass, list: unknown[]): void {
     for (const attribute of list) {
       if (klass.isAbstractClass() || klass === ActiveRecord.Base) continue;
 
