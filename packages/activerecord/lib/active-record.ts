@@ -392,15 +392,16 @@ export function setMigrationStrategy(migrationStrategy: AnyClass): void {
   rbObjIvarSet(ActiveRecord, "@migration_strategy", migrationStrategy);
 }
 
-export function schemaVersionsFormatter(): typeof DefaultSchemaVersionsFormatter {
-  return rbObjIvarGet(
-    ActiveRecord,
-    "@schema_versions_formatter",
-  ) as typeof DefaultSchemaVersionsFormatter;
+type SchemaVersionsFormatterClass = new (
+  connection: ConstructorParameters<typeof DefaultSchemaVersionsFormatter>[0],
+) => { format(versions: string | number | Array<string | number>): string };
+
+export function schemaVersionsFormatter(): SchemaVersionsFormatterClass {
+  return rbObjIvarGet(ActiveRecord, "@schema_versions_formatter") as SchemaVersionsFormatterClass;
 }
 
 export function setSchemaVersionsFormatter(
-  schemaVersionsFormatter: typeof DefaultSchemaVersionsFormatter,
+  schemaVersionsFormatter: SchemaVersionsFormatterClass,
 ): void {
   rbObjIvarSet(ActiveRecord, "@schema_versions_formatter", schemaVersionsFormatter);
 }

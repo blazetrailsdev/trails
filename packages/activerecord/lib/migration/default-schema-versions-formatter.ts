@@ -1,8 +1,6 @@
-interface FormatterConnection {
-  quoteTableName(name: string): string;
-  quote(value: unknown): string;
-  readonly pool: { schemaMigration: { tableName: string } };
-}
+import type { SchemaStatements } from "../connection-adapters/abstract/schema-statements.js";
+
+type FormatterConnection = SchemaStatements;
 
 export class DefaultSchemaVersionsFormatter {
   private _connection: FormatterConnection;
