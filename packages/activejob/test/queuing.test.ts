@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type {} from "@blazetrails/vitest-matchers";
-import { Notifications } from "@blazetrails/activesupport";
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import { Time } from "@blazetrails/date";
 import { block, NotImplementedError } from "@blazetrails/ruby-compat";
-import { EnqueueError, performAllLater } from "../lib/enqueuing.js";
+import { performAllLater } from "../lib/active-job.js";
+import { EnqueueError } from "../lib/enqueuing.js";
 import "./helper.js";
 import { EnqueueErrorJob } from "./jobs/enqueue-error-job.js";
 import { HelloJob } from "./jobs/hello-job.js";
@@ -64,6 +65,22 @@ describe("QueuingTest", () => {
     );
   });
 
+  it("configured job is yielded to block after enqueue with successfully_enqueued property set", async () => {
+    await (
+      HelloJob.set({ queue: ":some_queue" }) as {
+        performLater(...args: unknown[]): Promise<unknown>;
+      }
+    ).performLater(
+      "John",
+      block((job: HelloJob) => {
+        expect(JobBuffer.lastValue()).toBe("John says hello");
+        expect(job.arguments).toEqual(["John"]);
+        expect(job.queueName).toBe("some_queue");
+        expect(job.isSuccessfullyEnqueued()).toBe(true);
+      }),
+    );
+  });
+
   it("when enqueuing raises an EnqueueError job is yielded to block with error set on job", async () => {
     await EnqueueErrorJob.performLater(
       block((job: EnqueueErrorJob) => {
@@ -71,6 +88,22 @@ describe("QueuingTest", () => {
         expect((job.enqueueError as object).constructor).toBe(EnqueueError);
       }),
     );
+  });
+
+  it("enqueue_error is cleared when the same job is successfully re-enqueued", async () => {
+    try {
+      EnqueueErrorJob.EnqueueErrorAdapter.shouldRaiseSequence = [true, false];
+      const job = new EnqueueErrorJob();
+
+      expect(await job.enqueue()).toBe(false);
+      expect((job.enqueueError as object).constructor).toBe(EnqueueError);
+
+      expect(await job.enqueue()).toBe(job);
+      expect(job.isSuccessfullyEnqueued()).toBeRubyTruthy();
+      expect(job.enqueueError).toBeNull();
+    } finally {
+      EnqueueErrorJob.EnqueueErrorAdapter.shouldRaiseSequence = [];
+    }
   });
 
   it("run multiple queued jobs", async () => {
@@ -114,20 +147,32 @@ describe("QueuingTest", () => {
 
   it("perform_all_later instrumentation", async () => {
     const jobs = [new HelloJob("Jamie"), new HelloJob("John")];
-    let called = false;
 
-    const subscriber = (...args: unknown[]) => {
-      const payload = args[4] as Record<string, unknown>;
-      called = true;
-      expect(payload["adapter"]).toBeRubyTruthy();
-      expect(payload["jobs"]).toEqual(jobs);
-      expect(payload["enqueued_count"]).toBe(2);
-    };
+    const notification = await assertNotification(
+      "enqueue_all.active_job",
+      { jobs, enqueued_count: 2 },
+      async () => {
+        await performAllLater(jobs);
+      },
+    );
 
-    await Notifications.subscribed(subscriber, "enqueue_all.active_job", async () => {
-      await performAllLater(jobs);
-    });
+    expect(notification.payload["adapter"]).toBeRubyTruthy();
+  });
 
-    expect(called).toBeTruthy();
+  it("perform_all_later clears a stale enqueue_error when the job is successfully enqueued", async () => {
+    try {
+      EnqueueErrorJob.EnqueueErrorAdapter.shouldRaiseSequence = [true, false];
+      const job = new EnqueueErrorJob();
+
+      expect(await job.enqueue()).toBe(false);
+      expect((job.enqueueError as object).constructor).toBe(EnqueueError);
+
+      await performAllLater(job);
+
+      expect(job.isSuccessfullyEnqueued()).toBeRubyTruthy();
+      expect(job.enqueueError).toBeNull();
+    } finally {
+      EnqueueErrorJob.EnqueueErrorAdapter.shouldRaiseSequence = [];
+    }
   });
 });

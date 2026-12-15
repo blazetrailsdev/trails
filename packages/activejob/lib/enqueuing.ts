@@ -1,23 +1,20 @@
 import { classAttribute, Concern, extend } from "@blazetrails/activesupport";
-import { aryCount, flatten } from "@blazetrails/ruby-compat/array";
-import { groupBy } from "@blazetrails/ruby-compat/enumerable";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { toF } from "@blazetrails/ruby-compat/numeric";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActiveJob } from "./namespaces.js";
 
 export class EnqueueError extends StandardError {}
 ActiveJob.EnqueueError = EnqueueError;
 
-interface QueueAdapterLike {
+export interface QueueAdapterLike {
   enqueue(job: unknown): unknown;
   enqueueAt(job: unknown, timestamp: number): unknown;
   enqueueAll?(jobs: unknown[]): unknown;
 }
 
-interface EnqueuingJob {
+export interface EnqueuingJob {
   queueAdapter: unknown;
   scheduledAt: unknown;
   successfullyEnqueued: unknown;
@@ -27,39 +24,6 @@ interface EnqueuingJob {
   runCallbacks(kind: string, block?: () => unknown): unknown;
   enqueue(options?: Record<string, unknown>): Promise<unknown>;
 }
-
-export async function performAllLater(...jobs: unknown[]): Promise<null> {
-  jobs.splice(0, jobs.length, ...flatten(jobs));
-  for (const [queueAdapter, adapterJobs] of groupBy(
-    jobs as EnqueuingJob[],
-    (job) => job.queueAdapter as QueueAdapterLike,
-  )) {
-    await ActiveJob.instrumentEnqueueAll(queueAdapter, adapterJobs, async () => {
-      if (rbObjRespondTo(queueAdapter, "enqueueAll")) {
-        return await queueAdapter.enqueueAll!(adapterJobs);
-      } else {
-        for (const job of adapterJobs) {
-          try {
-            job.successfullyEnqueued = false;
-            if (job.scheduledAt != null && job.scheduledAt !== false) {
-              await queueAdapter.enqueueAt(job, toF(job.scheduledAt));
-            } else {
-              await queueAdapter.enqueue(job);
-            }
-            job.successfullyEnqueued = true;
-          } catch (e) {
-            if (!(e instanceof EnqueueError)) throw e;
-            job.enqueueError = e;
-          }
-        }
-        // eslint-disable-next-line blazetrails/ruby-compat-native-required -- isSuccessfullyEnqueued answers unknown, which count_iter_i reads with Ruby truthiness
-        return aryCount(adapterJobs, (job) => job.isSuccessfullyEnqueued());
-      }
-    });
-  }
-  return null;
-}
-Object.assign(ActiveJob, { performAllLater });
 
 export class ClassMethods {
   static async performLater(
@@ -93,8 +57,9 @@ export class Enqueuing {
   ): Promise<unknown> {
     this.set(options);
     this.successfullyEnqueued = false;
+    this.enqueueError = null;
 
-    await this.runCallbacks("enqueue", () => this.rawEnqueue());
+    await this.rawEnqueue();
 
     const successfullyEnqueued = this.isSuccessfullyEnqueued();
     if (successfullyEnqueued != null && successfullyEnqueued !== false) {
@@ -106,6 +71,11 @@ export class Enqueuing {
 
   /** @internal */
   private async rawEnqueue(this: Enqueuing & EnqueuingJob): Promise<unknown> {
+    return await this.runCallbacks("enqueue", () => this._rawEnqueue());
+  }
+
+  /** @internal */
+  private async _rawEnqueue(this: Enqueuing & EnqueuingJob): Promise<unknown> {
     try {
       if (this.scheduledAt != null && this.scheduledAt !== false) {
         await (this.queueAdapter as QueueAdapterLike).enqueueAt(this, toF(this.scheduledAt));

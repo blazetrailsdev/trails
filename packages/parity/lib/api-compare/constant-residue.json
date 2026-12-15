@@ -320,7 +320,7 @@
     }
   },
   "activejob": {
-    "rows": 51,
+    "rows": 52,
     "excluded": [],
     "unwalked": [
       "callbacks.ts::Callbacks",

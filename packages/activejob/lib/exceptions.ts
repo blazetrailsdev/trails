@@ -1,6 +1,13 @@
-import { classAttribute, Concern, Duration, extend, seconds } from "@blazetrails/activesupport";
+import {
+  ActiveSupport,
+  classAttribute,
+  Concern,
+  Duration,
+  extend,
+  seconds,
+} from "@blazetrails/activesupport";
 import { block, rbBlockGivenP, slice } from "@blazetrails/ruby-compat/hash";
-import { Kernel, classModule, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { Kernel, classModule } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -12,6 +19,9 @@ type AfterDiscardProc = {
 type RetryBlock = (job: unknown, error: unknown) => unknown;
 
 interface ExceptionsJob {
+  scheduledAt: unknown;
+  queueName: unknown;
+  priority: unknown;
   executions: number | null;
   exceptionExecutions: Record<string, number> | null;
   afterDiscardProcs: AfterDiscardProc[];
@@ -44,6 +54,7 @@ interface RetryOnOptions {
   queue?: unknown;
   priority?: unknown;
   jitter?: unknown;
+  report?: boolean;
 }
 
 const JITTER_DEFAULT = {};
@@ -64,12 +75,17 @@ export class ClassMethods {
       queue = null,
       priority = null,
       jitter = JITTER_DEFAULT,
+      report = false,
     } = options;
     this.rescueFrom(
       ...exceptions,
       block(async function (this: ExceptionsJob, error: unknown) {
         const executions = this.executionsFor(exceptions);
         if (attempts === ":unlimited" || executions! < attempts) {
+          if (report)
+            ActiveSupport.errorReporter.report(error as Error, {
+              source: "application.active_job",
+            });
           return await this.retryJob({
             wait: this.determineDelay({
               secondsOrDurationOrAlgorithm: wait,
@@ -98,10 +114,19 @@ export class ClassMethods {
     const blk = rbBlockGivenP(exceptions[exceptions.length - 1])
       ? (exceptions.pop() as RetryBlock)
       : undefined;
+    const last = exceptions[exceptions.length - 1];
+    const { report = false }: { report?: boolean } =
+      typeof last === "object" && last !== null && Object.getPrototypeOf(last) === Object.prototype
+        ? (exceptions.pop() as { report?: boolean })
+        : {};
     this.rescueFrom(
       ...exceptions,
       block(async function (this: ExceptionsJob, error: unknown) {
         return await this.instrument("discard", { error: error }, async () => {
+          if (report)
+            ActiveSupport.errorReporter.report(error as Error, {
+              source: "application.active_job",
+            });
           if (blk !== undefined) await blk(this, error);
           return await this.runAfterDiscardProcs(error);
         });
@@ -124,8 +149,12 @@ export class Exceptions {
 
   async retryJob(this: ExceptionsJob, options: Record<string, unknown> = {}): Promise<unknown> {
     return await this.instrument("enqueue_retry", slice(options, "error", "wait"), async () => {
-      const job = rbObjDup(this);
-      return await job.enqueue(options);
+      const [scheduledAt, queueName, priority] = [this.scheduledAt, this.queueName, this.priority];
+      try {
+        return await this.enqueue(options);
+      } finally {
+        [this.scheduledAt, this.queueName, this.priority] = [scheduledAt, queueName, priority];
+      }
     });
   }
 

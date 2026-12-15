@@ -10,6 +10,7 @@ class DiscardableError extends StandardError {}
 class CustomDiscardableError extends StandardError {}
 class AfterDiscardError extends StandardError {}
 class ChildAfterDiscardError extends AfterDiscardError {}
+class ReportedError extends StandardError {}
 
 export class AfterDiscardRetryJob extends Base {
   static toString(): string {
@@ -35,6 +36,7 @@ for (const [name, klass] of Object.entries({
   CustomDiscardableError,
   AfterDiscardError,
   ChildAfterDiscardError,
+  ReportedError,
 })) {
   constSet(AfterDiscardRetryJob, name, klass);
 }
@@ -58,6 +60,7 @@ AfterDiscardRetryJob.discardOn(
     JobBuffer.add(`Dealt with a job that was discarded in a custom way. Message: ${error.message}`),
   ),
 );
+AfterDiscardRetryJob.discardOn(ReportedError, { report: true });
 
 AfterDiscardRetryJob.afterDiscard((_job: unknown, error: unknown) =>
   JobBuffer.add(`Ran after_discard for job. Message: ${(error as Error).message}`),

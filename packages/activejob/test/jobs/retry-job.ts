@@ -42,6 +42,8 @@ export class CustomDiscardableError extends StandardError {}
 constSet(TopLevel, "CustomDiscardableError", CustomDiscardableError);
 export class UnlimitedRetryError extends StandardError {}
 constSet(TopLevel, "UnlimitedRetryError", UnlimitedRetryError);
+export class ReportedError extends StandardError {}
+constSet(TopLevel, "ReportedError", ReportedError);
 export class HeavyError extends StandardError {}
 constSet(TopLevel, "HeavyError", HeavyError);
 
@@ -89,6 +91,7 @@ RetryJob.retryOn(
   ),
 );
 RetryJob.retryOn(UnlimitedRetryError, { attempts: ":unlimited" });
+RetryJob.retryOn(ReportedError, { report: true });
 RetryJob.retryOn(HeavyError, { queue: "low" });
 
 RetryJob.discardOn(DiscardableError);

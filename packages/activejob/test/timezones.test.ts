@@ -3,6 +3,7 @@ import { setZone, useZone } from "@blazetrails/activesupport";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
 import "./helper.js";
 import { TimezoneDependentJob } from "./jobs/timezone-dependent-job.js";
+import { TimezoneRaisingJob } from "./jobs/timezone-raising-job.js";
 import { JobBuffer } from "./support/job-buffer.js";
 
 describe("TimezonesTest", () => {
@@ -35,6 +36,21 @@ describe("TimezonesTest", () => {
       });
 
       assertEqual("Happy New Year!", JobBuffer.lastValue());
+    } finally {
+      setZone(null);
+    }
+  });
+
+  it("it runs the exception handler in the given locale", async () => {
+    try {
+      setZone("America/New_York");
+
+      await useZone("London", async () => {
+        const job = new TimezoneRaisingJob();
+        await job.performNow();
+      });
+
+      assertEqual("London", JobBuffer.lastValue());
     } finally {
       setZone(null);
     }

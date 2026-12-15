@@ -1,5 +1,9 @@
 import { describe, expect, it, type TestContext } from "vitest";
-import { hours, Logger, Notifications, seconds, TaggedLogging } from "@blazetrails/activesupport";
+import { hours, Logger, seconds, TaggedLogging } from "@blazetrails/activesupport";
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import {
   assertMatch,
   assertNothingRaised,
@@ -83,16 +87,6 @@ class LoggingTest extends TestCase {
   setLogger(logger: Logger | null): void {
     Base.logger = logger;
   }
-
-  async subscribed(block: () => unknown): Promise<unknown[][]> {
-    const events: unknown[][] = [];
-    await Notifications.subscribed(
-      (...args: unknown[]) => void events.push(args),
-      /enqueue.*\.active_job/,
-      block,
-    );
-    return events;
-  }
 }
 include(LoggingTest, TestHelper);
 include(LoggingTest, LogSubscriberTestHelper);
@@ -153,36 +147,37 @@ describe("LoggingTest", () => {
   });
 
   it("enqueue job logging", async ({ testCase: t }: Ctx) => {
-    const events = await t.subscribed(() => HelloJob.performLater("Cristian"));
+    await assertNotificationsCount(/enqueue.*\.active_job/, 1, async () => {
+      await assertNotificationsCount("enqueue.active_job", 1, () =>
+        HelloJob.performLater("Cristian"),
+      );
+    });
+
     expect(t.logger.messages).toMatch(/Enqueued HelloJob \(Job ID: .*?\) to .*?:.*Cristian/);
-    expect(events.length).toBe(1);
-    const [key] = events[0];
-    expect(key).toBe("enqueue.active_job");
   });
 
   it("enqueue job log error when callback chain is halted", async ({ testCase: t }: Ctx) => {
-    const events = await t.subscribed(() => AbortBeforeEnqueueJob.performLater());
+    await assertNotificationsCount(/enqueue.*\.active_job/, 1, async () => {
+      await assertNotification("enqueue.active_job", () => AbortBeforeEnqueueJob.performLater());
+    });
+
     expect(t.logger.messages).toMatch(
       /Failed enqueuing AbortBeforeEnqueueJob.* a before_enqueue callback halted/,
     );
-    expect(events.length).toBe(1);
-    const [key] = events[0];
-    expect(key).toBe("enqueue.active_job");
   });
 
   it("enqueue job log error when error is raised during callback chain", async ({
     testCase: t,
   }: Ctx) => {
-    const events = await t.subscribed(async () => {
-      await assertRaises([AbortBeforeEnqueueJob.MyError], {}, () =>
-        AbortBeforeEnqueueJob.performLater(":raise"),
-      );
+    await assertNotificationsCount(/enqueue.*\.active_job/, 1, async () => {
+      await assertNotification("enqueue.active_job", async () => {
+        await assertRaises([AbortBeforeEnqueueJob.MyError], {}, () =>
+          AbortBeforeEnqueueJob.performLater(":raise"),
+        );
+      });
     });
 
     expect(t.logger.messages).toMatch(/Failed enqueuing AbortBeforeEnqueueJob/);
-    expect(events.length).toBe(1);
-    const [key] = events[0];
-    expect(key).toBe("enqueue.active_job");
   });
 
   it("perform job logging", async ({ testCase: t }: Ctx) => {
@@ -210,7 +205,7 @@ describe("LoggingTest", () => {
   });
 
   it("perform job log error when callback chain is halted", async ({ testCase: t }: Ctx) => {
-    await t.subscribed(() => AbortBeforeEnqueueJob.performNow());
+    await AbortBeforeEnqueueJob.performNow();
     expect(t.logger.messages).toMatch(
       /Error performing AbortBeforeEnqueueJob.* a before_perform callback halted/,
     );
@@ -223,7 +218,7 @@ describe("LoggingTest", () => {
       }
     };
 
-    await t.subscribed(() => job.performNow());
+    await job.performNow();
     expect(t.logger.messages).not.toMatch(
       /Error performing AbortBeforeEnqueueJob.* a before_perform callback halted/,
     );
@@ -240,10 +235,8 @@ describe("LoggingTest", () => {
     });
     const job = new klass([":dont_abort", ":abort"]);
 
-    await t.subscribed(async () => {
-      await job.performNow();
-      await job.performNow();
-    });
+    await job.performNow();
+    await job.performNow();
 
     expect(
       t.logger.messages.match(/a before_perform callback halted the job execution/g)?.length ?? 0,
@@ -295,53 +288,52 @@ describe("LoggingTest", () => {
   it.skipIf(isAdapterIs("inline", "sneakers"))(
     "enqueue at job logging",
     async ({ testCase: t }: Ctx) => {
-      const events = await t.subscribed(() =>
-        (HelloJob.set({ waitUntil: hours(24).fromNow() }) as Configured).performLater("Cristian"),
-      );
+      await assertNotificationsCount(/enqueue.*\.active_job/, 1, async () => {
+        await assertNotification("enqueue_at.active_job", () =>
+          (HelloJob.set({ waitUntil: hours(24).fromNow() }) as Configured).performLater("Cristian"),
+        );
+      });
+
       expect(t.logger.messages).toMatch(/Enqueued HelloJob \(Job ID: .*\) to .*? at.*Cristian/);
-      expect(events.length).toBe(1);
-      const [key] = events[0];
-      expect(key).toBe("enqueue_at.active_job");
     },
   );
 
   it("enqueue at job log error when callback chain is halted", async ({ testCase: t }: Ctx) => {
-    const events = await t.subscribed(() =>
-      (AbortBeforeEnqueueJob.set({ wait: seconds(1) }) as Configured).performLater(),
-    );
+    await assertNotificationsCount(/enqueue.*\.active_job/, 1, async () => {
+      await assertNotification("enqueue_at.active_job", () =>
+        (AbortBeforeEnqueueJob.set({ wait: seconds(1) }) as Configured).performLater(),
+      );
+    });
+
     expect(t.logger.messages).toMatch(
       /Failed enqueuing AbortBeforeEnqueueJob.* a before_enqueue callback halted/,
     );
-    expect(events.length).toBe(1);
-    const [key] = events[0];
-    expect(key).toBe("enqueue_at.active_job");
   });
 
   it("enqueue at job log error when error is raised during callback chain", async ({
     testCase: t,
   }: Ctx) => {
-    const events = await t.subscribed(async () => {
-      await assertRaises([AbortBeforeEnqueueJob.MyError], {}, () =>
-        (AbortBeforeEnqueueJob.set({ wait: seconds(1) }) as Configured).performLater(":raise"),
-      );
+    await assertNotificationsCount(/enqueue.*\.active_job/, 1, async () => {
+      await assertNotification("enqueue_at.active_job", async () => {
+        await assertRaises([AbortBeforeEnqueueJob.MyError], {}, () =>
+          (AbortBeforeEnqueueJob.set({ wait: seconds(1) }) as Configured).performLater(":raise"),
+        );
+      });
     });
 
     expect(t.logger.messages).toMatch(/Failed enqueuing AbortBeforeEnqueueJob/);
-    expect(events.length).toBe(1);
-    const [key] = events[0];
-    expect(key).toBe("enqueue_at.active_job");
   });
 
   it.skipIf(isAdapterIs("inline", "sneakers"))(
     "enqueue in job logging",
     async ({ testCase: t }: Ctx) => {
-      const events = await t.subscribed(() =>
-        (HelloJob.set({ wait: seconds(2) }) as Configured).performLater("Cristian"),
-      );
+      await assertNotificationsCount(/enqueue.*\.active_job/, 1, async () => {
+        await assertNotification("enqueue_at.active_job", () =>
+          (HelloJob.set({ wait: seconds(2) }) as Configured).performLater("Cristian"),
+        );
+      });
+
       expect(t.logger.messages).toMatch(/Enqueued HelloJob \(Job ID: .*\) to .*? at.*Cristian/);
-      expect(events.length).toBe(1);
-      const [key] = events[0];
-      expect(key).toBe("enqueue_at.active_job");
     },
   );
 
@@ -384,6 +376,16 @@ describe("LoggingTest", () => {
         );
       }
     });
+  });
+
+  it("job error logging backtrace cleaner", async ({ testCase: t }: Ctx) => {
+    await t.performEnqueuedJobs({}, async () => {
+      await assertRaises([RescueJob.OtherError], {}, () => RescueJob.performLater("other"));
+    });
+
+    assertMatch(/rescue-job\.ts:\d+:in .*perform'/, t.logger.messages);
+    expect(t.logger.messages.split("\n").filter((l) => /vitest\//.test(l))).toHaveLength(0);
+    expect(t.logger.messages.split("\n").filter((l) => /node_modules\//.test(l))).toHaveLength(0);
   });
 
   it("job no error logging on rescuable job", async ({ testCase: t }: Ctx) => {

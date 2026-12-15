@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it, type TestContext } from "vitest";
-import { Notifications } from "@blazetrails/activesupport";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  assertNotificationsCount,
+  captureNotifications,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { include, TopLevel, constSet } from "@blazetrails/ruby-compat";
 import { TestHelper } from "../lib/test-helper.js";
@@ -16,56 +19,43 @@ class InstrumentationTest extends TestCase {
 include(InstrumentationTest, TestHelper);
 constSet(TopLevel, "InstrumentationTest", InstrumentationTest);
 
-async function subscribed(name: string | RegExp, block: () => unknown): Promise<unknown[][]> {
-  const events: unknown[][] = [];
-  await Notifications.subscribed((...args: unknown[]) => void events.push(args), name, block);
-  return events;
-}
-
 describe("InstrumentationTest", () => {
   beforeEach(() => {
     JobBuffer.clear();
   });
 
   it("perform_now emits perform events", async () => {
-    const events = await subscribed(/perform.*\.active_job/, () => HelloJob.performNow("World!"));
+    const events = await captureNotifications(/perform.*\.active_job/, () =>
+      HelloJob.performNow("World!"),
+    );
+
     expect(events.length).toBe(2);
-    expect(events[0][0]).toBe("perform_start.active_job");
-    expect(events[1][0]).toBe("perform.active_job");
+    expect(events[0].name).toBe("perform_start.active_job");
+    expect(events[1].name).toBe("perform.active_job");
   });
 
   it("perform_later emits an enqueue event", async () => {
-    const events = await subscribed("enqueue.active_job", () => HelloJob.performLater("World!"));
-    expect(events.length).toBe(1);
+    await assertNotificationsCount("enqueue.active_job", 1, () => HelloJob.performLater("World!"));
+  });
+
+  it.skipIf(isAdapterIs("inline", "sneakers"))("retry emits an enqueue retry event", async () => {
+    await assertNotificationsCount("enqueue_retry.active_job", 1, () =>
+      RetryJob.performLater("DefaultsError", 2),
+    );
   });
 
   it.skipIf(isAdapterIs("inline", "sneakers"))(
-    "retry emits an enqueue retry event",
-    async ({ testCase }: TestContext) => {
-      const t = testCase as unknown as TestHelper;
-      const events = await subscribed("enqueue_retry.active_job", () =>
-        t.performEnqueuedJobs({}, () => RetryJob.performLater("DefaultsError", 2)),
-      );
-      expect(events.length).toBe(1);
-    },
-  );
-
-  it.skipIf(isAdapterIs("inline", "sneakers"))(
     "retry exhaustion emits a retry_stopped event",
-    async ({ testCase }: TestContext) => {
-      const t = testCase as unknown as TestHelper;
-      const events = await subscribed("retry_stopped.active_job", () =>
-        t.performEnqueuedJobs({}, () => RetryJob.performLater("CustomCatchError", 6)),
+    async () => {
+      await assertNotificationsCount("retry_stopped.active_job", 1, () =>
+        RetryJob.performLater("CustomCatchError", 6),
       );
-      expect(events.length).toBe(1);
     },
   );
 
-  it("discard emits a discard event", async ({ testCase }: TestContext) => {
-    const t = testCase as unknown as TestHelper;
-    const events = await subscribed("discard.active_job", () =>
-      t.performEnqueuedJobs({}, () => RetryJob.performLater("DiscardableError", 2)),
+  it("discard emits a discard event", async () => {
+    await assertNotificationsCount("discard.active_job", 1, () =>
+      RetryJob.performLater("DiscardableError", 6),
     );
-    expect(events.length).toBe(1);
   });
 });

@@ -1,25 +1,24 @@
-import { valuesAt } from "@blazetrails/ruby-compat/hash";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { ActiveJob, Serializers } from "../namespaces.js";
 import { ObjectSerializer } from "./object-serializer.js";
 
 export class RangeSerializer extends ObjectSerializer {
-  static readonly KEYS = Object.freeze(["begin", "end", "exclude_end"]);
-
   serialize(range: Range): Record<string, unknown> {
-    const args = ActiveJob.Arguments.serialize([range.begin, range.end, range.excludeEnd]);
-    return super.serialize(
-      Object.fromEntries(RangeSerializer.KEYS.map((key, i) => [key, args[i]])),
-    );
+    return super.serialize({
+      begin: ActiveJob.Arguments.serializeArgument(range.begin),
+      end: ActiveJob.Arguments.serializeArgument(range.end),
+      exclude_end: range.excludeEnd,
+    });
   }
 
   async deserialize(hash: Record<string, unknown> | Map<string, unknown>): Promise<Range> {
-    return new (this.klass())(
-      ...((await ActiveJob.Arguments.deserialize(valuesAt(hash, ...RangeSerializer.KEYS))) as [
-        unknown,
-        unknown,
-        boolean,
-      ]),
+    return new Range(
+      ...((await ActiveJob.Arguments.deserialize([
+        hashAref(hash, "begin"),
+        hashAref(hash, "end"),
+      ])) as [unknown, unknown]),
+      hashAref(hash, "exclude_end") as boolean,
     );
   }
 

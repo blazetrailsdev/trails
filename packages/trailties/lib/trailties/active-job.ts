@@ -95,6 +95,14 @@ export class Trailtie extends BaseTrailtie {
       });
     });
 
+    this.initializer("active_job.action_controller_parameters", () => {
+      onLoad("active_job", () => {
+        onLoad("action_controller", () => {
+          Serializers.addSerializers(Serializers.ActionControllerParametersSerializer);
+        });
+      });
+    });
+
     this.initializer("active_job.set_configs", async (app) => {
       let options: Record<string, unknown> = app.config.activeJob as unknown as Record<
         string,
