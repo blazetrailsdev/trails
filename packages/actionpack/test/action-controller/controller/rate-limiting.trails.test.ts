@@ -1,3 +1,4 @@
+import { TooManyRequests } from "../../../lib/action-controller/metal/exceptions.js";
 import { describe, it, expect, afterEach } from "vitest";
 import { MemoryStore, Notifications } from "@blazetrails/activesupport";
 import { rateLimiting } from "../../../lib/action-controller/metal/rate-limiting.js";
@@ -22,7 +23,7 @@ afterEach(async () => {
 });
 
 describe("rateLimit integration through Base.beforeAction / dispatch", () => {
-  it("triggers head(429) and short-circuits the action body once the limit is exceeded", async () => {
+  it("raises TooManyRequests and short-circuits the action body once the limit is exceeded", async () => {
     const store = new MemoryStore();
     let actionRan = 0;
 
@@ -40,8 +41,9 @@ describe("rateLimit integration through Base.beforeAction / dispatch", () => {
     expect(actionRan).toBe(1);
 
     const r2 = new LimitedController();
-    await r2.dispatch("show", makeRequest(), await Response.new());
-    expect(r2.status).toBe(429);
+    await expect(r2.dispatch("show", makeRequest(), await Response.new())).rejects.toThrow(
+      TooManyRequests,
+    );
     expect(actionRan).toBe(1);
     expect(await store.read("rate-limit:limited:1.2.3.4")).toBe(2);
   });
@@ -60,7 +62,9 @@ describe("rateLimit integration through Base.beforeAction / dispatch", () => {
     InstrumentedController.rateLimit({ to: 0, within: 60, store: new MemoryStore() });
 
     const c = new InstrumentedController();
-    await c.dispatch("show", makeRequest(), await Response.new());
+    await expect(c.dispatch("show", makeRequest(), await Response.new())).rejects.toThrow(
+      TooManyRequests,
+    );
     expect(events).toHaveLength(1);
     expect(events[0].request).toBe(c.request);
   });
@@ -74,8 +78,9 @@ describe("rateLimit integration through Base.beforeAction / dispatch", () => {
     PingApi.rateLimit({ to: 0, within: 60, store: new MemoryStore() });
 
     const c = new PingApi();
-    await c.dispatch("show", makeRequest(), await Response.new());
-    expect(c.status).toBe(429);
+    await expect(c.dispatch("show", makeRequest(), await Response.new())).rejects.toThrow(
+      TooManyRequests,
+    );
   });
 
   it("a prototype-method override of rateLimiting wins through rateLimit/beforeAction dispatch", async () => {
