@@ -669,14 +669,14 @@ export class SchemaStatements {
   }
 
   async enableIndex(tableName: string, indexName: string): Promise<unknown> {
-    // @nie disposition=TODO
+    // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(
       `${rbModName(this.constructor)} does not support enabling indexes`,
     );
   }
 
   async disableIndex(tableName: string, indexName: string): Promise<unknown> {
-    // @nie disposition=TODO
+    // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(
       `${rbModName(this.constructor)} does not support disabling indexes`,
     );
