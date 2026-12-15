@@ -35,7 +35,8 @@ describe("Rooms::OpensControllerTest", () => {
   });
 
   it("create forbidden by non-admin when account restricts creation to admins", async () => {
-    (await accounts("signal")).settings.restrict_room_creation_to_administrators = true;
+    // Upstream test/controllers/rooms/opens_controller_test.rb:28 writes `settings.restrict_room_creation_to_administrators` (has_json, Rails 8.2); Rails 8.1.4.1 store_accessor by operator ruling (2026-12-15).
+    (await accounts("signal")).restrict_room_creation_to_administrators = true;
     await (await accounts("signal")).saveBang();
 
     await t().signIn("jz");

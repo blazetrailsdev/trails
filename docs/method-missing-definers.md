@@ -9,7 +9,6 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | Rails file (`method_missing` / `respond_to_missing?`) | trails status         |
 | ----------------------------------------------------- | --------------------- |
 | `active_model/attribute_methods.rb`                   | named method, no trap |
-| `active_model/schematized_json.rb` (Rails main)       | Proxy (proto chain)   |
 | `active_record/attribute_methods.rb`                  | records: not a Proxy  |
 | `connection_adapters/abstract/connection_pool.rb`     | Proxy (proto chain)   |
 | `active_record/dynamic_matchers.rb`                   | Proxy (class chain)   |

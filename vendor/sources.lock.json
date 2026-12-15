@@ -232,10 +232,6 @@
       "ref": "v1.7.2",
       "sha": "bac36ce7efc155383c6eb34326c0e79d6858a799"
     },
-    "rails-main": {
-      "ref": "8b06b0eb98315cbbd6d7f526112cd8d909ff787c",
-      "sha": "8b06b0eb98315cbbd6d7f526112cd8d909ff787c"
-    },
     "rails_autolink": {
       "ref": "v1.1.8",
       "sha": "3d910f1e621e3fe7fd122cbca0a85b9c22c98b58"

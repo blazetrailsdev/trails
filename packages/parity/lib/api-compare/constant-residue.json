@@ -343,11 +343,7 @@
   },
   "activemodel": {
     "rows": 105,
-    "excluded": [
-      "schematized-json.ts::ClassMethods",
-      "schematized-json.ts::DataAccessor",
-      "schematized-json.ts::SchematizedJson"
-    ],
+    "excluded": [],
     "unwalked": [
       "gem-version.ts::VERSION",
       "type.ts::Type",

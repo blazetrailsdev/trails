@@ -7,28 +7,25 @@ import type { Account } from "../../app/models/account.ts";
 describe("AccountTest", () => {
   useTestCase();
 
+  // Upstream test/models/account_test.rb:4-17 reads `settings.restrict_room_creation_to_administrators?` (has_json, Rails 8.2); Rails 8.1.4.1 store_accessor by operator ruling (2026-12-15).
   it("settings", async () => {
     const signal = await fixture<Account>("accounts", "signal");
-    signal.settings.restrict_room_creation_to_administrators = true;
-    expect(signal.settings["restrict_room_creation_to_administrators?"]).toBeTruthy();
+    signal.restrict_room_creation_to_administrators = true;
+    expect(signal.isRestrictRoomCreationToAdministrators()).toBeTruthy();
     expect(signal.readAttribute("settings")).toEqual({
       restrict_room_creation_to_administrators: true,
     });
 
     await signal.updateBang({ settings: { restrict_room_creation_to_administrators: "true" } });
-    expect(
-      (await signal.reload()).settings["restrict_room_creation_to_administrators?"],
-    ).toBeTruthy();
+    expect((await signal.reload()).isRestrictRoomCreationToAdministrators()).toBeTruthy();
 
-    signal.settings.restrict_room_creation_to_administrators = false;
-    expect(signal.settings["restrict_room_creation_to_administrators?"]).toBeFalsy();
+    signal.restrict_room_creation_to_administrators = false;
+    expect(signal.isRestrictRoomCreationToAdministrators()).toBeFalsy();
     expect(signal.readAttribute("settings")).toEqual({
       restrict_room_creation_to_administrators: false,
     });
     await signal.updateBang({ settings: { restrict_room_creation_to_administrators: "false" } });
-    expect(
-      (await signal.reload()).settings["restrict_room_creation_to_administrators?"],
-    ).toBeFalsy();
+    expect((await signal.reload()).isRestrictRoomCreationToAdministrators()).toBeFalsy();
   });
 
   it("logo_variant is a resized variant of a variable logo", async () => {

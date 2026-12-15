@@ -73,7 +73,6 @@ export { Mutable } from "./type/helpers/mutable.js";
 export { Immutable } from "./type/helpers/immutable.js";
 export { ModelName, Naming } from "./naming.js";
 export { Conversion } from "./conversion.js";
-export { SchematizedJson } from "./schematized-json.js";
 export { VERSION, gemVersion } from "./gem-version.js";
 export { version } from "./version.js";
 export { Translation } from "./translation.js";
