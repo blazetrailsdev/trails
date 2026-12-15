@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
 import { toYaml } from "@blazetrails/ruby-compat/yaml";
 import {
@@ -1469,7 +1470,7 @@ describe("RelationTest", () => {
       .where("id is not null")
       .group("author_id")
       .where("legacy_comments_count > 0");
-    const expected = new Map([
+    const expected = new Hash().replace([
       [1, 4],
       [2, 1],
     ]);

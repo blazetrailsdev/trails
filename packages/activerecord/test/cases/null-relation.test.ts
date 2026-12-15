@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect } from "vitest";
@@ -90,70 +91,70 @@ describe("NullRelationTest", () => {
   it("null relation count", async () => {
     await assertNoQueries(async () => {
       expect(await Comment.none().count("id")).toBe(0);
-      expect(await Comment.none().group("post_id").count("id")).toEqual(new Map());
+      expect(await Comment.none().group("post_id").count("id")).toEqual(new Hash());
     });
   });
 
   it("null relation count async", async () => {
     await assertNoQueries(async () => {
       await assertAsyncEqual(0, Comment.none().asyncCount("id"));
-      await assertAsyncEqual(new Map(), Comment.none().group("post_id").asyncCount("id"));
+      await assertAsyncEqual(new Hash(), Comment.none().group("post_id").asyncCount("id"));
     });
   });
 
   it("null relation sum", async () => {
     await assertNoQueries(async () => {
       expect(Number(await Comment.none().sum("id"))).toBe(0);
-      expect(await Comment.none().group("post_id").sum("id")).toEqual(new Map());
+      expect(await Comment.none().group("post_id").sum("id")).toEqual(new Hash());
     });
   });
 
   it("null relation sum async", async () => {
     await assertNoQueries(async () => {
       await assertAsyncEqual(0, Comment.none().asyncSum("id"));
-      await assertAsyncEqual(new Map(), Comment.none().group("post_id").asyncSum("id"));
+      await assertAsyncEqual(new Hash(), Comment.none().group("post_id").asyncSum("id"));
     });
   });
 
   it("null relation average", async () => {
     await assertNoQueries(async () => {
       expect(await Comment.none().average("id")).toBeNull();
-      expect(await Comment.none().group("post_id").average("id")).toEqual(new Map());
+      expect(await Comment.none().group("post_id").average("id")).toEqual(new Hash());
     });
   });
 
   it("null relation average async", async () => {
     await assertNoQueries(async () => {
       await assertAsyncEqual(null, Comment.none().asyncAverage("id"));
-      await assertAsyncEqual(new Map(), Comment.none().group("post_id").asyncAverage("id"));
+      await assertAsyncEqual(new Hash(), Comment.none().group("post_id").asyncAverage("id"));
     });
   });
 
   it("null relation minimum", async () => {
     await assertNoQueries(async () => {
       expect(await Comment.none().minimum("id")).toBeNull();
-      expect(await Comment.none().group("post_id").minimum("id")).toEqual(new Map());
+      expect(await Comment.none().group("post_id").minimum("id")).toEqual(new Hash());
     });
   });
 
   it("null relation minimum async", async () => {
     await assertNoQueries(async () => {
       await assertAsyncEqual(null, Comment.none().asyncMinimum("id"));
-      await assertAsyncEqual(new Map(), Comment.none().group("post_id").asyncMinimum("id"));
+      await assertAsyncEqual(new Hash(), Comment.none().group("post_id").asyncMinimum("id"));
     });
   });
 
   it("null relation maximum", async () => {
     await assertNoQueries(async () => {
       expect(await Comment.none().maximum("id")).toBeNull();
-      expect(await Comment.none().group("post_id").maximum("id")).toEqual(new Map());
+      expect(await Comment.none().group("post_id").maximum("id")).toEqual(new Hash());
     });
   });
 
   it("null relation maximum async", async () => {
     await assertNoQueries(async () => {
       await assertAsyncEqual(null, Comment.none().asyncMaximum("id"));
-      await assertAsyncEqual(new Map(), Comment.none().group("post_id").asyncMaximum("id"));
+      await assertAsyncEqual(new Hash(), Comment.none().group("post_id").asyncMaximum("id"));
     });
   });
 

@@ -116,7 +116,7 @@ describe("CalculationsTest", () => {
   it("should count with group by qualified name on loaded", async () => {
     const accounts = Account.group("accounts.id");
 
-    const expected = new Map([
+    const expected = new Hash().replace([
       [1, 1],
       [2, 1],
       [3, 1],
@@ -275,7 +275,7 @@ describe("CalculationsTest", () => {
 
     const res = await TooLongTableName.group("toooooooo_long_a_id", "toooooooo_long_b_id").count();
 
-    expect(res).toEqual(new Map([[[1, 2], 2]]));
+    expect(res).toEqual(new Hash().replace([[[1, 2], 2]]));
   });
 
   it("should group by multiple fields having functions", async () => {
@@ -289,7 +289,7 @@ describe("CalculationsTest", () => {
   });
 
   it("should group by summed field", async () => {
-    const expected = new Map<unknown, number>([
+    const expected = new Hash<unknown, number>().replace([
       [null, 50],
       [1, 50],
       [2, 60],
@@ -302,7 +302,7 @@ describe("CalculationsTest", () => {
   it("group by multiple same field", async () => {
     const accounts = Account.group("firm_id");
 
-    let expected = new Map<unknown, number>([
+    let expected = new Hash<unknown, number>().replace([
       [null, 50],
       [1, 50],
       [2, 60],
@@ -314,7 +314,7 @@ describe("CalculationsTest", () => {
       expected,
     );
 
-    expected = new Map<unknown, number>([
+    expected = new Hash<unknown, number>().replace([
       [null, 50],
       [1, 50],
       [2, 60],
@@ -324,7 +324,7 @@ describe("CalculationsTest", () => {
 
     expect(await accounts.mergeBang(accounts).maximum("credit_limit")).toEqual(expected);
 
-    expected = new Map<unknown, number>([
+    expected = new Hash<unknown, number>().replace([
       [null, 50],
       [1, 50],
       [2, 60],
@@ -563,7 +563,7 @@ describe("CalculationsTest", () => {
   });
 
   it("distinct joins count with group by", async () => {
-    let expected = new Map<unknown, number>([
+    let expected = new Hash<unknown, number>().replace([
       [null, 4],
       [1, 1],
       [2, 1],
@@ -584,7 +584,7 @@ describe("CalculationsTest", () => {
       await Post.leftJoins(":comments").group("post_id").select("DISTINCT posts.author_id").count(),
     ).toEqual(expected);
 
-    expected = new Map<unknown, number>([
+    expected = new Hash<unknown, number>().replace([
       [null, 6],
       [1, 1],
       [2, 1],
@@ -606,7 +606,7 @@ describe("CalculationsTest", () => {
 
   it("distinct count with group by and order and limit", async () => {
     expect(await Account.group("firm_id").distinct().order("1 DESC").limit(1).count()).toEqual(
-      new Map([[6, 2]]),
+      new Hash().replace([[6, 2]]),
     );
   });
 
@@ -617,7 +617,7 @@ describe("CalculationsTest", () => {
 
   it("group by count for a composite primary key model", async () => {
     const book = cpkBooks("cpk_great_author_first_book");
-    const expected = new Map([
+    const expected = new Hash().replace([
       [book.author_id, await CpkBook.where({ author_id: book.author_id }).count()],
     ]);
     expect(await CpkBook.where({ author_id: book.author_id }).group("author_id").count()).toEqual(
@@ -860,7 +860,7 @@ describe("CalculationsTest", () => {
   });
 
   it("should count manual select with group with count all", async () => {
-    const expected = new Map<unknown, number>([
+    const expected = new Hash<unknown, number>().replace([
       [null, 1],
       [1, 1],
       [2, 1],
@@ -945,7 +945,7 @@ describe("CalculationsTest", () => {
 
     const counts = await Company.joins(":account").group("accounts.status").count();
     expect(counts).toEqual(
-      new Map([
+      new Hash().replace([
         ["active", 2],
         ["trial", 2],
         ["suspended", 1],
@@ -954,7 +954,7 @@ describe("CalculationsTest", () => {
   });
 
   it("should count field of root table with conflicting group by column", async () => {
-    const expected = new Map([
+    const expected = new Hash().replace([
       [1, 2],
       [2, 1],
       [4, 5],
@@ -1113,7 +1113,7 @@ describe("CalculationsTest", () => {
   });
 
   it("sum with grouped calculation", async () => {
-    const expected = new Map([
+    const expected = new Hash().replace([
       [0, 0],
       [1, 0],
       [3, 0],
@@ -1571,7 +1571,7 @@ describe("CalculationsTest", () => {
   it.skipIf(adapterType !== "postgres")(
     "group by with order by virtual count attribute",
     async () => {
-      const expected = new Map([
+      const expected = new Hash().replace([
         ["SpecialPost", 1],
         ["StiPost", 2],
       ]);
@@ -1581,7 +1581,7 @@ describe("CalculationsTest", () => {
   );
 
   it("group by with limit", async () => {
-    const expected = new Map([
+    const expected = new Hash().replace([
       ["StiPost", 3],
       ["SpecialPost", 1],
     ]);
@@ -1594,7 +1594,7 @@ describe("CalculationsTest", () => {
   });
 
   it("group by with offset", async () => {
-    const expected = new Map([
+    const expected = new Hash().replace([
       ["SpecialPost", 1],
       ["Post", 8],
     ]);
@@ -1607,7 +1607,7 @@ describe("CalculationsTest", () => {
   });
 
   it("group by with limit and offset", async () => {
-    const expected = new Map([["SpecialPost", 1]]);
+    const expected = new Hash().replace([["SpecialPost", 1]]);
     const actual = await Post.includes(":comments")
       .group("type")
       .order({ type: "desc" })
@@ -1618,7 +1618,7 @@ describe("CalculationsTest", () => {
   });
 
   it("group by with quoted count and order by alias", async () => {
-    const expected = new Map([
+    const expected = new Hash().replace([
       ["SpecialPost", 1],
       ["StiPost", 1],
       ["Post", 9],
@@ -1897,13 +1897,15 @@ describe("CalculationsTest", () => {
     await part.trinkets.createBang();
 
     expect(await ShipPart.joins(":trinkets").group("ship_parts.name").sum("id")).toEqual(
-      new Map([["has trinket", part.id]]),
+      new Hash().replace([["has trinket", part.id]]),
     );
   });
 
   it("calculation grouped by association doesnt error when no records have association", async () => {
     await Client.updateAll({ client_of: null });
-    expect(await Client.group("firm").count()).toEqual(new Map([[null, await Client.count()]]));
+    expect(await Client.group("firm").count()).toEqual(
+      new Hash().replace([[null, await Client.count()]]),
+    );
   });
 
   it("should reference correct aliases while joining tables of has many through association", async () => {
@@ -1974,7 +1976,7 @@ describe("CalculationsTest", () => {
 
   it("group by attribute with custom type", async () => {
     expect(await Book.group("status").count()).toEqual(
-      new Map([
+      new Hash().replace([
         ["proposed", 2],
         ["published", 2],
       ]),
@@ -1987,25 +1989,25 @@ describe("CalculationsTest", () => {
     expect(await Book.minimum("difficulty")).toBe(0);
     expect(await Book.maximum("difficulty")).toBe(1);
     expect(await Book.group("status").sum("status")).toEqual(
-      new Map([
+      new Hash().replace([
         ["proposed", 0],
         ["published", 4],
       ]),
     );
     expect(await Book.group("status").sum("difficulty")).toEqual(
-      new Map([
+      new Hash().replace([
         ["proposed", 0],
         ["published", 1],
       ]),
     );
     expect(await Book.group("status").minimum("difficulty")).toEqual(
-      new Map([
+      new Hash().replace([
         ["proposed", 0],
         ["published", 0],
       ]),
     );
     expect(await Book.group("status").maximum("difficulty")).toEqual(
-      new Map([
+      new Hash().replace([
         ["proposed", 0],
         ["published", 1],
       ]),
@@ -2017,13 +2019,13 @@ describe("CalculationsTest", () => {
     expect(await Topic.minimum("last_read")).toEqual(date);
     expect(await Topic.maximum("last_read")).toEqual(date);
     expect(await Topic.group("approved").minimum("last_read")).toEqual(
-      new Map<unknown, unknown>([
+      new Hash<unknown, unknown>().replace([
         [false, date],
         [true, null],
       ]),
     );
     expect(await Topic.group("approved").maximum("last_read")).toEqual(
-      new Map<unknown, unknown>([
+      new Hash<unknown, unknown>().replace([
         [false, date],
         [true, null],
       ]),
@@ -2215,7 +2217,7 @@ async function assertMinimumAndMaximumOnTimeAttributes(timeClass: unknown) {
   expect(actual).toEqual(RubyTime.utc(2013, 7, 13, 11, 11, 0, 9900));
   expect(actual).toBeInstanceOf(timeClass);
 
-  let expected = new Map<unknown, unknown>([
+  let expected = new Hash<unknown, unknown>().replace([
     [false, RubyTime.utc(2003, 7, 16, 14, 28, 11, 223300)],
     [true, RubyTime.utc(2004, 7, 15, 14, 28, 0, 9900)],
   ]);
@@ -2224,7 +2226,7 @@ async function assertMinimumAndMaximumOnTimeAttributes(timeClass: unknown) {
   expect(actual.get(true)).toBeInstanceOf(timeClass);
   expect(actual.get(true)).toBeInstanceOf(timeClass);
 
-  expected = new Map<unknown, unknown>([
+  expected = new Hash<unknown, unknown>().replace([
     [false, RubyTime.utc(2003, 7, 16, 14, 28, 11, 223300)],
     [true, RubyTime.utc(2013, 7, 13, 11, 11, 0, 9900)],
   ]);
@@ -2249,7 +2251,7 @@ async function assertMinimumAndMaximumOnTimeAttributesJoinsWithColumn(
   expect(actual).toEqual(RubyTime.utc(2003, 7, 16, 14, 28, 11, 223300));
   expect(actual).toBeInstanceOf(timeClass);
 
-  const expected = new Map<unknown, unknown>([
+  const expected = new Hash<unknown, unknown>().replace([
     [1, RubyTime.utc(2003, 7, 16, 14, 28, 11, 223300)],
     [2, RubyTime.utc(2004, 7, 15, 14, 28, 0, 9900)],
   ]);
