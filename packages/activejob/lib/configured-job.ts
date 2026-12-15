@@ -1,3 +1,4 @@
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { ActiveJob } from "./namespaces.js";
 
 interface ConfiguredJobClass {
@@ -21,7 +22,15 @@ export class ConfiguredJob {
   }
 
   async performLater(...args: unknown[]): Promise<unknown> {
-    return await new this._jobClass(...args).enqueue(this._options);
+    const blk = rbBlockGivenP(args[args.length - 1])
+      ? (args.pop() as (job: unknown) => unknown)
+      : undefined;
+    const job = new this._jobClass(...args);
+    const enqueueResult = await job.enqueue(this._options);
+
+    if (blk !== undefined) await blk(job);
+
+    return enqueueResult;
   }
 }
 ActiveJob.ConfiguredJob = ConfiguredJob;

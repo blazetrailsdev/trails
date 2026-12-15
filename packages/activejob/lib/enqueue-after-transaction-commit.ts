@@ -1,56 +1,64 @@
-import { squish, TopLevel } from "@blazetrails/activesupport";
-import { rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
-import { deprecator } from "./deprecator.js";
+import { TopLevel } from "@blazetrails/activesupport";
+import { included, prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { partition } from "@blazetrails/ruby-compat/enumerable";
+import { flatten } from "@blazetrails/ruby-compat/array";
+import { rbObjClass, rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { ActiveJob } from "./namespaces.js";
 
 interface EnqueueAfterTransactionCommitJob {
   successfullyEnqueued: unknown;
+  scheduledAt: unknown;
+  queueName: unknown;
+  priority: unknown;
 }
 
 /** @internal */
-async function rawEnqueue(this: EnqueueAfterTransactionCommitJob): Promise<unknown> {
-  const klass = rbObjClass(this) as unknown as { enqueueAfterTransactionCommit: unknown };
-  const enqueueAfterTransactionCommit = klass.enqueueAfterTransactionCommit;
-
-  let afterTransaction: unknown;
-  switch (klass.enqueueAfterTransactionCommit) {
-    case ":always":
-      deprecator().warn(
-        squish(`
-          Setting \`${rbModName(klass)}.enqueue_after_transaction_commit = :always\` is deprecated and will be removed in Rails 8.1.
-          Set to \`true\` to always enqueue the job after the transaction is committed.
-        `),
-      );
-      afterTransaction = true;
-      break;
-    case ":never":
-      deprecator().warn(
-        squish(`
-          Setting \`${rbModName(klass)}.enqueue_after_transaction_commit = :never\` is deprecated and will be removed in Rails 8.1.
-          Set to \`false\` to never enqueue the job after the transaction is committed.
-        `),
-      );
-      afterTransaction = false;
-      break;
-    case ":default":
-      deprecator().warn(
-        squish(`
-          Setting \`${rbModName(klass)}.enqueue_after_transaction_commit = :default\` is deprecated and will be removed in Rails 8.1.
-          Set to \`false\` to never enqueue the job after the transaction is committed.
-        `),
-      );
-      afterTransaction = false;
-      break;
-    default:
-      afterTransaction = enqueueAfterTransactionCommit;
+async function performAllLater(this: object, ...jobs: unknown[]): Promise<null> {
+  jobs.splice(0, jobs.length, ...flatten(jobs));
+  const [deferredJobs, immediateJobs] = partition(
+    jobs,
+    (job) =>
+      (rbObjClass(job) as unknown as { enqueueAfterTransactionCommit: unknown })
+        .enqueueAfterTransactionCommit,
+  ) as [unknown[], unknown[]];
+  if (immediateJobs.length > 0) await rbCallSuper(this, performAllLater, immediateJobs);
+  if (deferredJobs.length > 0) {
+    await TopLevel.ActiveRecord!.afterAllTransactionsCommit(
+      async () => await rbCallSuper(this, performAllLater, deferredJobs),
+    );
   }
+  return null;
+}
 
-  if (afterTransaction != null && afterTransaction !== false) {
+export const ActiveJobMethods = { performAllLater };
+
+/** @internal */
+async function rawEnqueue(this: EnqueueAfterTransactionCommitJob): Promise<unknown> {
+  const enqueueAfterTransactionCommit = (
+    rbObjClass(this) as unknown as { enqueueAfterTransactionCommit: unknown }
+  ).enqueueAfterTransactionCommit;
+  if (enqueueAfterTransactionCommit != null && enqueueAfterTransactionCommit !== false) {
     this.successfullyEnqueued = true;
+    const deferredScheduledAt = this.scheduledAt;
+    const deferredQueueName = this.queueName;
+    const deferredPriority = this.priority;
     await TopLevel.ActiveRecord!.afterAllTransactionsCommit(async () => {
-      this.successfullyEnqueued = false;
-      return await rbCallSuper(this, rawEnqueue);
+      const [previousScheduledAt, previousQueueName, previousPriority] = [
+        this.scheduledAt,
+        this.queueName,
+        this.priority,
+      ];
+      try {
+        this.scheduledAt = deferredScheduledAt;
+        this.queueName = deferredQueueName;
+        this.priority = deferredPriority;
+        this.successfullyEnqueued = false;
+        return await rbCallSuper(this, rawEnqueue);
+      } finally {
+        this.scheduledAt = previousScheduledAt;
+        this.queueName = previousQueueName;
+        this.priority = previousPriority;
+      }
     });
     return this;
   } else {
@@ -58,5 +66,10 @@ async function rawEnqueue(this: EnqueueAfterTransactionCommitJob): Promise<unkno
   }
 }
 
-export const EnqueueAfterTransactionCommit = { rawEnqueue };
+export const EnqueueAfterTransactionCommit = {
+  rawEnqueue,
+  [included](_base: unknown): void {
+    prepend(rbObjSingletonClass(ActiveJob), ActiveJobMethods);
+  },
+};
 ActiveJob.EnqueueAfterTransactionCommit = EnqueueAfterTransactionCommit;

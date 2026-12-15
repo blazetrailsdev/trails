@@ -22,6 +22,7 @@ import { TimeSerializer } from "./serializers/time-serializer.js";
 import { ModuleSerializer } from "./serializers/module-serializer.js";
 import { RangeSerializer } from "./serializers/range-serializer.js";
 import { BigDecimalSerializer } from "./serializers/big-decimal-serializer.js";
+import "./serializers/action-controller-parameters-serializer.js";
 
 Serializers.autoload("ObjectSerializer");
 Serializers.autoload("TimeObjectSerializer");
@@ -34,6 +35,7 @@ Serializers.autoload("TimeSerializer");
 Serializers.autoload("ModuleSerializer");
 Serializers.autoload("RangeSerializer");
 Serializers.autoload("BigDecimalSerializer");
+Serializers.autoload("ActionControllerParametersSerializer");
 
 Serializers._serializers = new Set();
 Serializers._serializersIndex = new Map();
@@ -75,7 +77,8 @@ export function setSerializers(serializers: Iterable<SerializerLike>): Set<Seria
 export function addSerializers(
   ...newSerializers: (SerializerLike | SerializerLike[])[]
 ): Set<SerializerLike> {
-  return addNewSerializers(newSerializers.flat());
+  newSerializers = newSerializers.flat();
+  return addNewSerializers(newSerializers as SerializerLike[]);
 }
 
 /** @internal */

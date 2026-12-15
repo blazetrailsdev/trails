@@ -2382,7 +2382,7 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
     assertMatch(/No jobs were performed/, error.message);
   });
 
-  it("assert performed when not matching the class shows alteratives", async ({
+  it("assert performed when not matching the class shows alternatives", async ({
     testCase: t,
   }: HelperContext) => {
     const ricardo = new Person(9);

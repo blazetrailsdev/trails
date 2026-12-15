@@ -10,7 +10,7 @@ interface InstrumentationJob {
   instrument(
     operation: string,
     payload?: Record<string, unknown>,
-    block?: () => unknown,
+    block?: (payload: Record<string, unknown>) => unknown,
   ): Promise<unknown>;
 }
 
@@ -43,23 +43,26 @@ async function _performJob(this: InstrumentationJob): Promise<unknown> {
   return await rbCallSuper(this, _performJob);
 }
 
-/** @internal */
 async function instrument(
   this: InstrumentationJob,
   operation: string,
   payload: Record<string, unknown> = {},
-  block?: () => unknown,
+  block?: (payload: Record<string, unknown>) => unknown,
 ): Promise<unknown> {
   payload["job"] = this;
   payload["adapter"] = this.queueAdapter;
 
-  return await Notifications.instrument(`${operation}.active_job`, payload, async () => {
-    const value = block ? await block() : null;
-    if (Object.hasOwn(this, "_haltedCallbackHookCalled"))
-      payload["aborted"] = this._haltedCallbackHookCalled;
-    this._haltedCallbackHookCalled = null;
-    return value;
-  });
+  return await Notifications.instrument(
+    `${operation}.active_job`,
+    payload,
+    async (payload: Record<string, unknown>) => {
+      const value = block ? await block(payload) : null;
+      if (Object.hasOwn(this, "_haltedCallbackHookCalled"))
+        payload["aborted"] = this._haltedCallbackHookCalled;
+      this._haltedCallbackHookCalled = null;
+      return value;
+    },
+  );
 }
 
 /** @internal */
@@ -69,9 +72,9 @@ function haltedCallbackHook(this: InstrumentationJob, ...args: unknown[]): void 
 }
 
 export const Instrumentation = defineModule(
-  { performNow },
+  { performNow, instrument },
   {},
-  { _performJob, instrument, haltedCallbackHook },
+  { _performJob, haltedCallbackHook },
 );
 extend(Instrumentation, Concern);
 

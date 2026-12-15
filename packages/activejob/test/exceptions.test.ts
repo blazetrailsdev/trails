@@ -1,5 +1,6 @@
 import { seconds } from "@blazetrails/activesupport";
 import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
+import { assertErrorReported } from "@blazetrails/activesupport/testing/error-reporter-assertions";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { travelBack, travelTo } from "@blazetrails/activesupport/testing/time-helpers";
 import { Time } from "@blazetrails/date";
@@ -12,10 +13,12 @@ import { InlineAdapter } from "../lib/queue-adapters/inline-adapter.js";
 import { AfterDiscardRetryJob } from "./jobs/after-discard-retry-job.js";
 import {
   DefaultsError,
+  ReportedError,
   RetryJob,
   SecondRetryableErrorOfTwo,
   ShortWaitTenAttemptsError,
 } from "./jobs/retry-job.js";
+import { RetriesJob } from "./jobs/retries-job.js";
 import { Person } from "./models/person.js";
 import { JobBuffer } from "./support/job-buffer.js";
 
@@ -375,6 +378,28 @@ describe.skipIf(isAdapterSkipsScheduling(Base.queueAdapter))("ExceptionsTest", (
     await expect(job.enqueue()).rejects.toThrow(DefaultsError);
 
     expect(JobBuffer.values()).toEqual(["Raised DefaultsError for the 5th time"]);
+  });
+
+  it("retrying a job when before_enqueue raised uses the same job object", async () => {
+    const job = new RetriesJob();
+    await assertNothingRaised(async () => {
+      await job.enqueue();
+    });
+  });
+
+  it("retrying a job reports error when report: true", async () => {
+    await assertErrorReported(ReportedError, async () => {
+      await RetryJob.performLater("ReportedError", 2);
+    });
+  });
+
+  it("discarding a job reports error when report: true", async () => {
+    await assertErrorReported(
+      constGet(AfterDiscardRetryJob, "ReportedError") as typeof StandardError,
+      async () => {
+        await AfterDiscardRetryJob.performLater("AfterDiscardRetryJob::ReportedError", 2);
+      },
+    );
   });
 
   it("#after_discard block is run when an unhandled error is raised", async () => {

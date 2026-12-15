@@ -10,6 +10,7 @@ import type { AsyncAdapter } from "./queue-adapters/async-adapter.js";
 import type { InlineAdapter } from "./queue-adapters/inline-adapter.js";
 import type { TestAdapter } from "./queue-adapters/test-adapter.js";
 import type { BigDecimalSerializer } from "./serializers/big-decimal-serializer.js";
+import type { ActionControllerParametersSerializer } from "./serializers/action-controller-parameters-serializer.js";
 import type { DurationSerializer } from "./serializers/duration-serializer.js";
 import type { ModuleSerializer } from "./serializers/module-serializer.js";
 import type { RangeSerializer } from "./serializers/range-serializer.js";
@@ -67,6 +68,8 @@ export const loadPath: Record<string, () => Promise<unknown>> = {
   "active_job/serializers/range_serializer": () => import("./serializers/range-serializer.js"),
   "active_job/serializers/big_decimal_serializer": () =>
     import("./serializers/big-decimal-serializer.js"),
+  "active_job/serializers/action_controller_parameters_serializer": () =>
+    import("./serializers/action-controller-parameters-serializer.js"),
   "active_job/test_case": () => import("@blazetrails/activejob/test-case"),
   "active_job/test_helper": () => import("@blazetrails/activejob/test-helper"),
 };
@@ -96,7 +99,7 @@ export const ActiveJob = { name: "ActiveJob", loadPath } as AutoloadModule & {
   EnqueueError: typeof EnqueuingModule.EnqueueError;
   Enqueuing: typeof EnqueuingModule.Enqueuing;
   EnqueueAfterTransactionCommit: typeof EnqueueAfterTransactionCommitModule.EnqueueAfterTransactionCommit;
-  performAllLater: typeof EnqueuingModule.performAllLater;
+  performAllLater: typeof ActiveJobModule.performAllLater;
   instrumentEnqueueAll: typeof InstrumentationModule.instrumentEnqueueAll;
   Exceptions: typeof Exceptions;
   Execution: typeof Execution;
@@ -164,5 +167,6 @@ export const Serializers = {
   ModuleSerializer: typeof ModuleSerializer;
   RangeSerializer: typeof RangeSerializer;
   BigDecimalSerializer: typeof BigDecimalSerializer;
+  ActionControllerParametersSerializer: typeof ActionControllerParametersSerializer;
 };
 extend(Serializers, Autoload);

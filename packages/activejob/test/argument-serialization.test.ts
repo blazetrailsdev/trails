@@ -177,6 +177,8 @@ describe("ArgumentSerializationTest", () => {
   });
 
   it("serialize a ActionController::Parameters", () => {
+    Serializers.addSerializers(Serializers.ActionControllerParametersSerializer);
+
     const parameters = new Parameters({ ":a": 1 });
 
     expect(ActiveJob.Arguments.serialize([parameters])[0]).toEqual({

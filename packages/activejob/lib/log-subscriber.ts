@@ -1,7 +1,6 @@
 import {
   any,
   BacktraceCleaner,
-  callerLocations,
   classAttribute,
   isPresent,
   LogSubscriber as BaseLogSubscriber,
@@ -30,6 +29,12 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { verboseEnqueueLogs } from "./active-job.js";
 import { Base } from "./base.js";
 import { ActiveJob } from "./namespaces.js";
+
+interface LoggedStep {
+  name: unknown;
+  cursor: unknown;
+  isResumed(): unknown;
+}
 
 interface LoggedJob {
   jobId: string | null;
@@ -143,10 +148,11 @@ export class LogSubscriber extends BaseLogSubscriber {
     const job = event.payload.job as LoggedJob;
     const ex = event.payload.exception_object as Error | null | undefined;
     if (ex) {
+      const cleanedBacktrace = this.backtraceCleaner.clean(excBacktrace(ex) as string[]);
       this.error(null, () => {
         return (
           `Error performing ${rbModName(rbObjClass(job))} (Job ID: ${job.jobId}) from ${this.queueName(event)} in ${rbObjAsString(new Number(round(event.duration, 2)))}ms: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)}):\n` +
-          rbFArray(excBacktrace(ex)).join("\n")
+          rbFArray(cleanedBacktrace).join("\n")
         );
       });
     } else if (rtest(event.payload.aborted)) {
@@ -190,6 +196,59 @@ export class LogSubscriber extends BaseLogSubscriber {
     this.error(null, () => {
       return `Discarded ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) due to a ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)}).`;
     });
+  }
+
+  interrupt(event: Event): void {
+    const job = event.payload.job as LoggedJob;
+    this.info(null, () => {
+      return `Interrupted ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) ${rbObjAsString(event.payload.description)} (${rbObjAsString(event.payload.reason)})`;
+    });
+  }
+
+  resume(event: Event): void {
+    const job = event.payload.job as LoggedJob;
+    this.info(null, () => {
+      return `Resuming ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) ${rbObjAsString(event.payload.description)}`;
+    });
+  }
+
+  stepSkipped(event: Event): void {
+    const job = event.payload.job as LoggedJob;
+    this.info(null, () => {
+      return `Step '${rbObjAsString((event.payload.step as LoggedStep).name)}' skipped ${rbObjAsString(rbObjClass(job))}`;
+    });
+  }
+
+  stepStarted(event: Event): void {
+    const job = event.payload.job as LoggedJob;
+    const step = event.payload.step as LoggedStep;
+    this.info(null, () => {
+      if (rtest(step.isResumed())) {
+        return `Step '${rbObjAsString(step.name)}' resumed from cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId})`;
+      } else {
+        return `Step '${rbObjAsString(step.name)}' started for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId})`;
+      }
+    });
+  }
+
+  step(event: Event): void {
+    const job = event.payload.job as LoggedJob;
+    const step = event.payload.step as LoggedStep;
+    const ex = event.payload.exception_object as Error | null | undefined;
+
+    if (rtest(event.payload.interrupted)) {
+      this.info(null, () => {
+        return `Step '${rbObjAsString(step.name)}' interrupted at cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms`;
+      });
+    } else if (ex) {
+      this.error(null, () => {
+        return `Error during step '${rbObjAsString(step.name)}' at cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)})`;
+      });
+    } else {
+      this.info(null, () => {
+        return `Step '${rbObjAsString(step.name)}' completed for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms`;
+      });
+    }
   }
 
   /** @internal */
@@ -271,11 +330,7 @@ export class LogSubscriber extends BaseLogSubscriber {
 
   /** @internal */
   private enqueueSourceLocation(): string | null {
-    for (const location of callerLocations()) {
-      const frame = this.backtraceCleaner.cleanFrame(String(location));
-      if (frame) return frame;
-    }
-    return null;
+    return this.backtraceCleaner.firstCleanFrame();
   }
 
   /** @internal */
@@ -302,6 +357,11 @@ LogSubscriber.subscribeLogLevel("perform", "info");
 LogSubscriber.subscribeLogLevel("enqueue_retry", "info");
 LogSubscriber.subscribeLogLevel("retry_stopped", "error");
 LogSubscriber.subscribeLogLevel("discard", "error");
+LogSubscriber.subscribeLogLevel("interrupt", "info");
+LogSubscriber.subscribeLogLevel("resume", "info");
+LogSubscriber.subscribeLogLevel("step_skipped", "info");
+LogSubscriber.subscribeLogLevel("step_started", "info");
+LogSubscriber.subscribeLogLevel("step", "error");
 
 LogSubscriber.attachTo("active_job");
 
