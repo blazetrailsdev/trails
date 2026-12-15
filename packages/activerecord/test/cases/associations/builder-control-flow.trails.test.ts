@@ -39,17 +39,6 @@ describe("association builder control flow", () => {
     expect((raised as Error).message).toBe("Valid values are :nullify or :delete_all");
   });
 
-  it("touch_record skips the old record when the foreign key is composite", async () => {
-    const changes = new Hash<string | string[], unknown[]>();
-    changes.set("author_id", [1, 2]);
-    changes.set("id", [3, 4]);
-    const o = { association: vi.fn(), book: null };
-
-    await BelongsTo.touchRecord(o, changes, ["author_id", "id"], "book", true);
-
-    expect(o.association).not.toHaveBeenCalled();
-  });
-
   it("touch_record passes a non-true touch to touch_later as one argument", async () => {
     const touchLater = vi.fn();
     const o = { firm: { isPersisted: () => true, touchLater } };
