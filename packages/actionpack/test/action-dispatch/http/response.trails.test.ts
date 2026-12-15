@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RackBody, Response } from "../../../lib/action-dispatch/http/response.js";
+import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { bytes } from "@blazetrails/ruby-compat/string/bytes";
 
 describe("ActionDispatch::Response#location", () => {
@@ -56,5 +57,18 @@ describe("ActionDispatch::Response::RackBody#each", () => {
     (response.toA()[2] as RackBody).each((part: unknown) => parts.push(part));
     expect(parts).toEqual(["a", "b"]);
     expect(response.isSent).toBe(true);
+  });
+});
+
+describe("ActionDispatch::Response::Buffer#write", () => {
+  it("dups a Uint8Array chunk so a later mutation of the caller's buffer is not seen", async () => {
+    const response = await Response.create();
+    response.request = Request.empty();
+    const stream = response.stream as { write(s: Uint8Array): number; close(): void };
+    const chunk = new TextEncoder().encode("Ho");
+    expect(stream.write(chunk)).toBe(2);
+    chunk.set(new TextEncoder().encode("Xx"));
+    stream.close();
+    expect(response.body).toBe("Ho");
   });
 });
