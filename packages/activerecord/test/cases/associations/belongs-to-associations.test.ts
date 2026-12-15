@@ -7,7 +7,17 @@ import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import type { AssociationProxy } from "../../../lib/associations/collection-proxy.js";
 import type { Category } from "../../models/category.js";
 import { Notifications, type NotificationEvent } from "@blazetrails/activesupport";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
+import "../../models/dats.js";
+import { DATSBulb } from "../../models/dats/bulb.js";
+import { DATSCar } from "../../models/dats/car.js";
+import {
+  assertDeprecatedAssociation,
+  assertNotDeprecatedAssociation,
+  contextForDependent,
+  contextForMethod,
+  contextForTouch,
+} from "../../support/deprecated-associations-test-helpers.js";
 import {
   SubclassNotFound,
   Base,
@@ -2271,6 +2281,39 @@ describe("BelongsToAssociationsTest", () => {
     });
   });
 
+  it("skips parent presence check for composite foreign key if parent has not changed", async () => {
+    const original = belongsToRequiredValidatesForeignKey();
+    setBelongsToRequiredValidatesForeignKey(false);
+
+    try {
+      class BookWithRequiredOrder extends Base {
+        static tableName = "cpk_books";
+        static {
+          this.belongsTo("order", {
+            className: "Cpk::Order",
+            foreignKey: ["shop_id", "order_id"],
+            primaryKey: ["shop_id", "id"],
+            optional: false,
+          });
+        }
+      }
+
+      const order = await CpkOrder.createBang({ id: [1, 2] });
+      const book = (await BookWithRequiredOrder.createBang({
+        id: [3, 4],
+        order,
+        title: "Book",
+      })) as any;
+      await book.reload();
+
+      await assertNoQueries(async () => {
+        expect(await book.isValid()).toBeTruthy();
+      });
+    } finally {
+      setBelongsToRequiredValidatesForeignKey(original);
+    }
+  });
+
   it("validates composite foreign key belongs_to when foreign key column is nil", async () => {
     const book = new CpkBookWithRequiredOrder({
       id: [1, 1],
@@ -2394,5 +2437,194 @@ describe("AsyncBelongsToAssociationsTest", () => {
 
     expect(events.length).toEqual(1);
     expect(events[0].payload.async).toEqual(true);
+  });
+});
+
+describe("DeprecatedBelongsToAssociationsTest", () => {
+  fixtures(["cars"]);
+
+  async function modifyCarNameDirectlyInTheDatabase(car: any): Promise<string> {
+    const newName = `${car.name} edited`;
+    await (await DATSCar.leaseConnection()).execute(`UPDATE cars SET name = '${newName}'`);
+    return newName;
+  }
+
+  const model = DATSBulb;
+  let car: any;
+  let bulb: any;
+
+  beforeEach(async () => {
+    car = await DATSCar.first();
+    bulb = await car.createBulbBang({ name: "for belongs_to deprecated test suite" });
+  });
+
+  it("<association>", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.car);
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("deprecatedCar") },
+      async () => {
+        expect(await bulb.deprecatedCar).toEqual(car);
+      },
+    );
+  });
+
+  it("<association>=", async () => {
+    const newCar = new DATSCar();
+
+    await assertNotDeprecatedAssociation("car", { model }, () => {
+      bulb.car = newCar;
+    });
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("deprecatedCar=") },
+      () => {
+        bulb.deprecatedCar = newCar;
+      },
+    );
+    expect(await bulb.deprecatedCar).toBe(newCar);
+  });
+
+  it("reload_<association>", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.reloadCar());
+
+    const deprecatedCar = await bulb.deprecatedCar;
+    const newName = await modifyCarNameDirectlyInTheDatabase(deprecatedCar);
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("reloadDeprecatedCar") },
+      async () => {
+        expect((await bulb.reloadDeprecatedCar()).name).toEqual(newName);
+      },
+    );
+  });
+
+  it("reset_<association>", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.resetCar());
+
+    const deprecatedCar = await bulb.deprecatedCar;
+    const newName = await modifyCarNameDirectlyInTheDatabase(deprecatedCar);
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("resetDeprecatedCar") },
+      () => bulb.resetDeprecatedCar(),
+    );
+
+    expect((await bulb.deprecatedCar).name).toEqual(newName);
+  });
+
+  it("build_<association>", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.buildCar());
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("buildDeprecatedCar") },
+      () => {
+        expect(bulb.buildDeprecatedCar()).toBeInstanceOf(DATSCar);
+      },
+    );
+  });
+
+  it("create_<association>", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.createCar());
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("createDeprecatedCar") },
+      async () => {
+        expect((await bulb.createDeprecatedCar()).isPersisted()).toBeTruthy();
+      },
+    );
+  });
+
+  it("create_<association>!", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.createCarBang());
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("createDeprecatedCarBang") },
+      async () => {
+        expect((await bulb.createDeprecatedCarBang()).isPersisted()).toBeTruthy();
+      },
+    );
+  });
+
+  it("<association>_changed?", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.carChanged());
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("deprecatedCarChanged") },
+      () => {
+        expect(bulb.deprecatedCarChanged()).toBeFalsy();
+      },
+    );
+  });
+
+  it("<association>_previously_changed?", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.carPreviouslyChanged());
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForMethod("deprecatedCarPreviouslyChanged") },
+      () => {
+        expect(bulb.deprecatedCarPreviouslyChanged()).toBeTruthy();
+      },
+    );
+  });
+
+  it("parent destroy (not deprecated)", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.destroy());
+    expect(car.isDestroyed()).toBeTruthy();
+  });
+
+  it("parent destroy (deprecated)", async () => {
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForDependent() },
+      () => bulb.destroy(),
+    );
+    expect(car.isDestroyed()).toBeTruthy();
+  });
+
+  it("touch notifies on creation (not deprecated)", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () =>
+      car.createBulbBang({ name: "for belongs_to deprecated test suite" }),
+    );
+  });
+
+  it("touch notifies on creation (deprecated)", async () => {
+    await assertDeprecatedAssociation("deprecatedCar", { model, context: contextForTouch() }, () =>
+      car.createBulbBang({ name: "for belongs_to deprecated test suite" }),
+    );
+  });
+
+  it("touch notifies on update", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () =>
+      bulb.update({ name: `${bulb.name} edited` }),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedCar",
+      { model, context: contextForTouch() },
+      async () => {
+        expect(await bulb.update({ name: `${bulb.name} again` })).toBeTruthy();
+      },
+    );
+  });
+
+  it("touch notifies on destroy (not deprecated)", async () => {
+    await assertNotDeprecatedAssociation("car", { model }, () => bulb.destroy());
+    expect(car.isDestroyed()).toBeTruthy();
+  });
+
+  it("touch notifies on destroy (deprecated)", async () => {
+    await assertDeprecatedAssociation("deprecatedCar", { model, context: contextForTouch() }, () =>
+      bulb.destroy(),
+    );
+    expect(car.isDestroyed()).toBeTruthy();
   });
 });

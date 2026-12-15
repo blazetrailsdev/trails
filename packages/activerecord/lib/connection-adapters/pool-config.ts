@@ -122,7 +122,7 @@ export interface SQLite3Config extends TrailsAdapterOptions {
   pragmas?: Record<string, string | number | boolean>;
   strict?: boolean;
   timeout?: number | string | false;
-  retries?: number | string | false;
+  extensions?: unknown[];
   driverOptions?: Record<string, unknown>;
 }
 

@@ -1,7 +1,15 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { describe, it, expect, beforeAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import "../../models/dats.js";
+import {
+  assertDeprecatedAssociation,
+  assertNotDeprecatedAssociation,
+  contextForMethod,
+} from "../../support/deprecated-associations-test-helpers.js";
+import { DATSCategory } from "../../models/dats/category.js";
+import { DATSPost } from "../../models/dats/post.js";
 import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { Base, AssociationTypeMismatch, ReadOnlyRecord } from "../../../lib/index.js";
@@ -1302,5 +1310,68 @@ describe("HasAndBelongsToManyAssociationsTest", () => {
       sources: [new Source({})],
     });
     expect(await sink.sources.count()).toBe(1);
+  });
+});
+
+describe("DeprecatedHasAndBelongsToManyAssociationsTest", () => {
+  fixtures(["categories"]);
+
+  const model = DATSCategory;
+  let category: any;
+
+  beforeEach(async () => {
+    category = await model.first();
+  });
+
+  it("<association>", async () => {
+    await assertNotDeprecatedAssociation("posts", { model }, () => category.posts);
+
+    await assertDeprecatedAssociation(
+      "deprecatedPosts",
+      { model, context: contextForMethod("deprecatedPosts") },
+      async () => {
+        expect(await category.deprecatedPosts.order("id").toArray()).toEqual(
+          await category.posts.order("id").toArray(),
+        );
+      },
+    );
+  });
+
+  it("<association>=", async () => {
+    const post = new DATSPost({ title: "Title", body: "Body" });
+
+    await assertNotDeprecatedAssociation("posts", { model }, () => category.setPosts([post]));
+
+    await assertDeprecatedAssociation(
+      "deprecatedPosts",
+      { model, context: contextForMethod("deprecatedPosts=") },
+      () => category.setDeprecatedPosts([post]),
+    );
+    expect(await category.deprecatedPosts.toArray()).toEqual([post]);
+  });
+
+  it("<singular_association>_ids", async () => {
+    await assertNotDeprecatedAssociation("posts", { model }, () => category.postIds);
+
+    await assertDeprecatedAssociation(
+      "deprecatedPosts",
+      { model, context: contextForMethod("deprecatedPostIds") },
+      async () => {
+        expect(await category.deprecatedPostIds).toEqual(await category.postIds);
+      },
+    );
+  });
+
+  it("<singular_association>_ids=", async () => {
+    const post = await DATSPost.createBang({ title: "Title", body: "Body" });
+
+    await assertNotDeprecatedAssociation("posts", { model }, () => category["postIds="]([post.id]));
+
+    await assertDeprecatedAssociation(
+      "deprecatedPosts",
+      { model, context: contextForMethod("deprecatedPostIds=") },
+      () => category["deprecatedPostIds="]([post.id]),
+    );
+    expect(await category.deprecatedPostIds).toEqual([post.id]);
   });
 });

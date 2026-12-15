@@ -192,6 +192,17 @@ export const engine: EngineOpenV2 = Object.assign((file: string, mode: number) =
       if (liveStatements === 0 && raw) await (await raw).closeAsync();
     },
     changes: () => changes,
+    async totalChanges() {
+      const st = await (await opening()).prepareAsync("select total_changes()");
+      try {
+        for await (const [n] of await st.executeForRawResultAsync([])) {
+          return Number(n);
+        }
+        return 0;
+      } finally {
+        await st.finalizeAsync();
+      }
+    },
     disableQuirkMode: () => {},
     loadExtensionInternal: () => {
       throw new RuntimeError("load_extension is not supported by the expo-sqlite driver");

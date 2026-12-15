@@ -197,6 +197,7 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
   let raw = open(file, mode);
   let handler: BusyHandler | null = null;
   let changesStmt: StatementSync | null = null;
+  let totalChangesStmt: StatementSync | null = null;
   let zombie = false;
   let liveStatements = 0;
   let held: LockKind = null;
@@ -227,6 +228,13 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
       }
       return Number((changesStmt.get() as unknown as [number])[0]);
     },
+    totalChanges: () => {
+      if (totalChangesStmt === null) {
+        totalChangesStmt = raw.prepare("SELECT total_changes()");
+        totalChangesStmt.setReturnArrays(true);
+      }
+      return Number((totalChangesStmt.get() as unknown as [number])[0]);
+    },
     disableQuirkMode: () => {
       const image =
         raw.location() === null ? (raw as unknown as SerializableDatabase).serialize() : null;
@@ -234,6 +242,7 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
       raw = open(file, mode, false);
       if (image !== null) (raw as unknown as SerializableDatabase).deserialize(image);
       changesStmt = null;
+      totalChangesStmt = null;
     },
     loadExtensionInternal: (file) => raw.loadExtension(file),
     enableLoadExtension: (onoff) => raw.enableLoadExtension(onoff),

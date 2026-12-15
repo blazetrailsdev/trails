@@ -3,6 +3,7 @@ import { include, included, rbClearMethodCache } from "@blazetrails/ruby-compat/
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { keywordSplat } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 import type { SchemaQuoter } from "./assert-schema-adapter.js";
 import type { SchemaStatementsLike } from "./schema-statements-like.js";
 import type { Column } from "../column.js";
@@ -141,12 +142,14 @@ export interface ForeignKeyLookupOptions {
   deferrable?: "immediate" | "deferred" | false;
 }
 
-export class ForeignKeyDefinition {
-  constructor(
-    readonly fromTable: string,
-    readonly toTable: string,
-    readonly options: Partial<AddForeignKeyOptions>,
-  ) {}
+export class ForeignKeyDefinition extends Struct.new("fromTable", "toTable", "options") {
+  declare fromTable: string;
+  declare toTable: string;
+  declare options: Partial<AddForeignKeyOptions>;
+
+  constructor(fromTable: string, toTable: string, options: Partial<AddForeignKeyOptions>) {
+    super(fromTable, toTable, options);
+  }
 
   get name(): string | undefined {
     return this.options["name"];
