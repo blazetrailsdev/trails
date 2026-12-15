@@ -3,8 +3,6 @@ import { Multibyte } from "../lib/multibyte.js";
 import { deprecator } from "../lib/deprecator.js";
 import { assertDeprecated } from "../lib/testing/deprecation.js";
 import type { Chars } from "../lib/multibyte/chars.js";
-import { deprecator } from "../lib/deprecator.js";
-import { assertDeprecated } from "../lib/testing/deprecation.js";
 import { mbChars } from "../lib/core-ext/string/multibyte.js";
 
 describe("MultibyteProxyText", () => {
