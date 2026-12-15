@@ -233,7 +233,6 @@ defineConstants([
   [() => m42, "RateLimiting", "ActionController::RateLimiting"],
   [() => m42, "ClassMethods", "ActionController::RateLimiting::ClassMethods"],
   [() => m43, "Redirecting", "ActionController::Redirecting"],
-  [() => m43, "ClassMethods", "ActionController::Redirecting::ClassMethods"],
   [() => m43, "OpenRedirectError", "ActionController::Redirecting::OpenRedirectError"],
   [
     () => m43,
@@ -287,7 +286,6 @@ defineConstants([
   ],
   [() => m46, "SessionStore", "ActionController::RequestForgeryProtection::SessionStore"],
   [() => m47, "Rescue", "ActionController::Rescue"],
-  [() => m47, "ClassMethods", "ActionController::Rescue::ClassMethods"],
   [() => m29, "RespondToMismatchError", "ActionController::RespondToMismatchError"],
   [() => m29, "RoutingError", "ActionController::RoutingError"],
   [() => m29, "SessionOverflowError", "ActionController::SessionOverflowError"],

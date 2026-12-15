@@ -4,7 +4,6 @@ import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { Concern, Notifications, Rescuable, extend, include } from "@blazetrails/activesupport";
 
-/** @internal */
 export function handlerForRescue(
   this: object,
   exception: unknown,
@@ -20,9 +19,11 @@ export function handlerForRescue(
   return null;
 }
 
-export const ClassMethods = { handlerForRescue };
-
-export const Rescue = { ClassMethods, isShowDetailedExceptions, processAction };
+export const Rescue = {
+  ClassMethods: { handlerForRescue },
+  isShowDetailedExceptions,
+  processAction,
+};
 extend(Rescue, Concern);
 include(Rescue, Rescuable);
 

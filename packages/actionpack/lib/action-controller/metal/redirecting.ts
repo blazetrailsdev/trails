@@ -74,7 +74,6 @@ export interface RedirectingHost {
   urlFor(options: unknown): string;
 }
 
-/** @internal */
 export interface RedirectingClassHost {
   _allowedRedirectHosts: string[] | null;
   allowedRedirectHostsPermissions: Permissions | null;
@@ -293,21 +292,19 @@ export function _handlePathRelativeRedirect(this: PrivateHost, url: string): voi
   }
 }
 
-export const ClassMethods = {
-  get allowedRedirectHosts(): string[] | null {
-    return (this as unknown as RedirectingClassHost)._allowedRedirectHosts;
-  },
-
-  set allowedRedirectHosts(hosts: string[] | null) {
-    const host = this as unknown as RedirectingClassHost;
-    hosts = hosts == null ? hosts : (Object.freeze([...hosts]) as string[]);
-    host._allowedRedirectHosts = hosts;
-    host.allowedRedirectHostsPermissions = isPresent(hosts) ? new Permissions(hosts) : null;
-  },
-};
-
 export const Redirecting = {
-  ClassMethods,
+  ClassMethods: {
+    get allowedRedirectHosts(): string[] | null {
+      return (this as unknown as RedirectingClassHost)._allowedRedirectHosts;
+    },
+
+    set allowedRedirectHosts(hosts: string[] | null) {
+      const host = this as unknown as RedirectingClassHost;
+      hosts = hosts == null ? hosts : (Object.freeze([...hosts]) as string[]);
+      host._allowedRedirectHosts = hosts;
+      host.allowedRedirectHostsPermissions = isPresent(hosts) ? new Permissions(hosts) : null;
+    },
+  },
   redirectTo,
   redirectBack,
   redirectBackOrTo,
