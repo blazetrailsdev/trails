@@ -146,7 +146,7 @@ export class DefaultMiddlewareStack {
     if (!config.apiOnly) {
       stack.use(Flash);
       stack.use(ContentSecurityPolicyMiddleware);
-      stack.use(PermissionsPolicyMiddleware);
+      if (config.permissionsPolicy() != null) stack.use(PermissionsPolicyMiddleware);
     }
 
     stack.use(Head);

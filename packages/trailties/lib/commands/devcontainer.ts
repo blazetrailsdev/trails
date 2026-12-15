@@ -36,6 +36,7 @@ export class DevcontainerCommand extends Base {
   private async devcontainerOptions(): Promise<Record<string, unknown>> {
     return (this._devcontainerOptions ??= {
       appName: chomp(Trails.application!.railtieName, "_application"),
+      appFolder: File.basename(Trails.root()!),
       database: constDefined(TopLevel, "ActiveRecord") && this.database(),
       activeStorage: constDefined(TopLevel, "ActiveStorage"),
       redis:

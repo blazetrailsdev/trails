@@ -129,6 +129,7 @@ export class UpdateCommand extends Base {
         skipActionText: !constDefined(TopLevel, "ActionText::Engine"),
         skipActionCable: !constDefined(TopLevel, "ActionCable::Engine"),
         skipBrakeman: await this.isSkipGem("brakeman"),
+        skipBundlerAudit: await this.isSkipGem("bundler-audit"),
         skipEslint: await this.isSkipGem("eslint"),
         skipThruster: await this.isSkipGem("thruster"),
         skipTest: !constDefined(TopLevel, "Trails::TestUnitRailtie"),
