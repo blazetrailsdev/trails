@@ -242,6 +242,28 @@ describe("UrlForTest", () => {
     );
   });
 
+  it("port normalization", () => {
+    assertEqual(
+      "https://example.com/c",
+      new W().urlFor({ host: "https://example.com:443", controller: "c" }),
+    );
+
+    assertEqual(
+      "https://example.com:444/c",
+      new W().urlFor({ host: "https://example.com:444", controller: "c" }),
+    );
+
+    assertEqual(
+      "http://example.com/c",
+      new W().urlFor({ host: "http://example.com:80", controller: "c" }),
+    );
+
+    assertEqual(
+      "http://example.com:81/c",
+      new W().urlFor({ host: "http://example.com:81", controller: "c" }),
+    );
+  });
+
   it("default port", () => {
     addHost();
     addPort();
