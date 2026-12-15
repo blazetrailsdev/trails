@@ -20,14 +20,27 @@ export class UrlConfig extends HashConfig {
       this._configurationHash.schemaDump = false;
     }
 
-    if ((this._configurationHash.queryCache as unknown) === "false") {
-      this._configurationHash.queryCache = false;
-    }
+    const queryCache = this.parseQueryCache();
+    if (queryCache != null) this._configurationHash.queryCache = queryCache;
 
     toBooleanBang(this._configurationHash, "replica");
     toBooleanBang(this._configurationHash, "databaseTasks");
+    toBooleanBang(this._configurationHash, "seeds");
+    toBooleanBang(this._configurationHash, "useMetadataTable");
 
     Object.freeze(this._configurationHash);
+  }
+
+  /** @internal */
+  private parseQueryCache(): DatabaseConfigOptions["queryCache"] {
+    const value: unknown = this._configurationHash.queryCache;
+    if (typeof value === "string" && /^\d+$/.test(value)) {
+      return parseInt(value, 10);
+    } else if (value === "false") {
+      return false;
+    } else {
+      return value as DatabaseConfigOptions["queryCache"];
+    }
   }
 
   /** @internal */

@@ -26,7 +26,7 @@ describe("TestDatabasesTest", () => {
         envName: "arunit",
         name: "primary",
       })!;
-      const expectedDatabase = `${baseDbConfig.database}-2`;
+      const expectedDatabase = `${baseDbConfig.database}_2`;
 
       await stub(
         DatabaseTasks,
@@ -61,7 +61,7 @@ describe("TestDatabasesTest", () => {
         envName: "arunit",
         name: "primary",
       })!;
-      const expectedDatabase = `${baseDbConfig.database}-${idx}`;
+      const expectedDatabase = `${baseDbConfig.database}_${idx}`;
 
       await stub(
         DatabaseTasks,

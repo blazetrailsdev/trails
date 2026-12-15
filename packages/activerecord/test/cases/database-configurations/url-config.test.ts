@@ -39,7 +39,15 @@ describe("DatabaseConfigurations", () => {
         "postgres://localhost/foo?query_cache=42",
         {},
       );
-      expect(config.queryCache).toBe("42");
+      expect(config.queryCache).toBe(42);
+
+      config = new UrlConfig(
+        "default_env",
+        "primary",
+        "postgres://localhost/foo?query_cache=forever",
+        {},
+      );
+      expect(config.queryCache).toBe("forever");
     });
 
     it("replica parsing", () => {
@@ -85,6 +93,26 @@ describe("DatabaseConfigurations", () => {
         {},
       );
       expect(config.databaseTasks()).toBe(false);
+    });
+
+    it("seeds parsing", () => {
+      const config = new UrlConfig(
+        "default_env",
+        "primary",
+        "postgres://localhost/foo?seeds=false",
+        {},
+      );
+      expect(config.seeds).toBe(false);
+    });
+
+    it("use metadata table parsing", () => {
+      const config = new UrlConfig(
+        "default_env",
+        "primary",
+        "postgres://localhost/foo?use_metadata_table=false",
+        {},
+      );
+      expect(config.useMetadataTable).toBe(false);
     });
   });
 });
