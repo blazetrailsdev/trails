@@ -57,7 +57,7 @@ export class Uncountables {
   }
 
   flatten(): string[] {
-    return [...this._members];
+    return rbObjDup(this._members);
   }
 
   add(words: (string | string[])[]): this {
