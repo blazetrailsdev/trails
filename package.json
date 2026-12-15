@@ -10,6 +10,7 @@
     "mail:parsers": "pnpm tsx scripts/mail-parsers/generate.ts",
     "tasks": "scripts/tasks/tasks.sh",
     "release:bootstrap": "scripts/release/bootstrap-packages.sh",
+    "release:trust": "scripts/release/trust-dist-tags.sh",
     "release:version": "tsx scripts/release/version.mts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
