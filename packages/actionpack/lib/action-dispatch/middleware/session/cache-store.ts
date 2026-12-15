@@ -29,19 +29,19 @@ export class CacheStore extends AbstractSecureStore {
   private readonly _checkCollisions: boolean;
 
   constructor(app?: RackApp, options: CacheStoreSessionOptions = {}) {
-    super(app, options);
     const cache = options.cache;
     if (!cache) {
       throw new Error(
         "ActionDispatch::Session::CacheStore requires a `cache` option until Trails.cache is wired.",
       );
     }
+    options.expireAfter ??= (
+      cache as { options?: { expiresIn?: CacheStoreSessionOptions["expireAfter"] } }
+    ).options?.expiresIn;
+    const checkCollisions = options.checkCollisions || false;
+    super(app, options);
     this.cache = cache;
-    const cacheExpiresInMs = (cache as { options?: { expiresIn?: number } }).options?.expiresIn;
-    if (options.expireAfter == null && cacheExpiresInMs != null) {
-      options.expireAfter = Math.floor(cacheExpiresInMs / 1000);
-    }
-    this._checkCollisions = options.checkCollisions || false;
+    this._checkCollisions = checkCollisions;
     this.options = options;
   }
 
@@ -67,12 +67,9 @@ export class CacheStore extends AbstractSecureStore {
     const key = this.cacheKey(sid.privateId);
     if (session) {
       if (await this.isDestroyedSinceLoaded(req, sid)) return false;
-      const expireAfter = (options == null ? undefined : hashAref(options, "expireAfter")) as
-        | number
-        | null
-        | undefined;
-      const expiresIn = expireAfter != null ? expireAfter * 1000 : undefined;
-      await this.cache.write(key, session, { expiresIn });
+      await this.cache.write(key, session, {
+        expiresIn: (options == null ? undefined : hashAref(options, "expireAfter")) as number,
+      });
     } else {
       await this.cache.delete(key);
     }
@@ -128,14 +125,13 @@ export class CacheStore extends AbstractSecureStore {
       for (;;) {
         const sid = super.generateSid();
         const key = this.cacheKey(sid.privateId);
-        const expireAfter = hashAref(this.defaultOptions, "expireAfter") as number | null;
         if (
           await this.cache.write(
             key,
             {},
             {
               unlessExist: true,
-              expiresIn: expireAfter != null ? expireAfter * 1000 : undefined,
+              expiresIn: hashAref(this.defaultOptions, "expireAfter") as number,
             },
           )
         ) {
