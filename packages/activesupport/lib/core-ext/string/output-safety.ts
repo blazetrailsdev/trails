@@ -2,6 +2,7 @@ import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { IndexError } from "@blazetrails/ruby-compat/index-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { camelized, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import {
@@ -10,6 +11,7 @@ import {
   stringSuperclass,
 } from "@blazetrails/ruby-compat/string/method-table";
 import { rbStrSub, rbStrSubBang, strGsub } from "@blazetrails/ruby-compat/string/sub";
+import { unwrappedHtmlEscape } from "../tse/util.js";
 
 class Object {
   static isHtmlSafe(_self: unknown): false {
@@ -23,25 +25,11 @@ class Numeric {
   }
 }
 
-const HTML_ESCAPE: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-
-const HTML_ESCAPE_PATTERN = /[&<>"']/g;
-
 export class SafeConcatError extends Error {
   constructor() {
     super("Could not concatenate to the buffer because it is not HTML safe.");
     this.name = "SafeConcatError";
   }
-}
-
-function escapeHTML(str: string): string {
-  return str.replace(HTML_ESCAPE_PATTERN, (c) => HTML_ESCAPE[c]);
 }
 
 function toStr(arg: unknown): string {
@@ -162,7 +150,7 @@ function strRange(str: string, args: ArefArgs): [number, number] {
 type BlockFn = (...params: unknown[]) => unknown;
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- CLAUDE.md, "Generated attribute readers are properties"
-export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJson") {
+export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank") {
   static readonly UNSAFE_STRING_METHODS = [
     "capitalize",
     "chomp",
@@ -191,16 +179,15 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
   static readonly SafeConcatError = SafeConcatError;
 
   private _value: string;
-  private _htmlSafe: boolean;
+  declare private _htmlUnsafe?: true;
 
-  constructor(str: string = "", htmlSafe: boolean = true) {
+  constructor(str: string = "") {
     super(str);
-    this._htmlSafe = htmlSafe;
     this._value = str;
   }
 
   get(...args: ArefArgs): SafeBuffer | string | null {
-    if (this._htmlSafe) {
+    if (this.htmlSafe) {
       const newString = strAref(this._value, args);
       if (newString == null) return null;
       return this.stringIntoSafeBuffer(newString, true);
@@ -219,13 +206,13 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
       const [start, length] = strRange(this._value, args);
       this._value = this._value.slice(0, start) + this._value.slice(start + length);
     }
-    if (!this._htmlSafe || newString == null) return newString;
+    if (!this.htmlSafe || newString == null) return newString;
     return this.stringIntoSafeBuffer(newString, true);
   }
 
   chr(): SafeBuffer | string {
     const first = Array.from(this._value)[0] ?? "";
-    if (!this._htmlSafe) return first;
+    if (!this.htmlSafe) return first;
     return this.stringIntoSafeBuffer(first, true);
   }
 
@@ -236,12 +223,17 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
   }
 
   safeConcat(value: unknown): this {
-    if (!this._htmlSafe) throw new SafeConcatError();
+    if (!this.htmlSafe) throw new SafeConcatError();
     return this.originalConcat(value);
   }
 
-  dup(): SafeBuffer {
-    return new SafeBuffer(this._value, this._htmlSafe);
+  initializeCopy(other: SafeBuffer): this {
+    if (!other.htmlSafe) this._htmlUnsafe = true;
+    return this;
+  }
+
+  dup(): this {
+    return rbObjDup(this);
   }
 
   concat(value: unknown): this {
@@ -301,7 +293,12 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
   }
 
   repeat(count: number): SafeBuffer {
-    return new SafeBuffer(this._value.repeat(count), this._htmlSafe);
+    const newString = this._value.repeat(count);
+    const newSafeBuffer = new SafeBuffer(newString);
+    if (this._htmlUnsafe) {
+      newSafeBuffer.markUnsafeBang();
+    }
+    return newSafeBuffer;
   }
 
   format(args: Record<string, unknown> | unknown): SafeBuffer {
@@ -328,16 +325,22 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
       });
     }
     const newSafeBuffer = new SafeBuffer(result);
-    newSafeBuffer._htmlSafe = this._htmlSafe;
+    if (this._htmlUnsafe) {
+      newSafeBuffer.markUnsafeBang();
+    }
     return newSafeBuffer;
   }
 
   get htmlSafe(): boolean {
-    return this._htmlSafe;
+    return this._htmlUnsafe == null;
   }
 
   toS(): this {
     return this;
+  }
+
+  asJson(..._args: unknown[]): string {
+    return this.toStr();
   }
 
   toParam(): string {
@@ -389,7 +392,7 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
   gsubBang(pattern: unknown, replacement: unknown): this | null;
   /** @missingRailsArgs set_block_back_references — PERMANENT */
   gsubBang(...args: [...unknown[], BlockFn] | unknown[]): this | null | Enumerator<string> {
-    this._htmlSafe = false;
+    this._htmlUnsafe = true;
     const block = rbBlockGivenP(args.at(-1)) ? (args.pop() as BlockFn) : null;
     if (!block && args.length === 1) return toEnum(this, "gsubBang", ...args);
     const self = { string: this._value };
@@ -425,7 +428,7 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
 
   /** @missingRailsArgs set_block_back_references — PERMANENT */
   subBang(...args: [...unknown[], BlockFn] | unknown[]): this | null {
-    this._htmlSafe = false;
+    this._htmlUnsafe = true;
     const block = rbBlockGivenP(args.at(-1)) ? (args.pop() as BlockFn) : null;
     const self = { string: this._value };
     const result = block
@@ -439,20 +442,25 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
   }
 
   htmlSafeBuffer(): SafeBuffer {
-    return new SafeBuffer(this._value, true);
+    return new SafeBuffer(this._value);
+  }
+
+  /** @internal */
+  protected markUnsafeBang(): void {
+    this._htmlUnsafe = true;
   }
 
   /** @missingRailsArgs html_safe? — PERMANENT */
   private explicitHtmlEscapeInterpolatedArgument(arg: unknown): unknown {
-    return !this._htmlSafe || isHtmlSafe(arg) ? arg : escapeHTML(String(arg));
+    return !this.htmlSafe || isHtmlSafe(arg) ? arg : unwrappedHtmlEscape(arg);
   }
 
   /** @missingRailsArgs html_safe? — PERMANENT */
   private implicitHtmlEscapeInterpolatedArgument(arg: unknown): unknown {
-    if (!this._htmlSafe || isHtmlSafe(arg)) {
+    if (!this.htmlSafe || isHtmlSafe(arg)) {
       return arg;
     } else {
-      return escapeHTML(toStr(arg));
+      return unwrappedHtmlEscape(toStr(arg));
     }
   }
 
@@ -463,7 +471,11 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank", "asJs
   private setBlockBackReferences(_block: BlockFn, _matchData: unknown): void {}
 
   private stringIntoSafeBuffer(newString: string, isHtmlSafe: boolean): SafeBuffer {
-    return new SafeBuffer(newString, isHtmlSafe);
+    const newSafeBuffer = new SafeBuffer(newString);
+    if (!isHtmlSafe) {
+      newSafeBuffer._htmlUnsafe = true;
+    }
+    return newSafeBuffer;
   }
 }
 
@@ -523,8 +535,8 @@ for (const unsafeMethod of SafeBuffer.UNSAFE_STRING_METHODS) {
         configurable: true,
       },
       [`${name}Bang`]: {
-        value(this: { _htmlSafe: boolean; _value: string }, ...args: unknown[]): unknown {
-          this._htmlSafe = false;
+        value(this: { _htmlUnsafe?: true; _value: string }, ...args: unknown[]): unknown {
+          this._htmlUnsafe = true;
           const [result, string] = rbStrSend(this._value, `${name}Bang`, ...args);
           this._value = string;
           return result == null ? null : this;
@@ -537,7 +549,7 @@ for (const unsafeMethod of SafeBuffer.UNSAFE_STRING_METHODS) {
 }
 
 export function htmlSafe(str: string): SafeBuffer {
-  return new SafeBuffer(str, true);
+  return new SafeBuffer(str);
 }
 
 export function isHtmlSafe(self: unknown): boolean {

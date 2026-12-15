@@ -5,7 +5,6 @@ import { rbObjAsString, TopLevel } from "@blazetrails/ruby-compat/object";
 import { StringScanner } from "@blazetrails/ruby-compat/string-scanner";
 import { rbStrByteslice, rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { TSE } from "@blazetrails/ruby-compat/tse";
-import { Unicode } from "../../multibyte/unicode.js";
 
 const HTML_ESCAPE: Record<string, string> = {
   "&": "&amp;",
@@ -24,7 +23,7 @@ export function unwrappedHtmlEscape(s: unknown): string | SafeBuffer {
   const str = rbObjAsString(s);
   /** @inventedArm binaryString — PERMANENT */
   const text = typeof str === "string" ? str : binaryString(str);
-  return Unicode.tidyBytes(text).replace(HTML_ESCAPE_PATTERN, (c) => HTML_ESCAPE[c]);
+  return text.replace(HTML_ESCAPE_PATTERN, (c) => HTML_ESCAPE[c]);
 }
 
 export function htmlEscape(s: unknown): SafeBuffer {
@@ -68,9 +67,7 @@ export function htmlEscapeOnce(s: unknown): SafeBuffer {
   /** @inventedArm binaryString — PERMANENT */
   const text = typeof str === "string" ? str : binaryString(str);
   return htmlSafe(
-    Unicode.tidyBytes(text).replace(HTML_ESCAPE_ONCE_REGEXP, (c) =>
-      c === "&" ? "&amp;" : HTML_ESCAPE[c],
-    ),
+    text.replace(HTML_ESCAPE_ONCE_REGEXP, (c) => (c === "&" ? "&amp;" : HTML_ESCAPE[c])),
   );
 }
 
@@ -117,9 +114,7 @@ export function tokenize(source: string): [string, string][] {
   while (!scanner.isEos()) {
     const pos = scanner.pos;
     scanner.scanUntil(START_OR_FINISH_RE);
-    if (scanner.matched() === null)
-      // @nie disposition=TODO
-      throw new NotImplementedError();
+    if (scanner.matched() === null) return [[":PLAIN", scanner.string]];
     const len = scanner.pos - rbStrBytesize(scanner.matched()!) - pos;
 
     if (START_RE.test(scanner.matched()!)) {

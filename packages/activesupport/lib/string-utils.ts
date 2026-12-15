@@ -1,6 +1,8 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Range } from "@blazetrails/ruby-compat/range";
+import { rbStrRindexM } from "@blazetrails/ruby-compat/string/method-table";
 import { strSlice } from "@blazetrails/ruby-compat/string/slice";
+import { strlen } from "@blazetrails/ruby-compat/string/support";
 export { isBlank, isPresent } from "./core-ext/object/blank.js";
 
 export function squish(str: string): string {
@@ -9,33 +11,22 @@ export function squish(str: string): string {
 
 export function truncate(
   str: string,
-  length: number,
-  options: { omission?: string; separator?: string | RegExp } = {},
+  truncateTo: number,
+  options: { omission?: string | null; separator?: string | RegExp | null } = {},
 ): string {
-  const { omission = "...", separator } = options;
-  if (str.length <= length) return str;
-  const truncateAt = Math.max(0, length - omission.length);
-  if (separator) {
-    const searchStr = str.slice(0, truncateAt + 1);
-    const sepPattern =
-      typeof separator === "string"
-        ? new RegExp(separator.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&"), "g")
-        : new RegExp(
-            separator.source,
-            separator.flags.includes("g") ? separator.flags : separator.flags + "g",
-          );
-    let lastIndex = -1;
-    let match: RegExpExecArray | null;
-    while ((match = sepPattern.exec(searchStr)) !== null) {
-      if (match[0].length === 0) {
-        sepPattern.lastIndex++;
-        continue;
-      }
-      lastIndex = match.index;
-    }
-    if (lastIndex >= 0) return str.slice(0, lastIndex) + omission;
-  }
-  return str.slice(0, truncateAt) + omission;
+  if (!(strlen(str) > truncateTo)) return str;
+
+  const omission = options.omission ?? "...";
+  const lengthWithRoomForOmission = truncateTo - strlen(omission);
+  if (lengthWithRoomForOmission <= 0) return omission;
+
+  const stop =
+    options.separator != null
+      ? (rbStrRindexM(str, options.separator, lengthWithRoomForOmission) ??
+        lengthWithRoomForOmission)
+      : lengthWithRoomForOmission;
+
+  return `${strSlice(str, 0, stop)}${omission}`;
 }
 
 export function truncateWords(

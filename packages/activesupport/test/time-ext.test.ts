@@ -550,11 +550,6 @@ describe("TimeExtCalculationsTest", () => {
     expect(result.getHours()).toBe(15);
   });
 
-  it("since with instance of time deprecated", () => {
-    const t = d(2005, 2, 22, 10, 10, 10);
-    expect(since(t, 1)).toEqual(i(2005, 2, 22, 10, 10, 11));
-  });
-
   it("today with time utc", () => {
     withDateCurrent(new Temporal.PlainDate(2000, 1, 1), () => {
       expect(isToday.call(RubyTime.utc(1999, 12, 31, 23, 59, 59))).toBe(false);

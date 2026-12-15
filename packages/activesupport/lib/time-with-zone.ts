@@ -23,12 +23,7 @@ import { Encoding } from "./json/encoding.js";
 import { DATE_FORMATS } from "./core-ext/time/conversions.js";
 import type { ChangeOptions as TimeChangeOptions } from "./core-ext/time/calculations.js";
 import { advance as timeAdvance } from "./time-ext.js";
-import {
-  since as datetimeSince,
-  subsec,
-  utc as datetimeUtc,
-} from "./core-ext/date-time/calculations.js";
-import { deprecator } from "./deprecator.js";
+import { subsec, utc as datetimeUtc } from "./core-ext/date-time/calculations.js";
 import { ActiveSupport } from "./namespaces.js";
 import { inTimeZone, type DateOrTime } from "./core-ext/date-and-time/zones.js";
 import { utcToLocalReturnsUtcOffsetTimes } from "./core-ext/date-and-time/compatibility.js";
@@ -538,19 +533,9 @@ export class TimeWithZone {
     if (this.durationOfVariableLength(other)) {
       return this.methodMissing("plus", other) as TimeWithZone;
     } else {
-      let result: unknown;
-      try {
-        result = this.utc().plus(other as number);
-      } catch (e) {
-        if (!(e instanceof TypeError)) throw e;
-        result = datetimeSince(this.utc().toDatetime(), other as { toR(): Rational });
-        deprecator().warn(
-          `Adding an instance of ${rbObjClassname(other)} to an instance of ${rbObjClassname(this)} is deprecated. This behavior will raise ` +
-            "a `TypeError` in Rails 8.1.",
-        );
-        inTimeZone.call(result as DateOrTime, this.timeZone);
-      }
-      return inTimeZone.call(result as DateOrTime, this.timeZone) as TimeWithZone;
+      const result = this.utc().plus(other as number);
+
+      return inTimeZone.call(result, this.timeZone) as TimeWithZone;
     }
   }
 

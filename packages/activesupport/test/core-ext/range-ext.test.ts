@@ -11,7 +11,6 @@ import { TimeWithZone } from "../../lib/time-with-zone.js";
 import { TimeZone } from "../../lib/values/time-zone.js";
 import "../../lib/core-ext/range/compare-range.js";
 import "../../lib/core-ext/range/conversions.js";
-import "../../lib/core-ext/range/each.js";
 import "../../lib/core-ext/range/overlap.js";
 import "../../lib/core-ext/range/sole.js";
 import { SoleItemExpectedError } from "../../lib/core-ext/enumerable.js";
@@ -162,6 +161,13 @@ describe("RangeTest", () => {
     assertNotOperator(new Range(null, 3, true), "overlap", new Range(3, null));
   });
 
+  it("include uses ruby include", () => {
+    expect(new Range(1, 3).isInclude(1.5)).toBeTruthy();
+    expect(new Range("a", "d").isInclude("c")).toBeTruthy();
+
+    expect(new Range("a", "d").isInclude("cc")).toBeFalsy();
+  });
+
   it("should include identical inclusive", () => {
     expect(new Range(1, 10).isInclude(new Range(1, 10))).toBeTruthy();
   });
@@ -176,6 +182,8 @@ describe("RangeTest", () => {
 
   it("include returns false for backwards", () => {
     expect(new Range(1, 10).isInclude(new Range(5, 3))).toBeFalsy();
+    expect(new Range(10, 1).isInclude(new Range(3, 5))).toBeFalsy();
+    expect(new Range(10, 1).isInclude(new Range(5, 3))).toBeFalsy();
   });
 
   it("include returns false for empty exclusive end", () => {
@@ -188,10 +196,12 @@ describe("RangeTest", () => {
 
   it("should include range with endless range", () => {
     expect(new Range(1, null).isInclude(new Range(2, 4))).toBeTruthy();
+    expect(new Range(2, 4).isInclude(new Range(1, null))).toBeFalsy();
   });
 
   it("should not include range with endless range", () => {
     expect(new Range(1, null).isInclude(new Range(0, 4))).toBeFalsy();
+    expect(new Range(0, 4).isInclude(new Range(1, null))).toBeFalsy();
   });
 
   it("include with beginless range", () => {
@@ -200,10 +210,20 @@ describe("RangeTest", () => {
 
   it("should include range with beginless range", () => {
     expect(new Range(null, 2).isInclude(new Range(-1, 1))).toBeTruthy();
+    expect(new Range(null, 2).isInclude(new Range(null, 1))).toBeTruthy();
   });
 
   it("should not include range with beginless range", () => {
     expect(new Range(null, 2).isInclude(new Range(-1, 3))).toBeFalsy();
+    expect(new Range(null, 1).isInclude(new Range(null, 2))).toBeFalsy();
+    expect(new Range(-1, 1).isInclude(new Range(null, 2))).toBeFalsy();
+  });
+
+  it("case equality uses ruby case equality", () => {
+    expect(new Range(1, 3).caseEquals(1.5)).toBeTruthy();
+    expect(new Range("a", "d").caseEquals("c")).toBeTruthy();
+
+    expect(new Range("a", "d").caseEquals("cc")).toBeTruthy();
   });
 
   it("should compare identical inclusive", () => {
@@ -228,18 +248,25 @@ describe("RangeTest", () => {
 
   it("should compare range with endless range", () => {
     expect(new Range(1, null).caseEquals(new Range(2, 4))).toBeTruthy();
+    expect(new Range(1, null).caseEquals(new Range(1, null))).toBeTruthy();
+    expect(new Range(1, null).caseEquals(new Range(2, null))).toBeTruthy();
   });
 
   it("should not compare range with endless range", () => {
     expect(new Range(1, null).caseEquals(new Range(0, 4))).toBeFalsy();
+    expect(new Range(0, 4).caseEquals(new Range(1, null))).toBeFalsy();
+    expect(new Range(2, null).caseEquals(new Range(1, null))).toBeFalsy();
   });
 
   it("should compare range with beginless range", () => {
     expect(new Range(null, 2).caseEquals(new Range(-1, 1))).toBeTruthy();
+    expect(new Range(null, 2).caseEquals(new Range(null, 1))).toBeTruthy();
   });
 
   it("should not compare range with beginless range", () => {
     expect(new Range(null, 2).caseEquals(new Range(-1, 3))).toBeFalsy();
+    expect(new Range(null, 1).caseEquals(new Range(null, 2))).toBeFalsy();
+    expect(new Range(-1, 3).caseEquals(new Range(null, 2))).toBeFalsy();
   });
 
   it("exclusive end should not include identical with inclusive end", () => {
@@ -256,6 +283,30 @@ describe("RangeTest", () => {
 
   it("should include identical exclusive with floats", () => {
     expect(new Range(1.0, 10.0, true).isInclude(new Range(1.0, 10.0, true))).toBeTruthy();
+  });
+
+  it("should include exclusive end float range", () => {
+    expect(new Range(1.0, 10.0).isInclude(new Range(2.0, 5.0, true))).toBeTruthy();
+    expect(new Range(1.0, 10.0).caseEquals(new Range(2.0, 5.0, true))).toBeTruthy();
+  });
+
+  it("should not include exclusive end float range past end", () => {
+    expect(new Range(1.0, 10.0).isInclude(new Range(2.0, 10.5, true))).toBeFalsy();
+    expect(new Range(1.0, 10.0).caseEquals(new Range(2.0, 10.5, true))).toBeFalsy();
+  });
+
+  it("should include exclusive end time range", () => {
+    const range = new Range(RubyTime.utc(2005, 12, 10, 15, 30), RubyTime.utc(2005, 12, 10, 17, 30));
+    expect(
+      range.isInclude(
+        new Range(RubyTime.utc(2005, 12, 10, 16, 0), RubyTime.utc(2005, 12, 10, 17, 0), true),
+      ),
+    ).toBeTruthy();
+    expect(
+      range.caseEquals(
+        new Range(RubyTime.utc(2005, 12, 10, 16, 0), RubyTime.utc(2005, 12, 10, 17, 0), true),
+      ),
+    ).toBeTruthy();
   });
 
   it("cover is not override", () => {
@@ -282,7 +333,7 @@ describe("RangeTest", () => {
       instantFromDate(new Date(Date.UTC(2006, 10, 28, 10, 30))),
       TimeZone.find("Eastern Time (US & Canada)")!,
     );
-    expect(() => [...new Range(twz.minus(hours(1)), twz).each()]).toThrow(TypeError);
+    expect(() => new Range(twz.minus(hours(1)), twz).each(() => {})).toThrow(TypeError);
   });
 
   it("step on time with zone", () => {
@@ -290,7 +341,7 @@ describe("RangeTest", () => {
       instantFromDate(new Date(Date.UTC(2006, 10, 28, 10, 30))),
       TimeZone.find("Eastern Time (US & Canada)")!,
     );
-    expect(() => [...new Range(twz.minus(hours(1)), twz).step(1)]).toThrow(TypeError);
+    expect(() => new Range(twz.minus(hours(1)), twz).step(1, () => {})).toThrow(TypeError);
   });
 
   it("cover on time with zone", () => {

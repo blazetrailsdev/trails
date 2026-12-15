@@ -466,6 +466,7 @@ function buildQueryParts(value: unknown, key: string): string {
     if (value.length === 0) return buildQueryParts(null, prefix);
     return value.map((v) => buildQueryParts(v, prefix)).join("&");
   }
+  if (value == null) return encodeQueryKey(key);
   if (isPlainObject(value) || value instanceof Map) return toQuery(value, key);
   if (rbObjRespondTo(value, "toQuery")) {
     return (value as { toQuery(key: string): string }).toQuery(key);

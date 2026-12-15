@@ -208,7 +208,8 @@ export class TSE implements TemplateHandler {
     let sourceOffset = 0;
     const withOffset: OffsetToken[] = [];
     for (const [name, str] of sourceTokens) {
-      if (name === ":CODE" || name === ":TEXT") withOffset.push([name, str, sourceOffset]);
+      if (name === ":CODE" || name === ":PLAIN") withOffset.push([":CODE", str, sourceOffset]);
+      if (name === ":TEXT") withOffset.push([":TEXT", str, sourceOffset]);
       sourceOffset += str.length;
     }
     withOffset.push([":EOS", null, sourceOffset]);

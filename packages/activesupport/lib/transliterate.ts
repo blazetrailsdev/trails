@@ -36,13 +36,15 @@ export function parameterize(
     separator = "-",
     preserveCase = false,
     locale = null,
-  }: { separator?: string; preserveCase?: boolean; locale?: string | null } = {},
+  }: { separator?: string | null; preserveCase?: boolean; locale?: string | null } = {},
 ): string {
+  separator ??= "";
+
   let parameterizedString = transliterate(string, "?", { locale });
 
   parameterizedString = parameterizedString.replace(/[^a-z0-9\-_]+/gi, separator);
 
-  if (separator !== null && separator !== "") {
+  if (separator !== "") {
     let reDuplicateSeparator: RegExp;
     let reLeadingTrailingSeparator: RegExp;
     if (separator === "-") {

@@ -3,16 +3,15 @@ import { fetch } from "@blazetrails/ruby-compat/hash";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbPlus } from "@blazetrails/ruby-compat/numeric";
-import { rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
-import { deprecator } from "../../deprecator.js";
 import { Duration } from "../../duration.js";
 import { ArgumentError } from "../../hash-utils.js";
 import { TimeWithZone } from "../../time-with-zone.js";
 import { zone as timeZone } from "../../time-zone-config.js";
 import { advance as dateAdvance } from "../date/calculations.js";
 import * as DateAndTimeCalculations from "../date-and-time/calculations.js";
-import { compare as dateTimeCompare, since as dateTimeSince } from "../date-time/calculations.js";
+import { compare as dateTimeCompare } from "../date-time/calculations.js";
 import { toF } from "../date-time/conversions.js";
 
 include(RubyTime, DateAndTimeCalculations);
@@ -227,18 +226,8 @@ export function ago(this: RubyTime, seconds: number | Duration): RubyTime {
   return since.call(this, seconds instanceof Duration ? seconds.negate() : -seconds);
 }
 
-export function since(this: RubyTime, seconds: number | Duration | RubyTime): RubyTime {
-  try {
-    return this.plus(seconds as number);
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    const result = dateTimeSince(this.toDatetime(), seconds as RubyTime);
-    deprecator().warn(
-      `Passing an instance of ${rbObjClassname(seconds)} to ${rbObjClassname(this)}#since is deprecated. This behavior will raise ` +
-        "a `TypeError` in Rails 8.1.",
-    );
-    return result as unknown as RubyTime;
-  }
+export function since(this: RubyTime, seconds: number | Duration): RubyTime {
+  return this.plus(seconds as number);
 }
 
 export function beginningOfDay(this: RubyTime): RubyTime {

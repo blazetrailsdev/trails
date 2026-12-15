@@ -151,6 +151,12 @@ describe("TSEUtilTest", () => {
     ]);
   });
 
+  it("plain without tags", () => {
+    const source = " @post.title\n";
+    const actualTokens = tokenize(source);
+    expect(actualTokens).toEqual([[":PLAIN", " @post.title"]]);
+  });
+
   it("multibyte characters start", () => {
     const source = "こんにちは<%= name %>";
     const actualTokens = tokenize(source);

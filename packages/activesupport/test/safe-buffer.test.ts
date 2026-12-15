@@ -175,7 +175,7 @@ describe("SafeBufferTest", () => {
     const multipliedSafeBuffer = htmlSafe("<br />").repeat(2);
     assertPredicate(multipliedSafeBuffer, isHtmlSafe);
 
-    buffer = new SafeBuffer("<>", false);
+    buffer.gsubBang("", "<>");
     assertNotPredicate(buffer, isHtmlSafe);
     const multipliedUnsafeBuffer = buffer.repeat(2);
     assertNotPredicate(multipliedUnsafeBuffer, isHtmlSafe);
@@ -187,7 +187,7 @@ describe("SafeBufferTest", () => {
     safeBuffer = safeBuffer.format({ name: "George" });
     assertPredicate(safeBuffer, isHtmlSafe);
 
-    let unsafeBuffer = new SafeBuffer("<%{name}>", false);
+    let unsafeBuffer = buffer.gsubBang("", "<%{name}>")!;
     assertNotPredicate(unsafeBuffer, isHtmlSafe);
     unsafeBuffer = unsafeBuffer.format({ name: "George" });
     assertNotPredicate(unsafeBuffer, isHtmlSafe);
@@ -195,12 +195,12 @@ describe("SafeBufferTest", () => {
 
   it("Should concat as a normal string when safe", () => {
     const clean = htmlSafe("hello");
-    buffer = new SafeBuffer("<>", false);
+    buffer.gsubBang("", "<>");
     expect(buffer.plus(clean).toString()).toEqual("<>hello");
   });
 
   it("Should preserve html_safe? status on copy", () => {
-    buffer = new SafeBuffer("<>", false);
+    buffer.gsubBang("", "<>");
     assertNotPredicate(buffer.dup(), isHtmlSafe);
   });
 
@@ -219,7 +219,7 @@ describe("SafeBufferTest", () => {
   });
 
   it("Should raise an error when safe_concat is called on unsafe buffers", async () => {
-    buffer = new SafeBuffer("<>", false);
+    buffer.gsubBang("", "<>");
     await assertRaise([SafeBuffer.SafeConcatError], {}, () => buffer.safeConcat("BUSTED"));
   });
 
@@ -277,7 +277,7 @@ describe("SafeBufferTest", () => {
   });
 
   it("Should return a String on slice! if original value was not safe", () => {
-    const unsafeString = new SafeBuffer('<script>alert("XSS");</script>', false);
+    const unsafeString = new SafeBuffer().gsubBang("", '<script>alert("XSS");</script>')!;
 
     const slicedString = unsafeString.sliceBang(new Range(0, 1, true));
     assertNot(slicedString instanceof SafeBuffer);

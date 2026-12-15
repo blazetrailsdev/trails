@@ -663,10 +663,10 @@ describe("RUBY_FILE_TS_OVERRIDES", () => {
   });
 
   it("buckets core_ext/date_time/acts_like.rb onto the Compatibility module", () => {
-    // It is DateTime's FIRST reopening, so `preserve_timezone` and
+    // It is DateTime's FIRST reopening, so
     // `utc_to_local_returns_utc_offset_times` — mixed in from
-    // `date_and_time/compatibility.rb` — are stamped with a file that defines
-    // neither. trails carries that pair on the one Compatibility module.
+    // `date_and_time/compatibility.rb` — is stamped with a file that does not
+    // define it. trails carries it on the one Compatibility module.
     expect(hasRubyFileTsOverride("core_ext/date_time/acts_like.rb", "activesupport")).toBe(true);
     expect(rubyFileToTs("core_ext/date_time/acts_like.rb", "activesupport")).toBe(
       "core-ext/date-and-time/compatibility.ts",

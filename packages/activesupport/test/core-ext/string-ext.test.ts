@@ -45,7 +45,12 @@ import {
   UnderscoreToLowerCamel,
   UnderscoresToDashes,
 } from "../../lib/inflector-test-cases.js";
-import { SafeBuffer, htmlSafe, isHtmlSafe } from "../../lib/core-ext/string/output-safety.js";
+import { htmlSafe, isHtmlSafe } from "../../lib/core-ext/string/output-safety.js";
+import { Hash as JsonHash } from "../../lib/core-ext/object/json.js";
+import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { deprecator } from "../../lib/deprecator.js";
+import { assertDeprecated } from "../../lib/testing/deprecation.js";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
@@ -77,7 +82,6 @@ import {
   upcaseFirst,
 } from "../../lib/index.js";
 import { I18n } from "../../lib/i18n.js";
-import { toTimePreservesTimezone } from "../../lib/active-support.js";
 import "../../lib/core-ext/string/behavior.js";
 import { isUtf8, mbChars } from "../../lib/core-ext/string/multibyte.js";
 import { Multibyte } from "../../lib/multibyte.js";
@@ -251,19 +255,10 @@ describe("StringConversionsTest", () => {
   it("string to time utc offset", () => {
     withEnvTz("US/Eastern", () => {
       const utcOffset = (time: Time | undefined) => time!.utcOffset;
-      /* eslint-disable vitest/no-conditional-expect */
-      if (toTimePreservesTimezone()) {
-        expect(utcOffset(toTime("2005-02-27 23:50", "utc"))).toEqual(0);
-        expect(utcOffset(toTime("2005-02-27 23:50"))).toEqual(-18000);
-        expect(utcOffset(toTime("2005-02-27 22:50 -0100", "utc"))).toEqual(0);
-        expect(utcOffset(toTime("2005-02-27 22:50 -0100"))).toEqual(-3600);
-      } else {
-        expect(utcOffset(toTime("2005-02-27 23:50", "utc"))).toEqual(0);
-        expect(utcOffset(toTime("2005-02-27 23:50"))).toEqual(-18000);
-        expect(utcOffset(toTime("2005-02-27 22:50 -0100", "utc"))).toEqual(0);
-        expect(utcOffset(toTime("2005-02-27 22:50 -0100"))).toEqual(-18000);
-      }
-      /* eslint-enable vitest/no-conditional-expect */
+      expect(utcOffset(toTime("2005-02-27 23:50", "utc"))).toEqual(0);
+      expect(utcOffset(toTime("2005-02-27 23:50"))).toEqual(-18000);
+      expect(utcOffset(toTime("2005-02-27 22:50 -0100", "utc"))).toEqual(0);
+      expect(utcOffset(toTime("2005-02-27 22:50 -0100"))).toEqual(-3600);
     });
   });
 
@@ -549,8 +544,10 @@ describe("CoreExtStringMultibyteTest", () => {
     assertNotPredicate(INVALID_UTF8_STRING, isUtf8);
   });
 
-  it("mb chars returns instance of proxy class", () => {
-    expect(mbChars(UTF8_STRING)).toBeInstanceOf(Multibyte.proxyClass());
+  it("mb chars returns instance of proxy class", async () => {
+    await assertDeprecated(deprecator(), () => {
+      expect(mbChars(UTF8_STRING)).toBeInstanceOf(Multibyte.proxyClass());
+    });
   });
 });
 
@@ -762,6 +759,20 @@ describe("StringInflectionsTest", () => {
     }
   });
 
+  it("string parameterized nil separator", () => {
+    for (const [normal, slugged] of Object.entries(StringToParameterizeWithNoSeparator)) {
+      expect(parameterize(normal, { separator: null })).toEqual(slugged);
+    }
+  });
+
+  it("string parameterized nil separator preserve case", () => {
+    for (const [normal, slugged] of Object.entries(
+      StringToParameterizePreserveCaseWithNoSeparator,
+    )) {
+      expect(parameterize(normal, { separator: null, preserveCase: true })).toEqual(slugged);
+    }
+  });
+
   it("string parameterized underscore", () => {
     for (const [normal, slugged] of Object.entries(StringToParameterizeWithUnderscore)) {
       expect(parameterize(normal, { separator: "_" })).toEqual(slugged);
@@ -855,6 +866,13 @@ describe("StringInflectionsTest", () => {
     );
     expect(truncate("Hello Big World!", 15, { omission: "[...]", separator: " " })).toEqual(
       "Hello Big[...]",
+    );
+  });
+
+  it("truncate with separator and omission longer than truncate to", () => {
+    expect(truncate("Hello Big World!", 2, { omission: "[...]", separator: " " })).toEqual("[...]");
+    expect(truncate("Hello Big World!", 2, { omission: "[...]", separator: /\s/ })).toEqual(
+      "[...]",
     );
   });
 
@@ -1045,12 +1063,12 @@ describe("StringInflectionsTest", () => {
 });
 
 describe("OutputSafetyTest", () => {
-  let string: SafeBuffer;
+  let string: string;
   let object: { toStr(): string };
   let toSObject: { toString(): string };
 
   beforeEach(() => {
-    string = new SafeBuffer("hello", false);
+    string = "hello";
     object = {
       toStr() {
         return "other";
@@ -1068,12 +1086,12 @@ describe("OutputSafetyTest", () => {
   });
 
   it("A string can be marked safe", () => {
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
     assertPredicate(safe, isHtmlSafe);
   });
 
   it("Marking a string safe returns the string", () => {
-    expect(htmlSafe(string.toStr()).toString()).toEqual(string.toString());
+    expect(htmlSafe(string).toString()).toEqual(string);
   });
 
   it("An integer is safe by default", () => {
@@ -1089,12 +1107,12 @@ describe("OutputSafetyTest", () => {
   });
 
   it("Adding an object not responding to `#to_str` to a safe string is deprecated", async () => {
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
     await assertRaises([NoMethodError], {}, () => safe.concat(toSObject));
   });
 
   it("Adding an object to a safe string returns a safe string", () => {
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
     safe.concat(object);
 
     expect(safe.toString()).toEqual("helloother");
@@ -1103,7 +1121,7 @@ describe("OutputSafetyTest", () => {
 
   it("Adding a safe string to another safe string returns a safe string", () => {
     const otherString = htmlSafe("other");
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
     const combination = otherString.plus(safe);
 
     expect(combination.toString()).toEqual("otherhello");
@@ -1113,7 +1131,7 @@ describe("OutputSafetyTest", () => {
   it("Adding an unsafe string to a safe string escapes it and returns a safe string", () => {
     const otherString = htmlSafe("other");
     const combination = otherString.plus("<foo>");
-    const otherCombination = string.plus("<foo>");
+    const otherCombination = string + "<foo>";
 
     expect(combination.toString()).toEqual("other&lt;foo&gt;");
     expect(otherCombination.toString()).toEqual("hello<foo>");
@@ -1123,9 +1141,9 @@ describe("OutputSafetyTest", () => {
   });
 
   it("Prepending safe onto unsafe yields unsafe", () => {
-    string.prepend(htmlSafe("other"));
+    [, string] = rbStrSend(string, "prepend", htmlSafe("other"));
     assertNotPredicate(string, isHtmlSafe);
-    expect(string.toString()).toEqual("otherhello");
+    expect(string).toEqual("otherhello");
   });
 
   it("Prepending unsafe onto safe yields escaped safe", () => {
@@ -1136,10 +1154,10 @@ describe("OutputSafetyTest", () => {
   });
 
   it("Concatting safe onto unsafe yields unsafe", () => {
-    const otherString = new SafeBuffer("other", false);
+    let otherString = "other";
 
-    const safe = htmlSafe(string.toStr());
-    otherString.concat(safe);
+    const safe = htmlSafe(string);
+    otherString += safe;
     assertNotPredicate(otherString, isHtmlSafe);
   });
 
@@ -1152,17 +1170,17 @@ describe("OutputSafetyTest", () => {
 
   it("Concatting safe onto safe yields safe", () => {
     const otherString = htmlSafe("other");
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
 
     otherString.concat(safe);
     assertPredicate(otherString, isHtmlSafe);
   });
 
   it("Concatting safe onto unsafe with << yields unsafe", () => {
-    const otherString = new SafeBuffer("other", false);
-    const safe = htmlSafe(string.toStr());
+    let otherString = "other";
+    const safe = htmlSafe(string);
 
-    otherString.concat(safe);
+    otherString += safe;
     assertNotPredicate(otherString, isHtmlSafe);
   });
 
@@ -1175,7 +1193,7 @@ describe("OutputSafetyTest", () => {
 
   it("Concatting safe onto safe with << yields safe", () => {
     const otherString = htmlSafe("other");
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
 
     otherString.concat(safe);
     assertPredicate(otherString, isHtmlSafe);
@@ -1183,7 +1201,7 @@ describe("OutputSafetyTest", () => {
 
   it("Concatting safe onto unsafe with % yields unsafe", () => {
     let otherString = "other%s";
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
 
     otherString = otherString.replace("%s", safe.toStr());
     assertNotPredicate(otherString, isHtmlSafe);
@@ -1204,7 +1222,7 @@ describe("OutputSafetyTest", () => {
 
   it("Concatting safe onto safe with % yields safe", () => {
     let otherString = htmlSafe("other%s");
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
 
     otherString = otherString.format(safe);
     assertPredicate(otherString, isHtmlSafe);
@@ -1218,9 +1236,9 @@ describe("OutputSafetyTest", () => {
   });
 
   it("Concatting an integer to safe always yields safe", () => {
-    let safe = htmlSafe(string.toStr());
+    let safe = htmlSafe(string);
     safe = safe.concat(13);
-    expect(safe.toString()).toEqual(new SafeBuffer("hello", false).concat(13).toString());
+    expect(safe.toString()).toEqual(string + String.fromCodePoint(13));
     assertPredicate(safe, isHtmlSafe);
   });
 
@@ -1313,20 +1331,27 @@ describe("OutputSafetyTest", () => {
   });
 
   it("call to_param returns a normal string", () => {
-    const safe = htmlSafe(string.toStr());
+    const safe = htmlSafe(string);
     assertPredicate(safe, isHtmlSafe);
     assertNotPredicate(safe.toParam(), isHtmlSafe);
+  });
+
+  it("as_json returns a normal string", () => {
+    const safe = htmlSafe(string);
+    assertNotPredicate(safe.asJson(), isHtmlSafe);
+  });
+
+  it("as_json accepts options", () => {
+    const hash = { string: htmlSafe(string) };
+    assertNotPredicate(
+      fetch(JsonHash.asJson(hash, { only: "string" }) as Record<string, unknown>, "string"),
+      isHtmlSafe,
+    );
   });
 
   it("TSE::Util.html_escape should escape unsafe characters", () => {
     const str = "<>&\"'";
     const expected = "&lt;&gt;&amp;&quot;&#39;";
-    expect(htmlEscape(str).toString()).toEqual(expected);
-  });
-
-  it("TSE::Util.html_escape should correctly handle invalid UTF-8 strings", () => {
-    const str = new TextDecoder().decode(new Uint8Array([0xa9, 0x20, 0x3c]));
-    const expected = "� &lt;";
     expect(htmlEscape(str).toString()).toEqual(expected);
   });
 
@@ -1341,12 +1366,6 @@ describe("OutputSafetyTest", () => {
 
     expect(htmlEscapeOnce(str).toString()).toEqual(escapedString);
     expect(htmlEscapeOnce(escapedString).toString()).toEqual(escapedString);
-  });
-
-  it("TSE::Util.html_escape_once should correctly handle invalid UTF-8 strings", () => {
-    const str = new TextDecoder().decode(new Uint8Array([0xa9, 0x20, 0x3c]));
-    const expected = "� &lt;";
-    expect(htmlEscapeOnce(str).toString()).toEqual(expected);
   });
 
   it("TSE::Util.html_escape_once preserves numeric character references", () => {
