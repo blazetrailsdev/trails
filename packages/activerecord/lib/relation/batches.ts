@@ -529,9 +529,7 @@ export async function batchOnUnloadedRelation(
       values = pluck<any, any>(records, ...cursor);
       valuesSize = values.length;
       valuesLast = values.at(-1) ?? null;
-      yieldedRelation = this.rewhere(
-        new Map([[cursor, values]]) as unknown as Map<string, unknown>,
-      );
+      yieldedRelation = this.rewhere(new Map([[cursor, values]]));
       yieldedRelation.loadRecords(records);
     } else if ((emptyScope && useRanges !== false) || useRanges) {
       valuesSize = remaining != null ? Math.min(batchLimit, remaining) : batchLimit;
@@ -558,9 +556,7 @@ export async function batchOnUnloadedRelation(
       values = await batchRelation.pluck(...cursor);
       valuesSize = values.length;
       valuesLast = values.at(-1) ?? null;
-      yieldedRelation = this.rewhere(
-        new Map([[cursor, values]]) as unknown as Map<string, unknown>,
-      );
+      yieldedRelation = this.rewhere(new Map([[cursor, values]]));
     }
 
     if (valuesSize === 0) break;
