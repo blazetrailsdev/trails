@@ -15,16 +15,16 @@
   },
   "activemodel": {
     "tarball": {
-      "value": 119644,
-      "reason": "ActiveModel package size ceiling"
+      "value": 117228,
+      "reason": "Rails 8.1.4.1 only: ActiveModel::SchematizedJson (has_json) removed (chat-account-settings-without-has-json)"
     },
     "unpacked": {
-      "value": 613267,
-      "reason": "ActiveModel package size ceiling"
+      "value": 599692,
+      "reason": "Rails 8.1.4.1 only: ActiveModel::SchematizedJson (has_json) removed (chat-account-settings-without-has-json)"
     },
     "entries": {
-      "value": 237,
-      "reason": "ActiveModel package size ceiling"
+      "value": 234,
+      "reason": "Rails 8.1.4.1 only: ActiveModel::SchematizedJson (has_json) removed (chat-account-settings-without-has-json)"
     }
   },
   "activesupport": {
