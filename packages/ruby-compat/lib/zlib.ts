@@ -584,9 +584,7 @@ class Deflate {
   }
 
   static deflate(src: string | Uint8Array, level = -1): Uint8Array {
-    return b(
-      getZlib().deflate(src instanceof Uint8Array ? src : new TextEncoder().encode(src), level),
-    );
+    return b(getZlib().deflate(b(src), level));
   }
 
   /** `rb_deflate_deflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1794`). */
@@ -805,6 +803,22 @@ async function gzfileWrap<G extends GzipReader | GzipWriter, T>(
  * no Rails or gem file declares the module this file's single export lives in.
  */
 export const Zlib = {
+  /**
+   * `rb_define_singleton_method(mZlib, "deflate", rb_deflate_s_deflate, -1)`
+   * (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4715`): `Zlib::Deflate.deflate`.
+   */
+  deflate(string: string | Uint8Array, level = -1): Uint8Array {
+    return Deflate.deflate(string, level);
+  },
+
+  /**
+   * `rb_define_singleton_method(mZlib, "inflate", rb_inflate_s_inflate, 1)`
+   * (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4727`): `Zlib::Inflate.inflate`.
+   */
+  inflate(string: string | Uint8Array): Uint8Array {
+    return Inflate.inflate(string);
+  },
+
   /**
    * `vendor/ruby/v3.3.11/ext/zlib/zlib.c:1004` — zlib.h's `Z_DEFAULT_COMPRESSION`, the
    * level `ActiveSupport::Gzip.compress` defaults to (`gzip.rb:32`).
