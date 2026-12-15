@@ -27,7 +27,7 @@ describe("ControllerRuntimeLogSubscriberTest", () => {
     }
 
     async create() {
-      RuntimeRegistry.setSqlRuntime(RuntimeRegistry.sqlRuntime() + 100.0);
+      RuntimeRegistry.stats().sqlRuntime += 100.0;
       await Project.last();
       await this.redirectTo("/");
     }
@@ -40,7 +40,7 @@ describe("ControllerRuntimeLogSubscriberTest", () => {
     async dbAfterRender() {
       await this.render({ inline: "Hello world" });
       await Project.all().toArray();
-      RuntimeRegistry.setSqlRuntime(RuntimeRegistry.sqlRuntime() + 100.0);
+      RuntimeRegistry.stats().sqlRuntime += 100.0;
     }
   }
 
@@ -111,7 +111,7 @@ describe("ControllerRuntimeLogSubscriberTest", () => {
   });
 
   it("runtime reset before requests", async () => {
-    RuntimeRegistry.setSqlRuntime(RuntimeRegistry.sqlRuntime() + 12345.0);
+    RuntimeRegistry.stats().sqlRuntime += 12345.0;
     await tc.get("zero");
     tc.wait();
 
