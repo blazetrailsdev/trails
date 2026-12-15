@@ -3,6 +3,7 @@ import { assertDifference } from "@blazetrails/activesupport/testing/assertions"
 import { ActionDispatch } from "@blazetrails/actionpack";
 import { Trails } from "@blazetrails/trailties";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { CyclicBarrier } from "@blazetrails/ruby-compat/concurrent/cyclic-barrier";
 import { useIntegrationTest } from "../test-helper.ts";
 import { Account } from "../../app/models/account.ts";
 import { Room } from "../../app/models/room.ts";
@@ -65,12 +66,15 @@ describe("FirstRunsControllerTest", () => {
   it("create is not vulnerable to race conditions", async () => {
     const numAttackers = 5;
     const url = t().firstRunUrl();
+    const barrier = new CyclicBarrier(numAttackers);
 
     const threads = Array.from(
       { length: numAttackers },
       (_, i) =>
         new Thread(async () => {
           const session = new ActionDispatch.Integration.Session(Trails.application);
+          await barrier.wait();
+
           await session.post(url, {
             params: {
               user: {
