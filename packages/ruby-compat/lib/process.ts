@@ -454,7 +454,7 @@ export class Process {
    */
   static clockGettime(clockId: string, unit = ":float_second"): number {
     if (clockId === Process.CLOCK_REALTIME) {
-      return makeClockResult(Date.now() + (performance.now() % 1), unit);
+      return makeClockResult(Date.now(), unit);
     }
     if (clockId !== Process.CLOCK_MONOTONIC && clockId !== Process.CLOCK_THREAD_CPUTIME_ID) {
       const error: SystemCallError = new Error(`Invalid argument - clock_gettime(${clockId})`);
