@@ -41,6 +41,7 @@ import {
 } from "@blazetrails/activesupport/testing/assertions";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { MockRequest, release } from "@blazetrails/rack";
+import { Time } from "@blazetrails/date";
 import {
   IpSpoofAttackError,
   RemoteIp,
@@ -112,6 +113,34 @@ describe("RequestUrlFor", () => {
     assertEqual("http://www.example.com?search=books", urlFor({ params: { search: "books" } }));
     assertEqual("http://www.example.com?params=", urlFor({ params: "" }));
     assertEqual("http://www.example.com?params=1", urlFor({ params: 1 }));
+  });
+
+  it("url_for does not mutate the passed params hash", () => {
+    const params = { a: 1, b: null };
+    assertEqual("http://www.example.com?a=1", urlFor({ params: params }));
+    assertEqual({ a: 1, b: null }, params);
+  });
+
+  it("url_for accepts a frozen params hash", () => {
+    assertEqual(
+      "/x?a=1",
+      urlFor({ onlyPath: true, path: "/x", params: Object.freeze({ a: 1, b: null }) }),
+    );
+  });
+
+  it("url_for keeps query params and anchor with a trailing slash and a blank path", () => {
+    assertEqual(
+      "http://www.example.com/?search=books",
+      urlFor({ trailingSlash: true, params: { search: "books" } }),
+    );
+    assertEqual(
+      "http://www.example.com/#signup",
+      urlFor({ trailingSlash: true, anchor: "signup" }),
+    );
+    assertEqual(
+      "/?a=1",
+      urlFor({ onlyPath: true, trailingSlash: true, path: "", params: { a: 1 } }),
+    );
   });
 });
 
@@ -436,6 +465,36 @@ describe("RequestDomain", () => {
     request = await stubRequest({ HTTP_HOST: "dev.www.rubyonrails.co.uk", ":tld_length": 2 });
     assertEqual(["dev", "www"], request.subdomains());
     assertEqual("dev.www", request.subdomain());
+  });
+});
+
+describe("RequestDomainExtractor", () => {
+  const CustomExtractor = {
+    domainFrom(_: string, __: number): string {
+      return "world";
+    },
+
+    subdomainsFrom(_: string, __: number): string[] {
+      return ["hello"];
+    },
+  };
+
+  beforeEach(() => {
+    URL.domainExtractor = CustomExtractor;
+  });
+
+  afterEach(() => {
+    URL.domainExtractor = URL.DomainExtractor;
+  });
+
+  it("domain", async () => {
+    const request = await stubRequest({ HTTP_HOST: "foobar.foobar.com" });
+    assertEqual("world", request.domain());
+  });
+
+  it("subdomains", async () => {
+    const request = await stubRequest({ HTTP_HOST: "foobar.foobar.com" });
+    assertEqual("hello", request.subdomain());
   });
 });
 
@@ -903,7 +962,7 @@ describe("RequestFormat", () => {
 
   it("format is not nil with unknown format", () => {
     const req = new Request({ QUERY_STRING: "format=hello" });
-    assertNil(req.format());
+    assertEqual(true, req.format().isNil!());
     assertNotPredicate(req.format(), (f) => f.isHtml!());
     assertNotPredicate(req.format(), (f) => f.isXml!());
     assertNotPredicate(req.format(), (f) => f.isJson!());
@@ -1147,6 +1206,11 @@ describe("RequestParameters", () => {
   });
   it("parameters containing an invalid UTF8 character", async () => {
     const request = await stubRequest({ QUERY_STRING: "foo=%81E" });
+    await assertRaises([BadRequest], {}, () => request.parameters);
+  });
+
+  it("parameters key containing an invalid UTF8 character", async () => {
+    const request = await stubRequest({ QUERY_STRING: "%81E=bar" });
     await assertRaises([BadRequest], {}, () => request.parameters);
   });
 
@@ -1579,5 +1643,140 @@ describe("EarlyHintsRequestTest", () => {
     expect(received).toEqual({
       link: "</style.css>; rel=preload; as=style,</script.js>; rel=preload",
     });
+  });
+});
+
+describe("RequestIfModifiedSince", () => {
+  it("if_modified_since parses all three HTTP-date formats", async () => {
+    const expected = Time.utc(1994, 11, 6, 8, 49, 37);
+
+    for (const [format, header] of Object.entries({
+      "IMF-fixdate": "Sun, 06 Nov 1994 08:49:37 GMT",
+      "RFC 850": "Sunday, 06-Nov-94 08:49:37 GMT",
+      asctime: "Sun Nov  6 08:49:37 1994",
+    })) {
+      const request = await stubRequest({ HTTP_IF_MODIFIED_SINCE: header });
+      const expectedDate = new Date(expected.toF() * 1000);
+      expect(request.ifModifiedSince, `expected ${format} If-Modified-Since to be parsed`).toEqual(
+        expectedDate,
+      );
+      assert(
+        request.notModified(expectedDate),
+        `expected ${format} If-Modified-Since to satisfy not_modified?`,
+      );
+    }
+  });
+
+  it("if_modified_since is nil for an unparseable header", async () => {
+    const request = await stubRequest({ HTTP_IF_MODIFIED_SINCE: "this is not a date" });
+    assertNil(request.ifModifiedSince);
+  });
+
+  it("if_modified_since is nil when the header is absent", async () => {
+    assertNil((await stubRequest()).ifModifiedSince);
+  });
+});
+
+describe("RequestCacheControlDirectives", () => {
+  it("lazily initializes cache_control_directives", async () => {
+    const request = await stubRequest();
+    expect(Object.hasOwn(request, "_cacheControlDirectives")).toBe(false);
+
+    request.cacheControlDirectives();
+    expect(Object.hasOwn(request, "_cacheControlDirectives")).toBe(true);
+  });
+
+  it("only_if_cached? is true when only-if-cached is the sole directive", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "only-if-cached" });
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isOnlyIfCached());
+  });
+
+  it("only_if_cached? is true when only-if-cached appears among multiple directives", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "max-age=60, only-if-cached" });
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isOnlyIfCached());
+  });
+
+  it("only_if_cached? is false when Cache-Control header is missing", async () => {
+    const request = await stubRequest();
+    assertNotPredicate(request.cacheControlDirectives(), (d) => d.isOnlyIfCached());
+  });
+
+  it("no_cache? properly detects the no-cache directive", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "no-cache" });
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isNoCache());
+  });
+
+  it("no_store? properly detects the no-store directive", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "no-store" });
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isNoStore());
+  });
+
+  it("no_transform? properly detects the no-transform directive", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "no-transform" });
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isNoTransform());
+  });
+
+  it("max_age properly returns the max-age directive value", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "max-age=60" });
+    assertEqual(60, request.cacheControlDirectives().maxAge);
+  });
+
+  it("max_stale properly returns the max-stale directive value", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "max-stale=300" });
+    assertEqual(300, request.cacheControlDirectives().maxStale);
+  });
+
+  it("max_stale returns true when max-stale is present without a value", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "max-stale" });
+    assertEqual(true, request.cacheControlDirectives().maxStale);
+  });
+
+  it("max_stale? returns false when max-stale is not present", async () => {
+    const request = await stubRequest();
+    assertNotPredicate(request.cacheControlDirectives(), (d) => d.isMaxStale());
+  });
+
+  it("min_fresh properly returns the min-fresh directive value", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "min-fresh=120" });
+    assertEqual(120, request.cacheControlDirectives().minFresh);
+  });
+
+  it("stale_if_error properly returns the stale-if-error directive value", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: "stale-if-error=600" });
+    assertEqual(600, request.cacheControlDirectives().staleIfError);
+  });
+
+  it("max_stale? returns true when max-stale is present with or without a value", async () => {
+    let request = await stubRequest({ HTTP_CACHE_CONTROL: "max-stale=300" });
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isMaxStale());
+
+    request = await stubRequest({ HTTP_CACHE_CONTROL: "max-stale" });
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isMaxStale());
+  });
+
+  it("max_stale_unlimited? returns true only when max-stale is present without a value", async () => {
+    let request = await stubRequest({ HTTP_CACHE_CONTROL: "max-stale" });
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isMaxStaleUnlimited());
+
+    request = await stubRequest({ HTTP_CACHE_CONTROL: "max-stale=300" });
+    assertNotPredicate(request.cacheControlDirectives(), (d) => d.isMaxStaleUnlimited());
+
+    request = await stubRequest();
+    assertNotPredicate(request.cacheControlDirectives(), (d) => d.isMaxStaleUnlimited());
+  });
+
+  it("handles Cache-Control header with whitespace and case insensitivity", async () => {
+    const request = await stubRequest({ HTTP_CACHE_CONTROL: " Max-Age=60 , No-Cache " });
+    assertEqual(60, request.cacheControlDirectives().maxAge);
+    assertPredicate(request.cacheControlDirectives(), (d) => d.isNoCache());
+  });
+
+  it("ignores unrecognized directives", async () => {
+    const request = await stubRequest({
+      HTTP_CACHE_CONTROL: "max-age=60, unknown-directive, foo=bar",
+    });
+    assertEqual(60, request.cacheControlDirectives().maxAge);
+    assertNotPredicate(request.cacheControlDirectives(), (d) => d.isNoCache());
+    assertNotPredicate(request.cacheControlDirectives(), (d) => d.isNoStore());
   });
 });

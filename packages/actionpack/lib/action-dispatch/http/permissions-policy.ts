@@ -4,7 +4,8 @@ import { rbInspect, rbProcCall } from "@blazetrails/ruby-compat/object";
 import type { RackApp, RackEnv, RackHeaders, RackResponse } from "@blazetrails/rack";
 import { FEATURE_POLICY } from "../constants.js";
 import { ActionDispatch } from "../../namespaces.js";
-import { deepDup } from "@blazetrails/activesupport";
+import { aryJoin } from "@blazetrails/ruby-compat/array";
+import { deepDup, include, onLoad, wrap } from "@blazetrails/activesupport";
 
 export class Request {
   static POLICY = "action_dispatch.permissions_policy";
@@ -27,7 +28,7 @@ const MAPPINGS: Record<string, string> = {
   none: "'none'",
 };
 
-export type PolicySource = string | ((context: unknown) => string);
+export type PolicySource = string | ((context: unknown) => string | string[]);
 
 export class Middleware {
   private app: RackApp | { call: RackApp };
@@ -283,7 +284,7 @@ export class PermissionsPolicy {
     const result: Array<string | null> = [];
     for (const [directive, sources] of Object.entries(this.directives)) {
       if (Array.isArray(sources)) {
-        result.push(`${directive} ${this.buildDirective(sources, context).join(" ")}`);
+        result.push(`${directive} ${aryJoin(this.buildDirective(sources, context), " ")}`);
       } else if (sources) {
         result.push(directive);
       } else {
@@ -294,19 +295,27 @@ export class PermissionsPolicy {
   }
 
   /** @internal */
-  private buildDirective(sources: PolicySource[], context?: unknown): string[] {
+  private buildDirective(
+    sources: PolicySource[],
+    context?: unknown,
+  ): Array<string | PolicySource[]> {
     return sources.map((source) => this.resolveSource(source, context));
   }
 
   /** @internal */
-  private resolveSource(source: PolicySource, context?: unknown): string {
+  private resolveSource(source: PolicySource, context?: unknown): string | PolicySource[] {
     if (typeof source === "string") return source;
     if (typeof source === "function") {
       if (context == null) {
         throw new Error(`Missing context for the dynamic permissions policy source: ${source}`);
       }
-      return source(context);
+      const resolved = source(context);
+      return this.applyMappings(wrap(resolved));
     }
     throw new Error(`Unexpected permissions policy source: ${JSON.stringify(source)}`);
   }
 }
+
+onLoad("action_dispatch_request", function (this: new (...args: never[]) => unknown) {
+  include(this, Request);
+});

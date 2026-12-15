@@ -1,3 +1,4 @@
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 /**
  * ActionDispatch::Cookies
  *
@@ -48,6 +49,7 @@ type FromNowExpires = { fromNow(): CookieExpires };
 
 function toInstant(expires: CookieExpires | undefined): Temporal.Instant | null {
   if (expires == null) return null;
+  // boundary: a caller may pass a JS Date as the expiry.
   if (expires instanceof Date) return Temporal.Instant.fromEpochMilliseconds(expires.getTime());
   if (expires instanceof Temporal.Instant) return expires;
   return Temporal.Instant.fromEpochMilliseconds(Math.round(expires.toF() * 1000));
@@ -474,6 +476,7 @@ export class PermanentCookieJar extends AbstractCookieJar {
   private static readonly TWENTY_YEARS_MS = 20 * 365.25 * 24 * 60 * 60 * 1000;
 
   protected commit(_name: string, options: SerializedSetOptions): void {
+    // boundary: SerializedSetOptions#expires accepts a JS Date.
     options.expires = new Date(Date.now() + PermanentCookieJar.TWENTY_YEARS_MS);
   }
 }
@@ -854,9 +857,10 @@ export function commit(
 
 /** @internal */
 export function checkForOverflowBang(name: string, options: { value: string }): void {
-  const size = Buffer.byteLength(options.value, "utf8");
-  if (size > MAX_COOKIE_SIZE) {
-    throw new CookieOverflow(`${name} cookie overflowed with size ${size} bytes`);
+  const totalSize = rbStrBytesize(name) + rbStrBytesize(options.value);
+
+  if (totalSize > MAX_COOKIE_SIZE) {
+    throw new CookieOverflow(`${name} cookie overflowed with size ${totalSize} bytes`);
   }
 }
 
