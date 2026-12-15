@@ -9,6 +9,7 @@ import { Session } from "../../../namespaces.js";
 export interface CacheStoreSessionOptions {
   cache?: CacheStoreLike;
   expireAfter?: number;
+  checkCollisions?: boolean;
   [key: string]: unknown;
 }
 
@@ -24,6 +25,8 @@ export class CacheStore extends AbstractSecureStore {
   private readonly cache: CacheStoreLike;
   /** @internal */
   readonly options: CacheStoreSessionOptions;
+  /** @internal */
+  private readonly checkCollisions: boolean;
 
   constructor(app?: RackApp, options: CacheStoreSessionOptions = {}) {
     super(app, options);
@@ -38,6 +41,7 @@ export class CacheStore extends AbstractSecureStore {
     if (options.expireAfter == null && cacheExpiresInMs != null) {
       options.expireAfter = Math.floor(cacheExpiresInMs / 1000);
     }
+    this.checkCollisions = options.checkCollisions || false;
     this.options = options;
   }
 
@@ -49,7 +53,7 @@ export class CacheStore extends AbstractSecureStore {
     if (sid && (session = await this.getSessionWithFallback(sid))) {
       req.setHeader(CacheStore.LOADED_SESSION_ID, sid.privateId);
     } else {
-      [sid, session] = [this.generateSid(), {}];
+      [sid, session] = [await this.generateSid(), {}];
     }
     return [sid, session];
   }
@@ -75,10 +79,11 @@ export class CacheStore extends AbstractSecureStore {
     return sid;
   }
 
-  async deleteSession(_env: unknown, sid: SessionId, _options?: object): Promise<SessionId> {
+  async deleteSession(_env: unknown, sid: SessionId, options?: object): Promise<SessionId | null> {
     await this.cache.delete(this.cacheKey(sid.privateId));
     await this.cache.delete(this.cacheKey(sid.publicId));
-    return this.generateSid();
+    if (options != null && hashAref(options, "drop")) return null;
+    return await this.generateSid();
   }
 
   /** @internal */
@@ -114,6 +119,31 @@ export class CacheStore extends AbstractSecureStore {
       return await cache.withLocalCache(() => cache.isExist(key));
     } else {
       return await cache.isExist(key);
+    }
+  }
+
+  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". @internal */
+  override async generateSid(): Promise<SessionId> {
+    if (this.checkCollisions) {
+      for (;;) {
+        const sid = super.generateSid();
+        const key = this.cacheKey(sid.privateId);
+        const expireAfter = hashAref(this.defaultOptions, "expireAfter") as number | null;
+        if (
+          await this.cache.write(
+            key,
+            {},
+            {
+              unlessExist: true,
+              expiresIn: expireAfter != null ? expireAfter * 1000 : undefined,
+            },
+          )
+        ) {
+          return sid;
+        }
+      }
+    } else {
+      return super.generateSid();
     }
   }
 }

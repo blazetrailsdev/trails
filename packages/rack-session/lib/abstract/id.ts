@@ -520,7 +520,7 @@ export class Persisted {
       const currentId = session.id();
       sessionId = await this.deleteSession(
         req,
-        isTruthy(currentId) ? currentId : this.generateSid(),
+        isTruthy(currentId) ? currentId : await this.generateSid(),
         options,
       );
       if (!isTruthy(sessionId)) return;

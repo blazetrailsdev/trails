@@ -203,6 +203,22 @@ describe("DriverTest", () => {
     assertDriverCapabilities(driver, expected);
   });
 
+  it("assert_driver_capabilities ignores unexpected options", () => {
+    const driver = new Driver(
+      "selenium",
+      { screenSize: [1400, 1400], using: "chrome" },
+      (option) => {
+        option!.executablePath = "/usr/bin/chromium-browser";
+      },
+    );
+    driver.use();
+
+    const expected = {
+      args: ["--disable-search-engine-choice-screen"],
+    };
+    assertDriverCapabilities(driver, expected);
+  });
+
   it("does not define extra capabilities", () => {
     const driver = new Driver("selenium", { screenSize: [1400, 1400], using: "firefox" });
 
@@ -211,7 +227,7 @@ describe("DriverTest", () => {
     }).not.toThrow();
   });
 
-  it("preloads browser's driver_path with DriverFinder if a path isn't already specified", async () => {
+  it("preloads browser's driver_path and binary with DriverFinder if a path isn't already specified", async () => {
     const originalDriverPath = serviceDriverPath.get(chromium);
     try {
       serviceDriverPath.delete(chromium);
@@ -220,6 +236,7 @@ describe("DriverTest", () => {
       await vite.drivers.selenium(undefined).catch(() => null);
 
       expect(serviceDriverPath.get(chromium)).toBe(foundExecutable);
+      expect(browserOf(driver).options!.executablePath).toBe(foundExecutable);
     } finally {
       setDriverPath(chromium, originalDriverPath);
     }
@@ -266,11 +283,26 @@ describe("DriverTest", () => {
 function assertDriverCapabilities(driver: Driver, expectedCapabilities: LaunchOptions): void {
   const capabilities = (
     driver as unknown as { browserOptions(): { options: LaunchOptions } }
-  ).browserOptions().options;
+  ).browserOptions().options as Record<string, unknown>;
 
-  expect(
-    Object.fromEntries(
-      Object.keys(expectedCapabilities).map((k) => [k, capabilities[k as keyof LaunchOptions]]),
-    ),
-  ).toEqual(expectedCapabilities);
+  for (const [key, expectedValue] of Object.entries(expectedCapabilities)) {
+    const actualValue = capabilities[key];
+
+    if (Array.isArray(expectedValue)) {
+      for (const item of expectedValue) {
+        expect(actualValue, `Expected ${key} to include ${item}`).toContain(item);
+      }
+    } else if (expectedValue != null && typeof expectedValue === "object") {
+      for (const [subKey, subValue] of Object.entries(expectedValue)) {
+        const realValue = (actualValue as Record<string, unknown> | undefined)?.[subKey];
+        expect(realValue, `Expected ${key}[${subKey}] to be ${subValue}, got ${realValue}`).toEqual(
+          subValue,
+        );
+      }
+    } else {
+      expect(actualValue, `Expected ${key} to be ${expectedValue}, got ${actualValue}`).toEqual(
+        expectedValue,
+      );
+    }
+  }
 }
