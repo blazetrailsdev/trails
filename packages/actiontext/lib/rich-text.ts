@@ -13,6 +13,7 @@ import { Record } from "./record.js";
 export class RichText extends Record {
   declare name: string;
   declare body: Content | null;
+  declare readonly bodyBeforeTypeCast: unknown;
   declare [assigningSynchronously]?: boolean;
   /**
    * @internal

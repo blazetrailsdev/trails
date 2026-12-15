@@ -1,6 +1,6 @@
 import { ArgumentError, IOError, StandardError, SystemCallError } from "@blazetrails/ruby-compat";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
-import { deleteSuffix } from "@blazetrails/ruby-compat/string/method-table";
+import { deletePrefix, deleteSuffix } from "@blazetrails/ruby-compat/string/method-table";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { Resolv } from "@blazetrails/ruby-compat/resolv";
 import { Socket, SocketError } from "@blazetrails/ruby-compat/socket";
@@ -410,7 +410,7 @@ function hostOf(url: string): IPAddr | string {
   if (host == null || host === "") throw new InvalidInput();
   if (/^\[v[0-9A-F]+\./i.test(host)) throw new InvalidInput();
 
-  return normalizeHost(deleteSuffix(host.replace(/^\[/, ""), "]"));
+  return normalizeHost(deleteSuffix(deletePrefix(host, "["), "]"));
 }
 
 function isIanaSpecialUse(ip: IPAddr): boolean {

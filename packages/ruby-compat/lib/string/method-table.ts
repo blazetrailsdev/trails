@@ -628,8 +628,13 @@ function rbStrChop(str: string): string {
   return [...str].slice(0, -1).join("");
 }
 
-/** `String#delete_prefix` (`vendor/ruby/v3.3.11/string.c:10795` `rb_str_delete_prefix`). */
-function deletePrefix(str: string, prefix: unknown): string {
+/**
+ * `String#delete_prefix` (`vendor/ruby/v3.3.11/string.c:10795` `rb_str_delete_prefix`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function deletePrefix(str: string, prefix: unknown): string {
   const p = stringValue(prefix);
   return str.startsWith(p) ? str.slice(p.length) : str;
 }
