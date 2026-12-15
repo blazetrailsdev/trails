@@ -453,7 +453,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MySQLStructureDumpTest", () => 
       null,
     );
     expect(message).not.toMatch(/wossname/);
-    expect(message).toContain("--password=[FILTERED]");
+    expect(message).toMatch("--password=[FILTERED]");
   });
 
   it("structure dump with port number", async () => {
