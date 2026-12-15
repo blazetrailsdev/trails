@@ -11,11 +11,7 @@ import { Translator } from "./translator.js";
 export class TextField extends Base {
   declare protected static _fieldType?: string;
 
-  /**
-   * @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.1.4.1/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20
-   * @missingRailsName objectName — PERMANENT
-   * @missingRailsName methodName — PERMANENT
-   */
+  /** @inlinedFrom ActionView::Helpers::Tags::Placeholderable#initialize rails/v8.1.4.1/actionview/lib/action_view/helpers/tags/placeholderable.rb:7-20 */
   constructor(
     objectName: unknown,
     methodName: unknown,
@@ -41,7 +37,6 @@ export class TextField extends Base {
     }
   }
 
-  /** @missingRailsName options — PERMANENT */
   override render(): unknown {
     const options = stringifyKeys(this._options);
     if (!Object.hasOwn(options, "size")) options["size"] = options["maxlength"];

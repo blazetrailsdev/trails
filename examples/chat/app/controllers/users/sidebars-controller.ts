@@ -33,13 +33,18 @@ export class SidebarsController extends ApplicationController {
   }
 
   private async userIdsAlreadyInDirectRoomsWithCurrentUser(): Promise<unknown[]> {
-    const roomIds = await (
-      Current.user!.rooms as unknown as { directs(): { pluck(c: string): Promise<unknown[]> } }
-    )
-      .directs()
-      .pluck("id");
     return [
-      ...new Set((await Membership.where({ room_id: roomIds }).pluck("user_id")) as unknown[]),
+      ...new Set(
+        (await Membership.where({
+          room_id: await (
+            Current.user!.rooms as unknown as {
+              directs(): { pluck(c: string): Promise<unknown[]> };
+            }
+          )
+            .directs()
+            .pluck("id"),
+        }).pluck("user_id")) as unknown[],
+      ),
     ];
   }
 }

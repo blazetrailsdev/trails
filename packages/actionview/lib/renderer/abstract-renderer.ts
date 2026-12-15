@@ -164,10 +164,7 @@ export function raiseInvalidOptionAs(as: unknown): never {
   );
 }
 
-/**
- * @missingRailsName dup — PERMANENT
- * @internal
- */
+/** @internal */
 export function partialPath(this: ObjectRenderingHost, object: unknown, view: ViewContext): string {
   const contextPrefix = this.contextPrefix;
   if (rbObjRespondTo(object, "toModel")) object = (object as { toModel(): unknown }).toModel();
