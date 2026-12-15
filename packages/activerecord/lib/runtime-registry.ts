@@ -1,93 +1,79 @@
-import {
-  IsolatedExecutionState,
-  Notifications,
-  type NotificationEvent,
-} from "@blazetrails/activesupport";
+import { IsolatedExecutionState, Notifications } from "@blazetrails/activesupport";
 import { ActiveRecord } from "./namespaces.js";
 import * as RuntimeRegistry from "./runtime-registry.js";
 
-export function sqlRuntime(): number {
+export class Stats {
+  sqlRuntime!: number;
+  asyncSqlRuntime!: number;
+  queriesCount!: number;
+  cachedQueriesCount!: number;
+
+  constructor() {
+    this.reset();
+  }
+
+  resetRuntimes(): number {
+    const sqlRuntimeWas = this.sqlRuntime;
+    this.sqlRuntime = 0.0;
+    this.asyncSqlRuntime = 0.0;
+    return sqlRuntimeWas;
+  }
+
+  reset(): void {
+    this.sqlRuntime = 0.0;
+    this.asyncSqlRuntime = 0.0;
+    this.queriesCount = 0;
+    this.cachedQueriesCount = 0;
+  }
+}
+
+export function call(
+  name: string,
+  start: number,
+  finish: number,
+  id: string,
+  payload: Record<string, unknown>,
+): void {
+  record(payload.name as string, (finish - start) * 1_000.0, {
+    cached: payload.cached as boolean,
+    async: payload.async as boolean,
+    lockWait: payload.lockWait as number | null,
+  });
+}
+
+export function record(
+  queryName: string,
+  runtime: number,
+  {
+    cached = false,
+    async = false,
+    lockWait = null,
+  }: { cached?: boolean; async?: boolean; lockWait?: number | null } = {},
+): void {
+  const stats = RuntimeRegistry.stats();
+
+  if (!(queryName === "TRANSACTION" || queryName === "SCHEMA")) {
+    stats.queriesCount += 1;
+    if (cached) stats.cachedQueriesCount += 1;
+  }
+
+  if (async) {
+    stats.asyncSqlRuntime += runtime - lockWait!;
+  }
+  stats.sqlRuntime += runtime;
+}
+
+export function stats(): Stats {
   return (
-    IsolatedExecutionState.get<number>("active_record_sql_runtime") ??
-    IsolatedExecutionState.set("active_record_sql_runtime", 0.0)
+    IsolatedExecutionState.get<Stats>("active_record_runtime") ??
+    IsolatedExecutionState.set("active_record_runtime", new Stats())
   );
-}
-
-export function setSqlRuntime(runtime: number): void {
-  IsolatedExecutionState.set("active_record_sql_runtime", runtime);
-}
-
-export function asyncSqlRuntime(): number {
-  return (
-    IsolatedExecutionState.get<number>("active_record_async_sql_runtime") ??
-    IsolatedExecutionState.set("active_record_async_sql_runtime", 0.0)
-  );
-}
-
-export function setAsyncSqlRuntime(runtime: number): void {
-  IsolatedExecutionState.set("active_record_async_sql_runtime", runtime);
-}
-
-export function queriesCount(): number {
-  return (
-    IsolatedExecutionState.get<number>("active_record_queries_count") ??
-    IsolatedExecutionState.set("active_record_queries_count", 0)
-  );
-}
-
-export function setQueriesCount(count: number): void {
-  IsolatedExecutionState.set("active_record_queries_count", count);
-}
-
-export function cachedQueriesCount(): number {
-  return (
-    IsolatedExecutionState.get<number>("active_record_cached_queries_count") ??
-    IsolatedExecutionState.set("active_record_cached_queries_count", 0)
-  );
-}
-
-export function setCachedQueriesCount(count: number): void {
-  IsolatedExecutionState.set("active_record_cached_queries_count", count);
 }
 
 export function reset(): void {
-  resetRuntimes();
-  resetQueriesCount();
-  resetCachedQueriesCount();
+  stats().reset();
 }
 
-export function resetRuntimes(): number {
-  const rt = sqlRuntime();
-  setSqlRuntime(0.0);
-  setAsyncSqlRuntime(0.0);
-  return rt;
-}
-
-export function resetQueriesCount(): number {
-  const qc = queriesCount();
-  setQueriesCount(0);
-  return qc;
-}
-
-export function resetCachedQueriesCount(): number {
-  const qc = cachedQueriesCount();
-  setCachedQueriesCount(0);
-  return qc;
-}
-
-Notifications.monotonicSubscribe("sql.active_record", (event: NotificationEvent) => {
-  const payload = event.payload;
-  if (!["SCHEMA", "TRANSACTION"].includes(payload.name as string)) {
-    setQueriesCount(queriesCount() + 1);
-    if (payload.cached) setCachedQueriesCount(cachedQueriesCount() + 1);
-  }
-
-  const runtime = event.duration;
-
-  if (payload.async) {
-    setAsyncSqlRuntime(asyncSqlRuntime() + (runtime - (payload.lockWait as number)));
-  }
-  setSqlRuntime(sqlRuntime() + runtime);
-});
+Notifications.monotonicSubscribe("sql.active_record", RuntimeRegistry);
 
 ActiveRecord.RuntimeRegistry = RuntimeRegistry;

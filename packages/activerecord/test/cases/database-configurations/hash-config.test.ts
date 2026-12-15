@@ -3,6 +3,8 @@ import { HashConfig } from "../../../lib/database-configurations/hash-config.js"
 import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { AdapterNotFound } from "../../../lib/errors.js";
 import "../../../lib/connection-handling.js";
+import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
+import { deprecator } from "../../../lib/deprecator.js";
 
 describe("DatabaseConfigurations", () => {
   describe("HashConfigTest", () => {
@@ -10,22 +12,179 @@ describe("DatabaseConfigurations", () => {
       vi.restoreAllMocks();
     });
 
-    it("pool default when nil", () => {
+    it("pool config works without deprecation", () => {
+      const config = new HashConfig("default_env", "primary", { pool: 6, adapter: "abstract" });
+      expect(config.maxConnections).toBe(6);
+    });
+
+    it("pool is deprecated", async () => {
+      const config = new HashConfig("default_env", "primary", { adapter: "abstract" });
+      await assertDeprecated(deprecator(), async () => {
+        expect(config.pool).toBe(5);
+      });
+    });
+
+    it("raises when pool and max connections have different values", () => {
+      expect(
+        () =>
+          new HashConfig("default_env", "primary", {
+            pool: 6,
+            maxConnections: 10,
+            adapter: "abstract",
+          }),
+      ).toThrow(/Ambiguous configuration.*pool.*6.*max_connections.*10/);
+    });
+
+    it("allows pool and max connections when same value", () => {
       const config = new HashConfig("default_env", "primary", {
-        pool: null as any,
+        pool: 6,
+        maxConnections: 6,
         adapter: "abstract",
       });
-      expect(config.pool).toBe(5);
+      expect(config.maxConnections).toBe(6);
     });
 
-    it("pool overrides with value", () => {
-      const config = new HashConfig("default_env", "primary", { pool: "0", adapter: "abstract" });
-      expect(config.pool).toBe(0);
+    it("raises when pool and min connections are set", () => {
+      expect(
+        () =>
+          new HashConfig("default_env", "primary", {
+            pool: 6,
+            minConnections: 2,
+            adapter: "abstract",
+          }),
+      ).toThrow(/Ambiguous configuration.*min_connections.*max_connections.*instead/);
     });
 
-    it("when no pool uses default", () => {
+    it("max age default when nil", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxAge: null,
+        adapter: "abstract",
+      });
+      expect(config.maxAge).toBe(Infinity);
+    });
+
+    it("max age overrides with value", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxAge: "500",
+        adapter: "abstract",
+      });
+      expect(config.maxAge).toBe(500);
+    });
+
+    it("when no max age uses default", () => {
       const config = new HashConfig("default_env", "primary", { adapter: "abstract" });
-      expect(config.pool).toBe(5);
+      expect(config.maxAge).toBe(Infinity);
+    });
+
+    it("keepalive default when nil", () => {
+      const config = new HashConfig("default_env", "primary", {
+        keepalive: null,
+        adapter: "abstract",
+      });
+      expect(config.keepalive).toBe(600);
+    });
+
+    it("keepalive overrides with value", () => {
+      const config = new HashConfig("default_env", "primary", {
+        keepalive: "500",
+        adapter: "abstract",
+      });
+      expect(config.keepalive).toBe(500);
+    });
+
+    it("when no keepalive uses default", () => {
+      const config = new HashConfig("default_env", "primary", { adapter: "abstract" });
+      expect(config.keepalive).toBe(600);
+    });
+
+    it("keepalive false disables it", () => {
+      const config = new HashConfig("default_env", "primary", {
+        keepalive: false,
+        adapter: "abstract",
+      });
+      expect(config.keepalive).toBeNull();
+    });
+
+    it("keepalive zero disables it", () => {
+      const config = new HashConfig("default_env", "primary", {
+        keepalive: 0,
+        adapter: "abstract",
+      });
+      expect(config.keepalive).toBeNull();
+    });
+
+    it("max connections unlimited when nil", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxConnections: null,
+        adapter: "abstract",
+      });
+      expect(config.maxConnections).toBeNull();
+    });
+
+    it("max connections unlimited when negative one", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxConnections: "-1",
+        adapter: "abstract",
+      });
+      expect(config.maxConnections).toBeNull();
+    });
+
+    it("max connections zero means zero", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxConnections: "0",
+        adapter: "abstract",
+      });
+      expect(config.maxConnections).toBe(0);
+    });
+
+    it("max connections overrides with value", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxConnections: "10",
+        adapter: "abstract",
+      });
+      expect(config.maxConnections).toBe(10);
+    });
+
+    it("when no max connections uses default", () => {
+      const config = new HashConfig("default_env", "primary", { adapter: "abstract" });
+      expect(config.maxConnections).toBe(5);
+    });
+
+    it("max threads fallback when unlimited connections", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxConnections: null,
+        adapter: "abstract",
+      });
+      expect(config.maxThreads).toBe(5);
+    });
+
+    it("max threads fallback when negative connections", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxConnections: -1,
+        adapter: "abstract",
+      });
+      expect(config.maxThreads).toBe(5);
+    });
+
+    it("min connections default when nil", () => {
+      const config = new HashConfig("default_env", "primary", {
+        minConnections: null as any,
+        adapter: "abstract",
+      });
+      expect(config.minConnections).toBe(0);
+    });
+
+    it("min connections overrides with value", () => {
+      const config = new HashConfig("default_env", "primary", {
+        minConnections: "5",
+        adapter: "abstract",
+      });
+      expect(config.minConnections).toBe(5);
+    });
+
+    it("when no min connections uses default", () => {
+      const config = new HashConfig("default_env", "primary", { adapter: "abstract" });
+      expect(config.minConnections).toBe(0);
     });
 
     it("min threads with value", () => {
@@ -49,19 +208,22 @@ describe("DatabaseConfigurations", () => {
       expect(config.maxThreads).toBe(10);
     });
 
-    it("max threads default uses pool default", () => {
+    it("max threads default uses max connections default", () => {
       const config = new HashConfig("default_env", "primary", { adapter: "abstract" });
-      expect(config.pool).toBe(5);
+      expect(config.maxConnections).toBe(5);
       expect(config.maxThreads).toBe(5);
     });
 
-    it("max threads uses pool when set", () => {
-      const config = new HashConfig("default_env", "primary", { pool: 1, adapter: "abstract" });
-      expect(config.pool).toBe(1);
+    it("max threads uses max connections when set", () => {
+      const config = new HashConfig("default_env", "primary", {
+        maxConnections: 1,
+        adapter: "abstract",
+      });
+      expect(config.maxConnections).toBe(1);
       expect(config.maxThreads).toBe(1);
     });
 
-    it("max queue is pool multiplied by 4", () => {
+    it("max queue is max threads multiplied by 4", () => {
       const config = new HashConfig("default_env", "primary", { adapter: "abstract" });
       expect(config.maxThreads).toBe(5);
       expect(config.maxQueue).toBe(config.maxThreads * 4);
@@ -106,7 +268,15 @@ describe("DatabaseConfigurations", () => {
 
     it("when no reaping frequency uses default", () => {
       const config = new HashConfig("default_env", "primary", { adapter: "abstract" });
-      expect(config.reapingFrequency).toBe(60.0);
+      expect(config.reapingFrequency).toBe(20.0);
+    });
+
+    it("reaping frequency is reduced for low keepalive", () => {
+      const config = new HashConfig("default_env", "primary", {
+        keepalive: "15",
+        adapter: "abstract",
+      });
+      expect(config.reapingFrequency).toBe(15.0);
     });
 
     it("idle timeout default when nil", () => {

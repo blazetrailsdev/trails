@@ -288,7 +288,7 @@ export class ConnectionPool implements ReapablePool {
     this.role = poolConfig.role;
     this.shard = poolConfig.shard;
 
-    this.size = this.dbConfig.pool;
+    this.size = this.dbConfig.maxConnections!;
     this.checkoutTimeout = this.dbConfig.checkoutTimeout;
     this._idleTimeout = this.dbConfig.idleTimeout;
     this._minConnections = this.dbConfig.minConnections;
