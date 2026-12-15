@@ -160,7 +160,7 @@ async function killConnectionFromServer(
     if (adapterType === "mysql") {
       await killer.execute(`KILL ${connectionId}`);
     } else if (adapterType === "postgres") {
-      await killer.execute(`SELECT pg_cancel_backend(${connectionId})`);
+      await killer.execute(`SELECT pg_terminate_backend(${connectionId})`);
     }
   } finally {
     pool.checkin(killer);

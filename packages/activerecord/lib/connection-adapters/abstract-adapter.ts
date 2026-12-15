@@ -491,7 +491,7 @@ export interface AbstractAdapter<RawResult = unknown>
   ): Record<string, unknown>;
   checkConstraintExists(
     tableName: string,
-    options?: { name?: string; expression?: string; validate?: boolean },
+    options?: { name?: string; expression?: string | null; validate?: boolean },
   ): Promise<boolean>;
   /** @internal */
   checkConstraintForBang(

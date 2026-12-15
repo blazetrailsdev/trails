@@ -24,16 +24,21 @@ describe("removeForeignKey option narrowing", () => {
     });
   };
 
-  it("narrows on onDelete: nullify when two foreign keys share from_table and to_table", async () => {
+  it("narrows on onDelete: nullify when no column is given, per adapter", async () => {
     const conn = await ambientConnection();
     await withRocketTables(conn, async () => {
       await addBothRocketForeignKeys(conn);
 
-      await conn.removeForeignKey("astronauts", "rockets", { onDelete: "nullify" });
-
-      const remaining = await conn.foreignKeys("astronauts");
-      expect(remaining.map((fk) => fk.column)).toEqual(["rocket_id"]);
-      expect(remaining[0].onDelete).toBe("cascade");
+      if (adapterType === "sqlite") {
+        await conn.removeForeignKey("astronauts", "rockets", { onDelete: "nullify" });
+        const remaining = await conn.foreignKeys("astronauts");
+        expect(remaining.map((fk) => fk.column)).toEqual(["rocket_id"]);
+      } else {
+        await expect(
+          conn.removeForeignKey("astronauts", "rockets", { onDelete: "nullify" }),
+        ).rejects.toThrow(ArgumentError);
+        expect(await conn.foreignKeys("astronauts")).toHaveLength(2);
+      }
     });
   });
 

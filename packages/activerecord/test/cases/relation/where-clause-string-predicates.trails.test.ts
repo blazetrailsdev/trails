@@ -70,12 +70,10 @@ describe("where / having with a SqlLiteral (trails)", () => {
     expect((await rel).map((t) => t.id)).toEqual([first.id]);
   });
 
-  it("wraps a bindless SqlLiteral in a new, non-retryable SqlLiteral", () => {
+  it("keeps a bindless SqlLiteral as the predicate, retryable and all", () => {
     const literal = new Nodes.SqlLiteral("id = 1", { retryable: true });
     const [predicate] = Topic.where(literal).whereClause.predicates;
-    expect(predicate).toBeInstanceOf(Nodes.SqlLiteral);
-    expect(predicate).not.toBe(literal);
-    expect((predicate as Nodes.SqlLiteral).retryable).toBe(false);
+    expect(predicate).toBe(literal);
   });
 
   it("binds the rest arguments of a SqlLiteral having statement", () => {

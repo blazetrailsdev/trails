@@ -21,7 +21,7 @@ describe("StatementInvalidTest", () => {
     const conn = (await Base.leaseConnection()) as any;
     const sql = Book.where({ author_id: 96, cover: "hard" }).toSql();
     const error = await assertRaises([StatementInvalid], {}, () =>
-      conn.log(sql, "Book", [], [], false, () =>
+      conn.log(sql, "Book", [], [], false, false, () =>
         conn.withRawConnection({}, () => {
           throw mockDatabaseError();
         }),
@@ -35,7 +35,7 @@ describe("StatementInvalidTest", () => {
     const sql = Book.where({ author_id: 96, cover: "hard" }).toSql();
     const binds = [{}, {}];
     const error = await assertRaises([StatementInvalid], {}, () =>
-      conn.log(sql, "Book", binds, [], false, () =>
+      conn.log(sql, "Book", binds, [], false, false, () =>
         conn.withRawConnection({}, () => {
           throw mockDatabaseError();
         }),

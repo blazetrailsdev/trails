@@ -1560,7 +1560,7 @@ export class SchemaStatements {
     const adapter = this as { tableNamePrefix?: string | null; tableNameSuffix?: string | null };
     const prefix: string | null = adapter.tableNamePrefix ?? ActiveRecord.Base.tableNamePrefix;
     const suffix: string | null = adapter.tableNameSuffix ?? ActiveRecord.Base.tableNameSuffix;
-    const str = String(tableName);
+    const str = toS(tableName);
     const m = str.match(new RegExp(`${prefix ?? ""}(.+)${suffix ?? ""}`));
     return m ? m[1] : str;
   }
