@@ -1,8 +1,8 @@
 {
   "activerecord": {
     "tarball": {
-      "value": 955872,
-      "reason": "ruby-compat barrel imports moved to longer subpath specifiers (RFC 0192)"
+      "value": 965935,
+      "reason": "Rails 8.1 convergence: activerecord connection config and runtime registry burn-down (rails-8-1-4-1-activerecord-connection-pool)"
     },
     "unpacked": {
       "value": 5143045,
