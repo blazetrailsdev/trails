@@ -34,6 +34,7 @@ import {
 import type { AssociationDefinition } from "../associations.js";
 import { Associations } from "../namespaces.js";
 import { strictLoadingViolationBang } from "../core.js";
+import type { Result } from "../result.js";
 import { deprecator } from "../deprecator.js";
 
 /** @ts-expect-error TS2430: CLAUDE.md, "Override signature on the instance side". */
@@ -481,39 +482,109 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     this._scope = null;
     return this;
   }
-}
 
-for (const method of [
-  "insert",
-  "insertAll",
-  "insertBang",
-  "insertAllBang",
-  "upsert",
-  "upsertAll",
-]) {
-  Object.defineProperty(CollectionProxy.prototype, method, {
-    value: async function (this: CollectionProxy<Base>, ...args: unknown[]): Promise<unknown> {
-      const scope = this.scope() as Record<string, (...a: unknown[]) => Promise<unknown>>;
-      if (this.proxyAssociation?.target?.some((r: Base) => r.isNewRecord())) {
-        const associationName = this.proxyAssociation.reflection.name;
-        deprecator()
-          .warn(`Using ${method} on association ${associationName} with unpersisted records
+  override async insert(...args: Parameters<Relation<T>["insert"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using insert on association ${associationName} with unpersisted records
 is deprecated and will be removed in Rails 8.2.
 The unpersisted records will be lost after this operation.
 Please either persist your records first or store them separately before
-calling ${method}.
+calling insert.
 `);
-        return scope[method](...args);
-      } else {
-        const result = await scope[method](...args);
-        this.reset();
-        return result;
-      }
-    },
-    writable: true,
-    configurable: true,
-  });
-  rbClearMethodCache();
+      return this.scope().insert(...args);
+    } else {
+      const result = await this.scope().insert(...args);
+      this.reset();
+      return result;
+    }
+  }
+
+  override async insertAll(...args: Parameters<Relation<T>["insertAll"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using insertAll on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling insertAll.
+`);
+      return this.scope().insertAll(...args);
+    } else {
+      const result = await this.scope().insertAll(...args);
+      this.reset();
+      return result;
+    }
+  }
+
+  override async insertBang(...args: Parameters<Relation<T>["insertBang"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using insertBang on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling insertBang.
+`);
+      return this.scope().insertBang(...args);
+    } else {
+      const result = await this.scope().insertBang(...args);
+      this.reset();
+      return result;
+    }
+  }
+
+  override async insertAllBang(...args: Parameters<Relation<T>["insertAllBang"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator()
+        .warn(`Using insertAllBang on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling insertAllBang.
+`);
+      return this.scope().insertAllBang(...args);
+    } else {
+      const result = await this.scope().insertAllBang(...args);
+      this.reset();
+      return result;
+    }
+  }
+
+  override async upsert(...args: Parameters<Relation<T>["upsert"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using upsert on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling upsert.
+`);
+      return this.scope().upsert(...args);
+    } else {
+      const result = await this.scope().upsert(...args);
+      this.reset();
+      return result;
+    }
+  }
+
+  override async upsertAll(...args: Parameters<Relation<T>["upsertAll"]>): Promise<Result> {
+    if (this._association?.target?.some((r) => r.isNewRecord())) {
+      const associationName = this._association.reflection.name;
+      deprecator().warn(`Using upsertAll on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling upsertAll.
+`);
+      return this.scope().upsertAll(...args);
+    } else {
+      const result = await this.scope().upsertAll(...args);
+      this.reset();
+      return result;
+    }
+  }
 }
 
 /** @internal */

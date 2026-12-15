@@ -108,7 +108,11 @@ export class Association {
       new Hash<unknown, Base[]>(),
       (owner, result) => {
         const key = this.deriveKey(owner, this.ownerKeyName);
-        if (Array.isArray(key) ? key.every((k) => k != null && k !== false) : key != null)
+        if (
+          Array.isArray(key)
+            ? key.every((k) => k != null && k !== false)
+            : key != null && key !== false
+        )
           (result.get(key) ?? result.set(key, []).get(key)!).push(owner);
       },
     );
