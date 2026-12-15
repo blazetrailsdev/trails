@@ -29,4 +29,11 @@ describe("SyntaxErrorProxy (trails)", () => {
     expect(String(first)).toBe("a.tse:3: unexpected end");
     expect(String(second)).toBe("/app/a.js:5:in `render'");
   });
+
+  it("skips message lines that name no line number", () => {
+    const error = new SyntaxError("unexpected end\na.tse:3: here\n  | snippet");
+    error.stack = `SyntaxError: ${error.message}\n    at render (/app/a.js:5:7)`;
+    const locations = new SyntaxErrorProxy(error).backtraceLocations()!;
+    expect(locations.map(String)).toEqual(["a.tse:3: here", "/app/a.js:5:in `render'"]);
+  });
 });

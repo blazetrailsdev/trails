@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { assertRespondTo } from "../lib/testing/assertions.js";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { assert, assertNot, assertRespondTo } from "../lib/testing/assertions.js";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { OrderedOptions, InheritableOptions } from "../lib/ordered-options.js";
 
@@ -189,6 +190,32 @@ describe("OrderedOptionsTest", () => {
       two: "second value",
       three: "third value",
     });
+  });
+
+  it("nested inheritable options to h", () => {
+    const options = new InheritableOptions({ one: "first value" });
+    options.set("two", "second value");
+
+    const nested = options.inheritableCopy();
+
+    expect(nested.toH()).toEqual({ one: "first value", two: "second value" });
+  });
+
+  it("inheritable options equality", () => {
+    const object = new InheritableOptions({ one: "first value" });
+
+    assert(rbEqual(object, new InheritableOptions({ one: "first value" })));
+    assert(rbEqual(object, { one: "first value" }));
+    assertNot(rbEqual(object, { one: "other value" }));
+  });
+
+  it("inheritable options equality with non hash returns false", () => {
+    const object = new InheritableOptions({ one: "first value" });
+    const empty = new InheritableOptions();
+
+    assertNot(rbEqual(object, "first value"));
+    assertNot(rbEqual(object, null));
+    assertNot(rbEqual(empty, null));
   });
 
   it("ordered options dup", () => {

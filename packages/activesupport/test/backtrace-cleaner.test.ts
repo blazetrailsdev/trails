@@ -1,9 +1,10 @@
 import { beforeEach, describe, it, expect } from "vitest";
+import { rbFCallerLocations, type Location } from "@blazetrails/ruby-compat/backtrace-location";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
-import { assertEmpty } from "../lib/testing/assertions.js";
+import { assertEmpty, assertNotIncludes } from "../lib/testing/assertions.js";
 
-import { BacktraceCleaner } from "../lib/backtrace-cleaner.js";
+import { BacktraceCleaner, type CleanKind } from "../lib/backtrace-cleaner.js";
 
 describe("BacktraceCleanerDefaultFilterAndSilencerTest", () => {
   let bc: BacktraceCleaner;
@@ -157,5 +158,170 @@ describe("BacktraceCleanerFilterAndSilencerTest", () => {
 
     const bt = ["/gems/rack-1.0/lib/rack.rb"];
     expect(clean(bt)).toEqual(["/lib/rack.rb"]);
+  });
+});
+
+const __FILE__ = import.meta.filename;
+const __LINE__ = (): number => rbFCallerLocations()[0].lineno;
+
+describe("BacktraceCleanerFirstCleanFrameTest", () => {
+  let bc: BacktraceCleaner;
+  let line: number;
+
+  beforeEach(() => {
+    bc = new BacktraceCleaner();
+  });
+
+  function invokeFirstCleanFrameDefaults(): string | null {
+    return (() => {
+      const frame = bc.firstCleanFrame();
+      line = __LINE__() + 2;
+      return frame;
+    })();
+  }
+
+  function invokeFirstCleanFrame(kind: CleanKind = "silent"): string | null {
+    return (() => {
+      const frame = bc.firstCleanFrame(kind);
+      line = __LINE__() + 2;
+      return frame;
+    })();
+  }
+
+  it("returns the first clean frame (defaults)", () => {
+    const result = invokeFirstCleanFrameDefaults();
+    expect(result).toMatch(
+      new RegExp(`^${__FILE__}:${line}:in [\`']invokeFirstCleanFrameDefaults[\`']$`),
+    );
+  });
+
+  it("returns the first clean frame (:silent)", () => {
+    const result = invokeFirstCleanFrame("silent");
+    expect(result).toMatch(new RegExp(`^${__FILE__}:${line}:in [\`']invokeFirstCleanFrame[\`']$`));
+  });
+
+  it("returns the first clean frame (:noise)", () => {
+    bc.addSilencer(() => true);
+    const result = invokeFirstCleanFrame("noise");
+    expect(result).toMatch(new RegExp(`^${__FILE__}:${line}:in [\`']invokeFirstCleanFrame[\`']$`));
+  });
+
+  it("returns the first clean frame (:any)", () => {
+    const result = invokeFirstCleanFrame("all");
+    expect(result).toMatch(new RegExp(`^${__FILE__}:${line}:in [\`']invokeFirstCleanFrame[\`']$`));
+  });
+
+  it("returns nil if there is no clean frame", () => {
+    bc.addSilencer(() => true);
+    expect(invokeFirstCleanFrameDefaults()).toBeNull();
+  });
+});
+
+describe("BacktraceCleanerFirstCleanLocationTest", () => {
+  let bc: BacktraceCleaner;
+  let line: number;
+
+  beforeEach(() => {
+    bc = new BacktraceCleaner();
+  });
+
+  function invokeFirstCleanLocationDefaults(): Location | null {
+    return (() => {
+      const location = bc.firstCleanLocation();
+      line = __LINE__() + 2;
+      return location;
+    })();
+  }
+
+  function invokeFirstCleanLocation(kind: CleanKind = "silent"): Location | null {
+    return (() => {
+      const location = bc.firstCleanLocation(kind);
+      line = __LINE__() + 2;
+      return location;
+    })();
+  }
+
+  it("returns the first clean location (defaults)", () => {
+    const location = invokeFirstCleanLocationDefaults()!;
+
+    expect(location.path).toEqual(__FILE__);
+    expect(location.lineno).toEqual(line);
+  });
+
+  it("returns the first clean location (:silent)", () => {
+    const location = invokeFirstCleanLocation("silent")!;
+
+    expect(location.path).toEqual(__FILE__);
+    expect(location.lineno).toEqual(line);
+  });
+
+  it("returns the first clean location (:noise)", () => {
+    bc.addSilencer(() => true);
+    const location = invokeFirstCleanLocation("noise")!;
+
+    expect(location.path).toEqual(__FILE__);
+    expect(location.lineno).toEqual(line);
+  });
+
+  it("returns the first clean location (:any)", () => {
+    const location = invokeFirstCleanLocation("all")!;
+
+    expect(location.path).toEqual(__FILE__);
+    expect(location.lineno).toEqual(line);
+  });
+
+  it("returns nil if there is no clean location", () => {
+    bc.addSilencer(() => true);
+    expect(invokeFirstCleanLocationDefaults()).toBeNull();
+  });
+});
+
+describe("BacktraceCleanerCleanLocationsTest", () => {
+  let bc: BacktraceCleaner;
+  let locations: Location[];
+
+  beforeEach(() => {
+    bc = new BacktraceCleaner();
+    bc.addSilencer((line) => line.startsWith(`${Gem.defaultDir}/`));
+    bc.addSilencer((line) => line.includes("/lib/testing/autorun.ts:"));
+    bc.addSilencer((line) => line.startsWith("<anonymous>"));
+    locations = indirectCallerLocations();
+  });
+
+  function indirectCallerLocations(): Location[] {
+    return rbFCallerLocations();
+  }
+
+  it("returns all clean locations (defaults)", () => {
+    const cleanedLocations = bc.cleanLocations(locations);
+    expect(cleanedLocations.map((location) => location.path)).toEqual([__FILE__]);
+  });
+
+  it("returns all clean locations (:silent)", () => {
+    const cleanedLocations = bc.cleanLocations(locations, "silent");
+    expect(cleanedLocations.map((location) => location.path)).toEqual([__FILE__]);
+  });
+
+  it("returns all clean locations (:noise)", () => {
+    const cleanedLocations = bc.cleanLocations(locations, "noise");
+    assertNotIncludes(
+      cleanedLocations.map((location) => location.path),
+      __FILE__,
+    );
+  });
+
+  it("returns an empty array if there are no clean locations", () => {
+    bc.addSilencer(() => true);
+    expect(bc.cleanLocations(locations)).toEqual([]);
+  });
+
+  it("filters and silencers are applied", () => {
+    bc.removeFiltersBang();
+    bc.removeSilencersBang();
+
+    bc.addFilter(() => "foo");
+    bc.addSilencer((line) => "foo" === line);
+
+    expect(bc.cleanLocations(locations)).toEqual([]);
   });
 });

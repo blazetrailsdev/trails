@@ -6,7 +6,8 @@ import type { TimeWithZone } from "../lib/time-with-zone.js";
 import { setZone, zone } from "../lib/time-zone-config.js";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { Duration } from "../lib/duration.js";
+import { Duration, days } from "../lib/duration.js";
+import { plusWithDuration } from "../lib/core-ext/time/calculations.js";
 import { toFs } from "../lib/core-ext/time/conversions.js";
 import {
   toFs as dateTimeToFs,
@@ -578,6 +579,14 @@ describe("TimeTravelTest", () => {
   it("time helper freeze time", () => {
     const expectedTime = Time.now();
     freezeTime();
+    sleep(1);
+
+    expect(toFs(Time.now(), "db")).toEqual(toFs(expectedTime, "db"));
+  });
+
+  it("time helper freeze time with time arg", () => {
+    const expectedTime = plusWithDuration.call(Time.now(), days(1)) as Time;
+    freezeTime(expectedTime);
     sleep(1);
 
     expect(toFs(Time.now(), "db")).toEqual(toFs(expectedTime, "db"));

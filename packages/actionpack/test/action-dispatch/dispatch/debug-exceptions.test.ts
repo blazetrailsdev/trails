@@ -170,10 +170,10 @@ class Boomer {
       case "/parameter_missing":
         throw new ParameterMissing("invalid_param_key", ["valid_param_key"]);
       case "/original_syntax_error":
-        throw new SyntaxError("syntax errors found");
+        throw new SyntaxError("(eval at debug-exceptions.test.ts:1):1: syntax errors found");
       case "/syntax_error_into_view":
         try {
-          throw new SyntaxError("syntax errors found");
+          throw new SyntaxError("(eval at debug-exceptions.test.ts:1):1: syntax errors found");
         } catch (e) {
           throw new TemplateError(template, e as Error);
         }

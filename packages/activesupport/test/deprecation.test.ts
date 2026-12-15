@@ -24,9 +24,12 @@ import { sole } from "../lib/core-ext/enumerable.js";
 import { VERSION } from "../lib/gem-version.js";
 import { ArgumentError } from "../lib/hash-utils.js";
 import { Logger } from "../lib/logger.js";
-import { Notifications } from "../lib/notifications.js";
 import { TopLevel } from "../lib/namespaces.js";
 import { stubConst } from "../lib/testing/constant-stubbing.js";
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "../lib/testing/notification-assertions.js";
 import {
   Assertion,
   assert,
@@ -479,26 +482,23 @@ describe("DeprecationTest", () => {
     assertEmpty(output);
   });
 
-  it(":notify behavior", () => {
+  it(":notify behavior", async () => {
     const deprecator = new Deprecation("horizon", "MyGem::Custom");
     deprecator.behavior = "notify";
     const behavior = deprecator.behavior[0];
 
-    const events: Record<string, unknown>[] = [];
-    const sub = Notifications.subscribe("deprecation.my_gem_custom", (event) => {
-      events.push(event.payload);
-    });
+    const expectedPayload = {
+      message: "Some error!",
+      callstack: ["call stack!"],
+      deprecationHorizon: "horizon",
+      gemName: "MyGem::Custom",
+    };
 
-    try {
-      behavior("Some error!", ["call stack!"], deprecator);
-      expect(events.length).toBe(1);
-      expect(events[0].message).toBe("Some error!");
-      expect(events[0].callstack).toEqual(["call stack!"]);
-      expect(events[0].deprecationHorizon).toBe("horizon");
-      expect(events[0].gemName).toBe("MyGem::Custom");
-    } finally {
-      Notifications.unsubscribe(sub);
-    }
+    await assertNotificationsCount("deprecation.my_gem_custom", 1, async () => {
+      await assertNotification("deprecation.my_gem_custom", expectedPayload, () => {
+        behavior("Some error!", ["call stack!"], deprecator);
+      });
+    });
   });
 
   it(":report_error behavior", async () => {

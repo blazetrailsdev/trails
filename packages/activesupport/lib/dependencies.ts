@@ -1,6 +1,7 @@
 import type { AnyClass } from "./descendants-tracker.js";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Interlock } from "./dependencies/interlock.js";
+import { deprecator } from "./deprecator.js";
 
 export class Dependencies {
   static interlock: Interlock = new Interlock();
@@ -9,8 +10,13 @@ export class Dependencies {
     return this.interlock.running(block);
   }
 
-  static loadInterlock<T>(block: () => T | Promise<T>): Promise<T | undefined> {
-    return this.interlock.loading(block);
+  static loadInterlock<T>(block?: () => T): T | undefined {
+    deprecator().warn(
+      "ActiveSupport::Dependencies.load_interlock is deprecated and " +
+        "will be removed in Rails 9.0. The loading interlock is no longer " +
+        "used since Rails switched to Zeitwerk for autoloading.",
+    );
+    if (block) return block();
   }
 
   static unloadInterlock<T>(block: () => T | Promise<T>): Promise<T | undefined> {
