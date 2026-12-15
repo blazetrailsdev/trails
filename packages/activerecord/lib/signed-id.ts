@@ -65,6 +65,7 @@ export const SignedId = {
 const _signedIdVerifierIvar = new WeakMap<object, MessageVerifier>();
 
 export class ClassMethods {
+  /** @internal */
   declare static _signedIdVerifier: MessageVerifier | null;
   declare static signedIdVerifierSecret: SignedId["signedIdVerifierSecret"];
 
