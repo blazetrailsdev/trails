@@ -3,6 +3,7 @@ import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { kernelArray } from "@blazetrails/activesupport";
 import type { Mysql2Adapter } from "../connection-adapters/mysql2-adapter.js";
 import type { AbstractMysqlAdapter } from "../connection-adapters/abstract-mysql-adapter.js";
+import type { AbstractAdapter } from "../connection-adapters/abstract-adapter.js";
 import type { ConnectionPool } from "../connection-adapters/abstract/connection-pool.js";
 import type { HashConfig } from "../database-configurations/hash-config.js";
 import { AbstractTasks } from "./abstract-tasks.js";
@@ -91,9 +92,9 @@ export class MySQLDatabaseTasks extends AbstractTasks {
   }
 
   private prepareCommandOptions(): string[] {
-    return (this.dbConfig.adapterClass() as unknown as typeof AbstractMysqlAdapter).cliArgs(
-      this.configurationHash,
-    );
+    return (
+      this.dbConfig.adapterClass() as typeof AbstractMysqlAdapter & typeof AbstractAdapter
+    ).cliArgs(this.configurationHash);
   }
 }
 

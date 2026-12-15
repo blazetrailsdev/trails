@@ -13,7 +13,7 @@ import {
   type Statement as Mysql2Statement,
 } from "@blazetrails/mysql2";
 import { defaultTimezone } from "../../active-record.js";
-import { Mysql2Adapter } from "../mysql2-adapter.js";
+import type { Mysql2Adapter } from "../mysql2-adapter.js";
 import { ExplainRegistry } from "../../explain-registry.js";
 
 export interface DatabaseStatementsHost {
@@ -159,7 +159,9 @@ export async function performQuery(
         } catch (error) {
           if (!(error instanceof Mysql2.Error)) throw error;
           await this._statements.delete(sql);
-          if (error.errorNumber === Mysql2Adapter.ER_UNKNOWN_STMT_HANDLER) {
+          if (
+            error.errorNumber === (this.constructor as typeof Mysql2Adapter).ER_UNKNOWN_STMT_HANDLER
+          ) {
             if (retryCount > 0) {
               retryCount -= 1;
               continue;
