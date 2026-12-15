@@ -9,6 +9,8 @@ import {
 } from "../../support/rocket-tables.js";
 import { Base } from "../../../lib/base.js";
 import { adapterType } from "../../support/test-adapter.js";
+import { ForeignKeyDefinition } from "../../../lib/connection-adapters/abstract/schema-definitions.js";
+import { aryDelete } from "@blazetrails/ruby-compat/array";
 
 describe("removeForeignKey option narrowing", () => {
   fixtures([], { useTransactionalTests: false });
@@ -117,5 +119,21 @@ describe.skipIf(adapterType !== "sqlite")("removeColumn against a composite fore
       expect(foreignKeys.length).toBe(1);
       expect(foreignKeys[0].column).toEqual(["rocket_tenant_id", "rocket_id"]);
     });
+  });
+});
+
+describe("ForeignKeyDefinition", () => {
+  it("is a Struct, so Array#delete removes an equal but distinct definition", () => {
+    const options = { column: "rocket_id", primaryKey: "id", name: "fk_rails_78146ddd2e" };
+    const foreignKeys = [
+      new ForeignKeyDefinition("astronauts", "rockets", { ...options }),
+      new ForeignKeyDefinition("astronauts", "planets", { ...options, column: "planet_id" }),
+    ];
+    const fkey = new ForeignKeyDefinition("astronauts", "rockets", { ...options });
+
+    expect(foreignKeys[0]).not.toBe(fkey);
+    const removed = foreignKeys[0];
+    expect(aryDelete(foreignKeys, fkey)).toBe(removed);
+    expect(foreignKeys.map((fk) => fk.toTable)).toEqual(["planets"]);
   });
 });
