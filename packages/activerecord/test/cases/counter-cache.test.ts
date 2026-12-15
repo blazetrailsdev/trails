@@ -95,7 +95,7 @@ async function assertTouching(
   }
 }
 
-const { topics, categories, cars, dogLovers, people, subscribers } = fixtures([
+const { topics, categories, cars, dogLovers, people, subscribers, cpkOrders } = fixtures([
   "topics",
   "categories",
   "categorizations",
@@ -219,6 +219,28 @@ describe("CounterCacheTest", () => {
     });
   });
 
+  it("reset counters for multiple records", async () => {
+    const [t1, t2] = (await topics("first", "second")) as Topic[];
+    await Topic.incrementCounter("replies_count", [t1.id, t2.id]);
+
+    await assertDifference(
+      [
+        async () => {
+          await t1.reload();
+          return t1.replies_count as number;
+        },
+        async () => {
+          await t2.reload();
+          return t2.replies_count as number;
+        },
+      ],
+      -1,
+      async () => {
+        await Topic.resetCounters([t1.id, t2.id], "replies_count");
+      },
+    );
+  });
+
   it("reset multiple counters", async () => {
     await Topic.updateCounters(topic.id, { replies_count: 1, unique_replies_count: 1 });
     await assertDifference([reloadRepliesCount, reloadUniqueRepliesCount], -1, async () => {
@@ -231,6 +253,15 @@ describe("CounterCacheTest", () => {
 
     await assertDifference([reloadRepliesCount], -1, async () => {
       await Topic.resetCounters(topic.id, "replies");
+    });
+  });
+
+  it("reset counters with string id", async () => {
+    expect((topic.replies_count as number) > 0).toBeTruthy();
+    await Topic.incrementCounter("replies_count", topic.id);
+
+    await assertDifference([reloadRepliesCount], -1, async () => {
+      await Topic.resetCounters(String(topic.id), "replies");
     });
   });
 
@@ -305,9 +336,30 @@ describe("CounterCacheTest", () => {
   it("reset counter performs query for correct counter with touch: true", async () => {
     await Topic.resetCounters(topic.id, "replies_count");
 
-    await assertQueriesCount(3, async () => {
+    await assertQueriesCount(2, async () => {
       await Topic.resetCounters(topic.id, "replies_count", { touch: true });
     });
+  });
+
+  it("reset counters for cpk model with string ids", async () => {
+    const order = (await cpkOrders("cpk_book_order_1")) as CpkOrder;
+    expect((order.books_count as number) > 0).toBeTruthy();
+
+    await CpkOrder.incrementCounter("books_count", order.id);
+
+    await assertDifference(
+      [
+        async () => {
+          await order.reload();
+          return order.books_count as number;
+        },
+      ],
+      -1,
+      async () => {
+        const stringId = (order.id as unknown[]).map((v) => String(v));
+        await CpkOrder.resetCounters(stringId, "books");
+      },
+    );
   });
 
   it("reset counters for cpk model", async () => {

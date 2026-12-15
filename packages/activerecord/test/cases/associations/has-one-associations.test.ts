@@ -28,6 +28,7 @@ import {
   Client,
 } from "../../models/company.js";
 import { Account } from "../../models/account.js";
+import { CpkOrder } from "../../models/cpk.js";
 import { Car } from "../../models/car.js";
 import "../../models/person.js";
 import { Bulb } from "../../models/bulb.js";
@@ -115,6 +116,27 @@ class SpecialSubscription extends Base {
   }
 }
 
+class HasOneStaleTypeChild extends Base {
+  declare poly_human_without_inverse_id: number | null;
+  declare poly_human_without_inverse_type: string | null;
+
+  static {
+    this._tableName = "faces";
+  }
+}
+
+class HasOneStaleTypeOwner extends Base {
+  declare setStaleTypeChild: (value: HasOneStaleTypeChild | null) => Promise<void>;
+
+  static {
+    this._tableName = "humans";
+    this.hasOne("staleTypeChild", {
+      className: "HasOneStaleTypeChild",
+      as: "polyHumanWithoutInverse",
+    });
+  }
+}
+
 class SpecialCar extends Base {
   static {
     this._tableName = "cars";
@@ -159,6 +181,10 @@ describe("HasOneAssociationsTest", () => {
     constSet(TopLevel, "AuditLog", AuditLog);
     constSet(TopLevel, "Room", Room);
     constSet(TopLevel, "User", User);
+    constSet(TopLevel, "HasOneStaleTypeChild", HasOneStaleTypeChild);
+    DescendantsTracker.registerSubclass(Base, HasOneStaleTypeChild);
+    constSet(TopLevel, "HasOneStaleTypeOwner", HasOneStaleTypeOwner);
+    DescendantsTracker.registerSubclass(Base, HasOneStaleTypeOwner);
     constSet(TopLevel, "SpecialBook", SpecialBook);
     DescendantsTracker.registerSubclass(Base, SpecialBook);
     constSet(TopLevel, "SpecialAuthor", SpecialAuthor);
@@ -211,6 +237,43 @@ describe("HasOneAssociationsTest", () => {
       expect(account.id).toBe(firstAccount.id);
       expect(account.credit_limit).toBe(firstAccount.credit_limit);
     });
+  });
+
+  it("replacing a polymorphic has one nullifies the type column", async () => {
+    const owner = await HasOneStaleTypeOwner.createBang();
+    const child = await HasOneStaleTypeChild.createBang();
+    await owner.setStaleTypeChild(child);
+
+    await child.reload();
+    expect(child.poly_human_without_inverse_id).toBe(owner.id);
+    expect(child.poly_human_without_inverse_type).toBe("HasOneStaleTypeOwner");
+
+    await owner.setStaleTypeChild(null);
+
+    await child.reload();
+    expect(child.poly_human_without_inverse_id).toBeNull();
+    expect(child.poly_human_without_inverse_type).toBeNull();
+  });
+
+  it("has one for new record owner with composite primary key present", async () => {
+    const order = await CpkOrder.createBang({ id: [1, 10] });
+    const book = await order.createBookBang({ id: [1, 100], title: "Some book" });
+
+    const newOrder = new CpkOrder({ id: [1, 10] });
+    expect(newOrder.isNewRecord()).toBeTruthy();
+
+    expect(await newOrder.book).toEqual(book);
+  });
+
+  it("has one for new record owner with composite primary key missing", async () => {
+    const order = await CpkOrder.createBang({ id: [1, 10] });
+    await order.createBookBang({ id: [1, 100], title: "Some book" });
+
+    const newOrder = new CpkOrder({ shop_id: 1 });
+    expect(newOrder.isNewRecord()).toBeTruthy();
+    expect(newOrder.attributePresent("id")).toBeFalsy();
+
+    expect(await newOrder.book).toBeNull();
   });
 
   it("has one does not use order by", async () => {

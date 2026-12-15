@@ -87,6 +87,8 @@ export class CpkBook extends Base {
 export interface CpkBook {
   get order(): CpkOrder | null | Promise<CpkOrder | null>;
   set order(value: CpkOrder | null);
+  orderChanged(): boolean;
+  orderPreviouslyChanged(): boolean;
   get orderExplicitFkPk(): CpkOrder | null | Promise<CpkOrder | null>;
   set orderExplicitFkPk(value: CpkOrder | null);
   get author(): CpkAuthor | null | Promise<CpkAuthor | null>;
@@ -211,6 +213,33 @@ export class CpkBookDestroyAsync extends Base {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class CpkBookWithRequiredOrder extends Base {
+  declare order_id: number | null;
+  declare shop_id: number | null;
+  declare title: string;
+
+  static {
+    constSet(Cpk, "BookWithRequiredOrder", this);
+    DescendantsTracker.registerSubclass(Base, this);
+  }
+  static tableName = "cpk_books";
+
+  static {
+    this.belongsTo("order", {
+      className: "Cpk::Order",
+      foreignKey: ["shop_id", "order_id"],
+      primaryKey: ["shop_id", "id"],
+      optional: false,
+    });
+  }
+}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface CpkBookWithRequiredOrder {
+  get order(): CpkOrder | null | Promise<CpkOrder | null>;
+  set order(value: CpkOrder | null);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CpkChapter extends Base {
   declare author_id: number;
   declare book_id: number;
@@ -300,6 +329,7 @@ export class CpkOrder extends Base {
 export interface CpkOrder {
   get book(): CpkBook | null | Promise<CpkBook | null>;
   set book(value: CpkBook | null);
+  createBookBang(attributes?: Record<string, unknown>): Promise<CpkBook>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging

@@ -3,7 +3,6 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Base, AssociationNotFoundError, EagerLoadPolymorphicError } from "../../../lib/index.js";
-import { Notifications } from "@blazetrails/activesupport";
 import {
   assertIncludes,
   assertNothingRaised,
@@ -15,6 +14,7 @@ import {
 } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { HasManyThroughAssociation } from "../../../lib/associations/has-many-through-association.js";
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import { assertNotCalledOnInstanceOf } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { fixtures } from "../../support/use-fixtures.js";
 import { assertNoQueries, assertQueriesCount } from "../../../lib/testing/query-assertions.js";
@@ -1259,31 +1259,19 @@ describe("EagerAssociationTest", () => {
     expect(developers.length).toBe(3);
   });
 
-  async function messagesFor(
-    name: string,
-    fn: () => Promise<void>,
-  ): Promise<Array<{ payload: Record<string, unknown> }>> {
-    const notifications: Array<{ payload: Record<string, unknown> }> = [];
-    const sub = Notifications.subscribe(name, (e) => {
-      notifications.push({ payload: e.payload });
-    });
-    try {
-      await fn();
-    } finally {
-      Notifications.unsubscribe(sub);
-    }
-    return notifications;
-  }
-
   it("association loading notification", async () => {
-    const notifications = await messagesFor("instantiation.active_record", async () => {
-      await Developer.all()
-        .includes(":projects")
-        .where({ "developers_projects.access_level": 1 })
-        .limit(5);
-    });
+    const notification = await assertNotification(
+      "instantiation.active_record",
+      { class_name: Developer.name },
+      async () =>
+        (
+          await Developer.all()
+            .includes(":projects")
+            .where({ "developers_projects.access_level": 1 })
+            .limit(5)
+        ).length,
+    );
 
-    const payload = notifications[0].payload;
     const count = (
       await Developer.all()
         .includes(":projects")
@@ -1291,18 +1279,17 @@ describe("EagerAssociationTest", () => {
         .limit(5)
     ).length;
 
-    expect(payload.record_count as number).toBeGreaterThan(count);
-    expect(payload.class_name).toBe(Developer.name);
+    expect(notification.payload.record_count as number).toBeGreaterThan(count);
   });
 
   it("base messages", async () => {
-    const notifications = await messagesFor("instantiation.active_record", async () => {
+    const expectedPayload = {
+      record_count: (await Developer.all()).length,
+      class_name: Developer.name,
+    };
+    await assertNotification("instantiation.active_record", expectedPayload, async () => {
       await Developer.all();
     });
-    const payload = notifications[0].payload;
-
-    expect(payload.record_count).toBe((await Developer.all()).length);
-    expect(payload.class_name).toBe(Developer.name);
   });
 
   it("dont create temporary active record instances", async () => {
@@ -2007,11 +1994,6 @@ describe("EagerAssociationTest", () => {
   });
 
   it("eager with multiple associations with same table has many and habtm", async () => {
-    const sortIds = (records: Base[]) => records.map((r) => Number(r.id)).sort((a, b) => a - b);
-    function assertEqualAfterSort(item1: Base[], item2: Base[], item3?: Base[]) {
-      expect(sortIds(item1)).toEqual(sortIds(item2));
-      if (item3) expect(sortIds(item3)).toEqual(sortIds(item2));
-    }
     const postTypes = [":posts", ":otherPosts", ":specialPosts"] as const;
     const findAllOrdered = (klass: any, ...include: string[]) => {
       const relation = klass.order(`${klass.tableName}.${klass.primaryKey}`);
@@ -2712,3 +2694,9 @@ describe("EagerAssociationTest", () => {
     expect(actual).toEqual({ "great post1!": "post1", "great post2!": "post2" });
   });
 });
+
+function assertEqualAfterSort(item1: Base[], item2: Base[], item3?: Base[]) {
+  const sortIds = (records: Base[]) => records.map((r) => Number(r.id)).sort((a, b) => a - b);
+  expect(sortIds(item1)).toEqual(sortIds(item2));
+  if (item3) expect(sortIds(item3)).toEqual(sortIds(item2));
+}

@@ -68,7 +68,16 @@ export class BelongsTo extends SingularAssociation {
     name: string,
     touch: any,
   ): Promise<void> {
-    const oldForeignId = changes.get(foreignKey) && (changes.get(foreignKey)![0] ?? null);
+    let oldForeignId: unknown = null;
+    if (Array.isArray(foreignKey)) {
+      if (foreignKey.some((fk) => rtest(changes.get(fk)))) {
+        oldForeignId = foreignKey.map((fk) =>
+          rtest(changes.get(fk)) ? (changes.get(fk)![0] ?? null) : o.readAttribute(fk),
+        );
+      }
+    } else if (rtest(changes.get(foreignKey))) {
+      oldForeignId = changes.get(foreignKey)![0] ?? null;
+    }
 
     if (rtest(oldForeignId)) {
       const association = o.association(name);
@@ -83,7 +92,11 @@ export class BelongsTo extends SingularAssociation {
         klass = association.klass;
       }
       const primaryKey = reflection.associationPrimaryKey(klass);
-      const oldRecord = await klass.findBy({ [primaryKey]: oldForeignId });
+      const oldRecord = await klass.findBy(
+        Array.isArray(primaryKey)
+          ? new Map([[primaryKey, [oldForeignId]]])
+          : { [primaryKey]: [oldForeignId] },
+      );
 
       if (oldRecord) {
         if (touch !== true) {
