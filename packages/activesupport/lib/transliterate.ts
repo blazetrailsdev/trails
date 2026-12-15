@@ -44,26 +44,10 @@ export function parameterize(
 
   parameterizedString = parameterizedString.replace(/[^a-z0-9\-_]+/gi, separator);
 
-<<<<<<< HEAD
-  if (separator !== "") {
-    let reDuplicateSeparator: RegExp;
-    let reLeadingTrailingSeparator: RegExp;
-    if (separator === "-") {
-      reDuplicateSeparator = /-{2,}/g;
-      reLeadingTrailingSeparator = /^-|-$/gi;
-||||||| parent of 996815ccc0 (feat(activesupport): burn down time-and-numbers files to rails v8.1.4.1)
-  if (separator !== null && separator !== "") {
-    let reDuplicateSeparator: RegExp;
-    let reLeadingTrailingSeparator: RegExp;
-    if (separator === "-") {
-      reDuplicateSeparator = /-{2,}/g;
-      reLeadingTrailingSeparator = /^-|-$/gi;
-=======
   if (separator !== "") {
     const reSep = regexpEscape(separator);
     if (separator.length === 1) {
       parameterizedString = parameterizedString.replace(new RegExp(`${reSep}+`, "g"), separator);
->>>>>>> 996815ccc0 (feat(activesupport): burn down time-and-numbers files to rails v8.1.4.1)
     } else {
       parameterizedString = parameterizedString.replace(new RegExp(`${reSep}{2,}`, "g"), separator);
     }
