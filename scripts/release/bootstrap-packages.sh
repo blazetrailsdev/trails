@@ -33,8 +33,6 @@ echo "Each is published at $version, the last release tag ($tag)."
 echo "Checking npm login..."
 npm whoami >/dev/null 2>&1 || npm login --auth-type=web
 
-# An approval link npm prints expires; the command then fails with
-# "E404 ... /-/v1/done". Run it once more, which prints a fresh link.
 with_approval() {
   local log="$TMPDIR_PACK/approval.log"
   "$@" 2>&1 | tee "$log" && return 0
