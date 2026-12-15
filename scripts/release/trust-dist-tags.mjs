@@ -46,11 +46,9 @@ const isOurs = (config) =>
   config.claims?.repository === REPOSITORY &&
   config.claims?.workflow_ref?.file === WORKFLOW;
 const create = (name, config) =>
-  request(trustUri(name), "POST", {
-    type: config.type,
-    claims: config.claims,
-    permissions: config.permissions,
-  });
+  request(trustUri(name), "POST", [
+    { type: config.type, claims: config.claims, permissions: config.permissions },
+  ]);
 
 const backupDir = "node_modules/.cache/release-trust-backups";
 const without = [];
