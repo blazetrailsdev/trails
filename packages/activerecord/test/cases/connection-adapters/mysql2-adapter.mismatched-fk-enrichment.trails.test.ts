@@ -73,7 +73,7 @@ describe("Mysql2Adapter mismatched foreign key translation", () => {
     const adapter = makeAdapter();
     const sqlLess = await adapter.translateExceptionClass(fkDriverError(), null, null);
     const raised = await adapter
-      .log(FK_SQL, "SQL", [], [], false, async () => {
+      .log(FK_SQL, "SQL", [], [], false, false, async () => {
         throw sqlLess;
       })
       .catch((e: unknown) => e);

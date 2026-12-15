@@ -1227,7 +1227,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
 
   override foreignKeyColumnFor(tableName: string, columnName = "id"): string {
     const [, table] = this.extractSchemaQualifiedName(tableName);
-    return `${singularize(table)}_${columnName}`;
+    return super.foreignKeyColumnFor(table, columnName);
   }
 
   async addIndexOptions(
@@ -1587,7 +1587,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
 
   /** @internal */
   extractSchemaQualifiedName(string: string): [string | null, string] {
-    const name = Utils.extractSchemaQualifiedName(string);
+    const name = Utils.extractSchemaQualifiedName(toS(string));
     return [name.schema, name.identifier];
   }
 

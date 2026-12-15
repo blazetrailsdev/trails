@@ -109,12 +109,9 @@ describe("Relation private build-arel helpers", () => {
       expect((node as any).name).toBe("title");
     });
 
-    it("stringifies a SqlLiteral before dispatch, as Ruby's String#to_s does", () => {
+    it("returns a SqlLiteral as the arel node it already is", () => {
       const lit = new Nodes.SqlLiteral("COUNT(*)");
-      const node = relation().arelColumn(lit);
-      expect(node).not.toBe(lit);
-      expect(node).toBeInstanceOf(Nodes.SqlLiteral);
-      expect(String(node)).toBe("COUNT(*)");
+      expect(relation().arelColumn(lit)).toBe(lit);
     });
 
     it("resolves table.column form via arelColumnWithTable", () => {

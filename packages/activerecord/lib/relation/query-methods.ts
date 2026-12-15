@@ -662,17 +662,14 @@ export function buildWhereClause(
 
   let parts: (Nodes.Node | Nodes.SqlLiteral | string)[];
   if (typeof opts === "string" || opts instanceof Nodes.SqlLiteral) {
-    opts = opts.toString();
     if (rest.length === 0) {
-      parts = [Arel.sql(opts as string)];
-    } else if (isPlainObject(rest[0]) && /:\w+/.test(opts as string)) {
-      parts = [buildNamedBoundSqlLiteral.call(this, opts as string, rest[0])];
-    } else if ((opts as string).includes("?")) {
-      parts = [buildBoundSqlLiteral.call(this, opts as string, rest)];
+      parts = [Arel.sql(opts)];
+    } else if (isPlainObject(rest[0]) && /:\w+/.test(opts.toString())) {
+      parts = [buildNamedBoundSqlLiteral.call(this, opts.toString(), rest[0])];
+    } else if (opts.toString().includes("?")) {
+      parts = [buildBoundSqlLiteral.call(this, opts.toString(), rest)];
     } else {
-      parts = [
-        this.model.sanitizeSql(rest.length === 0 ? (opts as string) : [opts as string, ...rest])!,
-      ];
+      parts = [this.model.sanitizeSql([opts.toString(), ...rest])!];
     }
   } else if (isHash(opts)) {
     opts = transformKeys(opts as Record<string, unknown>, (key: string | string[]) => {
@@ -1833,33 +1830,35 @@ export function arelColumn(
   const isSymbol = isRubySymbol(field);
   if (isSymbol) field = symbolToName(field as string);
 
-  field = (modelClass.attributeAliases[field as string] as string | undefined) || toS(field);
+  field = (modelClass.attributeAliases[toS(field)] as string | undefined) || field;
+  const name = toS(field);
 
   const fromClause = this.fromClause;
   const from = fromClause?.name || fromClause?.value;
 
   if (
-    Object.hasOwn(modelClass.columnsHash(), field) &&
+    Object.hasOwn(modelClass.columnsHash(), name) &&
     (!from || isTableNameMatches.call(this, from))
   ) {
     const table: any = this.table;
-    return table.get(field);
+    return table.get(name);
   }
-  const dotMatch = field.match(/^(?<table>(?:\w+\.)?\w+)\.(?<column>\w+)$/);
+  const dotMatch = name.match(/^(?<table>(?:\w+\.)?\w+)\.(?<column>\w+)$/);
   if (dotMatch) {
     return arelColumnWithTable.call(this, dotMatch.groups!.table, dotMatch.groups!.column);
   }
-  if (fallback) return fallback(field);
+  if (fallback) return fallback(name);
   if (Arel.arelNode(field)) return field;
-  const quoted = isSymbol ? modelClass.adapterClass().quoteTableName(field) : field;
-  return Arel.sql(quoted);
+  if (isSymbol)
+    return Arel.sql(modelClass.adapterClass().quoteTableName(name), { retryable: true });
+  return Arel.sql(name);
 }
 
 /** @internal */
 export function arelColumns<R extends QueryMethodsHost>(this: R, columns: unknown[]): unknown[] {
   return columns.flatMap((field) => {
     if (typeof field === "string" || field instanceof Nodes.SqlLiteral) {
-      return arelColumn.call(this, String(field));
+      return arelColumn.call(this, field);
     } else if (typeof field === "function") {
       return field();
     } else if (isPlainObject(field)) {
