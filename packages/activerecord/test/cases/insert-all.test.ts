@@ -73,7 +73,7 @@ async function withRecordTimestamps(
 }
 
 describe("InsertAllTest", () => {
-  const { self } = fixtures(["authors", "books"]);
+  const { self, books } = fixtures(["authors", "books"]);
 
   beforeEach(() => {
     self()._originalDbWarningsAction = "ignore";
@@ -273,6 +273,18 @@ describe("InsertAllTest", () => {
           ]);
         },
       );
+    },
+  );
+
+  itIfSupports(
+    "insert_on_duplicate_skip",
+    "insert all only applies last value when given duplicate identifiers",
+    async () => {
+      await Book.insertAll([
+        { id: 111, name: "expected_new_name" },
+        { id: 111, name: "unexpected_new_name" },
+      ]);
+      expect(((await Book.find(111)) as Book).name).toBe("expected_new_name");
     },
   );
 
@@ -607,7 +619,7 @@ describe("InsertAllTest", () => {
   itIfSupports("insert_on_duplicate_update", "upsert all updates existing records", async () => {
     const newName = "Agile Web Development with Rails, 4th Edition";
     await Book.upsertAll([{ id: 1, name: newName }]);
-    expect(((await Book.find(1)) as any).name).toBe(newName);
+    expect(((await Book.find(1)) as Book).name).toBe(newName);
   });
 
   itIfSupports(
@@ -615,7 +627,49 @@ describe("InsertAllTest", () => {
     "upsert all updates existing record by primary key",
     async () => {
       await Book.upsertAll([{ id: 1, name: "New edition" }], { uniqueBy: "id" });
-      expect(((await Book.find(1)) as any).name).toBe("New edition");
+      expect(((await Book.find(1)) as Book).name).toBe("New edition");
+    },
+  );
+
+  it("upsert all implicitly sets primary keys when nil", async () => {
+    await assertDifference(
+      () => Book.count(),
+      2,
+      null,
+      async () => {
+        await Book.upsertAll([
+          { id: 1, name: "New edition" },
+          { id: null, name: "New edition 2" },
+          { id: null, name: "New edition 3" },
+        ]);
+      },
+    );
+
+    expect(((await Book.find(1)) as Book).name).toBe("New edition");
+  });
+
+  it("insert all implicitly sets primary keys when nil", async () => {
+    await assertDifference(
+      () => Book.count(),
+      1,
+      null,
+      async () => {
+        await Book.insertAll([{ id: null, name: "New edition" }]);
+      },
+    );
+  });
+
+  itIfSupports.skipIf(adapterType === "postgres")(
+    "insert_on_duplicate_update",
+    "upsert all only applies last value when given duplicate identifiers",
+    async () => {
+      await Book.createBang({ id: 112, name: "original_name" });
+
+      await Book.upsertAll([
+        { id: 112, name: "unexpected_new_name" },
+        { id: 112, name: "expected_new_name" },
+      ]);
+      expect(((await Book.find(112)) as Book).name).toBe("expected_new_name");
     },
   );
 
@@ -646,7 +700,7 @@ describe("InsertAllTest", () => {
     async () => {
       const newName = "Agile Web Development with Rails, 4th Edition";
       await ReadonlyNameBook.upsertAll([{ id: 1, name: newName }]);
-      expect(((await Book.find(1)) as any).name).not.toBe(newName);
+      expect(((await Book.find(1)) as Book).name).not.toBe(newName);
     },
   );
 
@@ -1251,6 +1305,21 @@ describe("InsertAllTest", () => {
         onDuplicate: sql("status = 2"),
       });
       expect(((await Book.find(2)) as any).status).toBe("published");
+    },
+  );
+
+  itIfSupports.skipIf(!adapterSupports("insert_conflict_target"))(
+    "insert_on_duplicate_update",
+    "upsert all does nothing with on duplicate skip",
+    async () => {
+      const book = books("rfr") as Book;
+      expect(book.status).toBe("proposed");
+
+      await Book.upsertAll([{ name: book.name, author_id: book.author_id, status: "published" }], {
+        uniqueBy: ["name", "author_id"],
+        onDuplicate: ":skip",
+      });
+      expect((await book.reload()).status).toBe("proposed");
     },
   );
 
