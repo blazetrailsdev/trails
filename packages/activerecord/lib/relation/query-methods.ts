@@ -710,7 +710,7 @@ function whereBang<R extends QueryMethodsHost>(this: R, opts: unknown, ...rest: 
 
 function rewhere<R extends QueryMethodsHost>(
   this: R,
-  conditions: Record<string, unknown> | Map<string, unknown> | null,
+  conditions: Record<string, unknown> | Map<unknown, unknown> | null,
 ): R {
   if (conditions == null) return (unscope<R>).call(this, ":where");
   conditions = sanitizeForbiddenAttributes(conditions);
