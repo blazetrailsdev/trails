@@ -201,12 +201,10 @@ export class Encoding {
     _encoderWithoutEscape = new encoder({ escape: false });
   }
 
-  /** @internal */
   static encodeWithoutOptions(value: unknown): string {
     return _encoderWithoutOptions.encode(value);
   }
 
-  /** @internal */
   static encodeWithoutEscape(value: unknown): string {
     return _encoderWithoutEscape.encode(value);
   }
