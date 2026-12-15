@@ -67,6 +67,19 @@ export abstract class RotationCoordinator<C extends FallsBack<C>> {
     return this;
   }
 
+  prepend(options: RotateOptions | RotateBlock = {}, block?: RotateBlock): this {
+    const rotationBlock = typeof options === "function" ? options : block;
+    const rotationOptions = typeof options === "function" ? {} : options;
+    if (rotationBlock && Object.keys(rotationOptions).length > 0) {
+      throw new ArgumentError("Options cannot be specified when using a block");
+    }
+    this.changingConfigurationBang();
+
+    this.#rotateOptions.unshift(rotationBlock ?? rotationOptions);
+
+    return this;
+  }
+
   rotateDefaults(): this {
     return this.rotate();
   }

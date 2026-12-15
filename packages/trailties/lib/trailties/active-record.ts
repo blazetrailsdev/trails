@@ -5,6 +5,7 @@ import {
   type BroadcastLogger,
   include,
   isPresent,
+  JSON,
   Logger,
   onLoad,
   Reloader,
@@ -17,7 +18,8 @@ import { except, block } from "@blazetrails/ruby-compat/hash";
 import { rbModGt } from "@blazetrails/ruby-compat/include";
 import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
 import { rbFLoad, rbFRequireFile, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
-import { rbObjRespondTo, rbModName, rbModToS } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjRespondTo, rbModName, rbModToS } from "@blazetrails/ruby-compat/object";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { prepend } from "@blazetrails/ruby-compat/include";
@@ -87,6 +89,7 @@ export interface ActiveRecordConfig {
   belongsToRequiredValidatesForeignKey: boolean;
   generateSecureTokenOn: "create" | "initialize";
   deprecatedAssociationsOptions: { mode?: "warn" | "raise" | "notify"; backtrace?: boolean };
+  useLegacySignedIdVerifier?: "generateAndVerify" | "verify" | false | null;
   queues: Record<string, unknown>;
   migrationError?: "page_load" | false;
   verboseQueryLogs?: boolean;
@@ -154,6 +157,7 @@ export class Trailtie extends BaseTrailtie {
       belongsToRequiredValidatesForeignKey: true,
       generateSecureTokenOn: "create",
       deprecatedAssociationsOptions: { mode: "warn", backtrace: false },
+      useLegacySignedIdVerifier: "generateAndVerify",
       queues: {},
     } satisfies ActiveRecordConfig);
 
@@ -351,6 +355,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
           "checkSchemaCacheDumpVersion",
           "useSchemaCacheDump",
           "postgresqlAdapterDecodeDates",
+          "useLegacySignedIdVerifier",
         );
 
         for (const [k, v] of Object.entries(configsUsedInOtherInitializers)) {
@@ -464,11 +469,34 @@ To keep using the current cache store, you can turn off cache versioning entirel
       });
     });
 
-    this.initializer("active_record.set_signed_id_verifier_secret", () => {
-      onLoad("active_record", function (this: typeof ActiveRecord.Base) {
-        this.signedIdVerifierSecret ??= () =>
-          Trails.application!.keyGenerator().generateKey("active_record/signed_id");
-      });
+    this.initializer("active_record.filter_attributes_as_log_parameters", (app: Application) => {
+      new ActiveRecord.FilterAttributeHandler(app).enable();
+    });
+
+    this.initializer("active_record.configure_message_verifiers", (app: Application) => {
+      ActiveRecord.setMessageVerifiers(app.messageVerifiers());
+
+      const useLegacySignedIdVerifier = (app.config.get("activeRecord") as ActiveRecordConfig)
+        .useLegacySignedIdVerifier;
+      const legacyOptions: Record<string, unknown> = {
+        digest: "SHA256",
+        serializer: JSON,
+        url_safe: true,
+      };
+
+      if (useLegacySignedIdVerifier === "generateAndVerify") {
+        app
+          .messageVerifiers()
+          .prepend((salt: unknown) => (salt === "active_record/signed_id" ? legacyOptions : null));
+      } else if (useLegacySignedIdVerifier === "verify") {
+        app
+          .messageVerifiers()
+          .rotate((salt: unknown) => (salt === "active_record/signed_id" ? legacyOptions : null));
+      } else if (useLegacySignedIdVerifier != null && useLegacySignedIdVerifier !== false) {
+        throw new ArgumentError(
+          `Unrecognized value for config.active_record.use_legacy_signed_id_verifier: ${rbInspect(useLegacySignedIdVerifier)}`,
+        );
+      }
     });
 
     this.initializer("active_record.generated_token_verifier", () => {

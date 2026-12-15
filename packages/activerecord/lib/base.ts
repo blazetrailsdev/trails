@@ -1667,11 +1667,11 @@ export class Base extends Model {
   static async findSigned<T extends typeof Base>(
     this: T,
     signedId: string,
-    options?: { purpose?: string },
+    options?: { purpose?: string; onRotation?: (() => void) | null },
   ): Promise<InstanceType<T> | null> {
     return _findSigned.call<
       T,
-      [string, { purpose?: string } | undefined],
+      [string, { purpose?: string; onRotation?: (() => void) | null } | undefined],
       Promise<InstanceType<T> | null>
     >(this, signedId, options);
   }
@@ -1679,12 +1679,12 @@ export class Base extends Model {
   static async findSignedBang<T extends typeof Base>(
     this: T,
     signedId: string,
-    options?: { purpose?: string },
-  ): Promise<InstanceType<T>> {
+    options?: { purpose?: string; onRotation?: (() => void) | null },
+  ): Promise<InstanceType<T> | null> {
     return _findSignedBang.call<
       T,
-      [string, { purpose?: string } | undefined],
-      Promise<InstanceType<T>>
+      [string, { purpose?: string; onRotation?: (() => void) | null } | undefined],
+      Promise<InstanceType<T> | null>
     >(this, signedId, options);
   }
 
