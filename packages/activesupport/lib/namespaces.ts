@@ -176,6 +176,7 @@ declare module "@blazetrails/ruby-compat/object" {
         executor: {
           wrap<T>(block: () => T): T;
           runBang(): CompletableExecution | Promise<CompletableExecution>;
+          active(): boolean;
           perform<T>(block: () => T): T;
         };
         configFor(name: string): Promise<unknown>;

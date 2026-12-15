@@ -393,7 +393,7 @@ describe("ActionController::Live#process", () => {
       expect(t2).not.toBe(t1);
       expect(seen).toEqual(["copied", "shared"]);
       expect(t2.keys()).toEqual([]);
-      expect(t2.activeSupportExecutionState()!.size).toBe(0);
+      expect(t2.activeSupportExecutionState()).toBeNull();
       expect(t1.get("live_local")).toBe("copied");
       expect(IsolatedExecutionState.get("live_state")).toBe("shared");
     }).join();
