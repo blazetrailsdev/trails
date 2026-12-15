@@ -329,11 +329,16 @@ describe("MergeAndResolveDefaultUrlConfigTest", () => {
     });
   });
 
-  it("merge no conflicts with database url and numeric pool", () => {
+  it("merge no conflicts with database url and numeric max connections", () => {
     process.env["DATABASE_URL"] = "postgres://localhost/foo";
-    const config = { default_env: { adapter: "abstract", pool: 5 } };
+    const config = { default_env: { adapter: "abstract", maxConnections: 5 } };
     const actual = resolveConfig(config);
-    expect(actual).toEqual({ adapter: "postgresql", database: "foo", host: "localhost", pool: 5 });
+    expect(actual).toEqual({
+      adapter: "postgresql",
+      database: "foo",
+      host: "localhost",
+      maxConnections: 5,
+    });
   });
 
   it("tiered configs with database url", () => {

@@ -20,6 +20,7 @@ import type { Callback, Transaction } from "./connection-adapters/abstract/trans
 import type { QueryTransformer } from "./query-transformers.js";
 import * as Marshalling from "./marshalling.js";
 import { DefaultStrategy } from "./migration/default-strategy.js";
+import { DefaultSchemaVersionsFormatter } from "./migration/default-schema-versions-formatter.js";
 import type { SchemaFormat } from "./tasks/database-tasks.js";
 
 type AnyClass = abstract new (...args: never[]) => object;
@@ -64,6 +65,7 @@ rbObjIvarSet(ActiveRecord, "@error_on_ignored_order", false);
 rbObjIvarSet(ActiveRecord, "@timestamped_migrations", true);
 rbObjIvarSet(ActiveRecord, "@validate_migration_timestamps", false);
 rbObjIvarSet(ActiveRecord, "@migration_strategy", DefaultStrategy);
+rbObjIvarSet(ActiveRecord, "@schema_versions_formatter", DefaultSchemaVersionsFormatter);
 rbObjIvarSet(ActiveRecord, "@dump_schema_after_migration", true);
 rbObjIvarSet(ActiveRecord, "@dump_schemas", "schema_search_path");
 rbObjIvarSet(ActiveRecord, "@verify_foreign_keys_for_fixtures", false);
@@ -388,6 +390,20 @@ export function migrationStrategy(): AnyClass {
 
 export function setMigrationStrategy(migrationStrategy: AnyClass): void {
   rbObjIvarSet(ActiveRecord, "@migration_strategy", migrationStrategy);
+}
+
+type SchemaVersionsFormatterClass = new (
+  connection: ConstructorParameters<typeof DefaultSchemaVersionsFormatter>[0],
+) => { format(versions: string | number | Array<string | number>): string };
+
+export function schemaVersionsFormatter(): SchemaVersionsFormatterClass {
+  return rbObjIvarGet(ActiveRecord, "@schema_versions_formatter") as SchemaVersionsFormatterClass;
+}
+
+export function setSchemaVersionsFormatter(
+  schemaVersionsFormatter: SchemaVersionsFormatterClass,
+): void {
+  rbObjIvarSet(ActiveRecord, "@schema_versions_formatter", schemaVersionsFormatter);
 }
 
 export function dumpSchemaAfterMigration(): boolean {

@@ -73,6 +73,7 @@ import type * as CompatibilityModule from "./migration/compatibility.js";
 import type { DatabaseConfig } from "./database-configurations/database-config.js";
 import { ExecutionStrategy } from "./migration/execution-strategy.js";
 import { DefaultStrategy } from "./migration/default-strategy.js";
+import { DefaultSchemaVersionsFormatter } from "./migration/default-schema-versions-formatter.js";
 import * as JoinTableModule from "./migration/join-table.js";
 import { PendingMigrationConnection } from "./migration/pending-migration-connection.js";
 import { VERSION } from "./gem-version.js";
@@ -1362,6 +1363,7 @@ export declare namespace Migration {
   let JoinTable: typeof JoinTableModule;
   let ExecutionStrategy: typeof import("./migration/execution-strategy.js").ExecutionStrategy;
   let DefaultStrategy: typeof import("./migration/default-strategy.js").DefaultStrategy;
+  let DefaultSchemaVersionsFormatter: typeof import("./migration/default-schema-versions-formatter.js").DefaultSchemaVersionsFormatter;
   let CheckPending: typeof import("./migration.js").CheckPending;
   let Current: typeof import("./migration.js").Current;
   const autoload: Extended<typeof Autoload>["autoload"];
@@ -1373,6 +1375,8 @@ Object.assign(Migration, {
     "active_record/migration/join_table": () => import("./migration/join-table.js"),
     "active_record/migration/execution_strategy": () => import("./migration/execution-strategy.js"),
     "active_record/migration/default_strategy": () => import("./migration/default-strategy.js"),
+    "active_record/migration/default_schema_versions_formatter": () =>
+      import("./migration/default-schema-versions-formatter.js"),
   },
 });
 extend(Migration, Autoload);
@@ -1381,10 +1385,15 @@ Migration.autoload("Compatibility", "active_record/migration/compatibility");
 Migration.autoload("JoinTable", "active_record/migration/join_table");
 Migration.autoload("ExecutionStrategy", "active_record/migration/execution_strategy");
 Migration.autoload("DefaultStrategy", "active_record/migration/default_strategy");
+Migration.autoload(
+  "DefaultSchemaVersionsFormatter",
+  "active_record/migration/default_schema_versions_formatter",
+);
 Migration.CommandRecorder = CommandRecorder;
 Migration.JoinTable = JoinTableModule;
 Migration.ExecutionStrategy = ExecutionStrategy;
 Migration.DefaultStrategy = DefaultStrategy;
+Migration.DefaultSchemaVersionsFormatter = DefaultSchemaVersionsFormatter;
 
 export class MigrationProxy {
   name: string;
