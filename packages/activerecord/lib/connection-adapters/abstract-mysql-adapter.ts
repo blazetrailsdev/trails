@@ -166,8 +166,6 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
 
   protected abstract fullVersion(): string | null | undefined;
 
-  abstract isMultiStatementsEnabled(): boolean;
-
   protected abstract getFullVersion(): Promise<string | null>;
 
   declare static emulateBooleans: boolean;
@@ -392,7 +390,7 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
   };
 
   async beginIsolatedDbTransaction(isolation: string): Promise<unknown> {
-    if (this.isMultiStatementsEnabled()) {
+    if ((this as this & { isMultiStatementsEnabled(): boolean }).isMultiStatementsEnabled()) {
       return this.executeBatch(
         [
           `SET TRANSACTION ISOLATION LEVEL ${fetch<string>(transactionIsolationLevels(), isolation)}`,
