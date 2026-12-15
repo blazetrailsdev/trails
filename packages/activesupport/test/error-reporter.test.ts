@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { excBacktrace, excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { ErrorReporter } from "../lib/error-reporter.js";
+import { ErrorReporter, type ErrorContext, type ErrorSeverity } from "../lib/error-reporter.js";
 import { ErrorSubscriber } from "../lib/error-reporter/test-helper.js";
 import { ExecutionContext } from "../lib/execution-context.js";
 import {
@@ -203,9 +206,25 @@ describe("ErrorReporterTest", () => {
     expect(error.stack).toBeUndefined();
     expect(error.stack?.split("\n").slice(1)).toBeUndefined();
 
-    assertNil(reporter.report(error));
-    expect(error.stack!.length === 0).toBeFalsy();
-    expect(error.stack!.split("\n").slice(1).length === 0).toBeFalsy();
+    reporter.report(error);
+
+    const __FILE__ = getPath().fileURLToPath!(import.meta.url);
+    expect(excBacktrace(error)![0].startsWith(__FILE__)).toBeTruthy();
+    expect(excBacktraceLocations(error)![0].path).toBe(__FILE__);
+  });
+
+  // PERMANENT-SKIP: JS has no `$!`, so a raise inside `report` cannot read the exception its caller is rescuing (packages/actionpack/CLAUDE.md, "`$!` is passed explicitly").
+  it.skip("#report assigns a cause if it's missing", () => {
+    try {
+      throw new RuntimeError("the original cause");
+    } catch (cause) {
+      const newError = new Error("A new error that should wrap the StandardError");
+      assertNil(newError.cause);
+
+      reporter.report(newError);
+
+      assertSame(cause, newError.cause);
+    }
   });
 
   it("#record passes through the return value", () => {
@@ -288,6 +307,38 @@ describe("ErrorReporterTest", () => {
     expect(subscriber.events[0][2]).toBe("error");
   });
 
+  it("errors be reported with valid severity", () => {
+    ErrorReporter.SEVERITIES.forEach((severity) => {
+      reporter.report(new Error(), { severity });
+      expect(subscriber.events.at(-1)![2]).toBe(severity);
+    });
+  });
+
+  it("errors with invalid severity raise", () => {
+    expect(() => reporter.report(error, { severity: "invalid" as ErrorSeverity })).toThrow(
+      ArgumentError,
+    );
+  });
+
+  it("report raises if passed an argument that is not an Exception", async () => {
+    const error = await assertRaises([ArgumentError], {}, () => {
+      reporter.report(new Object() as Error);
+    });
+    expect(error.message).toContain("Reported error must be an Exception");
+  });
+
+  it("report raises if passed a String", async () => {
+    const error = await assertRaises([ArgumentError], {}, () => {
+      reporter.report("An error message" as unknown as Error);
+    });
+    expect(error.message).toContain("Reported error must be an Exception");
+  });
+
+  it("report accepts context as nil", () => {
+    reporter.report(error, { context: null });
+    expect(subscriber.events.at(-1)![4]).toEqual({});
+  });
+
   it("report errors only once", async () => {
     await assertDifference(
       () => subscriber.events.length,
@@ -360,5 +411,65 @@ describe("ErrorReporterTest", () => {
 
     const expected = "Error subscriber raised an error: Big Oopsie (FailingErrorSubscriber::Error)";
     expect(log[0].split("\n")[0]).toBe(expected);
+  });
+
+  it("error context middleware can mutate context hash", () => {
+    const middleware = (_: Error, { context }: { context: ErrorContext }) => ({
+      ...context,
+      foo: "bar",
+    });
+
+    const error = new ArgumentError("Oops");
+
+    reporter.addMiddleware(middleware);
+    reporter.report(error);
+
+    expect(subscriber.events).toEqual([[error, true, "warning", "application", { foo: "bar" }]]);
+  });
+
+  class MyErrorContextMiddleware {
+    call(_: Error, { context }: { context: ErrorContext }): ErrorContext {
+      return { ...context, bar: "baz" };
+    }
+  }
+
+  it("can have multiple error context middlewares", () => {
+    reporter.addMiddleware((_, { context }) => ({ ...context, foo: "bar" }));
+    reporter.addMiddleware(new MyErrorContextMiddleware());
+
+    const error = new ArgumentError("Oops");
+    reporter.report(error);
+
+    expect(subscriber.events).toEqual([
+      [error, true, "warning", "application", { foo: "bar", bar: "baz" }],
+    ]);
+  });
+
+  it("last error context middleware to update a key wins", () => {
+    reporter.addMiddleware((_, { context }) => ({ ...context, foo: "bar" }));
+    reporter.addMiddleware((_, { context }) => ({ ...context, foo: "baz" }));
+    const error = new ArgumentError("Oops");
+    reporter.report(error);
+
+    expect(subscriber.events).toEqual([[error, true, "warning", "application", { foo: "baz" }]]);
+  });
+
+  it("error context middleware receives same parameters as #report", () => {
+    const reportedError = new ArgumentError("Oops");
+    reporter.addMiddleware((error, { context, handled, severity, source }) => {
+      expect(error).toBe(reportedError);
+      expect(context).toEqual({});
+      expect(handled).toBe(true);
+      expect(severity).toBe("warning");
+      expect(source).toBe(ErrorReporter.DEFAULT_SOURCE);
+
+      return { ...context, foo: "bar" };
+    });
+
+    reporter.report(reportedError);
+
+    expect(subscriber.events).toEqual([
+      [reportedError, true, "warning", "application", { foo: "bar" }],
+    ]);
   });
 });

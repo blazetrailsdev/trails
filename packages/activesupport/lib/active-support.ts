@@ -1,9 +1,11 @@
 import { deprecator } from "./deprecator.js";
 import { ErrorReporter, currentErrorReporter, _setErrorReporter } from "./error-reporter.js";
+import { EventReporter } from "./event-reporter.js";
 import { ActiveSupport } from "./namespaces.js";
 import * as Compatibility from "./core-ext/date-and-time/compatibility.js";
 import * as Autoload from "./dependencies/autoload.js";
 import type { Extended } from "@blazetrails/ruby-compat/include";
+import type { Filter } from "./parameter-filter.js";
 import { NumberHelper } from "./number-helper.js";
 import "./cache/store.js";
 
@@ -39,6 +41,26 @@ export function errorReporter(): ErrorReporter {
 
 export function setErrorReporter(reporter: ErrorReporter): void {
   _setErrorReporter(reporter);
+}
+
+let _eventReporter = new EventReporter();
+
+export function eventReporter(): EventReporter {
+  return _eventReporter;
+}
+
+export function setEventReporter(reporter: EventReporter): void {
+  _eventReporter = reporter;
+}
+
+let _filterParameters: Filter[] = [];
+
+export function filterParameters(): Filter[] {
+  return _filterParameters;
+}
+
+export function setFilterParameters(value: Filter[]): void {
+  _filterParameters = value;
 }
 
 export function cacheFormatVersion(): number {
@@ -85,6 +107,18 @@ Object.defineProperties(ActiveSupport, {
   errorReporter: {
     get: errorReporter,
     set: setErrorReporter,
+    configurable: true,
+    enumerable: true,
+  },
+  eventReporter: {
+    get: eventReporter,
+    set: setEventReporter,
+    configurable: true,
+    enumerable: true,
+  },
+  filterParameters: {
+    get: filterParameters,
+    set: setFilterParameters,
     configurable: true,
     enumerable: true,
   },

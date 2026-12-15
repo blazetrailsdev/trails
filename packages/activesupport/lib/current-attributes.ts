@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { hashAref, hashClear } from "@blazetrails/ruby-compat/hash";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import {
   rbFSend,
@@ -20,7 +20,7 @@ import {
   type Extended,
   type Included,
 } from "@blazetrails/ruby-compat/include";
-import { IsolatedExecutionState } from "./isolated-execution-state.js";
+import { ExecutionContext } from "./execution-context.js";
 import type { TestHelper } from "./current-attributes/test-helper.js";
 
 const __FILE__ = import.meta.url;
@@ -66,10 +66,18 @@ export class CurrentAttributes {
     classAttribute.call(this, "defaults", { instanceWriter: false, default: Object.freeze({}) });
   }
 
-  attributes: Record<string, AttributeValue>;
+  private _attributes: Record<string, AttributeValue>;
 
   constructor() {
-    this.attributes = this.resolveDefaults();
+    this._attributes = this.resolveDefaults();
+  }
+
+  get attributes(): Record<string, AttributeValue> {
+    return rbObjDup(this._attributes);
+  }
+
+  set attributes(value: Record<string, AttributeValue>) {
+    this._attributes = value;
   }
 
   static attribute(...names: string[]): void;
@@ -109,10 +117,10 @@ export class CurrentAttributes {
           batch.push((mod) =>
             Object.defineProperty(mod, name, {
               get(this: CurrentAttributes) {
-                return hashAref(this.attributes, name);
+                return hashAref(this._attributes, name);
               },
               set(this: CurrentAttributes, value: unknown) {
-                this.attributes[name] = value;
+                this._attributes[name] = value;
               },
               configurable: true,
             }),
@@ -130,12 +138,7 @@ export class CurrentAttributes {
   static instance<T extends typeof CurrentAttributes>(this: T): InstanceType<T> {
     const key = (this as typeof CurrentAttributes).currentInstancesKey();
     const instances = (this as typeof CurrentAttributes).currentInstances();
-    let instance = instances.get(key);
-    if (instance === undefined) {
-      instance = new this();
-      instances.set(key, instance);
-    }
-    return instance as InstanceType<T>;
+    return (instances[key] ??= new this()) as InstanceType<T>;
   }
 
   static beforeReset<T extends typeof CurrentAttributes>(
@@ -167,22 +170,17 @@ export class CurrentAttributes {
     return this.instance().set(attributes, block);
   }
 
-  /** @missingRailsCall each_value — PERMANENT */
-  static resetAll(): void {
-    for (const instance of this.currentInstances().values()) instance.reset();
-  }
-
   static clearAll(): void {
-    this.resetAll();
-    this.currentInstances().clear();
+    const instances = this.currentInstances();
+    if (instances != null) {
+      Object.values(instances).forEach((instance) => instance.reset());
+      hashClear(instances);
+    }
   }
 
   /** @internal */
-  private static currentInstances(): Map<string, CurrentAttributes> {
-    return (
-      IsolatedExecutionState.get<Map<string, CurrentAttributes>>(CURRENT_ATTRIBUTES_INSTANCES) ??
-      IsolatedExecutionState.set(CURRENT_ATTRIBUTES_INSTANCES, new Map<string, CurrentAttributes>())
-    );
+  private static currentInstances(): Record<string, CurrentAttributes> {
+    return ExecutionContext.currentAttributesInstances();
   }
 
   /** @internal */
@@ -251,8 +249,6 @@ export class CurrentAttributes {
     return result;
   }
 }
-
-const CURRENT_ATTRIBUTES_INSTANCES = "current_attributes_instances";
 
 type CurrentAttributesClass = typeof CurrentAttributes & {
   defaults: Record<string, AttributeValue>;

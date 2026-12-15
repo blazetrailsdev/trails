@@ -61,11 +61,12 @@ describe("IsolatedExecutionStateTest", () => {
     let result: Record<string, unknown> | null = null;
 
     await new Thread(() => {
-      IsolatedExecutionState.shareWith(t1);
-      result = {
-        foo: IsolatedExecutionState.get("foo"),
-        baz: IsolatedExecutionState.get("baz"),
-      };
+      IsolatedExecutionState.shareWith(t1, () => {
+        result = {
+          foo: IsolatedExecutionState.get("foo"),
+          baz: IsolatedExecutionState.get("baz"),
+        };
+      });
     }).join();
 
     expect(result!.foo).toBe("bar");
@@ -82,9 +83,13 @@ describe("IsolatedExecutionStateTest", () => {
       IsolatedExecutionState.set("foo", "child");
       IsolatedExecutionState.set("bar", "child_only");
 
-      IsolatedExecutionState.shareWith(t1);
-      expect(IsolatedExecutionState.get("foo")).toBe("parent");
-      expect(IsolatedExecutionState.get("bar")).toBeUndefined();
+      IsolatedExecutionState.shareWith(t1, () => {
+        expect(IsolatedExecutionState.get("foo")).toBe("parent");
+        expect(IsolatedExecutionState.get("bar")).toBeUndefined();
+      });
+
+      expect(IsolatedExecutionState.get("foo")).toBe("child");
+      expect(IsolatedExecutionState.get("bar")).toBe("child_only");
     }).join();
   });
 
@@ -98,13 +103,14 @@ describe("IsolatedExecutionStateTest", () => {
     let result: Record<string, unknown> | null = null;
 
     await new Thread(() => {
-      IsolatedExecutionState.shareWith(t1, { except: ["secret1", "secret2"] });
-      result = {
-        foo: IsolatedExecutionState.get("foo"),
-        secret1: IsolatedExecutionState.get("secret1"),
-        secret2: IsolatedExecutionState.get("secret2"),
-        keep: IsolatedExecutionState.get("keep"),
-      };
+      IsolatedExecutionState.shareWith(t1, { except: ["secret1", "secret2"] }, () => {
+        result = {
+          foo: IsolatedExecutionState.get("foo"),
+          secret1: IsolatedExecutionState.get("secret1"),
+          secret2: IsolatedExecutionState.get("secret2"),
+          keep: IsolatedExecutionState.get("keep"),
+        };
+      });
     }).join();
 
     expect(result!.foo).toBe("bar");

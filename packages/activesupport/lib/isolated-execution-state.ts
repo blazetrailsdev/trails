@@ -5,6 +5,7 @@ import {
   type AsyncContextAdapter,
 } from "@blazetrails/ruby-compat/async-context-adapter";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -74,20 +75,12 @@ function forks(): AsyncContext<Fork> {
 }
 
 /** @internal */
-function forkedState(key: IsolatedKey): Store {
+function forkedState(key: IsolatedKey): Store | null {
   const context = IsolatedExecutionState.context();
   for (let fork = forks().getStore() ?? null; fork; fork = fork.parent) {
     if (fork.context === context && fork.key === key) return fork.state;
   }
-  return state();
-}
-
-/** @internal */
-function state(): Store {
-  const context = IsolatedExecutionState.context();
-  return (
-    context.activeSupportExecutionState() ?? context.setActiveSupportExecutionState(new Map())!
-  );
+  return null;
 }
 
 export const IsolatedExecutionState = {
@@ -119,30 +112,31 @@ export const IsolatedExecutionState = {
 
     _isolationLevel = level;
   },
-  uniqueId(): object {
-    return (
-      IsolatedExecutionState.get<object>("__id__") ??
-      IsolatedExecutionState.set("__id__", new Object())
-    );
-  },
   get<T = unknown>(key: IsolatedKey): T | undefined {
-    return forkedState(key).get(key) as T | undefined;
+    const state = forkedState(key) ?? _scope.current().activeSupportExecutionState();
+    if (state) {
+      return state.get(key) as T | undefined;
+    }
   },
   set<T>(key: IsolatedKey, value: T): T {
-    forkedState(key).set(key, value);
+    const state =
+      forkedState(key) ??
+      _scope.current().activeSupportExecutionState() ??
+      _scope.current().setActiveSupportExecutionState(new Map())!;
+    state.set(key, value);
     return value;
   },
   isKey(key: IsolatedKey): boolean {
-    return forkedState(key).has(key);
+    return (forkedState(key) ?? _scope.current().activeSupportExecutionState())?.has(key) ?? false;
   },
   delete<T = unknown>(key: IsolatedKey): T | undefined {
-    const s = forkedState(key);
-    const value = s.get(key) as T | undefined;
-    s.delete(key);
+    const state = forkedState(key) ?? _scope.current().activeSupportExecutionState();
+    const value = state?.get(key) as T | undefined;
+    state?.delete(key);
     return value;
   },
   clear(): void {
-    state().clear();
+    _scope.current().activeSupportExecutionState()?.clear();
     const context = IsolatedExecutionState.context();
     for (let fork = forks().getStore() ?? null; fork; fork = fork.parent) {
       if (fork.context === context) fork.state.clear();
@@ -168,13 +162,29 @@ export const IsolatedExecutionState = {
       block,
     );
   },
-  shareWith(
+  shareWith<T>(
     other: Thread | Fiber,
-    { except = [] }: { except?: IsolatedKey | IsolatedKey[] | null } = {},
-  ): void {
-    const state = rbObjDup(other.activeSupportExecutionState());
-    (rbFArray(except) as IsolatedKey[]).forEach((key) => state?.delete(key));
-    IsolatedExecutionState.context().setActiveSupportExecutionState(state);
+    options: { except?: IsolatedKey | IsolatedKey[] | null } | (() => T),
+    block?: () => T,
+  ): T {
+    if (typeof options === "function") {
+      block = options;
+      options = {};
+    }
+    const { except = [] } = options;
+    let copiedState: Store | null = null;
+    const state = other.activeSupportExecutionState();
+    if (state) {
+      copiedState = rbObjDup(state);
+      for (const key of rbFArray(except) as IsolatedKey[]) copiedState.delete(key);
+    }
+
+    const context = IsolatedExecutionState.context();
+    const oldState = context.activeSupportExecutionState();
+    context.setActiveSupportExecutionState(copiedState);
+    return rbEnsure(block!, () => {
+      context.setActiveSupportExecutionState(oldState);
+    });
   },
 };
 
