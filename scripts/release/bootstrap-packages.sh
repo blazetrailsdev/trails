@@ -13,21 +13,32 @@ cd "$TRAILS"
 tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main)
 version=${tag#v}
 
-echo "Checking which public packages are on npm..."
+echo "Checking which public packages have $version on npm..."
+probe=$(jq -r 'select(.private != true) | .name' packages/*/package.json |
+  xargs -P 16 -I{} sh -c 'echo "$(curl -sS -o /dev/null -w "%{http_code}" -H "Cache-Control: no-cache" \
+    "https://registry.npmjs.org/$(echo "{}" | sed "s|/|%2f|")/'"$version"'?t=$(date +%s%N)" 2>/dev/null) {}"' | sort -k2)
+if grep -qvE '^(200|404) ' <<<"$probe"; then
+  echo "The registry did not answer 200 or 404 for:" >&2
+  grep -vE '^(200|404) ' <<<"$probe" >&2
+  exit 1
+fi
 missing=()
-while IFS= read -r name; do missing+=("$name"); done < <(
-  jq -r 'select(.private != true) | .name' packages/*/package.json |
-    xargs -P 16 -I{} sh -c 'npm view "{}" version >/dev/null 2>&1 || echo "{}"' |
-    sort
-)
-
+while IFS= read -r name; do missing+=("$name"); done < <(sed -n 's/^404 //p' <<<"$probe")
 if [ ${#missing[@]} -eq 0 ]; then
-  echo "Every public package is on npm."
+  echo "Every public package has $version on npm."
+else
+  echo "Not on npm: ${missing[*]}"
+  echo "Each is published at $version, the last release tag ($tag)."
+fi
+if [ "$DRY_RUN" = 1 ]; then
+  if npm whoami >/dev/null 2>&1; then
+    echo "Checking Trusted Publishers (npm asks for 2FA)..."
+    scripts/release/trust-dist-tags.sh --check || true
+  else
+    echo "Not logged in to npm, so Trusted Publishers were not checked."
+  fi
   exit 0
 fi
-echo "Not on npm: ${missing[*]}"
-echo "Each is published at $version, the last release tag ($tag)."
-[ "$DRY_RUN" = 1 ] && exit 0
 
 [ -z "$(git status --porcelain)" ] || { echo "Working tree not clean." >&2; exit 1; }
 echo "Checking npm login..."
@@ -44,10 +55,11 @@ with_approval() {
 dir_of() { dirname "$(grep -l "\"name\": \"$1\"" packages/*/package.json)"; }
 TMPDIR_PACK=$(mktemp -d)
 trap 'git checkout -- packages/*/package.json; rm -rf "$TMPDIR_PACK"' EXIT
-for name in "${missing[@]}"; do
+for name in "${missing[@]+"${missing[@]}"}"; do
   (cd "$(dir_of "$name")" && npm pkg set version="$version")
 done
 
+if [ ${#missing[@]} -gt 0 ]; then
 echo "Installing and building the workspace (several minutes)..."
 pnpm install --frozen-lockfile
 pnpm build
@@ -66,15 +78,12 @@ while [ ${#remaining[@]} -gt 0 ]; do
     tarball=$(cd "$(dir_of "$name")" && pnpm pack --pack-destination "$TMPDIR_PACK" | tail -1)
     echo "Publishing $name@$version (npm asks for 2FA: a code, or a browser link for a passkey)."
     with_approval npm publish "$tarball" --access public --tag alpha
-    echo "Adding the Trusted Publisher for $name (npm asks for 2FA)."
-    with_approval npm trust github "$name" --file release.yml --repo blazetrailsdev/trails --allow-publish --yes
     progressed=1
   done
   [ "$progressed" = 1 ] || { echo "Dependency cycle among: ${next[*]}" >&2; exit 1; }
   remaining=("${next[@]+"${next[@]}"}")
 done
+fi
 
-echo
-echo "Turn on \"Allow npm dist-tag\" for each new package's Trusted Publisher; npm trust cannot:"
-printf '  https://www.npmjs.com/package/%s/access\n' "${missing[@]}"
-echo "Done. Push the next release tag within two days, or npm expires the Trusted Publishers."
+echo "Checking Trusted Publishers (npm asks for 2FA)..."
+scripts/release/trust-dist-tags.sh

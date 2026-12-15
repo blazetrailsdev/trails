@@ -76,9 +76,25 @@ After the publish, three jobs run in this order:
    any package's `alpha` (and `latest`, while it follows) is not the version.
 
 npm allows the second job only where a package's Trusted Publisher has **Allow
-npm dist-tag** turned on. It is off by default and `npm trust` has no flag for
-it: an owner turns it on under the package's settings on npmjs.com. A package
-without it fails the job, which names it, and the packages stay published. The
+npm dist-tag** (`manageDistTags`) turned on. `npm trust github` has no flag for
+it, so an owner runs, just before a release:
+
+```sh
+pnpm release:trust --check          # names the packages without it; changes nothing
+pnpm release:trust [<pkg>...]       # no <pkg>: every public package
+```
+
+`scripts/release/trust-dist-tags.mjs` calls npm's trust API through npm's own
+modules (so npm 12 is needed). npm cannot edit a configuration and refuses a
+second one for the same workflow, so the script deletes each one without the
+permission and creates a copy with it. It writes the old one to
+`node_modules/.cache/release-trust-backups/` first and puts it back if the
+create fails; a package left with no configuration gets a new one on the next
+run. Every request needs 2FA; approve the first with "skip for 5 minutes" and
+the rest go through. A recreated configuration expires unless it publishes
+within two days, so convert just before pushing a release tag. A package
+without the permission fails the job, which names it, and the packages stay
+published. The
 job uses a newer Node than `.node-version` because `npm dist-tag` authenticates
 through OIDC only from npm 11.21.
 
@@ -113,16 +129,20 @@ order:
 
 1. publishes it from a build of `main`, at the version of the last release
    tag and under the `alpha` dist-tag, asking for an OTP;
-2. adds its Trusted Publisher
-   (`npm trust github <pkg> --file release.yml --repo blazetrailsdev/trails --allow-publish`),
-   which needs 2FA and is refused to a token that bypasses it.
+2. runs `pnpm release:trust` ("Dist-tags", above), which adds a Trusted
+   Publisher with **Allow npm dist-tag** already on to every package without
+   one, and gives the permission to any that lack it. It needs 2FA and is
+   refused to a token that bypasses it.
 
-Then turn on **Allow npm dist-tag** for each new package's Trusted Publisher
-("Dist-tags", above); the script prints the links.
+A package counts as on npm when the release version is: the script asks for
+`https://registry.npmjs.org/<pkg>/<version>`, not the packument, which answers
+404 for minutes after a first publish, and not `npm view`, which answers a
+staged publish's `0.0.0-stage` placeholder. `--dry-run` lists the packages
+missing that version and, when logged in, runs `pnpm release:trust --check`.
 
-It restores the `package.json` files it changed when it exits. A package that
-was published but whose Trusted Publisher step failed is no longer "missing",
-so add its Trusted Publisher by hand with the command above.
+It restores the `package.json` files it changed when it exits. Step 2 runs
+for every package on every run, so re-running repairs a package that was
+published but whose Trusted Publisher step failed.
 
 Then push the next release tag within two days. npm expires a Trusted
 Publisher configuration that has not completed a publish in that window, and
