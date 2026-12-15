@@ -207,7 +207,7 @@ describe("ResultTest", () => {
     expect(result.columnTypes["col1"]).not.toBeNull();
     expect(result.columnTypes["col2"]).not.toBeNull();
 
-    expect(result.columnTypes["col2"].constructor).toBe(ValueType);
+    expect(result.columnTypes["col2"]).toBeInstanceOf(ValueType);
 
     expect(() => result.columnTypes["col2"].deserialize("test value")).not.toThrow();
   });

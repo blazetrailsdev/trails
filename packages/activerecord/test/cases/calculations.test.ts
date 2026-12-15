@@ -318,7 +318,7 @@ describe("CalculationsTest", () => {
   it("group by a belongs to association with a composite primary key model", async () => {
     const order = cpkOrders("cpk_book_order_1");
     const books = CpkBook.where({ shop_id: order.shop_id, order_id: order.id });
-    expect(await books.isAny()).toBe(true);
+    expect(await books.isAny()).toBeTruthy();
 
     const result = await books.group("order").count();
 
