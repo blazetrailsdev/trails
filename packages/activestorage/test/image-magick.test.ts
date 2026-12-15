@@ -7,7 +7,7 @@ import "./support/database/setup.js";
 import { ActiveStorage } from "../lib/active-storage.js";
 import { ImageMagick } from "../lib/image-magick.js";
 import { ImageMagick as ImageMagickAnalyzer } from "../lib/analyzer/image-analyzer/image-magick.js";
-import { ImageProcessingTransformer } from "../lib/transformers/image-processing-transformer.js";
+import { ImageMagick as ImageMagickTransformer } from "../lib/transformers/image-magick.js";
 import { createFileBlob, fileFixture } from "./support/test-helper.js";
 
 type Tool = { append(arg: unknown): Tool; list(name: string): Tool };
@@ -98,16 +98,6 @@ async function gsBackedCoders(): Promise<string[]> {
   return (await registeredFormats())
     .filter(([, mod]) => GHOSTSCRIPT_MODULES.includes(mod))
     .map(([token]) => token);
-}
-
-async function withMiniMagick<T>(fn: () => Promise<T>): Promise<T> {
-  const previousProcessor = ActiveStorage.variantProcessor;
-  ActiveStorage.variantProcessor = "mini_magick";
-  try {
-    return await fn();
-  } finally {
-    ActiveStorage.variantProcessor = previousProcessor;
-  }
 }
 
 async function isCoderRegistered(coder: string): Promise<boolean> {
@@ -316,15 +306,9 @@ describe("ActiveStorage::ImageMagickTest", { timeout: 60_000 }, () => {
       expect(metadata.width).toBeGreaterThan(0);
       expect(metadata.height).toBeGreaterThan(0);
 
-      await withMiniMagick(async () => {
-        const transformer = new ImageProcessingTransformer({ resizeToLimit: [8, 8] });
-        await transformer.transform(
-          fileFixture(fixture).toString(),
-          { format: "png" },
-          (output) => {
-            expect(output.size()).toBeGreaterThan(0);
-          },
-        );
+      const transformer = new ImageMagickTransformer({ resizeToLimit: [8, 8] });
+      await transformer.transform(fileFixture(fixture).toString(), { format: "png" }, (output) => {
+        expect(output.size()).toBeGreaterThan(0);
       });
     });
   }
