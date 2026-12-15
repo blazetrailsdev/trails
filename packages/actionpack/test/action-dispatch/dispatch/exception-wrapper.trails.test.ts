@@ -20,6 +20,7 @@ import {
   MissingExactTemplate,
   NotImplemented,
   RoutingError,
+  TooManyRequests,
   UnknownFormat,
   UnknownHttpMethod,
 } from "../../../lib/action-controller/metal/exceptions.js";
@@ -95,6 +96,7 @@ describe("ExceptionWrapper tables keyed on qualified class names", () => {
       ParseError,
       BadRequest,
       ParameterMissing,
+      TooManyRequests,
       ParameterTypeError,
       InvalidParameterError,
     ];
