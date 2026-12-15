@@ -52,13 +52,13 @@ import {
   StatementInvalid,
   RecordNotUnique,
   InvalidForeignKey,
+  CheckViolation,
   NotNullViolation,
   NoDatabaseError,
   ConnectionNotEstablished,
   StatementTimeout,
 } from "../errors.js";
 import { ArgumentError } from "@blazetrails/activemodel";
-import { deprecator } from "../deprecator.js";
 import { TypeMap } from "../type/type-map.js";
 import { DateTime as ARDateTimeType } from "../type/date-time.js";
 import { IntegerType } from "@blazetrails/activemodel";
@@ -67,6 +67,7 @@ import {
   classAttribute,
   isBlank,
   runLoadHooks,
+  safeConstantize,
   trailsRoot,
 } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -130,6 +131,7 @@ type SQLite3ConnectionParameters = SQLite3Config & {
   engine?: EngineOpenV2;
   resultsAsHash: true;
   defaultTransactionMode: "immediate";
+  extensions: unknown[];
 };
 
 let sqlite3TypeMap: TypeMap | undefined;
@@ -174,8 +176,12 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     classAttribute.call(this, "strictStringsByDefault", { default: false });
   }
 
-  nativeDatabaseTypes(): NativeDatabaseTypes {
+  static nativeDatabaseTypes(): NativeDatabaseTypes {
     return SQLite3Adapter.NATIVE_DATABASE_TYPES;
+  }
+
+  nativeDatabaseTypes(): NativeDatabaseTypes {
+    return (this.constructor as typeof SQLite3Adapter).nativeDatabaseTypes();
   }
 
   /** @inventedArm if — PERMANENT */
@@ -208,11 +214,17 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     if (!("strict" in this._config)) {
       this._config.strict = SQLite3Adapter.strictStringsByDefault;
     }
+
+    const extensions = fetch<unknown[]>(this._config, "extensions", []).map(
+      (extension) => safeConstantize(extension as string) ?? extension,
+    );
+
     this._connectionParameters = {
       ...(this._config as SQLite3Config),
       database: rbObjAsString(this._config.database),
       resultsAsHash: true,
       defaultTransactionMode: "immediate",
+      extensions,
     };
   }
 
@@ -242,7 +254,7 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     return true;
   }
   async supportsExpressionIndex(): Promise<boolean> {
-    return (await this.databaseVersion).compare("3.9.0") >= 0;
+    return true;
   }
   /** @internal */
   _connectionParameters: SQLite3ConnectionParameters;
@@ -308,7 +320,7 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   }
 
   override async supportsCommonTableExpressions(): Promise<boolean> {
-    return (await this.databaseVersion).compare("3.8.3") >= 0;
+    return true;
   }
 
   /** @internal */
@@ -693,9 +705,9 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   }
 
   override async checkVersion(): Promise<void> {
-    if ((await this.databaseVersion).compare("3.8.0") < 0) {
+    if ((await this.databaseVersion).compare("3.23.0") < 0) {
       throw new RuntimeError(
-        `Your version of SQLite (${await this.databaseVersion}) is too old. Active Record supports SQLite >= 3.8.`,
+        `Your version of SQLite (${await this.databaseVersion}) is too old. Active Record supports SQLite >= 3.23.0.`,
       );
     }
   }
@@ -948,6 +960,8 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
       return new NotNullViolation(message, { sql, binds, connectionPool: this.pool });
     } else if (/FOREIGN KEY constraint failed/i.test(exceptionMessage)) {
       return new InvalidForeignKey(message, { sql, binds, connectionPool: this.pool });
+    } else if (/CHECK constraint failed: .*/i.test(exceptionMessage)) {
+      return new CheckViolation(message, { sql, binds, connectionPool: this.pool });
     } else if (/called on a closed database/i.test(exceptionMessage)) {
       return new ConnectionNotEstablished(exception as Error, { connectionPool: this.pool });
     } else if (exception instanceof BusyException) {
@@ -1021,7 +1035,9 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
   private async tableInfo(tableName: string): Promise<Record<string, unknown>[]> {
     const pragma = (await this.supportsVirtualColumns()) ? "table_xinfo" : "table_info";
     return (
-      await this.internalExecQuery(`PRAGMA ${pragma}(${quoteTableName(tableName)})`, "SCHEMA")
+      await this.internalExecQuery(`PRAGMA ${pragma}(${quoteTableName(tableName)})`, "SCHEMA", [], {
+        allowRetry: true,
+      })
     ).toArray();
   }
 
@@ -1066,20 +1082,12 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
 
   /** @internal */
   override async configureConnection(): Promise<void> {
-    if (rtest(this._config["timeout"]) && rtest(this._config["retries"])) {
-      throw new ArgumentError("Cannot specify both timeout and retries arguments");
-    } else if (rtest(this._config["timeout"])) {
+    if (rtest(this._config["timeout"])) {
       const timeout = SQLite3Adapter.typeCastConfigToInteger(this._config["timeout"]);
       if (typeof timeout !== "number" || !Number.isInteger(timeout)) {
         throw new TypeError(`timeout must be integer, not ${String(timeout)}`);
       }
       this._rawConnection!.setBusyHandlerTimeout(timeout);
-    } else if (rtest(this._config["retries"])) {
-      deprecator().warn(
-        "The retries option is deprecated and will be removed in Rails 8.1. Use timeout instead.\n",
-      );
-      const retries = SQLite3Adapter.typeCastConfigToInteger(this._config["retries"]) as number;
-      (await this.rawConnection())!.busyHandler((count) => count <= retries);
     }
 
     await super.configureConnection();

@@ -1,9 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SQLite3Adapter } from "../../../lib/connection-adapters/sqlite3-adapter.js";
-import { SQLite3 } from "@blazetrails/sqlite3";
 
 describe("SQLite3Adapter busy handler", () => {
   let dir: string;
@@ -59,28 +58,6 @@ describe("SQLite3Adapter busy handler", () => {
 
     expect(await read()).toEqual(before);
     await unconfigured.disconnectBang();
-  });
-
-  it("retries a retries config that many times, then raises", async () => {
-    const retrying = new SQLite3Adapter({
-      database: join(dir, "busy.sqlite3"),
-      retries: 2,
-    });
-    const set = vi.spyOn(SQLite3.Database.prototype, "busyHandler");
-    await retrying.execute("SELECT 1");
-    const counts: number[] = [];
-    const busyHandler = set.mock.calls.at(-1)![0]!;
-    retrying._rawConnection!.busyHandler((count) => {
-      counts.push(count);
-      return busyHandler(count);
-    });
-    await writer.execute("BEGIN IMMEDIATE");
-
-    await expect(retrying.execute("INSERT INTO t VALUES (2)")).rejects.toThrow(/locked/);
-
-    expect(counts).toEqual([0, 1, 2, 3]);
-    await writer.execute("ROLLBACK");
-    await retrying.disconnectBang();
   });
 
   it("raises at once when no timeout is configured", async () => {

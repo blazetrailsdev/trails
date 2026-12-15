@@ -26,7 +26,8 @@ import { assertNoQueries, assertQueriesCount } from "../../lib/testing/query-ass
 import { fixtures } from "../support/use-fixtures.js";
 import { Author, PublishedAuthor, type Author as AuthorT } from "../models/author.js";
 import { PublishedBook } from "../models/book.js";
-import { CpkOrder, CpkBook } from "../models/cpk.js";
+import { CpkOrder, CpkBook, CpkNonCpkOrder, CpkBookWithNonCpkOrder } from "../models/cpk.js";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { Firm as FirmT } from "../models/company.js";
 import type { Tag as TagT } from "../models/tag.js";
 import type { Tagging as TaggingT } from "../models/tagging.js";
@@ -1143,6 +1144,20 @@ describe("PreloaderTest", () => {
     });
   });
 
+  it("preload with unpersisted records with composite foreign key no ops", async () => {
+    const order = new CpkOrder();
+    const newBookWithOrder = new CpkBook({ order });
+    const newBookWithoutOrder = new CpkBook();
+    const books = [newBookWithOrder, newBookWithoutOrder];
+
+    await assertNoQueries(async () => {
+      await new Preloader({ records: books, associations: "order" }).call();
+
+      expect(await newBookWithOrder.order).toBe(order);
+      expect(await newBookWithoutOrder.order).toBeNull();
+    });
+  });
+
   it("preload wont set the wrong target", async () => {
     const post = posts("welcome") as any;
     await post.updateBang({ author_id: 54321 });
@@ -1272,6 +1287,17 @@ describe("PreloaderTest", () => {
       await new Preloader({ records: [post], associations: "comments" }).call();
 
       expect(await post.comments.toArray()).toEqual([comment]);
+    });
+  });
+
+  it("preload keeps built has many records with composite key no ops", async () => {
+    const order = new CpkOrder();
+    const book = order.books.build();
+
+    await assertNoQueries(async () => {
+      await new Preloader({ records: [order], associations: "books" }).call();
+
+      expect(await order.books).toEqual([book]);
     });
   });
 
@@ -1717,6 +1743,10 @@ describe("AssociationsTest", () => {
     ).toBeTruthy();
   });
 
+  it("allocated record can see assocations", () => {
+    expect(Ship.allocate().association("parts")).not.toBeNull();
+  });
+
   it("subselect", async () => {
     const author = authors("david") as any;
     const favs = await author.authorFavorites.toArray();
@@ -2115,6 +2145,32 @@ describe("AssociationsTest", () => {
     const reloaded = await ShardedBlogPost.find((childPost as any).id);
     const loaded = await (reloaded as any).parent;
     expect(loaded.id).toBe((parentPost as any).id);
+  });
+
+  it("belongs to a model with composite primary key sets inverse of", async () => {
+    const order = cpkOrders("cpk_groceries_order_1");
+    const [storeId] = order.id as [number, number];
+    const book = await order.books.createBang({ id: [storeId, 4], title: "Book" });
+
+    const bookOrder = await book.order;
+    expect(await (await bookOrder!.books.first())!.order).toBe(bookOrder);
+  });
+
+  it("belongs to a model with composite association primary key sets inverse of", async () => {
+    const cpkOrder = cpkOrders("cpk_groceries_order_1");
+    const [storeId, orderId] = cpkOrder.id as [number, number];
+    const order = await CpkNonCpkOrder.find(orderId);
+    let book = await order.booksWithCompositePrimaryKey.createBang({
+      id: [storeId, 4],
+      title: "Book",
+    });
+    book = await CpkBookWithNonCpkOrder.find(book.id);
+    const associatedOrder = await book.nonCpkOrder;
+    const associatedBook = (await associatedOrder!.booksWithCompositePrimaryKey).find((record) =>
+      rbEqual(record.id, book.id),
+    );
+
+    expect(await associatedBook!.nonCpkOrder).toBe(associatedOrder);
   });
 
   it("belongs to a cpk model by id attribute", async () => {

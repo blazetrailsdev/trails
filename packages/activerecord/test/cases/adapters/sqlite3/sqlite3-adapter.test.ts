@@ -1,4 +1,7 @@
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { runtime } from "@blazetrails/ruby-compat/process-adapter";
 import "../../../../lib/index.js";
@@ -33,6 +36,13 @@ import type { ConnectionPool } from "../../../../lib/connection-adapters/abstrac
 
 let adapter: SQLite3Adapter;
 let pool: ConnectionPool;
+
+class SQLiteExtensionSpec {
+  static toPath(): string {
+    return "/path/to/sqlite3_extension";
+  }
+}
+constSet(TopLevel, "SQLiteExtensionSpec", SQLiteExtensionSpec);
 
 beforeEach(async () => {
   pool = newSqlitePool();
@@ -833,6 +843,17 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
     });
   });
 
+  it("partial index with multiline where", async () => {
+    await withExampleTable(undefined, undefined, async () => {
+      const predicate = "number > 0 AND\n  'two  spaces' = 'two  spaces'\n";
+      await adapter.addIndex("ex", "id", { name: "fun", where: predicate });
+
+      const index = (await adapter.indexes("ex")).find((idx) => idx.name === "fun")!;
+      expect(index.columns).toEqual(["id"]);
+      expect(index.where).toBe(predicate.replace(/\n$/, ""));
+    });
+  });
+
   it("partial index with comment", async () => {
     await withExampleTable(undefined, undefined, async () => {
       await adapter.addIndex("ex", "id", { name: "fun", where: "number > 0 /*tag:test*/" });
@@ -848,6 +869,14 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
       const indexes = await adapter.indexes("ex");
       const index = indexes.find((idx) => idx.name === "expression")!;
       expect(index.columns).toBe("max(id, number)");
+    });
+  });
+
+  itIfSupports("expression_index", "expression index with trailing newline", async () => {
+    await withExampleTable(undefined, undefined, async () => {
+      await adapter.execute("CREATE INDEX expression ON ex (number % 10)\n");
+      const index = (await adapter.indexes("ex")).find((idx) => idx.name === "expression")!;
+      expect(index.columns).toBe("number % 10");
     });
   });
 
@@ -869,6 +898,31 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
       const index = indexes.find((idx) => idx.name === "expression")!;
       expect(index.columns).toBe("id % 10, max(id, number)");
       expect(index.where).toBe("id > 1000");
+    });
+  });
+
+  itIfSupports("expression_index", "multiline expression index with where", async () => {
+    await withExampleTable(undefined, undefined, async () => {
+      await adapter.execute(
+        "CREATE INDEX expression\nON ex (id % 10,\n  max(id, number))\nWHERE number > 0\n",
+      );
+
+      const index = (await adapter.indexes("ex")).find((idx) => idx.name === "expression")!;
+      expect(index.columns).toBe("id % 10,\n  max(id, number)");
+      expect(index.where).toBe("number > 0");
+    });
+  });
+
+  itIfSupports("expression_index", "schema dump with multiline expression index", async () => {
+    await withExampleTable(undefined, undefined, async () => {
+      await adapter.execute("CREATE INDEX expression\nON ex (number % 10)\n");
+
+      const stream = new StringIO();
+      await (await adapter.createSchemaDumper({})).dump(stream);
+
+      expect(stream.string()).toMatch(/createTable\("ex"/);
+      expect(stream.string()).toContain('t.index("number % 10", { name: "expression" })');
+      expect(stream.string()).not.toMatch(/Could not dump table "ex"/);
     });
   });
 
@@ -1267,7 +1321,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
     });
   });
 
-  it("mixed case integer colum returns true for rowid", async () => {
+  it("mixed case integer column returns true for rowid", async () => {
     await withExampleTable("id_mixed_case InTeGeR PRIMARY KEY", undefined, async () => {
       expect(
         indexBy((await adapter.columns("ex")) as SQLite3Column[], (c: SQLite3Column) => c.name).get(
@@ -1460,6 +1514,33 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
     } finally {
       await conn.disconnectBang();
     }
+  });
+
+  it("sqlite extensions are constantized for the client constructor", async () => {
+    class MockAdapter extends SQLite3Adapter {
+      static newClientArg: Parameters<typeof SQLite3Adapter.newClient>[0];
+
+      static override newClient(
+        this: typeof SQLite3Adapter,
+        config: Parameters<typeof SQLite3Adapter.newClient>[0],
+      ): ReturnType<typeof SQLite3Adapter.newClient> {
+        return ((this as typeof MockAdapter).newClientArg = config) as unknown as ReturnType<
+          typeof SQLite3Adapter.newClient
+        >;
+      }
+    }
+
+    const conn = new MockAdapter({
+      database: ":memory:",
+      adapter: "sqlite3",
+      extensions: ["/string/literal/path", "SQLiteExtensionSpec"],
+    });
+    await conn["connect"]();
+
+    expect((conn.constructor as typeof MockAdapter).newClientArg.extensions).toEqual([
+      "/string/literal/path",
+      SQLiteExtensionSpec,
+    ]);
   });
 
   it("tables logs name", async () => {

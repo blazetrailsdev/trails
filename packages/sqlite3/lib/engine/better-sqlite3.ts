@@ -202,6 +202,7 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
     if (zombie && liveStatements === 0) raw.close();
   };
   let changesStmt: ReturnType<typeof raw.prepare> | null = null;
+  let totalChangesStmt: ReturnType<typeof raw.prepare> | null = null;
   const db: SyncEngineDatabase = {
     ...errors,
     isDeadlock: () => raw.inTransaction && held === "read",
@@ -213,6 +214,8 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
     },
     changes: () =>
       ((changesStmt ??= raw.prepare("SELECT changes() AS v")).get() as { v: number }).v,
+    totalChanges: () =>
+      ((totalChangesStmt ??= raw.prepare("SELECT total_changes() AS v")).get() as { v: number }).v,
     disableQuirkMode: () => {},
     loadExtensionInternal: (file) => void raw.loadExtension(file),
     enableLoadExtension: () => {},
