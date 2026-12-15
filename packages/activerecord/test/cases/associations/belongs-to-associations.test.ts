@@ -2281,6 +2281,39 @@ describe("BelongsToAssociationsTest", () => {
     });
   });
 
+  it("skips parent presence check for composite foreign key if parent has not changed", async () => {
+    const original = belongsToRequiredValidatesForeignKey();
+    setBelongsToRequiredValidatesForeignKey(false);
+
+    try {
+      class BookWithRequiredOrder extends Base {
+        static tableName = "cpk_books";
+        static {
+          this.belongsTo("order", {
+            className: "Cpk::Order",
+            foreignKey: ["shop_id", "order_id"],
+            primaryKey: ["shop_id", "id"],
+            optional: false,
+          });
+        }
+      }
+
+      const order = await CpkOrder.createBang({ id: [1, 2] });
+      const book = (await BookWithRequiredOrder.createBang({
+        id: [3, 4],
+        order,
+        title: "Book",
+      })) as any;
+      await book.reload();
+
+      await assertNoQueries(async () => {
+        expect(await book.isValid()).toBe(true);
+      });
+    } finally {
+      setBelongsToRequiredValidatesForeignKey(original);
+    }
+  });
+
   it("validates composite foreign key belongs_to when foreign key column is nil", async () => {
     const book = new CpkBookWithRequiredOrder({
       id: [1, 1],
