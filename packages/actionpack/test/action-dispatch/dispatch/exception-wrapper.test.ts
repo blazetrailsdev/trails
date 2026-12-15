@@ -4,7 +4,7 @@ import { ActionNotFound } from "../../../lib/abstract-controller/base.js";
 import { RoutingError } from "../../../lib/action-controller/metal/exceptions.js";
 import { BacktraceCleaner } from "@blazetrails/activesupport";
 import { assertCalledWith } from "@blazetrails/activesupport/testing/method-call-assertions";
-import { assertEmpty } from "@blazetrails/activesupport/testing/assertions";
+import { assertEmpty, assertNot } from "@blazetrails/activesupport/testing/assertions";
 import { excBacktrace, excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
 import type { Location } from "@blazetrails/ruby-compat/backtrace-location";
 import { ExceptionWrapper } from "../../../lib/action-dispatch/middleware/exception-wrapper.js";
@@ -162,7 +162,7 @@ describe("ExceptionWrapperTest", () => {
     const traces = wrapper.sourceExtracts.map((extract) => String(extract.trace));
 
     expect(traces).toContain("lib/file.rb:42: unexpected end-of-input");
-    expect(traces.some((trace) => trace.includes("Compilation Errors"))).toBe(false);
+    assertNot(traces.some((trace) => trace.includes("Compilation Errors")));
   });
 
   it("#source_fragment skips a path that is not a file", () => {

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, it } from "vitest";
+import { assert } from "@blazetrails/activesupport/testing/assertions";
 import { assertEventReported } from "@blazetrails/activesupport/testing/event-reporter-assertions";
 import "../../../lib/action-dispatch/structured-event-subscriber.js";
 import type { DrawCallback } from "../../../lib/action-dispatch/routing/route-set.js";
@@ -46,7 +47,7 @@ describe("StructuredEventSubscriberTest", () => {
       },
     );
 
-    expect(typeof (event!.payload as { durationMs: unknown }).durationMs).toBe("number");
+    assert(typeof (event!.payload as { durationMs: unknown }).durationMs === "number");
   });
 
   it("redirect with custom status is reported correctly", async () => {

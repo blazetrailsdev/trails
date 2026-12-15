@@ -127,7 +127,7 @@ export class GetIp {
     return (this.ip ??= this.calculateIp());
   }
 
-  private calculateIp(): string | null {
+  calculateIp(): string | null {
     const remoteAddrs = this.sanitizeIps(this.ipsFrom(this.req.remoteAddr));
     const remoteAddr = remoteAddrs[remoteAddrs.length - 1];
 
