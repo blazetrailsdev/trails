@@ -1,7 +1,7 @@
 import "../../constants.sqlite3-schema-statements.generated.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { any, isPresent } from "@blazetrails/activesupport";
-import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
 import { hashDelete, slice } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbObjAsString as toS, rtest } from "@blazetrails/ruby-compat/object";
@@ -148,10 +148,8 @@ export async function removeForeignKey(
   const fkey = await this.foreignKeyForBang(fromTable, { toTable, ...options });
 
   const foreignKeys = await this.foreignKeys(fromTable);
-  await this.alterTable(
-    fromTable,
-    foreignKeys.filter((fk) => !rbEqual(fk, fkey)),
-  );
+  aryDelete(foreignKeys, fkey);
+  await this.alterTable(fromTable, foreignKeys);
 }
 
 export async function virtualTableExists(

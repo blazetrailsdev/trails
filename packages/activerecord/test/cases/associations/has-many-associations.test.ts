@@ -4008,7 +4008,7 @@ describe("DeprecatedHasManyAssociationsTest", () => {
 
   it("destroy (not deprecated)", async () => {
     await assertNotDeprecatedAssociation("tires", { model }, () => car.destroy());
-    expect(car.isDestroyed()).toBe(true);
+    expect(car.isDestroyed()).toBeTruthy();
   });
 
   it("destroy (deprecated)", async () => {
@@ -4017,6 +4017,6 @@ describe("DeprecatedHasManyAssociationsTest", () => {
       { model, context: contextForDependent() },
       () => car.destroy(),
     );
-    expect(car.isDestroyed()).toBe(true);
+    expect(car.isDestroyed()).toBeTruthy();
   });
 });

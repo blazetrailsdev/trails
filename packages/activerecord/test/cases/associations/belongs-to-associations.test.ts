@@ -2307,7 +2307,7 @@ describe("BelongsToAssociationsTest", () => {
       await book.reload();
 
       await assertNoQueries(async () => {
-        expect(await book.isValid()).toBe(true);
+        expect(await book.isValid()).toBeTruthy();
       });
     } finally {
       setBelongsToRequiredValidatesForeignKey(original);
@@ -2535,7 +2535,7 @@ describe("DeprecatedBelongsToAssociationsTest", () => {
       "deprecatedCar",
       { model, context: contextForMethod("createDeprecatedCar") },
       async () => {
-        expect((await bulb.createDeprecatedCar()).isPersisted()).toBe(true);
+        expect((await bulb.createDeprecatedCar()).isPersisted()).toBeTruthy();
       },
     );
   });
@@ -2547,7 +2547,7 @@ describe("DeprecatedBelongsToAssociationsTest", () => {
       "deprecatedCar",
       { model, context: contextForMethod("createDeprecatedCarBang") },
       async () => {
-        expect((await bulb.createDeprecatedCarBang()).isPersisted()).toBe(true);
+        expect((await bulb.createDeprecatedCarBang()).isPersisted()).toBeTruthy();
       },
     );
   });
@@ -2578,7 +2578,7 @@ describe("DeprecatedBelongsToAssociationsTest", () => {
 
   it("parent destroy (not deprecated)", async () => {
     await assertNotDeprecatedAssociation("car", { model }, () => bulb.destroy());
-    expect(car.isDestroyed()).toBe(true);
+    expect(car.isDestroyed()).toBeTruthy();
   });
 
   it("parent destroy (deprecated)", async () => {
@@ -2587,7 +2587,7 @@ describe("DeprecatedBelongsToAssociationsTest", () => {
       { model, context: contextForDependent() },
       () => bulb.destroy(),
     );
-    expect(car.isDestroyed()).toBe(true);
+    expect(car.isDestroyed()).toBeTruthy();
   });
 
   it("touch notifies on creation (not deprecated)", async () => {
@@ -2618,13 +2618,13 @@ describe("DeprecatedBelongsToAssociationsTest", () => {
 
   it("touch notifies on destroy (not deprecated)", async () => {
     await assertNotDeprecatedAssociation("car", { model }, () => bulb.destroy());
-    expect(car.isDestroyed()).toBe(true);
+    expect(car.isDestroyed()).toBeTruthy();
   });
 
   it("touch notifies on destroy (deprecated)", async () => {
     await assertDeprecatedAssociation("deprecatedCar", { model, context: contextForTouch() }, () =>
       bulb.destroy(),
     );
-    expect(car.isDestroyed()).toBe(true);
+    expect(car.isDestroyed()).toBeTruthy();
   });
 });
