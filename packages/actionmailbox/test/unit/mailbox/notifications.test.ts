@@ -14,14 +14,15 @@ class NotificationsTest extends TestCase {}
 
 describe("ActionMailbox::Base::NotificationsTest", () => {
   it("instruments processing", async () => {
-    const inboundEmail = (await new NotificationsTest(
-      "instruments processing",
-    ).createInboundEmailFromFixture("welcome.eml"))!;
-    const mailbox = new RepliesMailbox(inboundEmail);
+    const mailbox = new RepliesMailbox(
+      (await new NotificationsTest("instruments processing").createInboundEmailFromFixture(
+        "welcome.eml",
+      ))!,
+    );
     const expectedPayload = {
       mailbox,
       inboundEmail: {
-        id: inboundEmail.id,
+        id: 1,
         messageId: "0CB459E0-0336-41DA-BC88-E6E28C697DDB@37signals.com",
         status: "processing",
       },
