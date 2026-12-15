@@ -2,7 +2,7 @@ import { isNone } from "@blazetrails/ruby-compat/enumerable";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { ActiveSupport } from "./active-support.js";
 import { classAttribute } from "./class-attribute.js";
-import type { EventReporter, NotifyOptions } from "./event-reporter.js";
+import type { NotifyOptions } from "./event-reporter.js";
 import type { Event } from "./notifications/instrumenter.js";
 import { Subscriber } from "./subscriber.js";
 
@@ -72,15 +72,12 @@ export class StructuredEventSubscriber extends Subscriber {
     name: unknown,
     payload: unknown = null,
     { callerDepth = 1, ...kwargs }: NotifyOptions = {},
-    block?: Parameters<EventReporter["debug"]>[3],
   ): unknown {
     try {
-      return ActiveSupport.eventReporter.debug(
-        name,
-        payload,
-        { ...kwargs, callerDepth: callerDepth + 1 },
-        block,
-      );
+      return ActiveSupport.eventReporter.debug(name, payload, {
+        ...kwargs,
+        callerDepth: callerDepth + 1,
+      });
     } catch (e) {
       if (!(e instanceof Error)) throw e;
       return this.handleEventError(name, e);

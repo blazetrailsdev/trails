@@ -26,7 +26,13 @@ export class Event {
   isMatches(name: string, payload: unknown, tags: Matchers): boolean {
     if (name !== this.eventData.name) return false;
 
-    if (payload != null && Object.getPrototypeOf(payload) === Object.prototype) {
+    if (payload instanceof Map) {
+      if (!this.isMatchesHash(Object.fromEntries(payload) as Matchers, "payload")) return false;
+    } else if (
+      payload != null &&
+      typeof payload === "object" &&
+      [Object.prototype, null].includes(Object.getPrototypeOf(payload))
+    ) {
       if (!this.isMatchesHash(payload as Matchers, "payload")) return false;
     }
 

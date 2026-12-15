@@ -1,5 +1,7 @@
 import { describe, it, beforeEach } from "vitest";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
+import { Enumerator } from "@blazetrails/ruby-compat/enumerator";
+import { block } from "@blazetrails/ruby-compat/hash";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { ThreadMonitor } from "../../lib/concurrency/thread-monitor.js";
@@ -54,6 +56,20 @@ describe("ThreadMonitorTest", () => {
       });
     });
     assertEqual(3, count);
+  });
+
+  // PERMANENT-SKIP: packages/activesupport/CLAUDE.md, "A thread-owned lock is owned by the Fiber (`ThreadMonitor`)".
+  it.skip("lock owned by current thread", async () => {
+    await monitor.synchronize(async () => {
+      const enumerator = new Enumerator(
+        block(async (yielder: { yield(value: number): unknown }) => {
+          await monitor.synchronize(async () => {
+            await yielder.yield(42);
+          });
+        }),
+      );
+      assertEqual(42, await enumerator.next());
+    });
   });
 
   it("exception handling releases lock", async () => {

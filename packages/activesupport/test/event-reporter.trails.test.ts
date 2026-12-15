@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, expect, it } from "vitest";
 import { TagStack } from "../lib/event-reporter.js";
@@ -41,5 +42,29 @@ describe("EventReporter across async blocks", () => {
         }),
     );
     expect(await thread.value()).toEqual({ outer: true });
+  });
+});
+
+describe("EventReporter's synchronous contract", () => {
+  it("raises when a subscriber's emit answers a promise", () => {
+    const reporter = new EventReporter({ emit: async () => {} }, { raiseOnError: true });
+    expect(() => reporter.notify("test_event")).toThrow(ArgumentError);
+  });
+
+  it("raises when a filter answers a promise", () => {
+    const reporter = new EventReporter({ raiseOnError: true });
+    reporter.subscribe({ emit() {} }, async () => true);
+    expect(() => reporter.notify("test_event")).toThrow(ArgumentError);
+  });
+
+  it("passes a plain object with no emit to subscribe, which raises", () => {
+    expect(() => new EventReporter(new Object() as never)).toThrow(ArgumentError);
+  });
+
+  it("reads a false payload as no payload", () => {
+    const events: unknown[] = [];
+    const reporter = new EventReporter({ emit: (event: unknown) => events.push(event) });
+    reporter.notify("test_event", false);
+    expect((events[0] as { payload: unknown }).payload).toBeNull();
   });
 });
