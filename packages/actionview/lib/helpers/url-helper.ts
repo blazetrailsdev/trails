@@ -303,7 +303,7 @@ export function isCurrentPage(
       delete options.method;
     }
   } else {
-    options ??= optionsAsKwargs;
+    if (options == null || options === false) options = optionsAsKwargs;
   }
 
   let methodMatches: boolean;
