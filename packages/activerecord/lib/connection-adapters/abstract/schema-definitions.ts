@@ -139,7 +139,6 @@ export interface ForeignKeyLookupOptions {
   onDelete?: ReferentialAction;
   onUpdate?: ReferentialAction;
   deferrable?: "immediate" | "deferred" | false;
-  _skipColumnMatch?: boolean;
 }
 
 export class ForeignKeyDefinition {

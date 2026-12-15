@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { assertNot } from "@blazetrails/activesupport/testing/assertions";
+import { assertNot, assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { Base } from "../../../lib/index.js";
 import type { AbstractAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
 
@@ -22,7 +22,9 @@ describe("StandaloneConnectionTest", () => {
   });
 
   it("database version with null pool", async () => {
-    await expect(Promise.resolve(connection.databaseVersion)).resolves.toBeDefined();
+    await assertNothingRaised(async () => {
+      await connection.databaseVersion;
+    });
   });
 
   it("async fallback", async () => {

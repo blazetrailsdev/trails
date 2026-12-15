@@ -823,7 +823,7 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     });
 
     expect(connection.isVerified()).toBeFalsy();
-    expect((connection as unknown as { _lastActivity: number })._lastActivity).toBeFalsy();
+    expect((connection as unknown as { _lastActivity: number | null })._lastActivity).toBeNull();
   });
 
   it.skipIf(!remoteSupported)(
@@ -871,7 +871,7 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
         expect(await Post.where(sql("id IN (1,2)", { retryable: true })).first()).toBeTruthy();
         expect(await Post.find(1)).toBeTruthy();
         expect(await Post.findBy({ title: "Welcome to the weblog" })).toBeTruthy();
-        expect(await Post.isExists()).toBe(true);
+        expect(await Post.isExists()).toBeTruthy();
         await a!.books;
         await Author.select(":status").joins(":books").group(":status");
         await Author.group(":name").count();
@@ -896,7 +896,7 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
           expect(await Post.where(sql("id IN (1,2)", { retryable: true })).first()).toBeTruthy();
           expect(await Post.find(1)).not.toBeNull();
           expect(await Post.findBy({ title: "Welcome to the weblog" })).not.toBeNull();
-          expect(await Post.isExists()).toBe(true);
+          expect(await Post.isExists()).toBeTruthy();
           await a!.books;
           await Author.select(":status").joins(":books").group(":status");
           await Author.group(":name").count();

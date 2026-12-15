@@ -139,7 +139,7 @@ describe("StatementCacheTest", () => {
 
     const promise = cache.execute([2n << 63n], connection, { async: true });
 
-    expect(promise).toBeInstanceOf(Promise);
+    expect(promise instanceof Promise).toBeTruthy();
     expect(await promise).toEqual([]);
   });
 

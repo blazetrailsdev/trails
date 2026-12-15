@@ -809,7 +809,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   private _preparedStatements: unknown = false;
   private _schemaCache: BoundSchemaReflection | null = null;
   private _idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
-  protected _lastActivity = 0;
+  protected _lastActivity: number | null = null;
   protected _verified: boolean | null = false;
   protected _unconfiguredConnection: unknown = null;
   /** @internal */
@@ -1443,7 +1443,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
   async disconnectBang(): Promise<void> {
     await this.lock.synchronize(async () => {
-      this._lastActivity = 0;
+      this._lastActivity = null;
       this._verified = false;
       await this.clearCacheBang({ newConnection: true });
       this.resetTransaction();
@@ -1727,7 +1727,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
             originalException instanceof Exception &&
             !(originalException instanceof StandardError)
           ) {
-            this._lastActivity = 0;
+            this._lastActivity = null;
             this._verified = false;
             throw originalException;
           }
@@ -1752,7 +1752,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
             }
           }
           if (!this.isRetryableQueryError(translatedException)) {
-            this._lastActivity = 0;
+            this._lastActivity = null;
             this._verified = false;
           }
           throw excSetupMessage(translatedException, originalException);
