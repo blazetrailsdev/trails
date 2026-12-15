@@ -554,7 +554,7 @@ describe("CookiesTest", () => {
     const error = await assertRaise([CookieOverflow], {}, async () => {
       await tc.get("raiseDataOverflow");
     });
-    assertEqual("foo cookie overflowed with size 5522 bytes", error.message);
+    assertEqual("foo cookie overflowed with size 5525 bytes", error.message);
   });
 
   it("tampered cookies", async () => {

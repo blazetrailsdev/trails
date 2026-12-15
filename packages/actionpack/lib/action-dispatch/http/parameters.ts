@@ -40,6 +40,7 @@ export interface ParametersHost {
   getHeader(key: string): unknown;
   setHeader(key: string, value: unknown): unknown;
   deleteHeader(key: string): void;
+  env: Record<string, unknown>;
   queryParameters: Record<string, unknown>;
   requestParameters: Record<string, unknown>;
   contentLength: number;
@@ -52,6 +53,7 @@ export class Parameters {
   declare controllerClassFor: ParametersHost["controllerClassFor"];
   declare protected setHeader: ParametersHost["setHeader"];
   declare protected deleteHeader: ParametersHost["deleteHeader"];
+  declare protected env: ParametersHost["env"];
 
   /** @internal */
   private static _parameterParsers: ParameterParsers = DEFAULT_PARSERS;
@@ -90,7 +92,7 @@ export class Parameters {
 
   set pathParameters(parameters: Record<string, unknown>) {
     try {
-      this.deleteHeader("action_dispatch.request.parameters");
+      delete this.env["action_dispatch.request.parameters"];
 
       parameters = ActionDispatch.Request.Utils.setBinaryEncoding(
         this,
@@ -100,7 +102,7 @@ export class Parameters {
       );
       ActionDispatch.Request.Utils.checkParamEncoding(parameters as ParamHash);
 
-      this.setHeader(PARAMETERS_KEY, parameters);
+      this.env[PARAMETERS_KEY] = parameters;
     } catch (e) {
       if (e instanceof ParameterTypeError || e instanceof InvalidParameterError) {
         throw excSetupMessage(new BadRequest(`Invalid path parameters: ${e.message}`, e), e);
@@ -127,11 +129,7 @@ export function parameters(this: ParametersHost): Record<string, unknown> {
 }
 
 export function pathParameters(this: ParametersHost): Record<string, unknown> {
-  const cached = this.getHeader(PARAMETERS_KEY);
-  if (cached) return cached as Record<string, unknown>;
-  const empty: Record<string, unknown> = {};
-  this.setHeader(PARAMETERS_KEY, empty);
-  return empty;
+  return (this.env[PARAMETERS_KEY] ??= {}) as Record<string, unknown>;
 }
 
 /**

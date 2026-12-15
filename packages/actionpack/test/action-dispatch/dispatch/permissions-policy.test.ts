@@ -32,6 +32,22 @@ describe("PermissionsPolicyTest", () => {
     expect(policy.build()).toBe("midi 'none'");
   });
 
+  it("dynamic directive", () => {
+    const context = {};
+
+    const policy = new PermissionsPolicy();
+    policy.geolocation(() => ":self");
+    expect(policy.build(context)).toBe("geolocation 'self'");
+  });
+
+  it("dynamic directive returning multiple sources", () => {
+    const context = {};
+
+    const policy = new PermissionsPolicy();
+    policy.geolocation(() => [":self", "https://example.com"]);
+    expect(policy.build(context)).toBe("geolocation 'self' https://example.com");
+  });
+
   it("multiple sources for a single directive", () => {
     const policy = new PermissionsPolicy();
     policy.geolocation(":self", "https://example.com");

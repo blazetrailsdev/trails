@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { QueryParser, type QueryPair } from "../../../lib/action-dispatch/http/query-parser.js";
 
 function parsedPairs(query: string, separator?: string | null): QueryPair[] {
@@ -6,11 +6,6 @@ function parsedPairs(query: string, separator?: string | null): QueryPair[] {
 }
 
 describe("QueryParserTest", () => {
-  const previousSeparator = QueryParser.strictQueryStringSeparator;
-  afterEach(() => {
-    QueryParser.strictQueryStringSeparator = previousSeparator;
-  });
-
   it("simple query string", () => {
     expect(parsedPairs("foo=bar&baz=quux")).toEqual([
       ["foo", "bar"],
@@ -49,27 +44,10 @@ describe("QueryParserTest", () => {
     ]);
   });
 
-  it("(rack 3) defaults to ampersand separator only", () => {
+  it("defaults to ampersand separator only", () => {
     expect(parsedPairs("a=aa&b=bb;c=cc")).toEqual([
       ["a", "aa"],
       ["b", "bb;c=cc"],
-    ]);
-  });
-
-  it("configured for strict separator", () => {
-    QueryParser.strictQueryStringSeparator = true;
-    expect(parsedPairs("a=aa&b=bb;c=cc", "&")).toEqual([
-      ["a", "aa"],
-      ["b", "bb;c=cc"],
-    ]);
-  });
-
-  it("configured for mixed separator", () => {
-    QueryParser.strictQueryStringSeparator = false;
-    expect(parsedPairs("a=aa&b=bb;c=cc", "&;")).toEqual([
-      ["a", "aa"],
-      ["b", "bb"],
-      ["c", "cc"],
     ]);
   });
 });

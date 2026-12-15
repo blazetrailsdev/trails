@@ -89,11 +89,11 @@ describe("ActionDispatch::Journey::Router", () => {
     expect(seen).toEqual({ controller: "posts", id: "42" });
   });
 
-  it("serve() sets routeUriPattern from the matched route", async () => {
+  it("serve() sets the route that routeUriPattern reads", async () => {
     let pattern: string | null | undefined;
     const app = {
       serve: (req: RouterRequest): RackishResponse => {
-        pattern = req.routeUriPattern;
+        pattern = (req as Request).routeUriPattern;
         return [200, {}, ["ok"]];
       },
     };

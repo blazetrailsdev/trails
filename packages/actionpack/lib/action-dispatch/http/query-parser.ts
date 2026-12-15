@@ -1,11 +1,8 @@
-import { cattrAccessor } from "@blazetrails/activesupport";
 import { deprecator } from "../deprecator.js";
-import { QueryParser as RackQueryParser } from "@blazetrails/rack";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { URI } from "@blazetrails/ruby-compat/uri/common";
 
 const DEFAULT_SEP = /& */;
-const COMPAT_SEP = /[&;] */;
 const COMMON_SEP: Record<string, RegExp> = Object.assign(Object.create(null), {
   ";": /; */,
   ";,": /[;,] */,
@@ -13,17 +10,24 @@ const COMMON_SEP: Record<string, RegExp> = Object.assign(Object.create(null), {
   "&;": /[&;] */,
 });
 
-const SEMICOLON_COMPAT =
-  RackQueryParser.DEFAULT_SEP != null && RackQueryParser.DEFAULT_SEP.source.includes(";");
-
 export type QueryPair = [string, string | null];
 
 export class QueryParser {
-  declare static strictQueryStringSeparator: boolean | null | undefined;
-  declare strictQueryStringSeparator: boolean | null | undefined;
+  /** @internal */
+  static _strictQueryStringSeparator: boolean | null | undefined;
 
-  static {
-    cattrAccessor.call(this, "strictQueryStringSeparator");
+  static get strictQueryStringSeparator(): boolean | null | undefined {
+    deprecator().warn(
+      "The `strict_query_string_separator` configuration is deprecated have no effect and will be removed in Rails 8.2.\n",
+    );
+    return this._strictQueryStringSeparator;
+  }
+
+  static set strictQueryStringSeparator(value: boolean | null | undefined) {
+    deprecator().warn(
+      "The `strict_query_string_separator` configuration is deprecated have no effect and will be removed in Rails 8.2.\n",
+    );
+    this._strictQueryStringSeparator = value;
   }
 
   static eachPair(s: string | null | undefined, separator?: string | null): Enumerator<QueryPair>;
@@ -44,15 +48,6 @@ export class QueryParser {
     let splitter: RegExp;
     if (separator) {
       splitter = COMMON_SEP[separator] ?? new RegExp(`[${escapeChars(separator)}] *`);
-    } else if (this.strictQueryStringSeparator) {
-      splitter = DEFAULT_SEP;
-    } else if (SEMICOLON_COMPAT && s.includes(";")) {
-      if (this.strictQueryStringSeparator == null) {
-        deprecator().warn(
-          "Using semicolon as a query string separator is deprecated and will not be supported in Rails 8.1 or Rack 3.0. Use `&` instead.",
-        );
-      }
-      splitter = COMPAT_SEP;
     } else {
       splitter = DEFAULT_SEP;
     }
