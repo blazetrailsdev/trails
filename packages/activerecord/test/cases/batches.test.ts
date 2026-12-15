@@ -400,7 +400,7 @@ describe("EachTest", () => {
   });
 
   it("in batches should yield relation if block given", async () => {
-    await assertQueriesCount(6, async () => {
+    await assertQueriesCount(7, async () => {
       for await (const relation of Post.inBatches({ of: 2 })) {
         expect(relation).toBeInstanceOf(Relation);
       }
@@ -408,7 +408,7 @@ describe("EachTest", () => {
   });
 
   it("in batches should be enumerable if no block given", async () => {
-    await assertQueriesCount(6, async () => {
+    await assertQueriesCount(7, async () => {
       for await (const relation of Post.inBatches({ of: 2 })) {
         expect(relation).toBeInstanceOf(Relation);
       }
@@ -445,7 +445,7 @@ describe("EachTest", () => {
   });
 
   it("in batches update all affect all records", async () => {
-    await assertQueriesCount(6 + 6, async () => {
+    await assertQueriesCount(7 + 6, async () => {
       await Post.inBatches({ of: 2 }).updateAll({ title: "updated-title" });
     });
     const all = await Post.all();
@@ -466,7 +466,7 @@ describe("EachTest", () => {
 
   it("in batches touch all affect all records", async () => {
     const time = RubyTime.local(2000, 1, 1, 0, 0, 0);
-    await assertQueriesCount(6 + 6, async () => {
+    await assertQueriesCount(7 + 6, async () => {
       await Developer.inBatches({ of: 2 }).touchAll({ time });
     });
     const count = Number(await Developer.count());
@@ -534,7 +534,7 @@ describe("EachTest", () => {
 
   it("in batches if not loaded executes more queries", async () => {
     const total = Number(await Post.count());
-    await assertQueriesCount(total + 1, async () => {
+    await assertQueriesCount(total + 2, async () => {
       for await (const relation of Post.inBatches({ of: 1, load: false })) {
         expect(relation.isLoaded).toBeFalsy();
       }
@@ -680,7 +680,7 @@ describe("EachTest", () => {
 
   it("in batches should return relations", async () => {
     const total = Number(await Post.count());
-    await assertQueriesCount(total + 1, async () => {
+    await assertQueriesCount(total + 2, async () => {
       for await (const relation of Post.inBatches({ of: 1 })) {
         expect(relation).toBeInstanceOf(Relation);
       }
@@ -697,7 +697,7 @@ describe("EachTest", () => {
 
   it("in batches should end at the finish option", async () => {
     const post = await Post.order("id DESC").where("id <= ?", 5).first();
-    await assertQueriesCount(7, async () => {
+    await assertQueriesCount(8, async () => {
       const relation = (await Post.inBatches({ of: 1, finish: 5, load: true })
         .reverseEach()
         .first())!;
@@ -707,49 +707,74 @@ describe("EachTest", () => {
 
   it("in batches executes range queries when unconstrained", async () => {
     const quoted = regexpEscape(self().quoteTableName("posts.id"));
+
+    const relations = await self().assertQueriesMatch(
+      new RegExp(`ORDER BY ${quoted} ASC LIMIT \\S+ OFFSET \\S+$`, "i"),
+      { count: 6 },
+      () =>
+        self().assertQueriesMatch(
+          new RegExp(`ORDER BY ${quoted} ASC LIMIT \\S+$`, "i"),
+          { count: 1 },
+          () => Post.inBatches({ of: 2 }).toA(),
+        ),
+    );
+
     await self().assertQueriesMatch(
       new RegExp(`WHERE ${quoted} > .+ AND ${quoted} <= .+`, "i"),
       {},
       async () => {
-        for await (const relation of Post.inBatches({ of: 2 })) {
-          expect(await relation.first()).toBeInstanceOf(Post);
-        }
+        for (const relation of relations!) expect(await relation.first()).toBeInstanceOf(Post);
       },
     );
   });
 
   it("in batches executes in queries when unconstrained and opted out of ranges", async () => {
     const quoted = regexpEscape(self().quoteTableName("posts.id"));
+
+    const relations = await self().assertQueriesMatch(
+      new RegExp(`ORDER BY ${quoted} ASC LIMIT \\S+$`, "i"),
+      { count: 6 },
+      () => Post.inBatches({ of: 2, useRanges: false }).toA(),
+    );
+
     await self().assertQueriesMatch(new RegExp(`${quoted} IN \\(.+\\)`, "i"), {}, async () => {
-      for await (const relation of Post.inBatches({ of: 2, useRanges: false })) {
-        expect(await relation.first()).toBeInstanceOf(Post);
-        break;
-      }
+      for (const relation of relations!) expect(await relation.first()).toBeInstanceOf(Post);
     });
   });
 
   it("in batches executes in queries when constrained", async () => {
     const quoted = regexpEscape(self().quoteTableName("posts.id"));
+
+    const relations = await self().assertQueriesMatch(
+      new RegExp(`ORDER BY ${quoted} ASC LIMIT \\S+$`, "i"),
+      { count: 3 },
+      () => Post.where("id < ?", 5).inBatches({ of: 2 }).toA(),
+    );
+
     await self().assertQueriesMatch(new RegExp(`${quoted} IN \\(.+\\)`, "i"), {}, async () => {
-      for await (const relation of Post.where("id < ?", 5).inBatches({ of: 2 })) {
-        expect(await relation.first()).toBeInstanceOf(Post);
-        break;
-      }
+      for (const relation of relations!) expect(await relation.first()).toBeInstanceOf(Post);
     });
   });
 
   it("in batches executes range queries when constrained and opted in into ranges", async () => {
     const quoted = regexpEscape(self().quoteTableName("posts.id"));
+
+    const relations = await self().assertQueriesMatch(
+      new RegExp(`ORDER BY ${quoted} ASC LIMIT \\S+ OFFSET \\S+$`, "i"),
+      { count: 3 },
+      () =>
+        self().assertQueriesMatch(
+          new RegExp(`ORDER BY ${quoted} ASC LIMIT \\S+$`, "i"),
+          { count: 1 },
+          () => Post.where("id < ?", 5).inBatches({ of: 2, useRanges: true }).toA(),
+        ),
+    );
+
     await self().assertQueriesMatch(
       new RegExp(`${quoted} > .+ AND ${quoted} <= .+`, "i"),
       {},
       async () => {
-        for await (const relation of Post.where("id < ?", 5).inBatches({
-          of: 2,
-          useRanges: true,
-        })) {
-          expect(await relation.first()).toBeInstanceOf(Post);
-        }
+        for (const relation of relations!) expect(await relation.first()).toBeInstanceOf(Post);
       },
     );
   });
@@ -763,17 +788,45 @@ describe("EachTest", () => {
 
   it("in batches shouldnt execute query unless needed", async () => {
     const total = Number(await Post.count());
-    await assertQueriesCount(2, async () => {
+    await assertQueriesCount(3, async () => {
       for await (const relation of Post.inBatches({ of: total })) {
         expect(relation).toBeInstanceOf(Relation);
       }
     });
 
-    await assertQueriesCount(1, async () => {
+    await assertQueriesCount(2, async () => {
       for await (const relation of Post.inBatches({ of: total + 1 })) {
         expect(relation).toBeInstanceOf(Relation);
       }
     });
+  });
+
+  it("in batches should unscope cursor after pluck", async () => {
+    const allIds = await Post.limit(2).pluck("id");
+    const foundIds: unknown[] = [];
+    await self().assertQueriesMatch(
+      new RegExp(`WHERE ${regexpEscape(self().quoteTableName("posts.id"))} = \\S+ LIMIT`),
+      {},
+      async () => {
+        for await (const relation of Post.where({ id: allIds }).inBatches({ of: 1 })) {
+          foundIds.push(await relation.pick("id"));
+        }
+      },
+    );
+    expect(foundIds).toEqual(allIds.map(Number).sort((a, b) => a - b));
+  });
+
+  it("in batches loaded should unscope cursor after pluck", async () => {
+    const allIds = await Post.limit(2).pluck("id");
+    await self().assertQueriesMatch(
+      new RegExp(`WHERE ${regexpEscape(self().quoteTableName("posts.id"))} = \\S+$`),
+      {},
+      async () => {
+        for await (const relation of Post.where({ id: allIds }).inBatches({ of: 1, load: true })) {
+          await relation.deleteAll();
+        }
+      },
+    );
   });
 
   it("in batches should quote batch order", async () => {
@@ -1052,6 +1105,22 @@ describe("EachTest", () => {
     }
   });
 
+  it("in_batches should return limit records when limit is greater than batch size with use_ranges and load is", async () => {
+    const limit = 5;
+    const batchSize = 3;
+    for (const load of [true, false]) {
+      let total = 0;
+      for await (const batch of Post.limit(limit).inBatches({
+        of: batchSize,
+        load,
+        useRanges: true,
+      })) {
+        total += Number(await batch.count());
+      }
+      expect(total).toBe(limit);
+    }
+  });
+
   it("in_batches should return limit records when limit is a multiple of the batch size and load is", async () => {
     const limit = 6;
     const batchSize = 3;
@@ -1135,11 +1204,13 @@ describe("EachTest", () => {
   });
 
   it(".in_batches bypasses the query cache for its own queries", async () => {
-    await assertQueriesCount(2, async () => {
-      for await (const _rel of Post.inBatches({})) {
-      }
-      for await (const _rel of Post.inBatches({})) {
-      }
+    await Post.cache(async () => {
+      await assertQueriesCount(4, async () => {
+        for await (const _rel of Post.inBatches({})) {
+        }
+        for await (const _rel of Post.inBatches({})) {
+        }
+      });
     });
   });
 

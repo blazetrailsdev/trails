@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { fixtures } from "../../support/use-fixtures.js";
 import { CpkBook, CpkOrder, CpkAuthor, CpkChapter } from "../../models/cpk.js";
 
-const RAISE = 'Expected corresponding value for ["shop_id", "id"] to be an Array';
+const sorted = (r: Map<unknown, unknown>) => [...r.values()].map(Number).sort((a, b) => a - b);
 
 describe("CpkBook eager count / aggregate build_joins fold", () => {
   const { self } = fixtures([]);
@@ -100,9 +100,9 @@ describe("CpkBook eager count / aggregate build_joins fold", () => {
   it("eager_load(:x).group(:composite_fk_belongs_to).count folds the eager JD", async () => {
     await seedBooksWithOrders();
     const sqls = await self().captureSql({}, async () => {
-      await expect(
-        CpkBook.eagerLoad(":order").group("order").count("cpk_books.id"),
-      ).rejects.toThrow(RAISE);
+      expect(
+        sorted(await CpkBook.eagerLoad(":order").group("order").count("cpk_books.id")),
+      ).toEqual([1, 2]);
     });
     const groupSql = sqls.find((s) => /GROUP BY/i.test(s)) ?? "";
     expect(groupSql).toMatch(/LEFT OUTER JOIN .*cpk_orders/i);
@@ -110,6 +110,6 @@ describe("CpkBook eager count / aggregate build_joins fold", () => {
 
   it("eager_load(:x).group(:composite_fk_belongs_to).sum folds the eager JD", async () => {
     await seedBooksWithOrders();
-    await expect(CpkBook.eagerLoad(":order").group("order").sum("id")).rejects.toThrow(RAISE);
+    expect(sorted(await CpkBook.eagerLoad(":order").group("order").sum("id"))).toEqual([3, 3]);
   });
 });

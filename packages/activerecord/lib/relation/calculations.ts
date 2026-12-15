@@ -21,7 +21,6 @@ import {
   pluck as enumerablePluck,
   Tryable,
 } from "@blazetrails/activesupport";
-import { uniq } from "@blazetrails/ruby-compat/array";
 import { toD } from "@blazetrails/ruby-compat/big-decimal";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { block, fetch, hashAref, Hash } from "@blazetrails/ruby-compat/hash";
@@ -136,6 +135,7 @@ interface CalculationRelation {
   distinctValue: boolean;
   distinctBang(value?: boolean): unknown;
   unscope(...args: unknown[]): CalculationRelation;
+  unscopeBang(...args: unknown[]): CalculationRelation;
   except(...skips: string[]): CalculationRelation;
   arel(): SelectManager;
   buildSubquery(subqueryAlias: string | Nodes.SqlLiteral, selectValue: unknown): SelectManager;
@@ -439,7 +439,7 @@ export async function pluck(
   const columns = relation.arelColumns(columnNames);
   relation.selectValues = columns as (string | ArelNode)[];
   const result = await this.skipQueryCacheIfNecessary(() =>
-    this.whereClause.isContradiction()
+    this.whereClause.isContradiction() && !isPossibleAggregation.call(this, columnNames)
       ? Result.empty({ async: this._async })
       : this.model.withConnection((c) =>
           c.selectAll(relation.arel(), `${this.model.name} Pluck`, [], { async: this._async }),
@@ -523,7 +523,7 @@ export function ids(this: CalculationRelation): Promise<unknown[]> | unknown[] {
 
   return (async () => {
     const result = relation.whereClause.isContradiction()
-      ? Result.empty()
+      ? await Result.empty({ async: this._async })
       : await this.skipQueryCacheIfNecessary(() =>
           this.withConnection(async (c) => {
             const manager = relation.arel();
@@ -678,6 +678,7 @@ export const CalculationsPrivateInstanceMethods = {
   hasInclude,
   performCalculation,
   isDistinctSelect,
+  isPossibleAggregation,
   operationOverAggregateColumn,
   executeSimpleCalculation,
   executeGroupedCalculation,
@@ -709,7 +710,7 @@ export function aggregateColumn(
     return columnName;
   }
   if (columnName === ":all") return star();
-  return arelColumn.call(this as never, columnName);
+  return arelColumn.call(this as never, columnName == null ? "" : String(columnName));
 }
 
 /** @internal */
@@ -783,6 +784,20 @@ export function isDistinctSelect(
 }
 
 /** @internal */
+export function isPossibleAggregation(
+  this: CalculationRelation,
+  columnNames: readonly unknown[],
+): boolean {
+  return columnNames.every((columnName) => {
+    if (typeof columnName === "string" || columnName instanceof Nodes.SqlLiteral) {
+      return String(columnName).includes("(");
+    } else {
+      return arelNode(columnName);
+    }
+  });
+}
+
+/** @internal */
 export function operationOverAggregateColumn(
   this: CalculationRelation,
   column: any,
@@ -804,6 +819,7 @@ function buildCountSubquery(
   if (isAll) {
     columnAlias = star();
     if (!distinct) relation.selectValues = [sql(ONE_AS_ONE)];
+    relation.unscopeBang(":order");
   } else {
     columnAlias = sql("count_column");
     const column = relation.aggregateColumn(columnName) as ArelNode & {
@@ -815,9 +831,7 @@ function buildCountSubquery(
   const subqueryAlias = sql("subquery_for_count", { retryable: true });
   const selectValue = operationOverAggregateColumn.call(this, columnAlias, "count", false);
 
-  return isAll
-    ? relation.unscope(":order").buildSubquery(subqueryAlias, selectValue)
-    : relation.buildSubquery(subqueryAlias, selectValue);
+  return relation.buildSubquery(subqueryAlias, selectValue);
 }
 
 /** @internal */
@@ -851,7 +865,7 @@ export async function executeSimpleCalculation(
       operation,
       distinct === true,
     ) as Nodes.Node & { distinct: boolean; as(alias: string): Nodes.Node };
-    if (operation === "sum" && distinct) selectValue.distinct = true;
+    if (distinct && (operation === "sum" || operation === "average")) selectValue.distinct = true;
 
     relation.selectValues = [selectValue];
 
@@ -897,7 +911,6 @@ export async function executeGroupedCalculation(
   const fn = operation.toLowerCase() as AggFn;
   columnName = aggregateTarget(columnName);
   let groupFields: unknown[] = this.groupValues;
-  if (groupFields.length > 1) groupFields = uniq(groupFields);
   let association: any = null;
   let associated = false;
   if (groupFields.length === 1 && typeof groupFields[0] === "string") {
@@ -921,14 +934,11 @@ export async function executeGroupedCalculation(
     const columnAlias = columnAliasTracker.aliasFor(
       `${fn} ${(columnName == null ? "" : String(columnName)).toLowerCase()}`,
     );
-    const selectValue = operationOverAggregateColumn.call(
-      this,
-      column,
-      fn,
-      distinct ?? false,
-    ) as any;
+    let selectValue = operationOverAggregateColumn.call(this, column, fn, distinct ?? false) as any;
+    if (distinct && (fn === "sum" || fn === "average")) selectValue.distinct = true;
+    selectValue = selectValue.as(connection.quoteColumnName(columnAlias));
 
-    const selectValues: ArelNode[] = [selectValue.as(connection.quoteColumnName(columnAlias))];
+    const selectValues: ArelNode[] = [selectValue];
     if (!this.havingClause.isEmpty()) {
       selectValues.push(
         ...(arelColumns.call(this as never, this.selectValues as never[]) as ArelNode[]),
@@ -955,7 +965,9 @@ export async function executeGroupedCalculation(
 
     let keyRecords: Hash<string | number, Base> | undefined;
     if (association) {
-      const keyIds = calculatedData.toArray().map((row) => row[groupAliases[0]]);
+      const keyIds = association.klass.baseClass.isCompositePrimaryKey()
+        ? calculatedData.toArray().map((row) => groupAliases.map((groupAlias) => row[groupAlias]))
+        : calculatedData.toArray().map((row) => row[groupAliases[0]]);
       keyRecords = await (association.klass.baseClass as typeof Base)
         .where(new Map([[association.klass.baseClass.primaryKey, keyIds]]))
         .indexBy((record) => record.id as string | number);

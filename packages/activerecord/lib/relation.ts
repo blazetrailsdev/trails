@@ -2164,7 +2164,7 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   where(sql: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
   where(args: Nodes.Node | Nodes.SqlLiteral): Relation<T, G, M>;
   where(args: unknown[]): Relation<T, G, M>;
-  rewhere(conditions: Record<string, unknown> | Map<string, unknown> | null): Relation<T, G, M>;
+  rewhere(conditions: Record<string, unknown> | Map<unknown, unknown> | null): Relation<T, G, M>;
   invertWhere(): Relation<T, G, M>;
   isStructurallyCompatible(other: Relation<M, boolean, M>): boolean;
   and(other: Relation<M, boolean, M>): Relation<T, G, M>;

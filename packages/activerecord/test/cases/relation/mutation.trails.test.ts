@@ -7,8 +7,8 @@ fixtures([]);
 
 describe("RelationMutationTest", () => {
   it("uniq! deduplicates the named clause array", () => {
-    const rel = Post.group("title").group("title").group("author");
-    expect(rel.groupValues).toEqual(["title", "title", "author"]);
+    const rel = Post.all();
+    rel.groupValues = ["title", "title", "author"];
     rel.uniqBang("group");
     expect(rel.groupValues).toEqual(["title", "author"]);
   });
