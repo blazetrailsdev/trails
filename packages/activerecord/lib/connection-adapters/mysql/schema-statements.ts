@@ -126,7 +126,7 @@ export class SchemaStatements extends BaseSchemaStatements {
             },
           ]);
 
-          if (await this.supportsDisablingIndexes()) {
+          if (this.supportsDisablingIndexes()) {
             indexes.at(-1)![4].enabled = this.isMariadb()
               ? row["Ignored"] === "NO"
               : row["Visible"] === "YES";
@@ -307,11 +307,9 @@ export class SchemaStatements extends BaseSchemaStatements {
   }
 
   /** @internal */
-  override async validIndexOptions(
-    this: SchemaStatements & AbstractMysqlAdapter,
-  ): Promise<string[]> {
-    const indexOptions = await super.validIndexOptions();
-    if (await this.supportsDisablingIndexes()) {
+  override validIndexOptions(this: SchemaStatements & AbstractMysqlAdapter): string[] {
+    const indexOptions = super.validIndexOptions();
+    if (this.supportsDisablingIndexes()) {
       indexOptions.push("enabled");
     }
     return indexOptions;

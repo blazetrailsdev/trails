@@ -1189,7 +1189,7 @@ export class SchemaStatements {
     } = {},
   ): Promise<[IndexDefinition, string | undefined, boolean]> {
     const { name: _n, ifNotExists: _i, internal: _int, ...rest } = options;
-    assertValidKeys(rest, await this.validIndexOptions());
+    assertValidKeys(rest, this.validIndexOptions());
 
     const columnNames = this.indexColumnNames(columnName);
     const indexName = options.name?.toString() ?? this.indexName(tableName, columnNames);
@@ -1370,7 +1370,7 @@ export class SchemaStatements {
   }
 
   /** @internal */
-  validIndexOptions(): string[] | Promise<string[]> {
+  validIndexOptions(): string[] {
     return [
       "unique",
       "length",

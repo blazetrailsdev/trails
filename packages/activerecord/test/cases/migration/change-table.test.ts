@@ -1,3 +1,4 @@
+import { Base } from "../../../lib/base.js";
 import { describe, it, expect, expect as vitestExpect } from "vitest";
 import { assertNot } from "@blazetrails/activesupport/testing/assertions";
 import { currentAdapter } from "../../support/adapter-helper.js";
@@ -67,7 +68,10 @@ async function withChangeTable(
   body: (t: Table, expect: ExpectFn) => Promise<void> | void,
 ): Promise<void> {
   const mock = mockConnection();
-  await body(new Table("delete_me", mock.base), mock.expect);
+  await body(
+    (await Base.leaseConnection()).updateTableDefinition("delete_me", mock.base) as Table,
+    mock.expect,
+  );
   mock.verify();
 }
 
