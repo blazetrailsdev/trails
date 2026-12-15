@@ -6,7 +6,7 @@ import "../../../lib/cache.js";
 import "../../../lib/cache.js";
 import { ActiveSupport } from "../../../lib/namespaces.js";
 import { with as with_ } from "../../../lib/core-ext/object/with.js";
-import { deflate, inflate } from "../../../lib/gzip.js";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import type { Store, StoreOptions } from "../../../lib/cache/store.js";
 
 const SMALL_STRING = "0".repeat(100);
@@ -19,7 +19,6 @@ const MARSHAL_CODER = {
   dump: (entry: Entry): string => coder.dump(entry.pack()),
   load: (payload: string): Entry => Entry.unpack(coder.load(payload) as unknown[]),
 };
-const ZLIB = { deflate, inflate };
 
 /** @internal */
 export interface CompressionBehaviorHost {
@@ -182,13 +181,13 @@ export function cacheStoreCompressionBehavior(host: CompressionBehaviorHost): vo
 
   it("specifying a compressor raises when cache format version < 7.1", async () => {
     withFormat(7.0, () => {
-      expect(() => host.lookupStore({ compressor: ZLIB })).toThrow(/compressor/i);
+      expect(() => host.lookupStore({ compressor: Zlib })).toThrow(/compressor/i);
     });
   });
 
   it("specifying a compressor raises when also specifying a coder", async () => {
     withFormat(7.1, () => {
-      expect(() => host.lookupStore({ compressor: ZLIB, coder: MARSHAL_CODER })).toThrow(
+      expect(() => host.lookupStore({ compressor: Zlib, coder: MARSHAL_CODER })).toThrow(
         /compressor/i,
       );
     });

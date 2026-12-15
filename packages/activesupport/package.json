@@ -169,6 +169,7 @@
     "./dist/configuration-file.js",
     "./dist/constants.excluded.generated.js",
     "./dist/constants.file-store.generated.js",
+    "./dist/constants.gzip.generated.js",
     "./dist/constants.mem-cache-store.generated.js",
     "./dist/constants.ordered-hash.generated.js",
     "./dist/constants.redis-cache-store.generated.js",

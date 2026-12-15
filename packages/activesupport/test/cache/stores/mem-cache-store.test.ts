@@ -8,7 +8,7 @@ import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { minutes } from "../../../lib/duration.js";
 import { Entry } from "../../../lib/cache/entry.js";
-import { deflate, inflate } from "../../../lib/gzip.js";
+import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { getEnv } from "../../../lib/environment.js";
 import { lookupStore as cacheLookupStore } from "../../../lib/cache.js";
 import { MemCacheStore } from "../../../lib/cache/mem-cache-store.js";
@@ -292,7 +292,7 @@ describe("MemCacheStoreTest", () => {
     // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
   });
   it("no compress when below threshold", async () => {
-    const compressor = { deflate: vi.fn(deflate), inflate };
+    const compressor = { deflate: vi.fn(Zlib.deflate), inflate: Zlib.inflate };
     const cache = lookupStore({
       compress: true,
       compressThreshold: 10 * 1024,
@@ -304,7 +304,7 @@ describe("MemCacheStoreTest", () => {
   });
 
   it("no multiple compress", async () => {
-    const compressor = { deflate: vi.fn(deflate), inflate };
+    const compressor = { deflate: vi.fn(Zlib.deflate), inflate: Zlib.inflate };
     const cache = lookupStore({ compress: true, compressor, serializer: ":marshal_7_1" });
     await cache.write("foo", SecureRandom.alphanumeric(100 * 1024));
     expect(compressor.deflate).toHaveBeenCalledTimes(1);
