@@ -10,9 +10,11 @@ export class Substitute {}
 
 export class Query {
   private _sql: string;
+  retryable: boolean;
 
-  constructor(sql: string) {
+  constructor(sql: string, { retryable }: { retryable: boolean }) {
     this._sql = sql;
+    this.retryable = retryable;
   }
 
   sqlFor(_binds: unknown[], _connection: unknown): string {
@@ -24,13 +26,14 @@ export class PartialQuery extends Query {
   private _values: unknown[];
   private _indexes: number[];
 
-  constructor(values: unknown[]) {
-    super("");
+  constructor(values: unknown[], { retryable }: { retryable: boolean }) {
+    super("", { retryable });
     this._values = values;
     this._indexes = findAll(
       eachWithIndex(values),
       ([thing, _i]) => thing instanceof Substitute,
     ).map((pair) => pair.at(-1) as number);
+    this.retryable = retryable;
   }
 
   override sqlFor(binds: unknown[], connection: unknown): string {
@@ -131,12 +134,12 @@ export class StatementCache {
     this._model = model;
   }
 
-  static query(sql: string): Query {
-    return new Query(sql);
+  static query(...args: ConstructorParameters<typeof Query>): Query {
+    return new Query(...args);
   }
 
-  static partialQuery(values: unknown[]): PartialQuery {
-    return new PartialQuery(values);
+  static partialQuery(...args: ConstructorParameters<typeof PartialQuery>): PartialQuery {
+    return new PartialQuery(...args);
   }
 
   static partialQueryCollector(): PartialQueryCollector {
@@ -165,26 +168,25 @@ export class StatementCache {
   async execute(
     params: unknown[],
     connection: unknown,
-    opts: { allowRetry?: boolean; async?: boolean } = {},
+    opts: { async?: boolean } = {},
     block?: (record: InstanceType<typeof Base>) => void,
   ): Promise<InstanceType<typeof Base>[]> {
     try {
       const bindValues = this._bindMap.bind(params);
       const sql = this._queryBuilder.sqlFor(bindValues, connection);
-      const allowRetry = opts.allowRetry ?? false;
       const async = opts.async ?? false;
       if (async) {
         return await this._model.asyncFindBySql(
           sql,
           bindValues,
-          { preparable: true, allowRetry },
+          { preparable: true, allowRetry: this._queryBuilder.retryable },
           block,
         );
       } else {
         return await this._model.findBySql(
           sql,
           bindValues,
-          { preparable: true, allowRetry },
+          { preparable: true, allowRetry: this._queryBuilder.retryable },
           block,
         );
       }

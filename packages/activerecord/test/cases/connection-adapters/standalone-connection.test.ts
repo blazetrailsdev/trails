@@ -21,6 +21,10 @@ describe("StandaloneConnectionTest", () => {
     expect(result.rows).toEqual([[1]]);
   });
 
+  it("database version with null pool", async () => {
+    await expect(Promise.resolve(connection.databaseVersion)).resolves.toBeDefined();
+  });
+
   it("async fallback", async () => {
     const result = await connection.selectAll("SELECT 1", null, [], { async: true });
     expect(result.rows).toEqual([[1]]);

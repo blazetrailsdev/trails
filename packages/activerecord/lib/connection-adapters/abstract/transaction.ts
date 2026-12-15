@@ -200,6 +200,12 @@ export class NullTransaction {
     return false;
   }
 
+  get isolation(): string | null {
+    return null;
+  }
+
+  set isolation(_: string | null) {}
+
   addRecord(_record: unknown, _ = true): void {}
 
   isRestartable(): boolean {
@@ -286,7 +292,7 @@ export class Transaction {
   private _lazyEnrollmentRecords: Map<TransactionRecord, TransactionRecord> | null = null;
   private _connection: TransactionConnection;
   private _joinable: boolean;
-  readonly isolationLevel: string | null;
+  isolationLevel: string | null;
   protected _materialized = false;
   private _runCommitCallbacks: boolean;
   private _dirty = false;
@@ -306,6 +312,14 @@ export class Transaction {
 
   isInvalidated(): boolean {
     return this.state.isInvalidated();
+  }
+
+  get isolation(): string | null {
+    return this.isolationLevel;
+  }
+
+  set isolation(isolation: string | null) {
+    this.isolationLevel = isolation;
   }
 
   constructor(
@@ -338,11 +352,11 @@ export class Transaction {
   }
 
   get open(): boolean {
-    return true;
+    return !this.closed;
   }
 
   get closed(): boolean {
-    return false;
+    return this.state.finalized;
   }
 
   addRecord(record: TransactionRecord, ensureFinalize = true): void {
@@ -619,6 +633,14 @@ export class RestartParentTransaction extends Transaction {
     await this._parent.restart();
   }
 
+  override get isolation(): string | null {
+    return this._parent.isolation;
+  }
+
+  override set isolation(isolation: string | null) {
+    this.isolationLevel = isolation;
+  }
+
   override async rollback(): Promise<void> {
     this.state.rollbackBang();
     await this._parent.restart();
@@ -639,6 +661,7 @@ export class RestartParentTransaction extends Transaction {
 
 export class SavepointTransaction extends Transaction {
   readonly savepointName: string;
+  private _parentTransaction: Transaction;
 
   constructor(
     connection: TransactionConnection,
@@ -648,6 +671,7 @@ export class SavepointTransaction extends Transaction {
   ) {
     super(connection, options);
 
+    this._parentTransaction = parentTransaction;
     parentTransaction.state.addChild(this.state);
 
     if (this.isolationLevel) {
@@ -657,6 +681,14 @@ export class SavepointTransaction extends Transaction {
     }
 
     this.savepointName = savepointName;
+  }
+
+  override get isolation(): string | null {
+    return this._parentTransaction.isolation;
+  }
+
+  override set isolation(isolation: string | null) {
+    this._parentTransaction.isolation = isolation;
   }
 
   override async materializeBang(): Promise<void> {

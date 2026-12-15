@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { Nodes } from "@blazetrails/arel";
+import { Nodes, sql } from "@blazetrails/arel";
+import { captureNotifications } from "@blazetrails/activesupport/testing/notification-assertions";
 import { Notifications } from "@blazetrails/activesupport";
 import {
   assertEmpty,
@@ -10,6 +11,7 @@ import {
 import { ArgumentError } from "@blazetrails/activemodel";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import { AbstractAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
@@ -652,10 +654,6 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     "querying a 'clean' recently-used but now-failed connection skips verification",
     "quoting a string on a 'clean' failed connection will not prevent reconnecting",
     "querying after a failed non-retryable query restores and succeeds",
-    "idempotent SELECT queries are retried and result in a reconnect",
-    "#find and #find_by queries with known attributes are retried and result in a reconnect",
-    "queries containing SQL fragments are not retried",
-    "queries containing SQL functions are not retried",
     "transaction restores after remote disconnection",
     "active transaction is restored after remote disconnection",
     "dirty transaction cannot be restored after remote disconnection",
@@ -810,6 +808,24 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     },
   );
 
+  it("a non-StandardError interrupt marks the connection for re-verification", async () => {
+    await connection.execute("SELECT 1");
+    const error = class extends Exception {};
+
+    await assertRaises([error], {}, async () => {
+      await (
+        connection as unknown as {
+          withRawConnection(options: object, block: () => never): Promise<never>;
+        }
+      ).withRawConnection({}, () => {
+        throw new error();
+      });
+    });
+
+    expect(connection.isVerified()).toBeFalsy();
+    expect((connection as unknown as { _lastActivity: number })._lastActivity).toBeFalsy();
+  });
+
   it.skipIf(!remoteSupported)(
     "quoting a string on a 'clean' failed connection will not prevent reconnecting",
     async () => {
@@ -846,79 +862,90 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     },
   );
 
-  it.skipIf(!remoteSupported)(
-    "idempotent SELECT queries are retried and result in a reconnect",
-    async () => {
-      await Post.first();
+  it("idempotent SELECT queries allow retries", async () => {
+    const notifications = (
+      await captureNotifications("sql.active_record", async () => {
+        let a;
+        expect((a = await Author.first())).toBeTruthy();
+        expect(await Post.where({ id: [1, 2] }).first()).toBeTruthy();
+        expect(await Post.where(sql("id IN (1,2)", { retryable: true })).first()).toBeTruthy();
+        expect(await Post.find(1)).toBeTruthy();
+        expect(await Post.findBy({ title: "Welcome to the weblog" })).toBeTruthy();
+        expect(await Post.isExists()).toBe(true);
+        await a!.books;
+        await Author.select(":status").joins(":books").group(":status");
+        await Author.group(":name").count();
+      })
+    ).filter((n) => n.payload["name"] !== "SCHEMA");
 
-      await remoteDisconnect(connection);
+    expect(notifications.length).toBe(9);
 
-      expect(await Post.first()).toBeTruthy();
-      expect(await connection.active()).toBeTruthy();
-
-      await remoteDisconnect(connection);
-
-      expect(await Post.where({ id: [1, 2] }).first()).toBeTruthy();
-      expect(await connection.active()).toBeTruthy();
-    },
-  );
-
-  it.skipIf(!remoteSupported)(
-    "#find and #find_by queries with known attributes are retried and result in a reconnect",
-    async () => {
-      await Post.first();
-
-      await remoteDisconnect(connection);
-
-      expect(await Post.find(1)).toBeTruthy();
-      expect(await connection.active()).toBeTruthy();
-
-      await remoteDisconnect(connection);
-
-      expect(await Post.findBy({ title: "Welcome to the weblog" })).toBeTruthy();
-      expect(await connection.active()).toBeTruthy();
-    },
-  );
-
-  it.skipIf(!remoteSupported)("queries containing SQL fragments are not retried", async () => {
-    await Post.first();
-
-    await remoteDisconnect(connection);
-
-    await assertRaises([ConnectionFailed], {}, async () => {
-      await Post.where("1 = 1");
-    });
-    expect(await activePredicate(connection)).toBeFalsy();
-
-    await remoteDisconnect(connection);
-
-    await assertRaises([ConnectionFailed], {}, async () => {
-      await Post.select("title AS custom_title").first();
-    });
-    expect(await activePredicate(connection)).toBeFalsy();
-
-    await remoteDisconnect(connection);
-
-    await assertRaises([ConnectionFailed], {}, async () => {
-      await Post.where("updated_at < ?", twoWeeksAgo()).first();
-    });
-    expect(await activePredicate(connection)).toBeFalsy();
+    for (const n of notifications) {
+      expect(n.payload["allow_retry"], `${n.payload["sql"]} was not retryable`).toBeTruthy();
+    }
   });
 
-  it.skipIf(!remoteSupported)("queries containing SQL functions are not retried", async () => {
-    await Post.first();
+  it("query cacheable idempotent SELECT queries allow retries", async () => {
+    connection.enableQueryCacheBang();
+    try {
+      const notifications = (
+        await captureNotifications("sql.active_record", async () => {
+          let a;
+          expect((a = await Author.first())).not.toBeNull();
+          expect(await Post.where({ id: [1, 2] }).first()).not.toBeNull();
+          expect(await Post.where(sql("id IN (1,2)", { retryable: true })).first()).toBeTruthy();
+          expect(await Post.find(1)).not.toBeNull();
+          expect(await Post.findBy({ title: "Welcome to the weblog" })).not.toBeNull();
+          expect(await Post.isExists()).toBe(true);
+          await a!.books;
+          await Author.select(":status").joins(":books").group(":status");
+          await Author.group(":name").count();
+        })
+      ).filter((n) => n.payload["name"] !== "SCHEMA");
 
-    await remoteDisconnect(connection);
+      expect(notifications.length).toBe(9);
 
+      for (const n of notifications) {
+        expect(n.payload["allow_retry"], `${n.payload["sql"]} was not retryable`).toBeTruthy();
+      }
+    } finally {
+      connection.disableQueryCacheBang();
+    }
+  });
+
+  it("queries containing SQL fragments do not allow retries", async () => {
+    const notifications = (
+      await captureNotifications("sql.active_record", async () => {
+        await Post.where("1 = 1");
+        await Post.select("title AS custom_title").first();
+        await Book.findBy("updated_at < ?", twoWeeksAgo());
+      })
+    ).filter((n) => n.payload["name"] !== "SCHEMA");
+
+    expect(notifications.length).toBe(3);
+
+    for (const n of notifications) {
+      expect(n.payload["allow_retry"]).toBeFalsy();
+    }
+  });
+
+  it("queries containing SQL functions do not allow retries", async () => {
     const tagsCountAttr = Post.arelTable.get("tags_count");
     const absTagsCount = new Nodes.NamedFunction("ABS", [tagsCountAttr]);
 
-    await assertRaises([ConnectionFailed], {}, async () => {
-      await (Post.where as (node: unknown) => ReturnType<typeof Post.where>)(
-        absTagsCount.eq(2),
-      ).first();
-    });
-    expect(await activePredicate(connection)).toBeFalsy();
+    const notifications = (
+      await captureNotifications("sql.active_record", async () => {
+        await (Post.where as (node: unknown) => ReturnType<typeof Post.where>)(
+          absTagsCount.eq(2),
+        ).first();
+      })
+    ).filter((n) => n.payload["name"] !== "SCHEMA");
+
+    expect(notifications.length).toBe(1);
+
+    for (const n of notifications) {
+      expect(n.payload["allow_retry"]).toBeFalsy();
+    }
   });
 
   it.skipIf(!remoteSupported)("transaction restores after remote disconnection", async () => {
@@ -1016,6 +1043,8 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     await killConnectionFromServer(connection, connId);
 
     await connection.execute("SELECT 1", "SQL", { allowRetry: true });
+
+    expect((await connection.execQuery(connectionIdSql)).rows[0][0]).not.toBe(connId);
   });
 
   it("disconnect and recover on #configure_connection failure", async () => {
