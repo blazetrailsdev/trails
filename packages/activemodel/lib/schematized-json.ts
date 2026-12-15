@@ -66,6 +66,7 @@ export class DataAccessor {
   private _schema: Schema;
   private _data: Record<string, unknown>;
 
+  /** @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it */
   constructor(schema: Schema, { data }: { data: Record<string, unknown> }) {
     this._schema = schema;
     this._data = data;
@@ -86,12 +87,16 @@ export class DataAccessor {
     });
   }
 
+  /** @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it */
   assignDataWithTypeCasting(newData: Record<string, unknown>): void {
     for (const [k, v] of Object.entries(newData)) this[k] = v;
   }
 
-  /** @internal */
-  private methodMissing(methodName: string, ...args: unknown[]): unknown {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it
+   */
+  methodMissing(methodName: string, ...args: unknown[]): unknown {
     const key = methodName.replace(/(\?|=)/g, "");
 
     if (Object.hasOwn(this._schema, key)) {
@@ -107,13 +112,19 @@ export class DataAccessor {
     }
   }
 
-  /** @internal */
-  private isRespondToMissing(methodName: string): boolean {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it
+   */
+  isRespondToMissing(methodName: string): boolean {
     return Object.hasOwn(this._schema, methodName.replace(/[?=]/g, ""));
   }
 
-  /** @internal */
-  private lookupSchemaTypeFor(key: string): ReturnType<typeof lookup> {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it
+   */
+  lookupSchemaTypeFor(key: string): ReturnType<typeof lookup> {
     const typeOrDefaultValue = this._schema[key];
 
     switch (true) {
@@ -134,8 +145,11 @@ export class DataAccessor {
     }
   }
 
-  /** @internal */
-  private updateDataWithSchemaDefaults(): void {
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it
+   */
+  updateDataWithSchemaDefaults(): void {
     reverseMergeBang(
       this._data,
       Object.fromEntries(
