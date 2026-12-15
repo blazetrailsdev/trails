@@ -4,6 +4,7 @@ import { Trailtie as BaseTrailtie } from "../trailtie.js";
 import {
   CurrentAttributes,
   deprecator,
+  EventReporter,
   ExecutionContext,
   Executor,
   findZoneBang,
@@ -15,6 +16,7 @@ import {
   TopLevel,
   type Deprecation,
   type DeprecationBehavior,
+  type EventContextStore,
 } from "@blazetrails/activesupport";
 import { ActiveSupport } from "@blazetrails/activesupport";
 import { Store } from "@blazetrails/activesupport/cache/store";
@@ -47,6 +49,7 @@ export interface ActiveSupportConfig {
   disallowedDeprecationWarnings?: Deprecation["disallowedWarnings"];
   executorAroundTestCase?: boolean | null;
   messageSerializer?: string | typeof Codec.defaultSerializer | null;
+  eventReporterContextStore?: EventContextStore | null;
   isolationLevel?: typeof IsolatedExecutionState.isolationLevel;
   raiseOnInvalidCacheExpirationTime?: boolean;
   useAuthenticatedMessageEncryption?: boolean | null;
@@ -75,7 +78,6 @@ export class Trailtie extends BaseTrailtie {
     this.initializer("active_support.isolation_level", (app) => {
       this.config.afterInitialize(() => {
         const level = app.config.activeSupport.isolationLevel;
-        delete app.config.activeSupport.isolationLevel;
         if (level != null) {
           IsolatedExecutionState.isolationLevel = level;
         }
@@ -99,25 +101,52 @@ export class Trailtie extends BaseTrailtie {
       });
     });
 
-    this.initializer("active_support.reset_execution_context", (app) => {
-      app.reloader.beforeClassUnload(() => ExecutionContext.clear());
-      app.executor.toRun(() => ExecutionContext.clear());
-      app.executor.toComplete(() => ExecutionContext.clear());
+    this.initializer("active_support.set_event_reporter_context_store", (app) => {
+      this.config.afterInitialize(() => {
+        const klass = app.config.activeSupport.eventReporterContextStore;
+        if (klass != null) {
+          EventReporter.contextStore = klass;
+        }
+      });
     });
 
-    this.initializer("active_support.reset_all_current_attributes_instances", (app) => {
-      app.reloader.beforeClassUnload(() => CurrentAttributes.clearAll());
-      app.executor.toRun(() => CurrentAttributes.resetAll());
-      app.executor.toComplete(() => CurrentAttributes.resetAll());
+    this.initializer("active_support.reset_execution_context", (app) => {
+      app.reloader.beforeClassUnload(() => {
+        CurrentAttributes.clearAll();
+        ExecutionContext.flush();
+        ActiveSupport.eventReporter.clearContext();
+      });
+
+      app.executor.toRun(() => {
+        ExecutionContext.push();
+      });
+
+      app.executor.toComplete(() => {
+        CurrentAttributes.clearAll();
+        ExecutionContext.pop();
+        ActiveSupport.eventReporter.clearContext();
+      });
 
       onLoad("active_support_test_case", function (this: typeof TestCase) {
         if (app.config.activeSupport.executorAroundTestCase) {
+          ExecutionContext.nestable = true;
+
           include(this, Executor.TestHelper);
         } else {
           include(this, CurrentAttributes.TestHelper);
 
           include(this, ExecutionContext.TestHelper);
         }
+      });
+    });
+
+    this.initializer("active_support.set_filter_parameters", (app) => {
+      this.config.afterInitialize(() => {
+        ActiveSupport.filterParameters = [
+          ...ActiveSupport.filterParameters,
+          ...app.config.filterParameters,
+        ];
+        ActiveSupport.eventReporter.reloadPayloadFilter();
       });
     });
 

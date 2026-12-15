@@ -157,17 +157,6 @@ export class Subscriber {
       event,
     );
   }
-
-  publishEvent(event: Event): unknown {
-    const index = event.name.indexOf(".");
-    if (index === -1) throw new TypeError("no implicit conversion from nil to integer");
-    const method = event.name.slice(0, index);
-    return rbFSend(
-      this,
-      camelized(method.endsWith("?") ? `is_${method.slice(0, -1)}` : method),
-      event,
-    );
-  }
 }
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";

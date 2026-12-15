@@ -347,6 +347,12 @@ describe("rbProcArity", () => {
 });
 
 describe("rbFCallerLocations", () => {
+  it("takes a start and a length", () => {
+    const all = rbFCallerLocations(0);
+    expect(rbFCallerLocations(0, 1).map((l) => l.path)).toEqual([all[0].path]);
+    expect(rbFCallerLocations(1, 2)).toHaveLength(2);
+  });
+
   const recurse = <T>(depth: number, block: () => T): T =>
     depth === 0 ? block() : recurse(depth - 1, block);
 
