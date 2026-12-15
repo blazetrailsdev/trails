@@ -12,9 +12,11 @@ import type { CompletableExecution } from "./execution-wrapper.js";
 import type { Duration } from "./duration.js";
 import type { EnvironmentInquirer } from "./environment-inquirer.js";
 import type { ErrorReporter } from "./error-reporter.js";
+import type { EventReporter } from "./event-reporter.js";
 import type { HashWithIndifferentAccess } from "./hash-with-indifferent-access.js";
 import type * as Inflector from "./inflector.js";
 import type { MessagePack } from "./message-pack.js";
+import type { Filter } from "./parameter-filter.js";
 
 type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
 
@@ -90,6 +92,10 @@ export const ActiveSupport = {
   testOrder: string | null;
   testParallelizationThreshold: number;
   errorReporter: ErrorReporter;
+  /** @internal */
+  eventReporter: EventReporter;
+  /** @internal */
+  filterParameters: Filter[];
   cacheFormatVersion(): number;
   setCacheFormatVersion(value: number): void;
   toTimePreservesTimezone(): boolean | string | null;
@@ -146,6 +152,7 @@ declare module "@blazetrails/ruby-compat/object" {
       logger: Logger | null;
       cache: CacheStore | null;
       error: ErrorReporter;
+      event: EventReporter;
       application: {
         config: {
           considerAllRequestsLocal: boolean;

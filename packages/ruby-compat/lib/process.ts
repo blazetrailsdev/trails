@@ -277,6 +277,15 @@ export class Process {
   }
 
   /**
+   * `vendor/ruby/v3.3.11/process.c:9393` — the wall clock, which
+   * `EventReporter#notify` stamps an event with (`event_reporter.rb:372`).
+   *
+   * @noRailsEquivalent PERMANENT — Ruby core `Process::CLOCK_REALTIME`
+   * (`vendor/ruby/v3.3.11/process.c:9393`).
+   */
+  static readonly CLOCK_REALTIME = ":CLOCK_REALTIME";
+
+  /**
    * `vendor/ruby/v3.3.11/process.c:9404` — the clock that cannot go backwards, which is
    * every Rails elapsed-time measurement's clock id.
    *
@@ -444,6 +453,9 @@ export class Process {
    * (`vendor/ruby/v3.3.11/process.c:8283`).
    */
   static clockGettime(clockId: string, unit = ":float_second"): number {
+    if (clockId === Process.CLOCK_REALTIME) {
+      return makeClockResult(Date.now() + (performance.now() % 1), unit);
+    }
     if (clockId !== Process.CLOCK_MONOTONIC && clockId !== Process.CLOCK_THREAD_CPUTIME_ID) {
       const error: SystemCallError = new Error(`Invalid argument - clock_gettime(${clockId})`);
       error.code = "EINVAL";

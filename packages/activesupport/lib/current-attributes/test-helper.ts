@@ -3,14 +3,14 @@ import { CurrentAttributes } from "../current-attributes.js";
 
 /** @internal */
 function beforeSetup(this: object): unknown {
-  CurrentAttributes.resetAll();
+  CurrentAttributes.clearAll();
   return rbCallSuper(this, beforeSetup);
 }
 
 /** @internal */
 async function afterTeardown(this: object): Promise<void> {
   await rbCallSuper(this, afterTeardown);
-  CurrentAttributes.resetAll();
+  CurrentAttributes.clearAll();
 }
 
 export const TestHelper = { beforeSetup, afterTeardown };

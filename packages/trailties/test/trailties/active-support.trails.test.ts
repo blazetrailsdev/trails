@@ -22,7 +22,7 @@ class Current extends CurrentAttributes {
 
 describe("ActiveSupport::Railtie executor hooks", () => {
   afterEach(() => {
-    CurrentAttributes.resetAll();
+    CurrentAttributes.clearAll();
     ExecutionContext.clear();
   });
 

@@ -1,8 +1,12 @@
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
+import { with as with_ } from "../lib/core-ext/object/with.js";
 import { CurrentAttributes } from "../lib/current-attributes.js";
+import { ExecutionContext } from "../lib/execution-context.js";
+import { Executor } from "../lib/executor.js";
 import { assertSame, assertNil } from "../lib/testing/assertions.js";
 import { zone, setZone } from "../lib/time-zone-config.js";
 import type { TimeZone } from "../lib/values/time-zone.js";
@@ -46,18 +50,28 @@ describe("CurrentAttributesTest", () => {
     }
 
     get account(): string | undefined {
-      return this.attributes["account"] as string | undefined;
+      return rbCallSuper(
+        this,
+        Object.getOwnPropertyDescriptor(Current.prototype, "account")!.get!,
+      ) as string | undefined;
     }
     set account(account: string | undefined) {
-      this.attributes["account"] = account;
+      rbCallSuper(
+        this,
+        Object.getOwnPropertyDescriptor(Current.prototype, "account")!.set!,
+        account,
+      );
       this.person = new Person(1, `${account}'s person`);
     }
 
     get person(): Person | undefined {
-      return this.attributes["person"] as Person | undefined;
+      return rbCallSuper(
+        this,
+        Object.getOwnPropertyDescriptor(Current.prototype, "person")!.get!,
+      ) as Person | undefined;
     }
     set person(person: Person | undefined) {
-      this.attributes["person"] = person;
+      rbCallSuper(this, Object.getOwnPropertyDescriptor(Current.prototype, "person")!.set!, person);
       setZone(person?.timeZone ?? null);
       Session.current = person?.id;
     }
@@ -76,10 +90,14 @@ describe("CurrentAttributesTest", () => {
     respondToTest(): void {}
 
     get request(): string | undefined {
-      return `${this.attributes["request"] ?? ""} something`;
+      return `${(rbCallSuper(this, Object.getOwnPropertyDescriptor(Current.prototype, "request")!.get!) as string | null) ?? ""} something`;
     }
     set request(request: string | undefined) {
-      this.attributes["request"] = request;
+      rbCallSuper(
+        this,
+        Object.getOwnPropertyDescriptor(Current.prototype, "request")!.set!,
+        request,
+      );
     }
 
     intro(): string {
@@ -276,6 +294,10 @@ describe("CurrentAttributesTest", () => {
     expect(Current.attributes).toEqual({ counterInteger: 0, counterCallable: 0 });
   });
 
+  it("#attributes returns different objects each time", () => {
+    expect(Current.attributes).not.toBe(Current.attributes);
+  });
+
   it("CurrentAttributes restricted attribute names", () => {
     expect(() => {
       class InvalidAttributeNames extends CurrentAttributes {
@@ -324,5 +346,49 @@ describe("CurrentAttributesTest", () => {
     const delegator = Object.getOwnPropertyDescriptor(MyCurrent, "attr")!;
     expect(delegator.get!.length).toBe(0);
     expect(delegator.set!.length).toBe(1);
+  });
+
+  it("set and restore attributes when re-entering the executor", async () => {
+    await with_(ExecutionContext, { nestable: true }, async () => {
+      const executor = class extends Executor {};
+      executor.toRun(() => {
+        ExecutionContext.push();
+      });
+
+      executor.toComplete(() => {
+        CurrentAttributes.clearAll();
+        ExecutionContext.pop();
+      });
+
+      Current.world = "world/1";
+      Current.account = "account/1";
+
+      expect(Current.world).toBe("world/1");
+      expect(Current.account).toBe("account/1");
+
+      await Current.set({ world: "world/2", account: "account/2" }, async () => {
+        expect(Current.world).toBe("world/2");
+        expect(Current.account).toBe("account/2");
+
+        await executor.wrap(() => {
+          assertNil(Current.world);
+          assertNil(Current.account);
+
+          Current.world = "world/3";
+          Current.account = "account/3";
+
+          expect(Current.world).toBe("world/3");
+          expect(Current.account).toBe("account/3");
+
+          CurrentAttributes.clearAll();
+
+          assertNil(Current.world);
+          assertNil(Current.account);
+        });
+      });
+
+      expect(Current.world).toBe("world/1");
+      expect(Current.account).toBe("account/1");
+    });
   });
 });

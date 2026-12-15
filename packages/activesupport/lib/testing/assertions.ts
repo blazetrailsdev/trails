@@ -685,6 +685,12 @@ export function assert(value: unknown, message: string | (() => string) | null =
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function flunk(msg: string | (() => string) | null = null): true {
+  msg ??= "Epic Fail!";
+  return assert(false, msg);
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function assertPredicate<T>(
   actual: T,
   predicate: (value: T) => unknown,

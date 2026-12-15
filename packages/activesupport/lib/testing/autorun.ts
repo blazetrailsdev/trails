@@ -13,7 +13,7 @@ import { safeConstantize } from "../inflector.js";
 import { TestCase } from "../test-case.js";
 import { Isolation } from "./isolation.js";
 import { TestHelper as ExecutorTestHelper } from "../executor/test-helper.js";
-import type { CompletableExecution } from "../execution-wrapper.js";
+import type { ExecutionWrapper } from "../execution-wrapper.js";
 import { Assertion, Skip, Test, UnexpectedError, _takeAssertions } from "./assertions.js";
 
 declare module "vitest" {
@@ -80,12 +80,12 @@ function create(sclas: SpecClass, name: string, desc: string): SpecClass {
 
 const shared = ((globalThis as Record<string, unknown>).__asAutorunState ??= {
   described: new WeakMap<object, SpecClass>(),
-  executions: new WeakMap<TestCase, CompletableExecution>(),
+  executions: new WeakMap<TestCase, ExecutionWrapper>(),
   capturing: new WeakSet<object>(),
   captured: new WeakMap<TestCase, { from: number; at: number; count: number }>(),
 }) as {
   described: WeakMap<object, SpecClass>;
-  executions: WeakMap<TestCase, CompletableExecution>;
+  executions: WeakMap<TestCase, ExecutionWrapper>;
   capturing: WeakSet<object>;
   captured: WeakMap<TestCase, { from: number; at: number; count: number }>;
   fileClass?: SpecClass;
@@ -195,7 +195,10 @@ beforeEach(async (context: TestContext) => {
   iseqLocationSetup(test, context.task.file.filepath, context.task.location?.line ?? 0);
   Object.defineProperty(testCase, testName, { value: test, configurable: true });
   if (isModuleIncluded(klass, ExecutorTestHelper)) {
-    executions.set(testCase, await TopLevel.Trails!.application!.executor.runBang());
+    const instance = new (TopLevel.Trails!.application!
+      .executor as unknown as typeof ExecutionWrapper)();
+    await instance.run();
+    executions.set(testCase, instance);
   }
   try {
     for (const hook of Test.SETUP_METHODS) await rbFSend(testCase, hook);
@@ -240,7 +243,7 @@ afterEach(async (context: TestContext) => {
       await testCase.captureExceptions(() => rbFSend(testCase, hook));
     }
   } finally {
-    await executions.get(testCase)?.completeBang();
+    await executions.get(testCase)?.complete();
     executions.delete(testCase);
   }
   if (testCase.failures.length > failures) throw testCase.failures[failures];
