@@ -2,6 +2,10 @@ import type { SchemaStatements } from "../connection-adapters/abstract/schema-st
 
 type FormatterConnection = SchemaStatements;
 
+export type SchemaVersionsFormatterClass = new (connection: FormatterConnection) => {
+  format(versions: string | number | Array<string | number>): string;
+};
+
 export class DefaultSchemaVersionsFormatter {
   private _connection: FormatterConnection;
 
