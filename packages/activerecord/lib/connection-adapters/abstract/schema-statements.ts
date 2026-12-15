@@ -7,6 +7,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { coreHashMergeKwd } from "@blazetrails/ruby-compat/keyword-splat";
 import { NotImplementedError } from "../../errors.js";
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { findJoinTableName, joinTableName } from "../../migration/join-table.js";
 import { CommandRecorder } from "../../migration/command-recorder.js";
 import type { MigrationCommand } from "../../migration/command-recorder.js";
@@ -667,6 +668,20 @@ export class SchemaStatements {
     }
   }
 
+  async enableIndex(tableName: string, indexName: string): Promise<unknown> {
+    // @nie disposition=keep-as-strategy-hook
+    throw new NotImplementedError(
+      `${rbModName(this.constructor)} does not support enabling indexes`,
+    );
+  }
+
+  async disableIndex(tableName: string, indexName: string): Promise<unknown> {
+    // @nie disposition=keep-as-strategy-hook
+    throw new NotImplementedError(
+      `${rbModName(this.constructor)} does not support disabling indexes`,
+    );
+  }
+
   async renameIndex(tableName: string, oldName: string, newName: string): Promise<void> {
     oldName = String(oldName);
     newName = String(newName);
@@ -1174,7 +1189,7 @@ export class SchemaStatements {
     } = {},
   ): Promise<[IndexDefinition, string | undefined, boolean]> {
     const { name: _n, ifNotExists: _i, internal: _int, ...rest } = options;
-    assertValidKeys(rest, this.validIndexOptions());
+    assertValidKeys(rest, await this.validIndexOptions());
 
     const columnNames = this.indexColumnNames(columnName);
     const indexName = options.name?.toString() ?? this.indexName(tableName, columnNames);
@@ -1355,7 +1370,7 @@ export class SchemaStatements {
   }
 
   /** @internal */
-  validIndexOptions(): string[] {
+  validIndexOptions(): string[] | Promise<string[]> {
     return [
       "unique",
       "length",

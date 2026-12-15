@@ -52,6 +52,8 @@ export interface SchemaStatementsLike {
     options?: Record<string, unknown>,
   ): Promise<boolean>;
   renameIndex(tableName: string, oldName: string, newName: string): Promise<void>;
+  enableIndex(tableName: string, indexName: string): Promise<unknown>;
+  disableIndex(tableName: string, indexName: string): Promise<unknown>;
   changeColumn(
     tableName: string,
     columnName: string,

@@ -8,7 +8,13 @@ import {
   assertNoDifference,
   assertRaises,
   assertInDelta,
+  assertChanges,
 } from "@blazetrails/activesupport/testing/assertions";
+import {
+  assertDeprecated,
+  assertNotDeprecated,
+} from "@blazetrails/activesupport/testing/deprecation";
+import { deprecator } from "../../lib/deprecator.js";
 import { adapterType } from "../support/test-adapter.js";
 import { Time as RubyTime } from "@blazetrails/date";
 import { fixtures } from "../support/use-fixtures.js";
@@ -1356,4 +1362,164 @@ describe("InsertAllTest", () => {
       Base.logger = oldLogger;
     }
   }
+
+  it("insert all resets relation", async () => {
+    const auditLogs = (await Developer.createBang({ name: "Alice" })).auditLogs;
+    await auditLogs.load();
+
+    await assertChanges(
+      () => auditLogs.isLoaded,
+      null,
+      { from: true, to: false },
+      async () => {
+        await auditLogs.insertAllBang([{ message: "event" }]);
+      },
+    );
+  });
+
+  itIfSupports("insert_on_duplicate_update", "upsert all resets relation", async () => {
+    const auditLogs = (await Developer.createBang({ name: "Alice" })).auditLogs;
+    await auditLogs.load();
+
+    await assertChanges(
+      () => auditLogs.isLoaded,
+      null,
+      { from: true, to: false },
+      async () => {
+        await auditLogs.upsertAll([{ id: 1, message: "event" }]);
+      },
+    );
+  });
+
+  itIfSupports(
+    "insert_on_duplicate_skip",
+    "insert all with unpersisted records triggers deprecation",
+    async () => {
+      const author = await Author.create({ name: "Rafael" });
+      author.books.build({ title: "Unpersisted Book" });
+
+      await assertDeprecated(deprecator(), async () => {
+        await author.books.insert({ title: "New Book" });
+      });
+
+      await author.books.load();
+      expect(await author.books.pluck("title")).toContain("Unpersisted Book");
+    },
+  );
+
+  itIfSupports(
+    "insert_on_duplicate_skip",
+    "insert all without unpersisted records has no deprecation",
+    async () => {
+      const author = await Author.create({ name: "Rafael" });
+
+      await assertNotDeprecated(deprecator(), async () => {
+        await author.books.insertAll([{ title: "New Book" }]);
+      });
+    },
+  );
+
+  itIfSupports(
+    "insert_on_duplicate_skip",
+    "insert with unpersisted records triggers deprecation",
+    async () => {
+      const author = await Author.create({ name: "Rafael" });
+      author.books.build({ title: "Unpersisted Book" });
+
+      await assertDeprecated(deprecator(), async () => {
+        await author.books.insert({ title: "New Book" });
+      });
+
+      await author.books.load();
+      expect(await author.books.pluck("title")).toContain("Unpersisted Book");
+    },
+  );
+
+  itIfSupports(
+    "insert_on_duplicate_skip",
+    "insert without unpersisted records has no deprecation",
+    async () => {
+      const author = await Author.create({ name: "Rafael" });
+
+      await assertNotDeprecated(deprecator(), async () => {
+        await author.books.insert({ title: "New Book" });
+      });
+    },
+  );
+
+  it("insert all bang with unpersisted record triggers deprecation", async () => {
+    const author = await Author.create({ name: "Rafael" });
+    author.books.build({ title: "Unpersisted Book" });
+
+    await assertDeprecated(deprecator(), async () => {
+      await author.books.insertAllBang([{ title: "New Book" }]);
+    });
+
+    await author.books.load();
+    expect(await author.books.pluck("title")).toContain("Unpersisted Book");
+  });
+
+  it("insert all bang without unpersisted records has no deprecation", async () => {
+    const author = await Author.create({ name: "Rafael" });
+
+    await assertNotDeprecated(deprecator(), async () => {
+      await author.books.insertAllBang([{ title: "New Book" }]);
+    });
+  });
+
+  itIfSupports(
+    "insert_on_duplicate_update",
+    "upsert all with unpersisted record triggers deprecation",
+    async () => {
+      const author = await Author.create({ name: "Rafael" });
+      author.books.build({ title: "Unpersisted Book" });
+
+      await assertDeprecated(deprecator(), async () => {
+        await author.books.upsertAll([{ title: "New Book" }]);
+      });
+
+      await author.books.load();
+      expect(await author.books.pluck("title")).toContain("Unpersisted Book");
+    },
+  );
+
+  itIfSupports(
+    "insert_on_duplicate_update",
+    "upsert all without unpersisted records has no deprecation",
+    async () => {
+      const author = await Author.create({ name: "Rafael" });
+
+      await assertNotDeprecated(deprecator(), async () => {
+        await author.books.upsertAll([{ title: "New Book" }]);
+      });
+    },
+  );
+
+  itIfSupports(
+    "insert_on_duplicate_update",
+    "upsert with unpersisted record triggers deprecation",
+    async () => {
+      const author = await Author.create({ name: "Rafael" });
+      author.books.build({ title: "Unpersisted Book" });
+
+      await assertDeprecated(deprecator(), async () => {
+        await author.books.upsert({ title: "New Book" });
+      });
+
+      await author.books.load();
+      expect(await author.books.pluck("title")).toContain("Unpersisted Book");
+    },
+  );
+
+  itIfSupports(
+    "insert_on_duplicate_update",
+    "upsert without unpersisted records has no deprecation",
+    async () => {
+      const author = await Author.create({ name: "Rafael" });
+
+      await assertNotDeprecated(deprecator(), async () => {
+        await author.books.upsert({ title: "New Book" });
+      });
+    },
+  );
 });

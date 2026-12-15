@@ -13,6 +13,7 @@ import { TypeMetadata } from "./type-metadata.js";
 import {
   TableDefinition as MysqlTableDefinition,
   Table as MysqlTable,
+  IndexDefinition as MysqlIndexDefinition,
 } from "./schema-definitions.js";
 import type {
   ColumnType,
@@ -25,7 +26,7 @@ import type { ValueType } from "@blazetrails/activemodel";
 import { SchemaStatements as BaseSchemaStatements } from "../abstract/schema-statements.js";
 import { SchemaCreation as MysqlSchemaCreation } from "./schema-creation.js";
 import { SchemaDumper as MysqlSchemaDumper } from "./schema-dumper.js";
-import { IndexDefinition } from "../abstract/schema-definitions.js";
+import type { IndexDefinition } from "../abstract/schema-definitions.js";
 import type { TableDefinitionOf } from "../abstract/schema-definitions.js";
 import type { SchemaStatementsLike } from "../abstract/schema-statements-like.js";
 import type { VisitorHostAdapter } from "./schema-creation.js";
@@ -37,6 +38,7 @@ type IndexOptions = {
   using?: string;
   comment?: string | null;
   expressions?: Record<string, string>;
+  enabled?: boolean;
 };
 
 type IndexArgs = [table: string, name: string, unique: boolean, columns: string[] | string];
@@ -81,7 +83,10 @@ export class SchemaStatements extends BaseSchemaStatements {
     return sql;
   }
 
-  async indexes(tableName: string): Promise<IndexDefinition[]> {
+  async indexes(
+    this: SchemaStatements & AbstractMysqlAdapter,
+    tableName: string,
+  ): Promise<IndexDefinition[]> {
     try {
       const indexes: [string, string, boolean, string[], IndexOptions][] = [];
       let currentIndex: unknown = null;
@@ -120,6 +125,12 @@ export class SchemaStatements extends BaseSchemaStatements {
               comment: presence(row["Index_comment"] as string | null),
             },
           ]);
+
+          if (await this.supportsDisablingIndexes()) {
+            indexes.at(-1)![4].enabled = this.isMariadb()
+              ? row["Ignored"] === "NO"
+              : row["Visible"] === "YES";
+          }
         }
 
         let expression = row["Expression"] as string | null | undefined;
@@ -164,7 +175,7 @@ export class SchemaStatements extends BaseSchemaStatements {
           ).join(", ");
         }
 
-        definitions.push(new IndexDefinition(...(index as unknown as IndexArgs), options));
+        definitions.push(new MysqlIndexDefinition(...(index as unknown as IndexArgs), options));
       }
       return definitions;
     } catch (e) {
@@ -258,6 +269,31 @@ export class SchemaStatements extends BaseSchemaStatements {
     return new MysqlTableDefinition(this as unknown as VisitorHostAdapter, name, options);
   }
 
+  override createIndexDefinition(
+    tableName: string,
+    name: string,
+    unique: boolean,
+    columns: string | string[],
+    options: ConstructorParameters<typeof MysqlIndexDefinition>[4] = {},
+  ): MysqlIndexDefinition {
+    return new MysqlIndexDefinition(tableName, name, unique, columns, options);
+  }
+
+  override async addIndexOptions(
+    tableName: string,
+    columnName: string | string[],
+    options: Parameters<BaseSchemaStatements["addIndexOptions"]>[2] = {},
+  ): Promise<[IndexDefinition, string | undefined, boolean]> {
+    const [index, algorithm, ifNotExists] = await super.addIndexOptions(
+      tableName,
+      columnName,
+      options,
+    );
+    if (options.enabled != null)
+      (index as MysqlIndexDefinition).enabled = options.enabled as boolean;
+    return [index, algorithm, ifNotExists];
+  }
+
   /** @internal */
   addIndexLength(
     quotedColumns: Map<string, string>,
@@ -268,6 +304,17 @@ export class SchemaStatements extends BaseSchemaStatements {
       if (isPresent(lengths(name))) quotedColumns.set(name, `${column}(${lengths(name)})`);
     }
     return quotedColumns;
+  }
+
+  /** @internal */
+  override async validIndexOptions(
+    this: SchemaStatements & AbstractMysqlAdapter,
+  ): Promise<string[]> {
+    const indexOptions = await super.validIndexOptions();
+    if (await this.supportsDisablingIndexes()) {
+      indexOptions.push("enabled");
+    }
+    return indexOptions;
   }
 
   /** @internal */
