@@ -124,7 +124,6 @@ export async function addForeignKey(
   });
 }
 
-/** @inventedArm filter — CONVERGEABLE foreign-key-definition-is-a-struct */
 export async function removeForeignKey(
   this: SQLite3SchemaAdapter,
   fromTable: string,
