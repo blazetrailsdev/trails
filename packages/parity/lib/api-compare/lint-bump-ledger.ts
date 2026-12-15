@@ -78,6 +78,8 @@ async function showJson<T>(rev: string, file: string, fallback: T): Promise<T> {
 async function showLedger(rev: string, source: string): Promise<LedgerRow[]> {
   const dir = path.relative(ROOT_DIR, ledgerDir(source));
   const listing = await git(["ls-tree", "--name-only", `${rev}:${dir}`]);
+  if (listing === null)
+    return showJson<LedgerRow[]>(rev, `${path.dirname(dir)}/${source}.json`, []);
   const files = (listing ?? "").split("\n").filter((f) => f.endsWith(".json"));
   const shards = await Promise.all(files.map((f) => showJson<LedgerRow[]>(rev, `${dir}/${f}`, [])));
   return shards.flat();

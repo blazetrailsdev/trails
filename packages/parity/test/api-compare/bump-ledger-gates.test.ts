@@ -358,6 +358,22 @@ describe("lint-bump-ledger main", () => {
     expect(await main([])).toBe(0);
   });
 
+  it("reads a revision from before the split from the single ledger file", async () => {
+    const { main } = await import("../../lib/api-compare/lint-bump-ledger.js");
+    await mergeCheckout([LEDGERED]);
+    await git("checkout", "-q", "-b", "split", "HEAD^1");
+    await fs.rm(path.join(root.dir, "vendor/rails/bump-ledger/pairs"), { recursive: true });
+    await writeJson("vendor/rails/bump-ledger/rails.json", [ledgerRow(LEDGERED)]);
+    await commit("single file");
+    await git("checkout", "-q", "-b", "pr2");
+    await fs.rm(path.join(root.dir, "vendor/rails/bump-ledger/rails.json"));
+    await writeJson(LEDGER, [ledgerRow(LEDGERED)]);
+    await commit("split");
+    await git("checkout", "-q", "split");
+    await git("merge", "-q", "--no-ff", "-m", "merge", "pr2");
+    expect(await main([])).toBe(0);
+  });
+
   it("reds a row the PR adds without moving the source's ref", async () => {
     const { main } = await import("../../lib/api-compare/lint-bump-ledger.js");
     await mergeCheckout([LEDGERED, UNLEDGERED]);
