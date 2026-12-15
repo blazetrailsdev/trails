@@ -443,6 +443,17 @@ describe("InflectorTest", () => {
     }
   });
 
+  it("pluralize with i18n fallbacks to en", () => {
+    const originalFallbacks = I18n.fallbacks();
+    I18n.setFallbacks(new I18n.LocaleFallbacks({ custom: "en" }));
+    try {
+      expect(pluralize("applicant", "custom")).toBe("applicants");
+      expect(pluralize("day", "custom")).toBe("days");
+    } finally {
+      I18n.setFallbacks(originalFallbacks);
+    }
+  });
+
   it("uncountability of ascii word", () => {
     withInflections((inflect) => {
       inflect.uncountable("HTTP");

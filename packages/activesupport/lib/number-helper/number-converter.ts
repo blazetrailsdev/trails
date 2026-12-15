@@ -57,7 +57,10 @@ const DEFAULTS = new Hash<string, unknown>()
               .set(":kb", "KB")
               .set(":mb", "MB")
               .set(":gb", "GB")
-              .set(":tb", "TB"),
+              .set(":tb", "TB")
+              .set(":pb", "PB")
+              .set(":eb", "EB")
+              .set(":zb", "ZB"),
           ),
       )
       .set(
