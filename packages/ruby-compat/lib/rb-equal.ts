@@ -1,6 +1,7 @@
 import { rbCDate, rbCString, rbObjClass, rbObjIsProc, rbObjRespondTo, rtest } from "./object.js";
 import { isModuleObject } from "./classpath.js";
 import { rbRegEqual } from "./regexp.js";
+import { Thread } from "./thread.js";
 import { temporalTag, widenPlainDate } from "./temporal-tag.js";
 
 /**
@@ -165,8 +166,15 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
      equality. */
   if (Array.isArray(a)) {
     if (!eql && !Array.isArray(b)) {
-      if (typeof (b as { toAry?: unknown } | null)?.toAry !== "function") return false;
-      return rbEqual(b, a);
+      if (!rbObjRespondTo(b, "toAry")) return false;
+      const result: unknown = rbEqual(b, a);
+      /** @inventedArm if — PERMANENT */
+      if (result instanceof Promise) {
+        throw new TypeError("== answered a promise for #to_ary receiver: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      return result as boolean;
     }
     return (
       Array.isArray(b) &&
