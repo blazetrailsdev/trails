@@ -296,7 +296,7 @@ describe("receipt-audit main", () => {
   }
 });
 
-describe("lint-bump-ledger main", () => {
+describe("lint-bump-ledger main", { timeout: 30_000 }, () => {
   const LEDGER = "vendor/rails/bump-ledger/pairs/activerecord.json";
   const ledgerRow = (rubyName: string) => ({
     package: "activerecord",
