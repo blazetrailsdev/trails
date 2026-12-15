@@ -41,7 +41,7 @@ interface MessageEncryptorOptions extends RotatableOptions {
   cipher?: string;
   digest?: string;
   serializer?: Format | MessageSerializer;
-  url_safe?: boolean;
+  urlSafe?: boolean;
   forceLegacyMetadataSerializer?: boolean;
 }
 
@@ -90,7 +90,7 @@ export class MessageEncryptor extends Codec {
 
     super({
       serializer: options.serializer,
-      urlSafe: options.url_safe,
+      urlSafe: options.urlSafe,
       forceLegacyMetadataSerializer: options.forceLegacyMetadataSerializer,
     });
 

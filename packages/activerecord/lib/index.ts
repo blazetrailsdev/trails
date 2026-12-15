@@ -251,3 +251,4 @@ import "./associations/disable-joins-association-scope.js";
 ActiveRecord.Type = TypeModule;
 
 import "./constants.generated.js";
+export { FilterAttributeHandler } from "./filter-attribute-handler.js";

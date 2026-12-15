@@ -11,7 +11,7 @@ import { SignedGlobalID } from "../lib/signed-global-id.js";
 import { resetConstants, TopLevel, constSet } from "@blazetrails/ruby-compat";
 
 function makeVerifier(secret = "test-secret"): MessageVerifier {
-  return new MessageVerifier(secret, { digest: "sha256", url_safe: true });
+  return new MessageVerifier(secret, { digest: "sha256", urlSafe: true });
 }
 
 const person = (id: unknown = 5) => ({ id, constructor: { name: "Person" } });

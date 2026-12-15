@@ -26,10 +26,17 @@ type Coder = Pick<ColumnSerializer, "dump" | "load"> &
 export class Serialized extends DelegateClass(ValueType) {
   readonly subtype: ValueType | null;
   readonly coder: Coder;
-  constructor(subtype: ValueType | null, coder: Coder) {
+  /** @internal */
+  private _comparable: boolean;
+  constructor(
+    subtype: ValueType | null,
+    coder: Coder,
+    { comparable = false }: { comparable?: boolean } = {},
+  ) {
     super(subtype);
     this.subtype = subtype;
     this.coder = coder;
+    this._comparable = comparable;
   }
 
   accessor(): unknown {
@@ -63,12 +70,18 @@ export class Serialized extends DelegateClass(ValueType) {
 
   override isChangedInPlace(rawOldValue: unknown, value: unknown): boolean {
     if (value === null || value === undefined) return false;
-    const rawNewValue = this.encoded(value);
-    const oldNil = rawOldValue === null || rawOldValue === undefined;
-    const newNil = rawNewValue === null || rawNewValue === undefined;
-    return (
-      oldNil !== newNil || (this.subtype!.isChangedInPlace?.(rawOldValue, rawNewValue) ?? false)
-    );
+
+    if (this._comparable) {
+      const oldValue = this.deserialize(rawOldValue);
+      return !rbEqual(oldValue, value);
+    } else {
+      const rawNewValue = this.encoded(value);
+      const oldNil = rawOldValue === null || rawOldValue === undefined;
+      const newNil = rawNewValue === null || rawNewValue === undefined;
+      return (
+        oldNil !== newNil || (this.subtype!.isChangedInPlace?.(rawOldValue, rawNewValue) ?? false)
+      );
+    }
   }
 
   assertValidValue(value: unknown): void {
@@ -136,7 +149,7 @@ export const _asyncCapableTypes = new WeakMap<object, boolean>();
 function _asyncCapableType(type: unknown): Serialized | null {
   const castType = type instanceof EncryptedAttributeType ? type.castType : type;
   if (!(castType instanceof Serialized)) return null;
-  if (castType.coder instanceof ColumnSerializer || castType.coder === JSON) return null;
+  if (castType.coder instanceof ColumnSerializer || castType.coder instanceof JSON) return null;
   return castType;
 }
 

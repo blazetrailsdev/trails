@@ -1,3 +1,4 @@
+import { MessageVerifiers } from "@blazetrails/activesupport";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
@@ -35,6 +36,7 @@ describe("ActionDispatch::Executor around a request (trails)", () => {
         filterParameters: [],
       }),
       credentials: async () => ({ config: async () => ({}), dig: () => undefined }),
+      messageVerifiers: () => new MessageVerifiers(() => "secret").rotateDefaults(),
     });
   });
 

@@ -1705,6 +1705,7 @@ export const TEST_SCHEMA: Schema = {
     overloaded_string_with_limit: { type: "string", limit: 255 },
     string_with_default: { type: "string", default: "the original default" },
     inferred_string: { type: "string", limit: 255 },
+    overloaded_boolean: { type: "boolean", default: 0 },
     starts_at: "datetime",
     ends_at: "datetime",
   },

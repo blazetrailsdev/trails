@@ -1,3 +1,4 @@
+import type { MessageVerifiers } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/activemodel";
 import {
   ActiveSupport,
@@ -137,6 +138,14 @@ export function setDefaultTimezone(defaultTimezone: "utc" | "local"): void {
   }
 
   rbObjIvarSet(ActiveRecord, "@default_timezone", defaultTimezone);
+}
+
+export function messageVerifiers(): MessageVerifiers | null {
+  return (rbObjIvarGet(ActiveRecord, "@message_verifiers") as MessageVerifiers | undefined) ?? null;
+}
+
+export function setMessageVerifiers(messageVerifiers: MessageVerifiers | null): void {
+  rbObjIvarSet(ActiveRecord, "@message_verifiers", messageVerifiers);
 }
 
 export function dbWarningsAction(): ((warning: SQLWarning) => void) | null {

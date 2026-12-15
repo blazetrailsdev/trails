@@ -576,7 +576,11 @@ describe("inspect interpolates Module#to_s (core.rb:881)", () => {
 });
 
 describe("hash agrees with ==", () => {
-  class Keyed {}
+  class Keyed {
+    static isCompositePrimaryKey() {
+      return true;
+    }
+  }
   const record = (id: unknown) =>
     Object.assign(new Keyed(), { id, isPrimaryKeyValuesPresent: () => true }) as never;
   const hashOf = (id: unknown) => coreHash.call(record(id));

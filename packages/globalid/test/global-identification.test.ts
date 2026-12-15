@@ -6,7 +6,7 @@ import { SignedGlobalID } from "../lib/signed-global-id.js";
 import { toGlobalId, toGid, toSignedGlobalId, toSgid } from "../lib/identification.js";
 
 function makeVerifier(): MessageVerifier {
-  return new MessageVerifier("test-secret", { digest: "sha256", url_safe: true });
+  return new MessageVerifier("test-secret", { digest: "sha256", urlSafe: true });
 }
 
 class Person {
