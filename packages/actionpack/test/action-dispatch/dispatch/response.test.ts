@@ -1,4 +1,6 @@
 import { beforeEach, describe, it, expect } from "vitest";
+import { IO } from "@blazetrails/ruby-compat/io";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { Response } from "../../../lib/action-dispatch/http/response.js";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
@@ -277,6 +279,24 @@ describe("ResponseTest", () => {
     stream.write("foo");
     stream.close();
     assertEqual("foo", response.body);
+  });
+
+  it("stream write returns bytesize", async () => {
+    const response = await newResponse();
+    const stream = response.stream as { write(s: string): number; close(): void };
+    const result = stream.write("foo");
+    stream.close();
+    assertEqual(3, result);
+  });
+
+  it("stream write dups string for io copy stream safety", async () => {
+    const response = await newResponse();
+    const stream = response.stream as { write(s: string | Uint8Array): number; close(): void };
+    const sio = new StringIO("Ho");
+    IO.copyStream(sio, stream);
+    stream.write("me");
+    stream.close();
+    assertEqual("Home", response.body);
   });
 
   it("write after close", async () => {

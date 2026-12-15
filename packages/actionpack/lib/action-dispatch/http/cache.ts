@@ -2,6 +2,8 @@ import { expandCacheKey } from "@blazetrails/activesupport/cache";
 import { Digest } from "@blazetrails/activesupport/digest";
 import { mattrAccessor } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import { toI } from "@blazetrails/ruby-compat/numeric";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 const HTTP_IF_MODIFIED_SINCE = "HTTP_IF_MODIFIED_SINCE";
 const HTTP_IF_NONE_MATCH = "HTTP_IF_NONE_MATCH";
@@ -10,21 +12,134 @@ const LAST_MODIFIED = "Last-Modified";
 const ETAG = "ETag";
 const CACHE_CONTROL = "Cache-Control";
 // prettier-ignore
-const SPECIAL_KEYS = new Set(["extras", "no-store", "no-cache", "max-age", "public", "private", "must-revalidate"]);
+const SPECIAL_KEYS = new Set(["extras", "no-store", "no-cache", "max-age", "public", "private", "must-revalidate", "must-understand"]);
 const DEFAULT_CACHE_CONTROL = "max-age=0, private, must-revalidate";
 const NO_STORE = "no-store",
   NO_CACHE = "no-cache",
   PUBLIC = "public",
   PRIVATE = "private";
 const MUST_REVALIDATE = "must-revalidate",
-  IMMUTABLE = "immutable";
+  IMMUTABLE = "immutable",
+  MUST_UNDERSTAND = "must-understand";
+
+export class CacheControlDirectives {
+  private _onlyIfCached: boolean;
+  private _noCache: boolean;
+  private _noStore: boolean;
+  private _noTransform: boolean;
+  private _maxAge: number | null;
+  private _maxStale: number | true | null;
+  private _minFresh: number | null;
+  private _staleIfError: number | false;
+
+  constructor(cacheControlHeader: string | null | undefined) {
+    this._onlyIfCached = false;
+    this._noCache = false;
+    this._noStore = false;
+    this._noTransform = false;
+    this._maxAge = null;
+    this._maxStale = null;
+    this._minFresh = null;
+    this._staleIfError = false;
+    this.parseDirectives(cacheControlHeader);
+  }
+
+  isOnlyIfCached(): boolean {
+    return this._onlyIfCached;
+  }
+
+  isNoCache(): boolean {
+    return this._noCache;
+  }
+
+  isNoStore(): boolean {
+    return this._noStore;
+  }
+
+  isNoTransform(): boolean {
+    return this._noTransform;
+  }
+
+  get maxAge(): number | null {
+    return this._maxAge;
+  }
+
+  get maxStale(): number | true | null {
+    return this._maxStale;
+  }
+
+  isMaxStale(): boolean {
+    return this._maxStale != null;
+  }
+
+  isMaxStaleUnlimited(): boolean {
+    return this._maxStale === true;
+  }
+
+  get minFresh(): number | null {
+    return this._minFresh;
+  }
+
+  get staleIfError(): number | false {
+    return this._staleIfError;
+  }
+
+  /** @internal */
+  private parseDirectives(headerValue: string | null | undefined): void {
+    if (headerValue == null) return;
+
+    for (const directive of headerValue.replaceAll(" ", "").toLowerCase().split(",")) {
+      const i = directive.indexOf("=");
+      const name = i === -1 ? directive : directive.slice(0, i);
+      const value = i === -1 ? null : directive.slice(i + 1);
+
+      switch (name) {
+        case "max-age":
+          this._maxAge = Number(toI(value));
+          break;
+        case "min-fresh":
+          this._minFresh = Number(toI(value));
+          break;
+        case "stale-if-error":
+          this._staleIfError = Number(toI(value));
+          break;
+        case "no-cache":
+          this._noCache = true;
+          break;
+        case "no-store":
+          this._noStore = true;
+          break;
+        case "no-transform":
+          this._noTransform = true;
+          break;
+        case "only-if-cached":
+          this._onlyIfCached = true;
+          break;
+        case "max-stale":
+          this._maxStale = value != null ? Number(toI(value)) : true;
+          break;
+      }
+    }
+  }
+}
 
 export class Request {
+  static CacheControlDirectives = CacheControlDirectives;
   declare static strictFreshness: boolean;
   declare strictFreshness: boolean;
 
+  /** @internal */
+  declare protected _cacheControlDirectives?: CacheControlDirectives;
+  declare protected getHeader: (name: string) => string | undefined;
+
   static {
     mattrAccessor.call(this, "strictFreshness", { default: false });
+  }
+
+  cacheControlDirectives(): CacheControlDirectives {
+    return (this._cacheControlDirectives ??= new CacheControlDirectives(
+      this.getHeader("HTTP_CACHE_CONTROL"),
+    ));
   }
 }
 
@@ -38,8 +153,17 @@ export interface CacheResponseLike {
   lastModified?: Date;
 }
 
-export function ifModifiedSince(this: RequestCacheHost): Date | undefined {
-  return parseRfc2822Date(this.getHeader(HTTP_IF_MODIFIED_SINCE));
+export function ifModifiedSince(this: RequestCacheHost): Time | undefined {
+  const since = this.getHeader(HTTP_IF_MODIFIED_SINCE);
+  if (since != null) {
+    try {
+      return Time.httpdate(since);
+    } catch (e) {
+      if (!(e instanceof StandardError)) throw e;
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 export function ifNoneMatch(this: RequestCacheHost): string | undefined {
@@ -53,7 +177,7 @@ export function ifNoneMatchEtags(this: RequestCacheHost): string[] {
 
 export function notModified(this: RequestCacheHost, modifiedAt: Date | undefined): boolean {
   const since = ifModifiedSince.call(this);
-  return !!(since && modifiedAt && since.getTime() >= modifiedAt.getTime());
+  return !!(since && modifiedAt && since.toF() * 1000 >= modifiedAt.getTime());
 }
 
 export function etagMatches(
@@ -102,47 +226,6 @@ const MONTHS: Record<string, number> = {
   Nov: 10,
   Dec: 11,
 };
-
-const RFC2822_ZONE_RE = /^(?:GMT|UT|UTC|Z|[+-]\d{4}|EDT|EST|CDT|CST|MDT|MST|PDT|PST)$/;
-
-/** @internal */
-export function parseRfc2822Date(s: string | undefined): Date | undefined {
-  if (!s) return undefined;
-  const m =
-    /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{2,4}) (\d{2}):(\d{2}):(\d{2}) (\S+)$/.exec(
-      s,
-    );
-  if (!m) return undefined;
-  const [, day, mon, yr, hh, mm, ss, zone] = m;
-  if (!RFC2822_ZONE_RE.test(zone)) return undefined;
-  const d = Number(day),
-    h = Number(hh),
-    mi = Number(mm),
-    s2 = Number(ss);
-  if (d < 1 || d > 31 || h > 23 || mi > 59 || s2 > 60) return undefined;
-  let year = Number(yr);
-  if (year < 50) year += 2000;
-  else if (year < 1000) year += 1900;
-  // boundary: probe Date used only to read normalized UTC components.
-  const probe = new Date(Date.UTC(year, MONTHS[mon], d));
-  if (probe.getUTCMonth() !== MONTHS[mon] || probe.getUTCDate() !== d) return undefined;
-  let offsetMin = 0;
-  if (/^[+-]\d{4}$/.test(zone)) {
-    const oh = Number(zone.slice(1, 3));
-    const om = Number(zone.slice(3, 5));
-    if (oh > 23 || om > 59) return undefined;
-    const sign = zone[0] === "-" ? -1 : 1;
-    offsetMin = sign * (oh * 60 + om);
-  } else if (zone === "EDT") offsetMin = -4 * 60;
-  else if (zone === "EST" || zone === "CDT") offsetMin = -5 * 60;
-  else if (zone === "CST" || zone === "MDT") offsetMin = -6 * 60;
-  else if (zone === "MST" || zone === "PDT") offsetMin = -7 * 60;
-  else if (zone === "PST") offsetMin = -8 * 60;
-  const t = Date.UTC(year, MONTHS[mon], Number(day), Number(hh), Number(mm), Number(ss));
-  if (Number.isNaN(t)) return undefined;
-  // boundary: HTTP-date wire-format header value parsed as JS Date.
-  return new Date(t - offsetMin * 60_000);
-}
 
 /** @internal */
 export function parseHttpDate(s: string | undefined): Date | undefined {
@@ -310,6 +393,7 @@ export function mergeAndNormalizeCacheControlBang(
   const options: string[] = [];
   if (control.noStore) {
     if (control.private) options.push(PRIVATE);
+    if (control.mustUnderstand) options.push(MUST_UNDERSTAND);
     options.push(NO_STORE);
   } else if (control.noCache) {
     if (control.public) options.push(PUBLIC);

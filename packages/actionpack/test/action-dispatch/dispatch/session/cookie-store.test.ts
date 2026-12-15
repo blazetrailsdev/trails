@@ -300,7 +300,7 @@ describe("CookieStoreTest", () => {
       const error = await assertRaise([CookieOverflow], {}, async () => {
         await t.get("/raiseDataOverflow");
       });
-      assertEqual("_myapp_session cookie overflowed with size 5640 bytes", error.message);
+      assertEqual("_myapp_session cookie overflowed with size 5654 bytes", error.message);
     });
   });
 

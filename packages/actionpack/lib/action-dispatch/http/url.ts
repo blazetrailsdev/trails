@@ -33,16 +33,33 @@ function namedHost(host: string): boolean {
   return !IP_HOST_REGEXP.test(host);
 }
 
+export const DomainExtractor = {
+  domainFrom(host: string, tldLength: number): string {
+    return host
+      .split(".")
+      .slice(-(1 + tldLength))
+      .join(".");
+  },
+
+  subdomainsFrom(host: string, tldLength: number): string[] {
+    const parts = host.split(".");
+    return parts.slice(0, Math.max(0, parts.length - (tldLength + 1)));
+  },
+};
+
+export interface DomainExtractorLike {
+  domainFrom(host: string, tldLength: number): string;
+  subdomainsFrom(host: string, tldLength: number): string[];
+}
+
 /** @internal */
 function extractDomainFrom(host: string, tldLength: number): string {
-  const parts = host.split(".");
-  return parts.slice(-(1 + tldLength)).join(".");
+  return URL.domainExtractor.domainFrom(host, tldLength);
 }
 
 /** @internal */
 function extractSubdomainsFrom(host: string, tldLength: number): string[] {
-  const parts = host.split(".");
-  return parts.slice(0, Math.max(0, parts.length - (tldLength + 1)));
+  return URL.domainExtractor.subdomainsFrom(host, tldLength);
 }
 
 /** @internal */
@@ -109,19 +126,16 @@ function normalizeHost(_host: string, options: UrlOptions): string {
 function normalizePort(
   port: number | string | false | null | undefined,
   protocol: string,
-  block: (normalizedPort: number | string) => void,
-): void {
+): number | string | null | undefined {
   if (port == null || port === false) return;
 
   switch (protocol) {
     case "//":
-      block(port);
-      break;
+      return port;
     case "https://":
-      if (toI(port) !== 443) block(port);
-      break;
+      return toI(port) === 443 ? null : port;
     default:
-      if (toI(port) !== 80) block(port);
+      return toI(port) === 80 ? null : port;
   }
 }
 
@@ -133,26 +147,28 @@ function buildHostUrl(
   options: UrlOptions,
   path: string,
 ): string {
+  let protocolFromHost: string | null | undefined;
   const match = host.match(HOST_REGEXP);
   if (match) {
-    if (protocol !== false && (protocol === null || protocol === undefined)) {
-      protocol = match[1] ?? null;
-    }
+    if (protocol == null) protocolFromHost = match[1];
     host = match[2];
     if (!("port" in options)) port = match[3] ?? null;
   }
 
-  protocol = normalizeProtocol(protocol);
+  protocol = protocolFromHost || normalizeProtocol(protocol);
   host = normalizeHost(host, options);
+  port = normalizePort(port, protocol);
 
   let result = protocol;
+
   if (options.user && options.password) {
     result += `${RackUtils.escape(options.user)}:${RackUtils.escape(options.password)}@`;
   }
+
   result += host;
-  normalizePort(port, protocol, (normalizedPort) => {
-    result += `:${normalizedPort}`;
-  });
+
+  if (port != null) result += ":" + String(port);
+
   result += path;
   return result;
 }
@@ -162,10 +178,14 @@ export class URL {
   declare static tldLength: number;
   declare secureProtocol: boolean;
   declare tldLength: number;
+  declare static domainExtractor: DomainExtractorLike;
+  declare domainExtractor: DomainExtractorLike;
+  static DomainExtractor = DomainExtractor;
 
   static {
     mattrAccessor.call(this, "secureProtocol", { default: false });
     mattrAccessor.call(this, "tldLength", { default: 1 });
+    mattrAccessor.call(this, "domainExtractor", { default: DomainExtractor });
   }
 
   static extractDomain(host: string, tldLength: number): string | null {

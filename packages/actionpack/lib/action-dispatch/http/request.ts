@@ -1,3 +1,4 @@
+import type { Time } from "@blazetrails/date";
 import {
   camelize,
   constantize,
@@ -69,7 +70,8 @@ import {
 import { Request as CspRequest } from "./content-security-policy.js";
 import { QueryParser } from "./query-parser.js";
 import { X_CASCADE } from "../constants.js";
-import { Request as PermissionsPolicyRequest } from "./permissions-policy.js";
+import "./permissions-policy.js";
+import type { Request as PermissionsPolicyRequest } from "./permissions-policy.js";
 import type { ParameterFilter } from "@blazetrails/activesupport";
 import { Utils, type ParamHash } from "../request/utils.js";
 import "../middleware/cookies.js";
@@ -273,7 +275,7 @@ export class Request {
     return Number(toI(this.rackRequest.contentLength));
   }
 
-  declare readonly ifModifiedSince: Date | undefined;
+  declare readonly ifModifiedSince: Time | undefined;
   declare readonly ifNoneMatch: string | undefined;
   declare readonly ifNoneMatchEtags: string[];
   declare notModified: (modifiedAt: Date | undefined) => boolean;
@@ -438,10 +440,22 @@ export class Request {
   }
 
   get routeUriPattern(): string | undefined {
-    return this.getHeader("action_dispatch.route_uri_pattern") as string | undefined;
+    let pattern = this.getHeader("action_dispatch.route_uri_pattern") as string | undefined;
+    if (!pattern) {
+      const route = this.getHeader("action_dispatch.route") as
+        | { path: { spec: { toString(): string } } }
+        | null
+        | undefined;
+      if (route == null) return undefined;
+      pattern = route.path.spec.toString();
+      this.setHeader("action_dispatch.route_uri_pattern", pattern);
+    }
+    return pattern;
   }
-  set routeUriPattern(pattern: string | undefined) {
-    this.env["action_dispatch.route_uri_pattern"] = pattern;
+
+  /** @internal */
+  set route(route: unknown) {
+    this.env["action_dispatch.route"] = route;
   }
 
   /** @internal */
@@ -819,7 +833,6 @@ export interface Request
     FlashRequestMethods,
     FilterParameters {}
 include(Request, CspRequest);
-include(Request, PermissionsPolicyRequest);
 include(Request, CacheRequest);
 include(Request, HttpURL);
 include(Request, FlashRequestMethods);
