@@ -109,7 +109,7 @@ export class InsertAll {
   ): Promise<Result> {
     const model = relation.model;
     await model.loadSchema();
-    return withConnection.call(model, async (c: any) =>
+    const result = await (withConnection.call(model, async (c: any) =>
       new InsertAll(
         relation,
         c,
@@ -117,7 +117,9 @@ export class InsertAll {
         options,
         await resolveConnectionFacts(model, c),
       ).execute(),
-    ) as Promise<Result>;
+    ) as Promise<Result>);
+    relation.reset();
+    return result;
   }
 
   constructor(
@@ -193,6 +195,7 @@ export class InsertAll {
     return (this._updatableColumns ??= [...this.keys].filter((k) => !exclude.has(k)));
   }
 
+  /** @missingRailsCall table_name — PERMANENT */
   primaryKeys(): string[] {
     return this._facts.primaryKeys;
   }
@@ -405,7 +408,7 @@ export class InsertAll {
 export interface InsertBuilder {
   readonly model: ModelClass;
   into(): string;
-  valuesList(): Promise<string>;
+  valuesList(): string;
   conflictTarget(): string;
   returning(): string | undefined;
   updatableColumns(): string[];
@@ -433,11 +436,8 @@ export class Builder implements InsertBuilder {
   }
 
   /** @internal */
-  private async extractTypesFromColumnsOn(
-    tableName: string,
-    keys: string[],
-  ): Promise<Record<string, ValueType | null>> {
-    const columns = await this.model.schemaCache().columnsHash(tableName);
+  private extractTypesFor(keys: string[]): Record<string, ValueType | null> {
+    const columns = this.model.columnsHash();
 
     const columnsKeys = Object.keys(columns);
     const unknownColumn = keys.filter((key) => !columnsKeys.includes(key))[0] ?? null;
@@ -501,20 +501,26 @@ export class Builder implements InsertBuilder {
     return this._insertAll.keys;
   }
 
+  primaryKeys(): string[] {
+    return this._insertAll.primaryKeys();
+  }
+
   into(): string {
     return `INTO ${this.model.quotedTableName()} (${this.columnsList()})`;
   }
 
-  async valuesList(): Promise<string> {
-    const types = await this.extractTypesFromColumnsOn(this.model.tableName!, [
-      ...this._insertAll.keysIncludingTimestamps(),
-    ]);
+  valuesList(): string {
+    const types = this.extractTypesFor([...this._insertAll.keysIncludingTimestamps()]);
 
     const valuesList = this._insertAll.mapKeyWithValue<unknown>((key, value) => {
-      if (value instanceof Nodes.SqlLiteral) return value;
-      const type = types[key];
-      value = SerializeCastValue.serialize(type!, type!.cast(value));
-      return value;
+      if (value instanceof Nodes.SqlLiteral) {
+        return value;
+      } else if (this.primaryKeys().includes(key) && value == null) {
+        return this._connection.defaultInsertValue(this.model.columnsHash()[key]);
+      } else {
+        const type = types[key];
+        return SerializeCastValue.serialize(type!, type!.cast(value));
+      }
     });
     return this._connection.visitor.compile(new Nodes.ValuesList(valuesList));
   }

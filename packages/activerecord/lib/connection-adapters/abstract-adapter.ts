@@ -635,6 +635,7 @@ export interface AbstractAdapter<RawResult = unknown>
     tablesToDelete?: string[],
   ): Promise<void>;
   emptyInsertStatementValue(pk?: string | null): string;
+  defaultInsertValue(column: unknown): unknown;
   highPrecisionCurrentTimestamp(): Nodes.SqlLiteral;
   cacheableQuery(
     klass: {
@@ -1565,7 +1566,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
         `${this.constructor.name} should define \`buildInsertSql\` to implement adapter-specific logic for handling duplicates during INSERT`,
       );
     }
-    return `INSERT ${insert.into()} ${await insert.valuesList()}`;
+    return `INSERT ${insert.into()} ${insert.valuesList()}`;
   }
 
   getDatabaseVersion(): Version | number | Promise<Version | number> {
@@ -1929,7 +1930,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   buildResult(
     columns: string[],
     rows: unknown[][],
-    columnTypes: ColumnTypes | null = null,
+    columnTypes: readonly (ColumnTypes[string] | null | undefined)[] | null = null,
   ): Result {
     return new Result(columns, rows, columnTypes);
   }

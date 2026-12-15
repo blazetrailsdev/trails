@@ -12,7 +12,14 @@ export interface PermittedAttributes {
 /** @internal */
 export function sanitizeForMassAssignment(
   attributes: Record<string, unknown> | Map<string, unknown> | PermittedAttributes,
-): Record<string, unknown> | Map<string, unknown> {
+): Record<string, unknown> | Map<string, unknown>;
+export function sanitizeForMassAssignment(
+  attributes: Record<string, unknown> | Map<unknown, unknown> | PermittedAttributes,
+): Record<string, unknown> | Map<unknown, unknown>;
+/** @internal */
+export function sanitizeForMassAssignment(
+  attributes: Record<string, unknown> | Map<unknown, unknown> | PermittedAttributes,
+): Record<string, unknown> | Map<unknown, unknown> {
   const attrs = attributes as Record<string, unknown> & Partial<PermittedAttributes>;
   if (rbObjRespondTo(attrs, "isPermitted")) {
     if (!attrs.isPermitted!()) {

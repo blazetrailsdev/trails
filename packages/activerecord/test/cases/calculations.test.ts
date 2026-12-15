@@ -77,7 +77,7 @@ function byRecord(result: unknown, record: { id: unknown }): unknown {
 }
 
 describe("CalculationsTest", () => {
-  const { self, companies, topics, cpkBooks, minivans } = fixtures([
+  const { self, companies, topics, cpkBooks, cpkOrders, minivans } = fixtures([
     "companies",
     "accounts",
     "authors",
@@ -89,6 +89,7 @@ describe("CalculationsTest", () => {
     "posts",
     "comments",
     "cpkBooks",
+    "cpkOrders",
   ]);
 
   it("should sum field", async () => {
@@ -286,6 +287,42 @@ describe("CalculationsTest", () => {
     expect(get(["Mary", "Reply"])).toEqual(1);
     expect(get(["David", "The First Topic"])).toEqual(1);
     expect(get(["Carl", "Reply"])).toEqual(1);
+  });
+
+  it("should average distinct field", async () => {
+    await Account.deleteAll();
+    await Account.createBang({ firm_id: 1, credit_limit: 50 });
+    await Account.createBang({ firm_id: 1, credit_limit: 50 });
+    await Account.createBang({ firm_id: 1, credit_limit: 60 });
+
+    expect(await Account.where({ firm_id: 1 }).distinct().average("credit_limit")).toEqual(
+      new BigDecimal("55"),
+    );
+    expect(
+      await Account.where({ firm_id: 1 }).group("firm_id").distinct().average("credit_limit"),
+    ).toEqual(new Map([[1, new BigDecimal("55")]]));
+  });
+
+  it("should group by distinct summed field", async () => {
+    await Account.deleteAll();
+    await Account.createBang({ firm_id: 1, credit_limit: 50 });
+    await Account.createBang({ firm_id: 1, credit_limit: 50 });
+    await Account.createBang({ firm_id: 1, credit_limit: 60 });
+
+    expect(await Account.where({ firm_id: 1 }).distinct().sum("credit_limit")).toEqual(110);
+    expect(
+      await Account.where({ firm_id: 1 }).group("firm_id").distinct().sum("credit_limit"),
+    ).toEqual(new Map([[1, 110]]));
+  });
+
+  it("group by a belongs to association with a composite primary key model", async () => {
+    const order = cpkOrders("cpk_book_order_1");
+    const books = CpkBook.where({ shop_id: order.shop_id, order_id: order.id });
+    expect(await books.isAny()).toBeTruthy();
+
+    const result = await books.group("order").count();
+
+    expect([...result.entries()]).toEqual([[order, await books.count()]]);
   });
 
   it("should group by summed field", async () => {
@@ -1426,6 +1463,7 @@ describe("CalculationsTest", () => {
     await assertQueriesCount(0, async () => {
       expect(await Company.where({ id: emptyScopeIds }).ids()).toEqual(companyIds);
     });
+    await assertAsyncEqual(companyIds, Company.where({ id: emptyScopeIds }).asyncIds());
   });
 
   it("ids with join", async () => {

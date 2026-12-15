@@ -16,13 +16,11 @@ import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ActiveRecord } from "./namespaces.js";
-import { FutureResult, type Complete } from "./future-result.js";
+import { FutureResult } from "./future-result.js";
 import { defaultValue } from "./type.js";
 
 export type ColumnType = { deserialize(value: unknown): unknown };
 export type ColumnTypes = Record<string | number, ColumnType>;
-
-const EMPTY_COLUMN_TYPES: ColumnTypes = Object.freeze({});
 
 export class IndexedRow {
   private readonly columnIndexes: Record<string, number> | Hash<string, number>;
@@ -96,7 +94,12 @@ export class Result {
   declare static IndexedRow: typeof IndexedRow;
   readonly columns: string[];
   rows: unknown[][];
-  columnTypes: ColumnTypes;
+  readonly affectedRows: number | null;
+
+  /** @internal */
+  protected _columnTypes: readonly (ColumnType | null | undefined)[] | ColumnTypes | null;
+  /** @internal */
+  protected _typesHash: ColumnTypes | null = null;
 
   /** @internal */
   _hashRows: Record<string, unknown>[] | null = null;
@@ -105,17 +108,31 @@ export class Result {
   /** @internal */
   protected _indexedRows: readonly IndexedRow[] | null = null;
 
-  constructor(columns: string[], rows: unknown[][], columnTypes: ColumnTypes | null = null) {
-    this.columns = columns;
+  constructor(
+    columns: string[],
+    rows: unknown[][],
+    columnTypes: readonly (ColumnType | null | undefined)[] | ColumnTypes | null = null,
+    { affectedRows = null }: { affectedRows?: number | null } = {},
+  ) {
+    this.columns = Object.freeze(columns) as string[];
     this.rows = rows;
-    this.columnTypes = columnTypes ?? EMPTY_COLUMN_TYPES;
+    this._hashRows = null;
+    this._columnTypes = columnTypes != null ? Object.freeze(columnTypes) : null;
+    this._typesHash = null;
+    this._columnIndexes = null;
+    this.affectedRows = affectedRows;
   }
 
-  static empty({ async = false }: { async?: boolean } = {}): Result {
+  static empty({
+    async = false,
+    affectedRows = null,
+  }: { async?: boolean; affectedRows?: number | null } = {}): Result {
     if (async) {
-      return emptyAsync() as unknown as Result;
+      return Object.freeze(
+        FutureResult.wrap(new Result(EMPTY_ARRAY, EMPTY_ARRAY, EMPTY_HASH, { affectedRows })),
+      ) as unknown as Result;
     } else {
-      return EMPTY;
+      return new Result(EMPTY_ARRAY, EMPTY_ARRAY, EMPTY_HASH, { affectedRows }).freeze();
     }
   }
 
@@ -194,6 +211,21 @@ export class Result {
     return n != null ? last(this.hashRows(), n) : (this.hashRows().at(-1) ?? null);
   }
 
+  get columnTypes(): ColumnTypes {
+    if (this._columnTypes) {
+      return (this._typesHash ??= (() => {
+        const types: ColumnTypes = {};
+        this.columns.forEach((name, index) => {
+          const type = this._columnTypes![index] || defaultValue();
+          types[name] = types[index] = type;
+        });
+        return Object.freeze(types);
+      })());
+    } else {
+      return EMPTY_HASH;
+    }
+  }
+
   result(): Result {
     return this;
   }
@@ -203,7 +235,9 @@ export class Result {
   }
 
   /** @missingRailsCall one? — CONVERGEABLE result-includes-enumerable-and-cast-values-asks-columns-one-p */
-  castValues(typeOverrides: ColumnTypes | Hash<string, ColumnType> | ColumnType[] = {}): unknown[] {
+  castValues(
+    typeOverrides: ColumnTypes | Hash<string, ColumnType> | ColumnType[] | null = null,
+  ): unknown[] {
     if (this.columns.length === 1) {
       const type = Array.isArray(typeOverrides)
         ? typeOverrides[0]
@@ -223,13 +257,13 @@ export class Result {
 
   initializeCopy(other: Result): void {
     this.rows = this.rows.slice();
-    this.columnTypes = { ...this.columnTypes };
     this._hashRows = null;
   }
 
   freeze(): this {
     Object.freeze(this.hashRows());
-    Object.freeze(this.indexedRows);
+    void this.indexedRows;
+    void this.columnTypes;
     Object.freeze(this);
     return this;
   }
@@ -267,42 +301,24 @@ export class Result {
   private columnType(
     name: string,
     index: number,
-    typeOverrides: ColumnTypes | Hash<string, ColumnType>,
+    typeOverrides: ColumnTypes | Hash<string, ColumnType> | null,
   ): ColumnType {
-    return columnType(this, name, index, typeOverrides);
+    if (typeOverrides) {
+      return fetch<ColumnType>(
+        typeOverrides,
+        name,
+        block(() => this.columnType(name, index, null)),
+      );
+    } else if (this._columnTypes) {
+      return this._columnTypes[index] || defaultValue();
+    } else {
+      return defaultValue();
+    }
   }
 }
 
-const EMPTY_COLUMNS = Object.freeze([]) as unknown as string[];
-const EMPTY_ROWS = Object.freeze([]) as unknown as unknown[][];
-const EMPTY = new Result(EMPTY_COLUMNS, EMPTY_ROWS, EMPTY_COLUMN_TYPES).freeze();
-
-let EMPTY_ASYNC: Complete | undefined;
-
-function emptyAsync(): Complete {
-  return (EMPTY_ASYNC ??= FutureResult.wrap(EMPTY) as Complete);
-}
-
-/** @internal */
-export function columnType(
-  result: Result,
-  name: string,
-  index: number,
-  typeOverrides: ColumnTypes | Hash<string, ColumnType>,
-): ColumnType {
-  const columnTypes = result.columnTypes;
-  return fetch<ColumnType>(
-    typeOverrides,
-    name,
-    block(() =>
-      fetch<ColumnType>(
-        columnTypes,
-        index as unknown as string,
-        block(() => fetch<ColumnType>(columnTypes, name, defaultValue())),
-      ),
-    ),
-  );
-}
+const EMPTY_ARRAY = Object.freeze([]) as unknown as never[];
+const EMPTY_HASH: ColumnTypes = Object.freeze({});
 
 ActiveRecord.Result = Result;
 Result.IndexedRow = IndexedRow;
