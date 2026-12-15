@@ -10,7 +10,9 @@ interface ForeignAssociationHost {
 
 export function foreignKeyPresent(this: ForeignAssociationHost): boolean {
   if (this.reflection.klass.primaryKey != null) {
-    return this.owner.attributePresent(this.reflection.activeRecordPrimaryKey as string);
+    return Array(this.reflection.activeRecordPrimaryKey).every((key) =>
+      this.owner.attributePresent(String(key)),
+    );
   } else {
     return false;
   }

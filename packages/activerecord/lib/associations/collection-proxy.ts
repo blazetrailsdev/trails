@@ -33,6 +33,8 @@ import {
 } from "@blazetrails/activesupport";
 import type { AssociationDefinition } from "../associations.js";
 import { Associations } from "../namespaces.js";
+import { strictLoadingViolationBang } from "../core.js";
+import { deprecator } from "../deprecator.js";
 
 /** @ts-expect-error TS2430: CLAUDE.md, "Override signature on the instance side". */
 export interface CollectionProxy<T extends Base = Base> {
@@ -342,6 +344,13 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   override async pluck(
     ...columnNames: Array<string | Arel.Attribute | Nodes.NamedFunction | Nodes.SqlLiteral>
   ): Promise<unknown[]> {
+    if (this.proxyAssociation.isViolatesStrictLoading()) {
+      strictLoadingViolationBang({
+        owner: this.proxyAssociation.owner.constructor,
+        reflection: this.proxyAssociation.reflection,
+      });
+    }
+
     return this.isNullScope() ? this.scope().pluck(...columnNames) : super.pluck(...columnNames);
   }
 
@@ -473,6 +482,39 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   }
 }
 
+for (const method of [
+  "insert",
+  "insertAll",
+  "insertBang",
+  "insertAllBang",
+  "upsert",
+  "upsertAll",
+]) {
+  Object.defineProperty(CollectionProxy.prototype, method, {
+    value: async function (this: CollectionProxy<Base>, ...args: unknown[]): Promise<unknown> {
+      const scope = this.scope() as Record<string, (...a: unknown[]) => Promise<unknown>>;
+      if (this.proxyAssociation?.target?.some((r: Base) => r.isNewRecord())) {
+        const associationName = this.proxyAssociation.reflection.name;
+        deprecator()
+          .warn(`Using ${method} on association ${associationName} with unpersisted records
+is deprecated and will be removed in Rails 8.2.
+The unpersisted records will be lost after this operation.
+Please either persist your records first or store them separately before
+calling ${method}.
+`);
+        return scope[method](...args);
+      } else {
+        const result = await scope[method](...args);
+        this.reset();
+        return result;
+      }
+    },
+    writable: true,
+    configurable: true,
+  });
+  rbClearMethodCache();
+}
+
 /** @internal */
 export const MIXIN_PUBLIC_INSTANCE_METHODS = [QueryMethods, SpawnMethods].flatMap((klass) =>
   publicInstanceMethods(klass, false),
@@ -482,17 +524,7 @@ const ownPublicInstanceMethods = publicInstanceMethods(CollectionProxy, false);
 
 const delegateMethods = MIXIN_PUBLIC_INSTANCE_METHODS.filter(
   (name) => !ownPublicInstanceMethods.includes(name) && name !== "select",
-).concat([
-  "scoping",
-  "values",
-  "insert",
-  "insertAll",
-  "insertBang",
-  "insertAllBang",
-  "upsert",
-  "upsertAll",
-  "loadAsync",
-]);
+).concat(["scoping", "values", "loadAsync"]);
 
 const valueAccessorNames = [
   ...Relation.MULTI_VALUE_METHODS.map((name) => `${name}Values`),

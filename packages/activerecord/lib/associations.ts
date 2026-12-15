@@ -283,7 +283,7 @@ export function associationInstanceGet(
   this: Pick<Base, "_associationCache">,
   name: string,
 ): unknown {
-  return this._associationCache.get(name) ?? null;
+  return (this._associationCache ??= new Map()).get(name) ?? null;
 }
 
 /** @internal */

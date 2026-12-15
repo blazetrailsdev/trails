@@ -2078,7 +2078,7 @@ describe("HasManyThroughAssociationsTest", () => {
 
     expect(await (post as any).authorAddresses.toArray()).toContainEqual(address);
     await (post as any).authorAddresses.delete(address);
-    expect((post as any).get("author_count") == null).toBeTruthy();
+    expect((post as any).get("author_count")).toBeNull();
   });
 
   it("primary key option on source", async () => {

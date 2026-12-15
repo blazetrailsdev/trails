@@ -1604,6 +1604,38 @@ describe("HasManyAssociationsTest", () => {
     expect(await newFirm.clientsOfFirm.size()).toBe(0);
   });
 
+  it("collection for new record owner with composite primary key present", async () => {
+    const book = (await CpkBook.createBang({ id: [1, 10], title: "Some book" })) as any;
+    const chapter = await book.chapters.createBang({ id: [1, 100], title: "Some chapter" });
+
+    const newBook = new CpkBook({ id: [1, 10] }) as any;
+    expect(newBook.isNewRecord()).toBe(true);
+
+    expect(await newBook.chapters.toArray()).toEqual([chapter]);
+  });
+
+  it("collection for new record owner with composite primary key missing", async () => {
+    const book = (await CpkBook.createBang({ id: [1, 10], title: "Some book" })) as any;
+    await book.chapters.createBang({ id: [1, 100], title: "Some chapter" });
+
+    const newBook = new CpkBook({ author_id: 1 }) as any;
+    expect(newBook.isNewRecord()).toBe(true);
+    expect(newBook.attributePresent("id")).toBe(false);
+
+    expect(await newBook.chapters.isEmpty()).toBe(true);
+  });
+
+  it("ids writer with composite primary key and string ids", async () => {
+    const greatAuthor = cpkAuthors("cpk_great_author") as any;
+    const bookIds = (await greatAuthor.books.ids()) as unknown[][];
+
+    await greatAuthor.association("books").idsWriter(bookIds.map((id) => id.map((v) => String(v))));
+
+    await greatAuthor.reload();
+    const sort = (a: unknown[][]) => [...a].sort((x, y) => String(x).localeCompare(String(y)));
+    expect(sort(await greatAuthor.books.ids())).toEqual(sort(bookIds));
+  });
+
   it("deleting models with composite keys", async () => {
     const greatAuthor = cpkAuthors("cpk_great_author") as any;
     const books = await greatAuthor.books;

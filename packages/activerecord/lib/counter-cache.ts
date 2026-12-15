@@ -10,7 +10,8 @@ import {
 } from "@blazetrails/activesupport";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rtest, toSym } from "@blazetrails/ruby-compat/object";
+import { rtest, toSym } from "@blazetrails/ruby-compat/object";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ThroughReflection } from "./reflection.js";
 import { type CounterCacheTouchOption, type TouchAllOptions } from "./timestamp.js";
@@ -62,9 +63,23 @@ export async function resetCounters(
   ...counters: [...counters: string[], options: { touch?: CounterCacheTouchOption }] | string[]
 ): Promise<true> {
   const { touch = null } = extractOptionsBang(counters) as { touch?: CounterCacheTouchOption };
-  const object = await this.find(id);
+  let ids: unknown[];
+  if (this.isCompositePrimaryKey()) {
+    ids = Array.isArray((id as unknown[])[0]) ? (id as unknown[][]) : [id];
+    const types = (this.primaryKey as string[]).map((column) => this.typeForAttribute(column));
+    ids = ids.map((idValue) => (idValue as unknown[]).map((id, i) => types[i].cast(id)));
+  } else {
+    ids = kernelArray(id);
+    const type = this.typeForAttribute(this.primaryKey as string);
+    ids = ids.map((id) => type.cast(id));
+  }
 
-  const updates: Record<string, unknown> = {};
+  const updates = new Hash<unknown, Record<string, unknown>>((h, k) => {
+    const v = {};
+    h.set(k, v);
+    return v;
+  });
+
   for (let counterAssociation of counters as string[]) {
     let hasManyAssociation: any = this._reflectOnAssociation(counterAssociation);
     if (!rtest(hasManyAssociation)) {
@@ -84,6 +99,7 @@ export async function resetCounters(
       hasManyAssociation = hasManyAssociation.throughReflection;
     }
 
+    counterAssociation = toSym(counterAssociation);
     const foreignKey = String(hasManyAssociation.foreignKey());
     const childClass = hasManyAssociation.klass as typeof Base;
     const reflection = Object.values(childClass._reflections).find(
@@ -94,9 +110,18 @@ export async function resetCounters(
     )!;
     const counterName = reflection.counterCacheColumn()!;
 
-    const countWas = rbFSend(object, counterName);
-    const count = await (rbFSend(object, counterAssociation) as any).count(":all");
-    if (!rbEqual(count, countWas)) updates[counterName] = count;
+    const counts = new Hash<unknown, number>();
+    for (const [key, value] of (await this.unscoped()
+      .joins(counterAssociation)
+      .where(new Map([[this.primaryKey, ids]]))
+      .group(...kernelArray(this.primaryKey))
+      .count(":all")) as unknown as Map<unknown, number>) {
+      counts.set(key, value);
+    }
+
+    for (const id of ids) {
+      Object.assign(updates.get(id)!, { [counterName]: counts.get(id) ?? 0 });
+    }
   }
 
   if (rtest(touch)) {
@@ -105,13 +130,16 @@ export async function resetCounters(
     names = wrap(names);
     const options = extractOptionsBang(names as unknown[]) as TouchAllOptions;
     const touchUpdates = await this.touchAttributesWithTime(...(names as string[]), options.time);
-    Object.assign(updates, touchUpdates);
+
+    for (const recordUpdates of updates.values()) {
+      Object.assign(recordUpdates, touchUpdates);
+    }
   }
 
-  if (Object.keys(updates).length > 0) {
+  for (const [id, recordUpdates] of updates) {
     await this.unscoped()
-      .where(new Map([[this.primaryKey, [object.id]]]))
-      .updateAll(updates);
+      .where(new Map([[this.primaryKey, [id]]]))
+      .updateAll(recordUpdates);
   }
 
   return true;

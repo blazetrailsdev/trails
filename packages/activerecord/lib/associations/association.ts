@@ -304,6 +304,20 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
     return this._createRecord(attributes, true, block) as Promise<Base | Base[]>;
   }
 
+  isViolatesStrictLoading(): boolean {
+    if (!this.isFindTarget()) return false;
+
+    if (this._skipStrictLoading) return false;
+
+    if ((this.owner as { _validationContext?: unknown })._validationContext != null) return false;
+
+    if ("strictLoading" in this.reflection.options) {
+      return this.reflection.options.strictLoading === true;
+    }
+
+    return this.owner.isStrictLoading() && !this.owner.isStrictLoadingNPlusOneOnly();
+  }
+
   isCollection(): boolean {
     return false;
   }
@@ -349,14 +363,41 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
 
   /** @internal */
   matchesForeignKey(record: Base): boolean {
-    if (this.isForeignKeyFor(record)) {
-      return (
-        rbEqual(record.readAttribute(String(this.reflection.foreignKey())), this.owner.id) ||
-        (this.isForeignKeyFor(this.owner) &&
-          rbEqual(this.owner.readAttribute(String(this.reflection.foreignKey())), record.id))
-      );
-    }
-    return rbEqual(this.owner.readAttribute(String(this.reflection.foreignKey())), record.id);
+    return (
+      (this.isForeignKeyFor(record) && this.isRecordForeignKeyMatchesOwner(record)) ||
+      (this.isForeignKeyFor(this.owner) && this.isOwnerForeignKeyMatchesRecord(record))
+    );
+  }
+
+  /** @internal */
+  private isRecordForeignKeyMatchesOwner(record: Base): boolean {
+    return rbEqual(this.foreignKeyValues(record), this.activeRecordPrimaryKeyValues(this.owner));
+  }
+
+  /** @internal */
+  private isOwnerForeignKeyMatchesRecord(record: Base): boolean {
+    return rbEqual(this.foreignKeyValues(this.owner), this.associationPrimaryKeyValues(record));
+  }
+
+  /** @internal */
+  private foreignKeyValues(record: Base): unknown[] {
+    return kernelArray(this.reflection.foreignKey()).map((key) =>
+      record.readAttribute(String(key)),
+    );
+  }
+
+  /** @internal */
+  private activeRecordPrimaryKeyValues(record: Base): unknown[] {
+    return kernelArray(this.reflection.activeRecordPrimaryKey).map((key) =>
+      record.readAttribute(String(key)),
+    );
+  }
+
+  /** @internal */
+  private associationPrimaryKeyValues(record: Base): unknown[] {
+    return kernelArray(
+      this.reflection.associationPrimaryKey(record.constructor as typeof Base),
+    ).map((key) => record.readAttribute(String(key)));
   }
 
   /** @internal */
@@ -407,19 +448,6 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
         this._skipStrictLoading = skipStrictLoadingWas;
       },
     );
-  }
-
-  /** @internal */
-  protected isViolatesStrictLoading(): boolean {
-    if (this._skipStrictLoading) return false;
-
-    if ((this.owner as { _validationContext?: unknown })._validationContext != null) return false;
-
-    if ("strictLoading" in this.reflection.options) {
-      return this.reflection.options.strictLoading === true;
-    }
-
-    return this.owner.isStrictLoading() && !this.owner.isStrictLoadingNPlusOneOnly();
   }
 
   /** @internal */

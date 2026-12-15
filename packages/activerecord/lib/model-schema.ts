@@ -158,7 +158,7 @@ export function contentColumns(this: SchemaKlass): any[] {
         .filter(
           (c: { name: string }) =>
             !(
-              c.name === this.primaryKey ||
+              kernelArray(this.primaryKey).includes(c.name) ||
               c.name === this.inheritanceColumn ||
               c.name.endsWith("_id") ||
               c.name.endsWith("_count")
