@@ -52,7 +52,7 @@ export class RoomsController extends ApplicationController {
 
   protected async ensurePermissionToCreateRooms(): Promise<void> {
     if (
-      (await Current.account())!.settings["restrict_room_creation_to_administrators?"] &&
+      (await Current.account())!.isRestrictRoomCreationToAdministrators() &&
       !Current.user!.isAdministrator()
     ) {
       await this.head(":forbidden");

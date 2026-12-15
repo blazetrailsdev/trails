@@ -9,26 +9,22 @@ describe("AccountTest", () => {
 
   it("settings", async () => {
     const signal = await fixture<Account>("accounts", "signal");
-    signal.settings.restrict_room_creation_to_administrators = true;
-    expect(signal.settings["restrict_room_creation_to_administrators?"]).toBeTruthy();
+    signal.restrict_room_creation_to_administrators = true;
+    expect(signal.isRestrictRoomCreationToAdministrators()).toBeTruthy();
     expect(signal.readAttribute("settings")).toEqual({
       restrict_room_creation_to_administrators: true,
     });
 
     await signal.updateBang({ settings: { restrict_room_creation_to_administrators: "true" } });
-    expect(
-      (await signal.reload()).settings["restrict_room_creation_to_administrators?"],
-    ).toBeTruthy();
+    expect((await signal.reload()).isRestrictRoomCreationToAdministrators()).toBeTruthy();
 
-    signal.settings.restrict_room_creation_to_administrators = false;
-    expect(signal.settings["restrict_room_creation_to_administrators?"]).toBeFalsy();
+    signal.restrict_room_creation_to_administrators = false;
+    expect(signal.isRestrictRoomCreationToAdministrators()).toBeFalsy();
     expect(signal.readAttribute("settings")).toEqual({
       restrict_room_creation_to_administrators: false,
     });
     await signal.updateBang({ settings: { restrict_room_creation_to_administrators: "false" } });
-    expect(
-      (await signal.reload()).settings["restrict_room_creation_to_administrators?"],
-    ).toBeFalsy();
+    expect((await signal.reload()).isRestrictRoomCreationToAdministrators()).toBeFalsy();
   });
 
   it("logo_variant is a resized variant of a variable logo", async () => {

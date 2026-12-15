@@ -75,12 +75,12 @@
         </div>
         <%= await form.fieldsFor("settings", this.account.settings, {}, (settingsForm) => { %>
           <%= settingsForm.hiddenField("restrict_room_creation_to_administrators",
-              { value: !currentAccount.settings["restrict_room_creation_to_administrators?"] }) %>
+              { value: !currentAccount.isRestrictRoomCreationToAdministrators() }) %>
         <% }) %>
 
         <label class="switch">
           <%= tag().input({ type: "checkbox", class: "switch__input",
-                checked: currentAccount.settings["restrict_room_creation_to_administrators?"],
+                checked: currentAccount.isRestrictRoomCreationToAdministrators(),
                 data: { action: "change->form#submit" } }) %>
           <span class="switch__btn round"></span>
           <span class="for-screen-reader">

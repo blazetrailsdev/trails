@@ -1,5 +1,5 @@
 import type { One } from "@blazetrails/activestorage";
-import type { DataAccessor } from "@blazetrails/activemodel/schematized-json";
+import { BooleanType } from "@blazetrails/activemodel";
 import { include, type Included } from "@blazetrails/activesupport";
 import { ApplicationRecord } from "./application-record.ts";
 import { Joinable } from "./account/joinable.ts";
@@ -12,7 +12,8 @@ export class Account extends ApplicationRecord {
   declare name: string;
   declare join_code: string;
   declare custom_styles: string | null;
-  declare settings: DataAccessor;
+  declare settings: Record<string, unknown> | null;
+  declare restrict_room_creation_to_administrators: unknown;
   declare logo: One;
 
   static {
@@ -27,7 +28,12 @@ export class Account extends ApplicationRecord {
       },
     );
 
-    this.hasJson("settings", { restrict_room_creation_to_administrators: false });
+    this.storeAccessor("settings", "restrict_room_creation_to_administrators");
+  }
+
+  /** @noRailsEquivalent PERMANENT — has_json's `settings.restrict_room_creation_to_administrators?` (vendor/campfire/v1.5.13/app/models/account.rb:9), a boolean defaulting to false, on Rails 8.1.4.1's untyped store_accessor (vendor/rails/v8.1.4.1/activerecord/lib/active_record/store.rb:112) by operator ruling (2026-12-15). The write side is untyped too: `settings` stores the form's strings and any permitted key, and a missing key reads `false` rather than being stored. */
+  isRestrictRoomCreationToAdministrators(): boolean {
+    return new BooleanType().cast(this.restrict_room_creation_to_administrators) ?? false;
   }
 
   async logoVariant(size: string): Promise<unknown> {
