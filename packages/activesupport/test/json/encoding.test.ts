@@ -202,7 +202,7 @@ describe("TestJSONEncoding", () => {
     );
   });
 
-  // PERMANENT-SKIP: Rails skips it unless JSONGemCoderEncoder is defined, which needs json's JSON::Coder (encoding.rb:148); ruby-compat ports no JSON::Coder.
+  // BLOCKED: json-gem-coder-encoder
   it.skip("hash with object keys that have complex as json", () => {});
 
   it("hash with keys whose as json returns a string", () => {

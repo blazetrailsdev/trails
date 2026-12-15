@@ -33,10 +33,16 @@ export class NumberToPhoneConverter extends NumberConverter<NumberToPhoneOptions
     const defaultPattern = /(\d{0,3})(\d{3})(\d{4})$/;
     number = number.replace(
       new RegExp(this.regexpPattern(defaultPattern), "g"),
-      (_match, $1: string, $2: string, $3: string) =>
-        $1 === ""
+      (_match: string, ...captures: unknown[]) => {
+        const groups = captures.slice(
+          0,
+          captures.findIndex((c) => typeof c === "number"),
+        );
+        const [$1, $2, $3] = [groups[0], groups[1], groups[2]].map((g) => (g ?? "") as string);
+        return $1 === ""
           ? `${$2}${this.delimiter}${$3}`
-          : `${$1}${this.delimiter}${$2}${this.delimiter}${$3}`,
+          : `${$1}${this.delimiter}${$2}${this.delimiter}${$3}`;
+      },
     );
     return number;
   }

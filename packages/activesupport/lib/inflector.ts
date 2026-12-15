@@ -1,3 +1,4 @@
+import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
 import { inflections } from "./inflector/inflections.js";
 import { NameError } from "./core-ext/name-error.js";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
@@ -148,8 +149,8 @@ export function downcaseFirst(string: string): string {
 
 export function titleize(word: string, options: { keepIdSuffix?: boolean } = {}): string {
   return humanize(underscore(word), { keepIdSuffix: options.keepIdSuffix }).replace(
-    /(?<![\p{L}\p{M}\p{N}_])(?<!\w['’`()])\p{Ll}/gu,
-    (match) => match.toUpperCase(),
+    /(?<![\p{L}\p{M}\p{N}_])(?<!\w['’`()])\p{Lowercase}/gu,
+    (match) => capitalize(match, []),
   );
 }
 
