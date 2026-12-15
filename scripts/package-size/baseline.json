@@ -6,7 +6,7 @@
     },
     "unpacked": {
       "value": 5199596,
-      "reason": "Rails 8.1 convergence: MySQL index disabling, ExclusionViolation and check/exclusion violation translation (rails-8-1-4-1-activerecord-index-disabling)"
+      "reason": "Rails 8.1 convergence: MySQL index disabling, ExclusionViolation and check/exclusion violation translation (PR adds 12,904 bytes over main's 5,186,692)"
     },
     "entries": {
       "value": 1165,
