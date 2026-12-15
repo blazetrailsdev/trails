@@ -87,6 +87,8 @@ export class CpkBook extends Base {
 export interface CpkBook {
   get order(): CpkOrder | null | Promise<CpkOrder | null>;
   set order(value: CpkOrder | null);
+  orderChanged(): boolean;
+  orderPreviouslyChanged(): boolean;
   get orderExplicitFkPk(): CpkOrder | null | Promise<CpkOrder | null>;
   set orderExplicitFkPk(value: CpkOrder | null);
   get author(): CpkAuthor | null | Promise<CpkAuthor | null>;
@@ -327,6 +329,7 @@ export class CpkOrder extends Base {
 export interface CpkOrder {
   get book(): CpkBook | null | Promise<CpkBook | null>;
   set book(value: CpkBook | null);
+  createBookBang(attributes?: Record<string, unknown>): Promise<CpkBook>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging

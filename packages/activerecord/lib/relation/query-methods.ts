@@ -1620,7 +1620,7 @@ export function resolveArelAttributes<R extends QueryMethodsHost>(
 function qualifyAttributeWithTableName<R extends QueryMethodsHost>(
   this: R,
   attr: unknown,
-): unknown {
+): unknown | Arel.Attribute {
   return String(attr).includes(".")
     ? attr
     : this.predicateBuilder.resolveArelAttribute(this.model.tableName!, String(attr));

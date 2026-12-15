@@ -2113,7 +2113,7 @@ describe("BelongsToAssociationsTest", () => {
   it("tracking change for composite foreign key from one persisted record to another", async () => {
     const oldOrder = await CpkOrder.createBang({ id: [1, 2] });
     const newOrder = await CpkOrder.createBang({ id: [1, 3] });
-    const book = (await CpkBook.createBang({ id: [3, 4], order: oldOrder })) as any;
+    const book = await CpkBook.createBang({ id: [3, 4], order: oldOrder });
     await book.reload();
 
     expect(book.orderChanged()).toBeFalsy();
@@ -2277,18 +2277,18 @@ describe("BelongsToAssociationsTest", () => {
       shop_id: null,
       order_id: null,
       title: "Book",
-    }) as any;
+    });
     expect(await book.isValid()).toBeFalsy();
     expect(book.errors.fullMessages).toContainEqual("Order must exist");
   });
 
   it("validates composite foreign key belongs_to when foreign key column changes", async () => {
     const order = await CpkOrder.createBang({ id: [1, 2] });
-    const book = (await CpkBookWithRequiredOrder.createBang({
+    const book = await CpkBookWithRequiredOrder.createBang({
       id: [3, 4],
       order,
       title: "Book",
-    })) as any;
+    });
     await book.reload();
 
     book.order_id = 999999;

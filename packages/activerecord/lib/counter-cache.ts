@@ -115,7 +115,7 @@ export async function resetCounters(
       .joins(counterAssociation)
       .where(new Map([[this.primaryKey, ids]]))
       .group(...kernelArray(this.primaryKey))
-      .count(":all")) as unknown as Map<unknown, number>) {
+      .count(":all")) as Map<unknown, number>) {
       counts.set(key, value);
     }
 

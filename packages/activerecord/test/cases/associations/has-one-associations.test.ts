@@ -117,12 +117,17 @@ class SpecialSubscription extends Base {
 }
 
 class HasOneStaleTypeChild extends Base {
+  declare poly_human_without_inverse_id: number | null;
+  declare poly_human_without_inverse_type: string | null;
+
   static {
     this._tableName = "faces";
   }
 }
 
 class HasOneStaleTypeOwner extends Base {
+  declare setStaleTypeChild: (value: HasOneStaleTypeChild | null) => Promise<void>;
+
   static {
     this._tableName = "humans";
     this.hasOne("staleTypeChild", {
@@ -235,8 +240,8 @@ describe("HasOneAssociationsTest", () => {
   });
 
   it("replacing a polymorphic has one nullifies the type column", async () => {
-    const owner = (await HasOneStaleTypeOwner.createBang()) as any;
-    const child = (await HasOneStaleTypeChild.createBang()) as any;
+    const owner = await HasOneStaleTypeOwner.createBang();
+    const child = await HasOneStaleTypeChild.createBang();
     await owner.setStaleTypeChild(child);
 
     await child.reload();
@@ -251,20 +256,20 @@ describe("HasOneAssociationsTest", () => {
   });
 
   it("has one for new record owner with composite primary key present", async () => {
-    const order = (await CpkOrder.createBang({ id: [1, 10] })) as any;
+    const order = await CpkOrder.createBang({ id: [1, 10] });
     const book = await order.createBookBang({ id: [1, 100], title: "Some book" });
 
-    const newOrder = new CpkOrder({ id: [1, 10] }) as any;
+    const newOrder = new CpkOrder({ id: [1, 10] });
     expect(newOrder.isNewRecord()).toBeTruthy();
 
     expect(await newOrder.book).toEqual(book);
   });
 
   it("has one for new record owner with composite primary key missing", async () => {
-    const order = (await CpkOrder.createBang({ id: [1, 10] })) as any;
+    const order = await CpkOrder.createBang({ id: [1, 10] });
     await order.createBookBang({ id: [1, 100], title: "Some book" });
 
-    const newOrder = new CpkOrder({ shop_id: 1 }) as any;
+    const newOrder = new CpkOrder({ shop_id: 1 });
     expect(newOrder.isNewRecord()).toBeTruthy();
     expect(newOrder.attributePresent("id")).toBeFalsy();
 
