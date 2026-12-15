@@ -1,9 +1,11 @@
 import { Duration, MemoryStore } from "@blazetrails/activesupport";
+import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { travelTo } from "@blazetrails/activesupport/testing/time-helpers";
 import { Time } from "@blazetrails/date";
 import { beforeEach, describe, it } from "vitest";
 import "../../../support/abstract-unit.js";
 import { API } from "../../../../lib/action-controller/api.js";
+import { TooManyRequests } from "../../../../lib/action-controller/metal/exceptions.js";
 import { TestCase } from "../../../../lib/action-controller/test-case.js";
 
 type CacheStoreHost = { cacheStore: MemoryStore };
@@ -41,8 +43,9 @@ describe("ApiRateLimitingTest", () => {
     await tc.get("limitedToTwo");
     assertResponse(":ok");
 
-    await tc.get("limitedToTwo");
-    assertResponse(":too_many_requests");
+    await assertRaises([TooManyRequests], {}, async () => {
+      await tc.get("limitedToTwo");
+    });
   });
 
   it("limit resets after time", async () => {

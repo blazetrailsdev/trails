@@ -2,9 +2,27 @@ import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { ActionController } from "../../namespaces.js";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
-import { Concern, Rescuable, extend, include } from "@blazetrails/activesupport";
+import { Concern, Notifications, Rescuable, extend, include } from "@blazetrails/activesupport";
 
-export const Rescue = { isShowDetailedExceptions, processAction };
+/** @internal */
+export function handlerForRescue(
+  this: object,
+  exception: unknown,
+  ...rest: unknown[]
+): ((e: unknown) => unknown) | null {
+  const handler = rbCallSuper(this, handlerForRescue, exception, ...rest) as
+    | ((e: unknown) => unknown)
+    | null;
+  if (handler != null) {
+    Notifications.instrument("rescue_from_callback.action_controller", { exception: exception });
+    return handler;
+  }
+  return null;
+}
+
+export const ClassMethods = { handlerForRescue };
+
+export const Rescue = { ClassMethods, isShowDetailedExceptions, processAction };
 extend(Rescue, Concern);
 include(Rescue, Rescuable);
 

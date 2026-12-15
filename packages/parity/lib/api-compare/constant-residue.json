@@ -72,7 +72,7 @@
     }
   },
   "actionpack": {
-    "rows": 334,
+    "rows": 339,
     "excluded": [
       "action-dispatch/journey/scanner.ts::Scanner",
       "action-dispatch/testing/test-helpers/page-dump-helper.ts::Launchy"
@@ -120,6 +120,7 @@
       "action-controller/metal/exceptions.ts::RespondToMismatchError": "ActionController::RespondToMismatchError",
       "action-controller/metal/exceptions.ts::RoutingError": "ActionController::RoutingError",
       "action-controller/metal/exceptions.ts::SessionOverflowError": "ActionController::SessionOverflowError",
+      "action-controller/metal/exceptions.ts::TooManyRequests": "ActionController::TooManyRequests",
       "action-controller/metal/exceptions.ts::UnknownFormat": "ActionController::UnknownFormat",
       "action-controller/metal/exceptions.ts::UnknownHttpMethod": "ActionController::UnknownHttpMethod",
       "action-controller/metal/exceptions.ts::UrlGenerationError": "ActionController::UrlGenerationError",

@@ -39,6 +39,7 @@ import {
   type httpCacheForever,
   type isStale,
   type noStore,
+  type mustUnderstand,
 } from "./metal/conditional-get.js";
 import { EtagWithTemplateDigest } from "./metal/etag-with-template-digest.js";
 import { EtagWithFlash } from "./metal/etag-with-flash.js";
@@ -129,7 +130,7 @@ import { Logging, type logAt } from "./metal/logging.js";
 import type { LoggerHost } from "../abstract-controller/logger.js";
 import { AssetPaths } from "../abstract-controller/asset-paths.js";
 import { Instrumentation, type logProcessAction } from "./metal/instrumentation.js";
-import { Redirecting } from "./metal/redirecting.js";
+import { Redirecting, type ActionOnRedirect } from "./metal/redirecting.js";
 import {
   ContentSecurityPolicy,
   type contentSecurityPolicy,
@@ -424,6 +425,9 @@ export class Base extends Metal {
   declare static isHelpersPath: boolean;
   declare static includeAllHelpers: boolean;
   declare static raiseOnOpenRedirects: boolean;
+  declare static actionOnOpenRedirect: ActionOnRedirect;
+  declare static actionOnPathRelativeRedirect: ActionOnRedirect;
+  declare static allowedRedirectHosts: string[] | null;
   declare static isIncludeAllHelpers: boolean;
 
   /** @internal */
@@ -619,6 +623,7 @@ export class Base extends Metal {
   declare expiresNow: typeof expiresNow;
   declare httpCacheForever: typeof httpCacheForever;
   declare noStore: typeof noStore;
+  declare mustUnderstand: typeof mustUnderstand;
   /** @internal */
   declare combineEtags: typeof combineEtags;
   declare head: OmitThisParameter<typeof head>;

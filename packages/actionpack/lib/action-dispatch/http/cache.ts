@@ -10,14 +10,15 @@ const LAST_MODIFIED = "Last-Modified";
 const ETAG = "ETag";
 const CACHE_CONTROL = "Cache-Control";
 // prettier-ignore
-const SPECIAL_KEYS = new Set(["extras", "no-store", "no-cache", "max-age", "public", "private", "must-revalidate"]);
+const SPECIAL_KEYS = new Set(["extras", "no-store", "no-cache", "max-age", "public", "private", "must-revalidate", "must-understand"]);
 const DEFAULT_CACHE_CONTROL = "max-age=0, private, must-revalidate";
 const NO_STORE = "no-store",
   NO_CACHE = "no-cache",
   PUBLIC = "public",
   PRIVATE = "private";
 const MUST_REVALIDATE = "must-revalidate",
-  IMMUTABLE = "immutable";
+  IMMUTABLE = "immutable",
+  MUST_UNDERSTAND = "must-understand";
 
 export class Request {
   declare static strictFreshness: boolean;
@@ -310,6 +311,7 @@ export function mergeAndNormalizeCacheControlBang(
   const options: string[] = [];
   if (control.noStore) {
     if (control.private) options.push(PRIVATE);
+    if (control.mustUnderstand) options.push(MUST_UNDERSTAND);
     options.push(NO_STORE);
   } else if (control.noCache) {
     if (control.public) options.push(PUBLIC);
