@@ -496,9 +496,9 @@ export function unverifiedRequestWarningMessage(this: CsrfController): string {
 /** @internal */
 export async function isVerifiedRequest(this: CsrfController): Promise<boolean> {
   return (
-    !this.isProtectAgainstForgery() ||
     this.request.isGet() ||
     this.request.isHead() ||
+    !this.isProtectAgainstForgery() ||
     (this.isValidRequestOrigin() && (await this.isAnyAuthenticityTokenValid()))
   );
 }

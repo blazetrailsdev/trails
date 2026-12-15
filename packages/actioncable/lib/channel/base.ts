@@ -195,10 +195,7 @@ export class Base {
     return null;
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs truncate — PERMANENT
-   */
+  /** @internal */
   protected transmit(data: unknown, { via = null }: { via?: string | null } = {}): unknown {
     this.logger.debug(undefined, () => {
       let status = `${rbObjClassname(this)} transmitting ${truncate(rbInspect(data), 300)}`;

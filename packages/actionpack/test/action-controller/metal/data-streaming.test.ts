@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { Headers } from "@blazetrails/rack";
+import { Response } from "../../../lib/action-dispatch/http/response.js";
 import {
   sendFileHeadersBang,
   DEFAULT_SEND_FILE_TYPE,
@@ -38,12 +39,28 @@ describe("sendFileHeadersBang", () => {
     expect(host.contentType).toBe("image/png");
   });
 
-  it("resolves Mime symbol-like keys via MimeType.lookup", () => {
+  async function makeResponseBackedHost(): Promise<TestHost> {
+    const response = await Response.new();
+    return {
+      get contentType() {
+        return response.contentType;
+      },
+      set contentType(value) {
+        response.contentType = value ?? undefined;
+      },
+      response: { sendingFile: false },
+      headers: new Headers(),
+    };
+  }
+
+  it("resolves Mime symbol-like keys via MimeType.lookup", async () => {
+    const host = await makeResponseBackedHost();
     sendFileHeadersBang.call(host, { type: ":json" });
-    expect(String(host.contentType)).toBe("application/json");
+    expect(String(host.contentType)).toMatch(/^application\/json/);
   });
 
-  it("raises on unknown Mime symbol", () => {
+  it("raises on unknown Mime symbol", async () => {
+    const host = await makeResponseBackedHost();
     expect(() => sendFileHeadersBang.call(host, { type: ":nope" })).toThrow(/Unknown MIME type/);
   });
 

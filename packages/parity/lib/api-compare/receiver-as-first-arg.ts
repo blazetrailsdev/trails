@@ -69,6 +69,7 @@ export const RECEIVER_AS_FIRST_ARG = new Set([
   "upcase_first",
   "downcase_first",
   "squish",
+  "truncate",
 
   // The remaining Object / String / Array / Hash core-exts with the same shape.
   "blank?",

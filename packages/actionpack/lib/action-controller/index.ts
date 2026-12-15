@@ -35,9 +35,15 @@ export {
   UnknownFormat,
   RespondToMismatchError,
   MissingExactTemplate,
+  TooManyRequests,
 } from "./metal/exceptions.js";
 
-export { Redirecting, UnsafeRedirectError } from "./metal/redirecting.js";
+export {
+  OpenRedirectError,
+  PathRelativeRedirectError,
+  Redirecting,
+  UnsafeRedirectError,
+} from "./metal/redirecting.js";
 export { UrlFor } from "./metal/url-for.js";
 export { _routesIvar } from "../action-dispatch/routing/url-for.js";
 export { MissingRenderer, Renderers } from "./metal/renderers.js";

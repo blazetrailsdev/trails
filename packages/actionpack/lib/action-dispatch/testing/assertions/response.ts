@@ -2,8 +2,11 @@ import { isPlainObject, isPresent } from "@blazetrails/activesupport";
 import {
   assert,
   assertEqual,
+  assertMatch,
+  assertNoMatch,
   UnexpectedError,
 } from "@blazetrails/activesupport/testing/assertions";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { AssertionResponse } from "../assertion-response.js";
 import { Redirecting, type RedirectingHost } from "../../../action-controller/metal/redirecting.js";
@@ -64,6 +67,14 @@ export function assertRedirectedTo(
 
   message ??= `Expected response to be a redirect to <${redirectExpected}> but was a redirect to <${redirectIs}>`;
   return assert(rbEqq(redirectExpected, redirectIs), message);
+}
+
+export function assertInBody(this: AssertionResponseHost, text: string): void {
+  assertMatch(new RegExp(regexpEscape(text)), this.response.body!);
+}
+
+export function assertNotInBody(this: AssertionResponseHost, text: string): void {
+  assertNoMatch(new RegExp(regexpEscape(text)), this.response.body!);
 }
 
 /** @internal */
@@ -129,6 +140,8 @@ export function responseBodyIfShort(this: AssertionResponseHost): string {
 export type ResponseAssertions = {
   assertResponse: typeof assertResponse;
   assertRedirectedTo: typeof assertRedirectedTo;
+  assertInBody: typeof assertInBody;
+  assertNotInBody: typeof assertNotInBody;
   /** @internal */
   parameterize: typeof parameterize;
   /** @internal */
@@ -148,6 +161,8 @@ export type ResponseAssertions = {
 export const ResponseAssertions = {
   assertResponse,
   assertRedirectedTo,
+  assertInBody,
+  assertNotInBody,
   parameterize,
   normalizeArgumentToRedirection,
   generateResponseMessage,

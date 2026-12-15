@@ -7,7 +7,6 @@ import {
   include,
   IsolatedExecutionState,
   Logger,
-  Notifications,
 } from "@blazetrails/activesupport";
 import {
   assert,
@@ -24,7 +23,8 @@ import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { Digest } from "@blazetrails/activesupport/digest";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
-import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { IO, STDOUT } from "@blazetrails/ruby-compat/io";
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import { rbInspect, rbObjId, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -480,18 +480,15 @@ describe("LiveStreamTest", () => {
   });
 
   it("send stream instrumentation", async () => {
-    let payload: Record<string, unknown> | null = null;
-    const subscriber = (event: { payload: Record<string, unknown> }) => {
-      payload = event.payload;
+    const expectedPayload = {
+      filename: "sample.csv",
+      disposition: "attachment",
+      type: "text/csv",
     };
 
-    await Notifications.subscribed(subscriber, "send_stream.action_controller", async () => {
+    await assertNotification("send_stream.action_controller", expectedPayload, async () => {
       await tc.get("sendStreamWithExplicitContentType");
     });
-
-    assertEqual("sample.csv", payload!["filename"]);
-    assertEqual("attachment", payload!["disposition"]);
-    assertEqual("text/csv", payload!["type"]);
   });
 
   it("send stream with options", async () => {
@@ -824,6 +821,14 @@ describe("LiveControllerThreadTest", () => {
 
     assertEqual("aaron", Thread.current().get("setting"));
   });
+
+  it("isolated state does not get reset in test environment", async () => {
+    IsolatedExecutionState.set("setting", "aaron");
+
+    await tc.get("greet");
+
+    assertEqual("aaron", IsolatedExecutionState.get("setting"));
+  });
 });
 
 describe("BufferTest", () => {
@@ -837,6 +842,31 @@ describe("BufferTest", () => {
     response.request = Request.empty();
     return response;
   }
+
+  it("write returns bytesize", async () => {
+    const response = await LiveResponse.new();
+    response.request = Request.empty();
+    const buf = new Buffer(response);
+    const result = await buf.write("foo");
+    assertEqual(3, result);
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
+  it.skip("write dups string for io copy stream safety", async () => {
+    const response = await LiveResponse.new();
+    response.request = Request.empty();
+    const buf = response.stream as Buffer;
+    const sio = new StringIO("bar");
+    await IO.copyStreamAsync(sio, buf);
+    await buf.write("baz");
+    await buf.close();
+
+    let body = "";
+    await response.each((chunk) => {
+      body += chunk as string;
+    });
+    assertEqual("barbaz", body);
+  });
 
   it("abort terminates a reader blocked on the buffer", async () => {
     const response = await buildResponse();

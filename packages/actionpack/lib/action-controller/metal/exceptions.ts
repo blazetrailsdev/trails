@@ -106,3 +106,5 @@ export class MissingExactTemplate extends UnknownFormat {
     this.actionName = actionName;
   }
 }
+
+export class TooManyRequests extends ActionControllerError {}

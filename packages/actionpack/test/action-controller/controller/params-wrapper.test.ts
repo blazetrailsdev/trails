@@ -1,6 +1,6 @@
 import { classAttribute, Inflections, inflections } from "@blazetrails/activesupport";
 import { assertCalled } from "@blazetrails/activesupport/testing/method-call-assertions";
-import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
+import { assertEqual, assertNotRespondTo } from "@blazetrails/activesupport/testing/assertions";
 import { except } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup, constSet, constDefined } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -363,21 +363,31 @@ describe("ParamsWrapperTest", () => {
   });
 
   it("derived wrapped keys from nested attributes", async () => {
-    classAttribute.call(User, "nestedAttributesOptions", { default: { person: {} } });
+    assertNotRespondTo(User, "nestedAttributesOptions");
+    Object.defineProperty(User, "nestedAttributesOptions", {
+      get() {
+        return { person: {} };
+      },
+      configurable: true,
+    });
 
-    await assertCalled(User, "attributeNames", null, { times: 2, returns: ["username"] }, () =>
-      withDefaultWrapperOptions(async () => {
-        tc.request.env["CONTENT_TYPE"] = "application/json";
-        await tc.post("parse", {
-          params: { username: "sikachu", person_attributes: { title: "Developer" } },
-        });
-        assertParameters({
-          username: "sikachu",
-          person_attributes: { title: "Developer" },
-          user: { username: "sikachu", person_attributes: { title: "Developer" } },
-        });
-      }),
-    );
+    try {
+      await assertCalled(User, "attributeNames", null, { times: 2, returns: ["username"] }, () =>
+        withDefaultWrapperOptions(async () => {
+          tc.request.env["CONTENT_TYPE"] = "application/json";
+          await tc.post("parse", {
+            params: { username: "sikachu", person_attributes: { title: "Developer" } },
+          });
+          assertParameters({
+            username: "sikachu",
+            person_attributes: { title: "Developer" },
+            user: { username: "sikachu", person_attributes: { title: "Developer" } },
+          });
+        }),
+      );
+    } finally {
+      delete (User as unknown as Record<string, unknown>).nestedAttributesOptions;
+    }
   });
 });
 

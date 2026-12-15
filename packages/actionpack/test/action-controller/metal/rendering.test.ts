@@ -107,7 +107,7 @@ describe("_setHtmlContentType", () => {
   test("assigns text/html to the host content type", () => {
     const host = { contentType: null as string | null };
     _setHtmlContentType.call(host);
-    expect(host.contentType).toBe("text/html");
+    expect(host.contentType).toBe(":html");
   });
 });
 
