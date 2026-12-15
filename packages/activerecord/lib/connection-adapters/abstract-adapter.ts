@@ -452,6 +452,11 @@ export interface AbstractAdapter<RawResult = unknown>
   ): Promise<boolean>;
   addForeignKey(fromTable: string, toTable: string, options?: AddForeignKeyOptions): Promise<void>;
   /** @internal */
+  foreignKeyForBang(
+    fromTable: string,
+    options: ForeignKeyLookupOptions,
+  ): Promise<ForeignKeyDefinition>;
+  /** @internal */
   foreignKeyOptions(
     fromTable: string,
     toTable: string,

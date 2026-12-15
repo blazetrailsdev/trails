@@ -417,6 +417,10 @@ describe("Migration", () => {
         }),
       );
 
+      await assertNothingRaised(() =>
+        connection.removeCheckConstraint("trades", "quantity > 0", { ifExists: true }),
+      );
+
       let error: Error | undefined;
       await expect(
         connection
