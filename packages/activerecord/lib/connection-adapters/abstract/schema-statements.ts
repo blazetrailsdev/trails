@@ -56,9 +56,11 @@ import {
   assertValidKeys,
   any,
   first,
+  squish,
   truncateBytes,
   wrap,
 } from "@blazetrails/activesupport";
+import { schemaVersionsFormatter } from "../../active-record.js";
 import { SchemaDumper } from "./schema-dumper.js";
 import { ActiveRecord } from "../../namespaces.js";
 
@@ -506,17 +508,19 @@ export class SchemaStatements {
     options: AddForeignKeyOptions = {},
   ): Promise<void> {
     if (!this.useForeignKeys()) return;
+
+    options = this.foreignKeyOptions(fromTable, toTable, options as Record<string, unknown>);
     if (
       options.ifNotExists === true &&
       (await this.foreignKeyExists(
         fromTable,
         toTable,
-        slice(options as Record<string, unknown>, "column"),
+        slice(options as Record<string, unknown>, "column", "primaryKey"),
       ))
     ) {
       return;
     }
-    options = this.foreignKeyOptions(fromTable, toTable, options as Record<string, unknown>);
+
     const at = this.createAlterTable(fromTable);
     at.addForeignKey(toTable, options);
     await this.execute(await this.schemaCreation.accept(at));
@@ -531,7 +535,11 @@ export class SchemaStatements {
     options = { ...options };
     if (
       hashDelete<unknown>(options as Record<string, unknown>, "ifExists") === true &&
-      !(await this.foreignKeyExists(fromTable, toTable))
+      !(await this.foreignKeyExists(
+        fromTable,
+        toTable,
+        slice(options as Record<string, unknown>, "column"),
+      ))
     ) {
       return;
     }
@@ -582,7 +590,9 @@ export class SchemaStatements {
   ): Promise<void> {
     if (!(await this.supportsCheckConstraints())) return;
 
-    if (ifExists && !(await this.checkConstraintExists(tableName, options))) return;
+    if (ifExists && !(await this.checkConstraintExists(tableName, { expression, ...options }))) {
+      return;
+    }
 
     const chkNameToDelete = (
       await this.checkConstraintForBang(tableName, coreHashMergeKwd({ expression }, options))
@@ -667,6 +677,7 @@ export class SchemaStatements {
     await this.addIndex(tableName, oldIndexDef.columns, {
       name: newName,
       unique: oldIndexDef.unique,
+      where: oldIndexDef.where,
     });
     await this.removeIndex(tableName, { name: oldName });
   }
@@ -1063,7 +1074,7 @@ export class SchemaStatements {
 
   async checkConstraintExists(
     tableName: string,
-    options: { name?: string; expression?: string; validate?: boolean } = {},
+    options: { name?: string; expression?: string | null; validate?: boolean } = {},
   ): Promise<boolean> {
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- options can hold { k: undefined } for an absent keyword, which hasKey reads as absent
     if (!hasKey(options, "name") && !hasKey(options, "expression")) {
@@ -1163,26 +1174,14 @@ export class SchemaStatements {
     } = {},
   ): Promise<[IndexDefinition, string | undefined, boolean]> {
     const { name: _n, ifNotExists: _i, internal: _int, ...rest } = options;
-    assertValidKeys(rest, [
-      "unique",
-      "length",
-      "order",
-      "opclass",
-      "where",
-      "type",
-      "using",
-      "comment",
-      "algorithm",
-      "include",
-      "nullsNotDistinct",
-    ]);
+    assertValidKeys(rest, this.validIndexOptions());
 
     const columnNames = this.indexColumnNames(columnName);
     const indexName = options.name?.toString() ?? this.indexName(tableName, columnNames);
 
     this.validateIndexLengthBang(tableName, indexName, options.internal);
 
-    const idx = new IndexDefinition(tableName, indexName, !!options.unique, columnNames, {
+    const idx = this.createIndexDefinition(tableName, indexName, !!options.unique, columnNames, {
       where: options.where,
       using: options.using,
       type: options.type,
@@ -1356,6 +1355,23 @@ export class SchemaStatements {
   }
 
   /** @internal */
+  validIndexOptions(): string[] {
+    return [
+      "unique",
+      "length",
+      "order",
+      "opclass",
+      "where",
+      "type",
+      "using",
+      "comment",
+      "algorithm",
+      "include",
+      "nullsNotDistinct",
+    ];
+  }
+
+  /** @internal */
   optionsForIndexColumns<T extends string | number>(
     options: T | Record<string, T> | undefined,
   ): (col: string) => T | undefined {
@@ -1477,6 +1493,17 @@ export class SchemaStatements {
   }
 
   /** @internal */
+  createIndexDefinition(
+    tableName: string,
+    name: string,
+    unique: boolean,
+    columns: string | string[],
+    options: ConstructorParameters<typeof IndexDefinition>[4] = {},
+  ): IndexDefinition {
+    return new IndexDefinition(tableName, name, unique, columns, options);
+  }
+
+  /** @internal */
   createAlterTable(name: string): AlterTable {
     return new AlterTable(this.createTableDefinition(name));
   }
@@ -1561,8 +1588,20 @@ export class SchemaStatements {
     options: ForeignKeyLookupOptions = {},
   ): Promise<ForeignKeyDefinition | undefined> {
     if (!this.useForeignKeys()) return undefined;
-    const fks = await this.foreignKeys(fromTable);
-    return fks.find((fk) => fk.isDefinedFor(options));
+
+    let keys = await this.foreignKeys(fromTable);
+
+    if ((options as Record<string, unknown>)._skipColumnMatch) {
+      return keys.find((fk) => fk.isDefinedFor(options));
+    }
+
+    if (options.column == null) {
+      const defaultColumn = this.foreignKeyColumnFor(options.toTable as string, "id");
+      const matches = keys.filter((fk) => fk.column === defaultColumn);
+      if (matches.length > 0) keys = matches;
+    }
+
+    return keys.find((fk) => fk.isDefinedFor(options));
   }
 
   /** @internal */
@@ -1656,7 +1695,8 @@ export class SchemaStatements {
   validateIndexLengthBang(tableName: string, newName: string, _internal = false): void {
     if (newName.length > this.indexNameLength()) {
       throw new ArgumentError(
-        `Index name '${newName}' on table '${tableName}' is too long; the limit is ${this.indexNameLength()} characters`,
+        squish(`Index name '${newName}' on table '${tableName}' is too long (${newName.length} characters); the limit
+              is ${this.indexNameLength()} characters`),
       );
     }
   }
@@ -1665,7 +1705,8 @@ export class SchemaStatements {
   validateTableLengthBang(tableName: string): void {
     if (tableName.length > this.tableNameLength()) {
       throw new ArgumentError(
-        `Table name '${tableName}' is too long; the limit is ${this.tableNameLength()} characters`,
+        squish(`Table name '${tableName}' is too long (${tableName.length} characters); the limit is
+              ${this.tableNameLength()} characters`),
       );
     }
   }
@@ -1782,13 +1823,8 @@ export class SchemaStatements {
 
   /** @internal */
   insertVersionsSql(versions: string | number | Array<string | number>): string {
-    const smTable = this.quoteTableName(this._pool.schemaMigration.tableName);
-
-    if (Array.isArray(versions)) {
-      const rows = [...versions].reverse().map((v) => `(${this.quote(v)})`);
-      return `INSERT INTO ${smTable} (version) VALUES\n${rows.join(",\n")};`;
-    }
-    return `INSERT INTO ${smTable} (version) VALUES (${this.quote(versions)});`;
+    const versionsFormatter = new (schemaVersionsFormatter())(this);
+    return versionsFormatter.format(versions);
   }
 
   /** @internal */

@@ -41,7 +41,8 @@ import { abort, env, exec } from "@blazetrails/ruby-compat/process-adapter";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
-import { excSetupMessage } from "@blazetrails/ruby-compat/exception";
+import { Exception, excSetupMessage } from "@blazetrails/ruby-compat/exception";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { isMatch } from "@blazetrails/ruby-compat/string/sub";
 import {
@@ -638,8 +639,8 @@ export interface AbstractAdapter<RawResult = unknown>
   highPrecisionCurrentTimestamp(): Nodes.SqlLiteral;
   cacheableQuery(
     klass: {
-      query(sql: string): unknown;
-      partialQuery(parts: unknown): unknown;
+      query(sql: string, options: { retryable: boolean }): unknown;
+      partialQuery(parts: unknown, options: { retryable: boolean }): unknown;
       partialQueryCollector(): unknown;
     },
     arel: unknown,
@@ -808,7 +809,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   private _preparedStatements: unknown = false;
   private _schemaCache: BoundSchemaReflection | null = null;
   private _idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
-  protected _lastActivity = 0;
+  protected _lastActivity: number | null = null;
   protected _verified: boolean | null = false;
   protected _unconfiguredConnection: unknown = null;
   /** @internal */
@@ -976,6 +977,12 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
         : lockThread instanceof Fiber
           ? new Monitor()
           : NullLock;
+  }
+
+  ensureWritesAreAllowed(sql: string | null): void {
+    if (this.isPreventingWrites()) {
+      throw new ReadOnlyError("Write query attempted while in readonly mode: " + sql);
+    }
   }
 
   isReplica(): boolean {
@@ -1436,7 +1443,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
   async disconnectBang(): Promise<void> {
     await this.lock.synchronize(async () => {
-      this._lastActivity = 0;
+      this._lastActivity = null;
       this._verified = false;
       await this.clearCacheBang({ newConnection: true });
       this.resetTransaction();
@@ -1510,6 +1517,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     });
     if (ran instanceof Promise) return ran.then(() => this);
     return this;
+  }
+
+  isVerified(): boolean | null {
+    return this._verified;
   }
 
   async rawConnection<Self extends AbstractAdapter>(this: Self): Promise<RawConnectionOf<Self>> {
@@ -1712,6 +1723,14 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
         try {
           return await block(await this.rawConnectionForBlock());
         } catch (originalException) {
+          if (
+            originalException instanceof Exception &&
+            !(originalException instanceof StandardError)
+          ) {
+            this._lastActivity = null;
+            this._verified = false;
+            throw originalException;
+          }
           const translatedException = (await this.translateExceptionClass(
             originalException,
             null,
@@ -1733,7 +1752,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
             }
           }
           if (!this.isRetryableQueryError(translatedException)) {
-            this._lastActivity = 0;
+            this._lastActivity = null;
             this._verified = false;
           }
           throw excSetupMessage(translatedException, originalException);
@@ -1843,6 +1862,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     binds: unknown[] = [],
     typeCastedBinds: unknown[] = [],
     async = false,
+    allowRetry = false,
     block: (payload: EventPayload) => Promise<T>,
   ): Promise<T> {
     try {
@@ -1854,8 +1874,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
           binds,
           type_casted_binds: typeCastedBinds,
           async,
+          allow_retry: allowRetry,
           connection: this,
           transaction: presence(this.currentTransaction().userTransaction),
+          affected_rows: 0,
           row_count: 0,
         },
         block,
@@ -1964,12 +1986,6 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
       (warningMatcher) =>
         isMatch(warning.message, warningMatcher) || isMatch(toS(warning.code), warningMatcher),
     );
-  }
-
-  checkIfWriteQuery(sql: string | null): void {
-    if (this.isPreventingWrites() && this.isWriteQuery(sql)) {
-      throw new ReadOnlyError("Write query attempted while in readonly mode: " + sql);
-    }
   }
 
   quote(value: unknown): string {
