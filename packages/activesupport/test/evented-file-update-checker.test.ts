@@ -110,6 +110,7 @@ describe("EventedFileUpdateCheckerTest", () => {
       assertEmpty(touched);
     } finally {
       path.mockRestore();
+      await Listen.stop();
       FileUtils.rmRf(localDir);
       FileUtils.rmRf(fakeGemDir);
     }
