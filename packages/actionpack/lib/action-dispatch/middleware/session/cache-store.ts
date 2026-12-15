@@ -35,9 +35,11 @@ export class CacheStore extends AbstractSecureStore {
         "ActionDispatch::Session::CacheStore requires a `cache` option until Trails.cache is wired.",
       );
     }
-    options.expireAfter ??= (
-      cache as { options?: { expiresIn?: CacheStoreSessionOptions["expireAfter"] } }
-    ).options?.expiresIn;
+    if (options.expireAfter == null || (options.expireAfter as unknown) === false) {
+      options.expireAfter = (
+        cache as { options?: { expiresIn?: CacheStoreSessionOptions["expireAfter"] } }
+      ).options?.expiresIn;
+    }
     const checkCollisions = options.checkCollisions || false;
     super(app, options);
     this.cache = cache;
