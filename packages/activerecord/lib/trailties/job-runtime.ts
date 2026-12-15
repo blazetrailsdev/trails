@@ -11,9 +11,9 @@ function instrument(
 ): unknown {
   if (operation === "perform" && block) {
     return rbCallSuper(this, instrument, operation, payload, async () => {
-      const dbRuntimeBeforePerform = RuntimeRegistry.sqlRuntime();
+      const dbRuntimeBeforePerform = RuntimeRegistry.stats().sqlRuntime;
       const result = await block();
-      payload["dbRuntime"] = RuntimeRegistry.sqlRuntime() - dbRuntimeBeforePerform;
+      payload["dbRuntime"] = RuntimeRegistry.stats().sqlRuntime - dbRuntimeBeforePerform;
       return result;
     });
   } else {

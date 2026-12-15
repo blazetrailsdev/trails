@@ -34,7 +34,7 @@ describe("TestDatabases.createAndLoadSchema", () => {
 
     await TestDatabases.createAndLoadSchema(5, { envName: "arunit" });
     expect(Base.configurations().configsFor({ envName: "arunit", name: "primary" })!.database).toBe(
-      "test/db/primary.sqlite3-5",
+      "test/db/primary.sqlite3_5",
     );
   });
 

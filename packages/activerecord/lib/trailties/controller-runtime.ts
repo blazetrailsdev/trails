@@ -47,12 +47,13 @@ export function processAction(
 /** @internal */
 export function cleanupViewRuntime<T>(this: ControllerRuntimeHost, block: () => T): T {
   if (this.logger?.isInfo?.()) {
-    const dbRtBeforeRender = RuntimeRegistry.resetRuntimes();
+    const runtimeStats = RuntimeRegistry.stats();
+    const dbRtBeforeRender = runtimeStats.resetRuntimes();
     this.dbRuntime = (this.dbRuntime ?? 0) + dbRtBeforeRender;
     const runtime = rbCallSuper(this, cleanupViewRuntime, block);
     const subtractQueries = (elapsed: number): number => {
-      const queriesRt = RuntimeRegistry.sqlRuntime() - RuntimeRegistry.asyncSqlRuntime();
-      const dbRtAfterRender = RuntimeRegistry.resetRuntimes();
+      const queriesRt = runtimeStats.sqlRuntime - runtimeStats.asyncSqlRuntime;
+      const dbRtAfterRender = runtimeStats.resetRuntimes();
       this.dbRuntime = (this.dbRuntime ?? 0) + dbRtAfterRender;
       return elapsed - queriesRt;
     };
@@ -72,9 +73,11 @@ export function appendInfoToPayload(
 ): void {
   rbCallSuper(this, appendInfoToPayload, payload);
 
-  payload["db_runtime"] = (this.dbRuntime ?? 0) + RuntimeRegistry.resetRuntimes();
-  payload["queries_count"] = RuntimeRegistry.resetQueriesCount();
-  payload["cached_queries_count"] = RuntimeRegistry.resetCachedQueriesCount();
+  const runtimeStats = RuntimeRegistry.stats();
+  payload["db_runtime"] = (this.dbRuntime ?? 0) + runtimeStats.sqlRuntime;
+  payload["queries_count"] = runtimeStats.queriesCount;
+  payload["cached_queries_count"] = runtimeStats.cachedQueriesCount;
+  runtimeStats.reset();
 }
 
 export class ControllerRuntime {
