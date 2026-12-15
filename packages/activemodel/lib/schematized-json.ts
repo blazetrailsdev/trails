@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { Concern, extend, isPresent, reverseMergeBang } from "@blazetrails/activesupport";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { lookup } from "./type.js";
 
 type Schema = Record<string, unknown>;
@@ -30,7 +31,7 @@ export function hasJson(this: SchematizedJsonHost, attr: string, schema: Schema 
     configurable: true,
   });
 
-  if (typeof this.beforeSave === "function") this.beforeSave((record) => record[attr]);
+  if (rbObjRespondTo(this, "beforeSave")) this.beforeSave!((record) => record[attr]);
 }
 
 /** @noRailsEquivalent CONVERGEABLE activemodel-schematized-json-measured-once-rails-ships-it */
@@ -108,7 +109,9 @@ export class DataAccessor {
         return this._data[key];
       }
     } else {
-      throw new NoMethodError(`undefined method '${methodName}' for an instance of DataAccessor`);
+      throw new NoMethodError(
+        `undefined method '${methodName}' for an instance of ActiveModel::SchematizedJson::DataAccessor`,
+      );
     }
   }
 
