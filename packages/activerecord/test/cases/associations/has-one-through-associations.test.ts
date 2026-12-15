@@ -705,7 +705,7 @@ describe("DeprecatedHasOneThroughAssociationsTest", () => {
   fixtures(["authors", "authorAddresses"]);
 
   const model = DATSAuthor;
-  let author: any;
+  let author: DATSAuthor;
 
   beforeEach(() => {
     author = new model();

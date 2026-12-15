@@ -1518,11 +1518,15 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
 
   it("sqlite extensions are constantized for the client constructor", async () => {
     class MockAdapter extends SQLite3Adapter {
-      static newClientArg: Record<string, unknown>;
+      static newClientArg: Parameters<typeof SQLite3Adapter.newClient>[0];
 
-      static override newClient(this: typeof SQLite3Adapter, config: any): any {
-        (this as typeof MockAdapter).newClientArg = config;
-        return undefined;
+      static override newClient(
+        this: typeof SQLite3Adapter,
+        config: Parameters<typeof SQLite3Adapter.newClient>[0],
+      ): ReturnType<typeof SQLite3Adapter.newClient> {
+        return ((this as typeof MockAdapter).newClientArg = config) as unknown as ReturnType<
+          typeof SQLite3Adapter.newClient
+        >;
       }
     }
 
@@ -1531,7 +1535,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
       adapter: "sqlite3",
       extensions: ["/string/literal/path", "SQLiteExtensionSpec"],
     });
-    await (conn as any).connect();
+    await conn["connect"]();
 
     expect((conn.constructor as typeof MockAdapter).newClientArg.extensions).toEqual([
       "/string/literal/path",

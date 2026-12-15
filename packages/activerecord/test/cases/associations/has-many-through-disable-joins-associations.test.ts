@@ -361,13 +361,13 @@ describe("HasManyThroughDisableJoinsAssociationsTest", () => {
   });
 
   it("ordered disable joins through with composite primary key source", async () => {
-    const author = (await CpkAuthor.createBang({ name: "Eddie" })) as any;
+    const author = await CpkAuthor.createBang({ name: "Eddie" });
     const order1 = await CpkOrder.createBang({ shop_id: 1, status: "open" });
     const order2 = await CpkOrder.createBang({ shop_id: 1, status: "closed" });
     await CpkBook.createBang({ id: [author.id, 1], title: "first", order: order1 });
     await CpkBook.createBang({ id: [author.id, 2], title: "second", order: order2 });
 
-    expect(await author.noJoinsOrders.toArray()).toEqual(await author.orders.toArray());
-    expect(await author.noJoinsOrders.toArray()).toEqual([order2, order1]);
+    expect(await author.noJoinsOrders).toEqual(await author.orders);
+    expect(await author.noJoinsOrders).toEqual([order2, order1]);
   });
 });

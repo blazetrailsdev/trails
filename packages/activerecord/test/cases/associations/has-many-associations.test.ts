@@ -3950,10 +3950,10 @@ describe("DeprecatedHasManyAssociationsTest", () => {
   fixtures(["cars"]);
 
   const model = DATSCar;
-  let car: any;
+  let car: DATSCar;
 
   beforeEach(async () => {
-    car = await model.first();
+    car = (await model.first())!;
   });
 
   it("<association>", async () => {
@@ -3963,7 +3963,7 @@ describe("DeprecatedHasManyAssociationsTest", () => {
       "deprecatedTires",
       { model, context: contextForMethod("deprecatedTires") },
       async () => {
-        expect(await car.deprecatedTires.toArray()).toEqual(await car.tires.toArray());
+        expect(await car.deprecatedTires).toEqual(await car.tires);
       },
     );
   });
@@ -3978,7 +3978,7 @@ describe("DeprecatedHasManyAssociationsTest", () => {
       { model, context: contextForMethod("deprecatedTires=") },
       () => car.setDeprecatedTires([tire]),
     );
-    expect(await car.deprecatedTires.toArray()).toEqual([tire]);
+    expect(await car.deprecatedTires).toEqual([tire]);
   });
 
   it("<singular_association>_ids", async () => {

@@ -1146,8 +1146,8 @@ describe("PreloaderTest", () => {
 
   it("preload with unpersisted records with composite foreign key no ops", async () => {
     const order = new CpkOrder();
-    const newBookWithOrder = new CpkBook({ order }) as any;
-    const newBookWithoutOrder = new CpkBook() as any;
+    const newBookWithOrder = new CpkBook({ order });
+    const newBookWithoutOrder = new CpkBook();
     const books = [newBookWithOrder, newBookWithoutOrder];
 
     await assertNoQueries(async () => {
@@ -1291,13 +1291,13 @@ describe("PreloaderTest", () => {
   });
 
   it("preload keeps built has many records with composite key no ops", async () => {
-    const order = new CpkOrder() as any;
+    const order = new CpkOrder();
     const book = order.books.build();
 
     await assertNoQueries(async () => {
       await new Preloader({ records: [order], associations: "books" }).call();
 
-      expect(await order.books.toArray()).toEqual([book]);
+      expect(await order.books).toEqual([book]);
     });
   });
 
@@ -1744,7 +1744,7 @@ describe("AssociationsTest", () => {
   });
 
   it("allocated record can see assocations", () => {
-    expect((Ship.allocate() as any).association("parts")).not.toBeNull();
+    expect(Ship.allocate().association("parts")).not.toBeNull();
   });
 
   it("subselect", async () => {
@@ -2148,29 +2148,29 @@ describe("AssociationsTest", () => {
   });
 
   it("belongs to a model with composite primary key sets inverse of", async () => {
-    const order = cpkOrders("cpk_groceries_order_1") as any;
-    const [storeId] = order.id;
+    const order = cpkOrders("cpk_groceries_order_1");
+    const [storeId] = order.id as [number, number];
     const book = await order.books.createBang({ id: [storeId, 4], title: "Book" });
 
     const bookOrder = await book.order;
-    expect(await (await bookOrder.books.first()).order).toBe(bookOrder);
+    expect(await (await bookOrder!.books.first())!.order).toBe(bookOrder);
   });
 
   it("belongs to a model with composite association primary key sets inverse of", async () => {
-    const cpkOrder = cpkOrders("cpk_groceries_order_1") as any;
-    const [storeId, orderId] = cpkOrder.id;
-    const order = (await CpkNonCpkOrder.find(orderId)) as any;
+    const cpkOrder = cpkOrders("cpk_groceries_order_1");
+    const [storeId, orderId] = cpkOrder.id as [number, number];
+    const order = await CpkNonCpkOrder.find(orderId);
     let book = await order.booksWithCompositePrimaryKey.createBang({
       id: [storeId, 4],
       title: "Book",
     });
     book = await CpkBookWithNonCpkOrder.find(book.id);
     const associatedOrder = await book.nonCpkOrder;
-    const associatedBook = (await associatedOrder.booksWithCompositePrimaryKey.toArray()).find(
-      (record: any) => rbEqual(record.id, book.id),
+    const associatedBook = (await associatedOrder!.booksWithCompositePrimaryKey).find((record) =>
+      rbEqual(record.id, book.id),
     );
 
-    expect(await associatedBook.nonCpkOrder).toBe(associatedOrder);
+    expect(await associatedBook!.nonCpkOrder).toBe(associatedOrder);
   });
 
   it("belongs to a cpk model by id attribute", async () => {

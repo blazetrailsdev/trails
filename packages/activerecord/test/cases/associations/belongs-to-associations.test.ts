@@ -2299,11 +2299,11 @@ describe("BelongsToAssociationsTest", () => {
       }
 
       const order = await CpkOrder.createBang({ id: [1, 2] });
-      const book = (await BookWithRequiredOrder.createBang({
+      const book = await BookWithRequiredOrder.createBang({
         id: [3, 4],
         order,
         title: "Book",
-      })) as any;
+      });
       await book.reload();
 
       await assertNoQueries(async () => {
@@ -2443,18 +2443,18 @@ describe("AsyncBelongsToAssociationsTest", () => {
 describe("DeprecatedBelongsToAssociationsTest", () => {
   fixtures(["cars"]);
 
-  async function modifyCarNameDirectlyInTheDatabase(car: any): Promise<string> {
+  async function modifyCarNameDirectlyInTheDatabase(car: DATSCar): Promise<string> {
     const newName = `${car.name} edited`;
     await (await DATSCar.leaseConnection()).execute(`UPDATE cars SET name = '${newName}'`);
     return newName;
   }
 
   const model = DATSBulb;
-  let car: any;
-  let bulb: any;
+  let car: DATSCar;
+  let bulb: DATSBulb;
 
   beforeEach(async () => {
-    car = await DATSCar.first();
+    car = (await DATSCar.first())!;
     bulb = await car.createBulbBang({ name: "for belongs_to deprecated test suite" });
   });
 
@@ -2491,12 +2491,12 @@ describe("DeprecatedBelongsToAssociationsTest", () => {
     await assertNotDeprecatedAssociation("car", { model }, () => bulb.reloadCar());
 
     const deprecatedCar = await bulb.deprecatedCar;
-    const newName = await modifyCarNameDirectlyInTheDatabase(deprecatedCar);
+    const newName = await modifyCarNameDirectlyInTheDatabase(deprecatedCar!);
     await assertDeprecatedAssociation(
       "deprecatedCar",
       { model, context: contextForMethod("reloadDeprecatedCar") },
       async () => {
-        expect((await bulb.reloadDeprecatedCar()).name).toEqual(newName);
+        expect((await bulb.reloadDeprecatedCar())!.name).toEqual(newName);
       },
     );
   });
@@ -2505,7 +2505,7 @@ describe("DeprecatedBelongsToAssociationsTest", () => {
     await assertNotDeprecatedAssociation("car", { model }, () => bulb.resetCar());
 
     const deprecatedCar = await bulb.deprecatedCar;
-    const newName = await modifyCarNameDirectlyInTheDatabase(deprecatedCar);
+    const newName = await modifyCarNameDirectlyInTheDatabase(deprecatedCar!);
 
     await assertDeprecatedAssociation(
       "deprecatedCar",
@@ -2513,7 +2513,7 @@ describe("DeprecatedBelongsToAssociationsTest", () => {
       () => bulb.resetDeprecatedCar(),
     );
 
-    expect((await bulb.deprecatedCar).name).toEqual(newName);
+    expect((await bulb.deprecatedCar)!.name).toEqual(newName);
   });
 
   it("build_<association>", async () => {
