@@ -191,10 +191,7 @@ export class SSE {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsName options — PERMANENT
-   */
+  /** @internal */
   private async performWrite(
     json: string,
     options: { retry?: number | string; event?: string; id?: number | string },
