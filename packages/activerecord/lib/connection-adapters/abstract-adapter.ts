@@ -1359,6 +1359,11 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
   async dropVirtualTable(_name: string): Promise<void> {}
 
+  /** @internal */
+  createOrFindByLock(): string | boolean | Promise<string | boolean> {
+    return true;
+  }
+
   isAdvisoryLocksEnabled(): boolean {
     return (
       this.supportsAdvisoryLocks() &&
