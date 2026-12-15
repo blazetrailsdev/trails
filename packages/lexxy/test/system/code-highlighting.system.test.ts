@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
-import { findEditor } from "../test-helpers/editor-helper.js";
+import { findEditor, DEFAULT_MAX_WAIT_TIME } from "../test-helpers/editor-helper.js";
 import { applyHighlightOption } from "../test-helpers/toolbar-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -40,7 +40,7 @@ describe("CodeHighlightingTest", () => {
             .locator("span.code-token__attr", { hasText: /def/ })
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
 
@@ -48,7 +48,7 @@ describe("CodeHighlightingTest", () => {
 
     await expect
       .poll(() => page.locator("pre[data-language='ruby']").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBeGreaterThan(0);
     await expect
@@ -58,7 +58,7 @@ describe("CodeHighlightingTest", () => {
             .locator("pre span.token.keyword", { hasText: /def/ })
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
   }, 60_000);
@@ -76,7 +76,7 @@ describe("CodeHighlightingTest", () => {
 
     await expect
       .poll(() => page.locator("pre[data-language='ruby']").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBeGreaterThan(0);
     await expect
@@ -86,7 +86,7 @@ describe("CodeHighlightingTest", () => {
             .locator("pre mark[style*='background-color']", { hasText: /hello/ })
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
   }, 60_000);
@@ -106,7 +106,7 @@ describe("CodeHighlightingTest", () => {
             .locator("code mark[style*='background-color']", { hasText: /hello/ })
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
 
@@ -119,7 +119,7 @@ describe("CodeHighlightingTest", () => {
             .locator("code", { hasText: /def hello_worlds/ })
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
 
@@ -127,7 +127,7 @@ describe("CodeHighlightingTest", () => {
 
     await expect
       .poll(() => page.locator("pre[data-language='ruby']").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBeGreaterThan(0);
     await expect
@@ -137,7 +137,7 @@ describe("CodeHighlightingTest", () => {
             .locator("pre mark[style*='background-color']", { hasText: /hello/ })
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
   }, 60_000);

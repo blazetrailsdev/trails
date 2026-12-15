@@ -8,6 +8,7 @@ import {
   assertFigureAttachment,
   assertImageFigureAttachment,
   attachFile,
+  DEFAULT_MAX_WAIT_TIME,
 } from "../test-helpers/editor-helper.js";
 import type { Person } from "../dummy/app/models/person.js";
 import { fixturesAll } from "../test-helper.js";
@@ -81,7 +82,7 @@ describe("AttachmentsTest", () => {
               .locator(".attachment__name", { hasText: /note\.txt/ })
               .filter({ visible: true })
               .count(),
-          { timeout: 2000 },
+          { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
         )
         .toBeGreaterThan(0);
     });
@@ -90,12 +91,16 @@ describe("AttachmentsTest", () => {
   it("disable attachments", async () => {
     await page.goto(t.editPostUrl(await fx.posts("empty")));
     await expect
-      .poll(() => page.getByRole("button", { name: "Upload files" }).count(), { timeout: 2000 })
+      .poll(() => page.getByRole("button", { name: "Upload files" }).count(), {
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
+      })
       .toBeGreaterThan(0);
 
     await page.goto(t.editPostUrl(await fx.posts("empty"), { attachments_disabled: true }));
     await expect
-      .poll(() => page.getByRole("button", { name: "Upload files" }).count(), { timeout: 2000 })
+      .poll(() => page.getByRole("button", { name: "Upload files" }).count(), {
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
+      })
       .toBe(0);
   }, 60_000);
 
@@ -107,7 +112,7 @@ describe("AttachmentsTest", () => {
     await findEditor(page).send("peter ");
     await expect
       .poll(() => page.locator("test-attachment").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBeGreaterThan(0);
   }, 60_000);
@@ -152,7 +157,7 @@ describe("AttachmentsTest", () => {
 
     await expect
       .poll(() => page.locator("figure.attachment--error").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBeGreaterThan(0);
   }, 60_000);

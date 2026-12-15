@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
-import { findEditor, assertEditorHtml, waitForEditor } from "../test-helpers/editor-helper.js";
+import {
+  findEditor,
+  assertEditorHtml,
+  waitForEditor,
+  DEFAULT_MAX_WAIT_TIME,
+} from "../test-helpers/editor-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -40,7 +45,7 @@ describe("OrderedListNumberingTest", () => {
             .locator("ol[start='2'] li", { hasText: /Second item/ })
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
 

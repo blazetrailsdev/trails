@@ -9,6 +9,7 @@ import {
   assertNoMentionAttachments,
   clickOnPrompt,
   waitUntil,
+  DEFAULT_MAX_WAIT_TIME,
 } from "../test-helpers/editor-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -72,7 +73,16 @@ describe("ActionTextLoadTest", () => {
 
     const peter = await fx.people("peter");
     await findEditor(page).withinContents(async (contents) => {
-      await expect.poll(() => contents.innerText(), { timeout: 2000 }).toContain(peter.name!);
+      await expect
+        .poll(
+          () =>
+            contents
+              .filter({ visible: true })
+              .first()
+              .innerText({ timeout: DEFAULT_MAX_WAIT_TIME * 1000 }),
+          { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
+        )
+        .toContain(peter.name!);
     });
   }, 60_000);
 
@@ -88,7 +98,16 @@ describe("ActionTextLoadTest", () => {
     await assertMentionAttachment(page, await fx.people("peter"));
 
     await findEditor(page).withinContents(async (contents) => {
-      await expect.poll(() => contents.innerText(), { timeout: 2000 }).toContain(",");
+      await expect
+        .poll(
+          () =>
+            contents
+              .filter({ visible: true })
+              .first()
+              .innerText({ timeout: DEFAULT_MAX_WAIT_TIME * 1000 }),
+          { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
+        )
+        .toContain(",");
     });
   }, 60_000);
 
@@ -109,7 +128,16 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("peter johnson");
 
     await withinPopover(async (popover) => {
-      await expect.poll(() => popover.innerText(), { timeout: 2000 }).toContain("Peter Johnson");
+      await expect
+        .poll(
+          () =>
+            popover
+              .filter({ visible: true })
+              .first()
+              .innerText({ timeout: DEFAULT_MAX_WAIT_TIME * 1000 }),
+          { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
+        )
+        .toContain("Peter Johnson");
     });
 
     await assertNoMentionAttachments(page);
@@ -130,7 +158,7 @@ describe("ActionTextLoadTest", () => {
               )
               .filter({ visible: true })
               .count(),
-          { timeout: 2000 },
+          { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
         )
         .toBe(5);
     });
@@ -144,7 +172,16 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("hello group:");
 
     await withinPopover(async (popover) => {
-      await expect.poll(() => popover.innerText(), { timeout: 2000 }).toContain("Group 0");
+      await expect
+        .poll(
+          () =>
+            popover
+              .filter({ visible: true })
+              .first()
+              .innerText({ timeout: DEFAULT_MAX_WAIT_TIME * 1000 }),
+          { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
+        )
+        .toContain("Group 0");
     });
   }, 60_000);
 
@@ -153,7 +190,7 @@ describe("ActionTextLoadTest", () => {
 
     await expect
       .poll(() => page.locator(".lexxy-prompt-menu--visible").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBe(0);
   }, 60_000);
@@ -164,7 +201,7 @@ describe("ActionTextLoadTest", () => {
 
     await expect
       .poll(() => page.locator(".lexxy-prompt-menu--visible").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBe(0);
   }, 60_000);
@@ -174,7 +211,16 @@ describe("ActionTextLoadTest", () => {
     await findEditor(page).send("peter johnson");
 
     await withinPopover(async (popover) => {
-      await expect.poll(() => popover.innerText(), { timeout: 2000 }).toContain("Peter Johnson");
+      await expect
+        .poll(
+          () =>
+            popover
+              .filter({ visible: true })
+              .first()
+              .innerText({ timeout: DEFAULT_MAX_WAIT_TIME * 1000 }),
+          { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
+        )
+        .toContain("Peter Johnson");
     });
 
     await assertNoMentionAttachments(page);
@@ -252,7 +298,7 @@ describe("ActionTextLoadTest", () => {
             .locator('action-text-attachment[content-type="application/vnd.myapp.mention"]')
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
     await expect
@@ -262,7 +308,7 @@ describe("ActionTextLoadTest", () => {
             .locator('action-text-attachment[content-type="application/vnd.actiontext.mention"]')
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBe(0);
   }, 60_000);

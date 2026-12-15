@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
-import { attachFile } from "../test-helpers/editor-helper.js";
+import { attachFile, DEFAULT_MAX_WAIT_TIME } from "../test-helpers/editor-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -49,7 +49,7 @@ describe("GalleryTest", () => {
   async function assertGalleryWithImages({ count }: { count: number }): Promise<void> {
     await expect
       .poll(() => page.locator(".attachment-gallery").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBeGreaterThan(0);
     await expect
@@ -62,7 +62,7 @@ describe("GalleryTest", () => {
             .locator("figure.attachment")
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBe(count);
   }

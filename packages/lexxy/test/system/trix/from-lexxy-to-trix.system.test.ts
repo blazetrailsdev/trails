@@ -6,6 +6,7 @@ import {
   findEditor,
   assertImageFigureAttachment,
   attachFile,
+  DEFAULT_MAX_WAIT_TIME,
 } from "../../test-helpers/editor-helper.js";
 import { fillTrixEditor } from "../../test-helpers/trix-helper.js";
 import { Post } from "../../dummy/app/models/post.js";
@@ -40,7 +41,7 @@ describe("Trix::FromLexxyToTrixTest", () => {
     await page.getByRole("button", { name: "Create Post" }).click();
 
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("Post was successfully created.");
 
     await page.goto(t.editTrixPostUrl((await Post.last())!));
@@ -49,10 +50,10 @@ describe("Trix::FromLexxyToTrixTest", () => {
     await page.getByRole("button", { name: "Update Post" }).click();
 
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("Post was successfully updated.");
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("Hello from Lexxy and Trix");
   }, 60_000);
 
@@ -70,10 +71,10 @@ describe("Trix::FromLexxyToTrixTest", () => {
     await page.getByRole("button", { name: "Create Post" }).click();
 
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("Post was successfully created.");
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("With image");
     await expect
       .poll(
@@ -82,7 +83,7 @@ describe("Trix::FromLexxyToTrixTest", () => {
             .locator("action-text-attachment[content-type='image/png']")
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
 
@@ -92,10 +93,10 @@ describe("Trix::FromLexxyToTrixTest", () => {
     await page.getByRole("button", { name: "Update Post" }).click();
 
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("Post was successfully updated.");
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("With image edited");
     await expect
       .poll(
@@ -104,7 +105,7 @@ describe("Trix::FromLexxyToTrixTest", () => {
             .locator("action-text-attachment[content-type='image/png']")
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
   }, 60_000);
@@ -123,7 +124,7 @@ describe("Trix::FromLexxyToTrixTest", () => {
     );
     await expect
       .poll(() => page.locator(".attachment-gallery").filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBeGreaterThan(0);
     await findEditor(page).send("With gallery");
@@ -132,10 +133,10 @@ describe("Trix::FromLexxyToTrixTest", () => {
     await page.getByRole("button", { name: "Create Post" }).click();
 
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("Post was successfully created.");
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("With gallery");
     await expect
       .poll(
@@ -144,7 +145,7 @@ describe("Trix::FromLexxyToTrixTest", () => {
             .locator("action-text-attachment[content-type='image/png']")
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBe(2);
 
@@ -154,10 +155,10 @@ describe("Trix::FromLexxyToTrixTest", () => {
     await page.getByRole("button", { name: "Update Post" }).click();
 
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("Post was successfully updated.");
     await expect
-      .poll(() => page.locator("body").innerText(), { timeout: 2000 })
+      .poll(() => page.locator("body").innerText(), { timeout: DEFAULT_MAX_WAIT_TIME * 1000 })
       .toContain("With gallery edited");
     await expect
       .poll(
@@ -166,7 +167,7 @@ describe("Trix::FromLexxyToTrixTest", () => {
             .locator("action-text-attachment[content-type='image/png']")
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBe(2);
   }, 60_000);

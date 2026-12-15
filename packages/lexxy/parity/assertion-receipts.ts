@@ -39,15 +39,15 @@ const capybaraMatchers: Record<string, Row[]> = {
     ],
   "lexxy:system/code_highlighting_test.rb › CodeHighlightingTest › color highlights inside code blocks are preserved in rendered view":
     [
-      [20, "assert_selector", "s:pre[data-language='ruby']", "assert_operator"],
+      [37, "assert_selector", "s:pre[data-language='ruby']", "assert_operator"],
       [38, "assert_selector", "s:pre mark[style*='background-color']", "assert_operator"],
     ],
   "lexxy:system/code_highlighting_test.rb › CodeHighlightingTest › color highlights survive editing the code block and saving":
     [
       [49, "assert_selector", "s:code mark[style*='background-color']", "assert_operator"],
-      [15, "assert_selector", "s:code", "assert_operator"],
-      [20, "assert_selector", "s:pre[data-language='ruby']", "assert_operator"],
-      [38, "assert_selector", "s:pre mark[style*='background-color']", "assert_operator"],
+      [49, "assert_selector", "s:code", "assert_operator"],
+      [59, "assert_selector", "s:pre[data-language='ruby']", "assert_operator"],
+      [60, "assert_selector", "s:pre mark[style*='background-color']", "assert_operator"],
     ],
   "lexxy:system/code_highlighting_test.rb › CodeHighlightingTest › ruby code is highlighted in editor and after saving":
     [
@@ -100,7 +100,7 @@ const capybaraMatchers: Record<string, Row[]> = {
     [102, "assert_text", "s:Group 0", "assert_includes"],
   ],
   "lexxy:system/prompts_test.rb › ActionTextLoadTest › prompt does not trigger inside code block": [
-    [109, "assert_no_css", "s:.lexxy-prompt-menu--visible", "assert_equal"],
+    [116, "assert_no_css", "s:.lexxy-prompt-menu--visible", "assert_equal"],
   ],
   "lexxy:system/prompts_test.rb › ActionTextLoadTest › prompt with multiple attachables": [
     [
@@ -113,13 +113,13 @@ const capybaraMatchers: Record<string, Row[]> = {
   "lexxy:system/prompts_test.rb › ActionTextLoadTest › remote filtering prompt with editable-text insertion":
     [[43, "assert_text", null, "assert_includes"]],
   "lexxy:system/prompts_test.rb › ActionTextLoadTest › space support in multichar triggers": [
-    [80, "assert_text", "s:Peter Johnson", "assert_includes"],
+    [124, "assert_text", "s:Peter Johnson", "assert_includes"],
   ],
   "lexxy:system/tables_test.rb › TableTest › tables render with action text": [
     [14, "assert_no_selector", "s:lexxy-editor", "assert_equal"],
   ],
   "lexxy:system/trix/from_lexxy_to_trix_test.rb › Trix::FromLexxyToTrixTest › attachment": [
-    [15, "assert_text", "s:Post was successfully created.", "assert_includes"],
+    [39, "assert_text", "s:Post was successfully created.", "assert_includes"],
     [40, "assert_text", "s:With image", "assert_includes"],
     [
       41,
@@ -127,7 +127,7 @@ const capybaraMatchers: Record<string, Row[]> = {
       "s:action-text-attachment[content-type='image/png']",
       "assert_operator",
     ],
-    [22, "assert_text", "s:Post was successfully updated.", "assert_includes"],
+    [49, "assert_text", "s:Post was successfully updated.", "assert_includes"],
     [50, "assert_text", "s:With image edited", "assert_includes"],
     [
       41,
@@ -138,12 +138,12 @@ const capybaraMatchers: Record<string, Row[]> = {
   ],
   "lexxy:system/trix/from_lexxy_to_trix_test.rb › Trix::FromLexxyToTrixTest › gallery": [
     [61, "assert_selector", "s:.attachment-gallery", "assert_operator"],
-    [15, "assert_text", "s:Post was successfully created.", "assert_includes"],
+    [66, "assert_text", "s:Post was successfully created.", "assert_includes"],
     [67, "assert_text", "s:With gallery", "assert_includes"],
-    [41, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
-    [22, "assert_text", "s:Post was successfully updated.", "assert_includes"],
+    [68, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
+    [76, "assert_text", "s:Post was successfully updated.", "assert_includes"],
     [77, "assert_text", "s:With gallery edited", "assert_includes"],
-    [41, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
+    [68, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
   ],
   "lexxy:system/trix/from_lexxy_to_trix_test.rb › Trix::FromLexxyToTrixTest › rich text": [
     [15, "assert_text", "s:Post was successfully created.", "assert_includes"],
@@ -151,16 +151,16 @@ const capybaraMatchers: Record<string, Row[]> = {
     [23, "assert_text", "s:Hello from Lexxy and Trix", "assert_includes"],
   ],
   "lexxy:system/trix/from_trix_to_lexxy_test.rb › Trix::FromTrixToLexxyTest › attachment": [
-    [16, "assert_text", "s:Hello from Trix", "assert_includes"],
+    [37, "assert_text", "s:Hello from Trix", "assert_includes"],
     [38, "assert_selector", "s:figure.attachment", "assert_operator"],
-    [15, "assert_text", "s:Post was successfully created.", "assert_includes"],
+    [43, "assert_text", "s:Post was successfully created.", "assert_includes"],
     [
       44,
       "assert_selector",
       "s:action-text-attachment[content-type='image/png']",
       "assert_operator",
     ],
-    [16, "assert_text", "s:Hello from Trix", "assert_includes"],
+    [37, "assert_text", "s:Hello from Trix", "assert_includes"],
     [
       44,
       "assert_selector",
@@ -169,12 +169,12 @@ const capybaraMatchers: Record<string, Row[]> = {
     ],
   ],
   "lexxy:system/trix/from_trix_to_lexxy_test.rb › Trix::FromTrixToLexxyTest › gallery": [
-    [16, "assert_text", "s:Hello from Trix", "assert_includes"],
-    [38, "assert_selector", "s:figure.attachment", "assert_equal"],
-    [15, "assert_text", "s:Post was successfully created.", "assert_includes"],
-    [44, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
-    [16, "assert_text", "s:Hello from Trix", "assert_includes"],
-    [44, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
+    [63, "assert_text", "s:Hello from Trix", "assert_includes"],
+    [64, "assert_selector", "s:figure.attachment", "assert_equal"],
+    [69, "assert_text", "s:Post was successfully created.", "assert_includes"],
+    [70, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
+    [63, "assert_text", "s:Hello from Trix", "assert_includes"],
+    [70, "assert_selector", "s:action-text-attachment[content-type='image/png']", "assert_equal"],
   ],
   "lexxy:system/trix/from_trix_to_lexxy_test.rb › Trix::FromTrixToLexxyTest › rich text": [
     [15, "assert_text", "s:Post was successfully created.", "assert_includes"],

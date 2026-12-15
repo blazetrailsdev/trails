@@ -4,7 +4,7 @@ import type { Page } from "playwright";
 import { isPresent } from "@blazetrails/activesupport";
 import { CGI } from "@blazetrails/ruby-compat";
 import { Nokogiri } from "@blazetrails/nokogiri";
-import { findEditor, waitForEditor } from "../test-helpers/editor-helper.js";
+import { findEditor, waitForEditor, DEFAULT_MAX_WAIT_TIME } from "../test-helpers/editor-helper.js";
 import type { Person } from "../dummy/app/models/person.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
@@ -51,7 +51,7 @@ describe("MentionRoundTripTest", () => {
             )
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
 

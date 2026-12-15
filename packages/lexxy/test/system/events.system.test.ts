@@ -6,6 +6,7 @@ import {
   assertImageFigureAttachment,
   assertNoAttachment,
   attachFile,
+  DEFAULT_MAX_WAIT_TIME,
 } from "../test-helpers/editor-helper.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -65,7 +66,7 @@ describe("EventsTest", () => {
   async function assertDispatchedEvent(type: string): Promise<void> {
     await expect
       .poll(() => page.locator(`[data-event='${type}']`).filter({ visible: true }).count(), {
-        timeout: 2000,
+        timeout: DEFAULT_MAX_WAIT_TIME * 1000,
       })
       .toBeGreaterThan(0);
   }

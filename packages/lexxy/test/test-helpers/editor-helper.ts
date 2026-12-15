@@ -5,6 +5,8 @@ import { Timeout } from "@blazetrails/ruby-compat";
 import { EditorHandler } from "./editor-handler.js";
 import { normalizeHtml } from "./html-helper.js";
 
+export const DEFAULT_MAX_WAIT_TIME = 2;
+
 const handlersBySelector = new WeakMap<Page, Record<string, EditorHandler>>();
 
 export function findEditor(page: Page, selector = "lexxy-editor"): EditorHandler {
@@ -48,7 +50,7 @@ export async function assertEditorHtml(
 export async function waitUntil(
   page: Page,
   block: () => Promise<boolean>,
-  { timeout = 2 }: { timeout?: number } = {},
+  { timeout = DEFAULT_MAX_WAIT_TIME }: { timeout?: number } = {},
 ): Promise<void> {
   let expired = false;
   try {
@@ -79,7 +81,7 @@ export async function assertImageFigureAttachment(
       .poll(
         () =>
           figure.locator("img[src*='/trails/active_storage']").filter({ visible: true }).count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
     await expect
@@ -89,7 +91,7 @@ export async function assertImageFigureAttachment(
             .locator(`figcaption textarea[placeholder='${caption}']`)
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
   });
@@ -106,7 +108,7 @@ export async function assertNoAttachment(
           .locator(`figure.attachment[data-content-type='${contentType}']`)
           .filter({ visible: true })
           .count(),
-      { timeout: 2000 },
+      { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
     )
     .toBe(0);
 }
@@ -120,9 +122,10 @@ export async function assertMentionAttachment(
       () =>
         page
           .locator("action-text-attachment[content-type='application/vnd.actiontext.mention']")
+          .filter({ visible: true })
           .first()
-          .innerText(),
-      { timeout: 2000 },
+          .innerText({ timeout: DEFAULT_MAX_WAIT_TIME * 1000 }),
+      { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
     )
     .toContain(user.name!);
 }
@@ -135,7 +138,7 @@ export async function assertNoMentionAttachments(page: Page): Promise<void> {
           .locator("action-text-attachment[content-type='application/vnd.actiontext.mention']")
           .filter({ visible: true })
           .count(),
-      { timeout: 2000 },
+      { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
     )
     .toBe(0);
 }
@@ -155,7 +158,9 @@ export async function assertTableStructure(
   rows: number,
 ): Promise<void> {
   await expect
-    .poll(() => page.locator("tr").filter({ visible: true }).count(), { timeout: 2000 })
+    .poll(() => page.locator("tr").filter({ visible: true }).count(), {
+      timeout: DEFAULT_MAX_WAIT_TIME * 1000,
+    })
     .toBe(rows);
   await expect
     .poll(
@@ -167,7 +172,7 @@ export async function assertTableStructure(
           .locator("td, th")
           .filter({ visible: true })
           .count(),
-      { timeout: 2000 },
+      { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
     )
     .toBe(cols);
 }
@@ -179,14 +184,17 @@ export async function assertCurrentPath(page: Page, path: string): Promise<void>
         const url = new URL(page.url());
         return url.pathname + url.search;
       },
-      { timeout: 2000 },
+      { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
     )
     .toBe(path);
 }
 
 async function hasCss(page: Page, selector: string): Promise<boolean> {
   try {
-    await page.locator(selector).first().waitFor({ state: "visible", timeout: 2000 });
+    await page
+      .locator(selector)
+      .first()
+      .waitFor({ state: "visible", timeout: DEFAULT_MAX_WAIT_TIME * 1000 });
     return true;
   } catch {
     return false;

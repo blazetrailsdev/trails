@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
-import { findEditor } from "../test-helpers/editor-helper.js";
+import { findEditor, DEFAULT_MAX_WAIT_TIME } from "../test-helpers/editor-helper.js";
 import { assertEqualHtml } from "../test-helpers/html-helper.js";
 import { applyHighlightOption } from "../test-helpers/toolbar-helper.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
@@ -56,7 +56,7 @@ describe("ColorHighlighterTest", () => {
             })
             .filter({ visible: true })
             .count(),
-        { timeout: 2000 },
+        { timeout: DEFAULT_MAX_WAIT_TIME * 1000 },
       )
       .toBeGreaterThan(0);
   }, 60_000);
