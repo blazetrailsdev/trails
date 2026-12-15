@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN LICENSES.md",
-  "packageManager": "pnpm@12.3.4",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "build": "pnpm -C packages/tzinfo build:data && tsc --build && node scripts/build-templates.mjs",
     "compat:fuzz": "tsx packages/ruby-compat/fuzz/cli.ts",
@@ -200,7 +202,10 @@
     "pg": "^8.19.0",
     "yaml": "^2.8.3"
   },
-  "engines": {
-    "node": ">=26"
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": "12"
+    }
   }
 }
