@@ -35,7 +35,40 @@ export function find(version: string | number): unknown {
 
 export const V8_1 = Current;
 
-export class V8_0 extends V8_1 {}
+export class V8_0 extends V8_1 {
+  static RemoveForeignKeyColumnMatch = {
+    removeForeignKey(
+      this: object,
+      fromTable: string,
+      toTable?: string | null,
+      options: Options = {},
+    ) {
+      options = { ...options, _skipColumnMatch: true };
+      return rbCallSuper(
+        this,
+        V8_0.RemoveForeignKeyColumnMatch.removeForeignKey,
+        fromTable,
+        toTable,
+        options,
+      );
+    },
+  };
+
+  static TableDefinition: Record<string, (...args: never[]) => unknown> = {
+    removeForeignKey(this: object, toTable: string | null = null, options: Options = {}) {
+      options = { ...options, _skipColumnMatch: true };
+      return rbCallSuper(this, V8_0.TableDefinition.removeForeignKey, toTable, options);
+    },
+  };
+
+  /** @internal */
+  override compatibleTableDefinition<T>(t: T): T {
+    prepend(rbObjSingletonClass(t as object), V8_0.TableDefinition);
+    return super.compatibleTableDefinition(t);
+  }
+}
+
+include(V8_0, V8_0.RemoveForeignKeyColumnMatch);
 
 export class V7_2 extends V8_0 {}
 
