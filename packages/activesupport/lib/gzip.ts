@@ -38,3 +38,9 @@ export namespace Gzip {
     return output.string();
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Gzip, null, "ActiveSupport::Gzip"],
+  [() => Stream, null, "ActiveSupport::Gzip::Stream"],
+]);

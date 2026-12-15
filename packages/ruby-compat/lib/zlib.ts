@@ -589,7 +589,7 @@ class Deflate {
 
   /** `rb_deflate_deflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1794`). */
   deflate(src: string | Uint8Array, flush: number = Zlib.NO_FLUSH): Uint8Array {
-    const bytes = src instanceof Uint8Array ? src : new TextEncoder().encode(src);
+    const bytes = b(src);
     if (flush !== Zlib.NO_FLUSH || bytes.length > 0) this.z.run(bytes, flush);
     return this.z.detachBuffer();
   }
@@ -806,6 +806,8 @@ export const Zlib = {
   /**
    * `rb_define_singleton_method(mZlib, "deflate", rb_deflate_s_deflate, -1)`
    * (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4715`): `Zlib::Deflate.deflate`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib.deflate`.
    */
   deflate(src: string | Uint8Array, level = -1): Uint8Array {
     return Deflate.deflate(src, level);
@@ -814,6 +816,8 @@ export const Zlib = {
   /**
    * `rb_define_singleton_method(mZlib, "inflate", rb_inflate_s_inflate, 1)`
    * (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:4727`): `Zlib::Inflate.inflate`.
+   *
+   * @noRailsEquivalent PERMANENT — Ruby stdlib `Zlib.inflate`.
    */
   inflate(src: string | Uint8Array): Uint8Array {
     return Inflate.inflate(src);
