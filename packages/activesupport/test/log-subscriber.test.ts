@@ -5,6 +5,7 @@ import { LogSubscriber } from "../lib/log-subscriber.js";
 import { Logger } from "../lib/logger.js";
 import { Event } from "../lib/notifications/instrumenter.js";
 import { assertEmpty, assertNotEmpty } from "../lib/testing/assertions.js";
+import { assertErrorReported } from "../lib/testing/error-reporter-assertions.js";
 import { assertNotCalled } from "../lib/testing/method-call-assertions.js";
 import { MockLogger, setLogger, setup, teardown } from "../lib/log-subscriber/test-helper.js";
 
@@ -154,10 +155,12 @@ describe("SyncLogSubscriberTest", () => {
     expect(logger.flushCount).toBe(1);
   });
 
-  it("logging does not die on failures", () => {
-    MyLogSubscriber.attachTo("my_log_subscriber", logSubscriber);
-    Notifications.instrument("puke.my_log_subscriber");
-    Notifications.instrument("some_event.my_log_subscriber");
+  it("logging does not die on failures", async () => {
+    await assertErrorReported(Error, () => {
+      MyLogSubscriber.attachTo("my_log_subscriber", logSubscriber);
+      Notifications.instrument("puke.my_log_subscriber");
+      Notifications.instrument("some_event.my_log_subscriber");
+    });
 
     expect(logger.logged(":info").length).toBe(1);
     expect(logger.logged(":info")[0]).toBe("some_event.my_log_subscriber");

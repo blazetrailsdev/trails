@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { with as with_ } from "../lib/core-ext/object/with.js";
 import { ExecutionContext } from "../lib/execution-context.js";
+import { Executor } from "../lib/executor.js";
 
 describe("ExecutionContextTest", () => {
   beforeEach(() => {
@@ -22,6 +24,24 @@ describe("ExecutionContextTest", () => {
     expect(ExecutionContext.toH().foo).toBeNull();
     expect(ExecutionContext.toH().direct_assignment).toBe("present");
     expect(ExecutionContext.toH().multi_assignment).toBe("present");
+  });
+
+  it("#pop after #flush does not corrupt execution context", () => {
+    with_(ExecutionContext, { nestable: true }, () => {
+      const executor = class extends Executor {};
+
+      executor.toRun(() => {
+        ExecutionContext.push();
+      });
+      executor.toComplete(() => {
+        ExecutionContext.pop();
+      });
+      executor.wrap(() => {
+        ExecutionContext.flush();
+      });
+
+      expect(ExecutionContext.toH()).toEqual({});
+    });
   });
 
   it("#set coerce keys to symbol", () => {

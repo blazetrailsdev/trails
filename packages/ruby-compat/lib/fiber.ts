@@ -1,3 +1,4 @@
+import { ArgumentError } from "./argument-error.js";
 import {
   getAsyncContext,
   type AsyncContext,
@@ -9,6 +10,42 @@ import { Thread } from "./thread.js";
 let _current: AsyncContext<Fiber> | null = null;
 let _adapter: AsyncContextAdapter | null = null;
 const _roots = new WeakMap<Thread, Fiber>();
+
+type Storage = Map<string, unknown>;
+
+interface StorageFork {
+  fiber: Fiber;
+  key: string;
+  storage: Storage;
+  parent: StorageFork | null;
+}
+
+let _forks: AsyncContext<StorageFork> | null = null;
+let _forksAdapter: AsyncContextAdapter | null = null;
+/** The storage a thread's root fiber starts with (`thread_create_core`, `vendor/ruby/v3.3.11/thread.c:817`). */
+const _inheritedStorage = new WeakMap<Thread, Storage | null>();
+
+function forks(): AsyncContext<StorageFork> {
+  const adapter = getAsyncContext();
+  if (!_forks || _forksAdapter !== adapter) {
+    _forksAdapter = adapter;
+    _forks = adapter.create<StorageFork>();
+  }
+  return _forks;
+}
+
+/**
+ * `rb_fiber_inherit_storage` (`vendor/ruby/v3.3.11/cont.c:2332`), which
+ * `thread_create_core` calls: a new thread's root fiber starts with a copy of
+ * the creating fiber's storage.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbFiberInheritStorage(thread: Thread): void {
+  const storage = Fiber.current().storage();
+  if (storage !== null) _inheritedStorage.set(thread, storage);
+}
 
 function currentSlot(): AsyncContext<Fiber> {
   const adapter = getAsyncContext();
@@ -48,10 +85,39 @@ export class Fiber<R = unknown> {
     if (fiber && fiber.#thread === thread) return fiber;
     let root = _roots.get(thread);
     if (!root) {
-      _roots.set(thread, (root = new Fiber<unknown>(() => undefined)));
+      const storage = _inheritedStorage.get(thread) ?? null;
+      _roots.set(thread, (root = new Fiber<unknown>(() => undefined, { storage })));
       root.#status = "resumed";
     }
     return root;
+  }
+
+  /**
+   * @noRailsEquivalent PERMANENT — Ruby core `Fiber.[]` (`vendor/ruby/v3.3.11/cont.c:2249`).
+   */
+  static get<T = unknown>(key: string): T | null {
+    const fiber = Fiber.current();
+    const storage = fiber.#forkedStorage(key) ?? fiber.#storage;
+    return (storage?.get(key) ?? null) as T | null;
+  }
+
+  /**
+   * @noRailsEquivalent PERMANENT — Ruby core `Fiber.[]=` (`vendor/ruby/v3.3.11/cont.c:2270`).
+   */
+  static set<T>(key: string, value: T): T {
+    const fiber = Fiber.current();
+    const storage = fiber.#forkedStorage(key) ?? (fiber.#storage ??= new Map());
+    if (value == null) storage.delete(key);
+    else storage.set(key, value);
+    return value;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static fork<T>(key: string, block: () => T): T {
+    const fiber = Fiber.current();
+    const value = Fiber.get(key);
+    const storage: Storage = new Map(value == null ? [] : [[key, value]]);
+    return forks().run({ fiber, key, storage, parent: forks().getStore() ?? null }, block);
   }
 
   /**
@@ -78,16 +144,48 @@ export class Fiber<R = unknown> {
 
   readonly #thread: Thread = Thread.current();
   readonly #block: () => R;
+  #storage: Storage | null;
   #status: "created" | "resumed" | "suspended" | "terminated" = "created";
   #running = false;
   #transfer: Transfer | null = null;
   #continue: { resolve(): void; reject(error: unknown): void } | null = null;
 
   /**
-   * @noRailsEquivalent PERMANENT — Ruby core `Fiber.new` (`vendor/ruby/v3.3.11/cont.c:3539`).
+   * @noRailsEquivalent PERMANENT — Ruby core `Fiber.new` (`vendor/ruby/v3.3.11/cont.c:3539`):
+   * without `storage`, the fiber starts with a copy of the creating fiber's
+   * (`fiber_initialize`, `cont.c:2284-2297`).
    */
-  constructor(block: () => R) {
+  constructor(block: () => R, { storage }: { storage?: Map<string, unknown> | null } = {}) {
     this.#block = block;
+    this.#storage = storage === undefined ? Fiber.current().storage() : storage;
+  }
+
+  #forkedStorage(key: string): Storage | null {
+    for (let fork = forks().getStore() ?? null; fork; fork = fork.parent) {
+      if (fork.fiber === this && fork.key === key) return fork.storage;
+    }
+    return null;
+  }
+
+  /**
+   * @noRailsEquivalent PERMANENT — Ruby core `Fiber#storage` (`vendor/ruby/v3.3.11/cont.c:2162`),
+   * a copy of the fiber's storage, or nil while it has none.
+   */
+  storage(): Map<string, unknown> | null {
+    if (this !== Fiber.current()) {
+      throw new ArgumentError("Fiber storage can only be accessed from the Fiber it belongs to");
+    }
+    const innermost = forks().getStore() ?? null;
+    if (this.#storage === null && innermost === null) return null;
+    const storage: Storage = new Map(this.#storage);
+    const forked = new Set<string>();
+    for (let fork: StorageFork | null = innermost; fork; fork = fork.parent) {
+      if (fork.fiber !== this || forked.has(fork.key)) continue;
+      forked.add(fork.key);
+      if (fork.storage.has(fork.key)) storage.set(fork.key, fork.storage.get(fork.key));
+      else storage.delete(fork.key);
+    }
+    return this.#storage === null && forked.size === 0 ? null : storage;
   }
 
   /**

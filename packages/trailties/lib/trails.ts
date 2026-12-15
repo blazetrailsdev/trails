@@ -6,7 +6,7 @@ import { ActiveSupport, Autoload, extend } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
-import type { ErrorReporter } from "@blazetrails/activesupport";
+import type { ErrorReporter, EventReporter } from "@blazetrails/activesupport";
 import type { CacheStore, Logger } from "@blazetrails/activesupport";
 import { Application } from "./application.js";
 import { BacktraceCleaner } from "./backtrace-cleaner.js";
@@ -177,6 +177,10 @@ export class Trails {
 
   static get error(): ErrorReporter {
     return ActiveSupport.errorReporter;
+  }
+
+  static get event(): EventReporter {
+    return ActiveSupport.eventReporter;
   }
 
   static groups(...args: Array<string | Record<string, string[]>>): string[] {
