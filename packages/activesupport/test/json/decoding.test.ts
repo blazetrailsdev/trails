@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect } from "vitest";
 import { Date as RubyDate, Time } from "@blazetrails/date";
 import { TimeZone } from "../../lib/values/time-zone.js";
@@ -135,13 +136,14 @@ describe("TestJSONDecoding", () => {
     expect(() => ActiveSupportJSON.decode("")).toThrow(ActiveSupportJSON.parseError());
   });
 
-  it("cannot pass unsupported options", () => {
-    const decode = (json: string, options?: Record<string, unknown>) => {
-      if (options && "create_additions" in options) {
-        throw new Error("Unsupported option: create_additions");
-      }
-      return ActiveSupportJSON.decode(json);
-    };
-    expect(() => decode("", { create_additions: true })).toThrow();
+  it("symbolized names option", () => {
+    const json = '{"foo":"bar"}';
+    expect(ActiveSupportJSON.decode(json)).toEqual({ foo: "bar" });
+    expect(ActiveSupportJSON.decode(json, { symbolizeNames: true })).toEqual(
+      new Hash<string, unknown>().set(":foo", "bar"),
+    );
+    expect(ActiveSupportJSON.decode(json, { symbolizeNames: true })).toEqual(
+      new Hash<string, unknown>().set(":foo", "bar"),
+    );
   });
 });

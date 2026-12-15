@@ -148,7 +148,7 @@ export function downcaseFirst(string: string): string {
 
 export function titleize(word: string, options: { keepIdSuffix?: boolean } = {}): string {
   return humanize(underscore(word), { keepIdSuffix: options.keepIdSuffix }).replace(
-    /\b(?<!\w['’`()])[a-z]/g,
+    /(?<![\p{L}\p{M}\p{N}_])(?<!\w['’`()])\p{Ll}/gu,
     (match) => match.toUpperCase(),
   );
 }

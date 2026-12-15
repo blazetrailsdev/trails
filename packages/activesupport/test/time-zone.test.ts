@@ -798,6 +798,15 @@ describe("TimeZoneTest", () => {
     });
   });
 
+  it("strptime with timestamp seconds and fractional seconds", () => {
+    withEnvTz("US/Eastern", () => {
+      const zone = TimeZone.find("Eastern Time (US & Canada)")!;
+      const time = zone.strptime("1470272280.123456789", "%s.%N")!;
+      expect(time.nsec).toEqual(123456789);
+      expect(time.eql(Time.at(1470272280, 123456789, "nsec"))).toEqual(true);
+    });
+  });
+
   it("strptime with ambiguous time", () => {
     const zone = TimeZone.find("Moscow")!;
     expect(
@@ -992,5 +1001,11 @@ describe("TimeZoneTest", () => {
     expect(zone.isDst(Time.utc(2000, 10, 29, 5))).toEqual(true);
     expect(zone.isDst(Time.utc(2000, 10, 29, 6))).toEqual(false);
     expect(zone.isDst(Time.utc(2000, 10, 29, 7))).toEqual(false);
+  });
+
+  it("standard name", () => {
+    expect(TimeZone.find("Eastern Time (US & Canada)")!.standardName()).toEqual("America/New_York");
+    expect(TimeZone.find("Montevideo")!.standardName()).toEqual("America/Montevideo");
+    expect(TimeZone.find("America/Toronto")!.standardName()).toEqual("America/Toronto");
   });
 });

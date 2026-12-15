@@ -1,5 +1,6 @@
-import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbFSend } from "@blazetrails/ruby-compat/object";
+import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
+import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbFSend, rbInspect } from "@blazetrails/ruby-compat/object";
 import { regexpEscape, regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
 import { I18n } from "../i18n.js";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
@@ -14,33 +15,74 @@ export interface HumanRule {
   replacement: string;
 }
 
-export class Uncountables extends Array<string> {
-  private _regexArray: RegExp[] = [];
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable`; the class/interface merge is how the mixin surfaces on the type side. */
+export class Uncountables {
+  private _members: string[];
+  private _pattern: RegExp | null;
+
+  constructor() {
+    this._members = [];
+    this._pattern = null;
+  }
+
+  each(block: (word: string) => void): string[] {
+    for (const word of this._members) block(word);
+    return this._members;
+  }
+
+  pop(): string | null {
+    return this._members.pop() ?? null;
+  }
+
+  isEmpty(): boolean {
+    return this._members.length === 0;
+  }
+
+  toS(): string {
+    return rbInspect(this._members);
+  }
+
+  toA(): string[] {
+    return this._members;
+  }
+
+  toAry(): string[] {
+    return this._members;
+  }
 
   delete(entry: string): void {
     let index: number;
-    while ((index = this.indexOf(entry)) !== -1) this.splice(index, 1);
-    const regex = this.toRegex(entry);
-    while ((index = this._regexArray.findIndex((r) => r.source === regex.source)) !== -1) {
-      this._regexArray.splice(index, 1);
-    }
+    while ((index = this._members.indexOf(entry)) !== -1) this._members.splice(index, 1);
+    this._pattern = null;
+  }
+
+  flatten(): string[] {
+    return [...this._members];
   }
 
   add(words: (string | string[])[]): this {
     words = words.flat().map((word) => word.toLowerCase());
-    this.push(...(words as string[]));
-    this._regexArray.push(...(words as string[]).map((word) => this.toRegex(word)));
+    this._members.push(...(words as string[]));
+    this._pattern = null;
     return this;
   }
 
   isUncountable(str: string): boolean {
-    return this._regexArray.some((regex) => regex.test(str));
-  }
-
-  private toRegex(string: string): RegExp {
-    return new RegExp(`(?<![\\p{L}\\p{N}_])${regexpEscapeUnicode(regexpEscape(string))}$`, "iu");
+    if (this._pattern === null) {
+      const membersPattern =
+        this._members.map((w) => regexpEscapeUnicode(regexpEscape(w))).join("|") || "(?!)";
+      this._pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${membersPattern})$`, "iu");
+    }
+    return this._pattern.test(str);
   }
 }
+
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable`; the class/interface merge is how the mixin surfaces on the type side. */
+export interface Uncountables {
+  [Symbol.iterator](): IterableIterator<string>;
+}
+
+include(Uncountables, Enumerable);
 
 export class Inflections {
   plurals!: InflectionRule[];
@@ -53,8 +95,11 @@ export class Inflections {
   acronymsUnderscoreRegex!: RegExp;
 
   private static instances: Map<string, Inflections> = new Map();
+  private static _enInstance: Inflections | null = null;
 
   static instance(locale: string = "en"): Inflections {
+    if (locale === "en") return (this._enInstance ??= new Inflections());
+
     if (!this.instances.has(locale)) {
       this.instances.set(locale, new Inflections());
     }
@@ -62,7 +107,10 @@ export class Inflections {
   }
 
   static instanceOrFallback(locale: string): Inflections {
+    if (locale === "en") return (this._enInstance ??= new Inflections());
+
     for (const k of I18n.fallbacks().get(locale)) {
+      if (k === "en" && this._enInstance) return this._enInstance;
       if (this.instances.has(k)) return this.instances.get(k)!;
     }
     return this.instance(locale);
@@ -85,6 +133,7 @@ export class Inflections {
   }
 
   static clear(locale: string = "en"): void {
+    if (locale === "en") this._enInstance = null;
     this.instances.delete(locale);
   }
 

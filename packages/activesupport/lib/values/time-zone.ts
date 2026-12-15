@@ -1,3 +1,4 @@
+import { rbPlus } from "@blazetrails/ruby-compat/numeric";
 /**
  * ActiveSupport::TimeZone — mirrors the Rails API.
  *
@@ -59,13 +60,14 @@ const MAPPING: Record<string, string> = {
   Caracas: "America/Caracas",
   "La Paz": "America/La_Paz",
   Santiago: "America/Santiago",
+  Asuncion: "America/Asuncion",
   Newfoundland: "America/St_Johns",
   Brasilia: "America/Sao_Paulo",
   "Buenos Aires": "America/Argentina/Buenos_Aires",
   Montevideo: "America/Montevideo",
   Georgetown: "America/Guyana",
   "Puerto Rico": "America/Puerto_Rico",
-  Greenland: "America/Godthab",
+  Greenland: "America/Nuuk",
   "Mid-Atlantic": "Atlantic/South_Georgia",
   Azores: "Atlantic/Azores",
   "Cape Verde Is.": "Atlantic/Cape_Verde",
@@ -100,7 +102,7 @@ const MAPPING: Record<string, string> = {
   Bucharest: "Europe/Bucharest",
   Cairo: "Africa/Cairo",
   Helsinki: "Europe/Helsinki",
-  Kyiv: "Europe/Kiev",
+  Kyiv: "Europe/Kyiv",
   Riga: "Europe/Riga",
   Sofia: "Europe/Sofia",
   Tallinn: "Europe/Tallinn",
@@ -141,7 +143,7 @@ const MAPPING: Record<string, string> = {
   Almaty: "Asia/Almaty",
   Astana: "Asia/Almaty",
   Novosibirsk: "Asia/Novosibirsk",
-  Rangoon: "Asia/Rangoon",
+  Rangoon: "Asia/Yangon",
   Bangkok: "Asia/Bangkok",
   Hanoi: "Asia/Bangkok",
   Jakarta: "Asia/Jakarta",
@@ -459,6 +461,7 @@ export class TimeZone {
     }
     return new TimeWithZone(
       instantFrom(
+        // boundary: instantFrom reads a JS Date.
         new Date(time.toZonedDateTime().epochMilliseconds - period.observedUtcOffset * 1000),
       ),
       this,
@@ -506,6 +509,10 @@ export class TimeZone {
       Time.at(seconds, microsecondsWithFrac).getutc().toZonedDateTime().toInstant(),
       this,
     );
+  }
+
+  standardName(): string {
+    return MAPPING[this.name] ?? this.name;
   }
 
   get utcOffset(): number {
@@ -720,7 +727,12 @@ export class TimeZone {
 
     let time: Time;
     if (parts.seconds != null) {
-      time = Time.at(parts.seconds);
+      time = Time.at(
+        rbPlus(
+          parts.seconds,
+          Object.hasOwn(parts, "secFraction") ? (parts as Record<string, unknown>).secFraction : 0,
+        ),
+      );
     } else {
       const hash = parts as Record<string, number>;
       time = Time.new(

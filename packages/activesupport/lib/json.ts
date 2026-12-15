@@ -56,8 +56,11 @@ export namespace ActiveSupportJSON {
 
   export import dump = JsonEncoding.dump;
 
-  export function decode(json: string | Uint8Array): unknown {
-    const data = RbJSON.parse(json, { quirksMode: true });
+  export function decode(
+    json: string | Uint8Array,
+    options: Parameters<typeof RbJSON.parse>[1] | null = null,
+  ): unknown {
+    const data = options ? RbJSON.parse(json, { ...options }) : RbJSON.parse(json);
 
     if (parseJsonTimes != null && parseJsonTimes !== false) {
       return convertDatesFrom(data);
