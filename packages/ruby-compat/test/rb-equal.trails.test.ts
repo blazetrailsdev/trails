@@ -262,4 +262,34 @@ describe("rbEqual of a Hash and a non-Hash", () => {
     };
     expect(rbEqual(hash, new (class Other {})())).toBe(false);
   });
+
+  it("Array#== asks a to_ary receiver to compare, as rb_ary_equal does", () => {
+    const ary = {
+      toAry: () => [1],
+      equals(other: unknown) {
+        return rbEqual([1], other);
+      },
+    };
+    expect(rbEqual([1], ary)).toBe(true);
+    expect(rbEqual([2], ary)).toBe(false);
+    expect(rbEqual([1], {})).toBe(false);
+    expect(rbEql([1], ary)).toBe(false);
+  });
+
+  it("Array#== raises rather than answer a to_ary receiver's promise", async () => {
+    const relation = {
+      toAry: () => [1],
+      async equals(other: unknown) {
+        return rbEqual([1], other);
+      },
+    };
+    let error: unknown;
+    try {
+      rbEqual([1], relation);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(TypeError);
+    await ((error as Error).cause as { join(): Promise<unknown> }).join();
+  });
 });

@@ -1,6 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { fetch } from "@blazetrails/ruby-compat/hash";
-import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { BIGDECIMAL_STRING } from "./number-converter.js";
@@ -55,12 +54,8 @@ export class RoundingHelper {
       precision?: number;
       significant?: unknown;
     };
-    if (significant != null && significant !== false) {
-      if (precision == null) throw new NoMethodError("undefined method '>' for nil");
-      if (precision > 0) {
-        return precision - this.digitCount(this.convertToDecimal(number));
-      }
-      return precision;
+    if (significant != null && significant !== false && precision != null && precision > 0) {
+      return precision - this.digitCount(this.convertToDecimal(number));
     } else {
       return precision ?? undefined;
     }

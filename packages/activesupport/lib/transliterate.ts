@@ -45,18 +45,18 @@ export function parameterize(
   parameterizedString = parameterizedString.replace(/[^a-z0-9\-_]+/gi, separator);
 
   if (separator !== "") {
-    let reDuplicateSeparator: RegExp;
-    let reLeadingTrailingSeparator: RegExp;
-    if (separator === "-") {
-      reDuplicateSeparator = /-{2,}/g;
-      reLeadingTrailingSeparator = /^-|-$/gi;
+    const reSep = regexpEscape(separator);
+    if (separator.length === 1) {
+      parameterizedString = parameterizedString.replace(new RegExp(`${reSep}+`, "g"), separator);
     } else {
-      const reSep = regexpEscape(separator);
-      reDuplicateSeparator = new RegExp(`${reSep}{2,}`, "g");
-      reLeadingTrailingSeparator = new RegExp(`^${reSep}|${reSep}$`, "gi");
+      parameterizedString = parameterizedString.replace(new RegExp(`${reSep}{2,}`, "g"), separator);
     }
-    parameterizedString = parameterizedString.replace(reDuplicateSeparator, separator);
-    parameterizedString = parameterizedString.replace(reLeadingTrailingSeparator, "");
+    if (parameterizedString.startsWith(separator)) {
+      parameterizedString = parameterizedString.slice(separator.length);
+    }
+    if (parameterizedString.endsWith(separator)) {
+      parameterizedString = parameterizedString.slice(0, -separator.length);
+    }
   }
 
   if (!preserveCase) parameterizedString = parameterizedString.toLowerCase();
