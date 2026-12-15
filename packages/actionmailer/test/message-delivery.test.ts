@@ -19,7 +19,11 @@ import {
   type Included,
 } from "@blazetrails/ruby-compat";
 import { Base } from "../lib/base.js";
+import { ActionMailer } from "../lib/namespaces.js";
+import "../lib/action-mailer.js";
 import { MailDeliveryJob } from "../lib/mail-delivery-job.js";
+import { BaseMailer as BaseMailerClass } from "./support/mailers/base-mailer.js";
+import { ParamsMailer as ParamsMailerClass } from "./support/mailers/params-mailer.js";
 import type { MessageDelivery } from "../lib/message-delivery.js";
 
 class DelayedMailerError extends StandardError {}
@@ -74,6 +78,9 @@ class DelayedMailer extends Base {
 constSet(TopLevel, "DelayedMailer", DelayedMailer);
 
 type Mailer = typeof DelayedMailer & Record<string, (...args: unknown[]) => MessageDelivery>;
+type AnyMailer<T> = T & Record<string, (...args: unknown[]) => MessageDelivery>;
+const BaseMailer = BaseMailerClass as AnyMailer<typeof BaseMailerClass>;
+const ParamsMailer = ParamsMailerClass as AnyMailer<typeof ParamsMailerClass>;
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class MessageDeliveryTest extends TestCase {}
@@ -287,6 +294,164 @@ describe("MessageDeliveryTest", () => {
     await mail.message();
 
     await expect(mail.deliverLater()).rejects.toThrow(RuntimeError);
+  });
+
+  it("deliver_all_later enqueues multiple deliveries", async ({ testCase }: Ctx) => {
+    const t = testCase as TestHelper;
+    const mail1 = (DelayedMailer as Mailer).testMessage(1);
+    const mail2 = (DelayedMailer as Mailer).testKwargs({ argument: 1 });
+
+    await t.assertPerformedWith(
+      {
+        job: MailDeliveryJob,
+        args: ["DelayedMailer", "testMessage", "deliverNow", { params: null, args: [1] }],
+      },
+      () =>
+        t.assertPerformedWith(
+          {
+            job: MailDeliveryJob,
+            args: [
+              "DelayedMailer",
+              "testKwargs",
+              "deliverNow",
+              { params: null, args: [{ argument: 1 }] },
+            ],
+          },
+          () => ActionMailer.deliverAllLater(mail1, mail2),
+        ),
+    );
+  });
+
+  it("deliver_all_later! enqueues multiple deliveries", async ({ testCase }: Ctx) => {
+    const t = testCase as TestHelper;
+    const mail1 = (DelayedMailer as Mailer).testMessage(1);
+    const mail2 = (DelayedMailer as Mailer).testKwargs({ argument: 1 });
+
+    await t.assertPerformedWith(
+      {
+        job: MailDeliveryJob,
+        args: ["DelayedMailer", "testMessage", "deliverNowBang", { params: null, args: [1] }],
+      },
+      () =>
+        t.assertPerformedWith(
+          {
+            job: MailDeliveryJob,
+            args: [
+              "DelayedMailer",
+              "testKwargs",
+              "deliverNowBang",
+              { params: null, args: [{ argument: 1 }] },
+            ],
+          },
+          () => ActionMailer.deliverAllLaterBang(mail1, mail2),
+        ),
+    );
+  });
+
+  it("deliver_all_later does not inline process the mailers", async () => {
+    let mail1 = (DelayedMailer as Mailer).testMessage(1);
+    let mail2 = (DelayedMailer as Mailer).testMessage(2);
+
+    await ActionMailer.deliverAllLater(mail1, mail2);
+
+    expect(mail1.isProcessed()).toBeFalsy();
+    expect(mail2.isProcessed()).toBeFalsy();
+
+    mail1 = (DelayedMailer as Mailer).testMessage(1);
+    mail2 = (DelayedMailer as Mailer).testMessage(2);
+
+    await ActionMailer.deliverAllLater([mail1, mail2]);
+
+    expect(mail1.isProcessed()).toBeFalsy();
+    expect(mail2.isProcessed()).toBeFalsy();
+  });
+
+  it("deliver_all_later enqueues multiple deliveries with correct jobs", async ({
+    testCase,
+  }: Ctx) => {
+    const t = testCase as TestHelper;
+    const oldDeliveryJob = BaseMailer.deliveryJob;
+    BaseMailer.deliveryJob = DummyJob;
+    try {
+      const mail1 = (DelayedMailer as Mailer).testMessage();
+      const mail2 = BaseMailer.welcome();
+
+      await t.assertPerformedWith(
+        {
+          job: MailDeliveryJob,
+          args: ["DelayedMailer", "testMessage", "deliverNow", { params: null, args: [] }],
+        },
+        () =>
+          t.assertPerformedWith(
+            {
+              job: DummyJob,
+              args: ["BaseMailer", "welcome", "deliverNow", { params: null, args: [] }],
+            },
+            () => ActionMailer.deliverAllLater(mail1, mail2),
+          ),
+      );
+    } finally {
+      BaseMailer.deliveryJob = oldDeliveryJob;
+    }
+  });
+
+  it("deliver_all_later enqueues multiple deliveries with custom options", async ({
+    testCase,
+  }: Ctx) => {
+    const t = testCase as TestHelper;
+    const mail1 = (DelayedMailer as Mailer).testMessage(1);
+    const mail2 = (DelayedMailer as Mailer).testMessage(2);
+
+    await t.assertPerformedWith(
+      {
+        job: MailDeliveryJob,
+        args: ["DelayedMailer", "testMessage", "deliverNow", { params: null, args: [1] }],
+        queue: "another_queue",
+      },
+      () =>
+        t.assertPerformedWith(
+          {
+            job: MailDeliveryJob,
+            args: ["DelayedMailer", "testMessage", "deliverNow", { params: null, args: [2] }],
+            queue: "another_queue",
+          },
+          () => ActionMailer.deliverAllLater(mail1, mail2, { queue: "another_queue" }),
+        ),
+    );
+  });
+
+  it("deliver_all_later enqueues parameterized emails", async ({ testCase }: Ctx) => {
+    const t = testCase as TestHelper;
+    const mail1 = (DelayedMailer as Mailer).testMessage(1);
+    const mail2 = (
+      ParamsMailer.with({
+        inviter: "david@basecamp.com",
+        invitee: "jason@basecamp.com",
+      }) as unknown as Record<string, () => MessageDelivery>
+    ).invitation();
+
+    await t.assertPerformedWith(
+      {
+        job: MailDeliveryJob,
+        args: ["DelayedMailer", "testMessage", "deliverNow", { params: null, args: [1] }],
+      },
+      () =>
+        t.assertPerformedWith(
+          {
+            job: MailDeliveryJob,
+            args: [
+              "ParamsMailer",
+              "invitation",
+              "deliverNow",
+              {
+                args: [],
+                params: { inviter: "david@basecamp.com", invitee: "jason@basecamp.com" },
+              },
+            ],
+          },
+          () => ActionMailer.deliverAllLater(mail1, mail2),
+        ),
+    );
   });
 
   it("job delegates error handling to mailer", async () => {

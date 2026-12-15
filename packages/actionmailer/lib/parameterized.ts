@@ -75,6 +75,10 @@ export class MessageDelivery extends BaseMessageDelivery {
   /** @internal */
   declare protected _params: Record<string, unknown>;
 
+  override get params(): Record<string, unknown> | null {
+    return this._params;
+  }
+
   constructor(
     mailerClass: MailerClass,
     action: string,

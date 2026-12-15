@@ -6,7 +6,7 @@ import { stub, stubAnyInstance } from "@blazetrails/activesupport/testing/method
 import { silenceStream } from "@blazetrails/activesupport/testing/stream";
 import { TestMailer, type Message } from "@blazetrails/mail";
 import { TopLevel, constSet, include, stdout } from "@blazetrails/ruby-compat";
-import { Base } from "../lib/base.js";
+import { Base, NullMail } from "../lib/base.js";
 import { CallbackMailer } from "./support/mailers/callback-mailer.js";
 import type { MessageDelivery } from "../lib/message-delivery.js";
 
@@ -28,6 +28,7 @@ function resetCallbackMailer() {
   CallbackMailer.afterDeliverInstance = null;
   CallbackMailer.aroundDeliverInstance = null;
   CallbackMailer.abortBeforeDeliver = null;
+  CallbackMailer.abortBeforeAction = null;
   CallbackMailer.aroundHandlesError = null;
 }
 
@@ -61,6 +62,14 @@ describe("ActionMailerCallbacksTest", () => {
     await Mailer.testMessage().deliverNowBang();
 
     expect(CallbackMailer.afterDeliverInstance).toBeInstanceOf(CallbackMailer);
+  });
+
+  it("before_action can abort message construction, resulting in NullMail", async () => {
+    CallbackMailer.abortBeforeAction = true;
+
+    const message = await Mailer.testMessage().message();
+
+    expect(Object.getPrototypeOf(message)).toBe(NullMail.prototype);
   });
 
   it("before_deliver can abort the delivery and not run after_deliver callbacks", async () => {

@@ -1,6 +1,7 @@
 import { Autoload, extend, type Extended, type Logger } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import type * as ActionMailerModule from "./action-mailer.js";
 import type { Base } from "./base.js";
 import type { Callbacks } from "./callbacks.js";
 import type { Collector } from "./collector.js";
@@ -57,6 +58,8 @@ export const ActionMailer = { name: "ActionMailer", loadPath } as AutoloadModule
   TestCase: typeof TestCase;
   TestHelper: typeof TestHelper;
   Railtie?: unknown;
+  deliverAllLater: typeof ActionMailerModule.deliverAllLater;
+  deliverAllLaterBang: typeof ActionMailerModule.deliverAllLaterBang;
 };
 constSet(TopLevel, "ActionMailer", ActionMailer);
 extend(ActionMailer, Autoload);

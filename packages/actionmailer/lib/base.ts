@@ -1,3 +1,5 @@
+import "./structured-event-subscriber.js";
+import type { MessageDelivery } from "./message-delivery.js";
 import { AbstractController, ActionView, Mime } from "@blazetrails/actionpack";
 import {
   camelize,
@@ -221,6 +223,16 @@ export class Base extends AbstractController.Base {
     if (isPresent(mail.cc())) payload.cc = mail.cc();
     payload.date = mail.date();
     payload.performDeliveries = mail.performDeliveries;
+  }
+
+  static mail(...args: unknown[]): MessageDelivery {
+    return new ActionMailer.MessageDelivery(this, "mail", ...args);
+  }
+
+  static override actionMethods(): ReadonlySet<string> {
+    const methods = super.actionMethods() as Set<string>;
+    if (this === ActionMailer.Base) methods.add("mail");
+    return methods;
   }
 
   /** @internal */

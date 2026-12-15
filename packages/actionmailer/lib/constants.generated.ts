@@ -14,6 +14,7 @@ import * as m11 from "./parameterized.js";
 import * as m12 from "./preview.js";
 import * as m13 from "./queued-delivery.js";
 import * as m14 from "./rescuable.js";
+import * as m15 from "./structured-event-subscriber.js";
 
 defineConstants([
   [() => m0, "Base", "ActionMailer::Base"],
@@ -40,5 +41,6 @@ defineConstants([
   [() => m12, "ClassMethods", "ActionMailer::Previews::ClassMethods"],
   [() => m13, "QueuedDelivery", "ActionMailer::QueuedDelivery"],
   [() => m14, "Rescuable", "ActionMailer::Rescuable"],
+  [() => m15, "StructuredEventSubscriber", "ActionMailer::StructuredEventSubscriber"],
   [() => m5, "VERSION", "ActionMailer::VERSION"],
 ]);

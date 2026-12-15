@@ -54,7 +54,7 @@
     }
   },
   "actionmailer": {
-    "rows": 31,
+    "rows": 32,
     "excluded": [],
     "unwalked": ["base.ts::Base.LateAttachmentsProxy", "gem-version.ts::VERSION"],
     "residue": {

@@ -22,6 +22,22 @@ export class MessageDelivery extends Delegator {
   /** @internal */
   declare protected _mailMessage: Message | null;
 
+  get mailerClass(): MailerClass {
+    return this._mailerClass;
+  }
+
+  get action(): string {
+    return this._action;
+  }
+
+  get params(): Record<string, unknown> | null {
+    return null;
+  }
+
+  get args(): unknown[] {
+    return this._args;
+  }
+
   constructor(mailerClass: MailerClass, action: string, ...args: unknown[]) {
     super(null);
     this._mailerClass = mailerClass;
