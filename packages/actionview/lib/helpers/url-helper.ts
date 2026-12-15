@@ -20,6 +20,7 @@ import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 
+import { ActionView } from "../namespaces.js";
 import { RoutingUrlFor } from "../routing-url-for.js";
 import { capture, type CaptureHelperHost } from "./capture-helper.js";
 import {
@@ -186,14 +187,13 @@ export async function buttonTo(
   const innerTags = methodTagValue.safeConcat(button).safeConcat(requestTokenTag);
   if (rtest(params)) {
     for (const param of toFormParams(params)) {
-      innerTags.safeConcat(
-        tag.call(this, "input", {
-          type: "hidden",
-          name: param.name,
-          value: param.value,
-          autocomplete: "off",
-        }),
-      );
+      const options: Record<string, unknown> = {
+        type: "hidden",
+        name: param.name,
+        value: param.value,
+      };
+      if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
+      innerTags.safeConcat(tag.call(this, "input", options));
     }
   }
   const html = this.contentTag("form", innerTags, formOptions);
@@ -453,12 +453,13 @@ export async function tokenTag(
             formOptions: { ...formOptions, authenticityToken: token },
           })
         : token;
-    return tag.call(this, "input", {
+    const options: Record<string, unknown> = {
       type: "hidden",
       name: String(this.requestForgeryProtectionToken),
       value: token,
-      autocomplete: "off",
-    }) as SafeBuffer;
+    };
+    if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
+    return tag.call(this, "input", options) as SafeBuffer;
   } else {
     return "";
   }
@@ -466,12 +467,13 @@ export async function tokenTag(
 
 /** @internal */
 export function methodTag(this: TagHelperHost, method: unknown): SafeBuffer {
-  return tag.call(this, "input", {
+  const options: Record<string, unknown> = {
     type: "hidden",
     name: "_method",
     value: String(method),
-    autocomplete: "off",
-  }) as SafeBuffer;
+  };
+  if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
+  return tag.call(this, "input", options) as SafeBuffer;
 }
 
 /** @internal */

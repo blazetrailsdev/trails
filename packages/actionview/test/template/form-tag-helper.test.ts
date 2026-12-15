@@ -1,5 +1,5 @@
 import { beforeEach, describe, it } from "vitest";
-import { isHtmlSafe } from "@blazetrails/activesupport";
+import { isHtmlSafe, with as with_ } from "@blazetrails/activesupport";
 import {
   assertEqual,
   assertMatch,
@@ -57,17 +57,28 @@ describe("FormTagHelperTest", () => {
     );
   }
 
-  function hiddenFields(options: { method?: string; enforceUtf8?: boolean } = {}): string {
+  function hiddenFields(
+    options: { method?: string; enforceUtf8?: boolean; noAutocomplete?: boolean } = {},
+  ): string {
     const method = options.method;
     const enforceUtf8 = options.enforceUtf8 ?? true;
+    const noAutocomplete = options.noAutocomplete;
 
     let txt = "";
     if (enforceUtf8) {
-      txt += `<input name="utf8" type="hidden" value="&#x2713;" autocomplete="off" />`;
+      if (noAutocomplete) {
+        txt += `<input name="utf8" type="hidden" value="&#x2713;" />`;
+      } else {
+        txt += `<input name="utf8" type="hidden" value="&#x2713;" autocomplete="off" />`;
+      }
     }
 
     if (method != null && !["get", "post"].includes(String(method))) {
-      txt += `<input name="_method" type="hidden" value="${method}" autocomplete="off" />`;
+      if (noAutocomplete) {
+        txt += `<input name="_method" type="hidden" value="${method}" />`;
+      } else {
+        txt += `<input name="_method" type="hidden" value="${method}" autocomplete="off" />`;
+      }
     }
     return txt;
   }
@@ -89,7 +100,13 @@ describe("FormTagHelperTest", () => {
 
   function wholeForm(
     action: string | false = "http://www.example.com",
-    options: { remote?: boolean; enctype?: boolean; method?: string; enforceUtf8?: boolean } = {},
+    options: {
+      remote?: boolean;
+      enctype?: boolean;
+      method?: string;
+      enforceUtf8?: boolean;
+      noAutocomplete?: boolean;
+    } = {},
     block?: () => string,
   ): string {
     let out = formText(action, options) + hiddenFields(options);
@@ -400,6 +417,83 @@ describe("FormTagHelperTest", () => {
     const value = view.fieldName("post", "title", "subtitle", { index: 1, multiple: true });
 
     assertEqual("post[1][title][subtitle][]", value);
+  });
+
+  it("hidden field tag default omits autocomplete", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: true }, () => {
+      const actual = view.hiddenFieldTag("id", 3);
+      const expected = `<input id="id" name="id" type="hidden" value="3" />`;
+      assertDomEqual(expected, actual);
+    });
+  });
+
+  it("hidden field tag legacy includes autocomplete off", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: false }, () => {
+      const actual = view.hiddenFieldTag("id", 3);
+      const expected = `<input id="id" name="id" type="hidden" value="3" autocomplete="off" />`;
+      assertDomEqual(expected, actual);
+    });
+  });
+
+  it("hidden field tag respects explicit autocomplete when default omits", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: true }, () => {
+      const actual = view.hiddenFieldTag("username", "me@example.com", {
+        autocomplete: "username",
+      });
+      const expected = `<input id="username" name="username" type="hidden" value="me@example.com" autocomplete="username" />`;
+      assertDomEqual(expected, actual);
+    });
+  });
+
+  it("hidden field tag respects explicit autocomplete when legacy includes off", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: false }, () => {
+      const actual = view.hiddenFieldTag("username", "me@example.com", {
+        autocomplete: "username",
+      });
+      const expected = `<input id="username" name="username" type="hidden" value="me@example.com" autocomplete="username" />`;
+      assertDomEqual(expected, actual);
+    });
+  });
+
+  it("hidden field tag with autocomplete false in legacy mode", () => {
+    with_(Base, { removeHiddenFieldAutocomplete: false }, () => {
+      const actual = view.hiddenFieldTag("id", 3, { autocomplete: null });
+      const expected = `<input id="id" name="id" type="hidden" value="3" />`;
+      assertDomEqual(expected, actual);
+    });
+  });
+
+  it("form tag hidden helpers omit autocomplete by default", async () => {
+    await with_(Base, { removeHiddenFieldAutocomplete: true }, async () => {
+      stubUrlFor();
+      const actual = await view.formTag({}, { method: "patch" });
+      const expected = wholeForm("http://www.example.com", {
+        method: "patch",
+        noAutocomplete: true,
+      });
+      assertDomEqual(expected, actual);
+    });
+  });
+
+  it("form tag hidden helpers include autocomplete off in legacy mode", async () => {
+    await with_(Base, { removeHiddenFieldAutocomplete: false }, async () => {
+      stubUrlFor();
+      const actual = await view.formTag({}, { method: "patch" });
+      const expected = wholeForm("http://www.example.com", { method: "patch" });
+      assertDomEqual(expected, actual);
+    });
+  });
+
+  it("hidden field tag with autocomplete", () => {
+    const actual = view.hiddenFieldTag("username", "me@example.com", { autocomplete: "username" });
+    const expected = `<input id="username" name="username" type="hidden" value="me@example.com" autocomplete="username" />`;
+    assertDomEqual(expected, actual);
+  });
+
+  it("hidden field tag with autocomplete false", () => {
+    const actual = view.hiddenFieldTag("id", 3, { autocomplete: null });
+    const expected = `<input id="id" name="id" type="hidden" value="3" />`;
+    assertDomEqual(expected, actual);
   });
 
   it("hidden field tag id sanitized", () => {

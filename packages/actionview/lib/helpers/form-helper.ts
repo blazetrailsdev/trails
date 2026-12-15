@@ -605,7 +605,7 @@ export class FormBuilder {
     });
   }
 
-  declare private static __toPartialPath: string | null | undefined;
+  declare private static __toPartialPath: string | undefined;
   objectName: string | null;
   object: unknown;
   options: Record<string, unknown>;
@@ -636,16 +636,14 @@ export class FormBuilder {
   }
 
   /** @internal */
-  static _toPartialPath(): string | null {
+  static _toPartialPath(): string {
     if (!Object.hasOwn(this, "__toPartialPath")) {
-      const name = underscore(demodulize(this.name));
-      const partialPath = name.replace(/_builder$/, "");
-      this.__toPartialPath = partialPath === name ? null : partialPath;
+      this.__toPartialPath = underscore(demodulize(this.name)).replace(/_builder$/, "");
     }
     return this.__toPartialPath!;
   }
 
-  toPartialPath(): string | null {
+  toPartialPath(): string {
     return (this.constructor as typeof FormBuilder)._toPartialPath();
   }
 

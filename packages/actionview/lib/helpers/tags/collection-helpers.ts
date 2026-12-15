@@ -182,7 +182,13 @@ export const CollectionHelpers = defineModule(
 
     /** @internal */
     sanitizeAttributeName(this: CollectionHelpersHost, value: unknown): string {
-      return `${this.sanitizedMethodName()}_${this.sanitizedValue(value)}`;
+      const sanitized = this.sanitizedValue(value);
+
+      if (sanitized === "") {
+        return this.sanitizedMethodName();
+      } else {
+        return `${this.sanitizedMethodName()}_${sanitized}`;
+      }
     },
 
     /**

@@ -25,6 +25,7 @@ import {
   ContentExfiltrationPreventionHelper,
   preventContentExfiltration,
 } from "./content-exfiltration-prevention-helper.js";
+import { safeJoin } from "./output-safety-helper.js";
 import { contentTag, tag, type TagHelperHost } from "./tag-helper.js";
 import { TextHelper } from "./text-helper.js";
 import { UrlHelper, methodTag, tokenTag, type UrlHelperHost } from "./url-helper.js";
@@ -368,8 +369,16 @@ export function rangeFieldTag(
   return numberFieldTag.call(this, name, value, { ...options, type: "range" });
 }
 
-export function utf8EnforcerTag(): SafeBuffer {
-  return htmlSafe('<input name="utf8" type="hidden" value="&#x2713;" autocomplete="off" />');
+export function utf8EnforcerTag(this: FormTagHelperHost): SafeBuffer {
+  const options: Record<string, unknown> = {
+    type: "hidden",
+    name: "utf8",
+    value: htmlSafe("&#x2713;"),
+  };
+
+  if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
+
+  return tag.call(this, "input", options) as SafeBuffer;
 }
 
 export function hiddenFieldTag(
@@ -378,7 +387,11 @@ export function hiddenFieldTag(
   value: unknown = null,
   options: Record<string, unknown> = {},
 ): SafeBuffer {
-  return textFieldTag.call(this, name, value, { ...options, type: "hidden", autocomplete: "off" });
+  const htmlOptions: Record<string, unknown> = { ...options, type: "hidden" };
+  if (!ActionView.Base.removeHiddenFieldAutocomplete) {
+    if (!("autocomplete" in htmlOptions)) htmlOptions.autocomplete = "off";
+  }
+  return textFieldTag.call(this, name, value, htmlOptions);
 }
 
 export function fileFieldTag(
@@ -548,7 +561,7 @@ export async function extraTagsForForm(
 
   const enforceUtf8 = hashDelete(htmlOptions, "enforceUtf8", () => defaultEnforceUtf8);
   if (enforceUtf8 != null && enforceUtf8 !== false) {
-    return utf8EnforcerTag().plus(methodTagValue);
+    return utf8EnforcerTag.call(this).plus(methodTagValue);
   } else {
     return methodTagValue;
   }
@@ -570,11 +583,14 @@ export async function formTagWithBody(
   htmlOptions: Record<string, unknown>,
   content: unknown,
 ): Promise<SafeBuffer> {
-  const output = await formTagHtml.call(this, htmlOptions);
-  if (content != null && content !== false) {
-    output.concat(content instanceof SafeBuffer ? content : String(content));
-  }
-  return output.safeConcat("</form>");
+  const extraTags = await extraTagsForForm.call(this, htmlOptions);
+  const html = contentTag.call(
+    this,
+    "form",
+    safeJoin([extraTags, content]),
+    htmlOptions,
+  ) as SafeBuffer;
+  return preventContentExfiltration(html);
 }
 
 /** @internal */
