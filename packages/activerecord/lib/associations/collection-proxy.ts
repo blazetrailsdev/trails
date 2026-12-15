@@ -495,8 +495,7 @@ calling insert.
       return this.scope().insert(...args);
     } else {
       const result = await this.scope().insert(...args);
-      this.reset();
-      return result;
+      return (this.reset(), result);
     }
   }
 
@@ -512,8 +511,7 @@ calling insertAll.
       return this.scope().insertAll(...args);
     } else {
       const result = await this.scope().insertAll(...args);
-      this.reset();
-      return result;
+      return (this.reset(), result);
     }
   }
 
@@ -529,8 +527,7 @@ calling insertBang.
       return this.scope().insertBang(...args);
     } else {
       const result = await this.scope().insertBang(...args);
-      this.reset();
-      return result;
+      return (this.reset(), result);
     }
   }
 
@@ -547,8 +544,7 @@ calling insertAllBang.
       return this.scope().insertAllBang(...args);
     } else {
       const result = await this.scope().insertAllBang(...args);
-      this.reset();
-      return result;
+      return (this.reset(), result);
     }
   }
 
@@ -564,8 +560,7 @@ calling upsert.
       return this.scope().upsert(...args);
     } else {
       const result = await this.scope().upsert(...args);
-      this.reset();
-      return result;
+      return (this.reset(), result);
     }
   }
 
@@ -581,8 +576,7 @@ calling upsertAll.
       return this.scope().upsertAll(...args);
     } else {
       const result = await this.scope().upsertAll(...args);
-      this.reset();
-      return result;
+      return (this.reset(), result);
     }
   }
 }
