@@ -29,12 +29,12 @@
   },
   "activesupport": {
     "tarball": {
-      "value": 479930,
-      "reason": "Rails 8.1 convergence: event_reporter.rb, structured_event_subscriber.rb and testing/event_reporter_assertions.rb ported, with their .d.ts and maps (trails#11448)"
+      "value": 485428,
+      "reason": "Rails 8.1 convergence: inflector/inflections.rb Uncountables, json/encoding.rb escape paths, values/time_zone.rb standard_name and the number_helper converters (trails#11450)"
     },
     "unpacked": {
-      "value": 2441594,
-      "reason": "Rails 8.1 convergence: event_reporter.rb, structured_event_subscriber.rb and testing/event_reporter_assertions.rb ported, with their .d.ts and maps (trails#11448)"
+      "value": 2468644,
+      "reason": "Rails 8.1 convergence: inflector/inflections.rb Uncountables, json/encoding.rb escape paths, values/time_zone.rb standard_name and the number_helper converters (trails#11450)"
     },
     "entries": {
       "value": 780,

@@ -1,3 +1,4 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { TimeZone } from "./values/time-zone.js";
 import { PeriodNotFound, Timezone, TimezonePeriod } from "@blazetrails/tzinfo";
 import { Comparable } from "@blazetrails/ruby-compat/comparable";
@@ -68,8 +69,6 @@ function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
 
-const PRECISIONS: Record<number, string> = { 0: "%FT%T" };
-
 function signOf(diff: bigint): number {
   return diff < 0n ? -1 : diff > 0n ? 1 : 0;
 }
@@ -100,12 +99,19 @@ export interface TimeWithZone extends Included<typeof Comparable> {}
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class TimeWithZone {
+  static readonly PRECISIONS = new Hash<number, string>((h, n) => {
+    const format = `%FT%T.%${n}N`;
+    h.set(n, format);
+    return format;
+  }).set(0, "%FT%T");
+
   private _utc!: Time | null;
   private _time!: TimeLike | null;
   private _toDatetime: DateTime | null = null;
   private _timeZone!: TimeZone | Timezone;
   private _period?: TimezonePeriod;
   private _toTimeWithTimezone?: Time;
+  private _isUtc!: boolean;
 
   constructor(
     utcTime: TimeLike | TemporalTime | null,
@@ -113,14 +119,16 @@ export class TimeWithZone {
     localTime: TimeLike | TemporalTime | null = null,
     period: TimezonePeriod | null = null,
   ) {
-    this._utc = utcTime
-      ? this._transferTimeValuesToUtcConstructor(_timeFromTemporal(utcTime))
-      : null;
     this._timeZone = timeZone;
     this._time = localTime && _timeFromTemporal(localTime);
-    this._period = this._utc
-      ? (period ?? undefined)
-      : this._getPeriodAndEnsureValidLocalTime(period);
+    if (utcTime) {
+      this._utc = this._transferTimeValuesToUtcConstructor(_timeFromTemporal(utcTime));
+      this._period = period ?? undefined;
+    } else {
+      this._utc = null;
+      this._period = this._getPeriodAndEnsureValidLocalTime(period);
+    }
+    this._isUtc = this.zone === "UTC" || this.zone === "UCT";
   }
 
   private get _zoned(): Temporal.ZonedDateTime {
@@ -168,7 +176,9 @@ export class TimeWithZone {
   private _incorporateUtcOffset(time: Time, offset: number): Time;
   private _incorporateUtcOffset(time: TimeLike, offset: number): TimeLike;
   private _incorporateUtcOffset(time: TimeLike, offset: number): TimeLike {
-    if (time instanceof DateTime) {
+    if (offset === 0) {
+      return time;
+    } else if (time instanceof DateTime) {
       return time.plus(rational(offset, SECONDS_PER_DAY));
     }
     return time.plus(offset);
@@ -258,7 +268,7 @@ export class TimeWithZone {
   }
 
   isUtc(): boolean {
-    return this.zone === "UTC" || this.zone === "UCT";
+    return this._isUtc;
   }
 
   isGmt(): boolean {
@@ -454,9 +464,18 @@ export class TimeWithZone {
     return this.getlocal(this.utcOffset).strftime(format);
   }
 
-  xmlschema(fractionDigits = 0): string {
-    PRECISIONS[fractionDigits] ??= `%FT%T.%${fractionDigits}N`;
-    return `${this.strftime(PRECISIONS[fractionDigits])}${this.formattedOffset(true, "Z")}`;
+  xmlschema(fractionDigits: number | null = 0): string {
+    const precision = fractionDigits ?? 0;
+
+    if (this._isUtc) {
+      return this.utc().iso8601(precision);
+    } else {
+      let str = this.time.iso8601(precision);
+      const offset = this.formattedOffset(true, "Z");
+
+      str = str.replace(/(Z|[+-]\d{2}:\d{2})$/, offset);
+      return str;
+    }
   }
 
   iso8601(fractionDigits = 0): string {
