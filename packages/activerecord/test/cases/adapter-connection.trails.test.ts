@@ -193,7 +193,7 @@ describe("AbstractAdapter reconnect/verify lifecycle", () => {
 
     await expect(a.reconnectBang()).rejects.toBeInstanceOf(ConnectionFailed);
     expect((a as unknown as { _verified: boolean })._verified).toBe(false);
-    expect((a as unknown as { _lastActivity: number })._lastActivity).toBe(0);
+    expect((a as unknown as { _lastActivity: number | null })._lastActivity).toBeNull();
   });
 
   it("reconnect! retries a transient connection failure and succeeds", async () => {
@@ -220,7 +220,7 @@ describe("AbstractAdapter reconnect/verify lifecycle", () => {
     await expect(a.reconnectBang()).rejects.toBeInstanceOf(ConnectionFailed);
     expect(a.reconnectCalls).toBe(3);
     expect((a as unknown as { _verified: boolean })._verified).toBe(false);
-    expect((a as unknown as { _lastActivity: number })._lastActivity).toBe(0);
+    expect((a as unknown as { _lastActivity: number | null })._lastActivity).toBeNull();
   });
 
   it("reconnect! does not retry a non-retryable error", async () => {
