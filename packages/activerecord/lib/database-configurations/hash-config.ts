@@ -58,7 +58,8 @@ export class HashConfig extends DatabaseConfig {
   }
 
   override get minConnections(): number {
-    return toInt(this.configurationHash.minConnections ?? 0);
+    const minConnections: unknown = this.configurationHash.minConnections;
+    return toInt(minConnections == null || minConnections === false ? 0 : minConnections);
   }
 
   /** @deprecated */
