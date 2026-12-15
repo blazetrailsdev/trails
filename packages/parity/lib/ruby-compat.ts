@@ -159,6 +159,7 @@ export const RECEIVER_KEYED_RUBY_COMPAT_EXPORTS = new Map<
   ["Hash#transform_values", { tsExport: "transformValues", receiver: "hash" }],
   ["Hash#update", { tsExport: "update", receiver: "hash" }],
   ["String#delete", { tsExport: "stringDelete", receiver: "string" }],
+  ["String#delete_suffix", { tsExport: "deleteSuffix", receiver: "string" }],
   ["String#dump", { tsExport: "rbStrDump", receiver: "string" }],
   ["String#split", { tsExport: "stringSplit", receiver: "string" }],
   ["String#succ", { tsExport: "succ", receiver: "string" }],
