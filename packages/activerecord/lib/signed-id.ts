@@ -103,13 +103,6 @@ export class ClassMethods {
   }
 }
 
-function _hasPrimaryKey(pk: unknown): boolean {
-  if (pk == null) return false;
-  if (Array.isArray(pk))
-    return pk.length > 0 && pk.every((k) => typeof k === "string" && k.length > 0);
-  return typeof pk === "string" && pk.length > 0;
-}
-
 export function signedId(
   instance: Base,
   {
@@ -149,10 +142,7 @@ export async function findSigned<T extends typeof Base>(
   signedId: string,
   { purpose, onRotation }: { purpose?: string; onRotation?: OnRotation | null } = {},
 ): Promise<InstanceType<T> | null> {
-  const pk = this.primaryKey;
-  if (!_hasPrimaryKey(pk)) {
-    throw new UnknownPrimaryKey(this);
-  }
+  if (this.primaryKey == null) throw new UnknownPrimaryKey(this);
 
   const options = onRotation != null ? { onRotation } : {};
   const id = this.signedIdVerifier.verified(signedId, {
@@ -160,7 +150,7 @@ export async function findSigned<T extends typeof Base>(
     ...options,
   });
   if (id != null && id !== false) {
-    return this.findBy(new Map([[pk, [id]]]));
+    return this.findBy(new Map([[this.primaryKey, [id]]]));
   }
   return null;
 }
