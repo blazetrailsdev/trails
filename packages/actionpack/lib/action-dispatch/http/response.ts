@@ -187,13 +187,15 @@ export class Buffer<Buf extends { push(obj: unknown): unknown } = Array<unknown>
     return this._strBody;
   }
 
-  write(string: string | Uint8Array): unknown {
+  /** @inventedArm then — PERMANENT */
+  write(string: string | Uint8Array): number | Promise<number> {
     if (this.isClosed) throw new IOError("closed stream");
 
     this._strBody = null;
     this._pendingBody = null;
     this._response!.commitBang();
-    this._buf.push(Object.isFrozen(string) ? string : rbObjDup(string));
+    const pushed: unknown = this._buf.push(Object.isFrozen(string) ? string : rbObjDup(string));
+    if (pushed instanceof Promise) return pushed.then(() => rbStrBytesize(string));
     return rbStrBytesize(string);
   }
 

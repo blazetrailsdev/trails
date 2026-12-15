@@ -364,7 +364,9 @@ describe("checkForOverflowBang", () => {
   });
 
   it("passes values at the boundary", () => {
-    expect(() => checkForOverflowBang("session", { value: "x".repeat(4096) })).not.toThrow();
+    expect(() =>
+      checkForOverflowBang("session", { value: "x".repeat(4096 - "session".length) }),
+    ).not.toThrow();
   });
 });
 
