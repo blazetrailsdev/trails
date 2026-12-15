@@ -150,6 +150,13 @@ export class Queue {
     });
   }
 
+  addBack(element: DatabaseAdapter): void {
+    synchronize(this, () => {
+      this._queue.unshift(element);
+      this._cond.signal();
+    });
+  }
+
   delete(element: DatabaseAdapter): DatabaseAdapter | undefined {
     return synchronize(this, () => {
       return aryDelete(this._queue, element);
@@ -159,6 +166,12 @@ export class Queue {
   clear(): void {
     synchronize(this, () => {
       this._queue = [];
+    });
+  }
+
+  size(): number {
+    return synchronize(this, () => {
+      return this._queue.length;
     });
   }
 

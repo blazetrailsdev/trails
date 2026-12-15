@@ -10,10 +10,12 @@ export class TestDatabases {
     setEnv("VERBOSE", "false");
 
     try {
-      for (const dbConfig of Base.configurations().configsFor({ envName })) {
-        dbConfig._database = `${dbConfig.database}-${i}`;
+      for (const dbConfig of Base.configurations().configsFor({ envName, includeHidden: true })) {
+        dbConfig._database = `${dbConfig.database}_${i}`;
 
-        await DatabaseTasks.reconstructFromSchema(dbConfig, undefined);
+        if (dbConfig.databaseTasks()) {
+          await DatabaseTasks.reconstructFromSchema(dbConfig, undefined);
+        }
       }
     } finally {
       await Base.establishConnection();

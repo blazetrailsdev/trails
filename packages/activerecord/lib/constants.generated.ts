@@ -777,6 +777,7 @@ defineConstants([
   [() => m169, "IndexedRow", "ActiveRecord::Result::IndexedRow"],
   [() => m114, "Rollback", "ActiveRecord::Rollback"],
   [() => m170, null, "ActiveRecord::RuntimeRegistry"],
+  [() => m170, "Stats", "ActiveRecord::RuntimeRegistry::Stats"],
   [() => m171, null, "ActiveRecord::Sanitization"],
   [() => m171, "ClassMethods", "ActiveRecord::Sanitization::ClassMethods"],
   [() => m174, "Schema", "ActiveRecord::Schema"],
