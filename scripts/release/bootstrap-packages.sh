@@ -35,8 +35,8 @@ npm whoami >/dev/null 2>&1 || npm login --auth-type=web
 
 with_approval() {
   local log="$TMPDIR_PACK/approval.log"
-  "$@" 2>&1 | tee "$log" && return 0
-  grep -q 'E404.*/-/v1/done' "$log" || return 1
+  { "$@" 2>&1 1>&3 | tee "$log" >&2; } 3>&1 && return 0
+  grep -q '404 Not Found - GET .*/-/v1/done' "$log" || return 1
   echo "The approval expired; asking again with a fresh link."
   "$@"
 }
