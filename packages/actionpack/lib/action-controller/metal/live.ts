@@ -1,3 +1,4 @@
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { ContentDisposition } from "../../action-dispatch/http/content-disposition.js";
 import { Mime, MimeType } from "../../action-dispatch/http/mime-type.js";
 import type { Request } from "../../action-dispatch/http/request.js";
@@ -62,7 +63,7 @@ export class Buffer extends ResponseBuffer<Queue<string | null>> {
     this.ignoreDisconnect = false;
   }
 
-  override async write(string: string | Uint8Array): Promise<void> {
+  override async write(string: string | Uint8Array): Promise<number> {
     if (!this._response!.committed) {
       if (this._response!.headers.get("Cache-Control") === undefined) {
         this._response!.headers.set("Cache-Control", "no-cache");
@@ -84,9 +85,11 @@ export class Buffer extends ResponseBuffer<Queue<string | null>> {
         throw new ClientDisconnected("client disconnected");
       }
     }
+
+    return rbStrBytesize(string);
   }
 
-  writeln(string: string): Promise<void> {
+  writeln(string: string): Promise<number> {
     return this.write(string.endsWith("\n") ? string : `${string}\n`);
   }
 
