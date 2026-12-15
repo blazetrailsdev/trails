@@ -1,13 +1,14 @@
 import { type SafeBuffer } from "@blazetrails/activesupport";
 import { safeJoin } from "@blazetrails/actionview";
+import type { TagElement } from "@blazetrails/actionview/helpers/tag-helper";
 import type { Message } from "../../models/message.ts";
 import { THUMBNAIL_MAX_HEIGHT, THUMBNAIL_MAX_WIDTH } from "../../models/message/attachment.ts";
 
 type Processable = { isProcessed(): Promise<boolean> };
 
 interface Context {
-  tag(): Record<string, (...args: unknown[]) => SafeBuffer>;
-  linkTo(...args: unknown[]): SafeBuffer;
+  tag(): Record<string, TagElement>;
+  linkTo: TagElement;
   broadcastImageTag(image: unknown, options: Record<string, unknown>): Promise<SafeBuffer>;
   trailsBlobPath(blob: unknown, options?: Record<string, unknown>): string;
   urlFor(options: unknown): string;
@@ -80,7 +81,7 @@ export class AttachmentPresentation {
     return null;
   }
 
-  private lightboxedImagePreviewTag(): SafeBuffer {
+  private lightboxedImagePreviewTag(): Promise<SafeBuffer> {
     const [width, height] = this.previewDimensions();
 
     return this.inlineMediaDimensionConstraints(width, height, () =>
@@ -99,7 +100,7 @@ export class AttachmentPresentation {
     width: number | null,
     height: number | null,
     block: () => unknown,
-  ): SafeBuffer {
+  ): Promise<SafeBuffer> {
     if (width && height) {
       const aspectRatio = width / height;
 
@@ -150,7 +151,7 @@ export class AttachmentPresentation {
     );
   }
 
-  private lightboxLink(block: () => unknown): SafeBuffer {
+  private lightboxLink(block: () => unknown): Promise<SafeBuffer> {
     return this.context.linkTo(
       this.context.trailsBlobPath(this.message.attachment),
       {

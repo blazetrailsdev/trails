@@ -63,6 +63,7 @@
     "./dist/namespaces.js",
     "./dist/naming.js",
     "./dist/nested-error.js",
+    "./dist/schematized-json.js",
     "./dist/secure-password.js",
     "./dist/serialization.js",
     "./dist/serializers/json.js",

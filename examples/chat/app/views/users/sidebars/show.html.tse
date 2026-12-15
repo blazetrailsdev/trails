@@ -37,7 +37,7 @@
         <% } %>
       </div>
 
-      <% if (Current.user!.isAdministrator() || !currentAccount.restrictRoomCreationToAdministrators) { %>
+      <% if (Current.user!.isAdministrator() || !currentAccount.settings["restrict_room_creation_to_administrators?"]) { %>
         <%= linkTo(newRoomsOpenPath(), { class: "rooms__new-btn btn room align-center gap txt-reversed", aria: { label: "New Chat Room" } }, null, () => { %>
           <%= viteImageTag("images/add.svg", { size: 20, aria: { hidden: "true" }, style: "view-transition-name: new-room" }) %>
         <% }) %>

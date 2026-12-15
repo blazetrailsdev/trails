@@ -15,16 +15,16 @@
   },
   "activemodel": {
     "tarball": {
-      "value": 116847,
-      "reason": "Rails 8.1 convergence: Helpers::Immutable, Attribute#dup_or_share and the Integer/BigInteger serialize bodies ported (rails-8-1-4-1-activemodel)"
+      "value": 119644,
+      "reason": "ActiveModel::SchematizedJson (has_json) ported from Rails main for Campfire's Account settings"
     },
     "unpacked": {
-      "value": 597603,
-      "reason": "Rails 8.1 convergence: Helpers::Immutable, Attribute#dup_or_share and the Integer/BigInteger serialize bodies ported (rails-8-1-4-1-activemodel)"
+      "value": 613267,
+      "reason": "ActiveModel::SchematizedJson (has_json) ported from Rails main for Campfire's Account settings"
     },
     "entries": {
-      "value": 231,
-      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
+      "value": 237,
+      "reason": "ActiveModel::SchematizedJson (has_json) ported from Rails main for Campfire's Account settings"
     }
   },
   "activesupport": {
