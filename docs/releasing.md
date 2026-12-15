@@ -30,6 +30,20 @@ those tarballs, checks that each one's version matches the tag, and runs
 `npm publish --provenance --ignore-scripts` on each. A version containing `-alpha` is published
 under the `alpha` dist-tag; anything else goes to `latest`.
 
+## Release-candidate snapshots
+
+Each push to a `release/v<version>` branch publishes every public package as
+`<version>-rc.<sha7>` under the `rc` dist-tag, from the same `release.yml`
+Publish job, so it uses the same Trusted Publishers and `--provenance`. `alpha`
+and `latest` are not touched, and the registry and dist-tag checks run for tags
+only. trailmap's PR installs that version, so its CI smoke-tests the release
+before the tag makes the version immutable. The Publish job's `version` output
+is the rc version.
+
+Run `pnpm release:bootstrap` before pushing the release branch: a package npm
+does not have cannot be published by trusted publishing, and the job's
+"Every package is bootstrapped" step fails naming it.
+
 ## Dist-tags
 
 Up to and including the first official release, `0.1.0-alpha1`, `latest` names

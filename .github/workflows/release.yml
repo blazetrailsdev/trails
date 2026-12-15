@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: ["release/v*"]
   workflow_dispatch:
   pull_request:
     paths:
@@ -14,17 +15,27 @@ permissions: {}
 jobs:
   pack:
     name: Build and pack
-    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.rc.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Set the rc version
+        id: rc
+        if: startsWith(github.ref, 'refs/heads/release/v')
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#release/v}-rc.${GITHUB_SHA::7}"
+          pnpm release:version "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: pnpm build
       - run: pnpm vitest run scripts/package-publish-shape.test.ts
       - name: Pack every public package
@@ -87,12 +98,14 @@ jobs:
   publish:
     name: Publish
     needs: pack
-    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release
     permissions:
       id-token: write
+    outputs:
+      version: ${{ needs.pack.outputs.version }}
     steps:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -121,6 +134,7 @@ jobs:
           done > "$RUNNER_TEMP/order.txt"
           test "$(wc -l < "$RUNNER_TEMP/order.txt")" -eq "${#file[@]}"
       - name: Tag matches the lockstep version
+        if: github.ref_type == 'tag'
         working-directory: ${{ runner.temp }}/tarballs
         run: |
           set -euo pipefail
@@ -128,12 +142,26 @@ jobs:
           for f in *.tgz; do
             test "v$(tar -xzOf "$f" package/package.json | jq -r .version)" = "$GITHUB_REF_NAME"
           done
+      - name: Every package is bootstrapped
+        if: github.ref_type == 'branch'
+        working-directory: ${{ runner.temp }}/tarballs
+        run: |
+          set -euo pipefail
+          missing=0
+          for f in *.tgz; do
+            name="$(tar -xzOf "$f" package/package.json | jq -r .name)"
+            if ! npm view "$name" name >/dev/null 2>&1; then
+              echo "::error::$name is not on npm; run pnpm release:bootstrap (docs/releasing.md, Adding a package) before pushing the release branch"
+              missing=1
+            fi
+          done
+          exit "$missing"
       - name: Publish
         working-directory: ${{ runner.temp }}/tarballs
         run: |
           set -euo pipefail
           npm --version
-          case "$GITHUB_REF_NAME" in *-alpha*) tag=alpha ;; *) tag=latest ;; esac
+          case "$GITHUB_REF_TYPE:$GITHUB_REF_NAME" in branch:*) tag=rc ;; *-alpha*) tag=alpha ;; *) tag=latest ;; esac
           while read -r f; do
             manifest="$(tar -xzOf "$f" package/package.json)"
             spec="$(jq -r '"\(.name)@\(.version)"' <<<"$manifest")"
@@ -147,6 +175,7 @@ jobs:
   registry:
     name: Registry check
     needs: publish
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -201,7 +230,7 @@ jobs:
   dist-tags:
     name: Dist-tags agree
     needs: [publish, latest]
-    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    if: ${{ !cancelled() && needs.publish.result == 'success' && github.ref_type == 'tag' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
