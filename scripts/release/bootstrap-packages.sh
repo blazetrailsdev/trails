@@ -33,6 +33,14 @@ echo "Each is published at $version, the last release tag ($tag)."
 echo "Checking npm login..."
 npm whoami >/dev/null 2>&1 || npm login --auth-type=web
 
+with_approval() {
+  local log="$TMPDIR_PACK/approval.log"
+  { "$@" 2>&1 1>&3 | tee "$log" >&2; } 3>&1 && return 0
+  grep -q '404 Not Found - GET .*/-/v1/done' "$log" || return 1
+  echo "The approval expired; asking again with a fresh link."
+  "$@"
+}
+
 dir_of() { dirname "$(grep -l "\"name\": \"$1\"" packages/*/package.json)"; }
 TMPDIR_PACK=$(mktemp -d)
 trap 'git checkout -- packages/*/package.json; rm -rf "$TMPDIR_PACK"' EXIT
@@ -57,9 +65,9 @@ while [ ${#remaining[@]} -gt 0 ]; do
     if [ "$blocked" = 1 ]; then next+=("$name"); continue; fi
     tarball=$(cd "$(dir_of "$name")" && pnpm pack --pack-destination "$TMPDIR_PACK" | tail -1)
     echo "Publishing $name@$version (npm asks for 2FA: a code, or a browser link for a passkey)."
-    npm publish "$tarball" --access public --tag alpha
+    with_approval npm publish "$tarball" --access public --tag alpha
     echo "Adding the Trusted Publisher for $name (npm asks for 2FA)."
-    npm trust github "$name" --file release.yml --repo blazetrailsdev/trails --allow-publish --yes
+    with_approval npm trust github "$name" --file release.yml --repo blazetrailsdev/trails --allow-publish --yes
     progressed=1
   done
   [ "$progressed" = 1 ] || { echo "Dependency cycle among: ${next[*]}" >&2; exit 1; }
