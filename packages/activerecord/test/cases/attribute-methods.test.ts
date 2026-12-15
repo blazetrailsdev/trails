@@ -232,6 +232,21 @@ describe("AttributeMethodsTest", () => {
     expect(Object.keys((Post as any).attributeAliases ?? {})).toContain("id_value");
   });
 
+  it("#id_value alias does not accumulate duplicates when table_name is reassigned", async () => {
+    const klass = class extends Base {};
+
+    klass.tableName = "topics";
+    await klass.first();
+
+    klass.tableName = "authors";
+    await klass.first();
+
+    klass.tableName = "topics";
+    await klass.first();
+
+    expect((klass as any).aliasesByAttributeName().get("id")).toEqual(["id_value"]);
+  });
+
   it("#id_value alias is not defined if id_value column exist", async () => {
     class NewBookIdentifierModel extends Base {
       static {

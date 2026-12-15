@@ -1,7 +1,8 @@
 import { Mutable, ValueType } from "@blazetrails/activemodel";
 import { include } from "@blazetrails/activesupport";
 
-import { ActiveSupportJSON } from "@blazetrails/activesupport";
+import { ActiveSupport, ActiveSupportJSON } from "@blazetrails/activesupport";
+import { Encoding } from "@blazetrails/activesupport/json/encoding";
 import { StringKeyedHashAccessor } from "../store.js";
 
 function jsonEqual(a: unknown, b: unknown): boolean {
@@ -34,19 +35,19 @@ export class Json extends ValueType<unknown> {
   }
 
   deserialize(value: unknown): unknown {
-    if (typeof value === "string") {
-      try {
-        return ActiveSupportJSON.decode(value);
-      } catch {
-        return null;
-      }
+    if (typeof value !== "string") return value;
+    try {
+      return ActiveSupportJSON.decode(value);
+    } catch (e) {
+      if (!(e instanceof ActiveSupportJSON.parseError())) throw e;
+      ActiveSupport.errorReporter.report(e, { source: "application.active_record" });
+      return null;
     }
-    return value;
   }
 
   serialize(value: unknown): string | null {
-    if (value === null || value === undefined) return null;
-    return ActiveSupportJSON.encode(value);
+    if (value != null) return Encoding.encodeWithoutEscape(value);
+    return null;
   }
 
   override isChangedInPlace(rawOldValue: unknown, newValue: unknown): boolean {

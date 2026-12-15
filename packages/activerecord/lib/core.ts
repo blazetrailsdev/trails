@@ -24,6 +24,7 @@ import {
   rbObjSingletonClass,
   rbObjRespondTo,
   rbInspect,
+  rtest,
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash, rbObjHash } from "@blazetrails/ruby-compat/rb-hash";
@@ -62,6 +63,7 @@ import type { AttributeSet, YAMLEncoder } from "@blazetrails/activemodel";
 import { LegacyYamlAdapter } from "./legacy-yaml-adapter.js";
 import { classAttribute, included } from "@blazetrails/activesupport";
 import { ConnectionHandler } from "./connection-adapters.js";
+import { FilterAttributeHandler } from "./filter-attribute-handler.js";
 
 type FindByStatementCache = Map<boolean, InstanceType<typeof Concurrent.Map<unknown, any>>>;
 
@@ -171,6 +173,8 @@ export class ClassMethods {
     const host = this as unknown as CoreHost;
     host._inspectionFilter = null;
     host._filterAttributes = filterAttributes;
+
+    FilterAttributeHandler.sensitiveAttributeWasDeclared(this, filterAttributes);
   }
 
   static inspectionFilter(): ParameterFilter {
@@ -292,7 +296,7 @@ export const eql = equals;
 export function hash(this: Base): number {
   const id = this.id;
 
-  if (this.isPrimaryKeyValuesPresent()) {
+  if (this.constructor.isCompositePrimaryKey() ? this.isPrimaryKeyValuesPresent() : rtest(id)) {
     return rbHash(this.constructor) ^ rbHash(id);
   } else {
     return rbObjHash(this);

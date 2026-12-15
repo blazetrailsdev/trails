@@ -50,7 +50,7 @@ export function isTypeIncompatibleWithSerialize(
   type: unknown,
 ): boolean {
   return (
-    (castType instanceof Json && coder === globalThis.JSON) ||
+    (castType instanceof Json && coder instanceof CodersJSON) ||
     (rbObjRespondTo(castType, "typeCastArray") && type === Array)
   );
 }
@@ -62,7 +62,9 @@ export function buildColumnSerializer(
   type: unknown,
   yaml?: YamlColumnOptions,
 ): unknown {
-  if (coder === globalThis.JSON) coder = CodersJSON;
+  if (coder === globalThis.JSON || coder === CodersJSON) {
+    coder = new CodersJSON();
+  }
 
   if (coder === YAML || coder === YAMLColumn) {
     return new YAMLColumn(attrName, type as new (...args: unknown[]) => unknown, yaml ?? {});
@@ -82,6 +84,7 @@ export function buildColumnSerializer(
 export interface SerializeOptions extends AttributeOptions {
   coder?: unknown;
   type?: unknown;
+  comparable?: boolean;
   yaml?: YamlColumnOptions;
 }
 
@@ -90,7 +93,7 @@ export function serialize(
   attrName: string,
   options: SerializeOptions = {},
 ): void {
-  const { type = Object, yaml = {} } = options;
+  const { type = Object, comparable = false, yaml = {} } = options;
   let coder = options.coder;
   if (coder == null || coder === false) coder = this.defaultColumnSerializer;
   if (coder == null || coder === false) {
@@ -112,15 +115,16 @@ export function serialize(
   const attributeOptions: AttributeOptions = { ...options };
   delete (attributeOptions as SerializeOptions).coder;
   delete (attributeOptions as SerializeOptions).type;
+  delete (attributeOptions as SerializeOptions).comparable;
   delete (attributeOptions as SerializeOptions).yaml;
   this.attribute(attrName, attributeOptions);
 
   const decorator = (name: string, castType: ValueType | null): ValueType => {
-    if (isTypeIncompatibleWithSerialize(castType, coder, type)) {
+    if (isTypeIncompatibleWithSerialize(castType, columnSerializer, type)) {
       throw new ColumnNotSerializableError(name, castType);
     }
     if (castType instanceof Serialized) castType = castType.subtype;
-    return new Serialized(castType, columnSerializer);
+    return new Serialized(castType, columnSerializer, { comparable });
   };
 
   this.decorateAttributes([attrName], decorator);

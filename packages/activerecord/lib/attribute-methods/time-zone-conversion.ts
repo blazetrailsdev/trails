@@ -61,8 +61,12 @@ export class TimeZoneConverter extends DelegateClass(ValueType) {
       return setTimeZoneWithoutConversion(super.cast(value));
     } else if (rbObjRespondTo(value, "inTimeZone")) {
       try {
-        const casted = super.cast(subtype.userInputInTimeZone(value));
-        return rtest(casted) ? casted : super.cast(value);
+        let result = super.cast(subtype.userInputInTimeZone(value));
+        if (!rtest(result)) result = super.cast(value);
+        if (rtest(result) && this.type() === "time") {
+          result = (result as RubyTime).change({ year: 2000, month: 1, day: 1 });
+        }
+        return result;
       } catch (e) {
         if (e instanceof ArgumentError) return null;
         throw e;
@@ -82,7 +86,11 @@ export class TimeZoneConverter extends DelegateClass(ValueType) {
     if (value == null) return null;
 
     if (actsLike.call(value, "time")) {
-      return inTimeZone.call(value as DateOrTime);
+      let converted: unknown = inTimeZone.call(value as DateOrTime);
+      if (this.type() === "time" && rtest(converted)) {
+        converted = (converted as RubyTime).change({ year: 2000, month: 1, day: 1 });
+      }
+      return converted;
     } else if (rbObjRespondTo(value, "isInfinite") && rtest(rbFSend(value, "isInfinite"))) {
       return value;
     } else {

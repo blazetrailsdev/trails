@@ -11,7 +11,11 @@ import {
 } from "@blazetrails/activesupport";
 import { UnknownPrimaryKey } from "./errors.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { toS } from "@blazetrails/ruby-compat/object";
+import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+type OnRotation = () => void;
+import { deprecator } from "./deprecator.js";
+import { messageVerifiers } from "./active-record.js";
 
 export interface SignedId {
   readonly signedIdVerifierSecret:
@@ -22,39 +26,86 @@ export interface SignedId {
     | undefined;
 }
 
-export const SignedId = {
-  [included](base: object): void {
-    classAttribute.call(base, "signedIdVerifierSecret", { instanceWriter: false });
+export const DeprecateSignedIdVerifierSecret = {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  wrap(base: object): void {
+    const descriptor = Object.getOwnPropertyDescriptor(base, "signedIdVerifierSecret")!;
+    const superSet = descriptor.set!;
+    Object.defineProperty(base, "signedIdVerifierSecret", {
+      ...descriptor,
+      set(this: object, secret: unknown) {
+        deprecator().warn(
+          "ActiveRecord::Base.signed_id_verifier_secret is deprecated and will be removed in Rails 8.2.\n\n" +
+            "If the secret is model-specific, set Model.signed_id_verifier instead.\n\n" +
+            "Otherwise, configure Rails.application.message_verifiers (or ActiveRecord.message_verifiers) with the secret.\n",
+        );
+
+        superSet.call(this, secret);
+      },
+    });
   },
 };
 
+export const SignedId = {
+  [included](base: object): void {
+    classAttribute.call(base, "_signedIdVerifier", {
+      instanceAccessor: false,
+      instancePredicate: false,
+    });
+
+    classAttribute.call(base, "signedIdVerifierSecret", { instanceWriter: false });
+    DeprecateSignedIdVerifierSecret.wrap(base);
+  },
+};
+
+/** @internal */
+const _signedIdVerifierIvar = new WeakMap<object, MessageVerifier>();
+
 export class ClassMethods {
-  declare private static _signedIdVerifier: MessageVerifier | undefined;
+  declare static _signedIdVerifier: MessageVerifier | null;
+  declare static signedIdVerifierSecret: SignedId["signedIdVerifierSecret"];
 
   static get signedIdVerifier(): MessageVerifier {
-    if (Object.hasOwn(this, "_signedIdVerifier") && this._signedIdVerifier != null)
-      return this._signedIdVerifier;
-    return (this._signedIdVerifier = (() => {
-      let secret = (this as any).signedIdVerifierSecret as
-        | string
-        | Uint8Array
-        | (() => string | Uint8Array | null | undefined)
-        | null
-        | undefined;
-      if (typeof secret === "function") secret = secret();
+    if (rtest(this.signedIdVerifierSecret)) {
+      let verifier = _signedIdVerifierIvar.get(this);
+      if (verifier == null) {
+        let secret: SignedId["signedIdVerifierSecret"] = this.signedIdVerifierSecret;
+        if (typeof secret === "function") secret = secret();
 
-      if (secret == null) {
-        throw new ArgumentError(
-          "You must set ActiveRecord::Base.signed_id_verifier_secret to use signed ids",
-        );
-      } else {
-        return new MessageVerifier(secret, { digest: "SHA256", serializer: JSON, url_safe: true });
+        if (secret == null) {
+          throw new ArgumentError(
+            "You must set ActiveRecord::Base.signed_id_verifier_secret to use signed IDs",
+          );
+        }
+
+        verifier = new MessageVerifier(secret, {
+          digest: "SHA256",
+          serializer: JSON,
+          url_safe: true,
+        });
+        _signedIdVerifierIvar.set(this, verifier);
       }
-    })());
+      return verifier;
+    } else {
+      if (rtest(this._signedIdVerifier)) return this._signedIdVerifier;
+
+      if (messageVerifiers() == null) {
+        throw new RuntimeError("You must set ActiveRecord.message_verifiers to use signed IDs");
+      }
+
+      return messageVerifiers()!.get("active_record/signed_id");
+    }
   }
 
   static set signedIdVerifier(verifier: MessageVerifier) {
-    this._signedIdVerifier = verifier;
+    if (rtest(this.signedIdVerifierSecret)) {
+      _signedIdVerifierIvar.set(this, verifier);
+    } else {
+      this._signedIdVerifier = verifier;
+    }
   }
 }
 
@@ -86,14 +137,14 @@ export function signedId(
 export class RelationMethods<T extends Base = Base> {
   findSigned(
     this: Relation<T>,
-    ...args: [signedId: string, options?: { purpose?: string }]
+    ...args: [signedId: string, options?: { purpose?: string; onRotation?: OnRotation | null }]
   ): Promise<T | null> {
     return this.scoping(() => this.model.findSigned(...args));
   }
 
   findSignedBang(
     this: Relation<T>,
-    ...args: [signedId: string, options?: { purpose?: string }]
+    ...args: [signedId: string, options?: { purpose?: string; onRotation?: OnRotation | null }]
   ): Promise<T> {
     return this.scoping(() => this.model.findSignedBang(...args));
   }
@@ -102,35 +153,40 @@ export class RelationMethods<T extends Base = Base> {
 export async function findSigned<T extends typeof Base>(
   this: T,
   signedId: string,
-  options?: { purpose?: string },
+  { purpose, onRotation }: { purpose?: string; onRotation?: OnRotation | null } = {},
 ): Promise<InstanceType<T> | null> {
   const pk = this.primaryKey;
   if (!_hasPrimaryKey(pk)) {
     throw new UnknownPrimaryKey(this);
   }
-  const verifier = this.signedIdVerifier;
-  const id = verifier.verified(signedId, {
-    purpose: this.combineSignedIdPurposes(options?.purpose),
+
+  const options = onRotation != null ? { onRotation } : {};
+  const id = this.signedIdVerifier.verified(signedId, {
+    purpose: this.combineSignedIdPurposes(purpose),
+    ...options,
   });
-  if (id === null) return null;
-  if (Array.isArray(pk)) {
-    const conditions: Record<string, unknown> = {};
-    pk.forEach((col, i) => {
-      conditions[col] = (id as unknown[])[i];
-    });
-    return this.findBy(conditions);
+  if (id != null && id !== false) {
+    if (Array.isArray(pk)) {
+      const conditions: Record<string, unknown> = {};
+      pk.forEach((col, i) => {
+        conditions[col] = (id as unknown[])[i];
+      });
+      return this.findBy(conditions);
+    }
+    return this.findBy({ [pk]: [id] });
   }
-  return this.findBy({ [pk]: id });
+  return null;
 }
 
 export async function findSignedBang<T extends typeof Base>(
   this: T,
   signedId: string,
-  options?: { purpose?: string },
+  { purpose, onRotation }: { purpose?: string; onRotation?: OnRotation | null } = {},
 ): Promise<InstanceType<T>> {
-  const verifier = this.signedIdVerifier;
-  const id = verifier.verify(signedId, {
-    purpose: this.combineSignedIdPurposes(options?.purpose),
+  const options = onRotation != null ? { onRotation } : {};
+  const id = this.signedIdVerifier.verify(signedId, {
+    purpose: this.combineSignedIdPurposes(purpose),
+    ...options,
   });
   return this.find(id);
 }
