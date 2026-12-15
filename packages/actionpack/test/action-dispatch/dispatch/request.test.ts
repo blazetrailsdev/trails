@@ -1658,14 +1658,13 @@ describe("RequestIfModifiedSince", () => {
       asctime: "Sun Nov  6 08:49:37 1994",
     })) {
       const request = await stubRequest({ HTTP_IF_MODIFIED_SINCE: header });
-      const expectedDate = new Date(expected.toF() * 1000);
       assertEqual(
-        expectedDate,
+        expected,
         request.ifModifiedSince,
         `expected ${format} If-Modified-Since to be parsed`,
       );
       assert(
-        request.notModified(expectedDate),
+        request.notModified(new Date(expected.toF() * 1000)),
         `expected ${format} If-Modified-Since to satisfy not_modified?`,
       );
     }

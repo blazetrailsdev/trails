@@ -1,3 +1,4 @@
+import type { Time } from "@blazetrails/date";
 import {
   camelize,
   constantize,
@@ -42,8 +43,6 @@ import {
   fresh as _fresh,
   Request as CacheRequest,
   ifModifiedSince as _ifModifiedSince,
-  cacheControlDirectives as _cacheControlDirectives,
-  type CacheControlDirectives,
   ifNoneMatch as _ifNoneMatch,
   ifNoneMatchEtags as _ifNoneMatchEtags,
   notModified as _notModified,
@@ -276,14 +275,8 @@ export class Request {
     return Number(toI(this.rackRequest.contentLength));
   }
 
-  declare readonly ifModifiedSince: Date | undefined;
+  declare readonly ifModifiedSince: Time | undefined;
   declare readonly ifNoneMatch: string | undefined;
-  /** @internal */
-  declare _cacheControlDirectives?: CacheControlDirectives;
-
-  cacheControlDirectives(): CacheControlDirectives {
-    return _cacheControlDirectives.call(this);
-  }
   declare readonly ifNoneMatchEtags: string[];
   declare notModified: (modifiedAt: Date | undefined) => boolean;
   declare etagMatches: (etag: string | null | undefined) => boolean | null;

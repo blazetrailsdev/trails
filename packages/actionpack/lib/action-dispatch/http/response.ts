@@ -1,3 +1,4 @@
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { Time } from "@blazetrails/date";
 import { cattrAccessor, include, presence, runLoadHooks } from "@blazetrails/activesupport";
@@ -192,7 +193,7 @@ export class Buffer<Buf extends { push(obj: unknown): unknown } = Array<unknown>
     this._strBody = null;
     this._pendingBody = null;
     this._response!.commitBang();
-    this._buf.push(string);
+    this._buf.push(Object.isFrozen(string) ? string : rbObjDup(string));
     return rbStrBytesize(string);
   }
 
