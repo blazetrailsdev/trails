@@ -1,14 +1,11 @@
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import { afterEach, describe, it } from "vitest";
 import { Base } from "../../../lib/action-controller/base.js";
 import { assertResponse } from "../../../lib/action-dispatch/testing/assertions/response.js";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { Response } from "../../../lib/action-dispatch/http/response.js";
 import { Notifications } from "@blazetrails/activesupport";
-import {
-  assertEmpty,
-  assertEqual,
-  assertNotEmpty,
-} from "@blazetrails/activesupport/testing/assertions";
+import { assertEqual, assertNotEmpty } from "@blazetrails/activesupport/testing/assertions";
 import type { BrowserVersions } from "../../../lib/action-controller/metal/allow-browser.js";
 
 let subscriber: ReturnType<typeof Notifications.subscribe> | null = null;
@@ -194,14 +191,6 @@ describe("AllowBrowserTest", () => {
   });
 
   it("a blocked request instruments a browser_block.action_controller event", async () => {
-    const events: Array<{ name: string; payload: Record<string, unknown> }> = [];
-    subscriber = Notifications.subscribe(
-      "browser_block.action_controller",
-      (event: { name: string; payload: Record<string, unknown> }) => {
-        events.push(event);
-      },
-    );
-
     const C = createController(
       "modern",
       async function (this: Base) {
@@ -211,12 +200,11 @@ describe("AllowBrowserTest", () => {
     );
     const c = new C();
     const request = makeRequest(CHROME_118);
-    await c.dispatch("modern", request, await makeResponse());
+    const notification = await assertNotification("browser_block.action_controller", async () => {
+      await c.dispatch("modern", request, await makeResponse());
+    });
 
-    const [event, ...rest] = events;
-
-    assertEqual(request, event.payload.request);
-    assertNotEmpty(event.payload.versions);
-    assertEmpty(rest);
+    assertEqual(request, notification.payload.request);
+    assertNotEmpty(notification.payload.versions);
   });
 });
