@@ -90,7 +90,7 @@ describe("ActionDispatch::Session::CacheStore", () => {
       const fresh = await store.deleteSession({}, sid, opts());
       expect(await cache.read(`_session_id:${sid.privateId}`)).toBeNull();
       expect(await cache.read(`_session_id:${sid.publicId}`)).toBeNull();
-      expect(fresh.publicId).not.toBe(sid.publicId);
+      expect(fresh!.publicId).not.toBe(sid.publicId);
     });
   });
 });

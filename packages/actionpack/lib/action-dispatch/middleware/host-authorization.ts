@@ -78,10 +78,11 @@ function sanitizeRegexp(host: RegExp): RegExp {
 
 /** @internal */
 function sanitizeString(host: string): RegExp {
+  const port = /:\d+$/.test(host) ? "" : `${PORT_REGEX}?`;
   if (host.startsWith(".")) {
-    return new RegExp(`^${SUBDOMAIN_REGEX}?${regexpEscape(host.slice(1))}${PORT_REGEX}?$`, "i");
+    return new RegExp(`^${SUBDOMAIN_REGEX}?${regexpEscape(host.slice(1))}${port}$`, "i");
   }
-  return new RegExp(`^${regexpEscape(host)}${PORT_REGEX}?$`, "i");
+  return new RegExp(`^${regexpEscape(host)}${port}$`, "i");
 }
 
 /** @internal */

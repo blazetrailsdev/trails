@@ -57,10 +57,12 @@ export type TraceWithId = {
   exceptionObjectId: number;
   id: number;
   trace: BacktraceLine | string;
+  filteredTrace: BacktraceLine | string;
 };
 export type SourceExtract = {
   code: Record<number, string | [string, string, string]> | null;
   lineNumber: number;
+  trace?: BacktraceLine;
 };
 
 export class ExceptionWrapper {
@@ -190,8 +192,11 @@ export class ExceptionWrapper {
     return Array.isArray(this._e.corrections) ? this._e.corrections : [];
   }
   annotatedSourceCode(): string[] {
-    const v = this._e.annotatedSourceCode;
-    return typeof v === "function" ? v.call(this.exception) : [];
+    if (rbObjRespondTo(this.exception, "annotatedSourceCode")) {
+      return this._e.annotatedSourceCode();
+    } else {
+      return [];
+    }
   }
   fileName(): string | null {
     return this._e.fileName();
@@ -217,15 +222,22 @@ export class ExceptionWrapper {
     const applicationTraceWithIds: TraceWithId[] = [];
     const frameworkTraceWithIds: TraceWithId[] = [];
     const fullTraceWithIds: TraceWithId[] = [];
+    const applicationTraces = this.applicationTrace.map(String);
 
-    this.fullTrace.forEach((trace, idx) => {
+    const cleaned = this.backtraceCleaner?.cleanLocations(this.backtrace as Location[], "all");
+    const fullTrace: Array<BacktraceLine | string> =
+      cleaned != null && cleaned.length > 0 ? cleaned : this.backtrace;
+    fullTrace.forEach((trace, idx) => {
+      const filteredTrace = this.backtraceCleaner?.cleanFrame(trace, "all") ?? trace;
+
       const traceWithId: TraceWithId = {
         exceptionObjectId: _idFor(this.exception),
         id: idx,
         trace: trace,
+        filteredTrace: filteredTrace,
       };
 
-      if (this.applicationTrace.includes(trace)) {
+      if (applicationTraces.includes(String(filteredTrace))) {
         applicationTraceWithIds.push(traceWithId);
       } else {
         frameworkTraceWithIds.push(traceWithId);
@@ -304,7 +316,7 @@ export class ExceptionWrapper {
   static SourceMapLocation = SourceMapLocation;
 
   get sourceExtracts(): SourceExtract[] {
-    return this.backtrace.map((trace) => this.extractSource(trace));
+    return this.backtrace.map((trace) => ({ ...this.extractSource(trace), trace: trace }));
   }
 
   /** @internal */
@@ -318,8 +330,8 @@ export class ExceptionWrapper {
     }
 
     return (excBacktraceLocations(this.exception) ?? []).map((loc) => {
-      if (builtMethods.has(loc.label ?? "")) {
-        return new SourceMapLocation(loc, builtMethods.get(loc.label ?? "")!);
+      if (builtMethods.has(loc.baseLabel() ?? "")) {
+        return new SourceMapLocation(loc, builtMethods.get(loc.baseLabel() ?? "")!);
       } else {
         return loc;
       }
@@ -408,7 +420,7 @@ export class ExceptionWrapper {
   ): Record<number, string | [string, string, string]> | null {
     if (!(rbObjRespondTo(TopLevel.Trails, "root") && TopLevel.Trails!.root() != null)) return null;
     const fullPath = TopLevel.Trails!.root()!.join(path).toString();
-    if (File.isExist(fullPath)) {
+    if (File.isFile(fullPath)) {
       return File.open(fullPath, "r", (file) =>
         this.extractSourceFragmentLines(file.eachLine() as Generator<string>, line),
       );

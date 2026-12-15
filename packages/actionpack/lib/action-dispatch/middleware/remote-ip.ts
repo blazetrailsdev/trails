@@ -1,4 +1,5 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
+import { Request as RackRequest } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { rbInspect, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -21,6 +22,8 @@ export const TRUSTED_PROXIES: readonly string[] = [
   "10.0.0.0/8",
   "172.16.0.0/12",
   "192.168.0.0/16",
+  "169.254.0.0/16",
+  "fe80::/10",
 ];
 
 export type Proxy = string | RegExp | IPAddr;
@@ -100,15 +103,23 @@ function proxyMatches(proxy: Proxy | null, ipStr: string | undefined): boolean {
   return !!cidr && !!ip && cidrContains(cidr, ip);
 }
 
+/** @internal */
+class XForwardedForParser extends RackRequest {
+  /** @internal */
+  override forwardedPriority = (): Array<"forwarded" | "x_forwarded" | null> => ["x_forwarded"];
+}
+
 export class GetIp {
+  static XForwardedForParser = XForwardedForParser;
+
   private readonly req: Request;
-  private readonly checkIp: boolean;
+  private readonly _checkIp: boolean;
   private readonly proxies: readonly Proxy[];
   private ip: string | null | undefined;
 
   constructor(req: Request, checkIp: boolean, proxies: readonly Proxy[]) {
     this.req = req;
-    this.checkIp = checkIp;
+    this._checkIp = checkIp;
     this.proxies = proxies;
   }
 
@@ -117,29 +128,64 @@ export class GetIp {
   }
 
   private calculateIp(): string | null {
-    const remoteAddrs = this.ipsFrom(this.req.remoteAddr);
+    const remoteAddrs = this.sanitizeIps(this.ipsFrom(this.req.remoteAddr));
     const remoteAddr = remoteAddrs[remoteAddrs.length - 1];
-    const clientIps = this.ipsFrom(this.req.clientIp).reverse();
-    const forwardedIps = this.ipsFrom(this.req.xForwardedFor).reverse();
 
-    const clientLast = clientIps[clientIps.length - 1];
-    const forwardedLast = forwardedIps[forwardedIps.length - 1];
-    if (this.checkIp && clientLast && forwardedLast && !forwardedIps.includes(clientLast)) {
-      throw new IpSpoofAttackError(
-        `IP spoofing attack?! ` +
-          `HTTP_CLIENT_IP=${rbInspect(this.req.clientIp)} ` +
-          `HTTP_X_FORWARDED_FOR=${rbInspect(this.req.xForwardedFor)}`,
-      );
-    }
+    const clientIps = this.sanitizeIps(this.ipsFrom(this.req.clientIp)).reverse();
+    const forwardedIps = this.sanitizeIps(this.req.forwardedFor ?? []).reverse();
 
-    const ips = [...forwardedIps, ...clientIps];
+    if (this._checkIp) this.checkIp(clientIps, forwardedIps);
+
+    const ips = [...forwardedIps, ...clientIps].filter((ip) => ip != null);
+
     return this.filterProxies([...ips, remoteAddr])[0] ?? ips[ips.length - 1] ?? remoteAddr ?? null;
   }
 
+  /** @internal */
   private ipsFrom(header: string | undefined): string[] {
     if (!header) return [];
-    let ips = header.trim().split(/[,\s]+/);
-    ips = ips.filter((ip) => {
+    return header.trim().split(/[,\s]+/);
+  }
+
+  /** @internal */
+  private raiseSpoofingError(): never {
+    let message =
+      `IP spoofing attack?! ` +
+      `HTTP_CLIENT_IP=${rbInspect(this.req.clientIp)} ` +
+      `HTTP_X_FORWARDED_FOR=${rbInspect(this.req.xForwardedFor)}`;
+    const forwarded = this.req.getHeader("HTTP_FORWARDED");
+    if (forwarded) {
+      message += ` HTTP_FORWARDED=${rbInspect(forwarded)}`;
+    }
+    throw new IpSpoofAttackError(message);
+  }
+
+  /** @internal */
+  private checkIp(
+    clientIps: Array<string | undefined>,
+    forwardedIps: Array<string | undefined>,
+  ): void {
+    const clientLast = clientIps[clientIps.length - 1];
+    if (clientLast && forwardedIps[forwardedIps.length - 1] && !forwardedIps.includes(clientLast)) {
+      this.raiseSpoofingError();
+    }
+
+    if (this.req.getHeader("HTTP_FORWARDED") && this.req.xForwardedFor) {
+      const xForwardedIps =
+        new XForwardedForParser({ HTTP_X_FORWARDED_FOR: this.req.xForwardedFor }).forwardedFor ??
+        [];
+      const xForwardedClient = this.filterProxies(this.sanitizeIps(xForwardedIps).reverse())[0];
+      const forwardedClient = this.filterProxies(forwardedIps)[0];
+
+      if (xForwardedClient && xForwardedClient !== forwardedClient) {
+        this.raiseSpoofingError();
+      }
+    }
+  }
+
+  /** @internal */
+  private sanitizeIps(ips: Array<string | undefined>): Array<string | undefined> {
+    return ips.filter((ip) => {
       try {
         const range = new IPAddr(ip).toRange();
         return range.begin!.equals(range.end);
@@ -148,7 +194,6 @@ export class GetIp {
         throw e;
       }
     });
-    return ips;
   }
 
   /** @internal */

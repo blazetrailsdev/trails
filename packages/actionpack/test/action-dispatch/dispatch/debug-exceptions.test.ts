@@ -1,5 +1,11 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { ActionableError, BacktraceCleaner, Logger, TopLevel } from "@blazetrails/activesupport";
+import {
+  ActionableError,
+  BacktraceCleaner,
+  Editor,
+  Logger,
+  TopLevel,
+} from "@blazetrails/activesupport";
 import {
   assert,
   assertEmpty,
@@ -181,6 +187,8 @@ class Boomer {
         return this.methodThatRaises();
       case "/nested_exceptions":
         return this.raiseNestedExceptions();
+      case "/xss_error":
+        throw new RuntimeError("x</script><script>alert(1)</script>");
       default:
         if (/\/actionable_error/.test(req.path)) throw new CustomActionableError();
         if (req.path === "/utf8_template_error") {
@@ -1058,6 +1066,37 @@ describe("DebugExceptionsTest", () => {
     }
   });
 
+  it("shows the link to edit the file in the editor", async () => {
+    t.app = DevelopmentApp;
+    const spy = vi.spyOn(Editor, "current").mockReturnValue(Editor.find("atom"));
+    try {
+      await t.get("/actionable_error");
+
+      t.assertSelect("code a.edit-icon");
+      assertIncludes(body(), "atom://core/open");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("editor can handle syntax errors", async () => {
+    t.app = DevelopmentApp;
+    const spy = vi.spyOn(Editor, "current").mockReturnValue(Editor.find("atom"));
+    try {
+      await t.get("/syntax_error_into_view");
+
+      t.assertResponse(500);
+      t.assertSelect(
+        "#Application-Trace-0",
+        block(() => {
+          t.assertSelect("code", /syntax error, unexpected|syntax errors found/);
+        }),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("shows a buttons for every action in an actionable error", async () => {
     t.app = DevelopmentApp;
     const tc = t as never as { assertSelect(...a: unknown[]): void };
@@ -1106,6 +1145,56 @@ describe("DebugExceptionsTest", () => {
     t.assertResponse(500);
     tc.assertSelect("#container p", /Showing .*debug-exceptions.test.ts where line #\d+ raised/);
     tc.assertSelect("#container code", /string”/);
+  });
+
+  it("exception message is escaped in copy-to-clipboard script tag", async () => {
+    t.app = DevelopmentApp;
+
+    await t.get("/xss_error", { headers: { "action_dispatch.show_exceptions": "all" } });
+    t.assertResponse(500);
+
+    assertNoMatch("<script>alert(1)</script>", body());
+    assertMatch("&lt;script&gt;alert(1)&lt;/script&gt;", body());
+  });
+
+  it("includes copy button in error pages", async () => {
+    t.app = DevelopmentApp;
+
+    await t.get("/", { headers: { "action_dispatch.show_exceptions": "all" } });
+    t.assertResponse(500);
+
+    assertMatch(/<button onclick="copyAsText\.bind\(this\)\(\)">Copy as text<\/button>/, body());
+    assertMatch(
+      /<textarea hidden id="exception-message-for-copy">[\s\S]*RuntimeError \(puke/,
+      body(),
+    );
+  });
+
+  it("copy button not shown for XHR requests", async () => {
+    t.app = DevelopmentApp;
+
+    await t.get("/", {
+      headers: {
+        "action_dispatch.show_exceptions": "all",
+        HTTP_X_REQUESTED_WITH: "XMLHttpRequest",
+      },
+    });
+
+    t.assertResponse(500);
+    assertNoMatch(/<button/, body());
+    assertNoMatch(/<textarea/, body());
+  });
+
+  it("exception message includes causes for nested exceptions", async () => {
+    t.app = DevelopmentApp;
+
+    await t.get("/nested_exceptions", { headers: { "action_dispatch.show_exceptions": "all" } });
+
+    const content = /<textarea hidden id="exception-message-for-copy">([\s\S]*?)<\/textarea>/.exec(
+      body(),
+    )![1];
+    assertMatch(/Third error/, content);
+    assertMatch(/Caused by:[\s\S]*Second error/, content);
   });
 });
 

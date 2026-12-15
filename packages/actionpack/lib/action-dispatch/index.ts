@@ -6,6 +6,7 @@ export * as Journey from "./journey/index.js";
 
 import { LogSubscriber as _LogSubscriber } from "./log-subscriber.js";
 _LogSubscriber.attachTo("action_dispatch");
+import "./structured-event-subscriber.js";
 
 export {
   Mapper,

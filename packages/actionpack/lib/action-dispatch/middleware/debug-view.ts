@@ -2,7 +2,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { rbInspect, rbObjIvarGet, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import { isPresent, type Logger } from "@blazetrails/activesupport";
+import { Editor, isPresent, type Logger } from "@blazetrails/activesupport";
 import { Base, LookupContext } from "@blazetrails/actionview";
 import { BadRequest } from "../../action-controller/metal/exceptions.js";
 
@@ -74,6 +74,21 @@ export class DebugView extends Base {
       return logger.silence(undefined, () => super.render(...args))!;
     } else {
       return super.render(...args);
+    }
+  }
+
+  editorUrl(
+    location: { lineno: number; absolutePath(): string | null | void } | null | undefined,
+    { line = null }: { line?: number | null } = {},
+  ): string | null | undefined {
+    const editor = Editor.current();
+    if (editor != null) {
+      line ??= location?.lineno ?? null;
+      const absolutePath = location?.absolutePath();
+
+      if (absolutePath && line && File.isExist(absolutePath)) {
+        return editor.urlFor(absolutePath, line);
+      }
     }
   }
 
