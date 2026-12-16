@@ -4133,6 +4133,59 @@ ${POSTS_ROUTES}
     expect(Trails.logger!.level).toBe(Logger.DEBUG);
   });
 
+  it("action_controller.logger defaults to Rails.logger", async () => {
+    await restoreDefaultConfig();
+    await t.addToConfig("this.config.logger = new Logger(STDOUT, { level: Logger.INFO });");
+    await t.appFile(
+      "config/application.ts",
+      `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
+        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+    );
+    await app("development");
+
+    const output = await capture("stdout", () => t.get("/"));
+
+    expect(Trails.application!.config.actionController.logger).toBe(Trails.logger);
+    console.error("OUT<<" + output + ">>", t.lastResponse().status);
+    expect(output.includes("Processing by Trails::WelcomeController#index as HTML")).toBeTruthy();
+  });
+
+  it("action_controller.logger can be disabled by assigning nil", async () => {
+    await t.addToConfig(`
+      this.config.logger = new Logger(STDOUT, { level: Logger.INFO });
+      this.config.actionController.logger = null;
+`);
+    await t.appFile(
+      "config/application.ts",
+      `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
+        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+    );
+    await app("development");
+
+    const output = await capture("stdout", () => t.get("/"));
+
+    expect(Trails.application!.config.actionController.logger).toBeNull();
+    expect(output.includes("Processing by Trails::WelcomeController#index as HTML")).toBeFalsy();
+  });
+
+  it("action_controller.logger can be disabled by assigning false", async () => {
+    await t.addToConfig(`
+      this.config.logger = new Logger(STDOUT, { level: Logger.INFO });
+      this.config.actionController.logger = false;
+`);
+    await t.appFile(
+      "config/application.ts",
+      `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
+        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+    );
+
+    await app("development");
+    const output = await capture("stdout", () => t.get("/"));
+
+    expect(Trails.application!.config.actionController.logger).toBe(false);
+    expect(output.includes("Processing by Trails::WelcomeController#index as HTML")).toBeFalsy();
+  });
+
   it("config.log_level does not override the level of the broadcast with the default value", async () => {
     await t.addToConfig(`
       const stdout = new Logger(STDOUT, { level: Logger.INFO });

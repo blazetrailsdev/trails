@@ -34,7 +34,7 @@ export interface ActionControllerConfig {
   allowForgeryProtection?: boolean;
   raiseOnMissingCallbackActions?: boolean;
   defaultProtectFromForgery?: boolean;
-  logger?: Logger | null;
+  logger?: Logger | null | false;
   cacheStore?: CacheStore | `:${string}` | readonly [`:${string}`, ...unknown[]] | null;
   javascriptsDir?: string | null;
   stylesheetsDir?: string | null;
@@ -121,7 +121,7 @@ export class Trailtie extends BaseTrailtie {
       const paths = app.config.paths();
       const options = this.config.actionController;
 
-      options.logger ??= TopLevel.Trails!.logger;
+      options.logger = Object.hasOwn(options, "logger") ? options.logger : TopLevel.Trails!.logger;
       options.cacheStore ??= TopLevel.Trails!.cache;
 
       options.javascriptsDir ??= paths.get("public/javascripts")!.first();
