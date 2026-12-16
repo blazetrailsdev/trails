@@ -60,6 +60,16 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         "command/base_test.rb:94 asserts the snake_case name; RFC 0171 decision 6 makes a command name kebab-case on the command line",
     },
   ],
+  "trailties:engine/lazy_route_set_test.rb › Engine › LazyRouteSetTest › plain route sets keep the shared mounted helpers module without lazy hooks":
+    [
+      {
+        kind: "assert_not_includes",
+        value: "s:respond_to_missing?",
+        as: "assert_not_includes",
+        reason:
+          'lazy_route_set_test.rb asserts `:respond_to_missing?` is not a private instance method; its TS spelling is `respondToMissing` (CLAUDE.md, "Ruby protocol methods with a different JS mechanism")',
+      },
+    ],
   "trailties:generators/api_app_generator_test.rb › ApiAppGeneratorTest › api modified files": [
     {
       kind: "assert_match",

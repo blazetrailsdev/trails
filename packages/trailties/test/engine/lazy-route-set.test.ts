@@ -7,7 +7,7 @@ import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Methods } from "@blazetrails/rack-test";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbModMethodDefined, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
@@ -66,6 +66,19 @@ constGet(TopLevel, "Plugin::Engine").routes().draw(function () {
 `,
       );
     });
+  }
+
+  mountedHelpers(): Record<string, unknown> {
+    const klass = class {};
+    include(klass, Trails.application!.routes().mountedHelpers());
+    return new klass() as Record<string, unknown>;
+  }
+
+  urlAndMountedHelpers(): Record<string, unknown> {
+    const klass = class {};
+    include(klass, Trails.application!.routes().urlHelpers());
+    include(klass, Trails.application!.routes().mountedHelpers());
+    return new klass() as Record<string, unknown>;
   }
 
   engineUrlHelpers(): { rootPath(): string; urlFor(options: object): string } {
@@ -301,5 +314,125 @@ class MyRailtie extends Trailtie {
     );
     await t.bootTrails();
     expect(Trails.application!.routes() instanceof LazyRouteSet).toBeTruthy();
+  });
+
+  it("mounted helpers lazily load routes", async () => {
+    await t.bootTrails();
+
+    const helpers = t.mountedHelpers() as {
+      pluginEngine: { postsPath(): string };
+      mainApp: { rootPath(): string };
+    };
+
+    assertNotOperator(
+      "pluginEngine",
+      "in",
+      Trails.application!.routes().mountedHelpers().prototype,
+    );
+    expect(helpers.pluginEngine.postsPath()).toBe("/plugin/posts");
+    expect(helpers.mainApp.rootPath()).toBe("/");
+  });
+
+  it("mounted helpers lazily load routes when checking respond_to?", async () => {
+    await t.bootTrails();
+
+    const helpers = t.mountedHelpers();
+
+    assertNotOperator(
+      "pluginEngine",
+      "in",
+      Trails.application!.routes().mountedHelpers().prototype,
+    );
+    assertOperator(helpers, "respond_to?", "pluginEngine");
+  });
+
+  it("unrelated missing methods on mounted helpers still raise NoMethodError", async () => {
+    await t.bootTrails();
+
+    const helpers = t.mountedHelpers() as { notAMountedHelper(): unknown };
+
+    expect(() => helpers.notAMountedHelper()).toThrow();
+    expect(rbObjRespondTo(helpers, "toAry")).toBeFalsy();
+  });
+
+  it("url helpers still lazily load routes when mounted helpers are included in the same class", async () => {
+    await t.bootTrails();
+
+    expect((t.urlAndMountedHelpers() as { rootPath(): string }).rootPath()).toBe("/");
+  });
+
+  it("url helpers still lazily load routes on respond_to? when mounted helpers are included in the same class", async () => {
+    await t.bootTrails();
+
+    assertOperator(t.urlAndMountedHelpers(), "respond_to?", "rootPath");
+  });
+
+  it("mounted helpers module of the lazy route set exposes helpers defined by mount", async () => {
+    await t.bootTrails();
+
+    Trails.application!.reloadRoutesUnlessLoaded();
+
+    expect(
+      rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "mainApp"),
+    ).toBeTruthy();
+    expect(
+      rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "pluginEngine"),
+    ).toBeTruthy();
+    expect(
+      rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "urlOptions"),
+    ).toBeFalsy();
+  });
+
+  it("integration tests can call a mounted helper before any request", async () => {
+    await t.appFile(
+      "test/integration/mounted-helper.test.ts",
+      `import "../test-helper.js";
+import { describe, it, expect } from "vitest";
+import { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+
+export class MountedHelperTest extends IntegrationTest {
+  static {
+    constSet(TopLevel, "MountedHelperTest", this);
+  }
+}
+
+describe("MountedHelperTest", () => {
+  it<{ testCase: MountedHelperTest & { pluginEngine: { postsPath(): string } } }>(
+    "mounted helper resolves before first request",
+    ({ testCase: t }) => {
+      expect(t.pluginEngine.postsPath()).toBe("/plugin/posts");
+    },
+  );
+});
+`,
+    );
+
+    const output = await t.trails("test", "test/integration/mounted-helper.test.ts");
+    expect(output).toMatch(/0 failures, 0 errors/);
+  });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Core extensions are not installed on native prototypes"
+  it.skip("including url_helpers into Object does not load routes on unrelated methods", () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+  it.skip("concurrent requests during the first route load wait for routes to be fully drawn", () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+  it.skip("url helpers called while another thread draws the routes wait for the draw", () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+  it.skip("respond_to? on url helpers called while another thread draws the routes waits for the draw", () => {});
+
+  it("plain route sets keep the shared mounted helpers module without lazy hooks", async () => {
+    await t.bootTrails();
+
+    const shared = RouteSet.MountedHelpers;
+
+    expect(Trails.application!.routes().mountedHelpers()).toEqual(LazyRouteSet.MountedHelpers);
+    expect(new RouteSet().mountedHelpers()).toEqual(shared);
+    expect(Object.getOwnPropertyNames(shared.prototype)).not.toContain("methodMissing");
+    expect(Object.getOwnPropertyNames(shared.prototype)).not.toContain("respondToMissing");
   });
 });

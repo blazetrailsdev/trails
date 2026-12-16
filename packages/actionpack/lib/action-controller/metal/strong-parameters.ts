@@ -1068,7 +1068,7 @@ export interface StrongParameters extends StrongParametersHost {}
 export class StrongParameters {
   get params(): Parameters {
     return (this._params ??= new Parameters(this.request.parameters, {
-      controller: this.constructor.name,
+      controller: rbModName(this.constructor),
       action: this.actionName,
       request: this.request,
       params: this.request.filteredParameters(),

@@ -46,7 +46,7 @@ import type { Blob } from "./app/models/active-storage/blob.js";
 
 export interface ActiveStorageConfig extends OrderedOptions {
   logger?: (typeof ActiveStorage)["logger"];
-  variantProcessor?: string;
+  variantProcessor?: string | null;
   previewers?: (typeof ActiveStorage)["previewers"];
   analyzers?: (typeof ActiveStorage)["analyzers"];
   paths?: OrderedOptions;

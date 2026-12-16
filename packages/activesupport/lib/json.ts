@@ -8,6 +8,8 @@ import type { TimeZone } from "./values/time-zone.js";
 import { ActiveSupport } from "./namespaces.js";
 import * as JSON from "./json.js";
 
+export { Encoding } from "./json/encoding.js";
+
 export let parseJsonTimes: boolean | undefined = undefined;
 
 export function setParseJsonTimes(value: boolean | undefined): void {
