@@ -744,7 +744,6 @@ const otherResolve = {
       find: /^@blazetrails\/trailties$/,
       replacement: path.resolve(__dirname, "packages/trailties/lib/index.ts"),
     },
-    // Bundler.require imports an app's gem ports by their dist entry; keep them on source too.
     {
       find: /^(?:file:\/\/)?.*\/node_modules\/@blazetrails\/([^/]+)\/dist\/(.+)\.js$/,
       replacement: path.resolve(__dirname, "packages") + "/$1/lib/$2.ts",

@@ -83,8 +83,9 @@ export const Bundler = {
 
   /**
    * `Bundler::SharedHelpers#default_gemfile`
-   * (`vendor/ruby/v3.3.11/lib/bundler/shared_helpers.rb:21`): the nearest
-   * `package.json` at or above the working directory.
+   * (`vendor/ruby/v3.3.11/lib/bundler/shared_helpers.rb:21`) through
+   * `find_gemfile` (`:248-252`): `BUNDLE_GEMFILE` when it is set and not
+   * empty, else the nearest `package.json` at or above the working directory.
    *
    * @noRailsEquivalent PERMANENT
    */
