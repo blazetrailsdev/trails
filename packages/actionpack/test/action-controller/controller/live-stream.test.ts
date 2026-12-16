@@ -529,7 +529,7 @@ describe("LiveStreamTest", () => {
     assertEqual("text/csv", contentType);
   });
 
-  // PERMANENT-SKIP: the action autoloads `::LoadMe` through a `Zeitwerk` loader while holding `ActiveSupport::Dependencies.interlock`; a JS constant read cannot run a load (CLAUDE.md, "`Module#autoload` is a build step"), so no load runs inside the action to deadlock against.
+  // PERMANENT-SKIP: the action autoloads `::LoadMe` through a `Zeitwerk` loader while holding `ActiveSupport::Dependencies.interlock`; a JS constant read cannot run a load (packages/zeitwerk/CLAUDE.md, "`Module#autoload` is a build step"), so no load runs inside the action to deadlock against.
   it.skip("delayed autoload after write within interlock hook", () => {});
 
   it("async stream", async () => {

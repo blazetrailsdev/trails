@@ -414,7 +414,7 @@ Every member those sites sit in is synchronous. Two are constructors
 cannot await at all; two more are getters (`Error#message`, `#full_message`).
 So the change would not make i18n async; it would make ActiveModel's error
 messages and ActiveSupport's string helpers async, where Rails returns a
-String. CLAUDE.md § "Serialization's dual sync/async hash" had already refused
+String. packages/activemodel/CLAUDE.md § "Serialization's dual sync/async hash" had already refused
 that trade in the same direction for `as_json`.
 
 The member count is deliberately not stated as a number in the ratified

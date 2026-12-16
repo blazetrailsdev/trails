@@ -327,7 +327,7 @@ describe("CacheStoreTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: `Marshal.load` names the class synchronously, and a JS read cannot run an awaited load; CLAUDE.md, "`Module#autoload` is a build step".
+  // PERMANENT-SKIP: `Marshal.load` names the class synchronously, and a JS read cannot run an awaited load; packages/zeitwerk/CLAUDE.md, "`Module#autoload` is a build step".
   it.skip("deserializes unloaded class", () => {});
 
   it("doesnt write session cookie if session id is already exists", async ({ testCase }) => {

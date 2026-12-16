@@ -5,7 +5,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     pattern: "promise.rb",
     reason:
       "PERMANENT: the native JS promise is the port of ActiveRecord::Promise, whose " +
-      'blocking #value has no JS counterpart. See CLAUDE.md § "`ActiveRecord::Promise` ' +
+      'blocking #value has no JS counterpart. See packages/activerecord/CLAUDE.md § "`ActiveRecord::Promise` ' +
       'is the native promise".',
   },
   {
@@ -41,14 +41,14 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
       "Trilogy is a C extension for Ruby with no Node.js equivalent, and wrapping the " +
       "mysql2 npm driver under Rails' TrilogyAdapter name would invent a second " +
       "Mysql2Adapter. MySQL connections go through Mysql2Adapter instead. PERMANENT: " +
-      'CLAUDE.md § "Trilogy is out of scope".',
+      'packages/activerecord/CLAUDE.md § "Trilogy is out of scope".',
   },
   {
     pattern: "trilogy_adapter.rb",
     testFile: "trilogy_adapter_test.rb",
     reason:
       "Trilogy adapter implementation; excluded along with adapters/trilogy. " +
-      'PERMANENT: CLAUDE.md § "Trilogy is out of scope".',
+      'PERMANENT: packages/activerecord/CLAUDE.md § "Trilogy is out of scope".',
   },
   {
     testFile: "reload_models_test.rb",
@@ -68,7 +68,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       "Registers an Object.autoload for a model whose file raises during require, so the " +
       "exception surfaces from constantize inside compute_type. Naming a constant loads no " +
-      "file in ESM, so there is no load for the exception to come from (CLAUDE.md § " +
+      "file in ESM, so there is no load for the exception to come from (packages/zeitwerk/CLAUDE.md § " +
       '"`Module#autoload` is a build step").',
   },
   {
@@ -78,7 +78,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       "Stands up a Zeitwerk loader at runtime so STI dispatch resolves a constant from an " +
       "autoload path during a synchronous `Company.new`. A JS read cannot run the awaited " +
-      'load (CLAUDE.md § "`Module#autoload` is a build step").',
+      'load (packages/zeitwerk/CLAUDE.md § "`Module#autoload` is a build step").',
   },
   {
     testFile: "connection_handlers_sharding_db_test.rb",

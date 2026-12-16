@@ -18,7 +18,7 @@ const loaded = new Set<string>();
 /**
  * Ruby's `ERB` (`vendor/ruby/v3.3.11/lib/erb.rb:335`). `@src` is compiled at build
  * time by `trails-tsc-views build-templates`, not by `ERB::Compiler`, because
- * trails has no eval pipeline (CLAUDE.md § "Templates are precompiled"); the
+ * trails has no eval pipeline (packages/actionview/CLAUDE.md § "Templates are precompiled"); the
  * commands `setEoutvar` writes are therefore not read back.
  *
  * @noRailsEquivalent PERMANENT

@@ -48,7 +48,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:0",
         as: null,
         reason:
-          'dbs_test.rb:558 asserts an empty schema cache after the expired dump is ignored; a booted trails app warms the cache from the database before user code runs (activerecord CLAUDE.md, "Schema reflection peeks at a warm cache")',
+          'dbs_test.rb:558 asserts an empty schema cache after the expired dump is ignored; a booted trails app warms the cache from the database before user code runs (activerecord packages/activerecord/CLAUDE.md, "Schema reflection peeks at a warm cache")',
       },
     ],
   "trailties:command/base_test.rb › Rails::Command::BaseTest › ::executable integrates ::bin": [
@@ -116,35 +116,35 @@ export const trailties: Record<string, AssertionReceipt[]> = {
       value: "s:test/application_system_test_case.rb",
       as: null,
       reason:
-        'app_generator_test.rb:1330 opens application_system_test_case.rb for the Capybara lines below; the generated SystemTestCase drives Playwright (CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
+        'app_generator_test.rb:1330 opens application_system_test_case.rb for the Capybara lines below; the generated SystemTestCase drives Playwright (packages/actionpack/CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
     },
     {
       kind: "assert_match",
       value: null,
       as: null,
       reason:
-        'app_generator_test.rb:1331 asserts the Capybara served_by line of application_system_test_case.rb; the generated SystemTestCase drives Playwright (CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
+        'app_generator_test.rb:1331 asserts the Capybara served_by line of application_system_test_case.rb; the generated SystemTestCase drives Playwright (packages/actionpack/CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
     },
     {
       kind: "assert_match",
       value: null,
       as: null,
       reason:
-        'app_generator_test.rb:1332 asserts the Capybara driven_by :selenium line of application_system_test_case.rb; the generated SystemTestCase drives Playwright (CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
+        'app_generator_test.rb:1332 asserts the Capybara driven_by :selenium line of application_system_test_case.rb; the generated SystemTestCase drives Playwright (packages/actionpack/CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
     },
     {
       kind: "assert_match",
       value: null,
       as: null,
       reason:
-        'app_generator_test.rb:1333 asserts the Capybara browser: :remote line of application_system_test_case.rb; the generated SystemTestCase drives Playwright (CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
+        'app_generator_test.rb:1333 asserts the Capybara browser: :remote line of application_system_test_case.rb; the generated SystemTestCase drives Playwright (packages/actionpack/CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
     },
     {
       kind: "assert_match",
       value: null,
       as: null,
       reason:
-        'app_generator_test.rb:1334 asserts the Capybara url: line of application_system_test_case.rb; the generated SystemTestCase drives Playwright (CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
+        'app_generator_test.rb:1334 asserts the Capybara url: line of application_system_test_case.rb; the generated SystemTestCase drives Playwright (packages/actionpack/CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
     },
   ],
   "trailties:generators/app_generator_test.rb › AppGeneratorTest › devcontainer no selenium when skipping system test":
@@ -154,7 +154,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:CAPYBARA_SERVER_PORT",
         as: null,
         reason:
-          'app_generator_test.rb:1568 asserts the Capybara server port variable; the devcontainer exports the Vitest system-testing server port instead (CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
+          'app_generator_test.rb:1568 asserts the Capybara server port variable; the devcontainer exports the Vitest system-testing server port instead (packages/actionpack/CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)")',
       },
     ],
   "trailties:generators/app_generator_test.rb › AppGeneratorTest › dockerfile": [

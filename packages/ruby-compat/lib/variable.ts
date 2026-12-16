@@ -458,7 +458,7 @@ export function rbAutoloadP(mod: object, id: string): string | null {
 /**
  * `rb_autoload_load` (`vendor/ruby/v3.3.11/variable.c:3045`), which
  * `autoload_try_load` ends in a `Kernel#require` of the feature. ESM has no
- * synchronous load, so this is an awaited step (CLAUDE.md § "An adapter file
+ * synchronous load, so this is an awaited step (packages/activerecord/CLAUDE.md § "An adapter file
  * is loaded by an awaited step").
  *
  * @nativeForm none
