@@ -123,12 +123,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4820179,
-      "reason": "Rails 8.1 convergence: FilterAttributeHandler, Coders::JSON instance coder and ActiveRecord.message_verifiers signed ids ported"
+      "value": 4825800,
+      "reason": "Drift already on main (4823482 at 7ab5d2a92d); relation and query Rails 8.1 convergence adds about 2.3KB"
     },
     "gzip": {
-      "value": 1369000,
-      "reason": "Drift already on main (1368611 at dacef3922d); the single-process adapter and Integer#to_s bases add about 100 bytes"
+      "value": 1383100,
+      "reason": "Drift already on main (1382252 at 7ab5d2a92d); relation and query Rails 8.1 convergence adds about 830 bytes"
     }
   }
 }

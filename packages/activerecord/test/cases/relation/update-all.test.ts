@@ -191,9 +191,7 @@ describe("UpdateAllTest", () => {
 
     await PetTreasure.create({ pet, treasure });
 
-    expect(
-      await (pet as any).treasures.leftJoins(":ship").updateAll({ name: "Gold" }),
-    ).toBeGreaterThan(0);
+    expect(await pet.treasures.leftJoins(":ship").updateAll({ name: "Gold" })).toBeGreaterThan(0);
     expect((await treasure.reload()).name).toEqual("Gold");
   });
 
@@ -237,7 +235,7 @@ describe("UpdateAllTest", () => {
     expect(await developersScope.updateAll(updateFragment)).toBe(3);
 
     for (const developer of await developersScope) {
-      expect(developer.name).toEqual((await (developer as any).mentor).name);
+      expect(developer.name).toEqual((await developer.mentor)!.name);
     }
   });
 
@@ -694,7 +692,7 @@ describe("UpdateAllTest", () => {
 
   it("update all with order and limit updates subset only", async () => {
     const author = authors("david");
-    const limitedPosts = (author as any).postsSortedByIdLimited;
+    const limitedPosts = author.postsSortedByIdLimited;
     expect(await limitedPosts.size()).toBe(1);
     expect(await limitedPosts.limit(2).size()).toBe(2);
     expect(await limitedPosts.updateAll(["body = ?", "bulk update!"])).toBe(1);
@@ -704,7 +702,7 @@ describe("UpdateAllTest", () => {
 
   it("update all with order and limit and offset updates subset only", async () => {
     const author = authors("david");
-    const limitedPosts = (author as any).postsSortedByIdLimited.offset(1);
+    const limitedPosts = author.postsSortedByIdLimited.offset(1);
     expect(await limitedPosts.size()).toBe(1);
     expect(await limitedPosts.limit(2).size()).toBe(2);
     expect(await limitedPosts.updateAll(["body = ?", "bulk update!"])).toBe(1);

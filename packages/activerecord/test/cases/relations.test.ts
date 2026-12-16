@@ -28,7 +28,7 @@ import {
 } from "@blazetrails/activesupport/testing/assertions";
 import { SimpleDelegator } from "@blazetrails/ruby-compat/delegate";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbObjId } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { fixtures } from "../support/use-fixtures.js";
 import {
@@ -64,6 +64,8 @@ import { Entrant } from "../models/entrant.js";
 import { Edge } from "../models/edge.js";
 import { CpkOrder, CpkBook } from "../models/cpk.js";
 import { Subscriber } from "../models/subscriber.js";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { Reader } from "../models/reader.js";
 import { Company, DependentFirm } from "../models/company.js";
 import { Contract } from "../models/contract.js";
@@ -3073,19 +3075,145 @@ describe("RelationTest", () => {
   }
 
   describe.skipIf(adapterType === "sqlite")("CreateOrFindByWithinTransactions", () => {
-    it("multiple find or create by within transactions", async () => {
+    fixtures([], { useTransactionalTests: false });
+
+    afterEach(async () => {
       await Subscriber.deleteAll();
-      expect(await Subscriber.findBy({ nick: "bob" })).toBeNull();
-      await Subscriber.findOrCreateBy({ nick: "bob" });
-      expect(await Subscriber.where({ nick: "bob" }).count()).toBe(1);
+    });
+
+    it("multiple find or create by within transactions", async () => {
+      await duel(() => Subscriber.findOrCreateBy({ nick: "bob" }));
     });
 
     it("multiple find or create by bang within transactions", async () => {
-      await Subscriber.deleteAll();
-      expect(await Subscriber.findBy({ nick: "bob" })).toBeNull();
-      await Subscriber.findOrCreateByBang({ nick: "bob" });
-      expect(await Subscriber.where({ nick: "bob" }).count()).toBe(1);
+      await duel(() => Subscriber.findOrCreateByBang({ nick: "bob" }));
     });
+
+    it.skipIf(adapterType !== "mysql")(
+      "three concurrent find or create by within repeatable read transactions",
+      async () => {
+        await threeConcurrentCreates("findOrCreateBy", ":repeatable_read");
+      },
+    );
+
+    it.skipIf(adapterType !== "mysql")(
+      "three concurrent find or create by bang within repeatable read transactions",
+      async () => {
+        await threeConcurrentCreates("findOrCreateByBang", ":repeatable_read");
+      },
+    );
+
+    it.skipIf(adapterType !== "mysql")(
+      "three concurrent find or create by within savepoints in repeatable read transactions",
+      async () => {
+        await threeConcurrentCreates(
+          "findOrCreateBy",
+          ":repeatable_read",
+          { requiresNew: true },
+          () => Subscriber.createBang({ nick: `after_${rbObjId(Thread.current())}` }),
+        );
+
+        expect(await Subscriber.where("nick LIKE 'after_%'").count()).toBe(2);
+      },
+    );
+
+    it.skipIf(adapterType !== "mysql")(
+      "three concurrent find or create by within read committed transactions",
+      async () => {
+        await threeConcurrentCreates("findOrCreateBy", ":read_committed");
+      },
+    );
+
+    it.skipIf(adapterType !== "mysql")(
+      "three concurrent find or create by bang within read committed transactions",
+      async () => {
+        await threeConcurrentCreates("findOrCreateByBang", ":read_committed");
+      },
+    );
+
+    async function threeConcurrentCreates(
+      method: "findOrCreateBy" | "findOrCreateByBang",
+      isolation: string,
+      { requiresNew = false }: { requiresNew?: boolean } = {},
+      block?: () => unknown,
+    ): Promise<void> {
+      const threads: Thread<unknown>[] = [];
+      try {
+        expect(await Subscriber.findBy({ nick: "bob" })).toBeNull();
+
+        const ready = new Concurrent.CountDownLatch(2);
+        const winnerCommitted = new Concurrent.Event();
+
+        for (let i = 0; i < 2; i++) {
+          threads.push(
+            new Thread(async () => {
+              Thread.current().reportOnException = false;
+              return Subscriber.transaction(
+                async () => {
+                  if (requiresNew) await Subscriber.findBy({ nick: "bob" });
+                  const record = await Subscriber.transaction(
+                    () =>
+                      Subscriber[method]({ nick: "bob" }, async () => {
+                        ready.countDown();
+                        if (!(await winnerCommitted.wait(10))) {
+                          throw new Error("Timed out waiting for the winner to commit");
+                        }
+                      }),
+                    { requiresNew },
+                  );
+                  if (block) await block();
+                  return record;
+                },
+                { isolation },
+              );
+            }),
+          );
+        }
+
+        expect(await ready.wait(10), "Timed out waiting for the initial SELECTs").toBe(true);
+        const winner = await Subscriber.transaction(() => Subscriber.createBang({ nick: "bob" }));
+        winnerCommitted.set();
+
+        for (const thread of threads) {
+          expect(await thread.join(15), "Timed out waiting for find_or_create_by").toBeTruthy();
+          expect(await thread.value()).toEqual(winner);
+        }
+        expect(await Subscriber.where({ nick: "bob" }).count()).toBe(1);
+      } finally {
+        for (const thread of threads) if (thread.isAlive()) thread.kill();
+        for (const thread of threads) if (thread.status !== "dead") await thread.join();
+      }
+    }
+
+    async function duel(block: () => Promise<unknown>): Promise<void> {
+      expect(await Subscriber.findBy({ nick: "bob" })).toBeNull();
+
+      const aWakeup = new Concurrent.Event();
+      const bWakeup = new Concurrent.Event();
+
+      const a = new Thread(() =>
+        Subscriber.transaction(async () => {
+          await aWakeup.wait();
+          await block();
+          bWakeup.set();
+        }),
+      );
+
+      const b = new Thread(() =>
+        Subscriber.transaction(async () => {
+          await Subscriber.findBy({ nick: "bob" });
+
+          aWakeup.set();
+          await bWakeup.wait();
+          await block();
+        }),
+      );
+
+      await a.join();
+      await b.join();
+
+      expect(await Subscriber.where({ nick: "bob" }).count()).toBe(1);
+    }
   });
 });
 
