@@ -69,7 +69,7 @@ export function unquotedFalse(): number {
 export function quoteDefaultExpression(
   this: QuotingDispatchHost & QuotingHost,
   value: unknown,
-  column: { sqlType?: string | null },
+  column: Parameters<typeof abstractQuoteDefaultExpression>[1],
 ): string {
   if (typeof value === "function") {
     const called = (value as () => unknown)() as string;

@@ -1,3 +1,4 @@
+import { columnFor } from "../support/quoting-host.js";
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -8,10 +9,13 @@ import { loadSchema } from "../../lib/model-schema.js";
 import { defaultValue } from "../../lib/type.js";
 import { fixtures } from "../support/use-fixtures.js";
 
-type Cols = Record<string, { sqlType: string; name: string; default: null }>;
+type Cols = Record<
+  string,
+  ReturnType<typeof columnFor<{ sqlType: string; name: string; default: null }>>
+>;
 
 function col(name: string): Cols[string] {
-  return { sqlType: "varchar", name, default: null };
+  return columnFor({ sqlType: "varchar", name, default: null });
 }
 
 function makeAdapter(tables: Record<string, Cols>, asked: string[]): unknown {
@@ -28,7 +32,7 @@ function makeAdapter(tables: Record<string, Cols>, asked: string[]): unknown {
         return tables[table];
       },
     },
-    lookupCastTypeFromColumn: () => defaultValue(),
+    lookupCastType: () => defaultValue(),
   });
 }
 

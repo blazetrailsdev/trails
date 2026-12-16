@@ -20,58 +20,59 @@ function makeMetadata(
 
 describe("Column", () => {
   it("isBigint returns true for bigint sql_type", () => {
-    const col = new Column("id", null, makeMetadata({ sqlType: "bigint" }));
+    const col = new Column("id", null, null, makeMetadata({ sqlType: "bigint" }));
     expect(col.isBigint()).toBe(true);
   });
 
   it("isBigint returns true for bigint with extra info", () => {
-    const col = new Column("id", null, makeMetadata({ sqlType: "bigint unsigned" }));
+    const col = new Column("id", null, null, makeMetadata({ sqlType: "bigint unsigned" }));
     expect(col.isBigint()).toBe(true);
   });
 
   it("isBigint returns false for integer sql_type", () => {
-    const col = new Column("id", null, makeMetadata({ sqlType: "integer" }));
+    const col = new Column("id", null, null, makeMetadata({ sqlType: "integer" }));
     expect(col.isBigint()).toBe(false);
   });
 
   it("isBigint returns false when no sql_type_metadata", () => {
-    const col = new Column("id", null);
+    const col = new Column("id", null, null);
     expect(col.isBigint()).toBe(false);
   });
 
   it("humanName converts underscore name to human form", () => {
-    const col = new Column("first_name", null, makeMetadata());
+    const col = new Column("first_name", null, null, makeMetadata());
     expect(col.humanName()).toBe("First name");
   });
 
   it("humanName handles simple name", () => {
-    const col = new Column("email", null, makeMetadata());
+    const col = new Column("email", null, null, makeMetadata());
     expect(col.humanName()).toBe("Email");
   });
 
   it("isAutoIncrementedByDb returns false by default", () => {
-    const col = new Column("id", null, makeMetadata());
+    const col = new Column("id", null, null, makeMetadata());
     expect(col.isAutoIncrementedByDb()).toBe(false);
   });
 
   it("isAutoPopulated returns false when no default function", () => {
-    const col = new Column("name", null, makeMetadata());
+    const col = new Column("name", null, null, makeMetadata());
     expect(col.isAutoPopulated()).toBe(false);
   });
 
   it("isAutoPopulated returns true when default function set", () => {
-    const col = new Column("created_at", null, makeMetadata(), true, "now()");
+    const col = new Column("created_at", null, null, makeMetadata(), true, "now()");
     expect(col.isAutoPopulated()).toBe(true);
   });
 
   it("isVirtual returns false by default", () => {
-    const col = new Column("name", null, makeMetadata());
+    const col = new Column("name", null, null, makeMetadata());
     expect(col.isVirtual()).toBe(false);
   });
 
   it("type returns semantic type, not raw sql type", () => {
     const col = new Column(
       "created_at",
+      null,
       null,
       new SqlTypeMetadata({ sqlType: "timestamp without time zone", type: "datetime" }),
     );
@@ -80,12 +81,12 @@ describe("Column", () => {
   });
 
   it("type is null when no semantic type is set", () => {
-    const col = new Column("body", null, new SqlTypeMetadata({ sqlType: "text" }));
+    const col = new Column("body", null, null, new SqlTypeMetadata({ sqlType: "text" }));
     expect(col.type).toBeNull();
   });
 
   it("type returns null when no sqlTypeMetadata", () => {
-    const col = new Column("name", null);
+    const col = new Column("name", null, null);
     expect(col.type).toBeNull();
   });
 });
@@ -103,27 +104,27 @@ describe("NullColumn", () => {
 
   it("deduplicate returns self and triggers sqlTypeMetadata deduplication", () => {
     const meta = makeMetadata();
-    const col = new Column("name", null, meta);
+    const col = new Column("name", null, null, meta);
     expect(col.deduplicate()).toBe(col);
     expect(col.sqlTypeMetadata).toBe(meta.deduplicate());
   });
 
   it("deduplicate is a no-op when sqlTypeMetadata is null", () => {
-    const col = new Column("name", null, null);
+    const col = new Column("name", null, null, null);
     expect(() => col.deduplicate()).not.toThrow();
     expect(col.deduplicate()).toBe(col);
   });
 
   it("new returns the registered instance for an equal column", () => {
-    const first = new Column("dedup_new", null, makeMetadata());
-    const second = new Column("dedup_new", null, makeMetadata());
+    const first = new Column("dedup_new", null, null, makeMetadata());
+    const second = new Column("dedup_new", null, null, makeMetadata());
     expect(Object.isFrozen(first)).toBe(true);
     expect(second).toBe(first);
   });
 
   it("negate is deduplicate", () => {
-    const first = new Column("dedup_negate", null, makeMetadata());
-    expect(new Column("dedup_negate", null, makeMetadata()).negate()).toBe(first);
+    const first = new Column("dedup_negate", null, null, makeMetadata());
+    expect(new Column("dedup_negate", null, null, makeMetadata()).negate()).toBe(first);
     expect(makeMetadata({ sqlType: "dedup_negate" }).negate()).toBe(
       makeMetadata({ sqlType: "dedup_negate" }).deduplicate(),
     );

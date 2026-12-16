@@ -57,8 +57,6 @@ import {
   columnNameMatcher as pgColumnNameMatcher,
   columnNameWithOrderMatcher as pgColumnNameWithOrderMatcher,
   lookupCastType as pgLookupCastType,
-  lookupCastTypeFromColumn as pgLookupCastTypeFromColumn,
-  type CastableColumn,
 } from "./postgresql/quoting.js";
 import { TypeMapInitializer, type PgTypeRow } from "./postgresql/oid/type-map-initializer.js";
 import { Money } from "./postgresql/oid/money.js";
@@ -1459,10 +1457,6 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
         if (name != null) this._regtypeOids.set(name, oid);
       }
     }
-  }
-
-  override lookupCastTypeFromColumn(column: CastableColumn): ValueType {
-    return pgLookupCastTypeFromColumn.call(this, column);
   }
 
   private nativeTypeNamesQuery(): string {
