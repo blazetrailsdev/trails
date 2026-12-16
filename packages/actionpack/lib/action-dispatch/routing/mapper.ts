@@ -2147,10 +2147,12 @@ export class Mapper {
 
   /** @internal */
   applicableActionsFor(method: "resource" | "resources"): ResourceAction[] {
-    if (method === "resources")
-      return ["index", "create", "new", "show", "update", "destroy", "edit"];
-    if (method === "resource") return ["create", "new", "show", "update", "destroy", "edit"];
-    return [];
+    switch (method) {
+      case "resource":
+        return SingletonResource.defaultActions(this.isApiOnly());
+      case "resources":
+        return Resource.defaultActions(this.isApiOnly());
+    }
   }
 
   /** @internal */
