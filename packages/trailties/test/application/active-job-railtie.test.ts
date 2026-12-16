@@ -34,7 +34,7 @@ describe("ActiveJobRailtieTest", () => {
         import { Base } from "@blazetrails/activejob";
         export class FooJob extends Base {
           static {
-            this.enqueueAfterTransactionCommit = "never";
+            this.enqueueAfterTransactionCommit = false;
           }
         }
 `,
@@ -42,7 +42,38 @@ describe("ActiveJobRailtieTest", () => {
 
       expect(
         (await t.trails("runner", "console.log(FooJob.enqueueAfterTransactionCommit)")).trim(),
-      ).toBe("never");
+      ).toBe("false");
     },
   );
+
+  it("custom serializers are loaded for Arguments#serialize", { timeout: 120_000 }, async () => {
+    await t.appFile(
+      "config/initializers/custom-serializers.ts",
+      `
+      import { ObjectSerializer } from "@blazetrails/activejob";
+      import { TopLevel } from "@blazetrails/activesupport";
+      import { Trails } from "@blazetrails/trailties";
+
+      class Money {}
+      TopLevel.Money = Money;
+
+      class MoneySerializer extends ObjectSerializer {
+        klass() { return Money; }
+        serialize(money) { return {}; }
+        deserialize(hash) { return new Money(); }
+      }
+
+      Trails.configuration.activeJob.customSerializers.push(MoneySerializer);
+`,
+    );
+
+    expect(
+      (
+        await t.trails(
+          "runner",
+          "console.log(JSON.stringify(ActiveJob.Arguments.serialize([new Money()])))",
+        )
+      ).trim(),
+    ).toBe("[{}]");
+  });
 });

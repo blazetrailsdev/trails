@@ -83,6 +83,7 @@ export interface ActiveRecordConfig {
   queryLogTags: string[];
   queryLogTagsFormat: "legacy" | "sqlcommenter";
   cacheQueryLogTags: boolean;
+  queryLogTagsPrependComment: boolean;
   raiseOnAssignToAttrReadonly: boolean;
   partialInserts?: boolean;
   belongsToRequiredByDefault?: boolean;
@@ -153,6 +154,7 @@ export class Trailtie extends BaseTrailtie {
       queryLogTags: ["application"],
       queryLogTagsFormat: "legacy",
       cacheQueryLogTags: false,
+      queryLogTagsPrependComment: false,
       raiseOnAssignToAttrReadonly: false,
       belongsToRequiredValidatesForeignKey: true,
       generateSecureTokenOn: "create",
@@ -351,6 +353,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
           "queryLogTags",
           "queryLogTagsFormat",
           "cacheQueryLogTags",
+          "queryLogTagsPrependComment",
           "sqlite3AdapterStrictStringsByDefault",
           "checkSchemaCacheDumpVersion",
           "useSchemaCacheDump",
@@ -565,6 +568,10 @@ To keep using the current cache store, you can turn off cache versioning entirel
 
           if (cfg.cacheQueryLogTags) {
             QueryLogs.cacheQueryLogTags = true;
+          }
+
+          if (cfg.queryLogTagsPrependComment) {
+            QueryLogs.prependComment = true;
           }
         }
       });

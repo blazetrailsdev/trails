@@ -1,9 +1,17 @@
 import { RouteSet, type DrawCallback } from "@blazetrails/actionpack";
+import { camelize } from "@blazetrails/activesupport";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
-import { TopLevel } from "@blazetrails/activesupport";
-import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { Concern, TopLevel } from "@blazetrails/activesupport";
+import {
+  classModule,
+  extend,
+  include,
+  included,
+  prepend,
+  rbCallSuper,
+} from "@blazetrails/ruby-compat/include";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
-import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModMethodDefined, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 type MethodMissingModule = {
   methodMissing(this: object, name: string, ...args: unknown[]): unknown;
@@ -17,8 +25,77 @@ export class NamedRouteCollection extends RouteSet.NamedRouteCollection {
   }
 }
 
+const missedMountedHelper: ProxyHandler<object> = {
+  get(target, name, receiver: MethodMissingModule) {
+    if (
+      typeof name === "symbol" ||
+      Reflect.has(target, name) ||
+      PROTOCOL_PROBES.has(name) ||
+      KERNEL_METHODS.has(name) ||
+      name.endsWith("Path") ||
+      name.endsWith("Url") ||
+      name.startsWith("_")
+    ) {
+      return Reflect.get(target, name, receiver);
+    }
+    if (!receiver.respondToMissing(name)) return undefined;
+    if (Reflect.has(receiver, name)) return Reflect.get(receiver, name);
+    return (...args: unknown[]) => receiver.methodMissing(name, ...args);
+  },
+};
+
+export const MountedHelpers = class {
+  static readonly [classModule] = true;
+
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [included] = (base: unknown): void => {
+    if (typeof base !== "function") return;
+    const object = (base as { prototype: object }).prototype;
+    const parent = Object.getPrototypeOf(object) as object;
+    Object.setPrototypeOf(object, new Proxy(Object.create(parent) as object, missedMountedHelper));
+  };
+
+  methodMissing(this: object, methodName: string, ...args: unknown[]): unknown {
+    if (methodName.endsWith("Path") || methodName.endsWith("Url")) {
+      return rbCallSuper(this, MountedHelpers.prototype.methodMissing, methodName, ...args);
+    } else {
+      TopLevel.Trails!.application?.reloadRoutesUnlessLoaded();
+      if (rbModMethodDefined(RouteSet.MountedHelpers, methodName)) {
+        return rbFSend(this, methodName, ...args);
+      } else {
+        return rbCallSuper(this, MountedHelpers.prototype.methodMissing, methodName, ...args);
+      }
+    }
+  }
+
+  respondToMissing(this: object, methodName: string, includePrivate: boolean = false): boolean {
+    if (methodName.endsWith("Path") || methodName.endsWith("Url")) {
+      return rbCallSuper(
+        this,
+        MountedHelpers.prototype.respondToMissing,
+        methodName,
+        includePrivate,
+      ) as boolean;
+    } else {
+      TopLevel.Trails!.application?.reloadRoutesUnlessLoaded();
+      return (
+        rbModMethodDefined(RouteSet.MountedHelpers, methodName) ||
+        (rbCallSuper(
+          this,
+          MountedHelpers.prototype.respondToMissing,
+          methodName,
+          includePrivate,
+        ) as boolean)
+      );
+    }
+  }
+};
+extend(MountedHelpers, Concern);
+include(MountedHelpers, RouteSet.MountedHelpers);
+
 export class LazyRouteSet extends RouteSet {
   static NamedRouteCollection = NamedRouteCollection;
+  static override MountedHelpers = MountedHelpers;
 
   static ProxyUrlHelpers = {
     urlFor(this: object, options: unknown): unknown {
@@ -105,6 +182,29 @@ export class LazyRouteSet extends RouteSet {
   override get polymorphicMappings(): RouteSet["polymorphicMappings"] {
     TopLevel.Trails!.application?.reloadRoutesUnlessLoaded();
     return super.polymorphicMappings;
+  }
+
+  override mountedHelpers(): typeof RouteSet.MountedHelpers {
+    return MountedHelpers;
+  }
+
+  override defineMountedHelper(
+    name: string,
+    scriptNamer: Parameters<RouteSet["defineMountedHelper"]>[1] = null,
+  ): void {
+    super.defineMountedHelper(name, scriptNamer);
+
+    name = camelize(name, "lower");
+    if (rbModMethodDefined(MountedHelpers, name)) return;
+
+    const shared = RouteSet.MountedHelpers.prototype;
+    for (const key of [`_${name}`, name]) {
+      Object.defineProperty(
+        MountedHelpers.prototype,
+        key,
+        Object.getOwnPropertyDescriptor(shared, key)!,
+      );
+    }
   }
 
   override draw(callback: DrawCallback): void {

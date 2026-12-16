@@ -73,7 +73,12 @@ describe("RailtieTest", () => {
 
   it("registers the deprecator before load_environment_config", () => {
     const collection = new Collection([
-      new Initializer<unknown>("load_environment_config", null, {}, () => undefined),
+      new Initializer<unknown>(
+        "load_environment_config",
+        null,
+        { before: undefined, after: undefined },
+        () => undefined,
+      ),
       ...Trailtie.initializers,
     ]);
     const names = collection.tsort().map((i) => i.name);

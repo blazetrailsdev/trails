@@ -16,7 +16,7 @@ import type { Request } from "../../action-dispatch/http/request.js";
 import type { Response } from "../../action-dispatch/http/response.js";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
-import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type { DataStreamingHost, SendDataOptions, SendFileOptions } from "./data-streaming.js";
 import type { redirectTo as flashRedirectTo } from "./flash.js";
@@ -56,7 +56,7 @@ export async function processAction(
   ExecutionContext.setKey("controller", this);
 
   const rawPayload: Record<string, unknown> = {
-    controller: this.constructor.name,
+    controller: rbModName(this.constructor),
     action: this.actionName,
     request: this.request,
     params: this.request.filteredParameters(),

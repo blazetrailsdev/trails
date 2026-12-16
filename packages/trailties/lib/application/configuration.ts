@@ -351,7 +351,7 @@ export class Configuration extends EngineConfiguration {
 
         if (this.isRespondTo("actionController")) {
           const actionController = this.get("actionController") as Record<string, unknown>;
-          actionController.raiseOnOpenRedirects = true;
+          actionController.actionOnOpenRedirect = ":raise";
           actionController.wrapParametersByDefault = true;
         }
         break;
@@ -444,6 +444,34 @@ export class Configuration extends EngineConfiguration {
         if (this.isRespondTo("actionDispatch")) {
           const actionDispatch = this.get("actionDispatch") as Record<string, unknown>;
           actionDispatch.strictFreshness = true;
+        }
+        break;
+      }
+      case "8.1": {
+        this.loadDefaults("8.0");
+
+        this.yjit = !Trails.env.isLocal();
+
+        if (this.isRespondTo("actionController")) {
+          const actionController = this.get("actionController") as Record<string, unknown>;
+          actionController.escapeJsonResponses = false;
+          actionController.actionOnPathRelativeRedirect = ":raise";
+        }
+
+        if (this.isRespondTo("activeRecord")) {
+          const activeRecord = this.get("activeRecord") as Record<string, unknown>;
+          activeRecord.raiseOnMissingRequiredFinderOrderColumns = true;
+        }
+
+        if (this.isRespondTo("activeSupport")) {
+          const activeSupport = this.get("activeSupport") as Record<string, unknown>;
+          activeSupport.escapeJsSeparatorsInJson = false;
+        }
+
+        if (this.isRespondTo("actionView")) {
+          const actionView = this.get("actionView") as Record<string, unknown>;
+          actionView.renderTracker = ":ruby";
+          actionView.removeHiddenFieldAutocomplete = true;
         }
         break;
       }
