@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { TopLevel } from "@blazetrails/activesupport";
 import {
   assertChanges,
@@ -32,6 +33,7 @@ import {
   readImage,
   withService,
   Group,
+  SpecialUser,
   User,
 } from "../../support/test-helper.js";
 import { Attachment } from "../../../lib/app/models/active-storage/attachment.js";
@@ -708,6 +710,16 @@ describe("ActiveStorage::OneAttachedTest", () => {
     expect(user.attachmentChanges["avatar"]).toBeUndefined();
   });
 
+  it("purge attached blob now when the record is destroyed", async () => {
+    await user.icon.attach(await createBlob({ filename: "funky.jpg" }));
+    const iconKey = (await blobOf(user.icon)).key;
+
+    await (await user.reload()).destroy();
+
+    expect(await Blob.findBy({ key: iconKey })).toBeNull();
+    expect(await exist(iconKey)).toBeFalsy();
+  });
+
   it("purging later", async () => {
     const blob = await createBlob({ filename: "funky.jpg" });
     await user.avatar.attach(blob);
@@ -997,6 +1009,21 @@ describe("ActiveStorage::OneAttachedTest", () => {
     expect(error.message).toMatch(/Cannot find variant :unknown for User#avatarWithVariants/);
   });
 
+  it("as_json returns nil when no attachment is present", async () => {
+    expect(await user.avatar.asJson()).toBeNull();
+  });
+
+  it("as_json returns the attachment record when attached", async () => {
+    await user.avatar.attach(await createBlob({ filename: "funky.jpg" }));
+    expect(await user.avatar.asJson()).toEqual((await user.avatarAttachment)!.asJson());
+  });
+
+  it("to_json on the record does not stack overflow when an attribute shadows the attached name", async () => {
+    await user.avatar.attach(await createBlob({ filename: "funky.jpg" }));
+    const shadowed = await User.select("name AS avatar").find(user.id);
+    expect(() => ActiveSupportJSON.encode(shadowed)).not.toThrow();
+  });
+
   it("transforms variants later", async () => {
     const blob = await createFileBlob({ filename: "racecar.jpg" });
 
@@ -1061,5 +1088,12 @@ describe("ActiveStorage::OneAttachedTest", () => {
           user.resumeWithPreprocessing.attach(blob),
         ),
     );
+  });
+
+  it("preserves attachment changes when using STI", async () => {
+    const user = new User();
+    await user.setAttributes({ name: "John", avatar: await createBlob({ filename: "funky.jpg" }) });
+    const specialUser = user.becomes(SpecialUser);
+    expect(specialUser.avatar.isAttached()).toBeTruthy();
   });
 });

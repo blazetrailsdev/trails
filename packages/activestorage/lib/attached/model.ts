@@ -283,19 +283,36 @@ async function reload<T extends Base & ModelHost>(this: T, ...args: unknown[]): 
   return record;
 }
 
+function becomes<T extends Base & ModelHost>(this: Base & ModelHost, klass: unknown): T {
+  const became = rbCallSuper(this, becomes, klass) as T;
+  const attachmentChanges = this._attachmentChanges;
+  if (attachmentChanges != null) {
+    for (const change of Object.values(attachmentChanges)) {
+      (change as { record: unknown }).record = became;
+    }
+  }
+  (became as unknown as { attachmentChanges: unknown }).attachmentChanges = attachmentChanges;
+  return became;
+}
+
 export const Model = {
   get attachmentChanges() {
     const self = this as unknown as ModelHost;
     return (self._attachmentChanges ??= {});
   },
+  set attachmentChanges(attachmentChanges: AttachedRecord["attachmentChanges"] | null) {
+    (this as unknown as ModelHost)._attachmentChanges = attachmentChanges;
+  },
   changedForAutosave,
   initializeDup,
   reload,
+  becomes,
 } as unknown as {
   attachmentChanges: AttachedRecord["attachmentChanges"];
   changedForAutosave: typeof changedForAutosave;
   initializeDup: typeof initializeDup;
   reload: typeof reload;
+  becomes: typeof becomes;
   ClassMethods: typeof ClassMethods;
   validateServiceConfiguration: typeof validateServiceConfiguration;
 };

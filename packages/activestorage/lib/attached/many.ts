@@ -1,4 +1,4 @@
-import { delegateMissingTo, isPresent } from "@blazetrails/activesupport";
+import { asJson, delegateMissingTo, isPresent } from "@blazetrails/activesupport";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { Attached } from "../attached.js";
 import type { Attachment } from "../app/models/active-storage/attachment.js";
@@ -58,6 +58,9 @@ export class Many extends Attached {
 
   async isAttached(): Promise<boolean> {
     return (await this.attachments).length > 0;
+  }
+  asJson(options: Record<string, unknown> | null = null): unknown {
+    return asJson(this.attachments, options);
   }
 
   /** @internal */

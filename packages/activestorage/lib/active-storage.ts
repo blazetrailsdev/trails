@@ -26,9 +26,11 @@ import type * as RepresentationsRedirect from "./app/controllers/active-storage/
 import type * as RepresentationsBase from "./app/controllers/active-storage/representations/base-controller.js";
 import type * as Errors from "./errors.js";
 import type { LogSubscriber } from "./log-subscriber.js";
+import type { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 import type { Previewer } from "./previewer.js";
 import type { FixtureSet } from "./fixture-set.js";
 import type { Engine } from "./engine.js";
+import type { Transformer } from "./transformers/transformer.js";
 
 export type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
 
@@ -91,10 +93,12 @@ export const ActiveStorage = {
   PreviewError: typeof Errors.PreviewError;
   InvalidKeyError: typeof Errors.InvalidKeyError;
   LogSubscriber: typeof LogSubscriber;
+  StructuredEventSubscriber: typeof StructuredEventSubscriber;
   deprecator(): Deprecation;
   logger: Logger | null;
   verifier: MessageVerifier;
   variantProcessor: string;
+  variantTransformer: (new (transformations: Record<string, unknown>) => Transformer) | null;
   queues: Record<string, unknown>;
   previewers: (typeof Previewer)[];
   analyzers: (typeof Analyzer)[];
@@ -141,6 +145,7 @@ ActiveStorage.autoload("Analyzer");
 mattrAccessor.call(ActiveStorage, "logger");
 mattrAccessor.call(ActiveStorage, "verifier");
 mattrAccessor.call(ActiveStorage, "variantProcessor", { default: "mini_magick" });
+mattrAccessor.call(ActiveStorage, "variantTransformer");
 
 mattrAccessor.call(ActiveStorage, "queues", { default: {} });
 
@@ -502,15 +507,25 @@ export const Transformers = {
   name: "ActiveStorage::Transformers",
   loadPath: {
     "active_storage/transformers/transformer": () => import("./transformers/transformer.js"),
+    "active_storage/transformers/null_transformer": () =>
+      import("./transformers/null-transformer.js"),
     "active_storage/transformers/image_processing_transformer": () =>
       import("./transformers/image-processing-transformer.js"),
+    "active_storage/transformers/vips": () => import("./transformers/vips.js"),
+    "active_storage/transformers/image_magick": () => import("./transformers/image-magick.js"),
   },
 } as unknown as AutoloadModule & {
   Transformer: unknown;
+  NullTransformer: unknown;
   ImageProcessingTransformer: unknown;
+  Vips: unknown;
+  ImageMagick: unknown;
 };
 ActiveStorage.Transformers = Transformers;
 extend(Transformers, Autoload);
 
 Transformers.autoload("Transformer");
+Transformers.autoload("NullTransformer");
 Transformers.autoload("ImageProcessingTransformer");
+Transformers.autoload("Vips");
+Transformers.autoload("ImageMagick");
