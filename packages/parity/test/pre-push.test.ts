@@ -23,17 +23,40 @@ describe("pushedCommits", () => {
 describe("unmeasured", () => {
   const trees: Record<string, Record<string, string>> = {
     [SHA]: { "packages/thor/lib": "1", "packages/rake/lib": "2" },
-    measured: { "packages/thor/lib": "1", "packages/rake/lib": "old" },
   };
-  const objectAt = (tree: string, file: string): string => trees[tree][file] ?? "";
+  const objects = (tree: string, files: string[]) =>
+    Object.fromEntries(files.map((f) => [f, trees[tree][f] ?? ""]));
+  const units = { rake: ["rake"], thor: ["thor"] };
+  const entry = (lib: string, passed = true) => ({ dirs: [], inputs: { [lib]: "" }, passed });
 
   it("names every package when parity:changed never ran", () => {
-    expect(unmeasured(["rake", "thor"], null, SHA, objectAt)).toEqual(["rake", "thor"]);
+    expect(unmeasured(["rake", "thor"], units, { units: {} }, SHA, objects)).toEqual([
+      "rake",
+      "thor",
+    ]);
   });
 
-  it("names a package edited since the run, and not one it measured as pushed", () => {
-    const result = { tree: "measured", failed: [] };
-    expect(unmeasured(["rake", "thor"], result, SHA, objectAt)).toEqual(["rake"]);
+  it("names a package edited since the run, and not one it passed as pushed", () => {
+    const result = {
+      units: {
+        thor: { dirs: [], inputs: { "packages/thor/lib": "1" }, passed: true },
+        rake: { dirs: [], inputs: { "packages/rake/lib": "old" }, passed: true },
+      },
+    };
+    expect(unmeasured(["rake", "thor"], units, result, SHA, objects)).toEqual(["rake"]);
+  });
+
+  it("names a package whose run failed on the pushed inputs", () => {
+    const result = {
+      units: { thor: { ...entry("x"), inputs: { "packages/thor/lib": "1" }, passed: false } },
+    };
+    expect(unmeasured(["thor"], units, result, SHA, objects)).toEqual(["thor"]);
+  });
+
+  it("names a directory unless every unit in it passed", () => {
+    const result = { units: { actiondispatch: entry("a") } };
+    const byDir = { actionpack: ["actiondispatch", "actioncontroller"] };
+    expect(unmeasured(["actionpack"], byDir, result, SHA, objects)).toEqual(["actionpack"]);
   });
 });
 

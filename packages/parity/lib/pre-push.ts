@@ -1,6 +1,15 @@
 import { execFileSync, spawnSync } from "child_process";
-import { existsSync, readFileSync } from "fs";
-import { changedPackages, enrolledPackages, resultFile, ROOT_DIR, type Result } from "./changed.js";
+import { readFileSync } from "fs";
+import {
+  changedPackages,
+  enrolledPackages,
+  isCurrent,
+  objectsAt,
+  readResult,
+  ROOT_DIR,
+  unitFolder,
+  type Result,
+} from "./changed.js";
 
 export const description = "the pre-push hook: type errors, and whether parity:changed has run";
 
@@ -27,22 +36,36 @@ export function comparedPackages(
   return [...new Set(compared.flatMap((f) => COMPARED_RE.exec(f)?.[1] ?? []))].sort();
 }
 
+/** The enrolled units `files` change, grouped by the `packages/<dir>` that holds each. */
+export function unitsByPackage(
+  files: readonly string[],
+  enrolled: ReadonlySet<string>,
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const unit of changedPackages([...files]).filter((u) => enrolled.has(u))) {
+    const dir = /^packages\/([^/]+)$/.exec(unitFolder(unit) ?? "")?.[1];
+    if (dir !== undefined) (out[dir] ??= []).push(unit);
+  }
+  return out;
+}
+
 /**
- * The packages `parity:changed` has not measured as pushed. `objectAt` answers
- * the object id of a path in a tree, or "" where the tree has none.
+ * The packages `parity:changed` has not passed as pushed: a directory is
+ * accepted only when every unit in `units[dir]` has a pass recorded from the
+ * inputs `sha` holds.
  */
 export function unmeasured(
   packages: readonly string[],
-  result: Result | null,
+  units: Readonly<Record<string, readonly string[]>>,
+  result: Result,
   sha: string,
-  objectAt: (tree: string, file: string) => string,
+  objects: (tree: string, files: string[]) => Record<string, string>,
 ): string[] {
-  if (result === null) return [...packages];
-  return packages.filter((pkg) =>
-    ["lib", "test", "parity"].some((dir) => {
-      const file = `packages/${pkg}/${dir}`;
-      return objectAt(sha, file) !== objectAt(result.tree, file);
-    }),
+  return packages.filter(
+    (pkg) =>
+      !(units[pkg] ?? []).every(
+        (u) => result.units[u]?.passed === true && isCurrent(result.units[u], sha, objects),
+      ),
   );
 }
 
@@ -50,22 +73,10 @@ function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT_DIR, encoding: "utf8", maxBuffer: 1 << 28 }).trim();
 }
 
-function objectAt(tree: string, file: string): string {
-  const args = ["rev-parse", "--verify", "--quiet", `${tree}:${file}`];
-  return spawnSync("git", args, { cwd: ROOT_DIR, encoding: "utf8" }).stdout.trim();
-}
-
-function readResult(): Result | null {
-  const file = resultFile();
-  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Result) : null;
-}
-
 /**
  * Reads git's `<local ref> <local sha> <remote ref> <remote sha>` lines from stdin.
  * Stops a push of code whose tree fails `tsc --build`, and one that changes `lib` or
- * `test` of a compared package `pnpm parity:changed` has not measured as pushed. A
- * failure it recorded is printed and does not stop the push, since a scoped run can
- * red where CI's whole run is green.
+ * `test` of a compared package `pnpm parity:changed` has not passed as pushed.
  */
 export function main(): number {
   const head = git("rev-parse", "HEAD");
@@ -95,18 +106,20 @@ export function main(): number {
     }
 
     if (!files.some((f) => COMPARED_RE.test(f))) continue;
-    const gated = comparedPackages(files, enrolledPackages());
-    const result = readResult();
-    const missing = unmeasured(gated, result, sha, objectAt);
+    const enrolled = enrolledPackages();
+    const gated = comparedPackages(files, enrolled);
+    const missing = unmeasured(
+      gated,
+      unitsByPackage(files, enrolled),
+      readResult(),
+      sha,
+      objectsAt,
+    );
     if (missing.length > 0) {
       console.error(
-        `pre-push: the comparison gates have not run on this ${missing.join(", ")}: run \`pnpm parity:changed\``,
+        `pre-push: the comparison gates have not passed on this ${missing.join(", ")}: run \`pnpm parity:changed\``,
       );
       status = 1;
-    } else if (gated.length > 0 && result!.failed.length > 0) {
-      console.error(
-        `pre-push: \`pnpm parity:changed\` failed on this tree for ${result!.failed.join(", ")}. The push goes ahead; CI's run decides.`,
-      );
     }
   }
   return status;

@@ -52,6 +52,10 @@ mixin_keys=$(
       sed -E 's#.*[[:space:]]rails/[^/]+/##; s#/$##; s/^railties$/trailties/'
   } | sort -u | jq -R . | jq -sc .
 )
+if [ -n "${COMPARISON_PRINT_MIXINS:-}" ]; then
+  echo "$mixin_keys"
+  exit 0
+fi
 LIB_PATHS_JSON=$(echo "$ALL_LIB_PATHS_JSON" | jq -c --arg pkg "$pkg" --argjson mixins "$mixin_keys" \
   'with_entries(select(.key == $pkg or (.key as $k | $mixins | index($k))))')
 LIB_ENTRY_FILES_JSON=$(jq -c "$only" <<<"$LIB_ENTRY_FILES_JSON")

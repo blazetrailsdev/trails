@@ -600,8 +600,9 @@ neither is an error.
     `pnpm parity:api` compare; it does not run the gate stack unscoped.
     The receipt audit and the naming-shape gate run with it. The pre-push hook
     stops a push that changes a compared package's `lib` or `test` until this has
-    run on that content, and a push whose tree fails `pnpm typecheck`. A failure
-    it recorded is printed and does not stop the push.
+    passed every unit of that package on that content, and a push whose tree
+    fails `pnpm typecheck`. A rerun skips a unit whose recorded pass still holds;
+    `--force` reruns every unit.
 11. **Added a package, a test file, a script or a CI job?** `pnpm guards` runs
     every test that holds a hand-kept list to the tree (~1–2 minutes), so every
     list that needs a row shows at once

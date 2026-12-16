@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { changedPackages, plan, steps } from "../lib/changed.js";
+import { changedPackages, isCurrent, plan, steps, unitInputs } from "../lib/changed.js";
 
 describe("changedPackages", () => {
   it("collects each packages/* directory once, ignoring files outside packages", () => {
@@ -106,5 +106,67 @@ describe("steps", () => {
   it("runs the naming-shape gate for a package that is not enrolled", () => {
     const p = plan(["packages/website/lib/a.ts"], new Set(["thor"]));
     expect(steps(p, false).map((s) => s.label)).toEqual(["whole Ruby manifest", "naming-shape"]);
+  });
+});
+
+describe("per-unit results", () => {
+  const thor = plan(
+    ["packages/thor/lib/a.ts", "packages/rake/lib/b.ts"],
+    new Set(["rake", "thor"]),
+  );
+  const objects = (tree: Record<string, string>) => (_t: string, files: string[]) =>
+    Object.fromEntries(files.map((f) => [f, tree[f] ?? ""]));
+
+  it("reruns only the unit whose inputs changed, the first one still running the repo-wide gates", () => {
+    expect(steps(thor, false, new Set(["rake"])).map((s) => [s.cmd, ...s.args].join(" "))).toEqual([
+      "bash scripts/ci/scoped-comparison.sh thor",
+      "pnpm exec parity api:ruby-extract",
+      "pnpm exec parity api:naming-shape",
+    ]);
+  });
+
+  it("runs the reasons and legacy gates when every unit is skipped", () => {
+    expect(steps(thor, false, new Set(["rake", "thor"])).map((s) => s.label)).toEqual([
+      "reasons",
+      "legacy",
+      "whole Ruby manifest",
+      "naming-shape",
+    ]);
+  });
+
+  it("reads the unit's own folder, its mixin closure and the shared inputs", () => {
+    const inputs = unitInputs("thor", ["rake"]);
+    expect(inputs).toEqual(
+      expect.arrayContaining([
+        "packages/thor/lib",
+        "packages/thor/parity",
+        "packages/rake/lib",
+        "packages/ruby-compat",
+        "packages/activesupport",
+        "packages/parity",
+        "parity.config.ts",
+        "vendor/sources.lock.json",
+        "scripts/ci/bg-gates.mjs",
+      ]),
+    );
+  });
+
+  it("invalidates an entry when a closure package changes", () => {
+    const entry = {
+      dirs: [],
+      inputs: { "packages/thor/lib": "1", "packages/rake/lib": "2" },
+      passed: true,
+    };
+    expect(
+      isCurrent(entry, "t", objects({ "packages/thor/lib": "1", "packages/rake/lib": "2" })),
+    ).toBe(true);
+    expect(
+      isCurrent(entry, "t", objects({ "packages/thor/lib": "1", "packages/rake/lib": "3" })),
+    ).toBe(false);
+  });
+
+  it("invalidates an entry when packages/parity changes", () => {
+    const entry = { dirs: [], inputs: { "packages/parity": "p1" }, passed: true };
+    expect(isCurrent(entry, "t", objects({ "packages/parity": "p2" }))).toBe(false);
   });
 });
