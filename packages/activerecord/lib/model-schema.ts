@@ -1,5 +1,12 @@
 import { isClassPathPending } from "@blazetrails/ruby-compat/classpath";
-import { type Hash, fetch, hashAref, block as rbBlock } from "@blazetrails/ruby-compat/hash";
+import {
+  type Hash,
+  except,
+  fetch,
+  hashAref,
+  slice,
+  block as rbBlock,
+} from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString, rbClassSuperclass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { ActiveRecord } from "./namespaces.js";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -495,20 +502,11 @@ export function loadSchemaBang(this: SchemaKlass): void {
 }
 
 function applyColumnsHash(host: SchemaHost, hash: Record<string, Column>): void {
-  const onlyColumns = host._onlyColumns ?? [];
-  const ignoredColumns = host._ignoredColumns ?? [];
-  let filteredHash: Record<string, Column> = hash;
-  if (onlyColumns.length > 0) {
-    filteredHash = {};
-    for (const name of onlyColumns) {
-      if (Object.hasOwn(hash, name)) filteredHash[name] = hash[name];
-    }
-  } else if (ignoredColumns.length > 0) {
-    filteredHash = {};
-    for (const [name, column] of Object.entries(hash)) {
-      if (ignoredColumns.includes(name)) continue;
-      filteredHash[name] = column;
-    }
+  let columnsHash = hash;
+  if ((host._onlyColumns ?? []).length > 0) {
+    columnsHash = slice(columnsHash, ...host._onlyColumns!);
+  } else if ((host._ignoredColumns ?? []).length > 0) {
+    columnsHash = except(columnsHash, ...host._ignoredColumns!);
   }
 
   type CacheBag = {
@@ -535,7 +533,7 @@ function applyColumnsHash(host: SchemaHost, hash: Record<string, Column>): void 
   bag._columnDefaults = undefined;
   bag._symbolColumnToStringNameHash = undefined;
   bag._attributeNames = undefined;
-  host._columnsHash = filteredHash;
+  host._columnsHash = Object.freeze(columnsHash);
 
   const methodHost = host as unknown as {
     _attributeMethodsGenerated?: boolean;
@@ -681,15 +679,6 @@ export function setOnlyColumns(this: SchemaKlass, columns: string[]): void {
   this._onlyColumns = Object.freeze(columns.map(String)) as string[];
 }
 
-/** @internal */
-function checkModelColumns(columnsPresent: boolean): void {
-  if (columnsPresent) {
-    throw new ArgumentError(
-      "You can not use both only_columns and ignored_columns in the same model.",
-    );
-  }
-}
-
 /**
  * @internal
  * @noRailsEquivalent CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
@@ -787,6 +776,15 @@ export function typeForColumn(this: SchemaKlass, connection: any, column: any): 
   }
 
   return type;
+}
+
+/** @internal */
+function checkModelColumns(columnsPresent: boolean): void {
+  if (columnsPresent) {
+    throw new ArgumentError(
+      "You can not use both only_columns and ignored_columns in the same model.",
+    );
+  }
 }
 
 ActiveRecord.ModelSchema = ModelSchemaModule;

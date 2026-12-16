@@ -483,14 +483,6 @@ export interface SpecialDeveloper {
 constSet(TopLevel, "SpecialDeveloper", SpecialDeveloper);
 DescendantsTracker.registerSubclass(Base, SpecialDeveloper);
 
-export class OnlyColumnsDeveloper extends Base {
-  static {
-    this.tableName = "developers";
-    this.onlyColumns = ["name", "salary", "firm_id", "mentor_id"];
-    this.hasMany("required_audit_logs", { className: "AuditLogRequired" });
-  }
-}
-
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SymbolIgnoredDeveloper extends Base {
   declare last_name: unknown;
@@ -7308,6 +7300,19 @@ export interface AuditRequiredDeveloper {
 
 constSet(TopLevel, "AuditRequiredDeveloper", AuditRequiredDeveloper);
 DescendantsTracker.registerSubclass(Base, AuditRequiredDeveloper);
+
+export class OnlyColumnsDeveloper extends Base {
+  declare requiredAuditLogs: AssociationProxy<AuditLogRequired>;
+
+  static {
+    this.tableName = "developers";
+    this.onlyColumns = ["name", "salary", "firm_id", "mentor_id"];
+    this.hasMany("requiredAuditLogs", { className: "AuditLogRequired" });
+  }
+}
+
+constSet(TopLevel, "OnlyColumnsDeveloper", OnlyColumnsDeveloper);
+DescendantsTracker.registerSubclass(Base, OnlyColumnsDeveloper);
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DevWithAfterTouch extends Base {
