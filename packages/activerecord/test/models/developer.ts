@@ -52,6 +52,7 @@ export class Developer extends Base {
   declare legacy_updated_at: RubyTime | Temporal.PlainDateTime;
   declare legacy_updated_on: RubyTime | Temporal.PlainDateTime;
   declare mentor_id: number;
+  declare mentor: Mentor | null;
   declare name: string;
   declare salary: number | null;
 

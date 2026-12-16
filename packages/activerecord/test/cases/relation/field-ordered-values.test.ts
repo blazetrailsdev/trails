@@ -137,18 +137,22 @@ describe("FieldOrderedValuesTest", () => {
   });
 
   it("in order of with out of bound integer", async () => {
-    const maxInteger = (Post.typeForAttribute("id") as any).maxValue();
+    const maxInteger = (
+      Post.typeForAttribute("id") as unknown as { maxValue(): number | bigint }
+    ).maxValue();
     const order = [maxInteger, 1];
     const posts = Post.where({ type: "Post" }).order("type").inOrderOf("id", order);
 
-    expect((await posts).map((p: any) => p.id)).toEqual([1]);
+    expect((await posts).map((p) => p.id)).toEqual([1]);
   });
 
   it("in order of with out of bound integer does not match nulls", async () => {
     await Book.destroyAll();
     const inRange = await Book.createBang({ format_record_id: 5 });
     await Book.createBang({ format_record_id: null });
-    const maxInteger = (Book.typeForAttribute("format_record_id") as any).maxValue();
+    const maxInteger = (
+      Book.typeForAttribute("format_record_id") as unknown as { maxValue(): number | bigint }
+    ).maxValue();
 
     const books = Book.inOrderOf("format_record_id", [numericPlus(maxInteger, 1), 5]);
 
@@ -191,7 +195,7 @@ describe("FieldOrderedValuesTest", () => {
         .select("id", "book_format")
         .inOrderOf("book_format", order);
 
-      expect((await books).map((b: any) => b.book_format)).toEqual(order);
+      expect((await books).map((b) => b.readAttribute("book_format"))).toEqual(order);
     },
   );
 });

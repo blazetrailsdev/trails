@@ -259,7 +259,7 @@ describe("WhereTest", () => {
 
   it("where with tuple syntax and association syntax combined", async () => {
     const order = await CpkOrder.createBang({ id: [1, 2] });
-    const book = await (order as any).books.createBang({ id: [3, 4] });
+    const book = await order.books.createBang({ id: [3, 4] });
 
     expect(
       ids(
@@ -303,7 +303,7 @@ describe("WhereTest", () => {
 
   it("where with nil cpk association", async () => {
     const order = await CpkOrder.create({ id: [1, 2] });
-    const book = await (order as any).books.create({ id: [3, 4] });
+    const book = await order.books.create({ id: [3, 4] });
     const keys = (recs: unknown[]): string[] => recs.map((r) => JSON.stringify((r as any).id));
 
     expect(keys(await CpkBook.where({ order }))).toContain(JSON.stringify(book.id));

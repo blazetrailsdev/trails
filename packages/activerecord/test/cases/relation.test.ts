@@ -216,7 +216,9 @@ describe("RelationTest", () => {
     for (const method of Relation.MULTI_VALUE_METHODS) {
       const getter = `${method}Values`;
       const values = Object.hasOwn(expected, method) ? expected[method] : defaultValue;
-      const relation = new Relation(CanonPost) as any;
+      const relation = new Relation(CanonPost) as unknown as Record<string, unknown> & {
+        merge(other: unknown): Record<string, unknown>;
+      };
       relation[getter] = values;
 
       expect(relation[getter], method).toEqual(values);
