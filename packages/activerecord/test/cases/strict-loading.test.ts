@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { SingularAssociation } from "../../lib/associations/singular-association.js";
 import { loadSingularTarget } from "../support/load-singular-target.js";
 import { Notifications } from "@blazetrails/activesupport";
+import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { Base, StrictLoadingViolationError } from "../../lib/index.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { Developer, AuditLog, AuditLogRequired } from "../models/developer.js";
@@ -396,6 +397,22 @@ describe("StrictLoadingTest", () => {
     );
 
     await expect(computer.saveBang()).resolves.not.toThrow();
+  });
+
+  it("on lazy loading and strict loading with pluck", async () => {
+    await withStrictLoadingByDefault(Developer, async () => {
+      const dev = (await Developer.first())!;
+
+      await expect(dev.auditLogs.pluck("id")).rejects.toThrow(StrictLoadingViolationError);
+    });
+  });
+
+  it("preload audit logs are strict loading with pluck", async () => {
+    await withStrictLoadingByDefault(Developer, async () => {
+      const dev = (await Developer.preload("auditLogs").first())!;
+
+      await assertNothingRaised(() => dev.auditLogs.pluck("id"));
+    });
   });
 
   it("preload audit logs are strict loading because parent is strict loading", async () => {

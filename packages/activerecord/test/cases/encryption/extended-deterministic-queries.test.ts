@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { with as objectWith } from "@blazetrails/activesupport";
 import { fixtures } from "../../support/use-fixtures.js";
 import { ExtendedDeterministicQueries } from "../../../lib/encryption/extended-deterministic-queries.js";
 import { EncryptedAttributeType } from "../../../lib/encryption/encrypted-attribute-type.js";
@@ -204,5 +205,26 @@ describe("ActiveRecord::Encryption::ExtendedDeterministicQueriesTest", () => {
     expect(
       await EncryptedBookWithUnencryptedDataOptedIn.where("id > 0").findBy({ name: "Dune" }),
     ).toBeTruthy();
+  });
+  it("if support_unencrypted_data config is disabled, but support_unencrypted_data is opted in at an attribute level, can find unencrypted data", async () => {
+    const { UnencryptedBook, EncryptedBookWithUnencryptedDataOptedIn } = books;
+    await objectWith(Encryption.config, { supportUnencryptedData: false }, async () => {
+      await UnencryptedBook.createBang({ name: "Dune" });
+      expect(await EncryptedBookWithUnencryptedDataOptedIn.findBy({ name: "Dune" })).toBeTruthy();
+      expect(
+        await EncryptedBookWithUnencryptedDataOptedIn.where("id > 0").findBy({ name: "Dune" }),
+      ).toBeTruthy();
+    });
+  });
+
+  it("if support_unencrypted_data config is disabled, but support_unencrypted_data is opted in at an attribute level, can find encrypted data", async () => {
+    const { EncryptedBook, EncryptedBookWithUnencryptedDataOptedIn } = books;
+    await objectWith(Encryption.config, { supportUnencryptedData: false }, async () => {
+      await EncryptedBook.createBang({ name: "Dune" });
+      expect(await EncryptedBookWithUnencryptedDataOptedIn.findBy({ name: "Dune" })).toBeTruthy();
+      expect(
+        await EncryptedBookWithUnencryptedDataOptedIn.where("id > 0").findBy({ name: "Dune" }),
+      ).toBeTruthy();
+    });
   });
 });

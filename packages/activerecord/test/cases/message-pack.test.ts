@@ -20,6 +20,7 @@ import { assertNoQueries } from "../../lib/testing/query-assertions.js";
 import type { Author } from "../models/author.js";
 import { Binary } from "../models/binary.js";
 import type { Comment } from "../models/comment.js";
+import { Topic } from "../models/topic.js";
 import { Post } from "../models/post.js";
 
 constSet(TopLevel, "Binary", Binary);
@@ -81,6 +82,11 @@ describe("ActiveRecordMessagePackTest", () => {
       assertSame(roundtrippedPost, roundtrippedPost.comments.target[1].post);
       assertSame(roundtrippedPost.author, roundtrippedPost.comments.target[1].author);
     });
+  });
+
+  it("roundtrips time attribute", () => {
+    const topic = new Topic({ bonus_time: "09:30:00" });
+    assertEqual(topic.attributes, roundtrip(topic).attributes);
   });
 
   it("roundtrips new_record? status", async () => {

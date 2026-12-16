@@ -1,6 +1,5 @@
 import {
   ArgumentError,
-  callerLocations,
   ExecutionContext,
   isBlank,
   isPresent,
@@ -123,11 +122,7 @@ export class QueryLogs {
   }
 
   static querySourceLocation(): string | null {
-    for (const location of callerLocations()) {
-      const frame = LogSubscriber.backtraceCleaner.cleanFrame(String(location));
-      if (frame) return frame;
-    }
-    return null;
+    return LogSubscriber.backtraceCleaner.firstCleanFrame();
   }
 
   static {

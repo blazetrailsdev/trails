@@ -327,6 +327,8 @@ export class CpkOrder extends Base {
   declare books_count: number | null;
   declare shop_id: number;
   declare status: string;
+  declare created_at: unknown;
+  declare updated_at: unknown;
 
   static tableName = "cpk_orders";
   static {

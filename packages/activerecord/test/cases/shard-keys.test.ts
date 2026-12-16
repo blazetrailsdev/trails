@@ -80,7 +80,7 @@ describe("ShardsKeysTest", () => {
   });
 
   it("connected to all shards can switch each to reading role", async () => {
-    self().teardownSharedConnectionPool();
+    await self().teardownSharedConnectionPool();
     await ShardedBase.connectsTo({
       shards: {
         shard_one: { writing: ":shard_one", reading: ":shard_one_reading" },

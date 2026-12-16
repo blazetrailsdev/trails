@@ -231,6 +231,7 @@ export function globalThreadPoolAsyncQueryExecutor(): ThreadPoolExecutor {
       ActiveRecord,
       "@global_thread_pool_async_query_executor",
       new ThreadPoolExecutor({
+        name: "ActiveRecord-global-async-query-executor",
         minThreads: 0,
         maxThreads: concurrency,
         maxQueue: concurrency * 4,
@@ -582,11 +583,7 @@ export function allOpenTransactions(): Transaction[] {
     if (activeConnection != null) {
       const currentTransaction = activeConnection.currentTransaction();
 
-      if (
-        currentTransaction.open &&
-        currentTransaction.joinable &&
-        !currentTransaction.isInvalidated()
-      ) {
+      if (currentTransaction.open && currentTransaction.joinable) {
         openTransactions.push(currentTransaction as Transaction);
       }
     }
