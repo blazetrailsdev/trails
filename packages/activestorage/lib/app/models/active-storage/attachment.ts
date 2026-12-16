@@ -39,7 +39,7 @@ export class Attachment extends Record {
     this.belongsTo("blob", { className: "Blob", autosave: true, inverseOf: "attachments" });
 
     this.afterCreateCommit(":mirrorBlobLater", ":analyzeBlobLater", ":transformVariantsLater");
-    this.afterDestroyCommit(":purgeDependentBlobLater");
+    this.afterDestroyCommit(":purgeDependentBlob");
 
     this.scope("withAllVariantRecords", function () {
       return this.includes({
@@ -131,8 +131,13 @@ export class Attachment extends Record {
   }
 
   /** @internal */
-  private async purgeDependentBlobLater(): Promise<void> {
-    if ((await this.dependent()) === "purge_later") await (await this.blob)?.purgeLater();
+  private async purgeDependentBlob(): Promise<void> {
+    const dependent = await this.dependent();
+    if (dependent === "purge_later") {
+      await (await this.blob)?.purgeLater();
+    } else if (dependent === "purge") {
+      await (await this.blob)?.purge();
+    }
   }
 
   /** @internal */

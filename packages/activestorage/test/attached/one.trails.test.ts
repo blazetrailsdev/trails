@@ -1,4 +1,4 @@
-import { isBlank } from "@blazetrails/activesupport";
+import { ActiveSupportJSON, isBlank } from "@blazetrails/activesupport";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { StringIO, rbObjRespondTo } from "@blazetrails/ruby-compat";
@@ -216,5 +216,27 @@ describe("ActiveStorage::Attached::One", () => {
     await expect(user.setAvatar(1)).rejects.toThrow(
       "Could not find or build blob: expected attachable, got 1",
     );
+  });
+
+  it("encodes a loaded attachment synchronously as its attachment hash", async () => {
+    await user.avatar.attach(await createBlob({ filename: "funky.jpg" }));
+    const attachment = (await user.avatar.attachment)!;
+
+    const encoded = JSON.parse(ActiveSupportJSON.encode({ avatar: user.avatar })) as {
+      avatar: { id: unknown; name: unknown };
+    };
+
+    expect(encoded.avatar.id).toBe(attachment.id);
+    expect(encoded.avatar.name).toBe("avatar");
+  });
+
+  it("raises on a synchronous read of an unloaded attachment and loads it when awaited", async () => {
+    await user.avatar.attach(await createBlob({ filename: "funky.jpg" }));
+    const reloaded = (await Member.find(user.id)) as AvatarUser;
+
+    expect(() => ActiveSupportJSON.encode({ avatar: reloaded.avatar })).toThrow(
+      "attached? needs avatar's attachment loaded",
+    );
+    expect(((await reloaded.avatar.asJson()) as { name: unknown }).name).toBe("avatar");
   });
 });
