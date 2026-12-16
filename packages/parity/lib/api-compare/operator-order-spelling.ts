@@ -126,7 +126,6 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   "I18n::Backend::KeyValue::SubtreeProxy": { "[]": ["get"] },
   "DidYouMean::DeprecatedMapping": { "[]=": ["set"] },
   "Rack::Multipart::ParamList": { "<<": ["push"] },
-  "Rails::Initializable::Collection": { "<<": ["append"] },
   "Rack::NullLogger": { "<<": ["append"] },
   "Rackup::Stream": { "<<": ["append"] },
   // action_dispatch/middleware/cookies.rb:345 `def [](name)` → middleware/cookies.ts
