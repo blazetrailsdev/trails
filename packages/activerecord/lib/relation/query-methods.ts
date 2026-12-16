@@ -1975,7 +1975,11 @@ export function buildFrom<R extends QueryMethodsHost>(this: R): ArelNode | strin
 export function buildSelect(this: QueryMethodsHost, arel: any): void {
   if (any(this.selectValues)) {
     arel.project(...arelColumns.call(this, this.selectValues));
-  } else if (any(this.model.ignoredColumns) || this.model.enumerateColumnsInSelectStatements) {
+  } else if (
+    any(this.model.ignoredColumns) ||
+    this.model.enumerateColumnsInSelectStatements ||
+    any(this.model.onlyColumns)
+  ) {
     arel.project(...this.model.columnNames().map((field: string) => this.table.get(field)));
   } else {
     arel.project(this.table.get(Arel.star()));

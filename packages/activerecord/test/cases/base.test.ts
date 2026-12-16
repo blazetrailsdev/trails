@@ -39,6 +39,7 @@ import {
   Developer,
   SubDeveloper,
   SymbolIgnoredDeveloper,
+  OnlyColumnsDeveloper,
   AttributedDeveloper,
   ColumnNamesCachedDeveloper,
 } from "../models/developer.js";
@@ -1869,6 +1870,31 @@ describe("BasicsTest", async () => {
     assertRespondTo(new SymbolIgnoredDeveloper(), "hasLast_name");
   });
 
+  it("permitted columns have attribute methods", () => {
+    assertRespondTo(new OnlyColumnsDeveloper(), OnlyColumnsDeveloper.primaryKey as string);
+    assertRespondTo(new OnlyColumnsDeveloper(), "name");
+    assertRespondTo(new OnlyColumnsDeveloper(), "name=");
+    assertRespondTo(new OnlyColumnsDeveloper(), "hasName");
+    assertRespondTo(new OnlyColumnsDeveloper(), "salary");
+    assertRespondTo(new OnlyColumnsDeveloper(), "salary=");
+    assertRespondTo(new OnlyColumnsDeveloper(), "hasSalary");
+    assertRespondTo(new OnlyColumnsDeveloper(), "firm_id");
+    assertRespondTo(new OnlyColumnsDeveloper(), "firm_id=");
+    assertRespondTo(new OnlyColumnsDeveloper(), "hasFirm_id");
+    assertRespondTo(new OnlyColumnsDeveloper(), "mentor_id");
+    assertRespondTo(new OnlyColumnsDeveloper(), "mentor_id=");
+    assertRespondTo(new OnlyColumnsDeveloper(), "hasMentor_id");
+  });
+
+  it("not permitted columns have not attribute methods", () => {
+    assertNotRespondTo(new OnlyColumnsDeveloper(), "first_name");
+    assertNotRespondTo(new OnlyColumnsDeveloper(), "first_name=");
+    assertNotRespondTo(new OnlyColumnsDeveloper(), "hasFirst_name");
+    assertNotRespondTo(new OnlyColumnsDeveloper(), "legacy_created_at");
+    assertNotRespondTo(new OnlyColumnsDeveloper(), "legacy_created_at=");
+    assertNotRespondTo(new OnlyColumnsDeveloper(), "hasLegacy_created_at");
+  });
+
   it("ignored columns are stored as an array of string", () => {
     expect(Developer.ignoredColumns).toEqual(["first_name", "last_name"]);
     expect(SymbolIgnoredDeveloper.ignoredColumns).toEqual(["first_name", "last_name"]);
@@ -1901,6 +1927,14 @@ describe("BasicsTest", async () => {
 
   it("ignored columns not included in SELECT", () => {
     const query = Developer.all().toSql().toLowerCase();
+
+    assertNot(query.includes("first_name"));
+
+    assert(query.includes("name"));
+  });
+
+  it("only columns are enumerated in SELECT", () => {
+    const query = OnlyColumnsDeveloper.all().toSql().toLowerCase();
 
     assertNot(query.includes("first_name"));
 

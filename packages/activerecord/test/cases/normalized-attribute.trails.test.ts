@@ -55,12 +55,13 @@ describe("STI subclass normalizes", () => {
     RefreshedCompany.normalizes("description", { with: (value: unknown) => value });
     const defsOf = (klass: typeof Company) => klass.columnsHash();
     expect(Object.keys(defsOf(Company)).every((k) => k in defsOf(RefreshedCompany))).toBe(true);
+    const staleDefs = defsOf(RefreshedCompany);
 
     await Company.resetColumnInformation();
     await Company.loadSchema();
     await RefreshedCompany.loadSchema();
 
-    expect(defsOf(RefreshedCompany)).not.toBe(defsOf(Company));
+    expect(defsOf(RefreshedCompany)).not.toBe(staleDefs);
     expect(Object.keys(defsOf(Company)).every((k) => k in defsOf(RefreshedCompany))).toBe(true);
     expect(defTypeFor(RefreshedCompany, "description").cast("x")).toBe("x");
   });
