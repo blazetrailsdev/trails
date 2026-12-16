@@ -48,7 +48,7 @@ describe("unmeasured", () => {
 
   it("names a package whose run failed on the pushed inputs", () => {
     const result = {
-      units: { thor: { ...entry("x"), inputs: { "packages/thor/lib": "1" }, passed: false } },
+      units: { thor: { dirs: [], inputs: { "packages/thor/lib": "1" }, passed: false } },
     };
     expect(unmeasured(["thor"], units, result, SHA, objects)).toEqual(["thor"]);
   });
