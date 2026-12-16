@@ -11,8 +11,9 @@
           <tr>
             <td>
               <pre class="line_numbers">
-                <% for (const lineNumber of Object.keys(sourceExtract.code)) { %>
-<span><%= lineNumber -%></span>
+                <% for (const line of Object.keys(sourceExtract.code)) { %>
+                  <% const fileUrl = this.editorUrl(sourceExtract.trace, { line: Number(line) }) %>
+<span><%= this.linkToIf(fileUrl, line, fileUrl) -%></span>
                 <% } %>
               </pre>
             </td>

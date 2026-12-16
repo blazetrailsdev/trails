@@ -1,6 +1,9 @@
 import { rbFSend } from "@blazetrails/ruby-compat/object";
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import { beforeEach, describe, it, expect } from "vitest";
-import { Notifications, type NotificationEvent as Event } from "@blazetrails/activesupport";
 import {
   assertDifference,
   assertNoDifference,
@@ -281,19 +284,17 @@ describe("MiddlewareStackTest", () => {
   });
 
   it("instruments the execution of middlewares", async () => {
-    const events: Event[] = [];
+    const notificationName = "process_middleware.action_dispatch";
 
-    const subscriber = (event: Event): void => {
-      events.push(event);
-    };
+    await assertNotificationsCount(notificationName, 2, async () => {
+      await assertNotification(notificationName, { middleware: "BarMiddleware" }, async () => {
+        await assertNotification(notificationName, { middleware: "FooMiddleware" }, async () => {
+          const app = stack.build(async () => [200, {}, [""]]);
 
-    await Notifications.subscribed(subscriber, "process_middleware.action_dispatch", async () => {
-      const app = stack.build(async () => [200, {}, [""]]);
-      await assertNothingRaised(() => rbFSend(app, "call", {}) as Promise<RackResponse>);
+          await assertNothingRaised(() => rbFSend(app, "call", {}) as Promise<RackResponse>);
+        });
+      });
     });
-
-    expect(events.length).toBe(2);
-    expect(events.map((e) => e.payload.middleware)).toEqual(["BarMiddleware", "FooMiddleware"]);
   });
 
   it("includes a middleware", () => {

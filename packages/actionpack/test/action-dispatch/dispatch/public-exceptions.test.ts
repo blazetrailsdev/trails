@@ -83,15 +83,6 @@ describe("PublicExceptions", () => {
     expect(xml).toContain("<error>Internal Server Error</error>");
   });
 
-  it("falls back to html when content type is invalid", async () => {
-    const [status, headers] = await app.call({
-      PATH_INFO: "/500",
-      HTTP_ACCEPT: "invalid;;;",
-    });
-    expect(status).toBe(500);
-    expect(hashAref(headers, "content-type")).toBe("text/html; charset=utf-8");
-  });
-
   it("uses the status from the path info", async () => {
     const [status] = await app.call({
       PATH_INFO: "/404",

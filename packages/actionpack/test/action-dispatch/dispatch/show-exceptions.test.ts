@@ -15,6 +15,7 @@ import { TemplateError } from "@blazetrails/actionview";
 import { ActionNotFound } from "../../../lib/abstract-controller/base.js";
 import {
   MethodNotAllowed,
+  TooManyRequests,
   UnknownHttpMethod,
 } from "../../../lib/action-controller/metal/exceptions.js";
 import { X_CASCADE } from "../../../lib/action-dispatch/constants.js";
@@ -52,6 +53,8 @@ class Boomer {
         } catch (e) {
           throw new TemplateError("template", e as Error);
         }
+      case "/rate_limited":
+        throw new TooManyRequests();
       default:
         throw new RuntimeError("puke!");
     }
@@ -74,6 +77,12 @@ describe("ShowExceptionsTest", () => {
   it("skip exceptions app if not showing exceptions", async () => {
     await assertRaise([RuntimeError], {}, async () => {
       await testCase.get("/", { env: { "action_dispatch.show_exceptions": "none" } });
+    });
+
+    await assertRaise([TooManyRequests], {}, async () => {
+      await testCase.get("/rate_limited", {
+        headers: { "action_dispatch.show_exceptions": "none" },
+      });
     });
   });
 
@@ -106,6 +115,10 @@ describe("ShowExceptionsTest", () => {
       headers: { Accept: "text/html,*", "action_dispatch.show_exceptions": "all" },
     });
     testCase.assertResponse(406);
+    assertEqual("", testCase.body);
+
+    await testCase.get("/rate_limited", { headers: { "action_dispatch.show_exceptions": "all" } });
+    testCase.assertResponse(429);
     assertEqual("", testCase.body);
   });
 
