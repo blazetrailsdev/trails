@@ -20,6 +20,7 @@ export interface ActionMailerConfig extends OrderedOptions {
   assetHost?: string | null;
   relativeUrlRoot?: string | null;
   smtpSettings?: Record<string, unknown> | null;
+  fileSettings?: Record<string, unknown> | null;
   deliveryMethod?: string | null;
   performCaching?: boolean | null;
   raiseDeliveryErrors?: boolean | null;

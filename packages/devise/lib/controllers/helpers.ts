@@ -23,6 +23,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import type { Proxy as WardenProxy } from "@blazetrails/warden";
 import type { Mapping } from "../mapping.js";
+import type { ParameterSanitizer } from "../parameter-sanitizer.js";
 import { Devise } from "../namespaces.js";
 import { SignInOut } from "./sign-in-out.js";
 import { StoreLocation } from "./store-location.js";
@@ -33,7 +34,7 @@ declare module "@blazetrails/actionpack" {
   namespace ActionController {
     interface Base {
       warden: WardenProxy;
-      deviseParameterSanitizer(): { sanitize(action: string): unknown };
+      deviseParameterSanitizer(): ParameterSanitizer;
       afterSignInPathFor(resourceOrScope: unknown): Promise<string>;
       afterSignOutPathFor(resourceOrScope: unknown): string;
       isNavigationalFormat(): boolean;

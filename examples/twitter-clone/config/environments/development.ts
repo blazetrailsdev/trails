@@ -30,6 +30,18 @@ Trails.application.configure(function () {
   // Change to :null_store to avoid any caching.
   this.config.cacheStore = ":memory_store";
 
+  // Don't care if the mailer can't send.
+  this.config.actionMailer.raiseDeliveryErrors = false;
+
+  this.config.actionMailer.deliveryMethod = "file";
+  this.config.actionMailer.fileSettings = { location: "tmp/mails" };
+
+  // Make template changes take effect immediately.
+  this.config.actionMailer.performCaching = false;
+
+  // Set localhost to be used by links generated in mailer templates.
+  this.config.actionMailer.defaultUrlOptions = { host: "localhost", port: 3000 };
+
   // Print deprecation notices to the Trails logger.
   this.config.activeSupport.deprecation = "log";
 

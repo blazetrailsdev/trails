@@ -107,7 +107,7 @@ describe("ActiveRecordGeneratorTest", () => {
     await t.runGenerator(["monster"]);
     await t.assertMigration(
       "db/migrate/devise_create_monsters.ts",
-      /createTable\("monsters", \(t\) =>/,
+      /createTable\("monsters", async \(t\) =>/,
     );
   });
 
@@ -115,7 +115,7 @@ describe("ActiveRecordGeneratorTest", () => {
     await t.runGenerator(["monster", "--primary-key-type=uuid"]);
     await t.assertMigration(
       "db/migrate/devise_create_monsters.ts",
-      /createTable\("monsters", \{ id: "uuid" \}, \(t\) =>/,
+      /createTable\("monsters", \{ id: "uuid" \}, async \(t\) =>/,
     );
   });
 });

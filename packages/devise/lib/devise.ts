@@ -21,6 +21,8 @@ import {
 } from "@blazetrails/activesupport";
 import { flatten, uniqBang } from "@blazetrails/ruby-compat/array";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { constDefined, include } from "@blazetrails/ruby-compat/include";
 import { defineAccessorHalf, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
@@ -85,7 +87,7 @@ declare module "./namespaces.js" {
     mailerSender: unknown;
     skipSessionStorage: string[];
     navigationalFormats: string[];
-    responder: unknown;
+    responder: typeof Responder;
     signOutAllScopes: boolean;
     signOutVia: string | string[];
     parentController: string;
@@ -550,3 +552,6 @@ Devise.configureWardenBang = configureWardenBang;
 Devise.friendlyToken = friendlyToken;
 Devise.secureCompare = secureCompare;
 Devise.deprecator = deprecator;
+
+const LIB = File.expandPath(decodeURIComponent(new URL(".", import.meta.url).pathname));
+if (!LOAD_PATH.includes(LIB)) LOAD_PATH.push(LIB);

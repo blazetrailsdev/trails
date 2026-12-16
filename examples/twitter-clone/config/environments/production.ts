@@ -45,6 +45,9 @@ Trails.application.configure(function () {
   // Replace the default in-process memory cache store with a durable alternative.
   // this.config.cacheStore = ":mem_cache_store";
 
+  // Set host to be used by links generated in mailer templates.
+  this.config.actionMailer.defaultUrlOptions = { host: "example.com" };
+
   // Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   // the I18n.defaultLocale when a translation cannot be found).
   this.config.i18n.fallbacks = true;

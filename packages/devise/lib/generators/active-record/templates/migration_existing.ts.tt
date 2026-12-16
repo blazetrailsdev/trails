@@ -2,15 +2,15 @@ import { Migration, IrreversibleMigration } from "@blazetrails/activerecord";
 
 export class AddDeviseTo<%= ActiveSupport.Inflector.camelize(this.tableName()) %> extends Migration.get(<%= this.migrationVersion() %>) {
   async up()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
-    await this.changeTable("<%= this.tableName() %>", (t) => {
+    await this.changeTable("<%= this.tableName() %>", async (t) => {
 <%= this.migrationData() -%>
 
 <% for (const attribute of this.attributes) { -%>
-      t.<%= attribute.type %>("<%= attribute.name %>");
+      await t.<%= attribute.type %>("<%= attribute.name %>");
 <% } -%>
 
       // Uncomment below if timestamps were not included in your original model.
-      // t.timestamps({ null: false });
+      // await t.timestamps({ null: false });
     });
 
     await this.addIndex("<%= this.tableName() %>", "email",                { unique: true });

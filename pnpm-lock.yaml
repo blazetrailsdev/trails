@@ -794,9 +794,15 @@ importers:
 
   examples/twitter-clone:
     dependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../../packages/actionmailer
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../../packages/actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../../packages/actionview
       '@blazetrails/activemodel':
         specifier: workspace:*
         version: link:../../packages/activemodel
@@ -809,6 +815,9 @@ importers:
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../../packages/date
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../../packages/devise
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../../packages/rack

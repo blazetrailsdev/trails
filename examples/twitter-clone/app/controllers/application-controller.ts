@@ -1,12 +1,39 @@
 import { ActionController, ParseError } from "@blazetrails/actionpack";
 import { RecordInvalid, RecordNotFound, RecordNotUnique } from "@blazetrails/activerecord";
+import type { User } from "../models/user.ts";
 
-export class ApplicationController extends ActionController.API {
+/** Raised when the signed-in user acts through another user's URL. */
+export class NotYourAccount extends Error {}
+
+export class ApplicationController extends ActionController.Base {
+  declare authenticateUserBang: () => Promise<void>;
+  declare currentUser: () => Promise<User | null>;
+  declare isUserSignedIn: () => Promise<boolean>;
+
   static {
+    this.beforeAction(":configurePermittedParameters", { if: ":isDeviseController" });
+
     this.rescueFrom(RecordNotFound, { with: "notFound" });
     this.rescueFrom(RecordInvalid, { with: "unprocessableEntity" });
     this.rescueFrom(RecordNotUnique, { with: "conflict" });
     this.rescueFrom(ParseError, { with: "badRequest" });
+    this.rescueFrom(NotYourAccount, { with: "forbidden" });
+  }
+
+  protected configurePermittedParameters(): void {
+    this.deviseParameterSanitizer().permit("signUp", { keys: ["email", "handle", "display_name"] });
+    this.deviseParameterSanitizer().permit("accountUpdate", {
+      keys: ["email", "handle", "display_name", "bio"],
+    });
+  }
+
+  /** The signed-in user, who must be the one the URL's handle names. */
+  protected async actingUser(handle: unknown): Promise<User> {
+    const user = (await this.currentUser())!;
+    if (user.handle !== handle) {
+      throw new NotYourAccount(`Signed in as ${user.handle}, not ${String(handle)}`);
+    }
+    return user;
   }
 
   protected async notFound(exception: Error): Promise<void> {
@@ -15,6 +42,10 @@ export class ApplicationController extends ActionController.API {
 
   protected async unprocessableEntity(exception: Error): Promise<void> {
     await this.render({ json: { error: exception.message }, status: ":unprocessable_entity" });
+  }
+
+  protected async forbidden(exception: Error): Promise<void> {
+    await this.render({ json: { error: exception.message }, status: ":forbidden" });
   }
 
   protected async conflict(exception: Error): Promise<void> {

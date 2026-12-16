@@ -10,9 +10,15 @@ const handles = [
 const users: User[] = [];
 for (const attrs of handles) {
   users.push(
-    (await User.findOrCreateByBang({ handle: attrs.handle }, (user) =>
-      user.assignAttributes(attrs),
-    ))!,
+    (await User.findOrCreateByBang({ handle: attrs.handle }, (user) => {
+      user.assignAttributes({
+        ...attrs,
+        email: `${attrs.handle}@example.com`,
+        password: "password",
+        passwordConfirmation: "password",
+      });
+      user.skipConfirmationBang();
+    }))!,
   );
 }
 const [ada, grace, alan] = users;
