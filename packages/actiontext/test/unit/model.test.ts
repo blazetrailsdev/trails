@@ -100,8 +100,8 @@ describe("ActionText::ModelTest", () => {
     const content = await (await Content.new()).appendAttachables(blob);
     const message = new Messages();
     await message.setAttributes({ subject: "Greetings", content });
-    type Many = { attachments: PromiseLike<Array<{ blob: unknown }>> | Array<{ blob: unknown }> };
-    const embeds = () => (message.content as unknown as { embeds: Many }).embeds;
+    type Embeds = { attachments: PromiseLike<Array<{ blob: unknown }>> | Array<{ blob: unknown }> };
+    const embeds = () => (message.content as unknown as { embeds: Embeds }).embeds;
     const isEmbedsEmpty = async () => (await embeds().attachments).length === 0;
 
     await assertChanges(isEmbedsEmpty, null, { from: true, to: false }, () =>

@@ -8,7 +8,6 @@ type PlainTextNode = Html5Node | Html5DocumentFragment;
 
 class BottomUpReducer {
   private _node: PlainTextNode;
-  /** @inventedArm pointerId — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   private _values: Map<number, string>;
 
   constructor(node: PlainTextNode) {
@@ -16,6 +15,7 @@ class BottomUpReducer {
     this._values = new Map();
   }
 
+  /** @inventedArm pointerId — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   reduce(block: (n: PlainTextNode, childValues: string[]) => string): string {
     this.traverseBottomUp(this._node, (n) => {
       const childValues = n.children.toA().map((child) => this._values.get(child.pointerId)!);
@@ -32,7 +32,7 @@ class BottomUpReducer {
     while (callStack.length !== 0) {
       node = callStack.pop()!;
       processingStack.push(node);
-      callStack.push(...node.children.toA());
+      for (const child of node.children.toA()) callStack.push(child);
     }
 
     processingStack.reverse().forEach(block);
@@ -40,8 +40,6 @@ class BottomUpReducer {
 }
 
 export const PlainTextConversion = {
-  BottomUpReducer,
-
   nodeToPlainText(node: PlainTextNode): string {
     return this.removeTrailingNewlines(
       new BottomUpReducer(node).reduce((n, childValues) => this.plainTextForNode(n, childValues)),
@@ -173,6 +171,8 @@ export const PlainTextConversion = {
       return text;
     }
   },
+
+  BottomUpReducer,
 };
 
 type PlainTextMethod = (node: never, childValues: string[]) => string;

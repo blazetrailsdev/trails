@@ -92,13 +92,7 @@ export class Engine extends TrailsEngine {
       };
       if (config.isRespondTo("assets")) {
         const assets = config.get("assets") as { precompile: string[] };
-        assets.precompile = [
-          ...assets.precompile,
-          "actiontext.js",
-          "actiontext.esm.js",
-          "trix.js",
-          "trix.css",
-        ];
+        assets.precompile = [...assets.precompile, "actiontext.js", "actiontext.esm.js"];
       }
     });
 
@@ -169,7 +163,9 @@ export class Engine extends TrailsEngine {
     this.config.afterInitialize((app) => {
       const klass = app.config.actionText.sanitizerVendor;
       if (klass != null) {
-        ContentHelper.sanitizer = new klass.safeListSanitizer();
+        onLoad("action_view", () => {
+          ContentHelper.sanitizer = new klass.safeListSanitizer();
+        });
       }
     });
 

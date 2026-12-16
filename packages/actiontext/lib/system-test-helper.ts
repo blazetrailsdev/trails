@@ -4,16 +4,26 @@ import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 type SystemTestHost = {
   page(): Promise<{
-    locator(selector: string): {
+    locator(
+      selector: string,
+      options?: { hasText: string },
+    ): {
       evaluate<A>(fn: (element: unknown, arg: A) => void, arg: A): Promise<void>;
     };
   }>;
 };
 
+type FillInOptions = { with?: unknown; id?: string; class?: string; text?: string };
+
+/** @noRailsEquivalent PERMANENT */
+function stringLiteral(value: string): string {
+  return value.includes("'") ? `concat('${value.split("'").join(`', "'", '`)}')` : `'${value}'`;
+}
+
 async function fillInRichTextarea(
   this: SystemTestHost,
-  locator: string | null | { with?: unknown; id?: string } = null,
-  options: { with?: unknown; id?: string } = {},
+  locator: string | null | FillInOptions = null,
+  options: FillInOptions = {},
 ): Promise<void> {
   if (locator !== null && typeof locator === "object") {
     options = locator;
@@ -26,9 +36,7 @@ async function fillInRichTextarea(
   if (locator == null) {
     selector = xpath;
   } else {
-    const string = locator.includes("'")
-      ? `concat('${locator.split("'").join(`', "'", '`)}')`
-      : `'${locator}'`;
+    const string = stringLiteral(locator);
     const inputLocatedByName = `//input[(./@name = ${string})]/@id`;
     const inputLocatedByLabel = `//label[contains(normalize-space(string(.)), ${string})]/@for`;
 
@@ -41,7 +49,18 @@ async function fillInRichTextarea(
       `(./@input = ${inputLocatedByName})) or ` +
       `(./@id = ${inputLocatedByLabel}))]`;
   }
-  if (options.id !== undefined) selector += `[(./@id = '${options.id}')]`;
+  const { with: _with, id, class: klass, text, ...invalid } = options;
+  if (Object.keys(invalid).length > 0) {
+    throw new ArgumentError(
+      `Invalid option(s) ${Object.keys(invalid)
+        .map((k) => `:${k}`)
+        .join(", ")}, should be one of :id, :class, :text`,
+    );
+  }
+  if (id !== undefined) selector += `[(./@id = ${stringLiteral(id)})]`;
+  if (klass !== undefined) {
+    selector += `[contains(concat(' ', normalize-space(./@class), ' '), ${stringLiteral(` ${klass} `)})]`;
+  }
   const page = await this.page();
   await page.locator(`xpath=${selector}`).evaluate((element, html) => {
     const self = element as { value?: string; editor: { loadHTML(html: string): void } };
