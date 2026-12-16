@@ -419,7 +419,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
     [
       {
         kind: "assert_not_includes",
-        value: "s:respondToMissing?",
+        value: "s:respond_to_missing?",
         as: "assert_not_includes",
         reason:
           'lazy_route_set_test.rb asserts `:respond_to_missing?` is not a private instance method; its TS spelling is `respondToMissing` (CLAUDE.md, "Ruby protocol methods with a different JS mechanism")',
