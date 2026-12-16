@@ -1,7 +1,7 @@
 import { camelize } from "@blazetrails/activesupport";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { constDefined } from "@blazetrails/ruby-compat/include";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Service } from "../service.js";
@@ -14,7 +14,6 @@ const services: Record<string, () => Promise<unknown>> = {
   Mirror: () => import("./mirror-service.js"),
   S3: () => import("./s3-service.js"),
   GCS: () => import("./gcs-service.js"),
-  AzureStorage: () => import("./azure-storage-service.js"),
 };
 
 /** @internal */
@@ -53,6 +52,17 @@ export class Configurator {
       configurator: this,
       name: serviceName,
     });
+  }
+
+  /** @internal */
+  inspect(): string {
+    const attrs =
+      Object.keys(this.configurations).length > 0
+        ? ` configurations=[${Object.keys(this.configurations)
+            .map((key) => `:${key}`)
+            .join(", ")}]`
+        : "";
+    return `#<${rbModName(rbObjClass(this))}${attrs}>`;
   }
 
   /** @internal */

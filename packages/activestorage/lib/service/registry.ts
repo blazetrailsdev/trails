@@ -1,5 +1,6 @@
 import { toSentence } from "@blazetrails/activesupport";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
+import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import type { Service } from "../service.js";
 import { Configurator } from "./configurator.js";
 
@@ -31,6 +32,17 @@ export class Registry {
         );
       }
     }
+  }
+
+  /** @internal */
+  inspect(): string {
+    const attrs =
+      Object.keys(this.configurations).length > 0
+        ? ` configurations=[${Object.keys(this.configurations)
+            .map((key) => `:${key}`)
+            .join(", ")}]`
+        : "";
+    return `#<${rbModName(rbObjClass(this))}${attrs}>`;
   }
 
   /** @internal */
