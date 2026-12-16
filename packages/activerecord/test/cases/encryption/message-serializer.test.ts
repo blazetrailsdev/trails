@@ -30,10 +30,11 @@ describe("ActiveRecord::Encryption::MessageSerializerTest", () => {
 
   it("won't load classes from JSON", () => {
     const serializer = new MessageSerializer();
-    const class_loading_payload = RubyJSON.dump({
+    const data = {
       p: Buffer.from("Some payload").toString("base64"),
       json_class: "MessageSerializerTest::SomeClassThatWillNeverExist",
-    });
+    };
+    const class_loading_payload = RubyJSON.dump(data);
 
     expect(() => RubyJSON.load(class_loading_payload)).toThrow(ArgumentError);
     expect(() => serializer.load(class_loading_payload)).not.toThrow();
