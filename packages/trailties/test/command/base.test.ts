@@ -25,6 +25,7 @@ describe("Trails::Command::BaseTest", () => {
       "credentials:edit",
       "credentials:show",
       "credentials:diff",
+      "credentials:fetch",
     ]);
     expect((await ChangeCommand.printingCommands()).map(([name]) => name)).toEqual([
       "db:system:change",
