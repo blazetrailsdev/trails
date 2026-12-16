@@ -506,14 +506,17 @@ const DOCUMENT_ORDER_AXES: ReadonlySet<Axis> = new Set<Axis>([
   "following-sibling",
 ]);
 
+interface SubtreeIndex<N> {
+  order: Map<unknown, number>;
+  end: Map<unknown, number>;
+  preorder: N[];
+  matches: Map<Step, N[]>;
+}
+
 class Evaluator<N> {
   private orderIndex: Map<unknown, number> | null = null;
   /** @perf 10x — PERMANENT */
-  private preorder: N[] = [];
-  /** @perf 10x — PERMANENT */
-  private subtreeEnd = new Map<unknown, number>();
-  /** @perf 10x — PERMANENT */
-  private readonly stepMatches = new Map<Step, N[]>();
+  private readonly subtreeIndexes: SubtreeIndex<N>[] = [];
   /** @perf 3x — PERMANENT */
   private readonly childrenCache = new Map<unknown, N[]>();
   /** @perf 3x — PERMANENT */
@@ -576,7 +579,6 @@ class Evaluator<N> {
       while (stack.length > 0) {
         const n = stack.pop()!;
         this.orderIndex.set(this.tree.key(n), i);
-        this.preorder.push(n);
         this.tree.attributes(n).forEach((a, j) => {
           this.orderIndex!.set(this.tree.key(a), i + 0.5 + j * 1e-6);
         });
@@ -584,48 +586,79 @@ class Evaluator<N> {
         const children = this.childrenOf(n);
         for (let j = children.length - 1; j >= 0; j--) stack.push(children[j]);
       }
-      for (let k = this.preorder.length - 1; k >= 0; k--) {
-        const n = this.preorder[k];
-        const last = this.childrenOf(n).at(-1);
-        this.subtreeEnd.set(
-          this.tree.key(n),
-          last === undefined ? k : this.subtreeEnd.get(this.tree.key(last))!,
-        );
-      }
     }
     const index = this.orderIndex.get(this.tree.key(node));
     if (index !== undefined) return index;
     if (this.tree.kind(node) === "namespace") {
       const owner = this.tree.parent(node)!;
-      const key = this.tree.key(node);
-      const j = this.tree.namespaces(owner).findIndex((ns) => this.tree.key(ns) === key);
-      return this.order(owner) + (j + 1) * 1e-7;
+      const ownerOrder = this.order(owner);
+      this.tree.namespaces(owner).forEach((ns, j) => {
+        this.orderIndex!.set(this.tree.key(ns), ownerOrder + (j + 1) * 1e-7);
+      });
+      return this.orderIndex.get(this.tree.key(node)) ?? Number.MAX_SAFE_INTEGER;
     }
     return Number.MAX_SAFE_INTEGER;
   }
 
   /** @perf 10x — PERMANENT */
-  private nodeLocalDescendants(step: Step, node: N): N[] | null {
-    const start = this.order(node);
-    const end = this.subtreeEnd.get(this.tree.key(node));
-    if (end === undefined || !Number.isInteger(start)) return null;
-    let matches = this.stepMatches.get(step);
-    if (matches === undefined) {
-      matches = this.preorder.filter(
-        (n) =>
-          this.matches(step, n) && step.predicates.every((p) => this.filter([n], p).length > 0),
+  private subtreeIndex(node: N): SubtreeIndex<N> {
+    const key = this.tree.key(node);
+    for (const index of this.subtreeIndexes) if (index.order.has(key)) return index;
+    const index: SubtreeIndex<N> = {
+      order: new Map(),
+      end: new Map(),
+      preorder: [],
+      matches: new Map(),
+    };
+    const stack: N[] = [node];
+    while (stack.length > 0) {
+      const n = stack.pop()!;
+      index.order.set(this.tree.key(n), index.preorder.length);
+      index.preorder.push(n);
+      const children = this.childrenOf(n);
+      for (let j = children.length - 1; j >= 0; j--) stack.push(children[j]);
+    }
+    for (let k = index.preorder.length - 1; k >= 0; k--) {
+      const last = this.childrenOf(index.preorder[k]).at(-1);
+      index.end.set(
+        this.tree.key(index.preorder[k]),
+        last === undefined ? k : index.end.get(this.tree.key(last))!,
       );
-      this.stepMatches.set(step, matches);
+    }
+    this.subtreeIndexes.push(index);
+    return index;
+  }
+
+  /** @perf 10x — PERMANENT */
+  private nodeLocalDescendants(step: Step, node: N): N[] {
+    const index = this.subtreeIndex(node);
+    const key = this.tree.key(node);
+    const start = index.order.get(key)!;
+    const end = index.end.get(key)!;
+    let matches = index.matches.get(step);
+    if (matches === undefined) {
+      matches = [];
+      for (let k = 1; k < index.preorder.length; k++) {
+        const n = index.preorder[k];
+        if (this.matches(step, n) && step.predicates.every((p) => this.filter([n], p).length > 0)) {
+          matches.push(n);
+        }
+      }
+      index.matches.set(step, matches);
     }
     let lo = 0;
     let hi = matches.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
-      if (this.order(matches[mid]) <= start) lo = mid + 1;
+      if (index.order.get(this.tree.key(matches[mid]))! <= start) lo = mid + 1;
       else hi = mid;
     }
     const result: N[] = [];
-    for (let k = lo; k < matches.length && this.order(matches[k]) <= end; k++) {
+    for (
+      let k = lo;
+      k < matches.length && index.order.get(this.tree.key(matches[k]))! <= end;
+      k++
+    ) {
       result.push(matches[k]);
     }
     return result;

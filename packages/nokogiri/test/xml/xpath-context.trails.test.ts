@@ -61,6 +61,25 @@ describe("XPathContext", () => {
     expect(names(context.evaluate("nokogiri:second(//li)", handler) as NodeSet)).toEqual(["two"]);
   });
 
+  it("evaluates a descendant step's handler predicate only inside the context subtree", () => {
+    const doc = Document.parse(html, null, null, {});
+    const seen: string[] = [];
+    const handler = {
+      mark(set: NodeSet) {
+        for (const n of set) seen.push(n.text());
+        return true;
+      },
+    };
+    const ul = (doc.css("ul") as NodeSet).first()!;
+    const context = new XPathContext(ul);
+    expect(names(context.evaluate(".//*[nokogiri:mark(.) = true()]", handler) as NodeSet)).toEqual([
+      "one",
+      "two",
+      "three",
+    ]);
+    expect(seen).toEqual(["one", "two", "three"]);
+  });
+
   it("raises XPath::SyntaxError for an unregistered function", () => {
     const doc = Document.parse(html, null, null, {});
     expect(() => new XPathContext(doc).evaluate("//li[nokogiri:nope(.)]")).toThrow(SyntaxError);
