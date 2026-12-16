@@ -77,6 +77,18 @@ describe("RoutingTest", { concurrent: true, timeout: 120_000 }, () => {
     expect(t.lastResponse().status).toBe(200);
   });
 
+  it("trails/welcome is not duplicated when routes reload in development", async () => {
+    await t.app("development");
+
+    for (let i = 0; i < 3; i++) await Trails.application!.reloadRoutesBang();
+
+    const welcomeRoutes = [...Trails.application!.routes().routes()].filter(
+      (route) =>
+        route.defaults["controller"] === "trails/welcome" && route.defaults["action"] === "index",
+    );
+    expect(welcomeRoutes.length).toBe(1);
+  });
+
   it("trails/info in development", async () => {
     await t.app("development");
     await t.get("/trails/info");

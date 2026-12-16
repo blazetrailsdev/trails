@@ -28,4 +28,14 @@ describe("trails-tsc build views inside a booted app", () => {
     const augmentation = fs.readFileSync(path.join(outDir, "routes-augmentation.d.ts"), "utf8");
     expect(augmentation).toContain("postsPath(...args: unknown[]): string;");
   });
+
+  it("does not load the routes again once the reloader has drawn them", async () => {
+    Trails.application!.reloadRoutesUnlessLoaded();
+    expect(Trails.application!.routesReloader().loaded).toBe(true);
+
+    await buildViews({ cwd: root, outDir });
+
+    const augmentation = fs.readFileSync(path.join(outDir, "routes-augmentation.d.ts"), "utf8");
+    expect(augmentation).toContain("postsPath(...args: unknown[]): string;");
+  });
 });
