@@ -80,6 +80,27 @@ describe("XPathContext", () => {
     expect(seen).toEqual(["one", "two", "three"]);
   });
 
+  it("evaluates a second descendant step's handler predicate only under the first step's nodes", () => {
+    const doc = Document.parse(
+      "<html><body><div><span>in</span></div><span>out</span></body></html>",
+      null,
+      null,
+      {},
+    );
+    const seen: string[] = [];
+    const handler = {
+      mark(set: NodeSet) {
+        for (const n of set) seen.push(n.text());
+        return true;
+      },
+    };
+    const context = new XPathContext(doc);
+    expect(
+      names(context.evaluate(".//div//span[nokogiri:mark(.) = true()]", handler) as NodeSet),
+    ).toEqual(["in"]);
+    expect(seen).toEqual(["in"]);
+  });
+
   it("raises XPath::SyntaxError for an unregistered function", () => {
     const doc = Document.parse(html, null, null, {});
     expect(() => new XPathContext(doc).evaluate("//li[nokogiri:nope(.)]")).toThrow(SyntaxError);
