@@ -69,6 +69,7 @@ export { fragmentCacheKey } from "./caching.js";
 export { FormBuilder, defaultFormBuilder } from "./form-builder.js";
 export { assertTemplate, TemplateAssertions } from "./template-assertions.js";
 export { LogSubscriber } from "./log-subscriber.js";
+export { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 export { type HelpersPathControllerClass } from "./trailties/helpers.js";
 import * as RailtiesHelpers from "./trailties/helpers.js";
 export const Trailties = { Helpers: RailtiesHelpers };

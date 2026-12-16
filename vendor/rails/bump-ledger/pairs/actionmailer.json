@@ -1,3 +1,0 @@
-[
-{"package":"actionmailer","rubyFile":"base.rb","rubyName":"default_i18n_subject","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionmailer"}
-]

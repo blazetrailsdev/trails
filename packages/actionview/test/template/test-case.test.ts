@@ -558,14 +558,14 @@ describe("RenderedViewContentTest", () => {
 
     await tc().render("developers/developer", { developer: new DeveloperStruct("second") });
 
-    assertIncludes(tc().rendered.toString(), "first");
+    assertNotIncludes(tc().rendered.toString(), "first");
     assertIncludes(tc().rendered.toString(), "second");
     assertNotIncludes(tc().rendered.toString(), "third");
 
     await tc().render("developers/developer", { developer: new DeveloperStruct("third") });
 
-    assertIncludes(tc().rendered.toString(), "first");
-    assertIncludes(tc().rendered.toString(), "second");
+    assertNotIncludes(tc().rendered.toString(), "first");
+    assertNotIncludes(tc().rendered.toString(), "second");
     assertIncludes(tc().rendered.toString(), "third");
   });
 });

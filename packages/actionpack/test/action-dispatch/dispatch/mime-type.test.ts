@@ -55,6 +55,7 @@ describe("MimeTypeTest", () => {
       Mime.get(":csv"),
       Mime.get(":vcf"),
       Mime.get(":vtt"),
+      Mime.get(":markdown"),
       Mime.get(":xml"),
       Mime.get(":yaml"),
       Mime.get(":json"),
@@ -80,6 +81,7 @@ describe("MimeTypeTest", () => {
       Mime.get(":csv"),
       Mime.get(":vcf"),
       Mime.get(":vtt"),
+      Mime.get(":markdown"),
       Mime.get(":xml"),
       Mime.get(":yaml"),
     ];
@@ -104,6 +106,7 @@ describe("MimeTypeTest", () => {
       Mime.get(":xml"),
       Mime.get(":yaml"),
       Mime.get(":json"),
+      Mime.get(":markdown"),
     ];
     const parsed = MimeType.parse(accept);
     assertEqual(expected.map((m) => m!.toString()).sort(), parsed.map((m) => m.toString()).sort());

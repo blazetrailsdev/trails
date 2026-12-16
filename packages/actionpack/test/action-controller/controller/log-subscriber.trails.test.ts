@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { NotificationEvent } from "@blazetrails/activesupport";
+import { NotificationEvent, Notifications } from "@blazetrails/activesupport";
 import { LogSubscriber } from "../../../lib/action-controller/log-subscriber.js";
 import { Base } from "../../../lib/action-controller/base.js";
 import type { CachingClassMethods } from "../../../lib/abstract-controller/caching.js";
@@ -121,6 +121,18 @@ describe("ACLogSubscriberTest", () => {
       caching.enableFragmentCacheLogging = true;
       subscriber.call(event);
       expect(logger.messages).toEqual(["Exist fragment? views/foo (10.2ms)"]);
+    } finally {
+      caching.enableFragmentCacheLogging = previous;
+    }
+  });
+
+  it("subscribes exist_fragment?.action_controller under its Ruby event name", () => {
+    const caching = Base as unknown as CachingClassMethods;
+    const previous = caching.enableFragmentCacheLogging;
+    try {
+      caching.enableFragmentCacheLogging = true;
+      Notifications.instrument("exist_fragment?.action_controller", { key: "views/foo" });
+      expect(logger.messages).toEqual([expect.stringMatching(/^Exist fragment\? views\/foo/)]);
     } finally {
       caching.enableFragmentCacheLogging = previous;
     }

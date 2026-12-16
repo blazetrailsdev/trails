@@ -1445,6 +1445,9 @@ describe("RenderTest", () => {
 
   test("template annotations", async () => {
     await withAnnotationsEnabled(() => testCase.get("greeting"));
+
+    expect(testCase.response.body).toMatch(/<!-- BEGIN [^\n]*(?:\n-->| -->)/);
+
     expect(testCase.response.body).toContain("<!-- BEGIN");
     expect(testCase.response.body).toContain("<!-- END");
     expect(testCase.response.body).toContain("test/fixtures/actionpack/test/greeting.html.tse");

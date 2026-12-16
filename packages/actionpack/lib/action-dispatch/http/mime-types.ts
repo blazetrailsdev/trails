@@ -20,6 +20,7 @@ export function registerDefaultMimeTypes(MimeType: MimeTypeRegistrar): void {
   MimeType.register("text/csv", ":csv");
   MimeType.register("text/vcard", ":vcf");
   MimeType.register("text/vtt", ":vtt", ["vtt"]);
+  MimeType.register("text/markdown", ":md", [], ["md", "markdown"]);
 
   MimeType.register("image/png", ":png", [], ["png"]);
   MimeType.register("image/jpeg", ":jpeg", [], ["jpg", "jpeg", "jpe", "pjpeg"]);

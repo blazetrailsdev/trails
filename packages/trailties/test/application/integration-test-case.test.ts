@@ -115,4 +115,71 @@ describe("DefaultAppIntegrationTest", () => {
     const output = await t.trails("test");
     expect(output).toMatch(/0 failures, 0 errors/);
   });
+
+  it("routes are loaded before inserting test routes", async () => {
+    await t.appFile(
+      "config/routes.ts",
+      `import { Trails } from "@blazetrails/trailties";
+Trails.application!.routes().draw(function () {
+  this.get("/c", { as: "c", to: "users#show" });
+});
+`,
+    );
+
+    await t.appFile(
+      "config/initializers/after-routes-loaded.ts",
+      `import { Trails } from "@blazetrails/trailties";
+import { TopLevel } from "@blazetrails/ruby-compat";
+Trails.configuration!.afterRoutesLoaded(() => {
+  (TopLevel as unknown as Record<string, unknown>).afterRoutesLoaded = true;
+});
+`,
+    );
+
+    await t.appFile(
+      "app/controllers/users-controller.ts",
+      `import { ActionController } from "@blazetrails/actionpack";
+import { TopLevel } from "@blazetrails/ruby-compat";
+export class UsersController extends ActionController.Base {
+  async index() {
+    await this.render({
+      json: { loaded: (TopLevel as unknown as Record<string, unknown>).afterRoutesLoaded },
+    });
+  }
+}
+`,
+    );
+
+    await t.appFile(
+      "test/controllers/users-controller.test.ts",
+      `import "../test-helper.js";
+import { describe, it, expect } from "vitest";
+import { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+
+export class UsersControllerTest extends IntegrationTest {
+  static {
+    constSet(TopLevel, "UsersControllerTest", this);
+    this.withRouting((set) => {
+      set.draw(function () {
+        this.resources("users", { only: "index" });
+      });
+    });
+  }
+}
+
+describe("UsersControllerTest", () => {
+  it<{ testCase: UsersControllerTest }>("lazy route loading", async ({ testCase: t }) => {
+    await t.get("/users");
+
+    expect(JSON.parse(t.response.body)).toEqual({ loaded: true });
+  });
+});
+`,
+    );
+
+    const output = await t.trails("test");
+    expect(output).toMatch(/0 failures, 0 errors/);
+  });
 });

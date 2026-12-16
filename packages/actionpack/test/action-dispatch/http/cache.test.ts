@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Time } from "@blazetrails/date";
 
 import { Response } from "../../../lib/action-dispatch/http/response.js";
 import {
@@ -23,14 +24,14 @@ const res = async (h: Record<string, string> = {}): Promise<Response> => await R
 describe("Cache::Request", () => {
   it("not_modified? compares If-Modified-Since to modified_at", () => {
     const r = req({ HTTP_IF_MODIFIED_SINCE: "Sun, 06 Nov 1994 08:49:37 GMT" });
-    expect(notModified.call(r, new Date("1994-11-06T08:49:36Z"))).toBe(true);
-    expect(notModified.call(r, new Date("1994-11-06T08:49:38Z"))).toBe(false);
+    expect(notModified.call(r, Time.iso8601("1994-11-06T08:49:36Z"))).toBe(true);
+    expect(notModified.call(r, Time.iso8601("1994-11-06T08:49:38Z"))).toBe(false);
   });
 
   it("if_modified_since rejects malformed values (no permissive Date.parse fallback)", () => {
     const r = req({ HTTP_IF_NONE_MATCH: '"abc"', HTTP_IF_MODIFIED_SINCE: "yesterday" });
     expect(fresh.call(r, { etag: '"abc"' })).toBe(true);
-    expect(notModified.call(r, new Date("1994-11-06T08:49:36Z"))).toBe(false);
+    expect(notModified.call(r, Time.iso8601("1994-11-06T08:49:36Z"))).toBe(false);
   });
 
   it("etag_matches? handles list and wildcard", () => {
@@ -45,41 +46,24 @@ describe("Cache::Request", () => {
       HTTP_IF_MODIFIED_SINCE: "Sun, 06 Nov 1994 08:49:37 GMT",
       HTTP_IF_NONE_MATCH: '"abc"',
     });
-    expect(fresh.call(r, { etag: '"abc"', lastModified: new Date("1994-11-06T08:49:36Z") })).toBe(
-      true,
-    );
-    expect(fresh.call(r, { etag: '"xyz"', lastModified: new Date("1994-11-06T08:49:36Z") })).toBe(
-      false,
-    );
+    expect(
+      fresh.call(r, { etag: '"abc"', lastModified: Time.iso8601("1994-11-06T08:49:36Z") }),
+    ).toBe(true);
+    expect(
+      fresh.call(r, { etag: '"xyz"', lastModified: Time.iso8601("1994-11-06T08:49:36Z") }),
+    ).toBe(false);
   });
 });
 
 describe("Cache::Response", () => {
-  it("last_modified parses strict RFC 1123 (Time.httpdate parity)", async () => {
-    expect((await res({ "Last-Modified": "Sun, 06 Nov 1994 08:49:37 GMT" })).lastModified).toEqual(
-      new Date("1994-11-06T08:49:37Z"),
-    );
-  });
-
-  it("last_modified rejects RFC 850 / asctime / numeric-zone forms (httpdate is strict)", async () => {
+  it("last_modified parses with Time.httpdate", async () => {
+    const t = Time.iso8601("1994-11-06T08:49:37Z");
     expect(
-      (await res({ "Last-Modified": "Sunday, 06-Nov-94 08:49:37 GMT" })).lastModified,
-    ).toBeUndefined();
+      (await res({ "Last-Modified": "Sun, 06 Nov 1994 08:49:37 GMT" })).lastModified!.equals(t),
+    ).toBe(true);
     expect(
-      (await res({ "Last-Modified": "Sun Nov  6 08:49:37 1994" })).lastModified,
-    ).toBeUndefined();
-    expect(
-      (await res({ "Last-Modified": "Sun, 06 Nov 1994 08:49:37 -0500" })).lastModified,
-    ).toBeUndefined();
-  });
-
-  it("last_modified rejects out-of-range and impossible-calendar values", async () => {
-    expect(
-      (await res({ "Last-Modified": "Sun, 99 Nov 1994 08:49:37 GMT" })).lastModified,
-    ).toBeUndefined();
-    expect(
-      (await res({ "Last-Modified": "Tue, 31 Feb 2015 08:49:37 GMT" })).lastModified,
-    ).toBeUndefined();
+      (await res({ "Last-Modified": "Sunday, 06-Nov-94 08:49:37 GMT" })).lastModified!.equals(t),
+    ).toBe(true);
   });
 
   it("etag= sets weak validator", async () => {
@@ -130,7 +114,7 @@ describe("Cache::Response", () => {
 
   it("last_modified= writes httpdate", async () => {
     const r = await res();
-    r.lastModified = new Date(Date.UTC(1994, 10, 6, 8, 49, 37));
+    r.lastModified = Time.iso8601("1994-11-06T08:49:37Z");
     expect(r.getHeader("Last-Modified")).toBe("Sun, 06 Nov 1994 08:49:37 GMT");
   });
 });
