@@ -341,3 +341,9 @@ declare module "../namespaces.js" {
     Mysql2Adapter: typeof Mysql2Adapter;
   }
 }
+
+declare module "./abstract-mysql-adapter.js" {
+  interface AbstractMysqlAdapter {
+    isMultiStatementsEnabled(): boolean;
+  }
+}

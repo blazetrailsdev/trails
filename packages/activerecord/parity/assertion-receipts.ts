@@ -11,6 +11,15 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
           'adapters/sqlite3/sqlite3_adapter_test.rb:790 `assert_includes stream.string, \'t.index "number % 10", name: "expression"\'` — the dump is a TypeScript call, so its options are one braced object literal (CLAUDE.md, "A dumped statement wraps its trailing options in braces")',
       },
     ],
+  "activerecord:schema_dumper_test.rb › SchemaDumperTest › schema dumps index visibility": [
+    {
+      kind: "assert_equal",
+      value: 's:t.index ["firm_id", "client_of"], name: "company_disabled_index", enabled: false',
+      as: "assert_equal",
+      reason:
+        'schema_dumper_test.rb:224 `assert_equal \'t.index ["firm_id", "client_of"], name: "company_disabled_index", enabled: false\', index_definition` — the dump is a TypeScript call, so its options are one braced object literal (CLAUDE.md, "A dumped statement wraps its trailing options in braces")',
+    },
+  ],
   "activerecord:adapters/sqlite3/sqlite3_adapter_test.rb › SQLite3AdapterTest › type cast should not mutate encoding":
     [
       {

@@ -11,6 +11,7 @@ import type { AbstractAdapter } from "../../../lib/connection-adapters/abstract-
 import { adapterType } from "../../support/test-adapter.js";
 import { isMariaDb, serverVersion } from "../../support/mysql-server-version.js";
 import { supportsDefaultExpression } from "../../support/adapter-helper.js";
+import { itIfSupports } from "../../support/supports.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { assertDifference, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { assertQueriesCount } from "../../../lib/testing/query-assertions.js";
@@ -210,6 +211,19 @@ describe("Migration", () => {
             name: "index_my_table_on_item_number",
           }),
         ).toBeTruthy();
+      } finally {
+        await self.connection.dropTable("my_table", { ifExists: true });
+      }
+    });
+
+    itIfSupports("disabling_indexes", "column with disabled index", async () => {
+      try {
+        await self.connection.createTable("my_table", { force: true }, (t) => {
+          t.column("col_one", "bigint");
+          t.column("col_two", "bigint", { index: { enabled: false } });
+        });
+
+        expect(await self.indexExists("my_table", "col_two", { enabled: false })).toBeTruthy();
       } finally {
         await self.connection.dropTable("my_table", { ifExists: true });
       }

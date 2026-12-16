@@ -512,6 +512,7 @@ export const TEST_SCHEMA: Schema = {
         name: "full_name_index",
         adapters: ["mysql2"],
       },
+      { columns: ["firm_id", "client_of"], name: "company_disabled_index", enabled: false },
     ],
   },
 

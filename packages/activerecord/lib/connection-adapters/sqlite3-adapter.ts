@@ -180,10 +180,6 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     return SQLite3Adapter.NATIVE_DATABASE_TYPES;
   }
 
-  nativeDatabaseTypes(): NativeDatabaseTypes {
-    return (this.constructor as typeof SQLite3Adapter).nativeDatabaseTypes();
-  }
-
   /** @inventedArm if — PERMANENT */
   constructor(config: SQLite3Config) {
     super(config);
@@ -253,8 +249,12 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   override supportsPartialIndex(): boolean {
     return true;
   }
+
   async supportsExpressionIndex(): Promise<boolean> {
     return true;
+  }
+  isRequiresReloading(): boolean {
+    return false;
   }
   /** @internal */
   _connectionParameters: SQLite3ConnectionParameters;
@@ -266,8 +266,8 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   /** @internal */
   declare _statements: StatementPool;
 
-  isRequiresReloading(): boolean {
-    return false;
+  override supportsForeignKeys(): boolean {
+    return true;
   }
 
   static readonly NATIVE_DATABASE_TYPES: NativeDatabaseTypes = {
@@ -294,7 +294,7 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     cache_size: 2000,
   };
 
-  override supportsForeignKeys(): boolean {
+  override async supportsCheckConstraints(): Promise<boolean> {
     return true;
   }
 
@@ -302,10 +302,6 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   declare performQuery: typeof sqlitePerformQuery;
 
   declare highPrecisionCurrentTimestamp: typeof sqliteHighPrecisionCurrentTimestamp;
-
-  override async supportsCheckConstraints(): Promise<boolean> {
-    return true;
-  }
 
   override supportsViews(): boolean {
     return true;
@@ -323,12 +319,12 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     return true;
   }
 
-  /** @internal */
-  _previousReadUncommitted: unknown = null;
-
   supportsInsertReturning(): boolean {
     return (this.databaseVersion as Version).compare("3.35.0") >= 0;
   }
+
+  /** @internal */
+  _previousReadUncommitted: unknown = null;
 
   async supportsInsertOnConflict(): Promise<boolean> {
     return (await this.databaseVersion).compare("3.24.0") >= 0;
@@ -366,11 +362,11 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     return undefined;
   }
 
-  declare resetBang: AbstractAdapter["reconnectBang"];
-
   override async active(): Promise<boolean> {
     return this.lock.synchronize(async () => this.isActive() ?? false);
   }
+
+  declare resetBang: AbstractAdapter["reconnectBang"];
 
   override async disconnectBang(): Promise<void> {
     await super.disconnectBang();
@@ -1113,6 +1109,10 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
         console.warn(`Unknown SQLite pragma: ${pragma}`);
       }
     }
+  }
+
+  nativeDatabaseTypes(): NativeDatabaseTypes {
+    return (this.constructor as typeof SQLite3Adapter).nativeDatabaseTypes();
   }
 
   static readonly VIRTUAL_TABLE_REGEX = /USING\s+(\w+)\s*\((.*)\)/i;

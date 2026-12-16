@@ -13,6 +13,7 @@ import { InternalMetadata } from "../../lib/internal-metadata.js";
 
 import { adapterType } from "../support/test-adapter.js";
 import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
+import type { IndexDefinition as MysqlIndexDefinition } from "../../lib/connection-adapters/mysql/schema-definitions.js";
 import { itIfSupports } from "../support/supports.js";
 import { fixtures } from "../support/use-fixtures.js";
 
@@ -41,7 +42,9 @@ describe("ActiveRecordSchemaTest", () => {
   });
 
   afterEach(async () => {
-    await adapter.dropTable("fruits", "has_timestamps", "multiple_indexes", { ifExists: true });
+    await adapter.dropTable("fruits", "has_timestamps", "multiple_indexes", "disabled_index", {
+      ifExists: true,
+    });
     await schemaMigration.deleteAllVersions();
     Migration.verbose = originalVerbose;
   });
@@ -151,6 +154,20 @@ describe("ActiveRecordSchemaTest", () => {
       "multiple_indexes_foo_1",
       "multiple_indexes_foo_2",
     ]);
+  });
+
+  itIfSupports("disabling_indexes", "schema load for index visibility", async () => {
+    await Schema.define(async (schema) => {
+      await schema.createTable("disabled_index", (t) => {
+        t.string("foo");
+        t.index(["foo"], { name: "disabled_foo_index", enabled: false });
+      });
+    });
+
+    const indexes = (await adapter.indexes("disabled_index")).find(
+      (index) => index.name === "disabled_foo_index",
+    ) as MysqlIndexDefinition | undefined;
+    expect(indexes?.isDisabled()).toBeTruthy();
   });
 
   it.skipIf(adapterType !== "postgres")("timestamps with and without zones", async () => {

@@ -1002,7 +1002,9 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
       } catch (e) {
         if (!(e instanceof RecordNotUnique)) throw e;
         if (connection.isTransactionOpen()) {
-          return this.where(attributes).lock().findByBang(attributes);
+          return this.rewhere(attributes)
+            .lock(await connection.createOrFindByLock())
+            .takeBang();
         }
         return this.findByBang(attributes);
       }
@@ -1027,7 +1029,9 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
       } catch (e) {
         if (!(e instanceof RecordNotUnique)) throw e;
         if (connection.isTransactionOpen()) {
-          return this.where(attributes).lock().findByBang(attributes);
+          return this.rewhere(attributes)
+            .lock(await connection.createOrFindByLock())
+            .takeBang();
         }
         return this.findByBang(attributes);
       }
