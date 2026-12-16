@@ -184,7 +184,7 @@ describe("SchemaCacheTest", () => {
     const connection = await pool.leaseConnection();
 
     if (adapterType === "postgres") {
-      await assertQueriesCount(null, { includeSchema: true }, async () => {
+      await assertNoQueries(async () => {
         const columns = await cache.columnsHash("courses");
         expect(Object.keys(columns).length).toBe(3);
         const castType = columns["name"].fetchCastType(connection);
