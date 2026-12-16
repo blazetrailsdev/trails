@@ -173,7 +173,8 @@ export class WhereClause {
   /** @internal */
   predicatesWithWrappedSqlLiterals(): Nodes.Node[] {
     return this.nonEmptyPredicates().map((node) => {
-      if (node instanceof Nodes.SqlLiteral || typeof node === "string") return wrapSqlLiteral(node);
+      if (node instanceof Nodes.SqlLiteral || typeof node === "string")
+        return new Nodes.Grouping(node);
       return node;
     });
   }
@@ -300,13 +301,6 @@ function predicates(wc: WhereClause): (Nodes.Node | Nodes.SqlLiteral | string)[]
 }
 
 /** @internal */
-function wrapSqlLiteral(node: Nodes.SqlLiteral | string): Nodes.Node {
-  if (typeof node === "string") {
-    node = sql(node);
-  }
-  return new Nodes.Grouping(node);
-}
-
 /** @internal */
 function extractAttribute(node: Nodes.Node | Nodes.SqlLiteral | string): Arel.Attribute | null {
   let attrNode: Arel.Attribute | null = null;

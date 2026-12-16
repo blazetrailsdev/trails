@@ -160,8 +160,10 @@ export class Merger {
       rel.orderBang(...this.other.orderValues);
     }
 
-    const extensions = this.other.extensions.filter((mod) => !rel.extensions.includes(mod));
-    if (any(extensions)) rel.extendingBang(...extensions);
+    if (!isEmpty(this.other.extensions)) {
+      const extensions = this.other.extensions.filter((mod) => !rel.extensions.includes(mod));
+      if (any(extensions)) rel.extendingBang(...extensions);
+    }
   }
 
   private mergeSingleValues(rel: Relation<Base>): void {

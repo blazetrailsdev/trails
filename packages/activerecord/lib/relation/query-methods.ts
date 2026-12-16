@@ -1,4 +1,7 @@
 import { flatten, union, uniq, toA } from "@blazetrails/ruby-compat/array";
+import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { squish } from "@blazetrails/activesupport";
 import { eachWithIndex, partition, filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { eachPair, fetch, Hash, merge, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { extend, isModuleIncluded, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -7,6 +10,7 @@ import { toI } from "@blazetrails/ruby-compat/numeric";
 import {
   rbFSend,
   rbInspect,
+  rbModName,
   rbObjAsString,
   rbObjClassname,
   rbObjRespondTo,
@@ -38,9 +42,8 @@ import {
   PreparedStatementInvalid,
   UnmodifiableRelation,
 } from "../errors.js";
-import type { AbstractAdapter } from "../connection-adapters/abstract-adapter.js";
 import { FromClause } from "./from-clause.js";
-import { Map as TypeCasterMap } from "../type-caster/map.js";
+import type { ValueType } from "@blazetrails/activemodel";
 import { WhereClause } from "./where-clause.js";
 import type { JoinDependency } from "../associations/join-dependency.js";
 import type { AliasTracker } from "../associations/alias-tracker.js";
@@ -239,7 +242,7 @@ export interface QueryMethodsHost {
   spawn(): this;
   except(...skips: ExceptSkip[]): this;
   /** @internal */
-  buildArel(connection: unknown, aliases?: AliasTracker): any;
+  buildArel(aliases?: AliasTracker): any;
   arel(aliases?: AliasTracker): SelectManager;
   skipPreloadingValue: boolean;
   model: typeof import("../base.js").Base;
@@ -450,14 +453,17 @@ function inOrderOf<R extends QueryMethodsHost>(
   const references = columnReferences([column]);
   if (references.length > 0) referencesBang.call(this, ...references);
 
-  const typeCaster = new TypeCasterMap(this.model);
-  values = values.map((value) => {
-    if (value === undefined || value === null) return null;
-    return typeCaster.typeCastForDatabase(column, value);
-  });
+  let arelColumn: any;
+  if (column instanceof Nodes.SqlLiteral) {
+    arelColumn = column;
+  } else {
+    arelColumn = orderColumn.call(this, String(column));
 
-  const arelColumn: any =
-    column instanceof Nodes.SqlLiteral ? column : orderColumn.call(this, String(column));
+    if (!(arelColumn instanceof Nodes.SqlLiteral)) {
+      values = castValuesForInOrderOf.call(this, values, arelColumn.typeCaster);
+    }
+    if (values.length === 0) return (noneBang<R>).call(this.spawn());
+  }
 
   let scope = (orderBang<R>).call(
     this.spawn(),
@@ -565,7 +571,7 @@ function unscope<R extends QueryMethodsHost>(this: R, ...args: UnscopeArg[]): R 
 }
 
 function unscopeBang<R extends QueryMethodsHost>(this: R, ...args: UnscopeArg[]): R {
-  this.unscopeValues = [...this.unscopeValues, ...args];
+  this.unscopeValues = union(this.unscopeValues, args) as typeof this.unscopeValues;
 
   for (let scope of args as unknown[]) {
     if (isRubySymbol(scope)) {
@@ -669,7 +675,7 @@ export function buildWhereClause(
     } else if (opts.toString().includes("?")) {
       parts = [buildBoundSqlLiteral.call(this, opts.toString(), rest)];
     } else {
-      parts = [this.model.sanitizeSql([opts.toString(), ...rest])!];
+      parts = [Arel.sql(this.model.sanitizeSql([opts.toString(), ...rest])!)];
     }
   } else if (isHash(opts)) {
     opts = transformKeys(opts as Record<string, unknown>, (key: string | string[]) => {
@@ -840,13 +846,11 @@ export function structurallyIncompatibleValuesFor(
 ): string[] {
   const values = other._values;
   const incompat = STRUCTURAL_VALUE_METHODS.filter((method) => {
-    let v1 = this._values[method];
-    let v2 = values[method];
-    if (Array.isArray(v1)) {
-      if (!Array.isArray(v2)) return false;
-      v1 = uniq(v1);
-      v2 = uniq(v2);
-    }
+    const v1 = this._values[method];
+    const v2 = values[method];
+
+    if (Array.isArray(v1) && v2 == null) return false;
+
     return !deepEqual(v1, v2);
   });
   return incompat;
@@ -947,6 +951,7 @@ function limit<R extends QueryMethodsHost>(this: R, value: number | string | nul
 }
 
 function limitBang<R extends QueryMethodsHost>(this: R, value: number | string | null): R {
+  if (value != null) value = kernelInteger(value) as number;
   this.limitValue = value;
   return this;
 }
@@ -1093,7 +1098,7 @@ function extendingBang<R extends QueryMethodsHost>(this: R, ...modules: object[]
   }
   modules.splice(0, modules.length, ...(flatten(modules) as object[]));
 
-  this.extendingValues = [...this.extendingValues, ...modules];
+  this.extendingValues = union(this.extendingValues, modules);
   if (any(this.extendingValues)) extend(this, ...this.extendingValues);
 
   return this;
@@ -1135,7 +1140,7 @@ function annotate<R extends QueryMethodsHost>(this: R, ...args: string[]): R {
 }
 
 function annotateBang<R extends QueryMethodsHost>(this: R, ...args: string[]): R {
-  this.annotateValues = [...this.annotateValues, ...args];
+  this.annotateValues = [...new Set([...this.annotateValues, ...args])];
   return this;
 }
 
@@ -1191,12 +1196,11 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
   const literalRecords = records.filter((r) => !isRelationLike(r));
 
   if (deferredRelations.length === 0) {
+    const ids = literalRecords.map((record) =>
+      record instanceof this.model ? (record as { id: unknown }).id : record,
+    );
     this.whereClause = this.whereClause.plus(
-      new WhereClause([
-        this.predicateBuilder
-          .build(this.predicateBuilder.table.arelTable.get(pk), literalRecords)
-          .invert(),
-      ]),
+      buildWhereClause.call(this, new Map([[pk, ids]])).invert(),
     );
     return this;
   }
@@ -1224,7 +1228,7 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
 export function arel(this: QueryMethodsHost, aliases?: AliasTracker): any {
   return (this._arel ??= this.model
     .connectionPool()
-    .withConnectionSync((c) => this.buildArel(c, aliases)));
+    .withConnectionSync(() => this.buildArel(aliases)));
 }
 
 export function constructJoinDependency(
@@ -1417,15 +1421,27 @@ export function isDoesNotSupportReverse(order: string | Nodes.SqlLiteral): boole
 }
 
 /** @internal */
+/** @internal */
+function _reverseOrderColumns(this: QueryMethodsHost): string[] {
+  const roc: unknown[] = [];
+  if (this.model.implicitOrderColumn != null) roc.push(this.model.implicitOrderColumn);
+  if (this.model.primaryKey != null) roc.push(this.model.primaryKey);
+  return uniq(flatten(roc)).filter((c) => c != null) as string[];
+}
+
 export function reverseSqlOrder<R extends QueryMethodsHost>(
   this: R,
   orderQuery: unknown[],
 ): unknown[] {
   if (orderQuery.length === 0) {
-    const primaryKey = this.model.primaryKey as string;
-    if (primaryKey) return [this.table.get(primaryKey).desc()];
+    if (!isEmpty(_reverseOrderColumns.call(this))) {
+      return _reverseOrderColumns.call(this).map((column) => this.table.get(column).desc());
+    }
+
     throw new IrreversibleOrderError(
-      "Relation has no current order and table has no primary key to be used as default order",
+      squish(`Relation has no order values, and ${rbModName(this.model)} has no order columns to use as a default.
+      Set at least one of \`implicit_order_column\`, or \`primary_key\` on the model when no
+      \`order \`is specified on the relation.`),
     );
   }
   return orderQuery.flatMap((o) => {
@@ -1930,6 +1946,30 @@ export function processSelectArgs<R extends QueryMethodsHost>(
 }
 
 /** @internal */
+function castValuesForInOrderOf(
+  this: QueryMethodsHost,
+  values: unknown[],
+  typeCaster: ValueType,
+): unknown[] {
+  const badValue = Symbol;
+
+  values = values.map((value) => {
+    let serialized: unknown;
+    if (typeCaster.isSerializable(value)) serialized = typeCaster.serialize(value);
+
+    if (value == null) {
+      return null;
+    } else if (serialized != null) {
+      return serialized;
+    } else {
+      return badValue;
+    }
+  });
+
+  return values.filter((value) => value !== badValue);
+}
+
+/** @internal */
 export function arelColumnAliasesFromHash(
   this: QueryMethodsHost,
   fields: Record<string, unknown>,
@@ -2071,11 +2111,7 @@ export function buildJoinDependencies<R extends QueryMethodsHost>(this: R): Join
 }
 
 /** @internal */
-export function buildArel(
-  this: QueryMethodsHost,
-  connection: AbstractAdapter,
-  aliases?: AliasTracker,
-): any {
+export function buildArel(this: QueryMethodsHost, aliases?: AliasTracker): any {
   const table: any = this.table;
   const arel = new SelectManager(table);
 
@@ -2084,8 +2120,7 @@ export function buildArel(
   if (!this.whereClause.isEmpty()) arel.where(this.whereClause.ast);
   if (!this.havingClause.isEmpty()) arel.having(this.havingClause.ast);
 
-  if (this.limitValue !== null)
-    arel.take(buildCastValue("LIMIT", connection.sanitizeLimit(this.limitValue)));
+  if (this.limitValue !== null) arel.take(buildCastValue("LIMIT", this.limitValue));
   if (this.offsetValue !== null) arel.skip(buildCastValue("OFFSET", toI(this.offsetValue)));
 
   if (this.groupValues.length > 0)
@@ -2096,17 +2131,12 @@ export function buildArel(
   buildSelect.call(this, arel);
 
   if (this.optimizerHintsValues.length > 0) arel.optimizerHints?.(...this.optimizerHintsValues);
+  if (this.annotateValues.length > 0) arel.comment(...this.annotateValues);
   arel.distinct(this.distinctValue);
 
   if (!this.fromClause.isEmpty()) arel.from(buildFrom.call(this));
 
   if (this.lockValue != null && this.lockValue !== false) arel.lock(this.lockValue);
-
-  if (this.annotateValues.length > 0) {
-    const annotates =
-      this.annotateValues.length > 1 ? [...new Set(this.annotateValues)] : this.annotateValues;
-    arel.comment?.(...annotates);
-  }
 
   return arel;
 }

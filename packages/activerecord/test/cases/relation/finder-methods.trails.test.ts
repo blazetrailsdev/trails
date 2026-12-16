@@ -56,6 +56,7 @@ describe("find — with a block", () => {
 
 const postModelStub = {
   primaryKey: "id",
+  isCompositePrimaryKey: () => false,
   name: "Post",
   typeForAttribute: (_col: string) => ({ cast: (v: unknown) => v }),
   arelTable: { get: (col: string) => col },
@@ -66,6 +67,7 @@ const carModelStub = { name: "Car", primaryKey: "id" };
 const mercedesModelStub = {
   name: "MercedesCar",
   primaryKey: "name",
+  isCompositePrimaryKey: () => false,
   typeForAttribute: (_col: string) => ({ cast: (v: unknown) => v }),
   arelTable: { get: (col: string) => col },
 };

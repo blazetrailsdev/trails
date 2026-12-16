@@ -610,6 +610,13 @@ export class UnmodifiableRelation extends ActiveRecordError {
   }
 }
 
+export class MissingRequiredOrderError extends ActiveRecordError {
+  constructor(message?: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "ActiveRecord::MissingRequiredOrderError";
+  }
+}
+
 export class IrreversibleOrderError extends ActiveRecordError {
   constructor(message?: string, options?: ErrorOptions) {
     super(message, options);
