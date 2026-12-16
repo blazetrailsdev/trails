@@ -1,4 +1,5 @@
-import { env, File, setEnv } from "@blazetrails/ruby-compat";
+import { File } from "@blazetrails/ruby-compat/file";
+import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 
 setEnv(
   "BUNDLE_GEMFILE",

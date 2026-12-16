@@ -745,6 +745,10 @@ const otherResolve = {
       replacement: path.resolve(__dirname, "packages/trailties/lib/index.ts"),
     },
     {
+      find: /^(?:file:\/\/)?.*\/node_modules\/@blazetrails\/(platform-agent|surfguard)\/dist\/(.+)\.js$/,
+      replacement: path.resolve(__dirname, "examples/chat/packages") + "/$1/lib/$2.ts",
+    },
+    {
       find: /^(?:file:\/\/)?.*\/node_modules\/@blazetrails\/([^/]+)\/dist\/(.+)\.js$/,
       replacement: path.resolve(__dirname, "packages") + "/$1/lib/$2.ts",
     },

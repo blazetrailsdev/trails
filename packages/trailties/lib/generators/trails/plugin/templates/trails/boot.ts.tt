@@ -1,1 +1,8 @@
+import { File } from "@blazetrails/ruby-compat/file";
+import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import "../../../lib/<%= this.namespacedName() %>.ts";
+
+setEnv(
+  "BUNDLE_GEMFILE",
+  env.BUNDLE_GEMFILE ?? File.expandPath("../../../package.json", import.meta.dirname),
+);
