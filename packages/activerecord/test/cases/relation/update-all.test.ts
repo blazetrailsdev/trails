@@ -304,7 +304,7 @@ describe("UpdateAllTest", () => {
     expect(await CpkOrder.where({ status: "orphan" }).count()).toEqual(count);
   });
 
-  it.skipIf(!(adapterType === "sqlite" || adapterType === "postgres"))(
+  it.skipIf(adapterType === "mysql")(
     "update all with left joins unqualified set reference is ambiguous",
     async () => {
       const orders = CpkOrder.leftJoins(":orderAgreements").where({
@@ -317,7 +317,7 @@ describe("UpdateAllTest", () => {
     },
   );
 
-  it.skipIf(!(adapterType === "sqlite" || adapterType === "postgres"))(
+  it.skipIf(adapterType === "mysql")(
     "update all with left joins unqualified where reference is ambiguous",
     async () => {
       const orders = CpkOrder.leftJoins(":orderAgreements").where({
