@@ -1643,7 +1643,7 @@ export default defineConfig(
       "packages/vite-assets/**/*.{ts,tsx,mts,cts}",
       "packages/warden/**/*.{ts,tsx,mts,cts}",
       "packages/zeitwerk/**/*.{ts,tsx,mts,cts}",
-      "examples/conduit/**/*.{ts,tsx,mts,cts}",
+      "examples/conduit/app/{controllers,models}/**/*.ts",
     ],
     rules: {
       "@typescript-eslint/no-unsafe-declaration-merging": "off",
