@@ -656,8 +656,8 @@ describe("FinderTest", () => {
       cpkBooks("cpk_great_author_first_book"),
       cpkBooks("cpk_great_author_second_book"),
     ];
-    const stringIds = books.map((book) => (book.id as unknown[]).map((v) => String(v)));
-    const result = (await CpkBook.find(stringIds)) as unknown[];
+    const stringIds = books.map((book) => (book.id as unknown as unknown[]).map((v) => String(v)));
+    const result = (await CpkBook.find(stringIds)) as unknown as unknown[];
     expect(result.map(idOf)).toEqual(books.map((b) => b.id));
   });
 
