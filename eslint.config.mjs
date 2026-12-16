@@ -1592,8 +1592,6 @@ export default defineConfig(
       ],
     },
   },
-  // A class merged with an `interface` of the same name is how `include()`, generated
-  // attribute accessors and delegated surfaces reach the type side; these packages lean on it.
   {
     files: [
       "examples/chat/**/*.{ts,tsx,mts,cts}",
