@@ -251,6 +251,28 @@ describe("Mapper::Scope", () => {
 });
 
 describe("ActionDispatch::Routing::Mapper::Resources inflection", () => {
+  it("filters a scope's only: against the api-only default actions (mapper.rb:1982-1989)", () => {
+    const routes = RouteSet.newWithConfig({ apiOnly: true });
+    routes.draw(function () {
+      this.scope({ only: ["index", "edit"] }, function () {
+        this.resources("people");
+      });
+    });
+    expect(routes.namedRoutes.isKey("people")).toBe(true);
+    expect(routes.namedRoutes.isKey("edit_person")).toBe(false);
+  });
+
+  it("filters a scope's except: against the api-only default actions (mapper.rb:1972-1989)", () => {
+    const routes = RouteSet.newWithConfig({ apiOnly: true });
+    let options: unknown;
+    routes.draw(function () {
+      this.scope({ except: ["index", "edit"] }, function () {
+        options = this.scopeActionOptions("resources");
+      });
+    });
+    expect(options).toEqual({ only: null, except: ["index"] });
+  });
+
   it("singularizes resources :people through the ActiveSupport inflector (mapper.rb:1228-1230)", () => {
     const routes = new RouteSet();
     routes.draw(function () {

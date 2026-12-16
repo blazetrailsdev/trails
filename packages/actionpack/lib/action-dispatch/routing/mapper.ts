@@ -2147,10 +2147,12 @@ export class Mapper {
 
   /** @internal */
   applicableActionsFor(method: "resource" | "resources"): ResourceAction[] {
-    if (method === "resources")
-      return ["index", "create", "new", "show", "update", "destroy", "edit"];
-    if (method === "resource") return ["create", "new", "show", "update", "destroy", "edit"];
-    return [];
+    switch (method) {
+      case "resource":
+        return SingletonResource.defaultActions(this.isApiOnly());
+      case "resources":
+        return Resource.defaultActions(this.isApiOnly());
+    }
   }
 
   /** @internal */
@@ -2347,11 +2349,11 @@ export class Mapper {
     const result: RouteOptions = { ...stored };
     if (stored.only) {
       const only = Array.isArray(stored.only) ? stored.only : [stored.only];
-      result.only = only.filter((a) => actions.includes(a));
+      result.only = [...new Set(only.filter((a) => actions.includes(a)))];
     }
     if (stored.except) {
       const except = Array.isArray(stored.except) ? stored.except : [stored.except];
-      result.except = except.filter((a) => actions.includes(a));
+      result.except = [...new Set(except.filter((a) => actions.includes(a)))];
     }
     return result;
   }
