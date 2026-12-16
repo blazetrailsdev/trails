@@ -30,6 +30,7 @@ export class Record {
   }
 
   pop(): this {
+    /** @inventedArm if — CONVERGEABLE remove-execution-context-empty-pop-trace */
     if (this.stack.length === 0) {
       console.trace("ExecutionContext::Record#pop on an empty stack");
     }
