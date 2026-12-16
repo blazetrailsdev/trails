@@ -69,7 +69,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "Ruby idioms that do not translate literally")',
+        "dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
     },
   ],
   "actiondispatch:dispatch/param_builder_test.rb › ParamBuilderTest › nested parameters": [
@@ -135,7 +135,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'dispatch/routing_test.rb:1204 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "Ruby idioms that do not translate literally")',
+          "dispatch/routing_test.rb:1204 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
       },
     ],
   "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated shallow path hash option":
@@ -145,7 +145,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'dispatch/routing_test.rb:1218 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "Ruby idioms that do not translate literally")',
+          "dispatch/routing_test.rb:1218 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
       },
     ],
   "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated shallow prefix hash option":
@@ -155,7 +155,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'dispatch/routing_test.rb:1234 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "Ruby idioms that do not translate literally")',
+          "dispatch/routing_test.rb:1234 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
       },
     ],
   "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › scope with deprecated except hash option":
@@ -165,7 +165,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'dispatch/routing_test.rb:890 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "Ruby idioms that do not translate literally")',
+          "dispatch/routing_test.rb:890 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
       },
     ],
   "actiondispatch:dispatch/routing_test.rb › TestUrlGenerationErrors › URL helpers raise message with mixed parameters when generation fails":
