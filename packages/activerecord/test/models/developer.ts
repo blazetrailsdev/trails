@@ -483,6 +483,14 @@ export interface SpecialDeveloper {
 constSet(TopLevel, "SpecialDeveloper", SpecialDeveloper);
 DescendantsTracker.registerSubclass(Base, SpecialDeveloper);
 
+export class OnlyColumnsDeveloper extends Base {
+  static {
+    this.tableName = "developers";
+    this.onlyColumns = ["name", "salary", "firm_id", "mentor_id"];
+    this.hasMany("required_audit_logs", { className: "AuditLogRequired" });
+  }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SymbolIgnoredDeveloper extends Base {
   declare last_name: unknown;

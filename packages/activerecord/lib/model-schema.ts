@@ -23,6 +23,7 @@ import {
 import { isBaseClass, baseClass } from "./inheritance.js";
 import { singularize } from "@blazetrails/activesupport";
 import { TableNotSpecified } from "./errors.js";
+import { ArgumentError } from "@blazetrails/activemodel";
 import { NullColumn, type Column } from "./connection-adapters/column.js";
 import { isConnected } from "./connection-handling.js";
 
@@ -188,6 +189,8 @@ export interface SchemaHost {
   _abstractClass?: boolean;
   /** @internal */
   _ignoredColumns?: string[];
+  /** @internal */
+  _onlyColumns?: string[];
   /** @internal */
   _protectedEnvironments?: string[];
   /** @internal */
@@ -492,11 +495,20 @@ export function loadSchemaBang(this: SchemaKlass): void {
 }
 
 function applyColumnsHash(host: SchemaHost, hash: Record<string, Column>): void {
-  const ignored = new Set(host._ignoredColumns ?? []);
-  const filteredHash: Record<string, Column> = {};
-  for (const [name, column] of Object.entries(hash)) {
-    if (ignored.has(name)) continue;
-    filteredHash[name] = column;
+  const onlyColumns = host._onlyColumns ?? [];
+  const ignoredColumns = host._ignoredColumns ?? [];
+  let filteredHash: Record<string, Column> = hash;
+  if (onlyColumns.length > 0) {
+    filteredHash = {};
+    for (const name of onlyColumns) {
+      if (Object.hasOwn(hash, name)) filteredHash[name] = hash[name];
+    }
+  } else if (ignoredColumns.length > 0) {
+    filteredHash = {};
+    for (const [name, column] of Object.entries(hash)) {
+      if (ignoredColumns.includes(name)) continue;
+      filteredHash[name] = column;
+    }
   }
 
   type CacheBag = {
@@ -651,9 +663,31 @@ export function ignoredColumns(this: SchemaKlass): string[] {
   return this._ignoredColumns ?? [];
 }
 
+export function onlyColumns(this: SchemaKlass): string[] {
+  return this._onlyColumns ?? [];
+}
+
 export function setIgnoredColumns(this: SchemaKlass, columns: string[]): void {
+  checkModelColumns(Object.hasOwn(this, "_onlyColumns") && (this._onlyColumns ?? []).length > 0);
   this.reloadSchemaFromCache();
   this._ignoredColumns = Object.freeze(columns.map(String)) as string[];
+}
+
+export function setOnlyColumns(this: SchemaKlass, columns: string[]): void {
+  checkModelColumns(
+    Object.hasOwn(this, "_ignoredColumns") && (this._ignoredColumns ?? []).length > 0,
+  );
+  this.reloadSchemaFromCache();
+  this._onlyColumns = Object.freeze(columns.map(String)) as string[];
+}
+
+/** @internal */
+function checkModelColumns(columnsPresent: boolean): void {
+  if (columnsPresent) {
+    throw new ArgumentError(
+      "You can not use both only_columns and ignored_columns in the same model.",
+    );
+  }
 }
 
 /**
