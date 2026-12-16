@@ -1,7 +1,4 @@
 [
-{"package":"actionview","rubyFile":"base.rb","rubyName":"initialize","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-other"},
-{"package":"actionview","rubyFile":"dependency_tracker/erb_tracker.rb","rubyName":"render_dependencies","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-other"},
-{"package":"actionview","rubyFile":"dependency_tracker/ruby_tracker.rb","rubyName":"render_dependencies","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-other"},
 {"package":"actionview","rubyFile":"helpers.rb","rubyName":"assign_controller","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
 {"package":"actionview","rubyFile":"helpers.rb","rubyName":"button_to","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
 {"package":"actionview","rubyFile":"helpers.rb","rubyName":"capture","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
@@ -33,11 +30,8 @@
 {"package":"actionview","rubyFile":"helpers/url_helper.rb","rubyName":"current_page?","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
 {"package":"actionview","rubyFile":"helpers/url_helper.rb","rubyName":"method_tag","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
 {"package":"actionview","rubyFile":"helpers/url_helper.rb","rubyName":"token_tag","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
-{"package":"actionview","rubyFile":"template.rb","rubyName":"compiled_source","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-other"},
 {"package":"actionview","rubyFile":"template/handlers/erb.rb","rubyName":"call","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
 {"package":"actionview","rubyFile":"template/handlers/erb.rb","rubyName":"find_offset","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
 {"package":"actionview","rubyFile":"template/handlers/erb.rb","rubyName":"offset_source_tokens","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
-{"package":"actionview","rubyFile":"template/handlers/erb.rb","rubyName":"translate_location","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"},
-{"package":"actionview","rubyFile":"test_case.rb","rubyName":"render","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-other"},
-{"package":"actionview","rubyFile":"test_case.rb","rubyName":"setup_with_controller","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-other"}
+{"package":"actionview","rubyFile":"template/handlers/erb.rb","rubyName":"translate_location","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actionview-helpers"}
 ]
