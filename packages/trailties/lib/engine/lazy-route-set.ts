@@ -33,7 +33,8 @@ const missedMountedHelper: ProxyHandler<object> = {
       PROTOCOL_PROBES.has(name) ||
       KERNEL_METHODS.has(name) ||
       name.endsWith("Path") ||
-      name.endsWith("Url")
+      name.endsWith("Url") ||
+      name.startsWith("_")
     ) {
       return Reflect.get(target, name, receiver);
     }
