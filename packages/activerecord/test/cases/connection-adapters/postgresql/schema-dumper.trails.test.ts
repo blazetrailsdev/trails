@@ -286,7 +286,7 @@ describe("PostgreSQL::SchemaDumper", () => {
         primaryKey: async () => null,
         tableOptions: async () => ({}),
       };
-      class Adapter extends (AbstractAdapter as any) {
+      abstract class Adapter extends AbstractAdapter {
         static nativeDatabaseTypes = () => ({ bit_varying: { name: "bit varying" } });
       }
       const dumper = await (SchemaDumper as any).new(

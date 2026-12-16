@@ -30,6 +30,12 @@ export default {
     password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
   },
 <% } else { -%>
+  // Connection URLs for non-primary databases can also be configured using
+  // environment variables. The variable name is formed by concatenating the
+  // connection name with `_DATABASE_URL`. For example:
+  //
+  //   CACHE_DATABASE_URL="mysql2://cacheuser:cachepass@localhost/cachedatabase"
+  //
   production: {
     primary: {
       adapter: "mysql2",
