@@ -225,9 +225,7 @@ describe("MapperTest", () => {
     const frozen = Object.freeze({ foo: "bar" });
     expect(() => m.scope({ defaults: frozen }, () => {})).not.toThrow();
   });
-});
 
-describe("Mapper#mount dispatch", () => {
   it("deprecated hash honors format false", () => {
     const fakeset = new FakeSet();
     const mapper = new Mapper(fakeset);
@@ -239,7 +237,9 @@ describe("Mapper#mount dispatch", () => {
 
   // PERMANENT-SKIP: a positional Hash and keyword arguments are one JS object, so no call reaches the deprecated arm; CLAUDE.md, "An optional positional before trailing options or a block".
   it.skip("deprecated hash", () => {});
+});
 
+describe("Mapper#mount dispatch", () => {
   it("forwards a matched request to the mounted app with SCRIPT_NAME/PATH_INFO rewritten", async () => {
     const seen: Array<Record<string, unknown>> = [];
     const engine = (env: Record<string, unknown>) => {
