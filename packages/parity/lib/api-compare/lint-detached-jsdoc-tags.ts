@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * parity:api:detached — flag JSDoc blocks whose api-compare-significant tags
  * (`@internal`, `@noRailsEquivalent`) are detached from the declaration they

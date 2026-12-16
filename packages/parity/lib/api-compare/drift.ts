@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Cross-version Rails API drift report (upgrade worklist): `pnpm parity:api:drift
  * --ref <tag>`. Scopes a future bump off our v8.0.2 pin: fetches the ref

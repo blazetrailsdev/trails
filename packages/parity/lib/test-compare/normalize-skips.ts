@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * normalize-skips.ts
  *
@@ -15,7 +15,7 @@
  *   });
  *
  * Usage:
- *   npx tsx packages/parity/lib/test-compare/normalize-skips.ts [--dry-run]
+ *   pnpm exec tsx packages/parity/lib/test-compare/normalize-skips.ts [--dry-run]
  *
  * With --dry-run: prints a summary of what would change without touching files.
  * Without --dry-run: applies changes in place.

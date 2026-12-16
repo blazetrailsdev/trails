@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Structural detection of a ruby-compat primitive re-implemented under an
  * unrecognised name (RFC 0129), read-only:

@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Generate a relocation plan for methods that are matched via include chain
  * but live in the wrong file.
@@ -7,7 +7,7 @@
  * by source → destination, showing exactly what needs to move where.
  *
  * Usage:
- *   npx tsx packages/parity/lib/api-compare/moves.ts [--package activerecord]
+ *   pnpm exec tsx packages/parity/lib/api-compare/moves.ts [--package activerecord]
  */
 
 import * as fs from "fs";

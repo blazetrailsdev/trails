@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { fork, spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,238 @@ export const STEPS = [
   ["mail", "build:values"],
   ["mini-mime", "build:db"],
 ];
+
+const COMPILER = "<trails-tsc runtime>";
+const VIEWS = ["tsconfig.tsbuildinfo", COMPILER];
+
+/**
+ * What each step reads and writes, relative to its package. A step is skipped
+ * when the content hash of its script, `inputs` and `outputs` is the one its
+ * last successful run stored, so a missing or changed output reruns it too. A
+ * step that runs `trails-tsc-views` also reads the declarations its views
+ * type-check against, which its package's `tsconfig.tsbuildinfo` tracks, and
+ * the compiler: every built `.js` and `.json` of trails-tsc and the workspace
+ * peer dependencies (actionview does the view compiling) and of the workspace
+ * packages those depend on, less the files a template step writes there.
+ */
+export const IO = {
+  "actionpack build:templates": {
+    inputs: [
+      "lib/action-dispatch/journey/visualizer",
+      "lib/action-dispatch/middleware/templates",
+      ...VIEWS,
+    ],
+    outputs: [
+      "dist/action-dispatch/journey/visualizer",
+      "dist/action-dispatch/middleware/templates",
+    ],
+  },
+  "trailties build:templates": {
+    inputs: ["lib/generators", "lib/commands", "lib/templates", ...VIEWS],
+    outputs: [
+      "dist/generators",
+      "dist/commands/credentials/USAGE",
+      "dist/commands/credentials/USAGE.js",
+      "dist/commands/encrypted/USAGE",
+      "dist/commands/encrypted/USAGE.js",
+      "dist/commands/gem-help/USAGE",
+      "dist/commands/gem-help/USAGE.js",
+      "dist/commands/help/USAGE",
+      "dist/commands/help/USAGE.js",
+      "dist/commands/runner/USAGE",
+      "dist/commands/runner/USAGE.js",
+      "dist/commands/test/USAGE",
+      "dist/commands/test/USAGE.js",
+      "dist/templates",
+    ],
+  },
+  "devise build:templates": {
+    inputs: ["app/views", "lib/generators", "lib/config/locales/en.ts", ...VIEWS],
+    outputs: ["dist/.trails", "dist/app/views", "dist/generators", "dist/config/locales/en.ts"],
+  },
+  "actiontext build:templates": {
+    inputs: ["app/views", "lib/generators", "lib/trails/generators", ...VIEWS],
+    outputs: [
+      "dist/.trails",
+      "dist/app/views",
+      "dist/generators/action-text/install/templates",
+      "dist/trails/generators/test-unit/install/templates",
+    ],
+  },
+  "actionmailbox build:templates": {
+    inputs: ["app/views", "lib/trails/generators", ...VIEWS],
+    outputs: ["dist/.trails", "dist/app/views", "dist/trails/generators"],
+  },
+  "turbo build:templates": {
+    inputs: ["app/views", ...VIEWS],
+    outputs: ["dist/.trails", ".trails", "dist/app/views"],
+  },
+  "lexxy build:templates": {
+    inputs: ["app/views", ...VIEWS],
+    outputs: ["dist/.trails", ".trails", "dist/app/views"],
+  },
+  "stimulus build:templates": {
+    inputs: ["lib/install/app", "lib/generators", ...VIEWS],
+    outputs: ["dist/install/app", "dist/generators"],
+  },
+  "solid-queue build:templates": {
+    inputs: ["lib/generators/solid-queue", ...VIEWS],
+    outputs: [
+      "dist/generators/solid-queue/install/templates",
+      "dist/generators/solid-queue/update/templates",
+    ],
+  },
+  "solid-cable build:templates": {
+    inputs: ["lib/generators/solid-cable", ...VIEWS],
+    outputs: [
+      "dist/generators/solid-cable/install/templates",
+      "dist/generators/solid-cable/update/templates",
+    ],
+  },
+  "jbuilder build:templates": {
+    inputs: ["lib/generators", ...VIEWS],
+    outputs: ["dist/generators"],
+  },
+  "solid-cache build:templates": {
+    inputs: ["lib/generators/solid-cache/install/templates", ...VIEWS],
+    outputs: ["dist/generators/solid-cache/install/templates"],
+  },
+  "responders build:templates": {
+    inputs: ["lib/generators", "lib/responders/locales/en.ts", ...VIEWS],
+    outputs: ["dist/generators", "dist/responders/locales/en.ts"],
+  },
+  "activestorage build:templates": { inputs: ["lib/image-magick"], outputs: ["dist/image-magick"] },
+  "mail build:values": {
+    inputs: ["lib/values/unicode_tables.dat"],
+    outputs: ["dist/values/unicode_tables.dat"],
+  },
+  "mini-mime build:db": { inputs: ["lib/db"], outputs: ["dist/db"] },
+};
+
+const STEP_OUTPUTS = new Set(
+  Object.entries(IO).flatMap(([step, { outputs }]) =>
+    outputs.map((out) => `${step.split(" ")[0]}/${out}`),
+  ),
+);
+
+const STAMPS = path.resolve(PACKAGES, "../node_modules/.cache/build-templates");
+
+async function hashInto(hash, root, rel, packages, memo) {
+  if (rel === COMPILER) {
+    hash.update(await compilerHash(packages, memo));
+    return;
+  }
+  const file = path.join(root, rel);
+  let info;
+  try {
+    info = await stat(file);
+  } catch {
+    hash.update(`missing ${rel}\0`);
+    return;
+  }
+  if (root === packages && STEP_OUTPUTS.has(rel)) return;
+  if (info.isDirectory()) {
+    for (const name of (await readdir(file)).sort())
+      await hashInto(hash, root, `${rel}/${name}`, packages, memo);
+  } else if (root !== packages || /\.(m?js|json)$/.test(rel)) {
+    hash
+      .update(`${rel}\0`)
+      .update(await readFile(file))
+      .update("\0");
+  }
+}
+
+function compilerHash(packages, memo) {
+  if (!memo.has(packages))
+    memo.set(
+      packages,
+      compilerClosure(packages).then(async (dirs) => {
+        const hash = createHash("sha256");
+        for (const dir of dirs) await hashInto(hash, packages, `${dir}/dist`, packages, memo);
+        return hash.digest("hex");
+      }),
+    );
+  return memo.get(packages);
+}
+
+/** trails-tsc, its peer dependencies, and the workspace packages they depend on, as package directories. */
+async function compilerClosure(packages) {
+  const dirOf = new Map();
+  for (const dir of await readdir(packages)) {
+    const manifest = await readFile(path.join(packages, dir, "package.json"), "utf8").catch(
+      () => null,
+    );
+    if (manifest !== null) dirOf.set(JSON.parse(manifest).name, dir);
+  }
+  const seen = new Set();
+  const todo = ["trails-tsc"];
+  for (let dir = todo.pop(); dir !== undefined; dir = todo.pop()) {
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    const manifest = await readFile(path.join(packages, dir, "package.json"), "utf8").catch(
+      () => "{}",
+    );
+    const { dependencies = {}, peerDependencies = {} } = JSON.parse(manifest);
+    const peers = dir === "trails-tsc" ? Object.keys(peerDependencies) : [];
+    for (const name of [...Object.keys(dependencies), ...peers])
+      if (dirOf.has(name)) todo.push(dirOf.get(name));
+  }
+  return [...seen].sort();
+}
+
+/**
+ * The content hash of a step's script, declared inputs and declared outputs,
+ * or null when one of its outputs is missing.
+ *
+ * @param {string[]} step
+ * @param {string} [packages]
+ */
+export async function stepHash([name, script], packages = PACKAGES, memo = new Map()) {
+  const cwd = path.join(packages, name);
+  const io = IO[`${name} ${script}`];
+  const manifest = JSON.parse(await readFile(path.join(cwd, "package.json"), "utf8"));
+  for (const out of io.outputs) {
+    try {
+      await stat(path.join(cwd, out));
+    } catch {
+      return null;
+    }
+  }
+  const hash = createHash("sha256").update(`${manifest.scripts[script]}\0`);
+  for (const rel of io.inputs) await hashInto(hash, cwd, rel, packages, memo);
+  hash.update("outputs\0");
+  for (const rel of io.outputs) await hashInto(hash, cwd, rel, packages, memo);
+  return hash.digest("hex");
+}
+
+/**
+ * Runs `run(step)` unless its script, inputs and outputs are unchanged since
+ * its last success. A failed run drops the stamp, so the next build retries it.
+ *
+ * @param {string[]} step
+ * @param {(step: string[]) => Promise<number>} run
+ */
+export async function runCached(
+  step,
+  run,
+  { packages = PACKAGES, stamps = STAMPS, log = console.log, memo = new Map() } = {},
+) {
+  const stamp = path.join(stamps, step.join("-").replace(/[/:]/g, "-"));
+  const before = await stepHash(step, packages, memo);
+  if (before !== null && (await readFile(stamp, "utf8").catch(() => null)) === before) {
+    log(`${step.join(" ")}: unchanged`);
+    return 0;
+  }
+  await rm(stamp, { force: true });
+  const code = await run(step);
+  if (code !== 0) return code;
+  const after = await stepHash(step, packages, new Map());
+  if (after !== null) {
+    await mkdir(stamps, { recursive: true });
+    await writeFile(stamp, after);
+  }
+  return 0;
+}
 
 function shell(command, cwd) {
   return new Promise((resolve) => {
@@ -148,7 +381,11 @@ if (process.argv[1] === SELF) {
   } else {
     const start = performance.now();
     const jobs = Math.min(MAX_JOBS, availableParallelism());
-    const workers = Array.from({ length: jobs }, () => startWorker());
+    const memo = new Map();
+    const workers = Array.from({ length: jobs }, () => {
+      const worker = startWorker();
+      return { run: (step) => runCached(step, worker.run, { memo }), stop: worker.stop };
+    });
     const failed = await runSteps(STEPS, workers);
     for (const worker of workers) worker.stop();
     console.log(`template steps: ${((performance.now() - start) / 1000).toFixed(1)}s`);

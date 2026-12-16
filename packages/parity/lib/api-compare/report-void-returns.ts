@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Report-only (RFC 0156): a matched pair whose port returns `void` /
  * `Promise<void>` where some Rails caller reads the return value.

@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Read-only arm-parity report over the skeleton artifact (RFC 0113 Phase 1),
  * mirroring the shape of `report-call-args.ts --report`.

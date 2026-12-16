@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Direct test name comparison — no fuzzy matching, no name mappings.
  *
@@ -6,7 +6,7 @@
  * by exact string match. Shows per-file % complete.
  *
  * Usage:
- *   npx tsx packages/parity/lib/test-compare/direct-compare.ts [--package activerecord] [--missing] [--json]
+ *   pnpm exec tsx packages/parity/lib/test-compare/direct-compare.ts [--package activerecord] [--missing] [--json]
  */
 
 import * as fs from "fs";

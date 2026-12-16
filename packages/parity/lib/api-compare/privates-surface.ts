@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * `parity:api:privates` — the privates lane of extra surface (RFC 0218).
  *

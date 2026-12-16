@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Read-only grouping of the call-argument artifact (RFC 0095), mirroring
  * `lint-call-mismatches.ts --report`.

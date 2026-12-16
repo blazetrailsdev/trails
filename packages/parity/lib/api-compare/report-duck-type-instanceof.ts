@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Report-only (RFC 0156): a matched pair whose Rails body DUCK-types — asks
  * `respond_to?` or `acts_like?` — and whose port enumerates classes with

@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Convention-only test comparison.
  *
@@ -20,7 +20,7 @@
  * shown for every package. Use --package to scope to one.
  *
  * Usage:
- *   npx tsx packages/parity/lib/test-compare/compare.ts [--missing] [--json]
+ *   pnpm exec tsx packages/parity/lib/test-compare/compare.ts [--missing] [--json]
  *     [--incomplete] [--gates] [--check] [--sort-extra] [--min-extra=N] [--extra]
  *     [--package activesupport]
  *

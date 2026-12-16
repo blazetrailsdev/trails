@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * `pnpm parity:bump:stories --source <name> --from <ref> --to <ref>
  *   --from-tests <rails-tests.json> --rfc <rfc-id> --out <stories dir>

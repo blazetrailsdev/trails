@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Generates packages/parity/eslint/test-fixture-parity.json — trails file → the Rails test
  * classes it declares and its fixture-using tests, each keyed `Class > desc`

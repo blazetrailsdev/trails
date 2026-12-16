@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Ratcheting gate for the Ruby-core → ruby-compat call dimension (RFC 0129).
  *

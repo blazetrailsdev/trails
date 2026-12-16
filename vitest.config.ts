@@ -761,6 +761,38 @@ const otherSetupFiles = [
   "./packages/mail/test/support/setup-unicode-tables.ts",
 ];
 
+const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
+
+const RUNTIME_PACKAGES = [
+  "addressable",
+  "chronic",
+  "date",
+  "did-you-mean",
+  "i18n",
+  "jwt",
+  "listen",
+  "marcel",
+  "mini-mime",
+  "msgpack",
+  "net-smtp",
+  "rack",
+  "rack-cache",
+  "rack-cors",
+  "rack-protection",
+  "rack-proxy",
+  "rack-session",
+  "rackup",
+  "rake",
+  "redis",
+  "tsc-core",
+  "tse-compiler",
+  "useragent",
+  "vitest-matchers",
+  "warden",
+  "web-push",
+];
+const RUNTIME_GLOB = `packages/{${RUNTIME_PACKAGES.join(",")}}`;
+
 const AR_SPLIT = process.env.AR_SPLIT;
 const AR_ISOLATED_CASES = [
   // Asserts module defaults that serialized-attribute.test.ts leaks: needs a fresh module graph.
@@ -979,6 +1011,9 @@ export default defineConfig({
             "packages/jbuilder/test/jbuilder-generator.test.ts",
             "packages/jbuilder/test/scaffold-*.test.ts",
             "packages/thor/**",
+            `${RUNTIME_GLOB}/**`,
+            "packages/ruby-compat/test/*/**",
+            `packages/ruby-compat/test/!(${RUBY_COMPAT_IN_OTHER.join("|")}).test.ts`,
             "packages/et-orbi/**",
             "packages/raabro/**",
             "packages/connection-pool/**",
@@ -1109,6 +1144,23 @@ export default defineConfig({
           exclude: SHARED_EXCLUDE,
           globalSetup: ["./scripts/thor-build-templates.ts"],
           setupFiles: [...otherSetupFiles, "./packages/thor/test/support/setup.ts"],
+        },
+      },
+      {
+        resolve: otherResolve,
+        test: {
+          name: "runtime",
+          globals: true,
+          include: ["packages/ruby-compat/test/**/*.test.ts", `${RUNTIME_GLOB}/test/**/*.test.ts`],
+          exclude: [
+            ...SHARED_EXCLUDE,
+            ...(process.env.REDIS_URL ? [] : ["packages/redis/test/**"]),
+            ...RUBY_COMPAT_IN_OTHER.map((name) => `packages/ruby-compat/test/${name}.test.ts`),
+          ],
+          setupFiles: [
+            "./packages/vitest-matchers/lib/setup.ts",
+            "./packages/ruby-compat/test-setup/class-paths.ts",
+          ],
         },
       },
       {
