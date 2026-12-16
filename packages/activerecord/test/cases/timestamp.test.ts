@@ -5,6 +5,8 @@ import { Time as RubyTime } from "@blazetrails/date";
 import { assertInDelta, assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { travel, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
 import { Base } from "../../lib/index.js";
+import { days } from "@blazetrails/activesupport";
+import { CpkBook, CpkOrder } from "../models/cpk.js";
 import { fixtures } from "../support/use-fixtures.js";
 import {
   Developer,
@@ -500,6 +502,60 @@ describe("TimestampTest", () => {
   it("all timestamp attributes in model", async () => {
     const toy = await Toy.find((toys("bone") as any).readAttribute("toy_id"));
     expect((toy as any).allTimestampAttributesInModel()).toEqual(["created_at", "updated_at"]);
+  });
+
+  it("saving cpk record with touching should touch parent", async () => {
+    const order = await CpkOrder.createBang({ id: [1, 2] });
+    const book = await CpkBook.createBang({ id: [3, 4], order });
+
+    const time = (days(3).ago() as RubyTime).atBeginningOfHour();
+    await order.updateColumns({ updated_at: time });
+
+    await travel(1, {}, () => book.updateBang({ title: "Updated Title" }));
+
+    expect((await order.reload()).updated_at).not.toEqual(time);
+  });
+
+  it("destroying cpk record with touching should touch parent", async () => {
+    const order = await CpkOrder.createBang({ id: [1, 2] });
+    const book = await CpkBook.createBang({ id: [3, 4], order });
+
+    const time = (days(3).ago() as RubyTime).atBeginningOfHour();
+    await order.updateColumns({ updated_at: time });
+
+    await travel(1, {}, () => book.destroy());
+
+    expect((await order.reload()).updated_at).not.toEqual(time);
+  });
+
+  it("changing cpk parent touches both new and old parent when one fk component changes", async () => {
+    const oldOrder = await CpkOrder.createBang({ id: [1, 2] });
+    const newOrder = await CpkOrder.createBang({ id: [1, 3] });
+    const book = await CpkBook.createBang({ id: [3, 4], order: oldOrder });
+
+    const time = (days(3).ago() as RubyTime).atBeginningOfHour();
+    await oldOrder.updateColumns({ updated_at: time });
+    await newOrder.updateColumns({ updated_at: time });
+
+    await travel(1, {}, () => book.updateBang({ order: newOrder }));
+
+    expect((await oldOrder.reload()).updated_at).not.toEqual(time);
+    expect((await newOrder.reload()).updated_at).not.toEqual(time);
+  });
+
+  it("changing cpk parent touches both new and old parent when all fk components change", async () => {
+    const oldOrder = await CpkOrder.createBang({ id: [1, 2] });
+    const newOrder = await CpkOrder.createBang({ id: [3, 4] });
+    const book = await CpkBook.createBang({ id: [3, 4], order: oldOrder });
+
+    const time = (days(3).ago() as RubyTime).atBeginningOfHour();
+    await oldOrder.updateColumns({ updated_at: time });
+    await newOrder.updateColumns({ updated_at: time });
+
+    await travel(1, {}, () => book.updateBang({ order: newOrder }));
+
+    expect((await oldOrder.reload()).updated_at).not.toEqual(time);
+    expect((await newOrder.reload()).updated_at).not.toEqual(time);
   });
 });
 

@@ -13,6 +13,7 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Time as RubyTime } from "@blazetrails/date";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { deepSymbolizeKeys } from "@blazetrails/activesupport";
 import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { MessageEncryptor } from "@blazetrails/activesupport/message-encryptor";
 import { assertNoQueries } from "../../lib/testing/query-assertions.js";
@@ -658,6 +659,25 @@ describe("SerializedAttributeTest", () => {
 
     expect(await Promise.all(threads)).toEqual(Array(threads.length).fill(1));
   });
+
+  it("json type hash default value", () => {
+    Topic.serialize("content", { coder: JSON, type: Hash });
+    const t = new Topic();
+    expect(t.content).toEqual(new Hash());
+  });
+
+  it("json symbolize names returns symbolized names", async () => {
+    Topic.serialize("content", {
+      coder: new CodersJSON({ decodeOptions: { symbolizeNames: true } }),
+    });
+    const myPost = posts("welcome");
+
+    const t = new Topic({ content: myPost });
+    await t.saveBang();
+    await t.reload();
+
+    expect(t.content).toEqual(deepSymbolizeKeys(t.content));
+  });
 });
 
 describe("SerializedAttributeTestWithYamlSafeLoad", () => {
@@ -1204,5 +1224,49 @@ describe("SerializedAttributeTestWithYamlSafeLoad", () => {
     });
 
     expect(await Promise.all(threads)).toEqual(Array(threads.length).fill(1));
+  });
+
+  it("json type hash default value", () => {
+    Topic.serialize("content", { coder: JSON, type: Hash });
+    const t = new Topic();
+    expect(t.content).toEqual(new Hash());
+  });
+
+  it("json symbolize names returns symbolized names", async () => {
+    Topic.serialize("content", {
+      coder: new CodersJSON({ decodeOptions: { symbolizeNames: true } }),
+    });
+    const myPost = posts("welcome");
+
+    const t = new Topic({ content: myPost });
+    await t.saveBang();
+    await t.reload();
+
+    expect(t.content).toEqual(deepSymbolizeKeys(t.content));
+  });
+
+  it("changed in place compare serialized representation", async () => {
+    Topic.serialize("content", { type: Hash });
+    const topic = await Topic.createBang({ content: { a: 1, b: 2 } });
+
+    topic.content = { a: 1, b: 2 };
+    expect(topic.attributeChanged("content")).toBeFalsy();
+
+    topic.content = { b: 2, a: 1 };
+    expect(topic.attributeChanged("content")).toBeTruthy();
+  });
+
+  it("changed in place compare deserialized representation when comparable is set", async () => {
+    Topic.serialize("content", { type: Hash, comparable: true });
+    const topic = await Topic.createBang({ content: { a: 1, b: 2 } });
+
+    topic.content = { a: 1, b: 2 };
+    expect(topic.attributeChanged("content")).toBeFalsy();
+
+    topic.content = { b: 2, a: 1 };
+    expect(topic.attributeChanged("content")).toBeFalsy();
+
+    topic.content = {};
+    expect(topic.attributeChanged("content")).toBeTruthy();
   });
 });

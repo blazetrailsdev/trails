@@ -1285,6 +1285,7 @@ describe("TransactionalFixturesOnConnectionNotification", () => {
   const { self } = fixtures([], { useTransactionalTests: true, useInstantiatedFixtures: false });
 
   class MockPool {
+    dbConfig!: { name: string };
     connection: { rollbackTransaction(...args: unknown[]): void };
     constructor(connection: MockPool["connection"]) {
       this.connection = connection;
@@ -1313,6 +1314,14 @@ describe("TransactionalFixturesOnConnectionNotification", () => {
 
     const pool = (connection.pool = new MockPool(connection));
 
+    connection.pool.dbConfig = new (class {
+      name: string;
+
+      constructor(name: string) {
+        this.name = name;
+      }
+    })("database_name");
+
     await assertCalledWith(pool, "pinConnectionBang", [true], {}, async () => {
       await fireConnectionNotification(connection.pool);
     });
@@ -1337,6 +1346,14 @@ describe("TransactionalFixturesOnConnectionNotification", () => {
 
     connection.pool = new MockPool(connection);
 
+    connection.pool.dbConfig = new (class {
+      name: string;
+
+      constructor(name: string) {
+        this.name = name;
+      }
+    })("database_name");
+
     await fireConnectionNotification(connection.pool);
     await self().teardownFixtures();
 
@@ -1358,6 +1375,14 @@ describe("TransactionalFixturesOnConnectionNotification", () => {
     })();
 
     connection.pool = new MockPool(connection);
+
+    connection.pool.dbConfig = new (class {
+      name: string;
+
+      constructor(name: string) {
+        this.name = name;
+      }
+    })("database_name");
 
     await assertCalledWith(connection.pool, "pinConnectionBang", [true], {}, async () => {
       await fireConnectionNotification(connection.pool, { shard: "shard_two" });

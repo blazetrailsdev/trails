@@ -41,6 +41,8 @@ export interface TimestampHost {
 interface TimestampInstanceHost {
   _touchRecord: boolean | null;
   readAttribute(name: string): unknown;
+  get(attrName: string): unknown;
+  set(attrName: string, value: unknown): void;
   _readAttribute?(name: string): unknown;
   _writeAttribute?(name: string, val: unknown): void;
   isWillSaveChangeToAttribute?(name: string): boolean;
@@ -202,8 +204,8 @@ export function maxUpdatedColumnTimestamp(this: TimestampInstanceHost): RubyTime
 /** @internal */
 export function clearTimestampAttributes(this: TimestampInstanceHost): void {
   for (const attributeName of this.allTimestampAttributesInModel()) {
-    if (this.readAttribute(attributeName) != null) {
-      (this as unknown as Record<string, unknown>)[attributeName] = null;
+    if (this.get(attributeName) != null) {
+      this.set(attributeName, null);
       this.clearAttributeChange?.(attributeName);
     }
   }

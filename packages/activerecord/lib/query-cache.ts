@@ -1,3 +1,4 @@
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { Executor } from "@blazetrails/activesupport";
 import { Store as QueryCacheStore } from "./connection-adapters/abstract/query-cache.js";
 import { ActiveRecord } from "./namespaces.js";
@@ -16,8 +17,10 @@ export interface QueryCacheCompleteTarget {
   clearQueryCache(): void;
 }
 
-export const ExecutorHooks = {
-  run(): QueryCacheRunTarget[] {
+export class ExecutorHooks {
+  static readonly [classModule] = true;
+
+  static run(): QueryCacheRunTarget[] {
     const allPools: QueryCacheRunTarget[] = [];
     ActiveRecord.Base.connectionHandler.eachConnectionPool((pool) => allPools.push(pool));
     const pools = allPools.filter((pool) => !pool.queryCacheEnabled);
@@ -26,15 +29,15 @@ export const ExecutorHooks = {
       pool.enableQueryCacheBang();
     }
     return pools;
-  },
+  }
 
-  complete(pools: QueryCacheCompleteTarget[]): void {
+  static complete(pools: QueryCacheCompleteTarget[]): void {
     for (const pool of pools) {
       pool.disableQueryCacheBang();
       pool.clearQueryCache();
     }
-  },
-};
+  }
+}
 
 export class QueryCache {
   static readonly ExecutorHooks = ExecutorHooks;
