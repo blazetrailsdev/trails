@@ -97,6 +97,11 @@ describe("AccountsTest", () => {
     expect(await User.count()).toBe(1);
   });
 
+  it("refuses a handle that a Devise route would shadow", async () => {
+    await expect(createUser("edit")).rejects.toThrow(/Handle is reserved/);
+    await expect(createUser("unlock")).rejects.toThrow(/Handle is reserved/);
+  });
+
   it("rejects a wrong password", async () => {
     await createUser("ada");
     await signIn(t, "ada", "wrong password");

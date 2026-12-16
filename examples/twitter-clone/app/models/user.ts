@@ -43,7 +43,11 @@ export class User extends ApplicationRecord {
       className: "User",
     });
 
-    this.validates("handle", { presence: true, format: { with: /^[a-zA-Z0-9_]+$/ } });
+    this.validates("handle", {
+      presence: true,
+      format: { with: /^[a-zA-Z0-9_]+$/ },
+      exclusion: { in: ["edit", "cancel", "confirmation", "unlock", "password"] },
+    });
     this.validates("display_name", { presence: true });
     this.validatesUniquenessOf("handle", { caseSensitive: false });
   }
