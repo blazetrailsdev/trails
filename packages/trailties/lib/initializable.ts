@@ -74,14 +74,17 @@ export class Initializer<C = unknown> {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
-export interface Collection extends Pick<
-  Initializer[],
-  "length" | "map" | "find" | "filter" | "some" | "every" | "forEach" | "at" | "includes"
-> {}
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Collection {
+  declare map: <R>(block: (initializer: Initializer) => R) => R[];
+  declare find: (block: (initializer: Initializer) => unknown) => Initializer | null;
+  declare readonly length: number;
+  declare filter: Initializer[]["filter"];
+  declare some: Initializer[]["some"];
+  declare every: Initializer[]["every"];
+  declare forEach: Initializer[]["forEach"];
+  declare at: Initializer[]["at"];
+  declare includes: Initializer[]["includes"];
+
   declare tsort: TSort<Initializer>["tsort"];
   declare tsortEach: TSort<Initializer>["tsortEach"];
 
