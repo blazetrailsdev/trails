@@ -207,7 +207,7 @@ describe("InstrumentationTest", () => {
   });
 
   it("payload name on eager load", async () => {
-    Base.schemaCache().add(Author.tableName!);
+    await Base.schemaCache().add(Author.tableName!);
     const notification = await captureNotifications("sql.active_record", () =>
       Book.eagerLoad("author").toArray(),
     );
