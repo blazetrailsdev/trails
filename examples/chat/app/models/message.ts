@@ -34,11 +34,9 @@ export interface MessageScopes {
   createWithAttachmentBang(attributes: Record<string, unknown>): Promise<Message>;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface Message
   extends Included<typeof Attachment>, Included<typeof Pagination>, Included<typeof Searchable> {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Message extends ApplicationRecord {
   declare client_message_id: string;
   declare room_id: number;

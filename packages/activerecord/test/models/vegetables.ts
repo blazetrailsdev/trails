@@ -36,7 +36,6 @@ export class KingCole extends GreenCabbage {}
 constSet(TopLevel, "KingCole", KingCole);
 DescendantsTracker.registerSubclass(GreenCabbage, KingCole);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class RedCabbage extends Cabbage {
   static {
     this.belongsTo("seller", { className: "Company" });
@@ -44,7 +43,6 @@ export class RedCabbage extends Cabbage {
 }
 constSet(TopLevel, "RedCabbage", RedCabbage);
 DescendantsTracker.registerSubclass(Cabbage, RedCabbage);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface RedCabbage {
   get seller(): Company | null | Promise<Company | null>;
   set seller(value: Company | null);

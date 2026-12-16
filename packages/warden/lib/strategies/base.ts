@@ -5,10 +5,8 @@ import { Common, type CommonHost } from "../mixins/common.js";
 import type { Proxy } from "../proxy.js";
 import { Strategies } from "../strategies.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Base extends Included<typeof Common>, CommonHost {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Base {
   user: unknown = null;
   message: unknown = null;

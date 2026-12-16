@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type --
+/* eslint-disable @typescript-eslint/no-empty-object-type --
    Wrapper spells `include ActiveSupport::DeepMergeable` in its body (deep_mergeable_test.rb:6-8); the
    empty class/interface merge carries the mixed-in methods onto its type. */
 import { describe, expect, it, beforeEach } from "vitest";

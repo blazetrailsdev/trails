@@ -34,10 +34,9 @@ type DelegatedAttachment = AllowNil<
   Omit<Attachment, OwnMember> & Omit<Blob, keyof Attachment | OwnMember>
 >;
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface One extends DelegatedAttachment {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class One extends Attached {
   async purge(): Promise<void> {
     await (await this.purgeOne()).purge();

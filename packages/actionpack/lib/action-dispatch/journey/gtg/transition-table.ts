@@ -30,13 +30,11 @@ function anchorPreservingFlags(re: RegExp): RegExp {
   return new RegExp(`^(?:${re.source})$`, flags.join(""));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (json.rb:47-49); the class/interface merge is how `include()` surfaces on the type side.
 export interface TransitionTable {
   /** @noRailsEquivalent PERMANENT */
   toJSON: Included<typeof ToJsonWithActiveSupportEncoder>["toJSON"];
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TransitionTable implements TransitionTableLike, DotHost {
   /** @internal */
   private readonly _stdparamStates = new Map<number, number>();

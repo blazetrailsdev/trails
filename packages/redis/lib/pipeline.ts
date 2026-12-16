@@ -14,10 +14,9 @@ export type Futurized<M> = {
     : M[K];
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface PipelinedConnection extends Omit<Futurized<AllCommands>, "multi"> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class PipelinedConnection {
   db: number | null = null;
   /** @internal */

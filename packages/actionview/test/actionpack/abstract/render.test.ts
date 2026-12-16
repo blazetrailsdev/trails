@@ -4,7 +4,6 @@ import { AbstractController } from "@blazetrails/actionpack";
 import { FixtureResolver } from "../../../lib/testing/resolvers.js";
 import { Rendering } from "../../../lib/rendering.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AbstractController::Rendering`; the class/interface merge is how a mixin surfaces on the type side.
 class ControllerRenderer extends AbstractController.Base {
   _prefixes(): string[] {
     return ["renderer"];
@@ -38,7 +37,6 @@ class ControllerRenderer extends AbstractController.Base {
     return this.render("symbol");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AbstractController::Rendering`; the class/interface merge is how a mixin surfaces on the type side.
 interface ControllerRenderer {
   render(...args: unknown[]): unknown;
 }

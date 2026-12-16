@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { NumberHelper } from "@blazetrails/activesupport";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class PriceEstimate extends Base {
   declare currency: string;
   declare estimate_of_id: number;
@@ -20,7 +19,6 @@ export class PriceEstimate extends Base {
     return NumberHelper.numberToCurrency(this.readAttribute("price"));
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface PriceEstimate {
   get estimateOf(): Base | null | Promise<Base | null>;
   set estimateOf(value: Base | null);

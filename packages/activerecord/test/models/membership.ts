@@ -8,7 +8,6 @@ import type { Member, SimpleMember } from "./member.js";
 import type { Sponsor } from "./sponsor.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Membership extends Base {
   declare isMembership: () => boolean;
   declare membershipBang: () => Promise<true | undefined>;
@@ -62,7 +61,6 @@ export class Membership extends Base {
 }
 constSet(TopLevel, "Membership", Membership);
 DescendantsTracker.registerSubclass(Base, Membership);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Membership {
   get member(): Member | null | Promise<Member | null>;
   set member(value: Member | null);
@@ -74,7 +72,6 @@ export interface Membership {
   set simpleMember(value: SimpleMember | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CurrentMembership extends Membership {
   static {
     constSet(TopLevel, "CurrentMembership", CurrentMembership);
@@ -83,7 +80,6 @@ export class CurrentMembership extends Membership {
     this.belongsTo("club", { inverseOf: "membership" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface CurrentMembership {
   get member(): Member | null | Promise<Member | null>;
   set member(value: Member | null);
@@ -91,7 +87,6 @@ export interface CurrentMembership {
   set club(value: Club | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SuperMembership extends Membership {
   static {
     constSet(TopLevel, "SuperMembership", SuperMembership);
@@ -102,7 +97,6 @@ export class SuperMembership extends Membership {
     this.belongsTo("club");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface SuperMembership {
   get member(): Member | null | Promise<Member | null>;
   set member(value: Member | null);
@@ -120,7 +114,6 @@ export class SelectedMembership extends Membership {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TenantMembership extends Membership {
   static currentMember: any = null;
 
@@ -137,7 +130,6 @@ export class TenantMembership extends Membership {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TenantMembership {
   get member(): Member | null | Promise<Member | null>;
   set member(value: Member | null);

@@ -1,6 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging --
-   `include ActiveModel::Attributes` is spelled with `include()`; the empty class/interface merge
-   beside the class is how those members surface on the type side. */
 import { type Duration, include } from "@blazetrails/activesupport";
 import { Model } from "../../lib/index.js";
 import { Attributes, type AttributesClassHalf } from "../../lib/attributes.js";

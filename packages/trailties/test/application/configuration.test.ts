@@ -178,12 +178,10 @@ for (const klass of [
   constSet(TopLevel, klass.name, klass);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface ConfigurationTest extends Generation {
   get(path: string): Promise<unknown>;
   lastResponse(): { body: string };
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ConfigurationTest extends TestCase {}
 include(ConfigurationTest, Isolation);
 registerSpecType(/^ConfigurationTest$/, ConfigurationTest);
@@ -2649,10 +2647,8 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
   });
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface IsolatedConfigurationTest
   extends Generation, Omit<RackHelpers, "assert" | "assertEqual" | "assertMatch">, EnvHelpers {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class IsolatedConfigurationTest extends TestCase {}
 include(IsolatedConfigurationTest, Isolation);
 include(IsolatedConfigurationTest, Methods);

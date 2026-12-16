@@ -53,7 +53,6 @@ type CallbacksHost = typeof Base & Record<string, CallbackChain | undefined>;
 type DbWarningsAction = Parameters<typeof setDbWarningsAction>[0];
 type InverseMemos = { _inverseNameCache?: unknown; _inverseOfCache?: unknown };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TestCase extends ActiveSupportTestCase {
   declare static fixturePaths: string[];
   declare static fixtureTableNames: string[];
@@ -409,7 +408,6 @@ export class TestCase extends ActiveSupportTestCase {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TestCase extends Omit<TestFixtures, "beforeSetup" | "afterTeardown"> {
   assertCalled: typeof MethodCallAssertions.assertCalled;
   assertCalledWith: typeof MethodCallAssertions.assertCalledWith;

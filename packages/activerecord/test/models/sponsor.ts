@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Club } from "./club.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Sponsor extends Base {
   declare club_id: number;
   declare sponsor_id: number;
@@ -36,7 +35,6 @@ export class Sponsor extends Base {
 }
 constSet(TopLevel, "Sponsor", Sponsor);
 DescendantsTracker.registerSubclass(Base, Sponsor);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Sponsor {
   get sponsorClub(): Club | null | Promise<Club | null>;
   set sponsorClub(value: Club | null);

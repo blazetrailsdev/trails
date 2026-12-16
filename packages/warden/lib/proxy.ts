@@ -18,7 +18,6 @@ type Block = () => unknown;
 
 export class UserNotSet extends RuntimeError {}
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 export interface Proxy extends Included<typeof Common>, CommonHost {}
 
 export class Proxy {
@@ -333,7 +332,6 @@ export class Proxy {
     return (this.winningStrategy = this.winningStrategies[scope] = strategy);
   }
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(Proxy, Common);
 

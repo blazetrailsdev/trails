@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include` (topic.rb:4-6); the class/interface merge is how `include()` surfaces those members on the type side. */
+/* eslint-disable @typescript-eslint/no-empty-object-type -- Ruby `include` (topic.rb:4-6); the class/interface merge is how `include()` surfaces those members on the type side. */
 import { NumberHelper, include } from "@blazetrails/activesupport";
 import { Model } from "../../lib/index.js";
 import {

@@ -6,7 +6,6 @@ import { Encoding } from "@blazetrails/activesupport/json/encoding";
 import { StringKeyedHashAccessor } from "../store.js";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (activerecord/lib/active_record/type/json.rb:6); the class/interface merge is how `include()` surfaces on the type side.
 export class Json extends ValueType<unknown> {
   override type(): string {
     return "json";
@@ -37,7 +36,7 @@ export class Json extends ValueType<unknown> {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the merge carries `include ActiveModel::Type::Helpers::Mutable`'s members onto the class; it declares none of its own.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the merge carries `include ActiveModel::Type::Helpers::Mutable`'s members onto the class; it declares none of its own.
 export interface Json extends Mutable {}
 
 include(Json, Mutable);

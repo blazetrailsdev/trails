@@ -8,10 +8,9 @@ import {
   ActiveRecordMigration,
 } from "@blazetrails/trailties/generators";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface UpdateGenerator extends Included<typeof Migration> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class UpdateGenerator extends Base {
   static {
     this.sourceRoot(

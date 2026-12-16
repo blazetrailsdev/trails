@@ -17,10 +17,9 @@ interface MockAppOptions {
   indifferentAccess?: boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface MockApp extends Included<typeof Pagy.Method> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MockApp {
   readonly request: Request;
   readonly params: unknown;

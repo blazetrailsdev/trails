@@ -10,9 +10,8 @@ import { Trails } from "../../lib/trails.js";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface MultipleApplicationsTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class MultipleApplicationsTest extends TestCase {}
 include(MultipleApplicationsTest, Isolation);
 registerSpecType(/^MultipleApplicationsTest$/, MultipleApplicationsTest);

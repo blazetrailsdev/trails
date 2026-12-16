@@ -9,9 +9,8 @@ import { useTestCase } from "../../../helpers/models.js";
 describe("Pagy::Offset::Rangeable Specs", () => {
   useTestCase();
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface RangeableClass extends Included<typeof Pagy.Offset.Rangeable> {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
   class RangeableClass {
     _inRangeValue: boolean;
     _options: { raiseRangeError: boolean };

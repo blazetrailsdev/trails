@@ -53,9 +53,8 @@ async function puts(
   await fs.writeFile!(file, prior + (string.endsWith("\n") ? string : `${string}\n`));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Rack extends Paths {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Rack {
   static readonly [classModule] = true;
   declare _app: RackHost | undefined;
@@ -116,11 +115,9 @@ export class Bukkit {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Generation extends Paths, EnvHelpers {
   _app: RackHost | undefined;
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Generation {
   static readonly [classModule] = true;
   static readonly Bukkit = Bukkit;

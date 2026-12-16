@@ -50,7 +50,6 @@ interface ChannelConnection {
   transmit(cableMessage: unknown): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Base {
   streamFrom(
     broadcasting: unknown,
@@ -66,7 +65,6 @@ export interface Base {
   ): void;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Base {
   declare static setCallback: Extended<typeof ASCallbacks.ClassMethods>["setCallback"];
   declare static beforeSubscribe: (typeof CallbacksClassMethods)["beforeSubscribe"];

@@ -12,10 +12,9 @@ import { EncryptedFileGenerator } from "../generators/trails/encrypted-file/encr
 import { EncryptionKeyFileGenerator } from "../generators/trails/encryption-key-file/encryption-key-file-generator.js";
 import { Trails } from "../trails.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type */
 export interface EncryptedCommand extends Included<typeof Editor> {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class EncryptedCommand extends Base {
   declare options: ThorOptions<Record<string, unknown>>;
 

@@ -12,7 +12,6 @@ const MIN_KEY_LENGTHS: Readonly<Record<string, number>> = Object.freeze({
   HS512: 64,
 });
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Hmac {
   static readonly MIN_KEY_LENGTHS = MIN_KEY_LENGTHS;
   declare static readonly SecurityUtils: typeof SecurityUtils;
@@ -85,7 +84,7 @@ export const SecurityUtils = {
 
 Object.defineProperty(Hmac, "SecurityUtils", { value: SecurityUtils });
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type */
 export interface Hmac extends SigningAlgorithm {}
 
 include(Hmac, SigningAlgorithm);

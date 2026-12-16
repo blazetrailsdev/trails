@@ -70,7 +70,6 @@ interface TseUtilMethods {
   xmlNameEscape: typeof xmlNameEscape;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Helpers, Context` (base.rb:158); the class/interface merge is how a mixin surfaces on the type side.
 export class Base {
   declare static fieldErrorProc: (this: Base, htmlTag: unknown, instance: unknown) => unknown;
   declare fieldErrorProc: (this: Base, htmlTag: unknown, instance: unknown) => unknown;
@@ -398,7 +397,6 @@ Object.defineProperty(Base.prototype, "yield", {
   configurable: true,
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above.
 export interface Base
   extends Omit<Context, "_layoutFor">, Omit<HelperMethods, "logger">, TseUtilMethods {
   _layoutFor: (typeof HelperExports)["_layoutFor"];

@@ -29,7 +29,6 @@ import type { AttributeSet } from "./attribute-set.js";
 
 type ValidatorLike = ValidatorBase | EachValidator | { validate(record: ValidatableRecord): void };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (json.rb:47-49); the class/interface merge is how `include()` surfaces on the type side.
 export interface Model extends API, Access, Naming {
   runCallbacks(
     ...args: Parameters<Included<typeof ASCallbacks>["runCallbacks"]>
@@ -55,7 +54,6 @@ function _includesAttributes(klass: {
   return value;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Model {
   /** @noRailsEquivalent CONVERGEABLE model-is-an-includable-concern */
   static [included](base: { new (...args: never[]): unknown; prototype: object }): void {

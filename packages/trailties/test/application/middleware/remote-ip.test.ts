@@ -15,9 +15,8 @@ import { Trails } from "../../../lib/trails.js";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface RemoteIpTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class RemoteIpTest extends TestCase {
   async remoteIp(env: Record<string, unknown> = {}): Promise<string | null> {
     let remoteIp: string | null = null;

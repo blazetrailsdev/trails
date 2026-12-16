@@ -36,9 +36,8 @@ import { BadCustomer, Customer, GoodCustomer, Post } from "../../support/fake-mo
 const Quiz = {} as { Question: typeof Question; QuestionsController: typeof QuestionsController };
 constSet(TopLevel, "Quiz", Quiz);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include ActiveModel::Conversion` (render_test.rb); the class/interface merge is how a mixin surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include ActiveModel::Conversion` (render_test.rb); the class/interface merge is how a mixin surfaces on the type side.
 interface Question extends Included<typeof Conversion> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 class Question extends Struct.new("name", "id") {
   declare name: string;
   declare id: number | null;

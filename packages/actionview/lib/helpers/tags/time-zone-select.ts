@@ -7,7 +7,6 @@ import { FormOptionsHelper } from "../form-options-helper.js";
 import { Base } from "./base.js";
 import { SelectRenderer } from "./select-renderer.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/time_zone_select.rb:6-7); the class/interface merge is how the mixins surface on the type side.
 export class TimeZoneSelect extends Base {
   private _priorityZones: unknown;
   private _htmlOptions: Record<string, unknown>;
@@ -39,7 +38,6 @@ export class TimeZoneSelect extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above.
 export interface TimeZoneSelect {
   /** @internal */
   selectContentTag(

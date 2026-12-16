@@ -13,10 +13,9 @@ import { Comparable } from "./comparable.js";
 import { Version } from "./version.js";
 import "./constants.generated.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include` / `delegate` (`user_agent.rb:51`); the class/interface merge is how the mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include` / `delegate` (`user_agent.rb:51`); the class/interface merge is how the mixin surfaces on the type side. */
 export interface UserAgent extends Included<typeof Comparable> {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class UserAgent {
   static readonly MATCHER = /^['"]*([^/\s]+)\/?([^\s,]*)(\s\(([^)]*)\)|,gzip\(gfe\))?/m;
 

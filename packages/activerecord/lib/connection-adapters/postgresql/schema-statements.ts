@@ -67,7 +67,6 @@ interface PgSchemaAdapterPrivates {
   _schemaSearchPathMemo: string | null;
 }
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /** @internal */
 export interface SchemaStatements
   extends
@@ -616,8 +615,6 @@ export class SchemaStatements extends AbstractSchemaStatements {
     }
     await this.renameTableIndexes(tableName, newName, options);
   }
-
-  /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
   override async addColumn(
     tableName: string,

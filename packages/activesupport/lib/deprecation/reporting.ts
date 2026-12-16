@@ -114,7 +114,6 @@ interface NodeCallSite {
 
 const TRAILS_GEM_ROOT = new URL("../", import.meta.url).pathname;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Reporting {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -244,7 +243,6 @@ export class Reporting {
     this._silenced = silenced;
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Reporting extends Behavior, Disallowed {
   deprecationHorizon: string;
   /** @internal */

@@ -619,7 +619,6 @@ Object.assign(ARRAY_CALLS, {
   slice: ARRAY_CALLS.get,
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class FileList {
   static readonly ARRAY_METHODS = Object.keys(ARRAY_CALLS);
   static readonly MUST_DEFINE = ["inspect", "compare"];
@@ -921,7 +920,6 @@ type Delegated = Record<
   (...args: unknown[]) => Promise<unknown>
 >;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface FileList extends Delegated {
   insert(i: number, ...objs: unknown[]): Promise<this>;
   prepend(...objs: unknown[]): Promise<this>;

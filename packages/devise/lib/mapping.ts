@@ -18,7 +18,6 @@ import { Devise } from "./namespaces.js";
 type Options = Record<string, unknown>;
 type AnyClass = abstract new (...args: never[]) => unknown;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Mapping {
   isDatabaseAuthenticatable(): boolean;
   isRememberable(): boolean;
@@ -32,7 +31,6 @@ export interface Mapping {
   isTrackable(): boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Mapping {
   readonly singular: string;
   readonly scopedPath: string;

@@ -6,7 +6,6 @@ import type { Club } from "./club.js";
 import type { Program } from "./program.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ProgramOffering extends Base {
   declare club_id: number;
   declare program_id: number;
@@ -19,7 +18,6 @@ export class ProgramOffering extends Base {
 }
 constSet(TopLevel, "ProgramOffering", ProgramOffering);
 DescendantsTracker.registerSubclass(Base, ProgramOffering);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ProgramOffering {
   get club(): Club | null | Promise<Club | null>;
   set club(value: Club | null);

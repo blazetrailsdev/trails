@@ -41,7 +41,6 @@ declare module "../../lib/relation.js" {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CategoryPost extends Base {
   static {
     this._tableName = "categories_posts";
@@ -52,7 +51,6 @@ export class CategoryPost extends Base {
 }
 constSet(TopLevel, "CategoryPost", CategoryPost);
 DescendantsTracker.registerSubclass(Base, CategoryPost);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface CategoryPost {
   get group(): Category | null | Promise<Category | null>;
   set group(value: Category | null);
@@ -62,7 +60,6 @@ export interface CategoryPost {
   set post(value: Post | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Post extends Base {
   declare comments_count: number;
   declare static containingTheLetterA: () => Relation<Post>;
@@ -687,7 +684,6 @@ export class Post extends Base {
 }
 constSet(TopLevel, "Post", Post);
 DescendantsTracker.registerSubclass(Base, Post);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Post {
   get verySpecialCommentWithPost(): VerySpecialComment | null | Promise<VerySpecialComment | null>;
   set verySpecialCommentWithPost(value: VerySpecialComment | null);
@@ -702,7 +698,6 @@ export interface Post {
     | Promise<VerySpecialComment | null>;
   set verySpecialCommentWithStringJoins(value: VerySpecialComment | null);
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Post {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);
@@ -731,7 +726,6 @@ export class SpecialPost extends Post {}
 constSet(TopLevel, "SpecialPost", SpecialPost);
 DescendantsTracker.registerSubclass(Post, SpecialPost);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class StiPost extends Post {
   static {
     this.hasOne("specialComment", { className: "SpecialComment" });
@@ -739,7 +733,6 @@ export class StiPost extends Post {
 }
 constSet(TopLevel, "StiPost", StiPost);
 DescendantsTracker.registerSubclass(Post, StiPost);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface StiPost {
   get specialComment(): SpecialComment | null | Promise<SpecialComment | null>;
   set specialComment(value: SpecialComment | null);
@@ -779,7 +772,6 @@ export class NullPost extends Post {
 constSet(TopLevel, "NullPost", NullPost);
 DescendantsTracker.registerSubclass(Post, NullPost);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class FirstPost extends Base {
   declare comments: AssociationProxy<Comment>;
 
@@ -800,7 +792,6 @@ export class FirstPost extends Base {
 }
 constSet(TopLevel, "FirstPost", FirstPost);
 DescendantsTracker.registerSubclass(Base, FirstPost);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface FirstPost {
   get comment(): Comment | null | Promise<Comment | null>;
   set comment(value: Comment | null);
@@ -881,7 +872,6 @@ export class PostWithDefaultScope extends Base {
 constSet(TopLevel, "PostWithDefaultScope", PostWithDefaultScope);
 DescendantsTracker.registerSubclass(Base, PostWithDefaultScope);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class PostWithWhereDefaultScope extends Base {
   declare comments: AssociationProxy<CommentOnPostWithWhereDefaultScope>;
 
@@ -904,7 +894,6 @@ export class PostWithWhereDefaultScope extends Base {
 }
 constSet(TopLevel, "PostWithWhereDefaultScope", PostWithWhereDefaultScope);
 DescendantsTracker.registerSubclass(Base, PostWithWhereDefaultScope);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface PostWithWhereDefaultScope {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);
@@ -999,7 +988,6 @@ export class PostWithAfterCreateCallback extends Base {
 constSet(TopLevel, "PostWithAfterCreateCallback", PostWithAfterCreateCallback);
 DescendantsTracker.registerSubclass(Base, PostWithAfterCreateCallback);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class PostWithCommentWithDefaultScopeReferencesAssociation extends Base {
   declare commentWithDefaultScopeReferencesAssociations: AssociationProxy<CommentWithDefaultScopeReferencesAssociation>;
 
@@ -1019,7 +1007,6 @@ constSet(
   PostWithCommentWithDefaultScopeReferencesAssociation,
 );
 DescendantsTracker.registerSubclass(Base, PostWithCommentWithDefaultScopeReferencesAssociation);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface PostWithCommentWithDefaultScopeReferencesAssociation {
   get firstComment():
     | CommentWithDefaultScopeReferencesAssociation
@@ -1132,7 +1119,6 @@ export class FakeKlass {
 }
 constSet(TopLevel, "FakeKlass", FakeKlass);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Postesque extends Base {
   declare author_id: string;
   declare author_name: string;
@@ -1155,7 +1141,6 @@ export class Postesque extends Base {
 }
 constSet(TopLevel, "Postesque", Postesque);
 DescendantsTracker.registerSubclass(Base, Postesque);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Postesque {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);

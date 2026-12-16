@@ -1,7 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging --
-   The test model below spells `include ActiveModel::AttributeAssignment` in its class body, the way
-   the Rails test model it mirrors does (attribute_assignment_test.rb:5-23); the class/interface
-   merge beside it is how `include()` surfaces those members on the type side. */
 import { describe, it, expect } from "vitest";
 import { include } from "@blazetrails/activesupport";
 import { assertRaises } from "@blazetrails/activesupport/testing/assertions";

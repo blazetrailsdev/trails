@@ -48,10 +48,9 @@ const INVALID_ATTRIBUTE_NAMES = [
 
 const NOT_SET: unknown = Object.freeze({});
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ActiveSupport::Callbacks` (`current_attributes.rb:93`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include ActiveSupport::Callbacks` (`current_attributes.rb:93`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface CurrentAttributes extends Included<typeof Callbacks> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CurrentAttributes {
   declare static TestHelper: typeof TestHelper;
   declare static defaults: Record<string, AttributeValue>;

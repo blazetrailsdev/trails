@@ -18,10 +18,9 @@ function isHash(value: unknown): value is TranslationData {
   return value instanceof Map;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the merge is the point: it is `include Base` on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the merge is the point: it is `include Base` on the type side.
 export interface Simple extends Base {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class Simple {
   protected initializedFlag = false;
   protected translationsStore: TranslationData | undefined;

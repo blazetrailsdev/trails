@@ -37,12 +37,10 @@ describe("SerializeCastValueTest", () => {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SerializeCastValue`; the class/interface merge is how `include()` surfaces on the type side.
   interface IncludesModule {
     serializeCastValue(value: unknown): string;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
   class IncludesModule extends DoesNotIncludeModule {
     static {
       include(this, SerializeCastValue);

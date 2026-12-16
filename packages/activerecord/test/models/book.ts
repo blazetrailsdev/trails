@@ -20,7 +20,6 @@ declare module "../../lib/relation.js" {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Book extends Base {
   declare citations: AssociationProxy<Citation>;
   declare references: AssociationProxy<Reference>;
@@ -187,7 +186,6 @@ export class Book extends Base {
 }
 constSet(TopLevel, "Book", Book);
 DescendantsTracker.registerSubclass(Base, Book);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Book {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);

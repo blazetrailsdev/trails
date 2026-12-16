@@ -12,7 +12,6 @@ import { StringKeyedHashAccessor } from "../../../store.js";
 
 const ERROR = "Invalid Hstore document: %s";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below.
 export class Hstore extends ValueType {
   override type(): string {
     return "hstore";
@@ -97,7 +96,7 @@ export class Hstore extends ValueType {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the merge carries `include ActiveModel::Type::Helpers::Mutable`'s members onto the class; it declares none of its own.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the merge carries `include ActiveModel::Type::Helpers::Mutable`'s members onto the class; it declares none of its own.
 export interface Hstore extends Mutable {}
 
 include(Hstore, Mutable);

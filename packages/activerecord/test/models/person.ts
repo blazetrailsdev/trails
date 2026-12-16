@@ -21,13 +21,11 @@ import type { Treasure } from "./treasure.js";
 import { Base } from "../../lib/base.js";
 import type { CollectionProxy } from "../../lib/associations/collection-proxy.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Person {
   get first_name(): string;
   set first_name(value: unknown);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Person extends Base {
   declare readers: AssociationProxy<Reader>;
   declare secureReaders: AssociationProxy<SecureReader>;
@@ -159,7 +157,6 @@ export class Person extends Base {
     this.attrReadonly("born_at");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Person {
   get reader(): Reader | null | Promise<Reader | null>;
   set reader(value: Reader | null);
@@ -227,7 +224,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(Base, PersonWithPolymorphicDependentNullifyComments);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class LoosePerson extends Base {
   declare bestFriends: AssociationProxy<LoosePerson>;
 
@@ -243,7 +239,6 @@ export class LoosePerson extends Base {
 }
 constSet(TopLevel, "LoosePerson", LoosePerson);
 DescendantsTracker.registerSubclass(Base, LoosePerson);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface LoosePerson {
   get bestFriend(): LoosePerson | null | Promise<LoosePerson | null>;
   set bestFriend(value: LoosePerson | null);
@@ -254,7 +249,6 @@ export class LooseDescendant extends LoosePerson {}
 constSet(TopLevel, "LooseDescendant", LooseDescendant);
 DescendantsTracker.registerSubclass(LoosePerson, LooseDescendant);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TightPerson extends Base {
   declare bestFriends: AssociationProxy<TightPerson>;
 
@@ -269,7 +263,6 @@ export class TightPerson extends Base {
 }
 constSet(TopLevel, "TightPerson", TightPerson);
 DescendantsTracker.registerSubclass(Base, TightPerson);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TightPerson {
   get bestFriend(): TightPerson | null | Promise<TightPerson | null>;
   set bestFriend(value: TightPerson | null);
@@ -311,7 +304,6 @@ export class RichPerson extends Base {
 constSet(TopLevel, "RichPerson", RichPerson);
 DescendantsTracker.registerSubclass(Base, RichPerson);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class NestedPerson extends Base {
   static {
     this._tableName = "people";
@@ -330,7 +322,6 @@ export class NestedPerson extends Base {
 }
 constSet(TopLevel, "NestedPerson", NestedPerson);
 DescendantsTracker.registerSubclass(Base, NestedPerson);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface NestedPerson {
   get bestFriend(): NestedPerson | null | Promise<NestedPerson | null>;
   set bestFriend(value: NestedPerson | null);

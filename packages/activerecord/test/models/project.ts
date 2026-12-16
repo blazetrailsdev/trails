@@ -8,7 +8,6 @@ import type { Firm } from "./company.js";
 import type { Mentor } from "./mentor.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Project extends Base {
   declare developersRequiredByDefault: any;
   declare developers: AssociationProxy<Developer>;
@@ -133,7 +132,6 @@ export class Project extends Base {
 }
 constSet(TopLevel, "Project", Project);
 DescendantsTracker.registerSubclass(Base, Project);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Project {
   get mentor(): Mentor | null | Promise<Mentor | null>;
   set mentor(value: Mentor | null);

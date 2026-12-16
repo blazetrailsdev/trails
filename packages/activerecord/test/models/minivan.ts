@@ -5,7 +5,6 @@ import type { Dashboard } from "./dashboard.js";
 import type { Speedometer } from "./speedometer.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Minivan extends Base {
   declare color: string;
   declare minivan_id: string;
@@ -21,7 +20,6 @@ export class Minivan extends Base {
 }
 constSet(TopLevel, "Minivan", Minivan);
 DescendantsTracker.registerSubclass(Base, Minivan);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Minivan {
   get speedometer(): Speedometer | null | Promise<Speedometer | null>;
   set speedometer(value: Speedometer | null);

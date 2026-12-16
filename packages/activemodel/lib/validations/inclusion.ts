@@ -11,10 +11,9 @@ import {
   resolveValue,
 } from "./clusivity.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Clusivity` (inclusion.rb:8); the class/interface merge is how `include()` surfaces on the type side, and it adds no members of its own. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Clusivity` (inclusion.rb:8); the class/interface merge is how `include()` surfaces on the type side, and it adds no members of its own. */
 export interface InclusionValidator extends Clusivity {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class InclusionValidator extends EachValidator {
   validateEach(record: ValidatableRecord, attribute: string, value: unknown): void {
     if (!this.isInclude(record, value)) {

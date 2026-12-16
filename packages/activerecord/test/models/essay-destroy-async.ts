@@ -5,7 +5,6 @@ import "../../lib/destroy-association-async-job.js";
 import type { BookDestroyAsync } from "./book-destroy-async.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class EssayDestroyAsync extends Base {
   static tableName = "essays";
 
@@ -16,7 +15,6 @@ export class EssayDestroyAsync extends Base {
 }
 constSet(TopLevel, "EssayDestroyAsync", EssayDestroyAsync);
 DescendantsTracker.registerSubclass(Base, EssayDestroyAsync);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface EssayDestroyAsync {
   get book(): BookDestroyAsync | null | Promise<BookDestroyAsync | null>;
   set book(value: BookDestroyAsync | null);

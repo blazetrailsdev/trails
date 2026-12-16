@@ -17,7 +17,6 @@ export interface ArelEngine {
 
 export const _engine: { current: ArelEngine | null } = { current: null };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Node {
   not(): Not {
     return new Nodes.Not(this);
@@ -49,8 +48,7 @@ export class Node {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type,
-   @typescript-eslint/no-unsafe-declaration-merging */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type */
 export interface Node extends FactoryMethodsModule {}
 
 include(Node, FactoryMethods);

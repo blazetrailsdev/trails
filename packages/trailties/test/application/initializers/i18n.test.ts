@@ -10,9 +10,7 @@ import { Rack, type Generation } from "../../support/isolation/abstract-unit.js"
 import { Trailtie as I18nRailtie, type I18nFallbacksConfig } from "../../../lib/trailties/i18n.js";
 import { Trails } from "../../../lib/trails.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface I18nTest extends Generation, Pick<Rack, "_app" | "get" | "extractBody"> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class I18nTest extends TestCase {
   async loadApp(): Promise<void> {
     await import(`${await this.appPath()}/config/environment.ts`);

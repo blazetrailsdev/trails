@@ -125,7 +125,6 @@ export class DBConsole {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface DbconsoleCommand extends Included<typeof EnvironmentArgument> {
   /** @internal */
   _environment?: string;
@@ -135,7 +134,6 @@ export interface DbconsoleCommand extends Included<typeof EnvironmentArgument> {
   _availableEnvironments?: string[];
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class DbconsoleCommand extends Base {
   declare options: ThorOptions<Record<string, unknown> & DBConsoleOptions>;
 

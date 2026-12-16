@@ -36,9 +36,8 @@ const baseConfig = (): BootstrapConfig => ({
   paths: () => ({ get: () => ({ first: () => "log/test.log" }) }),
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface TestApp extends Included<typeof Initializable> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class TestApp implements BootstrapHost {
   get initializers(): Collection {
     return Bootstrap.initializersFor(this);

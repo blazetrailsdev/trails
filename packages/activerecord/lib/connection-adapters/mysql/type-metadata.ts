@@ -8,10 +8,9 @@ import { Deduplicable } from "../deduplicable.js";
 import type { ClassMethods } from "../deduplicable.js";
 import { SqlTypeMetadata } from "../sql-type-metadata.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Deduplicable` (`mysql/type_metadata.rb:9`); the class/interface merge is how a mixin surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Deduplicable` (`mysql/type_metadata.rb:9`); the class/interface merge is how a mixin surfaces on the type side.
 export interface TypeMetadata extends Included<typeof Deduplicable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class TypeMetadata extends DelegateClass(SqlTypeMetadata) {
   declare static registry: typeof ClassMethods.registry;
 

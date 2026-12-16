@@ -14,7 +14,6 @@ export interface UploadedFileOptions {
   io?: StringIO;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- the merge is how the delegated surface reaches the class type. */
 export interface UploadedFile {
   /** @noRailsEquivalent PERMANENT */
   read(): string;
@@ -22,7 +21,6 @@ export interface UploadedFile {
   isBinmode(): boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class UploadedFile {
   readonly originalFilename: string;
   contentType: string;

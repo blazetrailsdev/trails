@@ -28,13 +28,12 @@ export const OVERRIDDEN_OPTIONS = UNIVERSAL_OPTIONS;
 // eslint-disable-next-line no-control-regex
 export const ESCAPE_KEY_CHARS = /[\x00-\x20%\x7F-\xFF]/g;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface MemCacheStore extends Pick<
   Included<typeof LocalCache>,
   "withLocalCache" | "newLocalCache" | "unsetLocalCache" | "localCache" | "middleware"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MemCacheStore extends Store implements CacheStore {
   static supportsCacheVersioning(): boolean {
     return true;

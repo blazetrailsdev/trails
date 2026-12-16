@@ -1,6 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging --
-   Ruby `include BlogEngine.routes.url_helpers` / `include TrailsApplication.routes.mounted_helpers`;
-   the class/interface merge is how `include()` surfaces those members on the type side. */
 import { beforeEach, describe, it, expect } from "vitest";
 import { ModelName, Naming } from "@blazetrails/activemodel";
 import { extend, TopLevel } from "@blazetrails/activesupport";

@@ -55,12 +55,10 @@ describe("EngineTest", () => {
   });
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface RailtiesEngineTest extends Generation {
   get(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
   lastResponse(): { status: number; body: string };
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class RailtiesEngineTest extends TestCase {}
 include(RailtiesEngineTest, Isolation);
 include(RailtiesEngineTest, Methods);

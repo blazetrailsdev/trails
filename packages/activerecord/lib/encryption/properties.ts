@@ -20,7 +20,6 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { EncryptedContentIntegrity, ForbiddenClass } from "./errors.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Properties {
   static get ALLOWED_VALUE_CLASSES(): unknown[] {
     return [
@@ -90,7 +89,6 @@ export class Properties {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Properties {
   equals(other: unknown): boolean;
   get(key: string): unknown;

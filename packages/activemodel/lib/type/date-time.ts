@@ -22,7 +22,6 @@ import { ValueType } from "./value.js";
 
 export type DateTimeCastResult = RubyTime | DateInfinityType | DateNegativeInfinityType;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (date_time.rb:44-46); the class/interface merge is how `include()` surfaces on the type side.
 export interface DateTimeType
   extends
     Timezone,
@@ -31,7 +30,6 @@ export interface DateTimeType
   serializeCastValue(value: DateTimeCastResult | null): DateTimeCastResult | null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DateTimeType extends ValueType<DateTimeCastResult> {
   type(): string {
     return "datetime";

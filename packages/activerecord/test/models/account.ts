@@ -15,7 +15,6 @@ declare module "../../lib/relation.js" {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Account extends Base {
   declare static open: () => Relation<Account>;
   declare static available: () => Relation<Account>;
@@ -81,7 +80,6 @@ export class Account extends Base {
 }
 constSet(TopLevel, "Account", Account);
 DescendantsTracker.registerSubclass(Base, Account);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Account {
   get firm(): Company | null | Promise<Company | null>;
   set firm(value: Company | null);

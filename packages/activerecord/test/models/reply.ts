@@ -12,7 +12,6 @@ declare module "../../lib/relation.js" {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Reply extends Topic {
   static {
     this.belongsTo("topic", {
@@ -46,7 +45,6 @@ export class Reply extends Topic {
 }
 constSet(TopLevel, "Reply", Reply);
 DescendantsTracker.registerSubclass(Topic, Reply);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Reply {
   get topic(): Topic | null | Promise<Topic | null>;
   set topic(value: Topic | null);

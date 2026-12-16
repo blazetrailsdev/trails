@@ -28,11 +28,9 @@ export interface Time extends TimeWithZone {
   yearsSince(years: number): Time;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Unit
   extends Included<typeof Rangeable>, Included<typeof Shiftable>, NumericHelpers {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Unit extends Pagy {
   static override readonly DEFAULT: Readonly<Options> = Object.freeze({ page: 1 });
 

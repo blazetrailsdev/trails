@@ -120,10 +120,9 @@ export const Base = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the merge is `include Base` on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the merge is `include Base` on the type side.
 export interface MissingTranslation extends Base {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class MissingTranslation extends ArgumentError {
   declare options: MissingTranslationOptions;
 
@@ -150,10 +149,9 @@ export class MissingTranslation extends ArgumentError {
 }
 include(MissingTranslation, Base);
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the merge is `include MissingTranslation::Base` on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the merge is `include MissingTranslation::Base` on the type side.
 export interface MissingTranslationData extends Base {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class MissingTranslationData extends ArgumentError {
   declare options: MissingTranslationOptions;
 

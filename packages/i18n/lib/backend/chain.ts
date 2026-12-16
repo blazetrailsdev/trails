@@ -22,10 +22,9 @@ interface ChainedBackend extends Base {
   translations(): TranslationData;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the merge is the point: it is `include Base` on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the merge is the point: it is `include Base` on the type side.
 export interface Chain extends Base {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class Chain {
   backends: Base[];
 

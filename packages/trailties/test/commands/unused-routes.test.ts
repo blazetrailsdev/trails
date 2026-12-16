@@ -46,9 +46,8 @@ const myController = `
   export class MyController extends ActionController.Base {}
 `;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface UnusedRoutesTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class UnusedRoutesTest extends TestCase {
   runUnusedRoutesCommand(args: string[] = [], { allowFailure = false } = {}): Promise<string> {
     return this.trails("unused_routes", args, { allowFailure });

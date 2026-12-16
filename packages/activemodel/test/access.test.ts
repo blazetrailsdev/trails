@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- `Point` spells `include ActiveModel::Access` in its class body the way the Rails test model does (access_test.rb:7); the class/interface merge beside it is how `include()` surfaces those members on the type side. */
+/* eslint-disable @typescript-eslint/no-empty-object-type -- `Point` spells `include ActiveModel::Access` in its class body the way the Rails test model does (access_test.rb:7); the class/interface merge beside it is how `include()` surfaces those members on the type side. */
 import { describe, it, expect, beforeEach } from "vitest";
 import { include, withIndifferentAccess } from "@blazetrails/activesupport";
 import { Access } from "../lib/access.js";

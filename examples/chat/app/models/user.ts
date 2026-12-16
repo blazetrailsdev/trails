@@ -43,7 +43,6 @@ export interface UserScopes {
 
 export type UserRelation = Relation<User> & UserScopes;
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface User
   extends
     Included<typeof Avatar>,
@@ -54,7 +53,6 @@ export interface User
     Omit<typeof Mentionable, "MENTION_CONTENT_TYPE">,
     Pick<Included<typeof Attachable>, "attachableSgid"> {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class User extends ApplicationRecord {
   declare name: string;
   declare bio: string | null;

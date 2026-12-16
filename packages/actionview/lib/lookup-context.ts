@@ -136,10 +136,9 @@ export class DetailsKey {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Accessors` (`actionview/lib/action_view/lookup_context.rb:228`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Accessors` (`actionview/lib/action_view/lookup_context.rb:228`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface LookupContext extends Accessors {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class LookupContext {
   static DetailsKey: typeof DetailsKey;
   static Accessors: typeof Accessors;

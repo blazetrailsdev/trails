@@ -578,31 +578,6 @@ export function hoistInlineImports(
   return { text: merged, importLines };
 }
 
-const MERGE_DISABLE = "eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging";
-
-export function disableDeclarationMerging(text: string): string {
-  const lines = text.split("\n");
-  const interfaces = new Set<string>();
-  const classes = new Set<string>();
-  const DECL_RE =
-    /^\s*(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(class|interface)\s+([A-Za-z_$][\w$]*)/;
-  for (const line of lines) {
-    const m = DECL_RE.exec(line);
-    if (m) (m[1] === "class" ? classes : interfaces).add(`${/^\s*/.exec(line)![0]}${m[2]}`);
-  }
-  const out: string[] = [];
-  for (const line of lines) {
-    const m = DECL_RE.exec(line);
-    const prev = out[out.length - 1] ?? "";
-    const key = m ? `${/^\s*/.exec(line)![0]}${m[2]}` : "";
-    if (m && classes.has(key) && interfaces.has(key) && !prev.includes(MERGE_DISABLE)) {
-      out.push(`${/^\s*/.exec(line)![0]}// ${MERGE_DISABLE}`);
-    }
-    out.push(line);
-  }
-  return out.join("\n");
-}
-
 function insertHoistedImports(text: string, importLines: readonly string[]): string {
   const block = importLines.join("\n") + "\n";
   const match = /^import\s/m.exec(text);
@@ -692,9 +667,7 @@ async function main(): Promise<void> {
       collectScopeSources(sf),
       path.dirname(file),
     );
-    const text = disableDeclarationMerging(
-      importLines.length > 0 ? insertHoistedImports(hoisted, importLines) : hoisted,
-    );
+    const text = importLines.length > 0 ? insertHoistedImports(hoisted, importLines) : hoisted;
     fs.writeFileSync(file, text);
     const added = text.split("\n").length - source.split("\n").length;
     process.stdout.write(`  materialized ${path.basename(file)} (+${added} lines)\n`);

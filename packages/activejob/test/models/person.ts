@@ -12,7 +12,6 @@ import {
 
 class RecordNotFound extends StandardError {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Person {
   static toString(): string {
     return "Person";
@@ -37,7 +36,7 @@ export class Person {
     return otherPerson instanceof Person && rbEqual(toS(this.id), toS(otherPerson.id));
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Person extends Included<typeof Identification> {}
 include(Person, Identification);
 constSet(TopLevel, "Person", Person);

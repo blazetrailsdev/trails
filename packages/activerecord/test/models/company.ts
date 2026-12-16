@@ -25,7 +25,6 @@ export class AbstractCompany extends Base {
 constSet(TopLevel, "AbstractCompany", AbstractCompany);
 DescendantsTracker.registerSubclass(Base, AbstractCompany);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Company extends AbstractCompany {
   declare isActive: () => boolean;
   declare activeBang: () => Promise<true>;
@@ -87,7 +86,6 @@ export class Company extends AbstractCompany {
 }
 constSet(TopLevel, "Company", Company);
 DescendantsTracker.registerSubclass(AbstractCompany, Company);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Company {
   get account(): Account | null | Promise<Account | null>;
   set account(value: Account | null);
@@ -129,7 +127,6 @@ export class NamespacedClient extends Company {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Firm extends Company {
   declare unsortedClients: AssociationProxy<Client>;
   declare unsortedClientsWithSymbol: AssociationProxy<Client>;
@@ -399,7 +396,6 @@ export class Firm extends Company {
 }
 constSet(TopLevel, "Firm", Firm);
 DescendantsTracker.registerSubclass(Company, Firm);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Firm {
   get account(): Account | null | Promise<Account | null>;
   set account(value: Account | null);
@@ -427,7 +423,6 @@ export interface Firm {
   set leadDeveloper(value: Developer | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DependentFirm extends Company {
   declare companies: AssociationProxy<Company>;
 
@@ -448,7 +443,6 @@ export class DependentFirm extends Company {
 }
 constSet(TopLevel, "DependentFirm", DependentFirm);
 DescendantsTracker.registerSubclass(Company, DependentFirm);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DependentFirm {
   get account(): Account | null | Promise<Account | null>;
   set account(value: Account | null);
@@ -456,7 +450,6 @@ export interface DependentFirm {
   set company(value: Company | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class RestrictedWithExceptionFirm extends Company {
   declare companies: AssociationProxy<Company>;
 
@@ -485,13 +478,11 @@ export class RestrictedWithExceptionFirm extends Company {
 }
 constSet(TopLevel, "RestrictedWithExceptionFirm", RestrictedWithExceptionFirm);
 DescendantsTracker.registerSubclass(Company, RestrictedWithExceptionFirm);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface RestrictedWithExceptionFirm {
   get account(): Account | null | Promise<Account | null>;
   set account(value: Account | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class RestrictedWithErrorFirm extends Company {
   declare companies: AssociationProxy<Company>;
 
@@ -520,7 +511,6 @@ export class RestrictedWithErrorFirm extends Company {
 }
 constSet(TopLevel, "RestrictedWithErrorFirm", RestrictedWithErrorFirm);
 DescendantsTracker.registerSubclass(Company, RestrictedWithErrorFirm);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface RestrictedWithErrorFirm {
   get account(): Account | null | Promise<Account | null>;
   set account(value: Account | null);
@@ -534,7 +524,6 @@ export class Agency extends Firm {
 }
 constSet(TopLevel, "Agency", Agency);
 DescendantsTracker.registerSubclass(Firm, Agency);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Client extends Company {
   declare accounts: AssociationProxy<Account>;
 
@@ -656,7 +645,6 @@ export class Client extends Company {
 }
 constSet(TopLevel, "Client", Client);
 DescendantsTracker.registerSubclass(Company, Client);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Client {
   get firm(): Firm | null | Promise<Firm | null>;
   set firm(value: Firm | null);
@@ -680,7 +668,6 @@ export interface Client {
   set account(value: Account | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ExclusivelyDependentFirm extends Company {
   declare dependentSanitizedConditionalClientsOfFirm: AssociationProxy<Client>;
   declare dependentHashConditionalClientsOfFirm: AssociationProxy<Client>;
@@ -713,7 +700,6 @@ export class ExclusivelyDependentFirm extends Company {
 }
 constSet(TopLevel, "ExclusivelyDependentFirm", ExclusivelyDependentFirm);
 DescendantsTracker.registerSubclass(Company, ExclusivelyDependentFirm);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ExclusivelyDependentFirm {
   get account(): Account | null | Promise<Account | null>;
   set account(value: Account | null);

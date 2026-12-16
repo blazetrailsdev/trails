@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging */
+/* eslint-disable @typescript-eslint/no-empty-object-type */
 import "../../constants.active-record-devise-generator.generated.js";
 import { Base as ActiveRecordBase } from "@blazetrails/activerecord";
 import { format } from "@blazetrails/ruby-compat/kernel-format";

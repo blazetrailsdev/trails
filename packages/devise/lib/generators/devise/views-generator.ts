@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging */
+/* eslint-disable @typescript-eslint/no-empty-object-type */
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import "../../constants.devise-views-generator.generated.js";
 import { pluralize, presence, underscore } from "@blazetrails/activesupport";

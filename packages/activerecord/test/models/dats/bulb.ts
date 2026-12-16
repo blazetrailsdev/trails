@@ -4,7 +4,6 @@ import { Base } from "../../../lib/base.js";
 import { DATS } from "./namespace.js";
 import type { DATSCar } from "./car.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DATSBulb extends Base {
   declare name: string | null;
   static {
@@ -23,7 +22,6 @@ export class DATSBulb extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DATSBulb {
   get car(): DATSCar | null | Promise<DATSCar | null>;
   set car(value: DATSCar | null);

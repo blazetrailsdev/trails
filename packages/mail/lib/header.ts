@@ -18,7 +18,6 @@ type HasParameters = { parameters(): ContentTypeParameters | null };
 
 let maximumAmount = 1000;
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Header {
   static get maximumAmount(): number {
     return maximumAmount;
@@ -189,7 +188,6 @@ export class Header {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface Header extends Included<typeof Enumerable> {
   find(block: (field: Field) => unknown): Field | null;
 }

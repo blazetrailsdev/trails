@@ -9,7 +9,6 @@ export interface ValueType<T = unknown> extends Included<typeof SerializeCastVal
   serializeCastValue(value: T | null): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ValueType<T = unknown> {
   declare static serializeCastValueCompatible: () => boolean;
 

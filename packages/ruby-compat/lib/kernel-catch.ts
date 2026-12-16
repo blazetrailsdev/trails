@@ -9,7 +9,6 @@ import { LocalJumpError } from "./local-jump-error.js";
 import { rbBuiltinClassName } from "./object.js";
 import { TypeError as RbTypeError } from "./type-error.js";
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- the extra-surface gate scores a class field as extra surface and excludes an interface member, so the tag/value readers are declared by merging */
 /**
  * Ruby's core `UncaughtThrowError < ArgumentError`
  * (`vendor/ruby/v3.3.11/vm_eval.c:2588-2591`): `initialize(tag, value, *args)` stores
@@ -53,8 +52,6 @@ export interface UncaughtThrowError {
   readonly tag: unknown;
   readonly value: unknown;
 }
-
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 interface RbVmTag {
   tag: unknown;

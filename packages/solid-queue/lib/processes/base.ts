@@ -9,7 +9,6 @@ import { Procline } from "./procline.js";
 import { Registrable } from "./registrable.js";
 import type { Process as ProcessRecord } from "../process.js";
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` of the process concerns (`processes/base.rb:6-7`). */
 export class Base {
   declare static beforeBoot: CallbacksClassMethods["beforeBoot"];
   declare static aroundBoot: CallbacksClassMethods["aroundBoot"];
@@ -78,4 +77,3 @@ export interface Base {
   isRegistered(): boolean;
   register(): Promise<void>;
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */

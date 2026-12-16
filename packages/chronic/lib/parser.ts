@@ -29,10 +29,9 @@ import type { Span } from "./span.js";
 import { TimeZone } from "./time-zone.js";
 import { Token } from "./token.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Handlers` (`chronic/parser.rb:5`); the class/interface merge is how the mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Handlers` (`chronic/parser.rb:5`); the class/interface merge is how the mixin surfaces on the type side. */
 export interface Parser extends Included<typeof Handlers> {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class Parser {
   static DEFAULT_OPTIONS: Record<string, unknown> = {
     context: "future",

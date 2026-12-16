@@ -8,9 +8,8 @@ import { useTestCase } from "../../../helpers/models.js";
 describe("Pagy::Offset::Shiftable Specs", () => {
   useTestCase();
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface ShiftableClass extends Included<typeof Pagy.Offset.Shiftable> {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
   class ShiftableClass {
     declare _page: number;
     declare _last: number;

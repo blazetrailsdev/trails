@@ -7,7 +7,7 @@ import { Comparable } from "../comparable.js";
 import type { UserAgent } from "../user-agent.js";
 import { Version } from "../version.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include` / `delegate` (`browsers/base.rb:4`); the class/interface merge is how the mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include` / `delegate` (`browsers/base.rb:4`); the class/interface merge is how the mixin surfaces on the type side. */
 export interface Base extends Included<typeof Comparable> {}
 
 export interface BaseHash {
@@ -20,7 +20,6 @@ export interface BaseHash {
   comment: string[] | null;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class Base extends Array<UserAgent> {
   /** @noRailsEquivalent PERMANENT */
   static get [Symbol.species](): ArrayConstructor {

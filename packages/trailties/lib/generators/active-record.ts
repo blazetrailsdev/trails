@@ -7,7 +7,6 @@ import { ClassMethods, Migration } from "./active-record/migration.js";
 
 const __dir__ = import.meta.dirname;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Base
   extends
     Omit<Included<typeof Generators.Migration>, "createMigration">,
@@ -22,7 +21,6 @@ export interface Base
   ): Promise<string | undefined>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Base extends NamedBase {
   declare options: NamedBase["options"] & { primaryKeyType?: string; timestamps?: boolean };
 

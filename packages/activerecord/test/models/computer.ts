@@ -6,7 +6,6 @@ import type { Developer } from "./developer.js";
 import type { Firm } from "./company.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Computer extends Base {
   declare created_at: RubyTime | Temporal.PlainDateTime;
   declare extendedWarranty: number;
@@ -21,7 +20,6 @@ export class Computer extends Base {
 }
 constSet(TopLevel, "Computer", Computer);
 DescendantsTracker.registerSubclass(Base, Computer);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Computer {
   get developer(): Developer | null | Promise<Developer | null>;
   set developer(value: Developer | null);

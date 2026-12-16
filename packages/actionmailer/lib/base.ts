@@ -65,7 +65,6 @@ type Template = { format: string | null };
 type Observer = Parameters<typeof Mail.registerObserver>[0];
 type Interceptor = Parameters<typeof Mail.registerInterceptor>[0];
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the `interface Base` below.
 export class Base extends AbstractController.Base {
   static PROTECTED_IVARS: readonly string[] = [
     ...AbstractController.DEFAULT_PROTECTED_INSTANCE_VARIABLES,
@@ -588,7 +587,6 @@ export class Base extends AbstractController.Base {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- `include Rescuable` (`action_mailer/base.rb:481`). */
 export interface Base
   extends Included<typeof Rescuable>, Included<typeof DeliveryMethods>, ParameterizedIncluded {
   readonly lookupContext: ReturnType<typeof ActionView.lookupContext>;

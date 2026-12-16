@@ -35,13 +35,11 @@ class AssertMultipartSelectMailer extends Base {
 
 type Mailer<A> = { test(arg: A): MessageDelivery };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class AssertSelectEmailTest {
   documentRootElement(): never {
     throw new Error("no document");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface AssertSelectEmailTest {
   assertSelect(...args: unknown[]): unknown;
   assertSelectEmail(options?: object, block?: () => void): void;

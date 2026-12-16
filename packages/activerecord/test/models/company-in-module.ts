@@ -29,7 +29,6 @@ export class MyAppBusinessCompany extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MyAppBusinessFirm extends MyAppBusinessCompany {
   declare clients: AssociationProxy<MyAppBusinessClient>;
   declare clientsSortedDesc: AssociationProxy<MyAppBusinessClient>;
@@ -76,13 +75,11 @@ export class MyAppBusinessFirm extends MyAppBusinessCompany {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface MyAppBusinessFirm {
   get account(): MyAppBillingAccount | null | Promise<MyAppBillingAccount | null>;
   set account(value: MyAppBillingAccount | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MyAppBusinessClient extends MyAppBusinessCompany {
   static {
     constSet(Business, "Client", this);
@@ -94,7 +91,6 @@ export class MyAppBusinessClient extends MyAppBusinessCompany {
     this.belongsTo("firmWithOtherName", { className: "Firm", foreignKey: "client_of" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface MyAppBusinessClient {
   get firm(): MyAppBusinessFirm | null | Promise<MyAppBusinessFirm | null>;
   set firm(value: MyAppBusinessFirm | null);
@@ -209,7 +205,6 @@ export class MyAppBillingNestedFirm extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MyAppBillingAccount extends Base {
   static {
     constSet(Billing, "Account", this);
@@ -242,7 +237,6 @@ export class MyAppBillingAccount extends Base {
     }
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface MyAppBillingAccount {
   get nestedQualifiedBillingFirm():
     | MyAppBillingNestedFirm
@@ -255,7 +249,6 @@ export interface MyAppBillingAccount {
     | Promise<MyAppBillingNestedFirm | null>;
   set nestedUnqualifiedBillingFirm(value: MyAppBillingNestedFirm | null);
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface MyAppBillingAccount {
   get firm(): MyAppBusinessFirm | null | Promise<MyAppBusinessFirm | null>;
   set firm(value: MyAppBusinessFirm | null);

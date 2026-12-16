@@ -122,9 +122,7 @@ describe("Trails::Command::EncryptedTest", () => {
   });
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface EncryptedTest extends Generation, EnvHelpers {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class EncryptedTest extends TestCase {
   encryptedFile = "config/tokens.yml.enc";
 

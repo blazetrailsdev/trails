@@ -4,7 +4,6 @@ import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Content extends Base {
   static tableName = "content";
 
@@ -19,13 +18,11 @@ export class Content extends Base {
 }
 constSet(TopLevel, "Content", Content);
 DescendantsTracker.registerSubclass(Base, Content);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Content {
   get contentPosition(): ContentPosition | null | Promise<ContentPosition | null>;
   set contentPosition(value: ContentPosition | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ContentWhichRequiresTwoDestroyCalls extends Base {
   static tableName = "content";
 
@@ -46,13 +43,11 @@ export class ContentWhichRequiresTwoDestroyCalls extends Base {
 }
 constSet(TopLevel, "ContentWhichRequiresTwoDestroyCalls", ContentWhichRequiresTwoDestroyCalls);
 DescendantsTracker.registerSubclass(Base, ContentWhichRequiresTwoDestroyCalls);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ContentWhichRequiresTwoDestroyCalls {
   get contentPosition(): ContentPosition | null | Promise<ContentPosition | null>;
   set contentPosition(value: ContentPosition | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ContentPosition extends Base {
   declare content_id: number;
 
@@ -67,7 +62,6 @@ export class ContentPosition extends Base {
 }
 constSet(TopLevel, "ContentPosition", ContentPosition);
 DescendantsTracker.registerSubclass(Base, ContentPosition);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ContentPosition {
   get content(): Content | null | Promise<Content | null>;
   set content(value: Content | null);

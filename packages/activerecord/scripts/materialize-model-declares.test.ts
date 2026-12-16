@@ -4,7 +4,6 @@ import { tsApi } from "../../activerecord-cli/lib/type-virtualization/ts-api.js"
 import {
   INLINE_IMPORT_RE,
   collectScopeSources,
-  disableDeclarationMerging,
   hoistInlineImports,
 } from "./materialize-model-declares.js";
 
@@ -41,18 +40,6 @@ describe("INLINE_IMPORT_RE", () => {
     const { text, importLines } = hoistInlineImports(src, scope, dir);
     expect(text).toBe(`declare imageable: Base | null;`);
     expect(importLines).toEqual([]);
-  });
-});
-
-describe("disableDeclarationMerging", () => {
-  it("precedes a class and its merged interface with the eslint-disable line, once", () => {
-    const src = `export class Dev extends Base {}\nexport interface Dev {\n  get name(): string;\n}\nclass Lone {}`;
-    const once = disableDeclarationMerging(src);
-    expect(once.match(/no-unsafe-declaration-merging/g)).toHaveLength(2);
-    expect(once).toContain(
-      "// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging\nexport class Dev",
-    );
-    expect(disableDeclarationMerging(once)).toBe(once);
   });
 });
 

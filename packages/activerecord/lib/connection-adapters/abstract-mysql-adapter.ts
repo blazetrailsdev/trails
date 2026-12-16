@@ -160,7 +160,6 @@ const MYSQL_ESCAPE_MAP: Record<string, string> = {
   "\x1a": "\\Z",
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export abstract class AbstractMysqlAdapter extends AbstractAdapter {
   protected abstract isTextType(type: string): boolean;
 
@@ -1595,7 +1594,6 @@ export class StatementPool extends ConnectionStatementPool<MysqlPreparedStatemen
   }
 }
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /** @internal */
 export interface AbstractMysqlAdapter {
   get databaseVersion(): Version | Promise<Version>;
@@ -1646,7 +1644,6 @@ export interface AbstractMysqlAdapter {
   /** @internal */
   dataSourceSql: typeof mysqlDataSourceSql;
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(AbstractMysqlAdapter, SchemaStatements);
 AbstractMysqlAdapter.prototype.defaultInsertValue = mysqlDefaultInsertValue;

@@ -19,7 +19,6 @@ declare module "../../lib/relation.js" {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Club extends Base {
   declare memberships: AssociationProxy<Membership>;
   declare members: AssociationProxy<Member>;
@@ -90,7 +89,6 @@ export class Club extends Base {
 }
 constSet(TopLevel, "Club", Club);
 DescendantsTracker.registerSubclass(Base, Club);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Club {
   get membership(): Membership | null | Promise<Membership | null>;
   set membership(value: Membership | null);

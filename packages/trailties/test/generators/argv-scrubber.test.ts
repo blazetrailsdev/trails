@@ -10,9 +10,8 @@ import { ARGVScrubber } from "../../lib/generators/trails/app/app-generator.js";
 import { VERSION } from "../../lib/gem-version.js";
 import { EnvHelpers } from "../support/env-helpers.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface ARGVScrubberTest extends EnvHelpers {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ARGVScrubberTest {}
 include(ARGVScrubberTest, EnvHelpers);
 

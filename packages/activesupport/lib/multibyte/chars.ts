@@ -17,12 +17,10 @@ import type { EncodeOptions } from "../json/encoding.js";
 import { truncateBytes } from "../string-utils.js";
 import { Unicode } from "./unicode.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- CLAUDE.md, "Generated attribute readers are properties"
 export interface Chars {
   downcase(): Chars;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- CLAUDE.md, "Generated attribute readers are properties"
 export class Chars {
   wrappedString: string;
 

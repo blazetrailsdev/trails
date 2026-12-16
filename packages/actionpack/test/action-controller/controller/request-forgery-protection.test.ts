@@ -1506,9 +1506,8 @@ describe("SkipProtectionWhenUnprotectedControllerTest", () => {
 });
 
 describe("CookieCsrfTokenStorageStrategyControllerTest", () => {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include CookieAssertions`
   class CookieCsrfTokenStorageStrategyControllerTest extends TestCase {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include CookieAssertions`; the merge is how `include()` types it
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include CookieAssertions`; the merge is how `include()` types it
   interface CookieCsrfTokenStorageStrategyControllerTest extends Included<
     typeof CookieAssertions
   > {}

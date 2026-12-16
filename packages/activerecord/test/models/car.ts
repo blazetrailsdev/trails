@@ -16,7 +16,6 @@ import { Rollback } from "../../lib/errors.js";
 import { Time as RubyTime } from "@blazetrails/date";
 import "./person.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Car extends Base {
   declare bulbs: AssociationProxy<Bulb>;
   declare allBulbs: AssociationProxy<Bulb>;
@@ -118,7 +117,6 @@ export class Car extends Base {
 }
 constSet(TopLevel, "Car", Car);
 DescendantsTracker.registerSubclass(Base, Car);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Car {
   get person(): Person | null | Promise<Person | null>;
   set person(value: Person | null);

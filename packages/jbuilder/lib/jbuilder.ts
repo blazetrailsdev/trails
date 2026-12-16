@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Jbuilder's `method_missing` (jbuilder.rb's `alias_method :method_missing, :set!`); the interface's index signature is how the prototype-chain Proxy surfaces on the type side. */
 import { deepMerge, isPlainObject } from "@blazetrails/activesupport/hash-utils";
 import { isPresent, ToJsonWithActiveSupportEncoder } from "@blazetrails/activesupport";
 import { aryDelete, toA } from "@blazetrails/ruby-compat/array";

@@ -30,13 +30,11 @@ export class InvalidKeyError extends RuntimeError {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface EncryptedConfiguration {
   dig(key: string, ...identifiers: (string | number)[]): unknown;
   fetch(key: string, ...rest: [] | [unknown]): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class EncryptedConfiguration extends EncryptedFile {
   static name = "ActiveSupport::EncryptedConfiguration";
 

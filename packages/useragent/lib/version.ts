@@ -5,10 +5,9 @@ import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
 
 type Sequence = number | string;
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
 export interface Version extends Included<typeof Comparable> {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class Version {
   private _str!: string;
   private _nil!: boolean;

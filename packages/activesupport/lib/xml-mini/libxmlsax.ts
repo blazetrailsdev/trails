@@ -8,10 +8,9 @@ import { isBlank } from "../core-ext/object/blank.js";
 type XmlHash = Record<string, unknown>;
 type ReadableIO = IO & { isEof(): boolean };
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include LibXML::XML::SaxParser::Callbacks` (`libxmlsax.rb:12`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include LibXML::XML::SaxParser::Callbacks` (`libxmlsax.rb:12`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface HashBuilder extends Included<typeof LibXML.XML.SaxParser.Callbacks> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class HashBuilder {
   static readonly CONTENT_KEY = "__content__";
   static readonly HASH_SIZE_KEY = "__hash_size__";

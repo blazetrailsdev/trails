@@ -8,9 +8,7 @@ import { Methods } from "@blazetrails/rack-test";
 import type { Generation, Rack, Reload } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface HelpersPathTest extends Generation, Reload {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class HelpersPathTest extends TestCase {}
 include(HelpersPathTest, Isolation);
 registerSpecType(/^HelpersPathTest$/, HelpersPathTest);

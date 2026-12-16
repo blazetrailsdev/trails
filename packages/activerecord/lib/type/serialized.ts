@@ -22,7 +22,6 @@ import { JSON } from "../coders/json.js";
 type Coder = Pick<ColumnSerializer, "dump" | "load"> &
   Partial<Pick<ColumnSerializer, "objectClass" | "assertValidValue">>;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (activerecord/lib/active_record/type/serialized.rb:8); the class/interface merge is how `include()` surfaces on the type side.
 export class Serialized extends DelegateClass(ValueType) {
   readonly subtype: ValueType | null;
   readonly coder: Coder;
@@ -117,7 +116,7 @@ export class Serialized extends DelegateClass(ValueType) {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the merge carries `include ActiveModel::Type::Helpers::Mutable`'s members onto the class; it declares none of its own.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the merge carries `include ActiveModel::Type::Helpers::Mutable`'s members onto the class; it declares none of its own.
 export interface Serialized extends Mutable {}
 
 include(Serialized, Mutable);

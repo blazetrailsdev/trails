@@ -10,11 +10,9 @@ interface OffsetCollection {
   offset(value: number): { limit(value: number): unknown };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Offset
   extends Included<typeof Rangeable>, Included<typeof Shiftable>, NumericHelpers {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Offset extends Pagy {
   static override readonly DEFAULT: Readonly<Options> = Object.freeze({ page: 1 });
   static readonly MAX_OFFSET = 2 ** 63 - 1;

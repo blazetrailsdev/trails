@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (lint_test.rb:9-10); the class/interface merge is how `include()` surfaces those members on the type side. */
 import { beforeEach, describe, it } from "vitest";
 import { extend, include } from "@blazetrails/activesupport";
 import { Hash } from "@blazetrails/ruby-compat/hash";

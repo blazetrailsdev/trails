@@ -4,13 +4,11 @@ import { Enumerable, reduce } from "@blazetrails/ruby-compat/enumerable";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
 import type { XmlAttribute } from "libxml2-wasm";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (attr.rb:6); the class/interface merge is how `include()` surfaces on the type side.
 export interface Attr extends Omit<Enumerable<Attr>, "each" | "toA" | "toH"> {
   eachAttr(blk: (attr: Attr) => void): null;
   each(blk: (attr: Attr) => void): null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (attr.rb:6); the class/interface merge is how `include()` surfaces on the type side.
 export class Attr {
   private readonly _xattr: XmlAttribute;
 

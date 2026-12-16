@@ -781,7 +781,6 @@ function isPlainConfigHash(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AbstractAdapter<RawResult = unknown> implements Quoting {
   static readonly ADAPTER_NAME: string = "Abstract";
 

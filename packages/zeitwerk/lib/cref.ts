@@ -20,10 +20,9 @@ function _seat(mod: object): object {
   return mod === Object ? TopLevel : mod;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Cref extends Included<typeof RealModName> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Cref {
   readonly mod: object;
   readonly cname: string;

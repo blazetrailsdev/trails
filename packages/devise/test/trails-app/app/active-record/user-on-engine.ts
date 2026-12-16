@@ -5,12 +5,10 @@ import type { DeviseModel } from "../../../orm/active-record.js";
 import { SharedUserWithoutOmniauth } from "../../lib/shared-user-without-omniauth.js";
 import { Shim } from "./shim.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface UserOnEngine extends DeviseModel {
   username: string | null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class UserOnEngine extends Base {
   static {
     this.tableName = "users";

@@ -6,7 +6,6 @@ import { Base } from "../../../lib/base.js";
 import { queryConstraints } from "../../../lib/persistence.js";
 import type { ShardedBlogPostDestroyAsync } from "./blog-post-destroy-async.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ShardedCommentDestroyAsync extends Base {
   static tableName = "sharded_comments";
   static {
@@ -29,7 +28,6 @@ export class ShardedCommentDestroyAsync extends Base {
     this.belongsTo("blog");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ShardedCommentDestroyAsync {
   get blogPost(): ShardedBlogPostDestroyAsync | null | Promise<ShardedBlogPostDestroyAsync | null>;
   set blogPost(value: ShardedBlogPostDestroyAsync | null);

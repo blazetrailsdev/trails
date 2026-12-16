@@ -23,7 +23,6 @@ function bytes(data: string | Uint8Array): Uint8Array {
   return typeof data === "string" ? new TextEncoder().encode(data) : data;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Ecdsa {
   static readonly NAMED_CURVES = NAMED_CURVES;
 
@@ -168,7 +167,7 @@ export class Ecdsa {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type */
 export interface Ecdsa extends SigningAlgorithm {}
 
 include(Ecdsa, SigningAlgorithm);

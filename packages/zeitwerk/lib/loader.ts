@@ -44,7 +44,6 @@ export type Logger =
   | { call(message: string): unknown }
   | { debug(message: string): unknown };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Loader
   extends
     Included<typeof RealModName>,
@@ -106,7 +105,6 @@ export interface Loader
   __log: Loader["log"];
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Loader {
   static defaultLogger: Logger | null = null;
 

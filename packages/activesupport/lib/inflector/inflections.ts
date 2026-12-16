@@ -16,7 +16,6 @@ export interface HumanRule {
   replacement: string;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable`; the class/interface merge is how the mixin surfaces on the type side. */
 export class Uncountables {
   private _members: string[];
   private _pattern: RegExp | null;
@@ -89,7 +88,6 @@ export class Uncountables {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable`; the class/interface merge is how the mixin surfaces on the type side. */
 export interface Uncountables {
   [Symbol.iterator](): IterableIterator<string>;
 }

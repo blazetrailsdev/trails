@@ -10,7 +10,6 @@ interface TaggableLogger {
   tagged(...tags: unknown[]): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TaggedLoggerProxy {
   debug(message?: unknown, block?: () => unknown): unknown;
   info(message?: unknown, block?: () => unknown): unknown;
@@ -20,7 +19,6 @@ export interface TaggedLoggerProxy {
   unknown(message?: unknown, block?: () => unknown): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TaggedLoggerProxy {
   /** @internal */
   private logger: SeverityLogger;

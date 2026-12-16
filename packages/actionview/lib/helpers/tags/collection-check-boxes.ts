@@ -24,7 +24,6 @@ export class CheckBoxBuilder extends Builder {
 }
 CheckBoxBuilder.prototype.checkBox = CheckBoxBuilder.prototype.checkbox;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include CollectionHelpers, FormOptionsHelper` (tags/collection_check_boxes.rb:8-9); the class/interface merge is how the mixins surface on the type side.
 export class CollectionCheckBoxes extends Base {
   static CheckBoxBuilder = CheckBoxBuilder;
 
@@ -66,7 +65,6 @@ export class CollectionCheckBoxes extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above.
 export interface CollectionCheckBoxes {
   /** @internal */
   renderCollectionFor(

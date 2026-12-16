@@ -101,7 +101,6 @@ export class Console {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface ConsoleCommand extends Included<typeof EnvironmentArgument> {
   /** @internal */
   _environment?: string;
@@ -111,7 +110,6 @@ export interface ConsoleCommand extends Included<typeof EnvironmentArgument> {
   _availableEnvironments?: string[];
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class ConsoleCommand extends Base {
   declare options: ThorOptions<Record<string, unknown> & ConsoleOptions>;
 

@@ -18,13 +18,11 @@ import type { Ship } from "./ship.js";
 import type { Treasure } from "./treasure.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Pirate {
   get parrot_id(): number;
   set parrot_id(value: unknown);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Pirate extends Base {
   declare parrotsLimit: number;
 
@@ -188,7 +186,6 @@ export class Pirate extends Base {
 }
 constSet(TopLevel, "Pirate", Pirate);
 DescendantsTracker.registerSubclass(Base, Pirate);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Pirate {
   get parrot(): Parrot | null | Promise<Parrot | null>;
   set parrot(value: Parrot | null);
@@ -206,7 +203,6 @@ export interface Pirate {
   set attackerMatey(value: Matey | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DestructivePirate extends Pirate {
   static {
     this.hasOne("dependentShip", {
@@ -218,7 +214,6 @@ export class DestructivePirate extends Pirate {
 }
 constSet(TopLevel, "DestructivePirate", DestructivePirate);
 DescendantsTracker.registerSubclass(Pirate, DestructivePirate);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DestructivePirate {
   get dependentShip(): Ship | null | Promise<Ship | null>;
   set dependentShip(value: Ship | null);
@@ -236,7 +231,6 @@ export class FamousPirate extends Base {
 constSet(TopLevel, "FamousPirate", FamousPirate);
 DescendantsTracker.registerSubclass(Base, FamousPirate);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SpacePirate extends Base {
   declare parrots: AssociationProxy<Parrot>;
   declare parrotsWithAnnotation: AssociationProxy<Parrot>;
@@ -306,7 +300,6 @@ export class SpacePirate extends Base {
 }
 constSet(TopLevel, "SpacePirate", SpacePirate);
 DescendantsTracker.registerSubclass(Base, SpacePirate);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface SpacePirate {
   get parrot(): Parrot | null | Promise<Parrot | null>;
   set parrot(value: Parrot | null);

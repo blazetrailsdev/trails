@@ -24,7 +24,6 @@ expect.addEqualityTesters([
 
 const ivars = Symbol("ivars");
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (dirty_test.rb:7-8); the class/interface merge is how `include()` surfaces on the type side.
 class DirtyModel {
   constructor() {
     Object.defineProperty(this, ivars, { value: {}, writable: true, configurable: true });
@@ -99,7 +98,6 @@ class DirtyModel {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface DirtyModel extends API, Dirty {
   [ivars]: Record<string, unknown>;
   name: unknown;

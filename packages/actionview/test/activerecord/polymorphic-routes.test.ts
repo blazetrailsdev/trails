@@ -104,7 +104,6 @@ Weblog.isUseRelativeModelNaming = function (): boolean {
 
 type Helper = (...args: unknown[]) => string;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Routes.url_helpers` (`polymorphic_routes_test.rb:67`); the class/interface merge is how a mixin surfaces on the type side.
 interface PolymorphicRoutesTest {
   _routes: RouteSet;
   defaultUrlOptions: Record<string, unknown>;
@@ -120,7 +119,6 @@ interface PolymorphicRoutesTest {
   projectsPath: Helper;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 class PolymorphicRoutesTest extends TestCase {
   static Routes: RouteSet = new RouteSet();
   declare static defaultUrlOptions: Record<string, unknown>;
@@ -999,13 +997,11 @@ class Product extends Linkable {}
 
 class TestController extends ActionController.Base {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- url helpers are mixed in by `include`.
 interface DirectRoutesTest {
   linkablePath(linkable: Linkable): string;
   linkableUrl(linkable: Linkable): string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 class DirectRoutesTest extends TestCase {
   static Routes: RouteSet = new RouteSet();
 

@@ -1,5 +1,5 @@
 import { fixtures } from "../../support/use-fixtures.js";
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type --
+/* eslint-disable @typescript-eslint/no-empty-object-type --
    The test class spells `include ActiveRecord::Migration::TestHelper` (migration/helper.rb:10); the
    empty class/interface merge carries the mixed-in methods onto its type. */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";

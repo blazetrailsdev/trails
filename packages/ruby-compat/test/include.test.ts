@@ -819,8 +819,7 @@ describe("Included<>", () => {
     };
     type T = Included<typeof _Mod>;
     expectTypeOf<T>().toEqualTypeOf<{ hello: (name: string) => string }>();
-    /* eslint-disable @typescript-eslint/no-unsafe-declaration-merging,
-                      @typescript-eslint/no-empty-object-type */
+    /* eslint-disable @typescript-eslint/no-empty-object-type */
     interface Host extends T {}
     class Host {
       readonly count: number = 0;
@@ -829,8 +828,7 @@ describe("Included<>", () => {
     const h = new Host();
     expect(h.count).toBe(0);
     expect(h.label).toBe("");
-    /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging,
-                     @typescript-eslint/no-empty-object-type */
+    /* eslint-enable @typescript-eslint/no-empty-object-type */
   });
 
   it("strips the this parameter and skips non-method properties", () => {

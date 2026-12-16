@@ -47,14 +47,12 @@ type Request = ActionDispatchRequest & {
   getHeader?(name: string): unknown;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface FailureApp {
   storeLocationFor(resourceOrScope: unknown, location: unknown): Promise<void>;
   extractPathFromLocation(location: string | null): string | null | undefined;
   redirectTo(options: unknown, responseOptions?: Options): Promise<unknown>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class FailureApp extends ActionController.Metal {
   static {
     const defaultUrlOptions = Object.getOwnPropertyDescriptor(this, "defaultUrlOptions")!;

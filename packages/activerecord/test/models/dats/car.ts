@@ -6,7 +6,6 @@ import { DATS } from "./namespace.js";
 import type { DATSBulb } from "./bulb.js";
 import type { DATSTire } from "./tire.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DATSCar extends Base {
   declare name: string | null;
   declare tires: AssociationProxy<DATSTire>;
@@ -39,7 +38,6 @@ export class DATSCar extends Base {
     this.acceptsNestedAttributesFor("bulb", "deprecatedBulb");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DATSCar {
   get bulb(): DATSBulb | null | Promise<DATSBulb | null>;
   set bulb(value: DATSBulb | null);

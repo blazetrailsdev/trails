@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ActiveModel::Validations`; the class/interface merge is how `include()` surfaces those members on the type side. */
 import { include } from "@blazetrails/activesupport";
 import { Validations } from "@blazetrails/activemodel/validations";
 import { Trails } from "@blazetrails/trailties";

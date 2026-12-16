@@ -44,7 +44,6 @@ type OptionSpec = (string | ((value: never) => unknown))[];
 
 const DEFAULT_RAKEFILES = ["rakefile.ts", "Rakefile.ts", "rakefile.js", "Rakefile.js"] as const;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Application {
   static DEFAULT_RAKEFILES = DEFAULT_RAKEFILES;
 
@@ -943,7 +942,6 @@ export class Application {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Application extends TaskManager, TraceOutput {}
 include(Application, TaskManager);
 include(Application, TraceOutput);

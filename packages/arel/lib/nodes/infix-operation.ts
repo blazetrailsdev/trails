@@ -8,7 +8,6 @@ import { OrderPredications, type OrderPredicationsModule } from "../order-predic
 import { AliasPredication, type AliasPredicationModule } from "../alias-predication.js";
 import { Math as MathMixin, type MathModule } from "../math.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class InfixOperation extends Binary {
   readonly operator: string;
 
@@ -90,7 +89,6 @@ export class BitwiseShiftRight extends InfixOperation {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface InfixOperation
   extends
     PredicationsModule,

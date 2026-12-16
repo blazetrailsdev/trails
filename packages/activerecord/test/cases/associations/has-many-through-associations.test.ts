@@ -405,7 +405,6 @@ describe("HasManyThroughAssociationsTest", () => {
         this.hasMany("students", { through: "lessonStudents", className: "NoPkStudent" });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class NoPkLessonStudent extends Base {
       declare lesson_id: bigint | null;
       declare student_id: bigint | null;
@@ -417,7 +416,6 @@ describe("HasManyThroughAssociationsTest", () => {
         this.belongsTo("student", { className: "NoPkStudent", foreignKey: "student_id" });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     interface NoPkLessonStudent {
       get student(): NoPkStudent | null | Promise<NoPkStudent | null>;
       set student(value: NoPkStudent | null);
@@ -459,7 +457,6 @@ describe("HasManyThroughAssociationsTest", () => {
         this.hasMany("students", { through: "lessonStudents", className: "NoPkDelStudent" });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class NoPkDelLessonStudent extends Base {
       declare lesson_id: bigint | null;
       declare student_id: bigint | null;
@@ -471,7 +468,6 @@ describe("HasManyThroughAssociationsTest", () => {
         this.belongsTo("student", { className: "NoPkDelStudent", foreignKey: "student_id" });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     interface NoPkDelLessonStudent {
       get student(): NoPkDelStudent | null | Promise<NoPkDelStudent | null>;
       set student(value: NoPkDelStudent | null);
@@ -533,7 +529,6 @@ describe("HasManyThroughAssociationsTest", () => {
       }
     }
     let afterDestroyCalled = false;
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class NoPkCbLessonStudent extends Base {
       declare lesson_id: bigint | null;
       declare student_id: bigint | null;
@@ -548,7 +543,6 @@ describe("HasManyThroughAssociationsTest", () => {
         });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     interface NoPkCbLessonStudent {
       get student(): NoPkCbStudent | null | Promise<NoPkCbStudent | null>;
       set student(value: NoPkCbStudent | null);

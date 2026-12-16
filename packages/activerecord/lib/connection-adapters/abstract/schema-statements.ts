@@ -142,7 +142,6 @@ interface SchemaMigrationPool {
   };
 }
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /** @internal */
 export interface SchemaStatements
   extends
@@ -179,8 +178,6 @@ export interface SchemaStatements
 }
 
 export class SchemaStatements {
-  /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
-
   declare protected _config: Record<string, unknown>;
 
   private get _pool(): SchemaMigrationPool {

@@ -292,7 +292,6 @@ function isRubyTruthy(value: unknown): boolean {
   return value != null && value !== false;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ActionView::Helpers::TagHelper` (date_helper.rb:711); the class/interface merge is how the mixin surfaces on the type side.
 export class DateTimeSelector {
   static DEFAULT_PREFIX = "date";
   static POSITION: Readonly<Record<DateType, number>> = Object.freeze({
@@ -828,7 +827,6 @@ export class DateTimeSelector {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above.
 export interface DateTimeSelector extends Omit<Included<typeof import("./tag-helper.js")>, "tag"> {
   tag(
     name: string,

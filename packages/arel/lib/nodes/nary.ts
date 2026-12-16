@@ -6,7 +6,6 @@ import type { ArelNode } from "../arel.js";
 import type { NodeOrValue } from "./binary.js";
 import type { Attribute } from "../attributes/attribute.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Nary extends NodeExpression {
   readonly children: NodeOrValue[];
 
@@ -53,7 +52,7 @@ constSet(Nodes, "And", And);
 constSet(Nodes, "Or", Or);
 
 type _AliasPredication = import("../alias-predication.js").AliasPredicationModule;
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Nary extends _AliasPredication {}
 
 constSet(Nodes, "Nary", Nary);
