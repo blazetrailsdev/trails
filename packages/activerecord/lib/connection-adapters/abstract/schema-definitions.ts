@@ -99,7 +99,6 @@ export class ColumnDefinition {
     readonly options: ColumnOptions = {},
   ) {}
 
-  /** @internal */
   fetchCastType(_connection: unknown): ValueType | null | undefined {
     return this.castType;
   }

@@ -71,7 +71,6 @@ export class Column {
       return this.deduplicate();
   }
 
-  /** @internal */
   fetchCastType(connection: { lookupCastType(sqlType: string | null): CastType }): CastType {
     return this.castType || connection.lookupCastType(this.sqlType);
   }
