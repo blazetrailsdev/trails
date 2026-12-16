@@ -1668,7 +1668,7 @@ describe(
         end
       `,
       });
-      // The native JS promise is the port of ActiveRecord::Promise (CLAUDE.md
+      // The native JS promise is the port of ActiveRecord::Promise (packages/activerecord/CLAUDE.md
       // § "\`ActiveRecord::Promise\` is the native promise"), so the port writes
       // the value and names no callee. \`Wrapper.new\` still records.
       expect(c["Promised#f"].calls).toEqual(["done?", "build", "result", "new"]);

@@ -55,7 +55,7 @@ it allows.
 
 Templates are compiled ahead of time and do not run through Ruby's ERB, which
 is why the helper is reached through `context` and every block is async; see
-[CLAUDE.md, "Templates are precompiled"](https://github.com/blazetrailsdev/trails/blob/main/packages/actionview/CLAUDE.md#templates-are-precompiled-templatecompiles-module_eval).
+[packages/actionview/CLAUDE.md, "Templates are precompiled"](https://github.com/blazetrailsdev/trails/blob/main/packages/actionview/CLAUDE.md#templates-are-precompiled-templatecompiles-module_eval).
 
 #### Collection Caching
 

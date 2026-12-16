@@ -86,6 +86,7 @@ const rule = {
   meta: {
     type: "problem",
     docs: {
+      requiresTypeChecking: true,
       description:
         "Disallow creating a promise in a constructor; async `initialize` work goes in an awaited `static async new`.",
     },

@@ -226,7 +226,7 @@ export const actionview: Record<string, AssertionReceipt[]> = {
 };
 
 const HTML4_REASON =
-  'selector_assertions_test.rb:323-351 asserts the HTML4 parser\'s output under `with_default_html_version(:html4)` and `html_version: :html4`; trails parses HTML5 only (CLAUDE.md, "DOM testing is HTML5 only")';
+  'selector_assertions_test.rb:323-351 asserts the HTML4 parser\'s output under `with_default_html_version(:html4)` and `html_version: :html4`; trails parses HTML5 only (packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only")';
 
 const HTML4_ARM: AssertionReceipt = {
   kind: "assert_select_encoded",
@@ -243,7 +243,7 @@ const HTML4_EQUAL: AssertionReceipt = {
 };
 
 const PARSER_HTML4_REASON =
-  'parser_selection_test.rb:9-73 `assert_equal(Nokogiri::HTML4::Document, Rails::Dom::Testing.html_document(html_version: :html4))` and its fragment twin; trails has no HTML4 parser and the `:html4` arm raises `NotImplementedError` (CLAUDE.md, "DOM testing is HTML5 only")';
+  'parser_selection_test.rb:9-73 `assert_equal(Nokogiri::HTML4::Document, Rails::Dom::Testing.html_document(html_version: :html4))` and its fragment twin; trails has no HTML4 parser and the `:html4` arm raises `NotImplementedError` (packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only")';
 
 const PARSER_HTML4_EQUAL: AssertionReceipt = {
   kind: "assert_equal",
@@ -253,7 +253,7 @@ const PARSER_HTML4_EQUAL: AssertionReceipt = {
 };
 
 const NIE_HTML4_REASON =
-  'dom_assertions_test.rb:207 `assert_nothing_raised { assert_dom_equal(@html4_result, @input, html_version: :html4) }`; trails has no HTML4 parser and the `:html4` arm raises `NotImplementedError` (CLAUDE.md, "DOM testing is HTML5 only")';
+  'dom_assertions_test.rb:207 `assert_nothing_raised { assert_dom_equal(@html4_result, @input, html_version: :html4) }`; trails has no HTML4 parser and the `:html4` arm raises `NotImplementedError` (packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only")';
 
 export const railsDomTesting: Record<string, AssertionReceipt[]> = {
   "rails-dom-testing:dom_assertions_test.rb › DomAssertionsHtmlParserSelectionTest › raise NotImplementedError html5 when not supported":

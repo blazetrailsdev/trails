@@ -328,7 +328,7 @@ const loadLocks = new Map<string, Promise<boolean>>();
 /**
  * `rb_f_require` (`vendor/ruby/v3.3.11/load.c:1022`), `Kernel#require`,
  * over a namespace `loadPath` table. ESM has no synchronous load, so this is
- * the awaited step that loads `feature` once (CLAUDE.md § "An adapter file is
+ * the awaited step that loads `feature` once (packages/activerecord/CLAUDE.md § "An adapter file is
  * loaded by an awaited step"); {@link rbRequireLoaded} then answers it
  * synchronously. A miss raises `LoadError` whose `path` is `feature`, and a
  * dependency the file cannot load raises one whose `path` is that module's.
