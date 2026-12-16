@@ -775,14 +775,14 @@ describe("inspect wrapper class name", () => {
 
   it("defaults an unordered reverseOrder to a composite primary key descending", () => {
     const clauses = reverseSqlOrder.call(CpkOrder.all(), []);
-    expect(clauses).toHaveLength(1);
-    const ordering = clauses[0] as InstanceType<typeof Nodes.Descending>;
-    expect(ordering).toBeInstanceOf(Nodes.Descending);
-    expect((ordering.expr as any).name).toEqual(["shop_id", "id"]);
+    expect(clauses).toHaveLength(2);
+    for (const ordering of clauses) expect(ordering).toBeInstanceOf(Nodes.Descending);
+    expect(
+      clauses.map((o) => ((o as InstanceType<typeof Nodes.Descending>).expr as any).name),
+    ).toEqual(["shop_id", "id"]);
 
-    expect(CpkOrder.all().reverseOrder().toSql()).toContain(`ORDER BY`);
     expect(CpkOrder.all().reverseOrder().toSql()).toContain(
-      `${self().quoteTableName("cpk_orders")}.${quoteColumnName('["shop_id", "id"]')} DESC`,
+      `${self().quoteTableName("cpk_orders")}.${quoteColumnName("shop_id")} DESC, ${self().quoteTableName("cpk_orders")}.${quoteColumnName("id")} DESC`,
     );
   });
 
