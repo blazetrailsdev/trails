@@ -1,56 +1,8 @@
 [
-  {
-    "package": "trailties",
-    "rubyFile": "health_controller.rb",
-    "rubyName": "render_down",
-    "kind": "drift",
-    "from": "v8.0.5.2",
-    "to": "v8.1.4.1",
-    "story": "rails-8-1-4-1-trailties-other"
-  },
-  {
-    "package": "trailties",
-    "rubyFile": "health_controller.rb",
-    "rubyName": "render_up",
-    "kind": "drift",
-    "from": "v8.0.5.2",
-    "to": "v8.1.4.1",
-    "story": "rails-8-1-4-1-trailties-other"
-  },
-  {
-    "package": "trailties",
-    "rubyFile": "info.rb",
-    "rubyName": "to_html",
-    "kind": "drift",
-    "from": "v8.0.5.2",
-    "to": "v8.1.4.1",
-    "story": "rails-8-1-4-1-trailties-other"
-  },
-  {
-    "package": "trailties",
-    "rubyFile": "info_controller.rb",
-    "rubyName": "matching_routes",
-    "kind": "drift",
-    "from": "v8.0.5.2",
-    "to": "v8.1.4.1",
-    "story": "rails-8-1-4-1-trailties-other"
-  },
-  {
-    "package": "trailties",
-    "rubyFile": "info_controller.rb",
-    "rubyName": "notes",
-    "kind": "drift",
-    "from": "v8.0.5.2",
-    "to": "v8.1.4.1",
-    "story": "rails-8-1-4-1-trailties-other"
-  },
-  {
-    "package": "trailties",
-    "rubyFile": "info_controller.rb",
-    "rubyName": "routes",
-    "kind": "drift",
-    "from": "v8.0.5.2",
-    "to": "v8.1.4.1",
-    "story": "rails-8-1-4-1-trailties-other"
-  }
+{"package":"trailties","rubyFile":"health_controller.rb","rubyName":"render_down","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-other"},
+{"package":"trailties","rubyFile":"health_controller.rb","rubyName":"render_up","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-other"},
+{"package":"trailties","rubyFile":"info.rb","rubyName":"to_html","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-other"},
+{"package":"trailties","rubyFile":"info_controller.rb","rubyName":"matching_routes","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-other"},
+{"package":"trailties","rubyFile":"info_controller.rb","rubyName":"notes","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-other"},
+{"package":"trailties","rubyFile":"info_controller.rb","rubyName":"routes","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-other"}
 ]
