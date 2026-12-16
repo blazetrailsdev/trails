@@ -205,6 +205,25 @@ describe("RelationTest", () => {
     }
   });
 
+  it("multi values deduplication with merge", () => {
+    const expected: Record<string, unknown[]> = {
+      unscope: [":where"],
+      extending: [{}],
+      with: [{ foo: CanonPost.all() }],
+    };
+    const defaultValue = [{}];
+
+    for (const method of Relation.MULTI_VALUE_METHODS) {
+      const getter = `${method}Values`;
+      const values = Object.hasOwn(expected, method) ? expected[method] : defaultValue;
+      const relation = new Relation(CanonPost) as any;
+      relation[getter] = values;
+
+      expect(relation[getter], method).toEqual(values);
+      expect(relation.merge(relation)[getter], method).toEqual(values);
+    }
+  });
+
   it("extensions", () => {
     const relation = new Relation(CanonPost);
     expect(relation.extensions).toEqual([]);
@@ -446,6 +465,26 @@ describe("RelationTest", () => {
   it("no queries on empty IN", async () => {
     await assertQueriesCount(0, async () => {
       await CanonPost.where({ id: [] }).load();
+    });
+  });
+
+  it("no queries when using pick with non-aggregate expression and empty IN", async () => {
+    await assertQueriesCount(0, async () => {
+      expect(await CanonPost.where({ id: [] }).pick(arelSql("id"))).toBeNull();
+    });
+  });
+
+  it("no queries when using pick with any non-aggregate expression and empty IN", async () => {
+    await assertQueriesCount(0, async () => {
+      expect(
+        await CanonPost.where({ id: [] }).pick(arelSql("id"), arelSql("LENGTH(title)")),
+      ).toBeNull();
+    });
+  });
+
+  it("runs queries when using pick with aggregate expression despite empty IN", async () => {
+    await assertQueriesCount(1, async () => {
+      expect(await CanonPost.where({ id: [] }).pick(arelSql("COUNT(*)"))).toEqual(0);
     });
   });
 
