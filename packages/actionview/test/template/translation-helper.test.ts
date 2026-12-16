@@ -507,6 +507,6 @@ describe("TranslationHelperTest", () => {
     expect(options).toEqual({});
   });
 
-  // PERMANENT-SKIP: the assertions turn on a lookup reaching `I18n.cache_store` (`vendor/i18n/v1.14.8/lib/i18n/backend/cache.rb:93-99`); CLAUDE.md § "A translation lookup is synchronous; the load is an awaited step" leaves `I18n::Backend::Cache` unported, so the Rails body it names does not type-check either.
+  // PERMANENT-SKIP: the assertions turn on a lookup reaching `I18n.cache_store` (`vendor/i18n/v1.14.8/lib/i18n/backend/cache.rb:93-99`); packages/i18n/CLAUDE.md § "A translation lookup is synchronous; the load is an awaited step" leaves `I18n::Backend::Cache` unported, so the Rails body it names does not type-check either.
   it.skip("translate caching backend", () => {});
 });

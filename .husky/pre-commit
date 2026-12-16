@@ -1,2 +1,2 @@
-pnpm lint-staged
-[ -n "$CI" ] || pnpm exec parity staged
+scripts/hook-timed.sh pnpm lint-staged ${HOOK_TIMING:+--verbose} || exit 1
+[ -n "$CI" ] || scripts/hook-timed.sh pnpm exec parity staged

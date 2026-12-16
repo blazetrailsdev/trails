@@ -341,7 +341,7 @@ describe("Trails::Command::CredentialsTest", { timeout: 120_000 }, () => {
     await t.assertFile("config/master.key");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Templates are precompiled (`Template#compile`'s `module_eval`)" — an app's `lib/templates/**/*.tt` is never compiled to the `.tt.js` the generator loads.
+  // PERMANENT-SKIP: packages/actionview/CLAUDE.md, "Templates are precompiled (`Template#compile`'s `module_eval`)" — an app's `lib/templates/**/*.tt` is never compiled to the `.tt.js` the generator loads.
   it.skip("edit command can use custom template to generate credentials file", async () => {
     await t.appFile(
       "lib/templates/trails/credentials/credentials.yml.tt",

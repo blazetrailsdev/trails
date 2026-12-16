@@ -115,6 +115,7 @@ const rule = {
     type: "suggestion",
     fixable: "code",
     docs: {
+      requiresTypeChecking: true,
       description:
         "Prefer awaiting a relation directly over calling .toArray() — relations are thenables that resolve to their loaded array.",
     },

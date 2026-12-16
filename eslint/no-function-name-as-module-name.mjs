@@ -23,6 +23,7 @@ const rule = {
   meta: {
     type: "problem",
     docs: {
+      requiresTypeChecking: true,
       description: "Disallow reading a class's JS `.name` where Ruby reads `Module#name`.",
     },
     schema: [],

@@ -106,12 +106,12 @@ describe("DomAssertionsHtmlParserSelectionTest", () => {
     vi.restoreAllMocks();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "DOM testing is HTML5 only": `Testing.defaultHtmlVersion` defaults to `:html5`.
+  // PERMANENT-SKIP: packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only": `Testing.defaultHtmlVersion` defaults to `:html5`.
   it.skip("default value is html4", () => {
     expect(Testing.defaultHtmlVersion).toBe(":html4");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "DOM testing is HTML5 only": every assertion parses with the HTML4 parser.
+  // PERMANENT-SKIP: packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only": every assertion parses with the HTML4 parser.
   it.skip("default html4, no version specified", () => {
     withDefaultHtmlVersion(":html4", () => {
       assertDomEqual(html4Result, input);
@@ -119,7 +119,7 @@ describe("DomAssertionsHtmlParserSelectionTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "DOM testing is HTML5 only": every assertion parses with the HTML4 parser.
+  // PERMANENT-SKIP: packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only": every assertion parses with the HTML4 parser.
   it.skip("default html4, html4 specified", () => {
     withDefaultHtmlVersion(":html4", () => {
       assertDomEqual(html4Result, input, null, { htmlVersion: ":html4" });
@@ -141,7 +141,7 @@ describe("DomAssertionsHtmlParserSelectionTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "DOM testing is HTML5 only": every assertion parses with the HTML4 parser.
+  // PERMANENT-SKIP: packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only": every assertion parses with the HTML4 parser.
   it.skip("default html5, html4 specified", () => {
     withDefaultHtmlVersion(":html5", () => {
       assertDomEqual(html4Result, input, null, { htmlVersion: ":html4" });

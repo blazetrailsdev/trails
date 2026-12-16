@@ -136,12 +136,15 @@ export function missingClones(
 
 function run(fix: string, cmd: string, ...args: string[]): void {
   console.log(`staged: ${fix}`);
+  const started = performance.now();
   const { status, stdout } = spawnSync(cmd, args, {
     cwd: ROOT_DIR,
     encoding: "utf8",
     maxBuffer: 1 << 28,
     stdio: ["ignore", "pipe", "inherit"],
   });
+  if (process.env.HOOK_TIMING)
+    console.error(`hook-timing: ${fix} ${Math.round(performance.now() - started)}ms`);
   if (status !== 0)
     throw new Error(
       `${stdout}\nstaged: this commit changes the input of a generated file, and regenerating it failed. Run \`${fix}\`, stage what it writes, and commit again.`,

@@ -287,10 +287,10 @@ describe("CookieStoreTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: `Marshal.load` names the class synchronously, and a JS read cannot run an awaited load; CLAUDE.md, "`Module#autoload` is a build step".
+  // PERMANENT-SKIP: `Marshal.load` names the class synchronously, and a JS read cannot run an awaited load; packages/zeitwerk/CLAUDE.md, "`Module#autoload` is a build step".
   it.skip("deserializes unloaded classes on get id", () => {});
 
-  // PERMANENT-SKIP: `Marshal.load` names the class synchronously, and a JS read cannot run an awaited load; CLAUDE.md, "`Module#autoload` is a build step".
+  // PERMANENT-SKIP: `Marshal.load` names the class synchronously, and a JS read cannot run an awaited load; packages/zeitwerk/CLAUDE.md, "`Module#autoload` is a build step".
   it.skip("deserializes unloaded classes on get value", () => {});
 
   it("close raises when data overflows", async ({ testCase }) => {

@@ -73,6 +73,7 @@ const rule = {
   meta: {
     type: "problem",
     docs: {
+      requiresTypeChecking: true,
       description:
         "Reach a member include() seated beneath a class through rbCallSuper, not JS super",
     },

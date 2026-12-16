@@ -145,7 +145,7 @@ export default await Trails.initialize();
 The `import(url)` calls must be written in the application so that module
 specifiers resolve from the application's directory. The autoloader itself is
 Zeitwerk; see
-[CLAUDE.md, "The application loader is Zeitwerk"](https://github.com/blazetrailsdev/trails/blob/main/packages/trailties/CLAUDE.md#the-application-loader-is-zeitwerk-railsautoloaders).
+[packages/trailties/CLAUDE.md, "The application loader is Zeitwerk"](https://github.com/blazetrailsdev/trails/blob/main/packages/trailties/CLAUDE.md#the-application-loader-is-zeitwerk-railsautoloaders).
 
 ### `trailties/all`
 
