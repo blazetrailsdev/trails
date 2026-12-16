@@ -1,3 +1,4 @@
+import { delegateMissingTo } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { extend, include, included } from "@blazetrails/ruby-compat/include";
 import { TSort } from "@blazetrails/ruby-compat/tsort";
@@ -72,35 +73,48 @@ export class Initializer<C = unknown> {
   }
 }
 
-export class Collection extends Array<Initializer> {
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export interface Collection extends Pick<
+  Initializer[],
+  "length" | "map" | "find" | "filter" | "some" | "every" | "forEach" | "at" | "includes"
+> {
+  readonly [index: number]: Initializer;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+export class Collection {
   declare tsort: TSort<Initializer>["tsort"];
   declare tsortEach: TSort<Initializer>["tsortEach"];
 
-  /** @noRailsEquivalent PERMANENT */
-  static get [Symbol.species](): ArrayConstructor {
-    return Array;
-  }
-
   /** @internal */
-  private _order = new Map<string, Set<string>>();
+  private _order: Map<string, Set<string>>;
   /** @internal */
-  private _resolve = new Map<string, Set<Initializer>>();
+  private _resolve: Map<string, Set<Initializer>>;
+  /** @internal */
+  private _collection: Initializer[];
 
-  constructor(initializers: Initializer[] | null = null) {
-    super();
+  constructor(initializers: Iterable<Initializer> | null = null) {
+    this._order = new Map();
+    this._resolve = new Map();
+    this._collection = [];
     if (initializers) this.concat(initializers);
   }
 
   toA(): Initializer[] {
-    return [...this];
+    return this._collection;
   }
 
   last(): Initializer | undefined {
-    return this.at(-1);
+    return this._collection.at(-1);
   }
 
   each(block: (initializer: Initializer) => void): void {
-    this.forEach((initializer) => block(initializer));
+    this._collection.forEach((initializer) => block(initializer));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  [Symbol.iterator](): Iterator<Initializer> {
+    return this._collection[Symbol.iterator]();
   }
 
   tsortEachNode(block: (initializer: Initializer) => void): void {
@@ -113,36 +127,34 @@ export class Collection extends Array<Initializer> {
     });
   }
 
-  plus(other: Initializer[]): Collection {
-    return new Collection(this).concat(other);
+  plus(other: Iterable<Initializer>): Collection {
+    return new Collection(this).concat([...other]);
   }
 
   append(initializer: Initializer): this {
-    this.push(initializer);
+    this._collection.push(initializer);
+    const { before, after, name } = initializer;
+    if (before != null) {
+      if (!this._order.has(before)) this._order.set(before, new Set());
+      this._order.get(before)!.add(name);
+    }
+    if (after != null) {
+      if (!this._order.has(name)) this._order.set(name, new Set());
+      this._order.get(name)!.add(after);
+    }
+    if (!this._resolve.has(name)) this._resolve.set(name, new Set());
+    this._resolve.get(name)!.add(initializer);
     return this;
   }
 
-  override push(...initializers: Initializer[]): number {
-    for (const initializer of initializers) {
-      super.push(initializer);
-      const { before, after, name } = initializer;
-      if (before != null) {
-        if (!this._order.has(before)) this._order.set(before, new Set());
-        this._order.get(before)!.add(name);
-      }
-      if (after != null) {
-        if (!this._order.has(name)) this._order.set(name, new Set());
-        this._order.get(name)!.add(after);
-      }
-      if (!this._resolve.has(name)) this._resolve.set(name, new Set());
-      this._resolve.get(name)!.add(initializer);
-    }
-    return this.length;
+  push(...initializers: Initializer[]): this {
+    initializers.forEach((initializer) => this.append(initializer));
+    return this;
   }
 
-  override concat(...initializerCollections: Initializer[][]): this {
+  concat(...initializerCollections: Iterable<Initializer>[]): this {
     for (const initializers of initializerCollections) {
-      initializers.forEach((initializer) => this.push(initializer));
+      for (const initializer of initializers) this.append(initializer);
     }
     return this;
   }
@@ -151,6 +163,7 @@ export class Collection extends Array<Initializer> {
     return this._resolve.has(name as string);
   }
 }
+delegateMissingTo.call(Collection, "_collection");
 include(Collection, TSort);
 
 /** @internal */
