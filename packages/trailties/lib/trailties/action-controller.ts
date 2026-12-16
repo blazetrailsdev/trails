@@ -2,6 +2,7 @@ import "../constants.trailties-action-controller.generated.js";
 import "./action-dispatch.js";
 import "./action-view.js";
 import {
+  deprecator,
   include,
   isAnonymous,
   onLoad,
@@ -198,7 +199,7 @@ export class Trailtie extends BaseTrailtie {
     this.initializer("action_controller.open_redirects", (app) => {
       onLoad("action_controller", { runOnce: true }, function (this: typeof ActionController.Base) {
         if (Object.hasOwn(app.config.actionController, "raiseOnOpenRedirects")) {
-          ActionController.deprecator().warn(
+          deprecator().warn(
             "`raise_on_open_redirects` is deprecated and will be removed in a future Rails version. Use `config.action_controller.action_on_open_redirect = :raise` instead.",
           );
 

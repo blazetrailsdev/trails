@@ -2619,7 +2619,9 @@ export async function buildOpenapi(
   }
   const application = TopLevel.Trails?.application;
   if (application && !application.initialized()) await application.initializeBang();
-  if (application && (await application.reloadRoutesUnlessLoaded()) === false) {
+  if (application?.initialized()) {
+    await application.reloadRoutesUnlessLoaded();
+  } else if (application) {
     for (const ext of ["ts", "js"]) {
       const routesFile = path.join(cwd, `config/routes.${ext}`);
       if (await fs.exists(routesFile)) {
