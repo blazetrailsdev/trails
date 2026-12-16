@@ -160,8 +160,8 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
     name: "awaited-load",
     permanent: true,
     reason:
-      'A synchronous Ruby file read that packages/activerecord/CLAUDE.md ratifies as an awaited load at boot ("An ' +
-      "adapter file is loaded by an awaited step\"): `File.open(filename, 'rb') { |f| " +
+      'A synchronous Ruby file read that CLAUDE.md ratifies as an awaited load at boot ("A ' +
+      "boot-time file load is an awaited step\"): `File.open(filename, 'rb') { |f| " +
       "Marshal.load f.read }` (mail/multibyte/unicode.rb:356) reads the bytes " +
       '`Mail.loadPath["mail/multibyte/unicode_tables"]` seated. Scoped to the cited seats ' +
       "(AWAITED_LOAD_SEATS).",
@@ -278,7 +278,7 @@ export const DURATION_TO_F_RUBY_REFS = new Set([
 ]);
 
 /**
- * Ruby reads packages/activerecord/CLAUDE.md ratifies as an awaited load, keyed by the Ruby
+ * Ruby reads CLAUDE.md ratifies as an awaited load, keyed by the Ruby
  * identifier and valued by the module seat the load fills.
  *
  *   - `read` — `f.read` in `UnicodeDatabase#load`, mail/multibyte/unicode.rb:356

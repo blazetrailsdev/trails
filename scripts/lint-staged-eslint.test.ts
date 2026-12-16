@@ -20,7 +20,7 @@ describe("lint-staged-eslint", () => {
     try {
       await promisify(execFile)("node", ["scripts/lint-staged-eslint.mjs", file], {
         cwd: REPO_ROOT,
-      }).catch(() => undefined);
+      });
       expect(await readFile(file, "utf8")).toBe(text);
     } finally {
       await rm(file, { force: true });

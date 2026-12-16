@@ -10,7 +10,7 @@ at the Rails path.
   the internal channel, subscriptions, the message buffer, the tagged logger
   proxy, `Connection::TestCase`, and the socket layer (`Stream`,
   `StreamEventLoop`, `ClientSocket`, `WebSocket`). Node's event loop stands in
-  for the nio4r selector (root `CLAUDE.md`, "Node's event loop stands in for
+  for the nio4r selector (`packages/actioncable/CLAUDE.md`, "Node's event loop stands in for
   Action Cable's nio4r selector").
 - `server/`: `Server::Base`, broadcasting, configuration, connections and the
   worker.
