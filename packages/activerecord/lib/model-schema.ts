@@ -764,7 +764,7 @@ export function isSchemaLoaded(this: SchemaKlass): boolean {
 
 /** @internal */
 export function typeForColumn(this: SchemaKlass, connection: any, column: any): any {
-  let type = connection.lookupCastTypeFromColumn(column);
+  let type = column.fetchCastType(connection);
 
   const immutableStringsByDefault = this.immutableStringsByDefault;
   if (

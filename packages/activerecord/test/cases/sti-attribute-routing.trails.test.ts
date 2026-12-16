@@ -119,8 +119,12 @@ describe("STI subclass attribute() registration", () => {
 
     const cache = {
       dataSourceExists: async () => true,
-      columnsHash: async () => ({ guid: { sqlType: "uuid" } }),
-      getCachedColumnsHash: () => ({ guid: { sqlType: "uuid" } }),
+      columnsHash: async () => ({
+        guid: { fetchCastType: (c: any) => c.lookupCastType("uuid"), sqlType: "uuid" },
+      }),
+      getCachedColumnsHash: () => ({
+        guid: { fetchCastType: (c: any) => c.lookupCastType("uuid"), sqlType: "uuid" },
+      }),
       getCachedPrimaryKeys: () => undefined,
       getCachedDataSourceExists: () => true,
       isCached: () => true,
@@ -128,8 +132,8 @@ describe("STI subclass attribute() registration", () => {
     };
     const adapter = adapterDouble({
       schemaCache: cache,
-      lookupCastTypeFromColumn(col: { sqlType: string }) {
-        return col.sqlType === "uuid" ? new UuidT() : null;
+      lookupCastType(sqlType: string) {
+        return sqlType === "uuid" ? new UuidT() : null;
       },
     });
     await establishConnectionTo(Shape, adapter);

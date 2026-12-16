@@ -8,6 +8,7 @@ function makeColumn(options: {
 }): Column {
   return new Column(
     `col_${options.generatedType ?? "plain"}_${options.defaultValue ?? "none"}`,
+    null,
     options.defaultValue ?? null,
     new SqlTypeMetadata({ sqlType: "text" }),
     true,
@@ -47,6 +48,7 @@ describe("SQLite3::Column JSON round-trip", () => {
     const col = new Column(
       "id",
       null,
+      null,
       new SqlTypeMetadata({ sqlType: "INTEGER", type: "integer" }),
       false,
       null,
@@ -65,6 +67,7 @@ describe("SQLite3::Column JSON round-trip", () => {
     expect(Object.keys(coder).sort()).toEqual(
       [
         "auto_increment",
+        "cast_type",
         "collation",
         "comment",
         "default",

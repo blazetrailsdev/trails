@@ -28,6 +28,7 @@ function column(name: string, type: string, defaultFunction: string | null = nul
   return new Column(
     name,
     null,
+    null,
     new SqlTypeMetadata({ sqlType: type, type }),
     true,
     defaultFunction,
@@ -36,7 +37,7 @@ function column(name: string, type: string, defaultFunction: string | null = nul
 
 const PRIMARY_KEY_ADAPTER = {
   primaryKey: async () => "id",
-  lookupCastTypeFromColumn: () => new ValueType(),
+  lookupCastType: () => new ValueType(),
   supportsForeignKeys: () => false,
 };
 
@@ -75,7 +76,7 @@ describe("SchemaDumper trails-only cases", () => {
         column("token", "string", "gen_random_uuid()"),
       ],
       indexes: async () => [],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       adapter: PRIMARY_KEY_ADAPTER,
     };
     const output = (await TopLevelDumper.dump(pool(connection(source)), new StringIO())).string();
@@ -89,7 +90,7 @@ describe("SchemaDumper trails-only cases", () => {
       tables: async () => tables,
       columns: async () => [column("id", "integer")],
       indexes: async () => [],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       adapter: PRIMARY_KEY_ADAPTER,
     });
     const one = (
@@ -124,7 +125,7 @@ describe("SchemaDumper trails-only cases", () => {
         column("bv", "bitVarying"),
       ],
       indexes: async () => [],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       adapter: PRIMARY_KEY_ADAPTER,
     };
     const output = (await TopLevelDumper.dump(pool(connection(source)), new StringIO())).string();
@@ -162,7 +163,7 @@ describe("SchemaDumper trails-only cases", () => {
         column("obj_id", "oid"),
       ],
       indexes: async () => [],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       adapter: PRIMARY_KEY_ADAPTER,
     };
     const output = (await TopLevelDumper.dump(pool(connection(source)), new StringIO())).string();
@@ -450,7 +451,7 @@ describe("SchemaDumperAdapterTest", () => {
       tables: async () => ["users"],
       columns: async () => [column("id", "integer")],
       indexes: async () => [],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       tableOptions: async () => ({ comment: "user accounts" }),
       adapter: PRIMARY_KEY_ADAPTER,
     };
@@ -467,7 +468,7 @@ describe("SchemaDumperAdapterTest", () => {
       tables: async () => ["t"],
       columns: async () => [column("id", "integer")],
       indexes: async () => [],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       tableOptions: async () => ({ charset: "utf8mb4", collation: "utf8mb4_bin" }),
       adapter: PRIMARY_KEY_ADAPTER,
     };
@@ -487,7 +488,7 @@ describe("SchemaDumperAdapterTest", () => {
       tables: async () => ["t"],
       columns: async () => [column("id", "integer"), column("account_id", "integer")],
       indexes: async () => [],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       adapter: { ...PRIMARY_KEY_ADAPTER, primaryKey: async () => ["id", "account_id"] },
     };
     const dumper = await TopLevelDumper.create(connection(source));
@@ -553,7 +554,7 @@ describe("formatColspec", async () => {
       supportsForeignKeys: () => false,
       columns: async () => [],
       indexes: async () => [],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
     }),
   );
 
@@ -587,7 +588,7 @@ describe("SchemaDumper#indexes", () => {
         { table: "posts", columns: ["title"], unique: true, name: "index_posts_on_title" },
         { table: "posts", columns: ["body"], unique: false, name: "index_posts_on_body" },
       ],
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       defaultIndexType: AbstractAdapter.prototype.defaultIndexType,
       supportsDisablingIndexes: AbstractAdapter.prototype.supportsDisablingIndexes,
     });
@@ -604,7 +605,7 @@ describe("SchemaDumper#indexes", () => {
       await import("../../lib/connection-adapters/abstract/schema-dumper.js");
     const dumper = await TopLevelDumper.create({
       ...EMPTY_SOURCE,
-      lookupCastTypeFromColumn: () => new ValueType(),
+      lookupCastType: () => new ValueType(),
       adapter: PRIMARY_KEY_ADAPTER,
     } as never);
     const stream = new StringIO();

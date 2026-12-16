@@ -40,6 +40,7 @@ const s = () =>
         .map((n) => `"${n.replace(/^:/, "")}"`)
         .join(", "),
     quoteDefaultExpression: (v: unknown) => ` DEFAULT ${typeof v === "string" ? `'${v}'` : v}`,
+    lookupCastType: () => ({ serialize: (v: unknown) => v }) as never,
     typeToSql: (type: string, options: Record<string, unknown> = {}) => {
       if (type === "decimal") {
         const p = options.precision;
@@ -120,6 +121,7 @@ describe("PostgreSQL SchemaCreation", () => {
     const col = new Column(
       "x",
       null,
+      null,
       new TypeMetadata(new SqlTypeMetadata({ sqlType: "character varying", type: "string" })),
     );
     expect(
@@ -133,6 +135,7 @@ describe("PostgreSQL SchemaCreation", () => {
   it("visitChangeColumnDefaultDefinition: uuid function default stays bare", async () => {
     const col = new Column(
       "id",
+      null,
       null,
       new TypeMetadata(new SqlTypeMetadata({ sqlType: "uuid", type: "uuid" })),
     );

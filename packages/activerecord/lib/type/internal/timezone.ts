@@ -6,6 +6,8 @@ export interface TimezoneOptions {
 }
 
 import { defaultTimezone } from "../../active-record.js";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import type { ValueType } from "@blazetrails/activemodel";
 
 export class Timezone {
   /** @internal */
@@ -17,5 +19,12 @@ export class Timezone {
 
   get defaultTimezone(): "utc" | "local" {
     return this._timezone ?? defaultTimezone();
+  }
+
+  equals(other: ValueType): boolean {
+    return (
+      (rbCallSuper(this, Timezone.prototype.equals, other) as boolean) &&
+      this._timezone === (other as unknown as Timezone)._timezone
+    );
   }
 }

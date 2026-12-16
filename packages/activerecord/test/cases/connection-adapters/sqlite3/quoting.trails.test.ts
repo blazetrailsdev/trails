@@ -222,31 +222,35 @@ describe("SQLite3::Quoting", () => {
   });
 
   describe("quoteDefaultExpression", () => {
+    const col = (sqlType: string | null = null) => ({
+      fetchCastType: () => lookupCastType.call({ typeMap: TYPE_MAP }, sqlType),
+    });
+
     it("returns NULL for null", () => {
-      expect(quoteDefaultExpression.call(HOST, null, {})).toBe("NULL");
+      expect(quoteDefaultExpression.call(HOST, null, col())).toBe("NULL");
     });
 
     it("wraps function results in parens", () => {
-      expect(quoteDefaultExpression.call(HOST, () => "NOW()", {})).toBe("(NOW())");
+      expect(quoteDefaultExpression.call(HOST, () => "NOW()", col())).toBe("(NOW())");
     });
 
     it("returns non-function results as raw SQL", () => {
-      expect(quoteDefaultExpression.call(HOST, () => "CURRENT_TIMESTAMP", {})).toBe(
+      expect(quoteDefaultExpression.call(HOST, () => "CURRENT_TIMESTAMP", col())).toBe(
         "CURRENT_TIMESTAMP",
       );
     });
 
     it("serializes a non-Proc default through the column's cast type", () => {
-      expect(quoteDefaultExpression.call(HOST, {}, { sqlType: "json" })).toBe("'{}'");
-      expect(quoteDefaultExpression.call(HOST, { a: 1 }, { sqlType: "json" })).toBe("'{\"a\":1}'");
+      expect(quoteDefaultExpression.call(HOST, {}, col("json"))).toBe("'{}'");
+      expect(quoteDefaultExpression.call(HOST, { a: 1 }, col("json"))).toBe("'{\"a\":1}'");
     });
 
     it("quotes a binary default through SQLite's quotedBinary", () => {
       expect(
-        quoteDefaultExpression.call(HOST, new BinaryData(new Uint8Array([0xde, 0xad])), {}),
+        quoteDefaultExpression.call(HOST, new BinaryData(new Uint8Array([0xde, 0xad])), col()),
       ).toBe("x'dead'");
       expect(() =>
-        quoteDefaultExpression.call(HOST, new Uint8Array([0xde, 0xad]).buffer, {}),
+        quoteDefaultExpression.call(HOST, new Uint8Array([0xde, 0xad]).buffer, col()),
       ).toThrow(/can't quote ArrayBuffer/);
     });
   });

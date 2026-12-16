@@ -1,3 +1,4 @@
+import type { ValueType } from "@blazetrails/activemodel";
 import { block, fetch, slice } from "@blazetrails/ruby-compat/hash";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { include, included, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
@@ -92,11 +93,16 @@ export class ColumnDefinition {
   ];
 
   sqlType?: string;
+  castType?: ValueType | null;
   constructor(
     readonly name: string,
     readonly type: ColumnType,
     readonly options: ColumnOptions = {},
   ) {}
+
+  fetchCastType(_connection: unknown): ValueType {
+    return this.castType!;
+  }
 }
 
 export class AddColumnDefinition {

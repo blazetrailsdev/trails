@@ -728,7 +728,7 @@ function makeAdapter(): DatabaseAdapter {
       columnsHash: async (table: string) => doubleColumnsHash(table, DOUBLE_ONLY_COLUMNS),
       primaryKeys: async () => "id",
     },
-    lookupCastTypeFromColumn: () => ({ serialize: (v: unknown) => v }),
+    lookupCastType: () => ({ serialize: (v: unknown) => v }),
     supportsVirtualColumns: async () => false,
     defaultInsertValue,
     get visitor() {
