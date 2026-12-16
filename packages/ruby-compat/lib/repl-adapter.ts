@@ -352,13 +352,19 @@ export class Tsrepl {
  */
 export const Color: {
   BLUE: number;
+  MAGENTA: number;
   RED: number;
   CLEAR: number;
   isColorable(): boolean;
   clear(opts?: { colorable?: boolean }): string;
-  colorize(text: string, seq: Array<"BLUE" | "RED">, opts?: { colorable?: boolean }): string;
+  colorize(
+    text: string,
+    seq: Array<"BLUE" | "MAGENTA" | "RED">,
+    opts?: { colorable?: boolean },
+  ): string;
 } = {
   BLUE: 34,
+  MAGENTA: 35,
   RED: 31,
   CLEAR: 0,
 
@@ -383,7 +389,7 @@ export const Color: {
   /** @noRailsEquivalent PERMANENT */
   colorize(
     text: string,
-    seq: Array<"BLUE" | "RED">,
+    seq: Array<"BLUE" | "MAGENTA" | "RED">,
     { colorable = Color.isColorable() }: { colorable?: boolean } = {},
   ): string {
     if (!colorable) return text;

@@ -74,7 +74,7 @@ describe("DefaultMiddlewareStack (trails)", () => {
   });
 
   it("uses the content security policy and permissions policy middleware in Rails' order", () => {
-    const klasses = buildStack();
+    const klasses = buildStack((c) => c.permissionsPolicy(() => {}));
     const csp = klasses.indexOf(ContentSecurityPolicyMiddleware);
     const permissions = klasses.indexOf(PermissionsPolicyMiddleware);
 
@@ -97,7 +97,6 @@ describe("DefaultMiddlewareStack (trails)", () => {
       Cookies,
       Flash,
       ContentSecurityPolicyMiddleware,
-      PermissionsPolicyMiddleware,
       Head,
       ConditionalGet,
       ETag,

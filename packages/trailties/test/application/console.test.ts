@@ -190,7 +190,7 @@ describe("FullStackConsoleTest", () => {
     const options = "-e test -- --verbose";
     await spawnConsole(options);
 
-    await writePrompt("a = 1", "1", { prompt: "app-template(test)>" });
+    await writePrompt("a = 1", "1", { prompt: "app-template(test):" });
   });
 
   it("prompt allows changing irb name", async () => {
@@ -198,7 +198,7 @@ describe("FullStackConsoleTest", () => {
     await spawnConsole(options);
 
     await writePrompt("TSREPL.conf.MAIN_CONTEXT.irbName = 'foo'");
-    await writePrompt("a = 1", "1", { prompt: "foo(test)>" });
+    await writePrompt("a = 1", "1", { prompt: "foo(test):" });
   });
 
   it("environment option and irb option", async () => {
@@ -213,21 +213,21 @@ describe("FullStackConsoleTest", () => {
     const options = "-e production";
     await spawnConsole(options);
 
-    await writePrompt("123", null, { prompt: "app-template(prod)>" });
+    await writePrompt("123", null, { prompt: "app-template(prod):" });
   });
 
   it("development console prompt", async () => {
     const options = "-e development";
     await spawnConsole(options);
 
-    await writePrompt("123", null, { prompt: "app-template(dev)> " });
+    await writePrompt("123", null, { prompt: "app-template(dev):" });
   });
 
   it("test console prompt", async () => {
     const options = "-e test";
     await spawnConsole(options);
 
-    await writePrompt("123", null, { prompt: "app-template(test)> " });
+    await writePrompt("123", null, { prompt: "app-template(test):" });
   });
 
   it("helper helper method", async () => {
