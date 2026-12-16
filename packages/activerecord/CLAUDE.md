@@ -497,15 +497,15 @@ and the synchronous body peeks at the warmed value.**
   `converge-sql-for-insert-and-supports-insert-returning-to-sync`), and the
   warm step in `execInsert` is the permanent consequence.
 
-- `lookupCastTypeFromColumn` keeps Rails' line and cannot await it. On a cold
-  type map it starts `verifyBang` and the lookup raises `TypeError` off the
-  unset map. That `TypeError` is the error the caller sees, where Rails raises
-  `ConnectionNotEstablished` from `verify!`: the started verify has not
-  settled when the lookup runs, so its failure cannot be the one raised. The
-  started promise carries a handler that drops its rejection, so a failed
-  connect is not also an unhandled rejection. A caller that can reach it on a
-  connection nothing has verified warms first, awaiting `verifyBang` when the
-  type map is unset, and that await is where the connection error surfaces.
+- `Column#fetchCastType` answers the column's own `castType`, and falls back to
+  `connection.lookupCastType(sqlType)` only for a column with none, such as one
+  read from an 8.0 schema-cache dump (`column.rb:31-34`). That fallback reads
+  the type map synchronously, as Rails' `type_map.lookup` does, and cannot
+  await a connect. On a cold type map the lookup raises `TypeError` off the
+  unset map, where Rails would have verified first. A caller that can reach
+  the fallback on a connection nothing has verified warms first, awaiting
+  `verifyBang` when the type map is unset, and that await is where the
+  connection error surfaces. The warm steps are still needed for such a column.
   There are three warm steps. `buildFixtureSql` is the first.
   `loadSchemaFromAdapter` is the second: a schema cache loaded from a dump answers its columns with no
   query, so nothing has verified the connection when `loadSchemaBang` reaches

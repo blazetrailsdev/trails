@@ -1,5 +1,4 @@
-import { ValueType } from "@blazetrails/activemodel";
-import { quotingHost } from "../../../support/quoting-host.js";
+import { columnFor, quotingHost } from "../../../support/quoting-host.js";
 import {
   BinaryData,
   BinaryType,
@@ -17,7 +16,6 @@ import {
   checkIntInRange,
   columnNameMatcher,
   columnNameWithOrderMatcher,
-  lookupCastTypeFromColumn,
   quote as quoteFn,
   quoteDefaultExpression,
   type CastTypeLookupHost,
@@ -108,10 +106,10 @@ describe("PostgreSQL quoting", () => {
   });
 
   it("serializes defaults for any PostgreSQL column, not only array columns", async () => {
-    const column = { sqlType: "integer", array: false };
+    const column = columnFor({ sqlType: "integer", array: false });
     const host = Object.assign(Object.create(HOST) as CastTypeLookupHost & typeof HOST, {
-      lookupCastTypeFromColumn(col: { sqlType?: string | null }) {
-        expect(col.sqlType).toBe("integer");
+      lookupCastType(sqlType: string | null) {
+        expect(sqlType).toBe("integer");
         return { serialize: (value: unknown) => Number(value) + 1 };
       },
     });
@@ -127,7 +125,9 @@ describe("PostgreSQL quoting", () => {
       },
     });
 
-    expect(await quoteDefaultExpression.call(host, 41, { sqlType: "integer" })).toBe("42");
+    expect(await quoteDefaultExpression.call(host, 41, columnFor({ sqlType: "integer" }))).toBe(
+      "42",
+    );
   });
 
   it("quotes a binary default through PG's quotedBinary", async () => {
@@ -135,12 +135,18 @@ describe("PostgreSQL quoting", () => {
       lookupCastType: () => new BinaryType(),
     });
     expect(
-      await quoteDefaultExpression.call(host, new Uint8Array([0x1f, 0x8b]), { sqlType: "bytea" }),
+      await quoteDefaultExpression.call(
+        host,
+        new Uint8Array([0x1f, 0x8b]),
+        columnFor({ sqlType: "bytea" }),
+      ),
     ).toBe("'\\x1f8b'");
     expect(
-      await quoteDefaultExpression.call(host, new BinaryData(new Uint8Array([0x1f, 0x8b])), {
-        sqlType: "bytea",
-      }),
+      await quoteDefaultExpression.call(
+        host,
+        new BinaryData(new Uint8Array([0x1f, 0x8b])),
+        columnFor({ sqlType: "bytea" }),
+      ),
     ).toBe("'\\x1f8b'");
   });
 
@@ -149,22 +155,24 @@ describe("PostgreSQL quoting", () => {
       lookupCastType: () => ({ serialize: (v: unknown) => v }),
     });
     expect(
-      await quoteDefaultExpression.call(host, Temporal.PlainDate.from("-000043-03-15"), {
-        sqlType: "date",
-      }),
+      await quoteDefaultExpression.call(
+        host,
+        Temporal.PlainDate.from("-000043-03-15"),
+        columnFor({ sqlType: "date" }),
+      ),
     ).toBe("'0044-03-15 BC'");
   });
 
   it("quotes a binary default produced by BinaryType#serialize", async () => {
-    const column = { sqlType: "bytea", array: false };
+    const column = columnFor({ sqlType: "bytea", array: false });
     const host = Object.assign(Object.create(HOST) as CastTypeLookupHost & typeof HOST, {
-      lookupCastTypeFromColumn: () => new BinaryType(),
+      lookupCastType: () => new BinaryType(),
     });
     expect(await quoteDefaultExpression.call(host, "ab", column)).toBe("'\\x6162'");
   });
 
   it("does not quote function default values for UUID columns", async () => {
-    const column = { type: "uuid", sqlType: "uuid" };
+    const column = columnFor({ type: "uuid", sqlType: "uuid" });
     const host = Object.assign(Object.create(HOST) as CastTypeLookupHost & typeof HOST, {
       lookupCastType: () => ({ serialize: (v: unknown) => v }),
     });
@@ -178,18 +186,19 @@ describe("PostgreSQL quoting", () => {
       await quoteDefaultExpression.call(host, "11111111-1111-1111-1111-111111111111", column),
     ).toBe("'11111111-1111-1111-1111-111111111111'");
     expect(
-      await quoteDefaultExpression.call(host, "gen_random_uuid()", {
-        type: "text",
-        sqlType: "text",
-      }),
+      await quoteDefaultExpression.call(
+        host,
+        "gen_random_uuid()",
+        columnFor({ type: "text", sqlType: "text" }),
+      ),
     ).toBe("'gen_random_uuid()'");
   });
 
   it("serializes array defaults through the type map", async () => {
     const arrayType = new PG.TextEncoder.Array(null, { name: "text[]", delimiter: "," });
-    const column = { sqlType: "text[]", array: true };
+    const column = columnFor({ sqlType: "text[]", array: true });
     const host = Object.assign(Object.create(HOST) as CastTypeLookupHost & typeof HOST, {
-      lookupCastTypeFromColumn() {
+      lookupCastType() {
         return { serialize: (value: unknown) => new ArrayData(arrayType, value as unknown[]) };
       },
     });
@@ -277,38 +286,6 @@ To allow for this potentially unwanted behavior, set
 ActiveRecord.raiseIntWiderThan64bit to false.
 `,
     );
-  });
-
-  it("lookupCastTypeFromColumn forwards oid/fmod/sqlType to the type map", () => {
-    const calls: Array<[number, number, string]> = [];
-    const sentinel = new ValueType();
-    const typeMap = {
-      lookup(oid: number, fmod: number, sqlType: string) {
-        calls.push([oid, fmod, sqlType]);
-        return sentinel;
-      },
-    };
-    const column = { oid: 23, fmod: -1, sqlType: "integer" };
-
-    expect(lookupCastTypeFromColumn.call({ typeMap, verifyBang: async () => {} }, column)).toBe(
-      sentinel,
-    );
-    expect(calls).toEqual([[23, -1, "integer"]]);
-  });
-
-  it("lookupCastTypeFromColumn runs verify! when no type map is built", () => {
-    const sentinel = new ValueType();
-    let verified = 0;
-    const host = {
-      typeMap: null as unknown as { lookup(): ValueType },
-      async verifyBang() {
-        verified += 1;
-        host.typeMap = { lookup: () => sentinel };
-      },
-    };
-
-    expect(lookupCastTypeFromColumn.call(host, { oid: 23, fmod: -1 })).toBe(sentinel);
-    expect(verified).toBe(1);
   });
 
   describe("columnNameWithOrderMatcher", () => {

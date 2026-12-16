@@ -10,6 +10,7 @@ import type {
 } from "@blazetrails/sqlite3";
 import { TransactionIsolationError } from "../../errors.js";
 import { Result } from "../../result.js";
+import type { TypeMap } from "../../type/type-map.js";
 import { AbstractAdapter } from "../abstract-adapter.js";
 import {
   combineMultiStatements,
@@ -132,8 +133,7 @@ interface PerformQueryHost {
     set(sql: string, stmt: SQLite3Statement): unknown;
   };
   verifiedBang(): void;
-  /** @internal */
-  _lastAffectedRows: number;
+  readonly typeMap: unknown;
 }
 
 interface ExecuteBatchHost {
@@ -211,43 +211,58 @@ export async function performQuery(
     batch?: boolean;
   },
 ): Promise<Result | null> {
+  const totalChangesBeforeQuery = await rawConnection.totalChanges();
+  let affectedRows: number | null = null;
   let result: Result | null = null;
+
   if (batch) {
     await rawConnection.executeBatch2(sql);
-  } else if (prepare) {
-    let stmt = this._statements.get(sql);
-    if (stmt == null) {
-      stmt = await rawConnection.prepare(sql);
-      await this._statements.set(sql, stmt);
-    }
-    await stmt.resetBang();
-    await stmt.bindParams(typeCastedBinds);
-
-    if ((await stmt.columnCount()) === 0) {
-      await stmt.step();
-      result = Result.empty();
-    } else {
-      result = new Result((await stmt.columns()) as string[], await stmt.toA());
-    }
   } else {
-    const stmt = await rawConnection.prepare(sql);
+    let stmt: SQLite3Statement;
+    if (prepare) {
+      if (this._statements.get(sql) == null) {
+        await this._statements.set(sql, await rawConnection.prepare(sql));
+      }
+      stmt = this._statements.get(sql)!;
+      await stmt.resetBang();
+    } else {
+      stmt = await rawConnection.prepare(sql);
+    }
     try {
       if (!(binds == null || binds.length === 0)) {
         await stmt.bindParams(typeCastedBinds);
       }
       if ((await stmt.columnCount()) === 0) {
         await stmt.step();
-        result = Result.empty();
+
+        affectedRows =
+          (await rawConnection.totalChanges()) > totalChangesBeforeQuery
+            ? await rawConnection.changes()
+            : 0;
+
+        result = Result.empty({ affectedRows });
       } else {
-        result = new Result((await stmt.columns()) as string[], await stmt.toA());
+        const rows = await stmt.toA();
+
+        affectedRows =
+          (await rawConnection.totalChanges()) > totalChangesBeforeQuery
+            ? await rawConnection.changes()
+            : 0;
+
+        result = new Result(
+          (await stmt.columns()) as string[],
+          rows,
+          (await stmt.types()).map((t) => (this.typeMap as TypeMap).lookup(t)),
+          { affectedRows },
+        );
       }
     } finally {
-      await stmt.close();
+      if (!prepare) await stmt.close();
     }
   }
-  this._lastAffectedRows = await rawConnection.changes();
   this.verifiedBang();
 
+  notificationPayload.affected_rows = affectedRows;
   notificationPayload.row_count = result?.length ?? 0;
   return result;
 }
@@ -258,8 +273,8 @@ export function castResult(result: Result): Result {
 }
 
 /** @internal */
-export function affectedRows(this: PerformQueryHost, _result: unknown): number {
-  return this._lastAffectedRows ?? 0;
+export function affectedRows(result: Result): number | null {
+  return result.affectedRows;
 }
 
 /** @internal */

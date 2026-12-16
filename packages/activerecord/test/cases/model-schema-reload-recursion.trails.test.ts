@@ -1,3 +1,4 @@
+import { columnFor } from "../support/quoting-host.js";
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -14,7 +15,13 @@ class UuidType extends ValueType {
   }
 }
 
-function makeAdapter(columns: Record<string, unknown>): unknown {
+function makeAdapter(rawColumns: Record<string, unknown>): unknown {
+  const columns = Object.fromEntries(
+    Object.entries(rawColumns).map(([name, column]) => [
+      name,
+      Object.assign(column as object, columnFor(column as { sqlType?: string | null })),
+    ]),
+  );
   const cache = {
     isCached: () => true,
     getCachedColumnsHash: () => columns,
@@ -25,8 +32,8 @@ function makeAdapter(columns: Record<string, unknown>): unknown {
   };
   return adapterDouble({
     schemaCache: cache,
-    lookupCastTypeFromColumn(column: { sqlType: string }) {
-      return column.sqlType === "uuid" ? new UuidType() : null;
+    lookupCastType(sqlType: string) {
+      return sqlType === "uuid" ? new UuidType() : null;
     },
   });
 }
