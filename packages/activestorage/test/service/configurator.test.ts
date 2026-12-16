@@ -28,7 +28,7 @@ describe("ActiveStorage::Service::ConfiguratorTest", () => {
 
     let configurator = new Configurator(config);
     expect(configurator.inspect()).toMatch(
-      /#<ActiveStorage::Service::Configurator configurations=\["local", "tmp"\]>/,
+      /#<ActiveStorage::Service::Configurator configurations=\[:local, :tmp\]>/,
     );
 
     configurator = new Configurator({});

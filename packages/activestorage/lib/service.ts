@@ -1,7 +1,7 @@
 import { Notifications, isPresent, presenceIn } from "@blazetrails/activesupport";
 import { ContentDisposition } from "@blazetrails/actionpack";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import "./structured-event-subscriber.js";
 import { Downloader } from "./downloader.js";
@@ -149,7 +149,7 @@ export class Service {
 
   /** @internal */
   inspect(): string {
-    return `#<${rbModName(rbObjClass(this))}${isPresent(this.name) ? ` name=${rbInspect(this.name)}` : ""}>`;
+    return `#<${rbModName(rbObjClass(this))}${isPresent(this.name) ? ` name=:${this.name}` : ""}>`;
   }
 
   /** @internal */

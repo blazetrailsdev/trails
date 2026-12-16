@@ -15,7 +15,7 @@ describe("ActiveStorage::Service::RegistryTest", () => {
 
     const registry = new Registry(config);
     expect(registry.inspect()).toMatch(
-      /#<ActiveStorage::Service::Registry configurations=\["local", "tmp"\]>/,
+      /#<ActiveStorage::Service::Registry configurations=\[:local, :tmp\]>/,
     );
   });
 });

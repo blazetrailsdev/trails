@@ -11,7 +11,7 @@ describe("ActiveStorage::ServiceTest", () => {
     };
 
     let service = Service.configure("local", config);
-    expect(service.inspect()).toMatch(/#<ActiveStorage::Service::DiskService name="local">/);
+    expect(service.inspect()).toMatch(/#<ActiveStorage::Service::DiskService name=:local>/);
 
     service = new Service();
     expect(service.inspect()).toMatch(/#<ActiveStorage::Service>/);
