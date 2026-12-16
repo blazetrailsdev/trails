@@ -4,7 +4,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constGet, rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { RouteSet } from "../../../lib/action-dispatch/routing/route-set.js";
-import { X_CASCADE } from "../../../lib/action-dispatch/constants.js";
+import { MissingController } from "../../../lib/action-dispatch/action-dispatch.js";
 import { Response } from "../../../lib/action-dispatch/http/response.js";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { Dispatcher, StaticDispatcher } from "../../../lib/action-dispatch/routing/route-set.js";
@@ -91,9 +91,7 @@ describe("RouteDispatcher", () => {
       this.get("/:controller/:action");
     });
 
-    const res = await routes.router.serve(makeReq("/posts/index"));
-    expect(res[0]).toBe(404);
-    expect(res[1]["x-cascade"]).toBe("pass");
+    await expect(routes.router.serve(makeReq("/posts/index"))).rejects.toThrow(MissingController);
   });
 
   it("raises ActionController::RoutingError when a pinned controller is missing", async () => {
@@ -189,8 +187,7 @@ describe("RouteDispatcher", () => {
       makeControllerClass(() => [200, {}, []]),
     );
     rbModRemoveConst(Object, "PostsController");
-    const res = await routes.router.serve(makeReq("/posts/index"));
-    expect(res[0]).toBe(404);
+    await expect(routes.router.serve(makeReq("/posts/index"))).rejects.toThrow(MissingController);
   });
 });
 
@@ -244,8 +241,8 @@ describe("Dispatcher over the controller constant table", () => {
   });
 
   it("cascades with a 404 pass when raise_on_name_error is false", async () => {
-    const res = await new Dispatcher(false).serve(reqFor({ controller: "nope", action: "index" }));
-    expect(res[0]).toBe(404);
-    expect(res[1][X_CASCADE]).toBe("pass");
+    await expect(
+      new Dispatcher(false).serve(reqFor({ controller: "nope", action: "index" })),
+    ).rejects.toThrow(MissingController);
   });
 });

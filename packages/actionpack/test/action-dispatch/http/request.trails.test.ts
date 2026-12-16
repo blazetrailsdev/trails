@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { Time } from "@blazetrails/date";
 import { ENV_METHODS, Request } from "../../../lib/action-dispatch/http/request.js";
 import { BadRequest } from "../../../lib/action-controller/metal/exceptions.js";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -108,7 +109,7 @@ describe("Cache::Request.strict_freshness", () => {
       HTTP_IF_NONE_MATCH: '"abc"',
       HTTP_IF_MODIFIED_SINCE: "Tue, 01 Jan 2030 00:00:00 GMT",
     });
-    const response = { etag: '"abc"', lastModified: new Date("2031-01-01T00:00:00Z") };
+    const response = { etag: '"abc"', lastModified: Time.iso8601("2031-01-01T00:00:00Z") };
     try {
       expect(req.strictFreshness).toBe(false);
       expect(req.fresh(response)).toBe(false);

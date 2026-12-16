@@ -85,6 +85,9 @@ describe("TSETracker render call parsing", () => {
     const template = {
       source: "<%= render (opts) + more %>",
       handler: new TSE(),
+      encodeBang(this: { source: string }) {
+        return this.source;
+      },
     } as unknown as Template;
 
     expect(
@@ -98,6 +101,9 @@ describe("TSETracker render call parsing", () => {
     const template = {
       source: '<%= t("please render later") %>',
       handler: new TSE(),
+      encodeBang(this: { source: string }) {
+        return this.source;
+      },
     } as unknown as Template;
 
     expect(
@@ -111,6 +117,9 @@ describe("TSETracker render call parsing", () => {
     const template = {
       source: '<%= `${render("messages/message")}` %>',
       handler: new TSE(),
+      encodeBang(this: { source: string }) {
+        return this.source;
+      },
     } as unknown as Template;
 
     expect(

@@ -881,9 +881,9 @@ export interface Response extends Omit<
   RackResponseHelpers,
   "status" | "headers" | "mediaType" | "contentLength" | "cacheControl" | "contentType"
 > {
-  get lastModified(): Date | undefined;
+  get lastModified(): Time | undefined;
   set lastModified(t: Date | Time | { epochMilliseconds: number });
-  get date(): Date | undefined;
+  get date(): Time | undefined;
   set date(t: Date | Time);
 }
 export interface CookieOptions {

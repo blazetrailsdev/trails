@@ -125,7 +125,10 @@ export class LogSubscriber extends Subscriber {
       proto = Object.getPrototypeOf(proto);
     }
 
-    return Array.from(keys).map((k) => k.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase());
+    return Array.from(keys).map((k) => {
+      const event = k.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+      return event.startsWith("is_") ? `${event.slice(3)}?` : event;
+    });
   }
 
   private static _setEventLevels(): void {

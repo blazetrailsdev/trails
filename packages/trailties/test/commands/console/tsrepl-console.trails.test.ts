@@ -45,9 +45,9 @@ describe("TSREPLConsole#start", () => {
     await new TSREPLConsole(app).start();
     expect(TSREPL.conf.PROMPT_MODE).toBe("SIMPLE");
     expect((TSREPL.conf.PROMPT as Record<string, unknown>).RAILS_PROMPT).toEqual({
-      PROMPT_I: "%N(custom_env)> ",
-      PROMPT_S: "%N(custom_env)%l ",
-      PROMPT_C: "%N(custom_env)* ",
+      PROMPT_I: "%N(custom_env):%03n> ",
+      PROMPT_S: "%N(custom_env):%03n%l ",
+      PROMPT_C: "%N(custom_env):%03n* ",
       RETURN: "=> %s\n",
     });
   });

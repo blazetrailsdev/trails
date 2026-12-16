@@ -75,6 +75,21 @@ describe("Browser", () => {
     expect(serviceDriverPath.get(playwright.firefox as never)).toBe(installed);
   });
 
+  it("preload seats the executable path on every browser and keeps a configured one", async () => {
+    paths.chromium = installed;
+    const first = new Browser("chrome");
+    await first.preload();
+    const second = new Browser("chrome");
+    await second.preload();
+    expect(second.options?.executablePath).toBe(installed);
+    const configured = new Browser("chrome");
+    configured.configure((options) => {
+      options!.executablePath = "/opt/custom/chrome";
+    });
+    await configured.preload();
+    expect(configured.options?.executablePath).toBe("/opt/custom/chrome");
+  });
+
   it("preload raises when the browser is not installed", async () => {
     paths.chromium = "/nonexistent/chrome";
     await expect(new Browser("chrome").preload()).rejects.toThrow(

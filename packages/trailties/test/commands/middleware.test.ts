@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
-import { MemoryStore } from "@blazetrails/activesupport";
+import { FileStore } from "@blazetrails/activesupport/cache/file-store";
 import { MockRequest, type RackEnv } from "@blazetrails/rack";
 import { ActionController } from "@blazetrails/actionpack";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
@@ -78,7 +78,6 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
       "ActionDispatch::Session::CookieStore",
       "ActionDispatch::Flash",
       "ActionDispatch::ContentSecurityPolicy::Middleware",
-      "ActionDispatch::PermissionsPolicy::Middleware",
       "Rack::Head",
       "Rack::ConditionalGet",
       "Rack::ETag",
@@ -116,7 +115,6 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
       "ActionDispatch::Session::CookieStore",
       "ActionDispatch::Flash",
       "ActionDispatch::ContentSecurityPolicy::Middleware",
-      "ActionDispatch::PermissionsPolicy::Middleware",
       "Rack::Head",
       "Rack::ConditionalGet",
       "Rack::ETag",
@@ -261,6 +259,13 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
     ).toEqual([{ redirect: { host: "example.com" }, sslDefaultRedirectStatus: 308 }]);
   });
 
+  it("ActionDispatch::PermissionsPolicy::MiddlewareStack is included if permissions_policy set", async () => {
+    await t.addToConfig("this.config.permissionsPolicy(() => {});");
+    await t.bootBang();
+
+    expect(t.middleware()).toContain("ActionDispatch::PermissionsPolicy::Middleware");
+  });
+
   it("removing Active Record omits its middleware", async () => {
     await t.useFrameworks([]);
     await t.bootBang();
@@ -360,10 +365,10 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
   });
 
   it("Trails.cache does not respond to middleware", async () => {
-    await t.addToConfig(`this.config.cacheStore = [":memory_store", { timeout: 10 }];`);
+    await t.addToConfig(`this.config.cacheStore = [":file_store", "/tmp/cache"];`);
     await t.bootBang();
     expect(t.middleware()[4]).toBe("Rack::Runtime");
-    expect(Trails.cache).toBeInstanceOf(MemoryStore);
+    expect(Trails.cache).toBeInstanceOf(FileStore);
   });
 
   // BLOCKED: isolation-harness-cache-store-is-mem-cache-store

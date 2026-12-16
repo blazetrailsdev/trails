@@ -35,6 +35,11 @@ describe("RenderersTest", () => {
       return "c,s,v";
     }
   }
+  class MarkdownRenderable {
+    toMarkdown(): string {
+      return "# This is markdown";
+    }
+  }
   class TestController extends Base {
     declare logger: Logger;
 
@@ -48,6 +53,9 @@ describe("RenderersTest", () => {
         type.js(() => this.render({ json: "JS", callback: "alert" }));
         type.csv(() => this.render({ csv: new CsvRenderable() } as Record<string, unknown>));
         type.xml(() => this.render({ xml: new XmlRenderable() }));
+        type.md(() =>
+          this.render({ markdown: new MarkdownRenderable() } as Record<string, unknown>),
+        );
         type.html(() => this.render({ body: "HTML" }));
         type.rss(() => this.render({ body: "RSS" }));
         type.all(() => this.render({ body: "Nothing" }));
@@ -112,5 +120,11 @@ describe("RenderersTest", () => {
     } finally {
       Renderers.remove("csv");
     }
+  });
+
+  it("rendering markdown", async () => {
+    await tc.get("respondToMime", { format: "md" });
+    assertEqual(Mime.get("markdown"), tc.response.mediaType);
+    assertEqual("# This is markdown", tc.response.body);
   });
 });

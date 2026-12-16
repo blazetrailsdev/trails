@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { TransitionTable } from "../../../lib/action-dispatch/journey/gtg/transition-table.js";
 import { Parser } from "../../../lib/action-dispatch/journey/parser.js";
 import { Ast } from "../../../lib/action-dispatch/journey/nodes/node.js";
 import { Pattern } from "../../../lib/action-dispatch/journey/path/pattern.js";
@@ -34,5 +35,17 @@ describe("ActionDispatch::Journey::Routes", () => {
     expect(routes.size).toBe(2);
     expect(routes.length).toBe(2);
     expect(routes.last).toBe(second);
+  });
+
+  it("visualizer renders the anchored routes' transition table, one per distinct path", async () => {
+    const routes = new Routes();
+    routes.addRoute("a", mappingFor("/articles"));
+    routes.addRoute("b", mappingFor("/articles"));
+    routes.addRoute("c", mappingFor("/comments"));
+    const spy = vi.spyOn(TransitionTable.prototype, "visualizer");
+    const html = String(await routes.visualizer());
+    expect(html).toContain("<title>FSM</title>");
+    expect(spy.mock.calls[0][0].map((ast) => ast.toString())).toEqual(["/articles", "/comments"]);
+    spy.mockRestore();
   });
 });

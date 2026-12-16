@@ -107,6 +107,7 @@ describe("TestTest", { timeout: 600_000 }, () => {
   });
 
   it("integration test", async (t) => {
+    await t.routes(`this.get("/posts", { to: "posts#index" });`);
     await t.controller(
       "posts",
       `import { ActionController } from "@blazetrails/actionpack";

@@ -1,5 +1,5 @@
 import { FixtureResolver } from "@blazetrails/actionview/testing/resolvers";
-import { Base64 } from "@blazetrails/ruby-compat";
+import { Base64, TopLevel, constSet } from "@blazetrails/ruby-compat";
 import { dasherize } from "@blazetrails/activesupport";
 import type { Message } from "@blazetrails/mail";
 import { Base } from "../../../lib/base.js";
@@ -254,3 +254,4 @@ export class BaseMailer extends Base {
     });
   }
 }
+constSet(TopLevel, "BaseMailer", BaseMailer);

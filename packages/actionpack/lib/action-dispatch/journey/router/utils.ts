@@ -1,5 +1,4 @@
 import { format } from "@blazetrails/ruby-compat/kernel-format";
-import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 
 export class UriEncoder {
   static readonly ENCODE = "%%%02X";
@@ -38,19 +37,6 @@ export class UriEncoder {
     return this.escape(segment, UriEncoder.SEGMENT);
   }
 
-  unescapeUri(uri: string): string {
-    const bytes: number[] = [];
-    const encoder = new TextEncoder();
-    let last = 0;
-    for (const match of uri.matchAll(UriEncoder.ESCAPED)) {
-      for (const b of encoder.encode(uri.slice(last, match.index))) bytes.push(b);
-      bytes.push(parseInt(match[0].slice(1, 3), 16));
-      last = match.index + match[0].length;
-    }
-    for (const b of encoder.encode(uri.slice(last))) bytes.push(b);
-    return strNew(bytes);
-  }
-
   private escape(component: string, pattern: RegExp): string {
     return component.replace(pattern, (unsafe) => this.percentEncode(unsafe));
   }
@@ -64,12 +50,20 @@ export class UriEncoder {
 
 export class Utils {
   static normalizePath(path: string | null | undefined): string {
-    let p = `/${path ?? ""}`.replace(/\/+/g, "/");
-    if (p !== "/") {
-      if (p.endsWith("/")) p = p.slice(0, -1);
-      p = p.replace(/(%[a-f0-9]{2})/g, (m) => m.toUpperCase());
+    if (path == null) return "/";
+
+    if (path === "/" || (path.startsWith("/") && !path.endsWith("/") && !/%|\/\//.test(path))) {
+      return path;
     }
-    return p;
+
+    path = `/${path}`.replace(/\/+/g, "/");
+
+    if (path !== "/") {
+      if (path.endsWith("/")) path = path.slice(0, -1);
+      path = path.replace(/(%[a-f0-9]{2})/gi, (m) => m.toUpperCase());
+    }
+
+    return path;
   }
 
   static UriEncoder = UriEncoder;
@@ -86,9 +80,5 @@ export class Utils {
 
   static escapeFragment(fragment: unknown): string {
     return Utils.ENCODER.escapeFragment(String(fragment));
-  }
-
-  static unescapeUri(uri: string): string {
-    return Utils.ENCODER.unescapeUri(uri);
   }
 }

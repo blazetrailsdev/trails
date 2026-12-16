@@ -8,6 +8,8 @@ export type NodeType = "LITERAL" | "SLASH" | "DOT" | "SYMBOL" | "GROUP" | "STAR"
 export abstract class Node {
   left: Node | string;
   memo: unknown = null;
+  /** @internal */
+  protected _toS: string | null = null;
 
   constructor(left: Node | string) {
     this.left = left;
@@ -43,8 +45,9 @@ export abstract class Node {
     Visitors.Each.INSTANCE.accept(this, block);
   }
 
+  /** @missingRailsArgs accept — PERMANENT */
   toString(): string {
-    return Visitors.String.INSTANCE.accept(this, "");
+    return (this._toS ??= Visitors.String.INSTANCE.accept(this, ""));
   }
 
   toDot(): string {

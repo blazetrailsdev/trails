@@ -98,5 +98,6 @@ export class Browser {
       }
     }
     serviceDriverPath.set(namespace, driverPath);
+    this.options!.executablePath ??= driverPath;
   }
 }

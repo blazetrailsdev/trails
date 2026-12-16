@@ -5,7 +5,6 @@ import {
   h,
   htmlEscape,
   htmlEscapeOnce,
-  InheritableOptions,
   jsonEscape,
   runLoadHooks,
   TopLevel,
@@ -252,7 +251,6 @@ export class Base {
     if (isModuleIncluded(new.target, TopLevel.ActionDispatch?.Routing.UrlFor as never)) {
       this._routes = null;
     }
-    this._config = new InheritableOptions();
     this.lookupContext = lookupContext;
     this.viewRenderer = new Renderer(this.lookupContext!);
     this.currentTemplate = null;

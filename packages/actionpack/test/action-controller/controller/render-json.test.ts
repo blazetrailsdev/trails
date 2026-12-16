@@ -3,7 +3,14 @@ import {
   ActiveSupportJSON,
   Logger,
   ToJsonWithActiveSupportEncoder,
+  squish,
+  with as with_,
 } from "@blazetrails/activesupport";
+import {
+  assertDeprecated,
+  assertNotDeprecated,
+} from "@blazetrails/activesupport/testing/deprecation";
+import { deprecator } from "../../../lib/action-controller/deprecator.js";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
 import "../../support/abstract-unit.js";
 import { Base } from "../../../lib/action-controller/base.js";
@@ -51,6 +58,14 @@ describe("RenderJsonTest", () => {
 
     async renderJsonHelloWorldWithCallback() {
       await this.render({ json: ActiveSupportJSON.encode({ hello: "world" }), callback: "alert" });
+    }
+
+    async renderJsonUnsafeCharsWithCallback() {
+      await this.render({ json: { hello: "\u2028\u2029<script>" }, callback: "alert" });
+    }
+
+    async renderJsonUnsafeCharsWithoutCallback() {
+      await this.render({ json: { hello: "\u2028\u2029<script>" } });
     }
 
     async renderJsonWithCustomContentType() {
@@ -120,6 +135,96 @@ describe("RenderJsonTest", () => {
     await tc.get("renderJsonHelloWorldWithCallback", { xhr: true });
     assertEqual('/**/alert({"hello":"world"})', tc.response.body);
     assertEqual("text/javascript", tc.response.mediaType);
+  });
+
+  const msg = squish(`
+    Setting action_controller.escape_json_responses = true is deprecated and will have no effect in Rails 8.2.
+    Set it to \`false\`, or remove the config.
+  `);
+  const escapeHost = () => TestController as unknown as { escapeJsonResponses: unknown };
+
+  it("render json with callback escapes js chars", async () => {
+    await tc.get("renderJsonUnsafeCharsWithCallback", { xhr: true });
+    assertEqual('/**/alert({"hello":"\\u2028\\u2029\\u003cscript\\u003e"})', tc.response.body);
+    assertEqual("text/javascript", tc.response.mediaType);
+  });
+
+  it("render json with new default and without callback does not escape js chars", async () => {
+    await assertDeprecated(msg, deprecator(), () =>
+      with_(escapeHost(), { escapeJsonResponses: false }, async () => {
+        await tc.get("renderJsonUnsafeCharsWithoutCallback");
+        assertEqual('{"hello":"\u2028\u2029<script>"}', tc.response.body);
+        assertEqual("application/json", tc.response.mediaType);
+      }),
+    );
+  });
+
+  it("render json with optional escape option is not deprecated", async () => {
+    const beforeEscapeJsonResponses = escapeHost().escapeJsonResponses;
+    try {
+      await assertNotDeprecated(deprecator(), () => {
+        escapeHost().escapeJsonResponses = false;
+      });
+
+      await tc.get("renderJsonUnsafeCharsWithoutCallback");
+      assertEqual('{"hello":"\u2028\u2029<script>"}', tc.response.body);
+      assertEqual("application/json", tc.response.mediaType);
+    } finally {
+      deprecator().silence(() => {
+        escapeHost().escapeJsonResponses = beforeEscapeJsonResponses;
+      });
+    }
+  });
+
+  it("render json with redundant escape option is deprecated", async () => {
+    const beforeEscapeJsonResponses = escapeHost().escapeJsonResponses;
+    try {
+      await assertDeprecated(msg, deprecator(), () => {
+        escapeHost().escapeJsonResponses = true;
+      });
+
+      await tc.get("renderJsonUnsafeCharsWithoutCallback");
+      assertEqual('{"hello":"\\u2028\\u2029\\u003cscript\\u003e"}', tc.response.body);
+      assertEqual("application/json", tc.response.mediaType);
+    } finally {
+      deprecator().silence(() => {
+        escapeHost().escapeJsonResponses = beforeEscapeJsonResponses;
+      });
+    }
+  });
+
+  it("set escape json responses class method is deprecated", async () => {
+    const beforeEscapeJsonResponses = escapeHost().escapeJsonResponses;
+    try {
+      await assertDeprecated(msg, deprecator(), () => {
+        escapeHost().escapeJsonResponses = true;
+      });
+
+      await tc.get("renderJsonUnsafeCharsWithoutCallback");
+      assertEqual('{"hello":"\\u2028\\u2029\\u003cscript\\u003e"}', tc.response.body);
+      assertEqual("application/json", tc.response.mediaType);
+    } finally {
+      deprecator().silence(() => {
+        escapeHost().escapeJsonResponses = beforeEscapeJsonResponses;
+      });
+    }
+  });
+
+  it("set escape json responses controller method is deprecated", async () => {
+    const beforeEscapeJsonResponses = escapeHost().escapeJsonResponses;
+    try {
+      await assertDeprecated(msg, deprecator(), () => {
+        escapeHost().escapeJsonResponses = true;
+      });
+
+      await tc.get("renderJsonUnsafeCharsWithoutCallback");
+      assertEqual('{"hello":"\\u2028\\u2029\\u003cscript\\u003e"}', tc.response.body);
+      assertEqual("application/json", tc.response.mediaType);
+    } finally {
+      deprecator().silence(() => {
+        escapeHost().escapeJsonResponses = beforeEscapeJsonResponses;
+      });
+    }
   });
 
   it("render json with custom content type", async () => {

@@ -85,6 +85,25 @@ export class Location {
   }
 
   /**
+   * `Thread::Backtrace::Location#base_label` (`vendor/ruby/v3.3.11/vm_backtrace.c:284`):
+   * the label without its `block in` prefix.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  baseLabel(): string | null {
+    return this.label === null ? null : this.label.replace(/^block (?:\(\d+ levels\) )?in /, "");
+  }
+
+  /**
+   * `Thread::Backtrace::Location#absolute_path` (`vendor/ruby/v3.3.11/vm_backtrace.c:382`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  absolutePath(): string {
+    return this.path.startsWith("file://") ? decodeURIComponent(this.path.slice(7)) : this.path;
+  }
+
+  /**
    * `Thread::Backtrace::Location#to_s` (`vendor/ruby/v3.3.11/vm_backtrace.c:439`).
    *
    * @noRailsEquivalent PERMANENT

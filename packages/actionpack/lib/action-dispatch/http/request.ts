@@ -278,7 +278,7 @@ export class Request {
   declare readonly ifModifiedSince: Time | undefined;
   declare readonly ifNoneMatch: string | undefined;
   declare readonly ifNoneMatchEtags: string[];
-  declare notModified: (modifiedAt: Date | undefined) => boolean;
+  declare notModified: (modifiedAt: Time | undefined) => boolean;
   declare etagMatches: (etag: string | null | undefined) => boolean | null;
   declare fresh: (response: CacheResponseLike) => boolean | null;
 

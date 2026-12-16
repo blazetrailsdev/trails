@@ -54,7 +54,7 @@
     }
   },
   "actionmailer": {
-    "rows": 31,
+    "rows": 32,
     "excluded": [],
     "unwalked": ["base.ts::Base.LateAttachmentsProxy", "gem-version.ts::VERSION"],
     "residue": {
@@ -72,7 +72,7 @@
     }
   },
   "actionpack": {
-    "rows": 339,
+    "rows": 341,
     "excluded": [
       "action-dispatch/journey/scanner.ts::Scanner",
       "action-dispatch/testing/test-helpers/page-dump-helper.ts::Launchy"

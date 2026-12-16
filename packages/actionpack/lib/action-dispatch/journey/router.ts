@@ -1,8 +1,7 @@
 import { hashAref } from "@blazetrails/ruby-compat/hash";
-import type { SafeBuffer } from "@blazetrails/activesupport";
 import { X_CASCADE } from "../constants.js";
-import { Builder } from "./gtg/index.js";
 import { Utils } from "./router/utils.js";
+import { CGI } from "@blazetrails/ruby-compat/cgi";
 import type { Route, VerbRequest } from "./route.js";
 import type { Routes } from "./routes.js";
 
@@ -37,88 +36,83 @@ export class Router {
   }
 
   async serve(req: RouterRequest): Promise<RackishResponse> {
-    for (const { match, parameters, route } of this.findRoutes(req)) {
-      const setParams = req.pathParameters;
-      const pathInfo = req.pathInfo;
-      const scriptName = req.scriptName;
-
-      if (!route.path.anchored) {
-        req.scriptName = ((scriptName ?? "") + match.toString()).replace(/\/$/, "");
-        let post = match.postMatch();
-        if (!post.startsWith("/")) post = "/" + post;
-        req.pathInfo = post;
-      }
-
-      const tmpParams: Record<string, unknown> = { ...setParams, ...route.defaults };
-      for (const [key, val] of Object.entries(parameters)) {
-        tmpParams[key] = val;
-      }
-
-      req.pathParameters = tmpParams;
+    for (const [route, parameters] of this._recognize(req)) {
+      req.pathParameters = parameters;
       req.route = route;
 
-      const app = route.app as RoutableApp | undefined;
-      if (!app) continue;
-      const response = await app.serve(req);
-      const headers = response[1] ?? {};
+      const response = await (route.app as RoutableApp).serve(req);
+      const headers = response[1];
 
-      if (hashAref(headers, X_CASCADE) === "pass") {
-        req.scriptName = scriptName;
-        req.pathInfo = pathInfo;
-        req.pathParameters = setParams;
-        continue;
-      }
-
-      return response;
+      if (hashAref(headers, X_CASCADE) !== "pass") return response;
     }
 
     return [404, { [X_CASCADE]: "pass" }, ["Not Found"]] as RackishResponse;
   }
 
   recognize(
-    trailsReq: RouterRequest,
+    req: RouterRequest,
     block: (route: Route, parameters: Record<string, unknown>) => unknown,
   ): void {
-    for (const { match, parameters, route } of this.findRoutes(trailsReq)) {
-      if (!route.path.anchored) {
-        trailsReq.scriptName = match.toString();
-        let post = match.postMatch();
-        if (!post.startsWith("/")) post = "/" + post;
-        trailsReq.pathInfo = post;
+    for (const [route, parameters] of this._recognize(req)) {
+      if (block(route, parameters) === true) return;
+    }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private *_recognize(req: RouterRequest): Generator<[Route, Record<string, unknown>]> {
+    const reqParams = req.pathParameters;
+    const pathInfo = req.pathInfo;
+    const scriptName = req.scriptName;
+
+    let routes = this.filterRoutes(pathInfo);
+
+    for (const r of this.customRoutes()) {
+      if (r.path.isMatch(pathInfo)) routes.push(r);
+    }
+
+    if (req.isHead()) {
+      routes = this.matchHeadRoutes(routes, req);
+    } else {
+      routes = routes.filter((r) => r.matches(req));
+    }
+
+    if (routes.length > 1) {
+      routes.sort((a, b) => a.precedence - b.precedence);
+    }
+
+    for (const r of routes) {
+      const matchData = r.path.match(pathInfo)!;
+
+      const pathParameters: Record<string, unknown> = { ...reqParams, ...r.defaults };
+
+      let index = 1;
+      for (const name of matchData.names) {
+        let val = matchData.at(index);
+        if (val != null) {
+          val = val.includes("%") ? CGI.unescapeURIComponent(val) : val;
+          pathParameters[name] = val;
+        }
+        index += 1;
       }
-      const merged: Record<string, unknown> = { ...route.defaults, ...parameters };
-      if (block(route, merged) === true) return;
-    }
-  }
 
-  visualizer(): Promise<string | SafeBuffer> {
-    const ast = this.ast();
-    if (!ast) throw new Error("Router#visualizer requires a non-empty route set");
-    const tt = new Builder(ast).transitionTable();
-    const anchored = this.partitionedRoutes()[0];
-    const groups = new Map<string, Route>();
-    for (const r of anchored) {
-      const key = r.ast.toString();
-      if (!groups.has(key)) groups.set(key, r);
-    }
-    const asts = [...groups.values()].map((r) => r.ast);
-    return tt.visualizer(asts);
-  }
+      if (r.path.anchored) {
+        yield [r, pathParameters];
+      } else {
+        req.scriptName = ((scriptName ?? "") + matchData.toString()).replace(/\/$/, "");
+        req.pathInfo = matchData.postMatch();
+        if (!req.pathInfo.startsWith("/")) req.pathInfo = "/" + req.pathInfo;
 
-  /** @internal */
-  private partitionedRoutes(): [Route[], Route[]] {
-    const anchored: Route[] = [];
-    const custom: Route[] = [];
-    for (const r of this.routes) {
-      if (r.path.anchored && r.path.isRequirementsAnchored()) anchored.push(r);
-      else custom.push(r);
-    }
-    return [anchored, custom];
-  }
+        yield [r, pathParameters];
 
-  /** @internal */
-  private ast() {
-    return this.routes.ast;
+        req.scriptName = scriptName;
+        req.pathInfo = pathInfo;
+      }
+
+      req.pathParameters = reqParams;
+    }
   }
 
   /** @internal */
@@ -133,38 +127,7 @@ export class Router {
 
   /** @internal */
   private filterRoutes(path: string): Route[] {
-    if (!this.ast()) return [];
     return this.simulator().memos(path, () => []) as Route[];
-  }
-
-  /** @internal */
-  private *findRoutes(
-    req: RouterRequest,
-  ): Generator<{ match: PatternMatch; parameters: Record<string, unknown>; route: Route }> {
-    const pathInfo = req.pathInfo;
-    let routes = [
-      ...this.filterRoutes(pathInfo),
-      ...this.customRoutes().filter((r) => r.path.isMatch(pathInfo)),
-    ];
-
-    if (req.isHead()) {
-      routes = this.matchHeadRoutes(routes, req);
-    } else {
-      routes = routes.filter((r) => r.matches(req));
-    }
-
-    routes.sort((a, b) => a.precedence - b.precedence);
-
-    for (const r of routes) {
-      const matchData = r.path.match(pathInfo);
-      if (!matchData) continue;
-      const pathParameters: Record<string, unknown> = {};
-      matchData.names.forEach((name, i) => {
-        const val = matchData.at(i + 1);
-        if (val != null) pathParameters[name] = Utils.unescapeUri(val);
-      });
-      yield { match: matchData, parameters: pathParameters, route: r };
-    }
   }
 
   /** @internal */
@@ -180,11 +143,4 @@ export class Router {
       req.requestMethod = original;
     }
   }
-}
-
-interface PatternMatch {
-  names: readonly string[];
-  at(i: number): string | undefined;
-  postMatch(): string;
-  toString(): string;
 }

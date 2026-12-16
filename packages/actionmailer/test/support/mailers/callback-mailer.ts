@@ -7,7 +7,7 @@ constSet(TopLevel, "CallbackMailerError", CallbackMailerError);
 
 type Callable = (...args: unknown[]) => unknown;
 type CallbackHost = Record<
-  "beforeDeliver" | "afterDeliver" | "aroundDeliver",
+  "beforeAction" | "beforeDeliver" | "afterDeliver" | "aroundDeliver",
   (f: Callable) => void
 > & {
   rescueFrom(...args: unknown[]): void;
@@ -17,6 +17,7 @@ export class CallbackMailer extends Base {
   declare static rescueFromError: unknown;
   declare static afterDeliverInstance: unknown;
   declare static aroundDeliverInstance: unknown;
+  declare static abortBeforeAction: unknown;
   declare static abortBeforeDeliver: unknown;
   declare static aroundHandlesError: unknown;
 
@@ -26,6 +27,7 @@ export class CallbackMailer extends Base {
       "rescueFromError",
       "afterDeliverInstance",
       "aroundDeliverInstance",
+      "abortBeforeAction",
       "abortBeforeDeliver",
       "aroundHandlesError",
     );
@@ -38,6 +40,10 @@ export class CallbackMailer extends Base {
         CallbackMailer.rescueFromError = error;
       }),
     );
+
+    host.beforeAction(function (this: Base) {
+      if (CallbackMailer.abortBeforeAction) this.setResponseBody("abort");
+    });
 
     host.beforeDeliver(() => {
       if (CallbackMailer.abortBeforeDeliver) kernelThrow(":abort");

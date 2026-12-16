@@ -1,13 +1,8 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  MemoryStore,
-  Notifications,
-  extend,
-  htmlSafe,
-  isHtmlSafe,
-} from "@blazetrails/activesupport";
+import { MemoryStore, extend, htmlSafe, isHtmlSafe } from "@blazetrails/activesupport";
 import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { CacheHelper, Digestor, OutputBuffer } from "@blazetrails/actionview";
 import { Time } from "@blazetrails/date";
@@ -217,23 +212,19 @@ describe("FunctionalFragmentCachingTest", () => {
 
   it("fragment cache instrumentation", async () => {
     mailer.enableFragmentCacheLogging = true;
-    let payload: Record<string, unknown> | null = null;
-
-    const subscriber = (event: { payload: Record<string, unknown> }) => {
-      payload = event.payload;
-    };
-
-    try {
-      await Notifications.subscribed(subscriber, "read_fragment.action_mailer", async () => {
-        await mailer.fragmentCache();
-      });
-
-      expect(payload!.mailer).toBe("caching_mailer");
-      expect(payload!.key).toEqual([
+    const expectedPayload = {
+      mailer: "caching_mailer",
+      key: [
         "views",
         `caching-mailer/fragment-cache:${templateDigest("caching-mailer/fragment-cache", "html")}`,
         "caching",
-      ]);
+      ],
+    };
+
+    try {
+      await assertNotification("read_fragment.action_mailer", expectedPayload, async () => {
+        await mailer.fragmentCache();
+      });
     } finally {
       mailer.enableFragmentCacheLogging = true;
     }

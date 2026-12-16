@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { Utils } from "../../../../lib/action-dispatch/journey/router/utils.js";
 
 describe("ActionDispatch::Journey::Router::Utils", () => {
@@ -19,11 +20,11 @@ describe("ActionDispatch::Journey::Router::Utils", () => {
   });
 
   it("unescapes non-BMP UTF-8 sequences back to the original code point", () => {
-    expect(Utils.unescapeUri("%F0%9F%9A%80")).toBe("🚀");
+    expect(CGI.unescapeURIComponent("%F0%9F%9A%80")).toBe("🚀");
   });
 
   it("round-trips non-BMP characters through escape/unescape", () => {
     const s = "café — 🚀 — 中文";
-    expect(Utils.unescapeUri(Utils.escapeSegment(s))).toBe(s);
+    expect(CGI.unescapeURIComponent(Utils.escapeSegment(s))).toBe(s);
   });
 });

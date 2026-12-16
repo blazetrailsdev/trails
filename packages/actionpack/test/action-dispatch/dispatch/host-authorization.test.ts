@@ -4,6 +4,7 @@ import {
   type HostPermission,
 } from "../../../lib/action-dispatch/middleware/host-authorization.js";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
+import { URI } from "@blazetrails/ruby-compat/uri/common";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Logger } from "@blazetrails/activesupport";
 import {
@@ -15,7 +16,7 @@ import { Base } from "@blazetrails/actionview";
 import { Lint } from "@blazetrails/rack";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import type { RackAppObject } from "../../../lib/action-dispatch/middleware/stack.js";
-import type { Request } from "../../../lib/action-dispatch/http/request.js";
+import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { IntegrationTest } from "../../../lib/action-dispatch/testing/integration.js";
 import "../../support/abstract-unit.js";
 
@@ -351,6 +352,57 @@ describe("HostAuthorizationTest", () => {
 
     testCase.assertResponse(":ok");
     assertMatch("Success", testCase.response.body);
+  });
+
+  it("hosts configured with explicit port work", async () => {
+    testCase.app = buildApp(["host.test:3000"]);
+
+    await testCase.get("/", {
+      env: {
+        HOST: "host.test:3000",
+        "action_dispatch.show_detailed_exceptions": true,
+      },
+    });
+
+    testCase.assertResponse(":ok");
+    assertMatch("Success", testCase.response.body);
+  });
+
+  it("hosts configured with explicit port work (IPv6)", async () => {
+    testCase.app = buildApp(["[2001:db8:3333:4444:5555:6666:7777:8888]:3000"]);
+
+    await testCase.get("/", {
+      env: {
+        HOST: "[2001:db8:3333:4444:5555:6666:7777:8888]:3000",
+        "action_dispatch.show_detailed_exceptions": true,
+      },
+    });
+
+    testCase.assertResponse(":ok");
+    assertMatch("Success", testCase.response.body);
+  });
+
+  it("blocks malformed hosts with extra ports", async () => {
+    const redirectApp = async (env: RackEnv): Promise<RackResponse> => {
+      const request = new Request(env);
+      const uri = URI.parse("/login");
+      uri.scheme = request.scheme;
+      uri.host = request.host;
+
+      return [301, { location: uri.toString() }, []];
+    };
+
+    testCase.app = buildApp(["www.example.com:80"], { lint: false, app: redirectApp });
+
+    await testCase.get("/", {
+      env: {
+        HOST: "www.example.com:80:80",
+        "action_dispatch.show_detailed_exceptions": true,
+      },
+    });
+
+    testCase.assertResponse(":forbidden");
+    assertMatch("Blocked hosts: www.example.com:80:80", testCase.response.body);
   });
 
   it("blocks requests with spoofed X-FORWARDED-HOST", async () => {

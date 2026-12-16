@@ -7,6 +7,8 @@ import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { setEnv, env } from "@blazetrails/ruby-compat/process-adapter";
+import { capture } from "@blazetrails/activesupport/testing/stream";
+import { toYaml } from "@blazetrails/ruby-compat/yaml";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import type { Generation } from "../support/isolation/abstract-unit.js";
@@ -149,10 +151,6 @@ describe("Trails::Command::CredentialsTest", () => {
     expect(await show()).toMatch(DEFAULT_CREDENTIALS_PATTERN);
   });
 
-  it("show command does not raise error when require_master_key is false and master key does not exist", async () => {
-    expect(await show()).toMatch(/Missing 'config\/master\.key' to decrypt credentials/);
-  });
-
   it("diff enroll diffing", async () => {
     expect(await diff("--enroll")).toMatch(/\benrolled project/i);
     expect(File.read(".gitattributes")).toContain(
@@ -225,9 +223,13 @@ class CredentialsTest extends TestCase {
   runShowCommand({
     environment,
     ...options
-  }: { environment?: string; allowFailure?: boolean } = {}) {
+  }: { environment?: string; allowFailure?: boolean; stderr?: boolean } = {}) {
     const args = environment ? ["--environment", environment] : [];
     return this.trails("credentials:show", args, options);
+  }
+
+  runFetchCommand(path: string, options: { allowFailure?: boolean; stderr?: boolean } = {}) {
+    return this.trails("credentials:fetch", path, options);
   }
 
   runDiffCommand(path: string | null = null, { enroll = false, disenroll = false } = {}) {
@@ -395,6 +397,16 @@ describe("Trails::Command::CredentialsTest", { timeout: 120_000 }, () => {
     );
   });
 
+  it("show command does not raise error when require_master_key is false and master key does not exist", async () => {
+    await t.removeFile("config/master.key");
+    await t.addToConfig("this.config.requireMasterKey = false;");
+
+    const stderrOutput = await capture(":stderr", () =>
+      t.runShowCommand({ stderr: true, allowFailure: true }),
+    );
+    expect(stderrOutput).toMatch(/Missing 'config\/master\.key' to decrypt credentials/);
+  });
+
   it("show command displays content specified by environment option", async () => {
     await t.writeCredentials("foo: bar", { environment: "production" });
 
@@ -504,5 +516,20 @@ describe("Trails::Command::CredentialsTest", { timeout: 120_000 }, () => {
     await t.assertCredentialsPaths("config/credentials/production.yml.enc", keyPath, {
       environment: "production",
     });
+  });
+
+  it("fetch value for given path", async () => {
+    await t.writeCredentials(toYaml({ foo: { bar: { baz: 42 } } }));
+
+    expect(await t.runFetchCommand("foo.bar.baz")).toMatch(/42/);
+  });
+
+  it("fetch missing key", async () => {
+    await t.writeCredentials(toYaml({ foo: { bar: { baz: 42 } } }));
+
+    const stderrOutput = await capture(":stderr", () =>
+      t.runFetchCommand("egg.spam", { stderr: true, allowFailure: true }),
+    );
+    expect(stderrOutput).toMatch("Invalid or missing credential path: egg.spam");
   });
 });

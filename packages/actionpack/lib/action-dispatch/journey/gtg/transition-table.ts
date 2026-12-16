@@ -18,7 +18,6 @@ const __dir__ = new URL(".", import.meta.url).pathname;
 export type Edge = string | RegExp;
 
 const DEFAULT_EXP_SOURCE = SymbolNode.DEFAULT_EXP.source;
-const DEFAULT_EXP_ANCHORED = new RegExp(`^${DEFAULT_EXP_SOURCE}$`);
 
 function isDefaultExp(re: RegExp): boolean {
   return re.source === DEFAULT_EXP_SOURCE;
@@ -40,7 +39,7 @@ export interface TransitionTable {
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TransitionTable implements TransitionTableLike, DotHost {
   /** @internal */
-  private readonly _stdparamStates = new Map<number, Map<RegExp, number>>();
+  private readonly _stdparamStates = new Map<number, number>();
   /** @internal */
   private readonly _regexpStates = new Map<number, Map<RegExp, number>>();
   /** @internal */
@@ -83,93 +82,102 @@ export class TransitionTable implements TransitionTableLike, DotHost {
     return Array.isArray(t) ? t : [t as number];
   }
 
-  move(t: GtgState, fullString: string, startIndex: number, endIndex: number): GtgState {
+  move(
+    t: GtgState,
+    fullString: string,
+    token: string,
+    startIndex: number,
+    tokenMatchesDefault: boolean,
+  ): GtgState {
     if (t.length === 0) return [];
-    const nextStates: Array<readonly [number, number | null]> = [];
+    const nextStates: Array<number | null> = [];
 
-    const tok = fullString.slice(startIndex, endIndex);
-    const tokenMatchesDefaultComponent = DEFAULT_EXP_ANCHORED.test(tok);
-
-    for (const [s, previousStart] of t) {
-      let states: Map<RegExp, number> | Map<string, number> | undefined;
-      if (previousStart === null) {
-        if (tokenMatchesDefaultComponent && (states = this._stdparamStates.get(s))) {
-          for (const [, v] of states) {
-            if (v != null) nextStates.push([v, null] as const);
-          }
+    const transitionsCount = t.length;
+    let i = 0;
+    while (i < transitionsCount) {
+      const s = t[i]!;
+      const previousStart = t[i + 1];
+      if (previousStart == null) {
+        let stdState;
+        if (tokenMatchesDefault && (stdState = this._stdparamStates.get(s)) != null) {
+          nextStates.push(stdState, null);
         }
 
-        if ((states = this._stringStates.get(s))) {
-          if (states.get(tok) != null) nextStates.push([states.get(tok)!, null] as const);
+        const states = this._stringStates.get(s);
+        if (states) {
+          const state = states.get(token);
+          if (state != null) nextStates.push(state, null);
         }
       }
 
-      if ((states = this._regexpStates.get(s))) {
+      const states = this._regexpStates.get(s);
+      if (states) {
         let sliceStart;
-        if (previousStart === null) {
+        if (previousStart == null) {
           sliceStart = startIndex;
         } else {
           sliceStart = previousStart;
         }
 
-        const sliceLength = endIndex - sliceStart;
+        const sliceLength = startIndex + token.length - sliceStart;
         const currSlice = fullString.slice(sliceStart, sliceStart + sliceLength);
 
         for (const [re, v] of states) {
-          if (v != null && re.test(currSlice)) nextStates.push([v, null] as const);
+          if (v != null && re.test(currSlice)) nextStates.push(v, null);
         }
 
-        nextStates.push([s, sliceStart] as const);
+        nextStates.push(s, sliceStart);
       }
+
+      i += 2;
     }
 
     return nextStates;
   }
 
   set(from: number, to: number, sym: Edge): void {
-    const statesHash = this.statesHashFor(sym);
-    let toMappings = statesHash.get(from);
-    if (!toMappings) {
-      toMappings = new Map();
-      statesHash.set(from, toMappings);
-    }
-    if (sym instanceof RegExp) {
+    if (typeof sym === "string") {
+      let toMapping = this._stringStates.get(from);
+      if (!toMapping) this._stringStates.set(from, (toMapping = new Map()));
+      toMapping.set(sym, to);
+    } else if (sym instanceof RegExp) {
       if (isDefaultExp(sym)) {
-        sym = DEFAULT_EXP_ANCHORED;
+        this._stdparamStates.set(from, to);
       } else {
-        sym = anchorPreservingFlags(sym);
+        let toMapping = this._regexpStates.get(from);
+        if (!toMapping) this._regexpStates.set(from, (toMapping = new Map()));
+        toMapping.set(anchorPreservingFlags(sym), to);
       }
+    } else {
+      throw new ArgumentError(`unknown symbol: ${rbObjClassname(sym)}`);
     }
-    toMappings.set(sym, to);
   }
 
   states(): readonly number[] {
-    const seen = new Set<number>();
-    const collect = (m: Map<number, Map<unknown, number>>) => {
-      for (const [from, inner] of m) {
-        seen.add(from);
-        for (const v of inner.values()) seen.add(v);
-      }
-    };
-    collect(this._stringStates);
-    collect(this._stdparamStates);
-    collect(this._regexpStates);
-    return [...seen];
+    const ss = [
+      ...this._stringStates.keys(),
+      ...[...this._stringStates.values()].flatMap((h) => [...h.values()]),
+    ];
+    const ps = [...this._stdparamStates.keys(), ...this._stdparamStates.values()];
+    const rs = [
+      ...this._regexpStates.keys(),
+      ...[...this._regexpStates.values()].flatMap((h) => [...h.values()]),
+    ];
+    return [...new Set([...ss, ...ps, ...rs])];
   }
 
   transitions(): readonly DotTransition[] {
-    const out: DotTransition[] = [];
-    for (const [from, inner] of this._stringStates) {
-      for (const [s, to] of inner) out.push([from, s, to] as const);
-    }
-    const regexLabel = (re: RegExp) => (re.flags ? `${re.source}/${re.flags}` : re.source);
-    for (const [from, inner] of this._stdparamStates) {
-      for (const [s, to] of inner) out.push([from, regexLabel(s), to] as const);
-    }
-    for (const [from, inner] of this._regexpStates) {
-      for (const [s, to] of inner) out.push([from, regexLabel(s), to] as const);
-    }
-    return out;
+    const defaultExpAnchored = `\\\\A${DEFAULT_EXP_SOURCE}\\\\Z`;
+
+    return [
+      ...[...this._stringStates].flatMap(([from, hash]) =>
+        [...hash].map(([s, to]) => [from, s, to] as const),
+      ),
+      ...[...this._stdparamStates].map(([from, to]) => [from, defaultExpAnchored, to] as const),
+      ...[...this._regexpStates].flatMap(([from, hash]) =>
+        [...hash].map(([r, to]) => [from, r.source.replaceAll("\\", "\\\\"), to] as const),
+      ),
+    ];
   }
 
   asJson(): Record<string, unknown> {
@@ -177,10 +185,7 @@ export class TransitionTable implements TransitionTableLike, DotHost {
     for (const [from, inner] of this._stringStates) {
       stringStates[from] = Object.fromEntries(inner);
     }
-    const stdparamStates: Record<number, Record<string, number>> = {};
-    for (const [from, inner] of this._stdparamStates) {
-      stdparamStates[from] = Object.fromEntries([...inner].map(([re, v]) => [re.source, v]));
-    }
+    const stdparamStates = Object.fromEntries(this._stdparamStates);
     const regexpStates: Record<number, Record<string, number>> = {};
     for (const [from, inner] of this._regexpStates) {
       regexpStates[from] = Object.fromEntries([...inner].map(([re, v]) => [re.source, v]));
@@ -254,21 +259,6 @@ export class TransitionTable implements TransitionTableLike, DotHost {
       javascripts,
       paths,
     })) as string | SafeBuffer;
-  }
-
-  /** @internal */
-  private statesHashFor(sym: Edge): Map<number, Map<Edge, number>> {
-    if (typeof sym === "string") {
-      return this._stringStates;
-    } else if (sym instanceof RegExp) {
-      if (isDefaultExp(sym)) {
-        return this._stdparamStates;
-      } else {
-        return this._regexpStates;
-      }
-    } else {
-      throw new ArgumentError(`unknown symbol: ${rbObjClassname(sym)}`);
-    }
   }
 }
 

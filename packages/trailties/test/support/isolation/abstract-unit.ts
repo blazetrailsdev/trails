@@ -127,6 +127,7 @@ export class Generation {
   declare _prevTrailsAppClass: typeof Application.appClass;
   declare _prevTrailsApplication: typeof Trails.application;
   declare _prevTrailsEnv: string | undefined;
+  declare _prevTrailsCache: typeof Trails.cache;
   declare _prevAppMiddleware: typeof TrailtieConfiguration._appMiddleware;
   declare _prevTrailtieOptions: [Record<string, unknown>, Record<string, unknown>][];
 
@@ -137,6 +138,8 @@ export class Generation {
     this._prevTrailsApplication = Trails.application;
     Application.appClass = null;
     Trails.application = null;
+    this._prevTrailsCache = Trails.cache;
+    Trails.cache = null;
     this._prevAppMiddleware = TrailtieConfiguration._appMiddleware;
     TrailtieConfiguration._appMiddleware = undefined;
     this._prevTrailtieOptions = Object.values(TrailtieConfiguration._options)
@@ -159,18 +162,6 @@ export class Generation {
       )) {
         await fs.unlink!(initializer);
       }
-    }
-
-    const routes = await fs.readFile(File.join(appPath, "config/routes.ts"), "utf-8");
-    const match = /(\n\s*\}\);\s*)$/.exec(routes);
-    if (match) {
-      await puts(
-        File.join(appPath, "config/routes.ts"),
-        `import { ActionDispatch } from "@blazetrails/actionpack";\n` +
-          routes.slice(0, match.index) +
-          `\nActionDispatch.deprecator().silence(() => this.match(":controller(/:action(/:id))(.:format)", { via: ":all" }));\n` +
-          match[1],
-      );
     }
 
     if (options.multiDb) {
@@ -247,6 +238,7 @@ export class Generation {
     if (this._prevTrailsEnv != null) setEnv("TRAILS_ENV", this._prevTrailsEnv);
     if (this._prevTrailsAppClass != null) Application.appClass = this._prevTrailsAppClass;
     if (this._prevTrailsApplication != null) Trails.application = this._prevTrailsApplication;
+    Trails.cache = this._prevTrailsCache;
     TrailtieConfiguration._appMiddleware = this._prevAppMiddleware;
     for (const [options, snapshot] of this._prevTrailtieOptions ?? []) {
       for (const key of Object.keys(options)) if (!(key in snapshot)) delete options[key];
@@ -460,6 +452,17 @@ export default { development: env("development"), test: env("test"), production:
 
   controller(name: string, contents: string): Promise<string> {
     return this.appFile(File.join("app/controllers", `${name}-controller.ts`), contents);
+  }
+
+  async routes(routes: string): Promise<string> {
+    return this.appFile(
+      "config/routes.ts",
+      `import { Trails } from "@blazetrails/trailties";
+Trails.application.routes().draw(function () {
+  ${routes}
+});
+`,
+    );
   }
 
   /** @missingRailsCall reject! — PERMANENT */

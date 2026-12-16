@@ -50,6 +50,7 @@ type IsolatedNamespace = {
 };
 
 export class Engine extends Trailtie {
+  declare static LazyRouteSet: typeof LazyRouteSet;
   declare static defineCallbacks: Extended<typeof ASCallbacks.ClassMethods>["defineCallbacks"];
   declare static setCallback: Extended<typeof ASCallbacks.ClassMethods>["setCallback"];
   declare runCallbacks: Included<typeof ASCallbacks>["runCallbacks"];
@@ -447,6 +448,8 @@ export interface EngineInitializerApp {
     externalRoutes: Array<string | Pathname>;
   };
 }
+
+Engine.LazyRouteSet = LazyRouteSet;
 
 Engine.initializer(
   "load_environment_config",

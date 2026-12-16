@@ -89,9 +89,9 @@ export class TSREPLConsole {
     if (TSREPL.conf.TSREPL_NAME === "tsrepl") TSREPL.conf.TSREPL_NAME = this.app.name();
 
     (TSREPL.conf.PROMPT as Record<string, unknown>).RAILS_PROMPT = {
-      PROMPT_I: `${promptPrefix}> `,
-      PROMPT_S: `${promptPrefix}%l `,
-      PROMPT_C: `${promptPrefix}* `,
+      PROMPT_I: `${promptPrefix}:%03n> `,
+      PROMPT_S: `${promptPrefix}:%03n%l `,
+      PROMPT_C: `${promptPrefix}:%03n* `,
       RETURN: "=> %s\n",
     };
 
@@ -122,7 +122,7 @@ export class TSREPLConsole {
       case "production":
         return TSREPL.Color.colorize("prod", ["RED"]);
       default:
-        return String(Trails.env);
+        return TSREPL.Color.colorize(String(Trails.env), ["MAGENTA"]);
     }
   }
 }

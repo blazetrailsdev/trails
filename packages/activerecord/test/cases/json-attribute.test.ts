@@ -10,7 +10,7 @@ import { fixtures } from "../support/use-fixtures.js";
 import { jsonSharedTestCases, JsonDataType } from "./json-shared-test-cases.js";
 
 describe("JsonAttributeTest", () => {
-  fixtures([]);
+  fixtures([], { useTransactionalTests: false });
 
   class JsonDataTypeOnText extends JsonDataType {
     static {

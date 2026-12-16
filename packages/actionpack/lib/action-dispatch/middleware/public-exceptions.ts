@@ -6,8 +6,7 @@ import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { HTTP_STATUS_CODES } from "@blazetrails/rack";
 import { X_CASCADE } from "../constants.js";
-import { Mime, MimeType } from "../http/mime-type.js";
-import { InvalidType } from "../http/mime-negotiation.js";
+import type { MimeType } from "../http/mime-type.js";
 import { Request } from "../http/request.js";
 import { Response } from "../http/response.js";
 
@@ -25,13 +24,7 @@ export class PublicExceptions {
     const status = parseInt(pathInfo.slice(1), 10) || 0;
 
     const request = new Request(env);
-    let contentType: MimeType | undefined;
-    try {
-      contentType = request.formats[0];
-    } catch (e) {
-      if (!(e instanceof InvalidType)) throw e;
-      contentType = Mime.get(":text");
-    }
+    const contentType: MimeType | undefined = request.formats[0];
 
     const body: ErrorBody = {
       status,
@@ -39,7 +32,7 @@ export class PublicExceptions {
     };
 
     if (env["action_dispatch.original_request_method"] === "HEAD") {
-      return this.renderFormat(status, contentType!, "");
+      return this.renderFormat(status, contentType, "");
     } else {
       return this.render(status, contentType, body);
     }
