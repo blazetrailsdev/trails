@@ -72,6 +72,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MySQL::SchemaCreation", () => {
     const col = new Column(
       "status",
       null,
+      null,
       new TypeMetadata(new SqlTypeMetadata({ sqlType: "varchar(255)", type: "string" })),
     );
     const def = new ChangeColumnDefaultDefinition(col, "active");
@@ -83,6 +84,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("MySQL::SchemaCreation", () => {
   it("visitChangeColumnDefaultDefinition generates DROP DEFAULT when null:false + null value", async () => {
     const col = new Column(
       "status",
+      null,
       null,
       new TypeMetadata(new SqlTypeMetadata({ sqlType: "varchar(255)", type: "string" })),
       false,

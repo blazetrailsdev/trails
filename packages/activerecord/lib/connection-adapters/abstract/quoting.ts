@@ -179,12 +179,13 @@ export function quoteTableNameForAssignment(
 export function quoteDefaultExpression(
   this: QuotingDispatchHost & QuotingHost,
   value: unknown,
-  column: { sqlType?: string | null },
+  column: { fetchCastType(connection: QuotingHost): ValueType | null | undefined },
 ): string {
   if (typeof value === "function") {
     return (value as () => unknown)() as string;
   }
-  value = this.lookupCastType(column.sqlType ?? null).serialize(value);
+  const castType = column.fetchCastType(this)!;
+  value = castType.serialize(value);
   return this.quote(value);
 }
 
@@ -256,13 +257,6 @@ export function typeCastedBinds(
     }
     return this.typeCast(value);
   });
-}
-
-export function lookupCastTypeFromColumn(
-  this: QuotingHost,
-  column: { sqlType: string | null },
-): ValueType {
-  return this.lookupCastType(column.sqlType);
 }
 
 /** @internal */

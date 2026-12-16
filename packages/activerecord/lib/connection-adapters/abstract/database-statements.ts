@@ -8,6 +8,7 @@
  *   custom types and rejects them with a clear error (per PR 6).
  */
 
+import type { Column } from "../column.js";
 import type { AbstractAdapter } from "../abstract-adapter.js";
 import {
   sql as arelSql,
@@ -1162,8 +1163,7 @@ export async function buildFixtureSql(
 
     return columns.map(([name, column]) => {
       if (name in fixture) {
-        const type = this.lookupCastTypeFromColumn(column);
-        return withYamlFallback(type.serialize(fixture[name]));
+        return withYamlFallback(column.fetchCastType(this).serialize(fixture[name]));
       }
       return this.defaultInsertValue(column);
     });
@@ -1230,11 +1230,19 @@ export function buildTruncateStatements(
 /** @internal */
 type BuildFixtureHost = Omit<DatabaseStatementsHost, "schemaCache"> &
   Pick<Quoting, "quote" | "quoteTableName" | "quoteColumnName" | "quoteString"> & {
-    schemaCache: { columnsHash(tableName: string): Promise<Record<string, unknown>> };
+    schemaCache: {
+      columnsHash(tableName: string): Promise<
+        Record<
+          string,
+          Pick<Column, "isVirtual"> & {
+            fetchCastType(connection: unknown): { serialize(value: unknown): unknown };
+          }
+        >
+      >;
+    };
     supportsVirtualColumns(): Promise<boolean>;
     defaultInsertValue(column: unknown): unknown;
     visitor: Visitors.ToSql;
-    lookupCastTypeFromColumn(column: unknown): { serialize(value: unknown): unknown };
     typeMap?: unknown;
     verifyBang?(): Promise<void>;
   };

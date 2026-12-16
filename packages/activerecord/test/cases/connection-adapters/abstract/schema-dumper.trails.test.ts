@@ -1,3 +1,4 @@
+import { columnFor } from "../../../support/quoting-host.js";
 import { describe, it, expect } from "vitest";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { ValueType } from "@blazetrails/activemodel";
@@ -17,6 +18,7 @@ function col(
   return new Column(
     name,
     null,
+    null,
     new SqlTypeMetadata(meta),
     options.null ?? true,
     options.defaultFunction ?? null,
@@ -28,7 +30,7 @@ const emptySource: any = {
   tables: async () => [],
   columns: async () => [],
   indexes: async () => [],
-  lookupCastTypeFromColumn: () => new ValueType(),
+  lookupCastType: () => new ValueType(),
 };
 
 describe("SchemaDumper", () => {
@@ -56,9 +58,9 @@ describe("SchemaDumper schemaDefault with adapter type deserialize", () => {
       | InstanceType<typeof BooleanType>
       | InstanceType<typeof StringType>,
   ) {
-    const adapter = { lookupCastTypeFromColumn: () => type };
+    const adapter = { lookupCastType: () => type };
     const dumper = await SchemaDumper.create(adapter as any);
-    return (dumper as any).schemaDefault(column) as string | undefined;
+    return (dumper as any).schemaDefault(columnFor(column)) as string | undefined;
   }
 
   it("integer column with raw string default deserializes to number literal", async () => {

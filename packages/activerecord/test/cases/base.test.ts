@@ -63,6 +63,9 @@ import { sort } from "@blazetrails/ruby-compat/array";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
+import { SQLite3Integer } from "../../lib/connection-adapters/sqlite3-adapter.js";
+import { Date as DateType } from "../../lib/type/date.js";
+import { DateTime as DateTimeType } from "../../lib/type/date-time.js";
 import { Range as ArRange } from "@blazetrails/ruby-compat/range";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet, rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
@@ -1791,6 +1794,18 @@ describe("BasicsTest", async () => {
   it.skipIf(adapterType !== "postgres")("column types on queries on postgresql", async () => {
     const result = await ((await Base.leaseConnection()) as any).execQuery("SELECT 1 AS test");
     expect(result.columnTypes["test"].constructor).toEqual(IntegerType);
+  });
+
+  it.skipIf(adapterType !== "sqlite")("column types on queries on sqlite", async () => {
+    const result = await (
+      await Base.leaseConnection()
+    ).execQuery("SELECT id, last_read, created_at FROM topics");
+    expect(result.columnTypes["id"].constructor).toBe(SQLite3Integer);
+    expect(result.columnTypes["last_read"].constructor).toBe(DateType);
+    expect(result.columnTypes["created_at"].constructor).toBe(DateTimeType);
+    expect(result.columnTypes[0]).toBe(result.columnTypes["id"]);
+    expect(result.columnTypes[1]).toBe(result.columnTypes["last_read"]);
+    expect(result.columnTypes[2]).toBe(result.columnTypes["created_at"]);
   });
 
   it("typecasting aliases", async () => {

@@ -202,14 +202,17 @@ export async function performQuery(
 }
 
 /** @internal */
-export function castResult(rawResult: Mysql2Result<unknown[]> | null): Result {
-  if (rawResult == null) return Result.empty();
+export function castResult(
+  this: { _affectedRowsBeforeWarnings: number | null },
+  rawResult: Mysql2Result<unknown[]> | null,
+): Result {
+  if (rawResult == null) return Result.empty({ affectedRows: this._affectedRowsBeforeWarnings });
 
   const fields = rawResult.fields;
 
   let result: Result;
   if (fields.length === 0) {
-    result = Result.empty();
+    result = Result.empty({ affectedRows: this._affectedRowsBeforeWarnings });
   } else {
     result = new Result(fields, rawResult.toA());
   }

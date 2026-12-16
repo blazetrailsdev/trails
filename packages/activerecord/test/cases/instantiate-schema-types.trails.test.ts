@@ -1,3 +1,4 @@
+import { columnFor } from "../support/quoting-host.js";
 import { describe, it, expect } from "vitest";
 import { ValueType } from "@blazetrails/activemodel";
 import { Base } from "../../lib/base.js";
@@ -15,7 +16,13 @@ class DoublingType extends ValueType {
   }
 }
 
-function makeAdapter(columns: Record<string, unknown>): unknown {
+function makeAdapter(rawColumns: Record<string, unknown>): unknown {
+  const columns = Object.fromEntries(
+    Object.entries(rawColumns).map(([name, column]) => [
+      name,
+      Object.assign(column as object, columnFor(column as { sqlType?: string | null })),
+    ]),
+  );
   const cache = {
     isCached: () => true,
     getCachedColumnsHash: () => columns,
@@ -27,8 +34,8 @@ function makeAdapter(columns: Record<string, unknown>): unknown {
   };
   return adapterDouble({
     schemaCache: cache,
-    lookupCastTypeFromColumn(column: { sqlType: string }) {
-      return column.sqlType === "doubling" ? new DoublingType() : defaultValue();
+    lookupCastType(sqlType: string) {
+      return sqlType === "doubling" ? new DoublingType() : defaultValue();
     },
   });
 }
