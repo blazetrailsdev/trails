@@ -462,13 +462,15 @@ class Evaluator<N> {
     if (this.orderIndex === null) {
       this.orderIndex = new Map();
       let i = 0;
-      const visit = (n: N) => {
-        this.orderIndex!.set(this.tree.key(n), i++);
-        for (const ns of this.tree.namespaces(n)) this.orderIndex!.set(this.tree.key(ns), i++);
-        for (const a of this.tree.attributes(n)) this.orderIndex!.set(this.tree.key(a), i++);
-        for (const c of this.tree.children(n)) visit(c);
-      };
-      visit(this.root(this.ctx.node));
+      const stack: N[] = [this.root(this.ctx.node)];
+      while (stack.length > 0) {
+        const n = stack.pop()!;
+        this.orderIndex.set(this.tree.key(n), i++);
+        for (const ns of this.tree.namespaces(n)) this.orderIndex.set(this.tree.key(ns), i++);
+        for (const a of this.tree.attributes(n)) this.orderIndex.set(this.tree.key(a), i++);
+        const children = [...this.tree.children(n)];
+        for (let j = children.length - 1; j >= 0; j--) stack.push(children[j]);
+      }
     }
     return this.orderIndex.get(this.tree.key(node)) ?? Number.MAX_SAFE_INTEGER;
   }

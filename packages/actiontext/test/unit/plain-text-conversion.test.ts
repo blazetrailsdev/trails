@@ -111,7 +111,7 @@ describe("ActionText::PlainTextConversionTest", () => {
     );
   });
 
-  // BLOCKED: nokogiri-parse5-deep-tree-walks-overflow-stack
+  // BLOCKED: nokogiri-parse5-xpath-quadratic-on-deep-trees
   it.skip("deeply nested tags are converted", async () => {
     const fragment = Fragment.wrap("<div>Hello world!</div><div></div>");
     let node = fragment.source.children.toA().at(-1)!;

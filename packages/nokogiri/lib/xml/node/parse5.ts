@@ -316,21 +316,32 @@ const _VOID_ELEMENTS = new Set([
 ]);
 
 function _cloneNode<T extends object>(node: T, level: number): T {
-  const copy: Record<string, unknown> = { ...node, parentNode: null };
-  if ("attrs" in node) copy.attrs = (node.attrs as Parse5Attr[]).map((a) => ({ ...a }));
-  if ("childNodes" in node) {
-    copy.childNodes =
-      level > 0
-        ? (node.childNodes as Parse5Node[]).map((child) => {
-            const c = _cloneNode(child, level);
-            (c as { parentNode: unknown }).parentNode = copy;
-            return c;
-          })
-        : [];
+  const shallow = (n: object): Record<string, unknown> => {
+    const copy: Record<string, unknown> = { ...n, parentNode: null };
+    if ("attrs" in n) copy.attrs = (n.attrs as Parse5Attr[]).map((a) => ({ ...a }));
+    if ("childNodes" in n) copy.childNodes = [];
+    return copy;
+  };
+  const root = shallow(node);
+  if (level <= 0) return root as T;
+  const stack: Array<[object, Record<string, unknown>]> = [[node, root]];
+  while (stack.length > 0) {
+    const [src, copy] = stack.pop()!;
+    if ("childNodes" in src) {
+      copy.childNodes = (src.childNodes as Parse5Node[]).map((child) => {
+        const c = shallow(child);
+        c.parentNode = copy;
+        stack.push([child, c]);
+        return c;
+      });
+    }
+    if ("content" in src && src.content) {
+      const content = shallow(src.content as object);
+      copy.content = content;
+      stack.push([src.content as object, content]);
+    }
   }
-  if ("content" in node && node.content && level > 0)
-    copy.content = _cloneNode(node.content, level);
-  return copy as T;
+  return root as T;
 }
 
 function _nextSibling(node: Parse5Node): Parse5Node | null {

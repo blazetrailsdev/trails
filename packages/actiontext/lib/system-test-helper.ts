@@ -62,14 +62,16 @@ async function fillInRichTextarea(
     selector += `[contains(concat(' ', normalize-space(./@class), ' '), ${stringLiteral(` ${klass} `)})]`;
   }
   const page = await this.page();
-  await page.locator(`xpath=${selector}`).evaluate((element, html) => {
-    const self = element as { value?: string; editor: { loadHTML(html: string): void } };
-    if ("value" in self) {
-      self.value = html;
-    } else {
-      self.editor.loadHTML(html);
-    }
-  }, rbObjAsString(options.with));
+  await page
+    .locator(`xpath=${selector}`, text !== undefined ? { hasText: text } : undefined)
+    .evaluate((element, html) => {
+      const self = element as { value?: string; editor: { loadHTML(html: string): void } };
+      if ("value" in self) {
+        self.value = html;
+      } else {
+        self.editor.loadHTML(html);
+      }
+    }, rbObjAsString(options.with));
 }
 
 export const SystemTestHelper = {
