@@ -1,3 +1,4 @@
+import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Rake } from "@blazetrails/rake";
 import { Dir } from "@blazetrails/ruby-compat/dir";
@@ -48,6 +49,6 @@ describe("TmpTest", () => {
   });
 
   it("tmp:clear should work if folder missing", async () => {
-    await tmpClear();
+    await assertNothingRaised(() => tmpClear());
   });
 });

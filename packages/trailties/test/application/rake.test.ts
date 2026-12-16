@@ -1,3 +1,4 @@
+import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
@@ -251,7 +252,7 @@ Trails.application.routes().draw(function () {
     await t.appFile("test/fixtures/products.csv", "");
 
     await t.bootTrails();
-    await t.trails("db:fixtures:load");
+    await assertNothingRaised(() => t.trails("db:fixtures:load"));
   });
 
   it("scaffold tests pass by default", async () => {
