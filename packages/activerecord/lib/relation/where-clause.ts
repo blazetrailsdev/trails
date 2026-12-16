@@ -301,7 +301,6 @@ function predicates(wc: WhereClause): (Nodes.Node | Nodes.SqlLiteral | string)[]
 }
 
 /** @internal */
-/** @internal */
 function extractAttribute(node: Nodes.Node | Nodes.SqlLiteral | string): Arel.Attribute | null {
   let attrNode: Arel.Attribute | null = null;
 
