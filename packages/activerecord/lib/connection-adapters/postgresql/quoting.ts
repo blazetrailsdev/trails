@@ -37,8 +37,6 @@ export interface DefaultExpressionColumn {
   sqlType?: string | null;
   type?: string | null;
   array?: boolean;
-  oid?: number | null;
-  fmod?: number | null;
   fetchCastType(connection: unknown): ValueType;
 }
 
