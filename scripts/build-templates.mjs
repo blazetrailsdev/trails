@@ -40,7 +40,8 @@ const VIEWS = ["tsconfig.tsbuildinfo", COMPILER];
  * step that runs `trails-tsc-views` also reads the declarations its views
  * type-check against, which its package's `tsconfig.tsbuildinfo` tracks, and
  * the compiler: every built `.js` and `.json` of trails-tsc and the workspace
- * packages it depends on at run time.
+ * peer dependencies (actionview does the view compiling) and of the workspace
+ * packages those depend on, less the files a template step writes there.
  */
 export const IO = {
   "actionpack build:templates": {
@@ -60,11 +61,12 @@ export const IO = {
   },
   "devise build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales/en.ts", ...VIEWS],
-    outputs: ["dist/app/views", "dist/generators", "dist/config/locales/en.ts"],
+    outputs: ["dist/.trails", "dist/app/views", "dist/generators", "dist/config/locales/en.ts"],
   },
   "actiontext build:templates": {
     inputs: ["app/views", "lib/generators", "lib/trails/generators", ...VIEWS],
     outputs: [
+      "dist/.trails",
       "dist/app/views",
       "dist/generators/action-text/install/templates",
       "dist/trails/generators/test-unit/install/templates",
@@ -72,10 +74,16 @@ export const IO = {
   },
   "actionmailbox build:templates": {
     inputs: ["app/views", "lib/trails/generators", ...VIEWS],
-    outputs: ["dist/app/views", "dist/trails/generators"],
+    outputs: ["dist/.trails", "dist/app/views", "dist/trails/generators"],
   },
-  "turbo build:templates": { inputs: ["app/views", ...VIEWS], outputs: ["dist/app/views"] },
-  "lexxy build:templates": { inputs: ["app/views", ...VIEWS], outputs: ["dist/app/views"] },
+  "turbo build:templates": {
+    inputs: ["app/views", ...VIEWS],
+    outputs: ["dist/.trails", ".trails", "dist/app/views"],
+  },
+  "lexxy build:templates": {
+    inputs: ["app/views", ...VIEWS],
+    outputs: ["dist/.trails", ".trails", "dist/app/views"],
+  },
   "stimulus build:templates": {
     inputs: ["lib/install/app", "lib/generators", ...VIEWS],
     outputs: ["dist/install/app", "dist/generators"],
@@ -114,6 +122,12 @@ export const IO = {
   "mini-mime build:db": { inputs: ["lib/db"], outputs: ["dist/db"] },
 };
 
+const STEP_OUTPUTS = new Set(
+  Object.entries(IO).flatMap(([step, { outputs }]) =>
+    outputs.map((out) => `${step.split(" ")[0]}/${out}`),
+  ),
+);
+
 const STAMPS = path.resolve(PACKAGES, "../node_modules/.cache/build-templates");
 
 async function hashInto(hash, root, rel, packages, memo) {
@@ -129,6 +143,7 @@ async function hashInto(hash, root, rel, packages, memo) {
     hash.update(`missing ${rel}\0`);
     return;
   }
+  if (root === packages && STEP_OUTPUTS.has(rel)) return;
   if (info.isDirectory()) {
     for (const name of (await readdir(file)).sort())
       await hashInto(hash, root, `${rel}/${name}`, packages, memo);
@@ -153,7 +168,7 @@ function compilerHash(packages, memo) {
   return memo.get(packages);
 }
 
-/** trails-tsc and the workspace packages it depends on at run time, as package directories. */
+/** trails-tsc, its peer dependencies, and the workspace packages they depend on, as package directories. */
 async function compilerClosure(packages) {
   const dirOf = new Map();
   for (const dir of await readdir(packages)) {
@@ -170,7 +185,9 @@ async function compilerClosure(packages) {
     const manifest = await readFile(path.join(packages, dir, "package.json"), "utf8").catch(
       () => "{}",
     );
-    for (const name of Object.keys(JSON.parse(manifest).dependencies ?? {}))
+    const { dependencies = {}, peerDependencies = {} } = JSON.parse(manifest);
+    const peers = dir === "trails-tsc" ? Object.keys(peerDependencies) : [];
+    for (const name of [...Object.keys(dependencies), ...peers])
       if (dirOf.has(name)) todo.push(dirOf.get(name));
   }
   return [...seen].sort();

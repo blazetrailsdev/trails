@@ -94,11 +94,16 @@ describe("root build", () => {
       }),
       "turbo/app/views/a.html.tse": "a",
       "turbo/dist/app/views/a.html.tse": "a",
+      "turbo/dist/.trails/views.js": "v",
+      "turbo/.trails/views.js": "v",
       "turbo/tsconfig.tsbuildinfo": "1",
       "trails-tsc/package.json": JSON.stringify({
         name: "@blazetrails/trails-tsc",
         dependencies: { "@blazetrails/tse-compiler": "workspace:*" },
+        peerDependencies: { "@blazetrails/actionview": "workspace:*" },
       }),
+      "actionview/package.json": JSON.stringify({ name: "@blazetrails/actionview" }),
+      "actionview/dist/template/handlers/tse.js": "1",
       "trails-tsc/dist/cli.js": "1",
       "tse-compiler/package.json": JSON.stringify({ name: "@blazetrails/tse-compiler" }),
       "tse-compiler/dist/emit-js.js": "1",
@@ -130,7 +135,13 @@ describe("root build", () => {
       expect(await build()).toEqual([]);
       await write("tse-compiler/dist/emit-js.js", "2");
       expect(await build()).toEqual(["turbo"]);
+      await write("actionview/dist/template/handlers/tse.js", "2");
+      expect(await build()).toEqual(["turbo"]);
       await write("turbo/tsconfig.tsbuildinfo", "2");
+      expect(await build()).toEqual(["turbo"]);
+      await rm(path.join(packages, "turbo/.trails"), { recursive: true });
+      expect(await build()).toEqual(["turbo"]);
+      await write("turbo/.trails/views.js", "v");
       expect(await build()).toEqual(["turbo"]);
       await rm(path.join(packages, "turbo/dist/app/views/a.html.tse"));
       expect(await build()).toEqual(["turbo"]);
