@@ -96,6 +96,7 @@ export class Browser {
       if (!(await File.isExistAsync(driverPath))) {
         throw new Error(`Executable doesn't exist at ${driverPath}`);
       }
+      this.options!.executablePath = driverPath;
     }
     serviceDriverPath.set(namespace, driverPath);
   }

@@ -162,8 +162,8 @@ export function displayImage(
   { html, screenshotOutput }: { html: boolean; screenshotOutput: string | null | undefined },
 ): string {
   const imgPath = imagePath.call(this);
-  let message = `[Screenshot Image]: ${imgPath}\n`;
-  if (html) message += `[Screenshot HTML]: ${htmlPath.call(this)}\n`;
+  let message = `[Screenshot Image]: ${imgPath} \n`;
+  if (html) message += `[Screenshot HTML]: ${htmlPath.call(this)} \n`;
 
   const mode = screenshotOutput ?? outputType();
   if (mode === "artifact") {

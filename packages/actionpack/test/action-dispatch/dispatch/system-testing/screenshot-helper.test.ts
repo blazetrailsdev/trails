@@ -146,7 +146,18 @@ describe("ScreenshotHelperTest", () => {
     return takeScreenshot.call(host, { html: true }).then(() => {
       const out = msgs.join("\n");
       assert(calledSaveHtml);
-      expect(out).toMatch(/\[Screenshot HTML\].+?tmp\/screenshots\/1_x\.html/);
+      expect(out).toMatch(/\[Screenshot HTML\].+?tmp\/screenshots\/1_x\.html /);
+      consoleSpy.mockRestore();
+    });
+  });
+
+  it("take_screenshot saves image and shows link to it", () => {
+    const msgs: string[] = [];
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation((m: string) => msgs.push(m));
+    const page = { screenshot: vi.fn().mockResolvedValue(Buffer.alloc(0)) };
+    host._page = page as unknown as typeof host._page;
+    return takeScreenshot.call(host).then(() => {
+      expect(msgs.join("\n")).toMatch(/\[Screenshot Image\].+?tmp\/screenshots\/1_x\.png /);
       consoleSpy.mockRestore();
     });
   });
@@ -167,7 +178,7 @@ describe("ScreenshotHelperTest", () => {
     return takeScreenshot.call(host).then(() => {
       const out = msgs.join("\n");
       assert(calledSaveHtml);
-      expect(out).toMatch(/\[Screenshot HTML\].+?tmp\/screenshots\/1_x\.html/);
+      expect(out).toMatch(/\[Screenshot HTML\].+?tmp\/screenshots\/1_x\.html /);
       consoleSpy.mockRestore();
     });
   });

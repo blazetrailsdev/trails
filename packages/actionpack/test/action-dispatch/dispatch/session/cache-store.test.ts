@@ -1,4 +1,5 @@
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { Duration, MemoryStore } from "@blazetrails/activesupport";
 import {
   assert,
@@ -15,7 +16,7 @@ import { MockRequest, type RackApp } from "@blazetrails/rack";
 import { SessionId } from "@blazetrails/rack-session";
 import { constSet, include, prepend } from "@blazetrails/ruby-compat/include";
 import type { Included } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo, rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Base } from "../../../../lib/action-controller/base.js";
 import { deprecator } from "../../../../lib/action-dispatch/deprecator.js";
@@ -133,9 +134,7 @@ class CacheStoreTest extends IntegrationTest {
     return (this._app ??= CacheStoreTest.appUnderTest =
       IntegrationTest.buildApp(null, (middleware) => {
         this._cache ??= new MemoryStore();
-        if (rbObjRespondTo(this._cache, "middleware")) {
-          middleware.use((this._cache as unknown as { middleware(): never }).middleware());
-        }
+        middleware.use((this._cache as unknown as { middleware(): never }).middleware());
         middleware.use(CacheStore, {
           key: "_session_id",
           cache: this._cache,
@@ -425,6 +424,45 @@ describe("CacheStoreTest", () => {
     });
   });
 
+  it("doesnt generate same sid with check collisions", async ({ testCase }) => {
+    const t = testCase as CacheStoreTest;
+    t.cookieOptions({ checkCollisions: true });
+
+    const expectedValues = [
+      "eed45f3da20b5c4da3bc3b160f996315",
+      "eed45f3da20b5c4da3bc3b160f996315",
+      "eed45f3da20b5c4da3bc3b160f996316",
+    ];
+    let counter = -1;
+    const hexGenerator = () => {
+      counter += 1;
+      return expectedValues[counter];
+    };
+
+    const stub = vi.spyOn(SecureRandom, "hex").mockImplementation(hexGenerator);
+    try {
+      await t.withTestRouteSet(async () => {
+        await t.get("/setSessionValue");
+        t.assertResponse(":success");
+        assert(t.cookies.get("_session_id"));
+
+        const firstSid = new SessionId(t.cookies.get("_session_id")!);
+        assertEqual(expectedValues[0], firstSid.publicId);
+
+        t.cookies.delete("_session_id");
+
+        await t.get("/setSessionValue");
+        t.assertResponse(":success");
+        assert(t.cookies.get("_session_id"));
+
+        const secondSid = new SessionId(t.cookies.get("_session_id")!);
+        assertEqual(expectedValues[2], secondSid.publicId);
+      });
+    } finally {
+      stub.mockRestore();
+    }
+  });
+
   it("cookie only false reads session id from params", async ({ testCase }) => {
     const t = testCase as CacheStoreTest;
     t.cookieOptions({ cookieOnly: false });
@@ -466,5 +504,15 @@ describe("CacheStoreTest", () => {
     new CacheStore(async () => [200, {}, []], options);
 
     assertNot(Object.hasOwn(options, "sameSite"));
+  });
+
+  it("delete session returns nil when dropped", async () => {
+    const cache = new MemoryStore();
+    const store = new CacheStore(async () => [200, {}, []], { cache });
+    const sid = new SessionId("0".repeat(32));
+
+    assertNil(await store.deleteSession({}, sid, { drop: true }));
+
+    assertNotNil(await store.deleteSession({}, sid, {}));
   });
 });

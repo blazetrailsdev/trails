@@ -116,7 +116,8 @@ import * as m113 from "./action-dispatch/routing/redirection.js";
 import * as m114 from "./action-dispatch/routing/route-set.js";
 import * as m115 from "./action-dispatch/routing/routes-proxy.js";
 import * as m116 from "./action-dispatch/routing/url-for.js";
-import * as m117 from "./action-pack/gem-version.js";
+import * as m117 from "./action-dispatch/structured-event-subscriber.js";
+import * as m118 from "./action-pack/gem-version.js";
 
 defineConstants([
   [() => m1, "ActionNotFound", "AbstractController::ActionNotFound"],
@@ -491,7 +492,8 @@ defineConstants([
   [() => m103, "ShowExceptions", "ActionDispatch::ShowExceptions"],
   [() => m104, "SSL", "ActionDispatch::SSL"],
   [() => m106, "Static", "ActionDispatch::Static"],
-  [() => m117, "VERSION", "ActionPack::VERSION"],
+  [() => m117, "StructuredEventSubscriber", "ActionDispatch::StructuredEventSubscriber"],
+  [() => m118, "VERSION", "ActionPack::VERSION"],
   [() => m60, "AllType", "Mime::AllType"],
   [() => m60, "Mimes", "Mime::Mimes"],
   [() => m60, "NullType", "Mime::NullType"],
