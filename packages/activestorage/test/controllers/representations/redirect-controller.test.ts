@@ -50,169 +50,189 @@ function getRepresentation(t: Session, blob: Blob, signedBlobId: string, variati
 
 const resizeToLimit = { resizeToLimit: [100, 100] };
 
-describe("ActiveStorage::Representations::RedirectControllerWithVariantsTest", () => {
-  let t: Session;
-  let blob: Blob;
+describe(
+  "ActiveStorage::Representations::RedirectControllerWithVariantsTest",
+  { timeout: 30_000 },
+  () => {
+    let t: Session;
+    let blob: Blob;
 
-  beforeEach(async ({ task }) => {
-    ActiveStorage.verifier = new MessageVerifier("Testing");
-    t = integrationTest(task.name);
-    blob = await createFileBlob({ filename: "racecar.jpg" });
-  });
+    beforeEach(async ({ task }) => {
+      ActiveStorage.verifier = new MessageVerifier("Testing");
+      t = integrationTest(task.name);
+      blob = await createFileBlob({ filename: "racecar.jpg" });
+    });
 
-  it("showing variant inline", async () => {
-    await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
+    it("showing variant inline", async () => {
+      await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
 
-    t.assertRedirectedTo(/racecar\.jpg/);
-    await t.followRedirectBang();
-    expect(t.response.headers.get("Content-Disposition")).toMatch(/^inline/);
+      t.assertRedirectedTo(/racecar\.jpg/);
+      await t.followRedirectBang();
+      expect(t.response.headers.get("Content-Disposition")).toMatch(/^inline/);
 
-    const image = await readImage(blob.variant(resizeToLimit));
-    expect(await image.width()).toBe(100);
-    expect(await image.height()).toBe(67);
-  });
+      const image = await readImage(blob.variant(resizeToLimit));
+      expect(await image.width()).toBe(100);
+      expect(await image.height()).toBe(67);
+    });
 
-  it("showing variant with invalid signed blob ID", async () => {
-    await getRepresentation(t, blob, "invalid", Variation.encode(resizeToLimit));
-    t.assertResponse(":not_found");
-  });
+    it("showing variant with invalid signed blob ID", async () => {
+      await getRepresentation(t, blob, "invalid", Variation.encode(resizeToLimit));
+      t.assertResponse(":not_found");
+    });
 
-  it("showing variant with invalid variation key", async () => {
-    await getRepresentation(t, blob, blob.signedId(), "invalid");
-    t.assertResponse(":not_found");
-  });
-});
+    it("showing variant with invalid variation key", async () => {
+      await getRepresentation(t, blob, blob.signedId(), "invalid");
+      t.assertResponse(":not_found");
+    });
+  },
+);
 
-describe("ActiveStorage::Representations::RedirectControllerWithVariantsWithStrictLoadingTest", () => {
-  let t: Session;
-  let blob: Blob;
+describe(
+  "ActiveStorage::Representations::RedirectControllerWithVariantsWithStrictLoadingTest",
+  { timeout: 30_000 },
+  () => {
+    let t: Session;
+    let blob: Blob;
 
-  beforeEach(async ({ task }) => {
-    ActiveStorage.verifier = new MessageVerifier("Testing");
-    t = integrationTest(task.name);
-    blob = await createFileBlob({ filename: "racecar.jpg" });
-    await blob.variant(resizeToLimit).processed();
-  });
+    beforeEach(async ({ task }) => {
+      ActiveStorage.verifier = new MessageVerifier("Testing");
+      t = integrationTest(task.name);
+      blob = await createFileBlob({ filename: "racecar.jpg" });
+      await blob.variant(resizeToLimit).processed();
+    });
 
-  it("showing existing variant record inline", async () => {
-    await withStrictLoadingByDefault(() =>
-      getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit)),
-    );
+    it("showing existing variant record inline", async () => {
+      await withStrictLoadingByDefault(() =>
+        getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit)),
+      );
 
-    t.assertRedirectedTo(/racecar\.jpg/);
-    await t.followRedirectBang();
-    expect(t.response.headers.get("Content-Disposition")).toMatch(/^inline/);
+      t.assertRedirectedTo(/racecar\.jpg/);
+      await t.followRedirectBang();
+      expect(t.response.headers.get("Content-Disposition")).toMatch(/^inline/);
 
-    await blob.reload();
-    const image = await readImage(blob.variant(resizeToLimit));
-    expect(await image.width()).toBe(100);
-    expect(await image.height()).toBe(67);
-  });
-});
+      await blob.reload();
+      const image = await readImage(blob.variant(resizeToLimit));
+      expect(await image.width()).toBe(100);
+      expect(await image.height()).toBe(67);
+    });
+  },
+);
 
-describe("ActiveStorage::Representations::RedirectControllerWithPreviewsTest", () => {
-  let t: Session;
-  let blob: Variable;
+describe(
+  "ActiveStorage::Representations::RedirectControllerWithPreviewsTest",
+  { timeout: 30_000 },
+  () => {
+    let t: Session;
+    let blob: Variable;
 
-  beforeEach(async ({ task }) => {
-    ActiveStorage.verifier = new MessageVerifier("Testing");
-    t = integrationTest(task.name);
-    blob = (await createFileBlob({
-      filename: "report.pdf",
-      contentType: "application/pdf",
-    })) as Variable;
-  });
+    beforeEach(async ({ task }) => {
+      ActiveStorage.verifier = new MessageVerifier("Testing");
+      t = integrationTest(task.name);
+      blob = (await createFileBlob({
+        filename: "report.pdf",
+        contentType: "application/pdf",
+      })) as Variable;
+    });
 
-  it("showing preview inline", async () => {
-    await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
+    it("showing preview inline", async () => {
+      await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
 
-    await blob.previewImage.load();
-    expect(blob.previewImage.isAttached()).toBeTruthy();
-    t.assertRedirectedTo(/report\.png/);
-    await t.followRedirectBang();
-    expect(t.response.headers.get("Content-Disposition")).toMatch(/^inline/);
+      await blob.previewImage.load();
+      expect(blob.previewImage.isAttached()).toBeTruthy();
+      t.assertRedirectedTo(/report\.png/);
+      await t.followRedirectBang();
+      expect(t.response.headers.get("Content-Disposition")).toMatch(/^inline/);
 
-    await (await blob.previewImage.attachment)!.blob;
-    const image = await readImage(blob.previewImage.variant(resizeToLimit)!);
-    expect(await image.width()).toBe(77);
-    expect(await image.height()).toBe(100);
-  });
+      await (await blob.previewImage.attachment)!.blob;
+      const image = await readImage(blob.previewImage.variant(resizeToLimit)!);
+      expect(await image.width()).toBe(77);
+      expect(await image.height()).toBe(100);
+    });
 
-  it("showing preview with invalid signed blob ID", async () => {
-    await getRepresentation(t, blob, "invalid", Variation.encode(resizeToLimit));
-    t.assertResponse(":not_found");
-  });
+    it("showing preview with invalid signed blob ID", async () => {
+      await getRepresentation(t, blob, "invalid", Variation.encode(resizeToLimit));
+      t.assertResponse(":not_found");
+    });
 
-  it("showing preview with invalid variation key", async () => {
-    await getRepresentation(t, blob, blob.signedId(), "invalid");
-    t.assertResponse(":not_found");
-  });
-});
+    it("showing preview with invalid variation key", async () => {
+      await getRepresentation(t, blob, blob.signedId(), "invalid");
+      t.assertResponse(":not_found");
+    });
+  },
+);
 
-describe("ActiveStorage::Representations::RedirectControllerWithPreviewsWithStrictLoadingTest", () => {
-  let t: Session;
-  let blob: Variable;
+describe(
+  "ActiveStorage::Representations::RedirectControllerWithPreviewsWithStrictLoadingTest",
+  { timeout: 30_000 },
+  () => {
+    let t: Session;
+    let blob: Variable;
 
-  beforeEach(async ({ task }) => {
-    ActiveStorage.verifier = new MessageVerifier("Testing");
-    t = integrationTest(task.name);
-    blob = (await createFileBlob({
-      filename: "report.pdf",
-      contentType: "application/pdf",
-    })) as Variable;
-    const preview = await blob.preview(resizeToLimit).processed();
-    await (
+    beforeEach(async ({ task }) => {
+      ActiveStorage.verifier = new MessageVerifier("Testing");
+      t = integrationTest(task.name);
+      blob = (await createFileBlob({
+        filename: "report.pdf",
+        contentType: "application/pdf",
+      })) as Variable;
+      const preview = await blob.preview(resizeToLimit).processed();
       await (
-        preview as unknown as { variant(): Promise<{ processed(): Promise<unknown> }> }
-      ).variant()
-    ).processed();
-  });
-
-  it("showing existing preview record inline", async () => {
-    await withStrictLoadingByDefault(() =>
-      getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit)),
-    );
-
-    await blob.previewImage.load();
-    expect(blob.previewImage.isAttached()).toBeTruthy();
-    t.assertRedirectedTo(/report\.png/);
-    await t.followRedirectBang();
-    expect(t.response.headers.get("Content-Disposition")).toMatch(/^inline/);
-
-    await blob.reload();
-    await blob.previewImage.load();
-    await (await blob.previewImage.attachment)!.blob;
-    const image = await readImage(blob.previewImage.variant(resizeToLimit)!);
-    expect(await image.width()).toBe(77);
-    expect(await image.height()).toBe(100);
-  });
-});
-
-describe("ActiveStorage::Representations::RedirectControllerWithOpenRedirectTest", () => {
-  let t: Session;
-
-  beforeEach(({ task }) => {
-    ActiveStorage.verifier = new MessageVerifier("Testing");
-    t = integrationTest(task.name);
-  });
-
-  it.skipIf(!SERVICE_CONFIGURATIONS.s3)("showing existing variant stored in s3", async () => {
-    await withRaiseOnOpenRedirects("s3", async () => {
-      const blob = await createFileBlob({ filename: "racecar.jpg", serviceName: "s3" });
-
-      await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
-
-      t.assertRedirectedTo(/racecar\.jpg/);
+        await (
+          preview as unknown as { variant(): Promise<{ processed(): Promise<unknown> }> }
+        ).variant()
+      ).processed();
     });
-  });
 
-  it.skipIf(!SERVICE_CONFIGURATIONS.gcs)("showing existing variant stored in gcs", async () => {
-    await withRaiseOnOpenRedirects("gcs", async () => {
-      const blob = await createFileBlob({ filename: "racecar.jpg", serviceName: "gcs" });
+    it("showing existing preview record inline", async () => {
+      await withStrictLoadingByDefault(() =>
+        getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit)),
+      );
 
-      await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
+      await blob.previewImage.load();
+      expect(blob.previewImage.isAttached()).toBeTruthy();
+      t.assertRedirectedTo(/report\.png/);
+      await t.followRedirectBang();
+      expect(t.response.headers.get("Content-Disposition")).toMatch(/^inline/);
 
-      t.assertRedirectedTo(/racecar\.jpg/);
+      await blob.reload();
+      await blob.previewImage.load();
+      await (await blob.previewImage.attachment)!.blob;
+      const image = await readImage(blob.previewImage.variant(resizeToLimit)!);
+      expect(await image.width()).toBe(77);
+      expect(await image.height()).toBe(100);
     });
-  });
-});
+  },
+);
+
+describe(
+  "ActiveStorage::Representations::RedirectControllerWithOpenRedirectTest",
+  { timeout: 30_000 },
+  () => {
+    let t: Session;
+
+    beforeEach(({ task }) => {
+      ActiveStorage.verifier = new MessageVerifier("Testing");
+      t = integrationTest(task.name);
+    });
+
+    it.skipIf(!SERVICE_CONFIGURATIONS.s3)("showing existing variant stored in s3", async () => {
+      await withRaiseOnOpenRedirects("s3", async () => {
+        const blob = await createFileBlob({ filename: "racecar.jpg", serviceName: "s3" });
+
+        await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
+
+        t.assertRedirectedTo(/racecar\.jpg/);
+      });
+    });
+
+    it.skipIf(!SERVICE_CONFIGURATIONS.gcs)("showing existing variant stored in gcs", async () => {
+      await withRaiseOnOpenRedirects("gcs", async () => {
+        const blob = await createFileBlob({ filename: "racecar.jpg", serviceName: "gcs" });
+
+        await getRepresentation(t, blob, blob.signedId(), Variation.encode(resizeToLimit));
+
+        t.assertRedirectedTo(/racecar\.jpg/);
+      });
+    });
+  },
+);

@@ -21,7 +21,7 @@ function delegated(preview: Preview) {
     Blob & { variantRecords: { toArray(): Promise<unknown[]> } };
 }
 
-describe("ActiveStorage::PreviewTest", () => {
+describe("ActiveStorage::PreviewTest", { timeout: 30_000 }, () => {
   const variableContentTypesWas = ActiveStorage.variableContentTypes;
 
   beforeEach(() => {

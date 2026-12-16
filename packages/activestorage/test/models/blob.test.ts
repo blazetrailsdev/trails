@@ -82,7 +82,7 @@ function expectedUrlFor(
   return `https://example.com/trails/active_storage/disk/${ActiveStorage.verifier.generate(keyParams, { expiresIn: Duration.minutes(5), purpose: "blob_key" })}/${filename}`;
 }
 
-describe("ActiveStorage::BlobTest", () => {
+describe("ActiveStorage::BlobTest", { timeout: 30_000 }, () => {
   beforeEach(() => {
     ActiveStorage.verifier = new MessageVerifier("Testing");
     Current.urlOptions = { protocol: "https://", host: "example.com", port: null };

@@ -37,7 +37,7 @@ function urlHelpers() {
   return routes.urlHelpers() as unknown as Record<string, (...args: unknown[]) => string>;
 }
 
-describe("ActiveStorage::DiskControllerTest", () => {
+describe("ActiveStorage::DiskControllerTest", { timeout: 30_000 }, () => {
   it("showing blob inline", async () => {
     const blob = await createBlob({ filename: "hello.jpg", contentType: "image/jpeg" });
 

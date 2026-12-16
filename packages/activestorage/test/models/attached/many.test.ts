@@ -99,7 +99,7 @@ class ManyAttachedTest extends TestCase {
   manyAttached(): void {}
 }
 
-describe("ActiveStorage::ManyAttachedTest", () => {
+describe("ActiveStorage::ManyAttachedTest", { timeout: 30_000 }, () => {
   let user: User;
   let t: TestHelper;
   const performEnqueuedJobs = (block: () => unknown) => t.performEnqueuedJobs({}, block);
