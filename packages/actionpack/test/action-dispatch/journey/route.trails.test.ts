@@ -28,28 +28,28 @@ function request(requestMethod: string, attrs: Record<string, unknown> = {}) {
 }
 
 describe("ActionDispatch::Journey::Route", () => {
-  it("Route.verbMatcher resolves canonical and lowercase forms", () => {
-    expect(Route.verbMatcher("GET").verb).toBe("GET");
-    expect(Route.verbMatcher("get").verb).toBe("GET");
-    expect(Route.verbMatcher(":all").verb).toBe("");
+  it("VerbMatchers.for resolves canonical and lowercase forms", () => {
+    expect(VerbMatchers.for(["GET"]).verb).toBe("GET");
+    expect(VerbMatchers.for(["get"]).verb).toBe("GET");
+    expect(VerbMatchers.for([":all"]).verb).toBe("");
   });
 
   it("VerbMatchers defines one class per verb, named for its verb", () => {
     for (const verb of VerbMatchers.VERBS) {
       const klass = VerbMatchers[verb];
       expect(klass.verb).toBe(verb);
-      expect(Route.verbMatcher(verb)).toBe(klass);
-      expect(Route.verbMatcher(verb.toLowerCase())).toBe(klass);
-      expect(Route.verbMatcher(`:${verb.toLowerCase()}`)).toBe(klass);
+      expect(VerbMatchers.for([verb])).toBe(klass);
+      expect(VerbMatchers.for([verb.toLowerCase()])).toBe(klass);
+      expect(VerbMatchers.for([`:${verb.toLowerCase()}`])).toBe(klass);
       expect(klass.call(request(verb))).toBe(true);
     }
     expect(VerbMatchers.GET.call(request("POST"))).toBe(false);
-    expect(Route.verbMatcher(":all")).toBe(VerbMatchers.All);
+    expect(VerbMatchers.for([":all"])).toBe(VerbMatchers.All);
   });
 
-  it("Route.verbMatcher returns an Unknown matcher for novel verbs", () => {
-    expect(Route.verbMatcher(":propfind").verb).toBe("PROPFIND");
-    const m = Route.verbMatcher("propfind");
+  it("VerbMatchers.for returns an Unknown matcher for novel verbs", () => {
+    expect(VerbMatchers.for([":propfind"]).verb).toBe("PROPFIND");
+    const m = VerbMatchers.for(["propfind"]);
     expect(m.verb).toBe("PROPFIND");
     expect(m.call(request("PROPFIND"))).toBe(true);
     expect(m.call(request("GET"))).toBe(false);
@@ -59,7 +59,7 @@ describe("ActionDispatch::Journey::Route", () => {
     const route = new Route({
       name: "name",
       path: pathFromString("/posts"),
-      requestMethodMatch: [Route.verbMatcher("GET")],
+      via: ["GET"],
       constraints: { subdomain: "api" },
     });
     expect(route.matches(request("GET", { subdomain: "api" }))).toBe(true);
@@ -69,6 +69,7 @@ describe("ActionDispatch::Journey::Route", () => {
 
   it("matches() supports regex / array / boolean constraint shapes", () => {
     const route = new Route({
+      via: [":all"],
       name: "name",
       path: pathFromString("/posts"),
       constraints: {
@@ -93,6 +94,7 @@ describe("ActionDispatch::Journey::Route", () => {
 
   it("matches() dispatches the else arm through the value's own ===", () => {
     const route = new Route({
+      via: [":all"],
       name: "name",
       path: pathFromString("/posts"),
       constraints: { port: new Range(3000, 3010), signedIn: (v: unknown) => v === 1 },
@@ -110,13 +112,13 @@ describe("ActionDispatch::Journey::Route", () => {
     const route = new Route({
       name: "name",
       path: pathFromString("/posts"),
-      requestMethodMatch: [Route.verbMatcher("GET"), Route.verbMatcher("POST")],
+      via: ["GET", "POST"],
     });
     expect(route.verb).toBe("GET|POST");
   });
 
   it("isRequiresMatchingVerb is false when only the ALL matcher is present", () => {
-    const route = new Route({ name: "name", path: pathFromString("/posts") });
+    const route = new Route({ via: [":all"], name: "name", path: pathFromString("/posts") });
     expect(route.isRequiresMatchingVerb()).toBe(false);
   });
 });

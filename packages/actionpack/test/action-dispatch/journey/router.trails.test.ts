@@ -42,11 +42,7 @@ function req(opts: { pathInfo: string; requestMethod?: string }): RouterRequest 
 
 describe("ActionDispatch::Journey::Router", () => {
   it("serve() dispatches to the matching route's app", async () => {
-    const route = new Route({
-      name: "p",
-      app: okApp("posts"),
-      path: pat("/posts"),
-    });
+    const route = new Route({ via: [":all"], name: "p", app: okApp("posts"), path: pat("/posts") });
     const router = new Router(buildRoutes([route]));
     const response = await router.serve(req({ pathInfo: "/posts" }));
     expect(response[0]).toBe(200);
@@ -61,8 +57,20 @@ describe("ActionDispatch::Journey::Router", () => {
   });
 
   it("serve() honors X-Cascade=pass and tries the next matching route", async () => {
-    const passing = new Route({ name: "a", app: cascadeApp(), path: pat("/a"), precedence: 1 });
-    const winning = new Route({ name: "b", app: okApp("won"), path: pat("/a"), precedence: 2 });
+    const passing = new Route({
+      via: [":all"],
+      name: "a",
+      app: cascadeApp(),
+      path: pat("/a"),
+      precedence: 1,
+    });
+    const winning = new Route({
+      via: [":all"],
+      name: "b",
+      app: okApp("won"),
+      path: pat("/a"),
+      precedence: 2,
+    });
     const router = new Router(buildRoutes([passing, winning]));
     const r = req({ pathInfo: "/a" });
     const response = await router.serve(r);
@@ -79,6 +87,7 @@ describe("ActionDispatch::Journey::Router", () => {
       },
     };
     const route = new Route({
+      via: [":all"],
       name: "show",
       app,
       path: pat("/posts/:id"),
@@ -97,7 +106,7 @@ describe("ActionDispatch::Journey::Router", () => {
         return [200, {}, ["ok"]];
       },
     };
-    const route = new Route({ name: "p", app, path: pat("/posts/:id") });
+    const route = new Route({ via: [":all"], name: "p", app, path: pat("/posts/:id") });
     const router = new Router(buildRoutes([route]));
     await router.serve(req({ pathInfo: "/posts/1" }));
     expect(pattern).toContain("/posts");
@@ -105,6 +114,7 @@ describe("ActionDispatch::Journey::Router", () => {
 
   it("recognize() yields each matching route + merged defaults", () => {
     const route = new Route({
+      via: [":all"],
       name: "show",
       app: okApp("x"),
       path: pat("/posts/:id"),
@@ -123,13 +133,13 @@ describe("ActionDispatch::Journey::Router", () => {
       name: "g",
       app: okApp("get"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("GET")],
+      via: ["GET"],
     });
     const postRoute = new Route({
       name: "p",
       app: okApp("post"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("POST")],
+      via: ["POST"],
     });
     const router = new Router(buildRoutes([getRoute, postRoute]));
     expect((await router.serve(req({ pathInfo: "/x", requestMethod: "POST" })))[2]).toEqual([
@@ -143,7 +153,7 @@ describe("ActionDispatch::Journey::Router", () => {
       name: "g",
       app: okApp("get"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("GET")],
+      via: ["GET"],
     });
     const router = new Router(buildRoutes([getRoute]));
     expect((await router.serve(req({ pathInfo: "/x", requestMethod: "HEAD" })))[0]).toBe(200);
@@ -154,14 +164,14 @@ describe("ActionDispatch::Journey::Router", () => {
       name: "g",
       app: okApp("get"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("GET")],
+      via: ["GET"],
       precedence: 0,
     });
     const headRoute = new Route({
       name: "h",
       app: okApp("head"),
       path: pat("/x"),
-      requestMethodMatch: [Route.verbMatcher("HEAD")],
+      via: ["HEAD"],
       precedence: 1,
     });
     const router = new Router(buildRoutes([getRoute, headRoute]));
@@ -178,15 +188,15 @@ describe("ActionDispatch::Journey::Router", () => {
         return [200, {}, ["ok"]];
       },
     };
-    const route = new Route({ name: "show", app, path: pat("/posts/:slug") });
+    const route = new Route({ via: [":all"], name: "show", app, path: pat("/posts/:slug") });
     const router = new Router(buildRoutes([route]));
     await router.serve(req({ pathInfo: "/posts/hello%20world" }));
     expect(seen["slug"]).toBe("hello world");
   });
 
   it("recognize() stops iterating when the block returns true", () => {
-    const r1 = new Route({ name: "a", app: okApp("a"), path: pat("/x") });
-    const r2 = new Route({ name: "b", app: okApp("b"), path: pat("/x") });
+    const r1 = new Route({ via: [":all"], name: "a", app: okApp("a"), path: pat("/x") });
+    const r2 = new Route({ via: [":all"], name: "b", app: okApp("b"), path: pat("/x") });
     const router = new Router(buildRoutes([r1, r2]));
     const seen: (string | null)[] = [];
     router.recognize(req({ pathInfo: "/x" }), (route) => {
@@ -197,8 +207,8 @@ describe("ActionDispatch::Journey::Router", () => {
   });
 
   it("recognize() continues when the block returns undefined", () => {
-    const r1 = new Route({ name: "a", app: okApp("a"), path: pat("/x") });
-    const r2 = new Route({ name: "b", app: okApp("b"), path: pat("/x") });
+    const r1 = new Route({ via: [":all"], name: "a", app: okApp("a"), path: pat("/x") });
+    const r2 = new Route({ via: [":all"], name: "b", app: okApp("b"), path: pat("/x") });
     const router = new Router(buildRoutes([r1, r2]));
     const seen: (string | null)[] = [];
     router.recognize(req({ pathInfo: "/x" }), (route) => {
@@ -208,8 +218,8 @@ describe("ActionDispatch::Journey::Router", () => {
   });
 
   it("recognize() continues when the block returns explicit false", () => {
-    const r1 = new Route({ name: "a", app: okApp("a"), path: pat("/x") });
-    const r2 = new Route({ name: "b", app: okApp("b"), path: pat("/x") });
+    const r1 = new Route({ via: [":all"], name: "a", app: okApp("a"), path: pat("/x") });
+    const r2 = new Route({ via: [":all"], name: "b", app: okApp("b"), path: pat("/x") });
     const router = new Router(buildRoutes([r1, r2]));
     const seen: (string | null)[] = [];
     router.recognize(req({ pathInfo: "/x" }), (route) => {
@@ -220,8 +230,8 @@ describe("ActionDispatch::Journey::Router", () => {
   });
 
   it("recognize() accepts callbacks that incidentally return non-boolean values", () => {
-    const r1 = new Route({ name: "a", app: okApp("a"), path: pat("/x") });
-    const r2 = new Route({ name: "b", app: okApp("b"), path: pat("/x") });
+    const r1 = new Route({ via: [":all"], name: "a", app: okApp("a"), path: pat("/x") });
+    const r2 = new Route({ via: [":all"], name: "b", app: okApp("b"), path: pat("/x") });
     const router = new Router(buildRoutes([r1, r2]));
     const seen: (string | null)[] = [];
     router.recognize(req({ pathInfo: "/x" }), (route) => seen.push(route.name));
@@ -229,7 +239,7 @@ describe("ActionDispatch::Journey::Router", () => {
   });
 
   it("eagerLoadBang() initializes the simulator without throwing", () => {
-    const route = new Route({ name: "p", app: okApp("ok"), path: pat("/x") });
+    const route = new Route({ via: [":all"], name: "p", app: okApp("ok"), path: pat("/x") });
     const router = new Router(buildRoutes([route]));
     expect(() => router.eagerLoadBang()).not.toThrow();
   });

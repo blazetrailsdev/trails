@@ -65,11 +65,13 @@ describe("RoutesInspectorTest", () => {
     });
 
     expect(output).toEqual([
+      "Routes for application:",
       "       Prefix Verb URI Pattern              Controller#Action",
       "custom_assets GET  /custom/assets(.:format) custom_assets#show",
       "         blog      /blog                    Blog::Engine",
       "",
       "Routes for Blog::Engine:",
+      "Prefix Verb URI Pattern     Controller#Action",
       "  cart GET  /cart(.:format) cart#show",
     ]);
   });
@@ -83,10 +85,12 @@ describe("RoutesInspectorTest", () => {
     });
 
     expect(output).toEqual([
+      "Routes for application:",
       "Prefix Verb URI Pattern Controller#Action",
       "  blog      /blog       Blog::Engine",
       "",
       "Routes for Blog::Engine:",
+      "No routes defined.",
     ]);
   });
 
@@ -358,6 +362,7 @@ describe("RoutesInspectorTest", () => {
       );
 
       const expected = [
+        "[ Routes for application ]",
         "--[ Route 1 ]----------",
         "Prefix            | custom_assets",
         "Verb              | GET",
@@ -406,10 +411,7 @@ describe("RoutesInspectorTest", () => {
   });
 
   it("not routes when expanded", () => {
-    const output = draw(function () {}, {
-      grep: "trails/dummy",
-      formatter: new ConsoleFormatter.Expanded(),
-    });
+    const output = draw(function () {}, { formatter: new ConsoleFormatter.Expanded() });
     expect(output).toEqual([
       "You don't have any routes defined!",
       "",
@@ -483,7 +485,7 @@ describe("RoutesInspectorTest", () => {
   });
 
   it("no routes were defined", () => {
-    const output = draw(function () {}, { grep: "Trails::DummyController" });
+    const output = draw(function () {});
     expect(output).toEqual([
       "You don't have any routes defined!",
       "",
@@ -543,6 +545,55 @@ describe("RoutesInspectorTest", () => {
     expect(output).toEqual([
       "Prefix Verb URI Pattern Controller#Action",
       "health GET  /health     health#show",
+    ]);
+  });
+
+  it("displaying routes for engines with filter", () => {
+    const engine = engineClass();
+    engine.routes().draw(function () {
+      this.get("/cart", { to: "cart#show" });
+    });
+
+    const output = draw(
+      function () {
+        this.get("/custom/assets", { to: "custom_assets#show" });
+        this.mount(engine as unknown as MountableApp, { at: "/blog", as: "blog" });
+      },
+      { grep: "cart" },
+    );
+
+    expect(output).toEqual([
+      "Routes for application:",
+      "No routes were found for this grep pattern.",
+      "For more information about routes, see the Rails guide: https://guides.rubyonrails.org/routing.html.",
+      "",
+      "Routes for Blog::Engine:",
+      "Prefix Verb URI Pattern     Controller#Action",
+      "  cart GET  /cart(.:format) cart#show",
+    ]);
+  });
+
+  it("displaying routes for engines with filter not matched", () => {
+    const engine = engineClass();
+    engine.routes().draw(function () {
+      this.get("/cart", { to: "cart#show" });
+    });
+
+    const output = draw(
+      function () {
+        this.get("/custom/assets", { to: "custom_assets#show" });
+        this.mount(engine as unknown as MountableApp, { at: "/blog", as: "blog" });
+      },
+      { grep: "dummy" },
+    );
+
+    expect(output).toEqual([
+      "Routes for application:",
+      "No routes were found for this grep pattern.",
+      "For more information about routes, see the Rails guide: https://guides.rubyonrails.org/routing.html.",
+      "",
+      "Routes for Blog::Engine:",
+      "No routes were found for this grep pattern.",
     ]);
   });
 });

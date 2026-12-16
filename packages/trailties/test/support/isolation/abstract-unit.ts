@@ -164,18 +164,6 @@ export class Generation {
       }
     }
 
-    const routes = await fs.readFile(File.join(appPath, "config/routes.ts"), "utf-8");
-    const match = /(\n\s*\}\);\s*)$/.exec(routes);
-    if (match) {
-      await puts(
-        File.join(appPath, "config/routes.ts"),
-        `import { ActionDispatch } from "@blazetrails/actionpack";\n` +
-          routes.slice(0, match.index) +
-          `\nActionDispatch.deprecator().silence(() => this.match(":controller(/:action(/:id))(.:format)", { via: ":all" }));\n` +
-          match[1],
-      );
-    }
-
     if (options.multiDb) {
       await puts(File.join(appPath, "config/database.ts"), this.multiDbDatabaseConfigs());
     } else {
@@ -464,6 +452,17 @@ export default { development: env("development"), test: env("test"), production:
 
   controller(name: string, contents: string): Promise<string> {
     return this.appFile(File.join("app/controllers", `${name}-controller.ts`), contents);
+  }
+
+  async routes(routes: string): Promise<string> {
+    return this.appFile(
+      "config/routes.ts",
+      `import { Trails } from "@blazetrails/trailties";
+Trails.application.routes().draw(function () {
+  ${routes}
+});
+`,
+    );
   }
 
   /** @missingRailsCall reject! — PERMANENT */
