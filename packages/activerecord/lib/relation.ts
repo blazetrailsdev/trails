@@ -21,7 +21,8 @@ import type { Psych } from "@blazetrails/ruby-compat/psych";
 import * as Arel from "@blazetrails/arel";
 import { Table, SelectManager, Nodes, sql, star, type ArelNode } from "@blazetrails/arel";
 import type { Base } from "./base.js";
-import { ActiveRecordError, RecordNotUnique, Rollback } from "./errors.js";
+import { ActiveRecordError, ReadOnlyError, RecordNotUnique, Rollback } from "./errors.js";
+import { deprecator } from "./deprecator.js";
 import { max, min } from "@blazetrails/ruby-compat/comparable";
 import { groupBy } from "@blazetrails/ruby-compat/enumerable";
 import { ArgumentError, awaitingAssignment } from "@blazetrails/activemodel";
@@ -777,6 +778,10 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
    * @inventedArm loadSerializedAttributes — PERMANENT
    */
   async execQueries(block?: (record: T) => void): Promise<T[]> {
+    if (rtest(this.lockValue) && this.model.currentPreventingWrites()) {
+      throw new ReadOnlyError("Lock query attempted while in readonly mode");
+    }
+
     return this.skipQueryCacheIfNecessary(async () => {
       await this._model.ensureSchemaLoaded();
 
@@ -903,6 +908,16 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     if (isBlank(updates)) throw new ArgumentError("Empty list of attributes to change");
     if (this.isNullRelation()) return 0;
 
+    const invalidMethods = Relation.INVALID_METHODS_FOR_UPDATE_AND_DELETE_ALL.filter((method) => {
+      const value = (this._values as Record<string, unknown>)[method];
+      return method === "distinct" ? Boolean(value) : any((value ?? []) as unknown[]);
+    });
+    if (any(invalidMethods)) {
+      deprecator().warn(
+        `\`${invalidMethods.join(", ")}\` is not supported by \`update_all\` and was never included in the generated query.\n\nCalling \`${invalidMethods.join(", ")}\` with \`update_all\` will raise an error in Rails 8.2.\n`,
+      );
+    }
+
     let values: [Nodes.Node, unknown][] | Nodes.SqlLiteral;
     if (typeof updates !== "string" && !Array.isArray(updates)) {
       if (this.model.lockingEnabled && !Object.hasOwn(updates, this.model.lockingColumn)) {
@@ -915,9 +930,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     }
 
     return this.model.withConnection(async (c) => {
-      const arel = this.isEagerLoading
-        ? (await this.applyJoinDependency()).arel()
-        : this.buildArel(c);
+      const arel = this.isEagerLoading ? (await this.applyJoinDependency()).arel() : this.arel();
       arel.source.left = this.table;
       const primaryKey = this.primaryKey;
       const key = this.model.isCompositePrimaryKey()
@@ -951,9 +964,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     }
 
     return this.model.withConnection(async (c) => {
-      const arel = this.isEagerLoading
-        ? (await this.applyJoinDependency()).arel()
-        : this.buildArel(c);
+      const arel = this.isEagerLoading ? (await this.applyJoinDependency()).arel() : this.arel();
       arel.source.left = this.table;
       const primaryKey = this.model.primaryKey;
       const key = this.model.isCompositePrimaryKey()
@@ -1540,6 +1551,10 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
   async delete(idOrArray: unknown): Promise<number> {
     if (idOrArray == null || (Array.isArray(idOrArray) && idOrArray.length === 0)) return 0;
+
+    if (this.model.isCompositePrimaryKey() && !Array.isArray((idOrArray as unknown[])[0])) {
+      idOrArray = [idOrArray];
+    }
 
     return this.where(new Map([[this.model.primaryKey, idOrArray]])).deleteAll();
   }

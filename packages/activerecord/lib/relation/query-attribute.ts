@@ -41,7 +41,9 @@ export class QueryAttribute extends Attribute {
     } else if (this.type!.isSerialized()) {
       void this.valueForDatabase;
     } else if (this.type!.isMutable()) {
-      this._valueBeforeTypeCast = deepDup(this.valueBeforeTypeCast);
+      if (!Object.isFrozen(this._valueBeforeTypeCast)) {
+        this._valueBeforeTypeCast = deepDup(this.valueBeforeTypeCast);
+      }
     }
   }
 
