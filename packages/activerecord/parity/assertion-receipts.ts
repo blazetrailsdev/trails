@@ -154,4 +154,13 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
         "relations_test.rb:2263 `assert Topic.all.class.method_defined?(:by_lifo)` — trails generates no relation delegator; a delegated class method answers through the Relation Proxy's miss path (RFC 0266, question 2, option C)",
     },
   ],
+  "activerecord:schema_dumper_test.rb › SchemaDumperTest › schema dumps index visibility": [
+    {
+      kind: "assert_equal",
+      value: 's:t.index ["firm_id", "client_of"], name: "company_disabled_index", enabled: false',
+      as: "assert_equal",
+      reason:
+        'schema_dumper_test.rb:224 `assert_equal \'t.index ["firm_id", "client_of"], name: "company_disabled_index", enabled: false\', index_definition` — the dump is a TypeScript call, so its options are one braced object literal (CLAUDE.md, "A dumped statement wraps its trailing options in braces")',
+    },
+  ],
 };

@@ -12,7 +12,9 @@ import { Tasks } from "../namespaces.js";
 type ConfigHash = Record<string, unknown>;
 
 export class MySQLDatabaseTasks extends AbstractTasks {
-  declare protected readonly dbConfig: HashConfig;
+  declare protected readonly dbConfig: HashConfig<
+    typeof AbstractMysqlAdapter & typeof AbstractAdapter
+  >;
 
   async create(): Promise<ConnectionPool> {
     await this.establishConnection(this.configurationHashWithoutDatabase());
@@ -92,9 +94,7 @@ export class MySQLDatabaseTasks extends AbstractTasks {
   }
 
   private prepareCommandOptions(): string[] {
-    return (
-      this.dbConfig.adapterClass() as typeof AbstractMysqlAdapter & typeof AbstractAdapter
-    ).cliArgs(this.configurationHash);
+    return this.dbConfig.adapterClass().cliArgs(this.configurationHash);
   }
 }
 

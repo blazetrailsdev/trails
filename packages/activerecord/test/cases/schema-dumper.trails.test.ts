@@ -47,7 +47,11 @@ function pool(connection: DatabaseAdapter): ConnectionPool {
 function connection(source: Record<string, any>): DatabaseAdapter {
   return Object.assign(
     Object.create(AbstractAdapter.prototype),
-    { isValidType: () => true, primaryKey: async () => null },
+    {
+      isValidType: () => true,
+      primaryKey: async () => null,
+      supportsDisablingIndexes: () => false,
+    },
     source,
     source.adapter,
   );
@@ -585,6 +589,7 @@ describe("SchemaDumper#indexes", () => {
       ],
       lookupCastTypeFromColumn: () => new ValueType(),
       defaultIndexType: AbstractAdapter.prototype.defaultIndexType,
+      supportsDisablingIndexes: AbstractAdapter.prototype.supportsDisablingIndexes,
     });
     const stream = new StringIO();
     await dumper.indexes("posts", stream);

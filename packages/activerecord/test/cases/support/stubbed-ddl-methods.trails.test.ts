@@ -11,6 +11,10 @@ const NON_EMITTING: ReadonlyMap<string, string> = new Map([
     "read — picks the per-adapter type map and gates schema.rb's inline adapter clauses",
   ],
   [
+    "supportsDisablingIndexes",
+    "read — gates schema.rb's `enabled: false` index on the adapter, emits no DDL of its own",
+  ],
+  [
     "validateCreateTableOptionsBang",
     "option validation — raises on an unknown key, emits no DDL of its own",
   ],

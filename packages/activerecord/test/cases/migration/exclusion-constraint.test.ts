@@ -4,7 +4,7 @@ import { assertNoChanges, assertRaises } from "@blazetrails/activesupport/testin
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Base } from "../../../lib/base.js";
-import { Rollback, StatementInvalid } from "../../../lib/errors.js";
+import { ExclusionViolation, Rollback, StatementInvalid } from "../../../lib/errors.js";
 import { PostgreSQLAdapter } from "../../../lib/connection-adapters/postgresql-adapter.js";
 import { describeIfSupports } from "../../support/supports.js";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -241,6 +241,33 @@ describeIfSupports("exclusion_constraints", "Migration", () => {
       await expect(
         connection.removeExclusionConstraint("invoices", undefined, { name: "nonexistent" }),
       ).rejects.toThrow(ArgumentError);
+    });
+
+    it("exclusion constraint violation on update", async () => {
+      await connection.addExclusionConstraint("invoices", EXPRESSION, {
+        using: "gist",
+        name: "invoices_date_overlap",
+      });
+
+      await Invoice.create({ start_date: "2020-01-01", end_date: "2021-01-01" });
+      const invoice = await Invoice.create({ start_date: "2022-01-01", end_date: "2023-01-01" });
+
+      await expect(
+        invoice.update({ start_date: "2020-12-31", end_date: "2021-01-01" }),
+      ).rejects.toThrow(ExclusionViolation);
+    });
+
+    it("add exclusion constraint with multiline expression", async () => {
+      await connection.addExclusionConstraint(
+        "invoices",
+        "daterange(start_date, CASE WHEN end_date IS NULL THEN 'infinity'::date ELSE end_date END, '[]') WITH &&",
+        { using: "gist" },
+      );
+
+      const constraint = (await connection.exclusionConstraints("invoices"))[0];
+
+      expect(constraint.expression).toContain("CASE");
+      expect(constraint.expression).toContain("WITH &&");
     });
   });
 });

@@ -53,6 +53,7 @@ interface IndexOpts {
   nullsNotDistinct?: boolean;
   using?: string;
   type?: string;
+  enabled?: boolean;
 }
 
 class TableBuilder {
@@ -171,7 +172,9 @@ export async function emitTableIndexes(
     const typeRegistryKey = typeRegistryKeyFor(adapter);
     if (opts.adapters && (typeRegistryKey === null || !opts.adapters.includes(typeRegistryKey)))
       continue;
+    if (opts.enabled === false && !adapter.supportsDisablingIndexes()) continue;
     await ss.addIndex(table, columns, {
+      ...(opts.enabled === undefined ? {} : { enabled: opts.enabled }),
       unique: opts.unique,
       where: opts.where,
       name: opts.name,
@@ -678,6 +681,7 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
       name: "full_name_index",
       adapters: ["mysql2"],
     });
+    t.index(["firm_id", "client_of"], { name: "company_disabled_index", enabled: false });
   });
 
   await define("content", {}, (t) => {

@@ -47,6 +47,7 @@ export interface IndexSpec {
   nullsNotDistinct?: boolean;
   using?: string;
   type?: string;
+  enabled?: boolean;
   adapters?: readonly string[];
 }
 
