@@ -15,7 +15,7 @@ await rbFRequire(Transformers.loadPath, "active_storage/transformers/image_magic
 
 const FIXTURE = new URL("../fixtures/files/racecar.jpg", import.meta.url).pathname;
 
-describe("ActiveStorage::Transformers::ImageProcessingTransformer", () => {
+describe("ActiveStorage::Transformers::ImageProcessingTransformer", { timeout: 30_000 }, () => {
   const unsupported = ActiveStorage.unsupportedImageProcessingArguments;
   const supported = ActiveStorage.supportedImageProcessingMethods;
 

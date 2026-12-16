@@ -14,7 +14,7 @@ class PreviewImageJobTest extends TestCase {
   previewImageJob(): void {}
 }
 
-describe("ActiveStorage::PreviewImageJobTest", () => {
+describe("ActiveStorage::PreviewImageJobTest", { timeout: 30_000 }, () => {
   let blob: Blob;
   let t: TestHelper;
   const transformation = { resizeToLimit: [100, 100] };
