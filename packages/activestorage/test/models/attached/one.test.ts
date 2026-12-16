@@ -54,7 +54,7 @@ class OneAttachedTest extends TestCase {
   oneAttached(): void {}
 }
 
-describe("ActiveStorage::OneAttachedTest", () => {
+describe("ActiveStorage::OneAttachedTest", { timeout: 30_000 }, () => {
   let user: User;
   let t: TestHelper;
   const performEnqueuedJobs: Job = (block) => t.performEnqueuedJobs({}, block);

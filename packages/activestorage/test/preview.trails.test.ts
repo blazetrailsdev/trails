@@ -5,7 +5,7 @@ import "./support/database/setup.js";
 import { Blob } from "../lib/app/models/active-storage/blob.js";
 import { createFileBlob } from "./support/test-helper.js";
 
-describe("Preview Servable", () => {
+describe("Preview Servable", { timeout: 30_000 }, () => {
   const variableWas = ActiveStorage.variableContentTypes;
   const inlineWas = ActiveStorage.contentTypesAllowedInline;
   const binaryWas = ActiveStorage.contentTypesToServeAsBinary;

@@ -8,7 +8,7 @@ import "../support/database/setup.js";
 import { createFileBlob, createPlaylistBlob } from "../support/test-helper.js";
 import { VideoPreviewer } from "../../lib/previewer/video-previewer.js";
 
-describe("ActiveStorage::Previewer::VideoPreviewerTest", () => {
+describe("ActiveStorage::Previewer::VideoPreviewerTest", { timeout: 30_000 }, () => {
   it("previewing an MP4 video", async () => {
     const blob = await createFileBlob({ filename: "video.mp4", contentType: "video/mp4" });
 

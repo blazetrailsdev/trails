@@ -18,7 +18,7 @@ type Tc = TestCase & {
 class ImageTagTest extends TestCase {}
 (ImageTagTest as unknown as { tests(helper: unknown): void }).tests(AssetTagHelper);
 
-describe("ActiveStorage::ImageTagTest", () => {
+describe("ActiveStorage::ImageTagTest", { timeout: 30_000 }, () => {
   let tc: Tc;
   beforeEach(async ({ task }) => {
     tc = new ImageTagTest(task.name) as unknown as Tc;

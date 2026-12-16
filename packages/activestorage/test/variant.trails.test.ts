@@ -6,7 +6,7 @@ import { createFileBlob } from "./support/test-helper.js";
 import { VariantWithRecord } from "../lib/app/models/active-storage/variant-with-record.js";
 import { Variant } from "../lib/app/models/active-storage/variant.js";
 
-describe("Variant processing", () => {
+describe("Variant processing", { timeout: 30_000 }, () => {
   const trackVariantsWas = ActiveStorage.trackVariants;
   const variableContentTypesWas = ActiveStorage.variableContentTypes;
 

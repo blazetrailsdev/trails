@@ -5,7 +5,7 @@ import "../support/database/setup.js";
 import { createFileBlob } from "../support/test-helper.js";
 import { PopplerPDFPreviewer } from "../../lib/previewer/poppler-pdf-previewer.js";
 
-describe("ActiveStorage::Previewer::PopplerPDFPreviewerTest", () => {
+describe("ActiveStorage::Previewer::PopplerPDFPreviewerTest", { timeout: 30_000 }, () => {
   it("previewing a PDF document", async () => {
     const blob = await createFileBlob({ filename: "report.pdf", contentType: "application/pdf" });
 

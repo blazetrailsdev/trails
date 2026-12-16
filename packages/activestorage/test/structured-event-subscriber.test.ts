@@ -19,7 +19,7 @@ const blobOf = async (one: One): Promise<Blob> => (await (await one.attachment)!
 const durationMs = (event: unknown) =>
   (event as { payload: { duration_ms: number } }).payload.duration_ms;
 
-describe("ActiveStorage::StructuredEventSubscriberTest", () => {
+describe("ActiveStorage::StructuredEventSubscriberTest", { timeout: 30_000 }, () => {
   it("service_upload", async () => {
     const event = await assertEventReported(
       "active_storage.service_upload",

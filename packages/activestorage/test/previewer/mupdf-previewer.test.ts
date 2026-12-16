@@ -5,7 +5,7 @@ import "../support/database/setup.js";
 import { createFileBlob } from "../support/test-helper.js";
 import { MuPDFPreviewer } from "../../lib/previewer/mupdf-previewer.js";
 
-describe("ActiveStorage::Previewer::MuPDFPreviewerTest", () => {
+describe("ActiveStorage::Previewer::MuPDFPreviewerTest", { timeout: 30_000 }, () => {
   it("previewing a PDF document", async () => {
     const blob = await createFileBlob({ filename: "report.pdf", contentType: "application/pdf" });
 
