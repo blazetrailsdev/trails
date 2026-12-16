@@ -75,7 +75,7 @@ describeIfSupports("common_table_expressions", "WithTest", () => {
     expect(toIds(await relation.order("id").pluck("id"))).toEqual(POSTS_WITH_TAGS_AND_COMMENTS);
   });
 
-  it("multiple dupicate with calls", async () => {
+  it("multiple duplicate with calls", async () => {
     const postsWithTags = Post.where("tags_count > 0");
     const relation = Post.with({
       posts_with_tags: postsWithTags,
@@ -183,8 +183,8 @@ describeIfSupports("common_table_expressions", "WithTest", () => {
     ).toEqual(POSTS_WITH_COMMENTS);
   });
 
-  it("raises when using block", () => {
-    expect(() => (Post as any).with({ attributes_for_inspect: "id" }, () => {})).toThrow(
+  it("relation with raises when using block", () => {
+    expect(() => (Post.all() as any).with({ attributes_for_inspect: "id" }, () => {})).toThrow(
       /does not accept a block/,
     );
   });
