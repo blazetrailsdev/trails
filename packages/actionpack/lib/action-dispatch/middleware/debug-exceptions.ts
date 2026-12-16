@@ -113,6 +113,12 @@ export class DebugExceptions {
     if (logger == null) return;
     if (!rtest(this.isLogRescuedResponses(request)) && wrapper.rescueResponse()) return;
 
+    const message = this.composeExceptionMessage(wrapper);
+    this.logArray(logger, message, request);
+  }
+
+  /** @internal */
+  composeExceptionMessage(wrapper: ExceptionWrapper): string[] {
     const message: string[] = ["  "];
     if (wrapper.hasCause()) {
       message.push(`${wrapper.exceptionClassName} (${wrapper.message})`);
@@ -132,7 +138,8 @@ export class DebugExceptions {
       message.push("  ");
       message.push(...cause.exceptionTrace().map(String));
     }
-    this.logArray(logger, message, request);
+
+    return message;
   }
 
   /** @internal */
@@ -274,6 +281,7 @@ export class DebugExceptions {
       traceToShow: wrapper.traceToShow(),
       routesInspector: this.routesInspector(wrapper),
       sourceExtracts: wrapper.sourceExtracts,
+      exceptionMessageForCopy: this.composeExceptionMessage(wrapper).join("\n"),
     });
   }
 }

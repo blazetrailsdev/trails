@@ -1,4 +1,5 @@
 <header role="banner">
+  <%= render("rescues/copy_button") %>
   <h1>
     <%= this.exceptionWrapper.exceptionName %> in
     <%= this.request.parameters["controller"] ? ActiveSupport.Inflector.camelize(this.request.parameters["controller"]) : null %>#<%= this.request.parameters["action"] %>

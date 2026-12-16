@@ -13,13 +13,17 @@
   <% } %>
 
   <% for (const [name, trace] of Object.entries(traces)) { %>
-    <div id="<%= `${name.replace(/\s/g, '-')}-${errorIndex}` %>" style="display: <%= (name == traceToShow) ? 'block' : 'none' %>;">
+    <div id="<%= `${name.replace(/\s/g, '-')}-${errorIndex}` %>" class="trace-container" style="display: <%= (name == traceToShow) ? 'block' : 'none' %>;">
       <code class="traces">
         <% for (const frame of trace) { %>
-          <a class="trace-frames trace-frames-<%= errorIndex %>" data-exception-object-id="<%= frame.exceptionObjectId %>" data-frame-id="<%= frame.id %>" href="#">
-            <%= frame.trace %>
-          </a>
-          <br>
+          <div class="trace">
+            <% const fileUrl = this.editorUrl(frame.trace) %>
+            <%= fileUrl && this.linkTo("✏️", fileUrl, { class: "edit-icon" }) %>
+            <a class="trace-frames trace-frames-<%= errorIndex %>" data-exception-object-id="<%= frame.exceptionObjectId %>" data-frame-id="<%= frame.id %>" href="#">
+              <%= frame.trace %>
+            </a>
+            <br>
+          </div>
         <% } %>
       </code>
     </div>

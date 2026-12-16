@@ -1,5 +1,6 @@
 export { Deprecator, deprecator } from "./deprecator.js";
 export { LogSubscriber } from "./log-subscriber.js";
+export { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 export * as Constants from "./constants.js";
 export { X_REQUEST_ID } from "./constants.js";
 export * as Journey from "./journey/index.js";

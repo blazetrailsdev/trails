@@ -4,7 +4,7 @@ Routing Error
 <% if (this.exception.failures.length > 0) { %>
 Failure reasons:
 <% for (const [route, reason] of this.exception.failures) { %>
-  - <%= RubyCompat.rbInspect(route).replaceAll('\\', '') %></code> failed because <%= reason.toLowerCase() %>
+  - <%= RubyCompat.rbInspect(route).replaceAll('\\', '') %> failed because <%= reason.toLowerCase() %>
 <% } %>
 <% } %>
 

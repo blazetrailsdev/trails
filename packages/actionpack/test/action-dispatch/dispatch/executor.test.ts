@@ -61,7 +61,7 @@ describe("ExecutorTest", () => {
 
   it("it calls close on underlying object when close is called on body", async () => {
     let closeCalled = false;
-    const body = await callAndReturnBody(async () => {
+    const body = await callAndReturnBody(undefined, async () => {
       const b = new MyBody(() => {
         closeCalled = true;
       });
@@ -104,7 +104,7 @@ describe("ExecutorTest", () => {
       completed = true;
     });
 
-    await callAndReturnBody(async () => {
+    await callAndReturnBody(undefined, async () => {
       throw new Error("error");
     }).catch(() => null);
 
@@ -159,7 +159,7 @@ describe("ExecutorTest", () => {
     let raisedError: unknown = null;
     const errorReport = await assertErrorReported(Error, async () => {
       raisedError = await assertRaises([Error], {}, () =>
-        callAndReturnBody(async () => {
+        callAndReturnBody(undefined, async () => {
           throw new Error();
         }),
       );
@@ -217,9 +217,49 @@ describe("ExecutorTest", () => {
     }
   });
 
-  async function callAndReturnBody(block?: RackApp): Promise<any> {
+  it("complete callbacks are called on rack response finished", async () => {
+    let completed = false;
+    executor.toComplete(() => {
+      completed = true;
+    });
+
+    const env = MockRequest.envFor();
+    env["rack.response_finished"] = [];
+
+    await callAndReturnBody(env);
+
+    assertNot(completed);
+
+    expect(env["rack.response_finished"].length).toBe(1);
+    await env["rack.response_finished"][0](env, 200, {}, null);
+
+    assert(completed);
+  });
+
+  it("complete callbacks are called once on rack response finished when exception is raised", async () => {
+    let completedCount = 0;
+    executor.toComplete(() => {
+      completedCount += 1;
+    });
+
+    const env = MockRequest.envFor();
+    env["rack.response_finished"] = [];
+
+    await callAndReturnBody(env, async () => {
+      throw new Error("error");
+    }).catch(() => null);
+
+    expect(env["rack.response_finished"].length).toBe(1);
+    await env["rack.response_finished"][0](env, 200, {}, null);
+
+    expect(completedCount).toBe(1);
+  });
+
+  async function callAndReturnBody(
+    env: Record<string, any> = MockRequest.envFor(),
+    block?: RackApp,
+  ): Promise<any> {
     const app = block ?? ((async () => [200, {}, []]) as unknown as RackApp);
-    const env = MockRequest.envFor("", {});
     const [, , body] = await middleware(app).call(env);
     return body;
   }
