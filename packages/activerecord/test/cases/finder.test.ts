@@ -408,22 +408,18 @@ describe("FinderTest", () => {
   });
 
   it("last with irreversible order value", async () => {
-    const error = await Topic.order(arelSql("coalesce(author_name, title)"))
-      .last()
-      .catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(IrreversibleOrderError);
-    expect((error as Error).message).toMatch(/Order .* cannot be reversed automatically/);
+    const error = await assertRaises([IrreversibleOrderError], {}, () =>
+      Topic.order(arelSql("coalesce(author_name, title)")).last(),
+    );
+    expect(error.message).toMatch(/Order .* cannot be reversed automatically/);
   });
 
   it("first without order columns", async () => {
     expect(Edge.primaryKey).toBeNull();
     expect(Edge.implicitOrderColumn).toBeNull();
     expect(Edge.queryConstraintsList()).toBeNull();
-    const error = await Edge.all()
-      .first()
-      .catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(MissingRequiredOrderError);
-    expect((error as Error).message).toMatch(/Relation has no order values/);
+    const error = await assertRaises([MissingRequiredOrderError], {}, () => Edge.all().first());
+    expect(error.message).toMatch(/Relation has no order values/);
   });
 
   it("first without order columns and raise on missing required finder order columns disabled", async () => {
@@ -434,8 +430,10 @@ describe("FinderTest", () => {
       expect(Edge.primaryKey).toBeNull();
       expect(Edge.implicitOrderColumn).toBeNull();
       expect(Edge.queryConstraintsList()).toBeNull();
-      await assertDeprecated(/Calling order dependent finder methods/, deprecator(), async () => {
-        await Edge.all().first();
+      await assertNothingRaised(async () => {
+        await assertDeprecated(/Calling order dependent finder methods/, deprecator(), async () => {
+          await Edge.all().first();
+        });
       });
     } finally {
       setRaiseOnMissingRequiredFinderOrderColumns(raiseOnMissingRequiredFinderOrderColumnsBefore);
@@ -448,7 +446,9 @@ describe("FinderTest", () => {
         this.primaryKey = "source_id";
       }
     };
-    await orderedEdge.all().first();
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().first();
+    });
   });
 
   it("first with at least implict order column", async () => {
@@ -457,18 +457,17 @@ describe("FinderTest", () => {
         this.implicitOrderColumn = "source_id";
       }
     };
-    await orderedEdge.all().first();
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().first();
+    });
   });
 
   it("last without order columns", async () => {
     expect(Edge.primaryKey).toBeNull();
     expect(Edge.implicitOrderColumn).toBeNull();
     expect(Edge.queryConstraintsList()).toBeNull();
-    const error = await Edge.all()
-      .last()
-      .catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(MissingRequiredOrderError);
-    expect((error as Error).message).toMatch(/Relation has no order values/);
+    const error = await assertRaises([MissingRequiredOrderError], {}, () => Edge.all().last());
+    expect(error.message).toMatch(/Relation has no order values/);
   });
 
   it("last without order columns and raise on missing required finder order columns disabled", async () => {
@@ -479,16 +478,12 @@ describe("FinderTest", () => {
       expect(Edge.primaryKey).toBeNull();
       expect(Edge.implicitOrderColumn).toBeNull();
       expect(Edge.queryConstraintsList()).toBeNull();
-      const error = await assertDeprecated(
-        /Calling order dependent finder methods/,
-        deprecator(),
-        async () =>
-          Edge.all()
-            .last()
-            .catch((e: unknown) => e),
+      const error = await assertRaises([IrreversibleOrderError], {}, () =>
+        assertDeprecated(/Calling order dependent finder methods/, deprecator(), () =>
+          Edge.all().last(),
+        ),
       );
-      expect(error).toBeInstanceOf(IrreversibleOrderError);
-      expect((error as Error).message).toMatch(/Relation has no order values/);
+      expect(error.message).toMatch(/Relation has no order values/);
     } finally {
       setRaiseOnMissingRequiredFinderOrderColumns(raiseOnMissingRequiredFinderOrderColumnsBefore);
     }
@@ -500,7 +495,9 @@ describe("FinderTest", () => {
         this.primaryKey = "source_id";
       }
     };
-    await orderedEdge.all().last();
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().last();
+    });
   });
 
   it("last with at least implict order column", async () => {
@@ -509,7 +506,9 @@ describe("FinderTest", () => {
         this.implicitOrderColumn = "source_id";
       }
     };
-    await orderedEdge.all().last();
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().last();
+    });
   });
 
   it("last with at least query constraints", async () => {
@@ -518,7 +517,9 @@ describe("FinderTest", () => {
         this.queryConstraints("source_id");
       }
     };
-    await orderedEdge.all().last();
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().last();
+    });
   });
 
   it("exists with large number", async () => {

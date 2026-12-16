@@ -5,6 +5,7 @@ import { numericPlus } from "@blazetrails/ruby-compat/numeric";
 import { assertEmpty } from "@blazetrails/activesupport/testing/assertions";
 import { sql as arelSql } from "@blazetrails/arel";
 import { fixtures } from "../../support/use-fixtures.js";
+import { adapterSupports } from "../../support/supports.js";
 import { Post } from "../../models/post.js";
 import { Book } from "../../models/book.js";
 import { Author } from "../../models/author.js";
@@ -174,20 +175,23 @@ describe("FieldOrderedValuesTest", () => {
     assertEmpty(await Book.inOrderOf("nullable_status", ["bogus"]).ids());
   });
 
-  it("in order of with column from cte", async () => {
-    await Book.destroyAll();
-    await Book.createBang({ format: "paperback" });
-    await Book.createBang({ format: "ebook" });
-    await Book.createBang({ format: "hardcover" });
+  it.skipIf(!adapterSupports("common_table_expressions"))(
+    "in order of with column from cte",
+    async () => {
+      await Book.destroyAll();
+      await Book.createBang({ format: "paperback" });
+      await Book.createBang({ format: "ebook" });
+      await Book.createBang({ format: "hardcover" });
 
-    const cte = Book.select("id", { format: "book_format" });
-    const order = ["hardcover", "paperback", "ebook"];
+      const cte = Book.select("id", { format: "book_format" });
+      const order = ["hardcover", "paperback", "ebook"];
 
-    const books = Book.with({ cte_books: cte })
-      .from("cte_books")
-      .select("id", "book_format")
-      .inOrderOf("book_format", order);
+      const books = Book.with({ cte_books: cte })
+        .from("cte_books")
+        .select("id", "book_format")
+        .inOrderOf("book_format", order);
 
-    expect((await books).map((b: any) => b.book_format)).toEqual(order);
-  });
+      expect((await books).map((b: any) => b.book_format)).toEqual(order);
+    },
+  );
 });

@@ -1,5 +1,4 @@
 import { flatten, union, uniq, toA } from "@blazetrails/ruby-compat/array";
-import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { squish } from "@blazetrails/activesupport";
 import { eachWithIndex, partition, filterMap } from "@blazetrails/ruby-compat/enumerable";
@@ -1224,11 +1223,8 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
   return this;
 }
 
-/** @missingRailsCall with_connection — CONVERGEABLE relation-layer-with-connection-receipts-are-not-the-tosql-sites */
 export function arel(this: QueryMethodsHost, aliases?: AliasTracker): any {
-  return (this._arel ??= this.model
-    .connectionPool()
-    .withConnectionSync(() => this.buildArel(aliases)));
+  return (this._arel ??= this.buildArel(aliases));
 }
 
 export function constructJoinDependency(
@@ -1429,12 +1425,13 @@ function _reverseOrderColumns(this: QueryMethodsHost): string[] {
   return uniq(flatten(roc)).filter((c) => c != null) as string[];
 }
 
+/** @internal */
 export function reverseSqlOrder<R extends QueryMethodsHost>(
   this: R,
   orderQuery: unknown[],
 ): unknown[] {
   if (orderQuery.length === 0) {
-    if (!isEmpty(_reverseOrderColumns.call(this))) {
+    if (_reverseOrderColumns.call(this).length !== 0) {
       return _reverseOrderColumns.call(this).map((column) => this.table.get(column).desc());
     }
 
@@ -1866,8 +1863,10 @@ export function arelColumn(
   if (fallback) return fallback(name);
   if (Arel.arelNode(field)) return field;
   if (isSymbol)
-    return Arel.sql(modelClass.adapterClass().quoteTableName(name), { retryable: true });
-  return Arel.sql(name);
+    return Arel.sql(modelClass.adapterClass().quoteTableName(field as string), {
+      retryable: true,
+    });
+  return Arel.sql(field as string);
 }
 
 /** @internal */

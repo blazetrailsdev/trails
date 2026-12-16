@@ -565,9 +565,9 @@ describe("RelationTest", () => {
     );
   });
 
-  it("default reverse order on table without primary key", () => {
-    expect(() => Edge.all().reverseOrder()).toThrow(IrreversibleOrderError);
-    expect(() => Edge.all().reverseOrder()).toThrow(/Relation has no order values/);
+  it("default reverse order on table without primary key", async () => {
+    const error = await assertRaises([IrreversibleOrderError], {}, () => Edge.all().reverseOrder());
+    expect(error.message).toMatch(/Relation has no order values/);
   });
 
   it("default reverse order on table without primary key with implicit order column", async () => {
