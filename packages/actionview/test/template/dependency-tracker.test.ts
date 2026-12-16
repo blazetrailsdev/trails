@@ -28,6 +28,10 @@ class FakeTemplate {
   type(): string[] {
     return ["text/html"];
   }
+
+  encodeBang(): string {
+    return this.source;
+  }
 }
 
 const Neckbeard: TemplateHandler = { call: (_t, source) => source };

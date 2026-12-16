@@ -115,6 +115,8 @@ export interface Behavior {
   rendered: RenderedViewContent;
   viewFlow: OutputFlow;
   /** @internal */
+  _rendering?: boolean;
+  /** @internal */
   _renderedViews?: RenderedViewsCollection;
   /**
    * @internal
@@ -160,6 +162,7 @@ export const Behavior = {
   config,
   render,
   renderedViews,
+  _resetRendered,
   get _routes(): unknown {
     const controller = this.controller;
     if (rbObjRespondTo(controller, "_routes")) {
@@ -319,7 +322,7 @@ async function setupWithController(this: Behavior): Promise<void> {
   this.request = this.controller.request;
   this.viewFlow = new OutputFlow();
   this.outputBuffer = new OutputBuffer();
-  this.rendered = new this.constructor.contentClass("");
+  _resetRendered.call(this);
 
   rbModDefineMethod(controllerClass, "_testCase", () => this);
 }
@@ -337,17 +340,46 @@ function render(
   localAssigns: Record<string, unknown> = {},
   block?: () => unknown,
 ): ReturnType<Base["render"]> {
-  const contentClass = this.constructor.contentClass;
   this.view().assign(this.viewAssigns());
-  const output = this.view().render(options, localAssigns, block);
-  if (output instanceof Promise) {
-    return output.then((value) => {
-      this.rendered = new contentClass(rbStrSend(String(this.rendered), "concat", value)[1]);
-      return value;
-    });
+
+  if (this._rendering) {
+    return this.view().render(options, localAssigns, block);
+  } else {
+    _resetRendered.call(this);
+    this._rendering = true;
+    let output: ReturnType<Base["render"]>;
+    try {
+      output = this.view().render(options, localAssigns, block);
+    } catch (e) {
+      if (this._rendering != null) this._rendering = false;
+      throw e;
+    }
+    if (output instanceof Promise) {
+      return output.then(
+        (value) => {
+          this.rendered = new this.constructor.contentClass(
+            rbStrSend(String(this.rendered), "concat", value)[1],
+          );
+          if (this._rendering != null) this._rendering = false;
+          return value;
+        },
+        (e: unknown) => {
+          if (this._rendering != null) this._rendering = false;
+          throw e;
+        },
+      );
+    }
+    this.rendered = new this.constructor.contentClass(
+      rbStrSend(String(this.rendered), "concat", output)[1],
+    );
+    if (this._rendering != null) this._rendering = false;
+    return output;
   }
-  this.rendered = new contentClass(rbStrSend(String(this.rendered), "concat", output)[1]);
-  return output;
+}
+
+/** @internal */
+function _resetRendered(this: Behavior): void {
+  this.rendered = new this.constructor.contentClass("");
 }
 
 function renderedViews(this: Behavior): RenderedViewsCollection {
@@ -451,6 +483,7 @@ export const INTERNAL_IVARS = [
   "@method_name",
   "@output_buffer",
   "@_partials",
+  "@_rendering",
   "@passed",
   "@rendered",
   "@request",

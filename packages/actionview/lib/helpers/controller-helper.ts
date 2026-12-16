@@ -1,4 +1,4 @@
-import { attrInternal, delegate } from "@blazetrails/activesupport";
+import { attrInternal, delegate, InheritableOptions } from "@blazetrails/activesupport";
 import { basicObjRespondTo, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 export interface ControllerHelperHost {
@@ -41,12 +41,16 @@ export function assignController(
   this._controller = controller;
   if (controller) {
     if (rbObjRespondTo(controller, "request")) this._request = controller.request;
-    if (rbObjRespondTo(controller, "config")) this._config = controller.config!().inheritableCopy();
+    if (rbObjRespondTo(controller, "config")) {
+      this._config = controller.config!().inheritableCopy();
+    } else {
+      this._config = new InheritableOptions();
+    }
     if (rbObjRespondTo(controller, "defaultFormBuilder"))
       this._defaultFormBuilder = controller.defaultFormBuilder!();
   } else {
     this._request ??= null;
-    this._config ??= null;
+    this._config = new InheritableOptions();
     this._defaultFormBuilder ??= null;
   }
 }

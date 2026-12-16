@@ -92,7 +92,7 @@ export class TSETracker {
     if (this._parserClass != null) {
       if (!this.template.source.includes("render")) return [];
 
-      const compiledSource = this.template.handler.call(this.template, this.template.source);
+      const compiledSource = this.template.handler.call(this.template, this.template.encodeBang());
 
       return new this._parserClass(this._name, compiledSource)
         .renderCalls()
@@ -100,7 +100,9 @@ export class TSETracker {
     }
 
     const dependencies: string[] = [];
-    const renderCalls = this.source.split(/\brender\b/).slice(1);
+    const renderCalls = [
+      ...this.source.matchAll(/<%(?:(?:(?!<%).)*?\brender\b((?:(?!%>).)*?))%>/gs),
+    ].map((match) => match[1]);
 
     for (const arguments_ of renderCalls) {
       this.addDependencies(dependencies, arguments_, TSETracker.LAYOUT_DEPENDENCY);
