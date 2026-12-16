@@ -71,7 +71,8 @@ export class One extends Attached {
     return !this.isAttached();
   }
 
-  asJson(options: Record<string, unknown> | null = null): unknown {
+  async asJson(options: Record<string, unknown> | null = null): Promise<unknown> {
+    await this.load();
     return this.isAttached() ? asJson(this.attachment, options) : null;
   }
 

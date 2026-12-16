@@ -1010,19 +1010,17 @@ describe("ActiveStorage::OneAttachedTest", () => {
   });
 
   it("as_json returns nil when no attachment is present", async () => {
-    await user.avatar.load();
-    expect(user.avatar.asJson()).toBeNull();
+    expect(await user.avatar.asJson()).toBeNull();
   });
 
   it("as_json returns the attachment record when attached", async () => {
     await user.avatar.attach(await createBlob({ filename: "funky.jpg" }));
-    expect(user.avatar.asJson()).toEqual((await user.avatarAttachment)!.asJson());
+    expect(await user.avatar.asJson()).toEqual((await user.avatarAttachment)!.asJson());
   });
 
   it("to_json on the record does not stack overflow when an attribute shadows the attached name", async () => {
     await user.avatar.attach(await createBlob({ filename: "funky.jpg" }));
     const shadowed = await User.select("name AS avatar").find(user.id);
-    await shadowed.avatar.load();
     expect(() => ActiveSupportJSON.encode(shadowed)).not.toThrow();
   });
 

@@ -216,7 +216,7 @@ export class Engine extends TrailsEngine {
                 Please install libvips using the instructions on the libvips website.
               `),
             );
-          } else if (/'@blazetrails\/image-processing'/.test(error.message)) {
+          } else if (/image_processing/.test(error.message)) {
             ActiveStorage.logger!.warn(
               squish(`
                 Generating image variants require the image_processing gem.
