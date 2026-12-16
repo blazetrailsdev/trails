@@ -1007,7 +1007,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     t.assertNoDirectory("test/system");
 
     await t.assertFile(".github/workflows/ci.yml", (content: string) => {
-      expect(content).toMatch(/db:test:prepare && pnpm test/);
+      expect(content).toMatch(/db:test:prepare test/);
       assertNoMatch(/test:system/, content);
       assertNoMatch(/screenshots/, content);
     });
