@@ -57,6 +57,13 @@ describe("CaptureHelperTest", () => {
     expect(string?.toString()).toBe("foobar");
   });
 
+  it("capture with keyword arguments", async () => {
+    const string = await av.capture((a: string, { b }: { b: string }) => a + b, "foo", {
+      b: "bar",
+    });
+    expect(string?.toString()).toBe("foobar");
+  });
+
   it("capture returns nil if the returned value is not a string", async () => {
     assertNil(await av.capture(() => 1));
   });

@@ -206,6 +206,23 @@ export const actionview: Record<string, AssertionReceipt[]> = {
           'template/template_test.rb:347 `render.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
       },
     ],
+  "actionview:template/template_test.rb › TestERBTemplate › strict locals with non ascii default values and ascii only body":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'template/template_test.rb:354 `source.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+      },
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'template/template_test.rb:357 `render.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+      },
+    ],
 };
 
 const HTML4_REASON =

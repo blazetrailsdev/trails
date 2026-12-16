@@ -38,8 +38,14 @@ import { Trails } from "../../lib/trails.js";
 import {
   applyStylesheetMediaDefault,
   computeAssetPath,
+  autoIncludeNonce,
+  autoIncludeNonceForScripts,
+  autoIncludeNonceForStyles,
   imageLoading,
   imageTag,
+  setAutoIncludeNonce,
+  setAutoIncludeNonceForScripts,
+  setAutoIncludeNonceForStyles,
   publicComputeAssetPath,
   setApplyStylesheetMediaDefault,
   setImageLoading,
@@ -53,6 +59,8 @@ const host = {
   publicComputeAssetPath,
   request: { baseUrl: "http://www.example.com", protocol: "http://" },
 } as unknown as AssetTagHelperHost;
+
+Trailtie.config.set("contentSecurityPolicyNonceAuto", false);
 
 describe("ActionView::Railtie view reloader (trails)", () => {
   afterEach(() => {
@@ -171,6 +179,28 @@ describe("ActionView::Railtie asset tag wiring (trails)", () => {
     expect(String(imageTag.call(host, "icon.png"))).toBe(
       '<img src="/images/icon.png" loading="lazy" />',
     );
+  });
+
+  it("after_initialize turns on auto nonce from content_security_policy_nonce_auto", async () => {
+    const app = {
+      config: Object.assign(Object.create(Trailtie.config), {
+        actionView: { ...(Trailtie.config.get("actionView") as ActionViewConfig) },
+        contentSecurityPolicyNonceAuto: true,
+        contentSecurityPolicyNonceDirectives: ["script-src"],
+        contentSecurityPolicyNonceGenerator: () => "nonce",
+      }),
+    };
+    try {
+      await runLoadHooks("after_initialize", app);
+
+      expect(autoIncludeNonceForScripts).toBe(true);
+      expect(autoIncludeNonceForStyles).toBe(false);
+      expect(autoIncludeNonce).toBe(true);
+    } finally {
+      setAutoIncludeNonceForScripts(null);
+      setAutoIncludeNonceForStyles(null);
+      setAutoIncludeNonce(null);
+    }
   });
 });
 

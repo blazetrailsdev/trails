@@ -36,6 +36,10 @@ export let preloadLinksHeader: boolean | null = null;
 
 export let applyStylesheetMediaDefault: boolean | null = null;
 
+export let autoIncludeNonceForScripts: boolean | null = null;
+
+export let autoIncludeNonceForStyles: boolean | null = null;
+
 export function setImageLoading(value: string | null): void {
   imageLoading = value;
 }
@@ -52,10 +56,21 @@ export function setApplyStylesheetMediaDefault(value: boolean | null): void {
   applyStylesheetMediaDefault = value;
 }
 
+export function setAutoIncludeNonceForScripts(value: boolean | null): void {
+  autoIncludeNonceForScripts = value;
+}
+
+export function setAutoIncludeNonceForStyles(value: boolean | null): void {
+  autoIncludeNonceForStyles = value;
+}
+
 export const MAX_HEADER_SIZE = 1_000;
 
 interface PreloadHeaderHost {
-  request?: { sendEarlyHints(links: Record<string, string>): void } | null;
+  request?: {
+    sendEarlyHints(links: Record<string, string>): void;
+    contentSecurityPolicyNonceDirectives?: readonly string[] | null;
+  } | null;
   response?: {
     readonly isSending: boolean;
     headers: { get(key: string): string | undefined; set(key: string, value: string): void };
@@ -108,6 +123,9 @@ export function javascriptIncludeTag(this: AssetTagHelperHost, ...sources: unkno
           if (integrity !== null && integrity !== undefined) {
             preloadLink += `; integrity=${String(integrity)}`;
           }
+          if (options["nonce"] === true) {
+            preloadLink += `; nonce=${String(this.contentSecurityPolicyNonce?.() ?? "")}`;
+          }
           if (rtest(nopush)) preloadLink += "; nopush";
           preloadLinks.push(preloadLink);
         }
@@ -116,8 +134,13 @@ export function javascriptIncludeTag(this: AssetTagHelperHost, ...sources: unkno
           crossorigin,
           ...options,
         };
-        if (tagOptions["nonce"] === true) {
+        if (
+          tagOptions["nonce"] === true ||
+          (!("nonce" in tagOptions) && rtest(autoIncludeNonceForScripts))
+        ) {
           tagOptions["nonce"] = this.contentSecurityPolicyNonce?.() ?? null;
+        } else if (tagOptions["nonce"] === false) {
+          delete tagOptions["nonce"];
         }
         return String(contentTag.call(this, "script", "", tagOptions));
       })
@@ -162,6 +185,9 @@ export function stylesheetLinkTag(this: AssetTagHelperHost, ...sources: unknown[
           if (integrity !== null && integrity !== undefined) {
             preloadLink += `; integrity=${String(integrity)}`;
           }
+          if (options["nonce"] === true) {
+            preloadLink += `; nonce=${String(this.contentSecurityPolicyNonce?.() ?? "")}`;
+          }
           if (rtest(nopush)) preloadLink += "; nopush";
           preloadLinks.push(preloadLink);
         }
@@ -171,8 +197,15 @@ export function stylesheetLinkTag(this: AssetTagHelperHost, ...sources: unknown[
           href,
           ...options,
         };
-        if (tagOptions["nonce"] === true) {
+        if (
+          tagOptions["nonce"] === true ||
+          (!("nonce" in tagOptions) &&
+            rtest(autoIncludeNonceForStyles) &&
+            rbObjRespondTo(this, "contentSecurityPolicyNonce"))
+        ) {
           tagOptions["nonce"] = this.contentSecurityPolicyNonce?.() ?? null;
+        } else if (tagOptions["nonce"] === false) {
+          delete tagOptions["nonce"];
         }
 
         if (rtest(applyStylesheetMediaDefault) && isBlank(tagOptions["media"])) {
@@ -248,8 +281,17 @@ export function preloadLinkTag(
     crossorigin = "anonymous";
   }
   const integrity = options["integrity"];
+  const fetchpriority = deleteKey(options, "fetchpriority");
   const nopush = deleteKey(options, "nopush") ?? false;
   const rel = mimeType === "module" ? "modulepreload" : "preload";
+  const addNonce =
+    rtest(this.contentSecurityPolicyNonce?.()) &&
+    rbObjRespondTo(this, "request") &&
+    rtest(this.request?.contentSecurityPolicyNonceDirectives?.includes(`${asType}-src`));
+
+  if (addNonce) {
+    options["nonce"] = this.contentSecurityPolicyNonce?.();
+  }
 
   const linkTag = (tag.call(this) as TagBuilder & { link(options: object): SafeBuffer }).link({
     rel,
@@ -257,6 +299,7 @@ export function preloadLinkTag(
     as: asType,
     type: mimeType,
     crossorigin,
+    fetchpriority,
     ...options,
   });
 
@@ -265,7 +308,9 @@ export function preloadLinkTag(
   if (rtest(crossorigin)) {
     preloadLink += `; crossorigin=${String(crossorigin)}`;
   }
+  if (rtest(fetchpriority)) preloadLink += `; fetchpriority=${String(fetchpriority)}`;
   if (rtest(integrity)) preloadLink += `; integrity=${String(integrity)}`;
+  if (addNonce) preloadLink += `; nonce=${String(this.contentSecurityPolicyNonce?.())}`;
   if (rtest(nopush)) preloadLink += "; nopush";
 
   sendPreloadLinksHeader.call(this, [preloadLink]);

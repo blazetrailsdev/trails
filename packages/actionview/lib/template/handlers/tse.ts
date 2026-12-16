@@ -1,4 +1,4 @@
-import { chomp, classAttribute, tokenize } from "@blazetrails/activesupport";
+import { chomp, classAttribute, isBlank, tokenize } from "@blazetrails/activesupport";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
@@ -82,18 +82,34 @@ export class TSE implements TemplateHandler {
   }
 
   /** @inventedArm unmarkBlocks — PERMANENT */
-  translateLocation(spot: Spot, backtraceLocation: BacktraceLocation, source: string): Spot | null {
+  translateLocation(
+    spot: Spot,
+    _backtraceLocation: BacktraceLocation | null,
+    source: string,
+  ): Spot | null {
     try {
+      const compiled = spot.scriptLines ?? [];
+      const highlight = compiled[spot.firstLineno - 1]?.slice(
+        spot.firstColumn - 1,
+        spot.lastColumn,
+      );
+      if (isBlank(highlight)) return null;
+
       const sourceLines = rbStrEnumerateLines(source, []);
-      if (sourceLines.length < backtraceLocation.lineno) return null;
-      const tokens = tokenize(sourceLines[backtraceLocation.lineno - 1]);
+      const linenoDelta = this.findLinenoOffset(
+        compiled,
+        sourceLines,
+        highlight!,
+        spot.firstLineno,
+      );
+
+      const tokens = tokenize(sourceLines[spot.firstLineno - linenoDelta - 1]);
       const [snippet, errorColumn] = unmarkBlocks(spot.snippet, spot.firstColumn);
-      const newFirstColumn = this.findOffset(snippet, tokens, errorColumn);
-      const linenoDelta = spot.firstLineno - backtraceLocation.lineno;
+      const columnDelta =
+        spot.firstColumn - errorColumn + this.findOffset(snippet, tokens, errorColumn);
+
       spot.firstLineno -= linenoDelta;
       spot.lastLineno -= linenoDelta;
-
-      const columnDelta = spot.firstColumn - newFirstColumn;
       spot.firstColumn -= columnDelta;
       spot.lastColumn -= columnDelta;
       spot.scriptLines = sourceLines;
@@ -139,7 +155,7 @@ export class TSE implements TemplateHandler {
       template.shortIdentifier
     ) {
       const id = template.shortIdentifier;
-      options.preamble = `_ob.safeAppend(${JSON.stringify(`<!-- BEGIN ${id} -->`)});`;
+      options.preamble = `_ob.safeAppend(${JSON.stringify(`<!-- BEGIN ${id}\n-->`)});`;
       options.postamble = `_ob.safeAppend(${JSON.stringify(`<!-- END ${id} -->`)});`;
     }
     const result = ctor.tseImplementation(prepared, options);
@@ -172,6 +188,27 @@ export class TSE implements TemplateHandler {
   }
 
   /** @internal */
+  private findLinenoOffset(
+    compiled: string[],
+    sourceLines: string[],
+    highlight: string,
+    errorLineno: number,
+  ): number {
+    let firstIndex = errorLineno - 1 - compiled.length + sourceLines.length;
+    if (firstIndex < 0) firstIndex = 0;
+
+    let lastIndex = errorLineno - 1;
+    if (lastIndex >= sourceLines.length) lastIndex = sourceLines.length - 1;
+
+    for (let lineIndex = lastIndex; lineIndex >= firstIndex; lineIndex--) {
+      if (!sourceLines[lineIndex].includes(highlight)) continue;
+      return errorLineno - 1 - lineIndex;
+    }
+
+    throw new LocationParsingError("Couldn't find code snippet");
+  }
+
+  /** @internal */
   private findOffset(
     compiled: string,
     sourceTokens: [string, string][],
@@ -191,7 +228,7 @@ export class TSE implements TemplateHandler {
         } else if (compiled.startsWith(str, pos)) {
           matchedStr = true;
           if (name === ":CODE" && pos <= errorColumn && pos + str.length >= errorColumn) {
-            return errorColumn - pos + offset;
+            return pos - offset;
           }
           pos += str.length;
         } else {

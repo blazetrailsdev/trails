@@ -941,6 +941,27 @@ describe("UrlHelperTest", () => {
   it("current page with not get verb", () => {
     view.request = requestForUrl("/events", { ":method": "post" });
     expect(view.isCurrentPage("/events")).toBeFalsy();
+    expect(view.isCurrentPage("/events", { method: "post" })).toBeTruthy();
+  });
+
+  it("current page with array of methods including request method", () => {
+    view.request = requestForUrl("/events", { ":method": "post" });
+
+    expect(view.isCurrentPage("/events", { method: ["post", "put", "delete"] })).toBeTruthy();
+    expect(view.isCurrentPage("/events", { method: ["put", "delete"] })).toBeFalsy();
+  });
+
+  it("current page with array of methods including get method includes head", () => {
+    view.request = requestForUrl("/events", { ":method": "head" });
+
+    expect(view.isCurrentPage("/events", { method: ["post", "get"] })).toBeTruthy();
+  });
+
+  it("current page preserves method param in url", () => {
+    view.request = requestForUrl("/events?method=post", { ":method": "put" });
+
+    expect(view.isCurrentPage("/events?method=post", { method: "put" })).toBeTruthy();
+    expect(view.isCurrentPage("/events?method=post", { method: "post" })).toBeFalsy();
   });
 
   it("link unless current", () => {

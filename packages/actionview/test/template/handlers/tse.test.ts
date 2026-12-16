@@ -128,6 +128,7 @@ describe("Template::Handlers::Tse", () => {
         lastLineno: 2,
         firstColumn: 12,
         lastColumn: 16,
+        scriptLines: ['_ob.safeAppend("<h1>hi</h1>");\n', "_ob.append( name );"],
       };
       const out = new TSE().translateLocation(spot, { lineno: 2 }, source);
       expect(out).not.toBeNull();
@@ -179,7 +180,7 @@ describe("Template::Handlers::Tse", () => {
         { type: "text/html", format: ":html", shortIdentifier: id },
         "<h1>hi</h1>",
       );
-      expect(code).toContain(`_ob.safeAppend("<!-- BEGIN ${id} -->");`);
+      expect(code).toContain(`_ob.safeAppend("<!-- BEGIN ${id}\\n-->");`);
       expect(code).toContain(`_ob.safeAppend("<!-- END ${id} -->");`);
       expect(code.indexOf("BEGIN")).toBeLessThan(code.indexOf("END"));
     });

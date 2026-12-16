@@ -29,7 +29,7 @@ import { type BacktraceLocation, type Spot } from "./template/handlers/tse.js";
 type LocationTranslatingHandler = TemplateHandler & {
   translateLocation?: (
     spot: Spot,
-    backtraceLocation: BacktraceLocation,
+    backtraceLocation: BacktraceLocation | null,
     source: string,
   ) => Spot | null;
 };
@@ -242,7 +242,7 @@ export class Template {
     };
   }
 
-  translateLocation(backtraceLocation: BacktraceLocation, spot: Spot): Spot {
+  translateLocation(backtraceLocation: BacktraceLocation | null, spot: Spot): Spot {
     const handler = this.handler as LocationTranslatingHandler;
     if (typeof handler.translateLocation === "function") {
       return handler.translateLocation(spot, backtraceLocation, this.encodeBang()) ?? spot;

@@ -12,7 +12,8 @@ const firstColumnOf = (source: string, compiled: string, errorColumn: number) =>
       firstLineno: 1,
       lastLineno: 1,
       firstColumn: errorColumn,
-      lastColumn: errorColumn,
+      lastColumn: errorColumn + 1,
+      scriptLines: [compiled],
     },
     { lineno: 1 },
     source,
@@ -39,6 +40,7 @@ describe("translateLocation", () => {
       lastLineno: 2,
       firstColumn: 12,
       lastColumn: 17,
+      scriptLines: ["line1\n", "_ob.append( value );"],
     };
     const out = translateLocation(spot, { lineno: 2 }, source);
     expect(out).toBe(spot);
@@ -56,6 +58,7 @@ describe("translateLocation", () => {
       lastLineno: 2,
       firstColumn,
       lastColumn: firstColumn + 4,
+      scriptLines: compileJs(source).code.split(/(?<=\n)/),
     };
     const out = translateLocation(spot, { lineno: 2 }, source);
     expect(out).not.toBeNull();

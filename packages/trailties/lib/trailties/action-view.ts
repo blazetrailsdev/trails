@@ -1,5 +1,11 @@
 import "../constants.trailties-action-view.generated.js";
-import { onLoad, TopLevel, type CacheStore, type Reloader } from "@blazetrails/activesupport";
+import {
+  isPresent,
+  onLoad,
+  TopLevel,
+  type CacheStore,
+  type Reloader,
+} from "@blazetrails/activesupport";
 import { UrlFor } from "@blazetrails/actionpack";
 import {
   Base,
@@ -8,6 +14,9 @@ import {
   Resolver,
   RoutingUrlFor,
   setApplyStylesheetMediaDefault,
+  setAutoIncludeNonce,
+  setAutoIncludeNonceForScripts,
+  setAutoIncludeNonceForStyles,
   setButtonToGeneratesButtonTag,
   setDefaultEnforceUtf8,
   setEmbedAuthenticityTokenInRemoteForms,
@@ -23,6 +32,7 @@ import {
   ViewReloader,
 } from "@blazetrails/actionview";
 import { Nokogiri } from "@blazetrails/nokogiri";
+import { isIntersect } from "@blazetrails/ruby-compat/array";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Engine } from "../engine.js";
 
@@ -143,6 +153,36 @@ export class Trailtie extends Engine {
       const applyStylesheetMediaDefault = actionView.applyStylesheetMediaDefault;
       delete actionView.applyStylesheetMediaDefault;
       setApplyStylesheetMediaDefault(applyStylesheetMediaDefault ?? null);
+    });
+
+    this.config.afterInitialize((app) => {
+      setAutoIncludeNonceForScripts(
+        app.config.contentSecurityPolicyNonceAuto &&
+          isIntersect(app.config.contentSecurityPolicyNonceDirectives!, [
+            "script-src",
+            "script-src-elem",
+            "script-src-attr",
+          ]) &&
+          isPresent(app.config.contentSecurityPolicyNonceGenerator),
+      );
+      setAutoIncludeNonceForStyles(
+        app.config.contentSecurityPolicyNonceAuto &&
+          isIntersect(app.config.contentSecurityPolicyNonceDirectives!, [
+            "style-src",
+            "style-src-elem",
+            "style-src-attr",
+          ]) &&
+          isPresent(app.config.contentSecurityPolicyNonceGenerator),
+      );
+      setAutoIncludeNonce(
+        app.config.contentSecurityPolicyNonceAuto &&
+          isIntersect(app.config.contentSecurityPolicyNonceDirectives!, [
+            "script-src",
+            "script-src-elem",
+            "script-src-attr",
+          ]) &&
+          isPresent(app.config.contentSecurityPolicyNonceGenerator),
+      );
     });
 
     this.config.afterInitialize((app) => {

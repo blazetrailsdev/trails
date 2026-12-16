@@ -116,7 +116,7 @@ const fixtures: Record<string, string> = {
     '{"format":"HTML", "children":\n[\n  <%= raw((String(await render({ partial: "first" })).trimEnd())) %>\n]}\n',
   "test/js_html_fallback.js.tse":
     'document.write("<%= j(raw((String(await render({ partial: "js_html_fallback" })).trimEnd()))) %>")\n',
-  "test/_js_html_fallback.html.tse": "<b>Hello from a HTML partial!</b>\n",
+  "test/_js_html_fallback.html.tse": "<b>Hello from an HTML partial!</b>\n",
   "test/html_template.html.tse":
     '<%= render({ partial: "test/first_json_partial", formats: ":json" }) %>',
   "test/_first_json_partial.json.tse": '<%= render({ partial: "test/second_json_partial" }) %>',
@@ -685,7 +685,7 @@ describe("CachedViewRenderTest", () => {
       formats: ":js",
     });
     assertEqual(
-      'document.write("<b>Hello from a HTML partial!<\\/b>")\n',
+      'document.write("<b>Hello from an HTML partial!<\\/b>")\n',
       String(renderedTemplates),
     );
   });

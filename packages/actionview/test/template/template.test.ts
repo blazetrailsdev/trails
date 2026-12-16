@@ -265,6 +265,13 @@ describe("TestTSETemplate", () => {
     expect(await render()).toBe("<p>caf\u00e9 \u00fc</p>");
   });
 
+  it("strict locals with non ascii default values and ascii only body", async () => {
+    const source = '<%# locals: (label: "caf\u00e9") -%>\n<p><%= label %></p>';
+
+    template = newTemplate(source);
+    expect(await render()).toBe("<p>caf\u00e9</p>");
+  });
+
   it("required locals must be specified", async () => {
     const error = await assertRaises([Template.Error], {}, async () => {
       template = newTemplate("<%# locals: (message:) -%>");
@@ -367,8 +374,6 @@ describe("TestTSETemplate", () => {
     expect(template.inspect()).toBe("#<ActionView::Template hello template locals=[]>");
   });
 
-  const backtraceLocation = (lineno: number) => ({ lineno });
-
   it("template translate location", () => {
     const highlight = "nomethoderror";
     const source = "<%= nomethoderror %>";
@@ -378,7 +383,7 @@ describe("TestTSETemplate", () => {
     const spot = spotHighlight(compiled, highlight);
     const expected = spotHighlight(source, highlight, { snippet: compiled });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(expected);
   });
 
   it("template translate location with multiline code source", () => {
@@ -386,8 +391,7 @@ describe("TestTSETemplate", () => {
     const source = "<%=\ngood(\n nomethoderror\n) %>";
     const extractedLine = " nomethoderror\n";
     const compiled =
-      "ValidatedOutputBuffer.wrap(@output_buffer, ({}), ' \ngood(\n nomethoderror\n" +
-      ") '.freeze, true).safe_none_append=( \ngood(\n nomethoderror\n) );\n@output_buffer";
+      "ValidatedOutputBuffer.wrap(@output_buffer, ({}), '\ngood(\n nomethoderror\n) '.freeze, true).safe_none_append=(\ngood(\n nomethoderror\n) );\n@output_buffer";
 
     const spot = spotHighlight(compiled, highlight, {
       firstColumn: 1,
@@ -395,20 +399,26 @@ describe("TestTSETemplate", () => {
       lastLineno: 6,
       snippet: extractedLine,
     });
+    const expected = spotHighlight(source, highlight, {
+      firstColumn: 1,
+      firstLineno: 3,
+      lastLineno: 3,
+      snippet: extractedLine,
+    });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(6), spot)).toEqual(spot);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(expected);
   });
 
   it("template translate location with multibyte string before highlight", () => {
-    const highlight = "nomethoderror";
-    const source = "\u{a5}<%= nomethoderror %>";
-    const compiled =
-      "\u{a5}'.freeze; @output_buffer.append=  nomethoderror ; @output_buffer.safe_append='\n";
+    const highlight = "nope";
+    const multibyte = "\u{a5}\u{a5}\u{a5}\u{a5}\u{a5}\u{a5}\u{a5}";
+    const source = `${multibyte}<%= nope %>`;
+    const compiled = `${multibyte}'.freeze; @output_buffer.append=  nope ; @output_buffer.safe_append='\n`;
 
     const spot = spotHighlight(compiled, highlight);
     const expected = spotHighlight(source, highlight, { snippet: compiled });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(expected);
   });
 
   it("template translate location no match in compiled", () => {
@@ -418,7 +428,7 @@ describe("TestTSETemplate", () => {
 
     const spot = spotHighlight(compiled, highlight, { firstColumn: 50 });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(spot);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(spot);
   });
 
   it("template translate location text includes highlight", () => {
@@ -430,7 +440,7 @@ describe("TestTSETemplate", () => {
     const spot = spotHighlight(compiled, highlight);
     const expected = spotHighlight(source, highlight, { snippet: compiled });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(expected);
   });
 
   it("template translate location space separated erb tags", () => {
@@ -442,7 +452,7 @@ describe("TestTSETemplate", () => {
     const spot = spotHighlight(compiled, highlight);
     const expected = spotHighlight(source, highlight, { snippet: compiled });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(expected);
   });
 
   it("template translate location consecutive erb tags", () => {
@@ -454,7 +464,7 @@ describe("TestTSETemplate", () => {
     const spot = spotHighlight(compiled, highlight);
     const expected = spotHighlight(source, highlight, { snippet: compiled });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(expected);
   });
 
   it("template translate location repeated highlight in compiled template", () => {
@@ -466,7 +476,7 @@ describe("TestTSETemplate", () => {
     const spot = spotHighlight(compiled, highlight);
     const expected = spotHighlight(source, highlight, { snippet: compiled });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(expected);
   });
 
   it("template translate location flaky pathological template", () => {
@@ -478,6 +488,6 @@ describe("TestTSETemplate", () => {
     const spot = spotHighlight(compiled, highlight);
     const expected = spotHighlight(source, highlight, { snippet: compiled });
 
-    expect(newTemplate(source).translateLocation(backtraceLocation(1), spot)).toEqual(expected);
+    expect(newTemplate(source).translateLocation(null, spot)).toEqual(expected);
   });
 });

@@ -492,6 +492,14 @@ describe("AssertionsTest", () => {
     );
   });
 
+  it("nested helper renders do not replace rendered", async () => {
+    await tc().render({ partial: "test/from_helper" });
+
+    assertEqual(1, tc().rendered.html().css("form").length);
+    assertEqual(1, tc().rendered.html().css("ul").length);
+    assertEqual("/foo", tc().rendered.html().at("form").get("action"));
+  });
+
   it("do not memoize the document_root_element in view tests", async () => {
     tc().concat(await tc().formTag("/foo"));
 

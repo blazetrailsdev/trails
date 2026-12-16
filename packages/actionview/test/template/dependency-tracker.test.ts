@@ -140,6 +140,35 @@ describe("TSETrackerTest", () => {
     expect(tracker.dependencies()).toEqual([]);
   });
 
+  it("finds no dependency when render is not a ruby call", () => {
+    const template = new FakeTemplate("<div class='render foo'>", "tse");
+    const tracker = makeTracker("resources/_resource", template);
+
+    expect(tracker.dependencies()).toEqual([]);
+  });
+
+  it("find dependencies and respect tse tag boundaries", () => {
+    const template = new FakeTemplate(
+      "<p>Hello</p> <% linkTo(abc) %> <%= render 'single/quote' %>",
+      "tse",
+    );
+    const tracker = makeTracker("resources/_resource", template);
+
+    expect(tracker.dependencies()).toEqual(["single/quote"]);
+  });
+
+  it("find all dependencies and respect tse tag boundaries", () => {
+    const template = new FakeTemplate(
+      `<p>Hello</p> <%=
+      render object: this.allPosts,
+             partial: 'posts' %> <% linkTo(abc) %> <%= render 'single/quote' %>`,
+      "tse",
+    );
+    const tracker = makeTracker("resources/_resource", template);
+
+    expect(tracker.dependencies()).toEqual(["resources/posts", "single/quote"]);
+  });
+
   it("finds dependency on multiline render calls", () => {
     const template = new FakeTemplate(
       `<%=

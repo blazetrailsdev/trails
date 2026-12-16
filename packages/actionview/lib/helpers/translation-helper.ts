@@ -12,7 +12,7 @@ import {
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { include, defineModule } from "@blazetrails/ruby-compat/include";
 import { ActionView } from "../namespaces.js";
 import { contentTag, TagHelper, type TagHelperHost } from "./tag-helper.js";
@@ -133,11 +133,13 @@ function missingTranslation(
   key: unknown,
   options: Record<string, unknown>,
 ): unknown {
-  const keys = I18n.normalizeKeys(
-    (options.locale != null && options.locale !== false ? options.locale : I18n.locale()) as never,
-    key,
-    options.scope,
-  );
+  const locale =
+    options.locale != null && options.locale !== false ? options.locale : I18n.locale();
+
+  const i18nException = new I18n.MissingTranslation(locale as never, key as never, options);
+  rbProcCall(I18n.exceptionHandler(), i18nException, locale, key, options);
+
+  const keys = I18n.normalizeKeys(locale as never, key, options.scope);
 
   let title = `translation missing: ${keys.join(".")}`;
 
