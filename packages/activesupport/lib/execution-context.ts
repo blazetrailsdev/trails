@@ -32,7 +32,14 @@ export class Record {
   pop(): this {
     /** @inventedArm if — CONVERGEABLE remove-execution-context-empty-pop-trace */
     if (this.stack.length === 0) {
-      console.trace("ExecutionContext::Record#pop on an empty stack");
+      const V8Error = Error as { stackTraceLimit?: number };
+      const stackTraceLimit = V8Error.stackTraceLimit;
+      V8Error.stackTraceLimit = Infinity;
+      try {
+        console.trace("ExecutionContext::Record#pop on an empty stack");
+      } finally {
+        V8Error.stackTraceLimit = stackTraceLimit;
+      }
     }
     this.currentAttributesInstances = this.stack.pop() as CurrentAttributesInstances;
     this.store = this.stack.pop() as Store;
