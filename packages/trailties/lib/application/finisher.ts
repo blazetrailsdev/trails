@@ -64,7 +64,7 @@ export interface FinisherRoutesReloader {
   runOnceAfterLoadPaths: (() => void) | null;
   prefetchBang(): Promise<void>;
   execute(): void;
-  executeUnlessLoaded(): true | null;
+  executeUnlessLoaded(): boolean;
 }
 
 export interface FinisherHost {

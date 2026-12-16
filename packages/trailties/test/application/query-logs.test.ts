@@ -49,7 +49,7 @@ import { ApplicationController } from "./application-controller.ts";
 import { Pet } from "../models/pet.ts";
 export class UsersController extends ApplicationController {
   async index() {
-    await this.render({ inline: QueryLogs.call("", await Pet.connection) });
+    await this.render({ inline: QueryLogs.call("SELECT 1", await Pet.connection) });
   }
 
   dynamicContent() {
@@ -207,7 +207,7 @@ await (await Base.leaseConnection()).execute("SELECT 1");
     const comment = t.lastResponse().body.trim();
 
     expect(comment).toBe(
-      "/*action='index',controller='users',database='storage%2Fproduction_animals.sqlite3'*/",
+      "SELECT 1 /*action='index',controller='users',database='storage%2Fproduction_animals.sqlite3'*/",
     );
   });
 
@@ -225,6 +225,19 @@ Trails.backtraceCleaner.removeSilencersBang();
     const comment = t.lastResponse().body.trim();
 
     expect(comment).toMatch(/source_location='.*\d+'/);
+  });
+
+  it("prepending tags comment", async () => {
+    await t.addToConfig("this.config.activeRecord.queryLogTagsEnabled = true;");
+    await t.addToConfig(`this.config.activeRecord.queryLogTags = ["action", "controller"];`);
+    await t.addToConfig("this.config.activeRecord.queryLogTagsPrependComment = true;");
+
+    await bootApp();
+
+    await t.get("/", {}, { HTTPS: "on" });
+    const comment = t.lastResponse().body.trim();
+
+    expect(comment).toMatch(/^\/\*action='index',controller='users'\*\/ SELECT 1/);
   });
 
   it("controller tags are not doubled up if already configured", async () => {
@@ -334,7 +347,9 @@ Trails.backtraceCleaner.removeSilencersBang();
 
     await t.get("/", {}, { HTTPS: "on" });
     let comment = t.lastResponse().body.trim();
-    expect(comment).toBe("/*action='index',controller='users',namespaced_controller='users'*/");
+    expect(comment).toBe(
+      "SELECT 1 /*action='index',controller='users',namespaced_controller='users'*/",
+    );
 
     await t.get("/namespaced/users", {}, { HTTPS: "on" });
     comment = t.lastResponse().body.trim();

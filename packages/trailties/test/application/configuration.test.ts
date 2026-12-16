@@ -74,7 +74,7 @@ import { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sq
 import { Digest } from "@blazetrails/activesupport/digest";
 import { KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { MessageEncryptor } from "@blazetrails/activesupport/message-encryptor";
-import { ActiveJob, Serializers } from "@blazetrails/activejob";
+import { ActiveJob } from "@blazetrails/activejob";
 import { Trailtie as ActiveJobTrailtie } from "../../lib/trailties/active-job.js";
 import { Configuration as TrailtieConfiguration } from "../../lib/trailtie/configuration.js";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks.js";
@@ -92,7 +92,13 @@ import * as AssetTagHelper from "@blazetrails/actionview/helpers/asset-tag-helpe
 import { Engine as ActiveStorageEngine } from "@blazetrails/activestorage/engine";
 import { Engine as ActionTextEngine } from "@blazetrails/actiontext/engine";
 import { Attachment } from "@blazetrails/actiontext";
-import { ActiveStorage } from "@blazetrails/activestorage";
+import {
+  ActiveStorage,
+  AudioAnalyzer,
+  ImageMagick,
+  VideoAnalyzer,
+  Vips,
+} from "@blazetrails/activestorage";
 import { Base as ActiveJobBase } from "@blazetrails/activejob";
 import {
   Base as ActionMailerBase,
@@ -1880,15 +1886,40 @@ development:
     expect(ActiveSupport.testParallelizationThreshold).toBe(1234);
   });
 
-  it("custom serializers should be able to set via config.active_job.custom_serializers in an initializer", async () => {
-    class DummySerializer extends Serializers.ObjectSerializer {}
+  it(
+    "config.action_dispatch.verbose_redirect_logs is true in development",
+    { timeout: 120_000 },
+    async () => {
+      const t = new ConfigurationTest("test");
+      await t.buildApp();
+      onTestFinished(() => t.teardownApp());
 
-    const application = await app("development");
-    application.config.activeJob.customSerializers.push(DummySerializer);
-    await application.initializeBang();
+      expect(
+        JSON.parse(await t.trails("runner", "console.log(ActionDispatch.verboseRedirectLogs)")),
+      ).toBeTruthy();
+    },
+  );
 
-    expect(Serializers.serializers()).toContain(DummySerializer.instance());
-  });
+  it(
+    "config.action_dispatch.verbose_redirect_logs is false in production",
+    { timeout: 120_000 },
+    async () => {
+      const t = new ConfigurationTest("test");
+      await t.buildApp();
+      onTestFinished(() => t.teardownApp());
+
+      expect(
+        JSON.parse(
+          await t.trails(
+            "runner",
+            "-e",
+            "production",
+            "console.log(ActionDispatch.verboseRedirectLogs)",
+          ),
+        ),
+      ).toBeFalsy();
+    },
+  );
 
   it(
     "config.active_job.verbose_enqueue_logs defaults to true in development",
@@ -1928,12 +1959,12 @@ development:
   it("config.active_job.enqueue_after_transaction_commit is deprecated", async () => {
     const application = await app("production");
     application.config.secretKeyBase = "secret";
-    application.config.activeJob.enqueueAfterTransactionCommit = ":always";
+    application.config.activeJob.enqueueAfterTransactionCommit = true;
     await application.initializeBang();
 
     await assertNothingRaised(() => ActiveRecord.Base);
 
-    expect(ActiveJob.Base.enqueueAfterTransactionCommit).toBe(true);
+    expect(ActiveJob.Base.enqueueAfterTransactionCommit).toBe(false);
   });
 
   it("active record job queue is set", async () => {
@@ -2332,6 +2363,57 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     await application.initializeBang();
 
     expect(utcToLocalReturnsUtcOffsetTimes()).toBe(true);
+  });
+
+  it("ActiveStorage.analyzers default value", async () => {
+    const application = await app("development");
+    await application.initializeBang();
+
+    expect(ActiveStorage.analyzers).toEqual([Vips, ImageMagick, VideoAnalyzer, AudioAnalyzer]);
+  });
+
+  it("ActiveStorage.analyzers can be configured to be an empty array", async () => {
+    const application = await app("development");
+    application.config.activeStorage.analyzers = [];
+    await application.initializeBang();
+
+    expect(ActiveStorage.analyzers).toHaveLength(0);
+  });
+
+  it("ActiveStorage.analyzers can be configured to custom analyzers", async () => {
+    const application = await app("development");
+    application.config.activeStorage.analyzers = [Vips];
+    await application.initializeBang();
+
+    expect(ActiveStorage.analyzers).toEqual([Vips]);
+  });
+
+  it("ActiveStorage.analyzers doesn't contain nil when variant_processor = nil", async () => {
+    const application = await app("development");
+    application.config.activeStorage.variantProcessor = null;
+    await application.initializeBang();
+
+    expect(ActiveStorage.analyzers).not.toContain(null);
+  });
+
+  it("Deprecated Associations can be configured via config.active_record.deprecated_associations_options", async () => {
+    const originalOptions = ActiveRecord.deprecatedAssociationsOptions();
+    try {
+      expect(originalOptions.mode).not.toBe("notify");
+      expect(originalOptions.backtrace).toBeFalsy();
+
+      const application = await app("development");
+      application.config.activeRecord.deprecatedAssociationsOptions = {
+        mode: "notify",
+        backtrace: true,
+      };
+      await application.initializeBang();
+
+      expect(ActiveRecord.deprecatedAssociationsOptions().mode).toBe("notify");
+      expect(ActiveRecord.deprecatedAssociationsOptions().backtrace).toBeTruthy();
+    } finally {
+      ActiveRecord.setDeprecatedAssociationsOptions(originalOptions);
+    }
   });
 
   it("ActiveStorage.queues[:analysis] is :active_storage_analysis by default in 6.0", async () => {
@@ -3778,18 +3860,25 @@ ${POSTS_ROUTES}
     expect(String(postsUrl)).toBe("https://foo.example.com:9001/bar/posts");
   });
 
-  it("ActionController::Base.raise_on_open_redirects is true by default for new apps", async () => {
-    await app("development");
-
-    expect(ActionController.Base.raiseOnOpenRedirects).toBe(true);
-  });
-
   it("ActionController::Base.raise_on_open_redirects is false by default for upgraded apps", async () => {
     await t.removeFromConfig(".*this\\.config\\.loadDefaults.*\\n");
     await t.addToConfig(`this.config.loadDefaults("6.1");`);
     await app("development");
 
     expect(ActionController.Base.raiseOnOpenRedirects).toBe(false);
+  });
+
+  it("ActionController::Base.action_on_open_redirect is :raise by default for new apps", async () => {
+    await app("development");
+
+    expect(ActionController.Base.actionOnOpenRedirect).toBe(":raise");
+  });
+
+  it("ActionController::Base.action_on_open_redirect is :log when raise_on_open_redirects is false", async () => {
+    await t.addToConfig("this.config.actionController.raiseOnOpenRedirects = false;");
+    await app("development");
+
+    expect(ActionController.Base.actionOnOpenRedirect).toBe(":log");
   });
 
   it("config.action_dispatch.show_exceptions is sent in env", async () => {
@@ -4042,6 +4131,58 @@ ${POSTS_ROUTES}
       application.config.logLevel = "debug";
     });
     expect(Trails.logger!.level).toBe(Logger.DEBUG);
+  });
+
+  it("action_controller.logger defaults to Rails.logger", async () => {
+    await restoreDefaultConfig();
+    await t.addToConfig("this.config.logger = new Logger(STDOUT, { level: Logger.INFO });");
+    await t.appFile(
+      "config/application.ts",
+      `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
+        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+    );
+    await app("development");
+
+    const output = await capture("stdout", () => t.get("/"));
+
+    expect(Trails.application!.config.actionController.logger).toBe(Trails.logger);
+    expect(output.includes("Processing by Trails::WelcomeController#index as HTML")).toBeTruthy();
+  });
+
+  it("action_controller.logger can be disabled by assigning nil", async () => {
+    await t.addToConfig(`
+      this.config.logger = new Logger(STDOUT, { level: Logger.INFO });
+      this.config.actionController.logger = null;
+`);
+    await t.appFile(
+      "config/application.ts",
+      `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
+        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+    );
+    await app("development");
+
+    const output = await capture("stdout", () => t.get("/"));
+
+    expect(Trails.application!.config.actionController.logger).toBeNull();
+    expect(output.includes("Processing by Trails::WelcomeController#index as HTML")).toBeFalsy();
+  });
+
+  it("action_controller.logger can be disabled by assigning false", async () => {
+    await t.addToConfig(`
+      this.config.logger = new Logger(STDOUT, { level: Logger.INFO });
+      this.config.actionController.logger = false;
+`);
+    await t.appFile(
+      "config/application.ts",
+      `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
+        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+    );
+
+    await app("development");
+    const output = await capture("stdout", () => t.get("/"));
+
+    expect(Trails.application!.config.actionController.logger).toBe(false);
+    expect(output.includes("Processing by Trails::WelcomeController#index as HTML")).toBeFalsy();
   });
 
   it("config.log_level does not override the level of the broadcast with the default value", async () => {
