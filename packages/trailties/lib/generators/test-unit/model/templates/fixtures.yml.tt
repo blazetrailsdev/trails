@@ -5,7 +5,7 @@
 <%= name %>:
 <% for (const attribute of this.attributes) { -%>
 <% if (attribute.passwordDigest()) { -%>
-  password_digest: <%%= BCrypt.Password.create("secret") %>
+  password_digest: <%= (await import("@blazetrails/ruby-compat/object")).TopLevel.BCrypt.Password.create("secret") %>  # Generated with BCrypt.Password.create("secret")
 <% } else if (attribute.reference()) { -%>
   <%= this.yamlKeyValue(attribute.columnName().replace(/_id$/, ""), attribute.default() != null && attribute.default() !== false ? attribute.default() : name) %>
 <% } else if (!attribute.virtual()) { -%>

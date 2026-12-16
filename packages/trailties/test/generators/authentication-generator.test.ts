@@ -8,6 +8,7 @@ import "@blazetrails/actioncable/engine";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import "../../lib/trailties/active-record.js";
+import "../../lib/trailties/action-mailer.js";
 import "../../lib/test-unit/trailtie.js";
 import { AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
 import { linkFrameworkPackages } from "./generators-test-helper.js";
@@ -70,7 +71,9 @@ async function runGeneratorInstance(): Promise<string> {
 
 describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
   it("authentication generator", async () => {
-    await t.runGenerator([]);
+    t.generator([t.destinationRoot]);
+
+    await runGeneratorInstance();
 
     await t.assertFile("app/models/user.ts");
     await t.assertFile("app/models/current.ts");
@@ -102,16 +105,24 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
       expect(content).toMatch(/this\.resource\("session"\)/);
     });
 
-    await t.assertMigration("db/migrate/create_sessions.ts", (content) => {
-      expect(content).toMatch(/t\.references\("user", \{ null: false, foreignKey: true \}\)/);
-    });
-
-    await t.assertMigration("db/migrate/create_users.ts", (content) => {
-      expect(content).toMatch(/t\.string\("password_digest", \{ null: false \}\)/);
-    });
+    expect(trailsCommands).toContain(
+      "generate migration CreateUsers email_address:string!:uniq password_digest:string! --force",
+    );
+    expect(trailsCommands).toContain(
+      "generate migration CreateSessions user:references ip_address:string user_agent:string --force",
+    );
 
     await t.assertFile("test/models/user.test.ts");
     await t.assertFile("test/fixtures/users.yml");
+    await t.assertFile("test/controllers/sessions-controller.test.ts");
+    await t.assertFile("test/controllers/passwords-controller.test.ts");
+    await t.assertFile("test/mailers/previews/passwords-mailer-preview.ts");
+
+    await t.assertFile("test/test-helpers/session-test-helper.ts");
+
+    await t.assertFile("test/test-helper.ts", (content) => {
+      expect(content).toMatch('await import("./test-helpers/session-test-helper.ts");');
+    });
   });
 
   it("authentication generator without bcrypt in gemfile", async () => {
@@ -126,7 +137,9 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
   });
 
   it("authentication generator with api flag", async () => {
-    await t.runGenerator(["--api"]);
+    t.generator([t.destinationRoot], { api: true });
+
+    await runGeneratorInstance();
 
     await t.assertFile("app/models/user.ts");
     await t.assertFile("app/models/current.ts");
@@ -157,20 +170,29 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
       expect(content).toMatch(/this\.resource\("session"\)/);
     });
 
-    await t.assertMigration("db/migrate/create_sessions.ts", (content) => {
-      expect(content).toMatch(/t\.references\("user", \{ null: false, foreignKey: true \}\)/);
-    });
-
-    await t.assertMigration("db/migrate/create_users.ts", (content) => {
-      expect(content).toMatch(/t\.string\("password_digest", \{ null: false \}\)/);
-    });
+    expect(trailsCommands).toContain(
+      "generate migration CreateUsers email_address:string!:uniq password_digest:string! --force",
+    );
+    expect(trailsCommands).toContain(
+      "generate migration CreateSessions user:references ip_address:string user_agent:string --force",
+    );
 
     await t.assertFile("test/models/user.test.ts");
     await t.assertFile("test/fixtures/users.yml");
+    await t.assertFile("test/mailers/previews/passwords-mailer-preview.ts");
+
+    await t.assertFile("test/test-helpers/session-test-helper.ts");
+
+    await t.assertFile("test/test-helper.ts", (content) => {
+      expect(content).toMatch('await import("./test-helpers/session-test-helper.ts");');
+    });
   });
 
   it("model test is skipped if test framework is given", async () => {
-    const content = await t.runGenerator(["authentication", "-t", "rspec"]);
+    t.generator([t.destinationRoot], ["-t", "rspec"]);
+
+    const content = await runGeneratorInstance();
+
     expect(content).toMatch(/rspec \[not found\]/);
     t.assertNoFile("test/models/user.test.ts");
   });
@@ -185,6 +207,30 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
       t.assertNoFile("app/channels/application-cable/connection.ts");
     } finally {
       TopLevel.ActionCable!.Engine = oldValue;
+    }
+  });
+
+  it("authentication generator without action mailer", async () => {
+    const actionMailer = TopLevel.ActionMailer as unknown as { Railtie?: unknown };
+    const oldValue = actionMailer.Railtie;
+    delete actionMailer.Railtie;
+    File.delete(File.join(t.destinationRoot, "app/mailers/application-mailer.ts"));
+    try {
+      t.generator([t.destinationRoot]);
+      await runGeneratorInstance();
+
+      t.assertNoFile("app/mailers/application-mailer.ts");
+      t.assertNoFile("app/mailers/passwords-mailer.ts");
+      t.assertNoFile("app/views/passwords-mailer/reset.html.tse");
+      t.assertNoFile("app/views/passwords-mailer/reset.text.tse");
+      t.assertNoFile("test/mailers/previews/passwords-mailer-preview.ts");
+
+      await t.assertFile("app/controllers/passwords-controller.ts", (content) => {
+        expect(content).not.toMatch(/async create\(\)/);
+        expect(content).not.toMatch(/rateLimit/);
+      });
+    } finally {
+      actionMailer.Railtie = oldValue;
     }
   });
 });

@@ -26,6 +26,7 @@ import { Trails } from "../../lib/trails.js";
 import "../../lib/trailties/active-record.js";
 import "../../lib/test-unit/trailtie.js";
 import { Base } from "../../lib/generators/base.js";
+import { AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
 import * as Assertions from "../../lib/generators/testing/assertions.js";
 
 class TestGenerator extends Base {}
@@ -811,6 +812,13 @@ describe("ActionsTest", () => {
   it("trails_command with capture option should run trails with capture", async () => {
     await assertRuns("trails log:clear", { capture: true }, () =>
       withTrailsEnv(undefined, () => makeGen().trailsCommand("log:clear", { capture: true })),
+    );
+  });
+
+  it("trails_command with quiet option", async () => {
+    const generator = new AppGenerator([root], { quiet: true }, { destinationRoot: root });
+    await assertRuns("trails new myapp", { capture: true }, () =>
+      withTrailsEnv(undefined, () => generator.trailsCommand("new myapp")),
     );
   });
 

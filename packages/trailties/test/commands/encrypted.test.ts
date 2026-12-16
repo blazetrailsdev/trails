@@ -89,19 +89,19 @@ describe("Trails::Command::EncryptedTest", () => {
   it("edit command adds master key", async () => {
     await edit();
     assertFile("config/master.key");
-    expect(File.read(".gitignore")).toMatch("config/master.key");
+    expect(File.read(".gitignore")).toMatch("config/*.key");
   });
 
   it("edit command does not add duplicate master key entries to gitignore", async () => {
     await edit();
     await edit();
-    expect(File.read(".gitignore").match(/config\/master\.key/g)?.length).toBe(1);
+    expect(File.read(".gitignore").match(/config\/\*\.key/g)?.length).toBe(1);
   });
 
   it("edit encrypts file with custom key", async () => {
     await edit("config/tokens.key");
     expect(File.isExist("config/tokens.key")).toBeTruthy();
-    expect(File.read(".gitignore")).toMatch("/config/tokens.key");
+    expect(File.read(".gitignore")).toMatch("/config/*.key");
     expect(await show("config/tokens.key")).toMatch(/access_key_id: 123/);
   });
 
