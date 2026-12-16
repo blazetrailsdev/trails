@@ -1722,10 +1722,10 @@ describe("RelationTest", () => {
   });
 
   it("create with block", async () => {
-    const sparrow = await Bird.create(null, (bird: Bird) => {
+    const sparrow = (await Bird.create(undefined, (bird: Bird) => {
       (bird as any).name = "sparrow";
       (bird as any).color = "gray";
-    });
+    })) as Bird;
 
     expect(sparrow).toBeInstanceOf(Bird);
     assertPredicate(sparrow, (b) => b.isPersisted());
