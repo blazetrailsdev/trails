@@ -6,6 +6,8 @@ import { fixtures } from "../../support/use-fixtures.js";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
 import { Pet } from "../../models/pet.js";
+import { Student } from "../../models/student.js";
+import { Lesson } from "../../models/lesson.js";
 import { CpkOrder } from "../../models/cpk.js";
 import { RecordNotFound } from "../../../lib/errors.js";
 import "../../models/comment.js";
@@ -51,9 +53,35 @@ describe("DeleteAllTest", () => {
       () => Author.count(),
       -1,
       null,
-      () => davids.deleteAll(),
+      async () => {
+        expect(await davids.deleteAll()).toEqual(1);
+      },
     );
     expect(davids.isLoaded).toBeFalsy();
+  });
+
+  it("delete all return value ignores cascades", async () => {
+    const student = await Student.create({ name: "Ruy Rocha" });
+    const lesson = await Lesson.create({ name: "Anything Possible" });
+    await student.lessons.push(lesson);
+    expect(await Student.deleteAll()).toEqual(1);
+  });
+
+  it("delete all with group by and having without joins", async () => {
+    const posts = [
+      await Post.createBang({ title: "low", body: "x", legacy_comments_count: 0 }),
+      await Post.createBang({ title: "mid", body: "x", legacy_comments_count: 3 }),
+      await Post.createBang({ title: "high", body: "x", legacy_comments_count: 9 }),
+    ];
+    const relation = Post.where({ id: posts })
+      .group("posts.id")
+      .having("MAX(legacy_comments_count) >= 3");
+
+    expect(await relation.deleteAll()).toEqual(2);
+
+    expect(await Post.isExists(posts[0].id)).toBeTruthy();
+    expect(await Post.isExists(posts[1].id)).toBeFalsy();
+    expect(await Post.isExists(posts[2].id)).toBeFalsy();
   });
 
   it("delete all with index hint", async () => {
