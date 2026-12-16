@@ -34,6 +34,7 @@ describe("AbstractAdapter#returnValueAfterInsert", () => {
     const col = new Column(
       "id",
       null,
+      null,
       new SqlTypeMetadata({ sqlType: "uuid" }),
       false,
       "gen_random_uuid()",
@@ -43,7 +44,7 @@ describe("AbstractAdapter#returnValueAfterInsert", () => {
 
   it("returns false when column is not auto-populated", async () => {
     const adapter = new TestAdapter({});
-    const col = new Column("name", null, new SqlTypeMetadata({ sqlType: "varchar" }));
+    const col = new Column("name", null, null, new SqlTypeMetadata({ sqlType: "varchar" }));
     expect(adapter.isReturnValueAfterInsert(col)).toBe(false);
   });
 });
@@ -205,14 +206,14 @@ describe("AbstractAdapter#lookupCastType", () => {
     expect(adapter.lookupCastType("varchar(64)")).toMatchObject({ limit: 64 });
   });
 
-  it("is the type source for lookupCastTypeFromColumn", () => {
+  it("is the type source for lookupCastType", () => {
     const adapter = new TestAdapter({});
-    expect(adapter.lookupCastTypeFromColumn({ sqlType: "datetime" })).toBeInstanceOf(DateTimeType);
+    expect(adapter.lookupCastType("datetime")).toBeInstanceOf(DateTimeType);
   });
 
   it("falls back to the default value type for an unmapped sql type", () => {
     const adapter = new TestAdapter({});
-    expect(adapter.lookupCastTypeFromColumn({ sqlType: null })).toBeInstanceOf(ValueType);
+    expect(adapter.lookupCastType(null)).toBeInstanceOf(ValueType);
   });
 
   it("TYPE_MAP is memoized across reads", () => {

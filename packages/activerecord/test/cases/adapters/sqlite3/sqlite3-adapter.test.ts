@@ -1361,8 +1361,12 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
   it("rowid changes column equality", () => {
     const typeMetadata = new SqlTypeMetadata({ sqlType: "integer", type: "integer" });
 
-    const rowidColumn = new SQLite3Column("id", null, typeMetadata, true, null, { rowid: true });
-    const regularColumn = new SQLite3Column("id", null, typeMetadata, true, null, { rowid: false });
+    const rowidColumn = new SQLite3Column("id", null, null, typeMetadata, true, null, {
+      rowid: true,
+    });
+    const regularColumn = new SQLite3Column("id", null, null, typeMetadata, true, null, {
+      rowid: false,
+    });
 
     expect(rowidColumn).not.toEqualRuby(regularColumn);
   });
@@ -1370,10 +1374,10 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
   it("generated type changes column equality", () => {
     const typeMetadata = new SqlTypeMetadata({ sqlType: "varchar", type: "string" });
 
-    const storedColumn = new SQLite3Column("name", null, typeMetadata, true, null, {
+    const storedColumn = new SQLite3Column("name", null, null, typeMetadata, true, null, {
       generatedType: "stored",
     });
-    const virtualColumn = new SQLite3Column("name", null, typeMetadata, true, null, {
+    const virtualColumn = new SQLite3Column("name", null, null, typeMetadata, true, null, {
       generatedType: "virtual",
     });
 

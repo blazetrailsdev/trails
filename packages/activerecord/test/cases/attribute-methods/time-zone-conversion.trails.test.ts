@@ -86,8 +86,11 @@ describe("TimeZoneConversionTest", () => {
     const datetimeType = Types.Type.lookup("datetime");
     const stringType = Types.Type.lookup("string");
     const cols = {
-      published_at: { sqlType: "datetime" },
-      title: { sqlType: "string" },
+      published_at: {
+        fetchCastType: (c: any) => c.lookupCastType("datetime"),
+        sqlType: "datetime",
+      },
+      title: { fetchCastType: (c: any) => c.lookupCastType("string"), sqlType: "string" },
     } as Record<string, unknown>;
     const cache = {
       dataSourceExists: async () => true,
@@ -100,8 +103,8 @@ describe("TimeZoneConversionTest", () => {
     };
     const adapter = adapterDouble({
       schemaCache: cache,
-      lookupCastTypeFromColumn(col: { sqlType: string }) {
-        return col.sqlType === "datetime" ? datetimeType : stringType;
+      lookupCastType(sqlType: string) {
+        return sqlType === "datetime" ? datetimeType : stringType;
       },
     });
     class Post extends Base {

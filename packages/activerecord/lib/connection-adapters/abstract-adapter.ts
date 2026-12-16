@@ -2045,7 +2045,11 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   }
 
   quoteDefaultExpression(value: unknown, column: unknown): string {
-    return abstractQuoteDefaultExpression.call(this, value, column as { sqlType?: string | null });
+    return abstractQuoteDefaultExpression.call(
+      this,
+      value,
+      column as { fetchCastType(connection: unknown): ValueType },
+    );
   }
 
   quotedTrue(): string {
@@ -2134,10 +2138,6 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
   lookupCastType(sqlType: string | null): ValueType {
     return abstractLookupCastType.call(this as unknown as { typeMap: TypeMap }, sqlType);
-  }
-
-  lookupCastTypeFromColumn(column: { sqlType: string | null }): ValueType {
-    return this.lookupCastType(column.sqlType);
   }
 }
 

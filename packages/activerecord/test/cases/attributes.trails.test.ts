@@ -148,7 +148,7 @@ describe("DefaultAttributesTest", () => {
     }
     Post.attribute("title", "string", { default: "untitled" });
     (Post as unknown as { _columnsHash?: Record<string, unknown> })._columnsHash = {
-      views: { name: "views", default: 0 },
+      views: { name: "views", default: 0, fetchCastType: (c: any) => c.lookupCastType(null) },
     };
 
     const defaults = Post._defaultAttributes();
@@ -162,7 +162,7 @@ describe("DefaultAttributesTest", () => {
     }
     Post.attribute("score", "string");
     (Post as unknown as { _columnsHash?: Record<string, unknown> })._columnsHash = {
-      score: { name: "score", default: 0 },
+      score: { name: "score", default: 0, fetchCastType: (c: any) => c.lookupCastType(null) },
     };
 
     const defaults = Post._defaultAttributes();
@@ -174,7 +174,7 @@ describe("DefaultAttributesTest", () => {
       declare status: string;
     }
     (Post as unknown as { _columnsHash?: Record<string, unknown> })._columnsHash = {
-      score: { name: "score", default: 5 },
+      score: { name: "score", default: 5, fetchCastType: (c: any) => c.lookupCastType(null) },
     };
     (Post as unknown as { _schemaLoaded?: boolean })._schemaLoaded = true;
 
@@ -190,7 +190,7 @@ describe("DefaultAttributesTest", () => {
     }
     Post.attribute("score", "string");
     (Post as unknown as { _columnsHash?: Record<string, unknown> })._columnsHash = {
-      score: { name: "score", default: 5 },
+      score: { name: "score", default: 5, fetchCastType: (c: any) => c.lookupCastType(null) },
     };
 
     const defaults = Post._defaultAttributes();

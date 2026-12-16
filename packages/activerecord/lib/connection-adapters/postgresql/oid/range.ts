@@ -133,4 +133,12 @@ export class RangeType extends ValueType<Range<unknown>> {
   private isInfinity(value: unknown): 1 | -1 | null | false {
     return rbObjRespondTo(value, "isInfinite") && (rbFSend(value, "isInfinite") as 1 | -1 | null);
   }
+
+  override equals(other: ValueType): boolean {
+    return (
+      other instanceof RangeType &&
+      rbEqual(other.subtype, this.subtype) &&
+      other.type() === this.type()
+    );
+  }
 }
