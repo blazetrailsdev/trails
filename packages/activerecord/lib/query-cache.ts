@@ -18,6 +18,7 @@ export interface QueryCacheCompleteTarget {
 }
 
 export class ExecutorHooks {
+  /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
   static run(): QueryCacheRunTarget[] {
