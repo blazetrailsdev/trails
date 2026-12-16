@@ -60,7 +60,7 @@ function stubIamRequests(): string[] {
   const requested: string[] = [];
   vi.stubGlobal("fetch", async (url: string | URL) => {
     requested.push(String(url));
-    if (String(url) === "https://www.googleapis.com/oauth2/v4/token") return Response.json({});
+    if (String(url) === "https://oauth2.googleapis.com/token") return Response.json({});
     return Response.json({ signedBlob: "test_signed_blob" });
   });
   return requested;
@@ -456,7 +456,7 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       filename: new Filename("test.txt"),
       contentType: "text/plain",
     });
-    expect(requested).toContain("https://www.googleapis.com/oauth2/v4/token");
+    expect(requested).toContain("https://oauth2.googleapis.com/token");
   });
 
   // BLOCKED: gcs-iam-client-authorization-writer
@@ -473,7 +473,7 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       filename: new Filename("test.txt"),
       contentType: "text/plain",
     });
-    expect(requested).not.toContain("https://www.googleapis.com/oauth2/v4/token");
+    expect(requested).not.toContain("https://oauth2.googleapis.com/token");
   });
 });
 

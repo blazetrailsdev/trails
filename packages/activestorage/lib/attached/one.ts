@@ -1,3 +1,4 @@
+import { thenableHash } from "@blazetrails/activemodel";
 import { asJson, delegateMissingTo, isPresent } from "@blazetrails/activesupport";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -71,9 +72,20 @@ export class One extends Attached {
     return !this.isAttached();
   }
 
-  async asJson(options: Record<string, unknown> | null = null): Promise<unknown> {
-    await this.load();
-    return this.isAttached() ? asJson(this.attachment, options) : null;
+  asJson(options: Record<string, unknown> | null = null): unknown {
+    if (!(this.attachment instanceof Promise))
+      return this.isAttached() ? asJson(this.attachment, options) : null;
+    return thenableHash(
+      () =>
+        (this.isAttached() ? asJson(this.attachment, options) : null) as Record<string, unknown>,
+      async () => {
+        await this.load();
+        return (this.isAttached() ? asJson(this.attachment, options) : null) as Record<
+          string,
+          unknown
+        >;
+      },
+    );
   }
 
   async attach(attachable: unknown): Promise<this | null> {

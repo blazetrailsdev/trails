@@ -1021,6 +1021,7 @@ describe("ActiveStorage::OneAttachedTest", () => {
   it("to_json on the record does not stack overflow when an attribute shadows the attached name", async () => {
     await user.avatar.attach(await createBlob({ filename: "funky.jpg" }));
     const shadowed = await User.select("name AS avatar").find(user.id);
+    await shadowed.avatar.load();
     expect(() => ActiveSupportJSON.encode(shadowed)).not.toThrow();
   });
 
