@@ -11,6 +11,7 @@ import { constDefined, constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RFC2396_PARSER, URI } from "@blazetrails/ruby-compat/uri/common";
 import { Base } from "../../../lib/action-controller/base.js";
+import { MissingController } from "../../../lib/action-dispatch/action-dispatch.js";
 import { deprecator } from "../../../lib/action-dispatch/deprecator.js";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { RouteSet, type DrawCallback } from "../../../lib/action-dispatch/routing/route-set.js";
@@ -1610,10 +1611,10 @@ describe("RouteSetTest", () => {
 
   it("route error with missing controller", async () => {
     set.draw(function () {
-      this.get({ "/people": "missing#index" });
+      this.get({ "/people": "does_not_exists#index" });
     });
 
-    await expect(tc.requestPathParams("/people")).rejects.toThrow(RoutingError);
+    await expect(tc.requestPathParams("/people")).rejects.toThrow(MissingController);
   });
 
   it("recognize with encoded id and regex", async () => {

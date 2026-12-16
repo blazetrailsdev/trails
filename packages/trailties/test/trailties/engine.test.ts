@@ -612,7 +612,7 @@ Trails.application!.routes().draw(function () {
       "config/routes/testing.ts",
       `import type { Mapper } from "@blazetrails/actionpack/action-dispatch/routing/mapper.js";
 export function drawRoutes(this: Mapper) {
-  this.get("/testing", { to: "test#action", as: "testing" });
+  this.get("/testing", { to: "testing#index", as: "testing" });
 }
 `,
     );
@@ -1012,16 +1012,27 @@ export class BukkitsEngine extends Engine {
 `,
     );
 
+    await t.appFile(
+      "config/routes.ts",
+      `import { Trails } from "@blazetrails/trailties";
+import { BukkitsEngine } from ${JSON.stringify(`${plugin.path}/lib/bukkits.ts`)};
+Trails.application!.routes().draw(function () {
+  this.mount(new Map([[BukkitsEngine, "/engine"]]));
+  this.get("/other", { to: "other#index" });
+});
+`,
+    );
+
     await t.bootTrails();
 
     const { BukkitsEngine } = (await import(`${plugin.path}/lib/bukkits.ts`)) as {
       BukkitsEngine: typeof Engine;
     };
-    let env = MockRequest.envFor("/");
+    let env = MockRequest.envFor("/engine");
     await BukkitsEngine.call(env);
     expect(env["action_dispatch.routes"]).toBe(BukkitsEngine.instance().routes());
 
-    env = MockRequest.envFor("/");
+    env = MockRequest.envFor("/other");
     await Trails.application!.call(env);
     expect(env["action_dispatch.routes"]).toBe(Trails.application!.routes());
   });
