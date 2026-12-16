@@ -1,3 +1,4 @@
+import { columnFor } from "../../support/quoting-host.js";
 import { IntegerType, StringType, ValueType } from "@blazetrails/activemodel";
 import { PG } from "@blazetrails/pg";
 import { Array as OidArray } from "../../../lib/connection-adapters/postgresql/oid/array.js";
@@ -132,7 +133,7 @@ describe("PostgreSQLAdapter#quoteDefaultExpression", () => {
     adapter.typeMap.aliasType("integer", 23);
     const execQuery = vi.spyOn(adapter, "internalExecQuery");
 
-    expect(adapter.quoteDefaultExpression(42.7, { sqlType: "integer" })).toBe("42");
+    expect(adapter.quoteDefaultExpression(42.7, columnFor({ sqlType: "integer" }))).toBe("42");
     expect(execQuery).not.toHaveBeenCalled();
   });
 
@@ -142,61 +143,32 @@ describe("PostgreSQLAdapter#quoteDefaultExpression", () => {
     adapter.typeMap.registerType(1114, { serialize: () => "timestamp" } as never);
     adapter.typeMap.aliasType("timestamp without time zone", 1114);
 
-    expect(adapter.quoteDefaultExpression("hi", { sqlType: "character varying(255)" })).toBe(
-      "'varchar'",
-    );
     expect(
-      adapter.quoteDefaultExpression("2026-01-01", {
-        sqlType: "timestamp(6) without time zone",
-      }),
+      adapter.quoteDefaultExpression("hi", columnFor({ sqlType: "character varying(255)" })),
+    ).toBe("'varchar'");
+    expect(
+      adapter.quoteDefaultExpression(
+        "2026-01-01",
+        columnFor({ sqlType: "timestamp(6) without time zone" }),
+      ),
     ).toBe("'timestamp'");
   });
 
   it("reads `array` from ColumnDefinition.options for DDL paths", async () => {
     warmIntegerArrayType();
-    const columnDef = { sqlType: "integer[]", options: { array: true } };
+    const columnDef = columnFor({ sqlType: "integer[]", options: { array: true } });
     expect(await adapter.quoteDefaultExpression([1, 2, 3], columnDef)).toBe("'{1,2,3}'");
   });
 
   it("reads `array` from a live Column instance", async () => {
     warmIntegerArrayType();
-    const column = { oid: 1007, fmod: -1, sqlType: "integer[]", array: true };
+    const column = columnFor({ sqlType: "integer[]", array: true });
     expect(await adapter.quoteDefaultExpression([4, 5, 6], column)).toBe("'{4,5,6}'");
   });
 
   it("normalizes `integer[]` sqlType so the integer subtype resolves", async () => {
     warmIntegerArrayType();
-    const columnDef = { sqlType: "integer[]", options: { array: true } };
+    const columnDef = columnFor({ sqlType: "integer[]", options: { array: true } });
     expect(await adapter.quoteDefaultExpression([1.7, 2.3], columnDef)).toBe("'{1,2}'");
-  });
-
-  it("resolves a live column's cast type by oid/fmod, not by formatted name", async () => {
-    adapter.typeMap.registerType(918_273, {
-      serialize: () => "99",
-    } as never);
-    const column = { oid: 918_273, fmod: -1, sqlType: "numeric", array: false };
-    expect(await adapter.quoteDefaultExpression(1.5, column)).toBe("'99'");
-  });
-
-  it("forwards fmod so precision-carrying types resolve", async () => {
-    let seen: number | undefined;
-    adapter.typeMap.registerType(918_274, {
-      serialize: (v: unknown) => v,
-    } as never);
-    const spy = vi.spyOn(adapter.typeMap, "fetch").mockImplementation(((
-      _oid: number,
-      fmod: number,
-    ) => {
-      seen = fmod;
-      return { serialize: (v: unknown) => v };
-    }) as never);
-    await adapter.quoteDefaultExpression("x", {
-      oid: 918_274,
-      fmod: 655_366,
-      sqlType: "numeric",
-      array: false,
-    });
-    expect(seen).toBe(655_366);
-    spy.mockRestore();
   });
 });

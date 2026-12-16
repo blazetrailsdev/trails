@@ -27,7 +27,7 @@ export class Connection {
       if (column) {
         type = this._klass
           .connectionPool()
-          .withConnectionSync((connection: any) => connection.lookupCastTypeFromColumn(column));
+          .withConnectionSync((connection: any) => column.fetchCastType(connection));
       }
     }
 

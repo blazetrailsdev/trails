@@ -1,4 +1,4 @@
-import { quotingHost } from "../support/quoting-host.js";
+import { columnFor, quotingHost } from "../support/quoting-host.js";
 import { describe, it, expect } from "vitest";
 import {
   quote as quoteFn,
@@ -17,7 +17,7 @@ const DEFAULT_EXPRESSION_HOST = quotingHost({
   },
 });
 const quoteDefaultExpression = (value: unknown, column: { sqlType?: string | null } = {}) =>
-  quoteDefaultExpressionFn.call(DEFAULT_EXPRESSION_HOST, value, column);
+  quoteDefaultExpressionFn.call(DEFAULT_EXPRESSION_HOST, value, columnFor(column));
 
 describe("quote", () => {
   it("returns NULL for null", () => {

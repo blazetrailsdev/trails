@@ -1308,13 +1308,21 @@ export class SchemaStatements extends AbstractSchemaStatements {
       serial = this.sequenceNameFromParts(tableName, columnName, suffix) === sequenceName;
     }
 
-    return new Column(columnName, defaultValue, typeMetadata, !notnull, defaultFunction, {
-      collation: collation ?? undefined,
-      comment: comment || null,
-      serial,
-      identity: identity || null,
-      generated: gen,
-    });
+    return new Column(
+      columnName,
+      await this.getOidType(Number(oid), Number(fmod), columnName, type),
+      defaultValue,
+      typeMetadata,
+      !notnull,
+      defaultFunction,
+      {
+        collation: collation ?? undefined,
+        comment: comment || null,
+        serial,
+        identity: identity || null,
+        generated: gen,
+      },
+    );
   }
 
   /** @internal */

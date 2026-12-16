@@ -1,4 +1,4 @@
-import { quotingHost } from "../../../support/quoting-host.js";
+import { columnFor, quotingHost } from "../../../support/quoting-host.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Time as RubyTime } from "@blazetrails/date";
 import { Rational } from "@blazetrails/ruby-compat/rational";
@@ -223,30 +223,36 @@ describe("SQLite3::Quoting", () => {
 
   describe("quoteDefaultExpression", () => {
     it("returns NULL for null", () => {
-      expect(quoteDefaultExpression.call(HOST, null, {})).toBe("NULL");
+      expect(quoteDefaultExpression.call(HOST, null, columnFor({}))).toBe("NULL");
     });
 
     it("wraps function results in parens", () => {
-      expect(quoteDefaultExpression.call(HOST, () => "NOW()", {})).toBe("(NOW())");
+      expect(quoteDefaultExpression.call(HOST, () => "NOW()", columnFor({}))).toBe("(NOW())");
     });
 
     it("returns non-function results as raw SQL", () => {
-      expect(quoteDefaultExpression.call(HOST, () => "CURRENT_TIMESTAMP", {})).toBe(
+      expect(quoteDefaultExpression.call(HOST, () => "CURRENT_TIMESTAMP", columnFor({}))).toBe(
         "CURRENT_TIMESTAMP",
       );
     });
 
     it("serializes a non-Proc default through the column's cast type", () => {
-      expect(quoteDefaultExpression.call(HOST, {}, { sqlType: "json" })).toBe("'{}'");
-      expect(quoteDefaultExpression.call(HOST, { a: 1 }, { sqlType: "json" })).toBe("'{\"a\":1}'");
+      expect(quoteDefaultExpression.call(HOST, {}, columnFor({ sqlType: "json" }))).toBe("'{}'");
+      expect(quoteDefaultExpression.call(HOST, { a: 1 }, columnFor({ sqlType: "json" }))).toBe(
+        "'{\"a\":1}'",
+      );
     });
 
     it("quotes a binary default through SQLite's quotedBinary", () => {
       expect(
-        quoteDefaultExpression.call(HOST, new BinaryData(new Uint8Array([0xde, 0xad])), {}),
+        quoteDefaultExpression.call(
+          HOST,
+          new BinaryData(new Uint8Array([0xde, 0xad])),
+          columnFor({}),
+        ),
       ).toBe("x'dead'");
       expect(() =>
-        quoteDefaultExpression.call(HOST, new Uint8Array([0xde, 0xad]).buffer, {}),
+        quoteDefaultExpression.call(HOST, new Uint8Array([0xde, 0xad]).buffer, columnFor({})),
       ).toThrow(/can't quote ArrayBuffer/);
     });
   });
