@@ -149,7 +149,7 @@ describe("DefaultAttributesTest", () => {
     }
     Post.attribute("title", "string", { default: "untitled" });
     (Post as unknown as { _columnsHash?: Record<string, unknown> })._columnsHash = {
-      views: columnFor({ name: "views", default: 0 }),
+      views: columnFor({ name: "views", sqlType: null, default: 0 }),
     };
 
     const defaults = Post._defaultAttributes();
@@ -163,7 +163,7 @@ describe("DefaultAttributesTest", () => {
     }
     Post.attribute("score", "string");
     (Post as unknown as { _columnsHash?: Record<string, unknown> })._columnsHash = {
-      score: columnFor({ name: "score", default: 0 }),
+      score: columnFor({ name: "score", sqlType: null, default: 0 }),
     };
 
     const defaults = Post._defaultAttributes();
@@ -191,7 +191,7 @@ describe("DefaultAttributesTest", () => {
     }
     Post.attribute("score", "string");
     (Post as unknown as { _columnsHash?: Record<string, unknown> })._columnsHash = {
-      score: columnFor({ name: "score", default: 5 }),
+      score: columnFor({ name: "score", sqlType: null, default: 5 }),
     };
 
     const defaults = Post._defaultAttributes();
