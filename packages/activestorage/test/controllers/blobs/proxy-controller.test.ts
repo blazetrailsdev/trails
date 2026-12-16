@@ -1,3 +1,4 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { currentTimeInstant, Duration, TopLevel } from "@blazetrails/activesupport";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
@@ -324,6 +325,16 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
     ).toBeInstanceOf(ActionController.LiveResponse);
   });
 
+  it("sessions are disabled", async () => {
+    await t.get(
+      t.integrationSession.trailsStorageProxyUrl(await createFileBlob({ filename: "racecar.jpg" })),
+    );
+    expect(
+      hashAref(t.request.sessionOptions, "skip"),
+      "Expected request.session_options[:skip] to be true",
+    ).toBeTruthy();
+  });
+
   it("a session cookie under a rotated secret is not rewritten", async () => {
     const oldKeyGenerator = new KeyGenerator("old secret key base", { iterations: 1000 });
     const oldSecret = oldKeyGenerator.generateKey("authenticated encrypted cookie", 32);
@@ -350,6 +361,25 @@ describe("ActiveStorage::Blobs::ProxyControllerTest", () => {
 
     t.assertResponse(":success");
     expect(t.response.headers.get("Set-Cookie")).toBeUndefined();
+  });
+
+  it("rails_storage_proxy include Content-Length header", async () => {
+    (
+      TopLevel.Trails!.application! as unknown as typeof app
+    ).config.activeStorage.resolveModelToRoute = "trails_storage_proxy";
+    const blob = await createFileBlob({ filename: "racecar.jpg" });
+
+    await t.get(t.integrationSession.trailsStorageProxyUrl(blob));
+
+    t.assertResponse(":success");
+    expect(
+      t.response.headers.get("Content-Length"),
+      "Content-Length header should be included in proxy mode",
+    ).not.toBeNull();
+    expect(
+      t.response.headers.get("Content-Length"),
+      "Content-Length header should match blob size",
+    ).toEqual(String(blob.byte_size));
   });
 });
 

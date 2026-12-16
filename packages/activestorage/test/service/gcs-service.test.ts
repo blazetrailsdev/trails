@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Storage } from "@google-cloud/storage";
 import { minutes } from "@blazetrails/activesupport";
 import { base58, isRealBackend } from "../support/service-configurations.js";
@@ -55,6 +55,20 @@ async function v4UrlForDirectUpload(
     });
   return v4Url;
 }
+
+function stubIamRequests(): string[] {
+  const requested: string[] = [];
+  vi.stubGlobal("fetch", async (url: string | URL) => {
+    requested.push(String(url));
+    if (String(url) === "https://oauth2.googleapis.com/token") return Response.json({});
+    return Response.json({ signedBlob: "test_signed_blob" });
+  });
+  return requested;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSServiceTest", () => {
   const ctx = SharedServiceTests(SERVICE!);
@@ -429,6 +443,38 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       );
     },
   );
+  // BLOCKED: gcs-iam-client-authorization-writer
+  it.skip("default IAM client ADC", async () => {
+    const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
+    const service = Service.configure("gcs", configWithAdc) as GCSService;
+
+    const requested = stubIamRequests();
+    const key = base58(24);
+    await service.url(key, {
+      expiresIn: minutes(2),
+      disposition: "inline",
+      filename: new Filename("test.txt"),
+      contentType: "text/plain",
+    });
+    expect(requested).toContain("https://oauth2.googleapis.com/token");
+  });
+
+  // BLOCKED: gcs-iam-client-authorization-writer
+  it.skip("overridden IAM client credentials", async () => {
+    const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
+    const service = Service.configure("gcs", configWithAdc) as GCSService;
+    (service.iamClient() as unknown as { authorization: unknown }).authorization = {};
+
+    const requested = stubIamRequests();
+    const key = base58(24);
+    await service.url(key, {
+      expiresIn: minutes(2),
+      disposition: "inline",
+      filename: new Filename("test.txt"),
+      contentType: "text/plain",
+    });
+    expect(requested).not.toContain("https://oauth2.googleapis.com/token");
+  });
 });
 
 describe("ActiveStorage::Service::GCSServiceDirectUploadSignatureTest", () => {

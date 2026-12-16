@@ -192,6 +192,7 @@
         "@blazetrails/actionpack",
         "@blazetrails/actionview",
         "@blazetrails/activejob",
+        "@blazetrails/activemodel",
         "@blazetrails/activerecord",
         "@blazetrails/activesupport",
         "@blazetrails/date",

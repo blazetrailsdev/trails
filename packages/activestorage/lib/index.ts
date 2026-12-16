@@ -7,6 +7,7 @@ export { ActiveStorage, Transformers } from "./active-storage.js";
 export * from "./errors.js";
 export { deprecator } from "./deprecator.js";
 export { LogSubscriber } from "./log-subscriber.js";
+export { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 export { VERSION, gemVersion } from "./gem-version.js";
 export { version } from "./version.js";
 export { Filename } from "./app/models/active-storage/filename.js";
