@@ -280,7 +280,7 @@ describe("SchemaDumperTest", () => {
   itIfSupports("disabling_indexes", "schema dumps index visibility", async () => {
     const output = await dumpCanonicalTable("companies");
     const indexDefinition = companyIndexLine(output, /company_disabled_index/);
-    expect(indexDefinition).toBe(
+    expect(indexDefinition).toEqual(
       't.index(["firm_id", "client_of"], { name: "company_disabled_index", enabled: false });',
     );
   });

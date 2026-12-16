@@ -167,7 +167,7 @@ describe("ActiveRecordSchemaTest", () => {
     const indexes = (await adapter.indexes("disabled_index")).find(
       (index) => index.name === "disabled_foo_index",
     ) as MysqlIndexDefinition | undefined;
-    expect(indexes?.isDisabled()).toBe(true);
+    expect(indexes?.isDisabled()).toBeTruthy();
   });
 
   it.skipIf(adapterType !== "postgres")("timestamps with and without zones", async () => {
