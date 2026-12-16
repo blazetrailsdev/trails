@@ -603,7 +603,7 @@ describe("ScaffoldGeneratorTest", () => {
     await t.assertFile("test/fixtures/users.yml", (content) => {
       expect(content).toMatch(/password_digest: (.+)$/m);
       const digest = content.match(/password_digest: ([^#\s]+)/)![1].trim();
-      expect(new BCrypt.Password(digest).isPassword("secret")).toBe(true);
+      expect(new BCrypt.Password(digest).isPassword("secret")).toBeTruthy();
     });
   });
 

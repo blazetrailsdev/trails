@@ -282,10 +282,9 @@ export class ChangeGenerator extends Base {
   private devcontainerJson(): Record<string, unknown> | undefined {
     if (!File.isExist(this.devcontainerJsonPath())) return;
 
-    return (this._devcontainerJson ??= JSON.parse(File.read(this.devcontainerJsonPath())) as Record<
-      string,
-      unknown
-    >);
+    return (this._devcontainerJson ??= JSON.parse(File.read(this.devcontainerJsonPath()), {
+      allowComments: true,
+    }) as Record<string, unknown>);
   }
 
   /** @internal */

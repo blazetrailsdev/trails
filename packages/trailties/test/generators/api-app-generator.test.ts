@@ -87,7 +87,7 @@ describe("ApiAppGeneratorTest", { timeout: 30_000 }, () => {
     for (const path of skippedFiles) t.assertNoFile(path);
 
     const absolute = File.expandPath("bin/docker-entrypoint", t.destinationRoot);
-    expect(File.isExecutable(absolute)).toBe(true);
+    expect(File.isExecutable(absolute)).toBeTruthy();
   });
 
   it("api modified files", async () => {

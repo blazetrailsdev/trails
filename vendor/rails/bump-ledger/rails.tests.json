@@ -37,5 +37,7 @@
 {"package":"trailties","rubyFile":"application/query_logs_test.rb","path":"QueryLogsTest > database information works with multiple database applications","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-application"},
 {"package":"trailties","rubyFile":"application/rake/tmp_test.rb","path":"TmpTest > tmp:clear should work if folder missing","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-application"},
 {"package":"trailties","rubyFile":"application/rake_test.rb","path":"RakeTest > loading only yml fixtures","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-application"},
+{"package":"trailties","rubyFile":"generators/authentication_generator_test.rb","path":"AuthenticationGeneratorTest > authentication generator","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-generator-templates"},
+{"package":"trailties","rubyFile":"generators/authentication_generator_test.rb","path":"AuthenticationGeneratorTest > authentication generator with api flag","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-generator-templates"},
 {"package":"trailties","rubyFile":"rails_info_controller_test.rb","path":"InfoControllerTest > info controller search returns exact matches for route names","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-trailties-other"}
 ]

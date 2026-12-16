@@ -200,10 +200,12 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
     const actionMailer = TopLevel.ActionMailer as unknown as { Railtie?: unknown };
     const oldValue = actionMailer.Railtie;
     delete actionMailer.Railtie;
+    File.delete(File.join(t.destinationRoot, "app/mailers/application-mailer.ts"));
     try {
       t.generator([t.destinationRoot]);
       await runGeneratorInstance();
 
+      t.assertNoFile("app/mailers/application-mailer.ts");
       t.assertNoFile("app/mailers/passwords-mailer.ts");
       t.assertNoFile("app/views/passwords-mailer/reset.html.tse");
       t.assertNoFile("app/views/passwords-mailer/reset.text.tse");

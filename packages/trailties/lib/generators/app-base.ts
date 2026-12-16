@@ -9,7 +9,8 @@ import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
@@ -711,8 +712,14 @@ ${requireStatements.join("\n")}`;
   /** @internal */
   protected async nodeVersion(): Promise<string | null | undefined> {
     if (this.usingNode()) {
-      if (env.NODE_VERSION != null) return env.NODE_VERSION;
-      return (await this.captureCommand("node --version", /\d+\.\d+\.\d+/)) || NODE_LTS_VERSION;
+      return await fetch(
+        ENV,
+        "NODE_VERSION",
+        block(
+          async () =>
+            (await this.captureCommand("node --version", /\d+\.\d+\.\d+/)) || NODE_LTS_VERSION,
+        ),
+      );
     }
   }
 
@@ -819,6 +826,7 @@ ${requireStatements.join("\n")}`;
     }
   }
 
+  /** @internal */
   override trailsCommand = async function (
     this: ActionsHost,
     command: string,
@@ -878,7 +886,7 @@ ${requireStatements.join("\n")}`;
     if (typeof this.options.template === "string" && !/^https?:\/\//.test(this.options.template)) {
       const interpolated = this.options.template.replace(
         /\$(\w+)|\$\{(\w+)\}|%(\w+)%/g,
-        (m, a, b, c) => env[a ?? b ?? c] ?? m,
+        (m, a, b, c) => ENV[a ?? b ?? c] ?? m,
       );
       this.trailsTemplate = File.expandPath(interpolated);
     } else {
