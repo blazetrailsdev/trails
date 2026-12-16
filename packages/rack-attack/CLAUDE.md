@@ -23,7 +23,7 @@ The store proxies ask whether an optional gem is loaded
 (`vendor/rack-attack/v6.8.0/lib/rack/attack/store_proxy/dalli_proxy.rb:10-15`,
 `redis_proxy.rb:17`, `mem_cache_store_proxy.rb:10-12`). `@blazetrails/dalli`, `@blazetrails/redis` and
 `@blazetrails/connection-pool` are optional peers, and ESM has no synchronous load, so this is
-root packages/activerecord/CLAUDE.md § "An adapter file is loaded by an awaited step":
+packages/activerecord/CLAUDE.md § "An adapter file is loaded by an awaited step":
 `Rack::Attack.loadPath` holds one entry per gem (`dalli`, `redis`,
 `connection_pool`), each of which imports the peer. The first two seat it on
 their proxy; `ConnectionPool` seats itself on `TopLevel`, where `DalliProxy`

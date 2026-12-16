@@ -803,6 +803,7 @@ jobs:
           scripts/actionview-test-case-dist.test.ts
           scripts/root-build-templates.test.ts
           scripts/claude-md-citations.test.ts
+          scripts/lint-staged-eslint.test.ts
           scripts/rack-activesupport-free.test.ts
           scripts/generate-canonical-zone-identifiers.test.ts
           scripts/generate-tzdata-isdst.test.ts

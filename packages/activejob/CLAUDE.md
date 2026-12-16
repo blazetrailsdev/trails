@@ -28,7 +28,7 @@ the step Ruby runs in line: `_perform_job` inside `run_callbacks(:perform)`,
 the rejection inside the `catch` that is `rescue Exception`, an async
 `rescue_from` handler before `return handled if handled`, and an adapter's
 `enqueue` / `enqueue_at` / `enqueue_all`. `perform_later`'s block is captured
-and awaited, as § "A create path awaits its block before saving" settles for
+and awaited, as packages/activerecord/CLAUDE.md § "A create path awaits its block before saving" settles for
 `create`. `Arguments.deserialize` is async for the same reason.
 
 A sync `perform_now` with an async twin was rejected (RFC

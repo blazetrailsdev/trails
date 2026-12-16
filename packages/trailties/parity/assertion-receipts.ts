@@ -48,7 +48,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:0",
         as: null,
         reason:
-          'dbs_test.rb:558 asserts an empty schema cache after the expired dump is ignored; a booted trails app warms the cache from the database before user code runs (activerecord packages/activerecord/CLAUDE.md, "Schema reflection peeks at a warm cache")',
+          'dbs_test.rb:558 asserts an empty schema cache after the expired dump is ignored; a booted trails app warms the cache from the database before user code runs (packages/activerecord/CLAUDE.md, "Schema reflection peeks at a warm cache")',
       },
     ],
   "trailties:command/base_test.rb › Rails::Command::BaseTest › ::executable integrates ::bin": [

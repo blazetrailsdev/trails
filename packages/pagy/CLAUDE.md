@@ -49,7 +49,7 @@ three `pagy*.js` builds. A version bump re-copies them.
 ## Counting and fetching are async (`Countable#get_count`, `Method#pagy`)
 
 A paginator's `paginate` counts or fetches rows, which is a query in trails
-(§ "`Relation` is evaluated by an async query"). So `Countable.getCount`,
+(packages/activerecord/CLAUDE.md § "`Relation` is evaluated by an async query"). So `Countable.getCount`,
 every `*Paginator.paginate`, and `Method#pagy` over them are async, and a
 controller writes `const [pagy, records] = await this.pagy("offset", set)`.
 `Keyset` and `Keynav` fetch inside `initialize`, so they take the
