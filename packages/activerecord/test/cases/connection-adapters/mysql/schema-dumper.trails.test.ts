@@ -13,7 +13,7 @@ const stubSource: any = {
   tables: async () => [],
   columns: async () => [],
   indexes: async () => [],
-  lookupCastTypeFromColumn: () => new ValueType(),
+  lookupCastType: () => new ValueType(),
   nativeDatabaseTypes: () => AbstractMysqlAdapter.NATIVE_DATABASE_TYPES,
 };
 class TestSchemaDumper extends SchemaDumper {
@@ -73,6 +73,7 @@ const col = (
   };
   return new Column(
     o.name ?? "col",
+    null,
     null,
     new TypeMetadata(new SqlTypeMetadata(meta), { extra }),
     true,
