@@ -9,7 +9,8 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constSet, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbCNumeric } from "@blazetrails/ruby-compat/object";
 import { ActionController } from "../../../lib/namespaces.js";
 import { FIXTURE_LOAD_PATH } from "../../support/abstract-unit.js";
 import "../../../lib/action-controller/structured-event-subscriber.js";
@@ -134,7 +135,7 @@ describe("StructuredEventSubscriberTest", () => {
       () => tc.get("show"),
     );
 
-    assert(typeof (event!.payload as { durationMs: unknown }).durationMs === "number");
+    assert(rbObjIsKindOf((event!.payload as { durationMs: unknown }).durationMs, rbCNumeric));
   });
 
   it("redirect", async () => {
@@ -152,7 +153,7 @@ describe("StructuredEventSubscriberTest", () => {
       () => tc.get("dataSender"),
     );
 
-    assert(typeof (event!.payload as { durationMs: unknown }).durationMs === "number");
+    assert(rbObjIsKindOf((event!.payload as { durationMs: unknown }).durationMs, rbCNumeric));
   });
 
   it("send file", async () => {
@@ -162,7 +163,7 @@ describe("StructuredEventSubscriberTest", () => {
       () => tc.get("fileSender"),
     );
 
-    assert(typeof (event!.payload as { durationMs: unknown }).durationMs === "number");
+    assert(rbObjIsKindOf((event!.payload as { durationMs: unknown }).durationMs, rbCNumeric));
   });
 
   it("unpermitted parameters", async () => {
