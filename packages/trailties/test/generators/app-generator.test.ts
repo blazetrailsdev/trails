@@ -878,6 +878,10 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
       "MyWebSite/app/views/layouts/application.html.tse",
       /contentFor\("title"\) \?\? "My Web Site"/,
     );
+    await t.assertFile(
+      "MyWebSite/app/views/layouts/application.html.tse",
+      /meta\sname="application-name"\scontent="My Web Site/,
+    );
     await t.assertFile("MyWebSite/config/database.ts", /my_web_site_production/);
   });
 
@@ -1107,6 +1111,26 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     });
   });
 
+  it("gitignore appends storage entries when active storage is skippped", async () => {
+    await runGeneratorInstance([t.destinationRoot, "--skip-active-storage"]);
+
+    await t.assertFile(".gitignore", (content: string) => {
+      expect(content).toMatch(/storage\//);
+    });
+  });
+
+  it("gitignore does not append storage entries when active storage is skipped and database is not sqlite", async () => {
+    await runGeneratorInstance([
+      t.destinationRoot,
+      "--skip-active-storage",
+      "--database=postgresql",
+    ]);
+
+    await t.assertFile(".gitignore", (content: string) => {
+      assertNoMatch(/storage\//, content);
+    });
+  });
+
   it("usage read from file", async () => {
     resetDesc();
     const usage = File.join(templateRoot, "USAGE");
@@ -1218,8 +1242,16 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     await assertNoGem("vite-plugin-ruby");
     await assertNoGem("jsbundling-rails");
 
+    await t.assertFile("app/controllers/application-controller.ts", (content: string) => {
+      assertNoMatch(/importmap/, content);
+    });
+
     await t.assertFile("config/initializers/content-security-policy.ts", (content: string) => {
       assertNoMatch(/policy\.connectSrc/, content);
+    });
+
+    await t.assertFile("config/ci.ts", (content: string) => {
+      assertNoMatch(/importmap|yarn/, content);
     });
 
     await t.assertFile(".gitattributes", (content: string) => {
@@ -1926,6 +1958,7 @@ describe("AppGeneratorTest", () => {
     try {
       await t.runGenerator([t.destinationRoot]);
       await t.assertFile(".git/HEAD", /main/);
+      await t.assertFile(".github/workflows/ci.yml", /branches: \[main\]/);
     } finally {
       if (currentDefaultBranch.trim() !== "") {
         await rbFBackquote(`git config --global init.defaultBranch ${currentDefaultBranch}`);
@@ -1941,6 +1974,7 @@ describe("AppGeneratorTest", () => {
       try {
         await t.runGenerator([t.destinationRoot]);
         await t.assertFile(".git/HEAD", /master/);
+        await t.assertFile(".github/workflows/ci.yml", /branches: \[master\]/);
       } finally {
         if (currentDefaultBranch.trim() === "") {
           await rbFBackquote("git config --global --unset init.defaultBranch");
@@ -2007,6 +2041,26 @@ describe("AppGeneratorTest", () => {
     await t.assertFile(".dockerignore", (content: string) => {
       expect(content).not.toMatch(/config\/deploy\*\.yml/);
       expect(content).not.toMatch(/\.kamal/);
+    });
+  });
+
+  it("dockerignore appends storage entries when active storage is skippped", async () => {
+    await runGeneratorInstance([t.destinationRoot, "--skip-active-storage"]);
+
+    await t.assertFile(".dockerignore", (content: string) => {
+      expect(content).toMatch(/storage\//);
+    });
+  });
+
+  it("dockerignore does not append storage entries when active storage is skipped and database is not sqlite", async () => {
+    await runGeneratorInstance([
+      t.destinationRoot,
+      "--skip-active-storage",
+      "--database=postgresql",
+    ]);
+
+    await t.assertFile(".dockerignore", (content: string) => {
+      assertNoMatch(/storage\//, content);
     });
   });
 
