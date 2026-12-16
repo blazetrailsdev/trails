@@ -24,7 +24,7 @@ export class Timezone {
   equals(other: ValueType): boolean {
     return (
       (rbCallSuper(this, Timezone.prototype.equals, other) as boolean) &&
-      this._timezone === (other as unknown as Timezone)._timezone
+      this._timezone === Reflect.get(other, "_timezone")
     );
   }
 }
