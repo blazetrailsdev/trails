@@ -6,7 +6,12 @@ import { defaultValue } from "../../lib/type.js";
 
 type Cols = Record<
   string,
-  { fetchCastType(c: any): unknown; sqlType: string; name: string; default: null }
+  {
+    fetchCastType(c: { lookupCastType(sqlType: string | null): unknown }): unknown;
+    sqlType: string;
+    name: string;
+    default: null;
+  }
 >;
 
 function col(name: string): Cols[string] {
