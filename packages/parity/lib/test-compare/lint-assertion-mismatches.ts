@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * CLI for the assertion-level only-shrink ratchet (RFC 0025). Reads the
  * per-package assertion-count / kind / value totals out of

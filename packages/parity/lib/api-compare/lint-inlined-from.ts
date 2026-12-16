@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * CI gate for `@inlinedFrom` staleness, both ways (RFC 0188).
  *

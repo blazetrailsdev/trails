@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Extracts the public API surface from our TypeScript packages.
  * Uses the TypeScript Compiler API.

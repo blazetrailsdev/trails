@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * parity:api:build — reconcile per-method `@missingRailsCall` (and, under
  * `--kind args`, `@missingRailsArgs`) JSDoc blocks (minimal,

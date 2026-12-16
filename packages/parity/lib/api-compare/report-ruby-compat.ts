@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * The Ruby-core → ruby-compat call resolution report (RFC 0129), read-only:
  *

@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Generates Vitest stub files (it.skip) for missing tests.
  *
@@ -11,7 +11,7 @@
  * Pass --write to actually create the stub files.
  *
  * Usage:
- *   npx tsx packages/parity/lib/test-compare/generate-stubs.ts [--package activerecord] [--write] [--missing-files-only] [--skip-reason "<text>"]
+ *   pnpm exec tsx packages/parity/lib/test-compare/generate-stubs.ts [--package activerecord] [--write] [--missing-files-only] [--skip-reason "<text>"]
  */
 
 import * as fs from "fs";

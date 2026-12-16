@@ -47,11 +47,15 @@
   "scripts/package-size/side-effects.test.ts": [
     "declares exactly the audited side-effecting modules"
   ],
-  "scripts/root-build-templates.test.ts": ["runs every package's build:templates"],
+  "scripts/root-build-templates.test.ts": [
+    "declares the inputs and outputs of every step",
+    "runs every package's build:templates"
+  ],
   "vendor/sources.test.ts": [
     "has an entry for every source",
     "PACKAGES key",
     "returns exactly the packages' own parity units",
     "declares the i18n source"
-  ]
+  ],
+  "scripts/claude-md-citations.test.ts": ["every cited section exists in the file it names"]
 }

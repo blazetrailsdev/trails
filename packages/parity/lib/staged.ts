@@ -136,6 +136,7 @@ export function missingClones(
 
 function run(fix: string, cmd: string, ...args: string[]): void {
   console.log(`staged: ${fix}`);
+  const start = performance.now();
   const { status, stdout } = spawnSync(cmd, args, {
     cwd: ROOT_DIR,
     encoding: "utf8",
@@ -146,6 +147,8 @@ function run(fix: string, cmd: string, ...args: string[]): void {
     throw new Error(
       `${stdout}\nstaged: this commit changes the input of a generated file, and regenerating it failed. Run \`${fix}\`, stage what it writes, and commit again.`,
     );
+  if (process.env.TRAILS_HOOK_TIMING)
+    console.error(`hook-timing: staged ${fix}: ${Math.round(performance.now() - start)}ms`);
 }
 
 /**

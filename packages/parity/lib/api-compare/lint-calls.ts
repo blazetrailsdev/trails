@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Internal call-graph lint.
  *
@@ -7,7 +7,7 @@
  * internal method but the TS version doesn't.
  *
  * Usage:
- *   npx tsx packages/parity/lib/api-compare/lint-calls.ts [--package activerecord] [--file relation.ts]
+ *   pnpm exec tsx packages/parity/lib/api-compare/lint-calls.ts [--package activerecord] [--file relation.ts]
  */
 
 import * as fs from "fs";

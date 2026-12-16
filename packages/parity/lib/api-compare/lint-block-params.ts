@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * CI gate for the block-parameter ratchet (RFC 0156). A Ruby method that takes
  * a block — `&blk`, `yield`, `block_given?` — paired with a TS signature that

@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Removes duplicate test cases using TypeScript's compiler API for accurate
  * AST-based range detection.

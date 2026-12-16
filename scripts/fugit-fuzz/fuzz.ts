@@ -290,7 +290,7 @@ function eo(t: EoTime): [number | string, string] {
   return [num(t.toF()), t.zone.name];
 }
 
-/** A JS `TypeError` from a call on `undefined` is the port's `NoMethodError` (CLAUDE.md, "Ruby protocol methods"). */
+/** A JS `TypeError` from a call on `undefined` is the port's `NoMethodError` (CLAUDE.md, "Ruby protocol methods with a different JS mechanism"). */
 function errName(e: unknown): { err: string } {
   const name = e instanceof Error ? e.constructor.name : typeof e;
   const missing = /is not a function|Cannot read properties of (undefined|null)/;

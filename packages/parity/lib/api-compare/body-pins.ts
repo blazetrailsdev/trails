@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Source-hash pinning for parity:api (RFC 0025-fidelity-verification-tooling).
  *

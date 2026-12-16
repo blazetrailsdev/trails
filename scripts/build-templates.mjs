@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { fork, spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,162 @@ export const STEPS = [
   ["mail", "build:values"],
   ["mini-mime", "build:db"],
 ];
+
+const VIEWS = ["tsconfig.tsbuildinfo", "../trails-tsc/tsconfig.tsbuildinfo"];
+
+/**
+ * What each step reads and writes, relative to its package. A step whose
+ * `inputs` hash to what its last successful run stored, and whose `outputs`
+ * all exist, is skipped. A step that runs `trails-tsc-views` also reads the
+ * declarations its views type-check against and the compiler itself, so it
+ * takes the package's and trails-tsc's `tsc --build` info files, which change
+ * whenever a file in either program does. The package script is always an
+ * input.
+ */
+export const IO = {
+  "actionpack build:templates": {
+    inputs: [
+      "lib/action-dispatch/journey/visualizer",
+      "lib/action-dispatch/middleware/templates",
+      ...VIEWS,
+    ],
+    outputs: [
+      "dist/action-dispatch/journey/visualizer",
+      "dist/action-dispatch/middleware/templates",
+    ],
+  },
+  "trailties build:templates": {
+    inputs: ["lib/generators", "lib/commands", "lib/templates", ...VIEWS],
+    outputs: ["dist/generators", "dist/commands/test/USAGE", "dist/templates"],
+  },
+  "devise build:templates": {
+    inputs: ["app/views", "lib/generators", "lib/config/locales/en.ts", ...VIEWS],
+    outputs: ["dist/app/views", "dist/generators", "dist/config/locales/en.ts"],
+  },
+  "actiontext build:templates": {
+    inputs: ["app/views", "lib/generators", "lib/trails/generators", ...VIEWS],
+    outputs: [
+      "dist/app/views",
+      "dist/generators/action-text/install/templates",
+      "dist/trails/generators/test-unit/install/templates",
+    ],
+  },
+  "actionmailbox build:templates": {
+    inputs: ["app/views", "lib/trails/generators", ...VIEWS],
+    outputs: ["dist/app/views", "dist/trails/generators"],
+  },
+  "turbo build:templates": { inputs: ["app/views", ...VIEWS], outputs: ["dist/app/views"] },
+  "lexxy build:templates": { inputs: ["app/views", ...VIEWS], outputs: ["dist/app/views"] },
+  "stimulus build:templates": {
+    inputs: ["lib/install/app", "lib/generators", ...VIEWS],
+    outputs: ["dist/install/app", "dist/generators"],
+  },
+  "solid-queue build:templates": {
+    inputs: ["lib/generators/solid-queue", ...VIEWS],
+    outputs: [
+      "dist/generators/solid-queue/install/templates",
+      "dist/generators/solid-queue/update/templates",
+    ],
+  },
+  "solid-cable build:templates": {
+    inputs: ["lib/generators/solid-cable", ...VIEWS],
+    outputs: [
+      "dist/generators/solid-cable/install/templates",
+      "dist/generators/solid-cable/update/templates",
+    ],
+  },
+  "jbuilder build:templates": {
+    inputs: ["lib/generators", ...VIEWS],
+    outputs: ["dist/generators"],
+  },
+  "solid-cache build:templates": {
+    inputs: ["lib/generators/solid-cache/install/templates", ...VIEWS],
+    outputs: ["dist/generators/solid-cache/install/templates"],
+  },
+  "responders build:templates": {
+    inputs: ["lib/generators", "lib/responders/locales/en.ts", ...VIEWS],
+    outputs: ["dist/generators", "dist/responders/locales/en.ts"],
+  },
+  "activestorage build:templates": { inputs: ["lib/image-magick"], outputs: ["dist/image-magick"] },
+  "mail build:values": {
+    inputs: ["lib/values/unicode_tables.dat"],
+    outputs: ["dist/values/unicode_tables.dat"],
+  },
+  "mini-mime build:db": { inputs: ["lib/db"], outputs: ["dist/db"] },
+};
+
+const STAMPS = path.resolve(PACKAGES, "../node_modules/.cache/build-templates");
+
+async function hashInto(hash, root, rel) {
+  const file = path.join(root, rel);
+  let info;
+  try {
+    info = await stat(file);
+  } catch {
+    hash.update(`missing ${rel}\0`);
+    return;
+  }
+  if (info.isDirectory()) {
+    for (const name of (await readdir(file)).sort()) await hashInto(hash, root, `${rel}/${name}`);
+  } else {
+    hash
+      .update(`${rel}\0`)
+      .update(await readFile(file))
+      .update("\0");
+  }
+}
+
+/**
+ * The content hash of a step's declared inputs and its script, or null when
+ * one of its outputs is missing.
+ *
+ * @param {string[]} step
+ * @param {string} [packages]
+ */
+export async function inputsHash([name, script], packages = PACKAGES) {
+  const cwd = path.join(packages, name);
+  const io = IO[`${name} ${script}`];
+  const manifest = JSON.parse(await readFile(path.join(cwd, "package.json"), "utf8"));
+  for (const out of io.outputs) {
+    try {
+      await stat(path.join(cwd, out));
+    } catch {
+      return null;
+    }
+  }
+  const hash = createHash("sha256").update(`${manifest.scripts[script]}\0`);
+  for (const rel of io.inputs) await hashInto(hash, cwd, rel);
+  return hash.digest("hex");
+}
+
+/**
+ * Runs `run(step)` unless the step's inputs are unchanged since its last
+ * success. A failed run drops the stamp, so the next build retries it.
+ *
+ * @param {string[]} step
+ * @param {(step: string[]) => Promise<number>} run
+ */
+export async function runCached(
+  step,
+  run,
+  { packages = PACKAGES, stamps = STAMPS, log = console.log } = {},
+) {
+  const stamp = path.join(stamps, step.join("-").replace(/[/:]/g, "-"));
+  const before = await inputsHash(step, packages);
+  if (before !== null && (await readFile(stamp, "utf8").catch(() => null)) === before) {
+    log(`${step.join(" ")}: unchanged`);
+    return 0;
+  }
+  await rm(stamp, { force: true });
+  const code = await run(step);
+  if (code !== 0) return code;
+  const after = await inputsHash(step, packages);
+  if (after !== null) {
+    await mkdir(stamps, { recursive: true });
+    await writeFile(stamp, after);
+  }
+  return 0;
+}
 
 function shell(command, cwd) {
   return new Promise((resolve) => {
@@ -148,7 +305,10 @@ if (process.argv[1] === SELF) {
   } else {
     const start = performance.now();
     const jobs = Math.min(MAX_JOBS, availableParallelism());
-    const workers = Array.from({ length: jobs }, () => startWorker());
+    const workers = Array.from({ length: jobs }, () => {
+      const worker = startWorker();
+      return { run: (step) => runCached(step, worker.run), stop: worker.stop };
+    });
     const failed = await runSteps(STEPS, workers);
     for (const worker of workers) worker.stop();
     console.log(`template steps: ${((performance.now() - start) / 1000).toFixed(1)}s`);
