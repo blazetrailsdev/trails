@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [<%= await this.userDefaultBranch() %>]
 
 jobs:
 <% if (!this.skipEslint()) { -%>

@@ -180,6 +180,7 @@ export class PluginBuilder {
     opts.force = force;
     opts.skipThruster = true;
     opts.skipBrakeman = true;
+    opts.skipBundlerAudit = true;
     opts.skipInstall = true;
     opts.skipCi = true;
     opts.skipKamal = true;

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import { AppGenerator } from "../../../../lib/generators/trails/app/app-generator.js";
 import { AuthenticationGenerator } from "../../../../lib/generators/trails/authentication/authentication-generator.js";
+import "../../../../lib/trailties/action-mailer.js";
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 

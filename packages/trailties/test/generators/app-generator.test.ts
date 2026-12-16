@@ -1,6 +1,7 @@
 import { Bundler } from "@blazetrails/ruby-compat/bundler";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
+import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { rbFBackquote, rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
@@ -426,8 +427,42 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
 
   it("inclusion of ci files", async () => {
     await t.runGenerator();
-    await t.assertFile(".github/workflows/ci.yml");
-    await t.assertFile(".github/dependabot.yml");
+    await t.assertFile(".github/workflows/ci.yml", (yaml: string) => {
+      expect(() => YAML.load(yaml)).not.toThrow();
+    });
+    await t.assertFile(".github/dependabot.yml", (yaml: string) => {
+      expect(() => YAML.load(yaml)).not.toThrow();
+    });
+  });
+
+  it("config ci includes seed step by default", async () => {
+    await t.runGenerator([t.destinationRoot]);
+
+    await t.assertFile("config/ci.ts", (content: string) => {
+      expect(content).toMatch(
+        /step\("Tests: Seeds", "env TRAILS_ENV=test bin\/trails db:seed:replant"\)/,
+      );
+    });
+  });
+
+  it("config ci does not include test steps when skip test is given", async () => {
+    await t.runGenerator([t.destinationRoot, "--skip-test"]);
+
+    await t.assertFile("config/ci.ts", (content: string) => {
+      expect(content).not.toMatch(/step\("Tests: Trails"/);
+      expect(content).not.toMatch(/step\("Tests: System"/);
+      expect(content).not.toMatch(/step\("Tests: Seeds"/);
+      expect(content).not.toMatch(/bin\/trails db:seed:replant/);
+    });
+  });
+
+  it("config ci does not include seed step when skip active record is given", async () => {
+    await t.runGenerator([t.destinationRoot, "--skip-active-record"]);
+
+    await t.assertFile("config/ci.ts", (content: string) => {
+      expect(content).not.toMatch(/step\("Tests: Seeds"/);
+      expect(content).not.toMatch(/bin\/trails db:seed:replant/);
+    });
   });
 
   it("ci files are skipped if required", async () => {
@@ -843,6 +878,10 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
       "MyWebSite/app/views/layouts/application.html.tse",
       /contentFor\("title"\) \?\? "My Web Site"/,
     );
+    await t.assertFile(
+      "MyWebSite/app/views/layouts/application.html.tse",
+      /meta\sname="application-name"\scontent="My Web Site/,
+    );
     await t.assertFile("MyWebSite/config/database.ts", /my_web_site_production/);
   });
 
@@ -1072,6 +1111,26 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     });
   });
 
+  it("gitignore appends storage entries when active storage is skippped", async () => {
+    await runGeneratorInstance([t.destinationRoot, "--skip-active-storage"]);
+
+    await t.assertFile(".gitignore", (content: string) => {
+      expect(content).toMatch(/storage\//);
+    });
+  });
+
+  it("gitignore does not append storage entries when active storage is skipped and database is not sqlite", async () => {
+    await runGeneratorInstance([
+      t.destinationRoot,
+      "--skip-active-storage",
+      "--database=postgresql",
+    ]);
+
+    await t.assertFile(".gitignore", (content: string) => {
+      assertNoMatch(/storage\//, content);
+    });
+  });
+
   it("usage read from file", async () => {
     resetDesc();
     const usage = File.join(templateRoot, "USAGE");
@@ -1174,14 +1233,6 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     await quietly(() => generator.invokeAll());
   });
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)" — the bundler binstub is not ported.
-  it.skip("bundler binstub", async () => {
-    const bundleCommands: string[] = [];
-    await runGeneratorInstance([t.destinationRoot], bundleCommands);
-
-    expect(bundleCommands.filter((c) => c === "binstubs bundler")).toHaveLength(1);
-  });
-
   it("skip javascript option", async () => {
     const railsCommands = await runGeneratorInstance([t.destinationRoot, "--skip-javascript"]);
 
@@ -1191,8 +1242,16 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     await assertNoGem("vite-plugin-ruby");
     await assertNoGem("jsbundling-rails");
 
+    await t.assertFile("app/controllers/application-controller.ts", (content: string) => {
+      assertNoMatch(/importmap/, content);
+    });
+
     await t.assertFile("config/initializers/content-security-policy.ts", (content: string) => {
       assertNoMatch(/policy\.connectSrc/, content);
+    });
+
+    await t.assertFile("config/ci.ts", (content: string) => {
+      assertNoMatch(/importmap|yarn/, content);
     });
 
     await t.assertFile(".gitattributes", (content: string) => {
@@ -1617,6 +1676,7 @@ describe("AppGeneratorTest", () => {
     assertOption(generator, "skipActiveStorage");
     assertOption(generator, "skipBootsnap");
     assertOption(generator, "skipBrakeman");
+    assertOption(generator, "skipBundlerAudit");
     assertOption(generator, "skipCi");
     assertOption(generator, "skipDevGems");
     assertOption(generator, "skipDocker");
@@ -1790,7 +1850,7 @@ describe("AppGeneratorTest", () => {
       expect(composeConfig.get("services").get("trails-app").get("depends_on")).toContain("redis");
 
       const expectedRedisConfig = {
-        image: "redis:7.2",
+        image: "valkey/valkey:8",
         restart: "unless-stopped",
         volumes: ["redis-data:/data"],
       };
@@ -1898,6 +1958,7 @@ describe("AppGeneratorTest", () => {
     try {
       await t.runGenerator([t.destinationRoot]);
       await t.assertFile(".git/HEAD", /main/);
+      await t.assertFile(".github/workflows/ci.yml", /branches: \[main\]/);
     } finally {
       if (currentDefaultBranch.trim() !== "") {
         await rbFBackquote(`git config --global init.defaultBranch ${currentDefaultBranch}`);
@@ -1913,6 +1974,7 @@ describe("AppGeneratorTest", () => {
       try {
         await t.runGenerator([t.destinationRoot]);
         await t.assertFile(".git/HEAD", /master/);
+        await t.assertFile(".github/workflows/ci.yml", /branches: \[master\]/);
       } finally {
         if (currentDefaultBranch.trim() === "") {
           await rbFBackquote("git config --global --unset init.defaultBranch");
@@ -1959,7 +2021,7 @@ describe("AppGeneratorTest", () => {
     await t.runGenerator();
 
     await t.assertFile(".gitignore", (content: string) => {
-      expect(content).toMatch(/config\/master\.key/);
+      expect(content).toMatch("config/*.key");
     });
   });
 
@@ -1982,19 +2044,32 @@ describe("AppGeneratorTest", () => {
     });
   });
 
+  it("dockerignore appends storage entries when active storage is skippped", async () => {
+    await runGeneratorInstance([t.destinationRoot, "--skip-active-storage"]);
+
+    await t.assertFile(".dockerignore", (content: string) => {
+      expect(content).toMatch(/storage\//);
+    });
+  });
+
+  it("dockerignore does not append storage entries when active storage is skipped and database is not sqlite", async () => {
+    await runGeneratorInstance([
+      t.destinationRoot,
+      "--skip-active-storage",
+      "--database=postgresql",
+    ]);
+
+    await t.assertFile(".dockerignore", (content: string) => {
+      assertNoMatch(/storage\//, content);
+    });
+  });
+
   it("skip docker", async () => {
     await t.runGenerator([t.destinationRoot, "--skip-docker"]);
 
     t.assertNoFile(".dockerignore");
     t.assertNoFile("Dockerfile");
     t.assertNoFile("bin/docker-entrypoint");
-  });
-
-  it("system tests directory generated", async () => {
-    await t.runGenerator();
-
-    await t.assertDirectory("test/system");
-    await t.assertFile("test/system/.keep");
   });
 
   it("master key is only readable by the owner", async () => {
@@ -2051,7 +2126,9 @@ describe("AppGeneratorTest", () => {
     });
     await t.assertFile(".devcontainer/Dockerfile", (content: string) => {
       expect(content).toMatch(/ARG NODE_VERSION=/);
+      expect(content).toMatch(/ENV BINDING="0.0.0.0"/);
     });
+    const folder = File.basename(t.destinationRoot);
     await assertComposeFile.call(t, (composeConfig) => {
       expect(composeConfig.get("name")).toBe("my_app");
 
@@ -2060,7 +2137,7 @@ describe("AppGeneratorTest", () => {
           context: "..",
           dockerfile: ".devcontainer/Dockerfile",
         },
-        volumes: ["../..:/workspaces:cached"],
+        volumes: [`../../${folder}:/workspaces/${folder}:cached`],
         command: "sleep infinity",
         depends_on: ["selenium"],
       };

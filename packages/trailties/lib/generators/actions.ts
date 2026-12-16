@@ -415,7 +415,7 @@ export async function readme(this: ActionsHost, path: string): Promise<void> {
 
 export function log(this: ActionsHost, ...args: unknown[]): void {
   if (args.length === 1) {
-    if (!this.options.quiet) this.say(String(args[0]));
+    this.say(String(args[0]));
   } else {
     args.push(this.behavior === "invoke" ? "green" : "red");
     this.sayStatus(...(args as [unknown, unknown, string]));
