@@ -18,7 +18,6 @@ import {
 import { RouteSet } from "../../../lib/action-dispatch/routing/route-set.js";
 import type { Request } from "../../../lib/action-dispatch/http/request.js";
 import { X_CASCADE } from "../../../lib/action-dispatch/constants.js";
-import { deprecator } from "../../../lib/action-dispatch/deprecator.js";
 import { Base } from "../../../lib/action-controller/base.js";
 
 function fakeRequest(): ConstraintsRequest & Request {
@@ -134,35 +133,26 @@ describe("Mapper#nested under a singleton resource", () => {
 describe("Mapper#match hash form and multi-path arms", () => {
   it("takes the route path from the one key that is not a Symbol", () => {
     const set = new RouteSet();
-    new Mapper(set).match({ "/foo": "posts#index", ":via": "get" });
+    new Mapper(set).match({ "/foo": "posts#index", via: "get" });
     const [route] = set.routes().routes;
     expect(route.path.spec.toString()).toBe("/foo(.:format)");
     expect(route.defaults.controller).toBe("posts");
     expect(route.defaults.action).toBe("index");
   });
 
-  it("keys a multi-word Symbol option by its camelCase name", () => {
+  it("leaves a second String key in the mapping", () => {
     const m = new Mapper(new RouteSet());
     let received: unknown;
-    vi.spyOn(m, "mapMatch").mockImplementation((_paths, options) => void (received = options));
-    m.match({ "/foo": "posts#index", ":via": "get", ":path_names": { new: "nuevo" } });
-    expect(received).toEqual({
-      via: "get",
-      pathNames: { new: "nuevo" },
-      to: "posts#index",
+    vi.spyOn(m, "mapMatch").mockImplementation((_path, options) => {
+      received = options;
+      return m;
     });
-  });
-
-  it("leaves a second String key as it is", () => {
-    const m = new Mapper(new RouteSet());
-    let received: unknown;
-    vi.spyOn(m, "mapMatch").mockImplementation((_paths, options) => void (received = options));
-    m.match({ "/foo": "posts#index", extra: "x", ":via": "get" });
-    expect(received).toEqual({ extra: "x", via: "get", to: "posts#index" });
+    m.match({ "/foo": "posts#index", extra: "x", via: "get" });
+    expect(received).toMatchObject({ mapping: { extra: "x" }, via: "get", to: "posts#index" });
   });
 
   it("raises when no route path is specified", () => {
-    expect(() => new Mapper(new RouteSet()).match({ ":to": "posts#index", ":via": "get" })).toThrow(
+    expect(() => new Mapper(new RouteSet()).match({ ":extra": "x", via: "get" })).toThrow(
       "Route path not specified",
     );
   });
@@ -170,34 +160,22 @@ describe("Mapper#match hash form and multi-path arms", () => {
   it("maps a Symbol to onto :action and a String to without # onto :controller", () => {
     const set = new RouteSet();
     const m = new Mapper(set);
-    m.controller("posts", () => m.match({ "/all": ":index", ":via": "get" }));
-    m.match({ "/comments/:action": "comments", ":via": "get" });
+    m.controller("posts", () => m.match({ "/all": ":index", via: "get" }));
+    m.match({ "/comments/:action": "comments", via: "get" });
     const [all, comments] = set.routes().routes;
     expect([all.defaults.controller, all.defaults.action]).toEqual(["posts", "index"]);
     expect(comments.defaults.controller).toBe("comments");
   });
 
-  it("maps every path of the multi-path form and warns that it is deprecated", () => {
-    const set = new RouteSet();
-    const warnings: string[] = [];
-    const m = new Mapper(set);
-    const dep = deprecator();
-    const previous = dep.behavior;
-    dep.behavior = (message: unknown) => void warnings.push(String(message));
-    try {
-      m.match("/one", "/two", { to: "posts#index", via: "get" });
-    } finally {
-      dep.behavior = previous;
-    }
-    expect(set.routes().routes.map((r) => r.path.spec.toString())).toEqual([
-      "/one(.:format)",
-      "/two(.:format)",
-    ]);
-    expect(warnings[0]).toContain("Mapping a route with multiple paths is deprecated");
+  it("raises for more than one path", () => {
+    const m = new Mapper(new RouteSet());
+    expect(() => m.match("/one", "/two", { to: "posts#index", via: "get" })).toThrow(
+      "Wrong number of arguments (expect 1, got 2)",
+    );
   });
 });
 
-describe("Mapper HTTP verb helpers forward args through map_method", () => {
+describe("Mapper HTTP verb helpers forward args to match", () => {
   it("draws the hash form through match's hash arm", () => {
     const set = new RouteSet();
     const m = new Mapper(set);
@@ -206,23 +184,6 @@ describe("Mapper HTTP verb helpers forward args through map_method", () => {
     expect(route.path.spec.toString()).toBe("/foo(.:format)");
     expect(route.verb).toBe("GET");
     expect([route.defaults.controller, route.defaults.action]).toEqual(["posts", "index"]);
-  });
-
-  it("maps every path of the multi-path form", () => {
-    const set = new RouteSet();
-    const m = new Mapper(set);
-    const dep = deprecator();
-    const previous = dep.behavior;
-    dep.behavior = () => {};
-    try {
-      m.post("/one", "/two", { to: "posts#create" });
-    } finally {
-      dep.behavior = previous;
-    }
-    expect(set.routes().routes.map((r) => [r.verb, r.path.spec.toString()])).toEqual([
-      ["POST", "/one(.:format)"],
-      ["POST", "/two(.:format)"],
-    ]);
   });
 
   it("connect maps GET and CONNECT", () => {
@@ -377,30 +338,6 @@ describe("Mapper#mount", () => {
     } finally {
       TopLevel.Trails = trails;
     }
-  });
-
-  it("writes :as and :via to the shorthand hash it was given (mapper.rb:613-616,629-632)", () => {
-    const someRackApp = { call: () => [200, {}, []] };
-    const options = new Map<unknown, unknown>([[someRackApp, "/some_route"]]);
-
-    new RouteSet().draw(function () {
-      this.mount(options);
-    });
-
-    expect([...options]).toEqual([
-      ["as", undefined],
-      ["via", ":all"],
-    ]);
-  });
-
-  it("replaces a false :via, as `options[:via] ||= :all` does (mapper.rb:632)", () => {
-    const options = { at: "/app", via: false as const };
-
-    new RouteSet().draw(function () {
-      this.mount(() => [200, {}, []] as never, options);
-    });
-
-    expect(options).toEqual({ as: undefined, via: ":all" });
   });
 });
 

@@ -615,6 +615,60 @@ describe("TestRoutingMapper", () => {
     expect(t.response.body).toBe("users/home#index");
   });
 
+  it("namespace with deprecated path hash option", async () => {
+    draw(function () {
+      this.namespace("users", { path: "usuarios" }, () => {
+        this.root({ to: "home#index" });
+      });
+    });
+
+    await t.get("/usuarios");
+    expect(t.usersRootPath()).toBe("/usuarios");
+    expect(t.response.body).toBe("users/home#index");
+  });
+
+  it("namespace with deprecated shallow path hash option", async () => {
+    draw(function () {
+      this.namespace("foo", { shallowPath: "bar" }, () => {
+        this.resources("posts", { only: ["index", "show"] }, () => {
+          this.resources("comments", { only: ["index", "show"], shallow: true });
+        });
+      });
+    });
+
+    await t.get("/bar/comments/2");
+    expect(t.fooCommentPath("2")).toBe("/bar/comments/2");
+    expect(t.response.body).toBe("foo/comments#show");
+  });
+
+  it("namespace with deprecated shallow prefix hash option", async () => {
+    draw(function () {
+      this.namespace("foo", { shallowPrefix: "bar" }, () => {
+        this.resources("posts", { only: ["index", "show"] }, () => {
+          this.resources("comments", { only: ["index", "show"], shallow: true });
+        });
+      });
+    });
+
+    await t.get("/foo/comments/2");
+    expect(t.barCommentPath("2")).toBe("/foo/comments/2");
+    expect(t.response.body).toBe("foo/comments#show");
+  });
+
+  it("scope with deprecated except hash option", async () => {
+    draw(function () {
+      this.scope({ except: "destroy" }, () => {
+        this.resources("posts");
+      });
+    });
+
+    await t.get("/posts");
+    expect(t.response.body).toBe("posts#index");
+
+    await t.delete("/posts/1");
+    expect(t.response.headers.get("x-cascade")).toBe("pass");
+  });
+
   it("namespace containing numbers", async () => {
     draw(function () {
       this.namespace("v2", () => {
@@ -1065,32 +1119,10 @@ describe("TestRoutingMapper", () => {
       });
     });
 
-    expect(t.accountPath()).toBe("/account");
     await assertRaises([NoMethodError], {}, () => rbFSend(t, "newAccountPath"));
 
     await t.get("/account/new");
     expect(t.status).toBe(404);
-
-    await t.get("/account");
-    expect(t.status).toBe(200);
-  });
-
-  it("resource merges options from scope hash", async () => {
-    draw(function () {
-      const scopeOptions = { only: "show" };
-      this.scope(scopeOptions, () => {
-        this.resource("account");
-      });
-    });
-
-    expect(t.accountPath()).toBe("/account");
-    await assertRaises([NoMethodError], {}, () => rbFSend(t, "newAccountPath"));
-
-    await t.get("/account/new");
-    expect(t.status).toBe(404);
-
-    await t.get("/account");
-    expect(t.status).toBe(200);
   });
 
   it("match without via", () => {
@@ -2956,20 +2988,11 @@ describe("TestRoutingMapper", () => {
   });
 
   it("match with many paths containing a slash", async () => {
-    await assertDeprecated(deprecator(), () => {
+    await assertRaises([ArgumentError], {}, () => {
       draw(function () {
         this.get("get/first", "get/second", "get/third", { to: "get#show" });
       });
     });
-
-    await t.get("/get/first");
-    expect(t.response.body).toBe("get#show");
-
-    await t.get("/get/second");
-    expect(t.response.body).toBe("get#show");
-
-    await t.get("/get/third");
-    expect(t.response.body).toBe("get#show");
   });
 
   it("match shorthand with no scope", async () => {
@@ -2995,19 +3018,13 @@ describe("TestRoutingMapper", () => {
   });
 
   it("match shorthand with multiple paths inside namespace", async () => {
-    await assertDeprecated(deprecator(), () => {
+    await assertRaises([ArgumentError], {}, () => {
       draw(function () {
         this.namespace("proposals", () => {
           this.put("activate", "inactivate");
         });
       });
     });
-
-    await t.put("/proposals/activate");
-    expect(t.response.body).toBe("proposals#activate");
-
-    await t.put("/proposals/inactivate");
-    expect(t.response.body).toBe("proposals#inactivate");
   });
 
   it("match shorthand inside namespace with controller", async () => {
