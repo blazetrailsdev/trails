@@ -69,7 +69,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "An optional positional before trailing options or a block")',
+        'dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "Ruby idioms that do not translate literally")',
     },
   ],
   "actiondispatch:dispatch/param_builder_test.rb › ParamBuilderTest › nested parameters": [

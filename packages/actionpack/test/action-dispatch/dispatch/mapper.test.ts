@@ -235,7 +235,7 @@ describe("MapperTest", () => {
     expect(fakeset.asts()[0].toString()).toBe("/*path");
   });
 
-  // PERMANENT-SKIP: a positional Hash and keyword arguments are one JS object, so no call reaches the deprecated arm; CLAUDE.md, "An optional positional before trailing options or a block".
+  // PERMANENT-SKIP: a positional Hash and keyword arguments are one JS object, so no call reaches the deprecated arm; CLAUDE.md, "Ruby idioms that do not translate literally".
   it.skip("deprecated hash", () => {});
 });
 
