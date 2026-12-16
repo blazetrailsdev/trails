@@ -39,14 +39,15 @@ describe("EncryptionKeyFileGeneratorTest", () => {
     expect(fs.readFileSync(fullPath, "utf-8")).toBe(original);
   });
 
-  it("ignore_key_file appends once, skips when present, and logs without .gitignore", async () => {
-    await build().ignoreKeyFile("config/foo.key");
+  it("ensure_key_files_are_ignored appends once, skips when present, and logs without .gitignore", async () => {
+    await build().ensureKeyFilesAreIgnored("config/foo.key");
     expect(lines.some((l) => l.includes("Don't commit config/foo.key"))).toBe(true);
     fs.writeFileSync(path.join(tmpDir, ".gitignore"), "node_modules\n");
-    await build().ignoreKeyFile("config/foo.key");
+    await build().ensureKeyFilesAreIgnored("config/foo.key");
     const after = fs.readFileSync(path.join(tmpDir, ".gitignore"), "utf-8");
-    expect(after).toContain("/config/foo.key");
-    await build().ignoreKeyFile("config/foo.key");
+    expect(after).toContain("# Ignore key files for decrypting credentials and more.");
+    expect(after).toContain("/config/*.key");
+    await build().ensureKeyFilesAreIgnored("config/foo.key");
     expect(fs.readFileSync(path.join(tmpDir, ".gitignore"), "utf-8")).toBe(after);
   });
 });

@@ -1,9 +1,10 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
 import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { assertNoMatch } from "@blazetrails/activesupport/testing/assertions";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Base as ThorBase } from "@blazetrails/thor/shell";
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import { AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
@@ -56,6 +57,7 @@ const defaultFiles = [
   "lib",
   "lib/tasks",
   "log",
+  "script",
   "test/fixtures",
   "test/controllers",
   "test/integration",
@@ -83,6 +85,9 @@ describe("ApiAppGeneratorTest", { timeout: 30_000 }, () => {
 
     for (const path of defaultFiles) await t.assertFile(path);
     for (const path of skippedFiles) t.assertNoFile(path);
+
+    const absolute = File.expandPath("bin/docker-entrypoint", t.destinationRoot);
+    expect(File.isExecutable(absolute)).toBeTruthy();
   });
 
   it("api modified files", async () => {
@@ -205,5 +210,26 @@ describe("ApiAppGeneratorTest", { timeout: 30_000 }, () => {
     }
 
     t.assertNoFile("public/406-unsupported-browser.html");
+  });
+
+  it("kamal deploy yml excludes asset path for api apps", async () => {
+    const proto = AppGenerator.prototype as unknown as {
+      isInstall(): boolean;
+      installCommand(command: string): Promise<void>;
+    };
+    const stubs = [
+      vi.spyOn(proto, "isInstall").mockReturnValue(true),
+      vi.spyOn(proto, "installCommand").mockResolvedValue(undefined),
+    ];
+    try {
+      await t.runGenerator([t.destinationRoot, "--api"]);
+    } finally {
+      for (const stub of stubs) stub.mockRestore();
+    }
+
+    await t.assertFile("config/deploy.yml", (content: string) => {
+      assertNoMatch(/asset_path:/, content);
+      assertNoMatch(/public\/assets/, content);
+    });
   });
 });

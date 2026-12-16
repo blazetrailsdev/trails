@@ -1,0 +1,31 @@
+import { include, onLoad } from "@blazetrails/activesupport";
+import { TestRequest } from "@blazetrails/actionpack/testing";
+import type { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { Current } from "../../app/models/current.js";
+import type { User } from "../../app/models/user.js";
+
+export const SessionTestHelper = {
+  async signInAs(this: IntegrationTest, user: User): Promise<void> {
+    Current.session = await user.sessions.createBang();
+
+    const cookieJar = TestRequest.create().cookieJar();
+    cookieJar.signed.set("session_id", Current.session!.id);
+    this.cookies.set("session_id", cookieJar.get("session_id")!);
+  },
+
+  async signOut(this: IntegrationTest): Promise<void> {
+    await Current.session?.destroyBang();
+    this.cookies.delete("session_id");
+  },
+};
+
+onLoad("action_dispatch_integration_test", function (this: new () => object) {
+  include(this, SessionTestHelper);
+});
+
+declare module "@blazetrails/actionpack/testing" {
+  interface IntegrationTest {
+    signInAs(user: User): Promise<void>;
+    signOut(): Promise<void>;
+  }
+}

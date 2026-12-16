@@ -244,6 +244,7 @@ export class Generators {
         "action-mailbox:install",
         "devcontainer",
       ];
+      if (test !== "test-unit") _hiddenNamespaces.push("test-unit");
     }
     return _hiddenNamespaces;
   }
