@@ -228,7 +228,7 @@ export class Response {
 
   get lastModified(): Time | undefined {
     const last = this.getHeader(LAST_MODIFIED);
-    if (last) return Time.httpdate(last);
+    if (last != null) return Time.httpdate(last);
     return undefined;
   }
 
@@ -244,7 +244,7 @@ export class Response {
 
   get date(): Time | undefined {
     const dateHeader = this.getHeader(DATE);
-    if (dateHeader) return Time.httpdate(dateHeader);
+    if (dateHeader != null) return Time.httpdate(dateHeader);
     return undefined;
   }
 

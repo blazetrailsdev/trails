@@ -169,7 +169,7 @@ Renderers.add("json", function (json, options) {
     ...jsonOptions
   } = options;
   if (
-    !(this.constructor as unknown as { isEscapeJsonResponses: boolean }).isEscapeJsonResponses &&
+    !(this.constructor as { isEscapeJsonResponses?: boolean }).isEscapeJsonResponses &&
     isBlank(options.callback)
   ) {
     jsonOptions.escape ||= false;

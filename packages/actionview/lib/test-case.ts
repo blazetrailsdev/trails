@@ -342,44 +342,37 @@ function render(
 ): ReturnType<Base["render"]> {
   this.view().assign(this.viewAssigns());
 
-  if (this._rendering) {
-    return this.view().render(options, localAssigns, block);
-  } else {
-    _resetRendered.call(this);
-    this._rendering = true;
-    let output: ReturnType<Base["render"]>;
-    try {
+  const ensure = () => {
+    if (this._rendering != null) this._rendering = false;
+  };
+  let output: ReturnType<Base["render"]>;
+  try {
+    if (this._rendering) {
       output = this.view().render(options, localAssigns, block);
-    } catch (e) {
-      if (this._rendering != null) this._rendering = false;
-      throw e;
-    }
-    if (output instanceof Promise) {
-      return output.then(
-        (value) => {
+    } else {
+      _resetRendered.call(this);
+      this._rendering = true;
+      output = this.view().render(options, localAssigns, block);
+      if (!(output instanceof Promise)) {
+        this.rendered = new this.constructor.contentClass(
+          rbStrSend(String(this.rendered), "concat", output)[1],
+        );
+      } else {
+        output = output.then((value) => {
           this.rendered = new this.constructor.contentClass(
             rbStrSend(String(this.rendered), "concat", value)[1],
           );
-          if (this._rendering != null) this._rendering = false;
           return value;
-        },
-        (e: unknown) => {
-          if (this._rendering != null) this._rendering = false;
-          throw e;
-        },
-      );
+        });
+      }
     }
-    this.rendered = new this.constructor.contentClass(
-      rbStrSend(String(this.rendered), "concat", output)[1],
-    );
-    if (this._rendering != null) this._rendering = false;
-    return output;
+  } catch (e) {
+    ensure();
+    throw e;
   }
-}
-
-/** @internal */
-function _resetRendered(this: Behavior): void {
-  this.rendered = new this.constructor.contentClass("");
+  if (output instanceof Promise) return output.finally(ensure);
+  ensure();
+  return output;
 }
 
 function renderedViews(this: Behavior): RenderedViewsCollection {
@@ -517,6 +510,11 @@ interface RoutesHost {
 }
 
 /** @internal */
+/** @internal */
+function _resetRendered(this: Behavior): void {
+  this.rendered = new this.constructor.contentClass("");
+}
+
 function methodMissing(this: Behavior, selector: string, ...args: unknown[]): unknown {
   let routes: RoutesHost | false | undefined;
   try {

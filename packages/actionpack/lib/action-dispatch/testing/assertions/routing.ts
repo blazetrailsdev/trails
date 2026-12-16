@@ -31,19 +31,6 @@ export interface TestClass<H> {
   teardown(...args: ((this: H) => void)[]): void;
 }
 
-/** @internal */
-function initializeLazyRoutes(routes: RouteSet): RouteSet {
-  const LazyRouteSet = (
-    TopLevel.Trails as { Engine?: { LazyRouteSet?: typeof RouteSet } } | undefined
-  )?.Engine?.LazyRouteSet;
-  if (LazyRouteSet != null && routes instanceof LazyRouteSet) {
-    routes.routes();
-    return routes;
-  } else {
-    return routes;
-  }
-}
-
 export const WithIntegrationRouting = {
   ClassMethods: {
     withRouting(this: TestClass<IntegrationTest>, block: (routes: RouteSet) => unknown): void {
@@ -125,6 +112,19 @@ export const WithIntegrationRouting = {
     this.routes = oldRoutes;
   },
 };
+
+/** @internal */
+function initializeLazyRoutes(routes: RouteSet): RouteSet {
+  const LazyRouteSet = (
+    TopLevel.Trails as { Engine?: { LazyRouteSet?: typeof RouteSet } } | undefined
+  )?.Engine?.LazyRouteSet;
+  if (LazyRouteSet != null && routes instanceof LazyRouteSet) {
+    routes.routes();
+    return routes;
+  } else {
+    return routes;
+  }
+}
 extend(WithIntegrationRouting, Concern);
 
 export type WithIntegrationRouting = {
@@ -375,7 +375,10 @@ export function resetRoutes(
   }
 }
 
-/** @internal */
+/**
+ * @internal
+ * @inventedArm throw — PERMANENT
+ */
 export function failOn<T>(
   exceptionClass: new (...args: never[]) => Error,
   message: string | (() => string) | undefined,

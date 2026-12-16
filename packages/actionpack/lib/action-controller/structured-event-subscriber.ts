@@ -50,7 +50,7 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
         controller: payload.controller,
         action: payload.action,
         status: status,
-        ...this.additionsFor(payload),
+        ...this._additionsFor(payload),
         durationMs: round(event.duration, 2),
         gcTimeMs: round(event.gcTime, 1),
       }),
@@ -110,23 +110,23 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
   }
 
   writeFragment(event: Event): void {
-    this.fragmentCache("write_fragment", event);
+    this._fragmentCache("write_fragment", event);
   }
 
   readFragment(event: Event): void {
-    this.fragmentCache("read_fragment", event);
+    this._fragmentCache("read_fragment", event);
   }
 
   isExistFragment(event: Event): void {
-    this.fragmentCache("exist_fragment?", event);
+    this._fragmentCache("exist_fragment?", event);
   }
 
   expireFragment(event: Event): void {
-    this.fragmentCache("expire_fragment", event);
+    this._fragmentCache("expire_fragment", event);
   }
 
   /** @internal */
-  private fragmentCache(methodName: string, event: Event): void {
+  private _fragmentCache(methodName: string, event: Event): void {
     const key = expandCacheKey(event.payload.key ?? event.payload.path);
 
     this.emitEvent("action_controller.fragment_cache", {
@@ -137,7 +137,7 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
   }
 
   /** @internal */
-  private additionsFor(payload: Record<string, unknown>): Record<string, unknown> {
+  private _additionsFor(payload: Record<string, unknown>): Record<string, unknown> {
     const additions: Record<string, unknown> = {};
     for (const key of ["view_runtime", "db_runtime", "queries_count", "cached_queries_count"]) {
       if (Object.hasOwn(payload, key)) additions[key] = payload[key];
