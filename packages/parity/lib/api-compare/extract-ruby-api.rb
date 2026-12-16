@@ -5201,7 +5201,7 @@ class ApiExtractor
 
   # `Promise.new(...)`, `Promise::Complete.new(...)` and `Promise.wrap(...)` port
   # to the value itself: the native JS promise is the port of
-  # `ActiveRecord::Promise` (CLAUDE.md § "`ActiveRecord::Promise` is the native
+  # `ActiveRecord::Promise` (packages/activerecord/CLAUDE.md § "`ActiveRecord::Promise` is the native
   # promise"), and an awaited body answers one whatever it returns. Like
   # `Proc.new`, the verdict is per SITE and by RECEIVER, so a body's other `new`
   # sites still record.

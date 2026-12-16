@@ -5,8 +5,8 @@ methodology — working principles, the `@internal` JSDoc convention, and how to
 measure progress — see [CONTRIBUTING.md](CONTRIBUTING.md). For project overview,
 package list, and the `declare` / associations / enums / schema reference, see
 [README.md](README.md). Rules that bind only inside one package live in that
-package's `packages/<pkg>/CLAUDE.md`; every heading moved there is kept below as
-a pointer, so a `CLAUDE.md, "Section title"` citation in code still resolves.
+package's `packages/<pkg>/CLAUDE.md`, and a citation of one names that file:
+`packages/<pkg>/CLAUDE.md, "Section title"`.
 The history behind each ratified decision — alternatives tried, measurements,
 the PRs that settled it — is in
 [docs/claude-md-decision-history.md](docs/claude-md-decision-history.md).
@@ -798,7 +798,7 @@ written as JS constructors, by two rules.
   `ClassMethods` module the class extends is inlined at the head of the
   constructor the same way. A class's own `def self.new` is not an inlining:
   `Klass.new` and `new Klass` are one operation, so it is the first part of
-  the constructor and takes no tag (see § "A record is built with `new Klass`
+  the constructor and takes no tag (see activerecord § "A record is built with `new Klass`
   only").
 
 A parent constructor never calls an overridable hook to let a subclass run
@@ -1010,14 +1010,6 @@ does. Elsewhere the rule is enforced by review.
    receipt and is not counted. A `_` prefix to dodge a JS builtin is
    forbidden: spell the Rails name and apply the `conventions.ts` collision
    rule.
-
-## Serialization's dual sync/async hash (`serializable_hash` / `as_json`)
-
-Moved to [packages/activemodel/CLAUDE.md](packages/activemodel/CLAUDE.md#serializations-dual-syncasync-hash-serializable_hash--as_json); unchanged, heading kept for citations.
-
-## `Relation` is evaluated by an async query (`records`, and the predicates it carries)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#relation-is-evaluated-by-an-async-query-records-and-the-predicates-it-carries); unchanged, heading kept for citations.
 
 ## Override arity (Ruby does not check it; TypeScript does)
 
@@ -1304,10 +1296,6 @@ connection. The one opening call carries `@inventedArm fork — PERMANENT`.
 This is a genuine language shortcoming, ratified repo-wide by the operator
 on 2026-11-05; a new instance is not a new decision to argue.
 
-## The pool monitor guards only sections that span an `await` (`ConnectionPool`'s `MonitorMixin`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#the-pool-monitor-guards-only-sections-that-span-an-await-connectionpools-monitormixin); unchanged, heading kept for citations.
-
 ## Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)
 
 Ruby's `basic_obj_respond_to` (`vendor/ruby/v3.3.11/vm_method.c:2864-2879`) takes a
@@ -1380,22 +1368,6 @@ This is a genuine language shortcoming, ratified repo-wide here. There is no
 story to add a runtime visibility carrier, and a new instance is not a new
 decision to argue.
 
-## Schema reflection peeks at a warm cache (`load_schema!`'s `schema_cache.columns_hash`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#schema-reflection-peeks-at-a-warm-cache-load_schemas-schema_cachecolumns_hash); unchanged, heading kept for citations.
-
-## Adapter facts are prewarmed and peeked (`lookup_cast_type`, `max_identifier_length`, `quote_string`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#adapter-facts-are-prewarmed-and-peeked-lookup_cast_type-max_identifier_length-quote_string); unchanged, heading kept for citations.
-
-## The adapter lock defaults to a monitor, not `NullLock`
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#the-adapter-lock-defaults-to-a-monitor-not-nulllock); unchanged, heading kept for citations.
-
-## Records are not Proxies (`method_missing`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#records-are-not-proxies-method_missing); unchanged, heading kept for citations.
-
 ## Ruby Strings are JS string primitives (no mutable String carrier)
 
 A Ruby `String` is a mutable object with identity. `str << "x"` and
@@ -1434,7 +1406,7 @@ change type and break `===`, `typeof`, Map keys and the 197 `typeof x ===
 "string"` arms in activemodel and activerecord; it would still have to re-declare
 `String.prototype`; and it measured 2–4× on `JSON.stringify` and template
 interpolation, to buy eight ActiveModel tests. This is the same trade
-§ "Records are not Proxies" records. As a consequence:
+packages/activerecord/CLAUDE.md § "Records are not Proxies" records. As a consequence:
 
 - `Type::String#cast_value` returns a primitive. A Ruby `String.new` ports as
   the JS string itself, `""` or the value, with no helper: the value is its
@@ -1631,22 +1603,6 @@ omitted, and the method is a plain port, as `Mail::CheckDeliveryParams`' were
 until mail 2.9.0 removed that module. ruby-compat keeps only the `Gem::Deprecate.skip`
 state `Gem::Version` reads.
 
-## Node's event loop stands in for Action Cable's nio4r selector (`StreamEventLoop`, `Stream#write`)
-
-Moved to [packages/actioncable/CLAUDE.md](packages/actioncable/CLAUDE.md#nodes-event-loop-stands-in-for-action-cables-nio4r-selector-streameventloop-streamwrite); unchanged, heading kept for citations.
-
-## `$!` is passed explicitly, and a response body is iterated async (`BadRequest#initialize`, `Response#each`)
-
-Moved to [packages/actionpack/CLAUDE.md](packages/actionpack/CLAUDE.md#-is-passed-explicitly-and-a-response-body-is-iterated-async-badrequestinitialize-responseeach); unchanged, heading kept for citations.
-
-## Fixtures load from `.ts` modules as well as YAML (`FixtureSet::File`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#fixtures-load-from-ts-modules-as-well-as-yaml-fixturesetfile); unchanged, heading kept for citations.
-
-## DOM testing is HTML5 only (`Rails::Dom::Testing.default_html_version`)
-
-Moved to [packages/actionpack/CLAUDE.md](packages/actionpack/CLAUDE.md#dom-testing-is-html5-only-railsdomtestingdefault_html_version); unchanged, heading kept for citations.
-
 ## Core extensions are not installed on native prototypes (`config.active_support.bare`)
 
 Rails' `active_support/railtie.rb` requires `active_support/all` unless
@@ -1815,7 +1771,7 @@ the capability, in a different place. Each is decided here, and each but
   camel name is taken), and `rbObjRespondTo` dispatches to that name only:
   `respondTo` is `ActionController::MimeResponds#respond_to`
   (`mime_responds.rb:211`), a different Rails method, and a controller's
-  `respond_to?` must not negotiate a format. § "Records are not Proxies"
+  `respond_to?` must not negotiate a format. activerecord § "Records are not Proxies"
   decides records; every other Rails definer is decided per class from this
   table:
 
@@ -1902,14 +1858,6 @@ the `Class#subclasses` seat is in
 [packages/actionpack/CLAUDE.md](packages/actionpack/CLAUDE.md#paramswrapperclassmethodsinherited-runs-at-a-subclasss-first-_wrapper_options-read);
 Thor's is in [packages/trailties/CLAUDE.md](packages/trailties/CLAUDE.md#thor-commands-register-through-an-explicit-methodadded).
 
-### `Class#subclasses` is seated on a class's first own write (`Callbacks::ClassMethods#set_callbacks`)
-
-Moved to [packages/activesupport/CLAUDE.md](packages/activesupport/CLAUDE.md#classsubclasses-is-seated-on-a-classs-first-own-write-callbacksclassmethodsset_callbacks); unchanged, heading kept for citations.
-
-### `ParamsWrapper::ClassMethods#inherited` runs at a subclass's first `_wrapper_options` read
-
-Moved to [packages/actionpack/CLAUDE.md](packages/actionpack/CLAUDE.md#paramswrapperclassmethodsinherited-runs-at-a-subclasss-first-_wrapper_options-read); unchanged, heading kept for citations.
-
 ## `singleton_class` is a per-object subclass (`rbObjSingletonClass`)
 
 Ruby's `obj.singleton_class` (`vendor/ruby/v3.3.11/object.c:288`, `class.c:2215`) is a
@@ -1956,60 +1904,6 @@ through the class's Rails constructor (`TimeZone.create`): the instance Ruby's
 allocator in Psych's `revive` was rejected, since Ruby's allocator never sees
 the coder. Each compared site carries `@inventedArm assign — PERMANENT`;
 `marshalLoad` has no skeleton row, so it carries none.
-
-## A record is built with `new Klass` only (`Inheritance::ClassMethods#new`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#a-record-is-built-with-new-klass-only-inheritanceclassmethodsnew); unchanged, heading kept for citations.
-
-## A create path awaits its block before saving (`create`'s `&block`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#a-create-path-awaits-its-block-before-saving-creates-block); unchanged, heading kept for citations.
-
-## A job's `perform` and `enqueue` are async (`perform_now` / `perform_later`)
-
-Moved to [packages/activejob/CLAUDE.md](packages/activejob/CLAUDE.md#a-jobs-perform-and-enqueue-are-async-perform_now--perform_later); unchanged, heading kept for citations.
-
-## Thor commands register through an explicit `methodAdded`
-
-Moved to [packages/trailties/CLAUDE.md](packages/trailties/CLAUDE.md#thor-commands-register-through-an-explicit-methodadded); unchanged, heading kept for citations.
-
-## Thor dispatch is async
-
-Moved to [packages/trailties/CLAUDE.md](packages/trailties/CLAUDE.md#thor-dispatch-is-async); unchanged, heading kept for citations.
-
-## FileList#to_ary reads a resolved list
-
-Ratified in [packages/rake/CLAUDE.md](packages/rake/CLAUDE.md#filelistto_ary-reads-a-resolved-list).
-The one-line rule: `resolve` is async, and `toAry` answers a resolved list
-synchronously and raises while it is pending.
-
-## The application loader is Zeitwerk (`Rails.autoloaders`)
-
-Moved to [packages/trailties/CLAUDE.md](packages/trailties/CLAUDE.md#the-application-loader-is-zeitwerk-railsautoloaders).
-It is about the application loader only; framework-internal
-call-time constant resolution is § "Call-time constant resolution" above.
-
-## `Module#autoload` is a build step (`Zeitwerk::Loader#define_autoload`)
-
-Moved to [packages/zeitwerk/CLAUDE.md](packages/zeitwerk/CLAUDE.md#moduleautoload-is-a-build-step-zeitwerkloaderdefine_autoload); unchanged, heading kept for citations.
-
-## An action's name is its method's name (`AbstractController::Base#action_methods`)
-
-Moved to [packages/actionpack/CLAUDE.md](packages/actionpack/CLAUDE.md#an-actions-name-is-its-methods-name-abstractcontrollerbaseaction_methods); unchanged, heading kept for citations. actionview's template lookups and trailties' generators follow that
-section; the one-line rule is that an action goes by its method's camelCase
-name everywhere, and a file or locale key named for an action is kebab-case.
-
-## System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)
-
-Ratified in [packages/actionpack/CLAUDE.md](packages/actionpack/CLAUDE.md#system-testing-runs-on-vitest-systemtestcase-systemtesting).
-The one-line rule: system testing is ported onto Vitest,
-Vite and Playwright with no third-party browser-session library, and test code
-runs in a Node Vitest worker.
-
-## Trilogy is out of scope (`trilogy_adapter.rb`, `adapters/trilogy/`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#trilogy-is-out-of-scope-trilogy_adapterrb-adapterstrilogy); unchanged, heading kept for citations. The one-line rule: Trilogy is never ported, its unported-files rows
-are permanent, and a Trilogy-only test arm is dropped.
 
 ## importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)
 
@@ -2130,12 +2024,6 @@ the test files that drive it: `test_racc_command.rb` (every test goes through
 `test/helper.rb`), `test_grammar.rb`, `test_grammar_file_parser.rb`,
 `test_chk_y.rb`, `test_scan_y.rb` and `test_parser_text.rb`.
 
-## orm_adapter's non-ActiveRecord adapters are not ported (`DataMapper`, `MongoMapper`, `Mongoid`)
-
-Ratified in [packages/orm-adapter/CLAUDE.md](packages/orm-adapter/CLAUDE.md#orm_adapters-non-activerecord-adapters-are-not-ported-datamapper-mongomapper-mongoid).
-The one-line rule: the DataMapper, MongoMapper and Mongoid adapters and their
-specs are never ported, and their unported-files rows are permanent.
-
 ## Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)
 
 `railties/lib/rails/api/task.rb` and `api/generator.rb` build the Rails
@@ -2144,66 +2032,3 @@ railties but document the Rails repo, not an application. trails' API docs
 are built by its own TypeDoc pipeline (`packages/website`), which is not a
 mirror of either class. Both files' unported-files rows are permanent, as
 Trilogy's are.
-
-## An adapter file is loaded by an awaited step (`ConnectionAdapters.resolve`'s `require`)
-
-Ratified in [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#an-adapter-file-is-loaded-by-an-awaited-step-connectionadaptersresolves-require).
-The one-line rule: ESM has no synchronous `require`, so
-`ConnectionAdapters.load` awaits the adapter's `import()` before `resolve`. Three
-other reads are ported that way, all awaited at boot:
-`active_support/message_pack`
-([packages/activesupport/CLAUDE.md](packages/activesupport/CLAUDE.md#active_supportmessage_pack-is-loaded-by-an-awaited-step-at-boot-serializerwithfallbacks-require)),
-and `nokogiri/extension.rb`'s load of the native extension,
-`Nokogiri.loadPath["nokogiri/extension"]`, which seats libxml2-wasm's
-bindings on `Nokogiri.LibXml2` so no top-level await sits in the boot graph
-(`action_view.require_nokogiri`). Code outside a booted application,
-html-sanitizer, actiontext or turbo used as a library among it, awaits that
-load itself before its first parse, as tests do in a setup file; an unawaited
-read is a plain `TypeError` at the call site.
-
-The third is the `File.open(filename, 'rb')` read in mail's
-`UnicodeDatabase#load` (`vendor/mail/2.9.0/lib/mail/multibyte/unicode.rb:354-358`):
-`Mail.loadPath["mail/multibyte/unicode_tables"]` reads `unicode_tables.dat`
-once and seats the bytes, and `load` stays synchronous
-(`action_mailer.require_mail_unicode_tables`). A module-level `await` in
-actionpack's cyclic graph never settled in Safari 18. `@blazetrails/mail`
-used outside a booted application awaits that load before its first
-`Mail::Multibyte` call, as its test setup file does; unawaited, `load` raises
-Rails' `IOError` "Couldn't load the Unicode tables for UTF8Handler".
-
-## A variant's method names are camelCase (`ImageProcessingTransformer`)
-
-Moved to [packages/activestorage/CLAUDE.md](packages/activestorage/CLAUDE.md#a-variants-method-names-are-camelcase-imageprocessingtransformer); unchanged, heading kept for citations.
-
-## A service URL is async (`Service#url`, `url_for_direct_upload`)
-
-Moved to [packages/activestorage/CLAUDE.md](packages/activestorage/CLAUDE.md#a-service-url-is-async-serviceurl-url_for_direct_upload).
-The one-line rule: `url` and `urlForDirectUpload` are async on every service,
-and every caller awaits; `headersForDirectUpload` stays sync.
-
-## A translation lookup is synchronous; the load is an awaited step (`I18n.translate`)
-
-Moved to [packages/i18n/CLAUDE.md](packages/i18n/CLAUDE.md#a-translation-lookup-is-synchronous-the-load-is-an-awaited-step-i18ntranslate); unchanged, heading kept for citations.
-
-## A migration file is loaded by `Kernel#load` (`MigrationProxy#load_migration`)
-
-Ratified in [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#a-migration-file-is-loaded-by-kernelload-migrationproxyload_migration).
-The one-line rule: `Kernel#load` is ruby-compat's `rbFLoad`, an awaited
-`import()` that evaluates the file again and seats its constant-named exports
-on `TopLevel`.
-
-## A dumped statement wraps its trailing options in braces (`SchemaDumper`'s `parts.join(", ")`)
-
-Ratified in [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#a-dumped-statement-wraps-its-trailing-options-in-braces-schemadumpers-partsjoin-).
-The one-line rule: a dumped TypeScript call needs `{ }` around its options only
-when it has any, and that one arm is permanent.
-
-## `ActiveRecord::Promise` is the native promise (`promise.rb`, `Promise::Complete`)
-
-Moved to [packages/activerecord/CLAUDE.md](packages/activerecord/CLAUDE.md#activerecordpromise-is-the-native-promise-promiserb-promisecomplete); unchanged, heading kept for citations. The one-line rule: every `async_*` reader returns a native promise,
-`promise.rb` is not ported, and a `Promise.new` / `Promise.wrap` call is
-omitted without a receipt.
-
-## Templates are precompiled (`Template#compile`'s `module_eval`)
-
-Moved to [packages/actionview/CLAUDE.md](packages/actionview/CLAUDE.md#templates-are-precompiled-templatecompiles-module_eval); unchanged, heading kept for citations.
