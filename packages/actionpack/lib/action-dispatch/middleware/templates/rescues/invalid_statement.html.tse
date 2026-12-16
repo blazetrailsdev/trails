@@ -11,7 +11,7 @@
 <main role="main" id="container">
   <h2>
     <%= h(this.exception.message) %>
-    <% if (TopLevel.ActionText != null && new RegExp(`${TopLevel.ActionText.RichText.tableName}`).test(this.exception.message)) { %>
+    <% if (TopLevel.ActionText?.RichText != null && new RegExp(`${TopLevel.ActionText.RichText.tableName}`).test(this.exception.message)) { %>
       <br />To resolve this issue run: bin/trails action_text:install
     <% } %>
     <% if (TopLevel.ActiveStorage != null && new RegExp(`${TopLevel.ActiveStorage.Blob.tableName}|${TopLevel.ActiveStorage.Attachment.tableName}`).test(this.exception.message)) { %>

@@ -224,7 +224,7 @@ export class ExceptionWrapper {
     const fullTraceWithIds: TraceWithId[] = [];
     const applicationTraces = this.applicationTrace.map(String);
 
-    const cleaned = this.backtraceCleaner?.cleanLocations(this.backtrace as Location[], "all");
+    const cleaned = this.backtraceCleaner?.cleanLocations(this.backtrace, "all");
     const fullTrace: Array<BacktraceLine | string> =
       cleaned != null && cleaned.length > 0 ? cleaned : this.backtrace;
     fullTrace.forEach((trace, idx) => {
@@ -332,7 +332,7 @@ export class ExceptionWrapper {
     return (excBacktraceLocations(this.exception) ?? []).map((loc) => {
       if (builtMethods.has(loc.baseLabel() ?? "")) {
         const threadBacktraceLocation = rbObjRespondTo(loc, "__getobj__")
-          ? (loc as unknown as { __getobj__(): Location }).__getobj__()
+          ? (loc as Location & { __getobj__(): Location }).__getobj__()
           : loc;
         return new SourceMapLocation(
           threadBacktraceLocation,
