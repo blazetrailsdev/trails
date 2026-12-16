@@ -366,6 +366,45 @@ Trails.configuration!.afterRoutesLoaded(() => {
     expect(t.lastResponse().body).toBe("3");
   });
 
+  it("after_routes_loaded hooks that access routes do not reload infinitely", async () => {
+    await t.addToConfig("this.config.enableReloading = true;");
+
+    await t.appFile(
+      "config/routes.ts",
+      `
+import { Trails } from "@blazetrails/trailties";
+import { TopLevel } from "@blazetrails/ruby-compat";
+const globals = TopLevel as unknown as Record<string, number>;
+Trails.application!.routes().draw(function () {
+  globals.draws ??= 0;
+  globals.draws += 1;
+  if (globals.draws > 1) throw new Error("routes drew more than once");
+  this.get("/c", {
+    to: async () => [200, { "Content-Type": "text/plain" }, [String(globals.draws)]],
+  });
+});
+`,
+    );
+
+    await t.appFile(
+      "config/initializers/after-routes-loaded.ts",
+      `
+import { Trails } from "@blazetrails/trailties";
+Trails.configuration!.afterRoutesLoaded(() => {
+  Trails.application!.routes().routes.length;
+});
+`,
+    );
+
+    await t.app("development");
+
+    await t.bootTrails();
+
+    await t.get("/c");
+    expect(t.lastResponse().body).toBe("1");
+    expect((TopLevel as unknown as Record<string, number>).draws).toBe(1);
+  });
+
   it("initialize can be called at any time", async () => {
     await import(await t.appPath("config", "application.ts"));
 

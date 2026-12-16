@@ -2,6 +2,7 @@ import { delegateMissingTo } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { extend, include, included } from "@blazetrails/ruby-compat/include";
 import { TSort } from "@blazetrails/ruby-compat/tsort";
+import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Application } from "./application.js";
 
@@ -73,13 +74,11 @@ export class Initializer<C = unknown> {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
 export interface Collection extends Pick<
   Initializer[],
   "length" | "map" | "find" | "filter" | "some" | "every" | "forEach" | "at" | "includes"
-> {
-  readonly [index: number]: Initializer;
-}
+> {}
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Collection {
@@ -127,23 +126,25 @@ export class Collection {
     });
   }
 
-  plus(other: Iterable<Initializer>): Collection {
-    return new Collection(this).concat([...other]);
+  plus(other: { toA(): Iterable<Initializer> }): Collection {
+    return new Collection(this).concat(other.toA());
   }
 
-  append(initializer: Initializer): this {
-    this._collection.push(initializer);
-    const { before, after, name } = initializer;
-    if (before != null) {
-      if (!this._order.has(before)) this._order.set(before, new Set());
-      this._order.get(before)!.add(name);
+  append(...initializers: Initializer[]): this {
+    for (const initializer of initializers) {
+      this._collection.push(initializer);
+      const { before, after, name } = initializer;
+      if (before != null) {
+        if (!this._order.has(before)) this._order.set(before, new Set());
+        this._order.get(before)!.add(name);
+      }
+      if (after != null) {
+        if (!this._order.has(name)) this._order.set(name, new Set());
+        this._order.get(name)!.add(after);
+      }
+      if (!this._resolve.has(name)) this._resolve.set(name, new Set());
+      this._resolve.get(name)!.add(initializer);
     }
-    if (after != null) {
-      if (!this._order.has(name)) this._order.set(name, new Set());
-      this._order.get(name)!.add(after);
-    }
-    if (!this._resolve.has(name)) this._resolve.set(name, new Set());
-    this._resolve.get(name)!.add(initializer);
     return this;
   }
 
@@ -164,6 +165,7 @@ export class Collection {
   }
 }
 delegateMissingTo.call(Collection, "_collection");
+include(Collection, Enumerable);
 include(Collection, TSort);
 
 /** @internal */

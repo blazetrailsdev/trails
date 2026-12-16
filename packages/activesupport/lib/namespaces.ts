@@ -166,7 +166,7 @@ declare module "@blazetrails/ruby-compat/object" {
         };
         initialized(): boolean;
         initializeBang(): Promise<unknown>;
-        reloadRoutesUnlessLoaded(): boolean | null | undefined;
+        reloadRoutesUnlessLoaded(): boolean;
         routes(): {
           namedRoutes: { helperNames(): string[] };
           urlHelpers(): Record<`${string}Url`, (...args: unknown[]) => string>;

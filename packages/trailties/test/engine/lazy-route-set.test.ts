@@ -383,6 +383,36 @@ class MyRailtie extends Trailtie {
     ).toBeFalsy();
   });
 
+  it("integration tests can call a mounted helper before any request", async () => {
+    await t.appFile(
+      "test/integration/mounted-helper.test.ts",
+      `import "../test-helper.js";
+import { describe, it, expect } from "vitest";
+import { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+
+export class MountedHelperTest extends IntegrationTest {
+  static {
+    constSet(TopLevel, "MountedHelperTest", this);
+  }
+}
+
+describe("MountedHelperTest", () => {
+  it<{ testCase: MountedHelperTest & { pluginEngine: { postsPath(): string } } }>(
+    "mounted helper resolves before first request",
+    ({ testCase: t }) => {
+      expect(t.pluginEngine.postsPath()).toBe("/plugin/posts");
+    },
+  );
+});
+`,
+    );
+
+    const output = await t.trails("test", "test/integration/mounted-helper.test.ts");
+    expect(output).toMatch(/0 failures, 0 errors/);
+  });
+
   it("plain route sets keep the shared mounted helpers module without lazy hooks", async () => {
     await t.bootTrails();
 

@@ -2,6 +2,8 @@ import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import { asJson, Float, isPlainObject, Numeric } from "../core-ext/object/json.js";
+import { delegate } from "../module-ext.js";
+import { ActiveSupport } from "../namespaces.js";
 
 export interface EncodeOptions {
   only?: string | number | Array<string | number>;
@@ -209,6 +211,21 @@ export class Encoding {
     return _encoderWithoutEscape.encode(value);
   }
 }
+
+delegate.call(
+  ActiveSupport,
+  "useStandardJsonTimeFormat",
+  "useStandardJsonTimeFormat=",
+  "timePrecision",
+  "timePrecision=",
+  "escapeHtmlEntitiesInJson",
+  "escapeHtmlEntitiesInJson=",
+  "escapeJsSeparatorsInJson",
+  "escapeJsSeparatorsInJson=",
+  "jsonEncoder",
+  "jsonEncoder=",
+  { to: "ActiveSupport::JSON::Encoding" },
+);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
