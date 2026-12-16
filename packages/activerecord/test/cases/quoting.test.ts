@@ -2,7 +2,8 @@ import { fixtures } from "../support/use-fixtures.js";
 import { quotingHost } from "../support/quoting-host.js";
 import { describe, it, expect, afterEach } from "vitest";
 import { Time as RubyTime } from "@blazetrails/date";
-import { minutes, BigDecimal, Chars, toFs } from "@blazetrails/activesupport";
+import { minutes, BigDecimal, Chars, deprecator, toFs } from "@blazetrails/activesupport";
+import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
 import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import {
   quote as quoteFn,
@@ -194,9 +195,11 @@ describe("QuotingTest", () => {
     expect(hostQuote(Temporal.Now.instant())).toBe("'lol'");
     expect(hostQuote(Temporal.Now.plainDateTimeISO())).toBe("'lol'");
   });
-  it("quote as mb chars no column", () => {
-    const string = new Chars("lo\\l");
-    expect(quote(string)).toBe("'lo\\\\l'");
+  it("quote as mb chars no column", async () => {
+    await assertDeprecated(deprecator(), () => {
+      const string = new Chars("lo\\l");
+      expect(quote(string)).toBe("'lo\\\\l'");
+    });
   });
 });
 

@@ -255,7 +255,7 @@ describe("LoadAsyncTest", () => {
     const status: Status = {};
 
     const subscriber = Notifications.subscribe("sql.active_record", (event: NotificationEvent) => {
-      if (event.payload.name === "SQL") {
+      if (event.payload.name === "Post Eager Load") {
         status.executed = true;
         status.async = event.payload.async;
       }
@@ -533,7 +533,7 @@ describe.skipIf(inMemoryDb())("LoadAsyncMultiThreadPoolExecutorTest", () => {
 
     const status: Status = {};
     const subscriber = Notifications.subscribe("sql.active_record", (event: NotificationEvent) => {
-      if (event.payload.name === "SQL") {
+      if (event.payload.name === "Post Eager Load") {
         status.executed = true;
         status.async = event.payload.async;
       }

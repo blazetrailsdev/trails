@@ -733,6 +733,7 @@ defineConstants([
   [() => m114, "QueryAborted", "ActiveRecord::QueryAborted"],
   [() => m145, "QueryCache", "ActiveRecord::QueryCache"],
   [() => m145, "ClassMethods", "ActiveRecord::QueryCache::ClassMethods"],
+  [() => m145, "ExecutorHooks", "ActiveRecord::QueryCache::ExecutorHooks"],
   [() => m114, "QueryCanceled", "ActiveRecord::QueryCanceled"],
   [() => m148, null, "ActiveRecord::Querying"],
   [() => m147, "QueryLogs", "ActiveRecord::QueryLogs"],

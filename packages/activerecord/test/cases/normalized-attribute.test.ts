@@ -1,12 +1,30 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { Time as RubyTime } from "@blazetrails/date";
 import { presence, titleize } from "@blazetrails/activesupport";
+import { Base } from "../../lib/base.js";
 import { Aircraft } from "../models/aircraft.js";
 import { fixtures } from "../support/use-fixtures.js";
 
 function noon(time: RubyTime): RubyTime {
   const utc = time.getutc();
   return RubyTime.utc(utc.year, utc.mon, utc.mday, 12, 0, 0);
+}
+
+class NormalizedAdminUser extends Base {
+  declare json_options: Record<string, unknown>;
+
+  static {
+    this.tableName = "admin_users";
+
+    this.attribute("json_options", "json");
+
+    this.normalizes("json_options", {
+      with: (options: unknown) =>
+        Object.fromEntries(
+          Object.entries(options as Record<string, unknown>).map(([k, v]) => [k.toLowerCase(), v]),
+        ),
+    });
+  }
 }
 
 class NormalizedAircraft extends Aircraft {
@@ -53,56 +71,6 @@ describe("NormalizedAttributeTest", () => {
     expect(aircraft.name).toBe("Fly Higher");
   });
 
-  it("normalizes value from assignment", () => {
-    aircraft.name = "fly HIGHER";
-    expect(aircraft.name).toBe("Fly Higher");
-  });
-
-  // PERMANENT-SKIP: `@aircraft.name.downcase!` mutates a String in place, and a JS string is an immutable primitive (CLAUDE.md, "Ruby Strings are JS string primitives").
-  it.skip("normalizes changed-in-place value before validation", async () => {
-    (aircraft.name as unknown as { downcaseBang(): void }).downcaseBang();
-    expect(aircraft.name).toBe("fly high");
-
-    await aircraft.isValid();
-    expect(aircraft.validated_name).toBe("Fly High");
-  });
-
-  // PERMANENT-SKIP: `@aircraft.name.downcase!` mutates a String in place, and a JS string is an immutable primitive (CLAUDE.md, "Ruby Strings are JS string primitives").
-  it.skip("normalizes value on demand", () => {
-    (aircraft.name as unknown as { downcaseBang(): void }).downcaseBang();
-    expect(aircraft.name).toBe("fly high");
-
-    aircraft.normalizeAttribute("name");
-    expect(aircraft.name).toBe("Fly High");
-  });
-
-  it("normalizes value without record", () => {
-    expect(NormalizedAircraft.normalizeValueFor("name", "titlecase ME")).toBe("Titlecase Me");
-  });
-
-  it("casts value when no normalization is declared", () => {
-    expect(NormalizedAircraft.normalizeValueFor("wheels_count", "6")).toBe(6);
-  });
-
-  it("casts value before applying normalization", () => {
-    aircraft.manufactured_at = time.getutc().xmlschema();
-    expect(aircraft.manufactured_at).toEqual(noon(time));
-  });
-
-  it("ignores nil by default", () => {
-    expect(NormalizedAircraft.normalizeValueFor("name", null)).toBeNull();
-  });
-
-  it("normalizes nil if apply_to_nil", () => {
-    const IncludingNil = class extends Aircraft {};
-    IncludingNil.normalizes("name", {
-      with: (name: unknown) => (name ? titleize(name as string) : "Untitled"),
-      applyToNil: true,
-    });
-
-    expect(IncludingNil.normalizeValueFor("name", null)).toBe("Untitled");
-  });
-
   it("does not automatically normalize value from database", async () => {
     const created = await Aircraft.create({ name: "NOT titlecase" });
     const fromDatabase = await NormalizedAircraft.find(created.id);
@@ -121,16 +89,15 @@ describe("NormalizedAttributeTest", () => {
     );
   });
 
-  it("can stack normalizations", () => {
-    const TitlecaseThenReverse = class extends NormalizedAircraft {};
-    TitlecaseThenReverse.normalizes("name", {
-      with: (name: unknown) => (name as string).split("").reverse().join(""),
-    });
-
-    expect(TitlecaseThenReverse.normalizeValueFor("name", "titlecase THEN reverse")).toBe(
-      "esreveR nehT esaceltiT",
+  it("normalizes json attribute changed in place after loading from database", async () => {
+    const adminUser = await NormalizedAdminUser.find(
+      (await NormalizedAdminUser.createBang({ json_options: { FOO: "bar" } })).id,
     );
-    expect(NormalizedAircraft.normalizeValueFor("name", "ONLY titlecase")).toBe("Only Titlecase");
+    adminUser.json_options["BAZ"] = "qux";
+
+    await adminUser.validate();
+
+    expect(adminUser.json_options).toEqual({ foo: "bar", baz: "qux" });
   });
 
   it("minimizes number of times normalization is applied", async () => {

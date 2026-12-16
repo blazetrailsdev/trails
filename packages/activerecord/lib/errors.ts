@@ -491,7 +491,16 @@ export class NoDatabaseError extends StatementInvalid {
 
   static dbError(dbName: string): NoDatabaseError {
     return new NoDatabaseError(
-      `We could not find your database: ${dbName}. Available database configurations can be found in config/database.yml.`,
+      `Database not found: ${dbName}. Available database configurations can be found in config/database.yml.
+
+To resolve this error:
+
+- Create the database by running:
+
+    bin/trails db:create
+
+- Verify that config/database.yml contains the correct database name.
+`,
     );
   }
 }

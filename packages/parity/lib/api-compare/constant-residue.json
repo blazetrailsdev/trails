@@ -392,7 +392,7 @@
     }
   },
   "activerecord": {
-    "rows": 587,
+    "rows": 588,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -614,6 +614,7 @@
       "nested-attributes.ts::TooManyRecords": "ActiveRecord::NestedAttributes::TooManyRecords",
       "persistence.ts::ClassMethods": "ActiveRecord::Persistence::ClassMethods",
       "query-cache.ts::ClassMethods": "ActiveRecord::QueryCache::ClassMethods",
+      "query-cache.ts::ExecutorHooks": "ActiveRecord::QueryCache::ExecutorHooks",
       "query-logs-formatter.ts::LegacyFormatter": "ActiveRecord::QueryLogs::LegacyFormatter",
       "query-logs-formatter.ts::SQLCommenter": "ActiveRecord::QueryLogs::SQLCommenter",
       "query-logs.ts::GetKeyHandler": "ActiveRecord::QueryLogs::GetKeyHandler",

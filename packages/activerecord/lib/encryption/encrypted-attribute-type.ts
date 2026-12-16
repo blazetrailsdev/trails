@@ -98,11 +98,7 @@ export class EncryptedAttributeType extends ValueType {
   }
 
   get supportUnencryptedData(): boolean {
-    return (
-      Encryption.config.supportUnencryptedData &&
-      this.scheme.isSupportUnencryptedData() &&
-      !this._previousType
-    );
+    return this.scheme.isSupportUnencryptedData() && !this._previousType;
   }
 
   /** @internal */

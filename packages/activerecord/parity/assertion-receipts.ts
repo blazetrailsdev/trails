@@ -135,6 +135,16 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
         'connection_pool_test.rb:906 `assert_equal ActiveSupport::Concurrency::NullLock, @pool.lease_connection.lock` — a connection nothing has pinned holds a monitor, not `NullLock` (packages/activerecord/CLAUDE.md, "The adapter lock defaults to a monitor, not `NullLock`")',
     },
   ],
+  "activerecord:encryption/message_serializer_test.rb › ActiveRecord::Encryption::MessageSerializerTest › won't load classes from JSON":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'encryption/message_serializer_test.rb:32 `assert_equal(data.stringify_keys, JSON.load(class_loading_payload))` — the `JSON::VERSION >= "3"` arm; ruby-compat\'s `JSON` ports the json 2.7.2 bundled with Ruby (`vendor/ruby/v3.3.11/ext/json/lib/json/version.rb:4`), so the `< "3"` arm is the one taken',
+      },
+    ],
   "activerecord:fixtures_test.rb › FixturesWithoutInstantiationTest › visibility of accessor method":
     [
       {

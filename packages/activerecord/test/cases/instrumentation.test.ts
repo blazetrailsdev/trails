@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 
 import { Notifications } from "@blazetrails/activesupport";
+import {
+  assertNoNotifications,
+  assertNotification,
+  captureNotifications,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import { Base } from "../../lib/index.js";
 import { fixtures } from "../support/use-fixtures.js";
 import "../support/canonical-model-index.js";
@@ -201,48 +206,48 @@ describe("InstrumentationTest", () => {
     }
   });
 
+  it("payload name on eager load", async () => {
+    await Base.schemaCache().add(Author.tableName!);
+    const notification = await captureNotifications("sql.active_record", () =>
+      Book.eagerLoad("author").toArray(),
+    );
+    expect(notification[0].payload.name).toBe("Book Eager Load");
+  });
+
   it("payload connection with query cache disabled", async () => {
-    const connection = await ClothingItem.leaseConnection();
-    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
-      expect(event.payload.connection).toBe(connection);
-    });
-    try {
-      await Book.first();
-    } finally {
-      Notifications.unsubscribe(subscriber);
-    }
+    await assertNotification(
+      "sql.active_record",
+      { connection: await ClothingItem.leaseConnection() },
+      () => Book.first(),
+    );
   });
 
   it("payload connection with query cache enabled", async () => {
     const connection = await ClothingItem.leaseConnection();
-    const subscriber = Notifications.subscribe("sql.active_record", (event: any) => {
-      expect(event.payload.connection).toBe(connection);
-    });
-    try {
-      await ((await Book.leaseConnection()) as any).cache(async () => {
+
+    const notifications = await captureNotifications("sql.active_record", () =>
+      Book.cache(async () => {
         await Book.first();
         await Book.first();
-      });
-    } finally {
-      Notifications.unsubscribe(subscriber);
-    }
+      }),
+    );
+
+    const payloads = notifications
+      .filter((n) => /SELECT/.test(String(n.payload.sql)))
+      .map((n) => n.payload);
+
+    expect(payloads.length).toBe(2);
+    expect(payloads[0].connection).toBe(connection);
+    expect(payloads[1].connection).toBe(connection);
   });
 
   it("no instantiation notification when no records", async () => {
     const author = await Author.create({ id: 100, name: "David" });
 
-    let called = false;
-    const subscriber = Notifications.subscribe("instantiation.active_record", () => {
-      called = true;
-    });
-    try {
+    await assertNoNotifications("instantiation.active_record", async () => {
       await Author.where({ id: 0 });
       await author.books;
-
-      expect(called).toBe(false);
-    } finally {
-      Notifications.unsubscribe(subscriber);
-    }
+    });
   });
 });
 

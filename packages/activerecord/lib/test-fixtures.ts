@@ -33,11 +33,27 @@ interface TestFixturesClassHost {
   fixtureTableNames: string[];
   fixtureClassNames: Record<string, unknown>;
   fixtureSets: Record<string, string>;
+  databaseTransactionsConfig: Record<string, boolean>;
   /** @internal */
   _usesTransaction?: string[];
 }
 
 export const ClassMethods = {
+  skipTransactionalTestsForDatabase(this: TestFixturesClassHost, databaseName: string): void {
+    ClassMethods.useTransactionalTestsForDatabase.call(this, databaseName, false);
+  },
+
+  useTransactionalTestsForDatabase(
+    this: TestFixturesClassHost,
+    databaseName: string,
+    enabled = true,
+  ): void {
+    this.databaseTransactionsConfig = {
+      ...this.databaseTransactionsConfig,
+      [databaseName]: enabled,
+    };
+  },
+
   setFixtureClass(this: TestFixturesClassHost, classNames: Record<string, unknown> = {}): void {
     this.fixtureClassNames = { ...this.fixtureClassNames, ...stringifyKeys(classNames) };
   },
@@ -122,6 +138,7 @@ export interface TestFixtures {
   fixtureTableNames: string[];
   fixtureClassNames: Record<string, BaseClass | string | null>;
   fixtureSets: Record<string, string>;
+  databaseTransactionsConfig: Record<string, boolean>;
   useTransactionalTests: boolean;
   useInstantiatedFixtures: boolean | string;
   preLoadedFixtures: boolean;
@@ -154,6 +171,7 @@ export interface TestFixtures {
   setupAsynchronousQueriesSession: OmitThisParameter<typeof setupAsynchronousQueriesSession>;
   teardownAsynchronousQueriesSession: OmitThisParameter<typeof teardownAsynchronousQueriesSession>;
   invalidateAlreadyLoadedFixtures: OmitThisParameter<typeof invalidateAlreadyLoadedFixtures>;
+  isTransactionalTestsForPool: OmitThisParameter<typeof isTransactionalTestsForPool>;
   setupTransactionalFixtures: OmitThisParameter<typeof setupTransactionalFixtures>;
   teardownTransactionalFixtures: OmitThisParameter<typeof teardownTransactionalFixtures>;
   setupSharedConnectionPool: OmitThisParameter<typeof setupSharedConnectionPool>;
@@ -186,8 +204,12 @@ function fixture(this: TestFixtures, fixtureSetName: string, ...fixtureNames: un
 
 /** @internal */
 function isRunInTransaction(this: TestCase): boolean {
+  const hasExplicitConfig = Object.values(this.databaseTransactionsConfig).some(
+    (enabled) => enabled,
+  );
   return (
-    this.useTransactionalTests && !(this.constructor as TestCaseClass).isUsesTransaction(this.name)
+    (this.useTransactionalTests || hasExplicitConfig) &&
+    !(this.constructor as TestCaseClass).isUsesTransaction(this.name)
   );
 }
 
@@ -266,10 +288,23 @@ function invalidateAlreadyLoadedFixtures(this: TestFixtures): void {
 }
 
 /** @internal */
+function isTransactionalTestsForPool(this: TestFixtures, pool: ConnectionPool): boolean {
+  const name = pool.dbConfig.name;
+  return Object.hasOwn(this.databaseTransactionsConfig, name)
+    ? this.databaseTransactionsConfig[name]
+    : this.useTransactionalTests;
+}
+
+/** @internal */
 async function setupTransactionalFixtures(this: TestFixtures): Promise<void> {
   this.setupSharedConnectionPool();
 
   this._fixtureConnectionPools = Base.connectionHandler.connectionPoolList("writing");
+
+  this._fixtureConnectionPools = this._fixtureConnectionPools.filter((pool) =>
+    this.isTransactionalTestsForPool(pool),
+  );
+
   for (const pool of this._fixtureConnectionPools) {
     await pool.pinConnectionBang(this.lockThreads);
     await pool.leaseConnection();
@@ -285,7 +320,10 @@ async function setupTransactionalFixtures(this: TestFixtures): Promise<void> {
       if (pool) {
         this.setupSharedConnectionPool();
 
-        if (!this._fixtureConnectionPools.includes(pool)) {
+        if (
+          !this._fixtureConnectionPools.includes(pool) &&
+          this.isTransactionalTestsForPool(pool)
+        ) {
           this._fixtureConnectionPools.push(pool);
           deferConnectionPoolPin.call(this, pool);
         }
@@ -305,7 +343,7 @@ async function teardownTransactionalFixtures(this: TestFixtures): Promise<void> 
     alreadyLoadedFixtures.clear();
   }
   this._fixtureConnectionPools = [];
-  this.teardownSharedConnectionPool();
+  await this.teardownSharedConnectionPool();
   if (pinFailure) throw pinFailure.reason;
 }
 
@@ -332,21 +370,32 @@ function setupSharedConnectionPool(this: TestFixtures): void {
 }
 
 /** @internal */
-function teardownSharedConnectionPool(this: TestFixtures): void {
+async function teardownSharedConnectionPool(this: TestFixtures): Promise<void> {
   const handler = Base.connectionHandler;
+  const removedPoolConfigs: PoolConfig[] = [];
+  const poolManagers = handler["connectionNameToPoolManager"]();
 
   for (const [name, shards] of this._savedPoolConfigs) {
-    const poolManager = handler["_connectionNameToPoolManager"].get(name)!;
+    const poolManager = poolManagers.get(name)!;
     for (const [shardName, roles] of Object.entries(shards)) {
       for (const [role, poolConfig] of Object.entries(roles)) {
-        if (!poolManager.getPoolConfig(role, shardName)) continue;
-
-        poolManager.setPoolConfig(role, shardName, poolConfig);
+        if (poolManager.getPoolConfig(role, shardName)) {
+          poolManager.setPoolConfig(role, shardName, poolConfig);
+        } else {
+          removedPoolConfigs.push(poolConfig);
+        }
       }
     }
   }
 
   this._savedPoolConfigs.clear();
+
+  const remainingPoolConfigs = poolManagers
+    .values()
+    .flatMap((poolManager) => poolManager.poolConfigs());
+  for (const poolConfig of new Set(removedPoolConfigs.filter((c) => c != null))) {
+    if (!remainingPoolConfigs.includes(poolConfig)) await poolConfig.disconnectBang();
+  }
 }
 
 /** @internal */
@@ -465,6 +514,7 @@ export const TestFixtures = {
   setupAsynchronousQueriesSession,
   teardownAsynchronousQueriesSession,
   invalidateAlreadyLoadedFixtures,
+  isTransactionalTestsForPool,
   setupTransactionalFixtures,
   teardownTransactionalFixtures,
   setupSharedConnectionPool,
@@ -489,6 +539,7 @@ Concern.included.call(TestFixtures, null, function (this: TestCaseClass) {
   classAttribute.call(this, "preLoadedFixtures", { default: false });
   classAttribute.call(this, "lockThreads", { default: true });
   classAttribute.call(this, "fixtureSets", { default: {} });
+  classAttribute.call(this, "databaseTransactionsConfig", { default: {} });
 
   runLoadHooks("active_record_fixtures", this);
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { sql as arelSql } from "@blazetrails/arel";
-import { isPlainObject } from "@blazetrails/activesupport";
+import { deprecator, isPlainObject, mbChars } from "@blazetrails/activesupport";
+import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
 import { assertNothingRaised, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import {
   Base,
@@ -51,27 +52,39 @@ describe("SanitizeTest", () => {
   it("sanitize sql array handles string interpolation", async () => {
     const quotedBambi = (await Base.leaseConnection()).quoteString("Bambi");
     expect(Binary.sanitizeSqlArray(["name='%s'", "Bambi"])).toBe(`name='${quotedBambi}'`);
-    expect(Binary.sanitizeSqlArray(["name='%s'", "Bambi"])).toBe(`name='${quotedBambi}'`);
+    await assertDeprecated(deprecator(), () => {
+      expect(Binary.sanitizeSqlArray(["name='%s'", mbChars("Bambi")])).toBe(
+        `name='${quotedBambi}'`,
+      );
+    });
+
     const quotedBambiAndThumper = (await Base.leaseConnection()).quoteString("Bambi\nand\nThumper");
     expect(Binary.sanitizeSqlArray(["name='%s'", "Bambi\nand\nThumper"])).toBe(
       `name='${quotedBambiAndThumper}'`,
     );
-    expect(Binary.sanitizeSqlArray(["name='%s'", "Bambi\nand\nThumper"])).toBe(
-      `name='${quotedBambiAndThumper}'`,
-    );
+
+    await assertDeprecated(deprecator(), () => {
+      expect(Binary.sanitizeSqlArray(["name='%s'", mbChars("Bambi\nand\nThumper")])).toBe(
+        `name='${quotedBambiAndThumper}'`,
+      );
+    });
   });
 
   it("sanitize sql array handles bind variables", async () => {
     const quotedBambi = (await Base.leaseConnection()).quote("Bambi");
     expect(Binary.sanitizeSqlArray(["name=?", "Bambi"])).toBe(`name=${quotedBambi}`);
-    expect(Binary.sanitizeSqlArray(["name=?", "Bambi"])).toBe(`name=${quotedBambi}`);
+    await assertDeprecated(deprecator(), () => {
+      expect(Binary.sanitizeSqlArray(["name=?", mbChars("Bambi")])).toBe(`name=${quotedBambi}`);
+    });
     const quotedBambiAndThumper = (await Base.leaseConnection()).quote("Bambi\nand\nThumper");
     expect(Binary.sanitizeSqlArray(["name=?", "Bambi\nand\nThumper"])).toBe(
       `name=${quotedBambiAndThumper}`,
     );
-    expect(Binary.sanitizeSqlArray(["name=?", "Bambi\nand\nThumper"])).toBe(
-      `name=${quotedBambiAndThumper}`,
-    );
+    await assertDeprecated(deprecator(), () => {
+      expect(Binary.sanitizeSqlArray(["name=?", mbChars("Bambi\nand\nThumper")])).toBe(
+        `name=${quotedBambiAndThumper}`,
+      );
+    });
   });
 
   it("sanitize sql array handles named bind variables", async () => {
@@ -268,8 +281,13 @@ describe("SanitizeTest", () => {
     const quotedBambiAndThumper = connection.quote("Bambi\nand\nThumper");
     expect(bind("name=?", "Bambi")).toBe(`name=${quotedBambi}`);
     expect(bind("name=?", "Bambi\nand\nThumper")).toBe(`name=${quotedBambiAndThumper}`);
-    expect(bind("name=?", "Bambi")).toBe(`name=${quotedBambi}`);
-    expect(bind("name=?", "Bambi\nand\nThumper")).toBe(`name=${quotedBambiAndThumper}`);
+    await assertDeprecated(deprecator(), () => {
+      expect(bind("name=?", mbChars("Bambi"))).toBe(`name=${quotedBambi}`);
+    });
+
+    await assertDeprecated(deprecator(), () => {
+      expect(bind("name=?", mbChars("Bambi\nand\nThumper"))).toBe(`name=${quotedBambiAndThumper}`);
+    });
   });
 
   it("named bind with postgresql type casts", async () => {
