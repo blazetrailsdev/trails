@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import {
@@ -256,7 +257,7 @@ describe("Basic", () => {
   });
   test("Initializer provides context's class name", () => {
     const foo = new Foo();
-    expect(foo.initializers[0].contextClass).toBe(foo.constructor);
+    expect(foo.initializers.at(0)!.contextClass).toBe(foo.constructor);
   });
 });
 
@@ -313,6 +314,17 @@ describe("OverriddenInitializerTest", () => {
 });
 
 describe("CollectionTest", () => {
+  test("delegates missing to collection array", () => {
+    const initializable = collection();
+
+    for (const methodName of Object.getOwnPropertyNames(Array.prototype)) {
+      expect(
+        rbObjRespondTo(initializable.initializers, methodName),
+        `Expected Initializable::Collection to respond to ${methodName}, but does not.`,
+      ).toBe(true);
+    }
+  });
+
   test("concat", () => {
     const one = collection("a", "b");
     const two = collection("c", "d");
@@ -325,8 +337,8 @@ describe("CollectionTest", () => {
   test("push", () => {
     const one = collection("a", "b", "c");
     const two = collection("d");
-    one.initializers.push(two.initializers[0]);
-    const initializerNames = one.initializers.tsort().map((i) => i.name);
+    const initializers = one.initializers.push(two.initializers.at(0)!);
+    const initializerNames = initializers.tsort().map((i) => i.name);
 
     expect(initializerNames).toEqual(["a", "b", "c", "d"]);
   });
@@ -334,9 +346,18 @@ describe("CollectionTest", () => {
   test("append", () => {
     const one = collection("a");
     const two = collection("b", "c");
-    const initializers = one.initializers.append(two.initializers[0]);
+    const initializers = one.initializers.append(two.initializers.at(0)!);
     const initializerNames = initializers.tsort().map((i) => i.name);
 
     expect(initializerNames).toEqual(["a", "b"]);
+  });
+
+  test("<<", () => {
+    const one = collection("a", "b");
+    const two = collection("c");
+    const initializers = one.initializers.append(two.initializers.at(0)!);
+    const initializerNames = initializers.tsort().map((i) => i.name);
+
+    expect(initializerNames).toEqual(["a", "b", "c"]);
   });
 });
