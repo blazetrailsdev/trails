@@ -78,11 +78,11 @@ describe("BatchEnumerator (trails)", () => {
   });
 
   it("a String limit raises the ArgumentError Ruby's < raises at batches.rb:275", async () => {
-    await expect(
-      Post.limit("5")
-        .inBatches({ of: 2 })
-        .eachRecord(() => {}),
-    ).rejects.toThrow("comparison of String with 2 failed");
+    const relation = Post.all();
+    (relation as unknown as { _values: Record<string, unknown> })._values.limit = "5";
+    await expect(relation.inBatches({ of: 2 }).eachRecord(() => {})).rejects.toThrow(
+      "comparison of String with 2 failed",
+    );
   });
 
   it("an invalid order inside an array raises with the array inspected", async () => {

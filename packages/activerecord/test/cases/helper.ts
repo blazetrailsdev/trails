@@ -17,7 +17,10 @@ import { register } from "../../lib/connection-adapters.js";
 import { Encryption } from "../../lib/encryption.js";
 import { ExtendedDeterministicQueries } from "../../lib/encryption/extended-deterministic-queries.js";
 import { ExtendedDeterministicUniquenessValidator } from "../../lib/encryption/extended-deterministic-uniqueness-validator.js";
-import { setPermanentConnectionCheckout } from "../../lib/active-record.js";
+import {
+  setPermanentConnectionCheckout,
+  setRaiseOnMissingRequiredFinderOrderColumns,
+} from "../../lib/active-record.js";
 import {
   setBelongsToRequiredValidatesForeignKey,
   setRaiseOnAssignToAttrReadonly,
@@ -52,6 +55,8 @@ Base.automaticallyInvertPluralAssociations = true;
 setRaiseOnAssignToAttrReadonly(true);
 
 setBelongsToRequiredValidatesForeignKey(false);
+
+setRaiseOnMissingRequiredFinderOrderColumns(true);
 
 setPermanentConnectionCheckout("disallowed");
 
