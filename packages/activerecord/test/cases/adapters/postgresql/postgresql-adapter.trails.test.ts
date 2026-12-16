@@ -1440,12 +1440,18 @@ describeIfPg("PostgreSQLAdapter", () => {
     it("quotes an array default whose sqlType carries an aliased element type", async () => {
       await adapter.execute("SELECT 1");
 
-      expect(adapter.quoteDefaultExpression([1.23, 3.45], { sqlType: "decimal[]" })).toBe(
-        "'{1.23,3.45}'",
-      );
-      expect(adapter.quoteDefaultExpression(["a", "b"], { sqlType: "character varying[]" })).toBe(
-        "'{a,b}'",
-      );
+      expect(
+        adapter.quoteDefaultExpression([1.23, 3.45], {
+          sqlType: "decimal[]",
+          fetchCastType: () => adapter.lookupCastType("decimal[]"),
+        }),
+      ).toBe("'{1.23,3.45}'");
+      expect(
+        adapter.quoteDefaultExpression(["a", "b"], {
+          sqlType: "character varying[]",
+          fetchCastType: () => adapter.lookupCastType("character varying[]"),
+        }),
+      ).toBe("'{a,b}'");
     });
   });
 

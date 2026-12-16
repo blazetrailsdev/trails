@@ -36,7 +36,7 @@ describe("SchemaCacheTest", () => {
   withSecondPool();
 
   let tmpDir: string;
-  let connection: any;
+  let connection: Awaited<ReturnType<typeof ARUnit2Model.leaseConnection>>;
   let pool: ConnectionPool;
   let cache: BoundSchemaReflection;
   let checkSchemaCacheDumpVersionWas: boolean;
@@ -171,7 +171,7 @@ describe("SchemaCacheTest", () => {
     const cache = await loadBoundReflection(`${ASSETS_ROOT}/schema_dump_8_0.yml`);
 
     if (currentAdapter("PostgreSQLAdapter")) {
-      await assertQueriesCount(null, { includeSchema: true }, async () => {
+      await assertQueriesCount(0, { includeSchema: true }, async () => {
         const columns = await cache.columnsHash("courses");
         expect(Object.keys(columns).length).toBe(3);
         const castType = columns["name"].fetchCastType(connection);

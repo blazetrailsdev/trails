@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { sql as arelSql, Visitors } from "@blazetrails/arel";
 import { testConnection } from "@blazetrails/arel/test/support/connection.js";
-import { ArgumentError, type ValueType } from "@blazetrails/activemodel";
+import { ArgumentError, ValueType } from "@blazetrails/activemodel";
 import { Hash, hashAset } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Rollback, StatementInvalid } from "../../../../lib/errors.js";
@@ -476,10 +476,15 @@ describe("DatabaseStatements", () => {
         log,
         schemaCache: {
           columnsHash: async () => ({
-            name: { name: "name", fetchCastType: (c: any) => c.lookupCastType(null) },
+            name: {
+              name: "name",
+              fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+                c.lookupCastType(null),
+            },
           }),
         },
-        lookupCastType: (): any => ({ serialize: (value: unknown) => value }),
+        lookupCastType: () =>
+          Object.assign(new ValueType(), { serialize: (value: unknown) => value }),
         supportsVirtualColumns: async () => false,
         defaultInsertValue,
         get visitor() {
@@ -1078,7 +1083,8 @@ describe("buildFixtureSql / buildFixtureStatements / buildTruncateStatement(s) /
               name,
               {
                 isVirtual: () => false,
-                fetchCastType: (c: any) => c.lookupCastType(null),
+                fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+                  c.lookupCastType(null),
                 ...column,
               },
             ]),
@@ -1088,7 +1094,8 @@ describe("buildFixtureSql / buildFixtureStatements / buildTruncateStatement(s) /
       quoteTableName: q,
       quoteColumnName: q,
       quoteString: (s: string) => s.replace(/'/g, "''"),
-      lookupCastType: (): any => ({ serialize: (value: unknown) => value }),
+      lookupCastType: () =>
+        Object.assign(new ValueType(), { serialize: (value: unknown) => value }),
       supportsVirtualColumns: async () => false,
       defaultInsertValue,
       get visitor() {
@@ -1165,7 +1172,8 @@ describe("buildFixtureSql / buildFixtureStatements / buildTruncateStatement(s) /
     it("serializes a present value through the column cast type", async () => {
       const host: FixtureHost = {
         ...makeHost(),
-        lookupCastType: (): any => ({ serialize: (value: unknown) => `cast:${value}` }),
+        lookupCastType: () =>
+          Object.assign(new ValueType(), { serialize: (value: unknown) => `cast:${value}` }),
       };
       const sql = await buildFixtureSql.call(host, [{ name: "Alice", age: 30 }], "users");
       expect(sql).toContain("'cast:Alice'");

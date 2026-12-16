@@ -87,10 +87,15 @@ describe("TimeZoneConversionTest", () => {
     const stringType = Types.Type.lookup("string");
     const cols = {
       published_at: {
-        fetchCastType: (c: any) => c.lookupCastType("datetime"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("datetime"),
         sqlType: "datetime",
       },
-      title: { fetchCastType: (c: any) => c.lookupCastType("string"), sqlType: "string" },
+      title: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("string"),
+        sqlType: "string",
+      },
     } as Record<string, unknown>;
     const cache = {
       dataSourceExists: async () => true,

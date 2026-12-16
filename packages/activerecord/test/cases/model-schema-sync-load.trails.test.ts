@@ -38,7 +38,8 @@ describe("sync loadSchema / columnsHash", () => {
     }
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -58,13 +59,15 @@ describe("sync loadSchema / columnsHash", () => {
     (Post as unknown as { _ignoredColumns: string[] })._ignoredColumns = ["secret"];
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
       },
       secret: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "secret",
         default: null,
@@ -100,7 +103,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -128,7 +132,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -152,7 +157,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -175,7 +181,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -204,7 +211,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -230,7 +238,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -254,7 +263,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -282,7 +292,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -315,7 +326,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -358,7 +370,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -386,7 +399,8 @@ describe("sync loadSchema / columnsHash", () => {
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -410,7 +424,8 @@ describe("sync loadSchema / columnsHash", () => {
     }
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -456,7 +471,8 @@ describe("sync loadSchema / columnsHash", () => {
     }
     const cols = {
       id: {
-        fetchCastType: (c: any) => c.lookupCastType("integer"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("integer"),
         sqlType: "integer",
         name: "id",
         default: null,

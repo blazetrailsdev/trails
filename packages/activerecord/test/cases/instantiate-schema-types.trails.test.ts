@@ -41,7 +41,8 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
     }
     const cols = {
       payload: {
-        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("doubling"),
         sqlType: "doubling",
         name: "payload",
         default: null,
@@ -60,7 +61,8 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
     }
     const cols = {
       blob: {
-        fetchCastType: (c: any) => c.lookupCastType("unknown"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("unknown"),
         sqlType: "unknown",
         name: "blob",
         default: null,
@@ -79,7 +81,8 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
     }
     const colsA = {
       payload: {
-        fetchCastType: (c: any) => c.lookupCastType("unknown"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("unknown"),
         sqlType: "unknown",
         name: "payload",
         default: null,
@@ -92,7 +95,8 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
 
     const colsB = {
       payload: {
-        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("doubling"),
         sqlType: "doubling",
         name: "payload",
         default: null,
@@ -110,13 +114,15 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
     }
     const colsA = {
       payload: {
-        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("doubling"),
         sqlType: "doubling",
         name: "payload",
         default: null,
       },
       removed: {
-        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("doubling"),
         sqlType: "doubling",
         name: "removed",
         default: null,
@@ -128,7 +134,8 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
 
     const colsB = {
       payload: {
-        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("doubling"),
         sqlType: "doubling",
         name: "payload",
         default: null,

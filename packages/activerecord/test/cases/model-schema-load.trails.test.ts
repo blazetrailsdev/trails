@@ -28,7 +28,11 @@ function makeAdapter(
   const hash: Record<string, unknown> = Object.fromEntries(
     Object.entries(columns).map(([name, column]) => [
       name,
-      { ...column, fetchCastType: (c: any) => c.lookupCastType(column.sqlType) },
+      {
+        ...column,
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType(column.sqlType),
+      },
     ]),
   );
   const cache = {
@@ -118,7 +122,8 @@ describe("loadSchemaFromAdapter", () => {
     let warms = 0;
     const hash = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -156,7 +161,11 @@ describe("loadSchemaFromAdapter", () => {
     const cache = {
       dataSourceExists: async () => false,
       columnsHash: async () => ({
-        guid: { fetchCastType: (c: any) => c.lookupCastType("uuid"), sqlType: "uuid" },
+        guid: {
+          fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+            c.lookupCastType("uuid"),
+          sqlType: "uuid",
+        },
       }),
       primaryKeys: async () => null,
     };
@@ -175,11 +184,19 @@ describe("loadSchemaFromAdapter", () => {
     const cache = {
       dataSourceExists: async () => undefined,
       columnsHash: async () => ({
-        guid: { fetchCastType: (c: any) => c.lookupCastType("uuid"), sqlType: "uuid" },
+        guid: {
+          fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+            c.lookupCastType("uuid"),
+          sqlType: "uuid",
+        },
       }),
       primaryKeys: async () => null,
       getCachedColumnsHash: () => ({
-        guid: { fetchCastType: (c: any) => c.lookupCastType("uuid"), sqlType: "uuid" },
+        guid: {
+          fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+            c.lookupCastType("uuid"),
+          sqlType: "uuid",
+        },
       }),
       getCachedPrimaryKeys: () => undefined,
       getCachedDataSourceExists: () => undefined,
@@ -197,7 +214,11 @@ describe("loadSchemaFromAdapter", () => {
 
   it("falls back to ValueType when adapter has no cast type", async () => {
     const mysteryHash = {
-      mystery: { fetchCastType: (c: any) => c.lookupCastType("weird"), sqlType: "weird" },
+      mystery: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("weird"),
+        sqlType: "weird",
+      },
     };
     const cache = {
       dataSourceExists: async () => true,

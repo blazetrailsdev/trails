@@ -120,10 +120,18 @@ describe("STI subclass attribute() registration", () => {
     const cache = {
       dataSourceExists: async () => true,
       columnsHash: async () => ({
-        guid: { fetchCastType: (c: any) => c.lookupCastType("uuid"), sqlType: "uuid" },
+        guid: {
+          fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+            c.lookupCastType("uuid"),
+          sqlType: "uuid",
+        },
       }),
       getCachedColumnsHash: () => ({
-        guid: { fetchCastType: (c: any) => c.lookupCastType("uuid"), sqlType: "uuid" },
+        guid: {
+          fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+            c.lookupCastType("uuid"),
+          sqlType: "uuid",
+        },
       }),
       getCachedPrimaryKeys: () => undefined,
       getCachedDataSourceExists: () => true,

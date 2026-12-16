@@ -61,7 +61,8 @@ describe("SchemaDumper schemaDefault with adapter type deserialize", () => {
     const dumper = await SchemaDumper.create(adapter as any);
     return (dumper as any).schemaDefault({
       ...column,
-      fetchCastType: (c: any) => c.lookupCastType(null),
+      fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+        c.lookupCastType(null),
     }) as string | undefined;
   }
 

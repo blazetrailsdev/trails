@@ -54,7 +54,8 @@ describe("reloadSchemaFromCache recursion — non-STI descendant under STI", () 
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -97,7 +98,8 @@ describe("reloadSchemaFromCache recursion — non-STI descendant under STI", () 
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,
@@ -130,7 +132,8 @@ describe("reloadSchemaFromCache recursion — non-STI descendant under STI", () 
 
     const cols = {
       guid: {
-        fetchCastType: (c: any) => c.lookupCastType("uuid"),
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
         sqlType: "uuid",
         name: "guid",
         default: null,

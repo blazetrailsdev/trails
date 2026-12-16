@@ -11,7 +11,8 @@ type Cols = Record<
 
 function col(name: string): Cols[string] {
   return {
-    fetchCastType: (c: any) => c.lookupCastType("varchar"),
+    fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+      c.lookupCastType("varchar"),
     sqlType: "varchar",
     name,
     default: null,
