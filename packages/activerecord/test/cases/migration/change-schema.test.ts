@@ -103,10 +103,8 @@ describe("Migration", () => {
       const five = mysql ? undefined : detect(columns, "five");
 
       expect(one.default).toBe("hello");
-      expect((await connection.lookupCastTypeFromColumn(two)).deserialize(two.default)).toBe(true);
-      expect((await connection.lookupCastTypeFromColumn(three)).deserialize(three.default)).toBe(
-        false,
-      );
+      expect(two.fetchCastType(connection).deserialize(two.default)).toBe(true);
+      expect(three.fetchCastType(connection).deserialize(three.default)).toBe(false);
       expect(four.default).toBe("1");
       // eslint-disable-next-line blazetrails/no-conditional-in-test
       if (!mysql) expect(five!.default).toBe("hello");

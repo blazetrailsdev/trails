@@ -278,6 +278,7 @@ export function newColumnFromField(
 
   return new Column(
     field["name"] as string,
+    this.lookupCastType(field["type"] as string),
     defaultValue,
     typeMetadata,
     Number(field["notnull"]) === 0,

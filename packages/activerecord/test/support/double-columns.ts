@@ -1,3 +1,4 @@
+import { columnFor } from "./quoting-host.js";
 import { TEST_SCHEMA } from "./test-schema.js";
 import { isWrappedSchema } from "./schema-types.js";
 
@@ -5,9 +6,14 @@ import { isWrappedSchema } from "./schema-types.js";
 export function doubleColumnsHash(
   tableName: string,
   extraColumns: Record<string, string[]> = {},
-): Record<string, { name: string; isVirtual(): boolean }> {
+): Record<
+  string,
+  { name: string; isVirtual(): boolean; fetchCastType(connection: unknown): unknown }
+> {
   const table = TEST_SCHEMA[tableName];
   const columns = table === undefined ? {} : isWrappedSchema(table) ? table.columns : table;
   const names = ["id", ...Object.keys(columns), ...(extraColumns[tableName] ?? [])];
-  return Object.fromEntries(names.map((name) => [name, { name, isVirtual: () => false }]));
+  return Object.fromEntries(
+    names.map((name) => [name, { ...columnFor({ name, sqlType: null }), isVirtual: () => false }]),
+  );
 }

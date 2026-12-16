@@ -26,6 +26,7 @@ describe("MysqlColumn", () => {
     const original = new MysqlColumn(
       "id",
       null,
+      null,
       new TypeMetadata(
         new SqlTypeMetadata({ sqlType: "bigint(20) unsigned", type: "integer", limit: 8 }),
         { extra: "auto_increment" },
@@ -70,7 +71,7 @@ describe("MySQL::TypeMetadata JSON round-trip", () => {
       new SqlTypeMetadata({ sqlType: "bigint(20)", type: "integer", limit: 8 }),
       { extra: "auto_increment" },
     );
-    const back = (await dumpAndLoad(new MysqlColumn("id", null, meta))).sqlTypeMetadata!;
+    const back = (await dumpAndLoad(new MysqlColumn("id", null, null, meta))).sqlTypeMetadata!;
 
     expect(back).toBeInstanceOf(TypeMetadata);
     expect((back as TypeMetadata).extra).toBe("auto_increment");
@@ -81,6 +82,7 @@ describe("MySQL::TypeMetadata JSON round-trip", () => {
   it("delegates the Column reader to the metadata object", async () => {
     const col = new MysqlColumn(
       "id",
+      null,
       null,
       new TypeMetadata(new SqlTypeMetadata({ sqlType: "bigint(20)", type: "integer" }), {
         extra: "auto_increment",
@@ -101,6 +103,7 @@ describe("MySQL::TypeMetadata JSON round-trip", () => {
 
     const col = new MysqlColumn(
       "name",
+      null,
       null,
       new TypeMetadata(new SqlTypeMetadata({ sqlType: "varchar(255)", type: "string" })),
     );

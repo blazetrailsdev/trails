@@ -26,6 +26,7 @@ describe("PostgreSQL::Column JSON round-trip", () => {
     const col = new Column(
       "tags",
       null,
+      null,
       new TypeMetadata(new SqlTypeMetadata({ sqlType: "character varying[]", type: "string" }), {
         oid: 1015,
         fmod: -1,
@@ -41,6 +42,7 @@ describe("PostgreSQL::Column JSON round-trip", () => {
 
     expect(Object.keys(coder).sort()).toEqual(
       [
+        "cast_type",
         "collation",
         "comment",
         "default",
@@ -69,7 +71,7 @@ describe("PostgreSQL::TypeMetadata JSON round-trip", () => {
       new SqlTypeMetadata({ sqlType: "numeric(10,2)", type: "decimal", precision: 10, scale: 2 }),
       { oid: 1700, fmod: 655366 },
     );
-    const back = (await dumpAndLoad(new Column("n", null, meta))).sqlTypeMetadata!;
+    const back = (await dumpAndLoad(new Column("n", null, null, meta))).sqlTypeMetadata!;
 
     expect(back).toBeInstanceOf(TypeMetadata);
     expect((back as TypeMetadata).oid).toBe(1700);
@@ -81,6 +83,7 @@ describe("PostgreSQL::TypeMetadata JSON round-trip", () => {
   it("delegates the Column readers to the metadata object", () => {
     const col = new Column(
       "n",
+      null,
       null,
       new TypeMetadata(new SqlTypeMetadata({ sqlType: "int4", type: "integer" }), {
         oid: 23,

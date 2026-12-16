@@ -222,6 +222,7 @@ describe("SQLite3::SchemaStatements", () => {
         extractValueFromDefault: _extractValueFromDefault,
         extractDefaultFunction: SQLite3Adapter.prototype.extractDefaultFunction,
         hasDefaultFunction: SQLite3Adapter.prototype.hasDefaultFunction,
+        lookupCastType: () => null,
       } as any;
     }
 
