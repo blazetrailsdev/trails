@@ -4146,7 +4146,6 @@ ${POSTS_ROUTES}
     const output = await capture("stdout", () => t.get("/"));
 
     expect(Trails.application!.config.actionController.logger).toBe(Trails.logger);
-    console.error("OUT<<" + output + ">>", t.lastResponse().status);
     expect(output.includes("Processing by Trails::WelcomeController#index as HTML")).toBeTruthy();
   });
 
