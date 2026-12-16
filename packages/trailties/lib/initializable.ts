@@ -21,30 +21,31 @@ export type InitializerBlock<C = unknown> = (
 export class Initializer<C = unknown> {
   readonly name: string;
   readonly block: InitializerBlock<C>;
+  readonly before: string | undefined;
+  readonly after: string | undefined;
   private readonly _context: C | null;
-  private readonly _options: InitializerOptions;
+  private readonly _group: InitializerGroup;
 
   constructor(
     name: string,
     context: C | null,
-    options: InitializerOptions,
+    {
+      before,
+      after,
+      group = null,
+    }: { before: string | undefined; after: string | undefined; group?: InitializerGroup | null },
     block: InitializerBlock<C>,
   ) {
+    this._group = group ?? "default";
     this.name = name;
+    this.before = before;
+    this.after = after;
     this._context = context;
-    this._options = { ...options, group: options.group ?? "default" };
     this.block = block;
   }
 
-  get before(): string | undefined {
-    return this._options.before;
-  }
-  get after(): string | undefined {
-    return this._options.after;
-  }
-
   belongsTo(group: InitializerGroup): boolean {
-    return this._options.group === group || this._options.group === "all";
+    return this._group === group || this._group === "all";
   }
 
   run(...args: unknown[]): unknown {
@@ -61,7 +62,7 @@ export class Initializer<C = unknown> {
     return new Initializer<T>(
       this.name,
       context,
-      this._options,
+      { before: this.before, after: this.after, group: this._group },
       this.block as unknown as InitializerBlock<T>,
     );
   }
@@ -90,6 +91,14 @@ export class Collection extends Array<Initializer> {
     if (initializers) this.concat(initializers);
   }
 
+  toA(): Initializer[] {
+    return [...this];
+  }
+
+  last(): Initializer | undefined {
+    return this.at(-1);
+  }
+
   each(block: (initializer: Initializer) => void): void {
     this.forEach((initializer) => block(initializer));
   }
@@ -106,6 +115,11 @@ export class Collection extends Array<Initializer> {
 
   plus(other: Initializer[]): Collection {
     return new Collection(this).concat(other);
+  }
+
+  append(initializer: Initializer): this {
+    this.push(initializer);
+    return this;
   }
 
   override push(...initializers: Initializer[]): number {
@@ -196,8 +210,15 @@ export const ClassMethods = {
       throw new ArgumentError("A block must be passed when defining an initializer");
     }
     opts = { ...opts };
-    if (!this.initializers.has(opts.before)) opts.after ??= this.initializers.at(-1)?.name;
-    this.initializers.push(new Initializer<C>(name, null, opts, blk) as Initializer);
+    if (!this.initializers.has(opts.before)) opts.after ??= this.initializers.last()?.name;
+    this.initializers.push(
+      new Initializer<C>(
+        name,
+        null,
+        { before: opts.before, after: opts.after, group: opts.group },
+        blk,
+      ) as Initializer,
+    );
   },
 };
 

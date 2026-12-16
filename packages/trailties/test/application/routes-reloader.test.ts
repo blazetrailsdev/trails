@@ -6,6 +6,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { RoutesReloader, type RouteSetLike } from "../../lib/application/routes-reloader.js";
 import { Trails } from "../../lib/trails.js";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 type Counted = RouteSetLike & { calls: string[]; draw(block: DrawCallback): void };
 const trails = new URL("../../lib/trails.js", import.meta.url).href;
@@ -82,7 +83,71 @@ describe("RoutesReloader", () => {
     const app = { tag: "app" };
     Trails.application = app as never;
     expect([r.executeUnlessLoaded(), r.loaded, fired]).toEqual([true, true, [app]]);
-    expect(r.executeUnlessLoaded()).toBeNull();
+    expect(r.executeUnlessLoaded()).toBe(false);
     expect(fired).toEqual([app]);
+  });
+
+  describe("RoutesReloaderTest", () => {
+    class FakeFileWatcher {
+      private _execute: () => void;
+      constructor(execute: () => void) {
+        this._execute = execute;
+      }
+      new(): this {
+        return this;
+      }
+      execute(): void {
+        this._execute();
+      }
+    }
+
+    const buildReloader = (execute: () => void): RoutesReloader => {
+      const fileWatcher = new FakeFileWatcher(execute);
+      const ctor = function () {
+        return fileWatcher.new();
+      };
+      return new RoutesReloader({ fileWatcher: ctor as never });
+    };
+
+    beforeEach(() => {
+      Trails.application = { tag: "app" } as never;
+    });
+
+    it("loaded reports whether the routes are loaded", () => {
+      const reloader = buildReloader(() => {});
+
+      expect(reloader.loaded).toBe(false);
+
+      expect(reloader.executeUnlessLoaded()).toBe(true);
+      expect(reloader.loaded).toBe(true);
+    });
+
+    it("execute marks the routes as loaded", () => {
+      const reloader = buildReloader(() => {});
+
+      reloader.execute();
+
+      expect(reloader.loaded).toBe(true);
+    });
+
+    it("execute does not leave the routes to be drawn again", () => {
+      let draws = 0;
+      const reloader = buildReloader(() => void (draws += 1));
+
+      reloader.execute();
+
+      expect(reloader.executeUnlessLoaded()).toBe(false);
+      expect(draws).toBe(1);
+    });
+
+    it("a failed execute leaves the routes unloaded", () => {
+      const reloader = buildReloader(() => {
+        throw new RuntimeError("invalid routes");
+      });
+
+      expect(() => reloader.execute()).toThrow(RuntimeError);
+
+      expect(reloader.loaded).toBe(false);
+    });
   });
 });
