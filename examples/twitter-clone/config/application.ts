@@ -10,7 +10,7 @@ import "@blazetrails/trailties/trailties/active-model";
 import "@blazetrails/trailties/trailties/active-record";
 // import "@blazetrails/activestorage/engine";
 import "@blazetrails/trailties/trailties/action-controller";
-// import "@blazetrails/trailties/trailties/action-mailer";
+import "@blazetrails/trailties/trailties/action-mailer";
 // import "@blazetrails/actionmailbox/engine";
 // import "@blazetrails/actiontext/engine";
 import "@blazetrails/trailties/trailties/action-view";
@@ -43,11 +43,6 @@ export class Application extends Trails.Application {
     //
     // config.timeZone = "Central Time (US & Canada)";
     // config.eagerLoadPaths.push("extras");
-
-    // Only loads a smaller set of middleware suitable for API only apps.
-    // Middleware like session, flash, cookies can be added back manually.
-    // Skip views, helpers and assets when generating a new resource.
-    this.config.apiOnly = true;
   }
 }
 

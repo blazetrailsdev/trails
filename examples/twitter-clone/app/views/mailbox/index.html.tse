@@ -1,0 +1,13 @@
+<h2>Mailbox</h2>
+<% if (mailboxes.length === 0) { %>
+  <p>No mail yet. Sign up, request a password reset or lock your account to get some.</p>
+<% } %>
+<% for (const mailbox of mailboxes) { %>
+  <h3><%= mailbox.recipient %></h3>
+  <ul>
+    <% for (const link of mailbox.links) { %>
+      <li><%= linkTo(link, link) %></li>
+    <% } %>
+  </ul>
+  <pre><%= mailbox.body %></pre>
+<% } %>

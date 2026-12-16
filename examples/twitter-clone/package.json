@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A tiny Twitter clone: an API-only trails app",
+  "description": "A tiny Twitter clone: a trails app with Devise accounts and a JSON API",
   "scripts": {
     "build": "trails build",
+    "build:views": "trails build --no-check",
+    "pretest": "trails build --no-check",
     "test": "vitest run",
     "trails": "trails",
     "dev": "trails server",
@@ -17,11 +19,14 @@
     "db:reset": "trails db:reset"
   },
   "dependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/date": "workspace:*",
+    "@blazetrails/devise": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",

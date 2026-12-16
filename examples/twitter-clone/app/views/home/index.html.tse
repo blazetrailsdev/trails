@@ -1,0 +1,19 @@
+<% if (user) { %>
+  <h2>@<%= user.handle %> — <%= user.display_name %></h2>
+  <p>Signed in <%= user.sign_in_count %> times, last from <%= user.last_sign_in_ip ?? "—" %>.</p>
+  <h3>Your tweets</h3>
+  <% if (tweets.length === 0) { %>
+    <p>No tweets yet. Post one with <code>POST /users/<%= user.handle %>/tweets</code>.</p>
+  <% } %>
+  <ul>
+    <% for (const tweet of tweets) { %>
+      <li><%= tweet.body %></li>
+    <% } %>
+  </ul>
+<% } else { %>
+  <h2>Welcome to the Twitter clone</h2>
+  <p>
+    <%= linkTo("Sign up", newUserRegistrationPath()) %> or
+    <%= linkTo("log in", newUserSessionPath()) %> with your handle or email.
+  </p>
+<% } %>

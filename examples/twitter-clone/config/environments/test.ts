@@ -32,6 +32,14 @@ Trails.application.configure(function () {
   // Disable request forgery protection in test environment.
   this.config.actionController.allowForgeryProtection = false;
 
+  // Tell Action Mailer not to deliver emails to the real world.
+  // The "test" delivery method accumulates sent emails in the
+  // ActionMailer.Base.deliveries array.
+  this.config.actionMailer.deliveryMethod = "test";
+
+  // Set host to be used by links generated in mailer templates.
+  this.config.actionMailer.defaultUrlOptions = { host: "example.com" };
+
   // Print deprecation notices to the stderr.
   this.config.activeSupport.deprecation = "stderr";
 

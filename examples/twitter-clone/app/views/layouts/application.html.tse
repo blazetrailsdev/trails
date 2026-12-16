@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Twitter clone</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <%= csrfMetaTags() %>
+    <%= cspMetaTag() %>
+  </head>
+  <body>
+    <nav>
+      <%= linkTo("Home", rootPath()) %>
+      <% if (await isUserSignedIn()) { %>
+        | <%= linkTo("Edit account", editUserRegistrationPath()) %>
+        | <%= buttonTo("Log out", destroyUserSessionPath(), { method: "delete" }) %>
+      <% } else { %>
+        | <%= linkTo("Log in", newUserSessionPath()) %>
+        | <%= linkTo("Sign up", newUserRegistrationPath()) %>
+      <% } %>
+    </nav>
+    <p class="notice"><%= await notice %></p>
+    <p class="alert"><%= await alert %></p>
+    <%= yield %>
+  </body>
+</html>
