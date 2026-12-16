@@ -26,7 +26,7 @@ describeIfPg("PostgreSQLAdapter", () => {
       expect(column.sqlType).toBe("tsvector");
       expect(column.isArray()).toBeFalsy();
 
-      const type = await adapter.lookupCastTypeFromColumn(column);
+      const type = column.fetchCastType(adapter);
       expect(type.isBinary()).toBeFalsy();
     });
 

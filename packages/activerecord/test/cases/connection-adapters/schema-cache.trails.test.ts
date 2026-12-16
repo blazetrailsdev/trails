@@ -45,6 +45,7 @@ function makeColumn(
 ): Column {
   return new Column(
     name,
+    null,
     opts.default ?? null,
     new SqlTypeMetadata({ sqlType, type: sqlType.replace(/\(.*/, "") }),
     opts.null ?? true,
@@ -172,7 +173,7 @@ describe("SchemaCacheIndexDefinitionRoundTripTest", () => {
 
 describe("SchemaCacheDeepDeduplicateTest", () => {
   function makeColumn(name: string, sqlType: string): Column {
-    return new Column(name, null, new SqlTypeMetadata({ sqlType, type: sqlType }), true);
+    return new Column(name, null, null, new SqlTypeMetadata({ sqlType, type: sqlType }), true);
   }
 
   it("the derive step shares structurally identical columns between tables", () => {
@@ -317,6 +318,7 @@ describe("SchemaCacheGzipDumpTest", () => {
         new Column(
           "なまえ",
           null,
+          null,
           new SqlTypeMetadata({ sqlType: "varchar(255)", type: "string" }),
         ),
       ],
@@ -343,7 +345,12 @@ describe("SchemaCacheGzipDumpTest", () => {
       await cache.columns(
         new FakePool({
           columns: async () => [
-            new Column("なまえ", null, new SqlTypeMetadata({ sqlType: "text", type: "text" })),
+            new Column(
+              "なまえ",
+              null,
+              null,
+              new SqlTypeMetadata({ sqlType: "text", type: "text" }),
+            ),
           ],
           dataSourceExists: async () => true,
         }),
@@ -378,6 +385,7 @@ describe("SchemaCacheColumnClassRoundTripTest", () => {
       new MysqlColumn(
         "id",
         null,
+        null,
         new MysqlTypeMetadata(new SqlTypeMetadata({ sqlType: "bigint(20)", type: "integer" }), {
           extra: "auto_increment",
         }),
@@ -406,6 +414,7 @@ describe("SchemaCacheColumnClassRoundTripTest", () => {
       new MysqlColumn(
         "id",
         null,
+        null,
         new MysqlTypeMetadata(new SqlTypeMetadata({ sqlType: "int", type: "integer" })),
       ),
     ]);
@@ -425,9 +434,9 @@ describe("SchemaCacheColumnClassRoundTripTest", () => {
     const metadata = new MysqlTypeMetadata(
       new SqlTypeMetadata({ sqlType: "int", type: "integer" }),
     );
-    const id = new MysqlColumn("id", null, metadata);
+    const id = new MysqlColumn("id", null, null, metadata);
     const cache = new SchemaCache();
-    cache.setColumns("people", [id, new MysqlColumn("parent_id", null, metadata)]);
+    cache.setColumns("people", [id, new MysqlColumn("parent_id", null, null, metadata)]);
     cache.setColumns("places", [id]);
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "schema-cache-alias-test-"));
@@ -466,6 +475,7 @@ describe("SchemaCacheMarshalDumpTest", () => {
         columns: async () => [
           new MysqlColumn(
             "id",
+            null,
             null,
             new MysqlTypeMetadata(new SqlTypeMetadata({ sqlType: "bigint(20)", type: "integer" }), {
               extra: "auto_increment",

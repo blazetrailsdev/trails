@@ -36,7 +36,7 @@ function makeAdapter(): DatabaseAdapter {
     executeBatch: vi.fn(async () => {}),
     insertFixturesSet,
     schemaCache: { columnsHash: async (table: string) => doubleColumnsHash(table) },
-    lookupCastTypeFromColumn: () => ({ serialize: (v: unknown) => v }),
+    lookupCastType: () => ({ serialize: (v: unknown) => v }),
     supportsVirtualColumns: async () => false,
     defaultInsertValue,
     get visitor() {

@@ -203,12 +203,4 @@ describe("AbstractAdapter query/logging infrastructure (PR 25b)", () => {
       setDbWarningsIgnore([]);
     });
   });
-
-  describe("lookupCastTypeFromColumn", () => {
-    it("delegates to lookupCastType when available", () => {
-      const a = new AbstractAdapter({});
-      (a as any).lookupCastType = (t: string) => `cast:${t}`;
-      expect(a.lookupCastTypeFromColumn({ sqlType: "varchar" })).toBe("cast:varchar");
-    });
-  });
 });
