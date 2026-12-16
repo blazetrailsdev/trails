@@ -2,7 +2,7 @@ import type { RackApp, RackResponse } from "@blazetrails/rack";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Base } from "../base.js";
-import { TopLevel } from "@blazetrails/activesupport";
+import { constantize, TopLevel } from "@blazetrails/activesupport";
 import { Middleware } from "../namespaces.js";
 
 export type ShardRequest = InstanceType<NonNullable<typeof TopLevel.ActionDispatch>["Request"]> & {
@@ -14,14 +14,14 @@ type ShardResolverFn = (request: ShardRequest) => string;
 
 export class ShardSelector {
   readonly resolver: ShardResolverFn;
-  readonly options: { lock?: boolean | null };
+  readonly options: { lock?: boolean | null; className?: string | null };
 
   private readonly app: RackApp | { call: RackApp };
 
   constructor(
     app: RackApp | { call: RackApp },
     resolver: ShardResolverFn,
-    options: { lock?: boolean | null } = {},
+    options: { lock?: boolean | null; className?: string | null } = {},
   ) {
     this.app = app;
     this.resolver = resolver;
@@ -42,8 +42,12 @@ export class ShardSelector {
   }
 
   private async setShard<T>(shard: string, block: () => T | Promise<T>): Promise<T> {
-    return Base.connectedTo({ shard }, () =>
-      Base.prohibitShardSwapping(
+    const klass = (
+      this.options.className != null ? constantize(this.options.className) : Base
+    ) as typeof Base;
+
+    return klass.connectedTo({ shard }, () =>
+      klass.prohibitShardSwapping(
         () => block(),
         fetch<boolean | null>(this.options as Record<string, unknown>, "lock", true),
       ),

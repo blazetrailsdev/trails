@@ -202,8 +202,10 @@ export function maxUpdatedColumnTimestamp(this: TimestampInstanceHost): RubyTime
 /** @internal */
 export function clearTimestampAttributes(this: TimestampInstanceHost): void {
   for (const attributeName of this.allTimestampAttributesInModel()) {
-    (this as unknown as Record<string, unknown>)[attributeName] = null;
-    this.clearAttributeChange?.(attributeName);
+    if (this.readAttribute(attributeName) != null) {
+      (this as unknown as Record<string, unknown>)[attributeName] = null;
+      this.clearAttributeChange?.(attributeName);
+    }
   }
 }
 
