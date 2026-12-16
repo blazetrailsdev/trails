@@ -350,7 +350,11 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     "skipQueryCache",
   ] as const;
 
-  static readonly INVALID_METHODS_FOR_DELETE_ALL = ["distinct", "with", "with_recursive"] as const;
+  static readonly INVALID_METHODS_FOR_UPDATE_AND_DELETE_ALL = [
+    "distinct",
+    "with",
+    "with_recursive",
+  ] as const;
 
   static readonly CLAUSE_METHODS = ["where", "having", "from"] as const;
 
@@ -939,7 +943,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   async deleteAll(): Promise<number> {
     if (this.isNullRelation()) return 0;
 
-    const invalidMethods = Relation.INVALID_METHODS_FOR_DELETE_ALL.filter((method) => {
+    const invalidMethods = Relation.INVALID_METHODS_FOR_UPDATE_AND_DELETE_ALL.filter((method) => {
       const value = (this._values as Record<string, unknown>)[method];
       return method === "distinct" ? Boolean(value) : any((value ?? []) as unknown[]);
     });

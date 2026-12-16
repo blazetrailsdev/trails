@@ -135,7 +135,6 @@
 {"package":"activerecord","rubyFile":"railties/controller_runtime.rb","rubyName":"append_info_to_payload","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-migrations-and-schema"},
 {"package":"activerecord","rubyFile":"railties/controller_runtime.rb","rubyName":"cleanup_view_runtime","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-migrations-and-schema"},
 {"package":"activerecord","rubyFile":"railties/job_runtime.rb","rubyName":"instrument","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-migrations-and-schema"},
-{"package":"activerecord","rubyFile":"relation.rb","rubyName":"INVALID_METHODS_FOR_DELETE_ALL","kind":"constant","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-relation-and-query"},
 {"package":"activerecord","rubyFile":"relation.rb","rubyName":"_increment_attribute","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-relation-and-query"},
 {"package":"activerecord","rubyFile":"relation.rb","rubyName":"compute_cache_version","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-relation-and-query"},
 {"package":"activerecord","rubyFile":"relation.rb","rubyName":"create_or_find_by","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-relation-and-query"},
