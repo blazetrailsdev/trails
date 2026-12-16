@@ -1,5 +1,4 @@
 #!/bin/sh
-# Runs a commit-hook part; with HOOK_TIMING set, reports its wall time on stderr.
 [ -n "$HOOK_TIMING" ] || exec "$@"
 start=$(date +%s%N)
 "$@"

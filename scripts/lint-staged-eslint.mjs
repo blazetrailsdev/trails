@@ -7,12 +7,6 @@ const WARN = 1;
 const files = process.argv.slice(2);
 const started = performance.now();
 
-/**
- * Type-aware rules build a TypeScript program per tsconfig a staged file sits
- * in, which was most of a commit's wall time (RFC 0384,
- * commit-hook-cost-is-measured-and-cut). The commit lints without them; the
- * per-PR Lint job runs them on every changed file.
- */
 async function typedRules() {
   const probe = new ESLint();
   const typed = new Set();
