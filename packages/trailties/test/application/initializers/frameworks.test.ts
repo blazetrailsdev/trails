@@ -3,6 +3,7 @@ import { ActionController, Response, URL } from "@blazetrails/actionpack";
 import { Base, ConnectionNotEstablished, ScopeRegistry } from "@blazetrails/activerecord";
 import { Base as ActionMailerBase } from "@blazetrails/actionmailer";
 import { Dependencies } from "@blazetrails/activesupport";
+import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
@@ -116,7 +117,9 @@ describe("FrameworksTest", { concurrent: true, timeout: 120_000 }, () => {
   it("can boot with an unhealthy database", async () => {
     await t.trails("generate", "model", "post", "title:string");
 
-    await t.withUnhealthyDatabase(() => (t as unknown as Rack).app("development"));
+    await t.withUnhealthyDatabase(() =>
+      assertNothingRaised(() => (t as unknown as Rack).app("development")),
+    );
   });
 
   it("connections checked out during initialization are returned to the pool", async () => {

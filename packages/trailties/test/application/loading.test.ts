@@ -1,3 +1,4 @@
+import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
@@ -428,7 +429,9 @@ export class User extends Base {
     await t.bootTrails();
     await setupArBang();
 
-    constGet(TopLevel, "User");
+    await assertNothingRaised(() => {
+      constGet(TopLevel, "User");
+    });
   });
   it("AC load hooks can be used with metal", async () => {
     await t.appFile(
