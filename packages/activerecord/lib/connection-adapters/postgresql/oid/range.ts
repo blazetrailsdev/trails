@@ -97,6 +97,8 @@ export class RangeType extends ValueType<Range<unknown>> {
     };
   }
 
+  static readonly INFINITE_FLOAT_RANGE = new Range<unknown>(-Infinity, Infinity);
+
   /** @internal */
   private sanitizeBounds(from: unknown, to: unknown): [unknown, unknown] {
     return [
@@ -104,8 +106,6 @@ export class RangeType extends ValueType<Range<unknown>> {
       rbEqual(to, Infinity) && !RangeType.INFINITE_FLOAT_RANGE.cover(from) ? null : to,
     ];
   }
-
-  static readonly INFINITE_FLOAT_RANGE = new Range<unknown>(-Infinity, Infinity);
 
   /** @internal */
   private unquote(value: string): string {
