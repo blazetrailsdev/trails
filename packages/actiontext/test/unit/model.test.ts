@@ -10,6 +10,7 @@ import {
   assertNoDifference,
   assertNothingRaised,
 } from "@blazetrails/activesupport/testing/assertions";
+import { Many } from "@blazetrails/activestorage/attached/many.js";
 import { RemoteImage } from "../../lib/attachables/remote-image.js";
 import { Content } from "../../lib/content.js";
 import { RichText } from "../../lib/rich-text.js";
@@ -107,7 +108,7 @@ describe("ActionText::ModelTest", () => {
       message.content.validate(),
     );
 
-    expect(embeds()).toBeInstanceOf(ActiveStorage.Attached!.Many);
+    expect(embeds()).toBeInstanceOf(Many);
     const first = (await embeds().attachments)[0];
     expect(first).toBeInstanceOf(ActiveStorage.Attachment);
     expect(await first.blob).toEqual(blob);
