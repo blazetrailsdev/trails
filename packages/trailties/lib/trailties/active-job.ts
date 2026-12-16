@@ -5,7 +5,6 @@ import {
   include,
   onLoad,
   OrderedOptions,
-  squish,
 } from "@blazetrails/activesupport";
 import { block, eachPair, except } from "@blazetrails/ruby-compat/hash";
 import {
@@ -63,34 +62,10 @@ export class Trailtie extends BaseTrailtie {
       });
     });
 
-    this.initializer("active_job.enqueue_after_transaction_commit", (app) => {
+    this.initializer("active_job.enqueue_after_transaction_commit", () => {
       onLoad("active_job", () => {
         onLoad("active_record", () => {
           include(Base, EnqueueAfterTransactionCommit);
-
-          if (app.config.activeJob.isKey(":enqueueAfterTransactionCommit")) {
-            deprecator().warn(
-              squish(`
-                \`config.active_job.enqueue_after_transaction_commit\` is deprecated and will be removed in Rails 8.1.
-                This configuration can still be set on individual jobs using \`self.enqueue_after_transaction_commit=\`,
-                but due the nature of this behavior, it is not recommended to be set globally.
-              `),
-            );
-
-            let value: boolean;
-            switch (app.config.activeJob.enqueueAfterTransactionCommit) {
-              case ":always":
-                value = true;
-                break;
-              case ":never":
-                value = false;
-                break;
-              default:
-                value = false;
-            }
-
-            Base.enqueueAfterTransactionCommit = value;
-          }
         });
       });
     });

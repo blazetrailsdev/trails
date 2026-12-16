@@ -31,4 +31,20 @@ describe("RackSilenceRequestTest", () => {
 
     expect(mockLogger.verify()).toBeTruthy();
   });
+
+  it("silence request using a Regexp", async () => {
+    const silence = new Mock();
+    silence.expect("call", null);
+    const mockLogger = { silence: () => silence.call(), verify: () => silence.verify() };
+
+    const app = new SilenceRequest(async () => [200, {}, emptyBody()] as RackResponse, {
+      path: /up/,
+    });
+
+    Trails.logger = mockLogger as unknown as typeof Trails.logger;
+    await app.call(MockRequest.envFor("http://example.com/up"));
+    await app.call(MockRequest.envFor("http://example.com/down"));
+
+    expect(mockLogger.verify()).toBeTruthy();
+  });
 });

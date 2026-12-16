@@ -170,6 +170,40 @@ class InterdependentApplication {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+interface DuplicateApplication extends InitializableInstance {}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+class DuplicateApplication {
+  declare static initializer: InitializableClass["initializer"];
+  static {
+    include(this, Initializable);
+  }
+  static _initializers?: Collection;
+  static get initializers(): Collection {
+    return (this._initializers ??= PluginA.initializers
+      .plus(PluginB.initializers)
+      .plus(PluginB.initializers));
+  }
+  static {
+    DuplicateApplication.initializer("root", {}, push(5));
+  }
+}
+
+const collection = (...names: string[]) => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+  interface Anon extends InitializableInstance {}
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
+  class Anon {
+    declare static initializer: InitializableClass["initializer"];
+    declare static readonly initializers: Collection;
+    static {
+      include(this, Initializable);
+    }
+  }
+  for (const name of names) Anon.initializer(name, {}, () => {});
+  return Anon;
+};
+
 describe("Basic", () => {
   test("initializers run", async () => {
     const foo = new Foo();
@@ -237,6 +271,11 @@ describe("BeforeAfter", () => {
     await new Child().runInitializers();
     expect(arr).toEqual([5, 3, 1, 4, 2]);
   });
+  test("handles duplicate initializers", async () => {
+    arr = [];
+    await new DuplicateApplication().runInitializers();
+    expect(arr).toEqual([1, 2, 2, 3, 3, 4, 5]);
+  });
   test("handles dependencies introduced before all initializers are loaded", async () => {
     arr = [];
     await new InterdependentApplication().runInitializers();
@@ -270,5 +309,34 @@ describe("OverriddenInitializerTest", () => {
     arr = [];
     await new OverriddenInitializer().runInitializers();
     expect(arr).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe("CollectionTest", () => {
+  test("concat", () => {
+    const one = collection("a", "b");
+    const two = collection("c", "d");
+    const initializers = one.initializers.concat(two.initializers);
+    const initializerNames = initializers.tsort().map((i) => i.name);
+
+    expect(initializerNames).toEqual(["a", "b", "c", "d"]);
+  });
+
+  test("push", () => {
+    const one = collection("a", "b", "c");
+    const two = collection("d");
+    one.initializers.push(two.initializers[0]);
+    const initializerNames = one.initializers.tsort().map((i) => i.name);
+
+    expect(initializerNames).toEqual(["a", "b", "c", "d"]);
+  });
+
+  test("append", () => {
+    const one = collection("a");
+    const two = collection("b", "c");
+    const initializers = one.initializers.append(two.initializers[0]);
+    const initializerNames = initializers.tsort().map((i) => i.name);
+
+    expect(initializerNames).toEqual(["a", "b"]);
   });
 });

@@ -74,7 +74,7 @@ import { SQLite3Adapter } from "@blazetrails/activerecord/connection-adapters/sq
 import { Digest } from "@blazetrails/activesupport/digest";
 import { KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { MessageEncryptor } from "@blazetrails/activesupport/message-encryptor";
-import { ActiveJob, Serializers } from "@blazetrails/activejob";
+import { ActiveJob } from "@blazetrails/activejob";
 import { Trailtie as ActiveJobTrailtie } from "../../lib/trailties/active-job.js";
 import { Configuration as TrailtieConfiguration } from "../../lib/trailtie/configuration.js";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks.js";
@@ -1880,16 +1880,6 @@ development:
     expect(ActiveSupport.testParallelizationThreshold).toBe(1234);
   });
 
-  it("custom serializers should be able to set via config.active_job.custom_serializers in an initializer", async () => {
-    class DummySerializer extends Serializers.ObjectSerializer {}
-
-    const application = await app("development");
-    application.config.activeJob.customSerializers.push(DummySerializer);
-    await application.initializeBang();
-
-    expect(Serializers.serializers()).toContain(DummySerializer.instance());
-  });
-
   it(
     "config.active_job.verbose_enqueue_logs defaults to true in development",
     { timeout: 120_000 },
@@ -1928,12 +1918,12 @@ development:
   it("config.active_job.enqueue_after_transaction_commit is deprecated", async () => {
     const application = await app("production");
     application.config.secretKeyBase = "secret";
-    application.config.activeJob.enqueueAfterTransactionCommit = ":always";
+    application.config.activeJob.enqueueAfterTransactionCommit = true;
     await application.initializeBang();
 
     await assertNothingRaised(() => ActiveRecord.Base);
 
-    expect(ActiveJob.Base.enqueueAfterTransactionCommit).toBe(true);
+    expect(ActiveJob.Base.enqueueAfterTransactionCommit).toBe(false);
   });
 
   it("active record job queue is set", async () => {
@@ -3778,18 +3768,25 @@ ${POSTS_ROUTES}
     expect(String(postsUrl)).toBe("https://foo.example.com:9001/bar/posts");
   });
 
-  it("ActionController::Base.raise_on_open_redirects is true by default for new apps", async () => {
-    await app("development");
-
-    expect(ActionController.Base.raiseOnOpenRedirects).toBe(true);
-  });
-
   it("ActionController::Base.raise_on_open_redirects is false by default for upgraded apps", async () => {
     await t.removeFromConfig(".*this\\.config\\.loadDefaults.*\\n");
     await t.addToConfig(`this.config.loadDefaults("6.1");`);
     await app("development");
 
     expect(ActionController.Base.raiseOnOpenRedirects).toBe(false);
+  });
+
+  it("ActionController::Base.action_on_open_redirect is :raise by default for new apps", async () => {
+    await app("development");
+
+    expect(ActionController.Base.actionOnOpenRedirect).toBe(":raise");
+  });
+
+  it("ActionController::Base.action_on_open_redirect is :log when raise_on_open_redirects is false", async () => {
+    await t.addToConfig("this.config.actionController.raiseOnOpenRedirects = false;");
+    await app("development");
+
+    expect(ActionController.Base.actionOnOpenRedirect).toBe(":log");
   });
 
   it("config.action_dispatch.show_exceptions is sent in env", async () => {

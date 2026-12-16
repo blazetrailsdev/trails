@@ -407,14 +407,10 @@ export class Application extends Engine {
   /** @inventedArm prefetchBang — PERMANENT */
   async reloadRoutesBang(): Promise<void> {
     await this.routesReloader().prefetchBang();
-    if (this.routesReloader().executeUnlessLoaded()) {
-      this.routesReloader().loaded = false;
-    } else {
-      this.routesReloader().reloadBang();
-    }
+    this.routesReloader().reloadBang();
   }
 
-  reloadRoutesUnlessLoaded(): boolean | null {
+  reloadRoutesUnlessLoaded(): boolean {
     return this.initialized() && this.routesReloader().executeUnlessLoaded();
   }
 
