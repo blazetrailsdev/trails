@@ -102,6 +102,7 @@ beforeEach(() => {
   write("pnpm-lock.yaml", "");
   write(APP_CTRL_PATH, APP_CTRL_EMPTY);
   write("config/routes.ts", "Trails.application!.routes().draw(function () {\n});\n");
+  write("test/test-helper.ts", 'await import("@blazetrails/trailties/test-help");\n');
 });
 afterEach(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 

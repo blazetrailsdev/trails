@@ -114,7 +114,15 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
 
     await t.assertFile("test/models/user.test.ts");
     await t.assertFile("test/fixtures/users.yml");
+    await t.assertFile("test/controllers/sessions-controller.test.ts");
+    await t.assertFile("test/controllers/passwords-controller.test.ts");
     await t.assertFile("test/mailers/previews/passwords-mailer-preview.ts");
+
+    await t.assertFile("test/test-helpers/session-test-helper.ts");
+
+    await t.assertFile("test/test-helper.ts", (content) => {
+      expect(content).toMatch('await import("./test-helpers/session-test-helper.ts");');
+    });
   });
 
   it("authentication generator without bcrypt in gemfile", async () => {
@@ -172,6 +180,12 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
     await t.assertFile("test/models/user.test.ts");
     await t.assertFile("test/fixtures/users.yml");
     await t.assertFile("test/mailers/previews/passwords-mailer-preview.ts");
+
+    await t.assertFile("test/test-helpers/session-test-helper.ts");
+
+    await t.assertFile("test/test-helper.ts", (content) => {
+      expect(content).toMatch('await import("./test-helpers/session-test-helper.ts");');
+    });
   });
 
   it("model test is skipped if test framework is given", async () => {
