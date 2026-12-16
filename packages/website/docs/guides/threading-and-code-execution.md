@@ -173,7 +173,7 @@ Trails.application!.reloader.toPrepare(() => {
 Unloading is done by the application loader, which is a port of Zeitwerk; see
 the [Autoloading and Reloading](./autoloading-and-reloading-constants.md)
 guide for what is reloaded and when, and
-[CLAUDE.md, "The application loader is Zeitwerk"](https://github.com/blazetrailsdev/trails/blob/main/packages/trailties/CLAUDE.md#the-application-loader-is-zeitwerk-railsautoloaders)
+[packages/trailties/CLAUDE.md, "The application loader is Zeitwerk"](https://github.com/blazetrailsdev/trails/blob/main/packages/trailties/CLAUDE.md#the-application-loader-is-zeitwerk-railsautoloaders)
 for how it maps onto ES modules.
 
 ### Concurrency

@@ -79,7 +79,7 @@ describe("AssertSelectTest", () => {
     expect(() => assertSelect("p", { text: /foobar/ })).toThrow();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "DOM testing is HTML5 only": Rails' suite parses as `:html4`, where libxml2 keeps a pre's leading newline that the HTML5 tree builder drops.
+  // PERMANENT-SKIP: packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only": Rails' suite parses as `:html4`, where libxml2 keeps a pre's leading newline that the HTML5 tree builder drops.
   it.skip("equality of html", () => {
     renderHtml('<p>\n<em>"This is <strong>not</strong> a big problem,"</em> he said.\n</p>');
     let text = '"This is not a big problem," he said.';
@@ -97,7 +97,7 @@ describe("AssertSelectTest", () => {
     expect(() => assertSelect("pre", { html: text })).toThrow();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "DOM testing is HTML5 only": Rails' suite parses as `:html4`, where libxml2 keeps a textarea's leading newline that the HTML5 tree builder drops.
+  // PERMANENT-SKIP: packages/actionpack/CLAUDE.md, "DOM testing is HTML5 only": Rails' suite parses as `:html4`, where libxml2 keeps a textarea's leading newline that the HTML5 tree builder drops.
   it.skip("strip textarea", () => {
     renderHtml("<textarea>\n\nfoo\n</textarea>");
     assertSelect("textarea", "\nfoo\n");

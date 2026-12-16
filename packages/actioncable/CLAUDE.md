@@ -74,7 +74,7 @@ citation once they are:
 
 It does **not** cover `Server::Worker`, which is to port line for line over
 ruby-compat's `ThreadPoolExecutor`, and it is not a receipt for dropping a
-`synchronize` anywhere else: § "The pool monitor guards only sections that span
+`synchronize` anywhere else: packages/activerecord/CLAUDE.md § "The pool monitor guards only sections that span
 an `await`" still decides those.
 
 This is a genuine runtime difference, ratified repo-wide here. A socket story

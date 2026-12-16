@@ -20,7 +20,7 @@ async — the I/O:  setLoadPath (:127), reloadBang (:139), eagerLoadBang (:144)
 sync  — the walk: translate (:150), translateBang (:174), localize (:235)
 ```
 
-This is the shape of § "An adapter file is loaded by an awaited step": the
+This is the shape of packages/activerecord/CLAUDE.md § "An adapter file is loaded by an awaited step": the
 awaited step happens once, and every reader afterwards is as synchronous as
 Ruby's. A `load_path` set after boot, or a development reload, is awaited where
 Rails lazily loads inside the first lookup.
@@ -61,7 +61,7 @@ Two validator constructors translate as well (`activemodel/validations.ts:339`,
 
 So an async `translate` does not make i18n async; it makes **ActiveModel's
 error messages and ActiveSupport's string helpers** async, at a more prominent
-surface than the one it fixes. § "Serialization's dual sync/async hash" already
+surface than the one it fixes. packages/activemodel/CLAUDE.md § "Serialization's dual sync/async hash" already
 refused that trade in this direction for `as_json`, for the same reason, and
 this section is the same ruling for `translate`.
 

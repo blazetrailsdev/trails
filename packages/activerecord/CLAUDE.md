@@ -322,7 +322,7 @@ it makes `Foo` a subclass of its parent as Ruby sees it: `inherited`
 A JS `class Foo extends Base {}` does neither, so each half has its own port
 (RFC 0213):
 
-- **The constant.** An application model is seated by Zeitwerk (root
+- **The constant.** An application model is seated by Zeitwerk (packages/trailties/CLAUDE.md
   § "The application loader is Zeitwerk"). A framework class is seated on its namespace. A class no loader
   manages is seated with `constSet(TopLevel, "Post", Post)`, the keyword's own
   `rb_const_set`, or `constSet` on its namespace. A reader asks `constantize`.

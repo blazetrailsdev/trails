@@ -533,7 +533,7 @@ describe("PlaceholderAssertionsTest", () => {
 });
 
 describe("CapybaraHTMLEncoderTest", () => {
-  // PERMANENT-SKIP: CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)" — no Capybara.
+  // PERMANENT-SKIP: packages/actionpack/CLAUDE.md, "System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)" — no Capybara.
   it.skip("document_root_element can be configured to utilize Vitest", () => {});
 });
 

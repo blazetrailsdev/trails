@@ -2,12 +2,12 @@
   {
     "pattern": "adapters/trilogy",
     "testFile": "adapters/trilogy/",
-    "reason": "Trilogy is a C extension for Ruby with no Node.js equivalent, and wrapping the mysql2 npm driver under Rails' TrilogyAdapter name would invent a second Mysql2Adapter. MySQL connections go through Mysql2Adapter instead. PERMANENT: CLAUDE.md \u00a7 \"Trilogy is out of scope\"."
+    "reason": "Trilogy is a C extension for Ruby with no Node.js equivalent, and wrapping the mysql2 npm driver under Rails' TrilogyAdapter name would invent a second Mysql2Adapter. MySQL connections go through Mysql2Adapter instead. PERMANENT: packages/activerecord/CLAUDE.md \u00a7 \"Trilogy is out of scope\"."
   },
   {
     "pattern": "trilogy_adapter.rb",
     "testFile": "trilogy_adapter_test.rb",
-    "reason": "Trilogy adapter implementation; excluded along with adapters/trilogy. PERMANENT: CLAUDE.md \u00a7 \"Trilogy is out of scope\"."
+    "reason": "Trilogy adapter implementation; excluded along with adapters/trilogy. PERMANENT: packages/activerecord/CLAUDE.md \u00a7 \"Trilogy is out of scope\"."
   },
   {
     "testFile": "connection_handlers_sharding_db_test.rb",
@@ -182,7 +182,7 @@
     "pattern": "backend/cache.rb",
     "testFile": "backend/cache_test.rb",
     "package": "i18n",
-    "reason": "PERMANENT: its `_fetch` reads a cache store inside the lookup, and every ActiveSupport::Cache store read is async \u2014 CLAUDE.md \u00a7 \"A translation lookup is synchronous; the load is an awaited step\". Opt-in mixin; no default configuration includes it."
+    "reason": "PERMANENT: its `_fetch` reads a cache store inside the lookup, and every ActiveSupport::Cache store read is async \u2014 packages/i18n/CLAUDE.md \u00a7 \"A translation lookup is synchronous; the load is an awaited step\". Opt-in mixin; no default configuration includes it."
   },
   {
     "pattern": "backend/interpolation_compiler.rb",

@@ -173,6 +173,7 @@ const rule = {
   meta: {
     type: "problem",
     docs: {
+      requiresTypeChecking: true,
       description:
         "Require the native form where a listed ruby-compat helper is called on an Array, string, number or plain object.",
     },

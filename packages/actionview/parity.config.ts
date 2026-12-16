@@ -14,7 +14,7 @@ export default {
       pattern: "template/handlers/erb/erubi.rb",
       package: "actionview",
       reason:
-        "`Handlers::ERB::Erubi` (erubi.rb:9-83) is the Erubi step, and root CLAUDE.md " +
+        "`Handlers::ERB::Erubi` (erubi.rb:9-83) is the Erubi step, and packages/actionview/CLAUDE.md " +
         '§ "Templates are precompiled" rules that `compileJs` in `@blazetrails/tse-compiler` ' +
         "is that step. Its members answer them in `tse-compiler/lib/emit-js.ts`: `initialize`'s " +
         "`bufvar` / `preamble` / `postamble` / `escapefunc` are `EmitJsOptions` read by `emit`; " +
