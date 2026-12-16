@@ -21,7 +21,7 @@ type BlobIo = Parameters<typeof Blob.buildAfterUnfurling>[0]["io"];
 
 export class CreateOne {
   readonly name: string;
-  readonly record: AttachedRecord;
+  record: AttachedRecord;
   readonly attachable: unknown;
   private _blob!: Blob;
   private _attachment: Attachment | Promise<Attachment> | undefined;

@@ -1,3 +1,10 @@
+import { Logger, with as with_ } from "@blazetrails/activesupport";
+import { stubConst } from "@blazetrails/activesupport/testing/constant-stubbing";
+import { StringIO } from "@blazetrails/ruby-compat";
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import "../../support/database/setup.js";
@@ -6,10 +13,11 @@ import {
   createBlob,
   createFileBlob,
   extractMetadataFrom,
-  subscribeEventsFrom,
   VIPS_SVG_LOADERS,
   withVipsLoadersEnabled,
 } from "../../support/test-helper.js";
+
+await ActiveStorage.loadPath["active_storage/vips"]();
 
 describe("ActiveStorage::Analyzer::ImageAnalyzer::VipsTest", () => {
   let previousProcessor: string;
@@ -75,12 +83,29 @@ describe("ActiveStorage::Analyzer::ImageAnalyzer::VipsTest", () => {
   });
 
   it("instrumenting analysis", async () => {
-    const events = subscribeEventsFrom("analyze.active_storage") as { payload: unknown }[];
-
     const blob = await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" });
-    await blob.analyze();
 
-    expect(events.length).toBe(1);
-    expect(events[0].payload).toEqual({ analyzer: "vips" });
+    await assertNotificationsCount("analyze.active_storage", 1, async () => {
+      await assertNotification("analyze.active_storage", { analyzer: "vips" }, async () => {
+        await blob.analyze();
+      });
+    });
+  });
+
+  it("when ruby-vips is not installed", async () => {
+    await stubConst(ActiveStorage as Record<string, unknown>, "VIPS_AVAILABLE", false, async () => {
+      const blob = await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" });
+
+      const output = new StringIO();
+      const logger = new Logger(output);
+
+      await with_(ActiveStorage, { logger: logger }, async () => {
+        await blob.analyze();
+      });
+
+      expect(output.string()).toContain(
+        "Skipping image analysis because the ruby-vips gem isn't installed",
+      );
+    });
   });
 });

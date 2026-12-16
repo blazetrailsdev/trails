@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import type {} from "@blazetrails/vitest-matchers";
 import { TopLevel } from "@blazetrails/activesupport";
 import {
@@ -30,6 +31,7 @@ import {
   fixtureFileUpload,
   readImage,
   withService,
+  SpecialUser,
   User,
 } from "../../support/test-helper.js";
 import type { Many } from "../../../lib/attached/many.js";
@@ -770,6 +772,22 @@ describe("ActiveStorage::ManyAttachedTest", () => {
     expect(user.attachmentChanges["highlights"]).toBeUndefined();
   });
 
+  it("purge attached blobs now when the record is destroyed", async () => {
+    await user.favorites.attach(
+      await createBlob({ filename: "funky.jpg" }),
+      await createBlob({ filename: "wonky.jpg" }),
+    );
+    const favoriteKeys = (await user.favorites.blobs).map((blob) => blob.key);
+
+    await (await user.reload()).destroy();
+
+    expect(await Blob.findBy({ key: favoriteKeys[0] })).toBeNull();
+    expect(await exist(favoriteKeys[0])).toBeFalsy();
+
+    expect(await Blob.findBy({ key: favoriteKeys[1] })).toBeNull();
+    expect(await exist(favoriteKeys[1])).toBeFalsy();
+  });
+
   it("purging later", async () => {
     const blobs = await funkyAndTown();
     await user.highlights.attach(blobs);
@@ -1169,5 +1187,32 @@ describe("ActiveStorage::ManyAttachedTest", () => {
     expect(await (await user.reload()).highlights.isAttached()).toBeTruthy();
     expect(await count(user.highlights)).toBe(1);
     expect((await user.highlights.blobs)[0].filename.toString()).toBe("racecar.jpg");
+  });
+
+  it("as_json returns an empty array when no attachments are present", async () => {
+    expect(await user.highlights.asJson()).toEqual([]);
+  });
+
+  it("as_json returns the attachment records when attached", async () => {
+    await user.highlights.attach(await createBlob({ filename: "funky.jpg" }));
+    expect(await user.highlights.asJson()).toEqual(
+      await (user.highlightsAttachments as unknown as { asJson(): unknown }).asJson(),
+    );
+  });
+
+  it("to_json on the record does not stack overflow when an attribute shadows the many-attached name", async () => {
+    await user.highlights.attach(await createBlob({ filename: "funky.jpg" }));
+    const shadowed = await User.select("name AS highlights").find(user.id);
+    expect(() => ActiveSupportJSON.encode(shadowed)).not.toThrow();
+  });
+
+  it("preserves attachment changes when using STI", async () => {
+    const user = new User();
+    await user.setAttributes({
+      name: "John",
+      highlights: [await createBlob({ filename: "funky.jpg" })],
+    });
+    const specialUser = user.becomes(SpecialUser);
+    expect(await specialUser.highlights.isAttached()).toBeTruthy();
   });
 });
