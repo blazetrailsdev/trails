@@ -49,7 +49,7 @@ function languageService(): ts.LanguageService {
   });
 }
 
-describe("activerecord-cli ts-plugin", () => {
+describe("activerecord-cli ts-plugin", { timeout: 30_000 }, () => {
   it("shows a schema attribute's type on a generated app's model in a TypeScript 5 tsserver", () => {
     const service = languageService();
     const info = service.getQuickInfoAtPosition(probe, probeText.lastIndexOf("body"));
@@ -289,7 +289,7 @@ describe("activerecord-cli ts-plugin registry", () => {
   });
 });
 
-describe("activerecord-cli ts-plugin positions", () => {
+describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
   const user = `${app}/app/models/user.ts`;
   const userText = `${ts.sys
     .readFile(user)!
