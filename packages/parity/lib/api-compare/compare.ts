@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Method-centric API comparison.
  *
@@ -11,7 +11,7 @@
  * This prevents agents from gaming the metric with empty interfaces.
  *
  * Usage:
- *   npx tsx packages/parity/lib/api-compare/compare.ts \
+ *   pnpm exec tsx packages/parity/lib/api-compare/compare.ts \
  *     [--package activerecord] [--missing] [--files] [--incomplete] [--closure] \
  *     [--inheritance] [--arity] [--params] [--public-only | --privates-only] [--calls]
  *

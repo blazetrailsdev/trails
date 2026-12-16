@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Report-only (RFC 0190): a matched pair whose Rails body reads a literal
  * Symbol key off a named receiver (`options[:only_path]`) and whose port reads

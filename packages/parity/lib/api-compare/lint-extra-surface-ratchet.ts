@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * CI gate for the extra-surface ratchet (RFC 0117). Fails on:
  *

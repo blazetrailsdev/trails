@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * The exports ratchet (RFC 0260 § 4): a top-level TS class, module, function
  * or constant in a Rails-matched file that no `exports` entry of its

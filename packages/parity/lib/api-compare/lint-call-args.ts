@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Ratcheting gate for the call-ARGUMENT parity dimension (RFC 0095).
  *

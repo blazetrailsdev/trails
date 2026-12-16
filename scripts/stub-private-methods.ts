@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Stubs out missing private methods in existing activerecord TS files.
  * For each method reported by `parity:api` as missing, appends a non-exported

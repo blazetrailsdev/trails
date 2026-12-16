@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * `pnpm parity:bump:dry-run --source <name> --ref <tag>` (RFC 0191 § 2, § 7):
  * every gating step of ci.yml's `rails-comparison` job, run against a

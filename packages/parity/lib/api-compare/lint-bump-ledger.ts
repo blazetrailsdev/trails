@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * CI gate for the bump ledger (RFC 0191 § 3), run in `rails-comparison` after
  * the API comparison writes output/body-hashes.json. Reds on:

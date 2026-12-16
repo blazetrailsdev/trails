@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Generate (or verify) the agent-facing Ruby→TypeScript conventions doc from
  * the live tables in conventions.ts — so the doc can never drift from the

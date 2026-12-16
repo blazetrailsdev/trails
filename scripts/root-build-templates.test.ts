@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { STEPS, runScript, runSteps, startWorker } from "./build-templates.mjs";
+import { IO, STEPS, runCached, runScript, runSteps, startWorker } from "./build-templates.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -70,6 +70,60 @@ describe("root build", () => {
       expect(await runSteps(steps, [worker], () => {})).toEqual(["b build:templates"]);
     } finally {
       worker.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("declares the inputs and outputs of every step", () => {
+    expect(Object.keys(IO).sort()).toEqual(STEPS.map((step) => step.join(" ")).sort());
+  });
+
+  it("reruns only the step whose declared input changed", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "build-templates-"));
+    const packages = path.join(dir, "packages");
+    const stamps = path.join(dir, "stamps");
+    const files: Record<string, string> = {
+      "mail/package.json": JSON.stringify({ scripts: { "build:values": "cp a b" } }),
+      "mail/lib/values/unicode_tables.dat": "1",
+      "mail/dist/values/unicode_tables.dat": "1",
+      "mini-mime/package.json": JSON.stringify({ scripts: { "build:db": "cp -R lib/db dist/" } }),
+      "mini-mime/lib/db/ext_mime.db": "x",
+      "mini-mime/dist/db/ext_mime.db": "x",
+    };
+    const write = async (rel: string, body: string) => {
+      await mkdir(path.dirname(path.join(packages, rel)), { recursive: true });
+      await writeFile(path.join(packages, rel), body);
+    };
+    for (const [rel, body] of Object.entries(files)) await write(rel, body);
+    const steps = [
+      ["mail", "build:values"],
+      ["mini-mime", "build:db"],
+    ];
+    let ran: string[] = [];
+    const build = async () => {
+      for (const step of steps)
+        await runCached(step, async ([name]) => (ran.push(name), 0), {
+          packages,
+          stamps,
+          log: () => {},
+        });
+      const result = ran;
+      ran = [];
+      return result;
+    };
+    try {
+      expect(await build()).toEqual(["mail", "mini-mime"]);
+      expect(await build()).toEqual([]);
+      await write("mini-mime/lib/db/ext_mime.db", "y");
+      expect(await build()).toEqual(["mini-mime"]);
+      await write("mail/lib/values/unicode_tables.dat", "2");
+      expect(await build()).toEqual(["mail"]);
+      await write("mail/package.json", JSON.stringify({ scripts: { "build:values": "cp c d" } }));
+      expect(await build()).toEqual(["mail"]);
+      await rm(path.join(packages, "mini-mime/dist/db"), { recursive: true });
+      expect(await build()).toEqual(["mini-mime"]);
+      expect(await build()).toEqual(["mini-mime"]);
+    } finally {
       await rm(dir, { recursive: true, force: true });
     }
   });

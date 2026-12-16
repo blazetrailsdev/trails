@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * CI gate for the ambiguous-parent ratchet (RFC 0126). Fails when a package's
  * unresolved inheritance-edge count rises above its committed mark. The fix is

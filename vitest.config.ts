@@ -979,6 +979,7 @@ export default defineConfig({
             "packages/jbuilder/test/jbuilder-generator.test.ts",
             "packages/jbuilder/test/scaffold-*.test.ts",
             "packages/thor/**",
+            "packages/ruby-compat/**",
             "packages/et-orbi/**",
             "packages/raabro/**",
             "packages/connection-pool/**",
@@ -1109,6 +1110,22 @@ export default defineConfig({
           exclude: SHARED_EXCLUDE,
           globalSetup: ["./scripts/thor-build-templates.ts"],
           setupFiles: [...otherSetupFiles, "./packages/thor/test/support/setup.ts"],
+        },
+      },
+      {
+        // ruby-compat sits below every gem port, so its tests need none of the
+        // `other` setups that load activesupport, arel, actionview, nokogiri or
+        // mail: those cost ~15s of transform and setup on a one-file run.
+        resolve: otherResolve,
+        test: {
+          name: "ruby-compat",
+          globals: true,
+          include: ["packages/ruby-compat/test/**/*.test.ts"],
+          exclude: SHARED_EXCLUDE,
+          setupFiles: [
+            "./packages/vitest-matchers/lib/setup.ts",
+            "./packages/ruby-compat/test-setup/class-paths.ts",
+          ],
         },
       },
       {

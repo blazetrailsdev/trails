@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Cross-package dependency lint.
  *
@@ -7,7 +7,7 @@
  * score and per-file details, similar to parity:api.
  *
  * Usage:
- *   npx tsx packages/parity/lib/api-compare/lint-deps.ts [--package activerecord] [--dep arel]
+ *   pnpm exec tsx packages/parity/lib/api-compare/lint-deps.ts [--package activerecord] [--dep arel]
  */
 
 import * as fs from "fs";

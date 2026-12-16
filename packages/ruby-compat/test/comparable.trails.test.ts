@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "../lib/include.js";
 import { Range } from "../lib/range.js";
 import { Complex } from "../lib/complex.js";
 import { Rational } from "../lib/rational.js";
