@@ -167,7 +167,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
     (await t.app()).config.actionDispatch.showExceptions = "all";
 
     await expect(t.get("/foo", {}, { HTTPS: "on" })).resolves.not.toThrow();
-    expect(t.lastResponse().body).toMatch("The page you were looking for doesn’t exist.");
+    expect(t.lastResponse().body).toMatch("The page you were looking for doesn't exist.");
   });
 
   it("unspecified route when action_dispatch.show_exceptions and consider_all_requests_local are set shows diagnostics", async () => {
