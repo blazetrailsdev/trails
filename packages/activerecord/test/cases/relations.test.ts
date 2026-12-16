@@ -31,6 +31,17 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { fixtures } from "../support/use-fixtures.js";
+import {
+  assertDeprecatedAssociation,
+  assertNotDeprecatedAssociation,
+  contextForJoin,
+  contextForPreload,
+  contextForThrough,
+} from "../support/deprecated-associations-test-helpers.js";
+import "../models/dats.js";
+import { DATSCar } from "../models/dats/car.js";
+import { DATSPost } from "../models/dats/post.js";
+import { DATSAuthor } from "../models/dats/author.js";
 import { adapterType } from "../support/test-adapter.js";
 import { sql as arelSql } from "@blazetrails/arel";
 
@@ -556,6 +567,22 @@ describe("RelationTest", () => {
 
   it("default reverse order on table without primary key", () => {
     expect(() => Edge.all().reverseOrder()).toThrow(IrreversibleOrderError);
+    expect(() => Edge.all().reverseOrder()).toThrow(/Relation has no order values/);
+  });
+
+  it("default reverse order on table without primary key with implicit order column", async () => {
+    const orderedEdge = class extends Edge {
+      static {
+        this.implicitOrderColumn = "source_id";
+      }
+    };
+
+    await orderedEdge.deleteAll();
+
+    const edge1 = await orderedEdge.createBang({ source_id: 1, sink_id: 2 });
+    const edge2 = await orderedEdge.createBang({ source_id: 2, sink_id: 3 });
+    expect((await orderedEdge.all().first())!.source_id).toEqual(edge1.source_id);
+    expect((await orderedEdge.all().reverseOrder().first())!.source_id).toEqual(edge2.source_id);
   });
 
   it("order with hash and symbol generates the same sql", () => {
@@ -1695,15 +1722,15 @@ describe("RelationTest", () => {
   });
 
   it("create with block", async () => {
-    const sparrow = await Bird.create({}, (bird: Bird) => {
+    const sparrow = await Bird.create(null, (bird: Bird) => {
       (bird as any).name = "sparrow";
-      (bird as any).color = "grey";
+      (bird as any).color = "gray";
     });
 
     expect(sparrow).toBeInstanceOf(Bird);
     assertPredicate(sparrow, (b) => b.isPersisted());
     expect(sparrow.name).toBe("sparrow");
-    expect(sparrow.color).toBe("grey");
+    expect(sparrow.color).toBe("gray");
   });
 
   it("create bang with array", async () => {
@@ -2031,6 +2058,23 @@ describe("RelationTest", () => {
         expect(await bird.isInvalid()).toBeTruthy();
       })(),
     ).resolves.not.toThrow();
+  });
+
+  it("create or find by with polluted scope", async () => {
+    const subscriber = await Subscriber.createBang({ nick: "bob" });
+
+    const scopedRelation = Subscriber.where({ nick: "alice" });
+
+    expect((await scopedRelation.createOrFindBy({ nick: "bob" }))!.equals(subscriber)).toBe(true);
+  });
+
+  it("create or find by bang with polluted scope", async () => {
+    const subscriber = await Subscriber.createBang({ nick: "bob" });
+    const scopedRelation = Subscriber.where({ nick: "alice" });
+
+    expect((await scopedRelation.createOrFindByBang({ nick: "bob" }))!.equals(subscriber)).toBe(
+      true,
+    );
   });
 
   it("create or find by with non unique attributes", async () => {
@@ -3042,5 +3086,269 @@ describe("RelationTest", () => {
       await Subscriber.findOrCreateByBang({ nick: "bob" });
       expect(await Subscriber.where({ nick: "bob" }).count()).toBe(1);
     });
+  });
+});
+
+describe("DeprecatedAssociationsRelationSimpleTest", () => {
+  fixtures(["cars"]);
+
+  const model = DATSCar;
+
+  it("includes reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.includes(":tires").toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForPreload() },
+      () => model.includes(":deprecatedTires").toArray(),
+    );
+  });
+
+  it("eager_load reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.eagerLoad(":tires").toArray(),
+    );
+
+    await assertDeprecatedAssociation("deprecatedTires", { model, context: contextForJoin() }, () =>
+      model.eagerLoad(":deprecatedTires").toArray(),
+    );
+  });
+
+  it("preload reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.preload(":tires").toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForPreload() },
+      () => model.preload(":deprecatedTires").toArray(),
+    );
+  });
+
+  it("extract_associated reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.extractAssociated(":tires"),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedTires",
+      { model, context: contextForPreload() },
+      () => model.extractAssociated(":deprecatedTires"),
+    );
+  });
+
+  it("joins reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () => model.joins(":tires").toArray());
+
+    await assertDeprecatedAssociation("deprecatedTires", { model, context: contextForJoin() }, () =>
+      model.joins(":deprecatedTires").toArray(),
+    );
+  });
+
+  it("left_outer_joins reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.leftOuterJoins(":tires").toArray(),
+    );
+
+    await assertDeprecatedAssociation("deprecatedTires", { model, context: contextForJoin() }, () =>
+      model.leftOuterJoins(":deprecatedTires").toArray(),
+    );
+  });
+
+  it("left_joins reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.leftJoins(":tires").toArray(),
+    );
+
+    await assertDeprecatedAssociation("deprecatedTires", { model, context: contextForJoin() }, () =>
+      model.leftJoins(":deprecatedTires").toArray(),
+    );
+  });
+
+  it("associated reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.where().associated(":tires").toArray(),
+    );
+
+    await assertDeprecatedAssociation("deprecatedTires", { model, context: contextForJoin() }, () =>
+      model.where().associated(":deprecatedTires").toArray(),
+    );
+  });
+
+  it("missing reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.where().missing(":tires").toArray(),
+    );
+
+    await assertDeprecatedAssociation("deprecatedTires", { model, context: contextForJoin() }, () =>
+      model.where().missing(":deprecatedTires").toArray(),
+    );
+  });
+});
+
+describe("DeprecatedAssociationsRelationComplexTest", () => {
+  fixtures(["posts", "authors", "authorAddresses"]);
+
+  const model = DATSPost;
+
+  it("includes reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.includes(":comments", { author: ":authorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComments",
+      { model, context: contextForPreload() },
+      () =>
+        model.includes(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorites",
+      { model: DATSAuthor, context: contextForPreload() },
+      () =>
+        model.includes(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+  });
+
+  it("eager_load reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.eagerLoad(":comments", { author: ":authorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComments",
+      { model, context: contextForJoin() },
+      () =>
+        model.eagerLoad(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorites",
+      { model: DATSAuthor, context: contextForJoin() },
+      () =>
+        model.eagerLoad(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+  });
+
+  it("preload reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.preload(":comments", { author: ":authorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComments",
+      { model, context: contextForPreload() },
+      () =>
+        model.preload(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorites",
+      { model: DATSAuthor, context: contextForPreload() },
+      () =>
+        model.preload(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+  });
+
+  it("joins reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.joins(":comments", { author: ":authorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComments",
+      { model, context: contextForJoin() },
+      () => model.joins(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorites",
+      { model: DATSAuthor, context: contextForJoin() },
+      () => model.joins(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+  });
+
+  it("left_outer_joins reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.leftOuterJoins(":comments", { author: ":authorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComments",
+      { model, context: contextForJoin() },
+      () =>
+        model
+          .leftOuterJoins(":deprecatedComments", { author: ":deprecatedAuthorFavorites" })
+          .toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorites",
+      { model: DATSAuthor, context: contextForJoin() },
+      () =>
+        model
+          .leftOuterJoins(":deprecatedComments", { author: ":deprecatedAuthorFavorites" })
+          .toArray(),
+    );
+  });
+
+  it("left_joins reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.leftJoins(":comments", { author: ":authorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComments",
+      { model, context: contextForJoin() },
+      () =>
+        model.leftJoins(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorites",
+      { model: DATSAuthor, context: contextForJoin() },
+      () =>
+        model.leftJoins(":deprecatedComments", { author: ":deprecatedAuthorFavorites" }).toArray(),
+    );
+  });
+
+  it("associated reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.where().associated(":comments", ":authorFavorites").toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComments",
+      { model, context: contextForJoin() },
+      () => model.where().associated(":deprecatedComments", ":authorFavorites").toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorites",
+      { model: DATSAuthor, context: contextForThrough("authorFavorites", { model }) },
+      () => model.where().associated(":deprecatedComments", ":authorFavorites").toArray(),
+    );
+  });
+
+  it("missing reports deprecated associations", async () => {
+    await assertNotDeprecatedAssociation("tires", { model }, () =>
+      model.where().missing(":comments", ":authorFavorites").toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedComments",
+      { model, context: contextForJoin() },
+      () => model.where().missing(":deprecatedComments", ":authorFavorites").toArray(),
+    );
+
+    await assertDeprecatedAssociation(
+      "deprecatedAuthorFavorites",
+      { model: DATSAuthor, context: contextForThrough("authorFavorites", { model }) },
+      () => model.where().missing(":deprecatedComments", ":authorFavorites").toArray(),
+    );
   });
 });
