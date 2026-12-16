@@ -329,7 +329,8 @@ as convergence classes.
   `vendor/ruby/<file>:<line>` citation. Rails' own comments and `.rb:LINE`
   citations go too. The rule does not run on the trees `eslint.config.mjs`
   excludes (`scripts/`, `eslint/`, `packages/parity/`, `packages/website/`,
-  `examples/`, the root configs); there a comment is kept only for context the
+  `examples/`, the root configs), except on the files it lists in
+  `sweptFilesInsideUnsweptTrees`; elsewhere in those trees a comment is kept only for context the
   code cannot show (a hidden bug, a broader invariant), never to narrate a line.
 - **Run a workspace tool with `pnpm exec <tool>`** (or its `pnpm <script>`),
   never `npx`: outside the workspace `npx` silently installs the registry's
