@@ -142,8 +142,7 @@ process.exit(0);
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline && jobs.child.exitCode == null && !queues) {
       const query = run(app, ["queues.ts"]);
-      await query.exited;
-      queues = query.output().trim();
+      if ((await query.exited) === 0) queues = query.output().trim();
     }
     const exitCode = jobs.child.exitCode;
     jobs.child.kill("SIGTERM");
