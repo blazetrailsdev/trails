@@ -1017,7 +1017,7 @@ export class BukkitsEngine extends Engine {
       `import { Trails } from "@blazetrails/trailties";
 import { BukkitsEngine } from ${JSON.stringify(`${plugin.path}/lib/bukkits.ts`)};
 Trails.application!.routes().draw(function () {
-  this.mount(new Map([[BukkitsEngine, "/engine"]]));
+  this.mount(BukkitsEngine, { at: "/engine" });
   this.get("/other", { to: "other#index" });
 });
 `,

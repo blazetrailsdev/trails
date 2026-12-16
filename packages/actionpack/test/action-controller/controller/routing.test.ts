@@ -1614,7 +1614,12 @@ describe("RouteSetTest", () => {
       this.get({ "/people": "does_not_exists#index" });
     });
 
-    await expect(tc.requestPathParams("/people")).rejects.toThrow(MissingController);
+    await expect(tc.requestPathParams("/people")).rejects.toThrow(
+      expect.objectContaining({
+        constructor: MissingController,
+        message: expect.stringMatching("uninitialized constant DoesNotExistsController"),
+      }),
+    );
   });
 
   it("recognize with encoded id and regex", async () => {
