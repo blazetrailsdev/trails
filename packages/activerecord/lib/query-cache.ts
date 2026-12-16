@@ -16,8 +16,9 @@ export interface QueryCacheCompleteTarget {
   clearQueryCache(): void;
 }
 
-export class QueryCache {
-  static run(): QueryCacheRunTarget[] {
+/** @internal */
+export const ExecutorHooks = {
+  run(): QueryCacheRunTarget[] {
     const allPools: QueryCacheRunTarget[] = [];
     ActiveRecord.Base.connectionHandler.eachConnectionPool((pool) => allPools.push(pool));
     const pools = allPools.filter((pool) => !pool.queryCacheEnabled);
@@ -26,17 +27,22 @@ export class QueryCache {
       pool.enableQueryCacheBang();
     }
     return pools;
-  }
+  },
 
-  static complete(pools: QueryCacheCompleteTarget[]): void {
+  complete(pools: QueryCacheCompleteTarget[]): void {
     for (const pool of pools) {
       pool.disableQueryCacheBang();
       pool.clearQueryCache();
     }
-  }
+  },
+};
 
+export class QueryCache {
+  static readonly ExecutorHooks = ExecutorHooks;
+
+  /** @internal */
   static installExecutorHooks(executor: typeof Executor = Executor): void {
-    executor.registerHook(this);
+    executor.registerHook(ExecutorHooks);
   }
 }
 

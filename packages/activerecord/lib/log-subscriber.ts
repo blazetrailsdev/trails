@@ -158,15 +158,44 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   private sqlColor(sql: string): string {
-    if (/^\s*rollback/im.test(sql)) return BaseLogSubscriber.RED;
-    if (/select .*for update/ims.test(sql) || /^\s*lock/im.test(sql))
-      return BaseLogSubscriber.WHITE;
-    if (/^\s*select/i.test(sql)) return BaseLogSubscriber.BLUE;
-    if (/^\s*insert/i.test(sql)) return BaseLogSubscriber.GREEN;
-    if (/^\s*update/i.test(sql)) return BaseLogSubscriber.YELLOW;
-    if (/^\s*delete/i.test(sql)) return BaseLogSubscriber.RED;
-    if (/transaction\s*$/i.test(sql)) return BaseLogSubscriber.CYAN;
-    return BaseLogSubscriber.MAGENTA;
+    let match: RegExpMatchArray | null;
+    let color: string | null = null;
+    if ((match = sql.match(/^\s*(\w+)(?:\s|$)/))) {
+      switch (match[1].toLowerCase()) {
+        case "rollback":
+          color = BaseLogSubscriber.RED;
+          break;
+        case "lock":
+          color = BaseLogSubscriber.WHITE;
+          break;
+        case "select":
+          if (/for update/i.test(sql)) {
+            color = BaseLogSubscriber.WHITE;
+          } else {
+            color = BaseLogSubscriber.BLUE;
+          }
+          break;
+        case "insert":
+          color = BaseLogSubscriber.GREEN;
+          break;
+        case "update":
+          color = BaseLogSubscriber.YELLOW;
+          break;
+        case "delete":
+          color = BaseLogSubscriber.RED;
+          break;
+      }
+    }
+
+    if (color) {
+      return color;
+    } else {
+      if (/transaction\s*$/i.test(sql)) {
+        return BaseLogSubscriber.CYAN;
+      } else {
+        return BaseLogSubscriber.MAGENTA;
+      }
+    }
   }
 
   private filter(name: string | null, value: unknown): unknown {

@@ -66,7 +66,7 @@ export async function assertQueriesCount<T>(
   if (typeof count === "function") [count, options, block] = [null, {}, count];
   if (typeof options === "function") [options, block] = [{}, options];
   const { includeSchema = false } = options;
-  await (await Base.leaseConnection()).materializeTransactions();
+  if (!includeSchema) await (await Base.leaseConnection()).materializeTransactions();
 
   const counter = new SQLCounter();
   return await Notifications.subscribed(counter, "sql.active_record", async () => {
