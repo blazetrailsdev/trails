@@ -1,4 +1,5 @@
 import {
+  compact,
   NotificationEvent as Event,
   StructuredEventSubscriber as BaseStructuredEventSubscriber,
   TopLevel,
@@ -43,17 +44,16 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
       status = ExceptionWrapper.statusCodeForException(exceptionClassName);
     }
 
-    const eventPayload: Record<string, unknown> = {
-      controller: payload.controller,
-      action: payload.action,
-      status: status,
-      ...this.additionsFor(payload),
-      durationMs: round(event.duration, 2),
-      gcTimeMs: round(event.gcTime, 1),
-    };
     this.emitEvent(
       "action_controller.request_completed",
-      Object.fromEntries(Object.entries(eventPayload).filter(([, v]) => v != null)),
+      compact({
+        controller: payload.controller,
+        action: payload.action,
+        status: status,
+        ...this.additionsFor(payload),
+        durationMs: round(event.duration, 2),
+        gcTimeMs: round(event.gcTime, 1),
+      }),
     );
   }
 

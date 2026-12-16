@@ -102,7 +102,9 @@ export class TSETracker {
     const dependencies: string[] = [];
     const renderCalls = [
       ...this.source.matchAll(/<%(?:(?:(?!<%).)*?\brender\b((?:(?!%>).)*?))%>/gs),
-    ].map((match) => match[1]);
+    ]
+      .map((match) => match.slice(1))
+      .flat();
 
     for (const arguments_ of renderCalls) {
       this.addDependencies(dependencies, arguments_, TSETracker.LAYOUT_DEPENDENCY);

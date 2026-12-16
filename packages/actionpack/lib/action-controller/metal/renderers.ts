@@ -51,8 +51,8 @@ export interface RenderersHost {
 export const RENDERERS = new Set<string>();
 
 /** @internal */
-export const DeprecatedEscapeJsonResponses = {
-  escapeJsonResponsesSet(this: object, value: unknown, superSet: (value: unknown) => void): void {
+const DeprecatedEscapeJsonResponses = {
+  setEscapeJsonResponses(this: object, value: unknown, superSet: (value: unknown) => void): void {
     if (value != null && value !== false) {
       deprecator().warn(
         squish(`
@@ -131,7 +131,7 @@ Concern.included.call(Renderers, null, function (this: object) {
   Object.defineProperty(this, "escapeJsonResponses", {
     ...superAccessor,
     set(this: object, value: unknown) {
-      DeprecatedEscapeJsonResponses.escapeJsonResponsesSet.call(this, value, superAccessor.set!);
+      DeprecatedEscapeJsonResponses.setEscapeJsonResponses.call(this, value, superAccessor.set!);
     },
   });
 });
