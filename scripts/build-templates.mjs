@@ -30,16 +30,17 @@ export const STEPS = [
   ["mini-mime", "build:db"],
 ];
 
-const VIEWS = ["tsconfig.tsbuildinfo", "../trails-tsc/tsconfig.tsbuildinfo"];
+const COMPILER = "<trails-tsc runtime>";
+const VIEWS = ["tsconfig.tsbuildinfo", COMPILER];
 
 /**
- * What each step reads and writes, relative to its package. A step whose
- * `inputs` hash to what its last successful run stored, and whose `outputs`
- * all exist, is skipped. A step that runs `trails-tsc-views` also reads the
- * declarations its views type-check against and the compiler itself, so it
- * takes the package's and trails-tsc's `tsc --build` info files, which change
- * whenever a file in either program does. The package script is always an
- * input.
+ * What each step reads and writes, relative to its package. A step is skipped
+ * when the content hash of its script, `inputs` and `outputs` is the one its
+ * last successful run stored, so a missing or changed output reruns it too. A
+ * step that runs `trails-tsc-views` also reads the declarations its views
+ * type-check against, which its package's `tsconfig.tsbuildinfo` tracks, and
+ * the compiler: every built `.js` and `.json` of trails-tsc and the workspace
+ * packages it depends on at run time.
  */
 export const IO = {
   "actionpack build:templates": {
@@ -115,7 +116,11 @@ export const IO = {
 
 const STAMPS = path.resolve(PACKAGES, "../node_modules/.cache/build-templates");
 
-async function hashInto(hash, root, rel) {
+async function hashInto(hash, root, rel, packages, memo) {
+  if (rel === COMPILER) {
+    hash.update(await compilerHash(packages, memo));
+    return;
+  }
   const file = path.join(root, rel);
   let info;
   try {
@@ -125,8 +130,9 @@ async function hashInto(hash, root, rel) {
     return;
   }
   if (info.isDirectory()) {
-    for (const name of (await readdir(file)).sort()) await hashInto(hash, root, `${rel}/${name}`);
-  } else {
+    for (const name of (await readdir(file)).sort())
+      await hashInto(hash, root, `${rel}/${name}`, packages, memo);
+  } else if (root !== packages || /\.(m?js|json)$/.test(rel)) {
     hash
       .update(`${rel}\0`)
       .update(await readFile(file))
@@ -134,14 +140,50 @@ async function hashInto(hash, root, rel) {
   }
 }
 
+function compilerHash(packages, memo) {
+  if (!memo.has(packages))
+    memo.set(
+      packages,
+      compilerClosure(packages).then(async (dirs) => {
+        const hash = createHash("sha256");
+        for (const dir of dirs) await hashInto(hash, packages, `${dir}/dist`, packages, memo);
+        return hash.digest("hex");
+      }),
+    );
+  return memo.get(packages);
+}
+
+/** trails-tsc and the workspace packages it depends on at run time, as package directories. */
+async function compilerClosure(packages) {
+  const dirOf = new Map();
+  for (const dir of await readdir(packages)) {
+    const manifest = await readFile(path.join(packages, dir, "package.json"), "utf8").catch(
+      () => null,
+    );
+    if (manifest !== null) dirOf.set(JSON.parse(manifest).name, dir);
+  }
+  const seen = new Set();
+  const todo = ["trails-tsc"];
+  for (let dir = todo.pop(); dir !== undefined; dir = todo.pop()) {
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    const manifest = await readFile(path.join(packages, dir, "package.json"), "utf8").catch(
+      () => "{}",
+    );
+    for (const name of Object.keys(JSON.parse(manifest).dependencies ?? {}))
+      if (dirOf.has(name)) todo.push(dirOf.get(name));
+  }
+  return [...seen].sort();
+}
+
 /**
- * The content hash of a step's declared inputs and its script, or null when
- * one of its outputs is missing.
+ * The content hash of a step's script, declared inputs and declared outputs,
+ * or null when one of its outputs is missing.
  *
  * @param {string[]} step
  * @param {string} [packages]
  */
-export async function inputsHash([name, script], packages = PACKAGES) {
+export async function stepHash([name, script], packages = PACKAGES, memo = new Map()) {
   const cwd = path.join(packages, name);
   const io = IO[`${name} ${script}`];
   const manifest = JSON.parse(await readFile(path.join(cwd, "package.json"), "utf8"));
@@ -153,13 +195,15 @@ export async function inputsHash([name, script], packages = PACKAGES) {
     }
   }
   const hash = createHash("sha256").update(`${manifest.scripts[script]}\0`);
-  for (const rel of io.inputs) await hashInto(hash, cwd, rel);
+  for (const rel of io.inputs) await hashInto(hash, cwd, rel, packages, memo);
+  hash.update("outputs\0");
+  for (const rel of io.outputs) await hashInto(hash, cwd, rel, packages, memo);
   return hash.digest("hex");
 }
 
 /**
- * Runs `run(step)` unless the step's inputs are unchanged since its last
- * success. A failed run drops the stamp, so the next build retries it.
+ * Runs `run(step)` unless its script, inputs and outputs are unchanged since
+ * its last success. A failed run drops the stamp, so the next build retries it.
  *
  * @param {string[]} step
  * @param {(step: string[]) => Promise<number>} run
@@ -167,10 +211,10 @@ export async function inputsHash([name, script], packages = PACKAGES) {
 export async function runCached(
   step,
   run,
-  { packages = PACKAGES, stamps = STAMPS, log = console.log } = {},
+  { packages = PACKAGES, stamps = STAMPS, log = console.log, memo = new Map() } = {},
 ) {
   const stamp = path.join(stamps, step.join("-").replace(/[/:]/g, "-"));
-  const before = await inputsHash(step, packages);
+  const before = await stepHash(step, packages, memo);
   if (before !== null && (await readFile(stamp, "utf8").catch(() => null)) === before) {
     log(`${step.join(" ")}: unchanged`);
     return 0;
@@ -178,7 +222,7 @@ export async function runCached(
   await rm(stamp, { force: true });
   const code = await run(step);
   if (code !== 0) return code;
-  const after = await inputsHash(step, packages);
+  const after = await stepHash(step, packages, new Map());
   if (after !== null) {
     await mkdir(stamps, { recursive: true });
     await writeFile(stamp, after);
@@ -305,9 +349,10 @@ if (process.argv[1] === SELF) {
   } else {
     const start = performance.now();
     const jobs = Math.min(MAX_JOBS, availableParallelism());
+    const memo = new Map();
     const workers = Array.from({ length: jobs }, () => {
       const worker = startWorker();
-      return { run: (step) => runCached(step, worker.run), stop: worker.stop };
+      return { run: (step) => runCached(step, worker.run, { memo }), stop: worker.stop };
     });
     const failed = await runSteps(STEPS, workers);
     for (const worker of workers) worker.stop();

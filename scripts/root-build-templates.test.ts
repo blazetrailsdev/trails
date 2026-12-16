@@ -89,6 +89,19 @@ describe("root build", () => {
       "mini-mime/package.json": JSON.stringify({ scripts: { "build:db": "cp -R lib/db dist/" } }),
       "mini-mime/lib/db/ext_mime.db": "x",
       "mini-mime/dist/db/ext_mime.db": "x",
+      "turbo/package.json": JSON.stringify({
+        scripts: { "build:templates": "cp -R app/views dist/app/" },
+      }),
+      "turbo/app/views/a.html.tse": "a",
+      "turbo/dist/app/views/a.html.tse": "a",
+      "turbo/tsconfig.tsbuildinfo": "1",
+      "trails-tsc/package.json": JSON.stringify({
+        name: "@blazetrails/trails-tsc",
+        dependencies: { "@blazetrails/tse-compiler": "workspace:*" },
+      }),
+      "trails-tsc/dist/cli.js": "1",
+      "tse-compiler/package.json": JSON.stringify({ name: "@blazetrails/tse-compiler" }),
+      "tse-compiler/dist/emit-js.js": "1",
     };
     const write = async (rel: string, body: string) => {
       await mkdir(path.dirname(path.join(packages, rel)), { recursive: true });
@@ -98,6 +111,7 @@ describe("root build", () => {
     const steps = [
       ["mail", "build:values"],
       ["mini-mime", "build:db"],
+      ["turbo", "build:templates"],
     ];
     let ran: string[] = [];
     const build = async () => {
@@ -112,7 +126,16 @@ describe("root build", () => {
       return result;
     };
     try {
-      expect(await build()).toEqual(["mail", "mini-mime"]);
+      expect(await build()).toEqual(["mail", "mini-mime", "turbo"]);
+      expect(await build()).toEqual([]);
+      await write("tse-compiler/dist/emit-js.js", "2");
+      expect(await build()).toEqual(["turbo"]);
+      await write("turbo/tsconfig.tsbuildinfo", "2");
+      expect(await build()).toEqual(["turbo"]);
+      await rm(path.join(packages, "turbo/dist/app/views/a.html.tse"));
+      expect(await build()).toEqual(["turbo"]);
+      await write("turbo/dist/app/views/a.html.tse", "a");
+      expect(await build()).toEqual(["turbo"]);
       expect(await build()).toEqual([]);
       await write("mini-mime/lib/db/ext_mime.db", "y");
       expect(await build()).toEqual(["mini-mime"]);

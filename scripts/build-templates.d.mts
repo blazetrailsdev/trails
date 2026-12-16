@@ -21,10 +21,19 @@ export function runSteps(
 
 export const IO: Record<string, { inputs: string[]; outputs: string[] }>;
 
-export function inputsHash(step: string[], packages?: string): Promise<string | null>;
+export function stepHash(
+  step: string[],
+  packages?: string,
+  memo?: Map<string, Promise<string>>,
+): Promise<string | null>;
 
 export function runCached(
   step: string[],
   run: (step: string[]) => Promise<number>,
-  options?: { packages?: string; stamps?: string; log?: (line: string) => void },
+  options?: {
+    packages?: string;
+    stamps?: string;
+    log?: (line: string) => void;
+    memo?: Map<string, Promise<string>>;
+  },
 ): Promise<number>;

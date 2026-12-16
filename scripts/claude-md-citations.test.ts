@@ -113,13 +113,17 @@ describe("markdown section citations", () => {
       .filter(
         (file) => !/\.(png|jpe?g|gif|ico|webp|woff2?|ttf|wasm|db|dat|gz|tgz|zip|pdf)$/.test(file),
       );
-    const headings = new Map<string, Promise<Set<string> | null>>();
-    const headingsOf = (file: string) => {
-      if (!headings.has(file))
-        headings.set(
-          file,
-          readFile(path.join(REPO_ROOT, file), "utf8").then(headingNames, () => null),
-        );
+    const headings = new Map<string, Set<string> | null>();
+    const headingsOf = async (file: string) => {
+      if (!headings.has(file)) {
+        let text: string | null;
+        try {
+          text = await readFile(path.join(REPO_ROOT, file), "utf8");
+        } catch {
+          text = null;
+        }
+        headings.set(file, text === null ? null : headingNames(text));
+      }
       return headings.get(file)!;
     };
     const broken: string[] = [];
@@ -137,7 +141,7 @@ describe("markdown section citations", () => {
               : [cited];
         const sets = (await Promise.all(candidates.map(headingsOf))).filter((x) => x !== null);
         if (sets.length === 0) {
-          if (cited.endsWith("CLAUDE.md")) broken.push(`${file}: ${cited} does not exist`);
+          broken.push(`${file}: ${cited} does not exist`);
           continue;
         }
         found++;

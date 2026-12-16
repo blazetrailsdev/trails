@@ -333,11 +333,14 @@ as convergence classes.
   code cannot show (a hidden bug, a broader invariant), never to narrate a line.
 - **Run a workspace tool with `pnpm exec <tool>`** (or its `pnpm <script>`),
   never `npx`: outside the workspace `npx` silently installs the registry's
-  latest version. `.claude/hooks/no-npx.sh` refuses it.
+  latest version. `.claude/hooks/no-npx.py` refuses it.
 - **Node and pnpm come from `.tool-versions`.** `.claude/hooks/session-env.sh`
   exports the asdf shim dir and `ASDF_<TOOL>_VERSION` for every Bash call, so
-  a command run from the scratchpad or `/tmp` gets the pinned versions. Never
-  put an `~/.asdf/installs/...` path on `PATH`.
+  a command run from the scratchpad or `/tmp` gets the pinned versions. The
+  variables outrank every `.tool-versions`, so a command run in another repo
+  (the tasks checkout pins its own node) gets trails' pins too; run it as
+  `env -u ASDF_NODEJS_VERSION -u ASDF_PNPM_VERSION <command>` to use that
+  repo's own. Never put an `~/.asdf/installs/...` path on `PATH`.
 - **AR work tracking lives in the `tasks` repo, not in docs.** Pick work via
   `tasks` (`ready` / `next-bundle` / `claim`) — never by hand-editing an
   `activerecord` plan doc, and never by hand-editing a story's `status:` or
