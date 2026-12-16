@@ -1,7 +1,6 @@
 import { isPresent, squish } from "@blazetrails/activesupport";
 import type { ChainableHost, ImageProcessing as Namespace } from "@blazetrails/image-processing";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { ActiveStorage, Transformers } from "../active-storage.js";
 import {
@@ -10,13 +9,9 @@ import {
   UnsupportedImageProcessingMethod,
 } from "./image-processing-transformer.js";
 
-await ActiveStorage.loadPath["active_storage/image_magick"]();
-ActiveStorage.requireSecurableMiniMagickBang();
 const { ImageProcessing } = (await import("@blazetrails/image-processing")) as {
   ImageProcessing: typeof Namespace;
 };
-/** @missingRailsCall require — PERMANENT */
-await rbFRequire(ImageProcessing.loadPath, "image_processing/mini_magick");
 
 export class ImageMagick extends ImageProcessingTransformer {
   /** @internal */

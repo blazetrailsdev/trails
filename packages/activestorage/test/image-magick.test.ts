@@ -8,7 +8,11 @@ import { ActiveStorage } from "../lib/active-storage.js";
 import { ImageMagick } from "../lib/image-magick.js";
 import { ImageMagick as ImageMagickAnalyzer } from "../lib/analyzer/image-analyzer/image-magick.js";
 import { ImageMagick as ImageMagickTransformer } from "../lib/transformers/image-magick.js";
+import { Transformers } from "../lib/active-storage.js";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { createFileBlob, fileFixture } from "./support/test-helper.js";
+
+await rbFRequire(Transformers.loadPath, "active_storage/transformers/image_magick");
 
 type Tool = { append(arg: unknown): Tool; list(name: string): Tool };
 type CliEnv = Record<string, string>;

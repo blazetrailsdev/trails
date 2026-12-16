@@ -9,6 +9,9 @@ import {
 import { Transformer } from "../../lib/transformers/transformer.js";
 import { ImageMagick } from "../../lib/transformers/image-magick.js";
 import { Vips } from "../../lib/transformers/vips.js";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
+
+await rbFRequire(Transformers.loadPath, "active_storage/transformers/image_magick");
 
 const FIXTURE = new URL("../fixtures/files/racecar.jpg", import.meta.url).pathname;
 

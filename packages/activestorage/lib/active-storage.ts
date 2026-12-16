@@ -9,6 +9,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -511,8 +512,19 @@ export const Transformers = {
       import("./transformers/null-transformer.js"),
     "active_storage/transformers/image_processing_transformer": () =>
       import("./transformers/image-processing-transformer.js"),
-    "active_storage/transformers/vips": () => import("./transformers/vips.js"),
-    "active_storage/transformers/image_magick": () => import("./transformers/image-magick.js"),
+    "active_storage/transformers/vips": async () => {
+      await ActiveStorage.loadPath["active_storage/vips"]();
+      const { ImageProcessing } = await import("@blazetrails/image-processing");
+      await rbFRequire(ImageProcessing.loadPath, "image_processing/vips");
+      return await import("./transformers/vips.js");
+    },
+    "active_storage/transformers/image_magick": async () => {
+      await ActiveStorage.loadPath["active_storage/image_magick"]();
+      ActiveStorage.requireSecurableMiniMagickBang();
+      const { ImageProcessing } = await import("@blazetrails/image-processing");
+      await rbFRequire(ImageProcessing.loadPath, "image_processing/mini_magick");
+      return await import("./transformers/image-magick.js");
+    },
   },
 } as unknown as AutoloadModule & {
   Transformer: unknown;
