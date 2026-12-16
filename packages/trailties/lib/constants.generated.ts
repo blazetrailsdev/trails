@@ -34,6 +34,7 @@ defineConstants([
   [() => m7, "MiddlewareStackProxy", "Trails::Configuration::MiddlewareStackProxy"],
   [() => m8, "Configuration", "Trails::Engine::Configuration"],
   [() => m9, "LazyRouteSet", "Trails::Engine::LazyRouteSet"],
+  [() => m9, "MountedHelpers", "Trails::Engine::LazyRouteSet::MountedHelpers"],
   [() => m9, "NamedRouteCollection", "Trails::Engine::LazyRouteSet::NamedRouteCollection"],
   [() => m9, "LazyRouteSet.ProxyUrlHelpers", "Trails::Engine::LazyRouteSet::ProxyUrlHelpers"],
   [() => m10, "Trailties", "Trails::Engine::Trailties"],

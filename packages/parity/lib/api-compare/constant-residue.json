@@ -1814,7 +1814,7 @@
     }
   },
   "trailties": {
-    "rows": 187,
+    "rows": 188,
     "excluded": [
       "application/dummy-config.ts::DummyConfig",
       "commands/build.ts::BuildCommand",
@@ -1888,6 +1888,7 @@
       "engine/configuration.ts::Configuration": "Trails::Engine::Configuration",
       "engine/lazy-route-set.ts::LazyRouteSet": "Trails::Engine::LazyRouteSet",
       "engine/lazy-route-set.ts::LazyRouteSet.ProxyUrlHelpers": "Trails::Engine::LazyRouteSet::ProxyUrlHelpers",
+      "engine/lazy-route-set.ts::MountedHelpers": "Trails::Engine::LazyRouteSet::MountedHelpers",
       "engine/lazy-route-set.ts::NamedRouteCollection": "Trails::Engine::LazyRouteSet::NamedRouteCollection",
       "engine/trailties.ts::Trailties": "Trails::Engine::Trailties",
       "gem-version.ts::VERSION": "Trails::VERSION",

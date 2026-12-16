@@ -848,6 +848,7 @@ export class RouteSet {
   ];
 
   static NamedRouteCollection = NamedRouteCollection;
+  static MountedHelpers = MountedHelpers;
 
   namedRoutes: NamedRouteCollection = new NamedRouteCollection();
   /** @internal */
