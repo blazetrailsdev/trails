@@ -232,14 +232,12 @@ export class Template {
     const found = scriptLines[location.lineno - 1];
     if (found === undefined) return null;
 
-    const firstColumn = (location.column ?? 1) - 1;
-    const node = /^[\w$]+/.exec(found.slice(firstColumn));
     return {
       snippet: found,
       firstLineno: location.lineno,
       lastLineno: location.lineno,
-      firstColumn,
-      lastColumn: node ? firstColumn + node[0].length : found.replace(/\n$/, "").length,
+      firstColumn: (location.column ?? 1) - 1,
+      lastColumn: found.replace(/\n$/, "").length,
       scriptLines,
     };
   }
