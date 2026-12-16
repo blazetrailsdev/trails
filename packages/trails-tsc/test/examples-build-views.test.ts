@@ -8,7 +8,7 @@ describe("buildViews on an example app", () => {
     { timeout: 60_000 },
     async () => {
       const cwd = getPath().resolve(import.meta.dirname, "../../../examples/twitter-clone");
-      await expect(buildViews({ cwd })).resolves.toMatchObject({ count: 0 });
+      await expect(buildViews({ cwd })).resolves.toMatchObject({ count: 17 });
     },
   );
 });

@@ -1,6 +1,7 @@
 import { Dir } from "./dir.js";
 import { File } from "./file.js";
 import { LoadError } from "./load-error.js";
+import { env } from "./process-adapter.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -88,6 +89,8 @@ export const Bundler = {
    * @noRailsEquivalent PERMANENT
    */
   async defaultGemfile(): Promise<string> {
+    const given = env.BUNDLE_GEMFILE;
+    if (given != null && given !== "") return File.expandPath(given);
     let dir = Dir.pwd();
     for (;;) {
       const gemfile = File.join(dir, "package.json");
