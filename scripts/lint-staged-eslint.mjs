@@ -5,8 +5,6 @@ const HELD_AT_WARN = new Set(["@typescript-eslint/no-unnecessary-type-assertion"
 const WARN = 1;
 
 const start = performance.now();
-// A content-keyed cache: a file lint-staged lints again unchanged (a retried or
-// amended commit) costs no type-aware lint. Its key covers the config too.
 const eslint = new ESLint({
   cache: true,
   cacheLocation: "node_modules/.cache/eslint-staged/",

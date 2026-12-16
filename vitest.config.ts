@@ -761,9 +761,6 @@ const otherSetupFiles = [
   "./packages/mail/test/support/setup-unicode-tables.ts",
 ];
 
-// ruby-compat tests that assert on state activesupport and date seat when the
-// `other` setups load them (Date's ancestry, Date#strftime), which ruby-compat
-// cannot import itself.
 const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 
 const AR_SPLIT = process.env.AR_SPLIT;
@@ -1119,9 +1116,6 @@ export default defineConfig({
         },
       },
       {
-        // ruby-compat sits below every gem port, so its tests need none of the
-        // `other` setups that load activesupport, arel, actionview, nokogiri or
-        // mail: those cost ~15s of transform and setup on a one-file run.
         resolve: otherResolve,
         test: {
           name: "ruby-compat",

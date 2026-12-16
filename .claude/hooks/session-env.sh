@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# SessionStart hook: pins every Bash call of the session to the repo's
-# .tool-versions, whatever its cwd. asdf resolves a shim by walking up from
-# the cwd, so a command run from the scratchpad or /tmp would otherwise get
-# ~/.tool-versions. Claude Code sources $CLAUDE_ENV_FILE before each command.
 set -euo pipefail
 [[ -n "${CLAUDE_ENV_FILE:-}" ]] || exit 0
 root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
