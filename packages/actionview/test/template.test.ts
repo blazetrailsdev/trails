@@ -1,5 +1,6 @@
 import { htmlSafe } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat";
+import { rbStrEnumerateLines } from "@blazetrails/ruby-compat/string/each";
 import { describe, expect, it, vi } from "vitest";
 import { Base } from "../lib/base.js";
 import { OutputBuffer } from "../lib/buffers.js";
@@ -137,6 +138,30 @@ describe("ActionView::Template (smoke)", () => {
     expect(spot).not.toBeNull();
     expect(spot!.firstLineno).toBe(1);
     expect(spot!.scriptLines!.length).toBeGreaterThan(0);
+  });
+
+  it("spot of real compiled output translates back to the source column", async () => {
+    for (const source of [
+      "<%= this.boom() %>",
+      "<p><%= user.name.foo %></p>",
+      "<% this.boom(); %>",
+    ]) {
+      const name = source.includes("foo") ? "foo" : "boom";
+      const t = new Template(source, "posts/show", new TSE(), { locals: [], format: ":html" });
+      const compiled = rbStrEnumerateLines(
+        (t as unknown as { compiledSource(): { source: string } }).compiledSource().source,
+        [],
+      );
+      const index = compiled.findIndex((line) => line.includes(`.${name}`));
+      const column = compiled[index].indexOf(`.${name}`) + 2;
+
+      const spot = t.spot({ lineno: index + 1, column })!;
+      const translated = new TSE().translateLocation(spot, null, source);
+
+      expect(translated).not.toBeNull();
+      expect(translated!.firstLineno).toBe(1);
+      expect(source.slice(translated!.firstColumn, translated!.lastColumn)).toBe(name);
+    }
   });
 
   it("exposes Template.Error for the Rails-spelled nesting", () => {

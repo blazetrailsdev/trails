@@ -54,6 +54,8 @@ const host = {
   request: { baseUrl: "http://www.example.com", protocol: "http://" },
 } as unknown as AssetTagHelperHost;
 
+Trailtie.config.set("contentSecurityPolicyNonceAuto", false);
+
 describe("ActionView::Railtie view reloader (trails)", () => {
   afterEach(() => {
     PathRegistry.reset();

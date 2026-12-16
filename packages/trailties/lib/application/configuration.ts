@@ -145,6 +145,7 @@ export class Configuration extends EngineConfiguration {
   contentSecurityPolicyReportOnly = false;
   contentSecurityPolicyNonceGenerator: NonceGenerator | null = null;
   contentSecurityPolicyNonceDirectives: readonly string[] | null = null;
+  contentSecurityPolicyNonceAuto = false;
   private _permissionsPolicy: PermissionsPolicy | null = null;
   yjit = false;
 

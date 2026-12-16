@@ -105,7 +105,10 @@ project's setup installs it through `setTemplateCompiler`.
 `compiled_source` with Prism to find the failing node's span. trails builds no
 second compiler, by operator ruling (2026-10-19), so no in-process JS parser
 stands in for Prism: `spot` answers the backtrace line of `compiled_source`,
-from the reported column to the end of that line, and carries
+spanning the identifier that starts at the reported column (the node
+ErrorHighlight would point at), or to the end of that line when none starts
+there, so `translate_location`'s `include?(highlight)` can find it in the
+source. It carries
 `@missingRailsCall parse — PERMANENT` against this section.
 
 This is a genuine language shortcoming, ratified repo-wide here. Code that

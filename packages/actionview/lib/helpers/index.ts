@@ -21,7 +21,14 @@ export {
   TagBuilder,
 } from "./tag-helper.js";
 
-export { escapeJavascript, j, javascriptCdataSection, javascriptTag } from "./javascript-helper.js";
+export {
+  escapeJavascript,
+  j,
+  javascriptCdataSection,
+  javascriptTag,
+  autoIncludeNonce,
+  setAutoIncludeNonce,
+} from "./javascript-helper.js";
 
 export { capture, contentFor, isContentFor, provide, withOutputBuffer } from "./capture-helper.js";
 export type { CaptureHelperHost } from "./capture-helper.js";
@@ -145,10 +152,14 @@ export {
   imageDecoding,
   preloadLinksHeader,
   applyStylesheetMediaDefault,
+  autoIncludeNonceForScripts,
+  autoIncludeNonceForStyles,
   setImageLoading,
   setImageDecoding,
   setPreloadLinksHeader,
   setApplyStylesheetMediaDefault,
+  setAutoIncludeNonceForScripts,
+  setAutoIncludeNonceForStyles,
   MAX_HEADER_SIZE,
 } from "./asset-tag-helper.js";
 export type { AssetTagHelperHost } from "./asset-tag-helper.js";
