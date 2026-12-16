@@ -1,3 +1,4 @@
+import type { ValueType } from "@blazetrails/activemodel";
 import "../../constants.sqlite3-quoting.generated.js";
 /**
  * SQLite3 quoting — SQLite-specific value and identifier quoting.
@@ -69,7 +70,7 @@ export function unquotedFalse(): number {
 export function quoteDefaultExpression(
   this: QuotingDispatchHost & QuotingHost,
   value: unknown,
-  column: { sqlType?: string | null },
+  column: { fetchCastType(connection: unknown): ValueType },
 ): string {
   if (typeof value === "function") {
     const called = (value as () => unknown)() as string;

@@ -38,7 +38,13 @@ export class FakeActiveRecordAdapter extends AbstractAdapter {
     options: MergeColumnOptions = {},
   ): void {
     this.columns(tableName).push(
-      new Column(name, options.default ?? null, this.fetchTypeMetadata(sqlType), options.null),
+      new Column(
+        name,
+        null,
+        options.default ?? null,
+        this.fetchTypeMetadata(sqlType),
+        options.null,
+      ),
     );
   }
 

@@ -108,7 +108,7 @@ export class SchemaDumper extends BaseSchemaDumper {
   /** @internal */
   protected schemaDefault(column: Column): unknown {
     if (!column.hasDefault) return undefined;
-    const type = this.connection.lookupCastTypeFromColumn(column);
+    const type = column.fetchCastType(this.connection);
     const default_ = type.deserialize(column.default);
     if (default_ == null) {
       return this.schemaExpression(column);

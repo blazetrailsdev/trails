@@ -27,8 +27,8 @@ function makeAdapter(columns: Record<string, unknown>): unknown {
   };
   return adapterDouble({
     schemaCache: cache,
-    lookupCastTypeFromColumn(column: { sqlType: string }) {
-      return column.sqlType === "doubling" ? new DoublingType() : defaultValue();
+    lookupCastType(sqlType: string) {
+      return sqlType === "doubling" ? new DoublingType() : defaultValue();
     },
   });
 }
@@ -39,7 +39,14 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
     class Widget extends Base {
       static override tableName = "widgets";
     }
-    const cols = { payload: { sqlType: "doubling", name: "payload", default: null } };
+    const cols = {
+      payload: {
+        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        sqlType: "doubling",
+        name: "payload",
+        default: null,
+      },
+    };
     await establishConnectionTo(Widget, makeAdapter(cols) as never);
 
     const rec = Widget.instantiate({ payload: "ab" });
@@ -51,7 +58,14 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
     class Widget extends Base {
       static override tableName = "widgets";
     }
-    const cols = { blob: { sqlType: "unknown", name: "blob", default: null } };
+    const cols = {
+      blob: {
+        fetchCastType: (c: any) => c.lookupCastType("unknown"),
+        sqlType: "unknown",
+        name: "blob",
+        default: null,
+      },
+    };
     await establishConnectionTo(Widget, makeAdapter(cols) as never);
 
     const rec = Widget.instantiate({ blob: "raw" });
@@ -63,13 +77,27 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
     class Widget extends Base {
       static override tableName = "widgets";
     }
-    const colsA = { payload: { sqlType: "unknown", name: "payload", default: null } };
+    const colsA = {
+      payload: {
+        fetchCastType: (c: any) => c.lookupCastType("unknown"),
+        sqlType: "unknown",
+        name: "payload",
+        default: null,
+      },
+    };
     await establishConnectionTo(Widget, makeAdapter(colsA) as never);
     await Widget.loadSchema();
 
     expect(Widget.typeForAttribute("payload").type()).toBeUndefined();
 
-    const colsB = { payload: { sqlType: "doubling", name: "payload", default: null } };
+    const colsB = {
+      payload: {
+        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        sqlType: "doubling",
+        name: "payload",
+        default: null,
+      },
+    };
     await establishConnectionTo(Widget, makeAdapter(colsB) as never);
     await Widget.loadSchema();
 
@@ -81,14 +109,31 @@ describe("_instantiate routes row values through adapter-resolved types", () => 
       static override tableName = "widgets";
     }
     const colsA = {
-      payload: { sqlType: "doubling", name: "payload", default: null },
-      removed: { sqlType: "doubling", name: "removed", default: null },
+      payload: {
+        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        sqlType: "doubling",
+        name: "payload",
+        default: null,
+      },
+      removed: {
+        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        sqlType: "doubling",
+        name: "removed",
+        default: null,
+      },
     };
     await establishConnectionTo(Widget, makeAdapter(colsA) as never);
     await Widget.loadSchema();
     expect(Object.keys(Widget.columnsHash())).toContain("removed");
 
-    const colsB = { payload: { sqlType: "doubling", name: "payload", default: null } };
+    const colsB = {
+      payload: {
+        fetchCastType: (c: any) => c.lookupCastType("doubling"),
+        sqlType: "doubling",
+        name: "payload",
+        default: null,
+      },
+    };
     await establishConnectionTo(Widget, makeAdapter(colsB) as never);
     await Widget.loadSchema();
 

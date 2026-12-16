@@ -402,10 +402,18 @@ export async function newColumnFromField(
     def = def.slice(1, -1).replace(/\\'/g, "'");
   }
 
-  return new Column(field["Field"] ?? "", def, meta, field["Null"] === "YES", defFn, {
-    collation: field["Collation"] ?? null,
-    comment: presence(field["Comment"] as string | undefined) ?? null,
-  });
+  return new Column(
+    field["Field"] ?? "",
+    this.lookupCastType(meta.sqlType),
+    def,
+    meta,
+    field["Null"] === "YES",
+    defFn,
+    {
+      collation: field["Collation"] ?? null,
+      comment: presence(field["Comment"] as string | undefined) ?? null,
+    },
+  );
 }
 
 /** @internal */

@@ -1,4 +1,3 @@
-import { ValueType } from "@blazetrails/activemodel";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Notifications } from "@blazetrails/activesupport";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -113,36 +112,6 @@ describe("PostgreSQLAdapter#execQuery", () => {
       .mockResolvedValue(undefined);
     await adapter.execQuery("SELECT 1");
     expect(materializeSpy).toHaveBeenCalled();
-  });
-});
-
-describe("PostgreSQLAdapter#lookupCastTypeFromColumn", () => {
-  let adapter: PostgreSQLAdapter;
-
-  beforeEach(async () => {
-    adapter = new PostgreSQLAdapter({ host: "localhost", port: 1 });
-    await loadTypeMap(adapter);
-    adapter.typeMap.aliasType(UUID_OID, "uuid");
-  });
-
-  afterEach(async () => {
-    vi.restoreAllMocks();
-    await adapter.disconnectBang().catch(() => undefined);
-  });
-
-  it("resolves the OID → Type via the type_map", () => {
-    const type = adapter.lookupCastTypeFromColumn({ oid: UUID_OID });
-    expect(type).toBeInstanceOf(Uuid);
-  });
-
-  it("returns a ValueType when oid is missing", () => {
-    const type = adapter.lookupCastTypeFromColumn({ oid: null, sqlType: "uuid" });
-    expect(type).toBeInstanceOf(ValueType);
-  });
-
-  it("returns a ValueType when neither oid nor sqlType is available", () => {
-    const type = adapter.lookupCastTypeFromColumn({});
-    expect(type).toBeInstanceOf(ValueType);
   });
 });
 
