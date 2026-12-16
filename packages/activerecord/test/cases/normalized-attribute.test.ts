@@ -11,7 +11,7 @@ function noon(time: RubyTime): RubyTime {
 }
 
 class NormalizedAdminUser extends Base {
-  declare json_options: any;
+  declare json_options: Record<string, unknown>;
 
   static {
     this.tableName = "admin_users";

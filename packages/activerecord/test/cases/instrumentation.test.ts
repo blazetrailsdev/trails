@@ -206,6 +206,14 @@ describe("InstrumentationTest", () => {
     }
   });
 
+  it("payload name on eager load", async () => {
+    Base.schemaCache().add(Author.tableName!);
+    const notification = await captureNotifications("sql.active_record", () =>
+      Book.eagerLoad("author").toArray(),
+    );
+    expect(notification[0].payload.name).toBe("Book Eager Load");
+  });
+
   it("payload connection with query cache disabled", async () => {
     await assertNotification(
       "sql.active_record",

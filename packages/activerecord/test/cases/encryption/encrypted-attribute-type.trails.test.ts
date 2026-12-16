@@ -8,6 +8,7 @@ import {
   restoreEncryptionConfig,
 } from "./helper.js";
 import { EncryptedAttributeType } from "../../../lib/encryption/encrypted-attribute-type.js";
+import { Decryption } from "../../../lib/encryption/errors.js";
 import { Scheme } from "../../../lib/encryption/scheme.js";
 import { Encryption } from "../../../lib/encryption.js";
 
@@ -125,7 +126,7 @@ describe("EncryptedAttributeType — delegations to scheme", () => {
   });
 });
 
-describe("EncryptedAttributeType#supportUnencryptedData — global config conjunct", () => {
+describe("EncryptedAttributeType#supportUnencryptedData — scheme and previous type", () => {
   let savedConfig: ReturnType<typeof snapshotEncryptionConfig>;
 
   beforeEach(() => {
@@ -135,6 +136,15 @@ describe("EncryptedAttributeType#supportUnencryptedData — global config conjun
 
   afterEach(() => {
     restoreEncryptionConfig(savedConfig);
+  });
+
+  it("re-raises a Decryption error when the scheme opts out of unencrypted data", () => {
+    Encryption.config.supportUnencryptedData = true;
+    const type = new EncryptedAttributeType({
+      scheme: new Scheme({ supportUnencryptedData: false }),
+    });
+
+    expect(() => type.deserialize("not a valid ciphertext")).toThrow(Decryption);
   });
 
   it("is true when both the global config and the scheme allow it", () => {
