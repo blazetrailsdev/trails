@@ -22,20 +22,12 @@ import {
   pluralize,
   reverseMergeBang,
   singularize,
-  squish,
   TopLevel,
-  transformKeys,
   underscore,
 } from "@blazetrails/activesupport";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
-import {
-  hashAref,
-  hashAset,
-  slice,
-  rbBlockGivenP,
-  type Block,
-} from "@blazetrails/ruby-compat/hash";
+import { slice, rbBlockGivenP, type Block } from "@blazetrails/ruby-compat/hash";
 import { extend, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { loadedFileExports, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
@@ -53,11 +45,9 @@ import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { Thread, rbIterBreakValue } from "@blazetrails/ruby-compat/thread";
 import { RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
 import { ArgumentError } from "@blazetrails/activemodel";
-import { groupBy } from "@blazetrails/ruby-compat/enumerable";
 import { File } from "@blazetrails/ruby-compat/file";
-import { fetch, hashDelete, keepIf, merge } from "@blazetrails/ruby-compat/hash";
+import { keepIf } from "@blazetrails/ruby-compat/hash";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { deprecator } from "../deprecator.js";
 
 export interface RouteConstraints {
   [key: string]: string | RegExp | number | boolean;
@@ -83,16 +73,16 @@ export interface RouteOptions {
   to?: string | MountableApp | Redirect;
   controller?: string | RegExp;
   action?: string;
-  only?: ResourceAction | ResourceAction[];
-  except?: ResourceAction | ResourceAction[];
+  only?: ResourceAction | ResourceAction[] | null;
+  except?: ResourceAction | ResourceAction[] | null;
   ip?: string | RegExp;
   redirect?: string | RedirectOptions | RedirectFunction;
   pathNames?: Record<string, string>;
   anchor?: boolean;
-  shallow?: boolean;
+  shallow?: boolean | null;
   internal?: boolean;
   on?: string;
-  concerns?: string | string[];
+  concerns?: string | string[] | null;
   [key: string]: unknown;
 }
 
@@ -154,14 +144,14 @@ export class Resource {
     entities: string,
     apiOnly: boolean | null,
     shallow: boolean,
-    options: RouteOptions = {},
+    { only = null, except = null, ...options }: RouteOptions = {},
   ) {
     if (String(options.param ?? "").includes(":")) {
       throw new ArgumentError(":param option can't contain colons");
     }
 
     const validActions = (this.constructor as typeof Resource).defaultActions(false);
-    const invalidActions = this.invalidOnlyExceptOptions(options, validActions);
+    const invalidActions = this.invalidOnlyExceptOptions(validActions, { only, except });
     if (isPresent(invalidActions)) {
       const errorPrefix = `Route \`resource${this.isSingleton() ? "" : "s"} :${entities}\``;
       throw new ArgumentError(
@@ -177,8 +167,8 @@ export class Resource {
     this._options = options;
     this._shallow = shallow;
     this._apiOnly = apiOnly;
-    this._only = hashDelete(options as Record<string, never>, "only");
-    this._except = hashDelete(options as Record<string, never>, "except");
+    this._only = only;
+    this._except = except;
   }
 
   defaultActions(): ResourceAction[] {
@@ -259,10 +249,10 @@ export class Resource {
   }
 
   private invalidOnlyExceptOptions(
-    options: RouteOptions,
     validActions: ResourceAction[],
+    { only, except }: Pick<RouteOptions, "only" | "except">,
   ): ResourceAction[] {
-    const values = [options.only, options.except].flat().filter((v) => v != null);
+    const values = [only, except].flat().filter((v) => v != null);
     return [...new Set(values)].filter((a) => !validActions.includes(a));
   }
 }
@@ -277,7 +267,12 @@ export class SingletonResource extends Resource {
     }
   }
 
-  constructor(entities: string, apiOnly: boolean | null, shallow: boolean, options: RouteOptions) {
+  constructor(
+    entities: string,
+    apiOnly: boolean | null,
+    shallow: boolean,
+    options: RouteOptions = {},
+  ) {
     super(entities, apiOnly, shallow, options);
     this._as = null;
     this.controller = String(rtest(options.controller) ? options.controller : this.plural());
@@ -481,6 +476,7 @@ export class Mapping {
     formatted: boolean | string | RegExp | undefined,
     optionsConstraints: unknown,
     anchor: boolean,
+    internal: boolean | undefined,
     options: Record<string, unknown>,
   ): Mapping {
     const scopeParams: MappingScopeParams = {
@@ -502,6 +498,7 @@ export class Mapping {
       optionsConstraints,
       anchor,
       scopeParams,
+      internal,
       options: { ...scopeParams.options, ...options },
     });
   }
@@ -546,6 +543,7 @@ export class Mapping {
     optionsConstraints,
     anchor,
     scopeParams,
+    internal,
     options,
   }: {
     set: RouteSetLike | undefined;
@@ -558,6 +556,7 @@ export class Mapping {
     optionsConstraints: unknown;
     anchor: boolean;
     scopeParams: MappingScopeParams;
+    internal: boolean | undefined;
     options: Record<string, unknown>;
   }) {
     let defaults = scopeParams.defaults;
@@ -568,8 +567,7 @@ export class Mapping {
     this._anchor = anchor;
     this._via = via;
     this._formatted = formatted;
-    this._internal = options.internal as boolean | undefined;
-    delete options.internal;
+    this._internal = internal;
     this.scopeOptions = scopeParams.options;
     this.ast = new Ast(ast, formatted);
 
@@ -1077,6 +1075,8 @@ export class Mapper {
 
   static Scope = Scope;
 
+  static readonly DEFAULT: MapperDefault = Object.freeze({}) as MapperDefault;
+
   static Resources = { name: "ActionDispatch::Routing::Mapper::Resources" };
 
   /** @internal */
@@ -1102,24 +1102,49 @@ export class Mapper {
     return this._set.defaultUrlOptions;
   }
 
-  get(...args: MapMethodArgs): this {
-    return this.mapMethod("GET", args);
+  get(...pathOrActions: MapMethodArgs): this {
+    const block = rbBlockGivenP(pathOrActions.at(-1))
+      ? (pathOrActions.pop() as Block<unknown>)
+      : undefined;
+    const mapping = extractOptionsBang(pathOrActions as MapMethodArg[]);
+    this.match(...(pathOrActions as string[]), { ...mapping, via: "GET" }, block!);
+    return this;
   }
 
-  post(...args: MapMethodArgs): this {
-    return this.mapMethod("POST", args);
+  post(...pathOrActions: MapMethodArgs): this {
+    const block = rbBlockGivenP(pathOrActions.at(-1))
+      ? (pathOrActions.pop() as Block<unknown>)
+      : undefined;
+    const mapping = extractOptionsBang(pathOrActions as MapMethodArg[]);
+    this.match(...(pathOrActions as string[]), { ...mapping, via: "POST" }, block!);
+    return this;
   }
 
-  put(...args: MapMethodArgs): this {
-    return this.mapMethod("PUT", args);
+  put(...pathOrActions: MapMethodArgs): this {
+    const block = rbBlockGivenP(pathOrActions.at(-1))
+      ? (pathOrActions.pop() as Block<unknown>)
+      : undefined;
+    const mapping = extractOptionsBang(pathOrActions as MapMethodArg[]);
+    this.match(...(pathOrActions as string[]), { ...mapping, via: "PUT" }, block!);
+    return this;
   }
 
-  patch(...args: MapMethodArgs): this {
-    return this.mapMethod("PATCH", args);
+  patch(...pathOrActions: MapMethodArgs): this {
+    const block = rbBlockGivenP(pathOrActions.at(-1))
+      ? (pathOrActions.pop() as Block<unknown>)
+      : undefined;
+    const mapping = extractOptionsBang(pathOrActions as MapMethodArg[]);
+    this.match(...(pathOrActions as string[]), { ...mapping, via: "PATCH" }, block!);
+    return this;
   }
 
-  delete(...args: MapMethodArgs): this {
-    return this.mapMethod("DELETE", args);
+  delete(...pathOrActions: MapMethodArgs): this {
+    const block = rbBlockGivenP(pathOrActions.at(-1))
+      ? (pathOrActions.pop() as Block<unknown>)
+      : undefined;
+    const mapping = extractOptionsBang(pathOrActions as MapMethodArg[]);
+    this.match(...(pathOrActions as string[]), { ...mapping, via: "DELETE" }, block!);
+    return this;
   }
 
   root(path: string | RouteOptions | null, options: RouteOptions = {}): void {
@@ -1146,9 +1171,18 @@ export class Mapper {
     const block = (typeof resources.at(-1) === "function" ? resources.pop() : undefined) as
       | MapperCallback
       | undefined;
-    let options: RouteOptions = { ...extractOptionsBang(resources) };
+    /* eslint-disable prefer-const -- some of the destructured kwargs are reassigned */
+    let { concerns = null, ...options }: RouteOptions = { ...extractOptionsBang(resources) };
+    /* eslint-enable prefer-const */
 
-    if (this.applyCommonBehaviorFor("resources", resources as string[], options, block)) {
+    if (
+      this.applyCommonBehaviorFor(
+        "resources",
+        resources as string[],
+        { concerns, ...options },
+        block,
+      )
+    ) {
       return this;
     }
 
@@ -1164,7 +1198,7 @@ export class Mapper {
         () => {
           if (block) block.call(this);
 
-          if (options.concerns) this.concerns(options.concerns);
+          if (concerns) this.concerns(...[concerns].flat());
 
           this.collection(() => {
             if (this.parentResource()!.actions().includes("index")) this.get(":index");
@@ -1189,9 +1223,18 @@ export class Mapper {
     const block = (typeof resources.at(-1) === "function" ? resources.pop() : undefined) as
       | MapperCallback
       | undefined;
-    let options: RouteOptions = { ...extractOptionsBang(resources) };
+    /* eslint-disable prefer-const -- some of the destructured kwargs are reassigned */
+    let { concerns = null, ...options }: RouteOptions = { ...extractOptionsBang(resources) };
+    /* eslint-enable prefer-const */
 
-    if (this.applyCommonBehaviorFor("resource", resources as string[], options, block)) {
+    if (
+      this.applyCommonBehaviorFor(
+        "resource",
+        resources as string[],
+        { concerns, ...options },
+        block,
+      )
+    ) {
       return this;
     }
 
@@ -1207,7 +1250,7 @@ export class Mapper {
         () => {
           if (block) block.call(this);
 
-          if (options.concerns) this.concerns(options.concerns);
+          if (concerns) this.concerns(...[concerns].flat());
 
           if (this.parentResource()!.actions().includes("new")) {
             this.new(() => {
@@ -1230,35 +1273,47 @@ export class Mapper {
   }
 
   namespace(
-    path: string,
-    options: (ScopeOptions & { path?: string | null }) | MapperCallback = {},
-    block?: MapperCallback,
+    name: string,
+    ...deprecatedOptions: [MapperCallback] | [ScopeOptions, MapperCallback]
   ): void {
-    const opts: ScopeOptions & Record<string, unknown> =
-      typeof options === "function" ? {} : { ...options };
-    const cb = typeof options === "function" ? options : block;
+    const cb = deprecatedOptions.pop() as MapperCallback | undefined;
+    const opts: ScopeOptions = { ...extractOptionsBang(deprecatedOptions as ScopeOptions[]) };
     if (!cb) throw new Error("no block given (yield)");
     if (this._scope.isResourceScope()) {
-      this.nested(() => this.namespace(path, opts, cb));
+      this.nested(() => this.namespace(name, opts, cb!));
       return;
     }
-    path = String(path);
 
-    const defaults: ScopeOptions & Record<string, unknown> = {
-      module: path,
-      as: fetch(opts, "as", path),
-      shallowPath: fetch(opts, "path", path),
-      shallowPrefix: fetch(opts, "as", path),
-    };
+    /* eslint-disable prefer-const -- some of the destructured kwargs are reassigned */
+    let {
+      as = Mapper.DEFAULT,
+      path = Mapper.DEFAULT,
+      shallowPath = Mapper.DEFAULT,
+      shallowPrefix = Mapper.DEFAULT,
+      ...rest
+    } = opts as NamespaceOptions;
+    /* eslint-enable prefer-const */
+    name = String(name);
+    rest.module ??= name;
+    if (as === Mapper.DEFAULT) as = name;
+    if (path === Mapper.DEFAULT) path = name;
+    if (shallowPath === Mapper.DEFAULT) shallowPath = path;
+    if (shallowPrefix === Mapper.DEFAULT) shallowPrefix = as;
 
-    this.pathScope(deleteWithDefault(opts, "path", path), () => {
-      this.scope(Object.assign(defaults, opts), cb);
+    this.pathScope(path as string | null, () => {
+      this.scope({ ...rest, as, shallowPath, shallowPrefix } as ScopeOptions, cb);
     });
   }
 
   scope(...args: Array<string | string[] | ScopeOptions | MapperCallback>): void {
     const cb = args.pop() as MapperCallback;
-    const options: ScopeOptions = { ...extractOptionsBang(args) };
+    const {
+      only = null,
+      except = null,
+      ...options
+    }: ScopeOptions = {
+      ...extractOptionsBang(args),
+    };
     const scope: ScopeFrameHash = {};
 
     if (args.length > 0) options.path = (args as Array<string | string[]>).flat(Infinity).join("/");
@@ -1266,7 +1321,7 @@ export class Mapper {
 
     if (!this.isNestedScope()) {
       if ("path" in options) options.shallowPath ??= options.path as string;
-      if ("as" in options) options.shallowPrefix ??= options.as;
+      if ("as" in options) options.shallowPrefix ??= options.as as string | null;
     }
 
     let block: unknown;
@@ -1284,10 +1339,8 @@ export class Mapper {
       options.constraints = {};
     }
 
-    if ("only" in options || "except" in options) {
-      scope.actionOptions = { only: options.only, except: options.except };
-      delete options.only;
-      delete options.except;
+    if (only != null || except != null) {
+      scope.actionOptions = { only, except };
     }
 
     if ("anchor" in options) {
@@ -1455,75 +1508,119 @@ export class Mapper {
 
   declare redirect: typeof Redirection.redirect;
 
-  match(
-    path: string | Record<string, unknown>,
-    ...rest:
-      | (string | (RouteOptions & { via?: string | string[] }))[]
-      | [...(string | (RouteOptions & { via?: string | string[] }))[], Block<unknown>]
-  ): void {
-    if (rest.length > 0 && (rest.at(-1) === undefined || rbBlockGivenP(rest.at(-1)))) rest.pop();
-    let options: Record<string, unknown>;
-    let paths: string[];
-    if (rest.length === 0 && isPlainObject(path)) {
-      options = path;
-      let to: unknown;
-      [path, to] = (Object.entries(options).find(([name, _value]) => !isSymbol(name)) ?? []) as [
-        string,
-        unknown,
-      ];
+  match(...pathOrActions: MapMethodArgs): void {
+    if (
+      pathOrActions.length > 0 &&
+      (pathOrActions.at(-1) === undefined || rbBlockGivenP(pathOrActions.at(-1)))
+    ) {
+      pathOrActions.pop();
+    }
+    /* eslint-disable prefer-const -- some of the destructured kwargs are reassigned */
+    let {
+      as = Mapper.DEFAULT,
+      via = null,
+      to = null,
+      controller = null,
+      action = null,
+      on = null,
+      defaults = null,
+      constraints = null,
+      anchor = null,
+      format = null,
+      path = null,
+      internal = null,
+      ...mapping
+    } = extractOptionsBang(pathOrActions as MapMethodArg[]) as MatchOptions;
+    /* eslint-enable prefer-const */
 
-      if (path == null) throw new ArgumentError("Route path not specified");
+    if (pathOrActions.length > 1) {
+      throw new ArgumentError(`Wrong number of arguments (expect 1, got ${pathOrActions.length})`);
+    }
 
-      if (isSymbol(to)) {
-        options[":action"] = symbolToS(to);
-      } else if (typeof to === "string") {
-        if (to.includes("#")) {
-          options[":to"] = to;
-        } else {
-          options[":controller"] = to;
-        }
+    if (pathOrActions.length === 0 && Object.keys(mapping).length > 0) {
+      const [hashPath, hashTo] = Object.entries(mapping).find(([key, _]) => !isSymbol(key)) ?? [];
+      if (hashPath == null) {
+        throw new ArgumentError("Route path not specified");
       } else {
-        options[":to"] = to;
+        delete mapping[hashPath];
       }
 
-      delete options[path];
-      options = transformKeys(options, (name) =>
-        isSymbol(name) ? camelize(symbolToS(name), false) : name,
-      );
-      paths = [path];
-    } else {
-      options = (rest.pop() as Record<string, unknown> | undefined) ?? {};
-      paths = [path as string, ...(rest as string[])];
+      if (hashPath) {
+        pathOrActions.push(hashPath);
+        if (isSymbol(hashTo)) {
+          action ??= symbolToS(hashTo);
+        } else if (typeof hashTo === "string") {
+          if (hashTo.includes("#")) {
+            to ??= hashTo;
+          } else {
+            controller ??= hashTo;
+          }
+        } else {
+          to ??= hashTo as string | MountableApp | Redirect;
+        }
+      }
     }
 
-    if ("defaults" in options) {
-      const defaults = options.defaults as Record<string, string>;
-      delete options.defaults;
-      this.defaults(defaults, () => this.mapMatch(paths, options));
-    } else {
-      this.mapMatch(paths, options);
+    for (const pathOrAction of pathOrActions as string[]) {
+      if (defaults != null) {
+        this.defaults(defaults, () =>
+          this.mapMatch(pathOrAction, {
+            as,
+            via,
+            to,
+            controller,
+            action,
+            on,
+            constraints,
+            anchor,
+            format,
+            path,
+            internal,
+            mapping,
+          }),
+        );
+      } else {
+        this.mapMatch(pathOrAction, {
+          as,
+          via,
+          to,
+          controller,
+          action,
+          on,
+          constraints,
+          anchor,
+          format,
+          path,
+          internal,
+          mapping,
+        });
+      }
     }
   }
 
-  options(...args: MapMethodArgs): this {
-    return this.mapMethod("OPTIONS", args);
+  options(...pathOrActions: MapMethodArgs): this {
+    const block = rbBlockGivenP(pathOrActions.at(-1))
+      ? (pathOrActions.pop() as Block<unknown>)
+      : undefined;
+    const mapping = extractOptionsBang(pathOrActions as MapMethodArg[]);
+    this.match(
+      ...(pathOrActions as string[]),
+      { anchor: false, format: false, ...mapping, via: "OPTIONS" },
+      block!,
+    );
+    return this;
   }
 
-  connect(...args: MapMethodArgs): this {
-    return this.mapMethod(["GET", "CONNECT"], args);
-  }
-
-  /** @internal */
-  mapMethod(
-    method: string | string[],
-    args: MapMethodArgs,
-    block: Block<unknown> | undefined = rbBlockGivenP(args.at(-1))
-      ? (args.pop() as Block<unknown>)
-      : undefined,
-  ): this {
-    const options = extractOptionsBang(args as MapMethodArg[]);
-    options[args.length === 0 ? ":via" : "via"] = method;
-    this.match(...(args as [string]), options, block!);
+  connect(...pathOrActions: MapMethodArgs): this {
+    const block = rbBlockGivenP(pathOrActions.at(-1))
+      ? (pathOrActions.pop() as Block<unknown>)
+      : undefined;
+    const mapping = extractOptionsBang(pathOrActions as MapMethodArg[]);
+    this.match(
+      ...(pathOrActions as string[]),
+      { anchor: false, format: false, ...mapping, via: ["GET", "CONNECT"] },
+      block!,
+    );
     return this;
   }
 
@@ -1551,27 +1648,48 @@ export class Mapper {
     }
   }
 
-  mount(app: MountableApp, options?: MountOptions | null): this;
+  mount(app?: MountableApp | null, options?: MountOptions | null): this;
   mount(app: Map<unknown, unknown>): this;
   mount(
-    app: MountableApp | Map<unknown, unknown>,
-    options: MountOptions | Map<unknown, unknown> | null = null,
+    app: MountableApp | Map<unknown, unknown> | null = null,
+    deprecatedOptions: MountOptions | null = null,
   ): this {
-    let path: string | null | undefined;
-    if (options) {
-      path = hashDelete(options, "at") as string | null;
-    } else if (app instanceof Map) {
-      options = app;
-      [app, path] = (new Enumerable(options).find(([k, _]: [unknown, unknown]) =>
-        rbObjRespondTo(k, "call"),
-      ) ?? []) as [MountableApp, string];
-      if (app) hashDelete(options, app);
+    let hashMapping: [unknown, unknown][] = [];
+    if (app instanceof Map) {
+      hashMapping = [...app];
+      deprecatedOptions = Object.fromEntries(
+        hashMapping.filter(([key]) => typeof key === "string"),
+      );
+      app = null;
+    }
+    /* eslint-disable prefer-const -- some of the destructured kwargs are reassigned */
+    let {
+      as = Mapper.DEFAULT,
+      via = null,
+      at = null,
+      defaults = null,
+      constraints = null,
+      anchor = false,
+      format = false,
+      path = null,
+      internal = null,
+      ...mapping
+    } = (deprecatedOptions ?? {}) as MountOptions;
+    /* eslint-enable prefer-const */
+
+    let pathOrAction = at;
+
+    if (app == null) {
+      const [hashApp, hashPath] = hashMapping.find(([key, _]) => rbObjRespondTo(key, "call")) ?? [];
+
+      app ??= hashApp as MountableApp;
+      pathOrAction ??= hashPath as string;
     }
 
     if (!rbObjRespondTo(app, "call")) {
       throw new ArgumentError("A rack application must be specified");
     }
-    if (path == null) {
+    if (pathOrAction == null) {
       throw new ArgumentError(
         "Must be called with mount point\n\n" +
           '  mount SomeRackApp, at: "some_route"\n' +
@@ -1581,16 +1699,23 @@ export class Mapper {
     }
 
     const trailsApp = this.isTrailsApp(app);
-    if (!rtest(hashAref(options!, "as"))) hashAset(options!, "as", this.appName(app, trailsApp));
+    if (as === Mapper.DEFAULT) as = this.appName(app, trailsApp) ?? null;
 
-    const targetAs = this.nameForAction(hashAref(options!, "as") as string | null, path);
-    if (!rtest(hashAref(options!, "via"))) hashAset(options!, "via", ":all");
+    const targetAs = this.nameForAction(as, pathOrAction);
+    via ??= ":all";
 
-    this.match(
+    this.match(pathOrAction, {
+      to: app as MountableApp,
+      as,
+      via,
+      defaults,
+      constraints,
+      anchor,
+      format,
       path,
-      // eslint-disable-next-line blazetrails/ruby-compat-native-required -- options may be a Hash, which merge converts through to_hash
-      merge({ to: app as MountableApp, anchor: false, format: false }, options as RouteOptions),
-    );
+      internal,
+      ...mapping,
+    });
 
     if (trailsApp) this.defineGeneratePrefix(app as TrailsApp, targetAs!);
     return this;
@@ -1656,91 +1781,84 @@ export class Mapper {
 
   /** @internal */
   mapMatch(
-    paths: string[],
-    options: RouteOptions & {
-      via?: string | string[];
-      on?: string;
-      format?: boolean | string | RegExp;
-      anchor?: boolean;
-      path?: string;
-    },
-  ): void {
-    if (paths.length > 1) {
-      deprecator().warn(
-        squish(`Mapping a route with multiple paths is deprecated and
-          will be removed in Rails 8.1. Please use multiple method calls instead.`),
-      );
-    }
-
-    let on;
-    if ((on = options.on) != null && (on as unknown) !== false && !VALID_ON_OPTIONS.has(on)) {
+    pathOrAction: string,
+    {
+      constraints = null,
+      anchor = null,
+      format = null,
+      path = null,
+      as = Mapper.DEFAULT,
+      via = null,
+      to = null,
+      controller = null,
+      action = null,
+      on = null,
+      internal = null,
+      mapping = null,
+    }: MapMatchOptions,
+  ): this {
+    if (on != null && (on as unknown) !== false && !VALID_ON_OPTIONS.has(on)) {
       throw new ArgumentError(`Unknown scope :${on} given to :on`);
     }
 
-    const scopeTo = this._scope.get("to") as string | undefined;
-    if (scopeTo) options.to ??= scopeTo;
-    const scopeController = this._scope.get("controller") as string | undefined;
-    const scopeAction = this._scope.get("action") as string | undefined;
-    if (scopeController && scopeAction) {
-      options.to ??= `${scopeController}#${scopeAction}`;
+    if (this._scope.get("to")) {
+      to ??= this._scope.get("to") as string;
     }
 
-    const controller = options.controller ?? scopeController;
-    delete options.controller;
-    const optionPath = options.path;
-    delete options.path;
-    let to = options.to;
-    delete options.to;
-    const via = Mapping.checkVia(
-      rbFArray(
-        "via" in options ? options.via : (this._scope.get("via") as string | string[] | undefined),
-      ) as string[],
-    );
-    delete options.via;
-    const formatted =
-      options.format ?? (this._scope.get("format") as boolean | string | RegExp | undefined);
-    delete options.format;
-    const anchor = options.anchor ?? true;
-    delete options.anchor;
-    const optionsConstraints = options.constraints ?? {};
-    delete options.constraints;
+    if (this._scope.get("controller") && this._scope.get("action")) {
+      to ??= `${this._scope.get("controller") as string}#${this._scope.get("action") as string}`;
+    }
 
-    const pathTypes = groupBy(paths, (path) => (SYMBOL.test(path) ? "Symbol" : "String"));
-    for (const _path of pathTypes.get("String") ?? []) {
-      const routeOptions = { ...options };
-      if (_path && optionPath) {
+    controller ??= this._scope.get("controller") as string | null;
+    const checkedVia = Mapping.checkVia(
+      rbFArray(via ?? (this._scope.get("via") as string | string[] | undefined)) as string[],
+    );
+    if (format == null) format ??= this._scope.get("format") as boolean | string | RegExp | null;
+    if (anchor == null) anchor ??= true;
+    constraints ??= {};
+
+    if (!SYMBOL.test(pathOrAction)) {
+      if (pathOrAction && path) {
         throw new ArgumentError(
           "Ambiguous route definition. Both :path and the route path were specified as strings.",
         );
       }
-      to = this.getToFromPath(_path, to, routeOptions.action);
+      path = pathOrAction;
+      to = this.getToFromPath(pathOrAction, to ?? undefined, action ?? undefined) ?? null;
       this.decomposedMatch(
-        _path,
-        controller,
-        routeOptions,
-        _path,
-        to,
-        via,
-        formatted,
+        path,
+        controller ?? undefined,
+        as,
+        action ?? undefined,
+        path,
+        to ?? undefined,
+        checkedVia,
+        format ?? undefined,
         anchor,
-        optionsConstraints,
+        constraints,
+        internal ?? undefined,
+        mapping,
+        on,
+      );
+    } else {
+      this.decomposedMatch(
+        pathOrAction,
+        controller ?? undefined,
+        as,
+        action ?? undefined,
+        path ?? undefined,
+        to ?? undefined,
+        checkedVia,
+        format ?? undefined,
+        anchor,
+        constraints,
+        internal ?? undefined,
+        mapping,
+        on,
       );
     }
 
-    for (const action of pathTypes.get("Symbol") ?? []) {
-      const routeOptions = { ...options };
-      this.decomposedMatch(
-        action,
-        controller,
-        routeOptions,
-        optionPath,
-        to,
-        via,
-        formatted,
-        anchor,
-        optionsConstraints,
-      );
-    }
+    return this;
   }
 
   /** @internal */
@@ -1769,27 +1887,33 @@ export class Mapper {
   decomposedMatch(
     path: string,
     controller: string | RegExp | undefined,
-    options: RouteOptions & { on?: string },
+    as: MapperAs,
+    action: string | undefined,
     _path: string | undefined,
     to: string | MountableApp | Redirect | undefined,
     via: string[],
     formatted: boolean | string | RegExp | undefined,
     anchor: boolean,
     optionsConstraints: RouteOptions["constraints"],
+    internal: boolean | undefined,
+    optionsMapping: Record<string, unknown> | null,
+    on: string | null = null,
   ): void {
     const recurse = () =>
       this.decomposedMatch(
         path,
         controller,
-        options,
+        as,
+        action,
         _path,
         to,
         via,
         formatted,
         anchor,
         optionsConstraints,
+        internal,
+        optionsMapping,
       );
-    const on = hashDelete(options as Record<string, unknown>, "on") as string | null;
     if (on != null && (on as unknown) !== false) {
       rbFSend(this, on, recurse);
     } else {
@@ -1804,13 +1928,16 @@ export class Mapper {
           this.addRoute(
             path,
             controller,
-            options,
+            as,
+            action,
             _path,
             to,
             via,
             formatted,
             anchor,
             optionsConstraints,
+            internal,
+            optionsMapping,
           );
       }
     }
@@ -1851,17 +1978,19 @@ export class Mapper {
     }
   }
 
-  /** @missingRailsName delete — PERMANENT */
   private addRoute(
     action: string | undefined,
     controller: string | RegExp | undefined,
-    options: RouteOptions,
+    as: MapperAs,
+    optionsAction: string | undefined,
     _path: string | undefined,
     to: string | MountableApp | Redirect | undefined,
     via: string[],
     formatted: boolean | string | RegExp | undefined,
     anchor: boolean,
     optionsConstraints: RouteOptions["constraints"],
+    internal: boolean | undefined,
+    optionsMapping: Record<string, unknown> | null,
   ): void {
     let path = this.pathForAction(action!, _path);
     if (isBlank(path)) throw new ArgumentError("path is required");
@@ -1869,10 +1998,7 @@ export class Mapper {
     action = SYMBOL.test(action!) ? symbolToS(action!) : String(action);
 
     let defaultAction: string | undefined =
-      options.action != null && (options.action as unknown) !== false
-        ? options.action
-        : (this._scope.get("action") as string | undefined);
-    delete options.action;
+      optionsAction ?? (this._scope.get("action") as string | undefined);
 
     if (/^[\w\-/]+$/.test(action)) {
       if (
@@ -1885,17 +2011,7 @@ export class Mapper {
       action = undefined;
     }
 
-    let as: string | null | false | undefined;
-    const asOption = fetch<unknown>(options as Record<string, unknown>, "as", true);
-    if (asOption == null || asOption === false) {
-      as = options.as;
-      delete options.as;
-    } else {
-      const given = options.as as string | undefined;
-      delete options.as;
-      as = this.nameForAction(given, action);
-    }
-
+    if (as != null && as !== false) as = this.nameForAction(as, action) ?? null;
     path = Mapping.normalizePath(RFC2396_PARSER.escape(path), formatted);
     const ast = Parser.parse(path)!;
 
@@ -1910,9 +2026,10 @@ export class Mapper {
       formatted,
       optionsConstraints,
       anchor,
-      options,
+      internal,
+      { ...optionsMapping },
     );
-    this._set.addRoute(mapping, as);
+    this._set.addRoute(mapping, as as string | null | false);
   }
 
   private isShallow(): boolean {
@@ -2084,12 +2201,9 @@ export class Mapper {
   }
 
   /** @internal */
-  prefixNameForAction(
-    as: string | null | undefined,
-    action: string | undefined,
-  ): string | undefined {
+  prefixNameForAction(as: MapperAs | undefined, action: string | undefined): string | undefined {
     let prefix: string | undefined;
-    if (as !== undefined && as !== null) prefix = as;
+    if (as != null && as !== false && as !== Mapper.DEFAULT) prefix = as as string;
     else if (action && !this.isCanonicalAction(action)) prefix = action;
     if (prefix && prefix !== "/" && prefix.length > 0) {
       return Mapper.normalizeName(prefix.replace(/-/g, "_"));
@@ -2098,14 +2212,14 @@ export class Mapper {
   }
 
   /** @internal */
-  nameForAction(as: string | null | undefined, action: string | undefined): string | undefined {
+  nameForAction(as: MapperAs | undefined, action: string | undefined): string | undefined {
     const prefix = this.prefixNameForAction(as, action);
     const namePrefix = this._scope.get("as") as string | undefined;
     let collectionName: string | undefined;
     let memberName: string | undefined;
 
     if (this.parentResource()) {
-      if (as == null && action == null) return undefined;
+      if (as === Mapper.DEFAULT && action == null) return undefined;
 
       collectionName = this.parentResource()!.collectionName();
       memberName = this.parentResource()!.memberName();
@@ -2114,7 +2228,7 @@ export class Mapper {
     const actionName = this._scope.actionName(namePrefix, prefix, collectionName, memberName);
     const candidate = actionName.filter((p): p is string => isPresent(p)).join("_");
     if (!candidate) return undefined;
-    if (as == null) {
+    if (as === Mapper.DEFAULT) {
       if (!/^[_a-z]/i.test(candidate) || this.hasNamedRoute(candidate)) return undefined;
     }
     return candidate;
@@ -2251,23 +2365,22 @@ export class Mapper {
   applyCommonBehaviorFor(
     method: "resource" | "resources",
     resources: string[],
-    options: RouteOptions,
+    { shallow = null, ...options }: RouteOptions,
     block: MapperCallback | undefined,
   ): boolean {
     const self = this as unknown as Record<string, (...a: unknown[]) => unknown>;
     const blockArg = block ? [block] : [];
 
     if (resources.length > 1) {
-      for (const r of resources) self[method](r, options, ...blockArg);
+      for (const r of resources) self[method](r, { shallow, ...options }, ...blockArg);
       return true;
     }
-    if (options.shallow) {
-      delete options.shallow;
+    if (shallow) {
       this.shallow(() => self[method](resources.pop()!, options, ...blockArg));
       return true;
     }
     if (this.isResourceScope()) {
-      this.nested(() => self[method](resources.pop()!, options, ...blockArg));
+      this.nested(() => self[method](resources.pop()!, { shallow, ...options }, ...blockArg));
       return true;
     }
 
@@ -2284,15 +2397,15 @@ export class Mapper {
     if (pulledAny) options.constraints = constraints;
 
     const scopeOptions: ScopeOptions & Record<string, unknown> = {};
-    let hasScopeOption = false;
     for (const k of Object.keys(options) as Array<keyof RouteOptions>) {
       if (!RESOURCE_OPTIONS.has(k as string)) {
         (scopeOptions as Record<string, unknown>)[k as string] = options[k];
         delete options[k];
-        hasScopeOption = true;
       }
     }
-    if (hasScopeOption) {
+    if (shallow != null) (scopeOptions as RouteOptions).shallow = shallow;
+
+    if (Object.keys(scopeOptions).length > 0) {
       this.scope(scopeOptions, () => self[method](resources.pop()!, options, ...blockArg));
       return true;
     }
@@ -2319,14 +2432,59 @@ function deleteWithDefault<T>(hash: Record<string, unknown>, key: string, defaul
 }
 
 interface ScopeOptions {
-  as?: string | null;
+  as?: MapperAs;
   module?: string;
   shallowPath?: string | null;
   shallowPrefix?: string | null;
   [key: string]: unknown;
 }
 
-interface MountOptions extends RouteOptions {
-  at?: string;
+interface MountOptions extends Omit<RouteOptions, "as"> {
+  as?: MapperAs;
+  at?: string | null;
   via?: string | string[] | false | null;
+}
+
+declare const mapperDefault: unique symbol;
+type MapperDefault = { readonly [mapperDefault]: true };
+type MapperAs = string | null | false | MapperDefault;
+
+interface MatchOptions {
+  as?: MapperAs;
+  via?: string | string[] | null;
+  to?: string | MountableApp | Redirect | null;
+  controller?: string | RegExp | null;
+  action?: string | null;
+  on?: string | null;
+  defaults?: Record<string, string | null> | null;
+  constraints?: RouteOptions["constraints"] | null;
+  anchor?: boolean | null;
+  format?: boolean | string | RegExp | null;
+  path?: string | null;
+  internal?: boolean | null;
+  [key: string]: unknown;
+}
+
+interface NamespaceOptions {
+  module?: string;
+  [key: string]: unknown;
+  as?: MapperAs;
+  path?: string | null | MapperDefault;
+  shallowPath?: string | null | MapperDefault;
+  shallowPrefix?: MapperAs;
+}
+
+interface MapMatchOptions {
+  constraints?: RouteOptions["constraints"] | null;
+  anchor?: boolean | null;
+  format?: boolean | string | RegExp | null;
+  path?: string | null;
+  as?: MapperAs;
+  via?: string | string[] | null;
+  to?: string | MountableApp | Redirect | null;
+  controller?: string | RegExp | null;
+  action?: string | null;
+  on?: string | null;
+  internal?: boolean | null;
+  mapping?: Record<string, unknown> | null;
 }

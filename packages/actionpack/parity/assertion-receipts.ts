@@ -63,6 +63,55 @@ export const actioncontroller: Record<string, AssertionReceipt[]> = {
 };
 
 export const actiondispatch: Record<string, AssertionReceipt[]> = {
+  "actiondispatch:dispatch/mapper_test.rb › MapperTest › deprecated hash honors format false": [
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "An optional positional before trailing options or a block")',
+    },
+  ],
+  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › scope with deprecated except hash option":
+    [
+      {
+        kind: "assert_deprecated",
+        value: null,
+        as: null,
+        reason:
+          'dispatch/routing_test.rb:890 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "An optional positional before trailing options or a block")',
+      },
+    ],
+  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated path hash option":
+    [
+      {
+        kind: "assert_deprecated",
+        value: null,
+        as: null,
+        reason:
+          'dispatch/routing_test.rb:1204 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "An optional positional before trailing options or a block")',
+      },
+    ],
+  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated shallow path hash option":
+    [
+      {
+        kind: "assert_deprecated",
+        value: null,
+        as: null,
+        reason:
+          'dispatch/routing_test.rb:1218 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "An optional positional before trailing options or a block")',
+      },
+    ],
+  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated shallow prefix hash option":
+    [
+      {
+        kind: "assert_deprecated",
+        value: null,
+        as: null,
+        reason:
+          'dispatch/routing_test.rb:1234 `assert_deprecated(ActionDispatch.deprecator)` — a positional Hash and keyword arguments are one JS object, so the call reaches the keyword arm and no deprecation is raised (CLAUDE.md, "An optional positional before trailing options or a block")',
+      },
+    ],
   "actiondispatch:dispatch/param_builder_test.rb › ParamBuilderTest › nested parameters": [
     {
       kind: "assert_instance_of",
