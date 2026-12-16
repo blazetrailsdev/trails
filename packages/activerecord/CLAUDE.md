@@ -322,7 +322,7 @@ it makes `Foo` a subclass of its parent as Ruby sees it: `inherited`
 A JS `class Foo extends Base {}` does neither, so each half has its own port
 (RFC 0213):
 
-- **The constant.** An application model is seated by Zeitwerk (root
+- **The constant.** An application model is seated by Zeitwerk (packages/trailties/CLAUDE.md
   § "The application loader is Zeitwerk"). A framework class is seated on its namespace. A class no loader
   manages is seated with `constSet(TopLevel, "Post", Post)`, the keyword's own
   `rb_const_set`, or `constSet` on its namespace. A reader asks `constantize`.
@@ -699,25 +699,6 @@ and the file loads on first use, including from `MigrationContext`'s and
 `load`, so every read after `establish_connection` finds it seated, and no
 `Migration` entry point awaits it again. The same `@inventedArm load —
 PERMANENT` covers it. Ruled by the operator on 2026-11-26.
-
-Two other reads are ported that way, both awaited at boot. One is
-`nokogiri/extension.rb`'s load of the native extension,
-`Nokogiri.loadPath["nokogiri/extension"]`, which seats libxml2-wasm's
-bindings on `Nokogiri.LibXml2` so no top-level await sits in the boot graph
-(`action_view.require_nokogiri`). Code outside a booted application,
-html-sanitizer, actiontext or turbo used as a library among it, awaits that
-load itself before its first parse, as tests do in a setup file; an unawaited
-read is a plain `TypeError` at the call site.
-
-The other is the `File.open(filename, 'rb')` read in mail's
-`UnicodeDatabase#load` (`vendor/mail/2.9.0/lib/mail/multibyte/unicode.rb:354-358`):
-`Mail.loadPath["mail/multibyte/unicode_tables"]` reads `unicode_tables.dat`
-once and seats the bytes, and `load` stays synchronous
-(`action_mailer.require_mail_unicode_tables`). A module-level `await` in
-actionpack's cyclic graph never settled in Safari 18. `@blazetrails/mail`
-used outside a booted application awaits that load before its first
-`Mail::Multibyte` call, as its test setup file does; unawaited, `load` raises
-Rails' `IOError` "Couldn't load the Unicode tables for UTF8Handler".
 
 ## A migration file is loaded by `Kernel#load` (`MigrationProxy#load_migration`)
 

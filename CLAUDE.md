@@ -2007,6 +2007,29 @@ dependencies, not ports.
   is dropped. `vite_hanami`, `vite_padrino` and `vite_plugin_legacy` are not
   ported.
 
+## A boot-time file load is an awaited step (`nokogiri/extension`, mail's `unicode_tables`)
+
+Two synchronous Ruby loads are ported as awaited steps at boot, the shape of
+packages/activerecord/CLAUDE.md § "An adapter file is loaded by an awaited
+step". One is
+`nokogiri/extension.rb`'s load of the native extension,
+`Nokogiri.loadPath["nokogiri/extension"]`, which seats libxml2-wasm's
+bindings on `Nokogiri.LibXml2` so no top-level await sits in the boot graph
+(`action_view.require_nokogiri`). Code outside a booted application,
+html-sanitizer, actiontext or turbo used as a library among it, awaits that
+load itself before its first parse, as tests do in a setup file; an unawaited
+read is a plain `TypeError` at the call site.
+
+The other is the `File.open(filename, 'rb')` read in mail's
+`UnicodeDatabase#load` (`vendor/mail/2.9.0/lib/mail/multibyte/unicode.rb:354-358`):
+`Mail.loadPath["mail/multibyte/unicode_tables"]` reads `unicode_tables.dat`
+once and seats the bytes, and `load` stays synchronous
+(`action_mailer.require_mail_unicode_tables`). A module-level `await` in
+actionpack's cyclic graph never settled in Safari 18. `@blazetrails/mail`
+used outside a booted application awaits that load before its first
+`Mail::Multibyte` call, as its test setup file does; unawaited, `load` raises
+Rails' `IOError` "Couldn't load the Unicode tables for UTF8Handler".
+
 ## racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)
 
 trails ports racc's runtime, `racc/parser.rb`

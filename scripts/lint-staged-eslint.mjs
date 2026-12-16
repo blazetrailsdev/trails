@@ -1,9 +1,5 @@
 import { ESLint } from "eslint";
 
-const HELD_AT_WARN = new Set(["@typescript-eslint/no-unnecessary-type-assertion"]);
-
-const WARN = 1;
-
 const files = process.argv.slice(2);
 const started = performance.now();
 
@@ -26,8 +22,9 @@ async function typedRules() {
 const typed = await typedRules();
 
 const eslint = new ESLint({
-  fix: (message) => !(message.severity === WARN && HELD_AT_WARN.has(message.ruleId ?? "")),
+  fix: true,
   overrideConfig: {
+    linterOptions: { reportUnusedDisableDirectives: "off" },
     languageOptions: { parserOptions: { projectService: false, project: null } },
     rules: Object.fromEntries([...typed].map((id) => [id, "off"])),
   },

@@ -188,7 +188,10 @@ export async function main(): Promise<void> {
     run("pnpm typecheck", "node", "scripts/typecheck.mjs");
     const { DIR_TO_PACKAGES } = await import("./api-compare/config.js");
     const { main: extractTsApi } = await import("./api-compare/extract-ts-api.js");
+    const started = performance.now();
     await extractTsApi(todo.records.flatMap((dir) => DIR_TO_PACKAGES[dir] ?? []));
+    if (process.env.HOOK_TIMING)
+      console.error(`hook-timing: extract-ts-api ${Math.round(performance.now() - started)}ms`);
   }
   for (const dir of [...todo.records, ...todo.tables]) {
     const args = [...(todo.records.includes(dir) ? ["--record"] : []), "--package", dir];

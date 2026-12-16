@@ -19,7 +19,7 @@ keys of a variant's transformation hash and the methods
 allow-list comparison from `validate_transformation`; the port still has it
 until its ledger row is burned down. `process` awaits `ImageProcessing.loadPath[...]` where Ruby's
 `autoload` loads inside `const_get` (`vendor/image_processing/v1.14.0/lib/image_processing.rb:10-11`),
-the shape of § "An adapter file is loaded by an awaited step", and carries
+the shape of packages/activerecord/CLAUDE.md § "An adapter file is loaded by an awaited step", and carries
 `@inventedArm loadPath — PERMANENT`. Ruled by the operator on 2026-10-31.
 
 ## `method_missing` definers in this package
@@ -59,7 +59,7 @@ form, S3's endpoint and credential providers are async, and GCS IAM signing
 and so are `Blob#url`, `Blob#serviceUrlForDirectUpload`, `Variant#url` and
 `VariantWithRecord#url`; every caller awaits. `privateUrl` / `publicUrl` may
 answer a promise. `headersForDirectUpload` stays sync: no service does I/O
-for it. There is no `async_url` twin, as § "A job's `perform` and `enqueue`
+for it. There is no `async_url` twin, as packages/activejob/CLAUDE.md § "A job's `perform` and `enqueue`
 are async" has none. Ruled in RFC 0215-activestorage-cloud-services, decision
 5; this is a genuine language shortcoming, and a new instance is not a new
 decision to argue.
