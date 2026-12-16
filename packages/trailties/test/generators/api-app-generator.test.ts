@@ -4,7 +4,7 @@ import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { assertNoMatch } from "@blazetrails/activesupport/testing/assertions";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Base as ThorBase } from "@blazetrails/thor/shell";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import { AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
@@ -210,5 +210,26 @@ describe("ApiAppGeneratorTest", { timeout: 30_000 }, () => {
     }
 
     t.assertNoFile("public/406-unsupported-browser.html");
+  });
+
+  it("kamal deploy yml excludes asset path for api apps", async () => {
+    const proto = AppGenerator.prototype as unknown as {
+      isInstall(): boolean;
+      installCommand(command: string): Promise<void>;
+    };
+    const stubs = [
+      vi.spyOn(proto, "isInstall").mockReturnValue(true),
+      vi.spyOn(proto, "installCommand").mockResolvedValue(undefined),
+    ];
+    try {
+      await t.runGenerator([t.destinationRoot, "--api"]);
+    } finally {
+      for (const stub of stubs) stub.mockRestore();
+    }
+
+    await t.assertFile("config/deploy.yml", (content: string) => {
+      assertNoMatch(/asset_path:/, content);
+      assertNoMatch(/public\/assets/, content);
+    });
   });
 });

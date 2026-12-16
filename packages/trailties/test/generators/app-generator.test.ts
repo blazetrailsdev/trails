@@ -465,6 +465,25 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     });
   });
 
+  it("ci workflow includes db test prepare by default", async () => {
+    await t.runGenerator();
+    await t.assertFile(".github/workflows/ci.yml", (content: string) => {
+      expect(content).toMatch(/db:test:prepare test/);
+      expect(content).toMatch(/db:test:prepare test:system/);
+    });
+  });
+
+  it("ci workflow does not include db test prepare when skip active record is given", async () => {
+    await t.runGenerator([t.destinationRoot, "--skip-active-record"]);
+    await runAppUpdate.call(t);
+
+    await t.assertFile(".github/workflows/ci.yml", (content: string) => {
+      assertNoMatch(/db:test:prepare/, content);
+      expect(content).toMatch(/bin\/trails test/);
+      expect(content).toMatch(/bin\/trails test:system/);
+    });
+  });
+
   it("ci files are skipped if required", async () => {
     await t.runGenerator([t.destinationRoot, "--skip-ci"]);
 
@@ -1111,6 +1130,14 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     });
   });
 
+  it("kamal deploy yml includes asset path for regular apps", async () => {
+    await runGeneratorInstance([t.destinationRoot]);
+
+    await t.assertFile("config/deploy.yml", (content: string) => {
+      expect(content).toMatch(/asset_path: \/app\/public\/assets/);
+    });
+  });
+
   it("gitignore appends storage entries when active storage is skippped", async () => {
     await runGeneratorInstance([t.destinationRoot, "--skip-active-storage"]);
 
@@ -1294,6 +1321,18 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
   });
 
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)" — jsbundling-rails is not ported.
+  it.skip("esbuild without yarn installed", async () => {
+    await runGeneratorInstance([t.destinationRoot, "--javascript=esbuild"]);
+
+    await assertGem("jsbundling-rails");
+    await t.assertFile("Dockerfile", (content: string) => {
+      expect(content).toMatch(/ARG YARN_VERSION=latest/);
+
+      expect(content).toMatch("RUN corepack enable && yarn set version $YARN_VERSION");
+    });
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)" — jsbundling-rails is not ported.
   it.skip("bun option", async () => {
     const railsCommands = await runGeneratorInstance([t.destinationRoot, "--javascript=bun"]);
     expect(railsCommands).toContain("javascript:install:bun");
@@ -1316,6 +1355,18 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
   it.skip("bun option with js argument", async () => {
     await t.runGenerator([t.destinationRoot, "--js", "bun"]);
     await assertGem("jsbundling-rails");
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)" — jsbundling-rails is not ported.
+  it.skip("bun without bun installed", async () => {
+    await runGeneratorInstance([t.destinationRoot, "--javascript=bun"]);
+
+    await assertGem("jsbundling-rails");
+    await t.assertFile("Dockerfile", (content: string) => {
+      expect(content).toMatch(/ARG BUN_VERSION=/);
+
+      expect(content).toMatch("RUN bun install --frozen-lockfile");
+    });
   });
 
   it("skip javascript option with skip javascript argument", async () => {
@@ -2351,5 +2402,15 @@ describe("AppGeneratorTest", () => {
       expect(trailsMount.source).toBe(Generators.TRAILS_DEV_PATH);
       expect(trailsMount.target).toBe(Generators.TRAILS_DEV_PATH);
     });
+  });
+
+  it("generated yml files format", async () => {
+    await runGeneratorInstance([t.destinationRoot]);
+
+    for (const ymlFile of Dir.glob("**/*.yml", { base: t.destinationRoot })) {
+      await t.assertFile(ymlFile, (content: string) => {
+        assertNoMatch(/\n\n\n/, content, `File \`${ymlFile}\` should not have double empty lines`);
+      });
+    }
   });
 });
