@@ -11,6 +11,10 @@ const NON_EMITTING: ReadonlyMap<string, string> = new Map([
     "read — picks the per-adapter type map and gates schema.rb's inline adapter clauses",
   ],
   [
+    "lookupCastType",
+    "read — quote_default_expression_for_column_definition types a default, emits no DDL of its own",
+  ],
+  [
     "supportsDisablingIndexes",
     "read — gates schema.rb's `enabled: false` index on the adapter, emits no DDL of its own",
   ],
