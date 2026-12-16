@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * `pnpm parity:skips:stories` (RFC 0156, report-only): open stories naming a
  * Ruby file `isSourceUnported` excludes, or a mirrorless `SCOPED_SKIP_GROUPS`

@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Applies test description renames to match Rails test conventions.
  * Each entry maps: [tsFile, oldDescription, newDescription]

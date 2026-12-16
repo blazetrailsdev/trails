@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Gate against reintroduced legacy compare-script spellings (RFC 0092):
  *

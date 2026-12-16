@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * CI gate for the missing-`throw` arm ratchet (RFC 0113). Fails on:
  *

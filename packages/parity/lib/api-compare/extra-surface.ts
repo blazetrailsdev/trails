@@ -1,4 +1,4 @@
-#!/usr/bin/env -S npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * Surface TypeScript files whose public API has drifted *beyond* their Rails
  * counterpart — the inverse of `parity:api`.

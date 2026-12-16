@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * CI gate for the predicate-kind ratchet (RFC 0156). A Ruby predicate `foo?`
  * credited only through the bare candidate `foo`, by a getter or value whose

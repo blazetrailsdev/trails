@@ -562,3 +562,60 @@ production boot. It was named `@blazetrails/vite-server-trails` on 2026-12-10
 and renamed `@blazetrails/vite-plugin-trails` on 2026-12-11 (trails#11384),
 after Vite's convention for a Vite-only plugin; with server mode opt-in, its
 always-on part is the import graph, which "server" no longer describes.
+
+## Ruling dates
+
+When the operator ratified each rule of the root CLAUDE.md, and the PR where there is one. They were cut from the rules themselves so that the rules read as instruction only. Each entry names the section and, where the section holds several rulings, the rule.
+
+- **Fidelity is the job**: 2026-11-18.
+- **Ruby idioms that do not translate literally**:
+  - Native first (RFC 0194): 2026-10-19.
+  - An optional positional before trailing options or a block: 2026-10-20.
+- **A Ruby module is a JS object or a JS class**:
+  - A Ruby module is a JS object or a JS class: 2026-10-22.
+  - A reopenable module: 2026-12-04.
+- **A module's `initialize` is inlined into the constructor (`@inlinedFrom`)**:
+  - A module installed at run time is inlined behind a guard: 2026-10-19.
+  - A segment is tagged where no framework class includes the module: 2026-11-18.
+  - A module included by an open set of classes binds `super` at include time: 2026-10-20.
+  - The copy seats the module's method beneath the class's own (`rbCallSuper`): 2026-12-02 (trails#11008).
+- **A `?` or `_` in a name (RFC 0208)**:
+  - snake_case in a declaration name: 2026-12-08.
+  - The section as a whole: 2026-10-26.
+- **Override signature on the static side**: 2026-11-16 (trails#10171).
+- **Every promise has an owner; async `initialize` is an awaited `static new` (RFC 0234)**:
+  - An `initialize` async on only some engines answers `T | Promise<T>`: 2026-11-22.
+  - The section as a whole and its `parity:promises` gate: 2026-11-12 (RFC 0234).
+- **Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)**: trails#8750.
+- **A String has no encoding tag either**: 2026-10-21.
+- **Runtime facts Node does not expose**:
+  - Cumulative GC time: 2026-12-01.
+  - A regex match timeout: 2026-12-04.
+  - Ruby's parser warnings: 2026-12-04.
+  - A `self.new` that answers `nil` or `false`: 2026-10-14.
+  - `eval` of generated Ruby: 2026-11-11.
+  - A Marshal blob written by Ruby: 2026-11-19.
+  - A constant's source location: 2026-12-14.
+  - A JS thread blocked in a synchronous engine call: 2026-11-23.
+  - The VM's arity check: 2026-11-23.
+  - `sqlite3_interrupt` on a binding that does not expose it: 2026-11-27.
+  - A user-defined function on a binding that cannot register one: 2026-11-27.
+  - Turning DQS off on bun:sqlite: 2026-11-29.
+- **A class and a method of one name are a callable class (`ChunkyPNG.Dimension`)**: 2026-12-08 (trails#11275).
+- **RubyGems is not ported (`Gem::Deprecate`)**: 2026-11-12 (trails#10021).
+- **Core extensions are not installed on native prototypes (`config.active_support.bare`)**: 2026-11-09.
+- **A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)**: 2026-12-13 (trails#11389).
+- **Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)**: 2026-10-21.
+- **A dispatch by name is spelled directly (`send`, `public_send`)**: 2026-10-20.
+- **A private generator may stand in for a block (`find_routes`, `match_route`)**:
+  - Only a private or `@internal` method may be a generator: trails#9053.
+  - The builder gem's blocks are plain trailing functions: 2026-10-22.
+- **A revived object copies a constructed instance (`init_with` / `marshal_load`'s `initialize`)**: 2026-10-16.
+- **importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)**:
+  - `stimulus:install` appends `import "~/controllers"`: 2026-11-18.
+  - Vite covers CSS as it covers JavaScript: 2026-11-20.
+  - The section as a whole: 2026-11-13.
+  - The development topology and the `vite-plugin-trails` boundary: 2026-12-10, amended 2026-12-11 (RFC 0286).
+- **racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)**: 2026-11-23.
+- **Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)**: 2026-11-19.
+- **An adapter file is loaded by an awaited step (`ConnectionAdapters.resolve`'s `require`)**: 2026-11-24 (trails#10721).

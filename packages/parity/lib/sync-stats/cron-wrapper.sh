@@ -124,7 +124,7 @@ run_sync() {
   if command -v pnpm >/dev/null 2>&1; then
     pnpm stats:sync --latest
   else
-    npx tsc --build packages/activerecord && npx tsx packages/parity/lib/sync-stats/sync.ts --latest
+    pnpm exec tsc --build packages/activerecord && pnpm exec tsx packages/parity/lib/sync-stats/sync.ts --latest
   fi
 }
 

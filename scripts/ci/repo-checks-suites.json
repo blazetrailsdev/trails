@@ -51,6 +51,7 @@
     "scripts/ci-suite-coverage.test.ts",
     "scripts/ci/rerun-for-label.test.mjs",
     "scripts/ci/sql-lanes.test.mjs",
+    "scripts/claude-md-citations.test.ts",
     "scripts/closing-story-references.test.ts",
     "scripts/fixtures-compare/compare.test.ts",
     "scripts/generate-canonical-zone-identifiers.test.ts",

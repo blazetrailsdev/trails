@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env -S pnpm exec tsx
 /**
  * parity:api:reasons — enforce the `@missingRailsCall` empty-reason contract in CI.
  *
