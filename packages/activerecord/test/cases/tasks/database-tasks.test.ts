@@ -34,7 +34,7 @@ import { SchemaMigration } from "../../../lib/schema-migration.js";
 import { Base } from "../../../lib/base.js";
 import { ConnectionAdapters } from "../../../lib/namespaces.js";
 import { DEFAULT_ENV } from "../../../lib/connection-handling.js";
-import { SchemaDumper } from "../../../lib/connection-adapters/abstract/schema-dumper.js";
+import { SchemaDumper } from "../../../lib/schema-dumper.js";
 import { assertCalledOnInstanceOf } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { adapterType } from "../../support/test-adapter.js";
 import { Backup, SQLite3 } from "@blazetrails/sqlite3";
