@@ -4,7 +4,9 @@ import {
   ToJsonWithActiveSupportEncoder,
   classAttribute,
   extend,
+  isBlank,
   isPresent,
+  squish,
   removePossibleMethod,
   toXml as hashToXml,
   type ToJsonWithActiveSupportEncoderHost,
@@ -14,6 +16,7 @@ import { include, rbCallSuper, reopenable } from "@blazetrails/ruby-compat/inclu
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Mime } from "../../action-dispatch/http/mime-type.js";
+import { deprecator } from "../deprecator.js";
 
 export function addRenderer<Host extends object>(key: string, block: RendererProc<Host>): void {
   Renderers.add(key, block);
@@ -46,6 +49,21 @@ export interface RenderersHost {
 }
 
 export const RENDERERS = new Set<string>();
+
+/** @internal */
+const DeprecatedEscapeJsonResponses = {
+  setEscapeJsonResponses(this: object, value: unknown, superSet: (value: unknown) => void): void {
+    if (value != null && value !== false) {
+      deprecator().warn(
+        squish(`
+          Setting action_controller.escape_json_responses = true is deprecated and will have no effect in Rails 8.2.
+          Set it to \`false\`, or remove the config.
+        `),
+      );
+    }
+    superSet.call(this, value);
+  },
+};
 
 export function add<H extends object = RenderersHost>(key: string, block: RendererProc<H>): void {
   rbModDefineMethod(Renderers, _renderWithRendererMethodName(key), block);
@@ -103,6 +121,19 @@ export const Renderers = { renderToBody, _renderToBodyWithRenderer } as {
 extend(Renderers, Concern);
 Concern.included.call(Renderers, null, function (this: object) {
   classAttribute.call(this, "_renderers", { default: Object.freeze(new Set<string>()) });
+  classAttribute.call(this, "escapeJsonResponses", {
+    instanceWriter: false,
+    instanceAccessor: false,
+    default: true,
+  });
+
+  const superAccessor = Object.getOwnPropertyDescriptor(this, "escapeJsonResponses")!;
+  Object.defineProperty(this, "escapeJsonResponses", {
+    ...superAccessor,
+    set(this: object, value: unknown) {
+      DeprecatedEscapeJsonResponses.setEscapeJsonResponses.call(this, value, superAccessor.set!);
+    },
+  });
 });
 Renderers.RENDERERS = RENDERERS;
 Renderers.ClassMethods = ClassMethods;
@@ -137,6 +168,12 @@ Renderers.add("json", function (json, options) {
     status: _status,
     ...jsonOptions
   } = options;
+  if (
+    !(this.constructor as { isEscapeJsonResponses?: boolean }).isEscapeJsonResponses &&
+    isBlank(options.callback)
+  ) {
+    jsonOptions.escape ||= false;
+  }
   if (typeof json !== "string") {
     json = rbObjRespondTo(json, "toJSON")
       ? (json as { toJSON(options: Record<string, unknown>): unknown }).toJSON(jsonOptions)
@@ -148,25 +185,25 @@ Renderers.add("json", function (json, options) {
 
   if (isPresent(options.callback)) {
     if (this.mediaType == null || Mime.get("json")!.equals(this.mediaType)) {
-      this.contentType = Mime.get("js")!.toString();
+      this.contentType = ":js";
     }
 
     return `/**/${String(options.callback)}(${String(json)})`;
   } else {
-    if (this.mediaType == null) this.contentType = Mime.get("json")!.toString();
+    if (this.mediaType == null) this.contentType = ":json";
     return json;
   }
 });
 
 Renderers.add("js", function (js, options) {
-  if (this.mediaType == null) this.contentType = Mime.get("js")!.toString();
+  if (this.mediaType == null) this.contentType = ":js";
   return rbObjRespondTo(js, "toJs")
     ? (js as { toJs(options: Record<string, unknown>): unknown }).toJs(options)
     : js;
 });
 
 Renderers.add("xml", function (xml, options) {
-  if (this.mediaType == null) this.contentType = Mime.get("xml")!.toString();
+  if (this.mediaType == null) this.contentType = ":xml";
   if (!rbObjRespondTo(xml, "toXml")) return xml;
   const toXml = (xml as { toXml?: unknown }).toXml;
   return typeof toXml === "function"
@@ -174,4 +211,9 @@ Renderers.add("xml", function (xml, options) {
     : Array.isArray(xml)
       ? ARRAY_METHOD_TABLE.toXml(xml, options as never)
       : hashToXml(xml as Record<string, unknown>, options);
+});
+
+Renderers.add("markdown", function (md, _options) {
+  if (this.mediaType == null) this.contentType = ":md";
+  return rbObjRespondTo(md, "toMarkdown") ? (md as { toMarkdown(): unknown }).toMarkdown() : md;
 });

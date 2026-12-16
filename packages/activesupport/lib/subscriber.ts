@@ -56,6 +56,7 @@ export class Subscriber {
   static methodAdded(event: string): void {
     if (rbModMethodDefined(this, event) && this.notifier) {
       event = underscore(event);
+      if (event.startsWith("is_")) event = `${event.slice(3)}?`;
       this.addEventSubscriber(event);
     }
   }
@@ -140,7 +141,10 @@ export class Subscriber {
       proto = Object.getPrototypeOf(proto);
     }
 
-    return Array.from(keys).map((k) => underscore(k));
+    return Array.from(keys).map((k) => {
+      const event = underscore(k);
+      return event.startsWith("is_") ? `${event.slice(3)}?` : event;
+    });
   }
 
   constructor() {

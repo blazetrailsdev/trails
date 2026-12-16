@@ -4,14 +4,22 @@ import type {} from "@blazetrails/vitest-matchers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ActionView } from "@blazetrails/actionpack";
 import { DateTime, Time } from "@blazetrails/date";
-import { ExecutionContext, I18n, Notifications, days } from "@blazetrails/activesupport";
+import { ExecutionContext, I18n, days } from "@blazetrails/activesupport";
 import {
   assertCalled,
   assertCalledWith,
   assertNotCalled,
   stub,
 } from "@blazetrails/activesupport/testing/method-call-assertions";
-import { assertNothingRaised, assertRaises } from "@blazetrails/activesupport/testing/assertions";
+import {
+  assertNothingRaised,
+  assertRaises,
+  flunk,
+} from "@blazetrails/activesupport/testing/assertions";
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import { assertDomEqual } from "@blazetrails/actionview/rails-dom-testing/assertions/dom-assertions";
 import { Mail, type AddressContainer, type Field, type Message } from "@blazetrails/mail";
 import {
@@ -23,7 +31,10 @@ import {
 } from "@blazetrails/ruby-compat";
 import { Base } from "../lib/base.js";
 import { Preview } from "../lib/preview.js";
-import type { MessageDelivery } from "../lib/message-delivery.js";
+import {
+  MessageDelivery as MessageDeliveryClass,
+  type MessageDelivery,
+} from "../lib/message-delivery.js";
 import { AssetMailer } from "./support/mailers/asset-mailer.js";
 import {
   ANOTHER_PATH_RESOLVER,
@@ -34,7 +45,6 @@ import { ProcMailer as ProcMailerClass } from "./support/mailers/proc-mailer.js"
 
 I18n.setEnforceAvailableLocales(false);
 
-type Event = { name: string; payload: Record<string, unknown> };
 type ActionCallbacks = Record<"beforeAction" | "afterAction", (name: string) => void>;
 type Mailer<T> = T & Record<string, (...args: unknown[]) => MessageDelivery>;
 const BaseMailer = BaseMailerClass as Mailer<typeof BaseMailerClass>;
@@ -122,6 +132,35 @@ describe("BaseTest", () => {
 
   it("method call to mail does not raise error", async () => {
     await assertNothingRaised(() => BaseMailer.welcome());
+  });
+
+  it("ActionMailer::Base.mail delivers with explicit headers", async () => {
+    Base.deliveries.length = 0;
+
+    const delivery = Base.mail({
+      from: "from@example.com",
+      to: "to@example.com",
+      subject: "Subject",
+      body: "Body",
+    });
+
+    expect(delivery).toBeInstanceOf(MessageDeliveryClass);
+    await delivery.deliverNow();
+
+    expect(Base.deliveries.length).toBe(1);
+    expect(Base.deliveries.at(-1)!.subject()).toBe("Subject");
+  });
+
+  it("ActionMailer::Base.mail returns a proper message", async () => {
+    const delivery = Base.mail({
+      from: "from@example.com",
+      to: "to@example.com",
+      subject: "Subject",
+      body: "Body",
+    });
+
+    expect(delivery).toBeInstanceOf(MessageDeliveryClass);
+    expect((await delivery.message()).subject()).toBe("Subject");
   });
 
   it("mail() should set the headers of the mail message", async () => {
@@ -485,7 +524,7 @@ describe("BaseTest", () => {
           JSON.stringify(this.attachments().map((a) => a.filename())) !==
           JSON.stringify(["invoice.pdf"])
         ) {
-          throw new Error("Should allow access to attachments");
+          flunk("Should allow access to attachments");
         }
       }
     }
@@ -725,7 +764,7 @@ describe("BaseTest", () => {
   it("should respond to action methods", () => {
     expect(BaseMailer).toRespondTo("welcome");
     expect(BaseMailer).toRespondTo("implicitMultipart");
-    expect(BaseMailer).not.toRespondTo("mail");
+    expect(BaseMailer).toRespondTo("mail");
     expect(BaseMailer).not.toRespondTo("headers");
   });
 
@@ -1129,6 +1168,8 @@ describe("BaseTest", () => {
     class FooMailer extends Base {
       static {
         rbObjRespondTo(this, "foo");
+
+        (this as unknown as { afterDeliver(filter: string): void }).afterDeliver(":foo");
       }
 
       notify() {}
@@ -1206,33 +1247,27 @@ describe("BaseTest", () => {
   });
 
   it("notification for process", async () => {
-    const events: Event[] = [];
-    Notifications.subscribe("process.action_mailer", (event: Event) => events.push(event));
-    try {
-      await BaseMailer.welcome({ body: "Hello there" }).deliverNow();
+    const expectedPayload = {
+      mailer: "BaseMailer",
+      action: "welcome",
+      args: [{ body: "Hello there" }],
+    };
 
-      expect(events.length).toBe(1);
-      expect(events[0].name).toBe("process.action_mailer");
-      expect(events[0].payload.mailer).toBe("BaseMailer");
-      expect(events[0].payload.action).toBe("welcome");
-      expect(events[0].payload.args).toEqual([{ body: "Hello there" }]);
-    } finally {
-      Notifications.unsubscribe("process.action_mailer");
-    }
+    await assertNotificationsCount("process.action_mailer", 1, () =>
+      assertNotification("process.action_mailer", expectedPayload, () =>
+        BaseMailer.welcome({ body: "Hello there" }).deliverNow(),
+      ),
+    );
   });
 
   it("notification for deliver", async () => {
-    const events: Event[] = [];
-    Notifications.subscribe("deliver.action_mailer", (event: Event) => events.push(event));
-    try {
-      await BaseMailer.welcome({ body: "Hello there" }).deliverNow();
+    await assertNotificationsCount("deliver.action_mailer", 1, async () => {
+      const notification = await assertNotification("deliver.action_mailer", () =>
+        BaseMailer.welcome({ body: "Hello there" }).deliverNow(),
+      );
 
-      expect(events.length).toBe(1);
-      expect(events[0].name).toBe("deliver.action_mailer");
-      expect(events[0].payload.messageId).not.toBeNull();
-    } finally {
-      Notifications.unsubscribe("deliver.action_mailer");
-    }
+      expect(notification.payload.messageId).not.toBeNull();
+    });
   });
 });
 
