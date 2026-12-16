@@ -21,7 +21,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Developer extends Base {
   declare updated_at: TimeWithZone | RubyTime;
   declare projects: AssociationProxy<Project>;
@@ -210,7 +209,6 @@ export class Developer extends Base {
     this.auditLogs.build({ message });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Developer {
   get created_on(): RubyTime | Temporal.PlainDateTime;
   set created_on(value: unknown);
@@ -263,7 +261,6 @@ export interface Developer {
 
 constSet(TopLevel, "Developer", Developer);
 DescendantsTracker.registerSubclass(Base, Developer);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Developer {
   get mentor(): Mentor | null | Promise<Mentor | null>;
   set mentor(value: Mentor | null);
@@ -279,9 +276,7 @@ export interface Developer {
   set firm(value: Firm | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SubDeveloper extends Developer {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface SubDeveloper {
   constructor: typeof SubDeveloper;
 }
@@ -289,7 +284,6 @@ export interface SubDeveloper {
 constSet(TopLevel, "SubDeveloper", SubDeveloper);
 DescendantsTracker.registerSubclass(Developer, SubDeveloper);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SpecialDeveloper extends Base {
   declare specialContracts: AssociationProxy<SpecialContract>;
 
@@ -298,7 +292,6 @@ export class SpecialDeveloper extends Base {
     this.hasMany("specialContracts", { foreignKey: "developer_id" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface SpecialDeveloper {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -483,7 +476,6 @@ export interface SpecialDeveloper {
 constSet(TopLevel, "SpecialDeveloper", SpecialDeveloper);
 DescendantsTracker.registerSubclass(Base, SpecialDeveloper);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SymbolIgnoredDeveloper extends Base {
   declare last_name: unknown;
 
@@ -493,7 +485,6 @@ export class SymbolIgnoredDeveloper extends Base {
     this.attribute("last_name");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface SymbolIgnoredDeveloper {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -678,7 +669,6 @@ export interface SymbolIgnoredDeveloper {
 constSet(TopLevel, "SymbolIgnoredDeveloper", SymbolIgnoredDeveloper);
 DescendantsTracker.registerSubclass(Base, SymbolIgnoredDeveloper);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AuditLog extends Base {
   declare developer_id: number;
   declare message: string;
@@ -689,14 +679,12 @@ export class AuditLog extends Base {
     this.belongsTo("unvalidatedDeveloper", { className: "Developer" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AuditLog {
   constructor: typeof AuditLog;
 }
 
 constSet(TopLevel, "AuditLog", AuditLog);
 DescendantsTracker.registerSubclass(Base, AuditLog);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AuditLog {
   get developer(): Developer | null | Promise<Developer | null>;
   set developer(value: Developer | null);
@@ -704,14 +692,12 @@ export interface AuditLog {
   set unvalidatedDeveloper(value: Developer | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AuditLogRequired extends Base {
   static {
     this.tableName = "audit_logs";
     this.belongsTo("developer", { required: true });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AuditLogRequired {
   get developer_id(): PrimaryKeyValue;
   set developer_id(value: PrimaryKeyValue);
@@ -778,13 +764,11 @@ export interface AuditLogRequired {
 
 constSet(TopLevel, "AuditLogRequired", AuditLogRequired);
 DescendantsTracker.registerSubclass(Base, AuditLogRequired);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AuditLogRequired {
   get developer(): Developer | null | Promise<Developer | null>;
   set developer(value: Developer | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperWithBeforeDestroyRaise extends Base {
   declare projects: AssociationProxy<Project>;
 
@@ -800,7 +784,6 @@ export class DeveloperWithBeforeDestroyRaise extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperWithBeforeDestroyRaise {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -985,7 +968,6 @@ export interface DeveloperWithBeforeDestroyRaise {
 constSet(TopLevel, "DeveloperWithBeforeDestroyRaise", DeveloperWithBeforeDestroyRaise);
 DescendantsTracker.registerSubclass(Base, DeveloperWithBeforeDestroyRaise);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperWithSelect extends Base {
   static {
     this.tableName = "developers";
@@ -994,7 +976,6 @@ export class DeveloperWithSelect extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperWithSelect {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -1179,7 +1160,6 @@ export interface DeveloperWithSelect {
 constSet(TopLevel, "DeveloperWithSelect", DeveloperWithSelect);
 DescendantsTracker.registerSubclass(Base, DeveloperWithSelect);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperwithDefaultMentorScopeNot extends Base {
   static {
     this.tableName = "developers";
@@ -1188,7 +1168,6 @@ export class DeveloperwithDefaultMentorScopeNot extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperwithDefaultMentorScopeNot {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -1373,7 +1352,6 @@ export interface DeveloperwithDefaultMentorScopeNot {
 constSet(TopLevel, "DeveloperwithDefaultMentorScopeNot", DeveloperwithDefaultMentorScopeNot);
 DescendantsTracker.registerSubclass(Base, DeveloperwithDefaultMentorScopeNot);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperWithDefaultMentorScopeAllQueries extends Base {
   static {
     this.tableName = "developers";
@@ -1385,7 +1363,6 @@ export class DeveloperWithDefaultMentorScopeAllQueries extends Base {
     );
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperWithDefaultMentorScopeAllQueries {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -1574,7 +1551,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(Base, DeveloperWithDefaultMentorScopeAllQueries);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperWithDefaultNilableFirmScopeAllQueries extends Base {
   static {
     this.tableName = "developers";
@@ -1587,7 +1563,6 @@ export class DeveloperWithDefaultNilableFirmScopeAllQueries extends Base {
     );
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperWithDefaultNilableFirmScopeAllQueries {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -1776,7 +1751,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(Base, DeveloperWithDefaultNilableFirmScopeAllQueries);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperWithIncludedMentorDefaultScopeNotAllQueriesAndDefaultScopeFirmWithAllQueries extends Base {
   static {
     this.tableName = "developers";
@@ -1792,7 +1766,6 @@ export class DeveloperWithIncludedMentorDefaultScopeNotAllQueriesAndDefaultScope
     );
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperWithIncludedMentorDefaultScopeNotAllQueriesAndDefaultScopeFirmWithAllQueries {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -1984,7 +1957,6 @@ DescendantsTracker.registerSubclass(
   DeveloperWithIncludedMentorDefaultScopeNotAllQueriesAndDefaultScopeFirmWithAllQueries,
 );
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperWithIncludes extends Base {
   declare auditLogs: AssociationProxy<AuditLog>;
 
@@ -1996,7 +1968,6 @@ export class DeveloperWithIncludes extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperWithIncludes {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -2181,7 +2152,6 @@ export interface DeveloperWithIncludes {
 constSet(TopLevel, "DeveloperWithIncludes", DeveloperWithIncludes);
 DescendantsTracker.registerSubclass(Base, DeveloperWithIncludes);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperFilteredOnJoins extends Base {
   declare projects: AssociationProxy<Project>;
 
@@ -2202,7 +2172,6 @@ export class DeveloperFilteredOnJoins extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperFilteredOnJoins {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -2387,7 +2356,6 @@ export interface DeveloperFilteredOnJoins {
 constSet(TopLevel, "DeveloperFilteredOnJoins", DeveloperFilteredOnJoins);
 DescendantsTracker.registerSubclass(Base, DeveloperFilteredOnJoins);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperOrderedBySalary extends Base {
   declare static byName: () => Relation<DeveloperOrderedBySalary>;
 
@@ -2405,7 +2373,6 @@ export class DeveloperOrderedBySalary extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperOrderedBySalary {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -2658,7 +2625,6 @@ export interface DeveloperOrderedBySalary {
 constSet(TopLevel, "DeveloperOrderedBySalary", DeveloperOrderedBySalary);
 DescendantsTracker.registerSubclass(Base, DeveloperOrderedBySalary);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperCalledDavid extends Base {
   static {
     this.tableName = "developers";
@@ -2667,7 +2633,6 @@ export class DeveloperCalledDavid extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperCalledDavid {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -2852,7 +2817,6 @@ export interface DeveloperCalledDavid {
 constSet(TopLevel, "DeveloperCalledDavid", DeveloperCalledDavid);
 DescendantsTracker.registerSubclass(Base, DeveloperCalledDavid);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class LazyLambdaDeveloperCalledDavid extends Base {
   static {
     this.tableName = "developers";
@@ -2861,7 +2825,6 @@ export class LazyLambdaDeveloperCalledDavid extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface LazyLambdaDeveloperCalledDavid {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -3046,7 +3009,6 @@ export interface LazyLambdaDeveloperCalledDavid {
 constSet(TopLevel, "LazyLambdaDeveloperCalledDavid", LazyLambdaDeveloperCalledDavid);
 DescendantsTracker.registerSubclass(Base, LazyLambdaDeveloperCalledDavid);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class LazyBlockDeveloperCalledDavid extends Base {
   static {
     this.tableName = "developers";
@@ -3055,7 +3017,6 @@ export class LazyBlockDeveloperCalledDavid extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface LazyBlockDeveloperCalledDavid {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -3240,7 +3201,6 @@ export interface LazyBlockDeveloperCalledDavid {
 constSet(TopLevel, "LazyBlockDeveloperCalledDavid", LazyBlockDeveloperCalledDavid);
 DescendantsTracker.registerSubclass(Base, LazyBlockDeveloperCalledDavid);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CallableDeveloperCalledDavid extends Base {
   static {
     this.tableName = "developers";
@@ -3248,7 +3208,6 @@ export class CallableDeveloperCalledDavid extends Base {
     this.defaultScope({ call: () => call });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface CallableDeveloperCalledDavid {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -3433,7 +3392,6 @@ export interface CallableDeveloperCalledDavid {
 constSet(TopLevel, "CallableDeveloperCalledDavid", CallableDeveloperCalledDavid);
 DescendantsTracker.registerSubclass(Base, CallableDeveloperCalledDavid);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ClassMethodDeveloperCalledDavid extends Base {
   static {
     this.tableName = "developers";
@@ -3443,7 +3401,6 @@ export class ClassMethodDeveloperCalledDavid extends Base {
     return this.where({ name: "David" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ClassMethodDeveloperCalledDavid {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -3628,7 +3585,6 @@ export interface ClassMethodDeveloperCalledDavid {
 constSet(TopLevel, "ClassMethodDeveloperCalledDavid", ClassMethodDeveloperCalledDavid);
 DescendantsTracker.registerSubclass(Base, ClassMethodDeveloperCalledDavid);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ClassMethodReferencingScopeDeveloperCalledDavid extends Base {
   declare static david: () => Relation<ClassMethodReferencingScopeDeveloperCalledDavid>;
 
@@ -3643,7 +3599,6 @@ export class ClassMethodReferencingScopeDeveloperCalledDavid extends Base {
     return this.david();
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ClassMethodReferencingScopeDeveloperCalledDavid {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -3832,7 +3787,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(Base, ClassMethodReferencingScopeDeveloperCalledDavid);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class LazyBlockReferencingScopeDeveloperCalledDavid extends Base {
   declare static david: () => Relation<LazyBlockReferencingScopeDeveloperCalledDavid>;
 
@@ -3846,7 +3800,6 @@ export class LazyBlockReferencingScopeDeveloperCalledDavid extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface LazyBlockReferencingScopeDeveloperCalledDavid {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -4035,7 +3988,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(Base, LazyBlockReferencingScopeDeveloperCalledDavid);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperCalledJamis extends Base {
   declare legacy_updated_at: TimeWithZone | RubyTime;
   declare static poor: () => Relation<DeveloperCalledJamis>;
@@ -4062,7 +4014,6 @@ export class DeveloperCalledJamis extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperCalledJamis {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -4292,7 +4243,6 @@ export interface DeveloperCalledJamis {
 constSet(TopLevel, "DeveloperCalledJamis", DeveloperCalledJamis);
 DescendantsTracker.registerSubclass(Base, DeveloperCalledJamis);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class PoorDeveloperCalledJamis extends Base {
   static {
     this.tableName = "developers";
@@ -4301,7 +4251,6 @@ export class PoorDeveloperCalledJamis extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface PoorDeveloperCalledJamis {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -4486,7 +4435,6 @@ export interface PoorDeveloperCalledJamis {
 constSet(TopLevel, "PoorDeveloperCalledJamis", PoorDeveloperCalledJamis);
 DescendantsTracker.registerSubclass(Base, PoorDeveloperCalledJamis);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class InheritedPoorDeveloperCalledJamis extends DeveloperCalledJamis {
   static {
     this.tableName = "developers";
@@ -4495,7 +4443,6 @@ export class InheritedPoorDeveloperCalledJamis extends DeveloperCalledJamis {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface InheritedPoorDeveloperCalledJamis {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -4657,7 +4604,6 @@ export interface InheritedPoorDeveloperCalledJamis {
 constSet(TopLevel, "InheritedPoorDeveloperCalledJamis", InheritedPoorDeveloperCalledJamis);
 DescendantsTracker.registerSubclass(DeveloperCalledJamis, InheritedPoorDeveloperCalledJamis);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MultiplePoorDeveloperCalledJamis extends Base {
   static {
     this.tableName = "developers";
@@ -4672,7 +4618,6 @@ export class MultiplePoorDeveloperCalledJamis extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface MultiplePoorDeveloperCalledJamis {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -4857,7 +4802,6 @@ export interface MultiplePoorDeveloperCalledJamis {
 constSet(TopLevel, "MultiplePoorDeveloperCalledJamis", MultiplePoorDeveloperCalledJamis);
 DescendantsTracker.registerSubclass(Base, MultiplePoorDeveloperCalledJamis);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ModuleIncludedPoorDeveloperCalledJamis extends DeveloperCalledJamis {
   static {
     this.tableName = "developers";
@@ -4866,7 +4810,6 @@ export class ModuleIncludedPoorDeveloperCalledJamis extends DeveloperCalledJamis
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ModuleIncludedPoorDeveloperCalledJamis {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -5032,7 +4975,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(DeveloperCalledJamis, ModuleIncludedPoorDeveloperCalledJamis);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class EagerDeveloperWithDefaultScope extends Base {
   declare projects: AssociationProxy<Project>;
 
@@ -5053,7 +4995,6 @@ export class EagerDeveloperWithDefaultScope extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface EagerDeveloperWithDefaultScope {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -5238,7 +5179,6 @@ export interface EagerDeveloperWithDefaultScope {
 constSet(TopLevel, "EagerDeveloperWithDefaultScope", EagerDeveloperWithDefaultScope);
 DescendantsTracker.registerSubclass(Base, EagerDeveloperWithDefaultScope);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class EagerDeveloperWithClassMethodDefaultScope extends Base {
   declare projects: AssociationProxy<Project>;
 
@@ -5260,7 +5200,6 @@ export class EagerDeveloperWithClassMethodDefaultScope extends Base {
     return this.includes(":projects");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface EagerDeveloperWithClassMethodDefaultScope {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -5449,7 +5388,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(Base, EagerDeveloperWithClassMethodDefaultScope);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class EagerDeveloperWithLambdaDefaultScope extends Base {
   declare projects: AssociationProxy<Project>;
 
@@ -5470,7 +5408,6 @@ export class EagerDeveloperWithLambdaDefaultScope extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface EagerDeveloperWithLambdaDefaultScope {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -5655,7 +5592,6 @@ export interface EagerDeveloperWithLambdaDefaultScope {
 constSet(TopLevel, "EagerDeveloperWithLambdaDefaultScope", EagerDeveloperWithLambdaDefaultScope);
 DescendantsTracker.registerSubclass(Base, EagerDeveloperWithLambdaDefaultScope);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class EagerDeveloperWithBlockDefaultScope extends Base {
   declare projects: AssociationProxy<Project>;
 
@@ -5676,7 +5612,6 @@ export class EagerDeveloperWithBlockDefaultScope extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface EagerDeveloperWithBlockDefaultScope {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -5861,7 +5796,6 @@ export interface EagerDeveloperWithBlockDefaultScope {
 constSet(TopLevel, "EagerDeveloperWithBlockDefaultScope", EagerDeveloperWithBlockDefaultScope);
 DescendantsTracker.registerSubclass(Base, EagerDeveloperWithBlockDefaultScope);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class EagerDeveloperWithCallableDefaultScope extends Base {
   declare projects: AssociationProxy<Project>;
 
@@ -5881,7 +5815,6 @@ export class EagerDeveloperWithCallableDefaultScope extends Base {
     this.defaultScope({ call: () => call });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface EagerDeveloperWithCallableDefaultScope {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -6070,7 +6003,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(Base, EagerDeveloperWithCallableDefaultScope);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ThreadsafeDeveloper extends Base {
   static {
     this.tableName = "developers";
@@ -6079,7 +6011,6 @@ export class ThreadsafeDeveloper extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ThreadsafeDeveloper {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -6264,7 +6195,6 @@ export interface ThreadsafeDeveloper {
 constSet(TopLevel, "ThreadsafeDeveloper", ThreadsafeDeveloper);
 DescendantsTracker.registerSubclass(Base, ThreadsafeDeveloper);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CachedDeveloper extends Base {
   static {
     this.tableName = "developers";
@@ -6275,7 +6205,6 @@ export class CachedDeveloper extends Base {
     this.aliasAttribute("updated_on", "legacy_updated_on");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface CachedDeveloper {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -6528,7 +6457,6 @@ export interface CachedDeveloper {
 constSet(TopLevel, "CachedDeveloper", CachedDeveloper);
 DescendantsTracker.registerSubclass(Base, CachedDeveloper);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DeveloperWithIncorrectlyOrderedHasManyThrough extends Base {
   declare companies: AssociationProxy<Company>;
   declare contracts: AssociationProxy<Contract>;
@@ -6539,7 +6467,6 @@ export class DeveloperWithIncorrectlyOrderedHasManyThrough extends Base {
     this.hasMany("contracts", { foreignKey: "developer_id" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DeveloperWithIncorrectlyOrderedHasManyThrough {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -6737,7 +6664,6 @@ constSet(TopLevel, "DeveloperName", DeveloperName);
 
 Type.register("developer_name", DeveloperName);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AttributedDeveloper extends Base {
   declare name: unknown;
 
@@ -6747,7 +6673,6 @@ export class AttributedDeveloper extends Base {
     this.ignoredColumns = ["name"];
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AttributedDeveloper {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -6915,14 +6840,12 @@ export interface AttributedDeveloper {
 constSet(TopLevel, "AttributedDeveloper", AttributedDeveloper);
 DescendantsTracker.registerSubclass(Base, AttributedDeveloper);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ColumnNamesCachedDeveloper extends Base {
   static {
     this.tableName = "developers";
     if (this.columnNames().includes("name")) this.ignoredColumns = [...this.ignoredColumns, "name"];
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ColumnNamesCachedDeveloper {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -7107,7 +7030,6 @@ export interface ColumnNamesCachedDeveloper {
 constSet(TopLevel, "ColumnNamesCachedDeveloper", ColumnNamesCachedDeveloper);
 DescendantsTracker.registerSubclass(Base, ColumnNamesCachedDeveloper);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AuditRequiredDeveloper extends Base {
   declare requiredAuditLogs: AssociationProxy<AuditLogRequired>;
 
@@ -7116,7 +7038,6 @@ export class AuditRequiredDeveloper extends Base {
     this.hasMany("requiredAuditLogs", { className: "AuditLogRequired" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AuditRequiredDeveloper {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -7314,7 +7235,6 @@ export class OnlyColumnsDeveloper extends Base {
 constSet(TopLevel, "OnlyColumnsDeveloper", OnlyColumnsDeveloper);
 DescendantsTracker.registerSubclass(Base, OnlyColumnsDeveloper);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DevWithAfterTouch extends Base {
   declare afterTouchCalled: boolean | undefined;
 
@@ -7329,7 +7249,6 @@ export class DevWithAfterTouch extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DevWithAfterTouch {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -7582,7 +7501,6 @@ export interface DevWithAfterTouch {
 constSet(TopLevel, "DevWithAfterTouch", DevWithAfterTouch);
 DescendantsTracker.registerSubclass(Base, DevWithAfterTouch);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MutatingSaveKlass extends Base {
   declare legacy_updated_at: TimeWithZone | RubyTime;
   declare name: string;
@@ -7600,7 +7518,6 @@ export class MutatingSaveKlass extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface MutatingSaveKlass {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -7813,7 +7730,6 @@ export interface MutatingSaveKlass {
 constSet(TopLevel, "MutatingSaveKlass", MutatingSaveKlass);
 DescendantsTracker.registerSubclass(Base, MutatingSaveKlass);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MutatingUpdateKlass extends Base {
   declare legacy_updated_at: TimeWithZone | RubyTime;
   declare name: string;
@@ -7831,7 +7747,6 @@ export class MutatingUpdateKlass extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface MutatingUpdateKlass {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);
@@ -8044,7 +7959,6 @@ export interface MutatingUpdateKlass {
 constSet(TopLevel, "MutatingUpdateKlass", MutatingUpdateKlass);
 DescendantsTracker.registerSubclass(Base, MutatingUpdateKlass);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class NonMutatingUpdateKlass extends Base {
   declare legacy_updated_at: TimeWithZone | RubyTime;
   static {
@@ -8056,7 +7970,6 @@ export class NonMutatingUpdateKlass extends Base {
     this.beforeUpdate(function () {});
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface NonMutatingUpdateKlass {
   get firm_id(): PrimaryKeyValue;
   set firm_id(value: PrimaryKeyValue);

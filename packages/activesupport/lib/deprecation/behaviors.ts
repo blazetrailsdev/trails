@@ -71,7 +71,6 @@ type DeprecationBehaviorItem = DeprecationBehavior | ((...args: never[]) => void
 
 export type DeprecationBehaviorInput = DeprecationBehaviorItem | DeprecationBehaviorItem[] | null;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Behavior {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -145,7 +144,6 @@ export class Behavior {
       : (callable as { call: (...args: unknown[]) => unknown }).call.length;
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Behavior {
   /** @internal */
   _debug: boolean;

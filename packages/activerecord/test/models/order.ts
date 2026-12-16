@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Customer } from "./customer.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Order extends Base {
   declare billing_customer_id: number;
   declare name: string;
@@ -17,7 +16,6 @@ export class Order extends Base {
 }
 constSet(TopLevel, "Order", Order);
 DescendantsTracker.registerSubclass(Base, Order);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Order {
   get billing(): Customer | null | Promise<Customer | null>;
   set billing(value: Customer | null);

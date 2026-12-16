@@ -8,10 +8,9 @@ import { BaseProxy } from "../base-proxy.js";
 
 type Options = { expiresIn?: number };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface DalliProxy extends Pick<ConnectionPool<Client>, "with"> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DalliProxy extends BaseProxy {
   static {
     BaseProxy[inherited](this);

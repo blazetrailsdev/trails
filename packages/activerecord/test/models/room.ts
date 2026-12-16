@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { User } from "./user.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Room extends Base {
   declare landlord_id: number;
   declare owner_id: number;
@@ -29,7 +28,6 @@ export class Room extends Base {
 }
 constSet(TopLevel, "Room", Room);
 DescendantsTracker.registerSubclass(Base, Room);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Room {
   get user(): User | null | Promise<User | null>;
   set user(value: User | null);

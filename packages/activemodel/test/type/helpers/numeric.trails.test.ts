@@ -77,9 +77,8 @@ describe("Helpers::Numeric private predicates", () => {
 });
 
 describe("Numeric", () => {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface ConcreteNumeric extends Omit<Numeric, "cast" | "serialize" | "serializeCastValue"> {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
   class ConcreteNumeric extends ValueType<number> {
     readonly name = "test_numeric";
     type() {

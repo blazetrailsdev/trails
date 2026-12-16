@@ -36,7 +36,6 @@ import { Base } from "../../lib/base.js";
 import type { CollectionProxy } from "../../lib/associations/collection-proxy.js";
 import type { FirstPost } from "./post.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Author extends Base {
   declare posts: AssociationProxy<Post>;
   declare serializedPosts: AssociationProxy<SerializedPost>;
@@ -953,7 +952,6 @@ export class Author extends Base {
 }
 constSet(TopLevel, "Author", Author);
 DescendantsTracker.registerSubclass(Base, Author);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Author {
   get post(): Post | null | Promise<Post | null>;
   set post(value: Post | null);
@@ -997,7 +995,6 @@ export interface Author {
   set recentResponse(value: Comment | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AuthorAddress extends Base {
   static destroyedAuthorAddressIds: number[] = [];
 
@@ -1010,13 +1007,11 @@ export class AuthorAddress extends Base {
 }
 constSet(TopLevel, "AuthorAddress", AuthorAddress);
 DescendantsTracker.registerSubclass(Base, AuthorAddress);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AuthorAddress {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AuthorFavorite extends Base {
   declare author_id: number;
   declare favorite_author_id: number;
@@ -1028,7 +1023,6 @@ export class AuthorFavorite extends Base {
 }
 constSet(TopLevel, "AuthorFavorite", AuthorFavorite);
 DescendantsTracker.registerSubclass(Base, AuthorFavorite);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AuthorFavorite {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);
@@ -1036,7 +1030,6 @@ export interface AuthorFavorite {
   set favoriteAuthor(value: Author | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AuthorFavoriteWithScope extends Base {
   static {
     this._tableName = "author_favorites";
@@ -1049,7 +1042,6 @@ export class AuthorFavoriteWithScope extends Base {
 }
 constSet(TopLevel, "AuthorFavoriteWithScope", AuthorFavoriteWithScope);
 DescendantsTracker.registerSubclass(Base, AuthorFavoriteWithScope);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AuthorFavoriteWithScope {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);

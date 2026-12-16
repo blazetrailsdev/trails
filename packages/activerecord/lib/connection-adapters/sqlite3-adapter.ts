@@ -136,7 +136,6 @@ type SQLite3ConnectionParameters = SQLite3Config & {
 
 let sqlite3TypeMap: TypeMap | undefined;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   static override readonly ADAPTER_NAME = "SQLite";
 
@@ -1299,7 +1298,6 @@ SQLite3Adapter.prototype.removeForeignKey = sqliteRemoveForeignKey;
 SQLite3Adapter.prototype.addCheckConstraint = sqliteAddCheckConstraint;
 SQLite3Adapter.prototype.removeCheckConstraint = sqliteRemoveCheckConstraint;
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /** @internal */
 export interface SQLite3Adapter {
   get schemaCreation(): SQLite3SchemaCreation;
@@ -1352,7 +1350,6 @@ export interface SQLite3Adapter {
   addCheckConstraint: typeof sqliteAddCheckConstraint;
   removeCheckConstraint: typeof sqliteRemoveCheckConstraint;
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 runLoadHooks("active_record_sqlite3adapter", SQLite3Adapter);
 

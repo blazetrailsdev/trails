@@ -1,7 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging --
-   Each model below spells `include ActiveModel::Dirty` in its class body, the way the Rails test
-   model it mirrors does; the empty class/interface merge beside it is how `include()` surfaces
-   those members on the type side. */
 import { describe, it, expect } from "vitest";
 import { include, BigDecimal } from "@blazetrails/activesupport";
 import { Dirty } from "../../lib/dirty.js";

@@ -1,5 +1,4 @@
 import "../constants.base.generated.js";
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Thor::Base includes Thor::Invocation and Thor::Shell (`thor/v1.5.0/lib/thor/base.rb:117-122`); the class/interface merge is how those mixins surface on the type side. */
 import {
   camelize,
   underscore as _underscore,

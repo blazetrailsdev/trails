@@ -31,7 +31,6 @@ interface Supervisee {
 
 type ConfiguredProcess = InstanceType<typeof Configuration.Process>;
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below. */
 export class Supervisor extends Base {
   declare static lifecycleHooks: Record<
     "start" | "stop" | "exit",
@@ -245,7 +244,6 @@ export class Supervisor extends Base {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include LifecycleHooks`, `include Maintenance, Signals, Pidfiled` (`supervisor.rb:5-6`). */
 export interface Supervisor {
   runStartHooks(): Promise<void>;
   runStopHooks(): Promise<void>;

@@ -97,9 +97,8 @@ describe("Pagy::Linkable Specs", () => {
   });
 
   describe("instance methods", () => {
-    // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     interface LinkableClass extends Included<typeof Pagy.Linkable> {}
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class LinkableClass {
       _request: { params: Params; path: string; baseUrl: string };
       _options: Options;

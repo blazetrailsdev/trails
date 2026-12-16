@@ -6,7 +6,6 @@ import type { Post } from "./post.js";
 import type { Tagging } from "./tagging.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Tag extends Base {
   declare taggings: AssociationProxy<Tagging>;
   declare taggables: AssociationProxy<Base>;
@@ -38,7 +37,6 @@ export class Tag extends Base {
 }
 constSet(TopLevel, "Tag", Tag);
 DescendantsTracker.registerSubclass(Base, Tag);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Tag {
   get tagging(): Tagging | null | Promise<Tagging | null>;
   set tagging(value: Tagging | null);

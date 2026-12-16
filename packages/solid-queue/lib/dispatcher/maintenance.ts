@@ -5,7 +5,6 @@ import { BlockedExecution } from "../blocked-execution.js";
 import { Semaphore } from "../semaphore.js";
 import { SolidQueue } from "../solid-queue.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below. */
 export class Maintenance {
   static {
     include(this, AppExecutor);
@@ -104,7 +103,6 @@ export class Maintenance {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AppExecutor` (`dispatcher/maintenance.rb:5`). */
 export interface Maintenance {
   wrapInAppExecutor<T>(block: () => T): T;
   handleThreadError(error: unknown): void;

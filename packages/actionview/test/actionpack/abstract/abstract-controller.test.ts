@@ -49,7 +49,6 @@ describe("TestBasic", () => {
   });
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AbstractController::Rendering`; the class/interface merge is how a mixin surfaces on the type side.
 class RenderingController extends AbstractController.Base {
   _prefixes(): string[] {
     return [];
@@ -62,7 +61,6 @@ class RenderingController extends AbstractController.Base {
     return rbCallSuper(this, RenderingController.prototype.render, options);
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AbstractController::Rendering`; the class/interface merge is how a mixin surfaces on the type side.
 interface RenderingController {
   renderToString(...args: unknown[]): unknown;
   renderToBody(options?: Record<string, unknown>): unknown;

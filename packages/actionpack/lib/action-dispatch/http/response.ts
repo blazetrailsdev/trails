@@ -344,7 +344,6 @@ export class FileBody {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Response::Helpers` (`action_dispatch/http/response.rb:91`); the class/interface merge is how a mixin surfaces on the type side. */
 export class Response {
   static Headers = Headers;
   static Header = Headers;
@@ -876,7 +875,6 @@ Object.defineProperty(Response.prototype, "cacheControl", {
   get: Object.getOwnPropertyDescriptor(CacheResponse.prototype, "cacheControl")!.get,
   configurable: true,
 });
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Response::Helpers` (`action_dispatch/http/response.rb:91`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Response extends Omit<
   RackResponseHelpers,
   "status" | "headers" | "mediaType" | "contentLength" | "cacheControl" | "contentType"

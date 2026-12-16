@@ -99,7 +99,6 @@ export class FlashNow {
   }
 }
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (`actionpack/lib/action_dispatch/middleware/flash.rb:120`); the class/interface merge is how a mixin surfaces on the type side. */
 export class FlashHash {
   private _discard: Set<string>;
   private _flashes: Record<string, unknown>;
@@ -257,7 +256,6 @@ export class FlashHash {
 export interface FlashHash {
   [Symbol.iterator](): IterableIterator<[string, unknown]>;
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 FlashHash.prototype.mergeBang = FlashHash.prototype.update;
 rbDeclareIvar(FlashHash, "@flashes", "_flashes");

@@ -6,7 +6,6 @@ import { queryConstraints } from "../../../lib/persistence.js";
 import type { ShardedBlogPost } from "./blog-post.js";
 import type { ShardedTag } from "./tag.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ShardedBlogPostTag extends Base {
   static tableName = "sharded_blog_posts_tags";
   static {
@@ -21,7 +20,6 @@ export class ShardedBlogPostTag extends Base {
     this.belongsTo("tag");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ShardedBlogPostTag {
   get blogPost(): ShardedBlogPost | null | Promise<ShardedBlogPost | null>;
   set blogPost(value: ShardedBlogPost | null);

@@ -10,7 +10,6 @@ interface BatchRelation {
   touchAll(...args: TouchAllArgs): Promise<number>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class BatchEnumerator<T extends BatchRelation> {
   private _of: number;
   readonly start: unknown;

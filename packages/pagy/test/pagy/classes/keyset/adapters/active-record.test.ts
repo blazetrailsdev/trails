@@ -8,9 +8,8 @@ import { Pet, quotedPet, useModels } from "../../../../helpers/models.js";
 describe("Pagy::Keyset::Adapters::ActiveRecord Specs", () => {
   useModels();
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface AdapterHost extends Included<typeof ActiveRecord> {}
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
   class AdapterHost {
     _set: ReturnType<typeof Pet.all>;
     _keyset: Record<string, string>;

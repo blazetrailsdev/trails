@@ -16,12 +16,10 @@ import { constGet } from "@blazetrails/ruby-compat/variable";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface LazyRouteSetTest extends Omit<Generation, "buildApp"> {
   get(path: string): Promise<{ status: number }>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class LazyRouteSetTest extends TestCase {
   async buildApp(): Promise<void> {
     await (TestCase.prototype as unknown as Generation).buildApp.call(this as never);

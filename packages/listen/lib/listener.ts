@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 import { subscribe, type AsyncSubscription, type Event } from "@parcel/watcher";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";

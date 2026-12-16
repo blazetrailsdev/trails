@@ -39,10 +39,9 @@ export interface ConfigOptions {
   root: Pathname;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Config extends Readonly<ConfigOptions> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Config {
   static readonly DEV_SERVER_META_BASENAME = "vite-ruby";
 

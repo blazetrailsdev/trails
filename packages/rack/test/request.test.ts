@@ -2157,7 +2157,6 @@ describe("RackRequestTest", () => {
   rackRequestTests((env) => new NonDelegate(env));
 
   describe("TestProxyRequest", () => {
-    /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Request::Helpers` (`spec_request.rb:1924`). */
     class DelegateRequest {
       req: Request;
 
@@ -2206,7 +2205,7 @@ describe("RackRequestTest", () => {
       }
     }
     include(DelegateRequest, Helpers);
-    /* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- see above. */
+    /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- see above. */
     interface DelegateRequest extends Omit<
       Helpers,
       "env" | "getHeader" | "setHeader" | "fetchHeader"

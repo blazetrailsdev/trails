@@ -5,10 +5,9 @@ import { Current } from "../models/current.ts";
 import { Room } from "../models/room.ts";
 import { User } from "../models/user.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ApplicationController extends Included<typeof Authentication> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ApplicationController extends ActionController.Base {
   declare static allowUnauthenticatedAccess: Extended<
     typeof ClassMethods

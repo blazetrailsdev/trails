@@ -43,9 +43,8 @@ const routes = (body: string): string => `
   });
 `;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface RoutesTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class RoutesTest extends TestCase {
   runRoutesCommand(args: string[] = []): Promise<string> {
     return this.trails("routes", args);

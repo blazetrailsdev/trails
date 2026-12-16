@@ -5,12 +5,10 @@ import type { DeviseModel } from "../../../orm/active-record.js";
 import { SharedAdmin } from "../../lib/shared-admin.js";
 import { Shim } from "./shim.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Admin extends DeviseModel {
   active: boolean | null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Admin extends Base {
   declare static reconfirmable: boolean;
   declare static toAdapter: () => { findFirst(options?: object): Promise<Admin | null> };

@@ -20,7 +20,6 @@ import { Timezone } from "./helpers/timezone.js";
 import { TimeValue } from "./helpers/time-value.js";
 import { ValueType } from "./value.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (time.rb:40-42); the class/interface merge is how `include()` surfaces on the type side.
 export interface TimeType
   extends
     Timezone,
@@ -29,7 +28,6 @@ export interface TimeType
   serializeCastValue(value: TimeWithZone | RubyTime | null): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TimeType extends ValueType<TimeWithZone | RubyTime> {
   type(): string {
     return "time";

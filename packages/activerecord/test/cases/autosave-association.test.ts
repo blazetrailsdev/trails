@@ -2799,7 +2799,6 @@ describe("TestAutosaveAssociationOnAHasManyAssociationWithInverse", () => {
         this.hasMany("comments", { className: "AscbPostComment", inverseOf: "post" });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class Comment extends Base {
       declare body: string | null;
       declare post_id: number | null;
@@ -2815,7 +2814,6 @@ describe("TestAutosaveAssociationOnAHasManyAssociationWithInverse", () => {
         });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     interface Comment {
       get post(): Post | null | Promise<Post | null>;
       set post(value: Post | null);

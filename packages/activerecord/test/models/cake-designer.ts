@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Chef } from "./chef.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CakeDesigner extends Base {
   static {
     this.hasOne("chef", { as: "employable" });
@@ -12,7 +11,6 @@ export class CakeDesigner extends Base {
 }
 constSet(TopLevel, "CakeDesigner", CakeDesigner);
 DescendantsTracker.registerSubclass(Base, CakeDesigner);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface CakeDesigner {
   get chef(): Chef | null | Promise<Chef | null>;
   set chef(value: Chef | null);

@@ -105,7 +105,6 @@ class TestController extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class CookieStoreTest extends IntegrationTest {
   static TestController = TestController;
 
@@ -189,7 +188,7 @@ class CookieStoreTest extends IntegrationTest {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface CookieStoreTest extends Included<typeof CookieAssertions> {}
 include(CookieStoreTest, CookieAssertions);
 constSet(TopLevel, "CookieStoreTest", CookieStoreTest);

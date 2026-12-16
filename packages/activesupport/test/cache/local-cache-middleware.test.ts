@@ -7,13 +7,12 @@ import { LocalCache } from "../../lib/cache/strategy/local-cache.js";
 import { Middleware } from "../../lib/cache/strategy/local-cache-middleware.js";
 import { assert, assertNil, assertSame } from "../../lib/testing/assertions.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface Cache extends Pick<
   Included<typeof LocalCache>,
   "newLocalCache" | "unsetLocalCache" | "localCache"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class Cache {
   static {
     include(this, LocalCache);

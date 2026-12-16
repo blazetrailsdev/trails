@@ -117,7 +117,6 @@ export interface Database<E extends EngineDatabase = EngineDatabase> extends Omi
   "encoding" | "busyTimeout"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Database<E extends EngineDatabase = EngineDatabase> {
   static readonly FunctionProxy = FunctionProxy;
 

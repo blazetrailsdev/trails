@@ -26,7 +26,6 @@ type Host = RoutingUrlFor &
 
 type Parameters = InstanceType<NonNullable<typeof TopLevel.ActionController>["Parameters"]>;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class below.
 export interface RoutingUrlFor {
   urlFor(options?: unknown): string;
   urlOptions(): Record<string, unknown>;
@@ -40,7 +39,6 @@ export interface RoutingUrlFor {
   ensureOnlyPathOption(options: Record<string, unknown> | Parameters): void;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- a class module (`routing_url_for.rb`); the interface carries its instance methods.
 export class RoutingUrlFor {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;

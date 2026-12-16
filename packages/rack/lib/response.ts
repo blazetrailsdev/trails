@@ -250,7 +250,6 @@ export abstract class Helpers {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Helpers` (`rack/response.rb:373`); the class/interface merge is how a mixin surfaces on the type side. */
 export class Response {
   static get(status: number, headers: RackHeaders, body: any): Response {
     return new this(body, status, headers);
@@ -398,7 +397,6 @@ export class Response {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Helpers` (`rack/response.rb:376`); the class/interface merge is how a mixin surfaces on the type side. */
 export class Raw {
   status: number;
   headers: Record<string, any>;
@@ -424,7 +422,7 @@ export class Raw {
 }
 
 include(Response, Helpers);
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Helpers` (`rack/response.rb:373`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Helpers` (`rack/response.rb:373`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Response extends Omit<
   Helpers,
   | "status"
@@ -440,7 +438,7 @@ export interface Response extends Omit<
 > {}
 
 include(Raw, Helpers);
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Helpers` (`rack/response.rb:376`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Helpers` (`rack/response.rb:376`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Raw extends Omit<
   Helpers,
   | "status"

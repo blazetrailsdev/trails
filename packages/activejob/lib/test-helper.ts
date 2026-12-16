@@ -572,12 +572,10 @@ export function validateOption({ only = null, except = null }: JobsWithOptions =
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TestHelper {
   static readonly [classModule] = true;
   static TestQueueAdapter = TestQueueAdapter;
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TestHelper {
   get enqueuedJobs(): Payload[];
   set enqueuedJobs(enqueuedJobs: Payload[]);

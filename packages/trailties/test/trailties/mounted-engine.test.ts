@@ -9,12 +9,10 @@ import { Trails } from "../../lib/trails.js";
 import type { Bukkit, Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface ApplicationRoutingTest extends Generation {
   get(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
   lastResponse(): { status: number; body: string };
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ApplicationRoutingTest extends TestCase {}
 include(ApplicationRoutingTest, Isolation);
 include(ApplicationRoutingTest, Methods);

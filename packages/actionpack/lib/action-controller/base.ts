@@ -310,7 +310,6 @@ declare class RequestForgeryProtectionPrivate {
   protected isProtectAgainstForgery(): boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Base
   extends
     Included<typeof HttpAuthentication.Basic.ControllerMethods>,
@@ -353,7 +352,6 @@ export interface Base
   _prefixes(): string[];
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Base extends Metal {
   static {
     this.abstractBang();

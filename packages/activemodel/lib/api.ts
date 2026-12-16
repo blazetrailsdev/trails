@@ -16,7 +16,6 @@ import { Translation } from "./translation.js";
 
 type IncludingClass = (new (...args: never[]) => unknown) & { prototype: object };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (api.rb:58); the class/interface merge is how `include()` surfaces on the type side.
 export class API {
   static [included](base: IncludingClass): void {
     include(base, {
@@ -42,7 +41,6 @@ export class API {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (api.rb:58); the class/interface merge is how `include()` surfaces on the type side.
 export interface API extends Conversion {
   assignAttributes(newAttributes: unknown): void;
   setAttributes(newAttributes: unknown): Promise<void> | void;

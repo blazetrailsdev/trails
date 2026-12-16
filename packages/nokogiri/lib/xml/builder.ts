@@ -14,7 +14,6 @@ import type { NodeSet } from "./node-set.js";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a block takes whatever its caller yields.
 type Block = (...args: any[]) => unknown;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- a tag name is any string `methodMissing` answers.
 export class Builder {
   declare static NodeBuilder: typeof NodeBuilder;
 
@@ -156,7 +155,6 @@ export class Builder {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- a tag name is any string `methodMissing` answers.
 export interface Builder {
   relatedClass(className: string): unknown;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -165,7 +163,6 @@ export interface Builder {
 
 methodMissingPrototype(Builder, { delegate: (receiver) => receiver.context });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see Builder above.
 export class NodeBuilder {
   private node: Node;
   private docBuilder: Builder;
@@ -223,7 +220,6 @@ export class NodeBuilder {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see Builder above.
 export interface NodeBuilder {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [name: string]: any;

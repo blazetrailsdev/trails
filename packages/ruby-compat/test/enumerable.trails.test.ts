@@ -45,7 +45,6 @@ class Bag {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class LazyBag {
   constructor(private readonly items: unknown[]) {}
 
@@ -54,7 +53,6 @@ class LazyBag {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface LazyBag {
   [Symbol.iterator](): IterableIterator<unknown>;
   map<R>(block: (i: unknown) => R): Promise<R[]>;

@@ -6,7 +6,6 @@ import type { Category } from "./category.js";
 import type { Owner } from "./owner.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Essay extends Base {
   declare author_id: string;
   declare book_id: number;
@@ -25,7 +24,6 @@ export class Essay extends Base {
 }
 constSet(TopLevel, "Essay", Essay);
 DescendantsTracker.registerSubclass(Base, Essay);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Essay {
   get author(): Author | null | Promise<Author | null>;
   set author(value: Author | null);

@@ -5,7 +5,6 @@ import type { Human } from "./human.js";
 import type { Zine } from "./zine.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Interest extends Base {
   declare human_id: number;
   declare polymorphic_human_id: number;
@@ -32,7 +31,6 @@ export class Interest extends Base {
 }
 constSet(TopLevel, "Interest", Interest);
 DescendantsTracker.registerSubclass(Base, Interest);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Interest {
   get human(): Human | null | Promise<Human | null>;
   set human(value: Human | null);

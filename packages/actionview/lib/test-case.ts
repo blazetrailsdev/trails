@@ -568,10 +568,9 @@ Behavior.RenderedViewsCollection = RenderedViewsCollection;
 Behavior.Locals = Locals;
 Behavior.INTERNAL_IVARS = INTERNAL_IVARS;
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Behavior` (`actionview/lib/action_view/test_case.rb:459`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Behavior` (`actionview/lib/action_view/test_case.rb:459`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface TestCase extends Behavior {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class TestCase extends ActiveSupportTestCase {
   /** @inlinedFrom ActionDispatch::Routing::UrlFor#initialize rails/v8.1.4.1/actionpack/lib/action_dispatch/routing/url_for.rb:111-114 */
   constructor(name: string) {

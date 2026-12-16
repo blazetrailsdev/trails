@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type --
+/* eslint-disable @typescript-eslint/no-empty-object-type --
    `ValidatableVisitor` merges with an empty interface so the `Validations` members its `Visitor`
    parent includes surface on the type side. */
 import { hours } from "@blazetrails/activesupport";

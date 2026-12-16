@@ -14,9 +14,8 @@ type Mailer = typeof CallbackMailer & Record<string, (...args: unknown[]) => Mes
 const Mailer = CallbackMailer as Mailer;
 type Instance = { message: Message };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ActionMailerCallbacksTest extends TestCase {}
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface ActionMailerCallbacksTest extends Omit<TestHelper, "beforeSetup" | "afterTeardown"> {}
 include(ActionMailerCallbacksTest, TestHelper);
 constSet(TopLevel, "ActionMailerCallbacksTest", ActionMailerCallbacksTest);

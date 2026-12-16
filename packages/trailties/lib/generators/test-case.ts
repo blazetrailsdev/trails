@@ -9,14 +9,12 @@ import { SetupAndTeardown } from "./testing/setup-and-teardown.js";
 
 Generators.noColorBang();
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TestCase extends ActiveSupportTestCase {
   declare static tests: Extended<typeof ClassMethods>["tests"];
   declare static arguments: Extended<typeof ClassMethods>["arguments"];
   declare static destination: Extended<typeof ClassMethods>["destination"];
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TestCase
   extends Included<typeof Behavior>, Included<typeof Assertions>, Included<FileUtils> {
   destinationRoot: string;

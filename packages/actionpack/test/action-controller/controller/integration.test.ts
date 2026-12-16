@@ -335,7 +335,6 @@ class IntegrationController extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include CookieAssertions`
 class IntegrationProcessTest extends IntegrationTest {
   static IntegrationController = IntegrationController;
 
@@ -382,7 +381,7 @@ class IntegrationProcessTest extends IntegrationTest {
     }
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include CookieAssertions`; the merge is how `include()` types it
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include CookieAssertions`; the merge is how `include()` types it
 interface IntegrationProcessTest extends Included<typeof CookieAssertions> {}
 include(IntegrationProcessTest, CookieAssertions);
 

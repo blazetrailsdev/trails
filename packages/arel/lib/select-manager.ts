@@ -34,7 +34,6 @@ import type { ArelNode } from "./arel.js";
 
 type Subqueries = Node | Subqueries[];
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SelectManager extends TreeManager<SelectStatement> {
   /** @internal */
   private ctx: SelectCore;
@@ -322,7 +321,6 @@ export class SelectManager extends TreeManager<SelectStatement> {
 
 type _FactoryMethodsModule = import("./factory-methods.js").FactoryMethodsModule;
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface SelectManager extends _FactoryMethodsModule, Crud {}
 
 include(SelectManager, Crud);

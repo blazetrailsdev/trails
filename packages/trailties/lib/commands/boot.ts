@@ -7,7 +7,6 @@ import { environment } from "../command.js";
 import { Base } from "../command/base.js";
 import { EnvironmentArgument } from "../command/environment-argument.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface BootCommand extends Included<typeof EnvironmentArgument> {
   /** @internal */
   _environment?: string;
@@ -17,7 +16,6 @@ export interface BootCommand extends Included<typeof EnvironmentArgument> {
   _availableEnvironments?: string[];
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class BootCommand extends Base {
   declare options: ThorOptions<Record<string, unknown> & { environment?: string }>;
 

@@ -7,7 +7,6 @@ import type { Ship } from "./ship.js";
 import type { Treasure } from "./treasure.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ShipPart extends Base {
   declare trinkets: AssociationProxy<Treasure>;
   declare name: string;
@@ -25,7 +24,6 @@ export class ShipPart extends Base {
 }
 constSet(TopLevel, "ShipPart", ShipPart);
 DescendantsTracker.registerSubclass(Base, ShipPart);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ShipPart {
   get ship(): Ship | null | Promise<Ship | null>;
   set ship(value: Ship | null);

@@ -7,9 +7,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface CredentialsTest extends Generation, Pick<Rack, "app"> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class CredentialsTest extends TestCase {}
 include(CredentialsTest, Isolation);
 

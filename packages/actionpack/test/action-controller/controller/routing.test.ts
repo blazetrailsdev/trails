@@ -1,6 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging --
-   Ruby `include RoutingTestHelpers` / `include ActionDispatch::RoutingVerbs`; the class/interface
-   merge is how `include()` surfaces those members on the type side. */
 import { describe, it, expect, beforeEach } from "vitest";
 
 import { ActiveSupportJSON, include, type Included, isPresent } from "@blazetrails/activesupport";

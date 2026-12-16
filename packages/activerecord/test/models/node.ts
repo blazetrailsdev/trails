@@ -6,7 +6,6 @@ import type { Time as RubyTime } from "@blazetrails/date";
 import type { Tree } from "./tree.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Node extends Base {
   declare children: AssociationProxy<Node>;
   declare name: string;
@@ -22,7 +21,6 @@ export class Node extends Base {
 }
 constSet(TopLevel, "Node", Node);
 DescendantsTracker.registerSubclass(Base, Node);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Node {
   get tree(): Tree | null | Promise<Tree | null>;
   set tree(value: Tree | null);

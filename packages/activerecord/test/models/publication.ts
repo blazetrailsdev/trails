@@ -6,7 +6,6 @@ import type { Editor } from "./editor.js";
 import type { Editorship } from "./editorship.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Publication extends Base {
   declare editorships: AssociationProxy<Editorship>;
   declare editors: AssociationProxy<Editor>;
@@ -37,7 +36,6 @@ export class Publication extends Base {
 }
 constSet(TopLevel, "Publication", Publication);
 DescendantsTracker.registerSubclass(Base, Publication);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Publication {
   get editorInChief(): Editor | null | Promise<Editor | null>;
   set editorInChief(value: Editor | null);

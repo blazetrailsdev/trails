@@ -7,7 +7,6 @@ import type { Entry } from "./entry.js";
 import type { Recipient } from "./recipient.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Message extends Base {
   declare recipients: AssociationProxy<Recipient>;
   declare subject: string;
@@ -20,7 +19,6 @@ export class Message extends Base {
 }
 constSet(TopLevel, "Message", Message);
 DescendantsTracker.registerSubclass(Base, Message);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Message {
   get entry(): Entry | null | Promise<Entry | null>;
   set entry(value: Entry | null);

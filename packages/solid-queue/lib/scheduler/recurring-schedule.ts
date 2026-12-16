@@ -9,7 +9,6 @@ import { Time } from "@blazetrails/date";
 
 type TaskConfiguration = Parameters<typeof RecurringTask.wrap>[0];
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AppExecutor` (`scheduler/recurring_schedule.rb:5`). */
 export class RecurringSchedule {
   static {
     include(this, AppExecutor);
@@ -180,7 +179,6 @@ export class RecurringSchedule {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above. */
 export interface RecurringSchedule {
   wrapInAppExecutor<T>(block: () => T): T;
   handleThreadError(error: unknown): void;

@@ -108,7 +108,6 @@ class TestController extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class CacheStoreTest extends IntegrationTest {
   static TestController = TestController;
 
@@ -160,7 +159,7 @@ class CacheStoreTest extends IntegrationTest {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface CacheStoreTest extends Included<typeof CookieAssertions> {}
 include(CacheStoreTest, CookieAssertions);
 constSet(TopLevel, "CacheStoreTest", CacheStoreTest);

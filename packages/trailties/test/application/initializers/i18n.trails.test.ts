@@ -9,9 +9,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { Rack, type Generation } from "../../support/isolation/abstract-unit.js";
 import { Trails } from "../../../lib/trails.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface I18nLoadPathTest extends Generation, Pick<Rack, "_app"> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class I18nLoadPathTest extends TestCase {}
 include(I18nLoadPathTest, Isolation);
 include(I18nLoadPathTest, Rack);

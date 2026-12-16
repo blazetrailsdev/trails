@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type --
+/* eslint-disable @typescript-eslint/no-empty-object-type --
    Each model below spells `include ActiveModel::AttributeMethods` in its class body, the way the
    Rails test model it mirrors does (attribute_methods_test.rb:5-104); the class/interface merge
    beside it is how `include()` surfaces those members and the generated methods on the type side. */

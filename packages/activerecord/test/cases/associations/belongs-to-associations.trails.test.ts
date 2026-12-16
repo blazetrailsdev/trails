@@ -10,7 +10,6 @@ describe("BelongsToAssociationsTest", () => {
     const david = await Developer.find(developers("david").id);
     const jamis = await Developer.find(developers("jamis").id);
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class TempDefault extends Base {
       static tableName = "ships";
       static {
@@ -21,7 +20,6 @@ describe("BelongsToAssociationsTest", () => {
         });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     interface TempDefault {
       get developer(): Developer | null | Promise<Developer | null>;
       set developer(value: Developer | null);

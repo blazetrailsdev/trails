@@ -10,7 +10,6 @@ import { AliasPredication, type AliasPredicationModule } from "../alias-predicat
 import { OrderPredications, type OrderPredicationsModule } from "../order-predications.js";
 import type { Attribute } from "../attributes/attribute.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SqlLiteral extends stringSuperclass("eql", "hash", "isBlank", "isEmpty") {
   readonly retryable: boolean;
 
@@ -35,7 +34,6 @@ export class SqlLiteral extends stringSuperclass("eql", "hash", "isBlank", "isEm
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface SqlLiteral
   extends PredicationsModule, ExpressionsModule, AliasPredicationModule, OrderPredicationsModule {}
 

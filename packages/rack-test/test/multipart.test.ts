@@ -6,10 +6,9 @@ import { FAKE_APP } from "./fixtures/fake-app.js";
 import { encodingAwareStrings, Methods, type MethodsHost, Session } from "../lib/index.js";
 import { UploadedFile } from "../lib/uploaded-file.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Test::Methods`; the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Rack::Test::Methods`; the class/interface merge is how a mixin surfaces on the type side. */
 interface Spec extends Included<typeof Methods> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 class Spec implements MethodsHost {
   app: RackApp = FAKE_APP;
 

@@ -3,7 +3,6 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Wheel extends Base {
   declare size: number;
   declare wheelable_id: number;
@@ -19,13 +18,11 @@ export class Wheel extends Base {
 }
 constSet(TopLevel, "Wheel", Wheel);
 DescendantsTracker.registerSubclass(Base, Wheel);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Wheel {
   get wheelable(): Base | null | Promise<Base | null>;
   set wheelable(value: Base | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class WheelPolymorphicTouch extends Base {
   declare wheelable_id: number;
   declare wheelable_type: string;
@@ -37,7 +34,6 @@ export class WheelPolymorphicTouch extends Base {
 }
 constSet(TopLevel, "WheelPolymorphicTouch", WheelPolymorphicTouch);
 DescendantsTracker.registerSubclass(Base, WheelPolymorphicTouch);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface WheelPolymorphicTouch {
   get wheelable(): Base | null | Promise<Base | null>;
   set wheelable(value: Base | null);

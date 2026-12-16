@@ -31,7 +31,6 @@ interface CredentialsOptions {
   disenroll?: boolean;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface CredentialsCommand
   extends Included<typeof Editor>, Included<typeof EnvironmentArgument>, Included<typeof Diffing> {
   /** @internal */
@@ -44,7 +43,6 @@ export interface CredentialsCommand
   _gitattributes?: Pathname;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class CredentialsCommand extends Base {
   declare options: ThorOptions<Record<string, unknown> & CredentialsOptions>;
 

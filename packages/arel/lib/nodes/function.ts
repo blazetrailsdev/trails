@@ -6,7 +6,6 @@ import { NodeExpression } from "./node-expression.js";
 import { WindowPredications, type WindowPredicationsModule } from "../window-predications.js";
 import { FilterPredications, type FilterPredicationsModule } from "../filter-predications.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Function extends NodeExpression {
   expressions: NodeOrValue[] | NodeOrValue;
   distinct: boolean | null;
@@ -38,7 +37,6 @@ export class Max extends Function {}
 export class Min extends Function {}
 export class Avg extends Function {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Function extends WindowPredicationsModule, FilterPredicationsModule {}
 
 include(Function, WindowPredications);

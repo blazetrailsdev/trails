@@ -60,7 +60,6 @@ export interface StoreInternals {
 /** @internal */
 export type StoreHost = Store & StoreInternals;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Api, Connections, Entries, Failsafe` (store.rb:5).
 export interface Store
   extends
     Omit<Included<typeof Api>, Overridden>,
@@ -72,7 +71,6 @@ export interface Store
     Included<typeof Stats>,
     Pick<Included<typeof LocalCache>, "withLocalCache"> {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class Store extends CacheStore {
   static {
     include(this, Api);

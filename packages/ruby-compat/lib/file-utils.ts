@@ -727,7 +727,6 @@ function fuOutputMessage(msg: string): void {
   output.puts(msg);
 }
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /**
  * Ruby's `FileUtils` (stdlib, `vendor/ruby/v3.3.11/lib/fileutils.rb:1`), the file
  * operations Rails sends from ported bodies — `mkdir_p` when a schema dump or a

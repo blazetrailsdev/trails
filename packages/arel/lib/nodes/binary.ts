@@ -36,7 +36,6 @@ export const FetchAttribute = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Binary<L = NodeOrValue, R = NodeOrValue> extends NodeExpression {
   constructor(left: L, right: R) {
     super();

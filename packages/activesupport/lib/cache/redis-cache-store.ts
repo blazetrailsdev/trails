@@ -61,13 +61,12 @@ async function _then<T>(
   return await redis.with(block);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface RedisCacheStore extends Pick<
   Included<typeof LocalCache>,
   "withLocalCache" | "newLocalCache" | "unsetLocalCache" | "localCache" | "middleware"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class RedisCacheStore extends Store implements CacheStore {
   static supportsCacheVersioning(): boolean {
     return true;

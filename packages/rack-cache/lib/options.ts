@@ -7,7 +7,6 @@ import { Storage } from "./storage.js";
 
 type OptionsHash = Record<string, unknown>;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Options {
   verbose: boolean;
   /** @noRailsEquivalent PERMANENT */
@@ -47,7 +46,6 @@ export interface Options {
   isFaultTolerant(): boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Options {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;

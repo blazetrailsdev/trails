@@ -94,10 +94,9 @@ function _timeFromTemporal(time: TimeLike | TemporalTime): TimeLike {
   return time;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
 export interface TimeWithZone extends Included<typeof Comparable> {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export class TimeWithZone {
   static readonly PRECISIONS = new Hash<number, string>((h, n) => {
     const format = `%FT%T.%${n}N`;

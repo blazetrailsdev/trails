@@ -31,14 +31,12 @@ type Attachable = object & {
   toRichTextAttributes(attributes?: Record<string, unknown>): Record<string, unknown>;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (attachment.rb:20); the class/interface merge is how `include()` surfaces on the type side.
 export interface Attachment {
   toParam(): unknown;
   cacheKey(...args: unknown[]): string;
   toTrixAttachment(content?: unknown): ReturnType<(typeof TrixConversion)["toTrixAttachment"]>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class Attachment {
   declare static tagName: string;
   declare static fragmentByMinifyingAttachments: (content: unknown) => Promise<Fragment>;

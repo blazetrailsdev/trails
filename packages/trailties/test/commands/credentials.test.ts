@@ -202,9 +202,7 @@ describe("Trails::Command::CredentialsTest", () => {
   });
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface CredentialsTest extends Generation, EnvHelpers {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class CredentialsTest extends TestCase {
   runEditCommand({
     visual = "cat",

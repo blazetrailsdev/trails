@@ -9,12 +9,10 @@ import { Trails } from "../../lib/trails.js";
 
 type Routed = { routes(): ReturnType<Application["routes"]> };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface UrlGenerationTest {
   get(path: string): Promise<unknown>;
   lastResponse(): { body: string };
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class UrlGenerationTest {
   app(): unknown {
     return Trails.application;

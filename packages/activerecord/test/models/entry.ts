@@ -5,7 +5,6 @@ import type { Time as RubyTime } from "@blazetrails/date";
 import type { Account } from "./account.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Entry extends Base {
   declare account_id: number;
   declare entryable_id: number;
@@ -25,7 +24,6 @@ export class Entry extends Base {
 }
 constSet(TopLevel, "Entry", Entry);
 DescendantsTracker.registerSubclass(Base, Entry);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Entry {
   get account(): Account | null | Promise<Account | null>;
   set account(value: Account | null);

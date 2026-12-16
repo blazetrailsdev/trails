@@ -1,6 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging --
-   Ruby `include RoutingTestHelpers` / `include CookieAssertions`; the class/interface merge is how
-   `include()` surfaces those members on the type side. */
 import { beforeEach, describe, expect, it } from "vitest";
 import { include, type Included } from "@blazetrails/activesupport";
 import { URI } from "@blazetrails/ruby-compat/uri/common";

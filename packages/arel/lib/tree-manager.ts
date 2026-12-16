@@ -58,7 +58,6 @@ export class StatementMethods {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export abstract class TreeManager<T extends Node = Node> {
   toDot(): string {
     let collector = new PlainString();

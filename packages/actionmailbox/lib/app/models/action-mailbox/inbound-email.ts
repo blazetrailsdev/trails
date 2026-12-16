@@ -16,10 +16,8 @@ import { MessageId } from "./inbound-email/message-id.js";
 import { Routable } from "./inbound-email/routable.js";
 import { Record } from "./record.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface InboundEmail extends Included<typeof Routable>, Included<typeof Incineratable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class InboundEmail extends Record {
   declare static MessageId: typeof MessageId;
   declare static Incineratable: typeof Incineratable;

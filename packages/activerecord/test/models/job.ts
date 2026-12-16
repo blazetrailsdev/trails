@@ -6,7 +6,6 @@ import type { Person } from "./person.js";
 import type { Reference } from "./reference.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Job extends Base {
   declare references: AssociationProxy<Reference>;
   declare people: AssociationProxy<Person>;
@@ -23,7 +22,6 @@ export class Job extends Base {
 }
 constSet(TopLevel, "Job", Job);
 DescendantsTracker.registerSubclass(Base, Job);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Job {
   get idealReference(): Reference | null | Promise<Reference | null>;
   set idealReference(value: Reference | null);

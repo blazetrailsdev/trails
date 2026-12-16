@@ -41,7 +41,6 @@ export interface AttrNode {
   remove(): AttrNode;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- TS2425: a `declare css` property here conflicts with HTML5::DocumentFragment#css (html5/document_fragment.rb), a method; a class cannot declare a bodiless method.
 export interface Node {
   css(...args: unknown[]): NodeSet;
   atCss(...args: unknown[]): Node | null;
@@ -52,7 +51,6 @@ export interface Node {
   relatedClass(className: string): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class Node {
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;

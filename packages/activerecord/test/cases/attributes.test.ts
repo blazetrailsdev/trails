@@ -19,7 +19,6 @@ import { currentAdapter } from "../support/adapter-helper.js";
 
 vi.stubEnv("AR_NO_AUTO_SCHEMA", "1");
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- a generated attribute member is an accessor pair (read.rb:35 / write.rb:36 cast asymmetry); the class/interface merge is how it surfaces on the type side.
 class OverloadedType extends Base {
   static {
     this.tableName = "overloaded_types";
@@ -32,7 +31,6 @@ class OverloadedType extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- a generated attribute member is an accessor pair (read.rb:35 / write.rb:36 cast asymmetry); the class/interface merge is how it surfaces on the type side.
 interface OverloadedType {
   get non_existent_decimal(): BigDecimal | null;
   set non_existent_decimal(value: unknown);

@@ -7,7 +7,6 @@ import { FormOptionsHelper } from "../form-options-helper.js";
 import { Base } from "./base.js";
 import { SelectRenderer } from "./select-renderer.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/grouped_collection_select.rb:6-7); the class/interface merge is how the mixins surface on the type side.
 export class GroupedCollectionSelect extends Base {
   private _collection: unknown;
   private _groupMethod: unknown;
@@ -62,7 +61,6 @@ export class GroupedCollectionSelect extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above.
 export interface GroupedCollectionSelect {
   /** @internal */
   selectContentTag(

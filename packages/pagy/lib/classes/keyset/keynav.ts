@@ -7,10 +7,9 @@ import { Keyset } from "./keyset.js";
 type Cutoff = unknown[];
 type Splice = "append" | "split" | "move" | "merge" | "reset";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Keynav extends NumericHelpers {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Keynav extends Keyset {
   static readonly PRIOR_PREFIX = "prior_";
   static readonly PAGE_PREFIX = "page_";

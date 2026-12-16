@@ -11,9 +11,8 @@ import { Trails } from "../../../lib/trails.js";
 
 const $ = globalThis as Record<string, unknown>;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface HooksTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class HooksTest extends TestCase {}
 include(HooksTest, Isolation);
 registerSpecType(/^HooksTest$/, HooksTest);

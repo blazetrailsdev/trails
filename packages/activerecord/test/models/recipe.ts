@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Chef } from "./chef.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Recipe extends Base {
   declare chef_id: number;
   declare hotel_id: number;
@@ -15,7 +14,6 @@ export class Recipe extends Base {
 }
 constSet(TopLevel, "Recipe", Recipe);
 DescendantsTracker.registerSubclass(Base, Recipe);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Recipe {
   get chef(): Chef | null | Promise<Chef | null>;
   set chef(value: Chef | null);

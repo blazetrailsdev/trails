@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type --
+/* eslint-disable @typescript-eslint/no-empty-object-type --
    Each model below spells `include ActiveModel::Attributes` in its class body; the empty
    class/interface merge beside it is how `include()` surfaces those members on the type side. */
 import { describe, it, expect } from "vitest";

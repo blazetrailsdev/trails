@@ -15,7 +15,6 @@ declare module "../../lib/relation.js" {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Bulb extends Base {
   declare static awesome: () => Relation<Bulb>;
   declare car_id: number;
@@ -56,7 +55,6 @@ export class Bulb extends Base {
 }
 constSet(TopLevel, "Bulb", Bulb);
 DescendantsTracker.registerSubclass(Base, Bulb);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Bulb {
   get car(): Car | null | Promise<Car | null>;
   set car(value: Car | null);

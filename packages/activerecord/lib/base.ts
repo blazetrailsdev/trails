@@ -351,7 +351,6 @@ export type PrimaryKeyScalar = string | number | bigint | null | undefined;
 
 export type PrimaryKeyValue = PrimaryKeyScalar | PrimaryKeyScalar[];
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Base extends Model {
   /** @internal */
   declare _newRecordBeforeLastCommit: boolean | null;
@@ -1818,7 +1817,6 @@ export type SerializedJsonRecord<S, O> = {
   override: any;
 }[S extends never ? "override" : "typed"];
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Base
   extends
     AutosaveAssociation,

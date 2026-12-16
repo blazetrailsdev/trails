@@ -5,7 +5,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pirate } from "./pirate.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Bird extends Base {
   declare color: string;
   declare name: string;
@@ -45,7 +44,6 @@ export class Bird extends Base {
     kernelThrow(":abort");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Bird {
   get pirate(): Pirate | null | Promise<Pirate | null>;
   set pirate(value: Pirate | null);

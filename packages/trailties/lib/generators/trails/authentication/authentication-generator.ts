@@ -10,10 +10,9 @@ export interface AuthenticationGeneratorOptions extends GeneratorOptions {
   api?: boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface AuthenticationGenerator extends Included<typeof BundleHelper> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AuthenticationGenerator extends Base {
   declare options: AuthenticationGeneratorOptions;
 

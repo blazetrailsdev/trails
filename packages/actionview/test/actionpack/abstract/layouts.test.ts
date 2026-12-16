@@ -16,7 +16,6 @@ function named<T extends abstract new (...args: never[]) => unknown>(klass: T, n
 type LayoutOption = Parameters<typeof Layouts.ClassMethods.layout>[0];
 type LayoutConditions = Parameters<typeof Layouts.ClassMethods.layout>[1];
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AbstractController::Rendering`; the class/interface merge is how a mixin surfaces on the type side.
 class Base extends AbstractController.Base {
   declare static layout: (layout: LayoutOption, conditions?: LayoutConditions) => void;
   declare static viewPaths: (paths: unknown) => void;
@@ -33,7 +32,6 @@ class Base extends AbstractController.Base {
     this._renderedFormat = null;
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AbstractController::Rendering`; the class/interface merge is how a mixin surfaces on the type side.
 interface Base {
   render(...args: unknown[]): unknown;
 }

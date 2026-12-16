@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rails::Generators::ResourceHelpers` (`jbuilder_generator.rb:9`); the class/interface merge is how a mixin surfaces on the type side. */
 import {
   include,
   type Included,

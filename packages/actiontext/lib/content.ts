@@ -25,13 +25,11 @@ interface ContentOptions {
   canonicalize?: boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rendering, Serialization, ContentHelper` (content.rb:25); the class/interface merge is how `include()` surfaces on the type side.
 export interface Content extends Included<typeof Rendering>, ContentHelper {
   _dump(...args: unknown[]): string | null;
   render(...args: unknown[]): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class Content {
   declare static renderer: RenderingClassMethods["renderer"];
   declare static actionControllerRenderer: RenderingClassMethods["actionControllerRenderer"];

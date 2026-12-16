@@ -14,7 +14,6 @@ export {
 } from "./deprecation/behaviors.js";
 export { callerLocations, type CallerLocation, type CallSite } from "./deprecation/reporting.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Deprecation {
   static _instance(): Deprecation {
     return (Deprecation.__instance ??= new Deprecation());
@@ -38,7 +37,6 @@ export class Deprecation {
     this._explicitlyAllowedWarnings = new ThreadLocalVar(null);
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Deprecation extends Behavior, Reporting, Disallowed, MethodWrapper {}
 
 Deprecation.Behavior = Behavior;

@@ -10,9 +10,7 @@ import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 import { EnvHelpers } from "../support/env-helpers.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface CredentialsTest extends Generation, Pick<Rack, "app">, EnvHelpers {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class CredentialsTest extends TestCase {
   async writeCredentialsOverride(name: string, { withKey = true } = {}) {
     await FileUtils.mkdirPAsync(await this.appPath("config/credentials"));

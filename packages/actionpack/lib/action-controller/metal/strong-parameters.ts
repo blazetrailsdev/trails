@@ -186,7 +186,6 @@ export interface Parameters<T extends object = Record<string, unknown>> {
   deepMergeBang(other: Parameters | Record<string, unknown>, block?: ConflictBlock<unknown>): this;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Parameters<T extends object = Record<string, unknown>> {
   /** @internal */
   protected parameters: HashWithIndifferentAccess<unknown>;
@@ -1063,10 +1062,9 @@ export interface StrongParametersHost {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface StrongParameters extends StrongParametersHost {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class StrongParameters {
   get params(): Parameters {
     return (this._params ??= new Parameters(this.request.parameters, {

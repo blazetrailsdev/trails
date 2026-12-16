@@ -9,7 +9,6 @@ import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { CacheControl } from "./cache-control.js";
 import { Headers } from "./headers.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Response::Helpers` (`rack-cache/response.rb:22`); the class/interface merge is how a mixin surfaces on the type side. */
 export class Response {
   status: number;
   headers: RackHeaders;
@@ -199,7 +198,7 @@ export class Response {
 }
 
 include(Response, Helpers);
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Response::Helpers` (`rack-cache/response.rb:22`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Rack::Response::Helpers` (`rack-cache/response.rb:22`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Response extends Omit<
   Helpers,
   | "status"

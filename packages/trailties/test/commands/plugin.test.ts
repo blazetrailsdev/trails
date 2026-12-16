@@ -9,9 +9,8 @@ import "../support/isolation/abstract-unit.js";
 import { invoke } from "../../lib/command.js";
 import { PluginGenerator } from "../../lib/generators/trails/plugin/plugin-generator.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface PluginTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class PluginTest extends TestCase {}
 include(PluginTest, Isolation);
 

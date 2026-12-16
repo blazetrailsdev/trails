@@ -17,7 +17,6 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { Generation } from "../support/isolation/abstract-unit.js";
 import type { Rack } from "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class MailerPreviewsTest extends TestCase {
   async buildApp(options: Parameters<Generation["buildApp"]>[0] = {}): Promise<void> {
     await Generation.prototype.buildApp.call(this, options);
@@ -61,7 +60,6 @@ class MailerPreviewsTest extends TestCase {
     return this.appFile(`public/images/${name}`, Base64.strictDecode64(contents), "wb");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface MailerPreviewsTest
   extends
     Omit<Generation, "buildApp">,

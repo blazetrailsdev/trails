@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { BigDecimal } from "@blazetrails/activesupport";
 import { Base } from "../../lib/base.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- a generated attribute accessor's reader and writer types differ (CLAUDE.md, "Generated attribute readers are properties"); a class body cannot hold a bodiless accessor, so the pair lives in an interface that merges with the class. */
 export interface NumericData {
   get bank_balance(): BigDecimal | null;
   set bank_balance(value: unknown);
@@ -12,7 +11,6 @@ export interface NumericData {
   set temperature(value: unknown);
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- the reader/writer accessor pair for this model's generated attributes lives in the interface merged above. */
 export class NumericData extends Base {
   declare virtual_decimal_number: BigDecimal | null;
   declare world_population: number | bigint | null;

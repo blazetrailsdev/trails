@@ -464,7 +464,6 @@ describe("AutosaveAssociation::AssociationBuilderExtension.build", () => {
 describe("autosaveHasOne queryConstraints PK/FK pairing", () => {
   fixtures([], { useTransactionalTests: true });
   it("pairs queryConstraintsList PK with explicit composite FK on QC owner", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class QcOwner extends Base {
       declare tree_id: number | null;
       declare name: string | null;
@@ -482,7 +481,6 @@ describe("autosaveHasOne queryConstraints PK/FK pairing", () => {
         });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     interface QcOwner {
       get qcChild(): QcChild | null | Promise<QcChild | null>;
       set qcChild(value: QcChild | null);

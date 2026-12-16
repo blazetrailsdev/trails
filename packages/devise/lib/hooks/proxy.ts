@@ -6,10 +6,8 @@ import { SignInOut } from "../controllers/sign-in-out.js";
 import { Devise } from "../namespaces.js";
 import "../trails/warden-compat.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Proxy extends Rememberable, Included<typeof SignInOut> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Proxy {
   readonly warden: WardenProxy;
   declare cookies: WardenProxy["cookies"];

@@ -37,10 +37,9 @@ export type RedisOptions = Record<string, unknown> & {
 
 const SERVER_URL_OPTIONS = Object.freeze(["url", "host", "port", "path"]);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Redis extends AllCommands {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Redis {
   static readonly SERVER_URL_OPTIONS = SERVER_URL_OPTIONS;
   static Commands: typeof Commands;

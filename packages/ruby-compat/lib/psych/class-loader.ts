@@ -3,7 +3,6 @@ import { NameError } from "../name-error.js";
 import { rbPathToClass } from "../variable.js";
 import { DisallowedClass } from "./exception.js";
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /**
  * `Psych::ClassLoader` (`vendor/ruby/v3.3.11/ext/psych/lib/psych/class_loader.rb:6`).
  *
@@ -119,7 +118,6 @@ export interface ClassLoader {
   /** @noRailsEquivalent PERMANENT */
   symbol(): unknown;
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 const constants = Object.entries(ClassLoader) as [string, string][];
 

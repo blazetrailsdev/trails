@@ -10,7 +10,6 @@ import type { Tag } from "./tag.js";
 import type { Tagging } from "./tagging.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class BookDestroyAsync extends Base {
   declare taggings: AssociationProxy<Tagging>;
   declare tags: AssociationProxy<Tag>;
@@ -48,7 +47,6 @@ export class BookDestroyAsync extends Base {
 }
 constSet(TopLevel, "BookDestroyAsync", BookDestroyAsync);
 DescendantsTracker.registerSubclass(Base, BookDestroyAsync);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface BookDestroyAsync {
   get content(): Content | null | Promise<Content | null>;
   set content(value: Content | null);

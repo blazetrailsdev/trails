@@ -15,7 +15,6 @@ interface PoolOptions {
   onUnrecoverableError?: (() => unknown) | null;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below. */
 export class Pool {
   static {
     include(this, AppExecutor);
@@ -131,7 +130,6 @@ export class Pool {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include AppExecutor` (`pool.rb:5`). */
 export interface Pool {
   shutdown(): unknown;
   isShutdown(): boolean;

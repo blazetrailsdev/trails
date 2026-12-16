@@ -24,9 +24,7 @@ class BouncingWithImmediateReplyMailbox extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class BouncingTest extends TestCase {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface BouncingTest
   extends Omit<TestHelper, "beforeSetup" | "afterTeardown">, ActionMailboxTestHelper {}
 include(BouncingTest, ActionMailboxTestHelper);

@@ -14,7 +14,6 @@ export class IllegalBlockError extends RuntimeError {}
 
 export type Target = string | { append(text: string): unknown };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export abstract class XmlBase {
   static cacheMethodCalls: boolean;
 
@@ -200,7 +199,6 @@ export abstract class XmlBase {
 
 XmlBase.cacheMethodCalls = true;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface XmlBase {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [tag: string]: any;

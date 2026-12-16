@@ -82,9 +82,8 @@ type AnyMailer<T> = T & Record<string, (...args: unknown[]) => MessageDelivery>;
 const BaseMailer = BaseMailerClass as AnyMailer<typeof BaseMailerClass>;
 const ParamsMailer = ParamsMailerClass as AnyMailer<typeof ParamsMailerClass>;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class MessageDeliveryTest extends TestCase {}
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface MessageDeliveryTest extends Omit<TestHelper, "beforeSetup" | "afterTeardown"> {}
 include(MessageDeliveryTest, TestHelper);
 constSet(TopLevel, "MessageDeliveryTest", MessageDeliveryTest);
@@ -92,7 +91,6 @@ constSet(TopLevel, "MessageDeliveryTest", MessageDeliveryTest);
 class DummyJob extends MailDeliveryJob {}
 constSet(MessageDeliveryTest, "DummyJob", DummyJob);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class DeserializationErrorFixture {
   static find(_id: unknown): never {
     throw new RuntimeError("boom, missing find");
@@ -107,7 +105,7 @@ class DeserializationErrorFixture {
     return GlobalID.create(this, { app: "foo" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface DeserializationErrorFixture extends Included<typeof Identification> {}
 include(DeserializationErrorFixture, Identification);
 constSet(MessageDeliveryTest, "DeserializationErrorFixture", DeserializationErrorFixture);

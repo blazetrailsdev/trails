@@ -30,7 +30,6 @@ const OopsExtension = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Comment extends Base {
   declare static limitBy: (l: number) => Relation<Comment>;
   declare static containingTheLetterE: () => Relation<Comment>;
@@ -152,7 +151,6 @@ export class Comment extends Base {
 }
 constSet(TopLevel, "Comment", Comment);
 DescendantsTracker.registerSubclass(Base, Comment);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Comment {
   get specialPostWithDefaultScope():
     | SpecialPostWithDefaultScope
@@ -160,7 +158,6 @@ export interface Comment {
     | Promise<SpecialPostWithDefaultScope | null>;
   set specialPostWithDefaultScope(value: SpecialPostWithDefaultScope | null);
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Comment {
   get post(): Post | null | Promise<Post | null>;
   set post(value: Post | null);
@@ -180,7 +177,6 @@ export interface Comment {
   set author(value: Base | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SpecialComment extends Comment {
   static {
     this.belongsTo("ordinaryPost", { foreignKey: "post_id", className: "Post" });
@@ -196,7 +192,6 @@ export class SpecialComment extends Comment {
 }
 constSet(TopLevel, "SpecialComment", SpecialComment);
 DescendantsTracker.registerSubclass(Comment, SpecialComment);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface SpecialComment {
   get ordinaryPost(): Post | null | Promise<Post | null>;
   set ordinaryPost(value: Post | null);
@@ -231,7 +226,6 @@ constSet(
 );
 DescendantsTracker.registerSubclass(Comment, CommentThatAutomaticallyAltersPostBody);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CommentWithDefaultScopeReferencesAssociation extends Comment {
   static {
     this.defaultScope(function () {
@@ -246,7 +240,6 @@ constSet(
   CommentWithDefaultScopeReferencesAssociation,
 );
 DescendantsTracker.registerSubclass(Comment, CommentWithDefaultScopeReferencesAssociation);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface CommentWithDefaultScopeReferencesAssociation {
   get developer(): Developer | null | Promise<Developer | null>;
   set developer(value: Developer | null);

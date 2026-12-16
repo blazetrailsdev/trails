@@ -6,7 +6,6 @@ import type { Time as RubyTime } from "@blazetrails/date";
 import type { Recipe } from "./recipe.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Chef extends Base {
   declare recipes: AssociationProxy<Recipe>;
   declare created_at: RubyTime | Temporal.PlainDateTime;
@@ -24,13 +23,11 @@ export class Chef extends Base {
 }
 constSet(TopLevel, "Chef", Chef);
 DescendantsTracker.registerSubclass(Base, Chef);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Chef {
   get employable(): Base | null | Promise<Base | null>;
   set employable(value: Base | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ChefList extends Chef {
   static {
     this.belongsTo("employableList", { polymorphic: true });
@@ -38,13 +35,11 @@ export class ChefList extends Chef {
 }
 constSet(TopLevel, "ChefList", ChefList);
 DescendantsTracker.registerSubclass(Chef, ChefList);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ChefList {
   get employableList(): Base | null | Promise<Base | null>;
   set employableList(value: Base | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ChefWithPolymorphicInverseOf extends Chef {
   declare beforeValidationCallbacksCounter: number;
   declare beforeCreateCallbacksCounter: number;
@@ -85,7 +80,6 @@ export class ChefWithPolymorphicInverseOf extends Chef {
 }
 constSet(TopLevel, "ChefWithPolymorphicInverseOf", ChefWithPolymorphicInverseOf);
 DescendantsTracker.registerSubclass(Chef, ChefWithPolymorphicInverseOf);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ChefWithPolymorphicInverseOf {
   get employable(): Base | null | Promise<Base | null>;
   set employable(value: Base | null);

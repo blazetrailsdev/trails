@@ -124,7 +124,6 @@ export function setDefineMethodAttribute(
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ActiveModel::AttributeMethods` (attributes.rb:8); the class/interface merge is how `include()` surfaces on the type side.
 export interface Attributes extends Pick<
   Included<typeof AttributeMethods>,
   "isAttributeMethod" | "matchedAttributeMethod" | "missingAttribute" | "_readAttribute"
@@ -153,7 +152,6 @@ type AttributeMethodSuffixHost = AttributeMethodHost &
     ): void;
   };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Attributes {
   static [included](base: AttributeMethodSuffixHost): void {
     include(base, AttributeRegistration);

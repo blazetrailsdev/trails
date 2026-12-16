@@ -5,7 +5,6 @@ import { Node } from "./node.js";
 import { NodeExpression } from "./node-expression.js";
 import type { ArelNode } from "../arel.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Unary<E = unknown> extends NodeExpression {
   get value(): E {
     return this.expr;

@@ -48,7 +48,7 @@ export class Process extends Struct.new("kind", "attributes") {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include ActiveModel::Model` (configuration.rb:5); the class/interface merge is how `include()` surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include ActiveModel::Model` (configuration.rb:5); the class/interface merge is how `include()` surfaces on the type side.
 export interface Configuration extends Model {}
 
 /**
@@ -63,7 +63,6 @@ function _deepSymbolizeKeys(object: unknown): unknown {
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Configuration {
   declare static Process: typeof Process;
   declare static validate: typeof Model.validate;

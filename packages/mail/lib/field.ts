@@ -92,7 +92,6 @@ export type FieldFor<N> = N extends keyof FieldClassNames
   ? (Field & InstanceType<(typeof Mail)[FieldClassNames[N]]>) | null
   : Field | Field[] | null;
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Field implements Comparable {
   static readonly STRUCTURED_FIELDS = STRUCTURED_FIELDS;
 
@@ -402,7 +401,6 @@ export class Field implements Comparable {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface Field {
   readonly errors: unknown[];
   readonly charset: unknown;
