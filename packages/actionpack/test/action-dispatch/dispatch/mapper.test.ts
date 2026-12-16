@@ -95,6 +95,7 @@ describe("MapperTest", () => {
       undefined,
       {},
       true,
+      undefined,
       options,
     );
     expect(m.requirements["rest"]).toEqual(/.+?/s);
@@ -224,6 +225,18 @@ describe("MapperTest", () => {
     const frozen = Object.freeze({ foo: "bar" });
     expect(() => m.scope({ defaults: frozen }, () => {})).not.toThrow();
   });
+
+  it("deprecated hash honors format false", () => {
+    const fakeset = new FakeSet();
+    const mapper = new Mapper(fakeset);
+
+    mapper.get("/*path", { to: "pages#show", format: false });
+
+    expect(fakeset.asts()[0].toString()).toBe("/*path");
+  });
+
+  // BLOCKED: mapper-ports-deprecated-positional-options-hash
+  it.skip("deprecated hash", () => {});
 });
 
 describe("Mapper#mount dispatch", () => {
