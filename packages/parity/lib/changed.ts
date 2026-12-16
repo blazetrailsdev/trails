@@ -11,11 +11,12 @@
  * The receipt audit runs after the packages it covers, and the naming-shape
  * gate last, over a whole Ruby manifest. CI's full job stays the backstop.
  *
- * Each run records its result and the tree it measured, which the pre-push hook
- * reads (`pre-push.ts`).
+ * Each run records, per unit, whether it passed and the objects of every input
+ * it read. A later run skips a unit whose pass still holds, and the pre-push
+ * hook reads the same entries (`pre-push.ts`).
  */
 import { execFileSync, spawnSync } from "child_process";
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -77,8 +78,14 @@ export function plan(files: string[], enrolled: Set<string>): Plan {
 
 const AUDITED = ["activerecord", "activemodel"];
 
+const UNSCOPED_GATES = {
+  reasons: ["packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts"],
+  legacy: ["packages/parity/lib/lint-legacy-script-names.ts"],
+};
+
 export interface Step {
   label: string;
+  unit?: string;
   cmd: string;
   args: string[];
 }
@@ -91,7 +98,7 @@ export interface Step {
  * Only the first scoped run runs the gates that read the whole repo whatever
  * the package.
  */
-export function steps(p: Plan, full: boolean): Step[] {
+export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Step[] {
   const out: Step[] = [];
   if (full) {
     out.push({
@@ -100,13 +107,21 @@ export function steps(p: Plan, full: boolean): Step[] {
       args: ["API_COMPARE_FORCE=1", "pnpm", "parity:api"],
     });
   }
-  for (const [i, pkg] of p.run.entries()) {
-    const run = ["bash", "scripts/ci/scoped-comparison.sh", pkg];
-    const [cmd, ...args] = i === 0 ? run : ["env", "COMPARISON_UNSCOPED_RAN=1", ...run];
-    out.push({ label: pkg, cmd, args });
+  const run = p.run.filter((pkg) => !skip.has(pkg));
+  if (run.length === 0 && p.run.length > 0) {
+    out.push(
+      { label: "reasons", cmd: "pnpm", args: ["exec", "tsx", ...UNSCOPED_GATES.reasons] },
+      { label: "legacy", cmd: "pnpm", args: ["exec", "tsx", ...UNSCOPED_GATES.legacy] },
+    );
+  }
+  for (const [i, pkg] of run.entries()) {
+    const scoped = ["bash", "scripts/ci/scoped-comparison.sh", pkg];
+    const [cmd, ...args] = i === 0 ? scoped : ["env", "COMPARISON_UNSCOPED_RAN=1", ...scoped];
+    out.push({ label: pkg, unit: pkg, cmd, args });
     if (AUDITED.includes(pkg)) {
       out.push({
         label: `${pkg} receipts`,
+        unit: pkg,
         cmd: "pnpm",
         args: ["exec", "parity", "api:receipts", "--package", pkg, "--gate"],
       });
@@ -132,10 +147,149 @@ function changedFiles(): string[] {
   return [...tracked, ...untracked].filter(Boolean);
 }
 
+export interface UnitResult {
+  /** The `packages/<dir>` (or `examples/<app>`) folders the unit compares. */
+  dirs: string[];
+  /** The object id of each input the run read, "" where the tree had none. */
+  inputs: Record<string, string>;
+  passed: boolean;
+}
+
 export interface Result {
-  /** The tree object of the working tree the run measured, untracked files included. */
-  tree: string;
+  units: Record<string, UnitResult>;
+  /** The steps of the last run that belong to no unit and failed. */
   failed: string[];
+}
+
+const GLOBAL_INPUTS = [
+  "packages/ruby-compat",
+  "packages/activesupport",
+  "packages/parity",
+  "parity.config.ts",
+  "tsconfig.json",
+  "parity/conventions.ts",
+  "parity/unscoped.ts",
+  "vendor/sources.lock.json",
+  "vendor/sources.ts",
+  "scripts/ci/scoped-comparison.sh",
+  "scripts/ci/bg-gates.mjs",
+];
+
+/** The folder that holds `unit`'s source root. */
+export function unitFolder(unit: string): string | undefined {
+  const tsRoot = parityConfig.packages.find((u) => u.name === unit)?.tsRoot;
+  return tsRoot === undefined ? undefined : FOLDER_RE.exec(tsRoot)?.[0];
+}
+
+/** The `packages/<dir>` folders of the `@blazetrails/*` packages `folder`'s `package.json` names. */
+function dependencyFolders(folder: string): string[] {
+  const file = path.join(ROOT_DIR, folder, "package.json");
+  if (!existsSync(file)) return [];
+  const pkg = JSON.parse(readFileSync(file, "utf8")) as Record<string, Record<string, string>>;
+  return Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })
+    .filter((dep) => dep.startsWith("@blazetrails/"))
+    .map((dep) => {
+      const dir = dep.slice("@blazetrails/".length);
+      const folders = parityConfig.packages.map((u) => unitFolder(u.name));
+      return folders.find((f) => f?.endsWith(`/${dir}`)) ?? `packages/${dir}`;
+    });
+}
+
+/**
+ * The paths whose objects decide whether a run of `unit` with `closure` still
+ * holds: the folders of the unit, its closure and its `@blazetrails/*`
+ * dependencies, every package `parity.config.ts` (their conventions merge into
+ * the root's), each vendored source's bump ledger, and the shared inputs.
+ */
+export function unitInputs(unit: string, closure: readonly string[]): string[] {
+  const paths = new Set(GLOBAL_INPUTS);
+  const tsRoot = parityConfig.packages.find((u) => u.name === unit)?.tsRoot;
+  if (tsRoot !== undefined) paths.add(tsRoot);
+  for (const u of parityConfig.packages) {
+    const folder = unitFolder(u.name);
+    if (folder !== undefined) paths.add(`${folder}/parity.config.ts`);
+  }
+  for (const ledger of git("ls-files", "--", "vendor/*/bump-ledger/*").split("\n")) {
+    const dir = /^vendor\/[^/]+\/bump-ledger/.exec(ledger)?.[0];
+    if (dir !== undefined) paths.add(dir);
+  }
+  const folders = new Set<string>();
+  for (const name of [unit, ...closure]) {
+    const folder = unitFolder(name);
+    if (folder === undefined) continue;
+    folders.add(folder);
+    for (const dep of dependencyFolders(folder)) folders.add(dep);
+  }
+  for (const folder of folders) {
+    for (const sub of [
+      "lib",
+      "test",
+      "parity",
+      "package.json",
+      "tsconfig.json",
+      "tsconfig.test.json",
+    ]) {
+      paths.add(`${folder}/${sub}`);
+    }
+  }
+  return [...paths].sort();
+}
+
+/** The units of `p` whose recorded pass still holds on `tree`; none under `force`. */
+export function passedUnits(
+  p: Plan,
+  result: Result,
+  tree: string,
+  force: boolean,
+  objects: (tree: string, files: string[]) => Record<string, string>,
+): Set<string> {
+  if (force) return new Set();
+  return new Set(
+    p.run.filter(
+      (u) => result.units[u]?.passed === true && isCurrent(result.units[u], tree, objects),
+    ),
+  );
+}
+
+/** Whether `entry` was recorded from the same inputs `tree` holds. */
+export function isCurrent(
+  entry: UnitResult | undefined,
+  tree: string,
+  objectsAt: (tree: string, files: string[]) => Record<string, string>,
+): entry is UnitResult {
+  if (entry === undefined) return false;
+  const files = Object.keys(entry.inputs);
+  const now = objectsAt(tree, files);
+  return files.every((f) => (now[f] ?? "") === entry.inputs[f]);
+}
+
+/** The object id of each of `files` in `tree`, "" where it has none. */
+export function objectsAt(tree: string, files: string[]): Record<string, string> {
+  const out: Record<string, string> = Object.fromEntries(files.map((f) => [f, ""]));
+  if (files.length === 0) return out;
+  for (const line of git("ls-tree", "-t", "--full-tree", tree, "--", ...files).split("\n")) {
+    const m = /^\S+ \S+ (\S+)\t(.*)$/.exec(line);
+    if (m && m[2] in out) out[m[2]] = m[1];
+  }
+  return out;
+}
+
+/** The unit names `scoped-comparison.sh` folds into `unit`'s run as its mixin closure. */
+function mixinClosure(unit: string): string[] {
+  const out = execFileSync("bash", ["scripts/ci/scoped-comparison.sh", unit], {
+    cwd: ROOT_DIR,
+    encoding: "utf8",
+    env: { ...process.env, COMPARISON_PRINT_MIXINS: "1" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  return JSON.parse(out.trim().split("\n").at(-1) ?? "[]") as string[];
+}
+
+export function readResult(): Result {
+  const file = resultFile();
+  if (!existsSync(file)) return { units: {}, failed: [] };
+  const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<Result>;
+  return { units: parsed.units ?? {}, failed: parsed.failed ?? [] };
 }
 
 /** Per worktree, since it sits in the worktree's own git directory. */
@@ -175,6 +329,7 @@ function sh(cmd: string, args: string[]): number {
 
 export function main(argv: string[]): number {
   const full = argv.includes("--full");
+  const force = argv.includes("--force");
   const p = plan(changedFiles(), enrolledPackages());
   if (p.run.length === 0 && p.skipped.length === 0 && !full) {
     console.log("parity:changed: no package changed against origin/main; nothing to compare");
@@ -195,12 +350,44 @@ export function main(argv: string[]): number {
   }
 
   const tree = workingTree();
-  for (const step of steps(p, full)) {
+  const result = readResult();
+  const skip = passedUnits(p, result, tree, force, objectsAt);
+  for (const unit of skip) console.log(`parity:changed: skip ${unit} (passed on these inputs)`);
+  const unitFailed = new Set<string>();
+  const inputs = new Map<string, Record<string, string>>();
+  for (const unit of p.run.filter((u) => !skip.has(u))) {
+    let closure: string[] = [];
+    try {
+      closure = mixinClosure(unit);
+    } catch (error) {
+      console.error(
+        `parity:changed: ${unit}: the mixin closure failed: ${(error as { stdout?: string }).stdout ?? String(error)}`,
+      );
+      failed.push(`${unit} (mixin closure)`);
+      unitFailed.add(unit);
+    }
+    inputs.set(unit, objectsAt(tree, unitInputs(unit, closure)));
+  }
+  for (const step of steps(p, full, skip)) {
     console.log(`\nparity:changed: ${step.label}`);
-    if (sh(step.cmd, step.args) !== 0) failed.push(step.label);
+    if (sh(step.cmd, step.args) !== 0) {
+      failed.push(step.label);
+      if (step.unit !== undefined) unitFailed.add(step.unit);
+    }
   }
 
-  writeFileSync(resultFile(), JSON.stringify({ tree, failed } satisfies Result));
+  for (const [unit, objects] of inputs) {
+    const folder = unitFolder(unit);
+    result.units[unit] = {
+      dirs: folder === undefined ? [] : [folder],
+      inputs: objects,
+      passed: !unitFailed.has(unit),
+    };
+  }
+  result.failed = failed.filter(
+    (label) => !unitFailed.has(label.replace(/ (receipts|\(mixin closure\))$/, "")),
+  );
+  writeFileSync(resultFile(), JSON.stringify(result));
 
   console.log("");
   if (failed.length > 0) {
