@@ -30,4 +30,20 @@ describe("ActionText::Fragment", () => {
     expect(ActionText.htmlDocumentFragmentClass()).toBe(HTML5.DocumentFragment);
     expect(HtmlConversion.createElement("p", { class: "x" }).toHtml()).toBe('<p class="x"></p>');
   });
+
+  it("converts 10_000 nested tags to plain text bottom-up", () => {
+    const fragment = Fragment.wrap("<div>Hello world!</div><div></div>");
+    let node = fragment.source.children.toA().at(-1)!;
+    for (let i = 0; i < 10_000; i++) {
+      const child = node.dup();
+      child.parent = node;
+      node = child;
+    }
+    node.setInnerHtml("How are you?");
+    expect(fragment.toPlainText()).toBe("Hello world!\nHow are you?");
+    expect(fragment.toHtml()).toContain("<div>How are you?</div>");
+    expect(fragment.source.toXml({ saveWith: XML.Node.SaveOptions.AS_XML })).toContain(
+      "<div>How are you?</div>",
+    );
+  });
 });

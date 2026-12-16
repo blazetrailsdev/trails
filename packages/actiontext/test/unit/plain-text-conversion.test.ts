@@ -114,7 +114,7 @@ describe("ActionText::PlainTextConversionTest", () => {
   it("deeply nested tags are converted", async () => {
     const fragment = Fragment.wrap("<div>Hello world!</div><div></div>");
     let node = fragment.source.children.toA().at(-1)!;
-    for (let i = 0; i < 1_000; i++) {
+    for (let i = 0; i < 10_000; i++) {
       const child = node.dup();
       child.parent = node;
       node = child;
@@ -129,5 +129,19 @@ describe("ActionText::PlainTextConversionTest", () => {
 
   it("preserves trailing linebreaks after text", async () => {
     await assertConvertedTo("Hello\nHow are you?", "<strong>Hello<br></strong>How are you?");
+  });
+
+  it("script tags are ignored", async () => {
+    await assertConvertedTo(
+      "Hello world!",
+      '<script type="javascript">\n  console.log("message");\n</script>\n<div><strong>Hello </strong>world!</div>\n',
+    );
+  });
+
+  it("style tags are ignored", async () => {
+    await assertConvertedTo(
+      "Hello world!",
+      '<style type="text/css">\n  body { color: red; }\n</style>\n<div><strong>Hello </strong>world!</div>\n',
+    );
   });
 });

@@ -5,10 +5,12 @@ import {
   assertQueriesCount,
 } from "@blazetrails/activerecord/testing/query-assertions";
 import {
+  assertChanges,
   assertDifference,
   assertNoDifference,
   assertNothingRaised,
 } from "@blazetrails/activesupport/testing/assertions";
+import { Many } from "@blazetrails/activestorage/attached/many.js";
 import { RemoteImage } from "../../lib/attachables/remote-image.js";
 import { Content } from "../../lib/content.js";
 import { RichText } from "../../lib/rich-text.js";
@@ -62,7 +64,7 @@ describe("ActionText::ModelTest", () => {
     await assertDifference(new Map([[richTextCount, 0]]), null, async () => {
       const message = await Messages.createBang({ subject: "Greetings" });
       await message.richTextContent;
-      expect(message.content.isNil()).toBeTruthy();
+      expect(message.content.isNil()).toBe(true);
       expect(message.content.isBlank()).toBeTruthy();
       expect(message.content.isEmpty()).toBeTruthy();
       expect(await message.isContent()).toBeFalsy();
@@ -91,6 +93,25 @@ describe("ActionText::ModelTest", () => {
     const embeds = (await (message.content as unknown as { embeds: { blobs: unknown } }).embeds
       .blobs) as Array<{ filename: { toString(): string } }>;
     expect(embeds[0].filename.toString()).toEqual("racecar.jpg");
+  });
+
+  it("embed extraction occurs before validation", async () => {
+    const blob = await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" });
+    const content = await (await Content.new()).appendAttachables(blob);
+    const message = new Messages();
+    await message.setAttributes({ subject: "Greetings", content });
+    type Embeds = { attachments: PromiseLike<Array<{ blob: unknown }>> | Array<{ blob: unknown }> };
+    const embeds = () => (message.content as unknown as { embeds: Embeds }).embeds;
+    const isEmbedsEmpty = async () => (await embeds().attachments).length === 0;
+
+    await assertChanges(isEmbedsEmpty, null, { from: true, to: false }, () =>
+      message.content.validate(),
+    );
+
+    expect(embeds()).toBeInstanceOf(Many);
+    const first = (await embeds().attachments)[0];
+    expect(first).toBeInstanceOf(ActiveStorage.Attachment);
+    expect(await first.blob).toEqual(blob);
   });
 
   it("embed extraction only extracts file attachments", async () => {
@@ -207,7 +228,7 @@ describe("ActionText::ModelTest", () => {
         subject: "Greetings",
         content: "",
       });
-      expect(message.content.isNil()).toBeTruthy();
+      expect(message.content.isNil()).toBe(true);
       expect(message.content.isBlank()).toBeTruthy();
       expect(message.content.isEmpty()).toBeTruthy();
       expect(await message.isContent()).toBeFalsy();

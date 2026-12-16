@@ -11,7 +11,6 @@ export class InstallGenerator extends Base {
     this.methodAdded("installJavascriptDependencies");
     this.methodAdded("appendJavascriptDependencies");
     this.methodAdded("createActiontextFiles");
-    this.methodAdded("enableImageProcessingGem");
     this.methodAdded("createMigrations");
     this.methodAdded("isUsingJsRuntime");
     this.methodAdded("isUsingBun");
@@ -21,7 +20,6 @@ export class InstallGenerator extends Base {
   declare run: OmitThisParameter<typeof ThorActions.run>;
   declare insertIntoFile: OmitThisParameter<typeof ThorActions.Actions.insertIntoFile>;
   declare copyFile: OmitThisParameter<typeof ThorActions.Actions.copyFile>;
-  declare uncommentLines: OmitThisParameter<typeof ThorActions.Actions.uncommentLines>;
 
   /** @internal */
   private _usingJsRuntime?: boolean;
@@ -79,25 +77,6 @@ export class InstallGenerator extends Base {
       `${gemRoot}/app/views/layouts/action-text/contents/_content.html.tse`,
       "app/views/layouts/action-text/contents/_content.html.tse",
     );
-  }
-
-  async enableImageProcessingGem(): Promise<void> {
-    const gemfilePath = new Pathname(this.destinationRoot).join("package.json");
-    if (await File.isExistAsync(gemfilePath.toPath())) {
-      this.say(
-        "Ensure image_processing gem has been enabled so image uploads will work (remember to bundle!)",
-      );
-      const imageProcessingRegex = /"@blazetrails\/image-processing"/;
-      if (
-        (await File.readlinesAsync(gemfilePath.toPath())).filter((l) =>
-          imageProcessingRegex.test(l),
-        ).length > 0
-      ) {
-        await this.uncommentLines(gemfilePath, imageProcessingRegex);
-      } else {
-        await this.gem("@blazetrails/image-processing");
-      }
-    }
   }
 
   async createMigrations(): Promise<void> {

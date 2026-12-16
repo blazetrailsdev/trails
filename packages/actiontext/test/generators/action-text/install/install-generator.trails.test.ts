@@ -62,9 +62,6 @@ describe("ActionText::Generators::InstallGenerator", () => {
     expect(await read("app/views/layouts/action-text/contents/_content.html.tse")).toContain(
       "trix-content",
     );
-    expect(JSON.parse(await read("package.json")).dependencies).toHaveProperty(
-      "@blazetrails/image-processing",
-    );
     expect(await read("test/fixtures/action_text/rich_texts.yml")).toContain("# one:");
   });
 
@@ -91,7 +88,7 @@ describe("ActionText::Generators::InstallGenerator", () => {
     );
   });
 
-  it("skips the JavaScript install and image_processing without a package.json", async () => {
+  it("skips the JavaScript install without a package.json", async () => {
     await FileUtils.rmAsync(File.join(app, "package.json"));
     await Generator.start(["-t=test_unit", "--quiet"], { destinationRoot: app });
     expect(commands).toEqual([

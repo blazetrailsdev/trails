@@ -56,11 +56,41 @@ describe("ActionText::FormHelperTest", () => {
     );
   });
 
+  it("#rich_textarea_tag helper with block", async () => {
+    tc.concat(
+      await tc.richTextareaTag("content", null, { input: "trix_input_1" }, () =>
+        tc.concat("<h1>hello world</h1>"),
+      ),
+    );
+
+    tc.assertDomEqual(
+      '<input type="hidden" name="content" id="trix_input_1" value="&lt;h1&gt;hello world&lt;/h1&gt;" autocomplete="off" />' +
+        '<trix-editor input="trix_input_1" class="trix-content" data-direct-upload-url="http://test.host/trails/active_storage/direct_uploads" data-blob-url-template="http://test.host/trails/active_storage/blobs/redirect/:signed_id/:filename">' +
+        "</trix-editor>",
+      tc.outputBuffer.toStr(),
+    );
+  });
+
   it("#rich_textarea helper", async () => {
     tc.concat(await tc.richTextarea("message", "content", { input: "trix_input_1" }));
 
     tc.assertDomEqual(
       '<input type="hidden" name="message[content]" id="trix_input_1" autocomplete="off" />' +
+        '<trix-editor id="message_content" input="trix_input_1" class="trix-content" data-direct-upload-url="http://test.host/trails/active_storage/direct_uploads" data-blob-url-template="http://test.host/trails/active_storage/blobs/redirect/:signed_id/:filename">' +
+        "</trix-editor>",
+      tc.outputBuffer.toStr(),
+    );
+  });
+
+  it("#rich_textarea helper with block", async () => {
+    tc.concat(
+      await tc.richTextarea("message", "content", { input: "trix_input_1" }, () =>
+        tc.concat("<h1>hello world</h1>"),
+      ),
+    );
+
+    tc.assertDomEqual(
+      '<input type="hidden" name="message[content]" id="trix_input_1" value="&lt;h1&gt;hello world&lt;/h1&gt;" autocomplete="off" />' +
         '<trix-editor id="message_content" input="trix_input_1" class="trix-content" data-direct-upload-url="http://test.host/trails/active_storage/direct_uploads" data-blob-url-template="http://test.host/trails/active_storage/blobs/redirect/:signed_id/:filename">' +
         "</trix-editor>",
       tc.outputBuffer.toStr(),
@@ -94,6 +124,21 @@ describe("ActionText::FormHelperTest", () => {
     tc.assertDomEqual(
       '<form action="/messages" accept-charset="UTF-8" method="post">' +
         '<input type="hidden" name="message[content]" id="message_content_trix_input_message" autocomplete="off" />' +
+        '<trix-editor id="message_content" input="message_content_trix_input_message" class="trix-content" data-direct-upload-url="http://test.host/trails/active_storage/direct_uploads" data-blob-url-template="http://test.host/trails/active_storage/blobs/redirect/:signed_id/:filename">' +
+        "</trix-editor>" +
+        "</form>",
+      tc.outputBuffer.toStr(),
+    );
+  });
+
+  it("form with rich text area with block", async () => {
+    await tc.formWith({ model: new Message() }, (form: any) =>
+      form.richTextarea("content", {}, () => "<h1>hello world</h1>"),
+    );
+
+    tc.assertDomEqual(
+      '<form action="/messages" accept-charset="UTF-8" method="post">' +
+        '<input type="hidden" name="message[content]" id="message_content_trix_input_message" value="&lt;h1&gt;hello world&lt;/h1&gt;" autocomplete="off" />' +
         '<trix-editor id="message_content" input="message_content_trix_input_message" class="trix-content" data-direct-upload-url="http://test.host/trails/active_storage/direct_uploads" data-blob-url-template="http://test.host/trails/active_storage/blobs/redirect/:signed_id/:filename">' +
         "</trix-editor>" +
         "</form>",
@@ -166,6 +211,21 @@ describe("ActionText::FormHelperTest", () => {
     );
   });
 
+  it("modelless form with rich text area with block", async () => {
+    await tc.formWith({ url: "/messages", scope: "message" }, (form: any) =>
+      form.richTextarea("content", { input: "trix_input_1" }, () => "<h1>hello world</h1>"),
+    );
+
+    tc.assertDomEqual(
+      '<form action="/messages" accept-charset="UTF-8" method="post">' +
+        '<input type="hidden" name="message[content]" id="trix_input_1" value="&lt;h1&gt;hello world&lt;/h1&gt;" autocomplete="off" />' +
+        '<trix-editor id="message_content" input="trix_input_1" class="trix-content" data-direct-upload-url="http://test.host/trails/active_storage/direct_uploads" data-blob-url-template="http://test.host/trails/active_storage/blobs/redirect/:signed_id/:filename">' +
+        "</trix-editor>" +
+        "</form>",
+      tc.outputBuffer.toStr(),
+    );
+  });
+
   it("form with rich text area having placeholder without locale", async () => {
     await tc.formWith({ model: new Message(), scope: "message" }, (form: any) =>
       form.richTextarea("content", { placeholder: true }),
@@ -201,6 +261,24 @@ describe("ActionText::FormHelperTest", () => {
   it("form with rich text area with value", async () => {
     await tc.formWith({ model: new Message(), scope: "message" }, (form: any) =>
       form.richTextarea("title", { value: "<h1>hello world</h1>" }),
+    );
+
+    tc.assertDomEqual(
+      '<form action="/messages" accept-charset="UTF-8" method="post">' +
+        '<input type="hidden" name="message[title]" id="message_title_trix_input_message" value="&lt;h1&gt;hello world&lt;/h1&gt;" autocomplete="off" />' +
+        '<trix-editor id="message_title" input="message_title_trix_input_message" class="trix-content" data-direct-upload-url="http://test.host/trails/active_storage/direct_uploads" data-blob-url-template="http://test.host/trails/active_storage/blobs/redirect/:signed_id/:filename">' +
+        "</trix-editor>" +
+        "</form>",
+      tc.outputBuffer.toStr(),
+    );
+  });
+
+  it("form with rich text area with value with block", async () => {
+    const model = new Message();
+    await model.setAttributes({ content: "<h1>ignored</h1>" });
+
+    await tc.formWith({ model, scope: "message" }, (form: any) =>
+      form.richTextarea("title", {}, () => "<h1>hello world</h1>"),
     );
 
     tc.assertDomEqual(
