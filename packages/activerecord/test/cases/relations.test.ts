@@ -3170,7 +3170,7 @@ describe("RelationTest", () => {
           );
         }
 
-        expect(await ready.wait(10), "Timed out waiting for the initial SELECTs").toBe(true);
+        expect(await ready.wait(10), "Timed out waiting for the initial SELECTs").toBeTruthy();
         const winner = await Subscriber.transaction(() => Subscriber.createBang({ nick: "bob" }));
         winnerCommitted.set();
 
