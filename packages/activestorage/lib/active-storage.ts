@@ -514,6 +514,10 @@ export const Transformers = {
       import("./transformers/image-processing-transformer.js"),
     "active_storage/transformers/vips": async () => {
       await ActiveStorage.loadPath["active_storage/vips"]();
+      await rbFRequire(
+        Transformers.loadPath,
+        "active_storage/transformers/image_processing_transformer",
+      );
       const { ImageProcessing } = await import("@blazetrails/image-processing");
       await rbFRequire(ImageProcessing.loadPath, "image_processing/vips");
       return await import("./transformers/vips.js");
@@ -521,6 +525,10 @@ export const Transformers = {
     "active_storage/transformers/image_magick": async () => {
       await ActiveStorage.loadPath["active_storage/image_magick"]();
       ActiveStorage.requireSecurableMiniMagickBang();
+      await rbFRequire(
+        Transformers.loadPath,
+        "active_storage/transformers/image_processing_transformer",
+      );
       const { ImageProcessing } = await import("@blazetrails/image-processing");
       await rbFRequire(ImageProcessing.loadPath, "image_processing/mini_magick");
       return await import("./transformers/image-magick.js");
