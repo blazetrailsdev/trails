@@ -8,8 +8,8 @@ export class EncryptionKeyFileGenerator extends Base {
   static {
     this.methodAdded("addKeyFile");
     this.methodAdded("addKeyFileSilently");
-    this.methodAdded("ignoreKeyFile");
-    this.methodAdded("ignoreKeyFileSilently");
+    this.methodAdded("ensureKeyFilesAreIgnored");
+    this.methodAdded("ensureKeyFilesAreIgnoredSilently");
   }
 
   async addKeyFile(keyPath: string | Pathname): Promise<void> {
@@ -28,21 +28,23 @@ export class EncryptionKeyFileGenerator extends Base {
 
       this.log("");
       await this.addKeyFileSilently(keyPath, key);
+      await this.ensureKeyFilesAreIgnored(keyPath);
       this.log("");
     }
   }
 
   async addKeyFileSilently(keyPath: string | Pathname, key?: string): Promise<void> {
     await this.createFile(keyPath.toString(), key ?? EncryptedFile.generateKey(), { perm: 0o600 });
+    await this.ensureKeyFilesAreIgnoredSilently(keyPath);
   }
 
-  async ignoreKeyFile(
+  async ensureKeyFilesAreIgnored(
     keyPath: string | Pathname,
     ignore: string = this.keyIgnore(keyPath),
   ): Promise<void> {
     if (File.isExist(".gitignore")) {
       if (!File.read(".gitignore").includes(ignore)) {
-        this.log(`Ignoring ${keyPath} so it won't end up in Git history:`);
+        this.log(`Ignoring ${ignore} so it won't end up in Git history:`);
         this.log("");
         await this.appendToFile(".gitignore", ignore);
         this.log("");
@@ -54,12 +56,19 @@ export class EncryptionKeyFileGenerator extends Base {
     }
   }
 
-  async ignoreKeyFileSilently(
+  async ensureKeyFilesAreIgnoredSilently(
     keyPath: string | Pathname,
     ignore: string = this.keyIgnore(keyPath),
   ): Promise<void> {
-    if (File.isExist(".gitignore")) await this.appendToFile(".gitignore", ignore);
+    if (File.isExist(".gitignore")) {
+      if (!File.read(".gitignore").includes(ignore)) {
+        await this.appendToFile(".gitignore", ignore);
+      }
+    }
   }
 
-  private keyIgnore = (keyPath: string | Pathname): string => `\n/${keyPath}\n`;
+  private keyIgnore(keyPath: string | Pathname): string {
+    if (!(keyPath instanceof Pathname)) keyPath = new Pathname(keyPath);
+    return `\n# Ignore key files for decrypting credentials and more.\n/${keyPath.dirname().join("*.key")}\n\n`;
+  }
 }

@@ -1,4 +1,6 @@
 <p>
-  You can reset your password within the next 15 minutes on
+  You can reset your password on
   <%%= linkTo("this password reset page", editPasswordUrl(user.passwordResetToken)) %>.
+
+  This link will expire in <%%= distanceOfTimeInWords(0, user.passwordResetTokenExpiresIn) %>.
 </p>

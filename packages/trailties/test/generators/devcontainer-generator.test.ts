@@ -26,11 +26,16 @@ beforeEach((context) => {
 const plain = (value: unknown): any => JSON.parse(JSON.stringify(value));
 
 async function testCommonConfig(): Promise<void> {
+  await testCommonConfigWithFolder("trails_app");
+}
+
+async function testCommonConfigWithFolder(folderName: string): Promise<void> {
   const nodeVersion = (
     await File.readAsync(File.expandPath("../../../../.node-version", import.meta.dirname))
   ).trim();
   await t.assertFile(".devcontainer/Dockerfile", (dockerfile) => {
     expect(dockerfile).toMatch(new RegExp(`ARG NODE_VERSION=${nodeVersion}`));
+    expect(dockerfile).toMatch(/ENV BINDING="0.0.0.0"/);
   });
 
   await assertDevcontainerJsonFile.call(t, (devcontainerJson) => {
@@ -46,7 +51,7 @@ async function testCommonConfig(): Promise<void> {
         context: "..",
         dockerfile: ".devcontainer/Dockerfile",
       },
-      volumes: ["../..:/workspaces:cached"],
+      volumes: [`../../${folderName}:/workspaces/${folderName}:cached`],
       command: "sleep infinity",
     };
     const { depends_on: _dependsOn, ...actualIndependentConfig } = plain(
@@ -102,13 +107,28 @@ describe("DevcontainerGeneratorTest", () => {
   it("app name option", async () => {
     await t.runGenerator(["--app-name", "my-TestApp_name"]);
 
-    await testCommonConfig();
+    await testCommonConfigWithFolder("my-TestApp_name");
     await assertDevcontainerJsonFile.call(t, (devcontainerJson) => {
       expect(devcontainerJson.name).toBe("my-TestApp_name");
     });
 
     await assertComposeFile.call(t, (compose) => {
       expect(compose.get("name")).toBe("my-TestApp_name");
+    });
+  });
+
+  it("app folder option", async () => {
+    await t.runGenerator(["--app-name", "sample_app", "--app-folder", "my_folder"]);
+
+    await testCommonConfigWithFolder("my_folder");
+    await assertDevcontainerJsonFile.call(t, (devcontainerJson) => {
+      expect(devcontainerJson.name).toBe("sample_app");
+    });
+
+    await assertComposeFile.call(t, (compose) => {
+      expect(compose.get("name")).toBe("sample_app");
+      const expectedVolume = "../../my_folder:/workspaces/my_folder:cached";
+      expect(compose.get("services").get("trails-app").get("volumes")[0]).toBe(expectedVolume);
     });
   });
 
@@ -276,7 +296,7 @@ describe("DevcontainerGeneratorTest", () => {
     await assertComposeFile.call(t, (compose) => {
       expect(compose.get("services").get("trails-app").get("depends_on") ?? []).toContain("redis");
       const expectedRedisConfig = {
-        image: "redis:7.2",
+        image: "valkey/valkey:8",
         restart: "unless-stopped",
         volumes: ["redis-data:/data"],
       };
