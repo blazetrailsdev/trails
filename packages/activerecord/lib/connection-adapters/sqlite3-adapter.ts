@@ -259,9 +259,6 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   /** @internal */
   _connectionParameters: SQLite3ConnectionParameters;
   /** @internal */
-  _lastAffectedRows = 0;
-
-  /** @internal */
   _memoryDatabase: boolean;
   /** @internal */
   declare _statements: StatementPool;

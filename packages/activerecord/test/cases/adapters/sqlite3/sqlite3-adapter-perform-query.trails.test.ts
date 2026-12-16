@@ -53,36 +53,22 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterPerformQueryTest
     await adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('a')`);
     await adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('b')`);
 
-    expect(await adapter.update(`UPDATE "pq" SET "nick" = 'z'`)).toBe(2);
-    expect(adapter.affectedRows(null)).toBe(2);
+    const updated = (await adapter.rawExecute(`UPDATE "pq" SET "nick" = 'z'`, "SQL")) as Result;
+    expect(adapter.affectedRows(updated)).toBe(2);
 
-    await adapter.execute(`SELECT * FROM "pq"`);
-    expect(adapter.affectedRows(null)).toBe(2);
+    const selected = (await adapter.rawExecute(`SELECT * FROM "pq"`, "SQL")) as Result;
+    expect(adapter.affectedRows(selected)).toBe(0);
   });
 
-  it("affectedRows is preserved across DDL", async () => {
-    await adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('a')`);
-    await adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('b')`);
-    expect(await adapter.update(`UPDATE "pq" SET "nick" = 'z'`)).toBe(2);
-
-    await adapter.execute(`CREATE TABLE "pq_ddl" ("id" INTEGER)`);
-    expect(adapter.affectedRows(null)).toBe(2);
+  it("affectedRows is zero for DDL", async () => {
+    const ddl = (await adapter.rawExecute(`CREATE TABLE "pq_ddl" ("id" INTEGER)`, "SQL")) as Result;
+    expect(adapter.affectedRows(ddl)).toBe(0);
   });
 
   it("execute returns the rows an INSERT ... RETURNING produces", async () => {
     await expect(
       adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('a') RETURNING "id", "nick"`),
     ).resolves.toEqual([{ id: 1, nick: "a" }]);
-    expect(adapter.affectedRows(null)).toBe(1);
-  });
-
-  it("affectedRows is not reset by transaction control in the run branch", async () => {
-    await adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('a')`);
-    await adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('b')`);
-    await adapter.execute(`BEGIN`);
-    expect(await adapter.update(`UPDATE "pq" SET "nick" = 'z'`)).toBe(2);
-    await adapter.execute(`COMMIT`);
-    expect(adapter.affectedRows(null)).toBe(2);
   });
 
   it("insert returns the inserted id for INSERT ... RETURNING", async () => {
@@ -91,7 +77,6 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterPerformQueryTest
 
     const second = await adapter.insert(`INSERT INTO "pq" ("nick") VALUES ('b')`);
     expect(second).toBe(2);
-    expect(adapter.affectedRows(null)).toBe(1);
   });
 
   it("returns distinct insert ids for concurrent inserts", async () => {
