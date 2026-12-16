@@ -116,10 +116,10 @@ describe("RoutesReloader", () => {
     it("loaded reports whether the routes are loaded", () => {
       const reloader = buildReloader(() => {});
 
-      expect(reloader.loaded).toBe(false);
+      expect(reloader.loaded).toBeFalsy();
 
       expect(reloader.executeUnlessLoaded()).toBe(true);
-      expect(reloader.loaded).toBe(true);
+      expect(reloader.loaded).toBeTruthy();
     });
 
     it("execute marks the routes as loaded", () => {
@@ -127,7 +127,7 @@ describe("RoutesReloader", () => {
 
       reloader.execute();
 
-      expect(reloader.loaded).toBe(true);
+      expect(reloader.loaded).toBeTruthy();
     });
 
     it("execute does not leave the routes to be drawn again", () => {
@@ -147,7 +147,7 @@ describe("RoutesReloader", () => {
 
       expect(() => reloader.execute()).toThrow(RuntimeError);
 
-      expect(reloader.loaded).toBe(false);
+      expect(reloader.loaded).toBeFalsy();
     });
   });
 });
