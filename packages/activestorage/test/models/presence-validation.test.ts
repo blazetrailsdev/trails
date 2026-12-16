@@ -1,9 +1,11 @@
+import { TopLevel, constSet } from "@blazetrails/ruby-compat";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import "../support/database/setup.js";
 import { createBlob, User } from "../support/test-helper.js";
 
 describe("ActiveStorage::PresenceValidationTest", () => {
   class Admin extends User {}
+  constSet(TopLevel, "Admin", Admin);
 
   beforeAll(async () => {
     await Admin.loadSchema();

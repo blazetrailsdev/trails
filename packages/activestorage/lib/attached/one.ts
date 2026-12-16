@@ -1,4 +1,5 @@
-import { delegateMissingTo, isPresent } from "@blazetrails/activesupport";
+import { thenableHash } from "@blazetrails/activemodel";
+import { asJson, delegateMissingTo, isPresent } from "@blazetrails/activesupport";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -14,6 +15,7 @@ type OwnMember =
   | keyof Attached
   | "purge"
   | "purgeLater"
+  | "asJson"
   | "detach"
   | "attachment"
   | "load"
@@ -68,6 +70,23 @@ export class One extends Attached {
 
   isBlank(): boolean {
     return !this.isAttached();
+  }
+
+  asJson(options: Record<string, unknown> | null = null): unknown {
+    const attachment = this.attachment;
+    if (!(attachment instanceof Promise))
+      return isPresent(attachment) ? asJson(attachment, options) : null;
+    new Thread(() => attachment);
+    return thenableHash(
+      () =>
+        (isPresent(this.loadedAttachment("attached?"))
+          ? asJson(this.attachment, options)
+          : null) as Record<string, unknown>,
+      async () => {
+        const loaded = await attachment;
+        return (isPresent(loaded) ? asJson(loaded, options) : null) as Record<string, unknown>;
+      },
+    );
   }
 
   async attach(attachable: unknown): Promise<this | null> {

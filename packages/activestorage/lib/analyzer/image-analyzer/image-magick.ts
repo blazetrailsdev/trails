@@ -18,20 +18,18 @@ export class ImageMagick extends ImageAnalyzer<ReadImage> {
   protected override async readImage(
     block: (image: ReadImage) => Promise<Metadata>,
   ): Promise<Metadata> {
-    let MiniMagick;
-    try {
-      MiniMagick = {
-        Image: (await import("@blazetrails/mini-magick/image")).Image,
-        Error: (await import("@blazetrails/mini-magick/mini-magick")).Error,
-      };
-    } catch (error) {
-      if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND") throw error;
-      this.logger.info("Skipping image analysis because the mini_magick gem isn't installed");
+    await ActiveStorage.loadPath["active_storage/image_magick"]();
+    if (!ActiveStorage.MINIMAGICK_AVAILABLE) {
+      this.logger.error("Skipping image analysis because the mini_magick gem isn't installed");
       return {};
     }
 
-    await ActiveStorage.loadPath["active_storage/image_magick"]();
     ActiveStorage.requireSecurableMiniMagickBang();
+
+    const MiniMagick = {
+      Image: (await import("@blazetrails/mini-magick/image")).Image,
+      Error: (await import("@blazetrails/mini-magick/mini-magick")).Error,
+    };
 
     return await this.downloadBlobToTempfile(async (file) => {
       try {

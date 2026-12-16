@@ -1,15 +1,14 @@
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import { Range, StringIO } from "@blazetrails/ruby-compat";
 import { Logger, with as with_ } from "@blazetrails/activesupport";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import "../support/database/setup.js";
 import { ActiveStorage } from "../../lib/active-storage.js";
-import {
-  createFileBlob,
-  createPlaylistBlob,
-  extractMetadataFrom,
-  subscribeEventsFrom,
-} from "../support/test-helper.js";
+import { createFileBlob, createPlaylistBlob, extractMetadataFrom } from "../support/test-helper.js";
 
 describe("ActiveStorage::Analyzer::AudioAnalyzerTest", () => {
   beforeEach(() => {
@@ -60,12 +59,12 @@ describe("ActiveStorage::Analyzer::AudioAnalyzerTest", () => {
   });
 
   it("instrumenting analysis", async () => {
-    const events = subscribeEventsFrom("analyze.active_storage") as { payload: unknown }[];
-
     const blob = await createFileBlob({ filename: "audio.mp3", contentType: "audio/mp3" });
-    await blob.analyze();
 
-    expect(events.length).toEqual(1);
-    expect(events[0].payload).toEqual({ analyzer: "ffprobe" });
+    await assertNotificationsCount("analyze.active_storage", 1, async () => {
+      await assertNotification("analyze.active_storage", { analyzer: "ffprobe" }, async () => {
+        await blob.analyze();
+      });
+    });
   });
 });
