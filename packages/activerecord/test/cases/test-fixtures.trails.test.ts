@@ -1145,7 +1145,7 @@ describe("TestFixtures#teardown_fixtures after a failed setup_transactional_fixt
       useTransactionalTests: boolean;
       setupFixtures(): Promise<void>;
       teardownFixtures(): Promise<void>;
-      teardownSharedConnectionPool(): void;
+      teardownSharedConnectionPool(): Promise<void>;
     };
     instance.useTransactionalTests = true;
 
@@ -1153,6 +1153,7 @@ describe("TestFixtures#teardown_fixtures after a failed setup_transactional_fixt
     const connection = await pool.leaseConnection();
     const openBefore = connection.openTransactions();
     const raising = {
+      dbConfig: pool.dbConfig,
       pinConnectionBang: async () => {
         throw new NotImplementedError("pin");
       },
@@ -1171,7 +1172,7 @@ describe("TestFixtures#teardown_fixtures after a failed setup_transactional_fixt
       expect(connection.openTransactions()).toBe(openBefore);
     } finally {
       list.mockRestore();
-      instance.teardownSharedConnectionPool();
+      await instance.teardownSharedConnectionPool();
     }
   });
 });

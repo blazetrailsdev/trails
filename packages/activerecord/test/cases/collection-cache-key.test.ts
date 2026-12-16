@@ -7,6 +7,7 @@ import { Base, StatementInvalid, Relation } from "../../lib/index.js";
 import { Digest } from "@blazetrails/activesupport/digest";
 import { assertQueriesCount, assertNoQueries } from "../../lib/testing/query-assertions.js";
 import { fixtures } from "../support/use-fixtures.js";
+import { itIfSupports } from "../support/supports.js";
 import { Developer } from "../models/developer.js";
 import { Comment } from "../models/comment.js";
 import { Post } from "../models/post.js";
@@ -116,6 +117,20 @@ describe("CollectionCacheKeyTest", () => {
     expect(m[3]).toBe(expectedUsec(lastDeveloperTimestamp));
   });
 
+  it("cache_key for a loaded relation with a NULL timestamp matches the unloaded key", async () => {
+    const withTimestamp = await Topic.createBang({ title: "with timestamp" });
+    const withoutTimestamp = await Topic.createBang({ title: "without timestamp" });
+    await Topic.where({ id: withoutTimestamp.id }).updateAll({ updated_at: null });
+
+    const relation = () => Topic.where({ id: [withTimestamp.id, withoutTimestamp.id] });
+
+    expect(
+      await relation()
+        .load()
+        .then((r) => r.cacheKey()),
+    ).toBe(await relation().cacheKey());
+  });
+
   it("cache_key for relation with table alias", async () => {
     const tableAlias = Developer.arelTable.alias("omg_developers");
 
@@ -139,6 +154,27 @@ describe("CollectionCacheKeyTest", () => {
   it("cache_key for loaded relation with includes", async () => {
     const comments = await Comment.includes(":post").where({ "posts.type": "Post" }).load();
     expect(await comments.cacheKey()).toMatch(/^comments\/query-[0-9a-f]+-\d+-\d+$/);
+  });
+
+  itIfSupports("insert_on_duplicate_skip", "insert_all will update cache_key", async () => {
+    const developers = Developer.all();
+    const cacheKey = await developers.cacheKey();
+
+    await developers.insertAll([{ name: "Alice" }, { name: "Bob" }]);
+
+    expect(await developers.cacheKey()).not.toBe(cacheKey);
+  });
+
+  itIfSupports("insert_on_duplicate_update", "upsert_all will update cache_key", async () => {
+    const developers = Developer.all();
+    const cacheKey = await developers.cacheKey();
+
+    await developers.upsertAll([
+      { id: 1, name: "Alice" },
+      { id: 2, name: "Bob" },
+    ]);
+
+    expect(await developers.cacheKey()).not.toBe(cacheKey);
   });
 
   it("update_all will update cache_key", async () => {

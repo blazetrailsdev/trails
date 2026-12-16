@@ -130,7 +130,7 @@ describe("Relation#load_async", () => {
 
     await Topic.eagerLoad(":replies").loadAsync();
 
-    const joinCall = spy.mock.calls.find((call) => call[1] === "SQL");
+    const joinCall = spy.mock.calls.find((call) => call[1] === "Topic Eager Load");
     expect(joinCall).toBeDefined();
     expect((joinCall![3] as { async?: boolean }).async).toBe(
       connection.supportsConcurrentConnections(),
