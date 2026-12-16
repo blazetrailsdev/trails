@@ -68,6 +68,53 @@ describe("MailerIntegrationTest", () => {
     const output = await t.trails("test");
     expect(output).toMatch(/0 failures, 0 errors/);
   });
+});
+
+class IntegrationTestDefaultApp extends TestCase {}
+include(IntegrationTestDefaultApp, Isolation);
+include(IntegrationTestDefaultApp, EnvHelpers);
+registerSpecType(/^IntegrationTestDefaultApp$/, IntegrationTestDefaultApp);
+
+describe("IntegrationTestDefaultApp", { timeout: 600_000 }, () => {
+  let t: Generation;
+
+  beforeEach(async () => {
+    t = new IntegrationTestDefaultApp("test") as unknown as Generation;
+    await t.buildApp();
+  });
+
+  afterEach(async () => {
+    await t.teardownApp();
+  });
+
+  it("app method of integration tests returns test_app by default", async () => {
+    await t.appFile(
+      "test/integration/default-app.test.ts",
+      `import "../test-helper.js";
+import { describe, it, expect } from "vitest";
+import { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { ActionDispatch } from "@blazetrails/actionpack";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+
+export class DefaultAppIntegrationTest extends IntegrationTest {
+  static {
+    constSet(TopLevel, "DefaultAppIntegrationTest", this);
+  }
+}
+
+describe("DefaultAppIntegrationTest", () => {
+  it<{ testCase: DefaultAppIntegrationTest }>("test_app_returns_action_dispatch_test_app_by_default", ({ testCase: t }) => {
+    expect(t.app).toBe(ActionDispatch.testApp);
+  });
+});
+`,
+    );
+
+    await t.withTrailsEnv("test", () => t.trails("db:migrate"));
+    const output = await t.trails("test");
+    expect(output).toMatch(/0 failures, 0 errors/);
+  });
 
   it("routes are loaded before inserting test routes", async () => {
     await t.appFile(
@@ -132,53 +179,6 @@ describe("UsersControllerTest", () => {
 `,
     );
 
-    const output = await t.trails("test");
-    expect(output).toMatch(/0 failures, 0 errors/);
-  });
-});
-
-class IntegrationTestDefaultApp extends TestCase {}
-include(IntegrationTestDefaultApp, Isolation);
-include(IntegrationTestDefaultApp, EnvHelpers);
-registerSpecType(/^IntegrationTestDefaultApp$/, IntegrationTestDefaultApp);
-
-describe("IntegrationTestDefaultApp", { timeout: 600_000 }, () => {
-  let t: Generation;
-
-  beforeEach(async () => {
-    t = new IntegrationTestDefaultApp("test") as unknown as Generation;
-    await t.buildApp();
-  });
-
-  afterEach(async () => {
-    await t.teardownApp();
-  });
-
-  it("app method of integration tests returns test_app by default", async () => {
-    await t.appFile(
-      "test/integration/default-app.test.ts",
-      `import "../test-helper.js";
-import { describe, it, expect } from "vitest";
-import { IntegrationTest } from "@blazetrails/actionpack/testing";
-import { ActionDispatch } from "@blazetrails/actionpack";
-import { constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
-
-export class DefaultAppIntegrationTest extends IntegrationTest {
-  static {
-    constSet(TopLevel, "DefaultAppIntegrationTest", this);
-  }
-}
-
-describe("DefaultAppIntegrationTest", () => {
-  it<{ testCase: DefaultAppIntegrationTest }>("test_app_returns_action_dispatch_test_app_by_default", ({ testCase: t }) => {
-    expect(t.app).toBe(ActionDispatch.testApp);
-  });
-});
-`,
-    );
-
-    await t.withTrailsEnv("test", () => t.trails("db:migrate"));
     const output = await t.trails("test");
     expect(output).toMatch(/0 failures, 0 errors/);
   });

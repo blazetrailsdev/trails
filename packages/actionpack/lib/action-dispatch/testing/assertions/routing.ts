@@ -125,6 +125,7 @@ function initializeLazyRoutes(routes: RouteSet): RouteSet {
     return routes;
   }
 }
+
 extend(WithIntegrationRouting, Concern);
 
 export type WithIntegrationRouting = {
@@ -375,10 +376,7 @@ export function resetRoutes(
   }
 }
 
-/**
- * @internal
- * @inventedArm throw — PERMANENT
- */
+/** @internal */
 export function failOn<T>(
   exceptionClass: new (...args: never[]) => Error,
   message: string | (() => string) | undefined,
@@ -388,8 +386,7 @@ export function failOn<T>(
     return block();
   } catch (e) {
     if (!(e instanceof exceptionClass)) throw e;
-    flunk(message ?? e.message);
-    throw e;
+    return flunk(message ?? e.message) as never;
   }
 }
 

@@ -510,11 +510,11 @@ interface RoutesHost {
 }
 
 /** @internal */
-/** @internal */
 function _resetRendered(this: Behavior): void {
   this.rendered = new this.constructor.contentClass("");
 }
 
+/** @internal */
 function methodMissing(this: Behavior, selector: string, ...args: unknown[]): unknown {
   let routes: RoutesHost | false | undefined;
   try {
