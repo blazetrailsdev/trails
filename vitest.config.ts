@@ -744,6 +744,14 @@ const otherResolve = {
       find: /^@blazetrails\/trailties$/,
       replacement: path.resolve(__dirname, "packages/trailties/lib/index.ts"),
     },
+    {
+      find: /^(?:file:\/\/)?.*\/node_modules\/@blazetrails\/(platform-agent|surfguard)\/dist\/(.+)\.js$/,
+      replacement: path.resolve(__dirname, "examples/chat/packages") + "/$1/lib/$2.ts",
+    },
+    {
+      find: /^(?:file:\/\/)?.*\/node_modules\/@blazetrails\/([^/]+)\/dist\/(.+)\.js$/,
+      replacement: path.resolve(__dirname, "packages") + "/$1/lib/$2.ts",
+    },
     { find: /^eslint$/, replacement: path.resolve(__dirname, "node_modules/eslint/lib/api.js") },
   ],
 };
@@ -966,6 +974,7 @@ export default defineConfig({
         resolve: otherResolve,
         test: {
           name: "other",
+          server: { deps: { inline: [/\/node_modules\/@blazetrails\//] } },
           // Projects do NOT inherit the root `test.globals`, and ESLint's
           // RuleTester registers its cases through whatever describe/it it
           // finds on globalThis at import time. Without this, every
