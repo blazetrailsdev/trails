@@ -166,6 +166,7 @@ const GLOBAL_INPUTS = [
   "packages/activesupport",
   "packages/parity",
   "parity.config.ts",
+  "tsconfig.json",
   "parity/conventions.ts",
   "parity/unscoped.ts",
   "vendor/sources.lock.json",
@@ -187,7 +188,11 @@ function dependencyFolders(folder: string): string[] {
   const pkg = JSON.parse(readFileSync(file, "utf8")) as Record<string, Record<string, string>>;
   return Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })
     .filter((dep) => dep.startsWith("@blazetrails/"))
-    .map((dep) => `packages/${dep.slice("@blazetrails/".length)}`);
+    .map((dep) => {
+      const dir = dep.slice("@blazetrails/".length);
+      const folders = parityConfig.packages.map((u) => unitFolder(u.name));
+      return folders.find((f) => f?.endsWith(`/${dir}`)) ?? `packages/${dir}`;
+    });
 }
 
 /**
@@ -204,7 +209,7 @@ export function unitInputs(unit: string, closure: readonly string[]): string[] {
     const folder = unitFolder(u.name);
     if (folder !== undefined) paths.add(`${folder}/parity.config.ts`);
   }
-  for (const ledger of git("ls-files", "--", "vendor/*/bump-ledger").split("\n")) {
+  for (const ledger of git("ls-files", "--", "vendor/*/bump-ledger/*").split("\n")) {
     const dir = /^vendor\/[^/]+\/bump-ledger/.exec(ledger)?.[0];
     if (dir !== undefined) paths.add(dir);
   }
@@ -216,7 +221,14 @@ export function unitInputs(unit: string, closure: readonly string[]): string[] {
     for (const dep of dependencyFolders(folder)) folders.add(dep);
   }
   for (const folder of folders) {
-    for (const sub of ["lib", "test", "parity", "package.json", "tsconfig.json"]) {
+    for (const sub of [
+      "lib",
+      "test",
+      "parity",
+      "package.json",
+      "tsconfig.json",
+      "tsconfig.test.json",
+    ]) {
       paths.add(`${folder}/${sub}`);
     }
   }
@@ -347,7 +359,11 @@ export function main(argv: string[]): number {
     let closure: string[] = [];
     try {
       closure = mixinClosure(unit);
-    } catch {
+    } catch (error) {
+      console.error(
+        `parity:changed: ${unit}: the mixin closure failed: ${(error as { stdout?: string }).stdout ?? String(error)}`,
+      );
+      failed.push(`${unit} (mixin closure)`);
       unitFailed.add(unit);
     }
     inputs.set(unit, objectsAt(tree, unitInputs(unit, closure)));
@@ -368,7 +384,9 @@ export function main(argv: string[]): number {
       passed: !unitFailed.has(unit),
     };
   }
-  result.failed = failed.filter((label) => !unitFailed.has(label.replace(/ receipts$/, "")));
+  result.failed = failed.filter(
+    (label) => !unitFailed.has(label.replace(/ (receipts|\(mixin closure\))$/, "")),
+  );
   writeFileSync(resultFile(), JSON.stringify(result));
 
   console.log("");

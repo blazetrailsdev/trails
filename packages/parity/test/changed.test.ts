@@ -198,7 +198,13 @@ describe("per-unit results", () => {
         "packages/activerecord/package.json",
         "packages/thor/parity.config.ts",
         "parity/conventions.ts",
+        "tsconfig.json",
+        "packages/activerecord/tsconfig.test.json",
+        "vendor/mail/bump-ledger",
       ]),
+    );
+    expect(unitInputs("chat", [])).toEqual(
+      expect.arrayContaining(["examples/chat/packages/surfguard/lib"]),
     );
   });
 
