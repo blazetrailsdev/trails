@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import ts from "typescript-5";
 import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
 import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js";
@@ -332,8 +332,13 @@ describe("activerecord-cli ts-plugin positions", () => {
     });
   }
 
+  let ls: ts.LanguageService;
+  beforeAll(() => {
+    ls = service();
+    ls.getSemanticDiagnostics(user);
+  }, 60_000);
+
   it("reports a diagnostic and quick info below the inserted declarations at the source line", () => {
-    const ls = service();
     const broken = ls
       .getSemanticDiagnostics(user)
       .find((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n").includes("not assignable"));
@@ -349,7 +354,6 @@ describe("activerecord-cli ts-plugin positions", () => {
   });
 
   it("maps a formatting edit and a code fix below the inserted declarations to the source", () => {
-    const ls = service();
     const options = ts.getDefaultFormatCodeSettings("\n");
     const spaced = userText.indexOf("   spaced");
     const edits = ls.getFormattingEditsForDocument(user, options);
