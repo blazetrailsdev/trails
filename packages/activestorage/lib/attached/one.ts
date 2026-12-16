@@ -73,17 +73,18 @@ export class One extends Attached {
   }
 
   asJson(options: Record<string, unknown> | null = null): unknown {
-    if (!(this.attachment instanceof Promise))
-      return this.isAttached() ? asJson(this.attachment, options) : null;
+    const attachment = this.attachment;
+    if (!(attachment instanceof Promise))
+      return isPresent(attachment) ? asJson(attachment, options) : null;
+    new Thread(() => attachment);
     return thenableHash(
       () =>
-        (this.isAttached() ? asJson(this.attachment, options) : null) as Record<string, unknown>,
+        (isPresent(this.loadedAttachment("attached?"))
+          ? asJson(this.attachment, options)
+          : null) as Record<string, unknown>,
       async () => {
-        await this.load();
-        return (this.isAttached() ? asJson(this.attachment, options) : null) as Record<
-          string,
-          unknown
-        >;
+        const loaded = await attachment;
+        return (isPresent(loaded) ? asJson(loaded, options) : null) as Record<string, unknown>;
       },
     );
   }
