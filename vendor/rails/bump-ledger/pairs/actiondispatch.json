@@ -29,8 +29,6 @@
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"scope","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-mapper"},
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"shallow_scope","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-mapper"},
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"with_default_scope","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-mapper"},
-{"package":"actiondispatch","rubyFile":"system_testing/browser.rb","rubyName":"resolve_driver_path","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-other"},
-{"package":"actiondispatch","rubyFile":"system_testing/test_helpers/screenshot_helper.rb","rubyName":"display_image","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-other"},
 {"package":"actiondispatch","rubyFile":"testing/assertions.rb","rubyName":"fail_on","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-other"},
 {"package":"actiondispatch","rubyFile":"testing/assertions/routing.rb","rubyName":"fail_on","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-other"}
 ]
