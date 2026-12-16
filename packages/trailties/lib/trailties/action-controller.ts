@@ -21,7 +21,10 @@ import { OpenapiDriftCheck } from "../rack/openapi-drift-check.js";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
 
 export interface ActionControllerConfig {
-  raiseOnOpenRedirects: boolean;
+  raiseOnOpenRedirects?: boolean;
+  actionOnOpenRedirect: ":log" | ":notify" | ":raise";
+  actionOnPathRelativeRedirect: ":log" | ":notify" | ":raise";
+  allowedRedirectHosts: string[];
   logQueryTagsAroundActions: boolean;
   wrapParametersByDefault: boolean;
   includeAllHelpers: boolean;
@@ -58,9 +61,11 @@ export class Trailtie extends BaseTrailtie {
     BaseTrailtie.register(this);
 
     this.config.set("actionController", {
-      raiseOnOpenRedirects: false,
+      actionOnOpenRedirect: ":log",
+      actionOnPathRelativeRedirect: ":log",
       logQueryTagsAroundActions: true,
       wrapParametersByDefault: false,
+      allowedRedirectHosts: [],
       includeAllHelpers: true,
     } satisfies ActionControllerConfig);
 
@@ -186,6 +191,23 @@ export class Trailtie extends BaseTrailtie {
       onLoad("action_controller_base", (base: typeof ActionController.Base) => {
         if (options.defaultProtectFromForgery) {
           base.protectFromForgery({ with: "exception" });
+        }
+      });
+    });
+
+    this.initializer("action_controller.open_redirects", (app) => {
+      onLoad("action_controller", { runOnce: true }, function (this: typeof ActionController.Base) {
+        if (Object.hasOwn(app.config.actionController, "raiseOnOpenRedirects")) {
+          ActionController.deprecator().warn(
+            "`raise_on_open_redirects` is deprecated and will be removed in a future Rails version. Use `config.action_controller.action_on_open_redirect = :raise` instead.",
+          );
+
+          if (
+            app.config.actionController.raiseOnOpenRedirects === false &&
+            app.config.actionController.actionOnOpenRedirect === ":raise"
+          ) {
+            this.actionOnOpenRedirect = ":log";
+          }
         }
       });
     });

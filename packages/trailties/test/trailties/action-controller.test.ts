@@ -55,7 +55,9 @@ describe("ActionController::Trailtie", () => {
 
   it("seeds config.actionController with the Rails default OrderedOptions block", () => {
     const cfg = Trailtie.config.get("actionController") as ActionControllerConfig;
-    expect(cfg.raiseOnOpenRedirects).toBe(false);
+    expect(cfg.actionOnOpenRedirect).toBe(":log");
+    expect(cfg.actionOnPathRelativeRedirect).toBe(":log");
+    expect(cfg.allowedRedirectHosts).toEqual([]);
     expect(cfg.logQueryTagsAroundActions).toBe(true);
     expect(cfg.wrapParametersByDefault).toBe(false);
     expect(cfg.includeAllHelpers).toBe(true);
