@@ -62,6 +62,7 @@ rbObjIvarSet(ActiveRecord, "@raise_on_assign_to_attr_readonly", false);
 rbObjIvarSet(ActiveRecord, "@belongs_to_required_validates_foreign_key", true);
 rbObjIvarSet(ActiveRecord, "@before_committed_on_all_records", false);
 rbObjIvarSet(ActiveRecord, "@run_after_transaction_callbacks_in_order_defined", false);
+rbObjIvarSet(ActiveRecord, "@raise_on_missing_required_finder_order_columns", false);
 rbObjIvarSet(ActiveRecord, "@application_record_class", null);
 rbObjIvarSet(ActiveRecord, "@action_on_strict_loading_violation", "raise");
 rbObjIvarSet(ActiveRecord, "@schema_format", "ts");
@@ -344,6 +345,20 @@ export function setRunAfterTransactionCallbacksInOrderDefined(
     ActiveRecord,
     "@run_after_transaction_callbacks_in_order_defined",
     runAfterTransactionCallbacksInOrderDefined,
+  );
+}
+
+export function raiseOnMissingRequiredFinderOrderColumns(): boolean {
+  return rbObjIvarGet(ActiveRecord, "@raise_on_missing_required_finder_order_columns") as boolean;
+}
+
+export function setRaiseOnMissingRequiredFinderOrderColumns(
+  raiseOnMissingRequiredFinderOrderColumns: boolean,
+): void {
+  rbObjIvarSet(
+    ActiveRecord,
+    "@raise_on_missing_required_finder_order_columns",
+    raiseOnMissingRequiredFinderOrderColumns,
   );
 }
 

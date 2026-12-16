@@ -1623,7 +1623,7 @@ export class Base extends Model {
 
   static quotedPrimaryKey = _quotedPrimaryKey;
 
-  declare static implicitOrderColumn: string | null | undefined;
+  declare static implicitOrderColumn: string | (string | null)[] | null | undefined;
   declare static isImplicitOrderColumn: boolean;
 
   declare static pluralizeTableNames: boolean;

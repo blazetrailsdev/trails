@@ -11,7 +11,7 @@ import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { Enumerable, type Each } from "@blazetrails/ruby-compat/enumerable";
 import { numericMinus } from "@blazetrails/ruby-compat/numeric";
 import { rbObjAsString, rtest, rbInspect } from "@blazetrails/ruby-compat/object";
-import { inOrderOf, isPlainObject, wrap } from "@blazetrails/activesupport";
+import { inOrderOf, isPlainObject, kernelArray, squish, wrap } from "@blazetrails/activesupport";
 import { pluralize } from "@blazetrails/activesupport/core-ext/string/inflections";
 import {
   ArgumentError,
@@ -20,7 +20,14 @@ import {
 import type { AbstractAdapter as DatabaseAdapter } from "../connection-adapters/abstract-adapter.js";
 import type { Base } from "../base.js";
 import type { RelationName } from "../relation.js";
-import { RecordNotFound, SoleRecordExceeded, UnknownPrimaryKey } from "../errors.js";
+import {
+  MissingRequiredOrderError,
+  RecordNotFound,
+  SoleRecordExceeded,
+  UnknownPrimaryKey,
+} from "../errors.js";
+import { raiseOnMissingRequiredFinderOrderColumns } from "../active-record.js";
+import { deprecator } from "../deprecator.js";
 import { ActiveRecord } from "../namespaces.js";
 import type { JoinDependency } from "../associations/join-dependency.js";
 import { defineModule, stripThenable } from "@blazetrails/activesupport";
@@ -35,7 +42,8 @@ interface FinderRelation {
     name: string;
     primaryKey: string | string[];
     isCompositePrimaryKey(): boolean;
-    implicitOrderColumn?: string | null;
+    implicitOrderColumn?: string | (string | null)[] | null;
+    typeForAttribute(attrName: string): { cast(value: unknown): unknown };
     queryConstraintsList(): string[] | null;
     createBang(attrs: unknown): Promise<Base>;
     withConnection<R>(block: (c: DatabaseAdapter) => R | Promise<R>): Promise<R>;
@@ -130,6 +138,7 @@ interface FinderRelation {
   findSome(ids: unknown[]): Promise<Base[]>;
   /** @internal */
   findSomeOrdered(ids: unknown[]): Promise<Base[]>;
+  castPrimaryKey(id: unknown): unknown;
   /** @internal */
   _take?: Base | null;
   /** @internal */
@@ -198,7 +207,7 @@ export async function lastBang(this: FinderRelation): Promise<any> {
 }
 
 export async function sole(this: FinderRelation): Promise<any> {
-  const [found, undesired] = await first.call(this, 2);
+  const [found, undesired] = await take.call(this, 2);
 
   if (found == null) {
     raiseRecordNotFoundExceptionBang.call(this);
@@ -441,6 +450,7 @@ export const FinderMethodsPrivateInstanceMethods = {
   findOne,
   findSome,
   findSomeOrdered,
+  castPrimaryKey,
   findTake,
   findTakeWithLimit,
   findNth,
@@ -544,13 +554,14 @@ export function usingLimitableReflections(
 export async function findWithIds(this: FinderRelation, ...ids: unknown[]): Promise<any> {
   if (this.primaryKey == null) throw new UnknownPrimaryKey(this.model as any);
 
+  const firstItem = ids[0] ?? null;
+  if (Array.isArray(firstItem) && firstItem.length === 0) return [];
+
   const expectsArray = this.model.isCompositePrimaryKey()
-    ? Array.isArray(aryFirst((ids[0] ?? null) as Iterable<unknown>))
-    : Array.isArray(ids[0] ?? null);
+    ? Array.isArray(aryFirst(firstItem as Iterable<unknown>))
+    : Array.isArray(firstItem);
 
-  if (expectsArray && (ids[0] as unknown[]).length === 0) return [];
-
-  if (expectsArray) ids = ids[0] as unknown[];
+  if (expectsArray) ids = firstItem as unknown[];
 
   ids = uniq(ids.filter((x) => x != null));
 
@@ -594,13 +605,6 @@ export async function findOne(this: FinderRelation, id: unknown): Promise<any> {
 export async function findSome(this: FinderRelation, ids: unknown[]): Promise<Base[]> {
   if (this.orderValues.length === 0) return this.findSomeOrdered(ids);
 
-  const pk = this.primaryKey;
-  let relation = this.where(new Map([[pk, ids]]));
-  if (this.selectValues.length > 0) {
-    relation = relation.select(this.table.get(pk as string));
-  }
-  const result = await relation.toArray();
-
   const limitValue = this.limitValue;
   const offsetValue = this.offsetValue;
   let expectedSize: unknown;
@@ -610,12 +614,23 @@ export async function findSome(this: FinderRelation, ids: unknown[]): Promise<Ba
     expectedSize = ids.length;
   }
 
-  if (
-    offsetValue != null &&
-    rbCmpint(cmp(numericMinus(ids.length, offsetValue), expectedSize), ids.length, expectedSize) < 0
-  ) {
-    expectedSize = numericMinus(ids.length, offsetValue);
+  if (offsetValue != null) {
+    if (rbCmpint(cmp(ids.length, offsetValue), ids.length, offsetValue) <= 0) {
+      return [];
+    } else if (
+      rbCmpint(cmp(numericMinus(ids.length, offsetValue), expectedSize), ids.length, expectedSize) <
+      0
+    ) {
+      expectedSize = numericMinus(ids.length, offsetValue);
+    }
   }
+
+  const pk = this.primaryKey;
+  let relation = this.where(new Map([[pk, ids]]));
+  if (this.selectValues.length > 0) {
+    relation = relation.select(this.table.get(pk as string));
+  }
+  const result = await relation.toArray();
 
   if (result.length === expectedSize) {
     return result;
@@ -628,6 +643,7 @@ export async function findSome(this: FinderRelation, ids: unknown[]): Promise<Ba
 export async function findSomeOrdered(this: FinderRelation, ids: unknown[]): Promise<Base[]> {
   ids =
     (arySlice(ids, this.offsetValue ?? 0, this.limitValue ?? ids.length) as unknown[] | null) ?? [];
+  if (ids.length === 0) return [];
 
   let relation = this.except("limit", "offset");
   relation = relation.where(new Map([[this.primaryKey, ids]]));
@@ -640,10 +656,21 @@ export async function findSomeOrdered(this: FinderRelation, ids: unknown[]): Pro
     return inOrderOf(
       result,
       (record: Base) => record.id,
-      ids.map((id) => (this.model as any).typeForAttribute(this.primaryKey).cast(id)),
+      ids.map((id) => this.castPrimaryKey(id)),
     );
   } else {
     this.raiseRecordNotFoundExceptionBang(ids, result.length, ids.length);
+  }
+}
+
+/** @internal */
+export function castPrimaryKey(this: FinderRelation, id: unknown): unknown {
+  if (this.model.isCompositePrimaryKey()) {
+    return (this.primaryKey as string[]).map((attr, i) =>
+      this.model.typeForAttribute(attr).cast((id as unknown[])[i] ?? null),
+    );
+  } else {
+    return this.model.typeForAttribute(this.primaryKey as string).cast(id);
   }
 }
 
@@ -675,13 +702,27 @@ export async function findLast(this: FinderRelation, limit?: number): Promise<an
 
 /** @internal */
 export function orderedRelation(this: FinderRelation): FinderRelation {
-  if (
-    this.orderValues.length === 0 &&
-    (rtest(this.model.implicitOrderColumn) ||
-      this.model.queryConstraintsList() != null ||
-      rtest(this.primaryKey))
-  ) {
-    return this.order(_orderColumns.call(this).map((column) => this.table.get(column).asc()));
+  if (this.orderValues.length === 0) {
+    if (_orderColumns.call(this).length !== 0) {
+      return this.order(_orderColumns.call(this).map((column) => this.table.get(column).asc()));
+    }
+
+    if (raiseOnMissingRequiredFinderOrderColumns()) {
+      throw new MissingRequiredOrderError(
+        squish(`Relation has no order values, and ${rbObjAsString(this.model)} has no order columns to use as a default.
+        Set at least one of \`implicit_order_column\`, \`query_constraints\` or \`primary_key\` on
+        the model when no \`order \`is specified on the relation.`),
+      );
+    } else {
+      deprecator()
+        .warn(`Calling order dependent finder methods (e.g. \`#first\`, \`#second\`) without \`order\` values on the relation,
+and on a model (${rbObjAsString(this.model)}) that does not have any order columns (\`implicit_order_column\`, \`query_constraints\`,
+or \`primary_key\`) to fall back on is deprecated and will raise \`ActiveRecord::MissingRequiredOrderError\`
+in Rails 8.2.
+`);
+
+      return this;
+    }
   } else {
     return this;
   }
@@ -689,14 +730,13 @@ export function orderedRelation(this: FinderRelation): FinderRelation {
 
 /** @internal */
 export function _orderColumns(this: FinderRelation): string[] {
-  const oc: (string | string[] | null | undefined)[] = [];
+  let columns: unknown[] = kernelArray(this.model.implicitOrderColumn);
 
-  if (rtest(this.model.implicitOrderColumn)) oc.push(this.model.implicitOrderColumn);
-  if (rtest(this.model.queryConstraintsList())) oc.push(this.model.queryConstraintsList());
-
-  if (rtest(this.model.primaryKey) && this.model.queryConstraintsList() == null) {
-    oc.push(this.model.primaryKey);
+  if (columns.length > 0 && columns.at(-1) == null) {
+    return columns.filter((x): x is string => x != null);
   }
 
-  return [...new Set(oc.flat())].filter((x) => x != null);
+  columns = columns.concat(kernelArray(this.model.queryConstraintsList() ?? this.model.primaryKey));
+
+  return [...new Set(columns)].filter((x): x is string => x != null);
 }

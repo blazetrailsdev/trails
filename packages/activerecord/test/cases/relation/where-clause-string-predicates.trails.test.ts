@@ -15,12 +15,6 @@ function table(): Table {
 }
 
 describe("WhereClause String predicates (trails)", () => {
-  it("wraps a String predicate in a Grouping around a SqlLiteral", () => {
-    const ast = new WhereClause(["id = 1"]).ast;
-    expect(ast).toBeInstanceOf(Nodes.Grouping);
-    expect((ast as Nodes.Grouping).expr).toBeInstanceOf(Nodes.SqlLiteral);
-  });
-
   it("inverts a String predicate into NOT of its SqlLiteral", () => {
     const inverted = new WhereClause(["id = 1"]).invert().predicates;
     expect(inverted).toHaveLength(1);

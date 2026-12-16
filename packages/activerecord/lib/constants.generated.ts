@@ -705,6 +705,7 @@ defineConstants([
   [() => m133, "MigrationProxy", "ActiveRecord::MigrationProxy"],
   [() => m133, "Migrator", "ActiveRecord::Migrator"],
   [() => m114, "MismatchedForeignKey", "ActiveRecord::MismatchedForeignKey"],
+  [() => m114, "MissingRequiredOrderError", "ActiveRecord::MissingRequiredOrderError"],
   [() => m140, "ModelSchema", "ActiveRecord::ModelSchema"],
   [() => m140, "ClassMethods", "ActiveRecord::ModelSchema::ClassMethods"],
   [() => m114, "MultiparameterAssignmentErrors", "ActiveRecord::MultiparameterAssignmentErrors"],

@@ -11,7 +11,9 @@ describe("string limit_value / offset_value read sites", () => {
   fixtures(["topics"]);
 
   it("second raises NoMethodError rather than yielding NaN", async () => {
-    await expect(Topic.limit("asdfadf").second()).rejects.toThrow(/undefined method '-'/);
+    const rel = Topic.all();
+    (rel as unknown as { _values: Record<string, unknown> })._values.limit = "asdfadf";
+    await expect(rel.second()).rejects.toThrow(/undefined method '-'/);
   });
 
   it("inspect raises ArgumentError rather than rendering an empty entry list", async () => {
@@ -22,28 +24,29 @@ describe("string limit_value / offset_value read sites", () => {
   });
 
   it("prettyPrint raises ArgumentError rather than rendering an empty entry list", async () => {
-    const rel = Topic.limit("asdfadf");
+    const rel = Topic.all();
+    (rel as unknown as { _values: Record<string, unknown> })._values.limit = "asdfadf";
     await expect(
       rel.prettyPrint({ pp: async () => {} } as unknown as Parameters<typeof rel.prettyPrint>[0]),
     ).rejects.toThrow(/comparison of String with 11 failed/);
   });
 
   it("find with several ids and an order raises Integer#>'s ArgumentError for a String limit", async () => {
-    await expect(Topic.order("id").limit("3").find(1, 2)).rejects.toThrow(
-      /comparison of Integer with String failed/,
-    );
+    const rel = Topic.order("id");
+    (rel as unknown as { _values: Record<string, unknown> })._values.limit = "3";
+    await expect(rel.find(1, 2)).rejects.toThrow(/comparison of Integer with String failed/);
   });
 
-  it("find with several ids and an order raises Integer#-'s TypeError for a String offset", async () => {
+  it("find with several ids and an order raises Integer#<='s ArgumentError for a String offset", async () => {
     const rel = Topic.order("id");
     (rel as unknown as { _values: Record<string, unknown> })._values.offset = "1";
-    await expect(rel.find(1, 2)).rejects.toThrow(/String can't be coerced into Integer/);
+    await expect(rel.find(1, 2)).rejects.toThrow(/comparison of Integer with String failed/);
   });
 
   it("find with several ids and no order raises Array#slice's TypeError for a String limit", async () => {
-    await expect(Topic.limit("asdfadf").find(1, 2)).rejects.toThrow(
-      /no implicit conversion of String into Integer/,
-    );
+    const rel = Topic.all();
+    (rel as unknown as { _values: Record<string, unknown> })._values.limit = "asdfadf";
+    await expect(rel.find(1, 2)).rejects.toThrow(/no implicit conversion of String into Integer/);
   });
 
   it("find with several ids and no order raises Array#slice's TypeError naming the operand's class", async () => {
