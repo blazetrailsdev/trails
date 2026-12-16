@@ -184,6 +184,7 @@ export class RoutesReloader {
   /**
    * @internal
    * @inventedArm throw — PERMANENT
+   * @missingRailsCall load — PERMANENT
    */
   private loadPaths(): void {
     if (this._drawn === null && this.paths.length > 0) {
