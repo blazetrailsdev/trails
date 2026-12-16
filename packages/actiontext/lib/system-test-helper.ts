@@ -1,12 +1,13 @@
 import { ActionText } from "./action-text.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 
 type SystemTestHost = {
   page(): Promise<{
     locator(
       selector: string,
-      options?: { hasText: string },
+      options?: { hasText: RegExp },
     ): {
       evaluate<A>(fn: (element: unknown, arg: A) => void, arg: A): Promise<void>;
     };
@@ -63,7 +64,10 @@ async function fillInRichTextarea(
   }
   const page = await this.page();
   await page
-    .locator(`xpath=${selector}`, text !== undefined ? { hasText: text } : undefined)
+    .locator(
+      `xpath=${selector}`,
+      text !== undefined ? { hasText: new RegExp(regexpEscape(text)) } : undefined,
+    )
     .evaluate((element, html) => {
       const self = element as { value?: string; editor: { loadHTML(html: string): void } };
       if ("value" in self) {

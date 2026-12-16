@@ -85,7 +85,7 @@ export function nativeContent(this: XmlNode, content: string): void {
   for (const child of [...(node as Parse5Parent).childNodes]) {
     defaultTreeAdapter.detachNode(child);
   }
-  defaultTreeAdapter.insertText(node as Parse5Parent, string);
+  defaultTreeAdapter.insertText(node, string);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -137,51 +137,73 @@ export function nativeWriteTo(
               ? "&quot;"
               : `&#${c.charCodeAt(0)};`,
     );
-  const dump = (node: Parse5Node | Parse5Parent, level: number): string => {
-    const n = node as {
-      nodeName: string;
-      tagName?: string;
-      attrs?: Parse5Attr[];
-      childNodes?: Parse5Node[];
-      value?: string;
-      data?: string;
-      name?: string;
-      content?: DefaultTreeAdapterMap["documentFragment"];
-    };
-    if (n.nodeName === "#text") return escape(n.value!, false);
-    if (n.nodeName === "#comment") return `<!--${n.data}-->`;
-    if (n.nodeName === "#documentType") return `<!DOCTYPE ${n.name}>`;
-    if (n.nodeName === "#document" || n.nodeName === "#document-fragment") {
-      let out = "";
-      if (n.nodeName === "#document" && (options & SaveOptions.NO_DECLARATION) === 0) {
-        out += `<?xml version="1.0"${encoding ? ` encoding="${encoding}"` : ""}?>\n`;
+  const dump = (root: Parse5Node | Parse5Parent): string => {
+    let out = "";
+    const stack: Array<string | [Parse5Node | Parse5Parent, number]> = [[root, 0]];
+    while (stack.length > 0) {
+      const item = stack.pop()!;
+      if (typeof item === "string") {
+        out += item;
+        continue;
       }
-      for (const child of n.childNodes!) out += `${dump(child, 0)}\n`;
-      return out;
-    }
-    const attrs = n.attrs!.map(
-      (a) => ` ${a.prefix ? `${a.prefix}:` : ""}${a.name}="${escape(a.value, true)}"`,
-    );
-    const children = n.content?.childNodes ?? n.childNodes!;
-    let out = `<${n.tagName}${attrs.join("")}`;
-    if (children.length === 0) {
-      if (xhtml && _VOID_ELEMENTS.has(n.tagName!)) {
-        return `${out} />`;
+      const [node, level] = item;
+      const n = node as {
+        nodeName: string;
+        tagName?: string;
+        attrs?: Parse5Attr[];
+        childNodes?: Parse5Node[];
+        value?: string;
+        data?: string;
+        name?: string;
+        content?: DefaultTreeAdapterMap["documentFragment"];
+      };
+      if (n.nodeName === "#text") {
+        out += escape(n.value!, false);
+        continue;
       }
-      return noEmpty || xhtml ? `${out}></${n.tagName}>` : `${out}/>`;
-    }
-    out += ">";
-    const indent = format && children.every((c) => c.nodeName !== "#text");
-    if (indent) out += "\n";
-    for (const child of children) {
-      if (indent) out += indentString.repeat(level + 1);
-      out += dump(child, level + 1);
+      if (n.nodeName === "#comment") {
+        out += `<!--${n.data}-->`;
+        continue;
+      }
+      if (n.nodeName === "#documentType") {
+        out += `<!DOCTYPE ${n.name}>`;
+        continue;
+      }
+      if (n.nodeName === "#document" || n.nodeName === "#document-fragment") {
+        if (n.nodeName === "#document" && (options & SaveOptions.NO_DECLARATION) === 0) {
+          out += `<?xml version="1.0"${encoding ? ` encoding="${encoding}"` : ""}?>\n`;
+        }
+        for (let i = n.childNodes!.length - 1; i >= 0; i--) {
+          stack.push("\n", [n.childNodes![i], 0]);
+        }
+        continue;
+      }
+      const attrs = n.attrs!.map(
+        (a) => ` ${a.prefix ? `${a.prefix}:` : ""}${a.name}="${escape(a.value, true)}"`,
+      );
+      const children = n.content?.childNodes ?? n.childNodes!;
+      out += `<${n.tagName}${attrs.join("")}`;
+      if (children.length === 0) {
+        if (xhtml && _VOID_ELEMENTS.has(n.tagName!)) {
+          out += " />";
+        } else {
+          out += noEmpty || xhtml ? `></${n.tagName}>` : "/>";
+        }
+        continue;
+      }
+      out += ">";
+      const indent = format && children.every((c) => c.nodeName !== "#text");
       if (indent) out += "\n";
+      stack.push(`${indent ? indentString.repeat(level) : ""}</${n.tagName}>`);
+      for (let i = children.length - 1; i >= 0; i--) {
+        if (indent) stack.push("\n");
+        stack.push([children[i], level + 1]);
+        if (indent) stack.push(indentString.repeat(level + 1));
+      }
     }
-    if (indent) out += indentString.repeat(level);
-    return `${out}</${n.tagName}>`;
+    return out;
   };
-  io.write(dump(_p5(this), 0));
+  io.write(dump(_p5(this)));
   return io;
 }
 
@@ -191,11 +213,7 @@ export function htmlStandardSerialize(
   preserveNewline: boolean,
   parseNoscriptContentAsText: boolean | null,
 ): string {
-  return _outputNode(
-    _p5(this) as unknown as _OutputNode,
-    preserveNewline,
-    parseNoscriptContentAsText === true,
-  );
+  return _outputNode(_p5(this), preserveNewline, parseNoscriptContentAsText === true);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -233,7 +251,7 @@ export function addNamespaceDefinition(
   let ns = this.namespaceDefinitions.find((n) => n.prefix === prefix);
   if (ns === undefined) {
     this.set(prefix == null ? "xmlns" : `xmlns:${prefix}`, href);
-    ns = new Namespace({ owner: this as Html5Node, prefix, href }, this.document);
+    ns = new Namespace({ owner: this, prefix, href }, this.document);
   }
   if (prefix == null) setNamespace.call(this, ns);
   return ns;
@@ -250,10 +268,7 @@ export function namespaceDefinitions(this: XmlNode): Namespace[] {
       const match = HTML5.Document.NCNAME_RE.exec(key);
       if (match === null) return [];
       return [
-        new Namespace(
-          { owner: this as Html5Node, prefix: match[1] ?? null, href: attr.value },
-          this.document,
-        ),
+        new Namespace({ owner: this, prefix: match[1] ?? null, href: attr.value }, this.document),
       ];
     }),
   );
@@ -269,7 +284,7 @@ export function nextSibling(this: XmlNode): Html5Node | null {
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function parent(this: XmlNode): Html5Node | null {
   const parent = _p5(this).parentNode;
-  return parent ? new HTML5.Node(parent as unknown as Parse5Node, this.document) : null;
+  return parent ? new HTML5.Node(parent, this.document) : null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -336,9 +351,9 @@ function _cloneNode<T extends object>(node: T, level: number): T {
       });
     }
     if ("content" in src && src.content) {
-      const content = shallow(src.content as object);
+      const content = shallow(src.content);
       copy.content = content;
-      stack.push([src.content as object, content]);
+      stack.push([src.content, content]);
     }
   }
   return root as T;
@@ -443,51 +458,66 @@ function _outputAttrName(attr: Parse5Attr): string {
 }
 
 function _outputNode(
-  node: _OutputNode,
+  root: _OutputNode,
   preserveNewline: boolean,
   scriptingEnabled: boolean,
 ): string {
   let out = "";
-  switch (node.nodeName) {
-    case "#text":
-      if (
-        node.parentNode &&
-        (_isOneOf(node.parentNode, _UNESCAPED_TEXT_ELEMENTS) ||
-          (scriptingEnabled && _isOneOf(node.parentNode, _NOSCRIPT_ELEMENT)))
-      ) {
-        return node.value!;
+  const stack: Array<_OutputNode | string> = [root];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (typeof node === "string") {
+      out += node;
+      continue;
+    }
+    switch (node.nodeName) {
+      case "#text":
+        if (
+          node.parentNode &&
+          (_isOneOf(node.parentNode, _UNESCAPED_TEXT_ELEMENTS) ||
+            (scriptingEnabled && _isOneOf(node.parentNode, _NOSCRIPT_ELEMENT)))
+        ) {
+          out += node.value!;
+        } else {
+          out += _outputEscapedString(node.value!, false);
+        }
+        break;
+      case "#cdata-section":
+        out += `<![CDATA[${node.value}]]>`;
+        break;
+      case "#comment":
+        out += `<!--${node.data}-->`;
+        break;
+      case "#documentType":
+        out += `<!DOCTYPE ${node.name}>`;
+        break;
+      case "#document":
+      case "#document-fragment": {
+        const children = [..._children(node)];
+        for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+        break;
       }
-      return _outputEscapedString(node.value!, false);
-    case "#cdata-section":
-      return `<![CDATA[${node.value}]]>`;
-    case "#comment":
-      return `<!--${node.data}-->`;
-    case "#documentType":
-      return `<!DOCTYPE ${node.name}>`;
-    case "#document":
-    case "#document-fragment":
-      for (const child of _children(node))
-        out += _outputNode(child, preserveNewline, scriptingEnabled);
-      return out;
-    default:
-      if (node.tagName === undefined) {
-        throw new RuntimeError(
-          `Unsupported document node (${node.nodeName}); this is a bug in Nokogiri`,
-        );
+      default: {
+        if (node.tagName === undefined) {
+          throw new RuntimeError(
+            `Unsupported document node (${node.nodeName}); this is a bug in Nokogiri`,
+          );
+        }
+        out += `<${node.tagName}`;
+        for (const attr of node.attrs ?? []) {
+          out += ` ${_outputAttrName(attr)}="${_outputEscapedString(attr.value, true)}"`;
+        }
+        out += ">";
+        if (!_isOneOf(node, _OUTPUT_VOID_ELEMENTS)) {
+          if (preserveNewline && _shouldPrependNewline(node)) out += "\n";
+          stack.push(`</${node.tagName}>`);
+          const children = [..._children(node)];
+          for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+        }
       }
-      out += `<${node.tagName}`;
-      for (const attr of node.attrs ?? []) {
-        out += ` ${_outputAttrName(attr)}="${_outputEscapedString(attr.value, true)}"`;
-      }
-      out += ">";
-      if (!_isOneOf(node, _OUTPUT_VOID_ELEMENTS)) {
-        if (preserveNewline && _shouldPrependNewline(node)) out += "\n";
-        for (const child of _children(node))
-          out += _outputNode(child, preserveNewline, scriptingEnabled);
-        out += `</${node.tagName}>`;
-      }
-      return out;
+    }
   }
+  return out;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */

@@ -70,6 +70,7 @@ interface Step {
     | { type: "name"; prefix: string | null; local: string }
     | { type: "node"; kind: string; literal: string | null };
   predicates: Ast[];
+  nodeLocal?: true;
 }
 
 const NODE_TYPES = ["comment", "text", "processing-instruction", "node"];
@@ -408,6 +409,80 @@ function descendantOrSelfStep(): Step {
   };
 }
 
+const BOOLEAN_FUNCTIONS = new Set([
+  "not",
+  "true",
+  "false",
+  "boolean",
+  "contains",
+  "starts-with",
+  "lang",
+]);
+const COMPARISON_OPS = new Set(["=", "!=", "<", ">", "<=", ">=", "and", "or"]);
+
+function usesContextPosition(ast: Ast): boolean {
+  switch (ast.type) {
+    case "call":
+      return ast.name === "position" || ast.name === "last" || ast.args.some(usesContextPosition);
+    case "binary":
+      return usesContextPosition(ast.left) || usesContextPosition(ast.right);
+    case "negate":
+      return usesContextPosition(ast.operand);
+    case "filter":
+      return usesContextPosition(ast.primary);
+    case "path":
+      return ast.filter !== null && usesContextPosition(ast.filter);
+    default:
+      return false;
+  }
+}
+
+function isPositionIndependent(predicate: Ast): boolean {
+  if (usesContextPosition(predicate)) return false;
+  switch (predicate.type) {
+    case "path":
+      return true;
+    case "binary":
+      return COMPARISON_OPS.has(predicate.op);
+    case "call":
+      return (
+        predicate.name.startsWith("nokogiri-builtin:") || BOOLEAN_FUNCTIONS.has(predicate.name)
+      );
+    default:
+      return false;
+  }
+}
+
+/** @perf 10x — PERMANENT */
+const collapsedSteps = new WeakMap<Step[], Step[]>();
+
+/** @perf 10x — PERMANENT */
+function collapseDescendantSteps(steps: Step[]): Step[] {
+  let collapsed = collapsedSteps.get(steps);
+  if (collapsed !== undefined) return collapsed;
+  collapsed = [];
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    const next = steps[i + 1];
+    if (
+      step.axis === "descendant-or-self" &&
+      step.test.type === "node" &&
+      step.test.kind === "node" &&
+      step.predicates.length === 0 &&
+      next !== undefined &&
+      next.axis === "child" &&
+      next.predicates.every(isPositionIndependent)
+    ) {
+      collapsed.push({ ...next, axis: "descendant", nodeLocal: true });
+      i++;
+    } else {
+      collapsed.push(step);
+    }
+  }
+  collapsedSteps.set(steps, collapsed);
+  return collapsed;
+}
+
 function stringToNumber(s: string): number {
   return /^\s*-?(\d+(\.\d*)?|\.\d+)\s*$/.test(s) ? Number(s) : NaN;
 }
@@ -421,10 +496,44 @@ function numberToString(n: number): string {
   return String(n);
 }
 
+/** @perf 20x — PERMANENT */
+const DOCUMENT_ORDER_AXES: ReadonlySet<Axis> = new Set<Axis>([
+  "child",
+  "descendant",
+  "descendant-or-self",
+  "self",
+  "attribute",
+  "following-sibling",
+]);
+
 class Evaluator<N> {
   private orderIndex: Map<unknown, number> | null = null;
+  /** @perf 10x — PERMANENT */
+  private preorder: N[] = [];
+  /** @perf 10x — PERMANENT */
+  private subtreeEnd = new Map<unknown, number>();
+  /** @perf 10x — PERMANENT */
+  private readonly stepMatches = new Map<Step, N[]>();
+  /** @perf 3x — PERMANENT */
+  private readonly childrenCache = new Map<unknown, N[]>();
+  /** @perf 3x — PERMANENT */
+  private readonly functionCache = new Map<
+    Ast,
+    { core: CoreFunction<N> | undefined; fn: XPathFunction<N> | undefined }
+  >();
 
   constructor(private readonly ctx: EvaluationContext<N>) {}
+
+  /** @perf 3x — PERMANENT */
+  private childrenOf(node: N): N[] {
+    const key = this.tree.key(node);
+    let children = this.childrenCache.get(key);
+    if (children === undefined) {
+      children = this.tree.children(node);
+      this.childrenCache.set(key, children);
+    }
+    return children;
+  }
 
   get tree(): Tree<N> {
     return this.ctx.tree;
@@ -458,6 +567,7 @@ class Evaluator<N> {
     return n;
   }
 
+  /** @perf 20x — PERMANENT */
   private order(node: N): number {
     if (this.orderIndex === null) {
       this.orderIndex = new Map();
@@ -465,14 +575,60 @@ class Evaluator<N> {
       const stack: N[] = [this.root(this.ctx.node)];
       while (stack.length > 0) {
         const n = stack.pop()!;
-        this.orderIndex.set(this.tree.key(n), i++);
-        for (const ns of this.tree.namespaces(n)) this.orderIndex.set(this.tree.key(ns), i++);
-        for (const a of this.tree.attributes(n)) this.orderIndex.set(this.tree.key(a), i++);
-        const children = [...this.tree.children(n)];
+        this.orderIndex.set(this.tree.key(n), i);
+        this.preorder.push(n);
+        this.tree.attributes(n).forEach((a, j) => {
+          this.orderIndex!.set(this.tree.key(a), i + 0.5 + j * 1e-6);
+        });
+        i++;
+        const children = this.childrenOf(n);
         for (let j = children.length - 1; j >= 0; j--) stack.push(children[j]);
       }
+      for (let k = this.preorder.length - 1; k >= 0; k--) {
+        const n = this.preorder[k];
+        const last = this.childrenOf(n).at(-1);
+        this.subtreeEnd.set(
+          this.tree.key(n),
+          last === undefined ? k : this.subtreeEnd.get(this.tree.key(last))!,
+        );
+      }
     }
-    return this.orderIndex.get(this.tree.key(node)) ?? Number.MAX_SAFE_INTEGER;
+    const index = this.orderIndex.get(this.tree.key(node));
+    if (index !== undefined) return index;
+    if (this.tree.kind(node) === "namespace") {
+      const owner = this.tree.parent(node)!;
+      const key = this.tree.key(node);
+      const j = this.tree.namespaces(owner).findIndex((ns) => this.tree.key(ns) === key);
+      return this.order(owner) + (j + 1) * 1e-7;
+    }
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  /** @perf 10x — PERMANENT */
+  private nodeLocalDescendants(step: Step, node: N): N[] | null {
+    const start = this.order(node);
+    const end = this.subtreeEnd.get(this.tree.key(node));
+    if (end === undefined || !Number.isInteger(start)) return null;
+    let matches = this.stepMatches.get(step);
+    if (matches === undefined) {
+      matches = this.preorder.filter(
+        (n) =>
+          this.matches(step, n) && step.predicates.every((p) => this.filter([n], p).length > 0),
+      );
+      this.stepMatches.set(step, matches);
+    }
+    let lo = 0;
+    let hi = matches.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this.order(matches[mid]) <= start) lo = mid + 1;
+      else hi = mid;
+    }
+    const result: N[] = [];
+    for (let k = lo; k < matches.length && this.order(matches[k]) <= end; k++) {
+      result.push(matches[k]);
+    }
+    return result;
   }
 
   sorted(nodes: N[]): N[] {
@@ -607,14 +763,15 @@ class Evaluator<N> {
     } else {
       set = [ast.absolute ? this.root(node) : node];
     }
-    for (const step of ast.steps) {
+    for (const step of collapseDescendantSteps(ast.steps)) {
       const next: N[] = [];
       for (const n of set) {
-        let selected = this.axis(step.axis, n).filter((c) => this.matches(step, c));
-        for (const p of step.predicates) selected = this.filter(selected, p);
-        next.push(...selected);
+        const indexed = step.nodeLocal === true ? this.nodeLocalDescendants(step, n) : null;
+        let selected = indexed ?? this.axis(step.axis, n).filter((c) => this.matches(step, c));
+        if (indexed === null) for (const p of step.predicates) selected = this.filter(selected, p);
+        for (const c of selected) next.push(c);
       }
-      set = this.sorted(next);
+      set = set.length === 1 && DOCUMENT_ORDER_AXES.has(step.axis) ? next : this.sorted(next);
     }
     return set;
   }
@@ -639,14 +796,14 @@ class Evaluator<N> {
       if (parent === null || t.kind(n) === "attribute" || t.kind(n) === "namespace") {
         return [[], []];
       }
-      const all = t.children(parent);
+      const all = this.childrenOf(parent);
       const key = t.key(n);
       const i = all.findIndex((c) => t.key(c) === key);
       return [all.slice(0, i), all.slice(i + 1)];
     };
     switch (axis) {
       case "child":
-        return t.children(node);
+        return this.childrenOf(node);
       case "descendant":
         return descendants(node);
       case "descendant-or-self":
@@ -688,11 +845,11 @@ class Evaluator<N> {
 
   descendants(node: N): N[] {
     const result: N[] = [];
-    const stack = [...this.tree.children(node)].reverse();
+    const stack = [...this.childrenOf(node)].reverse();
     while (stack.length > 0) {
       const n = stack.pop()!;
       result.push(n);
-      const children = this.tree.children(n);
+      const children = this.childrenOf(n);
       for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
     }
     return result;
@@ -735,23 +892,31 @@ class Evaluator<N> {
     position: number,
     size: number,
   ): Value<N> {
-    const colon = ast.name.indexOf(":");
-    let uri: string | null = null;
-    let local = ast.name;
-    if (colon !== -1) {
-      const prefix = ast.name.slice(0, colon);
-      local = ast.name.slice(colon + 1);
-      const resolved = this.ctx.namespaces.get(prefix);
-      if (resolved === undefined)
-        throw Object.assign(new SyntaxError("Undefined namespace prefix"), { level: 2 });
-      uri = resolved;
+    let resolved = this.functionCache.get(ast);
+    if (resolved === undefined) {
+      const colon = ast.name.indexOf(":");
+      let uri: string | null = null;
+      let local = ast.name;
+      if (colon !== -1) {
+        const prefix = ast.name.slice(0, colon);
+        local = ast.name.slice(colon + 1);
+        const namespace = this.ctx.namespaces.get(prefix);
+        if (namespace === undefined)
+          throw Object.assign(new SyntaxError("Undefined namespace prefix"), { level: 2 });
+        uri = namespace;
+      }
+      const core = uri === null ? CORE_FUNCTIONS[local] : undefined;
+      resolved =
+        core !== undefined
+          ? { core: core as unknown as CoreFunction<N>, fn: undefined }
+          : { core: undefined, fn: this.ctx.lookupFunction(local, uri) };
+      this.functionCache.set(ast, resolved);
     }
     const args = ast.args.map((a) => this.evaluate(a, node, position, size));
-    const core = uri === null ? CORE_FUNCTIONS[local] : undefined;
-    if (core !== undefined) {
-      return (core as unknown as CoreFunction<N>).call(this, { node, position, size }, args);
+    if (resolved.core !== undefined) {
+      return resolved.core.call(this, { node, position, size }, args);
     }
-    const fn = this.ctx.lookupFunction(local, uri);
+    const fn = resolved.fn;
     if (fn === undefined)
       throw Object.assign(new SyntaxError(`Unregistered function: ${ast.name}`), { level: 2 });
     const result = fn({ tree: this.tree, node, position, size }, args);

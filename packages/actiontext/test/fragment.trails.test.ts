@@ -41,5 +41,9 @@ describe("ActionText::Fragment", () => {
     }
     node.setInnerHtml("How are you?");
     expect(fragment.toPlainText()).toBe("Hello world!\nHow are you?");
+    expect(fragment.toHtml()).toContain("<div>How are you?</div>");
+    expect(fragment.source.toXml({ saveWith: XML.Node.SaveOptions.AS_XML })).toContain(
+      "<div>How are you?</div>",
+    );
   });
 });
