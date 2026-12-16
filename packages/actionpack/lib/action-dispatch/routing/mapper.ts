@@ -1703,7 +1703,7 @@ export class Mapper {
     if (as === Mapper.DEFAULT) as = this.appName(app, trailsApp) ?? null;
 
     const targetAs = this.nameForAction(as, pathOrAction);
-    via ??= ":all";
+    if (via == null || via === false) via = ":all";
 
     this.match(pathOrAction, {
       to: app,
