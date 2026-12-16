@@ -61,6 +61,14 @@ export class RangeType extends ValueType<Range<unknown>> {
     return new Range(from, to, value.excludeEnd);
   }
 
+  override equals(other: ValueType): boolean {
+    return (
+      other instanceof RangeType &&
+      rbEqual(other.subtype, this.subtype) &&
+      other.type() === this.type()
+    );
+  }
+
   override map(value: Range<unknown>, block: (value: unknown) => unknown): Range<unknown> {
     const newBegin = block(value.begin);
     const newEnd = block(value.end);

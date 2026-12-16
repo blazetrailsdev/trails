@@ -282,7 +282,7 @@ describe("Migration", () => {
         expected: unknown,
       ): Promise<Column | undefined> => {
         for (const c of columns) {
-          const castType = await self.connection.lookupCastTypeFromColumn(c);
+          const castType = c.fetchCastType(self.connection);
           const defaultValue = castType?.deserialize(c.default);
           if (c.name === "approved" && c.type === "boolean" && defaultValue === expected) return c;
         }

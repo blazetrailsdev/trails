@@ -89,6 +89,14 @@ export class Array extends ValueType<unknown> {
     return super.serialize(value);
   }
 
+  override equals(other: ValueType): boolean {
+    return (
+      other instanceof Array &&
+      rbEqual(this.subtype, other.subtype) &&
+      this.delimiter === other.delimiter
+    );
+  }
+
   override typeCastForSchema(value: unknown): unknown {
     if (!globalThis.Array.isArray(value)) return super.typeCastForSchema(value);
     return (

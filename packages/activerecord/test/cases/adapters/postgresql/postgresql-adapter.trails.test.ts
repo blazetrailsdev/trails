@@ -1,5 +1,6 @@
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { fixtures } from "../../../support/use-fixtures.js";
+import { columnFor } from "../../../support/quoting-host.js";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import pg from "pg";
@@ -1440,12 +1441,12 @@ describeIfPg("PostgreSQLAdapter", () => {
     it("quotes an array default whose sqlType carries an aliased element type", async () => {
       await adapter.execute("SELECT 1");
 
-      expect(adapter.quoteDefaultExpression([1.23, 3.45], { sqlType: "decimal[]" })).toBe(
-        "'{1.23,3.45}'",
-      );
-      expect(adapter.quoteDefaultExpression(["a", "b"], { sqlType: "character varying[]" })).toBe(
-        "'{a,b}'",
-      );
+      expect(
+        adapter.quoteDefaultExpression([1.23, 3.45], columnFor({ sqlType: "decimal[]" })),
+      ).toBe("'{1.23,3.45}'");
+      expect(
+        adapter.quoteDefaultExpression(["a", "b"], columnFor({ sqlType: "character varying[]" })),
+      ).toBe("'{a,b}'");
     });
   });
 

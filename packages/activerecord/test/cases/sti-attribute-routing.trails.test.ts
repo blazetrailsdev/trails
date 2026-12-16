@@ -1,3 +1,4 @@
+import { columnFor } from "../support/quoting-host.js";
 import { describe, it, expect } from "vitest";
 import { Hash, keys } from "@blazetrails/ruby-compat/hash";
 import { Base } from "../../lib/base.js";
@@ -119,8 +120,8 @@ describe("STI subclass attribute() registration", () => {
 
     const cache = {
       dataSourceExists: async () => true,
-      columnsHash: async () => ({ guid: { sqlType: "uuid" } }),
-      getCachedColumnsHash: () => ({ guid: { sqlType: "uuid" } }),
+      columnsHash: async () => ({ guid: columnFor({ sqlType: "uuid" }) }),
+      getCachedColumnsHash: () => ({ guid: columnFor({ sqlType: "uuid" }) }),
       getCachedPrimaryKeys: () => undefined,
       getCachedDataSourceExists: () => true,
       isCached: () => true,
@@ -128,8 +129,8 @@ describe("STI subclass attribute() registration", () => {
     };
     const adapter = adapterDouble({
       schemaCache: cache,
-      lookupCastTypeFromColumn(col: { sqlType: string }) {
-        return col.sqlType === "uuid" ? new UuidT() : null;
+      lookupCastType(sqlType: string) {
+        return sqlType === "uuid" ? new UuidT() : null;
       },
     });
     await establishConnectionTo(Shape, adapter);

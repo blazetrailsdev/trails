@@ -1,6 +1,6 @@
 import "../../constants.postgresql-quoting.generated.js";
 import { BinaryData, type ValueType } from "@blazetrails/activemodel";
-import { ActiveSupport, BigDecimal } from "@blazetrails/activesupport";
+import { BigDecimal } from "@blazetrails/activesupport";
 import {
   quote as abstractQuote,
   lookupCastType as abstractLookupCastType,
@@ -34,6 +34,7 @@ export interface BinaryBind {
 }
 
 export interface DefaultExpressionColumn {
+  fetchCastType(connection: unknown): ValueType | null | undefined;
   sqlType?: string | null;
   type?: string | null;
   array?: boolean;
@@ -42,7 +43,6 @@ export interface DefaultExpressionColumn {
 }
 
 export interface CastTypeLookupHost {
-  lookupCastTypeFromColumn(column: DefaultExpressionColumn): { serialize(value: unknown): unknown };
   lookupCastType(sqlType: string | null): ValueType;
 }
 
@@ -162,8 +162,7 @@ export function quoteDefaultExpression(
   } else if (column?.type === "uuid" && typeof value === "string" && value.includes("()")) {
     return value;
   } else if (column != null && "array" in column) {
-    const type = this.lookupCastTypeFromColumn(column);
-    return quote.call(this, type.serialize(value));
+    return quote.call(this, column.fetchCastType(this)!.serialize(value));
   } else {
     return abstractQuoteDefaultExpression.call(this, value, column);
   }
@@ -215,12 +214,6 @@ export interface RegtypeOidHost {
    * @noRailsEquivalent PERMANENT
    */
   _regtypeOids?: Map<string, number>;
-}
-
-export interface CastableColumn {
-  oid?: number | null;
-  fmod?: number | null;
-  sqlType?: string | null;
 }
 
 /** @internal */
@@ -281,18 +274,6 @@ export function quoteTableName(name: unknown): string {
   return (QUOTED_TABLE_NAMES[name as string] ||= Utils.extractSchemaQualifiedName(
     toS(name),
   ).quoted());
-}
-
-export function lookupCastTypeFromColumn(
-  this: { typeMap: LookupableTypeMap; verifyBang(): Promise<void> },
-  column: CastableColumn,
-): ValueType {
-  if (this.typeMap == null) {
-    this.verifyBang().catch((reason: Error) => {
-      ActiveSupport.errorReporter.report(reason, { handled: true });
-    });
-  }
-  return this.typeMap.lookup(column.oid as number, column.fmod as number, column.sqlType as string);
 }
 
 function regtypeOid(this: RegtypeOidHost, sqlType: string | null): string | number | null {

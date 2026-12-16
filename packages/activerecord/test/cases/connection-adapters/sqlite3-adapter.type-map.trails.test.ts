@@ -20,7 +20,7 @@ describe("SQLite3Adapter type-map limit threading", () => {
   });
 
   const castType = (sqlType: string) =>
-    adapter.lookupCastTypeFromColumn(adapter.fetchTypeMetadata(sqlType) as SqlTypeMetadata);
+    adapter.lookupCastType((adapter.fetchTypeMetadata(sqlType) as SqlTypeMetadata).sqlType);
 
   it("keeps the full sql_type for limit-bearing families", () => {
     expect((adapter.fetchTypeMetadata("varchar(255)") as SqlTypeMetadata).sqlType).toBe(

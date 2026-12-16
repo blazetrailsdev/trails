@@ -1,13 +1,17 @@
+import { columnFor } from "../support/quoting-host.js";
 import { describe, it, expect } from "vitest";
 import { Base } from "../../lib/base.js";
 import { adapterDouble, establishConnectionTo } from "../support/adapter-double.js";
 import { loadSchema, reloadSchemaFromCache } from "../../lib/model-schema.js";
 import { defaultValue } from "../../lib/type.js";
 
-type Cols = Record<string, { sqlType: string; name: string; default: null }>;
+type Cols = Record<
+  string,
+  ReturnType<typeof columnFor<{ sqlType: string; name: string; default: null }>>
+>;
 
 function col(name: string): Cols[string] {
-  return { sqlType: "varchar", name, default: null };
+  return columnFor({ sqlType: "varchar", name, default: null });
 }
 
 const columns: Cols = { id: col("id"), title: col("title") };
@@ -20,7 +24,7 @@ function makeAdapter(): unknown {
       dataSourceExists: async () => true,
       columnsHash: async () => columns,
     },
-    lookupCastTypeFromColumn: () => defaultValue(),
+    lookupCastType: () => defaultValue(),
   });
 }
 

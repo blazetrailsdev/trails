@@ -11,6 +11,7 @@ function col(
   return new Column(
     name,
     null,
+    null,
     new SqlTypeMetadata({ sqlType: type, type }),
     true,
     options.defaultFunction ?? null,
