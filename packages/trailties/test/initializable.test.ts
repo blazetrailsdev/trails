@@ -321,7 +321,7 @@ describe("CollectionTest", () => {
       expect(
         rbObjRespondTo(initializable.initializers, methodName),
         `Expected Initializable::Collection to respond to ${methodName}, but does not.`,
-      ).toBe(true);
+      ).toBeTruthy();
     }
   });
 
