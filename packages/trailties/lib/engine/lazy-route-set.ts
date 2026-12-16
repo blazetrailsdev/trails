@@ -25,6 +25,8 @@ export class NamedRouteCollection extends RouteSet.NamedRouteCollection {
   }
 }
 
+const probing = new Set<string>();
+
 const missedMountedHelper: ProxyHandler<object> = {
   get(target, name, receiver: MethodMissingModule) {
     if (
@@ -38,7 +40,15 @@ const missedMountedHelper: ProxyHandler<object> = {
     ) {
       return Reflect.get(target, name, receiver);
     }
-    if (!receiver.respondToMissing(name)) return undefined;
+    if (probing.has(name)) return Reflect.get(target, name, receiver);
+    probing.add(name);
+    let found: boolean;
+    try {
+      found = receiver.respondToMissing(name);
+    } finally {
+      probing.delete(name);
+    }
+    if (!found) return undefined;
     if (Reflect.has(receiver, name)) return Reflect.get(receiver, name);
     return (...args: unknown[]) => receiver.methodMissing(name, ...args);
   },
