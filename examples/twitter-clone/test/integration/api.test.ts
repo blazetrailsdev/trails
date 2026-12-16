@@ -57,6 +57,10 @@ describe("ApiTest", () => {
       "You need to sign in or sign up before continuing.",
     );
 
+    await t.post("/users/alice/follow/bob");
+    expect(t.response.status).toBe(302);
+    expect(t.response.location).toBe("http://www.example.com/users/sign-in");
+
     await t.get("/users/alice/tweets");
     expect(t.response.status).toBe(200);
 

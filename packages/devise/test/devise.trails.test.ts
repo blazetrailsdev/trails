@@ -6,6 +6,8 @@ import {
 } from "@blazetrails/activesupport";
 import { constSet, extend } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { File } from "@blazetrails/ruby-compat/file";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { Parameters } from "@blazetrails/actionpack";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import {
@@ -64,6 +66,16 @@ describe("Devise module registry", () => {
     const token = Devise.friendlyToken();
     expect(token).toHaveLength(20);
     expect(token).not.toMatch(/[lIO0]/);
+  });
+});
+
+describe("Devise load path", () => {
+  it("puts the gem's lib on the load path so its generators resolve", async () => {
+    const lib = File.expandPath(decodeURIComponent(new URL("../lib/", import.meta.url).pathname));
+    expect(LOAD_PATH).toContain(lib);
+    expect(await File.isExistAsync(File.join(lib, "generators/devise/install-generator.ts"))).toBe(
+      true,
+    );
   });
 });
 

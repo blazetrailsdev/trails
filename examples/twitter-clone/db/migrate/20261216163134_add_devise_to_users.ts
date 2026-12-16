@@ -2,38 +2,38 @@ import { Migration, IrreversibleMigration } from "@blazetrails/activerecord";
 
 export class AddDeviseToUsers extends Migration.get(8.1) {
   async up(): Promise<void> {
-    await this.changeTable("users", (t) => {
+    await this.changeTable("users", async (t) => {
       // Database authenticatable
-      t.string("email", { null: false, default: "" });
-      t.string("encrypted_password", { null: false, default: "" });
+      await t.string("email", { null: false, default: "" });
+      await t.string("encrypted_password", { null: false, default: "" });
 
       // Recoverable
-      t.string("reset_password_token");
-      t.datetime("reset_password_sent_at");
+      await t.string("reset_password_token");
+      await t.datetime("reset_password_sent_at");
 
       // Rememberable
-      t.datetime("remember_created_at");
+      await t.datetime("remember_created_at");
 
       // Trackable
-      t.integer("sign_in_count", { default: 0, null: false });
-      t.datetime("current_sign_in_at");
-      t.datetime("last_sign_in_at");
-      t.string("current_sign_in_ip");
-      t.string("last_sign_in_ip");
+      await t.integer("sign_in_count", { default: 0, null: false });
+      await t.datetime("current_sign_in_at");
+      await t.datetime("last_sign_in_at");
+      await t.string("current_sign_in_ip");
+      await t.string("last_sign_in_ip");
 
       // Confirmable
-      t.string("confirmation_token");
-      t.datetime("confirmed_at");
-      t.datetime("confirmation_sent_at");
-      t.string("unconfirmed_email"); // Only if using reconfirmable
+      await t.string("confirmation_token");
+      await t.datetime("confirmed_at");
+      await t.datetime("confirmation_sent_at");
+      await t.string("unconfirmed_email"); // Only if using reconfirmable
 
       // Lockable
-      t.integer("failed_attempts", { default: 0, null: false }); // Only if lock strategy is "failedAttempts"
-      t.string("unlock_token"); // Only if unlock strategy is "email" or "both"
-      t.datetime("locked_at");
+      await t.integer("failed_attempts", { default: 0, null: false }); // Only if lock strategy is "failedAttempts"
+      await t.string("unlock_token"); // Only if unlock strategy is "email" or "both"
+      await t.datetime("locked_at");
 
       // Uncomment below if timestamps were not included in your original model.
-      // t.timestamps({ null: false });
+      // await t.timestamps({ null: false });
     });
 
     await this.addIndex("users", "email", { unique: true });

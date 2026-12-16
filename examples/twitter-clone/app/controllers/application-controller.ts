@@ -2,21 +2,14 @@ import { ActionController, ParseError } from "@blazetrails/actionpack";
 import { RecordInvalid, RecordNotFound, RecordNotUnique } from "@blazetrails/activerecord";
 import type { User } from "../models/user.ts";
 
-/** The helpers `deviseFor("users")` defines on every controller. */
-interface DeviseUserHelpers {
-  authenticateUserBang(): Promise<void>;
-  currentUser(): Promise<User | null>;
-  isUserSignedIn(): Promise<boolean>;
-}
-
 /** Raised when the signed-in user acts through another user's URL. */
 export class NotYourAccount extends Error {}
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
-export interface ApplicationController extends DeviseUserHelpers {}
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ApplicationController extends ActionController.Base {
+  declare authenticateUserBang: () => Promise<void>;
+  declare currentUser: () => Promise<User | null>;
+  declare isUserSignedIn: () => Promise<boolean>;
+
   static {
     this.beforeAction(":configurePermittedParameters", { if: ":isDeviseController" });
 

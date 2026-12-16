@@ -9,9 +9,12 @@ It exercises the parts of trails you reach for first:
 
 - **Accounts with Devise** — every Devise module but `omniauthable`, set up
   with the gem's own generators (see [Accounts](#accounts-devise) below).
-- **Migrations** — timestamped files in `db/migrate/`, each a
-  `Migration.get(8.0)` subclass with a reversible `change()`, run by
-  `bin/trails db:migrate` / `db:rollback` / `db:setup`.
+- **Migrations** — timestamped files in `db/migrate/`, run by
+  `bin/trails db:migrate` / `db:setup`. The four app migrations are
+  `Migration.get(8.0)` subclasses with a reversible `change()`. Devise's
+  `add_devise_to_users` is a `Migration.get(8.1)` with `up` and a `down` that
+  raises `IrreversibleMigration`, as the generator writes it, so
+  `db:rollback` stops there.
 - **Models** — `class X extends ApplicationRecord` with `belongsTo`,
   `hasMany`, `hasMany … through:` (self-referential follows), scopes and
   validations (`app/models/`).
@@ -42,7 +45,7 @@ SQLite file under `storage/`.
 
 ```sh
 pnpm install --frozen-lockfile
-bin/trails build        # write the Zeitwerk autoload manifests to .trails/autoload and type-check
+bin/trails build --no-check  # write the autoload manifests and compile the views
 TRAILS_ENV=production bin/trails db:prepare
 TRAILS_ENV=production bin/trails server
 ```
@@ -78,17 +81,17 @@ bin/trails generate devise:views     # app/views/devise/**, edited below
 `User` turns on nine modules (`app/models/user.ts`), configured in
 `config/initializers/devise.ts`:
 
-| Module                    | What to try                                                                                                                                                |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `databaseAuthenticatable` | Log in at `/users/sign-in` with your **handle or email** (`authenticationKeys = ["login"]`, `User.findForDatabaseAuthentication`).                         |
-| `registerable`            | Sign up at `/users/sign-up` (email, handle, display name); edit your account or cancel it at `/users/edit`.                                                |
-| `validatable`             | Email format and a 6–128 character password are checked on sign-up.                                                                                        |
-| `confirmable`             | Sign-up mails a confirmation link; you cannot log in until you follow it. Changing your email mails the new address and keeps the old one until confirmed. |
-| `recoverable`             | "Forgot your password?" mails a reset link, valid for 6 hours. A "Password Changed" notice follows the reset.                                              |
-| `lockable`                | Five wrong passwords lock the account (the fourth warns you). It unlocks by the mailed link or by itself after an hour.                                    |
-| `rememberable`            | "Remember me" keeps you signed in for two weeks, past the session timeout.                                                                                 |
-| `timeoutable`             | An idle session expires after 30 minutes.                                                                                                                  |
-| `trackable`               | The home page shows your sign-in count and last sign-in IP.                                                                                                |
+| Module                    | What to try                                                                                                                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `databaseAuthenticatable` | Log in at `/users/sign-in` with your **handle or email** (`authenticationKeys = ["login"]`, `User.findForDatabaseAuthentication`). Handles may hold only letters, digits and `_`, so a handle never reads as an email. |
+| `registerable`            | Sign up at `/users/sign-up` (email, handle, display name); edit your account or cancel it at `/users/edit`.                                                                                                            |
+| `validatable`             | Email format and a 6–128 character password are checked on sign-up.                                                                                                                                                    |
+| `confirmable`             | Sign-up mails a confirmation link; you cannot log in until you follow it. Changing your email mails the new address and keeps the old one until confirmed.                                                             |
+| `recoverable`             | "Forgot your password?" mails a reset link, valid for 6 hours. A "Password Changed" notice follows the reset.                                                                                                          |
+| `lockable`                | Five wrong passwords lock the account (the fourth warns you). It unlocks by the mailed link or by itself after an hour.                                                                                                |
+| `rememberable`            | "Remember me" keeps you signed in for two weeks, past the session timeout.                                                                                                                                             |
+| `timeoutable`             | An idle session expires after 30 minutes.                                                                                                                                                                              |
+| `trackable`               | The home page shows your sign-in count and last sign-in IP.                                                                                                                                                            |
 
 In development, mail is written to `tmp/mails` (the `file` delivery method)
 and listed with its links at [`/mailbox`](http://localhost:3000/mailbox), so
@@ -99,13 +102,16 @@ server. In tests, mail goes to `ActionMailer::Base.deliveries`.
 
 The generated views do not yet type-check (story
 `devise-view-helpers-untyped-in-app-views`), so `pnpm build` runs
-`trails build --no-check`.
+`trails build --no-check`, and **nothing in this app is type-checked** (models,
+controllers, config and tests included) until that story lands.
 
 ## API
 
 Reads are public. Writes need a signed-in user (the session cookie from
-`/users/sign-in`) and answer 401 without one; the `:handle` in a write's URL
-must be your own, or the request answers 403.
+`/users/sign-in`). Without one, a JSON request (a JSON `Accept` or
+`Content-Type`) answers 401, and any other request is redirected to the
+sign-in page, as Devise's failure app does for navigational formats. The
+`:handle` in a write's URL must be your own, or the request answers 403.
 
 | Method & path                        | Description                         |
 | ------------------------------------ | ----------------------------------- |
@@ -150,5 +156,5 @@ columns. Their attributes come from the schema:
 - **Runtime:** the columns are reflected from the live database, as Rails
   does.
 
-Plain `tsc` cannot type these files; `bin/trails build` can. The runtime is
+Plain `tsc` cannot type these files; `bin/trails build` without `--no-check` can. The runtime is
 unaffected either way.

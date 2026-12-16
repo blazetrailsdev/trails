@@ -79,6 +79,24 @@ describe("AccountsTest", () => {
     expect(await flash(t, "notice")).toBe("Signed in successfully.");
   });
 
+  it("refuses a handle that could be mistaken for an email", async () => {
+    await createUser("ada");
+    await t.post("/users", {
+      params: {
+        user: {
+          email: "mallory@example.com",
+          handle: "ada@example.com",
+          display_name: "Mallory",
+          password: PASSWORD,
+          passwordConfirmation: PASSWORD,
+        },
+      },
+    });
+    expect(t.response.status).toBe(422);
+    expect(t.response.body).toContain("Handle is invalid");
+    expect(await User.count()).toBe(1);
+  });
+
   it("rejects a wrong password", async () => {
     await createUser("ada");
     await signIn(t, "ada", "wrong password");
