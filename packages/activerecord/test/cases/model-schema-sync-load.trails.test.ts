@@ -24,8 +24,8 @@ function makeAdapter(columns: Record<string, unknown>): unknown {
       dataSourceExists: async () => true,
       columnsHash: async () => columns,
     },
-    lookupCastTypeFromColumn(column: { sqlType: string }) {
-      return column.sqlType === "uuid" ? new UuidType() : null;
+    lookupCastType(sqlType: string) {
+      return sqlType === "uuid" ? new UuidType() : null;
     },
   });
 }
@@ -36,7 +36,15 @@ describe("sync loadSchema / columnsHash", () => {
     class Post extends Base {
       static override tableName = "posts";
     }
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Post, makeAdapter(cols) as never);
 
     const hash = Post.columnsHash();
@@ -50,8 +58,20 @@ describe("sync loadSchema / columnsHash", () => {
     }
     (Post as unknown as { _ignoredColumns: string[] })._ignoredColumns = ["secret"];
     const cols = {
-      guid: { sqlType: "uuid", name: "guid", default: null },
-      secret: { sqlType: "uuid", name: "secret", default: null },
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+      secret: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "secret",
+        default: null,
+      },
     };
     await establishConnectionTo(Post, makeAdapter(cols) as never);
 
@@ -81,7 +101,15 @@ describe("sync loadSchema / columnsHash", () => {
     }
     class Circle extends Shape {}
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
     await establishConnectionTo(Circle, makeAdapter(cols) as never);
 
@@ -102,7 +130,15 @@ describe("sync loadSchema / columnsHash", () => {
     }
     class Circle extends Shape {}
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Circle, makeAdapter(cols) as never);
 
     Circle.columnsHash();
@@ -119,7 +155,15 @@ describe("sync loadSchema / columnsHash", () => {
     }
     class Circle extends Shape {}
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
 
     const hash = Circle.columnsHash();
@@ -135,7 +179,15 @@ describe("sync loadSchema / columnsHash", () => {
     }
     class Circle extends Shape {}
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
 
     Circle.columnsHash();
@@ -157,7 +209,15 @@ describe("sync loadSchema / columnsHash", () => {
       }
     }
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
 
     Circle.columnsHash();
@@ -176,7 +236,15 @@ describe("sync loadSchema / columnsHash", () => {
     }
     class Circle extends Shape {}
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
     await Circle.resetColumnInformation();
 
@@ -193,7 +261,15 @@ describe("sync loadSchema / columnsHash", () => {
     }
     class Circle extends Shape {}
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
 
     Circle.columnsHash();
@@ -214,7 +290,15 @@ describe("sync loadSchema / columnsHash", () => {
     }
     class Circle extends Shape {}
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
 
     Circle.columnsHash();
@@ -240,7 +324,15 @@ describe("sync loadSchema / columnsHash", () => {
       }
     }
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
     Circle.columnsHash();
 
@@ -276,7 +368,15 @@ describe("sync loadSchema / columnsHash", () => {
       }
     }
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Post, makeAdapter(cols) as never);
     await establishConnectionTo(SpecialPost, makeAdapter(cols) as never);
     SpecialPost.columnsHash();
@@ -297,7 +397,15 @@ describe("sync loadSchema / columnsHash", () => {
     }
     class Circle extends Shape {}
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Shape, makeAdapter(cols) as never);
     Shape.columnsHash();
 
@@ -314,7 +422,15 @@ describe("sync loadSchema / columnsHash", () => {
         this.attribute("title", "string");
       }
     }
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     await establishConnectionTo(Post, makeAdapter(cols) as never);
     Post.columnsHash();
 
@@ -344,7 +460,7 @@ describe("sync loadSchema / columnsHash", () => {
             warm = false;
           },
         },
-        lookupCastTypeFromColumn: () => defaultValue(),
+        lookupCastType: () => defaultValue(),
       }),
     };
   }
@@ -353,7 +469,15 @@ describe("sync loadSchema / columnsHash", () => {
     class Post extends Base {
       static override tableName = "posts";
     }
-    const cols = { id: { sqlType: "integer", name: "id", default: null } };
+    const cols = {
+      id: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("integer"),
+        sqlType: "integer",
+        name: "id",
+        default: null,
+      },
+    };
     const built = makeResettableAdapter(cols);
     await establishConnectionTo(Post, built.adapter);
     Post.columnsHash();

@@ -4,10 +4,24 @@ import { adapterDouble, establishConnectionTo } from "../support/adapter-double.
 import { loadSchema, reloadSchemaFromCache } from "../../lib/model-schema.js";
 import { defaultValue } from "../../lib/type.js";
 
-type Cols = Record<string, { sqlType: string; name: string; default: null }>;
+type Cols = Record<
+  string,
+  {
+    fetchCastType(c: { lookupCastType(sqlType: string | null): unknown }): unknown;
+    sqlType: string;
+    name: string;
+    default: null;
+  }
+>;
 
 function col(name: string): Cols[string] {
-  return { sqlType: "varchar", name, default: null };
+  return {
+    fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+      c.lookupCastType("varchar"),
+    sqlType: "varchar",
+    name,
+    default: null,
+  };
 }
 
 const columns: Cols = { id: col("id"), title: col("title") };
@@ -20,7 +34,7 @@ function makeAdapter(): unknown {
       dataSourceExists: async () => true,
       columnsHash: async () => columns,
     },
-    lookupCastTypeFromColumn: () => defaultValue(),
+    lookupCastType: () => defaultValue(),
   });
 }
 

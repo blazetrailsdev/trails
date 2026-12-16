@@ -14,11 +14,12 @@ import {
   TableDefinition,
 } from "./schema-definitions.js";
 import type { SchemaQuoter } from "./assert-schema-adapter.js";
-import { ArgumentError } from "@blazetrails/activemodel";
+import { ArgumentError, type ValueType } from "@blazetrails/activemodel";
 import { wrap } from "@blazetrails/activesupport";
 
 export interface SchemaCreationConn extends SchemaQuoter {
   typeToSql(type: ColumnType, options?: ColumnOptions): string;
+  lookupCastType(sqlType: string | null): ValueType;
   supportsCheckConstraints(): Promise<boolean>;
   supportsExclusionConstraints(): boolean;
   supportsIndexInclude(): Promise<boolean>;
@@ -325,7 +326,7 @@ export class SchemaCreation {
     options: ColumnOptions & { column?: unknown },
   ): Promise<string> {
     if (this.optionsIncludeDefault(options)) {
-      sql += ` DEFAULT ${await this.conn.quoteDefaultExpression(options.default, options.column)}`;
+      sql += ` DEFAULT ${await this.quoteDefaultExpressionForColumnDefinition(options.default, options.column as ColumnDefinition)}`;
     }
     if (options.null === false) {
       sql += " NOT NULL";
@@ -337,6 +338,15 @@ export class SchemaCreation {
       sql += " PRIMARY KEY";
     }
     return sql;
+  }
+
+  /** @internal */
+  protected quoteDefaultExpressionForColumnDefinition(
+    default_: unknown,
+    columnDefinition: ColumnDefinition,
+  ): string {
+    columnDefinition.castType = this.conn.lookupCastType(columnDefinition.sqlType ?? null);
+    return this.quoteDefaultExpression(default_, columnDefinition);
   }
 
   /** @internal */

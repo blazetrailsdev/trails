@@ -6,7 +6,6 @@ import { defaultValue } from "../../lib/type.js";
 import { ConnectionNotEstablished } from "../../lib/errors.js";
 import { Column } from "../../lib/connection-adapters/column.js";
 import { SchemaCache } from "../../lib/connection-adapters/schema-cache.js";
-import { lookupCastTypeFromColumn } from "../../lib/connection-adapters/postgresql/quoting.js";
 import { adapterDouble, establishConnectionTo } from "../support/adapter-double.js";
 import { fixtures } from "../support/use-fixtures.js";
 
@@ -26,7 +25,16 @@ function makeAdapter(
   columns: Record<string, { sqlType: string; default?: unknown }>,
   typeByColumn: Record<string, ValueType>,
 ): unknown {
-  const hash = columns as unknown as Record<string, unknown>;
+  const hash: Record<string, unknown> = Object.fromEntries(
+    Object.entries(columns).map(([name, column]) => [
+      name,
+      {
+        ...column,
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType(column.sqlType),
+      },
+    ]),
+  );
   const cache = {
     dataSourceExists: async () => true,
     columnsHash: async () => hash,
@@ -38,8 +46,8 @@ function makeAdapter(
   };
   return adapterDouble({
     schemaCache: cache,
-    lookupCastTypeFromColumn(column: { sqlType: string }) {
-      return typeByColumn[column.sqlType] ?? defaultValue();
+    lookupCastType(sqlType: string) {
+      return typeByColumn[sqlType] ?? defaultValue();
     },
   });
 }
@@ -112,7 +120,15 @@ describe("loadSchemaFromAdapter", () => {
   it("loads columns on a later loadSchema once the table exists", async () => {
     let exists = false;
     let warms = 0;
-    const hash = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const hash = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     const cache = {
       dataSourceExists: async () => {
         warms += 1;
@@ -127,7 +143,7 @@ describe("loadSchemaFromAdapter", () => {
     };
     const adapter = adapterDouble({
       schemaCache: cache,
-      lookupCastTypeFromColumn: () => new UuidType(),
+      lookupCastType: () => new UuidType(),
     });
     await establishConnectionTo(Model, adapter);
 
@@ -144,12 +160,18 @@ describe("loadSchemaFromAdapter", () => {
   it("is a no-op when data source does not exist (explicit false)", async () => {
     const cache = {
       dataSourceExists: async () => false,
-      columnsHash: async () => ({ guid: { sqlType: "uuid" } }),
+      columnsHash: async () => ({
+        guid: {
+          fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+            c.lookupCastType("uuid"),
+          sqlType: "uuid",
+        },
+      }),
       primaryKeys: async () => null,
     };
     const adapter = adapterDouble({
       schemaCache: cache,
-      lookupCastTypeFromColumn: () => new UuidType(),
+      lookupCastType: () => new UuidType(),
     });
     await establishConnectionTo(Model, adapter);
 
@@ -161,15 +183,27 @@ describe("loadSchemaFromAdapter", () => {
   it("falls through when dataSourceExists returns undefined (probe not implemented)", async () => {
     const cache = {
       dataSourceExists: async () => undefined,
-      columnsHash: async () => ({ guid: { sqlType: "uuid" } }),
+      columnsHash: async () => ({
+        guid: {
+          fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+            c.lookupCastType("uuid"),
+          sqlType: "uuid",
+        },
+      }),
       primaryKeys: async () => null,
-      getCachedColumnsHash: () => ({ guid: { sqlType: "uuid" } }),
+      getCachedColumnsHash: () => ({
+        guid: {
+          fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+            c.lookupCastType("uuid"),
+          sqlType: "uuid",
+        },
+      }),
       getCachedPrimaryKeys: () => undefined,
       getCachedDataSourceExists: () => undefined,
     };
     const adapter = adapterDouble({
       schemaCache: cache,
-      lookupCastTypeFromColumn: () => new UuidType(),
+      lookupCastType: () => new UuidType(),
     });
     await establishConnectionTo(Model, adapter);
 
@@ -179,7 +213,13 @@ describe("loadSchemaFromAdapter", () => {
   });
 
   it("falls back to ValueType when adapter has no cast type", async () => {
-    const mysteryHash = { mystery: { sqlType: "weird" } };
+    const mysteryHash = {
+      mystery: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("weird"),
+        sqlType: "weird",
+      },
+    };
     const cache = {
       dataSourceExists: async () => true,
       columnsHash: async () => mysteryHash,
@@ -190,7 +230,7 @@ describe("loadSchemaFromAdapter", () => {
     };
     const adapter = adapterDouble({
       schemaCache: cache,
-      lookupCastTypeFromColumn: () => defaultValue(),
+      lookupCastType: () => defaultValue(),
     });
     await establishConnectionTo(Model, adapter);
 
@@ -313,7 +353,7 @@ describe("loadSchemaFromAdapter integration details", () => {
     };
     const firstAdapter = {
       schemaCache: firstCache,
-      lookupCastTypeFromColumn: () => new UuidType(),
+      lookupCastType: () => new UuidType(),
     };
     const secondAdapter = makeAdapter({}, {});
     const host = {
@@ -342,7 +382,7 @@ describe("a schema cache loaded from a dump", () => {
   fixtures({}, { useTransactionalTests: false });
   function dumpLoadedCache(): SchemaCache {
     const dumped = new SchemaCache();
-    dumped.setColumns("posts", [new Column("guid", null)]);
+    dumped.setColumns("posts", [new Column("guid", null, null)]);
     (dumped as unknown as { _primaryKeys: Map<string, string> })._primaryKeys.set("posts", "guid");
     const cache = new SchemaCache();
     cache.marshalLoad(dumped.marshalDump());
@@ -355,7 +395,9 @@ describe("a schema cache loaded from a dump", () => {
     }
     const adapter = adapterDouble({
       typeMap: null,
-      lookupCastTypeFromColumn,
+      lookupCastType(this: { typeMap: { lookup(sqlType: string): ValueType } }, sqlType: string) {
+        return this.typeMap.lookup(sqlType);
+      },
       async verifyBang(): Promise<void> {
         throw new ConnectionNotEstablished("connection refused");
       },
@@ -372,7 +414,9 @@ describe("a schema cache loaded from a dump", () => {
     }
     const adapter = adapterDouble({
       typeMap: null as { lookup(): ValueType } | null,
-      lookupCastTypeFromColumn,
+      lookupCastType(this: { typeMap: { lookup(sqlType: string): ValueType } }, sqlType: string) {
+        return this.typeMap.lookup(sqlType);
+      },
       async verifyBang(): Promise<void> {
         this.typeMap = { lookup: () => new UuidType() };
       },

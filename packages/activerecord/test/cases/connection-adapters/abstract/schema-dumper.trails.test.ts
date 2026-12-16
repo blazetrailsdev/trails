@@ -17,6 +17,7 @@ function col(
   return new Column(
     name,
     null,
+    null,
     new SqlTypeMetadata(meta),
     options.null ?? true,
     options.defaultFunction ?? null,
@@ -28,7 +29,7 @@ const emptySource: any = {
   tables: async () => [],
   columns: async () => [],
   indexes: async () => [],
-  lookupCastTypeFromColumn: () => new ValueType(),
+  lookupCastType: () => new ValueType(),
 };
 
 describe("SchemaDumper", () => {
@@ -56,9 +57,13 @@ describe("SchemaDumper schemaDefault with adapter type deserialize", () => {
       | InstanceType<typeof BooleanType>
       | InstanceType<typeof StringType>,
   ) {
-    const adapter = { lookupCastTypeFromColumn: () => type };
+    const adapter = { lookupCastType: () => type };
     const dumper = await SchemaDumper.create(adapter as any);
-    return (dumper as any).schemaDefault(column) as string | undefined;
+    return (dumper as any).schemaDefault({
+      ...column,
+      fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+        c.lookupCastType(null),
+    }) as string | undefined;
   }
 
   it("integer column with raw string default deserializes to number literal", async () => {

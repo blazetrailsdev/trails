@@ -21,6 +21,7 @@ import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Base } from "../../../lib/base.js";
 import { ASSETS_ROOT } from "../../config.js";
+import { currentAdapter } from "../../support/adapter-helper.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { withSecondPool } from "../../support/setup-second-pool.js";
 import { ARUnit2Model } from "../../models/arunit2-model.js";
@@ -35,6 +36,7 @@ describe("SchemaCacheTest", () => {
   withSecondPool();
 
   let tmpDir: string;
+  let connection: Awaited<ReturnType<typeof ARUnit2Model.leaseConnection>>;
   let pool: ConnectionPool;
   let cache: BoundSchemaReflection;
   let checkSchemaCacheDumpVersionWas: boolean;
@@ -56,6 +58,7 @@ describe("SchemaCacheTest", () => {
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "schema-cache-test-"));
     pool = ARUnit2Model.connectionPool();
+    connection = await ARUnit2Model.leaseConnection();
     cache = newBoundReflection();
     checkSchemaCacheDumpVersionWas = SchemaReflection.checkSchemaCacheDumpVersion;
   });
@@ -96,6 +99,11 @@ describe("SchemaCacheTest", () => {
 
     await assertNoQueries(async () => {
       expect((await cache.columns("courses")).length).toBe(3);
+      expect(
+        (await cache.columns("courses"))
+          .map((column) => column.fetchCastType(connection))
+          .filter((t) => t != null).length,
+      ).toBe(3);
       expect(Object.keys(await cache.columnsHash("courses")).length).toBe(3);
       expect(await cache.dataSourceExists("courses")).toBeTruthy();
       expect(await cache.primaryKeys("courses")).toBe("id");
@@ -127,6 +135,11 @@ describe("SchemaCacheTest", () => {
 
     await assertNoQueries(async () => {
       expect((await (cache as SchemaCache).columns(pool, "courses")).length).toBe(3);
+      expect(
+        (await (cache as SchemaCache).columns(pool, "courses"))
+          .map((column) => column.fetchCastType(connection))
+          .filter((t) => t != null).length,
+      ).toBe(3);
       expect(Object.keys(await (cache as SchemaCache).columnsHash(pool, "courses")).length).toBe(3);
       expect(await (cache as SchemaCache).dataSourceExists(pool, "courses")).toBeTruthy();
       expect(await (cache as SchemaCache).primaryKeys(pool, "courses")).toBe("id");
@@ -152,6 +165,28 @@ describe("SchemaCacheTest", () => {
       expect(await cache.dataSourceExists("posts")).toBeTruthy();
       expect(await cache.primaryKeys("posts")).toBe("id");
     });
+  });
+
+  it("yaml load 8 0 dump without cast type still get the right one", async () => {
+    const cache = await loadBoundReflection(`${ASSETS_ROOT}/schema_dump_8_0.yml`);
+
+    if (currentAdapter("PostgreSQLAdapter")) {
+      await assertQueriesCount(0, { includeSchema: true }, async () => {
+        const columns = await cache.columnsHash("courses");
+        expect(Object.keys(columns).length).toBe(3);
+        const castType = columns["name"].fetchCastType(connection);
+        expect(castType, "expected cast_type to be present").not.toBeNull();
+        expect(castType.type()).toBe("string");
+      });
+    } else {
+      await assertNoQueries(async () => {
+        const columns = await cache.columnsHash("courses");
+        expect(Object.keys(columns).length).toBe(3);
+        const castType = columns["name"].fetchCastType(connection);
+        expect(castType, "expected cast_type to be present").not.toBeNull();
+        expect(castType.type()).toBe("string");
+      });
+    }
   });
 
   it("yaml loads 5 1 dump without indexes still queries for indexes", async () => {

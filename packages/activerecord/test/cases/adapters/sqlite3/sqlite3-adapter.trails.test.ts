@@ -336,6 +336,11 @@ describe("SQLite3AdapterTest", () => {
   });
 
   it("quote default expression serializes a structured json default once", async () => {
-    expect(await adapter.quoteDefaultExpression({}, { sqlType: "json" })).toEqual("'{}'");
+    expect(
+      await adapter.quoteDefaultExpression(
+        {},
+        { fetchCastType: () => adapter.lookupCastType("json") },
+      ),
+    ).toEqual("'{}'");
   });
 });

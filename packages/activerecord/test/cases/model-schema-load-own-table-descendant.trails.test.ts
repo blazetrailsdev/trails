@@ -8,10 +8,24 @@ import { loadSchema } from "../../lib/model-schema.js";
 import { defaultValue } from "../../lib/type.js";
 import { fixtures } from "../support/use-fixtures.js";
 
-type Cols = Record<string, { sqlType: string; name: string; default: null }>;
+type Cols = Record<
+  string,
+  {
+    fetchCastType(c: { lookupCastType(sqlType: string | null): unknown }): unknown;
+    sqlType: string;
+    name: string;
+    default: null;
+  }
+>;
 
 function col(name: string): Cols[string] {
-  return { sqlType: "varchar", name, default: null };
+  return {
+    fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+      c.lookupCastType("varchar"),
+    sqlType: "varchar",
+    name,
+    default: null,
+  };
 }
 
 function makeAdapter(tables: Record<string, Cols>, asked: string[]): unknown {
@@ -28,7 +42,7 @@ function makeAdapter(tables: Record<string, Cols>, asked: string[]): unknown {
         return tables[table];
       },
     },
-    lookupCastTypeFromColumn: () => defaultValue(),
+    lookupCastType: () => defaultValue(),
   });
 }
 

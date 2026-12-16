@@ -25,8 +25,8 @@ function makeAdapter(columns: Record<string, unknown>): unknown {
   };
   return adapterDouble({
     schemaCache: cache,
-    lookupCastTypeFromColumn(column: { sqlType: string }) {
-      return column.sqlType === "uuid" ? new UuidType() : null;
+    lookupCastType(sqlType: string) {
+      return sqlType === "uuid" ? new UuidType() : null;
     },
   });
 }
@@ -52,7 +52,15 @@ describe("reloadSchemaFromCache recursion — non-STI descendant under STI", () 
     constSet(TopLevel, "Ticket", Ticket);
     DescendantsTracker.registerSubclass(Circle, Ticket);
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     for (const klass of [Shape, Circle, Ticket]) {
       await establishConnectionTo(klass, makeAdapter(cols) as never);
     }
@@ -88,7 +96,15 @@ describe("reloadSchemaFromCache recursion — non-STI descendant under STI", () 
     constSet(TopLevel, "Ticket", Ticket);
     DescendantsTracker.registerSubclass(Circle, Ticket);
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     for (const klass of [Shape, Circle, Ticket]) {
       await establishConnectionTo(klass, makeAdapter(cols) as never);
     }
@@ -114,7 +130,15 @@ describe("reloadSchemaFromCache recursion — non-STI descendant under STI", () 
     constSet(TopLevel, "Ticket", Ticket);
     DescendantsTracker.registerSubclass(Shape, Ticket);
 
-    const cols = { guid: { sqlType: "uuid", name: "guid", default: null } };
+    const cols = {
+      guid: {
+        fetchCastType: (c: { lookupCastType(sqlType: string | null): unknown }) =>
+          c.lookupCastType("uuid"),
+        sqlType: "uuid",
+        name: "guid",
+        default: null,
+      },
+    };
     for (const klass of [Shape, Ticket]) {
       await establishConnectionTo(klass, makeAdapter(cols) as never);
     }

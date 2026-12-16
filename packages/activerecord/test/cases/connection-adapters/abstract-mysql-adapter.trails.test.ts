@@ -19,6 +19,7 @@ function makeColumn(opts: { autoIncrement?: boolean; defaultFunction?: string | 
   return new Column(
     "id",
     null,
+    null,
     new TypeMetadata(new SqlTypeMetadata({ sqlType: "bigint" }), {
       extra: opts.autoIncrement ? "auto_increment" : "",
     }),
@@ -224,6 +225,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))(
     ) {
       return new Column(
         "body",
+        null,
         "hello",
         new TypeMetadata(new SqlTypeMetadata({ sqlType: "varchar(255)", type: "string" })),
         true,
@@ -441,6 +443,7 @@ describe("parseTableOptions", () => {
 function makeChangeColumnTextColumn(opts: { null_?: boolean; default_?: string | null } = {}) {
   return new Column(
     "body",
+    null,
     opts.default_ === undefined ? "hello" : opts.default_,
     new TypeMetadata(new SqlTypeMetadata({ sqlType: "varchar(255)", type: "string" })),
     opts.null_ ?? true,

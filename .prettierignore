@@ -49,6 +49,9 @@ packages/actionpack/lib/action-dispatch/journey/visualizer/
 # from Rails'.
 packages/activerecord/test/cases/fixture-set/test-data/
 
+# Byte-for-byte copy of vendor/rails/v8.1.4.1/activerecord/test/assets/schema_dump_8_0.yml.
+packages/activerecord/test/assets/schema_dump_8_0.yml
+
 # Copies of vendor/writebook/v1.2.9/test/fixtures; users.yml is a TSE template.
 examples/electron-writebook/test/fixtures/
 
