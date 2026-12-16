@@ -120,5 +120,13 @@ jobs:
           DATABASE_URL: mysql2://127.0.0.1:3306
 <% } -%>
         run: bin/trails <%= this.skipActiveRecord() ? "" : "db:test:prepare " %>test:system
+
+      - name: Keep screenshots from failed system tests
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screenshots
+          path: ${{ github.workspace }}/tmp/screenshots
+          if-no-files-found: ignore
 <% } -%>
 <% } -%>

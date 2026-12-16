@@ -69,6 +69,9 @@ Trails.application.configure(function () {
   this.config.activeJob.verboseEnqueueLogs = true;
 
 <% } -%>
+  // Highlight code that triggered redirect in logs.
+  this.config.actionDispatch.verboseRedirectLogs = true;
+
   // Raises error for missing translations.
   // this.config.i18n.raiseOnMissingTranslations = true;
 

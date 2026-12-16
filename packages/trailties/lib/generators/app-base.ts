@@ -710,17 +710,15 @@ ${requireStatements.join("\n")}`;
   }
 
   /** @internal */
-  protected async nodeVersion(): Promise<string | null | undefined> {
-    if (this.usingNode()) {
-      return await fetch(
-        ENV,
-        "NODE_VERSION",
-        block(
-          async () =>
-            (await this.captureCommand("node --version", /\d+\.\d+\.\d+/)) || NODE_LTS_VERSION,
-        ),
-      );
-    }
+  protected async nodeVersion(): Promise<string> {
+    return await fetch(
+      ENV,
+      "NODE_VERSION",
+      block(
+        async () =>
+          (await this.captureCommand("node --version", /\d+\.\d+\.\d+/)) || NODE_LTS_VERSION,
+      ),
+    );
   }
 
   /** @internal */

@@ -101,10 +101,10 @@ describe("ScaffoldGenerator (views)", () => {
     expect(show).toContain('<%= buttonTo("Destroy this post", this.post, { method: "delete" }) %>');
     expect(read("app/views/posts/edit.html.tse")).toContain("<h1>Editing post</h1>");
     expect(read("app/views/posts/_post.html.tse")).toBe(`<div id="<%= domId(post) %>">
-  <p>
+  <div>
     <strong>Title:</strong>
     <%= post.title %>
-  </p>
+  </div>
 
 </div>
 `);

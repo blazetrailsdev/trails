@@ -1,6 +1,14 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 
+const BOOT_PATH = join(import.meta.dirname, "../config/boot");
+await import(
+  await access(`${BOOT_PATH}.ts`).then(
+    () => `${BOOT_PATH}.ts`,
+    () => `${BOOT_PATH}.js`,
+  )
+);
+
 const CI_PATH = join(import.meta.dirname, "../config/ci");
 await import(
   await access(`${CI_PATH}.ts`).then(

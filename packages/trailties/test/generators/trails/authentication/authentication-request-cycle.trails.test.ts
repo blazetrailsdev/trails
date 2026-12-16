@@ -139,7 +139,7 @@ describe("AuthenticationGenerator in a generated app", () => {
       expect(result.anonymous.headers.location).toBe("http://example.com/session/new");
       expect(result.sessionsAfterAnonymous).toBe(1);
 
-      expect(result.signOut.status).toBe(302);
+      expect(result.signOut.status).toBe(303);
       expect(result.signOut.headers.location).toBe("http://example.com/session/new");
       expect(result.signOut.headers["set-cookie"]).toMatch(/^session_id=; .*max-age=0/);
       expect(result.sessionsAfterSignOut).toBe(0);

@@ -48,7 +48,7 @@ export class SessionsController extends ApplicationController {
     this.rateLimit({
       to: 10, within: minutes(3), only: "create",
       with: async function (this: SessionsController) {
-        await this.redirectTo(this.newSessionUrl(), { alert: "Try again later." });
+        await this.redirectTo(this.newSessionPath(), { alert: "Try again later." });
       },
     });
   }
@@ -67,7 +67,7 @@ export class SessionsController extends ApplicationController {
 
   async destroy(): Promise<void> {
     await this.terminateSession();
-    await this.redirectTo(this.newSessionPath());
+    await this.redirectTo(this.newSessionPath(), { status: ":see_other" });
   }
 }
 

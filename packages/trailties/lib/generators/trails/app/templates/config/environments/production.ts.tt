@@ -32,10 +32,18 @@ Trails.application.configure(function () {
 
 <% } -%>
   // Assume all access to the app is happening through a SSL-terminating reverse proxy.
+<% if (this.options.skipKamal) { -%>
   this.config.assumeSsl = true;
+<% } else { -%>
+  // this.config.assumeSsl = true;
+<% } -%>
 
   // Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
+<% if (this.options.skipKamal) { -%>
   this.config.forceSsl = true;
+<% } else { -%>
+  // this.config.forceSsl = true;
+<% } -%>
 
   // Skip http-to-https redirect for the default health check endpoint.
   // this.config.sslOptions = { redirect: { exclude: (request) => request.path === "/up" } };

@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [ main ]
+    branches: [ <%= await this.userDefaultBranch() %> ]
 
 jobs:
 <% if (!this.skipEslint()) { -%>
@@ -49,9 +49,6 @@ jobs:
         options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
 <% } -%>
     steps:
-      - name: Install system packages
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y <%= this.ciPackages().join(" ") %>
-
       - name: Checkout code
         uses: actions/checkout@v4
 
@@ -71,6 +68,7 @@ jobs:
 <% } else if (this.options.database === "postgresql") { -%>
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
 <% } -%>
+          # TRAILS_MASTER_KEY: ${{ secrets.TRAILS_MASTER_KEY }}
         run: <%= this.testCommand() %>
 
       - name: Keep screenshots from failed system tests

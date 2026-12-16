@@ -605,6 +605,21 @@ describe("AppGenerator (trails-only)", () => {
     );
   });
 
+  it.each([{ skipJavascript: true }, { javascript: "bun" }])(
+    "writes a Node version for the runtime when %o",
+    async (options) => {
+      await new AppGenerator(
+        ["runtime"],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      expect(File.read(File.join(tmpDir, "runtime/.node-version"))).toMatch(/^\d+\.\d+\.\d+\n?$/);
+      expect(File.read(File.join(tmpDir, "runtime/Dockerfile"))).toMatch(
+        /ARG NODE_VERSION=\d+\.\d+\.\d+\n/,
+      );
+    },
+  );
+
   it("dispatches Rails' root steps to a builder that answers them", async () => {
     const calls: string[] = [];
     TopLevel.AppBuilder = class extends AppBuilder {
