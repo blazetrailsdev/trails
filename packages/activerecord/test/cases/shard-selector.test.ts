@@ -4,6 +4,8 @@ import { ShardSelector } from "../../lib/middleware/shard-selector.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
 import { ambientPoolConfiguration } from "../support/test-adapter.js";
 import { TopLevel } from "@blazetrails/activesupport";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 
 class TestRequest {
   readonly method: string;
@@ -75,5 +77,40 @@ describe("ShardSelectorTest", () => {
       () => "shard_one",
     );
     expect(await middleware.call({ REQUEST_METHOD: "GET" })).toEqual([200, {}, ["body"]]);
+  });
+  it("middleware can do granular database connection switching", async () => {
+    const klass = class extends Base {
+      static connectedToShard: string | undefined;
+
+      static override connectedTo<T>({ shard }: { shard?: string }, block: () => T): T {
+        this.connectedToShard = shard;
+        return block();
+      }
+
+      static override prohibitShardSwapping<T>(block: () => T): T {
+        return block();
+      }
+
+      static override isConnectedTo({ shard }: { role?: string; shard?: string }): boolean {
+        return this.connectedToShard === shard;
+      }
+    };
+    constSet(TopLevel, "ShardSelectorTestModel", klass);
+    try {
+      const middleware = new ShardSelector(
+        async () => {
+          expect(Base.isConnectedTo({ role: "writing", shard: "shard_one" })).toBeFalsy();
+          expect(klass.isConnectedTo({ role: "writing", shard: "shard_one" })).toBeTruthy();
+          return [200, {}, ["body"]];
+        },
+        () => "shard_one",
+        { className: "ShardSelectorTestModel" },
+      );
+
+      expect(await middleware.call({ REQUEST_METHOD: "GET" })).toEqual([200, {}, ["body"]]);
+      expect(klass.connectedToShard).toBe("shard_one");
+    } finally {
+      rbModRemoveConst(TopLevel, "ShardSelectorTestModel");
+    }
   });
 });

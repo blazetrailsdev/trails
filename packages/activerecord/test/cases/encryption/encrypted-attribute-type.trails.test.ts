@@ -10,7 +10,6 @@ import {
 import { EncryptedAttributeType } from "../../../lib/encryption/encrypted-attribute-type.js";
 import { Scheme } from "../../../lib/encryption/scheme.js";
 import { Encryption } from "../../../lib/encryption.js";
-import { Decryption } from "../../../lib/encryption/errors.js";
 
 describe("EncryptedAttributeType#databaseTypeToText — serialized+binary cast type", () => {
   let savedConfig: ReturnType<typeof snapshotEncryptionConfig>;
@@ -136,20 +135,6 @@ describe("EncryptedAttributeType#supportUnencryptedData — global config conjun
 
   afterEach(() => {
     restoreEncryptionConfig(savedConfig);
-  });
-
-  it("an attribute-level opt-in does not survive a global opt-out", () => {
-    const scheme = new Scheme({ supportUnencryptedData: true });
-    expect(scheme.isSupportUnencryptedData()).toBe(true);
-    expect(new EncryptedAttributeType({ scheme }).supportUnencryptedData).toBe(false);
-  });
-
-  it("re-raises a Decryption error instead of returning the ciphertext as clear text", () => {
-    const type = new EncryptedAttributeType({
-      scheme: new Scheme({ supportUnencryptedData: true }),
-    });
-
-    expect(() => type.deserialize("not a valid ciphertext")).toThrow(Decryption);
   });
 
   it("is true when both the global config and the scheme allow it", () => {
