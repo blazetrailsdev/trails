@@ -69,7 +69,7 @@ describe("ActionMailerCallbacksTest", () => {
 
     const message = await Mailer.testMessage().message();
 
-    expect(Object.getPrototypeOf(message)).toBe(NullMail.prototype);
+    expect(message).toBeExactInstanceOf(NullMail);
   });
 
   it("before_deliver can abort the delivery and not run after_deliver callbacks", async () => {
