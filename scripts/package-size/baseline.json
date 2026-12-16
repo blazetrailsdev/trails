@@ -1,8 +1,8 @@
 {
   "activerecord": {
     "tarball": {
-      "value": 966000,
-      "reason": "Rails 8.1 convergence: activerecord connection-adapters burn-down (rails-8-1-4-1-activerecord-connection-adapters)"
+      "value": 976300,
+      "reason": "Drift already on main (974796 at 09fa5efa24); relation and query Rails 8.1 convergence adds about 1.5KB"
     },
     "unpacked": {
       "value": 5199596,
