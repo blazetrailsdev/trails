@@ -1,4 +1,3 @@
-import { fetch } from "@blazetrails/ruby-compat/hash";
 import { Trails } from "../trails.js";
 import {
   ActionableExceptions,
@@ -136,7 +135,9 @@ export class DefaultMiddlewareStack {
     if (!config.apiOnly && config.sessionStore() != null) {
       if (
         config.forceSsl &&
-        fetch(config.sslOptions as Record<string, unknown>, "secureCookies", true) &&
+        (Object.hasOwn(config.sslOptions, "secureCookies")
+          ? config.sslOptions.secureCookies
+          : true) &&
         !("secure" in config.sessionOptions)
       ) {
         config.sessionOptions.secure = true;

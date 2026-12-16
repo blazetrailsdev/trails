@@ -149,5 +149,8 @@ describe("RoutesReloader", () => {
 
       expect(reloader.loaded).toBeFalsy();
     });
+
+    // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+    it.skip("a failed initial load is surfaced to waiting threads and retried", () => {});
   });
 });

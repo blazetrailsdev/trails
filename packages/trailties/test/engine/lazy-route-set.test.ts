@@ -413,6 +413,18 @@ describe("MountedHelperTest", () => {
     expect(output).toMatch(/0 failures, 0 errors/);
   });
 
+  // PERMANENT-SKIP: CLAUDE.md, "Core extensions are not installed on native prototypes"
+  it.skip("including url_helpers into Object does not load routes on unrelated methods", () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+  it.skip("concurrent requests during the first route load wait for routes to be fully drawn", () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+  it.skip("url helpers called while another thread draws the routes wait for the draw", () => {});
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+  it.skip("respond_to? on url helpers called while another thread draws the routes waits for the draw", () => {});
+
   it("plain route sets keep the shared mounted helpers module without lazy hooks", async () => {
     await t.bootTrails();
 

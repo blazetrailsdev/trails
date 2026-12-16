@@ -92,7 +92,13 @@ import * as AssetTagHelper from "@blazetrails/actionview/helpers/asset-tag-helpe
 import { Engine as ActiveStorageEngine } from "@blazetrails/activestorage/engine";
 import { Engine as ActionTextEngine } from "@blazetrails/actiontext/engine";
 import { Attachment } from "@blazetrails/actiontext";
-import { ActiveStorage } from "@blazetrails/activestorage";
+import {
+  ActiveStorage,
+  AudioAnalyzer,
+  ImageMagick,
+  VideoAnalyzer,
+  Vips,
+} from "@blazetrails/activestorage";
 import { Base as ActiveJobBase } from "@blazetrails/activejob";
 import {
   Base as ActionMailerBase,
@@ -1881,6 +1887,41 @@ development:
   });
 
   it(
+    "config.action_dispatch.verbose_redirect_logs is true in development",
+    { timeout: 120_000 },
+    async () => {
+      const t = new ConfigurationTest("test");
+      await t.buildApp();
+      onTestFinished(() => t.teardownApp());
+
+      expect(
+        JSON.parse(await t.trails("runner", "console.log(ActionDispatch.verboseRedirectLogs)")),
+      ).toBeTruthy();
+    },
+  );
+
+  it(
+    "config.action_dispatch.verbose_redirect_logs is false in production",
+    { timeout: 120_000 },
+    async () => {
+      const t = new ConfigurationTest("test");
+      await t.buildApp();
+      onTestFinished(() => t.teardownApp());
+
+      expect(
+        JSON.parse(
+          await t.trails(
+            "runner",
+            "-e",
+            "production",
+            "console.log(ActionDispatch.verboseRedirectLogs)",
+          ),
+        ),
+      ).toBeFalsy();
+    },
+  );
+
+  it(
     "config.active_job.verbose_enqueue_logs defaults to true in development",
     { timeout: 120_000 },
     async () => {
@@ -2322,6 +2363,57 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     await application.initializeBang();
 
     expect(utcToLocalReturnsUtcOffsetTimes()).toBe(true);
+  });
+
+  it("ActiveStorage.analyzers default value", async () => {
+    const application = await app("development");
+    await application.initializeBang();
+
+    expect(ActiveStorage.analyzers).toEqual([Vips, ImageMagick, VideoAnalyzer, AudioAnalyzer]);
+  });
+
+  it("ActiveStorage.analyzers can be configured to be an empty array", async () => {
+    const application = await app("development");
+    application.config.activeStorage.analyzers = [];
+    await application.initializeBang();
+
+    expect(ActiveStorage.analyzers).toHaveLength(0);
+  });
+
+  it("ActiveStorage.analyzers can be configured to custom analyzers", async () => {
+    const application = await app("development");
+    application.config.activeStorage.analyzers = [Vips];
+    await application.initializeBang();
+
+    expect(ActiveStorage.analyzers).toEqual([Vips]);
+  });
+
+  it("ActiveStorage.analyzers doesn't contain nil when variant_processor = nil", async () => {
+    const application = await app("development");
+    application.config.activeStorage.variantProcessor = null;
+    await application.initializeBang();
+
+    expect(ActiveStorage.analyzers).not.toContain(null);
+  });
+
+  it("Deprecated Associations can be configured via config.active_record.deprecated_associations_options", async () => {
+    const originalOptions = ActiveRecord.deprecatedAssociationsOptions();
+    try {
+      expect(originalOptions.mode).not.toBe("notify");
+      expect(originalOptions.backtrace).toBeFalsy();
+
+      const application = await app("development");
+      application.config.activeRecord.deprecatedAssociationsOptions = {
+        mode: "notify",
+        backtrace: true,
+      };
+      await application.initializeBang();
+
+      expect(ActiveRecord.deprecatedAssociationsOptions().mode).toBe("notify");
+      expect(ActiveRecord.deprecatedAssociationsOptions().backtrace).toBeTruthy();
+    } finally {
+      ActiveRecord.setDeprecatedAssociationsOptions(originalOptions);
+    }
   });
 
   it("ActiveStorage.queues[:analysis] is :active_storage_analysis by default in 6.0", async () => {
