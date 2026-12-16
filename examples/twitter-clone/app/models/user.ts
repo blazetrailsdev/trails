@@ -1,6 +1,11 @@
 import { ApplicationRecord } from "./application-record.ts";
 
 export class User extends ApplicationRecord {
+  declare static devise: (...modules: string[]) => void;
+
+  declare skipConfirmationBang: () => void;
+  declare lockAccessBang: () => Promise<boolean>;
+
   static {
     // Every Devise module but "omniauthable".
     this.devise(
@@ -53,11 +58,11 @@ export class User extends ApplicationRecord {
     const { login, ...conditions } = wardenConditions;
     if (login != null) {
       const value = String(login).toLowerCase();
-      return (await this.where(conditions)
+      return await this.where(conditions)
         .where("lower(handle) = :value OR lower(email) = :value", { value })
-        .first()) as User | null;
+        .first();
     } else if ("handle" in conditions || "email" in conditions) {
-      return (await this.where(conditions).first()) as User | null;
+      return await this.where(conditions).first();
     }
     return null;
   }

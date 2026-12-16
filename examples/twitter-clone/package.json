@@ -5,8 +5,7 @@
   "type": "module",
   "description": "A tiny Twitter clone: a trails app with Devise accounts and a JSON API",
   "scripts": {
-    "build": "trails build",
-    "build:views": "trails build --no-check",
+    "build": "trails build --no-check",
     "pretest": "trails build --no-check",
     "test": "vitest run",
     "trails": "trails",

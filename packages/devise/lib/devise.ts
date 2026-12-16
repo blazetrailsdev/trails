@@ -87,7 +87,7 @@ declare module "./namespaces.js" {
     mailerSender: unknown;
     skipSessionStorage: string[];
     navigationalFormats: string[];
-    responder: unknown;
+    responder: typeof Responder;
     signOutAllScopes: boolean;
     signOutVia: string | string[];
     parentController: string;

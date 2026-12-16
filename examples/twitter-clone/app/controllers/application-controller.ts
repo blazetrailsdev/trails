@@ -7,10 +7,6 @@ interface DeviseUserHelpers {
   authenticateUserBang(): Promise<void>;
   currentUser(): Promise<User | null>;
   isUserSignedIn(): Promise<boolean>;
-  isDeviseController(): boolean;
-  deviseParameterSanitizer(): {
-    permit(action: string, options: { keys: string[] }): void;
-  };
 }
 
 /** Raised when the signed-in user acts through another user's URL. */

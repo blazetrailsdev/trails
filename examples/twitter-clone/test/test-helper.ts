@@ -28,6 +28,26 @@ export async function resetDatabase(): Promise<void> {
   for (const model of [Like, Follow, Tweet, User]) await model.deleteAll();
 }
 
+export const PASSWORD = "analytical";
+
+/** Creates a confirmed account, as if its owner had followed the confirmation email. */
+export async function createUser(
+  handle: string,
+  attrs: Record<string, unknown> = {},
+): Promise<InstanceType<typeof User>> {
+  const user = new User({
+    email: `${handle}@example.com`,
+    handle,
+    display_name: handle[0].toUpperCase() + handle.slice(1),
+    password: PASSWORD,
+    passwordConfirmation: PASSWORD,
+    ...attrs,
+  });
+  user.skipConfirmationBang();
+  await user.saveBang();
+  return user;
+}
+
 const { IntegrationTest } = await import("@blazetrails/actionpack/testing");
 const { ActionDispatch } = await import("@blazetrails/actionpack");
 

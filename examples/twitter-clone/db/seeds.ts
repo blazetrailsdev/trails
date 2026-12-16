@@ -1,6 +1,7 @@
 import { Follow } from "../app/models/follow.ts";
 import { User } from "../app/models/user.ts";
 
+// Every seeded account is confirmed and signs in with the password "password".
 const handles = [
   { handle: "ada", display_name: "Ada Lovelace", bio: "first programmer" },
   { handle: "grace", display_name: "Grace Hopper", bio: "compiler pioneer" },
@@ -10,9 +11,15 @@ const handles = [
 const users: User[] = [];
 for (const attrs of handles) {
   users.push(
-    (await User.findOrCreateByBang({ handle: attrs.handle }, (user) =>
-      user.assignAttributes(attrs),
-    ))!,
+    (await User.findOrCreateByBang({ handle: attrs.handle }, (user) => {
+      user.assignAttributes({
+        ...attrs,
+        email: `${attrs.handle}@example.com`,
+        password: "password",
+        passwordConfirmation: "password",
+      });
+      user.skipConfirmationBang();
+    }))!,
   );
 }
 const [ada, grace, alan] = users;
