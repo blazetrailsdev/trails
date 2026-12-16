@@ -2425,13 +2425,6 @@ const VALID_ON_OPTIONS: ReadonlySet<string> = new Set(["new", "collection", "mem
 
 include(Mapper, Redirection);
 
-function deleteWithDefault<T>(hash: Record<string, unknown>, key: string, defaultValue: T): T {
-  if (!(key in hash)) return defaultValue;
-  const value = hash[key] as T;
-  delete hash[key];
-  return value;
-}
-
 interface ScopeOptions {
   as?: MapperAs;
   module?: string;
