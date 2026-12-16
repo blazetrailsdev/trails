@@ -146,7 +146,11 @@ export class SchemaCreation extends AbstractSchemaCreation {
       if (options["default"] == null) {
         sql += `, ALTER COLUMN ${quotedName} DROP DEFAULT`;
       } else {
-        sql += `, ALTER COLUMN ${quotedName} SET DEFAULT ${await this.conn.quoteDefaultExpression(options["default"], column)}`;
+        const quotedDefault = await this.quoteDefaultExpressionForColumnDefinition(
+          options["default"],
+          column,
+        );
+        sql += `, ALTER COLUMN ${quotedName} SET DEFAULT ${quotedDefault}`;
       }
     }
 

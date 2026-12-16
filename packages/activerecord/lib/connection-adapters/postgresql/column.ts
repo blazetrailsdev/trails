@@ -2,6 +2,7 @@ import "../../constants.postgresql-column.generated.js";
 import { ConnectionAdapters } from "../../namespaces.js";
 import { Column as BaseColumn } from "../column.js";
 import type { ColumnCoder } from "../column.js";
+import type { ValueType } from "@blazetrails/activemodel";
 import { TypeMetadata } from "./type-metadata.js";
 import { isPresent } from "@blazetrails/activesupport";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
@@ -24,6 +25,7 @@ export class Column extends BaseColumn {
   /** @inventedArm if — PERMANENT */
   constructor(
     name: string,
+    castType: ValueType | null,
     defaultValue: string | Uint8Array | null,
     sqlTypeMetadata: TypeMetadata | null = null,
     null_: boolean = true,
@@ -36,7 +38,7 @@ export class Column extends BaseColumn {
       generated?: string | null;
     } = {},
   ) {
-    super(name, defaultValue, sqlTypeMetadata, null_, defaultFunction, {
+    super(name, castType, defaultValue, sqlTypeMetadata, null_, defaultFunction, {
       collation: options.collation,
       comment: options.comment,
     });

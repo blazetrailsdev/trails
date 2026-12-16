@@ -12,7 +12,7 @@ const emptySource: any = {
   tables: async () => [],
   columns: async () => [],
   indexes: async () => [],
-  lookupCastTypeFromColumn: () => new ValueType(),
+  lookupCastType: () => new ValueType(),
 };
 
 function makeColumn(
@@ -28,6 +28,7 @@ function makeColumn(
 ): Column {
   return new Column(
     options.name ?? "id",
+    null,
     null,
     new TypeMetadata(
       new SqlTypeMetadata({
@@ -141,6 +142,7 @@ describe("PostgreSQL::SchemaDumper", () => {
       const col = new Column(
         "computed",
         null,
+        null,
         new TypeMetadata(new SqlTypeMetadata({ sqlType: "integer", type: "integer" })),
         true,
         "(a + b)",
@@ -165,6 +167,7 @@ describe("PostgreSQL::SchemaDumper", () => {
       const col = new Column(
         "status",
         null,
+        null,
         new TypeMetadata(new SqlTypeMetadata({ sqlType: "mood", type: "enum" })),
         true,
         "('happy'::mood)",
@@ -182,6 +185,7 @@ describe("PostgreSQL::SchemaDumper", () => {
       dumper.connection = { ...emptySource, supportsVirtualColumns: async () => true };
       const col = new Column(
         "flags",
+        null,
         null,
         new TypeMetadata(new SqlTypeMetadata({ sqlType: "bit varying", type: "bit_varying" })),
         true,
@@ -203,6 +207,7 @@ describe("PostgreSQL::SchemaDumper", () => {
       const col = new Column(
         "computed",
         null,
+        null,
         new TypeMetadata(new SqlTypeMetadata({ sqlType: "integer", type: "integer" })),
         true,
         "(a + b)",
@@ -219,6 +224,7 @@ describe("PostgreSQL::SchemaDumper", () => {
       const col = new Column(
         "status",
         null,
+        null,
         new TypeMetadata(new SqlTypeMetadata({ sqlType: "mood", type: "enum" })),
         true,
         null,
@@ -234,6 +240,7 @@ describe("PostgreSQL::SchemaDumper", () => {
       dumper.connection = { ...emptySource, supportsVirtualColumns: async () => true };
       const col = new Column(
         "computed",
+        null,
         null,
         new TypeMetadata(new SqlTypeMetadata({ sqlType: "integer", type: "integer" })),
         true,
@@ -258,6 +265,7 @@ describe("PostgreSQL::SchemaDumper", () => {
       const col = new Column(
         "full_name",
         null,
+        null,
         new TypeMetadata(new SqlTypeMetadata({ sqlType: "text", type: "string" })),
         true,
         "concat(first_name, ' ', last_name)",
@@ -278,6 +286,7 @@ describe("PostgreSQL::SchemaDumper", () => {
         columns: async () => [
           new Column(
             "flags",
+            null,
             null,
             new TypeMetadata(new SqlTypeMetadata({ sqlType: "bit varying", type: "bit_varying" })),
             true,

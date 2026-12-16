@@ -1,6 +1,16 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 export const activerecord: Record<string, AssertionReceipt[]> = {
+  "activerecord:connection_adapters/schema_cache_test.rb › SchemaCacheTest › yaml load 8 0 dump without cast type still get the right one":
+    [
+      {
+        kind: "assert_queries_count",
+        value: null,
+        as: "assert_no_queries",
+        reason:
+          'connection_adapters/schema_cache_test.rb:187 `assert_queries_count(include_schema: true)` counts PostgreSQL `lookup_cast_type`\'s `::regtype::oid` query (postgresql/quoting.rb:191-193); trails warms that fact and peeks it (packages/activerecord/CLAUDE.md, "Adapter facts are prewarmed and peeked")',
+      },
+    ],
   "activerecord:adapters/sqlite3/sqlite3_adapter_test.rb › SQLite3AdapterTest › schema dump with multiline expression index":
     [
       {

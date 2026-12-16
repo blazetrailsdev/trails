@@ -17,7 +17,7 @@ import {
   isPlainObject,
   underscore,
 } from "@blazetrails/activesupport";
-import { ArgumentError } from "@blazetrails/activemodel";
+import { ArgumentError, type ValueType } from "@blazetrails/activemodel";
 import { SchemaDumper } from "../../schema-dumper.js";
 import { ActiveRecord } from "../../namespaces.js";
 import { wrap } from "@blazetrails/activesupport";
@@ -92,11 +92,16 @@ export class ColumnDefinition {
   ];
 
   sqlType?: string;
+  castType?: ValueType | null;
   constructor(
     readonly name: string,
     readonly type: ColumnType,
     readonly options: ColumnOptions = {},
   ) {}
+
+  fetchCastType(_connection: unknown): ValueType | null | undefined {
+    return this.castType;
+  }
 }
 
 export class AddColumnDefinition {

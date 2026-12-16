@@ -1,3 +1,4 @@
+import { columnFor } from "../support/quoting-host.js";
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -16,7 +17,13 @@ class UuidType extends ValueType {
   }
 }
 
-function makeAdapter(columns: Record<string, unknown>): unknown {
+function makeAdapter(rawColumns: Record<string, unknown>): unknown {
+  const columns = Object.fromEntries(
+    Object.entries(rawColumns).map(([name, column]) => [
+      name,
+      Object.assign(column as object, columnFor(column as { sqlType?: string | null })),
+    ]),
+  );
   return adapterDouble({
     schemaCache: {
       isCached: () => true,
@@ -24,8 +31,8 @@ function makeAdapter(columns: Record<string, unknown>): unknown {
       dataSourceExists: async () => true,
       columnsHash: async () => columns,
     },
-    lookupCastTypeFromColumn(column: { sqlType: string }) {
-      return column.sqlType === "uuid" ? new UuidType() : null;
+    lookupCastType(sqlType: string) {
+      return sqlType === "uuid" ? new UuidType() : null;
     },
   });
 }
@@ -344,7 +351,7 @@ describe("sync loadSchema / columnsHash", () => {
             warm = false;
           },
         },
-        lookupCastTypeFromColumn: () => defaultValue(),
+        lookupCastType: () => defaultValue(),
       }),
     };
   }
@@ -353,7 +360,7 @@ describe("sync loadSchema / columnsHash", () => {
     class Post extends Base {
       static override tableName = "posts";
     }
-    const cols = { id: { sqlType: "integer", name: "id", default: null } };
+    const cols = { id: columnFor({ sqlType: "integer", name: "id", default: null }) };
     const built = makeResettableAdapter(cols);
     await establishConnectionTo(Post, built.adapter);
     Post.columnsHash();

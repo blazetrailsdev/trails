@@ -259,9 +259,6 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   /** @internal */
   _connectionParameters: SQLite3ConnectionParameters;
   /** @internal */
-  _lastAffectedRows = 0;
-
-  /** @internal */
   _memoryDatabase: boolean;
   /** @internal */
   declare _statements: StatementPool;
@@ -859,8 +856,7 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
           columnOptions.stored = column.isVirtualStored();
           columnOptions.type = column.type;
         } else if (column.hasDefault) {
-          const type = await this.lookupCastTypeFromColumn(column);
-          let defaultValue: unknown = type.deserialize(column.default);
+          let defaultValue: unknown = column.fetchCastType(this).deserialize(column.default);
           if (defaultValue == null) defaultValue = () => column.defaultFunction;
 
           if (!column.isAutoIncrement()) {

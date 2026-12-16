@@ -3,6 +3,7 @@ import { SQLite3Adapter } from "../../../../lib/connection-adapters/sqlite3-adap
 import { newSqlitePool } from "../../../support/pooled-sqlite-adapter.js";
 import type { ConnectionPool } from "../../../../lib/connection-adapters/abstract/connection-pool.js";
 import { fixtures } from "../../../support/use-fixtures.js";
+import { columnFor } from "../../../support/quoting-host.js";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
@@ -336,6 +337,8 @@ describe("SQLite3AdapterTest", () => {
   });
 
   it("quote default expression serializes a structured json default once", async () => {
-    expect(await adapter.quoteDefaultExpression({}, { sqlType: "json" })).toEqual("'{}'");
+    expect(await adapter.quoteDefaultExpression({}, columnFor({ sqlType: "json" }))).toEqual(
+      "'{}'",
+    );
   });
 });
