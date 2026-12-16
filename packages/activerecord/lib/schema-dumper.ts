@@ -1,3 +1,4 @@
+import type { IndexDefinition as MysqlIndexDefinition } from "./connection-adapters/mysql/schema-definitions.js";
 import { eachWithIndex, partition } from "@blazetrails/ruby-compat/enumerable";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { STDOUT, type IO } from "@blazetrails/ruby-compat/io";
@@ -434,6 +435,12 @@ export abstract class SchemaDumper {
     if (index.nullsNotDistinct) indexParts.push("nullsNotDistinct: true");
     if (index.type) indexParts.push(`type: ${JSON.stringify(index.type)}`);
     if (index.comment) indexParts.push(`comment: ${JSON.stringify(index.comment)}`);
+    if (
+      this.connection.supportsDisablingIndexes() &&
+      (index as MysqlIndexDefinition).isDisabled()
+    ) {
+      indexParts.push(`enabled: ${rbInspect((index as MysqlIndexDefinition).enabled)}`);
+    }
     return indexParts;
   }
 

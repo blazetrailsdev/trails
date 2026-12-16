@@ -443,6 +443,16 @@ export class CheckViolation extends StatementInvalid {
   }
 }
 
+export class ExclusionViolation extends StatementInvalid {
+  constructor(
+    message?: string,
+    options?: { sql?: string; binds?: unknown[]; connectionPool?: unknown; cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "ActiveRecord::ExclusionViolation";
+  }
+}
+
 export class ValueTooLong extends StatementInvalid {
   constructor(
     message?: string,
