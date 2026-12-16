@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { htmlSafe, SafeBuffer } from "@blazetrails/activesupport";
 
 import { OutputBuffer } from "../../lib/buffers.js";
@@ -8,6 +8,8 @@ import {
   j,
   javascriptCdataSection,
   javascriptTag,
+  autoIncludeNonce,
+  setAutoIncludeNonce,
 } from "../../lib/helpers/javascript-helper.js";
 import { Base } from "../../lib/base.js";
 import { assertDomEqual } from "../../lib/rails-dom-testing/assertions/dom-assertions.js";
@@ -21,6 +23,15 @@ function host() {
 }
 
 describe("JavaScriptHelperTest", () => {
+  let oldAutoIncludeNonce: boolean | null;
+  beforeEach(() => {
+    oldAutoIncludeNonce = autoIncludeNonce;
+  });
+
+  afterEach(() => {
+    setAutoIncludeNonce(oldAutoIncludeNonce);
+  });
+
   it("escape javascript", () => {
     expect(escapeJavascript(null).toString()).toBe("");
     expect(escapeJavascript(123).toString()).toBe("123");
@@ -95,6 +106,32 @@ describe("JavaScriptHelperTest", () => {
     assertDomEqual(
       "\n//<![CDATA[\nalert('hello')\n//]]>\n",
       javascriptCdataSection("alert('hello')"),
+    );
+  });
+
+  it("javascript tag with auto nonce for content security policy", async () => {
+    const view = { ...host(), contentSecurityPolicyNonce: () => "iyhD0Yc0W+c=" };
+    setAutoIncludeNonce(true);
+
+    assertDomEqual(
+      "<script nonce=\"iyhD0Yc0W+c=\">\n//<![CDATA[\nalert('hello')\n//]]>\n</script>",
+      await javascriptTag.call(view, "alert('hello')"),
+    );
+  });
+
+  it("javascript tag nonce true", async () => {
+    const view = { ...host(), contentSecurityPolicyNonce: () => "iyhD0Yc0W+c=" };
+    assertDomEqual(
+      "<script nonce=\"iyhD0Yc0W+c=\">\n//<![CDATA[\nalert('hello')\n//]]>\n</script>",
+      await javascriptTag.call(view, "alert('hello')", { nonce: true }),
+    );
+  });
+
+  it("javascript tag nonce false", async () => {
+    const view = { ...host(), contentSecurityPolicyNonce: () => "iyhD0Yc0W+c=" };
+    assertDomEqual(
+      "<script>\n//<![CDATA[\nalert('hello')\n//]]>\n</script>",
+      await javascriptTag.call(view, "alert('hello')", { nonce: false }),
     );
   });
 });

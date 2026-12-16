@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 
 import { ArgumentError } from "@blazetrails/ruby-compat";
 
-import { RecordIdentifier, domClass, domId } from "../../lib/record-identifier.js";
+import { RecordIdentifier, domClass, domId, domTarget } from "../../lib/record-identifier.js";
 import { Comment, Cpk, Plane } from "../support/fake-models.js";
 
 describe("RecordIdentifierTest", () => {
@@ -55,6 +55,18 @@ describe("RecordIdentifierTest", () => {
   it("dom class as singleton method", () => {
     expect(RecordIdentifier.domClass(record)).toBe(singular);
   });
+
+  it("dom target with multiple objects", () => {
+    record.save();
+    expect(domTarget("foo", "bar", Comment, record, new Comment())).toBe(
+      "foo_bar_comment_comment_1_new_comment",
+    );
+  });
+
+  it("dom target as singleton method", () => {
+    record.save();
+    expect(RecordIdentifier.domTarget(record)).toBe(`${singular}_${record.id}`);
+  });
 });
 
 describe("RecordIdentifierWithoutActiveModelTest", () => {
@@ -105,5 +117,17 @@ describe("RecordIdentifierWithoutActiveModelTest", () => {
 
   it("dom class as singleton method", () => {
     expect(RecordIdentifier.domClass(record)).toBe("airplane");
+  });
+
+  it("dom target with multiple objects", () => {
+    record.save();
+    expect(domTarget("foo", "bar", Plane, record, new Plane())).toBe(
+      "foo_bar_airplane_airplane_1_new_airplane",
+    );
+  });
+
+  it("dom target as singleton method", () => {
+    record.save();
+    expect(RecordIdentifier.domTarget(record)).toBe("airplane_1");
   });
 });

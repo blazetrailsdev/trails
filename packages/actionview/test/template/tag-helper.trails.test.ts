@@ -49,10 +49,12 @@ describe("TagHelperTest", () => {
 
     it("tagString builds a content tag", async () => {
       const builder = new TagBuilder(view);
-      expect(builder.tagString("p", "Hi").toString()).toBe("<p>Hi</p>");
-      expect(builder.tagString("p", null, { class: "x" }).toString()).toBe('<p class="x"></p>');
+      expect((builder as any).tagString("p", "Hi").toString()).toBe("<p>Hi</p>");
+      expect((builder as any).tagString("p", null, { class: "x" }).toString()).toBe(
+        '<p class="x"></p>',
+      );
       expect(
-        (await builder.tagString("p", null, undefined, { block: () => "Yo" })).toString(),
+        (await (builder as any).tagString("p", null, undefined, { block: () => "Yo" })).toString(),
       ).toBe("<p>Yo</p>");
     });
 

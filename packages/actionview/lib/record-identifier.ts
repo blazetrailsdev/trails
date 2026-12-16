@@ -30,6 +30,19 @@ export function domId(recordOrClass: unknown, prefix: string | null = null): str
   }
 }
 
+export function domTarget(...objects: unknown[]): string {
+  objects = objects.map((object) => {
+    if (typeof object === "string") {
+      return object;
+    } else if (typeof object === "function") {
+      return domClass(object);
+    } else {
+      return domId(object);
+    }
+  });
+  return objects.join(JOIN);
+}
+
 /** @internal */
 export function recordKeyForDomId(record: unknown): string | null {
   const key = (convertToModel(record) as { toKey: () => unknown[] | null }).toKey();
@@ -39,6 +52,7 @@ export function recordKeyForDomId(record: unknown): string | null {
 export const RecordIdentifier = {
   domClass,
   domId,
+  domTarget,
   recordKeyForDomId,
 };
 

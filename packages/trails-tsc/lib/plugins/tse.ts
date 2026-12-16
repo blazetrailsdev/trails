@@ -306,7 +306,7 @@ export function tseHandlerScope(
   };
   if (template.format === ":html" && template.shortIdentifier) {
     const id = template.shortIdentifier;
-    options.preamble = `if (__view.annotateRenderedViewWithFilenames) _ob.safeAppend(${JSON.stringify(`<!-- BEGIN ${id} -->`)});`;
+    options.preamble = `if (__view.annotateRenderedViewWithFilenames) _ob.safeAppend(${JSON.stringify(`<!-- BEGIN ${id}\n-->`)});`;
     options.postamble = `if (__view.annotateRenderedViewWithFilenames) _ob.safeAppend(${JSON.stringify(`<!-- END ${id} -->`)});`;
   }
   return options;

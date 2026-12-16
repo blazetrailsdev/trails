@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18n, isHtmlSafe } from "@blazetrails/activesupport";
 import { assertCalledWith } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { Hash } from "@blazetrails/ruby-compat";
+import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Time } from "@blazetrails/date";
 import { Base } from "../../lib/base.js";
 import { LookupContext } from "../../lib/lookup-context.js";
@@ -222,6 +223,32 @@ describe("TranslationHelperTest", () => {
 
   it("default lookup scoped by partial", async () => {
     expect(await render("translations/templates/default")).toBe("Foo");
+  });
+
+  it("missing translation reported to i18n exception handler", async () => {
+    const previousHandler = I18n.exceptionHandler();
+
+    const calls: unknown[][] = [];
+    I18n.setExceptionHandler((...args: unknown[]) => {
+      calls.push(args);
+    });
+    try {
+      await render("translations/templates/missing");
+
+      const firstCall = calls[0];
+      expect(firstCall).not.toBeUndefined();
+      const exception = firstCall[0];
+      expect(exception).toBeInstanceOf(I18n.MissingTranslation);
+      expect((exception as InstanceType<typeof I18n.MissingTranslation>).key).toBe(
+        "translations.templates.missing.missing",
+      );
+
+      expect(calls.length).toBe(1);
+
+      expect(() => rbProcCall(previousHandler, ...firstCall)).not.toThrow();
+    } finally {
+      I18n.setExceptionHandler(previousHandler);
+    }
   });
 
   it("missing translation scoped by partial", async () => {

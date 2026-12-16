@@ -163,7 +163,7 @@ describe("Templates are precompiled", () => {
         expect(rendered[name], name).toBe(String(await fromString.render(view())));
       }
       expect(rendered["annotated"]).toBe(
-        `<!-- BEGIN app/views/opts/annotated.html.tse --><p>hi</p><!-- END app/views/opts/annotated.html.tse -->`,
+        `<!-- BEGIN app/views/opts/annotated.html.tse\n--><p>hi</p><!-- END app/views/opts/annotated.html.tse -->`,
       );
       expect(rendered["stripped"]).toContain("-->line\n<!-- END");
       expect(rendered["escaped"]).toBe("<b>");
@@ -197,7 +197,7 @@ describe("Templates are precompiled", () => {
       template = find(root, "annotated", "opts");
       shipped();
       expect(String(await template.render(view()))).toBe(
-        `<!-- BEGIN app/views/opts/annotated.html.tse --><p>hi</p>\n<!-- END app/views/opts/annotated.html.tse -->`,
+        `<!-- BEGIN app/views/opts/annotated.html.tse\n--><p>hi</p>\n<!-- END app/views/opts/annotated.html.tse -->`,
       );
     } finally {
       Base.annotateRenderedViewWithFilenames = saved;

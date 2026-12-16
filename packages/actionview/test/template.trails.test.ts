@@ -128,7 +128,7 @@ describe("Template#shortIdentifier under a defined Trails.root", () => {
     Base.annotateRenderedViewWithFilenames = true;
     const template = newTemplate();
     const code = new TSE().call(template, template.source);
-    expect(code).toContain("<!-- BEGIN app/views/posts/show.html.tse -->");
+    expect(code).toContain("<!-- BEGIN app/views/posts/show.html.tse\\n-->");
     expect(code).not.toContain("/srv/app/");
   });
 

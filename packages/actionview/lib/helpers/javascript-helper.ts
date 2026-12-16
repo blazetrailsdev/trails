@@ -1,5 +1,5 @@
 import { defineModule } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { SafeBuffer, htmlSafe, isHtmlSafe, isPlainObject } from "@blazetrails/activesupport";
 
 import { capture } from "./capture-helper.js";
@@ -39,6 +39,12 @@ export function javascriptCdataSection(content: unknown): SafeBuffer {
   return htmlSafe(`\n//${cdataSection(`\n${String(content ?? "")}\n//`).toString()}\n`);
 }
 
+export let autoIncludeNonce: boolean | null = null;
+
+export function setAutoIncludeNonce(value: boolean | null): void {
+  autoIncludeNonce = value;
+}
+
 export async function javascriptTag(
   this: TagHelperHost & { contentSecurityPolicyNonce(): string | null },
   contentOrOptionsWithBlock: unknown = null,
@@ -55,8 +61,10 @@ export async function javascriptTag(
     content = contentOrOptionsWithBlock;
   }
 
-  if (htmlOptions.nonce === true) {
+  if (htmlOptions.nonce === true || (!("nonce" in htmlOptions) && rtest(autoIncludeNonce))) {
     htmlOptions.nonce = this.contentSecurityPolicyNonce();
+  } else if (htmlOptions.nonce === false) {
+    delete htmlOptions.nonce;
   }
 
   return contentTag.call(this, "script", javascriptCdataSection(content), htmlOptions);

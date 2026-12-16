@@ -603,34 +603,6 @@ export class TagBuilder {
     return htmlSafe(result);
   }
 
-  /**
-   * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
-   * @internal
-   */
-  tagString(
-    name: string,
-    content: unknown,
-    options?: Record<string, unknown> | null,
-    opts?: { escape?: boolean; block?: TagBlock },
-  ): SafeBuffer | Promise<SafeBuffer> {
-    const escape = opts?.escape !== false;
-    if (opts?.block)
-      return capture
-        .call(this.viewContext, opts.block as (...args: unknown[]) => unknown, this)
-        .then((content) => this.contentTagString(name, content, options, escape));
-    return this.contentTagString(name, content, options, escape);
-  }
-
-  /** @internal */
-  selfClosingTagString(
-    name: string,
-    options: Record<string, unknown>,
-    escape: boolean = true,
-    tagSuffix: string = " />",
-  ): SafeBuffer {
-    return htmlSafe(`<${name}${this.tagOptions(options, escape) ?? ""}${tagSuffix}`);
-  }
-
   contentTagString(
     name: string,
     content: unknown,
@@ -685,7 +657,10 @@ export class TagBuilder {
               const tokens = buildTagValues(v);
               if (tokens.length === 0) return;
 
-              v = safeJoin(tokens, " ");
+              v = (this.viewContext as TagHelperHost & { safeJoin: typeof safeJoin }).safeJoin(
+                tokens,
+                " ",
+              );
             } else {
               v = String(v);
             }
@@ -707,18 +682,51 @@ export class TagBuilder {
     return output === "" ? null : output;
   }
 
+  /**
+   * @inventedArm then — CONVERGEABLE helper-async-block-promise-arms
+   * @internal
+   */
+  private tagString(
+    name: string,
+    content: unknown,
+    options?: Record<string, unknown> | null,
+    opts?: { escape?: boolean; block?: TagBlock },
+  ): SafeBuffer | Promise<SafeBuffer> {
+    const escape = opts?.escape !== false;
+    if (opts?.block)
+      return capture
+        .call(this.viewContext, opts.block as (...args: unknown[]) => unknown, this)
+        .then((content) => this.contentTagString(name, content, options, escape));
+    return this.contentTagString(name, content, options, escape);
+  }
+
   /** @internal */
-  booleanTagOption(key: string): string {
+  private selfClosingTagString(
+    name: string,
+    options: Record<string, unknown>,
+    escape: boolean = true,
+    tagSuffix: string = " />",
+  ): SafeBuffer {
+    return htmlSafe(`<${name}${this.tagOptions(options, escape) ?? ""}${tagSuffix}`);
+  }
+
+  /** @internal */
+  private booleanTagOption(key: string): string {
     return `${key}="${key}"`;
   }
 
   /** @internal */
-  tagOption(key: string, value: unknown, escape: boolean): string {
+  private tagOption(key: string, value: unknown, escape: boolean): string {
     if (escape) key = xmlNameEscape(key);
 
     if (Array.isArray(value) || isPlainObject(value) || value instanceof Hash) {
       if (key === "class") value = buildTagValues(value);
-      value = escape ? safeJoin(value as unknown[], " ") : (value as unknown[]).join(" ");
+      value = escape
+        ? (this.viewContext as TagHelperHost & { safeJoin: typeof safeJoin }).safeJoin(
+            value as unknown[],
+            " ",
+          )
+        : (value as unknown[]).join(" ");
     } else if (value instanceof RegExp) {
       value = escape ? unwrappedHtmlEscape(value.source) : value.source;
     } else {

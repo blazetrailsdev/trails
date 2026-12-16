@@ -60,6 +60,10 @@ import {
   setApplyStylesheetMediaDefault,
   setImageLoading,
   setPreloadLinksHeader,
+  autoIncludeNonceForScripts,
+  autoIncludeNonceForStyles,
+  setAutoIncludeNonceForScripts,
+  setAutoIncludeNonceForStyles,
   stylesheetLinkTag,
   videoTag,
   type AssetTagHelperHost,
@@ -80,9 +84,36 @@ const withPreloadLinksHeader = (fn: () => void, newPreloadLinksHeader: boolean =
   }
 };
 
+const withAutoIncludeNonceForScripts = (
+  fn: () => void,
+  newAutoIncludeNonceForScripts: boolean = true,
+): void => {
+  const originalAutoIncludeNonceForScripts = autoIncludeNonceForScripts;
+  setAutoIncludeNonceForScripts(newAutoIncludeNonceForScripts);
+  try {
+    fn();
+  } finally {
+    setAutoIncludeNonceForScripts(originalAutoIncludeNonceForScripts);
+  }
+};
+
+const withAutoIncludeNonceForStyles = (
+  fn: () => void,
+  newAutoIncludeNonceForStyles: boolean = true,
+): void => {
+  const originalAutoIncludeNonceForStyles = autoIncludeNonceForStyles;
+  setAutoIncludeNonceForStyles(newAutoIncludeNonceForStyles);
+  try {
+    fn();
+  } finally {
+    setAutoIncludeNonceForStyles(originalAutoIncludeNonceForStyles);
+  }
+};
+
 const request = {
   baseUrl: "http://www.example.com",
   protocol: "http://",
+  contentSecurityPolicyNonceDirectives: null as string[] | null,
   sendEarlyHints() {},
 };
 const response = { headers: new Map<string, string>(), isSending: false };
@@ -728,11 +759,24 @@ const PreloadLinkToTag: [() => unknown, string][] = [
     () => preload("/mb-icon.png"),
     '<link rel="preload" href="/mb-icon.png" as="image" type="image/png">',
   ],
+  [
+    () => preload("/hero-image.jpg", { fetchpriority: "high" }),
+    '<link rel="preload" href="/hero-image.jpg" as="image" type="image/jpeg" fetchpriority="high">',
+  ],
+  [
+    () => preload("/critical.css", { fetchpriority: "high" }),
+    '<link rel="preload" href="/critical.css" as="style" type="text/css" fetchpriority="high">',
+  ],
+  [
+    () => preload("/background.png", { fetchpriority: "low" }),
+    '<link rel="preload" href="/background.png" as="image" type="image/png" fetchpriority="low">',
+  ],
 ];
 
 describe("AssetTagHelperTest", () => {
   beforeEach(() => {
     response.headers.clear();
+    request.contentSecurityPolicyNonceDirectives = null;
   });
 
   it("autodiscovery link tag with unknown type but not pass type option key", async () => {
@@ -855,6 +899,22 @@ describe("AssetTagHelperTest", () => {
     );
   });
 
+  it("javascript include tag nonce with auto nonce", () => {
+    withAutoIncludeNonceForScripts(() => {
+      assertDomEqual(
+        '<script src="/javascripts/bank.js" nonce="iyhD0Yc0W+c="></script>',
+        javascriptIncludeTag.call(host, "bank"),
+      );
+    });
+  });
+
+  it("javascript include tag nonce false", () => {
+    assertDomEqual(
+      '<script src="/javascripts/bank.js"></script>',
+      javascriptIncludeTag.call(host, "bank", { nonce: false }),
+    );
+  });
+
   it("stylesheet link tag", () => {
     StyleLinkToTag.forEach(([method, tag]) => assertDomEqual(tag, method()));
   });
@@ -863,6 +923,22 @@ describe("AssetTagHelperTest", () => {
     assertDomEqual(
       '<link rel="stylesheet" href="/stylesheets/foo.css" nonce="iyhD0Yc0W+c="></link>',
       stylesheetLinkTag.call(host, "foo.css", { nonce: true }),
+    );
+  });
+
+  it("stylesheet link tag nonce with auto nonce", () => {
+    withAutoIncludeNonceForStyles(() => {
+      assertDomEqual(
+        '<link rel="stylesheet" href="/stylesheets/foo.css" nonce="iyhD0Yc0W+c="></link>',
+        stylesheetLinkTag.call(host, "foo.css"),
+      );
+    });
+  });
+
+  it("stylesheet link tag nonce false", () => {
+    assertDomEqual(
+      '<link rel="stylesheet" href="/stylesheets/foo.css"></link>',
+      stylesheetLinkTag.call(host, "foo.css", { nonce: false }),
     );
   });
 
@@ -1067,12 +1143,69 @@ describe("AssetTagHelperTest", () => {
     });
   });
 
+  it("should set preload links with nonce", () => {
+    request.contentSecurityPolicyNonceDirectives = ["script-src"];
+    withPreloadLinksHeader(() => {
+      preloadLinkTag.call(host, "http://example.com/preload.js");
+      stylesheetLinkTag.call(host, "http://example.com/style.css", { nonce: true });
+      javascriptIncludeTag.call(host, "http://example.com/all.js", { nonce: true });
+      const expected =
+        "<http://example.com/preload.js>; rel=preload; as=script; type=text/javascript; nonce=iyhD0Yc0W+c=,<http://example.com/style.css>; rel=preload; as=style; nonce=iyhD0Yc0W+c=; nopush,<http://example.com/all.js>; rel=preload; as=script; nonce=iyhD0Yc0W+c=; nopush";
+      assertEqual(expected, response.headers.get("link"));
+    });
+  });
+
+  it("should set preload link tag nonce if listed in csp directives", () => {
+    request.contentSecurityPolicyNonceDirectives = ["script-src"];
+    assertEqual(
+      '<link rel="preload" href="/application.js" as="script" type="text/javascript" nonce="iyhD0Yc0W+c=">',
+      String(preloadLinkTag.call(host, "/application.js")),
+    );
+    assertEqual(
+      '<link rel="preload" href="/style.css" as="style" type="text/css">',
+      String(preloadLinkTag.call(host, "/style.css")),
+    );
+
+    request.contentSecurityPolicyNonceDirectives = ["style-src"];
+    assertEqual(
+      '<link rel="preload" href="/application.js" as="script" type="text/javascript">',
+      String(preloadLinkTag.call(host, "/application.js")),
+    );
+    assertEqual(
+      '<link rel="preload" href="/style.css" as="style" type="text/css" nonce="iyhD0Yc0W+c=">',
+      String(preloadLinkTag.call(host, "/style.css")),
+    );
+  });
+
   it("should not preload links when disabled", () => {
     withPreloadLinksHeader(() => {
       stylesheetLinkTag.call(host, "http://example.com/style.css");
       javascriptIncludeTag.call(host, "http://example.com/all.js");
       assertNil(response.headers.get("link"));
     }, false);
+  });
+
+  it("should set preload links with fetchpriority", () => {
+    withPreloadLinksHeader(() => {
+      preloadLinkTag.call(host, "http://example.com/hero.jpg", { fetchpriority: "high" });
+      preloadLinkTag.call(host, "http://example.com/background.png", { fetchpriority: "low" });
+      const expected =
+        "<http://example.com/hero.jpg>; rel=preload; as=image; type=image/jpeg; fetchpriority=high,<http://example.com/background.png>; rel=preload; as=image; type=image/png; fetchpriority=low";
+      assertEqual(expected, response.headers.get("link"));
+    });
+  });
+
+  it("preload link tag fetchpriority html and header consistency", () => {
+    withPreloadLinksHeader(() => {
+      const htmlTag = preloadLinkTag.call(host, "http://example.com/critical.css", {
+        fetchpriority: "high",
+      });
+      assertMatch(/fetchpriority="high"/, String(htmlTag));
+
+      const expectedHeader =
+        "<http://example.com/critical.css>; rel=preload; as=style; type=text/css; fetchpriority=high";
+      assertEqual(expectedHeader, response.headers.get("link"));
+    });
   });
 
   it("image path", () => {
