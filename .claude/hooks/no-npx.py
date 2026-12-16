@@ -6,7 +6,13 @@ import sys
 
 SEPARATORS = {";", "&", "&&", "|", "||", "(", ")", "{", "}", "`", "$(", "\n", "!"}
 KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "time", "exec", "command", "builtin", "nohup", "sudo", "xargs", "nice", "env", "timeout"}
-VALUE_FLAGS = {"-n", "-u", "-g", "-k", "-s", "-C", "-D", "-I", "-L", "-P", "-d", "--signal", "--kill-after", "--user", "--group", "--adjustment", "--chdir"}
+VALUE_FLAGS = {
+    "sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U", "--user", "--group", "--chdir"},
+    "nice": {"-n", "--adjustment"},
+    "timeout": {"-k", "-s", "--signal", "--kill-after"},
+    "xargs": {"-d", "-E", "-I", "-L", "-P", "-n", "-s", "-a"},
+    "env": {"-u", "-C", "--unset", "--chdir"},
+}
 POSITIONAL = {"timeout": 1}
 SHELLS = {"bash", "sh", "zsh", "dash"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -49,10 +55,13 @@ def runs_npx(script, depth=0):
                 i += 1
         elif start and ASSIGNMENT.match(word):
             pass
+        elif start and word == "command" and i + 1 < len(words) and words[i + 1] in ("-v", "-V"):
+            start = False
+            i += 1
         elif start and word in KEYWORDS:
             while i + 1 < len(words) and words[i + 1].startswith("-"):
                 i += 1
-                if words[i] in VALUE_FLAGS:
+                if words[i] in VALUE_FLAGS.get(word, ()):
                     i += 1
             i += POSITIONAL.get(word, 0)
         elif start and word == "npx":
