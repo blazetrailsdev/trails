@@ -1,5 +1,3 @@
-import "@blazetrails/activesupport/core-ext/date/calculations";
-import "@blazetrails/activesupport/core-ext/date-and-time/zones";
 import { describe, it, expect, expectTypeOf } from "vitest";
 import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
 import { NameError } from "../lib/name-error.js";

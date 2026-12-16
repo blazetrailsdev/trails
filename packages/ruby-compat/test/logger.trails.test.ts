@@ -1,4 +1,3 @@
-import "@blazetrails/date";
 import { describe, expect, it } from "vitest";
 import { Benchmark } from "../lib/benchmark.js";
 import { Logger } from "../lib/logger.js";
