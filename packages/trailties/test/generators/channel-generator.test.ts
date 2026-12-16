@@ -142,6 +142,14 @@ describe("ChannelGeneratorTest", () => {
     expect(assertFile("app/javascript/application.js")).toMatch(/import "channels"/);
   });
 
+  it("import channels in javascript entrypoint when using a css processor", async () => {
+    FileUtils.touch(path("package.json"));
+
+    await runGenerator(["books"]);
+
+    expect(assertFile("app/javascript/application.js")).toMatch(/import "channels"/);
+  });
+
   it("import channels in javascript entrypoint under node", async () => {
     useUnderNode();
     stubInstallJavascriptDependencies();

@@ -488,7 +488,7 @@ describe("AppGenerator (trails-only)", () => {
     const content = await ci({});
     expect(content).toMatch(/ {2}lint:\n[^]*run: bin\/eslint --format stylish\n\n {2}test:/);
     expect(content).toMatch(/DATABASE_URL: postgres:\/\/postgres:postgres@localhost:5432/);
-    expect(content).toMatch(/run: bin\/trails db:test:prepare && \w+ test\n/);
+    expect(content).toMatch(/run: bin\/trails db:test:prepare test\n/);
     expect(await ci({ skipEslint: true })).not.toMatch(/lint:|eslint/);
     expect(await ci({ skipTest: true })).not.toMatch(/test:\s*runs-on/);
   });
@@ -580,18 +580,45 @@ describe("AppGenerator (trails-only)", () => {
   it("writes the system test keep file unless skipKeeps", async () => {
     await new AppGenerator(
       ["kept"],
-      { skipInstall: true },
+      { skipInstall: true, devcontainer: true },
       { destinationRoot: tmpDir },
     ).invokeAll();
     await new AppGenerator(
       ["bare"],
-      { skipInstall: true, skipKeeps: true },
+      { skipInstall: true, skipKeeps: true, devcontainer: true },
       { destinationRoot: tmpDir },
     ).invokeAll();
     expect(File.isExist(File.join(tmpDir, "kept/test/system/.keep"))).toBe(true);
     expect(File.isExist(File.join(tmpDir, "bare/test/system/.keep"))).toBe(false);
     expect(File.isExist(File.join(tmpDir, "bare/test/application-system-test-case.ts"))).toBe(true);
   });
+
+  it("writes no system test files without a devcontainer", async () => {
+    await new AppGenerator(
+      ["plain"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    expect(File.isExist(File.join(tmpDir, "plain/test/system/.keep"))).toBe(false);
+    expect(File.isExist(File.join(tmpDir, "plain/test/application-system-test-case.ts"))).toBe(
+      false,
+    );
+  });
+
+  it.each([{ skipJavascript: true }, { javascript: "bun" }])(
+    "writes a Node version for the runtime when %o",
+    async (options) => {
+      await new AppGenerator(
+        ["runtime"],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      expect(File.read(File.join(tmpDir, "runtime/.node-version"))).toMatch(/^\d+\.\d+\.\d+\n?$/);
+      expect(File.read(File.join(tmpDir, "runtime/Dockerfile"))).toMatch(
+        /ARG NODE_VERSION=\d+\.\d+\.\d+\n/,
+      );
+    },
+  );
 
   it("dispatches Rails' root steps to a builder that answers them", async () => {
     const calls: string[] = [];

@@ -9,7 +9,7 @@ Example:
         script/my-script.ts
 
     You can run the script using:
-        `node script/my-script.ts`
+        `bin/trails runner script/my-script.ts`
 
     You can specify a folder:
         `bin/trails generate script cleanup/my_script`

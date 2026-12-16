@@ -1,8 +1,10 @@
-import { describe } from "vitest";
+import { describe, expect, it } from "vitest";
 import "../test-helper.js";
+import { User } from "../../app/models/user.js";
 
 describe("UserTest", () => {
-  // it("the truth", () => {
-  //   expect(true).toBe(true);
-  // });
+  it("downcases and strips email_address", () => {
+    const user = new User({ email_address: " DOWNCASED@EXAMPLE.COM " });
+    expect(user.email_address).toBe("downcased@example.com");
+  });
 });

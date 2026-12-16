@@ -76,6 +76,7 @@ export namespace JSON {
       freeze?: boolean;
       objectClass?: new () => Hash<string, unknown>;
       quirksMode?: boolean;
+      allowComments?: boolean;
     },
   ): unknown {
     if (source instanceof Uint8Array) {

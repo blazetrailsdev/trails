@@ -283,4 +283,12 @@ describe("GeneratedAttributeTest", () => {
     const att = GeneratedAttribute.parse("name:references{polymorphic}");
     expect(att.toString()).toBe("name:references{polymorphic}");
   });
+
+  it("generated attribute to s with null false modifier", () => {
+    expect(GeneratedAttribute.parse("name:string!").toString()).toBe("name:string!");
+    expect(GeneratedAttribute.parse("name:integer{4}!").toString()).toBe("name:integer{4}!");
+    expect(GeneratedAttribute.parse("name:references{polymorphic}!").toString()).toBe(
+      "name:references{polymorphic}!",
+    );
+  });
 });

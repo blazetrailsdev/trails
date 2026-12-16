@@ -8,6 +8,7 @@ import {
   type ChildProcessAdapter,
 } from "@blazetrails/ruby-compat/child-process-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { Errno } from "@blazetrails/ruby-compat/errno";
 import { AppBase, type AppBaseOptions } from "../../lib/generators/app-base.js";
 import { AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
 
@@ -99,8 +100,7 @@ describe("AppBase", () => {
       "libvips",
       "postgresql-client",
     ]);
-    expect(g["ciPackages"]()).toContain("unzip");
-    expect(g["ciPackages"]()).toContain("google-chrome-stable");
+    expect(g["ciPackages"]()).toEqual(["libpq-dev", "libvips"]);
     expect(g["dockerfileChownDirectories"]()).toEqual(["db", "log", "storage", "tmp"]);
     expect(AppBase.strictArgsPosition()).toBe(false);
   });
@@ -145,7 +145,10 @@ describe("AppBase dockerfilePnpmVersion", () => {
   });
 
   it("answers latest when pnpm cannot run", async () => {
-    await withPnpm(undefined, async () => {
+    const capture3 = (async () => {
+      throw new Errno.ENOENT("pnpm");
+    }) as unknown as ChildProcessAdapter["capture3"];
+    await withPnpm(capture3, async () => {
       expect(await versions().dockerfilePnpmVersion()).toBe("latest");
       expect(await versions().isPnpmThroughCorepack()).toBe(true);
     });
@@ -169,7 +172,9 @@ describe("AppBase run tasks", () => {
   });
 
   it("run_css picks the standalone installer without a JS runtime", async () => {
-    expect(await commandsFor({ css: "tailwind" }, "runCss")).toEqual(["tailwindcss:install"]);
+    expect(await commandsFor({ skipJavascript: true, css: "tailwind" }, "runCss")).toEqual([
+      "tailwindcss:install",
+    ]);
     expect(await commandsFor({ css: "bulma" }, "runCss")).toEqual(["css:install:bulma"]);
   });
 

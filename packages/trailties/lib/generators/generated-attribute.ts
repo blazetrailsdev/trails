@@ -75,9 +75,7 @@ export class GeneratedAttribute {
     return (
       DEFAULT_TYPES.has(type) ||
       ActiveRecord.Base == null ||
-      ActiveRecord.Base.connectionHandler
-        .retrieveConnectionPool(ActiveRecord.Base.connectionSpecificationName)
-        ?.activeConnection?.isValidType(type) === true
+      ActiveRecord.Base.connectionDbConfig().adapterClass().isValidType(type)
     );
   }
   static validIndexType = (t: string | undefined): boolean => INDEX_OPTIONS.includes(t ?? "");
@@ -189,17 +187,23 @@ export class GeneratedAttribute {
 
   /** @internal */
   private printAttributeOptions(): string {
-    if (Object.keys(this.attrOptions).length === 0) {
-      return "";
-    } else if (this.attrOptions.size != null) {
-      return `{${this.attrOptions.size}}`;
-    } else if (this.attrOptions.limit != null) {
-      return `{${this.attrOptions.limit}}`;
-    } else if (this.attrOptions.precision != null && this.attrOptions.scale != null) {
-      return `{${this.attrOptions.precision},${this.attrOptions.scale}}`;
+    const { null: _null, ...options } = this.attrOptions;
+    const modifier = this.attrOptions.null === false ? "!" : "";
+
+    let body: string;
+    if (Object.keys(options).length === 0) {
+      body = "";
+    } else if (options.size != null) {
+      body = `{${options.size}}`;
+    } else if (options.limit != null) {
+      body = `{${options.limit}}`;
+    } else if (options.precision != null && options.scale != null) {
+      body = `{${options.precision},${options.scale}}`;
     } else {
-      return `{${Object.keys(this.attrOptions).join(",")}}`;
+      body = `{${Object.keys(options).join(",")}}`;
     }
+
+    return `${body}${modifier}`;
   }
 }
 
@@ -209,14 +213,14 @@ function parseTypeAndOptions(type: string | undefined): [string | undefined, Att
   let parsedType: string | undefined;
   const opts: AttrOptions = {};
   let m: RegExpMatchArray | null;
-  if ((m = type.match(/^(text|binary)\{([a-z]+)\}$/))) [parsedType, opts.size] = [m[1], m[2]];
-  else if ((m = type.match(/^(string|text|binary|integer)\{(\d+)\}$/))) {
+  if ((m = type.match(/(text|binary)\{([a-z]+)\}/))) [parsedType, opts.size] = [m[1], m[2]];
+  else if ((m = type.match(/(string|text|binary|integer)\{(\d+)\}/))) {
     [parsedType, opts.limit] = [m[1], parseInt(m[2], 10)];
-  } else if ((m = type.match(/^decimal\{(\d+)[,.-](\d+)\}$/))) {
+  } else if ((m = type.match(/decimal\{(\d+)[,.-](\d+)\}/))) {
     parsedType = "decimal";
     opts.precision = parseInt(m[1], 10);
     opts.scale = parseInt(m[2], 10);
-  } else if ((m = type.match(/^(references|belongs_to)\{(.+)\}$/))) {
+  } else if ((m = type.match(/(references|belongs_to)\{(.+)\}/))) {
     parsedType = m[1];
     for (const o of m[2].split(/[,.-]/)) opts[o] = true;
   } else parsedType = type.replace(/!/g, "");

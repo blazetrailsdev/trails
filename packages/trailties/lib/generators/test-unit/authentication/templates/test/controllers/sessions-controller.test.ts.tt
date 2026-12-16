@@ -1,0 +1,47 @@
+import "../test-helper.js";
+import { describe, expect, it } from "vitest";
+import { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { User } from "../../app/models/user.js";
+
+export class SessionsControllerTest extends IntegrationTest {
+  declare "@user": User;
+
+  static {
+    constSet(TopLevel, "SessionsControllerTest", this);
+    this.setup(async function (this: SessionsControllerTest) {
+      this["@user"] = (await User.take()) as User;
+    });
+  }
+}
+
+describe("SessionsControllerTest", () => {
+  it<{ testCase: SessionsControllerTest }>("new", async ({ testCase: t }) => {
+    await t.get(t.newSessionPath());
+    t.assertResponse(":success");
+  });
+
+  it<{ testCase: SessionsControllerTest }>("create with valid credentials", async ({ testCase: t }) => {
+    await t.post(t.sessionPath(), { params: { email_address: t["@user"].email_address, password: "password" } });
+
+    t.assertRedirectedTo(t.rootPath());
+    expect(t.cookies.get("session_id")).toBeTruthy();
+  });
+
+  it<{ testCase: SessionsControllerTest }>("create with invalid credentials", async ({ testCase: t }) => {
+    await t.post(t.sessionPath(), { params: { email_address: t["@user"].email_address, password: "wrong" } });
+
+    t.assertRedirectedTo(t.newSessionPath());
+    expect(t.cookies.get("session_id")).toBeUndefined();
+  });
+
+  it<{ testCase: SessionsControllerTest }>("destroy", async ({ testCase: t }) => {
+    await t.signInAs((await User.take()) as User);
+
+    await t.delete(t.sessionPath());
+
+    t.assertRedirectedTo(t.newSessionPath());
+    expect(t.cookies.get("session_id")).toHaveLength(0);
+  });
+});

@@ -37,7 +37,7 @@ export default function (this: DSL): void {
   this.plugin("tmp_restart");
 
 <% if (!this.skipSolid()) { -%>
-  // Run the Solid Queue supervisor inside of Puma for single-server deployments
+  // Run the Solid Queue supervisor inside of Puma for single-server deployments.
   if (process.env.SOLID_QUEUE_IN_PUMA != null) this.plugin("solid_queue");
 
 <% } -%>
