@@ -149,12 +149,14 @@ The models are Rails-style static blocks with no `declare` fields for their
 columns. Their attributes come from the schema:
 
 - **Types:** [`bin/trails build`](../../README.md#typed-models-with-bintrails-build)
-  (the `build` script) reads `db/schema.ts` and injects
-  a `declare` member per column, plus association proxies and scope readers.
-  `bin/trails db:migrate` rewrites `db/schema.ts`; commit it, as Rails
-  apps commit `schema.rb`.
+  reads `db/schema.ts` and injects a `declare` member per column, plus
+  association proxies and scope readers, when it type-checks. The `build`
+  script passes `--no-check` until Devise's generated views type-check
+  (story `devise-view-helpers-untyped-in-app-views`), so for now those types
+  are not checked. `bin/trails db:migrate` rewrites `db/schema.ts`; commit it,
+  as Rails apps commit `schema.rb`.
 - **Runtime:** the columns are reflected from the live database, as Rails
   does.
 
-Plain `tsc` cannot type these files; `bin/trails build` without `--no-check` can. The runtime is
-unaffected either way.
+Plain `tsc` cannot type these files; `bin/trails build` will, once that story
+lands. The runtime is unaffected either way.
