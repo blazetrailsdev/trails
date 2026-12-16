@@ -139,10 +139,12 @@ process.exit(0);
 
     const jobs = run(app, ["bin/jobs", "-c", "config/forwarded.yml"]);
     let queues = "";
+    let failedProbe = "";
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline && jobs.child.exitCode == null && !queues) {
       const query = run(app, ["queues.ts"]);
       if ((await query.exited) === 0) queues = query.output().trim();
+      else failedProbe = query.output();
     }
     const exitCode = jobs.child.exitCode;
     jobs.child.kill("SIGTERM");
@@ -150,6 +152,6 @@ process.exit(0);
 
     expect(jobs.output()).not.toContain("limitsConcurrency is not a function");
     expect(exitCode).toBeNull();
-    expect(queues).toBe("forwarded");
+    expect(queues, failedProbe).toBe("forwarded");
   }, 60_000);
 });
