@@ -135,7 +135,9 @@ export class DefaultMiddlewareStack {
     if (!config.apiOnly && config.sessionStore() != null) {
       if (
         config.forceSsl &&
-        (config.sslOptions.secureCookies ?? true) &&
+        (Object.hasOwn(config.sslOptions, "secureCookies")
+          ? config.sslOptions.secureCookies
+          : true) &&
         !("secure" in config.sessionOptions)
       ) {
         config.sessionOptions.secure = true;
