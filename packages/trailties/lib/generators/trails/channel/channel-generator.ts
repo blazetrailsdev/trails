@@ -99,7 +99,7 @@ export class ChannelGenerator extends NamedBase {
       `${dasherize(this.fileName)}-channel`,
     );
     await this.jsTemplate("javascript/channel", channelJsPath);
-    if (!(await this.isUsingJsRuntime()))
+    if (await this.isUsingImportmap())
       await this.gsubFile(`${channelJsPath}.js`, /\.\/consumer/, "channels/consumer");
   }
 
@@ -107,7 +107,7 @@ export class ChannelGenerator extends NamedBase {
   private async importChannelsInJavascriptEntrypoint(): Promise<void> {
     await this.appendToFile(
       "app/javascript/application.js",
-      (await this.isUsingJsRuntime()) ? `import "./channels"\n` : `import "channels"\n`,
+      (await this.isUsingImportmap()) ? `import "channels"\n` : `import "./channels"\n`,
     );
   }
 
@@ -115,9 +115,9 @@ export class ChannelGenerator extends NamedBase {
   private async importChannelInJavascriptEntrypoint(): Promise<void> {
     await this.appendToFile(
       "app/javascript/channels/index.js",
-      (await this.isUsingJsRuntime())
-        ? `import "./${dasherize(this.fileName)}-channel"\n`
-        : `import "channels/${dasherize(this.fileName)}-channel"\n`,
+      (await this.isUsingImportmap())
+        ? `import "channels/${dasherize(this.fileName)}-channel"\n`
+        : `import "./${dasherize(this.fileName)}-channel"\n`,
     );
   }
 

@@ -59,7 +59,7 @@ describe("ChangeGeneratorTest", () => {
 
     await t.assertFile("Dockerfile", (content) => {
       expect(content).toMatch("build-essential git libpq-dev");
-      expect(content).toMatch("curl libvips postgresql-client");
+      expect(content).toMatch("curl libjemalloc2 libvips postgresql-client");
     });
 
     await assertDevcontainerJsonFile.call(t, (content) => {
@@ -109,7 +109,7 @@ describe("ChangeGeneratorTest", () => {
 
     await t.assertFile("Dockerfile", (content) => {
       expect(content).toMatch("build-essential default-libmysqlclient-dev git");
-      expect(content).toMatch("curl default-mysql-client libvips");
+      expect(content).toMatch("curl default-mysql-client libjemalloc2 libvips");
     });
 
     await assertDevcontainerJsonFile.call(t, (content) => {
@@ -152,7 +152,7 @@ describe("ChangeGeneratorTest", () => {
 
     await t.assertFile("Dockerfile", (content) => {
       expect(content).toMatch("build-essential git");
-      expect(content).toMatch("curl libvips sqlite3");
+      expect(content).toMatch("curl libjemalloc2 libvips sqlite3");
     });
 
     await assertDevcontainerJsonFile.call(t, (content) => {

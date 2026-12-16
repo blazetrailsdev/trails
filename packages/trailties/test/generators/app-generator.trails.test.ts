@@ -580,17 +580,29 @@ describe("AppGenerator (trails-only)", () => {
   it("writes the system test keep file unless skipKeeps", async () => {
     await new AppGenerator(
       ["kept"],
-      { skipInstall: true },
+      { skipInstall: true, devcontainer: true },
       { destinationRoot: tmpDir },
     ).invokeAll();
     await new AppGenerator(
       ["bare"],
-      { skipInstall: true, skipKeeps: true },
+      { skipInstall: true, skipKeeps: true, devcontainer: true },
       { destinationRoot: tmpDir },
     ).invokeAll();
     expect(File.isExist(File.join(tmpDir, "kept/test/system/.keep"))).toBe(true);
     expect(File.isExist(File.join(tmpDir, "bare/test/system/.keep"))).toBe(false);
     expect(File.isExist(File.join(tmpDir, "bare/test/application-system-test-case.ts"))).toBe(true);
+  });
+
+  it("writes no system test files without a devcontainer", async () => {
+    await new AppGenerator(
+      ["plain"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    expect(File.isExist(File.join(tmpDir, "plain/test/system/.keep"))).toBe(false);
+    expect(File.isExist(File.join(tmpDir, "plain/test/application-system-test-case.ts"))).toBe(
+      false,
+    );
   });
 
   it("dispatches Rails' root steps to a builder that answers them", async () => {

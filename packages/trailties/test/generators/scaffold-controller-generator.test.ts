@@ -325,7 +325,7 @@ describe("ScaffoldControllerGeneratorTest", () => {
       assertNoMatch(/\bt\.(new|edit)?[uU]sers?(Path|Url)/, content);
     });
 
-    await t.assertFile("test/system/users.test.ts");
+    t.assertNoFile("test/system/users.test.ts");
   });
 
   it.skip("controller tests pass by default inside mountable engine", () => {});

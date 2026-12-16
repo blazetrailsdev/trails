@@ -1,9 +1,10 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
 import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { assertNoMatch } from "@blazetrails/activesupport/testing/assertions";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Base as ThorBase } from "@blazetrails/thor/shell";
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import { AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
@@ -56,6 +57,7 @@ const defaultFiles = [
   "lib",
   "lib/tasks",
   "log",
+  "script",
   "test/fixtures",
   "test/controllers",
   "test/integration",
@@ -83,6 +85,9 @@ describe("ApiAppGeneratorTest", { timeout: 30_000 }, () => {
 
     for (const path of defaultFiles) await t.assertFile(path);
     for (const path of skippedFiles) t.assertNoFile(path);
+
+    const absolute = File.expandPath("bin/docker-entrypoint", t.destinationRoot);
+    expect(File.isExecutable(absolute)).toBe(true);
   });
 
   it("api modified files", async () => {

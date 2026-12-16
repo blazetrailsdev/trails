@@ -12,7 +12,7 @@ import { Database, DATABASES, type DatabaseName } from "../../../../database.js"
 import { AppName } from "../../../../app-name.js";
 import { Error } from "../../../../base.js";
 
-const BASE_PACKAGES = ["curl", "libvips"];
+const BASE_PACKAGES = ["curl", "libjemalloc2", "libvips"];
 const BUILD_PACKAGES = ["build-essential", "git"];
 
 export interface ChangeGeneratorOptions extends GeneratorOptions {

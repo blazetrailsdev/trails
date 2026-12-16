@@ -1,7 +1,7 @@
 import "../../../constants.trails-authentication-authentication-generator.generated.js";
 import { TopLevel } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { constDefined, include, type Included } from "@blazetrails/ruby-compat/include";
 import { Base, type GeneratorOptions, type GeneratorConfig } from "../../base.js";
 import type { GeneratorClass } from "../../../generators.js";
 import { BundleHelper } from "../../bundle-helper.js";
@@ -62,10 +62,12 @@ export class AuthenticationGenerator extends Base {
     if (TopLevel.ActionCable?.Engine !== undefined)
       await this.template("app/channels/application-cable/connection.ts");
 
-    await this.template("app/mailers/passwords-mailer.ts");
+    if (constDefined(TopLevel, "ActionMailer::Railtie")) {
+      await this.template("app/mailers/passwords-mailer.ts");
 
-    await this.template("app/views/passwords-mailer/reset.html.tse");
-    await this.template("app/views/passwords-mailer/reset.text.tse");
+      await this.template("app/views/passwords-mailer/reset.html.tse");
+      await this.template("app/views/passwords-mailer/reset.text.tse");
+    }
   }
 
   configureApplicationController(): void {
@@ -104,10 +106,16 @@ export class AuthenticationGenerator extends Base {
 
   async addMigrations(): Promise<void> {
     await this.generate(
-      "migration CreateUsers email_address:string!:uniq password_digest:string! --force",
+      "migration",
+      "CreateUsers",
+      "email_address:string!:uniq password_digest:string!",
+      "--force",
     );
     await this.generate(
-      "migration CreateSessions user:references ip_address:string user_agent:string --force",
+      "migration",
+      "CreateSessions",
+      "user:references ip_address:string user_agent:string",
+      "--force",
     );
   }
 }

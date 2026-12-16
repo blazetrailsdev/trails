@@ -6,6 +6,7 @@ import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import "../../lib/trailties/active-record.js";
 import "../../lib/test-unit/trailtie.js";
+import * as BCrypt from "@blazetrails/bcrypt";
 import { copyRoutes, withDatabaseConfiguration } from "./generators-test-helper.js";
 import { TestCase } from "../../lib/generators/test-case.js";
 
@@ -101,15 +102,7 @@ describe("ScaffoldGeneratorTest", () => {
       );
     });
 
-    await t.assertFile("test/system/product-lines.test.ts", (test) => {
-      expect(test).toMatch(/class ProductLinesTest extends ApplicationSystemTestCase/);
-      expect(test).toMatch(/page\.goto\(t\.productLinesUrl\(\)\)/);
-      expect(test).toMatch(/getByLabel\("Title"\)\.fill\(t\["@product_line"\]\.title/);
-      expect(test).toMatch(
-        /if \(t\["@product_line"\]\.approved\) await page\.getByLabel\("Approved"\)\.check\(\)/,
-      );
-      expect(test).toMatch(/Product line was successfully updated/);
-    });
+    t.assertNoFile("test/system/product-lines.test.ts");
 
     t.assertNoFile("app/views/layouts/product-lines.html.tse");
 
@@ -130,6 +123,17 @@ describe("ScaffoldGeneratorTest", () => {
     });
 
     await t.assertFile("app/helpers/product-lines-helper.ts");
+  });
+
+  it("scaffold with system tests option", async () => {
+    await t.runGenerator(["product_line", "title:string", "--system-tests=true"]);
+
+    await t.assertFile("test/system/product-lines.test.ts", (test) => {
+      expect(test).toMatch(/class ProductLinesTest extends ApplicationSystemTestCase/);
+      expect(test).toMatch(/page\.goto\(t\.productLinesUrl\(\)\)/);
+      expect(test).toMatch(/getByLabel\("Title"\)\.fill\(t\["@product_line"\]\.title/);
+      expect(test).toMatch(/Product line was successfully created/);
+    });
   });
 
   it("api scaffold on invoke", async () => {
@@ -224,7 +228,11 @@ describe("ScaffoldGeneratorTest", () => {
     });
   });
 
-  it.skip("system tests without attributes", () => {});
+  it("system tests without attributes", async () => {
+    await t.runGenerator(["product_line"]);
+
+    t.assertNoFile("test/system/product-lines.test.ts");
+  });
 
   it("scaffold on revoke", async () => {
     await t.runGenerator();
@@ -303,10 +311,7 @@ describe("ScaffoldGeneratorTest", () => {
       /class RolesControllerTest extends IntegrationTest/,
     );
 
-    await t.assertFile(
-      "test/system/admin/roles.test.ts",
-      /class RolesTest extends ApplicationSystemTestCase/,
-    );
+    t.assertNoFile("test/system/admin/roles.test.ts");
 
     await t.assertFile("app/views/admin/roles/index.html.tse", (content) => {
       expect(content).toMatch("for (const admin_role of this.adminRoles)");
@@ -515,10 +520,7 @@ describe("ScaffoldGeneratorTest", () => {
       expect(content).toMatch(/^\W{6}<div><%= linkTo\(photo\.filename, photo\) %>/m);
     });
 
-    await t.assertFile("test/system/messages.test.ts", (content) => {
-      expect(content).not.toMatch(/getByLabel\("Video"\)\.fill/);
-      expect(content).not.toMatch(/getByLabel\("Photos"\)\.fill/);
-    });
+    t.assertNoFile("test/system/messages.test.ts");
   });
 
   it("scaffold generator rich text", async () => {
@@ -536,9 +538,7 @@ describe("ScaffoldGeneratorTest", () => {
       expect(content).toMatch(/^\W{4}<%= form\.richTextarea\("content"\) %>/m);
     });
 
-    await t.assertFile("test/system/messages.test.ts", (content) => {
-      expect(content).not.toMatch(/getByLabel\("Content"\)\.fill/);
-    });
+    t.assertNoFile("test/system/messages.test.ts");
   });
 
   it("scaffold generator multi db abstract class", async () => {
@@ -598,13 +598,12 @@ describe("ScaffoldGeneratorTest", () => {
       expect(content).toMatch(/password_confirmation: "secret"/);
     });
 
-    await t.assertFile("test/system/users.test.ts", (content) => {
-      expect(content).toMatch(/getByLabel\("Password"\)\.fill\("secret"/);
-      expect(content).toMatch(/getByLabel\("Password confirmation"\)\.fill\("secret"/);
-    });
+    t.assertNoFile("test/system/users.test.ts");
 
     await t.assertFile("test/fixtures/users.yml", (content) => {
-      expect(content).toMatch(/password_digest: <%= BCrypt\.Password\.create\("secret"\) %>/);
+      expect(content).toMatch(/password_digest: (.+)$/m);
+      const digest = content.match(/password_digest: ([^#\s]+)/)![1].trim();
+      expect(new BCrypt.Password(digest).isPassword("secret")).toBe(true);
     });
   });
 

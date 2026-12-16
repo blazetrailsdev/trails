@@ -1046,7 +1046,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   }
 
   isValidType(type: string | null | undefined): boolean {
-    return !isNil(this.nativeDatabaseTypes()[type as string]);
+    return (this.constructor as typeof AbstractAdapter).isValidType(type);
   }
 
   lease(): void {
@@ -1634,6 +1634,12 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     this.registerClassWithPrecision(m, /^[^(]*datetime/i, DateTimeType, { timezone });
     m.aliasType(/^[^(]*timestamp/i, "datetime");
     return m;
+  }
+
+  /** @internal */
+  static isValidType(type: string | null | undefined): boolean {
+    const klass = this as unknown as { nativeDatabaseTypes(): Record<string, unknown> };
+    return !isNil(klass.nativeDatabaseTypes()[type as string]);
   }
 
   /** @internal */
