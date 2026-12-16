@@ -10,3 +10,7 @@
 //   scriptSrc:  ["'self'"],
 //   styleSrc:   ["'self'", "https:"],
 // };
+
+// Automatically add `nonce` to `javascriptTag`, `javascriptIncludeTag`, and `stylesheetLinkTag`
+// if the corresponding directives are specified in `contentSecurityPolicyNonceDirectives`.
+// Trails.application.config.contentSecurityPolicyNonceAuto = true;

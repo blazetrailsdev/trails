@@ -189,7 +189,6 @@ export class CredentialsCommand extends Base {
 
     const encryptionKeyFileGenerator = new EncryptionKeyFileGenerator();
     await encryptionKeyFileGenerator.addKeyFile(this.keyPath());
-    await encryptionKeyFileGenerator.ignoreKeyFile(this.keyPath());
   }
 
   /** @internal */

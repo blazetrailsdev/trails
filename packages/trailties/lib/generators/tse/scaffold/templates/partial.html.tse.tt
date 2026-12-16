@@ -1,6 +1,6 @@
 <div id="<%%= domId(<%= this.singularName() %>) %>">
 <% for (const attribute of this.attributes.filter((attribute) => !attribute.passwordDigest())) { -%>
-  <p>
+  <div>
     <strong><%= attribute.humanName() %>:</strong>
 <% if (attribute.attachment()) { -%>
     <%% await (await <%= this.singularName() %>.<%= attribute.columnName() %>.attachment)?.blob; %>
@@ -12,7 +12,7 @@
 <% } else { -%>
     <%%= <%= this.singularName() %>.<%= attribute.columnName() %> %>
 <% } -%>
-  </p>
+  </div>
 
 <% } -%>
 </div>

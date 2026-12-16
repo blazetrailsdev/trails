@@ -82,7 +82,6 @@ export class EncryptedCommand extends Base {
   private async ensureEncryptionKeyHasBeenAdded(): Promise<void> {
     if (await (await this.encryptedConfiguration()).isKey()) return;
     await this.encryptionKeyFileGenerator().addKeyFile(this.keyPath());
-    await this.encryptionKeyFileGenerator().ignoreKeyFile(this.keyPath());
   }
 
   /** @internal */

@@ -69,7 +69,10 @@ export class ScaffoldGenerator extends Base {
   static {
     this.checkClassCollision({ suffix: "ControllerTest" });
     this.classOption("api", { type: "boolean", desc: "Generate API functional tests" });
-    this.classOption("systemTests", { type: "string", desc: "Skip system test files" });
+    this.classOption("systemTests", {
+      type: "string",
+      desc: "Generate system test files (set to 'true' to enable)",
+    });
 
     this.argument("attributes", { type: "array", default: [], banner: "field:type field:type" });
 
@@ -91,7 +94,18 @@ export class ScaffoldGenerator extends Base {
       ),
     );
 
-    if (!this.options.api && this.options.systemTests) {
+    if (!this.options.api && this.options.systemTests === "true") {
+      if (
+        !File.isExist(
+          File.join(this.destinationRoot, `test/application-system-test-case${this.ext()}`),
+        )
+      ) {
+        await this.template(
+          "application_system_test_case.ts",
+          File.join("test", `application-system-test-case${this.ext()}`),
+        );
+      }
+
       await this.template(
         "system_test.ts",
         File.join(

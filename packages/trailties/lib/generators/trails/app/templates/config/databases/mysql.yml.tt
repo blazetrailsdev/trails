@@ -1,7 +1,7 @@
 export default {
   development: {
     adapter: "mysql2",
-    pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+    maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
     database: "<%= this.appName() %>_development",
 <% if (this.database.socket) { -%>
     socket: "<%= this.database.socket %>",
@@ -12,7 +12,7 @@ export default {
   },
   test: {
     adapter: "mysql2",
-    pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+    maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
     database: "<%= this.appName() %>_test",
 <% if (this.database.socket) { -%>
     socket: "<%= this.database.socket %>",
@@ -24,23 +24,29 @@ export default {
 <% if (this.options.skipSolid) { -%>
   production: {
     adapter: "mysql2",
-    pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+    maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
     database: "<%= this.appName() %>_production",
     username: "<%= this.appName() %>",
     password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
   },
 <% } else { -%>
+  // Connection URLs for non-primary databases can also be configured using
+  // environment variables. The variable name is formed by concatenating the
+  // connection name with `_DATABASE_URL`. For example:
+  //
+  //   CACHE_DATABASE_URL="mysql2://cacheuser:cachepass@localhost/cachedatabase"
+  //
   production: {
     primary: {
       adapter: "mysql2",
-      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+      maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       database: "<%= this.appName() %>_production",
       username: "<%= this.appName() %>",
       password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
     },
     cache: {
       adapter: "mysql2",
-      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+      maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       database: "<%= this.appName() %>_production_cache",
       username: "<%= this.appName() %>",
       password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
@@ -48,7 +54,7 @@ export default {
     },
     queue: {
       adapter: "mysql2",
-      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+      maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       database: "<%= this.appName() %>_production_queue",
       username: "<%= this.appName() %>",
       password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
@@ -57,7 +63,7 @@ export default {
 <% if (!this.options.skipActionCable) { -%>
     cable: {
       adapter: "mysql2",
-      pool: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+      maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
       database: "<%= this.appName() %>_production_cable",
       username: "<%= this.appName() %>",
       password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,

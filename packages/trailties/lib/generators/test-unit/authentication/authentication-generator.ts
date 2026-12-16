@@ -10,7 +10,10 @@ export class AuthenticationGenerator extends Base {
   static {
     this.sourceRoot(File.expandPath("templates", __dir__));
     this.methodAdded("createUserTestFiles");
+    this.methodAdded("createControllerTestFiles");
     this.methodAdded("createMailerPreviewFiles");
+    this.methodAdded("createTestHelperFiles");
+    this.methodAdded("configureTestHelper");
   }
 
   /** @missingRailsArgs template — PERMANENT */
@@ -19,9 +22,30 @@ export class AuthenticationGenerator extends Base {
     await this.template("test/models/user.test.ts");
   }
 
+  /** @missingRailsArgs template — PERMANENT */
+  async createControllerTestFiles(): Promise<void> {
+    await this.template("test/controllers/sessions-controller.test.ts");
+    await this.template("test/controllers/passwords-controller.test.ts");
+  }
+
   async createMailerPreviewFiles(): Promise<void> {
     if (constDefined(TopLevel, "ActionMailer::Railtie"))
       await this.template("test/mailers/previews/passwords-mailer-preview.ts");
+  }
+
+  async createTestHelperFiles(): Promise<void> {
+    await this.template("test/test-helpers/session-test-helper.ts");
+  }
+
+  /** @missingRailsArgs inject_into_file — PERMANENT */
+  async configureTestHelper(): Promise<void> {
+    await this.injectIntoFile(
+      "test/test-helper.ts",
+      'await import("./test-helpers/session-test-helper.ts");\n',
+      {
+        after: 'await import("@blazetrails/trailties/test-help");\n',
+      },
+    );
   }
 }
 

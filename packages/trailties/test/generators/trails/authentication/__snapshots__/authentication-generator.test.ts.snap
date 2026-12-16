@@ -48,7 +48,7 @@ export class SessionsController extends ApplicationController {
     this.rateLimit({
       to: 10, within: minutes(3), only: "create",
       with: async function (this: SessionsController) {
-        await this.redirectTo(this.newSessionUrl(), { alert: "Try again later." });
+        await this.redirectTo(this.newSessionPath(), { alert: "Try again later." });
       },
     });
   }
@@ -67,7 +67,7 @@ export class SessionsController extends ApplicationController {
 
   async destroy(): Promise<void> {
     await this.terminateSession();
-    await this.redirectTo(this.newSessionPath());
+    await this.redirectTo(this.newSessionPath(), { status: ":see_other" });
   }
 }
 
@@ -143,6 +143,7 @@ export const Authentication = defineModule(
 );
 
 === app/controllers/passwords-controller.ts ===
+import { minutes } from "@blazetrails/activesupport";
 import { InvalidSignature } from "@blazetrails/activesupport/message-verifier";
 import type { MessageDelivery } from "@blazetrails/actionmailer";
 import { ApplicationController } from "./application-controller.ts";
@@ -153,6 +154,12 @@ export class PasswordsController extends ApplicationController {
   static {
     this.allowUnauthenticatedAccess();
     this.beforeAction(":_setUserByToken", { only: ["edit", "update"] });
+    this.rateLimit({
+      to: 10, within: minutes(3), only: "create",
+      with: async function (this: PasswordsController) {
+        await this.redirectTo(this.newPasswordPath(), { alert: "Try again later." });
+      },
+    });
   }
 
   declare user: any;
@@ -176,6 +183,7 @@ export class PasswordsController extends ApplicationController {
 
   async update(): Promise<void> {
     if (await this.user.update(this.params.permit("password", "password_confirmation"))) {
+      await this.user.sessions.destroyAll();
       await this.redirectTo(this.newSessionPath(), { notice: "Password has been reset." });
     } else {
       await this.redirectTo(this.editPasswordPath(this.params.get("token")), { alert: "Passwords did not match." });

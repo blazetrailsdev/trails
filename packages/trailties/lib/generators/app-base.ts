@@ -1,6 +1,6 @@
 import "../constants.app-base.generated.js";
 import { Dir } from "@blazetrails/ruby-compat/dir";
-import { Errno } from "@blazetrails/ruby-compat/errno";
+import { Errno, SystemCallError } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Gem } from "@blazetrails/ruby-compat/gem";
@@ -8,21 +8,23 @@ import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
-import { dasherize, isPresent, underscore } from "@blazetrails/activesupport";
+import { dasherize, isPresent, presence, underscore } from "@blazetrails/activesupport";
 import { Error as ThorError } from "@blazetrails/thor/error";
 import { Trails } from "../trails.js";
 import { Generators } from "../generators.js";
 import { Base, type GeneratorOptions, type GeneratorConfig } from "./base.js";
+import * as Actions from "./actions.js";
+import type { ActionsHost, TrailsCommandOptions } from "./actions.js";
 import { DATABASES, Database, type DatabaseName } from "./database.js";
 import { Error } from "./base.js";
 import { AppName } from "./app-name.js";
 import { BundleHelper } from "./bundle-helper.js";
-import { getPackageManager } from "../package-manager.js";
 import { TSort } from "@blazetrails/ruby-compat/tsort";
 
 export type AppBaseOptions = GeneratorOptions & {
@@ -163,7 +165,12 @@ export abstract class AppBase extends Base {
       default: null,
       desc: "Skip Action Cable files",
     });
-    this.classOption("skipAssetPipeline", { type: "boolean", aliases: "-A", default: null });
+    this.classOption("skipAssetPipeline", {
+      type: "boolean",
+      aliases: "-A",
+      default: null,
+      desc: "Skip the asset pipeline setup",
+    });
     this.classOption("skipJavascript", {
       type: "boolean",
       aliases: ["-J", "--skip-js"],
@@ -203,6 +210,11 @@ export abstract class AppBase extends Base {
       type: "boolean",
       default: null,
       desc: "Skip brakeman setup",
+    });
+    this.classOption("skipBundlerAudit", {
+      type: "boolean",
+      default: null,
+      desc: "Skip bundler-audit setup",
     });
     this.classOption("skipCi", { type: "boolean", default: null, desc: "Skip GitHub CI files" });
     this.classOption("skipKamal", { type: "boolean", default: null, desc: "Skip Kamal setup" });
@@ -493,6 +505,10 @@ ${requireStatements.join("\n")}`;
     return this.options.skipBrakeman;
   }
   /** @internal */
+  protected skipBundlerAudit(): boolean | undefined {
+    return this.options.skipBundlerAudit;
+  }
+  /** @internal */
   protected skipCi(): boolean | undefined {
     return this.options.skipCi;
   }
@@ -651,11 +667,16 @@ ${requireStatements.join("\n")}`;
   }
 
   /** @internal */
+  protected usingImportmap(): boolean {
+    return !this.options.skipJavascript && this.options.javascript === "importmap";
+  }
+
+  /** @internal */
   protected usingJsRuntime(): boolean {
-    const { javascript, css } = this.options;
+    const { css } = this.options;
     return (
-      (!!javascript && !["importmap"].includes(javascript)) ||
-      (!!css && !["tailwind", "sass"].includes(css))
+      !this.options.skipJavascript &&
+      (!this.usingImportmap() || (!!css && !["tailwind", "sass"].includes(css)))
     );
   }
 
@@ -670,36 +691,48 @@ ${requireStatements.join("\n")}`;
   }
 
   /** @internal */
-  protected async nodeVersion(): Promise<string | null | undefined> {
-    if (env.NODE_VERSION != null) return env.NODE_VERSION;
+  protected async captureCommand(
+    command: string,
+    pattern: RegExp | null = null,
+  ): Promise<string | null | undefined> {
     try {
-      return (await rbFBackquote("node --version")).match(/\d+\.\d+\.\d+/)?.[0];
-    } catch {
-      return NODE_LTS_VERSION;
+      const output = await rbFBackquote(command);
+      if (pattern) {
+        return output.match(pattern)?.[0];
+      } else {
+        return output;
+      }
+    } catch (e) {
+      if (e instanceof SystemCallError) return null;
+      throw e;
     }
   }
 
   /** @internal */
-  protected async dockerfilePnpmVersion(): Promise<string | false | undefined> {
-    try {
-      return this.usingNode() && (await rbFBackquote("pnpm --version")).match(/\d+\.\d+\.\d+/)?.[0];
-    } catch {
-      return "latest";
-    }
+  protected async nodeVersion(): Promise<string> {
+    return await fetch(
+      ENV,
+      "NODE_VERSION",
+      block(
+        async () =>
+          (await this.captureCommand("node --version", /\d+\.\d+\.\d+/)) || NODE_LTS_VERSION,
+      ),
+    );
+  }
+
+  /** @internal */
+  protected async dockerfilePnpmVersion(): Promise<string> {
+    return (await this.captureCommand("pnpm --version", /\d+\.\d+\.\d+/)) || "latest";
   }
 
   /** @internal */
   protected async isPnpmThroughCorepack(): Promise<boolean> {
-    return ((await this.dockerfilePnpmVersion()) as string) >= "2";
+    return this.usingNode() && `${await this.dockerfilePnpmVersion()}` >= "2";
   }
 
   /** @internal */
-  protected async dockerfileBunVersion(): Promise<string | false | undefined> {
-    try {
-      return this.usingBun() && (await rbFBackquote("bun --version")).match(/\d+\.\d+\.\d+/)?.[0];
-    } catch {
-      return BUN_VERSION;
-    }
+  protected async dockerfileBunVersion(): Promise<string> {
+    return (await this.captureCommand("bun --version", /\d+\.\d+\.\d+/)) || BUN_VERSION;
   }
 
   /**
@@ -759,16 +792,22 @@ ${requireStatements.join("\n")}`;
       packages.push("python-is-python3");
     }
 
+    if (!this.skipActiveStorage()) packages.push("libvips");
+
     return packages.filter((x) => x != null).sort();
   }
 
   /** @internal */
   protected ciPackages(): string[] {
-    if (this.dependsOnSystemTest()) {
-      return [...this.dockerfileBuildPackages(), "google-chrome-stable"];
-    } else {
-      return this.dockerfileBuildPackages();
-    }
+    const excluded = [
+      "build-essential",
+      "git",
+      "pkg-config",
+      "libyaml-dev",
+      "unzip",
+      "python-is-python3",
+    ];
+    return this.dockerfileBuildPackages().filter((p) => !excluded.includes(p));
   }
 
   /**
@@ -783,6 +822,16 @@ ${requireStatements.join("\n")}`;
       return PackageEntry.floats("@tailwindcss/vite", "Use Tailwind CSS [https://tailwindcss.com]");
     }
   }
+
+  /** @internal */
+  override trailsCommand = async function (
+    this: ActionsHost,
+    command: string,
+    commandOptions: TrailsCommandOptions = {},
+  ): Promise<unknown> {
+    if (this.options.quiet) commandOptions.capture = true;
+    return await Actions.trailsCommand.call(this, command, commandOptions);
+  };
 
   /** @internal */
   protected cablePackageEntry(): PackageEntry | undefined {
@@ -834,7 +883,7 @@ ${requireStatements.join("\n")}`;
     if (typeof this.options.template === "string" && !/^https?:\/\//.test(this.options.template)) {
       const interpolated = this.options.template.replace(
         /\$(\w+)|\$\{(\w+)\}|%(\w+)%/g,
-        (m, a, b, c) => env[a ?? b ?? c] ?? m,
+        (m, a, b, c) => ENV[a ?? b ?? c] ?? m,
       );
       this.trailsTemplate = File.expandPath(interpolated);
     } else {
@@ -879,25 +928,6 @@ ${requireStatements.join("\n")}`;
   /** @internal */
   protected async runInstall(): Promise<void> {
     if (this.isInstall()) await this.installCommand("install");
-  }
-
-  /**
-   * @internal
-   * @missingRailsCall bundle_command — PERMANENT
-   */
-  protected async generateBundlerBinstub(): Promise<void> {
-    if (this.isInstall()) {
-      const pm = getPackageManager(this.destinationRoot, {
-        fallback: this.packageManager,
-      });
-      await this.createFile(
-        `bin/${pm.name}`,
-        `import { spawnSync } from "node:child_process";\n\n` +
-          `const { status } = spawnSync(${JSON.stringify(pm.name)}, process.argv.slice(2), { stdio: "inherit" });\n` +
-          `process.exit(status ?? 1);\n`,
-        { verbose: false },
-      );
-    }
   }
 
   /** @internal */
@@ -974,12 +1004,16 @@ ${requireStatements.join("\n")}`;
 
   /** @internal */
   protected async userDefaultBranch(): Promise<string> {
-    return (this._userDefaultBranch ??= await rbFBackquote("git config init.defaultbranch"));
+    return (this._userDefaultBranch ||=
+      presence(((await this.captureCommand("git config init.defaultbranch")) as string).trim()) ||
+      "main");
   }
 
   /** @internal */
   protected async gitInitCommand(): Promise<string> {
-    if (isPresent((await this.userDefaultBranch()).trim())) return "git init";
+    if (isPresent(await this.captureCommand("git config init.defaultbranch"))) {
+      return "git init";
+    }
 
     const gitVersion = (await rbFBackquote("git --version")).match(/\d+\.\d+\.\d+/)?.[0];
 

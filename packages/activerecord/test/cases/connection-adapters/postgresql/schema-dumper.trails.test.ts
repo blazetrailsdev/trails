@@ -293,11 +293,13 @@ describe("PostgreSQL::SchemaDumper", () => {
           ),
         ],
         primaryKey: async () => null,
-        nativeDatabaseTypes: () => ({ bit_varying: { name: "bit varying" } }),
         tableOptions: async () => ({}),
       };
+      abstract class Adapter extends AbstractAdapter {
+        static nativeDatabaseTypes = () => ({ bit_varying: { name: "bit varying" } });
+      }
       const dumper = await (SchemaDumper as any).new(
-        Object.assign(Object.create(AbstractAdapter.prototype), source),
+        Object.assign(Object.create(Adapter.prototype), source),
       );
       const io = new StringIO();
       await dumper.table("widgets", io);

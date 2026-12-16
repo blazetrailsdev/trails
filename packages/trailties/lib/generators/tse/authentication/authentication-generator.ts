@@ -13,3 +13,5 @@ export class AuthenticationGenerator extends Base {
     await this.template("app/views/sessions/new.html.tse");
   }
 }
+
+AuthenticationGenerator.hideBang();

@@ -282,7 +282,6 @@ Application.config.generators().afterGenerate((files) => {
     "app/views/posts/_form.html.tse",
     "app/views/posts/_post.html.tse",
     "test/controllers/posts-controller.test.ts",
-    "test/system/posts.test.ts",
     "app/helpers/posts-helper.ts",
   ];
   assertEqual(expected, files);

@@ -245,6 +245,9 @@ Trails.application.configure(function () {
   // Highlight code that enqueued background job in logs.
   this.config.activeJob.verboseEnqueueLogs = true;
 
+  // Highlight code that triggered redirect in logs.
+  this.config.actionDispatch.verboseRedirectLogs = true;
+
   // Raises error for missing translations.
   // this.config.i18n.raiseOnMissingTranslations = true;
 
@@ -294,10 +297,10 @@ Trails.application.configure(function () {
   this.config.activeStorage.service = "local";
 
   // Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  this.config.assumeSsl = true;
+  // this.config.assumeSsl = true;
 
   // Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
-  this.config.forceSsl = true;
+  // this.config.forceSsl = true;
 
   // Skip http-to-https redirect for the default health check endpoint.
   // this.config.sslOptions = { redirect: { exclude: (request) => request.path === "/up" } };

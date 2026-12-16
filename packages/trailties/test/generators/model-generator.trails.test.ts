@@ -8,11 +8,14 @@ import "../../lib/generators.js";
 import { Trails } from "../../lib/trails.js";
 import "../../lib/trailties/active-record.js";
 import "../../lib/test-unit/trailtie.js";
+import "@blazetrails/bcrypt";
+import { Base } from "@blazetrails/activerecord";
 
 class ModelGeneratorApp extends Application {}
 let ModelGenerator: typeof import("../../lib/generators/trails/model/model-generator.js").ModelGenerator;
 
 beforeAll(async () => {
+  await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
   await ModelGeneratorApp.instance().loadGenerators();
   ({ ModelGenerator } = await import("../../lib/generators/trails/model/model-generator.js"));
 });

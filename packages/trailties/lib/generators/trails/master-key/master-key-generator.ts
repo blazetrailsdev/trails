@@ -10,8 +10,6 @@ export class MasterKeyGenerator extends Base {
   static {
     this.methodAdded("addMasterKeyFile");
     this.methodAdded("addMasterKeyFileSilently");
-    this.methodAdded("ignoreMasterKeyFile");
-    this.methodAdded("ignoreMasterKeyFileSilently");
   }
 
   async addMasterKeyFile(): Promise<void> {
@@ -37,19 +35,7 @@ export class MasterKeyGenerator extends Base {
     await this.keyFileGenerator().addKeyFileSilently(MASTER_KEY_PATH, key);
   }
 
-  async ignoreMasterKeyFile(): Promise<void> {
-    await this.keyFileGenerator().ignoreKeyFile(MASTER_KEY_PATH, this.keyIgnore());
-  }
-
-  async ignoreMasterKeyFileSilently(): Promise<void> {
-    await this.keyFileGenerator().ignoreKeyFileSilently(MASTER_KEY_PATH, this.keyIgnore());
-  }
-
   private keyFileGenerator(): EncryptionKeyFileGenerator {
     return new EncryptionKeyFileGenerator([], this.options);
-  }
-
-  private keyIgnore(): string {
-    return `\n# Ignore master key for decrypting credentials and more.\n/${MASTER_KEY_PATH}\n`;
   }
 }

@@ -3896,7 +3896,7 @@ ${POSTS_ROUTES}
     expect(ActionController.Parameters.actionOnUnpermittedParameters).toBe("raise");
 
     await t.post("/posts", { post: { title: "zomg" } });
-    expect(t.lastResponse().body).toMatch("We’re sorry, but something went wrong");
+    expect(t.lastResponse().body).toMatch("We're sorry, but something went wrong");
   });
 
   it("config.action_controller.action_on_unpermitted_parameters = :raise is ignored with expect", async () => {

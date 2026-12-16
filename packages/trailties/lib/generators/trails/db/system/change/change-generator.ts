@@ -11,7 +11,7 @@ import { Database, DATABASES, type DatabaseName } from "../../../../database.js"
 import { AppName } from "../../../../app-name.js";
 import { Error } from "../../../../base.js";
 
-const BASE_PACKAGES = ["curl", "libvips"];
+const BASE_PACKAGES = ["curl", "libjemalloc2", "libvips"];
 const BUILD_PACKAGES = ["build-essential", "git"];
 
 export interface ChangeGeneratorOptions extends GeneratorOptions {
@@ -281,10 +281,9 @@ export class ChangeGenerator extends Base {
   private devcontainerJson(): Record<string, unknown> | undefined {
     if (!File.isExist(this.devcontainerJsonPath())) return;
 
-    return (this._devcontainerJson ??= JSON.parse(File.read(this.devcontainerJsonPath())) as Record<
-      string,
-      unknown
-    >);
+    return (this._devcontainerJson ??= JSON.parse(File.read(this.devcontainerJsonPath()), {
+      allowComments: true,
+    }) as Record<string, unknown>);
   }
 
   /** @internal */

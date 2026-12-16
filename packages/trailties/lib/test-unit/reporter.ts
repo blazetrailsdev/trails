@@ -1,5 +1,4 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { classAttribute } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
@@ -28,25 +27,15 @@ type Options = Partial<Record<"verbose" | "outputInline" | "failFast" | "color",
 const codes = { red: 31, green: 32, yellow: 33 };
 
 export class TestUnitReporter {
-  declare static appRoot: string | null | undefined;
-  declare static executable: string;
+  static appRoot: string | null | undefined = ENV["TRAILS_TEST_PWD"];
 
-  static {
-    classAttribute.call(this, "appRoot", {
-      instanceAccessor: false,
-      default: ENV["TRAILS_TEST_PWD"],
-    });
-    classAttribute.call(this, "executable", {
-      default: Object.hasOwn(ENV, "TRAILS_TEST_EXECUTABLE")
-        ? ENV["TRAILS_TEST_EXECUTABLE"]
-        : "bin/trails test",
-    });
-  }
+  static executable: string = Object.hasOwn(ENV, "TRAILS_TEST_EXECUTABLE")
+    ? ENV["TRAILS_TEST_EXECUTABLE"]!
+    : "bin/trails test";
 
   io: Io;
   options: Options;
   results: Result[] = [];
-  declare executable: string;
   /** @internal */
   private _appRoot?: string | null;
 
@@ -136,7 +125,7 @@ export class TestUnitReporter {
       ? result.sourceLocation
       : rbObjMethod(result, result.name).sourceLocation()!;
 
-    return `${this.executable} ${this.relativePathFor(location)}:${line}`;
+    return `${(this.constructor as typeof TestUnitReporter).executable} ${this.relativePathFor(location)}:${line}`;
   }
 
   /** @internal */

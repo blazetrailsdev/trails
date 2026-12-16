@@ -24,6 +24,7 @@ systemBang("<%= this.packageManager %> install");
 
 console.log("\n== Preparing database ==");
 systemBang("bin/trails db:prepare");
+if (process.argv.slice(2).includes("--reset")) systemBang("bin/trails db:reset");
 <% } -%>
 
 console.log("\n== Removing old logs and tempfiles ==");
