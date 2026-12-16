@@ -57,7 +57,22 @@ export const IO = {
   },
   "trailties build:templates": {
     inputs: ["lib/generators", "lib/commands", "lib/templates", ...VIEWS],
-    outputs: ["dist/generators", "dist/commands/test/USAGE", "dist/templates"],
+    outputs: [
+      "dist/generators",
+      "dist/commands/credentials/USAGE",
+      "dist/commands/credentials/USAGE.js",
+      "dist/commands/encrypted/USAGE",
+      "dist/commands/encrypted/USAGE.js",
+      "dist/commands/gem-help/USAGE",
+      "dist/commands/gem-help/USAGE.js",
+      "dist/commands/help/USAGE",
+      "dist/commands/help/USAGE.js",
+      "dist/commands/runner/USAGE",
+      "dist/commands/runner/USAGE.js",
+      "dist/commands/test/USAGE",
+      "dist/commands/test/USAGE.js",
+      "dist/templates",
+    ],
   },
   "devise build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales/en.ts", ...VIEWS],

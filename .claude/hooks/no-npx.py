@@ -6,7 +6,7 @@ import sys
 
 SEPARATORS = {";", "&", "&&", "|", "||", "(", ")", "{", "}", "`", "$(", "\n", "!"}
 KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "time", "exec", "command", "builtin", "nohup", "sudo", "xargs", "nice", "env", "timeout"}
-VALUE_FLAGS = {"-n", "-u", "-g", "-k", "-s", "-C", "-D", "-E", "-I", "-L", "-P", "-d", "--signal", "--kill-after", "--user", "--group", "--adjustment", "--chdir"}
+VALUE_FLAGS = {"-n", "-u", "-g", "-k", "-s", "-C", "-D", "-I", "-L", "-P", "-d", "--signal", "--kill-after", "--user", "--group", "--adjustment", "--chdir"}
 POSITIONAL = {"timeout": 1}
 SHELLS = {"bash", "sh", "zsh", "dash"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -29,7 +29,7 @@ def tokens(script):
     lexer = shlex.shlex(script.replace("`", " ` ").replace("$(", " $( "), posix=True, punctuation_chars=";&|(){}!")
     lexer.whitespace = " \t\r"
     lexer.commenters = ""
-    lexer.wordchars += "$`=/.-:@%+,~*?[]^"
+    lexer.wordchars += "$`=/.-:@%+,~*?[]^#"
     try:
         return list(lexer)
     except ValueError:
