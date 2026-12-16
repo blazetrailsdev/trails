@@ -1046,10 +1046,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   }
 
   isValidType(type: string | null | undefined): boolean {
-    const klass = this.constructor as typeof AbstractAdapter & {
-      nativeDatabaseTypes(): Record<string, unknown>;
-    };
-    return klass.isValidType(type);
+    return (this.constructor as typeof AbstractAdapter).isValidType(type);
   }
 
   lease(): void {
@@ -1639,10 +1636,9 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return m;
   }
 
-  static isValidType(
-    this: { nativeDatabaseTypes(): Record<string, unknown> },
-    type: string | null | undefined,
-  ): boolean {
+  declare static nativeDatabaseTypes: () => Record<string, unknown>;
+
+  static isValidType(type: string | null | undefined): boolean {
     return !isNil(this.nativeDatabaseTypes()[type as string]);
   }
 

@@ -33,11 +33,11 @@ export class AuthenticationGenerator extends Base {
       await this.template("test/mailers/previews/passwords-mailer-preview.ts");
   }
 
-  /** @missingRailsArgs template — PERMANENT */
   async createTestHelperFiles(): Promise<void> {
     await this.template("test/test-helpers/session-test-helper.ts");
   }
 
+  /** @missingRailsArgs inject_into_file — PERMANENT */
   async configureTestHelper(): Promise<void> {
     await this.injectIntoFile(
       "test/test-helper.ts",
