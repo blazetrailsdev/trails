@@ -53,6 +53,14 @@ import {
   assertRaises,
 } from "@blazetrails/activesupport/testing/assertions";
 import { Dog } from "../models/dog.js";
+import { Edge } from "../models/edge.js";
+import { MissingRequiredOrderError } from "../../lib/errors.js";
+import {
+  raiseOnMissingRequiredFinderOrderColumns,
+  setRaiseOnMissingRequiredFinderOrderColumns,
+} from "../../lib/active-record.js";
+import { deprecator } from "../../lib/deprecator.js";
+import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
 
 function assertNotCalledFlag(called: boolean): void {
   if (called) throw new Error("Expected instantiate not to be called");
@@ -399,10 +407,119 @@ describe("FinderTest", () => {
     });
   });
 
-  it("last with irreversible order", async () => {
-    await expect(Topic.order(arelSql("coalesce(author_name, title)")).last()).rejects.toThrow(
-      IrreversibleOrderError,
+  it("last with irreversible order value", async () => {
+    const error = await assertRaises([IrreversibleOrderError], {}, () =>
+      Topic.order(arelSql("coalesce(author_name, title)")).last(),
     );
+    expect(error.message).toMatch(/Order .* cannot be reversed automatically/);
+  });
+
+  it("first without order columns", async () => {
+    expect(Edge.primaryKey).toBeNull();
+    expect(Edge.implicitOrderColumn).toBeNull();
+    expect(Edge.queryConstraintsList()).toBeNull();
+    const error = await assertRaises([MissingRequiredOrderError], {}, () => Edge.all().first());
+    expect(error.message).toMatch(/Relation has no order values/);
+  });
+
+  it("first without order columns and raise on missing required finder order columns disabled", async () => {
+    const raiseOnMissingRequiredFinderOrderColumnsBefore =
+      raiseOnMissingRequiredFinderOrderColumns();
+    setRaiseOnMissingRequiredFinderOrderColumns(false);
+    try {
+      expect(Edge.primaryKey).toBeNull();
+      expect(Edge.implicitOrderColumn).toBeNull();
+      expect(Edge.queryConstraintsList()).toBeNull();
+      await assertNothingRaised(async () => {
+        await assertDeprecated(/Calling order dependent finder methods/, deprecator(), async () => {
+          await Edge.all().first();
+        });
+      });
+    } finally {
+      setRaiseOnMissingRequiredFinderOrderColumns(raiseOnMissingRequiredFinderOrderColumnsBefore);
+    }
+  });
+
+  it("first with at least primary key", async () => {
+    const orderedEdge = class extends Edge {
+      static {
+        this.primaryKey = "source_id";
+      }
+    };
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().first();
+    });
+  });
+
+  it("first with at least implict order column", async () => {
+    const orderedEdge = class extends Edge {
+      static {
+        this.implicitOrderColumn = "source_id";
+      }
+    };
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().first();
+    });
+  });
+
+  it("last without order columns", async () => {
+    expect(Edge.primaryKey).toBeNull();
+    expect(Edge.implicitOrderColumn).toBeNull();
+    expect(Edge.queryConstraintsList()).toBeNull();
+    const error = await assertRaises([MissingRequiredOrderError], {}, () => Edge.all().last());
+    expect(error.message).toMatch(/Relation has no order values/);
+  });
+
+  it("last without order columns and raise on missing required finder order columns disabled", async () => {
+    const raiseOnMissingRequiredFinderOrderColumnsBefore =
+      raiseOnMissingRequiredFinderOrderColumns();
+    setRaiseOnMissingRequiredFinderOrderColumns(false);
+    try {
+      expect(Edge.primaryKey).toBeNull();
+      expect(Edge.implicitOrderColumn).toBeNull();
+      expect(Edge.queryConstraintsList()).toBeNull();
+      const error = await assertRaises([IrreversibleOrderError], {}, () =>
+        assertDeprecated(/Calling order dependent finder methods/, deprecator(), () =>
+          Edge.all().last(),
+        ),
+      );
+      expect(error.message).toMatch(/Relation has no order values/);
+    } finally {
+      setRaiseOnMissingRequiredFinderOrderColumns(raiseOnMissingRequiredFinderOrderColumnsBefore);
+    }
+  });
+
+  it("last with at least primary key", async () => {
+    const orderedEdge = class extends Edge {
+      static {
+        this.primaryKey = "source_id";
+      }
+    };
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().last();
+    });
+  });
+
+  it("last with at least implict order column", async () => {
+    const orderedEdge = class extends Edge {
+      static {
+        this.implicitOrderColumn = "source_id";
+      }
+    };
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().last();
+    });
+  });
+
+  it("last with at least query constraints", async () => {
+    const orderedEdge = class extends Edge {
+      static {
+        this.queryConstraints("source_id");
+      }
+    };
+    await assertNothingRaised(async () => {
+      await orderedEdge.all().last();
+    });
   });
 
   it("exists with large number", async () => {
@@ -526,6 +643,23 @@ describe("FinderTest", () => {
     const ids = books.map((b) => b.id);
     const result = (await CpkBook.where({ revision: 1 }).find(ids)) as unknown[];
     expect(result.map(idOf)).toEqual(ids);
+  });
+
+  it("find with an empty array on a composite primary key", async () => {
+    const emptyArray: unknown[] = [];
+    const result = await CpkBook.find(emptyArray);
+    expect(result).toEqual([]);
+    expect(result).not.toBe(emptyArray);
+  });
+
+  it("find with multiple sets of composite primary key given as strings", async () => {
+    const books = [
+      cpkBooks("cpk_great_author_first_book"),
+      cpkBooks("cpk_great_author_second_book"),
+    ];
+    const stringIds = books.map((book) => (book.id as unknown as unknown[]).map((v) => String(v)));
+    const result = (await CpkBook.find(stringIds)) as unknown as unknown[];
+    expect(result.map(idOf)).toEqual(books.map((b) => b.id));
   });
 
   it("find with a multiple sets of composite primary key wrapped in an array ordered", async () => {
@@ -717,6 +851,50 @@ describe("FinderTest", () => {
     expect((lastDevs[1] as { name: string }).name).toBe("Jamis");
   });
 
+  it("find with order and offset past the ids returns empty", async () => {
+    const ids = await CanonicalDeveloper.order("id").limit(3).ids();
+    expect(ids.length).toBe(3);
+
+    expect(await CanonicalDeveloper.offset(9999).find(ids)).toEqual([]);
+
+    expect(await CanonicalDeveloper.order("id").offset(9999).find(ids)).toEqual([]);
+
+    expect(await CanonicalDeveloper.order("id").offset(3).find(ids)).toEqual([]);
+  });
+
+  it("find with order limit and offset matches unordered path", async () => {
+    const ids = (await CanonicalDeveloper.order("id").ids()) as number[];
+    expect(ids.length).toBe(11);
+
+    for (const [limit, offset] of [
+      [3, 2],
+      [4, 7],
+      [3, 9],
+      [5, 9],
+      [2, 11],
+      [3, 15],
+      [11, 0],
+    ]) {
+      const expected = ids.slice(offset, offset + limit);
+
+      const ordered = (await CanonicalDeveloper.order("id")
+        .limit(limit)
+        .offset(offset)
+        .find(ids)) as unknown[];
+      expect(ordered.map(rid), `ordered find with limit ${limit}, offset ${offset}`).toEqual(
+        expected,
+      );
+
+      const unordered = (await CanonicalDeveloper.limit(limit)
+        .offset(offset)
+        .find(ids)) as unknown[];
+      expect(
+        unordered.map(rid).sort((a, b) => a - b),
+        `unordered find with limit ${limit}, offset ${offset}`,
+      ).toEqual([...expected].sort((a, b) => a - b));
+    }
+  });
+
   it("find with large number", async () => {
     await assertQueriesCount(0, async () => {
       await expect(Topic.find("9999999999999999999999999999999")).rejects.toThrow(RecordNotFound);
@@ -853,7 +1031,7 @@ describe("FinderTest", () => {
     );
   });
 
-  it("implicit order column is configurable", async () => {
+  it("implicit order column is configurable with a single value", async () => {
     const oldImplicitOrderColumn = Topic.implicitOrderColumn;
     Topic.implicitOrderColumn = "title";
     try {
@@ -863,6 +1041,44 @@ describe("FinderTest", () => {
       await self().assertQueriesMatch(
         new RegExp(
           `ORDER BY ${regexpEscape(self().quoteTableName("topics.title"))} DESC, ${regexpEscape(self().quoteTableName("topics.id"))} DESC LIMIT`,
+          "i",
+        ),
+        {},
+        async () => {
+          await Topic.last();
+        },
+      );
+    } finally {
+      Topic.implicitOrderColumn = oldImplicitOrderColumn;
+    }
+  });
+
+  it("implicit order column is configurable with multiple values", async () => {
+    const oldImplicitOrderColumn = Topic.implicitOrderColumn;
+    Topic.implicitOrderColumn = ["title", "author_name"];
+    try {
+      await self().assertQueriesMatch(
+        new RegExp(
+          `ORDER BY ${regexpEscape(self().quoteTableName("topics.title"))} DESC, ${regexpEscape(self().quoteTableName("topics.author_name"))} DESC, ${regexpEscape(self().quoteTableName("topics.id"))} DESC LIMIT`,
+          "i",
+        ),
+        {},
+        async () => {
+          await Topic.last();
+        },
+      );
+    } finally {
+      Topic.implicitOrderColumn = oldImplicitOrderColumn;
+    }
+  });
+
+  it("ordering does not append primary keys or query constraints if passed an implicit order column array ending in nil", async () => {
+    const oldImplicitOrderColumn = Topic.implicitOrderColumn;
+    Topic.implicitOrderColumn = ["author_name", null];
+    try {
+      await self().assertQueriesMatch(
+        new RegExp(
+          `ORDER BY ${regexpEscape(self().quoteTableName("topics.author_name"))} DESC LIMIT`,
           "i",
         ),
         {},

@@ -1,5 +1,4 @@
 [
   "packages/activerecord/test/cases/encryption/encrypted-fixtures.test.ts",
-  "packages/activerecord/test/cases/excluding.test.ts",
-  "packages/activerecord/test/cases/relation/update-all.test.ts"
+  "packages/activerecord/test/cases/excluding.test.ts"
 ]

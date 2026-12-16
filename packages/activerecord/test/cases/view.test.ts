@@ -139,7 +139,7 @@ describeIfSupports("views", "ViewWithoutPrimaryKeyTest", () => {
   });
 
   itIfSupports("views", "attributes", async () => {
-    const record = await Paperback.first();
+    const record = await Paperback.take();
     expect((record as any).attributes).toEqual({
       name: "Agile Web Development with Rails",
       status: 2,

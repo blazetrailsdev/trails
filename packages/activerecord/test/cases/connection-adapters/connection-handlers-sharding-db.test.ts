@@ -514,11 +514,11 @@ describe("ConnectionHandlersShardingDbTest", () => {
       await ShardConnectionTestModelB.createBang({ shard_key: "test_model_b_default" });
 
       expect(
-        (await ShardConnectionTestModel.where({ shard_key: "test_model_default" }).first())
+        (await ShardConnectionTestModel.where({ shard_key: "test_model_default" }).take())
           ?.shard_key,
       ).toEqual("test_model_default");
       expect(
-        (await ShardConnectionTestModelB.where({ shard_key: "test_model_b_default" }).first())
+        (await ShardConnectionTestModelB.where({ shard_key: "test_model_b_default" }).take())
           ?.shard_key,
       ).toEqual("test_model_b_default");
     });

@@ -22,6 +22,18 @@ import { Post } from "../../models/post.js";
 import { Topic } from "../../models/topic.js";
 import { WarehouseThing } from "../../models/warehouse-thing.js";
 import { CpkOrder } from "../../models/cpk.js";
+import { Toy } from "../../models/toy.js";
+import { Mentor } from "../../models/mentor.js";
+import { PetTreasure } from "../../models/pet-treasure.js";
+import "../../models/company.js";
+import "../../models/contract.js";
+import "../../models/owner.js";
+import "../../models/ship.js";
+import "../../models/treasure.js";
+import { sql as arelSql } from "@blazetrails/arel";
+import { StatementInvalid } from "../../../lib/errors.js";
+import { deprecator } from "../../../lib/deprecator.js";
+import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
 import { StaleObjectError } from "../../../lib/errors.js";
 import "../../models/tag.js";
 import "../../models/tagging.js";
@@ -49,6 +61,8 @@ describe("UpdateAllTest", () => {
     posts,
     pets,
     developers,
+    companies,
+    treasures,
     people,
     comments,
     warehouseThings,
@@ -57,13 +71,16 @@ describe("UpdateAllTest", () => {
     "authors",
     "authorAddresses",
     "comments",
+    "companies",
     "developers",
+    "owners",
     "posts",
     "people",
     "pets",
     "toys",
     "tags",
     "taggings",
+    "treasures",
     "warehouseThings",
     "cpkOrders",
     "cpkOrderAgreements",
@@ -146,6 +163,82 @@ describe("UpdateAllTest", () => {
     }
   });
 
+  it("update all with unpermitted relation raises error", async () => {
+    await assertDeprecated("`distinct` is not supported by `update_all`", deprecator(), () =>
+      Author.distinct().updateAll({ name: "Bob" }),
+    );
+
+    await assertDeprecated("`with` is not supported by `update_all`", deprecator(), () =>
+      Author.with({ limited: Author.where({ name: "" }) }).updateAll({ name: "Bob" }),
+    );
+  });
+
+  it("dynamic update all with one joined table", async () => {
+    const updateFragment = adapterType === "mysql" ? "toys.name = pets.name" : "name = pets.name";
+
+    const toys = Toy.joins(":pet");
+    expect(await toys.count()).toBe(3);
+    expect(await toys.updateAll(updateFragment)).toBe(3);
+
+    for (const toy of await toys) {
+      expect(toy.name).toEqual((await toy.pet)!.name);
+    }
+  });
+
+  it("dynamic update all with a through join", async () => {
+    const pet = pets("parrot");
+    const treasure = treasures("diamond");
+
+    await PetTreasure.create({ pet, treasure });
+
+    expect(await pet.treasures.leftJoins(":ship").updateAll({ name: "Gold" })).toBeGreaterThan(0);
+    expect((await treasure.reload()).name).toEqual("Gold");
+  });
+
+  it("dynamic update all with one join on the target and one indirect join", async () => {
+    const updateFragment =
+      adapterType === "mysql" ? "toys.name = owners.name" : "name = owners.name";
+
+    const toys = Toy.joins({ pet: [":owner"] });
+    expect(await toys.count()).toBe(3);
+    expect(await toys.updateAll(updateFragment)).toBe(3);
+
+    for (const toy of await toys) {
+      expect(toy.name).toEqual((await (await toy.pet)!.owner)!.name);
+    }
+  });
+
+  it("dynamic update all with two joins on the target", async () => {
+    const updateFragment =
+      adapterType === "mysql" ? "developers.name = mentors.name" : "name = mentors.name";
+
+    const [jamis, david, poorJamis] = [
+      developers("jamis"),
+      developers("david"),
+      developers("poor_jamis"),
+    ];
+    await jamis.updateColumns({
+      firm_id: companies("first_firm").id,
+      mentor_id: (await Mentor.createBang({ name: "John" })).id,
+    });
+    await david.updateColumns({
+      firm_id: companies("another_firm").id,
+      mentor_id: (await Mentor.createBang({ name: "Goliath" })).id,
+    });
+    await poorJamis.updateColumns({
+      firm_id: companies("another_firm").id,
+      mentor_id: (await Mentor.createBang({ name: "Doe" })).id,
+    });
+
+    const developersScope = Developer.joins(":firm", ":mentor");
+    expect(await developersScope.count()).toBe(3);
+    expect(await developersScope.updateAll(updateFragment)).toBe(3);
+
+    for (const developer of await developersScope) {
+      expect(developer.name).toEqual((await developer.mentor)!.name);
+    }
+  });
+
   it("update all with left joins", async () => {
     const petsScope = Pet.leftJoins(":toys").where({ toys: { name: "Bone" } });
 
@@ -153,6 +246,87 @@ describe("UpdateAllTest", () => {
     const countBefore = await petsScope.count();
     expect(await petsScope.updateAll({ name: "Bob" })).toBe(countBefore);
   });
+
+  it("update all with left outer joins can reference joined table", async () => {
+    const petsScope = Pet.leftOuterJoins(":toys").where({ toys: { name: ["Bone", null] } });
+
+    expect(await petsScope.isExists()).toBe(true);
+    expect(await petsScope.updateAll({ name: arelSql("COALESCE(toys.name, 'Toyless')") })).toEqual(
+      await petsScope.count(),
+    );
+    expect((await Pet.where().missing(":toys").first())!.name).toEqual("Toyless");
+    expect((await Pet.joins(":toys").first())!.name).not.toEqual("Toyless");
+  });
+
+  it("update all with string joins can reference joined table", async () => {
+    const join = adapterType === "mysql" ? "LEFT OUTER JOIN" : "FULL OUTER JOIN";
+    const petsScope = Pet.joins(`${join} toys ON toys.pet_id = pets.pet_id`).where({
+      toys: { name: ["Bone", null] },
+    });
+
+    expect(await petsScope.isExists()).toBe(true);
+    expect(await petsScope.updateAll({ name: arelSql("COALESCE(toys.name, 'Toyless')") })).toEqual(
+      await petsScope.count(),
+    );
+    expect((await Pet.where().missing(":toys").first())!.name).toEqual("Toyless");
+    expect((await Pet.joins(":toys").first())!.name).not.toEqual("Toyless");
+  });
+
+  it("update all with self left joins can reference joined table", async () => {
+    const lvl2 = Comment.leftJoins({ parent: ":parent" })
+      .joins(":post")
+      .where({ parent: { parent: null } })
+      .where()
+      .not({ parent: null });
+
+    expect(await lvl2.isExists()).toBe(true);
+    expect(await lvl2.updateAll({ body: arelSql("COALESCE(parent.body, posts.title)") })).toEqual(
+      await lvl2.count(),
+    );
+  });
+
+  it("update all with left joins composite primary key can reference joined table", async () => {
+    const orders = CpkOrder.leftJoins(":orderAgreements").where({
+      orderAgreements: { order_id: null },
+    });
+
+    expect(await orders.isExists()).toBe(true);
+    const count = await orders.count();
+    expect(
+      await orders.updateAll({
+        status: arelSql(
+          `COALESCE(${self().quoteTableName("orderAgreements")}.signature, 'orphan')`,
+        ),
+      }),
+    ).toEqual(count);
+    expect(await CpkOrder.where({ status: "orphan" }).count()).toEqual(count);
+  });
+
+  it.skipIf(adapterType === "mysql")(
+    "update all with left joins unqualified set reference is ambiguous",
+    async () => {
+      const orders = CpkOrder.leftJoins(":orderAgreements").where({
+        orderAgreements: { order_id: null },
+      });
+
+      await assertRaises([StatementInvalid], { match: /ambiguous/ }, () =>
+        orders.updateAll({ status: arelSql(`CONCAT("status", 'orphan')`) }),
+      );
+    },
+  );
+
+  it.skipIf(adapterType === "mysql")(
+    "update all with left joins unqualified where reference is ambiguous",
+    async () => {
+      const orders = CpkOrder.leftJoins(":orderAgreements").where({
+        orderAgreements: { order_id: null },
+      });
+
+      await assertRaises([StatementInvalid], { match: /ambiguous/ }, () =>
+        orders.where(arelSql(`"status" != '123'`)).updateAll({ status: "123" }),
+      );
+    },
+  );
 
   it("update all with includes", async () => {
     const petsScope = Pet.includes(":toys").where({ toys: { name: "Bone" } });
@@ -514,25 +688,25 @@ describe("UpdateAllTest", () => {
         },
       );
     }
+  });
 
-    async function testUpdateAllWithOrderAndLimitUpdatesSubsetOnly() {
-      const author = await Author.find(authors("david").id);
-      const limitedPosts = (author as any).postsSortedByIdLimited;
-      expect(await limitedPosts.size()).toBe(1);
-      expect(await limitedPosts.limit(2).size()).toBe(2);
-      expect(await limitedPosts.updateAll(["body = ?", "bulk update!"])).toBe(1);
-      expect(posts("welcome").body).toBe("bulk update!");
-      expect(posts("thinking").body).not.toBe("bulk update!");
-    }
+  it("update all with order and limit updates subset only", async () => {
+    const author = authors("david");
+    const limitedPosts = author.postsSortedByIdLimited;
+    expect(await limitedPosts.size()).toBe(1);
+    expect(await limitedPosts.limit(2).size()).toBe(2);
+    expect(await limitedPosts.updateAll(["body = ?", "bulk update!"])).toBe(1);
+    expect((await Post.find(posts("welcome").id)).body).toBe("bulk update!");
+    expect((await Post.find(posts("thinking").id)).body).not.toBe("bulk update!");
+  });
 
-    async function testUpdateAllWithOrderAndLimitAndOffsetUpdatesSubsetOnly() {
-      const author = await Author.find(authors("david").id);
-      const limitedPosts = (author as any).postsSortedByIdLimited.offset(1);
-      expect(await limitedPosts.size()).toBe(1);
-      expect(await limitedPosts.limit(2).size()).toBe(2);
-      expect(await limitedPosts.updateAll(["body = ?", "bulk update!"])).toBe(1);
-      expect(posts("thinking").body).toBe("bulk update!");
-      expect(posts("welcome").body).not.toBe("bulk update!");
-    }
+  it("update all with order and limit and offset updates subset only", async () => {
+    const author = authors("david");
+    const limitedPosts = author.postsSortedByIdLimited.offset(1);
+    expect(await limitedPosts.size()).toBe(1);
+    expect(await limitedPosts.limit(2).size()).toBe(2);
+    expect(await limitedPosts.updateAll(["body = ?", "bulk update!"])).toBe(1);
+    expect((await Post.find(posts("thinking").id)).body).toBe("bulk update!");
+    expect((await Post.find(posts("welcome").id)).body).not.toBe("bulk update!");
   });
 });

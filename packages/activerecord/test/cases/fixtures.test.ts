@@ -1744,7 +1744,7 @@ describe("FoxyFixturesTest", () => {
   });
 
   it("only generates a pk if necessary", async () => {
-    const m = (await Matey.first())!;
+    const m = (await Matey.take())!;
     expect(() => {
       m.pirate = pirates("blackbeard");
       m.target = pirates("redbeard");

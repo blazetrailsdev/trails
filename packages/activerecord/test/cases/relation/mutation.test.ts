@@ -163,9 +163,15 @@ describe("RelationMutationTest", () => {
     expect(rel.groupValues).toEqual(["bar"]);
   });
 
+  it("#limit!", () => {
+    expect(relation().limitBang(5) === relation()).toBeTruthy();
+    expect(relation().limitValue).toEqual(5);
+  });
+
   for (const method of Relation.SINGLE_VALUE_METHODS.filter(
     (m) =>
       ![
+        "limit",
         "lock",
         "reordering",
         "reverseOrder",

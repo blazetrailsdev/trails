@@ -30,12 +30,10 @@ describe("RelationDestroyTrailsTest", () => {
     const second = cpkBooks("cpk_great_author_second_book");
     const booksBefore = await CpkBook.count();
 
-    await expect(CpkBook.all().delete(first.id)).rejects.toThrow(
-      /Expected corresponding value for .* to be an Array/,
-    );
-    expect(await CpkBook.count()).toBe(booksBefore);
+    expect(await CpkBook.all().delete(first.id)).toBe(1);
+    expect(await CpkBook.count()).toBe(booksBefore - 1);
 
-    expect(await CpkBook.all().delete([first.id, second.id])).toBe(2);
+    expect(await CpkBook.all().delete([second.id])).toBe(1);
     expect(await CpkBook.count()).toBe(booksBefore - 2);
   });
 });

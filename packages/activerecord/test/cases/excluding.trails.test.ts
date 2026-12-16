@@ -63,7 +63,8 @@ describe("excluding a model with a composite primary key (trails)", () => {
     const book = (await CpkBook.all())[0];
 
     const relation = CpkBook.excluding(book);
-    const predicate = relation.whereClause.predicates.at(-1) as Nodes.NotIn;
-    expect((predicate.left as Arel.Attribute).name).toEqual(["author_id", "id"]);
+    const ids = (await relation).map((record) => record.id);
+    expect(ids).toHaveLength((await CpkBook.count()) - 1);
+    expect(ids).not.toContainEqual(book.id);
   });
 });

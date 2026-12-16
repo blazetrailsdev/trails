@@ -60,6 +60,7 @@ describe("WhereTest", () => {
     posts,
     comments,
     categories,
+    categorizations,
     treasures,
     cars,
     priceEstimates,
@@ -256,6 +257,44 @@ describe("WhereTest", () => {
     expect(ids(r3)).toStrictEqual([(bookTwo as any).id]);
   });
 
+  it("where with tuple syntax and association syntax combined", async () => {
+    const order = await CpkOrder.createBang({ id: [1, 2] });
+    const book = await order.books.createBang({ id: [3, 4] });
+
+    expect(
+      ids(
+        await CpkBook.where(
+          new Map<unknown, unknown>([
+            [["shop_id", "order_id"], [[1, 2]]],
+            ["order", order],
+          ]),
+        ),
+      ),
+    ).toStrictEqual([book.id]);
+    expect(
+      ids(
+        await CpkBook.where(
+          new Map<unknown, unknown>([
+            ["order", order],
+            [["shop_id", "order_id"], [[1, 2]]],
+          ]),
+        ),
+      ),
+    ).toStrictEqual([book.id]);
+  });
+
+  it("where with tuple syntax referencing another table", async () => {
+    const categorization = categorizations("mary_thinking_general");
+
+    const key = ["category_id", "authors.name"];
+
+    const conditions = [[categorization.category_id, (await categorization.author)!.name]];
+
+    expect(
+      ids(await Categorization.joins(":author").where(new Map([[key, conditions]]))),
+    ).toStrictEqual([categorization.id]);
+  });
+
   it.skipIf(adapterType === "sqlite")("with tuple syntax and large values list", () => {
     const tupleIds: [number, number][] = [];
     for (let i = 0; i < 1500; i++) tupleIds.push([1, 2]);
@@ -264,7 +303,7 @@ describe("WhereTest", () => {
 
   it("where with nil cpk association", async () => {
     const order = await CpkOrder.create({ id: [1, 2] });
-    const book = await (order as any).books.create({ id: [3, 4] });
+    const book = await order.books.create({ id: [3, 4] });
     const keys = (recs: unknown[]): string[] => recs.map((r) => JSON.stringify((r as any).id));
 
     expect(keys(await CpkBook.where({ order }))).toContain(JSON.stringify(book.id));

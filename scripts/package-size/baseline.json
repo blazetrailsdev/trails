@@ -1,8 +1,8 @@
 {
   "activerecord": {
     "tarball": {
-      "value": 966000,
-      "reason": "Rails 8.1 convergence: activerecord connection-adapters burn-down (rails-8-1-4-1-activerecord-connection-adapters)"
+      "value": 975400,
+      "reason": "Drift already on main (973856 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 1.5KB"
     },
     "unpacked": {
       "value": 5199596,
@@ -123,12 +123,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4820179,
-      "reason": "Rails 8.1 convergence: FilterAttributeHandler, Coders::JSON instance coder and ActiveRecord.message_verifiers signed ids ported"
+      "value": 4826600,
+      "reason": "Drift already on main (4824354 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 2.2KB"
     },
     "gzip": {
-      "value": 1369000,
-      "reason": "Drift already on main (1368611 at dacef3922d); the single-process adapter and Integer#to_s bases add about 100 bytes"
+      "value": 1383400,
+      "reason": "Drift already on main (1382556 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 780 bytes"
     }
   }
 }
