@@ -272,6 +272,12 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   // connection_adapters/sqlite3/column.rb:46 `def ==(other)` →
   // connection-adapters/sqlite3/column.ts `Column#equals`.
   "ActiveRecord::ConnectionAdapters::SQLite3::Column": { "==": ["equals"] },
+  // connection_adapters/postgresql/oid/array.rb:56 `def ==(other)` →
+  // connection-adapters/postgresql/oid/array.ts `Array#equals`.
+  "ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Array": { "==": ["equals"] },
+  // connection_adapters/postgresql/oid/range.rb:47 `def ==(other)` →
+  // connection-adapters/postgresql/oid/range.ts `Range#equals`.
+  "ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Range": { "==": ["equals"] },
   // encryption/message.rb:21 `def ==(other_message)` →
   // encryption/message.ts `equals`.
   "ActiveRecord::Encryption::Message": { "==": ["equals"] },
