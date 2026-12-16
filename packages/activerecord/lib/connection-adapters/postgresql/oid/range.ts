@@ -61,6 +61,14 @@ export class RangeType extends ValueType<Range<unknown>> {
     return new Range(from, to, value.excludeEnd);
   }
 
+  override equals(other: ValueType): boolean {
+    return (
+      other instanceof RangeType &&
+      rbEqual(other.subtype, this.subtype) &&
+      other.type() === this.type()
+    );
+  }
+
   override map(value: Range<unknown>, block: (value: unknown) => unknown): Range<unknown> {
     const newBegin = block(value.begin);
     const newEnd = block(value.end);
@@ -97,6 +105,8 @@ export class RangeType extends ValueType<Range<unknown>> {
     };
   }
 
+  static readonly INFINITE_FLOAT_RANGE = new Range<unknown>(-Infinity, Infinity);
+
   /** @internal */
   private sanitizeBounds(from: unknown, to: unknown): [unknown, unknown] {
     return [
@@ -104,8 +114,6 @@ export class RangeType extends ValueType<Range<unknown>> {
       rbEqual(to, Infinity) && !RangeType.INFINITE_FLOAT_RANGE.cover(from) ? null : to,
     ];
   }
-
-  static readonly INFINITE_FLOAT_RANGE = new Range<unknown>(-Infinity, Infinity);
 
   /** @internal */
   private unquote(value: string): string {
@@ -132,13 +140,5 @@ export class RangeType extends ValueType<Range<unknown>> {
   /** @internal */
   private isInfinity(value: unknown): 1 | -1 | null | false {
     return rbObjRespondTo(value, "isInfinite") && (rbFSend(value, "isInfinite") as 1 | -1 | null);
-  }
-
-  override equals(other: ValueType): boolean {
-    return (
-      other instanceof RangeType &&
-      rbEqual(other.subtype, this.subtype) &&
-      other.type() === this.type()
-    );
   }
 }
