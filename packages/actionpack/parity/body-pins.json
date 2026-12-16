@@ -1156,6 +1156,7 @@
 {"package":"actiondispatch","rubyFile":"journey/routes.rb","rubyName":"length","digest":"7c89bf914dff91e7","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"journey/routes.rb","rubyName":"partition_route","digest":"10a6be471744bb43","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"journey/routes.rb","rubyName":"simulator","digest":"9a5d9ca4bd02e677","ref":"v8.0.2"},
+{"package":"actiondispatch","rubyFile":"journey/routes.rb","rubyName":"visualizer","digest":"3df51b87421bb18e","ref":"v8.1.4.1"},
 {"package":"actiondispatch","rubyFile":"journey/scanner.rb","rubyName":"initialize","digest":"e9f50e9d0db71d70","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"journey/scanner.rb","rubyName":"last_literal","digest":"50f72d741d053769","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"journey/scanner.rb","rubyName":"last_string","digest":"fd5e3f7ef84478a0","ref":"v8.0.2"},
