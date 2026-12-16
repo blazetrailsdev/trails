@@ -33,7 +33,6 @@ Trails.application.configure(function () {
   // Don't care if the mailer can't send.
   this.config.actionMailer.raiseDeliveryErrors = false;
 
-  // Devise's emails are written to tmp/mails instead of being sent; read them at /mailbox.
   this.config.actionMailer.deliveryMethod = "file";
   this.config.actionMailer.fileSettings = { location: "tmp/mails" };
 

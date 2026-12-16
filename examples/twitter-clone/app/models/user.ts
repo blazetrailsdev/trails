@@ -7,7 +7,6 @@ export class User extends ApplicationRecord {
   declare lockAccessBang: () => Promise<boolean>;
 
   static {
-    // Every Devise module but "omniauthable".
     this.devise(
       "databaseAuthenticatable",
       "registerable",
@@ -20,8 +19,6 @@ export class User extends ApplicationRecord {
       "trackable",
     );
 
-    // Sign-in accepts a handle or an email in one `login` field
-    // (`config.authenticationKeys = ["login"]`).
     this.attribute("login", "string");
 
     this.hasMany("tweets", { dependent: "destroy" });

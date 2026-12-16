@@ -17,7 +17,6 @@ Trails.application.routes().draw(function () {
     });
   });
 
-  // The mail Devise sent in development (confirmation, unlock, password reset).
   if (Trails.env.isDevelopment()) {
     this.get("mailbox", { to: "mailbox#index" });
   }

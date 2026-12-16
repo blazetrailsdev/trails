@@ -10,9 +10,6 @@ TestCase.fixtures(":all");
 
 // Add more helper methods to be used by all tests here...
 
-// The test environment skips the boot-time schema warm, and Devise builds
-// records with a synchronous `new` (`build_resource`), so load the schema
-// cache before any request needs a model's attribute methods.
 const { Base } = await import("@blazetrails/activerecord");
 for (const pool of Base.connectionHandler.connectionPoolList("all")) {
   await pool.schemaReflection.loadAllBang(pool);

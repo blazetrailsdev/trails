@@ -1,7 +1,6 @@
 import { Follow } from "../app/models/follow.ts";
 import { User } from "../app/models/user.ts";
 
-// Every seeded account is confirmed and signs in with the password "password".
 const handles = [
   { handle: "ada", display_name: "Ada Lovelace", bio: "first programmer" },
   { handle: "grace", display_name: "Grace Hopper", bio: "compiler pioneer" },
