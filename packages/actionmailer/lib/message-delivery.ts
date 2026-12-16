@@ -16,6 +16,8 @@ export class MessageDelivery extends Delegator {
   /** @internal */
   declare protected _action: string;
   /** @internal */
+  declare protected _params?: Record<string, unknown>;
+  /** @internal */
   declare protected _args: unknown[];
   /** @internal */
   declare protected _processedMailer: ProcessedMailer | null;
@@ -31,7 +33,7 @@ export class MessageDelivery extends Delegator {
   }
 
   get params(): Record<string, unknown> | null {
-    return null;
+    return this._params ?? null;
   }
 
   get args(): unknown[] {
