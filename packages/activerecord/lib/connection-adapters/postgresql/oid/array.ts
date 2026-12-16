@@ -125,6 +125,14 @@ export class Array extends ValueType<unknown> {
     return rbFSend(this.subtype, method, value);
   }
 
+  override equals(other: ValueType): boolean {
+    return (
+      other instanceof Array &&
+      rbEqual(this.subtype, other.subtype) &&
+      this.delimiter === other.delimiter
+    );
+  }
+
   override isMutable(): boolean {
     return true;
   }
