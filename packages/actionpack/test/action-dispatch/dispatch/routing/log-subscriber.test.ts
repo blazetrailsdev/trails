@@ -7,6 +7,8 @@ import {
   type MockLogger,
 } from "@blazetrails/activesupport/log-subscriber/test-helper";
 import { include } from "@blazetrails/ruby-compat/include";
+import { callerLocations } from "@blazetrails/activesupport";
+import { ActionDispatch } from "../../../../lib/namespaces.js";
 import type { Included } from "@blazetrails/ruby-compat/include";
 import { LogSubscriber } from "../../../../lib/action-dispatch/log-subscriber.js";
 import type { DrawCallback } from "../../../../lib/action-dispatch/routing/route-set.js";
@@ -68,5 +70,27 @@ describe("RoutingLogSubscriberTest", () => {
     assertEqual(2, t.logs().length);
     assertEqual("Redirected to http://www.example.com/login", t.logs()[0]);
     assertMatch(/Completed 301/, t.logs().at(-1)!);
+  });
+
+  it("verbose redirect logs", async () => {
+    const here = callerLocations(0, 1)[0];
+    const line = here.lineno + 5;
+    ActionDispatch.verboseRedirectLogs = true;
+    try {
+      t.draw(function () {
+        this.get("redirect", { to: this.redirect("/login") });
+      });
+
+      await t.get("/redirect");
+      t.wait();
+
+      assertEqual(3, t.logs().length);
+      assertMatch(
+        new RegExp(`↳ .*${`${here.path}:${line}`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+        t.logs()[1],
+      );
+    } finally {
+      ActionDispatch.verboseRedirectLogs = false;
+    }
   });
 });

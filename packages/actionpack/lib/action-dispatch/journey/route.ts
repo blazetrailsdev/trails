@@ -1,5 +1,5 @@
 import { dasherize, isBlank, isPresent } from "@blazetrails/activesupport";
-import { block, deleteIf, fetch } from "@blazetrails/ruby-compat/hash";
+import { deleteIf, Hash } from "@blazetrails/ruby-compat/hash";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
@@ -139,17 +139,44 @@ export const VerbMatchers = {
   },
   Unknown,
   All,
-  VERB_TO_CLASS: {} as Record<string, VerbMatcher>,
-};
-VerbMatchers.VERB_TO_CLASS = VERBS.reduce<Record<string, VerbMatcher>>(
-  (hash, verb) => {
-    const klass = VerbMatchers[verb];
-    hash[verb] = klass;
-    hash[verb.toLowerCase()] = klass;
-    hash[`:${verb.toLowerCase()}`] = klass;
-    return hash;
+  Or: class Or implements VerbMatcher {
+    readonly verb: string;
+    /** @internal */
+    readonly _verbs: readonly VerbMatcher[];
+
+    constructor(verbs: readonly VerbMatcher[]) {
+      this._verbs = verbs;
+      this.verb = this._verbs.map((v) => v.verb).join("|");
+    }
+
+    call(req: VerbRequest): boolean {
+      return this._verbs.some((v) => v.call(req));
+    }
   },
-  { ":all": VerbMatchers.All },
+  VERB_TO_CLASS: new Hash<string, VerbMatcher>(),
+  for(verbs: readonly string[]): VerbMatcher {
+    const VERB_TO_CLASS = VerbMatchers.VERB_TO_CLASS;
+    if (verbs.some((v) => VERB_TO_CLASS.get(v) === All)) {
+      return All;
+    } else if (verbs.length === 1) {
+      return VERB_TO_CLASS.get(verbs[0])!;
+    } else {
+      return new VerbMatchers.Or(verbs.map((v) => VERB_TO_CLASS.get(v)!));
+    }
+  },
+};
+
+VerbMatchers.VERB_TO_CLASS.set(":all", VerbMatchers.All);
+for (const verb of VERBS) {
+  const klass = VerbMatchers[verb];
+  VerbMatchers.VERB_TO_CLASS.set(verb, klass);
+  VerbMatchers.VERB_TO_CLASS.set(verb.toLowerCase(), klass);
+  VerbMatchers.VERB_TO_CLASS.set(`:${verb.toLowerCase()}`, klass);
+}
+
+VerbMatchers.VERB_TO_CLASS.setDefaultProc(
+  (_, verb) =>
+    new VerbMatchers.Unknown(dasherize(isSymbol(verb) ? symbolToS(verb) : verb).toUpperCase()),
 );
 
 export interface RouteOptions {
@@ -159,7 +186,7 @@ export interface RouteOptions {
   constraints?: Record<string, unknown>;
   requiredDefaults?: readonly string[];
   defaults?: Record<string, unknown>;
-  requestMethodMatch?: readonly VerbMatcher[];
+  via?: readonly string[] | null;
   precedence?: number;
   scopeOptions?: Record<string, unknown>;
   internal?: boolean;
@@ -183,7 +210,7 @@ export class Route {
   readonly ast: Node;
 
   /** @internal */
-  private readonly _requestMethodMatch: readonly VerbMatcher[];
+  private readonly _requestMethodMatch: VerbMatcher | null;
   /** @internal */
   private readonly _requiredDefaults: readonly string[];
   /** @internal */
@@ -195,19 +222,6 @@ export class Route {
   /** @internal */
   private _requiredDefaultsCache: Record<string, unknown> | null = null;
 
-  static verbMatcher(verb: string): VerbMatcher {
-    return fetch<VerbMatcher>(
-      VerbMatchers.VERB_TO_CLASS as Record<string, unknown>,
-      verb,
-      block<VerbMatcher>(
-        () =>
-          new VerbMatchers.Unknown(
-            dasherize(isSymbol(verb) ? symbolToS(verb) : verb).toUpperCase(),
-          ),
-      ),
-    );
-  }
-
   constructor(opts: RouteOptions) {
     this.name = opts.name;
     this.app = opts.app;
@@ -218,7 +232,7 @@ export class Route {
     this.scopeOptions = opts.scopeOptions ?? {};
     this.internal = opts.internal ?? false;
     this.sourceLocation = opts.sourceLocation ?? null;
-    this._requestMethodMatch = opts.requestMethodMatch ?? [VerbMatchers.All];
+    this._requestMethodMatch = opts.via ? VerbMatchers.for(opts.via) : null;
     this._requiredDefaults = opts.requiredDefaults ?? [];
     this._pathFormatter = this.path.buildFormatter();
     this.ast = this.path.ast!.root;
@@ -299,7 +313,8 @@ export class Route {
   }
 
   matches(request: VerbRequest): boolean {
-    if (!this.matchVerb(request)) return false;
+    if (!this._requestMethodMatch!.call(request)) return false;
+    if (Object.keys(this.constraints).length === 0) return true;
     for (const [method, value] of Object.entries(this.constraints)) {
       if (value instanceof RegExp || typeof value === "string") {
         if (!rbEqq(value, String(rbFSend(request, method) ?? ""))) return false;
@@ -323,20 +338,10 @@ export class Route {
   }
 
   isRequiresMatchingVerb(): boolean {
-    return !this._requestMethodMatch.every((m) => m === VerbMatchers.All);
+    return this._requestMethodMatch !== VerbMatchers.All;
   }
 
   get verb(): string {
-    return this.verbs().join("|");
-  }
-
-  /** @internal */
-  private verbs(): string[] {
-    return this._requestMethodMatch.map((m) => m.verb);
-  }
-
-  /** @internal */
-  private matchVerb(request: VerbRequest): boolean {
-    return this._requestMethodMatch.some((m) => m.call(request));
+    return this._requestMethodMatch!.verb;
   }
 }

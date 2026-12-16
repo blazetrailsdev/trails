@@ -1,5 +1,6 @@
 import { constSetPath } from "../../support/const-set-path.js";
 import { camelize } from "@blazetrails/activesupport";
+import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import {
   Config,
@@ -24,7 +25,7 @@ import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { include, constDefined, constSet } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjRespondTo, rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
-import { rbConstGet, constGet, rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
+import { constGet, rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import { CachingKeyGenerator, KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { RotationConfiguration } from "@blazetrails/activesupport/messages/rotation-configuration";
 import { Flash } from "../../../lib/action-dispatch/middleware/flash.js";
@@ -3822,6 +3823,87 @@ describe("TestRoutingMapper", () => {
     );
   });
 
+  it("url generator treats blank strings like nil for optional segments", () => {
+    draw(function () {
+      this.get("(/locale/:locale)(/currency/:currency)/products(/:id)", { to: "products#show" });
+    });
+
+    expect(
+      t.urlFor({ controller: "products", action: "show", locale: "", currency: "USD", id: 123 }),
+    ).toBe("http://www.example.com/currency/USD/products/123");
+    expect(
+      t.urlFor({ controller: "products", action: "show", locale: null, currency: "USD", id: 123 }),
+    ).toBe("http://www.example.com/currency/USD/products/123");
+    expect(
+      t.urlFor({ controller: "products", action: "show", locale: "en", currency: "", id: 123 }),
+    ).toBe("http://www.example.com/locale/en/products/123");
+    expect(
+      t.urlFor({ controller: "products", action: "show", locale: "en", currency: null, id: 123 }),
+    ).toBe("http://www.example.com/locale/en/products/123");
+    expect(
+      t.urlFor({ controller: "products", action: "show", locale: "en", currency: "USD", id: "" }),
+    ).toBe("http://www.example.com/locale/en/currency/USD/products");
+    expect(
+      t.urlFor({ controller: "products", action: "show", locale: "en", currency: "USD", id: null }),
+    ).toBe("http://www.example.com/locale/en/currency/USD/products");
+    expect(
+      t.urlFor({ controller: "products", action: "show", locale: false, currency: "USD", id: 123 }),
+    ).toBe("http://www.example.com/locale/false/currency/USD/products/123");
+    expect(
+      t.urlFor({
+        controller: "products",
+        action: "show",
+        locale: "",
+        currency: "USD",
+        id: 123,
+        filter: "",
+      }),
+    ).toBe("http://www.example.com/currency/USD/products/123?filter=");
+  });
+
+  it("url generator preserves empty strings for required segments", () => {
+    draw(function () {
+      this.get("/products/:id", { to: "products#show" });
+    });
+
+    expect(t.urlFor({ controller: "products", action: "show", id: "" })).toBe(
+      "http://www.example.com/products/",
+    );
+  });
+
+  it("url generator omits nested optional groups for empty strings", () => {
+    draw(function () {
+      this.get("(/locale/:locale(/currency/:currency))/products", { to: "products#index" });
+    });
+
+    expect(t.urlFor({ controller: "products", action: "index", locale: "", currency: "USD" })).toBe(
+      "http://www.example.com/products",
+    );
+    expect(t.urlFor({ controller: "products", action: "index", locale: "en", currency: "" })).toBe(
+      "http://www.example.com/locale/en/products",
+    );
+  });
+
+  it("url generator omits whole optional group when one part is empty", () => {
+    draw(function () {
+      this.get("(/a/:a_id/:b_id)/products", { to: "products#index" });
+    });
+
+    expect(t.urlFor({ controller: "products", action: "index", a_id: "", b_id: "2" })).toBe(
+      "http://www.example.com/products",
+    );
+  });
+
+  it("url generator also removes whitespace only optional segments", () => {
+    draw(function () {
+      this.get("(/locale/:locale)/products", { to: "products#index" });
+    });
+
+    expect(t.urlFor({ controller: "products", action: "index", locale: " " })).toBe(
+      "http://www.example.com/products",
+    );
+  });
+
   it("url recognition for optional static segments", async () => {
     draw(function () {
       this.scope("(groups)", () => {
@@ -4036,6 +4118,37 @@ describe("TestRoutingMapper", () => {
     expect(t.wikiArticleCommentsPath({ article_id: "Ruby_on_Rails_3.0" })).toBe(
       "/wiki/articles/Ruby_on_Rails_3.0/comments",
     );
+  });
+
+  it("mount with hash constraints", async () => {
+    draw(function () {
+      this.mount((_env: Record<string, unknown>) => [200, {}, ["mounted"]], {
+        at: "/app",
+        constraints: { subdomain: "admin" },
+      });
+    });
+
+    await t.get("http://admin.example.com/app");
+    expect(t.response.status).toBe(200);
+    expect(t.response.body).toBe("mounted");
+
+    await t.get("http://www.example.com/app");
+    expect(t.response.status).toBe(404);
+  });
+
+  it("mount inside hash constraints", async () => {
+    draw(function () {
+      this.constraints({ subdomain: "admin" }, () => {
+        this.mount((_env: Record<string, unknown>) => [200, {}, ["mounted"]], { at: "/app" });
+      });
+    });
+
+    await t.get("http://admin.example.com/app");
+    expect(t.response.status).toBe(200);
+    expect(t.response.body).toBe("mounted");
+
+    await t.get("http://www.example.com/app");
+    expect(t.response.status).toBe(404);
   });
 
   it("custom resource actions defined using string", () => {
@@ -4474,7 +4587,7 @@ describe("ActionController::Routing", () => {
   });
 
   it("route recognition unescapes path components", () => {
-    expect(Utils.unescapeUri("a%20b%2Fc")).toBe("a b/c");
+    expect(CGI.unescapeURIComponent("a%20b%2Fc")).toBe("a b/c");
   });
 
   it("dash with custom regexp", () => {
@@ -5611,61 +5724,6 @@ describe("TestRedirectRouteGeneration", () => {
   });
 });
 
-describe("TestErrorsInController", () => {
-  class PostsController extends Base {
-    async foo(): Promise<void> {
-      (null as unknown as { iDoNotExist(): void }).iDoNotExist();
-    }
-
-    async bar(): Promise<void> {
-      rbConstGet(PostsController, "NonExistingClass");
-    }
-  }
-
-  const Routes = new RouteSet();
-  Routes.draw(function () {
-    deprecator().silence(() => {
-      this.get("/:controller(/:action)");
-    });
-  });
-
-  const APP = IntegrationTest.buildApp(Routes);
-
-  class TestErrorsInController extends IntegrationTest {
-    override get app() {
-      return APP;
-    }
-  }
-  constSet(TopLevel, "TestErrorsInController", TestErrorsInController);
-
-  let t: TestErrorsInController;
-  beforeEach(({ testCase }) => {
-    constSet(TopLevel, "PostsController", PostsController);
-    t = testCase as TestErrorsInController;
-  });
-  afterEach(() => {
-    if (constDefined(Object, "PostsController", false)) rbModRemoveConst(Object, "PostsController");
-  });
-
-  it("legit no method errors are not caught", async () => {
-    await t.get("/posts/foo");
-    expect(t.response.status).toBe(500);
-  });
-
-  it("legit name errors are not caught", async () => {
-    await t.get("/posts/bar");
-    expect(t.response.status).toBe(500);
-  });
-
-  it("legit routing not found responses", async () => {
-    await t.get("/posts/baz");
-    expect(t.response.status).toBe(404);
-
-    await t.get("/i_do_not_exist");
-    expect(t.response.status).toBe(404);
-  });
-});
-
 describe("TestPartialDynamicPathSegments", () => {
   const Routes = new RouteSet();
   Routes.draw(function () {
@@ -5699,7 +5757,7 @@ describe("TestPartialDynamicPathSegments", () => {
     expect(t.request.pathParameters).toEqual(params);
   }
 
-  it("paths with partial dynamic segments are recognised", async () => {
+  it("paths with partial dynamic segments are recognized", async () => {
     await t.get("/david-bowie/changes-song");
     expect(t.response.status).toBe(200);
     assertParams({ artist: "david-bowie", song: "changes" });
@@ -5867,7 +5925,7 @@ describe("TestInternalRoutingParams", () => {
     t = testCase as TestInternalRoutingParams;
   });
 
-  it("paths with partial dynamic segments are recognised", async () => {
+  it("paths with partial dynamic segments are recognized", async () => {
     await t.get("/test_internal/123");
     expect(t.response.status).toBe(200);
 

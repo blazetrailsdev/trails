@@ -26,13 +26,6 @@ type Host = Generation &
     capture(stream: string, block: () => Promise<unknown>): Promise<string>;
   };
 
-const routes = (body: string): string => `
-  import { Trails } from "@blazetrails/trailties";
-  Trails.application!.routes().draw(function () {
-    ${body}
-  });
-`;
-
 const fooController = (body: string): string => `
   import { ActionController, AbstractController } from "@blazetrails/actionpack";
   import { RecordNotFound, StatementInvalid } from "@blazetrails/activerecord";
@@ -58,6 +51,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("show exceptions middleware filter backtrace before logging", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller("foo", fooController(`async index() { throw new Error("oops"); }`));
 
     const log = await t.capture("stdout", async () => {
@@ -70,6 +64,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("renders active record exceptions as 404", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller("foo", fooController(`async index() { throw new RecordNotFound(); }`));
 
     await t.get("/foo", {}, { HTTPS: "on" });
@@ -82,7 +77,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("renders unknown http methods as 405 when routes are used as the custom exceptions app", async () => {
-    await t.appFile("config/routes.ts", routes(""));
+    await t.routes("");
 
     await t.addToConfig("this.config.exceptionsApp = this.routes();");
 
@@ -106,14 +101,11 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
       `),
     );
 
-    await t.appFile(
-      "config/routes.ts",
-      routes(`
+    await t.routes(`
         this.get("/foo", { to: "foo#index" });
         this.post("/foo", { to: "foo#index" });
         this.match("/406", { to: "foo#notAcceptable", via: ":all" });
-      `),
-    );
+      `);
 
     await t.addToConfig("this.config.exceptionsApp = this.routes();");
     await t.addToConfig(`this.config.actionDispatch.showExceptions = "all";`);
@@ -151,6 +143,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("URL generation error when action_dispatch.show_exceptions is set raises an exception", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller(
       "foo",
       fooController(`async index() { throw new ActionController.UrlGenerationError(); }`),
@@ -165,7 +158,9 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   it("unspecified route when action_dispatch.show_exceptions is not set raises an exception", async () => {
     (await t.app()).config.actionDispatch.showExceptions = "none";
 
-    await expect(t.get("/foo", {}, { HTTPS: "on" })).rejects.toThrow(ActionController.RoutingError);
+    await expect(t.get("/does-not-exist", {}, { HTTPS: "on" })).rejects.toThrow(
+      ActionController.RoutingError,
+    );
   });
 
   it("unspecified route when action_dispatch.show_exceptions is set shows 404", async () => {
@@ -185,7 +180,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("routing to a nonexistent controller when action_dispatch.show_exceptions and consider_all_requests_local are set shows diagnostics", async () => {
-    await t.appFile("config/routes.ts", routes(`this.resources("articles");`));
+    await t.routes(`this.resources("articles");`);
 
     const app = await t.app();
     app.config.actionDispatch.showExceptions = "all";
@@ -196,6 +191,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("displays diagnostics message when exception raised in template that contains UTF-8", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller("foo", fooController(`async index() {}`));
 
     const app = await t.app();
@@ -216,6 +212,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("displays diagnostics message when malformed query parameters are provided", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller("foo", fooController(`async index() {}`));
 
     const app = await t.app();
@@ -228,6 +225,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("displays diagnostics message when too deep query parameters are provided", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller("foo", fooController(`async index() {}`));
 
     const app = await t.app();
@@ -243,6 +241,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
   });
 
   it("displays statement invalid template correctly", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller("foo", fooController(`async index() { throw new StatementInvalid(); }`));
     const app = await t.app();
     app.config.actionDispatch.showExceptions = "all";
@@ -264,7 +263,8 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
     expect(t.lastResponse().body).toMatch("ActiveRecord::StatementInvalid");
   });
 
-  it("show_exceptions :rescubale with a rescuable error", async () => {
+  it("show_exceptions :rescuable with a rescuable error", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller(
       "foo",
       fooController(`async index() { throw new AbstractController.ActionNotFound(); }`),
@@ -276,7 +276,8 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
     expect(t.lastResponse().status).toBe(404);
   });
 
-  it("show_exceptions :rescubale with a non-rescuable error", async () => {
+  it("show_exceptions :rescuable with a non-rescuable error", async () => {
+    await t.routes(`this.get("/foo", { to: "foo#index" });`);
     await t.controller("foo", fooController(`async index() { throw new RuntimeError("oops"); }`));
 
     (await t.app()).config.actionDispatch.showExceptions = "rescuable";
