@@ -2,6 +2,7 @@ import { FixtureSet as ActiveRecordFixtureSet } from "@blazetrails/activerecord/
 import type { FixtureSet as GlobalIDFixtureSet } from "@blazetrails/globalid";
 import { ActionText } from "./action-text.js";
 import { Attachable } from "./attachable.js";
+import { Attachment } from "./attachment.js";
 
 export class FixtureSet {
   static attachment(
@@ -16,7 +17,7 @@ export class FixtureSet {
       for: Attachable.LOCATOR_NAME,
     });
 
-    return `<action-text-attachment sgid="${signedGlobalId}"></action-text-attachment>`;
+    return `<${Attachment.tagName} sgid="${signedGlobalId}"></${Attachment.tagName}>`;
   }
 }
 

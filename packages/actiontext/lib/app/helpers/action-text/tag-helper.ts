@@ -15,9 +15,9 @@ import { Placeholderable } from "@blazetrails/actionview/helpers/tags/placeholde
 import { Translator } from "@blazetrails/actionview/helpers/tags/translator.js";
 import { Tags } from "@blazetrails/actionview/namespaces.js";
 import { ActionText as ActionTextNamespace } from "../../../action-text.js";
-import { block, except, fetch, hashDelete } from "@blazetrails/ruby-compat/hash";
+import { block as rbBlock, except, fetch, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule, include, isModuleIncluded } from "@blazetrails/ruby-compat/include";
-import { rbModDefineMethod, TopLevel } from "@blazetrails/ruby-compat/object";
+import { isNil, rbModDefineMethod, TopLevel } from "@blazetrails/ruby-compat/object";
 
 type Options = Record<string, unknown>;
 
@@ -30,10 +30,16 @@ type TagHelperHost = {
   mainApp: MainApp;
   contentTag(name: string, content: unknown, options: Options): SafeBuffer;
   hiddenFieldTag(name: unknown, value: unknown, options: Options): SafeBuffer;
+  capture(block: () => unknown): Promise<SafeBuffer | null>;
 };
 
 type RichTextareaHost = {
-  richTextareaTag(name: unknown, value: unknown, options: Options): Promise<SafeBuffer>;
+  richTextareaTag(
+    name: unknown,
+    value: unknown,
+    options: Options,
+    block?: () => unknown,
+  ): Promise<SafeBuffer>;
 };
 
 export class TagHelper {
@@ -52,7 +58,9 @@ export class TagHelper {
     name: unknown,
     value: unknown = null,
     options: Options = {},
+    block?: () => unknown,
   ): Promise<SafeBuffer> {
+    if (isNil(value) && block !== undefined) value = await this.capture(block);
     options = { ...options };
     const form = hashDelete(options, "form");
 
@@ -129,7 +137,7 @@ export class ActionText extends Base {
     }
   }
 
-  override async render(): Promise<unknown> {
+  override async render(block?: () => unknown): Promise<unknown> {
     const options = stringifyKeys(this._options);
     this.addDefaultNameAndField(options);
     if (this.object != null && this.object !== false) {
@@ -145,9 +153,10 @@ export class ActionText extends Base {
       fetch(
         options,
         "value",
-        block(() => this.value()),
+        rbBlock(() => this.value()),
       ),
       except(options, "value"),
+      block,
     );
     return this.errorWrapping(htmlTag);
   }
@@ -166,7 +175,12 @@ declare module "@blazetrails/ruby-compat/object" {
 
 type FormBuilderHost = {
   _template: {
-    richTextarea(objectName: unknown, method: unknown, options: Options): Promise<unknown>;
+    richTextarea(
+      objectName: unknown,
+      method: unknown,
+      options: Options,
+      block?: () => unknown,
+    ): Promise<unknown>;
   };
   objectName: unknown;
   objectifyOptions(options: Options): Options;
@@ -176,13 +190,18 @@ export class FormHelper {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
-  richTextarea(objectName: unknown, method: unknown, options: Options = {}): Promise<unknown> {
+  richTextarea(
+    objectName: unknown,
+    method: unknown,
+    options: Options = {},
+    block?: () => unknown,
+  ): Promise<unknown> {
     return new (Tags as unknown as { ActionText: typeof ActionText }).ActionText(
       objectName,
       method,
       this,
       options,
-    ).render();
+    ).render(block);
   }
 
   declare richTextArea: FormHelper["richTextarea"];
@@ -196,8 +215,18 @@ export class FormBuilder {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
-  richTextarea(this: FormBuilderHost, method: unknown, options: Options = {}): Promise<unknown> {
-    return this._template.richTextarea(this.objectName, method, this.objectifyOptions(options));
+  richTextarea(
+    this: FormBuilderHost,
+    method: unknown,
+    options: Options = {},
+    block?: () => unknown,
+  ): Promise<unknown> {
+    return this._template.richTextarea(
+      this.objectName,
+      method,
+      this.objectifyOptions(options),
+      block,
+    );
   }
 
   declare richTextArea: FormBuilder["richTextarea"];

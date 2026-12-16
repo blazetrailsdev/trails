@@ -6,6 +6,7 @@ describe("ActionText::SystemTestHelperTest", () => {
   fixturesAll();
 
   let t: ApplicationSystemTestCase;
+  const richTextarea = async () => (await t.page()).locator('[role="textbox"][contenteditable]');
   const contentField = async () =>
     (await t.page()).locator('input[type="hidden"][name="message[content]"]');
 
@@ -23,6 +24,7 @@ describe("ActionText::SystemTestHelperTest", () => {
       .element((await t.page()).locator('trix-editor[id="message_content"]'))
       .toBeInTheDocument();
     await t.fillInRichTextarea("message_content", { with: "Hello world!" });
+    await expect.element(await richTextarea()).toHaveTextContent("Hello world!");
     await expect.element(await contentField()).toHaveValue(/Hello world!/);
   }, 60_000);
 
@@ -31,6 +33,7 @@ describe("ActionText::SystemTestHelperTest", () => {
       .element((await t.page()).locator('trix-editor[placeholder="Your message here"]'))
       .toBeInTheDocument();
     await t.fillInRichTextarea("Your message here", { with: "Hello world!" });
+    await expect.element(await richTextarea()).toHaveTextContent("Hello world!");
     await expect.element(await contentField()).toHaveValue(/Hello world!/);
   }, 60_000);
 
@@ -39,6 +42,7 @@ describe("ActionText::SystemTestHelperTest", () => {
       .element((await t.page()).locator('trix-editor[aria-label="Message content aria-label"]'))
       .toBeInTheDocument();
     await t.fillInRichTextarea("Message content aria-label", { with: "Hello world!" });
+    await expect.element(await richTextarea()).toHaveTextContent("Hello world!");
     await expect.element(await contentField()).toHaveValue(/Hello world!/);
   }, 60_000);
 
@@ -50,18 +54,30 @@ describe("ActionText::SystemTestHelperTest", () => {
         }),
       )
       .toBeInTheDocument();
-    await t.fillInRichTextarea("Message content label", { with: "Hello world!" });
+    await t.fillInRichTextarea("Message content label", {
+      id: "message_content",
+      with: "Hello world!",
+    });
+    await expect.element(await richTextarea()).toHaveTextContent("Hello world!");
     await expect.element(await contentField()).toHaveValue(/Hello world!/);
   }, 60_000);
 
   it("filling in a rich-text area by input name", async () => {
     await expect.element((await t.page()).locator("trix-editor[input]")).toBeInTheDocument();
     await t.fillInRichTextarea("message[content]", { with: "Hello world!" });
+    await expect.element(await richTextarea()).toHaveTextContent("Hello world!");
     await expect.element(await contentField()).toHaveValue(/Hello world!/);
   }, 60_000);
 
   it("filling in the only rich-text area", async () => {
     await t.fillInRichTextarea({ with: "Hello world!" });
+    await expect.element(await richTextarea()).toHaveTextContent("Hello world!");
     await expect.element(await contentField()).toHaveValue(/Hello world!/);
+  }, 60_000);
+
+  it("filling in a rich-text area with nil", async () => {
+    await t.fillInRichTextarea("message_content", { with: null });
+    await expect.element(await richTextarea()).toBeInTheDocument();
+    expect(await (await richTextarea()).innerText()).toHaveLength(0);
   }, 60_000);
 });

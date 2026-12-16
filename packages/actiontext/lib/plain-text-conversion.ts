@@ -6,29 +6,57 @@ import { ActionText } from "./action-text.js";
 
 type PlainTextNode = Html5Node | Html5DocumentFragment;
 
+class BottomUpReducer {
+  private _node: PlainTextNode;
+  /** @inventedArm pointerId — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+  private _values: Map<number, string>;
+
+  constructor(node: PlainTextNode) {
+    this._node = node;
+    this._values = new Map();
+  }
+
+  reduce(block: (n: PlainTextNode, childValues: string[]) => string): string {
+    this.traverseBottomUp(this._node, (n) => {
+      const childValues = n.children.toA().map((child) => this._values.get(child.pointerId)!);
+      this._values.set(n.pointerId, block(n, childValues));
+    });
+    return this._values.get(this._node.pointerId)!;
+  }
+
+  /** @internal */
+  private traverseBottomUp(node: PlainTextNode, block: (n: PlainTextNode) => void): void {
+    const callStack: PlainTextNode[] = [node];
+    const processingStack: PlainTextNode[] = [];
+
+    while (callStack.length !== 0) {
+      node = callStack.pop()!;
+      processingStack.push(node);
+      callStack.push(...node.children.toA());
+    }
+
+    processingStack.reverse().forEach(block);
+  }
+}
+
 export const PlainTextConversion = {
+  BottomUpReducer,
+
   nodeToPlainText(node: PlainTextNode): string {
-    return this.removeTrailingNewlines(this.plainTextForNode(node));
+    return this.removeTrailingNewlines(
+      new BottomUpReducer(node).reduce((n, childValues) => this.plainTextForNode(n, childValues)),
+    );
   },
 
   /** @internal */
-  plainTextForNode(node: PlainTextNode, index = 0): string {
+  plainTextForNode(node: PlainTextNode, childValues: string[]): string {
     if (rbObjRespondTo(this, this.plainTextMethodForNode(node))) {
       return (this as unknown as Record<string, PlainTextMethod>)[
         this.plainTextMethodForNode(node)
-      ](node as never, index);
+      ](node as never, childValues);
     } else {
-      return this.plainTextForNodeChildren(node);
+      return this.plainTextForChildValues(childValues);
     }
-  },
-
-  /** @internal */
-  plainTextForNodeChildren(node: PlainTextNode): string {
-    const texts: string[] = [];
-    node.children.toA().forEach((child, index) => {
-      texts.push(this.plainTextForNode(child, index));
-    });
-    return texts.join("");
   },
 
   /** @internal */
@@ -37,38 +65,48 @@ export const PlainTextConversion = {
   },
 
   /** @internal */
-  plainTextForBlock(node: PlainTextNode, _index = 0): string {
-    return `${this.removeTrailingNewlines(this.plainTextForNodeChildren(node))}\n\n`;
+  plainTextForChildValues(childValues: string[]): string {
+    return childValues.join("");
   },
 
   /** @internal */
-  plainTextForList(node: Html5Node, _index: number): string {
-    return `${this.breakIfNestedList(node, this.plainTextForBlock(node))}`;
+  plainTextForUnsupportedNode(_node: Html5Node, _childValues: string[]): string {
+    return "";
   },
 
   /** @internal */
-  plainTextForBrNode(_node: Html5Node, _index: number): string {
+  plainTextForBlock(_node: PlainTextNode, childValues: string[]): string {
+    return `${this.removeTrailingNewlines(this.plainTextForChildValues(childValues))}\n\n`;
+  },
+
+  /** @internal */
+  plainTextForList(node: Html5Node, childValues: string[]): string {
+    return `${this.breakIfNestedList(node, this.plainTextForBlock(node, childValues))}`;
+  },
+
+  /** @internal */
+  plainTextForBrNode(_node: Html5Node, _childValues: string[]): string {
     return "\n";
   },
 
   /** @internal */
-  plainTextForTextNode(node: Html5Node, _index: number): string {
+  plainTextForTextNode(node: Html5Node, _childValues: string[]): string {
     return this.removeTrailingNewlines(node.text());
   },
 
   /** @internal */
-  plainTextForDivNode(node: Html5Node, _index: number): string {
-    return `${this.removeTrailingNewlines(this.plainTextForNodeChildren(node))}\n`;
+  plainTextForDivNode(_node: Html5Node, childValues: string[]): string {
+    return `${this.removeTrailingNewlines(this.plainTextForChildValues(childValues))}\n`;
   },
 
   /** @internal */
-  plainTextForFigcaptionNode(node: Html5Node, _index: number): string {
-    return `[${this.removeTrailingNewlines(this.plainTextForNodeChildren(node))}]`;
+  plainTextForFigcaptionNode(_node: Html5Node, childValues: string[]): string {
+    return `[${this.removeTrailingNewlines(this.plainTextForChildValues(childValues))}]`;
   },
 
   /** @internal */
-  plainTextForBlockquoteNode(node: Html5Node, _index: number): string {
-    let text = this.plainTextForBlock(node);
+  plainTextForBlockquoteNode(node: Html5Node, childValues: string[]): string {
+    let text = this.plainTextForBlock(node, childValues);
     if (isBlank(text)) return "“”";
 
     const rindex = [...text.matchAll(/\S/g)].at(-1)!.index + 1;
@@ -79,9 +117,9 @@ export const PlainTextConversion = {
   },
 
   /** @internal */
-  plainTextForLiNode(node: Html5Node, index: number): string {
-    const bullet = this.bulletForLiNode(node, index);
-    const text = this.removeTrailingNewlines(this.plainTextForNodeChildren(node));
+  plainTextForLiNode(node: Html5Node, childValues: string[]): string {
+    const bullet = this.bulletForLiNode(node);
+    const text = this.removeTrailingNewlines(this.plainTextForChildValues(childValues));
     const indentation = this.indentationForLiNode(node);
 
     return `${indentation ?? ""}${bullet} ${text}\n`;
@@ -93,8 +131,9 @@ export const PlainTextConversion = {
   },
 
   /** @internal */
-  bulletForLiNode(node: Html5Node, index: number): string {
+  bulletForLiNode(node: Html5Node): string {
     if (this.listNodeNameForLiNode(node) === "ol") {
+      const index = node.parent!.elements.index(node)!;
       return `${index + 1}.`;
     } else {
       return "•";
@@ -136,7 +175,12 @@ export const PlainTextConversion = {
   },
 };
 
-type PlainTextMethod = (node: never, index: number) => string;
+type PlainTextMethod = (node: never, childValues: string[]) => string;
+
+for (const element of ["script", "style"]) {
+  (PlainTextConversion as Record<string, unknown>)[`plainTextFor${camelize(element)}Node`] =
+    PlainTextConversion.plainTextForUnsupportedNode;
+}
 
 for (const element of ["h1", "p"]) {
   (PlainTextConversion as Record<string, unknown>)[`plainTextFor${camelize(element)}Node`] =

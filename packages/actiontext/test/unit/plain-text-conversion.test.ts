@@ -130,4 +130,18 @@ describe("ActionText::PlainTextConversionTest", () => {
   it("preserves trailing linebreaks after text", async () => {
     await assertConvertedTo("Hello\nHow are you?", "<strong>Hello<br></strong>How are you?");
   });
+
+  it("script tags are ignored", async () => {
+    await assertConvertedTo(
+      "Hello world!",
+      '<script type="javascript">\n  console.log("message");\n</script>\n<div><strong>Hello </strong>world!</div>\n',
+    );
+  });
+
+  it("style tags are ignored", async () => {
+    await assertConvertedTo(
+      "Hello world!",
+      '<style type="text/css">\n  body { color: red; }\n</style>\n<div><strong>Hello </strong>world!</div>\n',
+    );
+  });
 });

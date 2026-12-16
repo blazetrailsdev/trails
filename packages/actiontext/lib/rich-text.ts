@@ -28,10 +28,8 @@ export class RichText extends Record {
 
     (this as unknown as { hasManyAttached(name: string): void }).hasManyAttached("embeds");
 
-    /** @inventedArm toPlainText — PERMANENT */
-    this.beforeSave(async (record: RichText) => {
+    this.beforeValidation(async (record: RichText) => {
       if (record.body != null && record.body.isPresent()) {
-        await record.toPlainText();
         await (record as unknown as { setEmbeds(attachables: unknown): Promise<void> }).setEmbeds(
           uniq(
             (await record.body.attachables()).filter(
@@ -40,6 +38,11 @@ export class RichText extends Record {
           ),
         );
       }
+    });
+
+    /** @inventedArm toPlainText — PERMANENT */
+    this.beforeSave(async (record: RichText) => {
+      if (record.body != null && record.body.isPresent()) await record.toPlainText();
     });
   }
 
