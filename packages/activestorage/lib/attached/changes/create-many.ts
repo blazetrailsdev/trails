@@ -10,7 +10,7 @@ import { CreateOneOfMany } from "./create-one-of-many.js";
 
 export class CreateMany {
   readonly name: string;
-  readonly record: AttachedRecord;
+  record: AttachedRecord;
   readonly attachables: unknown[];
   pendingUploads: CreateOneOfMany[];
   private _attachments?: Attachment[];

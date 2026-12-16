@@ -290,13 +290,12 @@ export default {
       return new Response([TopLevel.ActiveStorage.VIPS_AVAILABLE, TopLevel.ActiveStorage.MINIMAGICK_AVAILABLE].join());
     if (pathname === "/variant") {
       const { ActiveStorage } = TopLevel;
-      ActiveStorage.variantProcessor = "vips";
-      await ActiveStorage.Transformers.loadPath["active_storage/transformers/image_processing_transformer"]();
+      await ActiveStorage.Transformers.loadPath["active_storage/transformers/vips"]();
       const file = await Tempfile.create(["racecar", ".jpg"]);
       file.binmode();
       file.write(new Uint8Array(await request.arrayBuffer()));
       file.rewind();
-      const transformer = new ActiveStorage.Transformers.ImageProcessingTransformer({ resizeToLimit: [100, 100] });
+      const transformer = new ActiveStorage.Transformers.Vips({ resizeToLimit: [100, 100] });
       return transformer.transform(file, { format: "png" }, async (output) => new Response(await File.binreadAsync(output.path())));
     }
     if (pathname === "/guest") return new Response(String(globalThis.guestInitializer));

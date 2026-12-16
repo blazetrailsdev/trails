@@ -9,6 +9,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -26,9 +27,11 @@ import type * as RepresentationsRedirect from "./app/controllers/active-storage/
 import type * as RepresentationsBase from "./app/controllers/active-storage/representations/base-controller.js";
 import type * as Errors from "./errors.js";
 import type { LogSubscriber } from "./log-subscriber.js";
+import type { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 import type { Previewer } from "./previewer.js";
 import type { FixtureSet } from "./fixture-set.js";
 import type { Engine } from "./engine.js";
+import type { Transformer } from "./transformers/transformer.js";
 
 export type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
 
@@ -91,10 +94,12 @@ export const ActiveStorage = {
   PreviewError: typeof Errors.PreviewError;
   InvalidKeyError: typeof Errors.InvalidKeyError;
   LogSubscriber: typeof LogSubscriber;
+  StructuredEventSubscriber: typeof StructuredEventSubscriber;
   deprecator(): Deprecation;
   logger: Logger | null;
   verifier: MessageVerifier;
   variantProcessor: string;
+  variantTransformer: (new (transformations: Record<string, unknown>) => Transformer) | null;
   queues: Record<string, unknown>;
   previewers: (typeof Previewer)[];
   analyzers: (typeof Analyzer)[];
@@ -141,6 +146,7 @@ ActiveStorage.autoload("Analyzer");
 mattrAccessor.call(ActiveStorage, "logger");
 mattrAccessor.call(ActiveStorage, "verifier");
 mattrAccessor.call(ActiveStorage, "variantProcessor", { default: "mini_magick" });
+mattrAccessor.call(ActiveStorage, "variantTransformer");
 
 mattrAccessor.call(ActiveStorage, "queues", { default: {} });
 
@@ -502,15 +508,44 @@ export const Transformers = {
   name: "ActiveStorage::Transformers",
   loadPath: {
     "active_storage/transformers/transformer": () => import("./transformers/transformer.js"),
+    "active_storage/transformers/null_transformer": () =>
+      import("./transformers/null-transformer.js"),
     "active_storage/transformers/image_processing_transformer": () =>
       import("./transformers/image-processing-transformer.js"),
+    "active_storage/transformers/vips": async () => {
+      await ActiveStorage.loadPath["active_storage/vips"]();
+      await rbFRequire(
+        Transformers.loadPath,
+        "active_storage/transformers/image_processing_transformer",
+      );
+      const { ImageProcessing } = await import("@blazetrails/image-processing");
+      await rbFRequire(ImageProcessing.loadPath, "image_processing/vips");
+      return await import("./transformers/vips.js");
+    },
+    "active_storage/transformers/image_magick": async () => {
+      await ActiveStorage.loadPath["active_storage/image_magick"]();
+      ActiveStorage.requireSecurableMiniMagickBang();
+      await rbFRequire(
+        Transformers.loadPath,
+        "active_storage/transformers/image_processing_transformer",
+      );
+      const { ImageProcessing } = await import("@blazetrails/image-processing");
+      await rbFRequire(ImageProcessing.loadPath, "image_processing/mini_magick");
+      return await import("./transformers/image-magick.js");
+    },
   },
 } as unknown as AutoloadModule & {
   Transformer: unknown;
+  NullTransformer: unknown;
   ImageProcessingTransformer: unknown;
+  Vips: unknown;
+  ImageMagick: unknown;
 };
 ActiveStorage.Transformers = Transformers;
 extend(Transformers, Autoload);
 
 Transformers.autoload("Transformer");
+Transformers.autoload("NullTransformer");
 Transformers.autoload("ImageProcessingTransformer");
+Transformers.autoload("Vips");
+Transformers.autoload("ImageMagick");

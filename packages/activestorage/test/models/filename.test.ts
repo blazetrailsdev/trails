@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { assertOperator } from "@blazetrails/activesupport/testing/assertions";
+import { rbEqq, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
 
 describe("ActiveStorage::FilenameTest", () => {
@@ -74,6 +75,11 @@ describe("ActiveStorage::FilenameTest", () => {
 
   it("compare sanitized", () => {
     assertOperator(new Filename("foo-bar.pdf"), "==", new Filename("foo\tbar.pdf"));
+  });
+
+  it("String equality", () => {
+    expect(rbEqq("foo-bar.pdf", new Filename("foo-bar.pdf"))).toBe(true);
+    expect(rbEqual("foo-bar.pdf", new Filename("foo-bar.pdf"))).toBe(true);
   });
 
   it("encoding to json", () => {

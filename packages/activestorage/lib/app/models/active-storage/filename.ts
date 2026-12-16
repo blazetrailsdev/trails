@@ -47,6 +47,11 @@ export class Filename implements Comparable {
     return this.sanitized().toString();
   }
 
+  /** @noRailsEquivalent PERMANENT */
+  toStr(): string {
+    return this.toString();
+  }
+
   asJson(): string {
     return this.toString();
   }

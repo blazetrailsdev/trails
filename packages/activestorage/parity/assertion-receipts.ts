@@ -14,4 +14,20 @@ export const activestorage: Record<string, AssertionReceipt[]> = {
     unexpectedObject("models/attached/many_test.rb", 514),
   "activestorage:models/attached/one_test.rb › ActiveStorage::OneAttachedTest › creating a record with an unexpected object attached":
     unexpectedObject("models/attached/one_test.rb", 502),
+  "activestorage:models/filename_test.rb › ActiveStorage::FilenameTest › String equality": [
+    {
+      kind: "assert_operator",
+      value: "s:foo-bar.pdf",
+      as: "assert_equal",
+      reason:
+        'models/filename_test.rb:82 — a Ruby String is a JS string primitive (CLAUDE.md, "Ruby Strings are JS string primitives"), which answers no `===` method for `assert_operator` to send; the port spells `String#===` directly as `rbEqq`, an equality (CLAUDE.md, "A dispatch by name is spelled directly")',
+    },
+    {
+      kind: "assert_pattern",
+      value: null,
+      as: null,
+      reason:
+        'models/filename_test.rb:84 — Ruby pattern matching has no port (CLAUDE.md, "Ruby pattern matching has no port")',
+    },
+  ],
 };
