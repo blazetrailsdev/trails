@@ -160,7 +160,7 @@ describe("ChangeGeneratorTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Trilogy is out of scope (`trilogy_adapter.rb`, `adapters/trilogy/`)".
+  // PERMANENT-SKIP: packages/activerecord/CLAUDE.md, "Trilogy is out of scope (`trilogy_adapter.rb`, `adapters/trilogy/`)".
   it.skip("change to trilogy", () => {});
 
   it("change to mariadb", async () => {

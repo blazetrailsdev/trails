@@ -40,7 +40,7 @@ export default {
       pattern: "dependencies/require_dependency.rb",
       testFile: "dependencies_test.rb",
       package: "activesupport",
-      reason: 'PERMANENT: CLAUDE.md, "`Module#autoload` is a build step" and "The application loader is Zeitwerk".',
+      reason: 'PERMANENT: packages/zeitwerk/CLAUDE.md, "`Module#autoload` is a build step" and "The application loader is Zeitwerk".',
     },
     {
       testFile: "transliterate_test.rb",

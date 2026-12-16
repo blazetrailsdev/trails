@@ -2343,7 +2343,7 @@ describe("AppGeneratorTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Trilogy is out of scope (`trilogy_adapter.rb`, `adapters/trilogy/`)".
+  // PERMANENT-SKIP: packages/activerecord/CLAUDE.md, "Trilogy is out of scope (`trilogy_adapter.rb`, `adapters/trilogy/`)".
   it.skip("devcontainer trilogy", async () => {
     await t.runGenerator([t.destinationRoot, "--devcontainer", "-d", "trilogy"]);
   });
@@ -2382,7 +2382,7 @@ describe("AppGeneratorTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Trilogy is out of scope (`trilogy_adapter.rb`, `adapters/trilogy/`)".
+  // PERMANENT-SKIP: packages/activerecord/CLAUDE.md, "Trilogy is out of scope (`trilogy_adapter.rb`, `adapters/trilogy/`)".
   it.skip("devcontainer mariadb trilogy", async () => {
     await t.runGenerator([t.destinationRoot, "--devcontainer", "-d", "mariadb-trilogy"]);
   });

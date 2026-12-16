@@ -136,12 +136,15 @@ export function missingClones(
 
 function run(fix: string, cmd: string, ...args: string[]): void {
   console.log(`staged: ${fix}`);
+  const started = performance.now();
   const { status, stdout } = spawnSync(cmd, args, {
     cwd: ROOT_DIR,
     encoding: "utf8",
     maxBuffer: 1 << 28,
     stdio: ["ignore", "pipe", "inherit"],
   });
+  if (process.env.HOOK_TIMING)
+    console.error(`hook-timing: ${fix} ${Math.round(performance.now() - started)}ms`);
   if (status !== 0)
     throw new Error(
       `${stdout}\nstaged: this commit changes the input of a generated file, and regenerating it failed. Run \`${fix}\`, stage what it writes, and commit again.`,
@@ -185,7 +188,10 @@ export async function main(): Promise<void> {
     run("pnpm typecheck", "node", "scripts/typecheck.mjs");
     const { DIR_TO_PACKAGES } = await import("./api-compare/config.js");
     const { main: extractTsApi } = await import("./api-compare/extract-ts-api.js");
+    const started = performance.now();
     await extractTsApi(todo.records.flatMap((dir) => DIR_TO_PACKAGES[dir] ?? []));
+    if (process.env.HOOK_TIMING)
+      console.error(`hook-timing: extract-ts-api ${Math.round(performance.now() - started)}ms`);
   }
   for (const dir of [...todo.records, ...todo.tables]) {
     const args = [...(todo.records.includes(dir) ? ["--record"] : []), "--package", dir];

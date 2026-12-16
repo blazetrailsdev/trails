@@ -34,9 +34,9 @@ no hook on an unresolved name and no synchronous `import()`, so a trails loader
 does its `import()` ahead of the read: `Trails.initialize()` awaits each
 loader's eager load during boot, and a production build can record the whole
 directory walk ahead of time. The ruling and its consequences are in
-[CLAUDE.md, "`Module#autoload` is a build step"](https://github.com/blazetrailsdev/trails/blob/main/packages/zeitwerk/CLAUDE.md#moduleautoload-is-a-build-step-zeitwerkloaderdefine_autoload)
+[packages/zeitwerk/CLAUDE.md, "`Module#autoload` is a build step"](https://github.com/blazetrailsdev/trails/blob/main/packages/zeitwerk/CLAUDE.md#moduleautoload-is-a-build-step-zeitwerkloaderdefine_autoload)
 and
-[CLAUDE.md, "The application loader is Zeitwerk"](https://github.com/blazetrailsdev/trails/blob/main/packages/trailties/CLAUDE.md#the-application-loader-is-zeitwerk-railsautoloaders).
+[packages/trailties/CLAUDE.md, "The application loader is Zeitwerk"](https://github.com/blazetrailsdev/trails/blob/main/packages/trailties/CLAUDE.md#the-application-loader-is-zeitwerk-railsautoloaders).
 From the application's side the effect is small: write a class in the file its
 name calls for, export it by that name, and reference it.
 

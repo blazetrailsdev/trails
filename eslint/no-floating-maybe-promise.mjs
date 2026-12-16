@@ -37,7 +37,10 @@ function isThenable(checker, type, tsNode, program) {
 export default {
   meta: {
     type: "problem",
-    docs: { description: "Disallow a dropped or voided maybe-promise (`PromiseLike<T> | T`)." },
+    docs: {
+      description: "Disallow a dropped or voided maybe-promise (`PromiseLike<T> | T`).",
+      requiresTypeChecking: true,
+    },
     schema: [],
     messages: {
       maybePromise:

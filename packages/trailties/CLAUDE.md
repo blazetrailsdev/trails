@@ -418,8 +418,8 @@ summary as far as Vitest allows, built from the results it recorded. The
 `LoadError`. ESM has no synchronous `require` for an optional peer, and a
 top-level `await` is barred from a package's root import graph
 (`scripts/test-deps/yaml-optional-dependency.test.ts`), so `enumerate` awaits
-the `typescript` import, the shape of § "An adapter file is loaded by an awaited
-step" in the root `CLAUDE.md`.
+the `typescript` import, the shape of packages/activerecord/CLAUDE.md § "An adapter file is loaded by
+an awaited step".
 
 ## `TestParser` reads TypeScript, so its Ripper fallback is not ported
 
@@ -436,7 +436,7 @@ exists to handle. The fallback's nineteen members are a scoped skip in
 (`vendor/rails/v8.1.4.1/railties/lib/rails/commands/runner/runner_command.rb:37,48`).
 JS has no such binding, so `evalToplevel` in `commands/runner.ts` builds a
 sloppy-mode async function with `with (TopLevel)`, where constants resolve.
-Root § "Templates are precompiled" keeps eval out of what serves production; a
+packages/actionview/CLAUDE.md § "Templates are precompiled" keeps eval out of what serves production; a
 CLI command evaluating the string its own operator passed is not that. Ruled by
 the operator on 2026-11-02 (trails#9630).
 

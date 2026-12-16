@@ -401,7 +401,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   {
     reason:
       "Zeitwerk's `Module#autoload` and `Kernel#require` decorations are not ported: JS has no " +
-      "hook on an unresolved identifier and no synchronous `import()` (CLAUDE.md, " +
+      "hook on an unresolved identifier and no synchronous `import()` (packages/zeitwerk/CLAUDE.md, " +
       '"`Module#autoload` is a build step"). PERMANENT.',
     names: ["require", "const_added"],
     rubyFiles: ["core_ext/kernel.rb", "core_ext/module.rb"],
@@ -484,7 +484,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   {
     reason:
       "Node's event loop stands in for Action Cable's `NIO::Selector` and its " +
-      "thread (CLAUDE.md, \"Node's event loop stands in for Action Cable's nio4r " +
+      "thread (packages/actioncable/CLAUDE.md, \"Node's event loop stands in for Action Cable's nio4r " +
       'selector"). `spawn`, `run` and `wakeup` own and interrupt the selector ' +
       "thread (stream_event_loop.rb:62-133).",
     names: ["spawn", "run", "wakeup"],
@@ -1039,7 +1039,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "PERMANENT — `ActiveRecord::Core#to_ary` (core.rb:822-832) is private and answers " +
       "`nil`, defined only so `Array#flatten` does not reach a record's " +
       "`method_missing`. A trails record has no `method_missing` to reach " +
-      '(CLAUDE.md § "Records are not Proxies"), and a private method is ' +
+      '(packages/activerecord/CLAUDE.md § "Records are not Proxies"), and a private method is ' +
       'visible to `rbObjRespondTo` (CLAUDE.md § "Method visibility is ' +
       'compile-time only"), so a `toAry` member would make every record ' +
       "answer `respond_to?(:to_ary)`, which Rails' record does not: " +
@@ -1079,7 +1079,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "`module_eval` line offset and the Ruby locals binding of `compiled_source`, " +
       "which `virtualizeTse` writes as TypeScript at build time; " +
       "`#find_node_by_id` (template.rb:405-415) walks the Prism tree `spot` " +
-      'parses, and `spot` is line-based (CLAUDE.md § "Templates are ' +
+      'parses, and `spot` is line-based (packages/actionview/CLAUDE.md § "Templates are ' +
       'precompiled"). PERMANENT.',
     names: ["offset", "locals_code", "find_node_by_id"],
     rubyFiles: ["template.rb"],
