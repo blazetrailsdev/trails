@@ -781,6 +781,17 @@ export class Base extends Model {
     ModelSchema.setIgnoredColumns.call(this, columns);
   }
 
+  /** @internal */
+  static _onlyColumns: string[] = [];
+
+  static get onlyColumns(): string[] {
+    return ModelSchema.onlyColumns.call(this);
+  }
+
+  static set onlyColumns(columns: string[]) {
+    ModelSchema.setOnlyColumns.call(this, columns);
+  }
+
   /**
    * @internal
    * @noRailsEquivalent PERMANENT

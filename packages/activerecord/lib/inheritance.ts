@@ -94,6 +94,7 @@ const _SCHEMA_WRITERS = [
   "sequenceName",
   "inheritanceColumn",
   "ignoredColumns",
+  "onlyColumns",
 ] as const;
 
 /** @noRailsEquivalent PERMANENT */
