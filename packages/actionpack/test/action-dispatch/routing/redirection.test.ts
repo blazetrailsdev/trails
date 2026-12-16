@@ -55,7 +55,7 @@ describe("redirect()", () => {
 
 describe("PathRedirect", () => {
   it("interpolates %{key} placeholders with escaped path values", async () => {
-    const r = new PathRedirect(301, "/wiki/%{article}");
+    const r = new PathRedirect(301, "/wiki/%{article}", null);
     const req = makeRequest();
     const res = await r.buildResponse(
       new Request({
@@ -67,7 +67,7 @@ describe("PathRedirect", () => {
   });
 
   it("preserves query and fragment, interpolating each part separately", async () => {
-    const r = new PathRedirect(301, "/baz?id=%{id}&foo=?&bar=1#id-%{id}");
+    const r = new PathRedirect(301, "/baz?id=%{id}&foo=?&bar=1#id-%{id}", null);
     const req = new Request({
       REQUEST_METHOD: "GET",
       SERVER_NAME: "example.com",
@@ -80,13 +80,13 @@ describe("PathRedirect", () => {
   });
 
   it("inspects with status and template", () => {
-    expect(new PathRedirect(302, "/x").inspect()).toBe("redirect(302, /x)");
+    expect(new PathRedirect(302, "/x", null).inspect()).toBe("redirect(302, /x)");
   });
 });
 
 describe("Redirect", () => {
   it("prepends SCRIPT_NAME for relative paths", async () => {
-    const r = new Redirect(301, () => "relative");
+    const r = new Redirect(301, () => "relative", null);
     const req = new Request({
       REQUEST_METHOD: "GET",
       SERVER_NAME: "example.com",
@@ -99,7 +99,7 @@ describe("Redirect", () => {
   });
 
   it("call() returns a rack triple", async () => {
-    const r = new Redirect(302, () => "/x");
+    const r = new Redirect(302, () => "/x", null);
     const [status, headers] = await r.call({
       REQUEST_METHOD: "GET",
       SERVER_NAME: "example.com",
@@ -111,20 +111,20 @@ describe("Redirect", () => {
   });
 
   it("redirect?() is true", () => {
-    expect(new Redirect(301, () => "/x").redirect()).toBe(true);
+    expect(new Redirect(301, () => "/x", null).redirect()).toBe(true);
   });
 });
 
 describe("OptionRedirect", () => {
   it("builds a URL from options merged into the request defaults", async () => {
-    const r = new OptionRedirect(301, { path: "/documentation/new" });
+    const r = new OptionRedirect(301, { path: "/documentation/new" }, null);
     const req = makeRequest({ PATH_INFO: "/new_documentation" });
     const res = await r.buildResponse(req);
     expect(res.headers.get("Location")).toContain("/documentation/new");
   });
 
   it("inspect renders option pairs", () => {
-    expect(new OptionRedirect(301, { subdomain: "stores" }).inspect()).toBe(
+    expect(new OptionRedirect(301, { subdomain: "stores" }, null).inspect()).toBe(
       "redirect(301, subdomain: stores)",
     );
   });

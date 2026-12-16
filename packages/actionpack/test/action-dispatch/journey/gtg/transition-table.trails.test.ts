@@ -25,22 +25,22 @@ describe("ActionDispatch::Journey::GTG::TransitionTable — set() regex anchorin
   it("wraps alternation so anchors bind around the whole regex, not branches", () => {
     const t = new TransitionTable();
     t.set(0, 1, /foo|bar/);
-    const next = t.move([[0, null]], "xfooy", 0, 5);
-    expect(next.some(([s]) => s === 1)).toBe(false);
-    expect(t.move([[0, null]], "foo", 0, 3).some(([s]) => s === 1)).toBe(true);
+    const next = t.move([0, null], "xfooy", "xfooy", 0, false);
+    expect(next.includes(1)).toBe(false);
+    expect(t.move([0, null], "foo", "foo", 0, false).includes(1)).toBe(true);
   });
 
   it("preserves /i flag on the stored regex", () => {
     const t = new TransitionTable();
     t.set(0, 1, /foo/i);
-    expect(t.move([[0, null]], "FOO", 0, 3).some(([s]) => s === 1)).toBe(true);
+    expect(t.move([0, null], "FOO", "FOO", 0, false).includes(1)).toBe(true);
   });
 
   it("filters /m to keep ^/$ strict — newline tokens must not slip in", () => {
     const t = new TransitionTable();
     t.set(0, 1, /foo/m);
-    expect(t.move([[0, null]], "foo\nbar", 0, 7).some(([s]) => s === 1)).toBe(false);
-    expect(t.move([[0, null]], "foo", 0, 3).some(([s]) => s === 1)).toBe(true);
+    expect(t.move([0, null], "foo\nbar", "foo\nbar", 0, false).includes(1)).toBe(false);
+    expect(t.move([0, null], "foo", "foo", 0, false).includes(1)).toBe(true);
   });
 });
 
@@ -55,7 +55,7 @@ describe("ActionDispatch::Journey::GTG::TransitionTable — toJSON structure", (
     const json = ActiveSupportJSON.decode(t.toJSON()) as {
       regexp_states: Record<string, Record<string, number>>;
       string_states: Record<string, Record<string, number>>;
-      stdparam_states: Record<string, Record<string, number>>;
+      stdparam_states: Record<string, number>;
       accepting: Record<string, true>;
     };
 
@@ -70,11 +70,7 @@ describe("ActionDispatch::Journey::GTG::TransitionTable — toJSON structure", (
     expect(allStringEdges.has("/")).toBe(true);
     expect(allStringEdges.has("articles")).toBe(true);
 
-    const allStdparamEdges = new Set<string>();
-    for (const inner of Object.values(json.stdparam_states)) {
-      for (const edge of Object.keys(inner)) allStdparamEdges.add(edge);
-    }
-    expect([...allStdparamEdges].some((s) => s.includes("[^./?]+"))).toBe(true);
+    expect(Object.keys(json.stdparam_states).length).toBeGreaterThan(0);
 
     const allStateIds = new Set<string>([
       ...Object.keys(json.string_states),
@@ -82,9 +78,11 @@ describe("ActionDispatch::Journey::GTG::TransitionTable — toJSON structure", (
       ...Object.keys(json.regexp_states),
       ...Object.keys(json.accepting),
     ]);
+    for (const target of Object.values(json.stdparam_states)) {
+      expect(allStateIds.has(String(target))).toBe(true);
+    }
     for (const inner of [
       ...Object.values(json.string_states),
-      ...Object.values(json.stdparam_states),
       ...Object.values(json.regexp_states),
     ]) {
       for (const target of Object.values(inner)) {

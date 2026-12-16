@@ -226,10 +226,16 @@ describe("TestRouter", () => {
 
     const env = trailsEnv({ PATH_INFO: "/foo/bar" });
 
-    routeSet.router.recognize(env, () => {});
+    let recognized = false;
 
-    expect(env.scriptName).toEqual("/foo");
-    expect(env.pathInfo).toEqual("/bar");
+    routeSet.router.recognize(env, () => {
+      expect(env.scriptName).toEqual("/foo");
+      expect(env.pathInfo).toEqual("/bar");
+
+      recognized = true;
+    });
+
+    expect(recognized).toBeTruthy();
   });
 
   it("bound regexp keeps path info", () => {

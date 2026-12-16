@@ -286,12 +286,7 @@ export class Dispatcher extends Endpoint {
 
   /** @internal */
   protected _controller(req: RouterRequest): DispatchableControllerClass {
-    try {
-      return (req as AdRequest).controllerClass() as DispatchableControllerClass;
-    } catch (e) {
-      if (e instanceof NameError) throw new RoutingError(e.message);
-      throw e;
-    }
+    return (req as AdRequest).controllerClass() as DispatchableControllerClass;
   }
 
   /** @internal */
@@ -1243,7 +1238,7 @@ export class RouteSet {
       deprecator().warn(
         squish(`
           Using a dynamic :controller segment in a route is deprecated and
-          will be removed in Rails 8.1.
+          will be removed in Rails 9.0.
         `),
       );
     }
@@ -1252,7 +1247,7 @@ export class RouteSet {
       deprecator().warn(
         squish(`
           Using a dynamic :action segment in a route is deprecated and
-          will be removed in Rails 8.1.
+          will be removed in Rails 9.0.
         `),
       );
     }

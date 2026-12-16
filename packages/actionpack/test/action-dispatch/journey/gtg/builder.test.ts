@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Parser } from "../../../../lib/action-dispatch/journey/parser.js";
 import { Or } from "../../../../lib/action-dispatch/journey/nodes/node.js";
 import { Builder } from "../../../../lib/action-dispatch/journey/gtg/builder.js";
-import { Simulator } from "../../../../lib/action-dispatch/journey/gtg/simulator.js";
+import { Simulator, type GtgState } from "../../../../lib/action-dispatch/journey/gtg/simulator.js";
 
 function asts(strings: string[]) {
   const parser = new Parser();
@@ -23,13 +23,13 @@ function tt(strings: string[]) {
 describe("TestBuilder", () => {
   it("following states multi", () => {
     const t = tt(["a|a"]);
-    expect(t.move([[0, null]], "a", 0, 1).length).toBe(1);
+    expect(t.move([0, null], "a", "a", 0, true).length / 2).toBe(1);
   });
 
   it("following states multi regexp", () => {
     const t = tt([":a|b"]);
-    expect(t.move([[0, null]], "fooo", 0, 4).length).toBe(1);
-    expect(t.move([[0, null]], "b", 0, 1).length).toBe(2);
+    expect(t.move([0, null], "fooo", "fooo", 0, true).length / 2).toBe(1);
+    expect(t.move([0, null], "b", "b", 0, true).length / 2).toBe(2);
   });
 
   it("multi path", () => {
@@ -40,10 +40,10 @@ describe("TestBuilder", () => {
       [2, "/"],
       [1, "c"],
     ];
-    let state = [[0, null]] as readonly (readonly [number, number | null])[];
+    let state: GtgState = [0, null];
     for (const [exp, sym] of steps) {
-      state = t.move(state, sym, 0, sym.length);
-      expect(state.length).toBe(exp);
+      state = t.move(state, sym, sym, 0, sym !== "/");
+      expect(state.length / 2).toBe(exp);
     }
   });
 
