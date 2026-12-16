@@ -30,6 +30,9 @@ export class Record {
   }
 
   pop(): this {
+    if (this.stack.length === 0) {
+      console.trace("ExecutionContext::Record#pop on an empty stack");
+    }
     this.currentAttributesInstances = this.stack.pop() as CurrentAttributesInstances;
     this.store = this.stack.pop() as Store;
     return this;
