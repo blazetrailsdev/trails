@@ -1,2 +1,12 @@
-pnpm lint-staged
-[ -n "$CI" ] || pnpm exec parity staged
+# TRAILS_HOOK_TIMING=1 prints each part's wall time (the parts time their own
+# steps too: scripts/lint-staged-eslint.mjs and `parity staged`'s arms).
+timed() {
+  [ -n "$TRAILS_HOOK_TIMING" ] || { "$@"; return; }
+  start=$(date +%s%N)
+  "$@"
+  status=$?
+  echo "hook-timing: $*: $(( ($(date +%s%N) - start) / 1000000 ))ms" >&2
+  return $status
+}
+timed pnpm lint-staged || exit 1
+[ -n "$CI" ] || timed pnpm exec parity staged

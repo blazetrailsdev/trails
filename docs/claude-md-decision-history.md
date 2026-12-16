@@ -562,3 +562,32 @@ production boot. It was named `@blazetrails/vite-server-trails` on 2026-12-10
 and renamed `@blazetrails/vite-plugin-trails` on 2026-12-11 (trails#11384),
 after Vite's convention for a Vite-only plugin; with server mode opt-in, its
 always-on part is the import graph, which "server" no longer describes.
+
+## Ruling dates
+
+The date, and where one exists the PR, on which the operator ratified each
+section of the root CLAUDE.md. They were cut from the sections themselves so
+that the rules read as instruction only.
+
+- **Fidelity is the job**: Ruled by the operator on 2026-11-18.
+- **Ruby idioms that do not translate literally**: Ruled by the operator on 2026-10-20. operator ruling, 2026-10-19
+- **A Ruby module is a JS object or a JS class**: Ruled by the operator on 2026-10-22.
+- **A module's `initialize` is inlined into the constructor (`@inlinedFrom`)**: Ruled by the operator on 2026-10-19. Ruled by the operator on 2026-11-18. RFC 0197, ruled by the operator on 2026-10-20 Ruled by the operator on 2026-12-02 (trails#11008).
+- **A `?` or `_` in a name (RFC 0208)**: Ruled by the operator on 2026-12-08. Ruled by the operator on 2026-10-26.
+- **Every promise has an owner; async `initialize` is an awaited `static new` (RFC 0234)**: Ruled by the operator on 2026-11-22. Ruled by the operator on 2026-11-12 (RFC 0234).
+- **A String has no encoding tag either**: Ruled by the operator on 2026-10-21.
+- **Runtime facts Node does not expose**: Ruled by the operator on 2026-12-01. Ruled by the operator on 2026-12-04. Ruled by the operator on 2026-12-04. Ruled by the operator on 2026-10-14. Ruled by the operator on 2026-11-11. Ruled by the operator on 2026-11-19. Ruled by the operator on 2026-12-14. Ruled by the operator on 2026-11-23. Ruled by the operator on 2026-11-23. Ruled by the operator on 2026-11-27. Ruled by the operator on 2026-11-27. Ruled by the operator on 2026-11-29.
+- **Core extensions are not installed on native prototypes (`config.active_support.bare`)**: Ruled by the operator on 2026-11-09.
+- **Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)**: Ruled by the operator on 2026-10-21.
+- **A private generator may stand in for a block (`find_routes`, `match_route`)**: Ruled by the operator on trails#9053. Ruled by the operator on 2026-10-22.
+- **A revived object copies a constructed instance (`init_with` / `marshal_load`'s `initialize`)**: Ruled by the operator on 2026-10-16.
+- **importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)**: Ruled by the operator on 2026-11-18. Ruled by the operator on 2026-11-20. Ruled by the operator on 2026-11-13; the development topology and the `vite-plugin-trails` boundary on 2026-12-10, amended on 2026-12-11 (RFC 0286).
+- **racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)**: Ruled by the operator on 2026-11-23.
+- **Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)**: Ruled by the operator on 2026-11-19.
+- **Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)**: ruled by the operator on trails#8750
+- **Override signature on the static side**: Ruled by the operator on 2026-11-16 (trails#10171).
+- **A class and a method of one name are a callable class (`ChunkyPNG.Dimension`)**: Ruled by the operator on 2026-12-08 (trails#11275).
+- **RubyGems is not ported (`Gem::Deprecate`)**: Ruled by the operator on 2026-11-12 (trails#10021).
+- **A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)**: Ruled by the operator on 2026-12-13 (trails#11389).
+- **An adapter file is loaded by an awaited step (`ConnectionAdapters.resolve`'s `require`)**: Ruled by the operator on 2026-11-24 (trails#10721).
+- **A dispatch by name is spelled directly (`send`, `public_send`)**: Ruled by the operator on 2026-10-20.

@@ -38,7 +38,7 @@ Mirror, method by method and line by line:
   `test-unit:model`. A difference that is only snake_case against kebab-case or
   camelCase is not a deviation: it is not receipted, not baselined and never
   filed as a story, and a story proposing snake_case "like Rails" closes
-  `FALSIFIED:`. Ruled by the operator on 2026-11-18.
+  `FALSIFIED:`.
 - **Locals and parameters.** A local or parameter keeps the Rails identifier,
   camelCased — Ruby `stmt` is `stmt`, not `statement`; `klass` is `klass`, not
   `modelClass`. Same for parameter _order_ and defaults.
@@ -55,7 +55,7 @@ Mirror, method by method and line by line:
   that tag is the only sanctioned exception. A receipt has exactly two shapes
   and carries no prose: `PERMANENT`, where the token is the whole receipt, and
   `CONVERGEABLE <story-id>`, where the story IS the receipt and the tag only
-  points at it. `no-freeform-comments` strips anything else.
+  points at it.
 - **Errors.** Same error class, same message string, same raise site.
 - **Speed.** A declaration or arm that exists only for a measured hot path
   carries `@perf <measurement> — PERMANENT|CONVERGEABLE <story-id>`, the
@@ -112,15 +112,15 @@ So:
 
 - **Finding an existing deviation next to your work is a reason to converge it,
   not to match it.** If it's out of scope for your PR, file it
-  (`pnpm tasks new <rfc> <slug> --body-file <path>`) with the Rails `file:line`
+  (`tasks new <rfc> <slug> --body-file <path>`) with the Rails `file:line`
   you already have in front of you. Do not silently propagate the shape.
 - **A deviation-convergence story always converges.** Do not close one by
   writing a better justification for the deviation, by broadening a baseline
-  reason, or by moving it to a different register. `pnpm tasks block` is for a
+  reason, or by moving it to a different register. `tasks block` is for a
   story waiting on something that can change: another story, an unported
   package, an upstream release, an operator decision. Name that thing, and prefer
   a `deps` edge when it is a story. A story that can never converge is not
-  blocked: once the limit is ratified in this file or ruled on by the operator, `pnpm tasks close` it with a reason that starts `PERMANENT:` and
+  blocked: once the limit is ratified in this file or ruled on by the operator, `tasks close` it with a reason that starts `PERMANENT:` and
   stands alone, after its receipts in the code are `PERMANENT` too. A story
   whose premise or acceptance criteria turned out wrong closes with
   `FALSIFIED:`. Both are rare, and "it would be a bigger diff" is neither.
@@ -154,7 +154,7 @@ port a body:
   differ. "Dispatches" means the receiver may be a `Map` / `Hash`, the
   receiver answers the call itself (`isEmpty`, `fetch`, `isRespondTo`), or
   the name is computed. Where the form is identical the helper is not
-  optional but wrong (operator ruling, 2026-10-19), and
+  optional but wrong, and
   `ruby-compat-native-required` (`eslint/ruby-compat-native-required.mjs`)
   reports the helpers listed in its only-grow
   `ruby-compat-native-required.json` called on an Array, `string`, `number`
@@ -223,7 +223,7 @@ port a body:
   `removeForeignKey("astronauts", undefined, { column: "rocket_id" })`,
   `withExampleTable(connection, "ex", undefined, block)`. The move-across lives
   in the method whose Ruby signature does the split, never in a helper it
-  calls. Ruled by the operator on 2026-10-20.
+  calls.
 - **Predicates.** A Ruby predicate returns a value, not necessarily a boolean;
   a value-returning predicate ported as a `boolean` breaks every call site that
   used the value.
@@ -266,7 +266,7 @@ package RFC of the package it is about, and never a retired RFC (0023, 0141,
 worktree:
 
 ```bash
-grep -l '^status: backlog' "$(pnpm tasks where | sed -n 's/^tasks dir: *//p')"/rfcs/????-<package>/README.md
+grep -l '^status: backlog' "$(tasks where | sed -n 's/^tasks dir: *//p')"/rfcs/????-<package>/README.md
 ```
 
 A package RFC's stories are spawned by hand and never enter the ready queue.
@@ -316,8 +316,30 @@ as convergence classes.
   If you think a Ruby name has no reasonable TS spelling, check `SKIP_GROUPS`
   before inventing one.
 - Do NOT use subagents unless explicitly requested.
+- **Write no prose comments.** `blazetrails/no-freeform-comments`
+  (`packages/parity/eslint/no-freeform-comments.mjs`) deletes every comment
+  except: a JSDoc tag in `KEPT_TAG_NAMES` (`@internal`, `@noRailsEquivalent`,
+  `@missingRailsCall`, `@missingRailsArgs`, `@missingRailsName`,
+  `@inventedArm`, `@inlinedFrom`, `@perf`, `@empty`, `@deprecated`,
+  `@nativeForm`), with its receipt; a directive `DIRECTIVE_RE` matches
+  (`eslint-*`, `globals`, `exported`, `@ts-expect-error` / `@ts-ignore` /
+  `@ts-nocheck`, `prettier-ignore`, a v8 / c8 / istanbul / node:coverage
+  ignore, `@vitest-environment`, `#!`, `boundary:`, `@boundary-file:`,
+  `@nie disposition=`, `drift-ok:`, `PERMANENT-SKIP:`, `BLOCKED:`); and a
+  `vendor/ruby/<file>:<line>` citation. Rails' own comments and `.rb:LINE`
+  citations go too. The rule does not run on the trees `eslint.config.mjs`
+  excludes (`scripts/`, `eslint/`, `packages/parity/`, `packages/website/`,
+  `examples/`, the root configs); there a comment is kept only for context the
+  code cannot show (a hidden bug, a broader invariant), never to narrate a line.
+- **Run a workspace tool with `pnpm exec <tool>`** (or its `pnpm <script>`),
+  never `npx`: outside the workspace `npx` silently installs the registry's
+  latest version. `.claude/hooks/no-npx.sh` refuses it.
+- **Node and pnpm come from `.tool-versions`.** `.claude/hooks/session-env.sh`
+  exports the asdf shim dir and `ASDF_<TOOL>_VERSION` for every Bash call, so
+  a command run from the scratchpad or `/tmp` gets the pinned versions. Never
+  put an `~/.asdf/installs/...` path on `PATH`.
 - **AR work tracking lives in the `tasks` repo, not in docs.** Pick work via
-  `pnpm tasks` (`ready` / `next-bundle` / `claim`) — never by hand-editing an
+  `tasks` (`ready` / `next-bundle` / `claim`) — never by hand-editing an
   `activerecord` plan doc, and never by hand-editing a story's `status:` or
   `pr:` (see "Task state vs. task prose" below — that edit does nothing and
   fails CI).
@@ -326,7 +348,8 @@ as convergence classes.
   `scripts/tasks/tasks.sh`, that finds a tasks checkout and hands off; the CLI
   resolves the working tree it acts on from your cwd — your worktree's own
   `tasks/` symlink — and `tasks where` prints what it resolved. `tasks` is also
-  on the `PATH` (installed by `start-worktree.sh`) and works from any cwd. Fix
+  on the `PATH` (installed by `start-worktree.sh`) and works from any cwd; call
+  it bare, which skips pnpm's start-up, and this file does. Fix
   CLI bugs in the tasks repo, not here.
 - Do NOT add "Co-Authored-By" lines to commits or "Generated with Claude
   Code" lines to PR descriptions.
@@ -417,14 +440,14 @@ Two traps follow from the DB being a real, _shared_ database:
 
 - **`tasks ingest` is a sync verb, not an inspection verb.** It publishes
   main's markdown into the shared DB. Do not reach for it to check that a
-  branch's stories parse — that is `pnpm tasks show` / `pnpm tasks list` /
+  branch's stories parse — that is `tasks show` / `tasks list` /
   `pnpm validate` in the tasks worktree.
 - **A worktree's `.git` is a pointer file into the main checkout**, so the
   `.git/tasks.db` your worktree resolves IS the shared database — every other
   agent reads and writes the same rows, and the read verbs answer from it, not
   from your branch's markdown. Gitignored does not mean local.
 
-**Creating a story is authoring, so it is markdown**: `pnpm tasks new <rfc>
+**Creating a story is authoring, so it is markdown**: `tasks new <rfc>
 <slug> --body-file <path>` writes the file, commits it, and ingests it to create
 the row. Do not insert a row any other way. The `status:` in a _brand-new_ file
 is honored as a birth seed on insert only and ignored by every later ingest — a
@@ -452,7 +475,7 @@ and not added ones.
   and register the rest as new stories. If the work is larger than one PR, or
   you discover additional work that belongs in a separate PR, do NOT open it
   yourself — add a new story to the epic with
-  `pnpm tasks new <rfc-slug> <story-slug> --body-file <path>` so it gets
+  `tasks new <rfc-slug> <story-slug> --body-file <path>` so it gets
   scheduled and owned separately. **Capture the context you have right now:**
   `tasks new` refuses an empty/skeleton-only body, so pass `--body-file` with
   the `## Context` (the trails/Rails `file:line` you just read) and
@@ -469,8 +492,6 @@ and not added ones.
 - Do NOT reply to PR comments — replies are invisible to reviewers. Address
   feedback via code changes or PR description edits instead, or discuss with
   the user in conversation.
-- Do NOT add code comments that just describe what a line does. Only add
-  comments for non-obvious context (hidden bug, broader invariant, etc.).
 - Do NOT add empty stubs or placeholder interfaces. If a feature isn't
   implemented yet, don't create an empty file for it.
 - **NEVER rename or reword test names.** Test names are how `parity:test`
@@ -664,7 +685,7 @@ When NOT to use these:
 third shape.** ruby-compat's `Module` class, a carrier spliced into an
 includer's prototype chain, was deleted (RFC 0266); `rbCModule` is only Ruby's
 `Module` constant, the class of a plain-object or class module. A carrier is
-never the answer to a porting problem. Ruled by the operator on 2026-10-22.
+never the answer to a porting problem.
 
 - **Plain-object module.** Its own enumerable members are its instance
   methods, which `include()` copies onto the includer's prototype. Its own
@@ -836,12 +857,12 @@ nearest constructor, wrapped in `if (isModuleIncluded(new.target, Mod))`, the
 `include?` question Ruby's ancestor chain answers. The guard carries
 `@inventedArm if — PERMANENT` where the arm gate compares the declaration, and
 the segment is tagged where the Rails manifest records the include
-(`inlined-from-manifest-follows-included-hook-includes`). Ruled by the operator on 2026-10-19.
+(`inlined-from-manifest-follows-included-hook-includes`).
 A segment behind such a guard is also tagged where no framework class includes
 the module, as with an open-set module only application code includes
 (`ActiveModel::Attributes#initialize` in `Model`'s constructor): the guard
 names the module, and the gate pairs the tag with that module's `initialize`
-directly. Ruled by the operator on 2026-11-18.
+directly.
 
 `parity:api` credits a tagged module hook to the constructor, both call gates
 compare the constructor against the tagged bodies in chain order, and
@@ -863,7 +884,7 @@ target converts in the same PR as the module whose `super` reaches it, because
 a plain module's copied methods outrank every carrier link.
 
 **A module included by an open set of classes binds `super` at include time**
-(RFC 0197, ruled by the operator on 2026-10-20). Inlining needs the list of
+(RFC 0197). Inlining needs the list of
 includers, and a concern application code includes (`ActiveModel::Dirty`,
 `Validations`, `Attributes`, `TestFixtures`, a prepended `Correctable`) has
 none. For such a module the method stays in the module's own file under its
@@ -887,7 +908,7 @@ the class's own, and the class's `super` is `rbCallSuper(this, own, ...args)`,
 recent include is the one reached, and each seated method's own `super`
 reaches the one included before it. A class that inlines instead lists the
 name under `static readonly [shadowsIncluded]`, which leaves it unseated
-(`Base#initInternals`). Ruled by the operator on 2026-12-02 (trails#11008). Inlining stays the rule for a module whose includers are a
+(`Base#initInternals`). Inlining stays the rule for a module whose includers are a
 closed set of framework classes.
 
 ## Generated attribute readers are properties (`define_method_attribute`)
@@ -978,15 +999,12 @@ does. Elsewhere the rule is enforced by review.
    on an `ActiveRecord::Base` descendant, and a `declare`d non-callable field
    on a class module, which types its host record's column. A static constant
    keeps its Ruby spelling (racc's `Racc_arg`) and is not measured either.
-   Ruled by the operator on 2026-12-08.
 5. **JS protocol members** (static `call`, `valueOf`, `toJSON`, `Symbol.*`
    keys) carry a `@noRailsEquivalent PERMANENT` receipt citing the section
    that ratifies them. **`then` is ratified as a class**: a thenable needs no
    receipt and is not counted. A `_` prefix to dodge a JS builtin is
    forbidden: spell the Rails name and apply the `conventions.ts` collision
    rule.
-
-Ruled by the operator on 2026-10-26.
 
 ## Serialization's dual sync/async hash (`serializable_hash` / `as_json`)
 
@@ -1050,7 +1068,6 @@ signatures, and the `extends` line carries
 The directive covers that one line only, and reds as unused once TS2417 is
 gone. It is spelled exactly
 that way, so a grep finds every instance. This section is its receipt.
-Ruled by the operator on 2026-11-16 (trails#10171).
 
 **The directive is a block comment, never a line comment.** `tsc` drops line
 comments from the `.d.ts` it emits and keeps block comments, so a line-comment
@@ -1249,8 +1266,7 @@ by a ruby-compat `Thread`.** There is no fifth shape and no receipt tag for one.
 An `initialize` that is async on only some engines answers `T | Promise<T>`
 from `static new`: `SQLite3::Statement.new` (`packages/sqlite3/lib/statement.ts`;
 `vendor/sqlite3/v2.9.4/lib/sqlite3/statement.rb:28-37`), whose `prepare` is
-synchronous on better-sqlite3 and async on expo-sqlite. Ruled by the operator
-on 2026-11-22.
+synchronous on better-sqlite3 and async on expo-sqlite.
 
 Scope: only a class whose `initialize` does async work. `ActiveRecord::Base`,
 its models, and every class with a synchronous `initialize` keep a public
@@ -1262,8 +1278,7 @@ story, not a `static new` on a record.
 `pnpm parity:promises` holds the three rules at per-package `floating`,
 `swallowed` and `constructor` marks, only-shrink with no reseed
 ([docs/parity-gates.md](docs/parity-gates.md)). An `eslint-disable`, a receipt
-tag or a raised mark never closes a finding. Ruled by the operator on
-2026-11-12 (RFC 0234).
+tag or a raised mark never closes a finding.
 
 ## A thread-local block stack forks per async block (`IsolatedExecutionState.fork`)
 
@@ -1349,7 +1364,7 @@ As a consequence:
   `fields_for_with_nested_attributes`
   (`actionview/lib/action_view/helpers/form_helper.rb:2712-2717`) would read a
   single record as a collection. Its scoped skip for `core.rb` / `base.rb` is
-  permanent, ruled by the operator on trails#8750.
+  permanent.
 - `defineModule`'s section record (`ruby-compat/lib/include.ts`), read by
   `publicInstanceMethods`, is such a mechanism and stays. It is read once at
   load, where a Rails body enumerates `public_instance_methods`
@@ -1460,7 +1475,7 @@ answers 4 for `"café".bytesize` where Ruby answers 5. A call site that reads a
 site, as Ruby keeps binary and text apart there too. A JS regex cannot match
 bytes, so where Ruby scans a binary String with one (`Multipart::Parser`,
 `Migration.copy`'s `sub!`), the bytes are read one character per byte for the
-scan and written back as bytes. Ruled by the operator on 2026-10-21.
+scan and written back as bytes.
 
 ## Runtime facts Node does not expose
 
@@ -1479,16 +1494,15 @@ ratified here so no port re-derives them.
   `GC.total_time`. Node delivers `gc` performance entries only after the event
   loop turns, so a read at `start!` and `finish!` of a synchronous block always
   differs by 0. `nowGc` answers 0, the arm Rails takes without
-  `GC.total_time`. Ruled by the operator on 2026-12-01.
+  `GC.total_time`.
 - **A regex match timeout.** Ruby 3.2's `Regexp.timeout` bounds every match,
   and Rails sets it to 1s by default
   (`vendor/rails/v8.1.4.1/railties/test/application/configuration_test.rb:5176-5185`).
   V8 has no match timeout, so `Regexp.timeout` is not ported and both tests are
-  permanently unportable. Ruled by the operator on 2026-12-04.
+  permanently unportable.
 - **Ruby's parser warnings.** `ruby -w` reports source-level warnings such as
   "assigned but unused variable" (`test_runner_test.rb:1183`). V8 emits no
-  parser warnings, so the `-w` test is permanently unportable. Ruled by the
-  operator on 2026-12-04.
+  parser warnings, so the `-w` test is permanently unportable.
 - **Arity -1.** `Function.length` cannot express a method that takes any number
   of arguments, so an assertion on `arity == -1` is dropped.
 - **The errno behind a failed `IO#noecho`.** Node exposes termios only as
@@ -1501,24 +1515,23 @@ ratified here so no port re-derives them.
   `return object unless object` (`deprecation/proxy_wrappers.rb:6-11`) and
   `TimeZone.new`'s unknown-name `self[name]` (`values/time_zone.rb:217-219`)
   drop that arm. An unknown zone name reaches `create`, which raises
-  `TZInfo::InvalidTimezoneIdentifier`. Ruled by the operator on 2026-10-14.
+  `TZInfo::InvalidTimezoneIdentifier`.
 - **`eval` of generated Ruby.** An Erubi engine emits Ruby source, as the gem
   does, and Node has no Ruby evaluator. An erubi example that asserts only on
   `eval(engine.new(...).src)` (`vendor/erubi/1.13.1/test/test.rb:790`, and the
   `CaptureBlockEngine` rerun at `:902-1000`, whose `check_output` skips the src
   comparison, `:39-47`) is permanently unportable; `Buffer`'s runtime is pinned
-  by `capture-block.trails.test.ts` instead. Ruled by the operator on 2026-11-11.
+  by `capture-block.trails.test.ts` instead.
 - **A Marshal blob written by Ruby.** `Marshal.load` of a stream a Ruby process
   dumped (`activerecord/test/cases/marshal_serialization_test.rb:18-57`, its
   Rails 6.1 / 7.1 fixtures) is out of scope: the stream carries Ruby class
-  paths and ivar layouts no trails object reproduces. Ruled by the operator on
-  2026-11-19.
+  paths and ivar layouts no trails object reproduces.
 - **A constant's source location.** `Module#const_source_location`
   (`vendor/ruby/v3.3.11/object.c:2756`) answers the file and line that defined a
   constant. JS records neither for a binding, so `constSourceLocation` answers
   the empty array for every defined constant, Ruby's answer for one defined in
   C. `Zeitwerk::Cref#location` is then `nil`, and the loader logs "(unknown
-  location)". Ruled by the operator on 2026-12-14.
+  location)".
 - **`initialize` on an allocated receiver.** See § "A revived object copies a
   constructed instance".
 
@@ -1538,35 +1551,32 @@ ratified here so no port re-derives them.
   thread runs (`test_busy_handler_timeout_releases_gvl`,
   `vendor/sqlite3/v2.9.4/test/test_integration_pending.rb:116-179`). A
   synchronous engine (better-sqlite3, node:sqlite) waits inside `step` on the
-  one JS thread, so nothing else runs until it returns. Ruled by the operator
-  on 2026-11-23.
+  one JS thread, so nothing else runs until it returns.
 - **The VM's arity check.** Ruby raises `ArgumentError` for a surplus
   positional before a method body runs (`argument_arity_error`,
   `vendor/ruby/v3.3.11/vm_args.c:800`); TypeScript rejects the call at compile
   time and JS passes it through at run time. A Rails test asserting that raise
   (`test_raise_if_bind_params_not_an_array`,
   `vendor/sqlite3/v2.9.4/test/test_statement.rb:497-509`) is permanently
-  unportable, and no method grows a runtime arity guard for it. Ruled by the
-  operator on 2026-11-23.
+  unportable, and no method grows a runtime arity guard for it.
 - **`sqlite3_interrupt` on a binding that does not expose it.**
   `SQLite3::Database#interrupt` is an unconditional `sqlite3_interrupt`
   (`vendor/sqlite3/v2.9.4/ext/sqlite3/database.c:552-561`). libsql and
   expo-sqlite expose it; better-sqlite3, node:sqlite and bun:sqlite do not,
   so on those engines `interrupt` raises `NotImplementedError`, as the gem's
-  other unbound arms do. Ruled by the operator on 2026-11-27.
+  other unbound arms do.
 - **A user-defined function on a binding that cannot register one.**
   `SQLite3::Database#define_function_with_flags` is an unconditional
   `sqlite3_create_function` (`vendor/sqlite3/v2.9.4/ext/sqlite3/database.c:507-540`).
   better-sqlite3 and node:sqlite expose it; libsql's `Database#function`
   throws "not implemented", and expo-sqlite and bun:sqlite have no
   user-function API, so on those engines `defineFunctionWithFlags` raises
-  `NotImplementedError`. Ruled by the operator on 2026-11-27.
+  `NotImplementedError`.
 - **Turning DQS off on bun:sqlite.** `strict: true` disables double-quoted
   string literals through `SQLITE_DBCONFIG_DQS_DDL` / `_DML`
   (`vendor/rails/v8.1.4.1/activerecord/lib/active_record/connection_adapters/sqlite3_adapter.rb`'s
   `configure_connection`). bun:sqlite exposes no `sqlite3_db_config`, so on
-  that engine a double-quoted string literal is always accepted. Ruled by the
-  operator on 2026-11-29.
+  that engine a double-quoted string literal is always accepted.
 
 - Package-specific facts:
   [activerecord](packages/activerecord/CLAUDE.md#a-classmethodsnew-that-runs-after-super-deduplicable)
@@ -1604,7 +1614,7 @@ value, and the class's Ruby path is unchanged. `parity:api` and
 (`packages/parity/lib/api-compare/callable-class.ts`). Both names have Ruby
 counterparts, so the shape takes no `@noRailsEquivalent` tag; this section is
 its receipt. It is for a Ruby class and method that share one name, and
-nothing else. Ruled by the operator on 2026-12-08 (trails#11275).
+nothing else.
 
 ## RubyGems is not ported (`Gem::Deprecate`)
 
@@ -1614,7 +1624,7 @@ RubyGems machinery has no port. `RQRCodeCore::QRCode`'s
 (`vendor/rqrcode_core/v2.1.0/lib/rqrcode_core/qrcode/qr_code.rb:157-159`) are
 omitted, and the method is a plain port, as `Mail::CheckDeliveryParams`' were
 until mail 2.9.0 removed that module. ruby-compat keeps only the `Gem::Deprecate.skip`
-state `Gem::Version` reads. Ruled by the operator on 2026-11-12 (trails#10021).
+state `Gem::Version` reads.
 
 ## Node's event loop stands in for Action Cable's nio4r selector (`StreamEventLoop`, `Stream#write`)
 
@@ -1648,8 +1658,7 @@ For the same reason a framework is loaded by an ES import, not by a load path:
 `use_frameworks`' `$:.reject!`
 (`vendor/rails/v8.1.4.1/railties/test/isolation/abstract_unit.rb:558`) has no
 port, and a test asserting a framework constant is undefined in a process that
-imports it (`frameworks_test.rb:212-216`) is parked the same way. Ruled by the
-operator on 2026-11-09.
+imports it (`frameworks_test.rb:212-216`) is parked the same way.
 
 ## A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)
 
@@ -1671,8 +1680,7 @@ be set by config",
 `vendor/rails/v8.1.4.1/railties/test/application/configuration_test.rb:3615-3621`;
 "template digests are cleared before a request",
 `vendor/rails/v8.1.4.1/railties/test/application/per_request_digest_cache_test.rb`)
-is parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section. Ruled by
-the operator on 2026-12-13 (trails#11389).
+is parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section.
 
 ## Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)
 
@@ -1687,8 +1695,7 @@ would not recognise. **trails does not port Ruby pattern matching**: Minitest's
 ruby-compat's `Hash`) stay as plain methods. A Rails test
 whose assertions are patterns (`PatternMatchingTestCases`,
 `vendor/rails/v8.1.4.1/actionview/test/template/test_case_test.rb:488-515`) is
-parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section. Ruled by
-the operator on 2026-10-21.
+parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section.
 
 ## A dispatch by name is spelled directly (`send`, `public_send`)
 
@@ -1699,8 +1706,7 @@ shape to reach for, not the first. A string-keyed send throws away everything
 the call site knew: no TS type checks the receiver or the target, the Ruby name
 has to be guessed into a TS spelling (`camelized`, `writerSpelling` and
 `RELOPS` inside `sendInternal`, `packages/ruby-compat/lib/object.ts`), and a
-direct property read becomes a prototype walk plus a table lookup. By
-operator ruling on 2026-10-20:
+direct property read becomes a prototype walk plus a table lookup. So:
 
 **Write the member call directly.** Wherever the name is known where the call
 is written, spell it — `app.call(env)`, with `app` typed. The one exception
@@ -1860,13 +1866,12 @@ takes a non-local `return` or `next`, or an `await`
 method is a JS generator and the block body is the caller's `for…of` body.
 **Only a TS-`private` or `@internal` method may do this**, so a generator never
 reaches public API; `parity:api:blocks` credits a non-public generator's
-`yield` as its block and still flags a public one. Ruled by the operator on
-trails#9053.
+`yield` as its block and still flags a public one.
 
 The builder gem is the one exception to `block()`: a `.builder` template's
 blocks (`xml.p(() => …)`, `tag!`, `declare!`, `XmlEvents`) are plain trailing
 functions, read off the end of the argument list by `typeof`, because a tag's
-`*args` hold no other function. Ruled by the operator on 2026-10-22.
+`*args` hold no other function.
 
 ## `inherited` is deferred to own-property memo guards (`ModelSchema.inherited`)
 
@@ -1945,8 +1950,7 @@ through the class's Rails constructor (`TimeZone.create`): the instance Ruby's
 `initialize` would have built, copied onto the receiver. A coder-aware
 allocator in Psych's `revive` was rejected, since Ruby's allocator never sees
 the coder. Each compared site carries `@inventedArm assign — PERMANENT`;
-`marshalLoad` has no skeleton row, so it carries none. Ruled by the operator
-on 2026-10-16.
+`marshalLoad` has no skeleton row, so it carries none.
 
 ## A record is built with `new Klass` only (`Inheritance::ClassMethods#new`)
 
@@ -1993,7 +1997,7 @@ name everywhere, and a file or locale key named for an action is kebab-case.
 ## System testing runs on Vitest (`SystemTestCase`, `SystemTesting::*`)
 
 Ratified in [packages/actionpack/CLAUDE.md](packages/actionpack/CLAUDE.md#system-testing-runs-on-vitest-systemtestcase-systemtesting).
-The one-line rule: by operator ruling, system testing is ported onto Vitest,
+The one-line rule: system testing is ported onto Vitest,
 Vite and Playwright with no third-party browser-session library, and test code
 runs in a Node Vitest worker.
 
@@ -2060,7 +2064,7 @@ dependencies, not ports.
 - `stimulus:install` appends `import "~/controllers"` to the entrypoint
   where `stimulus_with_node.rb:10-12` appends `import "./controllers"`: from
   `entrypoints/`, `./controllers` does not resolve, and vite-plugin-ruby's
-  `~` alias names `sourceCodeDir`. Ruled by the operator on 2026-11-18.
+  `~` alias names `sourceCodeDir`.
 - `trailsPlugin` and `DevServer` (the Rackup handler `vite`) live in
   `@blazetrails/vite-plugin-trails` as supported API, not test
   infrastructure. By default the generated `vite.config.ts` adds
@@ -2077,8 +2081,7 @@ dependencies, not ports.
   `runCss` keeps `app_base.rb:728-738`'s dispatch, and in a vite app its
   `css:install:<css>` arm (one per `CSS_OPTIONS` entry) is defined by
   `@blazetrails/vite-trails` (`lib/tasks/css.rake.ts`), which adds the npm
-  packages Vite needs and imports the stylesheet from the entrypoint. Ruled by
-  the operator on 2026-11-20.
+  packages Vite needs and imports the stylesheet from the entrypoint.
 - In development, `trails server` serves the Rack app through rackup's Node
   handler and does not start Vite; the generated `bin/dev` runs
   `Procfile.dev` (`web:` plus `vite: bin/vite dev`), as Rails 8's jsbundling
@@ -2105,9 +2108,6 @@ dependencies, not ports.
   is dropped. `vite_hanami`, `vite_padrino` and `vite_plugin_legacy` are not
   ported.
 
-Ruled by the operator on 2026-11-13; the development topology and the
-`vite-plugin-trails` boundary on 2026-12-10, amended on 2026-12-11 (RFC 0286).
-
 ## racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)
 
 trails ports racc's runtime, `racc/parser.rb`
@@ -2123,8 +2123,7 @@ unported-files rows are permanent, as Trilogy's are, and so are the rows for
 the test files that drive it: `test_racc_command.rb` (every test goes through
 `assert_compile` / `assert_debugfile` / `assert_output_unchanged`,
 `test/helper.rb`), `test_grammar.rb`, `test_grammar_file_parser.rb`,
-`test_chk_y.rb`, `test_scan_y.rb` and `test_parser_text.rb`. Ruled by the
-operator on 2026-11-23.
+`test_chk_y.rb`, `test_scan_y.rb` and `test_parser_text.rb`.
 
 ## orm_adapter's non-ActiveRecord adapters are not ported (`DataMapper`, `MongoMapper`, `Mongoid`)
 
@@ -2139,7 +2138,7 @@ repository's own API documentation with SDoc and RDoc. They ship inside
 railties but document the Rails repo, not an application. trails' API docs
 are built by its own TypeDoc pipeline (`packages/website`), which is not a
 mirror of either class. Both files' unported-files rows are permanent, as
-Trilogy's are. Ruled by the operator on 2026-11-19.
+Trilogy's are.
 
 ## An adapter file is loaded by an awaited step (`ConnectionAdapters.resolve`'s `require`)
 
@@ -2166,7 +2165,6 @@ actionpack's cyclic graph never settled in Safari 18. `@blazetrails/mail`
 used outside a booted application awaits that load before its first
 `Mail::Multibyte` call, as its test setup file does; unawaited, `load` raises
 Rails' `IOError` "Couldn't load the Unicode tables for UTF8Handler".
-Ruled by the operator on 2026-11-24 (trails#10721).
 
 ## A variant's method names are camelCase (`ImageProcessingTransformer`)
 
