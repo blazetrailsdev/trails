@@ -17,7 +17,9 @@ const DEFAULT_EXPRESSION_HOST = quotingHost({
   },
 });
 const quoteDefaultExpression = (value: unknown, column: { sqlType?: string | null } = {}) =>
-  quoteDefaultExpressionFn.call(DEFAULT_EXPRESSION_HOST, value, column);
+  quoteDefaultExpressionFn.call(DEFAULT_EXPRESSION_HOST, value, {
+    fetchCastType: () => DEFAULT_EXPRESSION_HOST.lookupCastType(column.sqlType ?? null),
+  });
 
 describe("quote", () => {
   it("returns NULL for null", () => {

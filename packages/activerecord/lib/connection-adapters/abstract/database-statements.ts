@@ -19,7 +19,8 @@ import {
   InsertManager,
 } from "@blazetrails/arel";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
-import { RangeError as ActiveModelRangeError } from "@blazetrails/activemodel";
+import { RangeError as ActiveModelRangeError, type ValueType } from "@blazetrails/activemodel";
+import type { Column } from "../column.js";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { aryReject } from "@blazetrails/ruby-compat/array";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
@@ -1162,8 +1163,7 @@ export async function buildFixtureSql(
 
     return columns.map(([name, column]) => {
       if (name in fixture) {
-        const type = this.lookupCastTypeFromColumn(column);
-        return withYamlFallback(type.serialize(fixture[name]));
+        return withYamlFallback((column as Column).fetchCastType(this).serialize(fixture[name]));
       }
       return this.defaultInsertValue(column);
     });
@@ -1234,7 +1234,7 @@ type BuildFixtureHost = Omit<DatabaseStatementsHost, "schemaCache"> &
     supportsVirtualColumns(): Promise<boolean>;
     defaultInsertValue(column: unknown): unknown;
     visitor: Visitors.ToSql;
-    lookupCastTypeFromColumn(column: unknown): { serialize(value: unknown): unknown };
+    lookupCastType(sqlType: string | null): ValueType;
     typeMap?: unknown;
     verifyBang?(): Promise<void>;
   };

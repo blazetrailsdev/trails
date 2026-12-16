@@ -25,9 +25,7 @@ export class Connection {
     if (schemaCache?.getCachedDataSourceExists?.(tableName(this))) {
       const column = schemaCache.getCachedColumnsHash?.(tableName(this))?.[toS(attrName)];
       if (column) {
-        type = this._klass
-          .connectionPool()
-          .withConnectionSync((connection: any) => connection.lookupCastTypeFromColumn(column));
+        type = this._klass.connectionPool().withConnectionSync((c: any) => column.fetchCastType(c));
       }
     }
 

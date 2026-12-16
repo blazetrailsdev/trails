@@ -1,4 +1,5 @@
 import "../../constants.sqlite3-column.generated.js";
+import type { ValueType } from "@blazetrails/activemodel";
 import { ConnectionAdapters } from "../../namespaces.js";
 import { Column as BaseColumn } from "../column.js";
 import type { ColumnCoder } from "../column.js";
@@ -14,6 +15,7 @@ export class Column extends BaseColumn {
   /** @inventedArm if — PERMANENT */
   constructor(
     name: string,
+    castType: ValueType | null,
     defaultValue: string | boolean | Uint8Array | null,
     sqlTypeMetadata: SqlTypeMetadata | null = null,
     null_: boolean = true,
@@ -25,7 +27,7 @@ export class Column extends BaseColumn {
       generatedType?: "stored" | "virtual" | null;
     } = {},
   ) {
-    super(name, defaultValue, sqlTypeMetadata, null_, defaultFunction, options);
+    super(name, castType, defaultValue, sqlTypeMetadata, null_, defaultFunction, options);
     this._autoIncrement = options.autoIncrement ?? false;
     this.rowid = options.rowid ?? false;
     this._generatedType = options.generatedType ?? null;
