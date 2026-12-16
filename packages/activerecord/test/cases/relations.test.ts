@@ -64,6 +64,7 @@ import { Entrant } from "../models/entrant.js";
 import { Edge } from "../models/edge.js";
 import { CpkOrder, CpkBook } from "../models/cpk.js";
 import { Subscriber } from "../models/subscriber.js";
+import { AbstractMysqlAdapter } from "../../lib/connection-adapters/abstract-mysql-adapter.js";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { Reader } from "../models/reader.js";
@@ -3143,6 +3144,19 @@ describe("RelationTest", () => {
 
         const ready = new Concurrent.CountDownLatch(2);
         const winnerCommitted = new Concurrent.Event();
+        const duplicateInserts = new Concurrent.CyclicBarrier(2);
+
+        const createOrFindByLock = AbstractMysqlAdapter.prototype.createOrFindByLock;
+        vi.spyOn(AbstractMysqlAdapter.prototype, "createOrFindByLock").mockImplementation(
+          async function (this: AbstractMysqlAdapter) {
+            if (threads.includes(Thread.current())) {
+              if (!(await duplicateInserts.wait(10))) {
+                throw new Error("Timed out waiting for duplicate INSERTs");
+              }
+            }
+            return createOrFindByLock.call(this);
+          },
+        );
 
         for (let i = 0; i < 2; i++) {
           threads.push(
@@ -3181,7 +3195,12 @@ describe("RelationTest", () => {
         expect(await Subscriber.where({ nick: "bob" }).count()).toBe(1);
       } finally {
         for (const thread of threads) if (thread.isAlive()) thread.kill();
-        for (const thread of threads) if (thread.status !== "dead") await thread.join();
+        for (const thread of threads) {
+          try {
+            await thread.join();
+          } catch {}
+        }
+        vi.restoreAllMocks();
       }
     }
 
