@@ -1,0 +1,10 @@
+import { access } from "node:fs/promises";
+import { join } from "node:path";
+
+const CI_PATH = join(import.meta.dirname, "../config/ci");
+await import(
+  await access(`${CI_PATH}.ts`).then(
+    () => `${CI_PATH}.ts`,
+    () => `${CI_PATH}.js`,
+  )
+);

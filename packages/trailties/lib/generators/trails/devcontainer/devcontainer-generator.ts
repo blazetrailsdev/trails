@@ -10,6 +10,7 @@ const __dir__ = import.meta.dirname;
 export type SqliteDriver = "better-sqlite3" | "node-sqlite" | "expo-sqlite";
 export interface DevcontainerGeneratorOptions extends GeneratorOptions {
   appName?: string;
+  appFolder?: string | null;
   database?: DatabaseName;
   redis?: boolean;
   systemTest?: boolean;
@@ -21,11 +22,18 @@ export interface DevcontainerGeneratorOptions extends GeneratorOptions {
   nodeVersion?: string;
 }
 
-type ResolvedOptions = Required<Omit<DevcontainerGeneratorOptions, keyof GeneratorOptions>>;
+type ResolvedOptions = Required<
+  Omit<DevcontainerGeneratorOptions, keyof GeneratorOptions | "appFolder">
+>;
 
 export class DevcontainerGenerator extends Base {
   static {
     this.classOption("appName", { type: "string", default: "trails_app", desc: "Name of the app" });
+    this.classOption("appFolder", {
+      type: "string",
+      default: null,
+      desc: "The folder name where the app is generated",
+    });
     this.classOption("database", {
       enum: DATABASES,
       type: "string",
@@ -144,6 +152,11 @@ export class DevcontainerGenerator extends Base {
   /** @internal */
   private appName(): string {
     return this.options.appName!;
+  }
+
+  /** @internal */
+  private appFolder(): string {
+    return this.options.appFolder || this.appName();
   }
 
   private dependencies(): string[] {

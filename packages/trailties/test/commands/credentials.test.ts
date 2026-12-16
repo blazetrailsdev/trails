@@ -108,7 +108,7 @@ describe("Trails::Command::CredentialsTest", () => {
   it("edit command adds master key", async () => {
     await edit();
     assertFile("config/master.key");
-    expect(File.read(".gitignore")).toMatch("config/master.key");
+    expect(File.read(".gitignore")).toMatch("config/*.key");
   });
 
   it("edit command does not overwrite master key file if it already exists", async () => {
@@ -121,7 +121,7 @@ describe("Trails::Command::CredentialsTest", () => {
   it("edit command does not add duplicate master key entries to gitignore", async () => {
     await edit();
     await edit();
-    expect(File.read(".gitignore").match(/config\/master\.key/g)?.length).toBe(1);
+    expect(File.read(".gitignore").match(/config\/\*\.key/g)?.length).toBe(1);
   });
 
   it("edit command modifies file specified by environment option", async () => {
@@ -301,7 +301,7 @@ describe("Trails::Command::CredentialsTest", { timeout: 120_000 }, () => {
     await t.runEditCommand();
 
     const gitignore = await t.readFile(".gitignore");
-    expect(gitignore.match(/config\/master\.key/g)!.length).toBe(1);
+    expect(gitignore.match(/config\/\*\.key/g)!.length).toBe(1);
   });
 
   it("edit command does not overwrite by default if credentials already exists", async () => {

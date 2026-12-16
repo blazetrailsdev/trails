@@ -1,0 +1,33 @@
+// Run using bin/ci
+
+import { ContinuousIntegration as CI } from "@blazetrails/activesupport/continuous-integration";
+
+await CI.run(undefined, undefined, async function () {
+  await this.step("Setup", "bin/setup --skip-server");
+<% if (!this.options.skipEslint) { -%>
+  await this.step("Style: TypeScript", "bin/eslint");
+<% } -%>
+
+<% if (this.usingNode()) { -%>
+  await this.step("Security: <%= this.packageManager %> vulnerability audit", "<%= this.packageManager %> audit");
+<% } -%>
+<% if (!this.options.skipTest) { -%>
+  await this.step("Tests: Trails", "bin/trails test");
+<% if (!this.skipActiveRecord()) { -%>
+  await this.step("Tests: Seeds", "env TRAILS_ENV=test bin/trails db:seed:replant");
+<% } -%>
+<% } -%>
+
+<% if (!this.options.skipTest) { -%>
+  // Optional: Run system tests
+  // await this.step("Tests: System", "bin/trails test:system");
+<% } -%>
+
+  // Optional: set a green GitHub commit status to unblock PR merge.
+  // Requires the `gh` CLI and `gh extension install basecamp/gh-signoff`.
+  // if (this.isSuccess()) {
+  //   await this.step("Signoff: All systems go. Ready for merge and deploy.", "gh signoff");
+  // } else {
+  //   this.failure("Signoff: CI failed. Do not merge or deploy.", "Fix the issues and try again.");
+  // }
+});

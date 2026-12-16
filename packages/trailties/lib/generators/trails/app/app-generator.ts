@@ -178,6 +178,12 @@ export class AppBuilder {
   /** @internal */
   declare private readonly skipBrakeman: () => boolean | undefined;
   /** @internal */
+  declare private readonly skipBundlerAudit: () => boolean | undefined;
+  /** @internal */
+  declare private readonly skipActionCable: () => boolean | undefined;
+  /** @internal */
+  declare private readonly isDevcontainer: () => boolean;
+  /** @internal */
   declare private readonly trailsCommand: OmitThisParameter<AppGenerator["trailsCommand"]>;
   /** @internal */
   declare private readonly gitInitCommand: () => Promise<string>;
@@ -195,6 +201,8 @@ export class AppBuilder {
   declare private readonly dependsOnSystemTest: () => boolean;
   /** @internal */
   declare private readonly appName: () => string;
+  /** @internal */
+  declare private readonly appPath: string;
   /** @internal */
   private _configTargetVersion: string | null = null;
 
@@ -298,6 +306,7 @@ export class AppBuilder {
         this.skipThruster() ? /thrust/ : null,
         this.skipEslint() ? /eslint/ : null,
         this.skipBrakeman() ? /brakeman/ : null,
+        this.skipBundlerAudit() ? /bundler-audit/ : null,
         isInProcess ? /\/bin\/dev\.tt$/ : null,
       ].filter((p) => p != null),
     );
@@ -325,7 +334,8 @@ export class AppBuilder {
       if (!this.options.update) await this.template("routes.ts");
       await this.template("application.ts");
       await this.template("environment.ts");
-      if (!(this.options.update || this.options.skipActionCable)) await this.template("cable.ts");
+      if (!(this.options.update || this.skipActionCable())) await this.template("cable.ts");
+      await this.template("ci.ts");
       await this.template("puma.ts");
       if (!(this.options.update || this.skipActiveStorage())) await this.template("storage.ts");
 
@@ -340,6 +350,7 @@ export class AppBuilder {
     const root = this.destinationRoot;
     const actionCableConfigExist = await File.isExistAsync(File.join(root, "config/cable.ts"));
     const activeStorageConfigExist = await File.isExistAsync(File.join(root, "config/storage.ts"));
+    const ciConfigExist = await File.isExistAsync(File.join(root, "config/ci.ts"));
     const rackCorsConfigExist = await File.isExistAsync(
       File.join(root, "config/initializers/cors.ts"),
     );
@@ -357,12 +368,16 @@ export class AppBuilder {
 
     await this.config();
 
-    if (!this.options.skipActionCable && !actionCableConfigExist) {
+    if (!this.skipActionCable() && !actionCableConfigExist) {
       await this.template("config/cable.ts");
     }
 
     if (!this.skipActiveStorage() && !activeStorageConfigExist) {
       await this.template("config/storage.ts");
+    }
+
+    if (!ciConfigExist) {
+      await this.template("config/ci.ts");
     }
 
     if (this.skipAssetPipeline() && !assetsConfigExist) {
@@ -392,7 +407,6 @@ export class AppBuilder {
       force: this.options.force,
     });
     await masterKeyGenerator.addMasterKeyFileSilently();
-    await masterKeyGenerator.ignoreMasterKeyFileSilently();
   }
 
   async credentials(): Promise<void> {
@@ -458,9 +472,10 @@ export class AppBuilder {
   }
 
   async systemTest(): Promise<void> {
-    await this.emptyDirectoryWithKeepFile("test/system");
-
-    await this.template("test/application-system-test-case.ts");
+    if (this.isDevcontainer() && this.dependsOnSystemTest()) {
+      await this.emptyDirectoryWithKeepFile("test/system");
+      await this.template("test/application-system-test-case.ts");
+    }
   }
 
   async tmp(): Promise<void> {
@@ -483,6 +498,7 @@ export class AppBuilder {
       dev: this.options.dev,
       node: this.usingNode(),
       appName: this.appName(),
+      appFolder: File.basename(this.appPath),
       skipSolid: this.options.skipSolid,
       pretend: this.options.pretend,
     };
@@ -513,6 +529,7 @@ export class AppGenerator extends AppBase {
       "skipActiveStorage",
       "skipBootsnap",
       "skipBrakeman",
+      "skipBundlerAudit",
       "skipCi",
       "skipDevGems",
       "skipDocker",
@@ -628,7 +645,6 @@ export class AppGenerator extends AppBase {
     this.methodAdded("finishTemplate");
     this.methodAdded("applyTrailsTemplate");
     this.publicCommand("runInstall");
-    this.publicCommand("generateBundlerBinstub");
     this.publicCommand("runJavascript");
     this.publicCommand("runHotwire");
     this.publicCommand("runCss");
@@ -801,7 +817,7 @@ export class AppGenerator extends AppBase {
   }
 
   async createSystemTestFiles(): Promise<void> {
-    if (this.dependsOnSystemTest()) await this.build("systemTest");
+    await this.build("systemTest");
   }
 
   async createStorageFiles(): Promise<void> {

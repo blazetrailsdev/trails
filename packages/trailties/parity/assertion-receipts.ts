@@ -76,15 +76,6 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         'api_app_generator_test.rb:49 asserts a commented `# gem "rack-cors"` Gemfile line; package.json holds no comments',
     },
   ],
-  "trailties:generators/api_app_generator_test.rb › ApiAppGeneratorTest › generator skip css": [
-    {
-      kind: "assert_no_match",
-      value: null,
-      as: null,
-      reason:
-        "api_app_generator_test.rb:109 sits in a block assert_no_file never yields; the port's assertNoFile takes no block",
-    },
-  ],
   "trailties:generators/app_generator_test.rb › AppGeneratorTest › css option with asset pipeline tailwind":
     [
       {
@@ -337,7 +328,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
       {
         kind: "assert_equal",
         value:
-          's:# frozen_string_literal: true\n\nrequire_relative "../../config/environment"\n\n# Any benchmarking setup goes here...\n\n\n\nBenchmark.ips do |x|\n  x.report("before") { }\n  x.report("after") { }\n\n  x.compare!\nend\n',
+          's:# frozen_string_literal: true\n\nrequire_relative "../../config/environment"\n\n# Any benchmarking setup goes here...\n\nBenchmark.ips do |x|\n  x.report("before") { }\n  x.report("after") { }\n\n  x.compare!\nend\n',
         as: "assert_equal",
         reason:
           'benchmark_generator_test.rb:23 asserts a script body built on `Benchmark.ips`, the benchmark-ips gem\'s API; benchmark-ips is not ported, so the template times each report with `performance.now()` (packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)")',
@@ -348,10 +339,10 @@ export const trailties: Record<string, AssertionReceipt[]> = {
       {
         kind: "assert_equal",
         value:
-          's:# frozen_string_literal: true\n\nrequire_relative "../../config/environment"\n\n# Any benchmarking setup goes here...\n\n\n\nBenchmark.ips do |x|\n  x.report("with_patch") { }\n  x.report("without_patch") { }\n\n  x.compare!\nend\n',
+          's:# frozen_string_literal: true\n\nrequire_relative "../../config/environment"\n\n# Any benchmarking setup goes here...\n\nBenchmark.ips do |x|\n  x.report("with_patch") { }\n  x.report("without_patch") { }\n\n  x.compare!\nend\n',
         as: "assert_equal",
         reason:
-          'benchmark_generator_test.rb:56 asserts a script body built on `Benchmark.ips`, the benchmark-ips gem\'s API; benchmark-ips is not ported, so the template times each report with `performance.now()` (packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)")',
+          'benchmark_generator_test.rb:54 asserts a script body built on `Benchmark.ips`, the benchmark-ips gem\'s API; benchmark-ips is not ported, so the template times each report with `performance.now()` (packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)")',
       },
     ],
   "trailties:generators/db_system_change_generator_test.rb › ChangeGeneratorTest › change from versioned gem to other versioned gem":
