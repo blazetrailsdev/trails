@@ -22,10 +22,9 @@ type Token = {
   service_name: string;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface DiskController extends Included<typeof FileServer> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DiskController extends BaseController {
   static {
     include(this, FileServer);

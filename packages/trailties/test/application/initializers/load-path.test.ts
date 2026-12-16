@@ -14,9 +14,8 @@ import { Trails } from "../../../lib/trails.js";
 const $ = globalThis as Record<string, unknown>;
 const constants = TopLevel as unknown as Record<string, unknown>;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface LoadPathTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class LoadPathTest extends TestCase {}
 include(LoadPathTest, Isolation);
 registerSpecType(/^LoadPathTest$/, LoadPathTest);

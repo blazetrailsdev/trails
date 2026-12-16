@@ -140,12 +140,10 @@ async function newBroadcastsFrom(
   return newMessages;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TestHelper {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TestHelper {
   /** @internal */
   _oldPubsubAdapter: unknown;

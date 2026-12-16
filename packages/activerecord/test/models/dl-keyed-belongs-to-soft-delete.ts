@@ -5,7 +5,6 @@ import "../../lib/destroy-association-async-job.js";
 import type { DestroyAsyncParentSoftDelete } from "./destroy-async-parent-soft-delete.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DlKeyedBelongsToSoftDelete extends Base {
   declare deleted: boolean;
   declare destroy_async_parent_soft_delete_id: number;
@@ -30,7 +29,6 @@ export class DlKeyedBelongsToSoftDelete extends Base {
 }
 constSet(TopLevel, "DlKeyedBelongsToSoftDelete", DlKeyedBelongsToSoftDelete);
 DescendantsTracker.registerSubclass(Base, DlKeyedBelongsToSoftDelete);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DlKeyedBelongsToSoftDelete {
   get destroyAsyncParentSoftDelete():
     | DestroyAsyncParentSoftDelete

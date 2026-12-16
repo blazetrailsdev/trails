@@ -18,7 +18,6 @@ declare module "../../lib/relation.js" {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- a generated attribute accessor's reader and writer types differ (CLAUDE.md, "Generated attribute readers are properties"); a class body cannot hold a bodiless accessor, so the pair lives in an interface that merges with the class. */
 export interface Topic {
   get content(): unknown;
   set content(value: unknown);
@@ -26,7 +25,6 @@ export interface Topic {
   set written_on(value: unknown);
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- the reader/writer accessor pair for this model's generated attributes lives in the interface merged above. */
 export class Topic extends Base {
   declare static base: () => Relation<Topic>;
   declare static writtenBefore: (time: any) => Relation<Topic>;
@@ -262,7 +260,6 @@ export class Topic extends Base {
     }
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Topic {
   get heading(): string | null;
   set heading(value: unknown);
@@ -287,7 +284,6 @@ export interface Topic {
 constSet(TopLevel, "Topic", Topic);
 DescendantsTracker.registerSubclass(Base, Topic);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DefaultRejectedTopic extends Topic {
   static {
     this.defaultScope(function () {
@@ -295,7 +291,6 @@ export class DefaultRejectedTopic extends Topic {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DefaultRejectedTopic {
   constructor: typeof DefaultRejectedTopic;
 }
@@ -303,13 +298,11 @@ export interface DefaultRejectedTopic {
 constSet(TopLevel, "DefaultRejectedTopic", DefaultRejectedTopic);
 DescendantsTracker.registerSubclass(Topic, DefaultRejectedTopic);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class BlankTopic extends Topic {
   blank() {
     return true;
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface BlankTopic {
   constructor: typeof BlankTopic;
 }
@@ -317,14 +310,12 @@ export interface BlankTopic {
 constSet(TopLevel, "BlankTopic", BlankTopic);
 DescendantsTracker.registerSubclass(Topic, BlankTopic);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TitlePrimaryKeyTopic extends Topic {
   static {
     this.primaryKey = "title";
     this.aliasAttribute("id_value", "id");
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TitlePrimaryKeyTopic {
   constructor: typeof TitlePrimaryKeyTopic;
 }
@@ -335,7 +326,6 @@ DescendantsTracker.registerSubclass(Topic, TitlePrimaryKeyTopic);
 export const Web = {};
 constSet(TopLevel, "Web", Web);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class WebTopic extends Base {
   declare replies: AssociationProxy<WebReply>;
 
@@ -351,7 +341,6 @@ export class WebTopic extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface WebTopic {
   get approved(): boolean | null;
   set approved(value: boolean | null | string | number);

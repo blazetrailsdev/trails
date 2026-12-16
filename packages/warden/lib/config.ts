@@ -4,7 +4,6 @@ import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Manager } from "./manager.js";
 import { Warden } from "./namespaces.js";
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 export interface Config {
   failureApp: unknown;
   defaultScope: unknown;
@@ -108,7 +107,6 @@ export class Config extends Hash<string, unknown> {
     for (const [k, v] of Object.entries(hash)) hash[k] = rbObjDup(v);
   }
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 Warden.Config = Config;
 

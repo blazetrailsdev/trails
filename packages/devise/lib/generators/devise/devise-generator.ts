@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 import "../../constants.devise-devise-generator.generated.js";
 import {
   include,

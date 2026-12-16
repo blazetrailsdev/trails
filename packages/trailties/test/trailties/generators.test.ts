@@ -8,11 +8,9 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { TestCase } from "../../lib/generators/test-case.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface GeneratorTest {
   appPath(...args: string[]): Promise<string>;
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class GeneratorTest extends TestCase {
   declare _tmpPath: string | undefined;
 

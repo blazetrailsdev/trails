@@ -11,7 +11,6 @@ import { Base } from "../../lib/base.js";
 import { hasSecurePassword } from "../../lib/secure-password.js";
 import { Notification } from "./notification.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class User extends Base {
   declare jobsPool: AssociationProxy<Job>;
   declare familyMembers: AssociationProxy<User>;
@@ -48,7 +47,6 @@ export class User extends Base {
 }
 constSet(TopLevel, "User", User);
 DescendantsTracker.registerSubclass(Base, User);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface User {
   get room(): Room | null | Promise<Room | null>;
   set room(value: Room | null);

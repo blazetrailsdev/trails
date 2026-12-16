@@ -341,7 +341,6 @@ Object.assign(Behavior, {
   runLoadHooks("action_cable_channel_test_case", this);
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TestCase extends Behavior {
   stubConnection: typeof stubConnection;
   subscribe: typeof subscribe;
@@ -357,7 +356,6 @@ export interface TestCase extends Behavior {
   assertHasNoStreamFor: typeof assertHasNoStreamFor;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TestCase extends ActiveSupportTestCase {}
 
 export declare namespace TestCase {

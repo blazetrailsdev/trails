@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pirate } from "./pirate.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Matey extends Base {
   declare pirate_id: number;
   declare target_id: number;
@@ -17,7 +16,6 @@ export class Matey extends Base {
 }
 constSet(TopLevel, "Matey", Matey);
 DescendantsTracker.registerSubclass(Base, Matey);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Matey {
   get pirate(): Pirate | null | Promise<Pirate | null>;
   set pirate(value: Pirate | null);

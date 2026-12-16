@@ -6,7 +6,6 @@ import { DATS } from "./namespace.js";
 import type { DATSAuthorFavorite } from "./author-favorite.js";
 import type { DATSComment } from "./comment.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class DATSPost extends Base {
   declare comments: AssociationProxy<DATSComment>;
   declare deprecatedComments: AssociationProxy<DATSComment>;
@@ -40,7 +39,6 @@ export class DATSPost extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface DATSPost {
   get author(): Base | null | Promise<Base | null>;
   set author(value: Base | null);

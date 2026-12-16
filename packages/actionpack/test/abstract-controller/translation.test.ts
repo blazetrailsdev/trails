@@ -9,9 +9,8 @@ import "../support/abstract-unit.js";
 import { Base } from "../../lib/abstract-controller/base.js";
 import { Translation } from "../../lib/abstract-controller/translation.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface TranslationController extends Included<typeof Translation> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class TranslationController extends Base {}
 include(TranslationController, Translation);
 

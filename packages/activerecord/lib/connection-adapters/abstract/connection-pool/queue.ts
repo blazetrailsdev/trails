@@ -233,9 +233,8 @@ export class Queue {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ConnectionLeasingQueue extends Included<typeof BiasableQueue> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ConnectionLeasingQueue extends Queue {
   protected override internalPoll(
     timeout?: number,

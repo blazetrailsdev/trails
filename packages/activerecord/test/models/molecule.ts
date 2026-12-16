@@ -6,7 +6,6 @@ import type { Electron } from "./electron.js";
 import type { Liquid } from "./liquid.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Molecule extends Base {
   declare electrons: AssociationProxy<Electron>;
   declare liquid_id: number;
@@ -20,7 +19,6 @@ export class Molecule extends Base {
 }
 constSet(TopLevel, "Molecule", Molecule);
 DescendantsTracker.registerSubclass(Base, Molecule);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Molecule {
   get liquid(): Liquid | null | Promise<Liquid | null>;
   set liquid(value: Liquid | null);

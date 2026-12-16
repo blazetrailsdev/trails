@@ -23,7 +23,6 @@ export interface KeysetSet {
 
 class TypeError extends RubyTypeError {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Keyset {
   /** @internal */
   extractKeyset(): KeysetMap;
@@ -39,7 +38,6 @@ export interface Keyset {
   applyWhere(predicate: unknown, arguments_: Record<string, unknown>): void;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Keyset extends Pagy {
   static readonly Adapters: Partial<Record<AdapterName, object>> = {
     ActiveRecord: ActiveRecordAdapters.ActiveRecord,

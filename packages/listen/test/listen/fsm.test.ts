@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include, type Included } from "@blazetrails/ruby-compat/include";

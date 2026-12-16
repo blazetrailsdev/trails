@@ -27,9 +27,8 @@ import { utcOffset as dateTimeUtcOffset } from "../lib/core-ext/date-time/calcul
 import { TimeHelpers } from "../lib/testing/time-helpers.js";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface TravelClass extends Included<typeof TimeHelpers> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class TravelClass {
   travelToNoBlock(date: Temporal.PlainDate): void {
     this.travelTo(date);

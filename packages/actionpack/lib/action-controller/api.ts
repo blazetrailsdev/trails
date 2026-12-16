@@ -56,7 +56,6 @@ import {
 } from "./metal/params-wrapper.js";
 import { StrongParameters, type Parameters as Params } from "./metal/strong-parameters.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface API
   extends
     Included<typeof UrlFor>,
@@ -69,7 +68,6 @@ export interface API
   set params(value: Params | Record<string, unknown>);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class API extends Metal {
   static {
     this.abstractBang();

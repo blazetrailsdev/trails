@@ -125,10 +125,9 @@ export const Reader = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Stream extends Included<typeof Reader> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Stream {
   static Reader = Reader;
 

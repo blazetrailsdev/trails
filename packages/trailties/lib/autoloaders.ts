@@ -4,10 +4,9 @@ import { include } from "@blazetrails/activesupport";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { Inflector } from "./autoloaders/inflector.js";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Autoloaders extends Enumerable<Loader, void> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Autoloaders {
   readonly main: Loader;
   readonly once: Loader;

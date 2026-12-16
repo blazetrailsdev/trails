@@ -5,10 +5,9 @@ import { ValueType } from "./value.js";
 import { Immutable } from "./helpers/immutable.js";
 import { Numeric } from "./helpers/numeric.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Helpers::Numeric`; the class/interface merge is how `include()` surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Helpers::Numeric`; the class/interface merge is how `include()` surfaces on the type side.
 export interface FloatType extends Omit<Numeric, "cast" | "serialize" | "serializeCastValue"> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class FloatType extends ValueType<number> {
   type(): string {
     return "float";

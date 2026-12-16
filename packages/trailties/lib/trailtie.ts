@@ -28,12 +28,10 @@ export function generateRailtieName(string: string): string {
 export type BlockRunnerKind = "rakeTasks" | "console" | "runner" | "generators" | "server";
 export type TrailtieBlock = (this: Trailtie, app: unknown) => unknown;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Trailtie extends Included<typeof Initializable> {
   get initializers(): Collection;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Trailtie {
   declare static readonly initializers: Collection;
   declare static initializersChain: InitializableClass["initializersChain"];

@@ -7,7 +7,6 @@ import type { OrderedTag } from "./tag.js";
 import type { Tag } from "./tag.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Tagging extends Base {
   declare things: AssociationProxy<Base>;
   declare comment: string;
@@ -46,7 +45,6 @@ export class Tagging extends Base {
 }
 constSet(TopLevel, "Tagging", Tagging);
 DescendantsTracker.registerSubclass(Base, Tagging);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Tagging {
   get tag(): Tag | null | Promise<Tag | null>;
   set tag(value: Tag | null);

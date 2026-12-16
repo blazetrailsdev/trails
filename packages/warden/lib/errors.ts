@@ -3,7 +3,6 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Errors extends Pick<Enumerable<unknown[]>, "toA"> {}
 
@@ -60,7 +59,6 @@ export class Errors {
     return thing == null || thing === "" || (rbObjRespondTo(thing, "isEmpty") && isEmpty(thing));
   }
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(Errors, Enumerable);
 

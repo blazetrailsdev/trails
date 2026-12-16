@@ -6,7 +6,6 @@ import { SolidQueue } from "../solid-queue.js";
 import { Base } from "./base.js";
 import { Runnable } from "./runnable.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below. */
 export class Poller extends Base {
   static {
     include(this, Runnable);
@@ -75,7 +74,6 @@ export class Poller extends Base {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Runnable` (`processes/poller.rb:5`). */
 export interface Poller {
   mode: unknown;
   isSupervised(): boolean;

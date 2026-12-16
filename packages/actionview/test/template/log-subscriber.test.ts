@@ -28,13 +28,12 @@ import { Template } from "../../lib/template.js";
 import { TSE } from "../../lib/template/handlers/tse.js";
 import { Customer, GoodCustomer } from "../support/fake-models.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface AVLogSubscriberTest extends Omit<
   Included<typeof TestHelper>,
   "setup" | "teardown" | "setLogger"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class AVLogSubscriberTest extends TestCase {
   declare logger: MockLogger;
   declare view: Base;

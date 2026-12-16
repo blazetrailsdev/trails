@@ -45,9 +45,8 @@ import { Trailtie as GlobalIdTrailtie } from "../../lib/trailties/global-id.js";
 import { Trailtie as ActiveRecordTrailtie } from "../../lib/trailties/active-record.js";
 import { ActiveRecord, AssociationRelation } from "@blazetrails/activerecord";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface TestApp extends Included<typeof Initializable> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class TestApp {
   get initializers(): Collection {
     return Finisher.initializersFor(this);

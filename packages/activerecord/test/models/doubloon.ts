@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pirate } from "./pirate.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AbstractDoubloon extends Base {
   static {
     this.abstractClass = true;
@@ -13,7 +12,6 @@ export class AbstractDoubloon extends Base {
 }
 constSet(TopLevel, "AbstractDoubloon", AbstractDoubloon);
 DescendantsTracker.registerSubclass(Base, AbstractDoubloon);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AbstractDoubloon {
   get pirate(): Pirate | null | Promise<Pirate | null>;
   set pirate(value: Pirate | null);

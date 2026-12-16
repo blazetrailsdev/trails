@@ -49,7 +49,6 @@ export interface Options {
 type A<F> = OmitThisParameter<F> extends (...args: infer P) => unknown ? P : never;
 type R<F> = F extends (...args: never[]) => infer T ? T : never;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Pagy {
   /** @internal */
   composePageParam(page: unknown): unknown;
@@ -90,7 +89,6 @@ export interface Pagy {
 
 type ConfigurableStatics = typeof Configurable & typeof Deprecated.Configurable;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Pagy {
   declare static sync: ConfigurableStatics["sync"];
   declare static devTools: ConfigurableStatics["devTools"];

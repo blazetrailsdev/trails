@@ -27,7 +27,6 @@ const EMPTY_ARRAY: readonly never[] = new Proxy(Object.freeze([]), {
   },
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (core_ext/object/json.rb:47-49); the class/interface merge is how `include()` surfaces on the type side.
 export class Errors<TBase extends object = object> {
   private _errors: ActiveModelError[] = [];
   private _base: TBase | null;

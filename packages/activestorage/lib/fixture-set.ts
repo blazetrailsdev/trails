@@ -9,12 +9,10 @@ import type { Blob } from "./app/models/active-storage/blob.js";
 
 type Attributes = { [k: string]: unknown };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface FixtureSet extends Included<typeof FileFixtures> {
   fileFixturePath: string | Pathname | null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class FixtureSet {
   declare static fileFixturePath: string | Pathname | null;
 

@@ -13,7 +13,6 @@ export interface KeyBaseOptions {
   [key: string]: unknown;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class KeyBase {
   readonly parameters: Record<string, unknown>;
 
@@ -93,7 +92,6 @@ export class KeyBase {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface KeyBase {
   export(options?: { includePrivate?: boolean }): Record<string, unknown>;
   verifyKey(): unknown;

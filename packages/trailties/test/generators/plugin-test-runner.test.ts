@@ -9,10 +9,8 @@ import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
 import { PluginHelpers } from "../support/plugin-helpers.js";
 import { PluginTestHelper } from "./plugin-test-helper.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface PluginTestRunnerTest extends PluginTestHelper, EnvHelpers, PluginHelpers {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class PluginTestRunnerTest {
   declare _destinationRoot: string;
 

@@ -13,7 +13,6 @@ import { RenderContext } from "./render-context.js";
 
 const fixtureModules = new Map<string, Record<string, unknown>>();
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (fixture_set/file.rb:8); the class/interface merge is how `include()` surfaces on the type side.
 export class File {
   /** @noRailsEquivalent PERMANENT */
   static registerModule(file: string, rows: Record<string, unknown>): void {
@@ -131,7 +130,6 @@ export class File {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (fixture_set/file.rb:8); the class/interface merge is how `include()` surfaces on the type side.
 export interface File {
   [Symbol.iterator](): IterableIterator<[unknown, unknown]>;
 }

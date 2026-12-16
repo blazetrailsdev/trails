@@ -39,10 +39,9 @@ const JSON = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- the merge is the point: it is `include Base` on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the merge is the point: it is `include Base` on the type side.
 export interface KeyValue extends Base {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class KeyValue {
   store: Store | null;
   private _subtrees: boolean;

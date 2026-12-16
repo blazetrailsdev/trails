@@ -16,7 +16,6 @@ import { TrackedRoomVisit } from "./concerns/tracked-room-visit.ts";
 import { VersionHeaders } from "./concerns/version-headers.ts";
 import { InlineScriptHashes } from "./concerns/inline-script-hashes.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ApplicationController
   extends
     Included<typeof Authentication>,
@@ -30,7 +29,6 @@ export interface ApplicationController
   ensureCanAdminister(): Promise<void>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ApplicationController extends ActionController.Base {
   declare static allowUnauthenticatedAccess: Extended<
     typeof AuthenticationClassMethods

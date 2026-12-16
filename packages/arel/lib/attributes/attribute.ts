@@ -21,7 +21,6 @@ export interface RelationLike {
   lower: (column: unknown) => NamedFunction;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Attribute extends Struct.new("relation", "name") {
   declare readonly relation: RelationLike;
   declare readonly name: string | ArelNode | null;
@@ -47,7 +46,6 @@ export class Attribute extends Struct.new("relation", "name") {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Attribute
   extends
     Omit<

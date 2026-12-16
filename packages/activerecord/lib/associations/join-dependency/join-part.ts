@@ -5,7 +5,6 @@ import type { Base } from "../../base.js";
 import type { Table, Nodes } from "@blazetrails/arel";
 import type { JoinAssociation } from "./join-association.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export abstract class JoinPart {
   readonly baseKlass: typeof Base;
   readonly children: JoinAssociation[] = [];
@@ -79,7 +78,6 @@ export abstract class JoinPart {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface JoinPart {
   [Symbol.iterator](): IterableIterator<JoinPart>;
   drop(n: number): JoinPart[];

@@ -19,7 +19,6 @@ export class RadioButtonBuilder extends Builder {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include CollectionHelpers, FormOptionsHelper` (tags/collection_radio_buttons.rb:8-9); the class/interface merge is how the mixins surface on the type side.
 export class CollectionRadioButtons extends Base {
   static RadioButtonBuilder = RadioButtonBuilder;
 
@@ -56,7 +55,6 @@ export class CollectionRadioButtons extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above.
 export interface CollectionRadioButtons {
   /** @internal */
   renderCollectionFor(

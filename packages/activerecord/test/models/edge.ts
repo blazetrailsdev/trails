@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Vertex } from "./vertex.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Edge extends Base {
   declare sink_id: number;
   declare source_id: number;
@@ -16,7 +15,6 @@ export class Edge extends Base {
 }
 constSet(TopLevel, "Edge", Edge);
 DescendantsTracker.registerSubclass(Base, Edge);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Edge {
   get source(): Vertex | null | Promise<Vertex | null>;
   set source(value: Vertex | null);

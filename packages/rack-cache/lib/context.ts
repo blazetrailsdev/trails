@@ -10,10 +10,9 @@ import { Response } from "./response.js";
 type Env = Record<string, unknown>;
 type EntityStore = Parameters<MetaStore["store"]>[2];
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Context extends Pick<Options, keyof Options> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Context {
   /** @internal */
   private _trace: unknown[];

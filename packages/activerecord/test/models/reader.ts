@@ -14,7 +14,6 @@ declare module "../../lib/relation.js" {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Reader extends Base {
   declare first_post_id: number;
   declare person_id: number;
@@ -34,7 +33,6 @@ export class Reader extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Reader {
   get post(): Post | null | Promise<Post | null>;
   set post(value: Post | null);
@@ -46,7 +44,6 @@ export interface Reader {
   set firstPost(value: FirstPost | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SecureReader extends Base {
   static {
     this._tableName = "readers";
@@ -60,7 +57,6 @@ export class SecureReader extends Base {
 }
 constSet(TopLevel, "SecureReader", SecureReader);
 DescendantsTracker.registerSubclass(Base, SecureReader);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface SecureReader {
   get securePost(): Post | null | Promise<Post | null>;
   set securePost(value: Post | null);
@@ -68,7 +64,6 @@ export interface SecureReader {
   set securePerson(value: Person | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class LazyReader extends Base {
   declare static skimmersOrNot: () => Relation<LazyReader>;
 
@@ -86,7 +81,6 @@ export class LazyReader extends Base {
 }
 constSet(TopLevel, "LazyReader", LazyReader);
 DescendantsTracker.registerSubclass(Base, LazyReader);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface LazyReader {
   get post(): Post | null | Promise<Post | null>;
   set post(value: Post | null);

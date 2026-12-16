@@ -441,10 +441,9 @@ class _IntlDataTimezoneInfo extends DataTimezoneInfo {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
 export interface Timezone extends Included<typeof Comparable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Timezone {
   /** @internal */
   private static _defaultDst: boolean | null = null;

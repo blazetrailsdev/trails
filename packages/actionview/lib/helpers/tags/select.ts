@@ -11,7 +11,6 @@ import { FormOptionsHelper } from "../form-options-helper.js";
 import { Base } from "./base.js";
 import { SelectRenderer } from "./select-renderer.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include SelectRenderer, FormOptionsHelper` (tags/select.rb:7-8); the class/interface merge is how the mixins surface on the type side.
 export class Select extends Base {
   private _choices: unknown;
   private _htmlOptions: Record<string, unknown>;
@@ -90,7 +89,6 @@ export class Select extends Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above.
 export interface Select {
   /** @internal */
   selectContentTag(

@@ -5,7 +5,6 @@ import type { Job } from "./job.js";
 import type { Person } from "./person.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Friendship extends Base {
   declare follower_id: number;
   declare friend_id: number;
@@ -31,7 +30,6 @@ export class Friendship extends Base {
 }
 constSet(TopLevel, "Friendship", Friendship);
 DescendantsTracker.registerSubclass(Base, Friendship);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Friendship {
   get friend(): Person | null | Promise<Person | null>;
   set friend(value: Person | null);

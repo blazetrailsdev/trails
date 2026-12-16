@@ -2,7 +2,6 @@ import { JWA as JWTJWASeat } from "../namespaces.js";
 import { include } from "@blazetrails/ruby-compat/include";
 import { SigningAlgorithm } from "./signing-algorithm.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class None {
   /** @internal */
   _alg: string;
@@ -20,7 +19,7 @@ export class None {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type */
 export interface None extends SigningAlgorithm {}
 
 include(None, SigningAlgorithm);

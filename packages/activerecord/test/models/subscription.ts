@@ -5,7 +5,6 @@ import type { Book } from "./book.js";
 import type { Subscriber } from "./subscriber.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Subscription extends Base {
   declare book_id: number;
   declare subscriber_id: string;
@@ -22,7 +21,6 @@ export class Subscription extends Base {
 }
 constSet(TopLevel, "Subscription", Subscription);
 DescendantsTracker.registerSubclass(Base, Subscription);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Subscription {
   get subscriber(): Subscriber | null | Promise<Subscriber | null>;
   set subscriber(value: Subscriber | null);

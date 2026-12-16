@@ -8,10 +8,8 @@ import { AliasPredication, type AliasPredicationModule } from "../alias-predicat
 import { OrderPredications, type OrderPredicationsModule } from "../order-predications.js";
 import { Math as MathMixin, type MathModule } from "../math.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export abstract class NodeExpression extends Node {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface NodeExpression
   extends
     PredicationsModule,

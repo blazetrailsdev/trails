@@ -7,7 +7,6 @@ import { NodeExpression } from "./node-expression.js";
 import { SelectCore } from "./select-core.js";
 import type { ArelNode } from "../arel.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class SelectStatement extends NodeExpression {
   cores: SelectCore[];
   orders: ArelNode[];
@@ -50,7 +49,7 @@ export class SelectStatement extends NodeExpression {
 }
 
 type _AliasPredication = import("../alias-predication.js").AliasPredicationModule;
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface SelectStatement extends _AliasPredication {}
 
 constSet(Nodes, "SelectStatement", SelectStatement);

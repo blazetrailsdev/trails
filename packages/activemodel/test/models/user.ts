@@ -1,6 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging --
-   `include ActiveModel::Attributes` / `include ActiveModel::Dirty` are spelled with `include()`;
-   the empty class/interface merge beside the class is how those members surface on the type side. */
 import { include } from "@blazetrails/activesupport";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Model } from "../../lib/index.js";

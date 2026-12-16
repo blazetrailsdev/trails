@@ -1,7 +1,6 @@
 import { rbClassPath, classpaths, TopLevel } from "./classpath.js";
 import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /**
  * Ruby's core `Exception` (`vendor/ruby/v3.3.11/error.c:3294` `rb_eException`) — the
  * root every raisable class descends from. A class declared `< Exception`
@@ -48,7 +47,6 @@ export interface Exception {
   /** @noRailsEquivalent PERMANENT */
   toString(): string;
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 const declaredNames = new WeakMap<object, unknown>();
 

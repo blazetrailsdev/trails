@@ -543,10 +543,8 @@ Object.assign(Behavior, {
   documentRootElement,
 });
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Behavior` (`actionpack/lib/action_controller/test_case.rb:696`) and the two `include`s of its `included do` block (`:597-598`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface TestCase extends Behavior, TemplateAssertions, Assertions {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class TestCase extends ActiveSupportTestCase {
   static executorAroundEachRequest: boolean | null | undefined = null;
 }

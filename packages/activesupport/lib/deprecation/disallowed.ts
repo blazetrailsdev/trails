@@ -5,7 +5,6 @@ import type { ThreadLocalVar } from "../thread-local-var.js";
 /** @noRailsEquivalent PERMANENT */
 export type AllowMatcher = string | RegExp;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Disallowed {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -47,7 +46,6 @@ export class Disallowed {
     );
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Disallowed {
   /** @internal */
   _disallowedWarnings?: AllowMatcher[] | ":all";

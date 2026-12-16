@@ -44,13 +44,12 @@ describe("ControllerRuntimeLogSubscriberTest", () => {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include ActiveSupport::LogSubscriber::TestHelper` (`controller_runtime_test.rb:39`); the class/interface merge is how a mixin surfaces on the type side.
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include ActiveSupport::LogSubscriber::TestHelper` (`controller_runtime_test.rb:39`); the class/interface merge is how a mixin surfaces on the type side.
   interface ControllerRuntimeLogSubscriberTest extends Omit<
     Included<typeof TestHelper>,
     "setup" | "teardown" | "setLogger"
   > {}
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
   class ControllerRuntimeLogSubscriberTest extends TestCase {
     declare logger: MockLogger;
     declare oldLogger: typeof ActionController.Base.logger;

@@ -7,7 +7,6 @@ import type { Interest } from "./interest.js";
 import type { MixedCaseMonkey } from "./mixed-case-monkey.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Human extends Base {
   declare name: string;
   declare interests: AssociationProxy<Interest>;
@@ -64,7 +63,6 @@ export class Human extends Base {
 }
 constSet(TopLevel, "Human", Human);
 DescendantsTracker.registerSubclass(Base, Human);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Human {
   get face(): Face | null | Promise<Face | null>;
   set face(value: Face | null);

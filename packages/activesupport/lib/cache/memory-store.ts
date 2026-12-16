@@ -24,13 +24,12 @@ function toI(value: unknown): number {
   return 0;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface MemoryStore extends Pick<
   Included<typeof LocalCache>,
   "withLocalCache" | "newLocalCache" | "unsetLocalCache" | "localCache" | "middleware"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MemoryStore extends Store implements CacheStore {
   static {
     prepend(this, LocalCache);

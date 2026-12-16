@@ -3,12 +3,10 @@ import { Chainable, chainableProxy, type Options } from "./chainable.js";
 import { ImageProcessing } from "./namespaces.js";
 import { Pipeline } from "./pipeline.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Builder extends Included<typeof Chainable> {
   [operation: string]: unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Builder {
   readonly options: Options;
 

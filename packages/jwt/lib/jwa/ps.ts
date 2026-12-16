@@ -5,7 +5,6 @@ import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { VerificationError } from "../error.js";
 import { SigningAlgorithm } from "./signing-algorithm.js";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Ps {
   /** @internal */
   _alg: string;
@@ -64,7 +63,7 @@ export class Ps {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type */
 export interface Ps extends SigningAlgorithm {}
 
 include(Ps, SigningAlgorithm);

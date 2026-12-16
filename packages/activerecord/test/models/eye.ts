@@ -12,7 +12,6 @@ function read<T extends Base>(eye: Eye, name: string): Promise<T | null> {
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Eye extends Base {
   declare afterCreateCallbacksStack: boolean[];
   declare afterUpdateCallbacksStack: boolean[];
@@ -65,7 +64,6 @@ export class Eye extends Base {
 }
 constSet(TopLevel, "Eye", Eye);
 DescendantsTracker.registerSubclass(Base, Eye);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Eye {
   get irisWithReadOnlyForeignKey():
     | IrisWithReadOnlyForeignKey
@@ -73,13 +71,11 @@ export interface Eye {
     | Promise<IrisWithReadOnlyForeignKey | null>;
   set irisWithReadOnlyForeignKey(value: IrisWithReadOnlyForeignKey | null);
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Eye {
   get iris(): Iris | null | Promise<Iris | null>;
   set iris(value: Iris | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Iris extends Base {
   declare color: string;
   declare eye_id: number;
@@ -122,7 +118,6 @@ export class Iris extends Base {
 }
 constSet(TopLevel, "Iris", Iris);
 DescendantsTracker.registerSubclass(Base, Iris);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Iris {
   get eye(): Eye | null | Promise<Eye | null>;
   set eye(value: Eye | null);

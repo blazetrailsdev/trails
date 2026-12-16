@@ -58,7 +58,6 @@ const MINIMUM_TOKEN_LENGTH = 28;
 
 const PROTECTED_METADATA = ["analyzed", "identified", "composed"];
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Blob
   extends
     Included<typeof Analyzable>,
@@ -66,7 +65,6 @@ export interface Blob
     Included<typeof Representable>,
     Included<typeof Servable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Blob extends Record {
   static readonly MINIMUM_TOKEN_LENGTH = MINIMUM_TOKEN_LENGTH;
 

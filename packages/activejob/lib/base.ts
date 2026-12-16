@@ -27,7 +27,6 @@ import { ClassMethods as QueueNameClassMethods, QueueName } from "./queue-name.j
 import { ClassMethods as QueuePriorityClassMethods, QueuePriority } from "./queue-priority.js";
 import { ExecutionState } from "./execution-state.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Base
   extends
     Core,
@@ -42,7 +41,6 @@ export interface Base
   set logger(logger: Logger | null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Base {
   declare static deserialize: typeof ClassMethods.deserialize;
   declare static set: typeof ClassMethods.set;

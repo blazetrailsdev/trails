@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { AssociationProxy } from "../../lib/associations/collection-proxy.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CommentOverlappingCounterCache extends Base {
   declare commentable_id: number;
   declare commentable_type: string;
@@ -19,7 +18,6 @@ export class CommentOverlappingCounterCache extends Base {
 }
 constSet(TopLevel, "CommentOverlappingCounterCache", CommentOverlappingCounterCache);
 DescendantsTracker.registerSubclass(Base, CommentOverlappingCounterCache);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface CommentOverlappingCounterCache {
   get userCommentsCount(): UserCommentsCount | null | Promise<UserCommentsCount | null>;
   set userCommentsCount(value: UserCommentsCount | null);

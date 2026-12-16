@@ -210,7 +210,6 @@ export class TempfilePart extends MimePart {
   }
 }
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (`rack/multipart/parser.rb:139`); the class/interface merge is how a mixin surfaces on the type side. */
 /** @internal */
 export class Collector {
   private mimeParts: (BufferPart | TempfilePart)[] = [];
@@ -280,7 +279,6 @@ export interface Collector {
   /** @noRailsEquivalent PERMANENT */
   findAll(block: (part: BufferPart | TempfilePart) => unknown): (BufferPart | TempfilePart)[];
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(Collector, Enumerable);
 

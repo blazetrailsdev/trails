@@ -3,10 +3,9 @@ import { include } from "@blazetrails/activesupport";
 
 import { Timezone, type TimezoneOptions } from "./internal/timezone.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Internal::Timezone`; the class/interface merge is how `include()` surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Internal::Timezone`; the class/interface merge is how `include()` surfaces on the type side.
 export interface Date extends Timezone {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Date extends ActiveModelDate {
   /** @inlinedFrom ActiveRecord::Type::Internal::Timezone#initialize rails/v8.1.4.1/activerecord/lib/active_record/type/internal/timezone.rb:7-10 */
   constructor({

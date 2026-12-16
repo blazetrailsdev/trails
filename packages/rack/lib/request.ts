@@ -110,12 +110,10 @@ const trustedProxies = new RegExp(
   "i",
 );
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `module Env` (`rack/request.rb:82`); the class/interface merge is how the module's host state surfaces on the type side. */
 export interface Env {
   env: Record<string, any>;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export abstract class Env {
   hasHeader(name: string): boolean {
     return Object.hasOwn(this.env, name);
@@ -164,7 +162,6 @@ export abstract class Env {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Request::Helpers`; the class/interface merge is how the module's host state surfaces on the type side. */
 export interface Helpers {
   readonly env: Record<string, any>;
   /** @internal */
@@ -174,7 +171,6 @@ export interface Helpers {
   fetchHeader(name: string, block?: (key: string) => any): any;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above. */
 export abstract class Helpers {
   get body(): any {
     return this.getHeader(RACK_INPUT);
@@ -720,7 +716,6 @@ export abstract class Helpers {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Helpers` (`rack/request.rb:790`); the class/interface merge is how a mixin surfaces on the type side. */
 export class Request {
   env: Record<string, any>;
 
@@ -784,7 +779,6 @@ export class Request {
 
 include(Request, Env);
 include(Request, Helpers);
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Helpers` (`rack/request.rb:790`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Request
   extends Env, Omit<Helpers, "env" | "getHeader" | "setHeader" | "fetchHeader"> {}
 

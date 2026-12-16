@@ -5,7 +5,6 @@ import type { AssociationProxy } from "../../lib/associations/collection-proxy.j
 import type { Book } from "./book.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Citation extends Base {
   declare citations: AssociationProxy<Citation>;
   declare book1_id: bigint;
@@ -20,7 +19,6 @@ export class Citation extends Base {
 }
 constSet(TopLevel, "Citation", Citation);
 DescendantsTracker.registerSubclass(Base, Citation);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Citation {
   get book(): Book | null | Promise<Book | null>;
   set book(value: Book | null);

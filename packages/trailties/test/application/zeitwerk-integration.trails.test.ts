@@ -7,9 +7,7 @@ import { Trails } from "../../lib/trails.js";
 import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface ZeitwerkIntegrationTrailsTest extends Generation, Rack {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ZeitwerkIntegrationTrailsTest extends TestCase {}
 include(ZeitwerkIntegrationTrailsTest, Isolation);
 registerSpecType(/^ZeitwerkIntegrationTrailsTest$/, ZeitwerkIntegrationTrailsTest);

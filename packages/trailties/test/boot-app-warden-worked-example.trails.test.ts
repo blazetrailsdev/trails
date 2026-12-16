@@ -18,10 +18,10 @@ import { Trails } from "../lib/trails.js";
 type User = { id: number; name: string };
 const USERS: Record<string, User> = { 1: { id: 1, name: "fred" } };
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+/* eslint-disable @typescript-eslint/no-empty-object-type */
 interface WardenIntegrationTest extends Included<typeof Helpers> {}
 class WardenIntegrationTest extends IntegrationTest {}
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+/* eslint-enable @typescript-eslint/no-empty-object-type */
 include(WardenIntegrationTest, Helpers);
 
 describe("warden worked example: password strategy, protected controller, failure app, login_as", () => {

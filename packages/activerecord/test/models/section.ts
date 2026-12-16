@@ -5,7 +5,6 @@ import type { Seminar } from "./seminar.js";
 import type { Session } from "./session.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Section extends Base {
   declare seminar_id: number;
   declare session_id: number;
@@ -18,7 +17,6 @@ export class Section extends Base {
 }
 constSet(TopLevel, "Section", Section);
 DescendantsTracker.registerSubclass(Base, Section);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Section {
   get session(): Session | null | Promise<Session | null>;
   set session(value: Session | null);

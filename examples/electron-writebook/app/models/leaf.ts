@@ -32,7 +32,6 @@ export interface LeafScopes {
 
 export type LeafRelation = Relation<Leaf> & LeafScopes;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Leaf
   extends
     Included<typeof Editable>,
@@ -40,7 +39,6 @@ export interface Leaf
     Included<typeof Searchable>,
     PositionedWithin {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Leaf extends ApplicationRecord {
   declare title: string;
   declare status: "active" | "trashed";

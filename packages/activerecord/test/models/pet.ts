@@ -10,7 +10,6 @@ import type { Toy } from "./toy.js";
 import type { Treasure } from "./treasure.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Pet extends Base {
   declare current_user: string;
   declare toys: AssociationProxy<Toy>;
@@ -42,7 +41,6 @@ export class Pet extends Base {
 }
 constSet(TopLevel, "Pet", Pet);
 DescendantsTracker.registerSubclass(Base, Pet);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Pet {
   get owner(): Owner | null | Promise<Owner | null>;
   set owner(value: Owner | null);

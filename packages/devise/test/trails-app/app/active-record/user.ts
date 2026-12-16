@@ -7,7 +7,6 @@ import type { DeviseModel } from "../../../orm/active-record.js";
 import { SharedUser } from "../../lib/shared-user.js";
 import { Shim } from "./shim.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface User extends DeviseModel {
   username: string | null;
   facebook_token: string | null;
@@ -15,7 +14,6 @@ export interface User extends DeviseModel {
   created_at: Time | null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class User extends Base {
   declare static authenticationKeys: string[];
   declare static reconfirmable: boolean;

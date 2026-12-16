@@ -13,7 +13,6 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { underscore } from "@blazetrails/activesupport";
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Enumerable` (`actionpack/lib/action_dispatch/http/mime_type.rb:11`); the class/interface merge is how a mixin surfaces on the type side. */
 export class Mimes {
   /** @internal */
   private _mimes: MimeType[] = [];
@@ -63,7 +62,6 @@ export interface Mimes {
   select(block: (i: MimeType) => unknown): MimeType[];
   isInclude(val: unknown): boolean;
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(Mimes, Enumerable);
 

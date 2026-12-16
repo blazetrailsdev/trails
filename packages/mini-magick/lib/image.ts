@@ -30,7 +30,6 @@ import { Shell } from "./shell.js";
 import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import type { HTTP } from "@blazetrails/ruby-compat/uri";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Image {
   type(...args: unknown[]): Promise<string>;
   width(...args: unknown[]): Promise<number>;
@@ -45,7 +44,6 @@ export interface Image {
   data(...args: unknown[]): Promise<Record<string, unknown>>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Image {
   /** @internal */
   declare _path: string;

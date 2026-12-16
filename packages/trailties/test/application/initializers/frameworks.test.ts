@@ -19,9 +19,7 @@ import { EnvHelpers } from "../../support/env-helpers.js";
 import type { Generation, Rack, Reload } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface FrameworksTest extends Generation, Reload {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class FrameworksTest extends TestCase {}
 include(FrameworksTest, Isolation);
 registerSpecType(/^FrameworksTest$/, FrameworksTest);

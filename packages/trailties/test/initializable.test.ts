@@ -14,9 +14,8 @@ let arr: number[] = [];
 let withArg: unknown = null;
 const push = (n: number) => () => void arr.push(n);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface Foo extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class Foo {
   declare static initializer: InitializableClass["initializer"];
   declare static readonly initializers: Collection;
@@ -39,9 +38,8 @@ class Bar extends Foo {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface Parent extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class Parent {
   declare static initializer: InitializableClass["initializer"];
   declare static readonly initializers: Collection;
@@ -61,9 +59,8 @@ class Child extends Parent {
 }
 Parent.initializer("five", { before: "one" }, push(5));
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface Instance extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class Instance {
   declare static initializer: InitializableClass["initializer"];
   declare static readonly initializers: Collection;
@@ -78,9 +75,8 @@ class Instance {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface WithArgs extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class WithArgs {
   declare static initializer: InitializableClass["initializer"];
   declare static readonly initializers: Collection;
@@ -92,9 +88,8 @@ class WithArgs {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface MoreInitializers extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class MoreInitializers {
   declare static initializer: InitializableClass["initializer"];
   declare static readonly initializers: Collection;
@@ -115,9 +110,8 @@ class MoreInitializers {
     return 2;
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface OverriddenInitializer extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class OverriddenInitializer {
   declare static initializer: InitializableClass["initializer"];
   static {
@@ -138,9 +132,8 @@ class OverriddenInitializer {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface PluginA extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class PluginA {
   declare static initializer: InitializableClass["initializer"];
   declare static readonly initializers: Collection;
@@ -152,9 +145,8 @@ class PluginA {
     PluginA.initializer("plugin_a.terminate", {}, push(4));
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface PluginB extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class PluginB {
   declare static initializer: InitializableClass["initializer"];
   declare static readonly initializers: Collection;
@@ -166,9 +158,8 @@ class PluginB {
     PluginB.initializer("plugin_b.terminate", { before: "plugin_a.terminate" }, push(3));
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface InterdependentApplication extends InitializableInstance {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class InterdependentApplication {
   declare static initializer: InitializableClass["initializer"];
   static {
@@ -197,9 +188,8 @@ describe("Basic", () => {
     expect(foo.foo).toBe(1);
   });
   test("opts is optional (Rails initializer(name, opts = {}, &blk))", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     interface NoOpts extends InitializableInstance {}
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class NoOpts {
       declare static initializer: InitializableClass["initializer"];
       declare static readonly initializers: Collection;
@@ -217,9 +207,8 @@ describe("Basic", () => {
 
   test("creating initializer without a block raises an error", () => {
     expect(() => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+      // eslint-disable-next-line @typescript-eslint/no-empty-object-type
       interface Bad extends InitializableInstance {}
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
       class Bad {
         declare static initializer: InitializableClass["initializer"];
         declare static readonly initializers: Collection;

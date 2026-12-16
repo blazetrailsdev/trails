@@ -6,9 +6,8 @@ import { include } from "@blazetrails/ruby-compat/include";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface ActiveJobTrailtieTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ActiveJobTrailtieTest extends TestCase {}
 include(ActiveJobTrailtieTest, Isolation);
 registerSpecType(/^ActiveJobRailtieTest$/, ActiveJobTrailtieTest);

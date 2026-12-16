@@ -19,7 +19,6 @@ import { ActiveModelInstanceTag } from "../active-model-helper.js";
 import { FormTagHelper, type FormTagHelperHost } from "../form-tag-helper.js";
 import { TagHelper } from "../tag-helper.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ActiveModelInstanceTag, TagHelper, FormTagHelper` (tags/base.rb:7); the class/interface merge is how the mixins surface on the type side.
 export class Base {
   object: unknown;
   protected _objectName: string;
@@ -230,7 +229,6 @@ export class Base {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the class above.
 export interface Base
   extends
     ActiveModelInstanceTag,

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type --
+/* eslint-disable @typescript-eslint/no-empty-object-type --
    The models below spell `include ActiveModel::Serializers::JSON` in its class body, the way the
    Rails test model it mirrors does (test/models/contact.rb:5); the class/interface merge beside it
    is how `include()` surfaces those members on the type side. */

@@ -8,7 +8,6 @@ import type { Attr } from "../xml/attr.js";
 import { Node as XmlNode } from "../xml/node.js";
 import { SaveOptions } from "../xml/node/save-options.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- types the parse5 primitives XML::Node answers for an HTML5 tree.
 export interface Node {
   /**
    * @internal
@@ -24,7 +23,6 @@ export interface Node {
   get(name: string): string | null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class Node extends XmlNode {
   /** @missingRailsArgs join — PERMANENT */
   override innerHtml(

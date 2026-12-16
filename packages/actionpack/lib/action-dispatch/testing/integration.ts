@@ -143,7 +143,6 @@ export const RequestHelpers = {
   followRedirectBang,
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below.
 export class Session {
   static DEFAULT_HOST = "www.example.com";
 
@@ -442,7 +441,6 @@ export class Session {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include TestProcess, RequestHelpers, Assertions` (`actionpack/lib/action_dispatch/testing/integration.rb:95`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Session
   extends
     Omit<Included<typeof TestProcess>, "cookies">,
@@ -691,7 +689,6 @@ type SessionMethodMissing = Pick<
   | "redirectToUrl"
 > & { options(path: string, options?: IntegrationRequestOptions): Promise<number> };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below.
 export class IntegrationTest<App = RoutesApp> extends TestCase {
   routes: RouteSet = new RouteSet();
 

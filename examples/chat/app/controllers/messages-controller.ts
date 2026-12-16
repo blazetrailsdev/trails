@@ -18,12 +18,10 @@ interface MessagesScope {
   lastPage(): Promise<Message[]>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface MessagesController {
   setRoom(): Promise<void>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class MessagesController extends ApplicationController {
   declare membership: Membership;
   declare room: Room;

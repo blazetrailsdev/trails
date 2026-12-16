@@ -15,10 +15,9 @@ import { Numeric } from "./helpers/numeric.js";
 
 const DEFAULT_LIMIT = 4;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Helpers::Numeric`; the class/interface merge is how `include()` surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Helpers::Numeric`; the class/interface merge is how `include()` surfaces on the type side.
 export interface IntegerType extends Omit<Numeric, "cast" | "serialize" | "serializeCastValue"> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class IntegerType extends ValueType<number | bigint> {
   /** @internal */
   protected _max: number | bigint;

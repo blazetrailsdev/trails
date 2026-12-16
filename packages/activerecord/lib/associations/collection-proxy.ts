@@ -75,7 +75,6 @@ function sameRecordList(a: Base[], b: Base[]): boolean {
   return a.length === b.length && a.every((record, i) => record.equals(b[i]));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean> {
   private _association!: CollectionAssociation;
   private _assocName: string;

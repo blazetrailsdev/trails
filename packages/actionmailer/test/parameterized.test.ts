@@ -18,9 +18,8 @@ import type { MessageDelivery } from "../lib/message-delivery.js";
 
 type Invitable = { invitation(): MessageDelivery };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ParameterizedTest extends TestCase {}
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface ParameterizedTest extends Omit<TestHelper, "beforeSetup" | "afterTeardown"> {}
 include(ParameterizedTest, TestHelper);
 constSet(TopLevel, "ParameterizedTest", ParameterizedTest);

@@ -90,10 +90,8 @@ export const Reportable = {
   },
 };
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /** @noRailsEquivalent PERMANENT */
 export class Test {
-  /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
   /** @noRailsEquivalent PERMANENT */
   static PASSTHROUGH_EXCEPTIONS = [SignalException, SystemExit];
   /** @noRailsEquivalent PERMANENT */
@@ -243,14 +241,12 @@ export class Test {
 
 rbDeclareIvar(Test, "@NAME", "name");
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Minitest::Reportable` (`test.rb:13`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Minitest::Reportable` (`test.rb:13`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Test extends Included<typeof Reportable> {}
 include(Test, Reportable);
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 /** @noRailsEquivalent PERMANENT */
 export class Result {
-  /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
   /** @noRailsEquivalent PERMANENT */
   name: string;
   /** @noRailsEquivalent PERMANENT */
@@ -298,7 +294,7 @@ export class Result {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Minitest::Reportable` (`minitest.rb:660`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Minitest::Reportable` (`minitest.rb:660`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Result extends Included<typeof Reportable> {}
 include(Result, Reportable);
 

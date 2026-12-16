@@ -4,7 +4,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Human } from "./human.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Face extends Base {
   declare description: string;
   declare human_id: number;
@@ -38,7 +37,6 @@ export class Face extends Base {
     });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Face {
   get human(): Human | null | Promise<Human | null>;
   set human(value: Human | null);

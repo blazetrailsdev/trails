@@ -4,10 +4,9 @@ import type { Html5Node } from "@blazetrails/nokogiri";
 import { ActionText } from "../action-text.js";
 import type { Content } from "../content.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include ActiveModel::Model` (content_attachment.rb:8); the class/interface merge is how `include()` surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include ActiveModel::Model` (content_attachment.rb:8); the class/interface merge is how `include()` surfaces on the type side.
 export interface ContentAttachment extends Model {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ContentAttachment {
   declare static validatesFormatOf: typeof Model.validatesFormatOf;
   declare static validatesPresenceOf: typeof Model.validatesPresenceOf;

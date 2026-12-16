@@ -30,7 +30,6 @@ export function buildQuoted(
 
 Nodes.buildQuoted = buildQuoted;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Casted extends NodeExpression {
   readonly value: unknown;
   readonly attribute: Attribute;
@@ -100,7 +99,7 @@ export class Quoted extends Unary {
 }
 
 type _AliasPredication = import("../alias-predication.js").AliasPredicationModule;
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Casted extends _AliasPredication {}
 
 constSet(Nodes, "Quoted", Quoted);

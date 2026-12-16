@@ -5,13 +5,11 @@ import { Pagy } from "../../../lib/index.js";
 import { useTestCase } from "../../helpers/models.js";
 import { range } from "../../helpers/models.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface MockContext {
   readonly params: Record<string, unknown>;
   readonly request: { baseUrl: string; path: string };
   readonly collection: typeof Pagy.Console.Collection;
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class MockContext {}
 include(MockContext, Pagy.Console);
 

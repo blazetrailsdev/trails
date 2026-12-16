@@ -10,9 +10,7 @@ import { ZeitwerkChecker } from "../../lib/zeitwerk-checker.js";
 import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface ZeitwerkCheckerTest extends Generation, Rack {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ZeitwerkCheckerTest extends TestCase {}
 include(ZeitwerkCheckerTest, Isolation);
 registerSpecType(/^ZeitwerkCheckerTest$/, ZeitwerkCheckerTest);

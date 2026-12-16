@@ -4,12 +4,10 @@ import { Options } from "../lib/options.js";
 
 Options.optionAccessor(":foo");
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface MockOptions extends Options {
   foo: unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class MockOptions {
   constructor() {
     this._env = null;

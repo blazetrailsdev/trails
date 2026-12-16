@@ -14,7 +14,6 @@ await SystemTestCase.startApplication(
 );
 
 /** Chat's `ApplicationSystemTestCase`, with `SystemTestHelper` and `RichTextEditorHelper`. */
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ApplicationSystemTestCase extends SystemTestCase {
   private namedSessions = new Map<string, Page>();
 
@@ -237,7 +236,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
       .toBeInTheDocument();
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ApplicationSystemTestCase extends InstanceType<typeof ActiveJobTestHelper> {}
 include(ApplicationSystemTestCase, ActiveJobTestHelper);
 ApplicationSystemTestCase.drivenBy("playwright", { using: "chromium", screenSize: [1400, 1400] });

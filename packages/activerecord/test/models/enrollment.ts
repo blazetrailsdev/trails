@@ -5,7 +5,6 @@ import type { SimpleMember } from "./member.js";
 import type { Program } from "./program.js";
 import { Base } from "../../lib/base.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Enrollment extends Base {
   declare program_id: number;
   declare member_id: number;
@@ -17,7 +16,6 @@ export class Enrollment extends Base {
 }
 constSet(TopLevel, "Enrollment", Enrollment);
 DescendantsTracker.registerSubclass(Base, Enrollment);
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface Enrollment {
   get program(): Program | null | Promise<Program | null>;
   set program(value: Program | null);

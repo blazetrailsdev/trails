@@ -10,7 +10,6 @@ import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbFSend, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- the merge is how the delegated surface reaches the class type. */
 export interface UploadedFile {
   /** @noRailsEquivalent PERMANENT */
   size(): number;
@@ -32,7 +31,6 @@ export interface UploadedFile {
   close(): void;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class UploadedFile {
   originalFilename: string | null;
 

@@ -820,7 +820,6 @@ export class TimeCursor {
   });
 });
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ::Enumerable` (`fugit/lib/fugit/cron.rb:341`); the class/interface merge is how a mixin surfaces on the type side. */
 export class CronIterator {
   declare cron: Cron;
   declare start: unknown;
@@ -847,7 +846,6 @@ export class CronIterator {
 }
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface CronIterator extends Enumerable<EoTime> {}
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 include(CronIterator, Enumerable);
 
 export class Frequency {

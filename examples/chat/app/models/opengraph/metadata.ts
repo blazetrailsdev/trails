@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include`; the class/interface merge is how `include()` surfaces those members on the type side. */
 import { SanitizeHelper } from "@blazetrails/actionview";
 import type { sanitize, stripTags } from "@blazetrails/actionview/helpers/sanitize-helper";
 import { Model, ValidationsCallbacks } from "@blazetrails/activemodel";

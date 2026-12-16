@@ -61,7 +61,7 @@ export function useRakeTestCase(): { readonly tm: Application } {
   return state;
 }
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type */
+/* eslint-disable @typescript-eslint/no-empty-object-type */
 type TestCaseMixins = typeof DSL & typeof FileUtilsExt;
 class TestCaseDSL {}
 

@@ -38,10 +38,9 @@ type ParseOptionsGenerated = {
   [K in ParseOptionsFlag as `is${Capitalize<K>}`]: () => boolean;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- types the methods the class_eval loop below defines
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- types the methods the class_eval loop below defines
 export interface ParseOptions extends ParseOptionsGenerated {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- merges with the generated-method interface above
 export class ParseOptions {
   static readonly STRICT = 0;
   static readonly RECOVER = 1 << 0;

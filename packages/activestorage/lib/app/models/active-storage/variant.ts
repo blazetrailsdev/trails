@@ -8,10 +8,9 @@ import { Filename } from "./filename.js";
 import type { Service } from "../../../service.js";
 import { Variation } from "./variation.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Variant extends Included<typeof Servable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Variant {
   readonly blob: Blob;
   readonly variation: Variation;

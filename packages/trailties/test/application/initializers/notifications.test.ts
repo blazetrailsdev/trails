@@ -9,9 +9,8 @@ import { include } from "@blazetrails/ruby-compat/include";
 import type { Generation, Rack } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface NotificationsTest extends Generation {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class NotificationsTest extends TestCase {
   instrument(...args: Parameters<typeof Notifications.instrument>) {
     return Notifications.instrument(...args);

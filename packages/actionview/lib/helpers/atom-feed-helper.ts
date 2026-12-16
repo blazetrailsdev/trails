@@ -108,7 +108,6 @@ export function atomFeed(
   });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class AtomBuilder {
   static readonly XHTML_TAG_NAMES = new Set(["content", "rights", "title", "subtitle", "summary"]);
 
@@ -141,7 +140,6 @@ export class AtomBuilder {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface AtomBuilder {
   [tag: string]: unknown;
 }

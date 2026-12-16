@@ -18,7 +18,6 @@ import { UnsupportedKeyType } from "../error.js";
 import { JWK } from "../jwk.js";
 import { KeyBase } from "./key-base.js";
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 export class Set {
   keys: KeyBase[];
 
@@ -144,7 +143,6 @@ export interface Set {
   isAny(): boolean;
   toA(): KeyBase[];
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(Set, Enumerable);
 

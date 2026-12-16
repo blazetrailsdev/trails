@@ -121,7 +121,6 @@ export class ChatTestCase extends ActiveJobTestCase {
 }
 
 /** A Chat test case that also includes `ActionCable::TestHelper`. */
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ChatCableTestCase extends ChatTestCase {
   override async beforeSetup(): Promise<unknown> {
     await super.beforeSetup();
@@ -133,7 +132,7 @@ export class ChatCableTestCase extends ChatTestCase {
     await super.afterTeardown();
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ChatCableTestCase extends InstanceType<typeof ActionCableTestHelper> {}
 include(ChatCableTestCase, ActionCableTestHelper);
 
@@ -392,7 +391,6 @@ const { TestHelper: TurboTestHelper } =
  * Chat's `ActionDispatch::IntegrationTest`, with the `ActiveJob::TestHelper`,
  * `Turbo::Broadcastable::TestHelper` and `SessionTestHelper` its `ActiveSupport::TestCase` includes.
  */
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ChatIntegrationTest extends IntegrationTest {
   static {
     (this as unknown as { useTransactionalTests: boolean }).useTransactionalTests = false;
@@ -443,7 +441,6 @@ export class ChatIntegrationTest extends IntegrationTest {
 
   test(): void {}
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ChatIntegrationTest
   extends
     Omit<InstanceType<typeof ActiveJobTestHelper>, "beforeSetup" | "afterTeardown">,

@@ -8,9 +8,7 @@ import { constGet } from "@blazetrails/ruby-compat/variable";
 import type { Generation, Rack, Reload } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 interface ReloadReseatsConstantTest extends Generation, Reload {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ReloadReseatsConstantTest extends TestCase {}
 include(ReloadReseatsConstantTest, Isolation);
 registerSpecType(/^ReloadReseatsConstantTest$/, ReloadReseatsConstantTest);

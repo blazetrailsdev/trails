@@ -8,13 +8,12 @@ import { BaseProxy } from "../base-proxy.js";
 
 type Options = { expiresIn?: number };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface RedisProxy extends Pick<
   Redis,
   "get" | "set" | "setex" | "del" | "pipelined" | "scan"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class RedisProxy extends BaseProxy {
   static {
     BaseProxy[inherited](this);

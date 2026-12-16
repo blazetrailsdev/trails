@@ -72,7 +72,6 @@ declare module "./mysql2.js" {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Result {
   readonly fields: string[];
   serverFlags: {
@@ -449,12 +448,10 @@ export class Result {
   }
 }
 
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging */
 export interface Result {
   toA(): Row[];
   first(): Row | null;
 }
-/* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
 
 include(Result, Enumerable);
 

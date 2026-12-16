@@ -209,7 +209,6 @@ function toError(value: unknown): Error {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class PostgreSQLAdapter
   extends AbstractAdapter<PG.Result>
   implements
@@ -1572,7 +1571,6 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface PostgreSQLAdapter {
   get databaseVersion(): number | Promise<number>;
 

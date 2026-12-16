@@ -8,9 +8,8 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Trails } from "../../lib/trails.js";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface ActionControllerTestCaseIntegrationTest extends Omit<Generation, keyof TestCase> {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class ActionControllerTestCaseIntegrationTest extends TestCase {
   static executorAroundEachRequest: boolean | null | undefined;
 

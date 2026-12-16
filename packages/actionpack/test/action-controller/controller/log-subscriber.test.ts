@@ -143,13 +143,12 @@ Object.defineProperty(LogSubscribersController, "name", {
 constSet(Another, "LogSubscribersController", LogSubscribersController);
 constSet(LogSubscribersController, "SpecialException", SpecialException);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include ActiveSupport::LogSubscriber::TestHelper` (`log_subscriber_test.rb:105`); the class/interface merge is how a mixin surfaces on the type side.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include ActiveSupport::LogSubscriber::TestHelper` (`log_subscriber_test.rb:105`); the class/interface merge is how a mixin surfaces on the type side.
 interface ACLogSubscriberTest extends Omit<
   Included<typeof TestHelper>,
   "setup" | "teardown" | "setLogger"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 class ACLogSubscriberTest extends TestCase {
   declare logger: MockLogger;
   declare oldLogger: typeof Base.logger;

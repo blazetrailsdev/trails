@@ -24,7 +24,6 @@ export interface TableKlass {
   typeCaster(): unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Table {
   static get engine(): ArelEngine | null {
     return _engine.current;
@@ -154,7 +153,6 @@ export class Table {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface Table extends FactoryMethodsModule, AliasPredicationModule {}
 
 include(Table, FactoryMethods);

@@ -10,7 +10,6 @@ import { Runnable } from "./processes/runnable.js";
 import { RecurringSchedule } from "./scheduler/recurring-schedule.js";
 import type { Thread } from "@blazetrails/ruby-compat/thread";
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below. */
 export class Scheduler extends Base {
   declare static lifecycleHooks: Record<
     "start" | "stop" | "exit",
@@ -134,7 +133,6 @@ export class Scheduler extends Base {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Processes::Runnable` (`scheduler.rb:5`). */
 export interface Scheduler {
   mode: unknown;
   isSupervised(): boolean;

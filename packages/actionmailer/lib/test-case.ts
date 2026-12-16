@@ -174,10 +174,9 @@ Concern.included.call(Behavior, null, function (this: BehaviorClass) {
   runLoadHooks("action_mailer_test_case", this);
 });
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- Ruby `include Behavior` (`actionmailer/lib/action_mailer/test_case.rb:123`). */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Behavior` (`actionmailer/lib/action_mailer/test_case.rb:123`). */
 export interface TestCase extends Behavior {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class TestCase extends ActiveSupportTestCase {
   declare static tests: OmitThisParameter<typeof ClassMethods.tests>;
   declare static mailerClass: OmitThisParameter<typeof ClassMethods.mailerClass>;

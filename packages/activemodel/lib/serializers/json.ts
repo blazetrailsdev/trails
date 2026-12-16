@@ -23,7 +23,6 @@ interface AttributesWriter {
   setAttributes(newAttributes: unknown): Promise<void> | void;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class JSON {
   static includeRootInJson: boolean | string = false;
 
@@ -84,7 +83,6 @@ JSON.prototype.serializableAttributes = serializableAttributes;
 JSON.prototype.readAttributeForSerialization = readAttributeForSerialization;
 JSON.prototype.serializableAddIncludes = serializableAddIncludes;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include` (core_ext/object/json.rb:47-49); the class/interface merge is how `include()` surfaces on the type side.
 export interface JSON extends ToJsonWithActiveSupportEncoder {
   serializableHash(
     ...args: Parameters<typeof serializableHash>

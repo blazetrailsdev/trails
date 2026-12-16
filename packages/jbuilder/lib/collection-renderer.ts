@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-declaration-merging -- the names SimpleDelegator forwards to the wrapped collection (collection_renderer.rb:9, :51); the interface merge is how they surface on the type side. */
 import { CollectionRenderer as ActionViewCollectionRenderer } from "@blazetrails/actionview/renderer/collection-renderer";
 import type { RenderedTemplate } from "@blazetrails/actionview";
 import { SimpleDelegator } from "@blazetrails/ruby-compat/delegate";

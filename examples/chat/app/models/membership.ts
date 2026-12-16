@@ -18,10 +18,9 @@ export interface MembershipScopes {
   disconnected(): MembershipRelation;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Membership extends Included<typeof Connectable> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Membership extends ApplicationRecord {
   declare room_id: number;
   declare user_id: number;

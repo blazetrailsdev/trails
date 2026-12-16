@@ -271,14 +271,12 @@ Object.assign(Behavior, { connect, disconnect, cookies, buildTestRequest });
   runLoadHooks("action_cable_connection_test_case", this);
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface TestCase extends Behavior {
   connect: typeof connect;
   disconnect: typeof disconnect;
   cookies: typeof cookies;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class TestCase extends ActiveSupportTestCase {}
 
 export declare namespace TestCase {

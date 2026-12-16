@@ -10,7 +10,6 @@ import type { ShardedBlogPostTag } from "./blog-post-tag.js";
 import type { ShardedComment } from "./comment.js";
 import type { ShardedTag } from "./tag.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ShardedBlogPost extends Base {
   declare comments: AssociationProxy<ShardedComment>;
   declare deleteComments: AssociationProxy<ShardedComment>;
@@ -41,7 +40,6 @@ export class ShardedBlogPost extends Base {
     this.hasMany("tags", { through: "blogPostTags" });
   }
 }
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ShardedBlogPost {
   get parent(): Base | null | Promise<Base | null>;
   set parent(value: Base | null);

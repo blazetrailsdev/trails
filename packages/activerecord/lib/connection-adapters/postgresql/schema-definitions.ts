@@ -251,7 +251,6 @@ type PgConstraintOptionsConn = {
   ): Record<string, unknown>;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below.
 export class TableDefinition extends AbstractTableDefinition {
   readonly exclusionConstraints: ExclusionConstraintDefinition[] = [];
   readonly uniqueConstraints: UniqueConstraintDefinition[] = [];
@@ -350,7 +349,7 @@ export class TableDefinition extends AbstractTableDefinition {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ColumnMethods` (`postgresql/schema_definitions.rb:246`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include ColumnMethods` (`postgresql/schema_definitions.rb:246`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface TableDefinition extends ColumnMethods {}
 
 include(TableDefinition, ColumnMethods);
@@ -376,7 +375,6 @@ export interface SchemaStatementsConstraintLike extends SchemaStatementsLike {
   validateCheckConstraint(tableName: string, ...args: unknown[]): Promise<void>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface below.
 export class Table extends AbstractTable {
   private _pgSchema: SchemaStatementsConstraintLike;
   private _pgTableName: string;
@@ -414,7 +412,7 @@ export class Table extends AbstractTable {
   }
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include ColumnMethods` (`postgresql/schema_definitions.rb:304`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include ColumnMethods` (`postgresql/schema_definitions.rb:304`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Table extends ColumnMethods {}
 
 include(Table, ColumnMethods);

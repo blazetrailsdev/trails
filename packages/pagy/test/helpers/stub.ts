@@ -61,8 +61,7 @@ export class StubPagy extends Pagy {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface NumericStubPagy extends NumericHelpers {}
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class NumericStubPagy extends StubPagy {}
 include(NumericStubPagy, Pagy.NumericHelpers);

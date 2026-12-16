@@ -4,10 +4,9 @@ import { ApplicationController } from "../application-controller.ts";
 import { UserScoped } from "../concerns/user-scoped.ts";
 import type { User } from "../../models/user.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ProfilesController extends Included<typeof UserScoped> {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class ProfilesController extends ApplicationController {
   declare user: User;
 

@@ -162,7 +162,6 @@ export const ENV_METHODS: readonly string[] = Object.freeze([
   "HTTP_X_FORWARDED_HOST",
 ]);
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Request {
   declare static Utils: typeof Utils;
   static HTTP_METHODS = HTTP_METHODS;
@@ -761,7 +760,7 @@ Request.prototype.fresh = _fresh;
 include(Request, RequestHelpers);
 include(Request, _MimeNegotiation);
 include(Request, _Parameters);
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- Ruby `include Rack::Request::Helpers` (`action_dispatch/http/request.rb:21`); the class/interface merge is how a mixin surfaces on the type side. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Rack::Request::Helpers` (`action_dispatch/http/request.rb:21`); the class/interface merge is how a mixin surfaces on the type side. */
 export interface Request extends Omit<
   RequestHelpers,
   | "env"
@@ -794,7 +793,6 @@ export interface Request extends Omit<
   | "acceptLanguage"
 > {}
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface Request {
   get authType(): string | undefined;
   get gatewayInterface(): string | undefined;
@@ -823,7 +821,6 @@ export interface Request {
   get xForwardedHost(): string | undefined;
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface Request
   extends
     CspRequest,
@@ -838,7 +835,6 @@ include(Request, HttpURL);
 include(Request, FlashRequestMethods);
 include(Request, RequestEnv);
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export interface Request {
   get format(): (_viewPath?: unknown) => MimeType | NullType;
   set format(extension: unknown);
@@ -850,7 +846,7 @@ export interface Request {
   set pathParameters(parameters: Record<string, unknown>);
 }
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging -- `ActiveSupport.on_load(:action_dispatch_request) { include RequestCookieMethods }` (`action_dispatch/middleware/cookies.rb:93-95`). */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `ActiveSupport.on_load(:action_dispatch_request) { include RequestCookieMethods }` (`action_dispatch/middleware/cookies.rb:93-95`). */
 export interface Request extends Included<typeof RequestCookieMethods> {}
 
 Request.prototype.filteredParameters = _filteredParameters;

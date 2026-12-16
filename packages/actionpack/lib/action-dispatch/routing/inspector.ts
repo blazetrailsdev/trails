@@ -25,13 +25,12 @@ export interface RoutesFilter {
 /** @internal */
 type NormalizedFilter = Record<string, RegExp | string> | null;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/no-empty-object-type -- types the names SimpleDelegator forwards to Route (inspector.rb:10).
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- types the names SimpleDelegator forwards to Route (inspector.rb:10).
 export interface RouteWrapper extends Pick<
   Route,
   "app" | "requirements" | "parts" | "internal" | "verb" | "sourceLocation"
 > {}
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the interface above.
 export class RouteWrapper extends SimpleDelegator {
   private _reqs: string | undefined = undefined;
 

@@ -348,7 +348,6 @@ describe("ReflectionTest", () => {
         this.attribute("name", "string");
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     class RfAdminUser extends Base {
       declare name: string | null;
 
@@ -357,7 +356,6 @@ describe("ReflectionTest", () => {
         this.hasOne("user", { className: "RfNested::User" });
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
     interface RfAdminUser {
       get user(): RfNestedUser | null | Promise<RfNestedUser | null>;
       set user(value: RfNestedUser | null);

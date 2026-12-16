@@ -314,7 +314,6 @@ const CLASS_SPECIFIC_RELATION_HANDLER: ProxyHandler<object> = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class Relation<T extends M, G extends boolean = false, M extends Base = T> {
   declare static WhereClause: typeof WhereClause;
   declare static QueryAttribute: typeof QueryAttribute;
