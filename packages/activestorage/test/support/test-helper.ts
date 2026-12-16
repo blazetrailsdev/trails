@@ -10,7 +10,10 @@ import {
   constSet,
   TopLevel,
 } from "@blazetrails/ruby-compat";
-import { ActiveStorage } from "../../lib/active-storage.js";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import { ActiveStorage, Transformers } from "../../lib/active-storage.js";
+import type { ImageMagick as ImageMagickTransformer } from "../../lib/transformers/image-magick.js";
+import type { Vips as VipsTransformer } from "../../lib/transformers/vips.js";
 import type { Attachment } from "../../lib/app/models/active-storage/attachment.js";
 import type { Many } from "../../lib/attached/many.js";
 import type { One } from "../../lib/attached/one.js";
@@ -19,13 +22,20 @@ import { FixtureSet } from "../../lib/fixture-set.js";
 import { Service } from "../../lib/service.js";
 import type { DiskService } from "../../lib/service/disk-service.js";
 import {
-  azureConfiguration,
   gcsConfiguration,
   s3Configuration,
   SERVICE_CONFIGURATIONS,
 } from "./service-configurations.js";
 import { Base } from "@blazetrails/activerecord";
 import type { AssociationProxy } from "@blazetrails/activerecord/associations/collection-proxy";
+
+if (ActiveStorage.variantProcessor === "vips") {
+  await rbFRequire(Transformers.loadPath, "active_storage/transformers/vips");
+  ActiveStorage.variantTransformer = Transformers.Vips as typeof VipsTransformer;
+} else {
+  await rbFRequire(Transformers.loadPath, "active_storage/transformers/image_magick");
+  ActiveStorage.variantTransformer = Transformers.ImageMagick as typeof ImageMagickTransformer;
+}
 
 export class User extends Base {
   declare name: string | null;
@@ -34,6 +44,7 @@ export class User extends Base {
   notificationSent: boolean | undefined;
 
   declare avatar: One & Pick<Attachment, "signedId" | "blob">;
+  declare icon: One;
   declare coverPhoto: One;
   declare avatarAttachment: Attachment | null | Promise<Attachment | null>;
   declare avatarBlob: Blob | null | Promise<Blob | null>;
@@ -50,6 +61,7 @@ export class User extends Base {
   declare setAvatar: (attachable: unknown) => Promise<void>;
   declare setCoverPhoto: (attachable: unknown) => Promise<void>;
   declare highlights: Many & Pick<AssociationProxy<Attachment>, "findBy">;
+  declare favorites: Many;
   declare vlogs: Many;
   declare highlightsAttachments: Attachment[] | Promise<Attachment[]>;
   declare highlightsBlobs: { count(): Promise<number> };
@@ -61,6 +73,7 @@ export class User extends Base {
     this.validates("name", { presence: true });
 
     this.hasOneAttached("avatar");
+    this.hasOneAttached("icon", { dependent: "purge" });
     this.hasOneAttached("coverPhoto", { dependent: false, service: "local" });
     this.hasOneAttached("avatarWithVariants", {}, (attachable) => {
       attachable.variant("thumb", { resizeToLimit: [100, 100] });
@@ -82,6 +95,7 @@ export class User extends Base {
     this.hasOneAttached("namePronunciationAudio");
 
     this.hasManyAttached("highlights");
+    this.hasManyAttached("favorites", { dependent: "purge" });
     this.hasManyAttached("vlogs", { dependent: false, service: "local" });
     this.hasManyAttached("highlightsWithVariants", {}, (attachable) => {
       attachable.variant("thumb", { resizeToLimit: [100, 100] });
@@ -139,6 +153,9 @@ export class User extends Base {
 }
 constSet(TopLevel, "User", User);
 
+export class SpecialUser extends User {}
+constSet(TopLevel, "SpecialUser", SpecialUser);
+
 export class Group extends Base {
   declare avatar: One;
   declare users: AssociationProxy<User>;
@@ -161,7 +178,6 @@ export function offlineServiceConfigurations(): Record<string, Record<string, un
   return {
     s3: s3Configuration("trails-private"),
     gcs: gcsConfiguration("trails-private"),
-    azure: azureConfiguration("trails-private"),
   };
 }
 

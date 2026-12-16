@@ -173,6 +173,7 @@ export interface ChildProcessAdapter {
     err: number | "out" | null,
     outW: PipeIO,
     chdir?: string,
+    stdin?: "inherit" | "ignore",
   ): Promise<{ pid: number | null; error?: Error; wait: Promise<WaitStatus> }>;
 }
 
@@ -513,11 +514,11 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
         child.on("error", (error) => resolve({ error, wait }));
       });
     },
-    popenStream(command, args, env, err, outW, chdir) {
+    popenStream(command, args, env, err, outW, chdir, stdin = "inherit") {
       const child = cp.spawn(command, args, {
         env,
         stdio: [
-          "inherit",
+          stdin,
           "pipe",
           err === "out" ? "pipe" : (err ?? (STDERR.isClosed() ? "inherit" : STDERR.fileno())),
         ],

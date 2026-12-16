@@ -1037,7 +1037,7 @@ export class IO {
    * then the pipe is closed and `$?` set (`popen_finish`, `io.c:8020-8022`;
    * `pipe_finalize`, `io.c:7302`), readable as {@link Process.lastStatus}.
    * With no block the IO itself is answered (`popen_finish`, `io.c:8024`).
-   * A `"w"` mode's block writes stdin, `err: "out"` is `:err => :out`, and a
+   * `in: IO::NULL` gives the streaming child `/dev/null` as stdin. A `"w"` mode's block writes stdin, `err: "out"` is `:err => :out`, and a
    * String `pname` runs under `/bin/sh -c` as `rb_exec_fillarg`
    * (`vendor/ruby/v3.3.11/process.c:2425`) decides.
    * A block is yielded a {@link PipeIO} over the running child, whose
@@ -1059,7 +1059,7 @@ export class IO {
    */
   static async popen(
     pname: string | readonly unknown[],
-    opt?: { chdir?: string; err?: IO | "out" | null },
+    opt?: { chdir?: string; in?: string; err?: IO | "out" | null },
   ): Promise<StringIO<Uint8Array>>;
   static async popen<R>(
     pname: string | readonly unknown[],
@@ -1067,19 +1067,19 @@ export class IO {
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
-    opt: { chdir?: string; err?: IO | "out" | null },
+    opt: { chdir?: string; in?: string; err?: IO | "out" | null },
     block: (port: PipeIO) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
     mode: `${string}w${string}`,
-    opt: { chdir?: string; err?: IO | "out" | null },
+    opt: { chdir?: string; in?: string; err?: IO | "out" | null },
     block: (port: StringIO<Uint8Array>) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
     pname: string | readonly unknown[],
     mode: string,
-    opt: { chdir?: string; err?: IO | "out" | null },
+    opt: { chdir?: string; in?: string; err?: IO | "out" | null },
     block: (port: PipeIO | StringIO<Uint8Array>) => R | Promise<R>,
   ): Promise<R>;
   static async popen<R>(
@@ -1087,7 +1087,7 @@ export class IO {
     ...rest: unknown[]
   ): Promise<R | StringIO<Uint8Array>> {
     const mode = typeof rest[0] === "string" ? (rest.shift() as string) : "r";
-    let opt = (rest[0] ?? {}) as { chdir?: string; err?: IO | "out" | null };
+    let opt = (rest[0] ?? {}) as { chdir?: string; in?: string; err?: IO | "out" | null };
     let block = rest[1] as ((port: StringIO<Uint8Array> | PipeIO) => R | Promise<R>) | undefined;
     if (typeof opt === "function") {
       block = opt;
@@ -1116,6 +1116,7 @@ export class IO {
         err,
         outW,
         opt.chdir,
+        opt.in === IO.NULL ? "ignore" : "inherit",
       );
       if (error !== undefined) {
         rbLastStatusSet(new Process.Status({ pid, status: 127, signal: null }));

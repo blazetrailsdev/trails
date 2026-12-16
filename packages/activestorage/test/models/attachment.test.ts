@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { currentTimeInstant, Duration } from "@blazetrails/activesupport";
+import { currentTimeInstant, Duration, with as with_ } from "@blazetrails/activesupport";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { travel, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
 import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
@@ -9,7 +9,7 @@ import { TestCase } from "@blazetrails/activejob/test-case";
 import type { TestHelper } from "@blazetrails/activejob/test-helper";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import "../support/database/setup.js";
-import { ActiveStorage } from "../../lib/active-storage.js";
+import { ActiveStorage, checksumImplementation } from "../../lib/active-storage.js";
 import { Attachment } from "../../lib/app/models/active-storage/attachment.js";
 import { Blob } from "../../lib/app/models/active-storage/blob.js";
 import type { MirrorService } from "../../lib/service/mirror-service.js";
@@ -116,6 +116,28 @@ describe("ActiveStorage::AttachmentTest", () => {
     });
 
     expect(user.callbackCounter).toBe(1);
+  });
+
+  it("attaching a blob to a record works when ActiveStorage.touch_attachment_records is false", async () => {
+    await with_(ActiveStorage, { touchAttachmentRecords: false }, async () => {
+      const data = "Something else entirely!";
+      const io = new StringIO(data);
+      const blob = await createBlobBeforeDirectUpload({
+        byteSize: data.length,
+        checksum: (checksumImplementation() as { base64digest(data: string): string }).base64digest(
+          data,
+        ),
+      });
+      await blob.upload(io);
+
+      await assertNothingRaised(async () => {
+        await User.createBang({
+          name: "Roger",
+          avatar: blob.signedId(),
+          recordCallbacks: true,
+        });
+      });
+    });
   });
 
   it("attaching a record doesn't reset the previously_new_record flag", async () => {

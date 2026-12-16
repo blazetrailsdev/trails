@@ -22,44 +22,52 @@ export class Vips extends ImageAnalyzer<ReadImage> {
     block: (image: ReadImage) => Promise<Metadata>,
   ): Promise<Metadata> {
     await ActiveStorage.loadPath["active_storage/vips"]();
-    let vips;
-    try {
-      vips = (await import("@blazetrails/image-processing/vips")).vips;
-    } catch (error) {
-      if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND") throw error;
-      this.logger.info("Skipping image analysis because the ruby-vips gem isn't installed");
+    if (!ActiveStorage.VIPS_AVAILABLE) {
+      this.logger.error("Skipping image analysis because the ruby-vips gem isn't installed");
       return {};
     }
 
-    return await this.downloadBlobToTempfile(async (file) => {
-      try {
-        const image = this.instrument("vips", () => {
-          try {
-            return vips.Image.newFromFile(file.path()!, { access: "sequential" });
-          } catch (error) {
-            if (error instanceof WebAssembly.Exception) {
-              this.logger.info("Skipping image analysis because Vips doesn't support the file");
-              return null;
-            }
-            throw error;
-          }
-        });
+    const { vips } = await import("@blazetrails/image-processing/vips");
 
-        if (image) {
-          return await block(image);
-        } else {
-          return {};
+    try {
+      return await this.downloadBlobToTempfile(async (file) => {
+        try {
+          const image = this.instrument("vips", () => {
+            try {
+              return vips.Image.newFromFile(file.path()!, { access: "sequential" });
+            } catch (error) {
+              if (error instanceof WebAssembly.Exception) {
+                this.logger.info("Skipping image analysis because Vips doesn't support the file");
+                return null;
+              }
+              throw error;
+            }
+          });
+
+          if (image) {
+            return await block(image);
+          } else {
+            return {};
+          }
+        } catch (error) {
+          if (error instanceof WebAssembly.Exception) {
+            this.logger.error(
+              `Skipping image analysis due to a Vips error: ${[Reflect.get(error, "message")].flat().at(-1)}`,
+            );
+            return {};
+          }
+          throw error;
         }
-      } catch (error) {
-        if (error instanceof WebAssembly.Exception) {
-          this.logger.error(
-            `Skipping image analysis due to a Vips error: ${[Reflect.get(error, "message")].flat().at(-1)}`,
-          );
-          return {};
-        }
-        throw error;
+      });
+    } catch (error) {
+      if (error instanceof WebAssembly.Exception) {
+        this.logger.error(
+          `Skipping image analysis due to an Vips error: ${[Reflect.get(error, "message")].flat().at(-1)}`,
+        );
+        return {};
       }
-    });
+      throw error;
+    }
   }
 
   /**

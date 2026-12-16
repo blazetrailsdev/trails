@@ -7,6 +7,8 @@ import {
   UnsupportedImageProcessingMethod,
 } from "../../lib/transformers/image-processing-transformer.js";
 import { Transformer } from "../../lib/transformers/transformer.js";
+import { ImageMagick } from "../../lib/transformers/image-magick.js";
+import { Vips } from "../../lib/transformers/vips.js";
 
 const FIXTURE = new URL("../fixtures/files/racecar.jpg", import.meta.url).pathname;
 
@@ -18,17 +20,14 @@ describe("ActiveStorage::Transformers::ImageProcessingTransformer", () => {
     ActiveStorage.unsupportedImageProcessingArguments = ["-debug", "-write", "-set"];
   });
   afterEach(() => {
-    ActiveStorage.variantProcessor = "mini_magick";
     ActiveStorage.unsupportedImageProcessingArguments = unsupported;
     ActiveStorage.supportedImageProcessingMethods = supported;
   });
 
-  const transform = (transformations: Record<string, unknown>) =>
-    new ImageProcessingTransformer(transformations).transform(
-      FIXTURE,
-      { format: "png" },
-      (output) => output.size(),
-    );
+  const transform = (
+    transformations: Record<string, unknown>,
+    klass: typeof ImageMagick | typeof Vips = ImageMagick,
+  ) => new klass(transformations).transform(FIXTURE, { format: "png" }, (output) => output.size());
 
   it("raises NotImplementedError from the abstract process", async () => {
     await expect(
@@ -63,12 +62,13 @@ describe("ActiveStorage::Transformers::ImageProcessingTransformer", () => {
   it("resolves through the Transformers autoload path", async () => {
     await Transformers.loadPath["active_storage/transformers/image_processing_transformer"]();
     expect(Transformers.ImageProcessingTransformer).toBe(ImageProcessingTransformer);
+    await Transformers.loadPath["active_storage/transformers/vips"]();
+    expect(Transformers.Vips).toBe(Vips);
   });
 
   it("converts and applies a saver under vips", async () => {
-    ActiveStorage.variantProcessor = "vips";
     await expect(
-      transform({ resizeToLimit: [10, 10], saver: { compression: 6 } }),
+      transform({ resizeToLimit: [10, 10], saver: { compression: 6 } }, Vips),
     ).resolves.toBeGreaterThan(0);
   });
 
@@ -90,8 +90,7 @@ describe("ActiveStorage::Transformers::ImageProcessingTransformer", () => {
   });
 
   it("does not validate under vips", async () => {
-    ActiveStorage.variantProcessor = "vips";
-    await expect(transform({ resizeToLimit: [10, 10] })).resolves.toBeGreaterThan(0);
+    await expect(transform({ resizeToLimit: [10, 10] }, Vips)).resolves.toBeGreaterThan(0);
   });
 
   it("produces a png with mini_magick, dropping a blank argument", async () => {
@@ -101,7 +100,7 @@ describe("ActiveStorage::Transformers::ImageProcessingTransformer", () => {
   });
 
   it("reaches the tempfile path and closes it after the block", async () => {
-    const t = new ImageProcessingTransformer({ resizeToLimit: [10, 10] });
+    const t = new ImageMagick({ resizeToLimit: [10, 10] });
     const output = await t.transform(FIXTURE, { format: "png" }, (o) => o);
     expect(output.path()).toBeNull();
   });
