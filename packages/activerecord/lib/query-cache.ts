@@ -16,7 +16,6 @@ export interface QueryCacheCompleteTarget {
   clearQueryCache(): void;
 }
 
-/** @internal */
 export const ExecutorHooks = {
   run(): QueryCacheRunTarget[] {
     const allPools: QueryCacheRunTarget[] = [];
@@ -40,7 +39,6 @@ export const ExecutorHooks = {
 export class QueryCache {
   static readonly ExecutorHooks = ExecutorHooks;
 
-  /** @internal */
   static installExecutorHooks(executor: typeof Executor = Executor): void {
     executor.registerHook(ExecutorHooks);
   }
