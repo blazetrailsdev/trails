@@ -5,6 +5,7 @@ import {
   findWithIds,
   findSome,
   findSomeOrdered,
+  castPrimaryKey,
   findTake,
   findTakeWithLimit,
   raiseRecordNotFoundExceptionBang,
@@ -89,6 +90,9 @@ function makeFindSomeRel(
     whereClause: { isEmpty: () => true },
     findSomeOrdered(ids: unknown[]) {
       return findSomeOrdered.call(this, ids);
+    },
+    castPrimaryKey(id: unknown) {
+      return castPrimaryKey.call(this, id);
     },
     except(..._skips: string[]) {
       return this;
@@ -177,6 +181,9 @@ function makeFindSomeOrderedRel(
     model: postModelStub,
     table: postModelStub.arelTable,
     primaryKey: postModelStub.primaryKey,
+    castPrimaryKey(id: unknown) {
+      return castPrimaryKey.call(this, id);
+    },
     limitValue: opts.limit ?? null,
     offsetValue: opts.offset ?? null,
     orderValues: [],

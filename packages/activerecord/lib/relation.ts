@@ -2252,6 +2252,8 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   /** @internal */
   findSomeOrdered(ids: unknown[]): Promise<T[]>;
   /** @internal */
+  castPrimaryKey(id: unknown): unknown;
+  /** @internal */
   findTake(): Promise<T | null>;
   /** @internal */
   findTakeWithLimit(limit: number): Promise<T[]>;

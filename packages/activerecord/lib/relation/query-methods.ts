@@ -9,7 +9,6 @@ import { toI } from "@blazetrails/ruby-compat/numeric";
 import {
   rbFSend,
   rbInspect,
-  rbModName,
   rbObjAsString,
   rbObjClassname,
   rbObjRespondTo,
@@ -1417,15 +1416,6 @@ export function isDoesNotSupportReverse(order: string | Nodes.SqlLiteral): boole
 }
 
 /** @internal */
-/** @internal */
-function _reverseOrderColumns(this: QueryMethodsHost): string[] {
-  const roc: unknown[] = [];
-  if (this.model.implicitOrderColumn != null) roc.push(this.model.implicitOrderColumn);
-  if (this.model.primaryKey != null) roc.push(this.model.primaryKey);
-  return uniq(flatten(roc)).filter((c) => c != null) as string[];
-}
-
-/** @internal */
 export function reverseSqlOrder<R extends QueryMethodsHost>(
   this: R,
   orderQuery: unknown[],
@@ -1436,7 +1426,7 @@ export function reverseSqlOrder<R extends QueryMethodsHost>(
     }
 
     throw new IrreversibleOrderError(
-      squish(`Relation has no order values, and ${rbModName(this.model)} has no order columns to use as a default.
+      squish(`Relation has no order values, and ${rbObjAsString(this.model)} has no order columns to use as a default.
       Set at least one of \`implicit_order_column\`, or \`primary_key\` on the model when no
       \`order \`is specified on the relation.`),
     );
@@ -1464,6 +1454,14 @@ export function reverseSqlOrder<R extends QueryMethodsHost>(
     }
     return [o];
   });
+}
+
+/** @internal */
+export function _reverseOrderColumns(this: QueryMethodsHost): string[] {
+  const roc: unknown[] = [];
+  if (this.model.implicitOrderColumn != null) roc.push(this.model.implicitOrderColumn);
+  if (this.model.primaryKey != null) roc.push(this.model.primaryKey);
+  return uniq(flatten(roc)).filter((c) => c != null) as string[];
 }
 
 /** @internal */
@@ -1757,6 +1755,7 @@ export const QueryMethodsPrivateInstanceMethods = {
   arelColumn,
   isTableNameMatches,
   reverseSqlOrder,
+  _reverseOrderColumns,
   isDoesNotSupportReverse,
   buildOrder,
   validateOrderArgs,
@@ -1770,6 +1769,7 @@ export const QueryMethodsPrivateInstanceMethods = {
   resolveArelAttributes,
   checkIfMethodHasArgumentsBang,
   processSelectArgs,
+  castValuesForInOrderOf,
   arelColumnAliasesFromHash,
   processWithArgs,
   structurallyIncompatibleValuesFor,
@@ -1945,7 +1945,7 @@ export function processSelectArgs<R extends QueryMethodsHost>(
 }
 
 /** @internal */
-function castValuesForInOrderOf(
+export function castValuesForInOrderOf(
   this: QueryMethodsHost,
   values: unknown[],
   typeCaster: ValueType,
