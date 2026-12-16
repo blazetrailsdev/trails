@@ -60,6 +60,7 @@ describe("WhereTest", () => {
     posts,
     comments,
     categories,
+    categorizations,
     treasures,
     cars,
     priceEstimates,
@@ -254,6 +255,44 @@ describe("WhereTest", () => {
       new Map([[["author_id", "id"], [[3, 4]]]]),
     );
     expect(ids(r3)).toStrictEqual([(bookTwo as any).id]);
+  });
+
+  it("where with tuple syntax and association syntax combined", async () => {
+    const order = await CpkOrder.createBang({ id: [1, 2] });
+    const book = await (order as any).books.createBang({ id: [3, 4] });
+
+    expect(
+      ids(
+        await CpkBook.where(
+          new Map<unknown, unknown>([
+            [["shop_id", "order_id"], [[1, 2]]],
+            ["order", order],
+          ]),
+        ),
+      ),
+    ).toStrictEqual([book.id]);
+    expect(
+      ids(
+        await CpkBook.where(
+          new Map<unknown, unknown>([
+            ["order", order],
+            [["shop_id", "order_id"], [[1, 2]]],
+          ]),
+        ),
+      ),
+    ).toStrictEqual([book.id]);
+  });
+
+  it("where with tuple syntax referencing another table", async () => {
+    const categorization = categorizations("mary_thinking_general");
+
+    const key = ["category_id", "authors.name"];
+
+    const conditions = [[categorization.category_id, (await categorization.author)!.name]];
+
+    expect(
+      ids(await Categorization.joins(":author").where(new Map([[key, conditions]]))),
+    ).toStrictEqual([categorization.id]);
   });
 
   it.skipIf(adapterType === "sqlite")("with tuple syntax and large values list", () => {
