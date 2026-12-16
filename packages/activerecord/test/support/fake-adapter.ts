@@ -40,7 +40,7 @@ export class FakeActiveRecordAdapter extends AbstractAdapter {
     this.columns(tableName).push(
       new Column(
         name,
-        null,
+        this.lookupCastType(sqlType),
         options.default ?? null,
         this.fetchTypeMetadata(sqlType),
         options.null,
