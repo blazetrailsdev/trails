@@ -1647,7 +1647,6 @@
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"put","digest":"6ca4859522f17b21","ref":"v8.1.4.1"},
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"rails_app?","digest":"3f2cff7d7b37b574","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"redirect","digest":"9baf7f61e0fb6e68","ref":"v8.1.4.1"},
-{"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"request_method","digest":"00dada8cc0228ff8","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"resolve","digest":"5f43d26b9ec50836","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"resource","digest":"3d1a9e73d5c98ffb","ref":"v8.1.4.1"},
 {"package":"actiondispatch","rubyFile":"routing/mapper.rb","rubyName":"resource_method_scope?","digest":"28572656f93d5563","ref":"v8.0.2"},
