@@ -30,7 +30,7 @@ describe("unmeasured", () => {
   const entry = (lib: string, passed = true) => ({ dirs: [], inputs: { [lib]: "" }, passed });
 
   it("names every package when parity:changed never ran", () => {
-    expect(unmeasured(["rake", "thor"], units, { units: {} }, SHA, objects)).toEqual([
+    expect(unmeasured(["rake", "thor"], units, { units: {}, failed: [] }, SHA, objects)).toEqual([
       "rake",
       "thor",
     ]);
@@ -38,6 +38,7 @@ describe("unmeasured", () => {
 
   it("names a package edited since the run, and not one it passed as pushed", () => {
     const result = {
+      failed: [],
       units: {
         thor: { dirs: [], inputs: { "packages/thor/lib": "1" }, passed: true },
         rake: { dirs: [], inputs: { "packages/rake/lib": "old" }, passed: true },
@@ -48,13 +49,20 @@ describe("unmeasured", () => {
 
   it("names a package whose run failed on the pushed inputs", () => {
     const result = {
+      failed: [],
       units: { thor: { dirs: [], inputs: { "packages/thor/lib": "1" }, passed: false } },
     };
     expect(unmeasured(["thor"], units, result, SHA, objects)).toEqual(["thor"]);
   });
 
+  it("names a gated directory that maps to no unit", () => {
+    expect(unmeasured(["website"], units, { units: {}, failed: [] }, SHA, objects)).toEqual([
+      "website",
+    ]);
+  });
+
   it("names a directory unless every unit in it passed", () => {
-    const result = { units: { actiondispatch: entry("a") } };
+    const result = { failed: [], units: { actiondispatch: entry("a") } };
     const byDir = { actionpack: ["actiondispatch", "actioncontroller"] };
     expect(unmeasured(["actionpack"], byDir, result, SHA, objects)).toEqual(["actionpack"]);
   });

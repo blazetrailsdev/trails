@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { changedPackages, isCurrent, plan, steps, unitInputs } from "../lib/changed.js";
+import {
+  changedPackages,
+  isCurrent,
+  objectsAt,
+  passedUnits,
+  plan,
+  steps,
+  unitInputs,
+} from "../lib/changed.js";
 
 describe("changedPackages", () => {
   it("collects each packages/* directory once, ignoring files outside packages", () => {
@@ -168,5 +176,35 @@ describe("per-unit results", () => {
   it("invalidates an entry when packages/parity changes", () => {
     const entry = { dirs: [], inputs: { "packages/parity": "p1" }, passed: true };
     expect(isCurrent(entry, "t", objects({ "packages/parity": "p2" }))).toBe(false);
+  });
+
+  it("skips only a unit whose recorded pass still holds, and none under --force", () => {
+    const tree = { "packages/thor/lib": "1", "packages/rake/lib": "2" };
+    const result = {
+      failed: [],
+      units: {
+        thor: { dirs: [], inputs: { "packages/thor/lib": "1" }, passed: true },
+        rake: { dirs: [], inputs: { "packages/rake/lib": "2" }, passed: false },
+      },
+    };
+    expect([...passedUnits(thor, result, "t", false, objects(tree))]).toEqual(["thor"]);
+    expect([...passedUnits(thor, result, "t", true, objects(tree))]).toEqual([]);
+  });
+
+  it("reads the unit's dependencies, package files and every package config", () => {
+    expect(unitInputs("activerecord", [])).toEqual(
+      expect.arrayContaining([
+        "packages/arel/lib",
+        "packages/activerecord/package.json",
+        "packages/thor/parity.config.ts",
+        "parity/conventions.ts",
+      ]),
+    );
+  });
+
+  it("records the object of a directory beside a path inside it", () => {
+    const objects = objectsAt("HEAD", ["packages/activesupport", "packages/activesupport/lib"]);
+    expect(objects["packages/activesupport"]).toMatch(/^[0-9a-f]{40}$/);
+    expect(objects["packages/activesupport/lib"]).toMatch(/^[0-9a-f]{40}$/);
   });
 });

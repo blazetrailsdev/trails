@@ -63,6 +63,7 @@ export function unmeasured(
 ): string[] {
   return packages.filter(
     (pkg) =>
+      (units[pkg] ?? []).length === 0 ||
       !(units[pkg] ?? []).every(
         (u) => result.units[u]?.passed === true && isCurrent(result.units[u], sha, objects),
       ),
@@ -108,18 +109,17 @@ export function main(): number {
     if (!files.some((f) => COMPARED_RE.test(f))) continue;
     const enrolled = enrolledPackages();
     const gated = comparedPackages(files, enrolled);
-    const missing = unmeasured(
-      gated,
-      unitsByPackage(files, enrolled),
-      readResult(),
-      sha,
-      objectsAt,
-    );
+    const result = readResult();
+    const missing = unmeasured(gated, unitsByPackage(files, enrolled), result, sha, objectsAt);
     if (missing.length > 0) {
       console.error(
         `pre-push: the comparison gates have not passed on this ${missing.join(", ")}: run \`pnpm parity:changed\``,
       );
       status = 1;
+    } else if (gated.length > 0 && result.failed.length > 0) {
+      console.error(
+        `pre-push: \`pnpm parity:changed\` failed on this tree for ${result.failed.join(", ")}. The push goes ahead; CI's run decides.`,
+      );
     }
   }
   return status;

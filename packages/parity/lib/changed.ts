@@ -157,6 +157,8 @@ export interface UnitResult {
 
 export interface Result {
   units: Record<string, UnitResult>;
+  /** The steps of the last run that belong to no unit and failed. */
+  failed: string[];
 }
 
 const GLOBAL_INPUTS = [
@@ -164,6 +166,8 @@ const GLOBAL_INPUTS = [
   "packages/activesupport",
   "packages/parity",
   "parity.config.ts",
+  "parity/conventions.ts",
+  "parity/unscoped.ts",
   "vendor/sources.lock.json",
   "vendor/sources.ts",
   "scripts/ci/scoped-comparison.sh",
@@ -176,17 +180,63 @@ export function unitFolder(unit: string): string | undefined {
   return tsRoot === undefined ? undefined : FOLDER_RE.exec(tsRoot)?.[0];
 }
 
-/** The paths whose objects decide whether a run of `unit` with `closure` still holds. */
+/** The `packages/<dir>` folders of the `@blazetrails/*` packages `folder`'s `package.json` names. */
+function dependencyFolders(folder: string): string[] {
+  const file = path.join(ROOT_DIR, folder, "package.json");
+  if (!existsSync(file)) return [];
+  const pkg = JSON.parse(readFileSync(file, "utf8")) as Record<string, Record<string, string>>;
+  return Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })
+    .filter((dep) => dep.startsWith("@blazetrails/"))
+    .map((dep) => `packages/${dep.slice("@blazetrails/".length)}`);
+}
+
+/**
+ * The paths whose objects decide whether a run of `unit` with `closure` still
+ * holds: the folders of the unit, its closure and its `@blazetrails/*`
+ * dependencies, every package `parity.config.ts` (their conventions merge into
+ * the root's), each vendored source's bump ledger, and the shared inputs.
+ */
 export function unitInputs(unit: string, closure: readonly string[]): string[] {
   const paths = new Set(GLOBAL_INPUTS);
   const tsRoot = parityConfig.packages.find((u) => u.name === unit)?.tsRoot;
   if (tsRoot !== undefined) paths.add(tsRoot);
+  for (const u of parityConfig.packages) {
+    const folder = unitFolder(u.name);
+    if (folder !== undefined) paths.add(`${folder}/parity.config.ts`);
+  }
+  for (const ledger of git("ls-files", "--", "vendor/*/bump-ledger").split("\n")) {
+    const dir = /^vendor\/[^/]+\/bump-ledger/.exec(ledger)?.[0];
+    if (dir !== undefined) paths.add(dir);
+  }
+  const folders = new Set<string>();
   for (const name of [unit, ...closure]) {
     const folder = unitFolder(name);
     if (folder === undefined) continue;
-    for (const sub of ["lib", "test", "parity", "parity.config.ts"]) paths.add(`${folder}/${sub}`);
+    folders.add(folder);
+    for (const dep of dependencyFolders(folder)) folders.add(dep);
+  }
+  for (const folder of folders) {
+    for (const sub of ["lib", "test", "parity", "package.json", "tsconfig.json"]) {
+      paths.add(`${folder}/${sub}`);
+    }
   }
   return [...paths].sort();
+}
+
+/** The units of `p` whose recorded pass still holds on `tree`; none under `force`. */
+export function passedUnits(
+  p: Plan,
+  result: Result,
+  tree: string,
+  force: boolean,
+  objects: (tree: string, files: string[]) => Record<string, string>,
+): Set<string> {
+  if (force) return new Set();
+  return new Set(
+    p.run.filter(
+      (u) => result.units[u]?.passed === true && isCurrent(result.units[u], tree, objects),
+    ),
+  );
 }
 
 /** Whether `entry` was recorded from the same inputs `tree` holds. */
@@ -205,7 +255,7 @@ export function isCurrent(
 export function objectsAt(tree: string, files: string[]): Record<string, string> {
   const out: Record<string, string> = Object.fromEntries(files.map((f) => [f, ""]));
   if (files.length === 0) return out;
-  for (const line of git("ls-tree", "--full-tree", tree, "--", ...files).split("\n")) {
+  for (const line of git("ls-tree", "-t", "--full-tree", tree, "--", ...files).split("\n")) {
     const m = /^\S+ \S+ (\S+)\t(.*)$/.exec(line);
     if (m && m[2] in out) out[m[2]] = m[1];
   }
@@ -225,9 +275,9 @@ function mixinClosure(unit: string): string[] {
 
 export function readResult(): Result {
   const file = resultFile();
-  if (!existsSync(file)) return { units: {} };
+  if (!existsSync(file)) return { units: {}, failed: [] };
   const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<Result>;
-  return { units: parsed.units ?? {} };
+  return { units: parsed.units ?? {}, failed: parsed.failed ?? [] };
 }
 
 /** Per worktree, since it sits in the worktree's own git directory. */
@@ -289,18 +339,19 @@ export function main(argv: string[]): number {
 
   const tree = workingTree();
   const result = readResult();
-  const skip = new Set(
-    force
-      ? []
-      : p.run.filter((u) => result.units[u]?.passed && isCurrent(result.units[u], tree, objectsAt)),
-  );
+  const skip = passedUnits(p, result, tree, force, objectsAt);
   for (const unit of skip) console.log(`parity:changed: skip ${unit} (passed on these inputs)`);
-  const inputs = new Map(
-    p.run
-      .filter((u) => !skip.has(u))
-      .map((u) => [u, objectsAt(tree, unitInputs(u, mixinClosure(u)))]),
-  );
   const unitFailed = new Set<string>();
+  const inputs = new Map<string, Record<string, string>>();
+  for (const unit of p.run.filter((u) => !skip.has(u))) {
+    let closure: string[] = [];
+    try {
+      closure = mixinClosure(unit);
+    } catch {
+      unitFailed.add(unit);
+    }
+    inputs.set(unit, objectsAt(tree, unitInputs(unit, closure)));
+  }
   for (const step of steps(p, full, skip)) {
     console.log(`\nparity:changed: ${step.label}`);
     if (sh(step.cmd, step.args) !== 0) {
@@ -317,6 +368,7 @@ export function main(argv: string[]): number {
       passed: !unitFailed.has(unit),
     };
   }
+  result.failed = failed.filter((label) => !unitFailed.has(label.replace(/ receipts$/, "")));
   writeFileSync(resultFile(), JSON.stringify(result));
 
   console.log("");
