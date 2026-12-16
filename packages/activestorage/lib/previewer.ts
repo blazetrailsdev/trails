@@ -79,7 +79,7 @@ export class Previewer {
     to.binmode();
 
     await this.openTempfile(async (err) => {
-      await IO.popen(argv, { err: err }, (out) => IO.copyStreamAsync(out, to));
+      await IO.popen(argv, { in: IO.NULL, err: err }, (out) => IO.copyStreamAsync(out, to));
       err.rewind();
 
       if (!Process.lastStatus!.isSuccess()) {

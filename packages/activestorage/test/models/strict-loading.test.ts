@@ -1,3 +1,4 @@
+import { TopLevel, constSet } from "@blazetrails/ruby-compat";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Extended } from "@blazetrails/activesupport";
 import { StrictLoadingViolationError } from "@blazetrails/activerecord";
@@ -13,6 +14,7 @@ describe("ActiveStorage::StrictLoadingTest", () => {
       attached.hasManyAttached("images", { strictLoading: true });
     }
   }
+  constSet(TopLevel, "Admin", Admin);
 
   beforeEach(async () => {
     await Admin.createBang({ name: "David" });

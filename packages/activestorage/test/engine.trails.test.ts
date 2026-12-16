@@ -18,7 +18,7 @@ import { app } from "./support/database/setup.js";
 import { Blob } from "../lib/app/models/active-storage/blob.js";
 import { VariantRecord } from "../lib/app/models/active-storage/variant-record.js";
 import { ActiveRecordExtensions } from "../lib/reflection.js";
-import { ActiveStorage } from "../lib/active-storage.js";
+import { ActiveStorage, Transformers } from "../lib/active-storage.js";
 import { TopLevel, constantize } from "@blazetrails/activesupport";
 import type { RouteSet } from "@blazetrails/actionpack";
 
@@ -238,5 +238,50 @@ describe("ActiveStorage::Engine", () => {
     const { ActiveStorage: fresh } = await import("../lib/active-storage.js");
     await import("../lib/engine.js");
     expect(fresh.Blob).toBeUndefined();
+  });
+});
+
+describe("ActiveStorage::Engine active_storage.configs", () => {
+  it("warns instead of raising when the mini_magick package is missing", async () => {
+    const callbacks: ((app: unknown) => unknown)[] = [];
+    const config = Engine.instance().config;
+    const afterInitialize = vi.spyOn(config, "afterInitialize").mockImplementation((block) => {
+      callbacks.push(block as (app: unknown) => unknown);
+      return [];
+    });
+    const beforeInitialize = vi.spyOn(config, "beforeInitialize").mockImplementation(() => []);
+    const feature = "active_storage/transformers/image_magick";
+    const load = Transformers.loadPath[feature];
+    Transformers.loadPath[feature] = async () => {
+      throw Object.assign(
+        new Error(
+          "Cannot find package '@blazetrails/mini-magick' imported from /app/node_modules/@blazetrails/image-processing/dist/mini-magick.js",
+        ),
+        { code: "ERR_MODULE_NOT_FOUND" },
+      );
+    };
+    const saved = {
+      logger: ActiveStorage.logger,
+      variantProcessor: ActiveStorage.variantProcessor,
+      previewers: ActiveStorage.previewers,
+      analyzers: ActiveStorage.analyzers,
+      variantTransformer: ActiveStorage.variantTransformer,
+    };
+    const warn = vi.fn();
+    try {
+      const initializer = Engine.initializers.find((i) => i.name === "active_storage.configs")!;
+      await initializer.bind(Engine.instance()).run(app);
+      await callbacks[0]!({
+        config: { activeStorage: { variantProcessor: "mini_magick", logger: { warn } } },
+      });
+      expect(warn).toHaveBeenCalledWith(
+        'Generating image variants with ImageMagick requires the mini_magick gem. Please add `gem "mini_magick", "~> 5.1"` to your Gemfile.',
+      );
+    } finally {
+      afterInitialize.mockRestore();
+      beforeInitialize.mockRestore();
+      Transformers.loadPath[feature] = load;
+      Object.assign(ActiveStorage, saved);
+    }
   });
 });

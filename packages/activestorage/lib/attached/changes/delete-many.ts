@@ -5,7 +5,7 @@ import { Changes } from "../changes.js";
 
 export class DeleteMany {
   readonly name: string;
-  readonly record: AttachedRecord;
+  record: AttachedRecord;
 
   constructor(name: string, record: AttachedRecord) {
     this.name = name;

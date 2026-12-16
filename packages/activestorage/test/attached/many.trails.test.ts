@@ -1,3 +1,4 @@
+import { TopLevel, constSet } from "@blazetrails/ruby-compat";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activejob/test-case";
 import type { TestHelper } from "@blazetrails/activejob/test-helper";
@@ -24,6 +25,7 @@ class Gallery extends User {
     this.hasManyAttached("photos");
   }
 }
+constSet(TopLevel, "Gallery", Gallery);
 
 // BLOCKED: activestorage-attachment-test-and-fixture-set-attached-arms
 Object.assign(Blob.prototype, {

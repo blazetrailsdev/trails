@@ -1,5 +1,6 @@
-import { delegate } from "@blazetrails/activesupport";
+import { delegate, isPresent } from "@blazetrails/activesupport";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
+import { ActiveStorage } from "../active-storage.js";
 import { MirrorJob } from "../app/jobs/active-storage/mirror-job.js";
 import { Service } from "../service.js";
 import type { Configurator } from "./configurator.js";
@@ -52,6 +53,7 @@ export class MirrorService extends Service {
     this.primary = primary;
     this.mirrors = mirrors;
     this.executor = new ThreadPoolExecutor({
+      name: "ActiveStorage-mirror-service",
       minThreads: 1,
       maxThreads: mirrors.length,
       maxQueue: 0,
@@ -90,10 +92,13 @@ export class MirrorService extends Service {
         if (!(await service.isExist(key))) mirrorsInNeedOfMirroring.push(service);
       }
       if (mirrorsInNeedOfMirroring.length > 0) {
-        await this.primary.open(key, { checksum: checksum }, async (io) => {
+        const metadata = (await ActiveStorage.Blob!.findBy({ key: key }))?.serviceMetadata() ?? {};
+
+        const options = { checksum: checksum, verify: isPresent(checksum) };
+        await this.primary.open(key, options, async (io) => {
           for (const service of mirrorsInNeedOfMirroring) {
             await io.rewind();
-            await service.upload(key, io, { checksum: checksum });
+            await service.upload(key, io, { checksum: checksum, ...metadata });
           }
         });
       }
