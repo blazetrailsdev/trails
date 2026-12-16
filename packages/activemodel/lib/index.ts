@@ -90,7 +90,7 @@ export type {
   CallbackObject,
   TransactionalCallbackConditions,
 } from "./callbacks.js";
-export { serializableHash } from "./serialization.js";
+export { serializableHash, thenableHash } from "./serialization.js";
 export type {
   SerializeOptions,
   SerializableHash,

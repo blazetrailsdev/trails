@@ -1,3 +1,9 @@
+import { Logger, TopLevel, with as with_ } from "@blazetrails/activesupport";
+import { StringIO } from "@blazetrails/ruby-compat";
+import {
+  assertNotification,
+  assertNotificationsCount,
+} from "@blazetrails/activesupport/testing/notification-assertions";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
@@ -5,12 +11,7 @@ import { stubConst } from "@blazetrails/activesupport/testing/constant-stubbing"
 import { RuntimeError } from "@blazetrails/ruby-compat";
 import "../../support/database/setup.js";
 import { ActiveStorage } from "../../../lib/active-storage.js";
-import {
-  createBlob,
-  createFileBlob,
-  extractMetadataFrom,
-  subscribeEventsFrom,
-} from "../../support/test-helper.js";
+import { createBlob, createFileBlob, extractMetadataFrom } from "../../support/test-helper.js";
 
 describe("ActiveStorage::Analyzer::ImageAnalyzer::ImageMagickTest", () => {
   let previousProcessor: string;
@@ -74,13 +75,51 @@ describe("ActiveStorage::Analyzer::ImageAnalyzer::ImageMagickTest", () => {
     expect(metadata.get("height")).toBeUndefined();
   });
 
+  it("analyzing with ruby-vips unavailable", async () => {
+    await stubConst(
+      TopLevel as Record<string, unknown>,
+      "Vips",
+      {},
+      async () => {
+        const blob = await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" });
+        const metadata = await extractMetadataFrom(blob);
+
+        expect(metadata.get("width")).toBe(4104);
+        expect(metadata.get("height")).toBe(2736);
+      },
+      { exists: false },
+    );
+  });
+
   it("instrumenting analysis", async () => {
-    const events = subscribeEventsFrom("analyze.active_storage") as { payload: unknown }[];
-
     const blob = await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" });
-    await blob.analyze();
 
-    expect(events.length).toBe(1);
-    expect(events[0].payload).toEqual({ analyzer: "mini_magick" });
+    await assertNotificationsCount("analyze.active_storage", 1, async () => {
+      await assertNotification("analyze.active_storage", { analyzer: "mini_magick" }, async () => {
+        await blob.analyze();
+      });
+    });
+  });
+
+  it("when image_magick is not installed", async () => {
+    await stubConst(
+      ActiveStorage as Record<string, unknown>,
+      "MINIMAGICK_AVAILABLE",
+      false,
+      async () => {
+        const blob = await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" });
+
+        const output = new StringIO();
+        const logger = new Logger(output);
+
+        await with_(ActiveStorage, { logger: logger }, async () => {
+          await blob.analyze();
+        });
+
+        expect(output.string()).toContain(
+          "Skipping image analysis because the mini_magick gem isn't installed",
+        );
+      },
+    );
   });
 });

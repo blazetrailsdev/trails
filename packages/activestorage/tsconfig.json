@@ -10,6 +10,9 @@
   "include": ["lib"],
   "references": [
     {
+      "path": "../activemodel"
+    },
+    {
       "path": "../rake"
     },
     {

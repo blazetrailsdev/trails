@@ -1,5 +1,5 @@
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TopLevel } from "@blazetrails/activesupport";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
@@ -23,10 +23,6 @@ type Session = IntegrationTest & {
 
 function integrationTest(name: string): Session {
   const t = new IntegrationTest(name) as Session;
-  const routes = TopLevel.Trails!.application!.routes() as unknown as {
-    call(env: unknown): unknown;
-  };
-  t.app = { routes: () => routes, call: (env: unknown) => routes.call(env) };
   return t;
 }
 
@@ -112,6 +108,20 @@ describe("ActiveStorage::Representations::ProxyControllerWithVariantsTest", () =
   it("showing variant with invalid variation key", async () => {
     await getRepresentationProxy(t, blob, blob.signedId(), "invalid");
     t.assertResponse(":not_found");
+  });
+
+  it("sessions are disabled", async () => {
+    await getRepresentationProxy(
+      t,
+      blob,
+      blob.signedId(),
+      Variation.encode(transformations),
+      "attachment",
+    );
+    expect(
+      hashAref(t.request.sessionOptions, "skip"),
+      "Expected request.session_options[:skip] to be true",
+    ).toBeTruthy();
   });
 });
 

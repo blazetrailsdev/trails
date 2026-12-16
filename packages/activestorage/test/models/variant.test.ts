@@ -8,7 +8,10 @@ import {
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { LoadError } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it, type TestContext } from "vitest";
-import { ActiveStorage } from "../../lib/active-storage.js";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import { ActiveStorage, Transformers } from "../../lib/active-storage.js";
+import type { Vips as VipsTransformer } from "../../lib/transformers/vips.js";
+import type { ImageMagick as ImageMagickTransformer } from "../../lib/transformers/image-magick.js";
 import { Current } from "../../lib/app/models/active-storage/current.js";
 import { Blob } from "../../lib/app/models/active-storage/blob.js";
 import { InvariableError } from "../../lib/errors.js";
@@ -47,15 +50,28 @@ describe("ActiveStorage::VariantTest", { timeout: 30_000 }, () => {
     processor: string,
     block: () => Promise<unknown>,
   ): Promise<void> {
-    const previousProcessor = ActiveStorage.variantProcessor;
+    const previousTransformer = ActiveStorage.variantTransformer;
     try {
-      ActiveStorage.variantProcessor = processor;
+      switch (processor) {
+        case "vips":
+          await rbFRequire(Transformers.loadPath, "active_storage/transformers/vips");
+          ActiveStorage.variantTransformer = Transformers.Vips as typeof VipsTransformer;
+          break;
+        case "mini_magick":
+          await rbFRequire(Transformers.loadPath, "active_storage/transformers/image_magick");
+          ActiveStorage.variantTransformer =
+            Transformers.ImageMagick as typeof ImageMagickTransformer;
+          break;
+        default:
+          throw new Error(`:${processor} is not a valid image transformer`);
+      }
+
       await block();
     } catch (error) {
       if (!(error instanceof LoadError)) throw error;
       ctx.skip(`Variant processor :${processor} is not installed`);
     } finally {
-      ActiveStorage.variantProcessor = previousProcessor;
+      ActiveStorage.variantTransformer = previousTransformer;
     }
   }
 
