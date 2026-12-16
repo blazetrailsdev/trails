@@ -444,6 +444,27 @@ export class Blob extends Record {
     await this.service.compose(keys, this.key, this.serviceMetadata());
   }
 
+  /** @internal */
+  serviceMetadata(): { [k: string]: unknown } {
+    if (this.forciblyServeAsBinary()) {
+      return {
+        contentType: ActiveStorage.binaryContentType,
+        disposition: "attachment",
+        filename: this.filename,
+        customMetadata: this.customMetadata,
+      };
+    } else if (!this.isAllowedInline()) {
+      return {
+        contentType: this.content_type,
+        disposition: "attachment",
+        filename: this.filename,
+        customMetadata: this.customMetadata,
+      };
+    } else {
+      return { contentType: this.content_type, customMetadata: this.customMetadata };
+    }
+  }
+
   async download(): Promise<Uint8Array>;
   async download(block: (chunk: Uint8Array) => unknown): Promise<void>;
   async download(block?: (chunk: Uint8Array) => unknown): Promise<Uint8Array | void> {
@@ -565,33 +586,12 @@ export class Blob extends Record {
   }
 
   /** @internal */
-  private serviceMetadata(): { [k: string]: unknown } {
-    if (this.forciblyServeAsBinary()) {
-      return {
-        contentType: ActiveStorage.binaryContentType,
-        disposition: "attachment",
-        filename: this.filename,
-        customMetadata: this.customMetadata,
-      };
-    } else if (!this.isAllowedInline()) {
-      return {
-        contentType: this.content_type,
-        disposition: "attachment",
-        filename: this.filename,
-        customMetadata: this.customMetadata,
-      };
-    } else {
-      return { contentType: this.content_type, customMetadata: this.customMetadata };
-    }
-  }
-
-  /** @internal */
   private async touchAttachments(): Promise<void> {
     const relation = ActiveStorage.touchAttachmentRecords
       ? this.attachments.includes("record")
       : this.attachments;
     for (const attachment of await relation.toArray()) {
-      await attachment.touch();
+      if (!attachment.isNewRecord()) await attachment.touch();
     }
   }
 

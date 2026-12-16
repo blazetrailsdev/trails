@@ -3,12 +3,11 @@ import { env as ENV, File, OpenSSL } from "@blazetrails/ruby-compat";
 
 const s3Endpoint = ENV["ACTIVE_STORAGE_S3_ENDPOINT"];
 const gcsEndpoint = ENV["ACTIVE_STORAGE_GCS_ENDPOINT"];
-const azureEndpoint = ENV["ACTIVE_STORAGE_AZURE_ENDPOINT"];
 const s3PublicBucket = ENV["ACTIVE_STORAGE_S3_PUBLIC_BUCKET"];
 
 /** @noRailsEquivalent PERMANENT */
 const REAL_BACKENDS: Record<string, Record<string, unknown>> = Object.fromEntries(
-  ["s3", "s3_public", "gcs", "gcs_public", "azure", "azure_public"].flatMap((name) => {
+  ["s3", "s3_public", "gcs", "gcs_public"].flatMap((name) => {
     const configuration = ENV[`ACTIVE_STORAGE_${name.toUpperCase()}_CONFIGURATION`];
     return configuration === undefined ? [] : [[name, JSON.parse(configuration)]];
   }),
@@ -61,17 +60,6 @@ export function gcsConfiguration(bucket: string, endpoint?: string): Record<stri
   };
 }
 
-export function azureConfiguration(container: string, endpoint?: string): Record<string, unknown> {
-  return {
-    service: "AzureStorage",
-    storageAccountName: "devstoreaccount1",
-    storageAccessKey:
-      "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==",
-    container: container,
-    ...(endpoint === undefined ? {} : { storageBlobHost: `${endpoint}/devstoreaccount1` }),
-  };
-}
-
 export const SERVICE_CONFIGURATIONS: Record<string, Record<string, unknown>> = {
   local: { service: "Disk", root: File.join(import.meta.dirname, "../../tmp/storage") },
   ...(s3Endpoint === undefined
@@ -98,12 +86,6 @@ export const SERVICE_CONFIGURATIONS: Record<string, Record<string, unknown>> = {
           ...gcsConfiguration("trails-public", gcsEndpoint.replace("localhost", "127.0.0.1")),
           public: true,
         },
-      }),
-  ...(azureEndpoint === undefined
-    ? {}
-    : {
-        azure: azureConfiguration("trails-private", azureEndpoint),
-        azure_public: { ...azureConfiguration("trails-public", azureEndpoint), public: true },
       }),
   ...REAL_BACKENDS,
 };
