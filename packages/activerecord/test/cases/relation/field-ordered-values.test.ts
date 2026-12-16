@@ -1,6 +1,7 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect } from "vitest";
+import { numericPlus } from "@blazetrails/ruby-compat/numeric";
 import { assertEmpty } from "@blazetrails/activesupport/testing/assertions";
 import { sql as arelSql } from "@blazetrails/arel";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -132,5 +133,61 @@ describe("FieldOrderedValuesTest", () => {
 
     expect((await posts.limit(3)).map((p: any) => Number(p.id))).toEqual(order);
     expect(await posts.count()).toBe(11);
+  });
+
+  it("in order of with out of bound integer", async () => {
+    const maxInteger = (Post.typeForAttribute("id") as any).maxValue();
+    const order = [maxInteger, 1];
+    const posts = Post.where({ type: "Post" }).order("type").inOrderOf("id", order);
+
+    expect((await posts).map((p: any) => p.id)).toEqual([1]);
+  });
+
+  it("in order of with out of bound integer does not match nulls", async () => {
+    await Book.destroyAll();
+    const inRange = await Book.createBang({ format_record_id: 5 });
+    await Book.createBang({ format_record_id: null });
+    const maxInteger = (Book.typeForAttribute("format_record_id") as any).maxValue();
+
+    const books = Book.inOrderOf("format_record_id", [numericPlus(maxInteger, 1), 5]);
+
+    expect(await books.ids()).toEqual([inRange.id]);
+  });
+
+  it("in order of with unknown enum key does not match nulls", async () => {
+    await Book.destroyAll();
+    const single = await Book.createBang({ nullable_status: "single" });
+    const married = await Book.createBang({ nullable_status: "married" });
+    await Book.createBang({ nullable_status: null });
+
+    const books = Book.inOrderOf("nullable_status", ["married", "bogus", "single"]);
+
+    expect(await books.ids()).toEqual([married.id, single.id]);
+  });
+
+  it("in order of with only unrepresentable values does not build empty case", async () => {
+    await Book.destroyAll();
+    await Book.createBang({ nullable_status: "single" });
+    await Book.createBang({ nullable_status: null });
+
+    assertEmpty(await Book.inOrderOf("nullable_status", ["bogus"], false).ids());
+    assertEmpty(await Book.inOrderOf("nullable_status", ["bogus"]).ids());
+  });
+
+  it("in order of with column from cte", async () => {
+    await Book.destroyAll();
+    await Book.createBang({ format: "paperback" });
+    await Book.createBang({ format: "ebook" });
+    await Book.createBang({ format: "hardcover" });
+
+    const cte = Book.select("id", { format: "book_format" });
+    const order = ["hardcover", "paperback", "ebook"];
+
+    const books = Book.with({ cte_books: cte })
+      .from("cte_books")
+      .select("id", "book_format")
+      .inOrderOf("book_format", order);
+
+    expect((await books).map((b: any) => b.book_format)).toEqual(order);
   });
 });
