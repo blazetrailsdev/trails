@@ -476,11 +476,12 @@ and the synchronous body peeks at the warmed value.**
   A `quote_default_expression` on a `ColumnDefinition` (no `array?`,
   `postgresql/quoting.rb:157-168`) therefore runs one SCHEMA query fewer than
   Rails, so a PostgreSQL `assert_queries_count(..., include_schema: true)` over
-  it (`BulkAlterTableMigrationsTest`, `migration_test.rb:1424,1455`), and
-  `SchemaCacheTest`'s "yaml load 8 0 dump without cast type still get the
-  right one" (`schema_cache_test.rb:187`), which asserts none for Rails' one, asserts
+  it (`BulkAlterTableMigrationsTest`, `migration_test.rb:1424,1455`) asserts
   Rails' count less one, keeping Rails' table; the other adapters keep Rails'
-  exact count.
+  exact count. Likewise `SchemaCacheTest`'s "yaml load 8 0 dump without cast
+  type still get the right one" (`schema_cache_test.rb:187`) asserts no query
+  on PostgreSQL where Rails asserts at least one, because `fetch_cast_type`
+  (`column.rb:32-35`) reads the warmed OID.
 - `quoteString` escapes in process. PostgreSQL doubles the quote; MySQL reads
   the warmed `NO_BACKSLASH_ESCAPES` state to choose between doubling the quote
   and backslash escaping, which is the arm `connection.escape` takes inside the
