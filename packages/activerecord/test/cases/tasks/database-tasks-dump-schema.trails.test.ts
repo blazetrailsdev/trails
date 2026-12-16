@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { DatabaseTasks } from "../../../lib/tasks/database-tasks.js";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
-import { SchemaDumper } from "../../../lib/connection-adapters/abstract/schema-dumper.js";
+import { SchemaDumper } from "../../../lib/schema-dumper.js";
 import { schemaFormat } from "../../../lib/active-record.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

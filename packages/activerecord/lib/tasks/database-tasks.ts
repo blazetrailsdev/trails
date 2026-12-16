@@ -535,7 +535,7 @@ export class DatabaseTasks {
       switch (format) {
         case "ts":
         case "js": {
-          const { SchemaDumper } = await import("../connection-adapters/abstract/schema-dumper.js");
+          const { SchemaDumper } = await import("../schema-dumper.js");
           await File.open(filename, "w:utf-8", async (file) => {
             await SchemaDumper.dump(pool, file, {
               tableNamePrefix: Base.tableNamePrefix,
