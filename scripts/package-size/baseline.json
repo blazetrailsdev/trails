@@ -1,8 +1,8 @@
 {
   "activerecord": {
     "tarball": {
-      "value": 976300,
-      "reason": "Drift already on main (974796 at 09fa5efa24); relation and query Rails 8.1 convergence adds about 1.5KB"
+      "value": 975400,
+      "reason": "Drift already on main (973856 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 1.5KB"
     },
     "unpacked": {
       "value": 5199596,
@@ -123,12 +123,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4825800,
-      "reason": "Drift already on main (4823482 at 7ab5d2a92d); relation and query Rails 8.1 convergence adds about 2.3KB"
+      "value": 4826600,
+      "reason": "Drift already on main (4824354 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 2.2KB"
     },
     "gzip": {
-      "value": 1383100,
-      "reason": "Drift already on main (1382252 at 7ab5d2a92d); relation and query Rails 8.1 convergence adds about 830 bytes"
+      "value": 1383400,
+      "reason": "Drift already on main (1382556 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 780 bytes"
     }
   }
 }
