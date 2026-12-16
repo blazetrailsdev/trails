@@ -42,7 +42,8 @@ interface FinderRelation {
     name: string;
     primaryKey: string | string[];
     isCompositePrimaryKey(): boolean;
-    implicitOrderColumn?: string | null;
+    implicitOrderColumn?: string | (string | null)[] | null;
+    typeForAttribute(attrName: string): { cast(value: unknown): unknown };
     queryConstraintsList(): string[] | null;
     createBang(attrs: unknown): Promise<Base>;
     withConnection<R>(block: (c: DatabaseAdapter) => R | Promise<R>): Promise<R>;
@@ -664,10 +665,10 @@ export async function findSomeOrdered(this: FinderRelation, ids: unknown[]): Pro
 export function castPrimaryKey(this: FinderRelation, id: unknown): unknown {
   if (this.model.isCompositePrimaryKey()) {
     return (this.primaryKey as string[]).map((attr, i) =>
-      (this.model as any).typeForAttribute(attr).cast((id as unknown[])[i] ?? null),
+      this.model.typeForAttribute(attr).cast((id as unknown[])[i] ?? null),
     );
   } else {
-    return (this.model as any).typeForAttribute(this.primaryKey).cast(id);
+    return this.model.typeForAttribute(this.primaryKey as string).cast(id);
   }
 }
 
@@ -727,15 +728,13 @@ in Rails 8.2.
 
 /** @internal */
 export function _orderColumns(this: FinderRelation): string[] {
-  let columns = kernelArray(this.model.implicitOrderColumn) as (string | null)[];
+  let columns: unknown[] = kernelArray(this.model.implicitOrderColumn);
 
   if (columns.length > 0 && columns.at(-1) == null) {
-    return columns.filter((x) => x != null) as string[];
+    return columns.filter((x): x is string => x != null);
   }
 
-  columns = columns.concat(
-    kernelArray(this.model.queryConstraintsList() ?? this.model.primaryKey) as string[],
-  );
+  columns = columns.concat(kernelArray(this.model.queryConstraintsList() ?? this.model.primaryKey));
 
-  return [...new Set(columns)].filter((x) => x != null) as string[];
+  return [...new Set(columns)].filter((x): x is string => x != null);
 }
