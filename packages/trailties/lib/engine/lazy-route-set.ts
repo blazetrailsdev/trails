@@ -94,7 +94,7 @@ include(MountedHelpers, RouteSet.MountedHelpers);
 
 export class LazyRouteSet extends RouteSet {
   static NamedRouteCollection = NamedRouteCollection;
-  static override MountedHelpers = MountedHelpers as unknown as typeof RouteSet.MountedHelpers;
+  static override MountedHelpers = MountedHelpers;
 
   static ProxyUrlHelpers = {
     urlFor(this: object, options: unknown): unknown {
