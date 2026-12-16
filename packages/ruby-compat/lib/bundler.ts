@@ -1,6 +1,7 @@
 import { Dir } from "./dir.js";
 import { File } from "./file.js";
 import { LoadError } from "./load-error.js";
+import { env } from "./process-adapter.js";
 import { StandardError } from "./standard-error.js";
 
 /**
@@ -82,12 +83,15 @@ export const Bundler = {
 
   /**
    * `Bundler::SharedHelpers#default_gemfile`
-   * (`vendor/ruby/v3.3.11/lib/bundler/shared_helpers.rb:21`): the nearest
-   * `package.json` at or above the working directory.
+   * (`vendor/ruby/v3.3.11/lib/bundler/shared_helpers.rb:21`) through
+   * `find_gemfile` (`:248-252`): `BUNDLE_GEMFILE` when it is set and not
+   * empty, else the nearest `package.json` at or above the working directory.
    *
    * @noRailsEquivalent PERMANENT
    */
   async defaultGemfile(): Promise<string> {
+    const given = env.BUNDLE_GEMFILE;
+    if (given != null && given !== "") return File.expandPath(given);
     let dir = Dir.pwd();
     for (;;) {
       const gemfile = File.join(dir, "package.json");

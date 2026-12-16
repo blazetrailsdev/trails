@@ -1,5 +1,16 @@
-import { describe, it, expect } from "vitest";
-import { Bundler, Dir, File, FileUtils } from "../lib/index.js";
+import { afterEach, beforeEach, describe, it, expect } from "vitest";
+import { Bundler, Dir, File, FileUtils, env, setEnv } from "../lib/index.js";
+
+let bundleGemfile: string | undefined;
+
+beforeEach(() => {
+  bundleGemfile = env.BUNDLE_GEMFILE;
+  setEnv("BUNDLE_GEMFILE", undefined);
+});
+
+afterEach(() => {
+  setEnv("BUNDLE_GEMFILE", bundleGemfile);
+});
 
 async function app(manifest: object): Promise<string> {
   const root = Dir.mktmpdir();
@@ -42,5 +53,32 @@ describe("Bundler.require", () => {
     seen.bundled = [];
     await Dir.chdir(root, () => Bundler.require("default"));
     expect(seen.bundled).toEqual(["dep"]);
+  });
+});
+
+describe("Bundler.defaultGemfile", () => {
+  it("answers BUNDLE_GEMFILE when it is set", async () => {
+    const root = await app({});
+    const gemfile = File.join(root, "package.json");
+    setEnv("BUNDLE_GEMFILE", gemfile);
+    await expect(Dir.chdir(Dir.mktmpdir(), () => Bundler.defaultGemfile())).resolves.toBe(gemfile);
+  });
+
+  it("expands a relative BUNDLE_GEMFILE against the working directory", async () => {
+    const root = await app({});
+    setEnv("BUNDLE_GEMFILE", "package.json");
+    await expect(Dir.chdir(root, () => Bundler.defaultGemfile())).resolves.toBe(
+      File.expandPath("package.json", root),
+    );
+  });
+
+  it("finds the nearest package.json when BUNDLE_GEMFILE is empty", async () => {
+    const root = await app({});
+    setEnv("BUNDLE_GEMFILE", "");
+    const nested = File.join(root, "app");
+    await FileUtils.mkdirPAsync(nested);
+    await expect(Dir.chdir(nested, () => Bundler.defaultGemfile())).resolves.toBe(
+      File.join(root, "package.json"),
+    );
   });
 });
