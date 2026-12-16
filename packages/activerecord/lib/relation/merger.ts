@@ -160,7 +160,7 @@ export class Merger {
       rel.orderBang(...this.other.orderValues);
     }
 
-    if (!isEmpty(this.other.extensions)) {
+    if (this.other.extensions.length !== 0) {
       const extensions = this.other.extensions.filter((mod) => !rel.extensions.includes(mod));
       if (any(extensions)) rel.extendingBang(...extensions);
     }

@@ -10,7 +10,7 @@ import {
 import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { Enumerable, type Each } from "@blazetrails/ruby-compat/enumerable";
 import { numericMinus } from "@blazetrails/ruby-compat/numeric";
-import { rbModName, rbObjAsString, rtest, rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rtest, rbInspect } from "@blazetrails/ruby-compat/object";
 import { inOrderOf, isPlainObject, kernelArray, squish, wrap } from "@blazetrails/activesupport";
 import { pluralize } from "@blazetrails/activesupport/core-ext/string/inflections";
 import {
@@ -138,6 +138,7 @@ interface FinderRelation {
   findSome(ids: unknown[]): Promise<Base[]>;
   /** @internal */
   findSomeOrdered(ids: unknown[]): Promise<Base[]>;
+  castPrimaryKey(id: unknown): unknown;
   /** @internal */
   _take?: Base | null;
   /** @internal */
@@ -449,6 +450,7 @@ export const FinderMethodsPrivateInstanceMethods = {
   findOne,
   findSome,
   findSomeOrdered,
+  castPrimaryKey,
   findTake,
   findTakeWithLimit,
   findNth,
@@ -654,7 +656,7 @@ export async function findSomeOrdered(this: FinderRelation, ids: unknown[]): Pro
     return inOrderOf(
       result,
       (record: Base) => record.id,
-      ids.map((id) => castPrimaryKey.call(this, id)),
+      ids.map((id) => this.castPrimaryKey(id)),
     );
   } else {
     this.raiseRecordNotFoundExceptionBang(ids, result.length, ids.length);
@@ -707,14 +709,14 @@ export function orderedRelation(this: FinderRelation): FinderRelation {
 
     if (raiseOnMissingRequiredFinderOrderColumns()) {
       throw new MissingRequiredOrderError(
-        squish(`Relation has no order values, and ${rbModName(this.model)} has no order columns to use as a default.
+        squish(`Relation has no order values, and ${rbObjAsString(this.model)} has no order columns to use as a default.
         Set at least one of \`implicit_order_column\`, \`query_constraints\` or \`primary_key\` on
         the model when no \`order \`is specified on the relation.`),
       );
     } else {
       deprecator()
         .warn(`Calling order dependent finder methods (e.g. \`#first\`, \`#second\`) without \`order\` values on the relation,
-and on a model (${rbModName(this.model)}) that does not have any order columns (\`implicit_order_column\`, \`query_constraints\`,
+and on a model (${rbObjAsString(this.model)}) that does not have any order columns (\`implicit_order_column\`, \`query_constraints\`,
 or \`primary_key\`) to fall back on is deprecated and will raise \`ActiveRecord::MissingRequiredOrderError\`
 in Rails 8.2.
 `);
