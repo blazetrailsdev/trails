@@ -48,17 +48,12 @@ import {
   polymorphicClassFor,
   baseClass as _inheritanceBaseClass,
   isBaseClass as _isBaseClass,
-  ensureProperType as _ensureProperType,
   subclassFromAttributes as _subclassFromAttributes,
   findStiClass as _findStiClass,
   isDescendsFromActiveRecord as _isDescendsFromActiveRecord,
   usingSingleTableInheritance as _usingSingleTableInheritance,
 } from "./inheritance.js";
-import {
-  AutosaveAssociation,
-  computePrimaryKey as _computePrimaryKey,
-  _ensureNoDuplicateErrors as _autosaveEnsureNoDuplicateErrors,
-} from "./autosave-association.js";
+import { AutosaveAssociation } from "./autosave-association.js";
 import {
   isValid as validationsIsValid,
   defaultValidationContext,
@@ -108,7 +103,6 @@ import {
   _updateRecord as callbacksUpdateRecord,
 } from "./callbacks.js";
 import {
-  Access,
   type PermittedAttributes,
   assertAssignedSynchronously,
   type DirtyOptions,
@@ -218,7 +212,6 @@ import {
 import {
   setDefineMethodAttribute as _setDefineMethodAttribute,
   writeAttribute as _writeAttributeMethod,
-  _writeAttribute as _writeAttributeLowLevel,
   Write as _Write,
 } from "./attribute-methods/write.js";
 import {
@@ -231,31 +224,17 @@ import {
   type SerializeOptions,
 } from "./attribute-methods/serialization.js";
 import {
-  toParam as _toParam,
   Integration as _Integration,
   ClassMethods as _IntegrationClassMethods,
-  cacheKey as _cacheKey,
-  cacheKeyWithVersion as _cacheKeyWithVersion,
-  cacheVersion as _cacheVersion,
   collectionCacheKey as _collectionCacheKey,
-  canUseFastCacheVersion as _canUseFastCacheVersion,
-  rawTimestampToCacheVersion as _rawTimestampToCacheVersion,
 } from "./integration.js";
-import { noTouching as _noTouchingBlock, isNoTouching as _isNoTouching } from "./no-touching.js";
+import { noTouching as _noTouchingBlock } from "./no-touching.js";
 import * as _NoTouching from "./no-touching.js";
 import * as _Transactions from "./transactions.js";
 import * as _Callbacks from "./callbacks.js";
 import { suppress as _suppressBlock } from "./suppressor.js";
 import * as _Suppressor from "./suppressor.js";
-import {
-  inspect as _inspect,
-  equals as _equals,
-  eql as _eql,
-  compare as _compare,
-  hash as _hash,
-  isPresent as _isPresent,
-  isBlank as _isBlank,
-} from "./core.js";
+
 import * as _Core from "./core.js";
 import { Dirty as _Dirty } from "./attribute-methods/dirty.js";
 import * as _DirtyModule from "./attribute-methods/dirty.js";
@@ -287,19 +266,6 @@ import {
 } from "./scoping.js";
 import {
   transaction as _transaction,
-  withTransactionReturningStatus as _withTransactionReturningStatus,
-  committedBang as _committedBang,
-  rolledbackBang as _rolledbackBang,
-  isTriggerTransactionalCallbacks as _isTriggerTransactionalCallbacks,
-  addToTransaction as _addToTransaction,
-  hasTransactionalCallbacks as _hasTransactionalCallbacks,
-  _triggerDestroyCallback as _txTriggerDestroyCallback,
-  clearTransactionRecordState as _clearTransactionRecordState,
-  _committedAlreadyCalled as _txCommittedAlreadyCalled,
-  _triggerUpdateCallback as _txTriggerUpdateCallback,
-  rememberTransactionRecordState as _rememberTransactionRecordState,
-  restoreTransactionRecordState as _restoreTransactionRecordState,
-  isTransactionIncludeAnyAction as _isTransactionIncludeAnyAction,
   beforeCommit as _beforeCommit,
   afterCommit as _afterCommit,
   afterRollback as _afterRollback,
@@ -1530,6 +1496,8 @@ export class Base extends Model {
   declare touch: typeof _Persistence.touch;
   declare touchLater: typeof _TouchLater.touchLater;
   declare beforeCommittedBang: typeof _TouchLater.beforeCommittedBang;
+  /** @internal */
+  declare hasDeferTouchAttrs: typeof _TouchLater.hasDeferTouchAttrs;
 
   declare hasAttribute: (attrName: string) => boolean;
   declare attributePresent: (attrName: string) => boolean;
@@ -2134,111 +2102,19 @@ extend(Base, {
 extend(Base, ModelSchema.ClassMethods);
 
 include(Base, _Core.Core);
-include(Base, { initAttributes: _Core.initAttributes });
-include(Base, {
-  initWith: _Core.initWith,
-  initWithAttributes: _Core.initWithAttributes,
-  encodeWith: _Core.encodeWith,
-  fullInspect: _Core.fullInspect,
-  isCustomInspectMethodDefined: _Core.isCustomInspectMethodDefined,
-  inspectionFilter: _Core.inspectionFilter,
-  inspectWithAttributes: _Core.inspectWithAttributes,
-  attributesForInspect: _Core.attributesForInspect,
-  allAttributesForInspect: _Core.allAttributesForInspect,
-});
-include(Base, {
-  slice: Access.prototype.slice,
-  valuesAt: Access.prototype.valuesAt,
-  clone: _Core.clone,
-  inspect: _inspect,
-  prettyPrint: _Core.prettyPrint,
-  equals: _equals,
-  eql: _eql,
-  compare: _compare,
-  hash: _hash,
-  isPresent: _isPresent,
-  isBlank: _isBlank,
-  isReadonly: _Core.isReadonly,
-  readonlyBang: _Core.readonlyBang,
-  isStrictLoading: _Core.isStrictLoading,
-  strictLoadingBang: _Core.strictLoadingBang,
-  strictLoadingMode: _Core.strictLoadingMode,
-  isStrictLoadingAll: _Core.isStrictLoadingAll,
-  isStrictLoadingNPlusOneOnly: _Core.isStrictLoadingNPlusOneOnly,
-  isFrozen: _Core.isFrozen,
-  freeze: _Core.freeze,
-});
+include(Base, { clone: _Core.clone });
 include(Base, _Persistence.Persistence);
-include(Base, {
-  isNewRecord: _Persistence.isNewRecord,
-  isPersisted: _Persistence.isPersisted,
-  isDestroyed: _Persistence.isDestroyed,
-  isPreviouslyNewRecord: _Persistence.isPreviouslyNewRecord,
-  isPreviouslyPersisted: _Persistence.isPreviouslyPersisted,
-  increment: _Persistence.increment,
-  decrement: _Persistence.decrement,
-  toggle: _Persistence.toggle,
-  decrementBang: _Persistence.decrementBang,
-  toggleBang: _Persistence.toggleBang,
-  destroyBang: _Persistence.destroyBang,
-  update: _Persistence.update,
-  updateBang: _Persistence.updateBang,
-  delete: _Persistence.delete,
-  _updateRow: _Persistence._updateRow,
-  updateAttribute: _Persistence.updateAttribute,
-  updateAttributeBang: _Persistence.updateAttributeBang,
-  updateColumn: _Persistence.updateColumn,
-  updateColumns: _Persistence.updateColumns,
-  becomes: _Persistence.becomes,
-  becomesBang: _Persistence.becomesBang,
-});
-include(Base, {
-  strictLoadedAssociations: _Persistence.strictLoadedAssociations,
-  _findRecord: _Persistence._findRecord,
-  _inMemoryQueryConstraintsHash: _Persistence._inMemoryQueryConstraintsHash,
-  isApplyScoping: _Persistence.isApplyScoping,
-  destroyAssociations: _Persistence.destroyAssociations,
-  _deleteRow: _Persistence._deleteRow,
-  verifyReadonlyAttribute: _Persistence.verifyReadonlyAttribute,
-  _raiseRecordNotDestroyed: _Persistence._raiseRecordNotDestroyed,
-  _raiseReadonlyRecordError: _Persistence._raiseReadonlyRecordError,
-  _raiseRecordNotTouchedError: _Persistence._raiseRecordNotTouchedError,
-});
 include(Base, ReadonlyAttributes.ReadonlyAttributes);
 include(Base, ModelSchema.ModelSchema);
-include(Base, {
-  _inheritanceColumn: ModelSchema._inheritanceColumn,
-});
 include(Base, Inheritance.Inheritance);
-include(Base, {
-  ensureProperType: _ensureProperType,
-});
 include(Base, ActiveRecord.Scoping);
 include(Base, {
   populateWithCurrentScopeAttributes: _populateWithCurrentScopeAttributes,
 });
 include(Base, _AttributeAssignment.AttributeAssignment);
 include(Base, _Integration);
-include(Base, {
-  toParam: _toParam,
-  cacheKey: _cacheKey,
-  cacheKeyWithVersion: _cacheKeyWithVersion,
-  cacheVersion: _cacheVersion,
-});
-include(Base, {
-  canUseFastCacheVersion: _canUseFastCacheVersion,
-  rawTimestampToCacheVersion: _rawTimestampToCacheVersion,
-});
 include(Base, _Validations.Validations);
-include(Base, {
-  defaultValidationContext,
-  raiseValidationError: _Validations.raiseValidationError,
-  performValidations: _Validations.performValidations,
-});
 include(Base, CounterCache.CounterCache);
-include(Base, {
-  _foreignKeysEqual: CounterCache._foreignKeysEqual,
-});
 include(Base, AttributeRegistration);
 include(Base, LockingOptimistic.Optimistic);
 include(Base, LockingPessimistic.Pessimistic);
@@ -2273,11 +2149,6 @@ include(Base, {
 });
 include(Base, _Read);
 include(Base, _Write);
-include(Base, {
-  writeAttribute: _writeAttributeMethod,
-  _writeAttribute: _writeAttributeLowLevel,
-  "attribute=": _writeAttributeLowLevel,
-});
 include(Base, _BeforeTypeCast);
 include(Base, {
   readAttributeBeforeTypeCast: _readAttributeBeforeTypeCast,
@@ -2320,39 +2191,10 @@ include(Base, {
   associationInstanceSet: _associationInstanceSet,
 });
 include(Base, AutosaveAssociation);
-include(Base, {
-  computePrimaryKey: _computePrimaryKey,
-  _ensureNoDuplicateErrors: _autosaveEnsureNoDuplicateErrors,
-});
 include(Base, _NestedAttributes.NestedAttributes);
 include(Base, _Transactions.Transactions);
-include(Base, {
-  committedBang: _committedBang,
-  rolledbackBang: _rolledbackBang,
-  isTriggerTransactionalCallbacks: _isTriggerTransactionalCallbacks,
-  withTransactionReturningStatus: _withTransactionReturningStatus,
-  addToTransaction: _addToTransaction,
-  hasTransactionalCallbacks: _hasTransactionalCallbacks,
-  _committedAlreadyCalled: _txCommittedAlreadyCalled,
-  _triggerUpdateCallback: _txTriggerUpdateCallback,
-  _triggerDestroyCallback: _txTriggerDestroyCallback,
-  clearTransactionRecordState: _clearTransactionRecordState,
-  rememberTransactionRecordState: _rememberTransactionRecordState,
-  restoreTransactionRecordState: _restoreTransactionRecordState,
-  isTransactionIncludeAnyAction: _isTransactionIncludeAnyAction,
-});
 include(Base, _TouchLater.TouchLater);
-include(Base, {
-  hasDeferTouchAttrs(this: Base) {
-    return _TouchLater.hasDeferTouchAttrs(this);
-  },
-  surreptitiouslyTouch: _TouchLater.surreptitiouslyTouch,
-  touchDeferredAttributes: _TouchLater.touchDeferredAttributes,
-});
 include(Base, _NoTouching.NoTouching);
-include(Base, {
-  isNoTouching: _isNoTouching,
-});
 include(Base, _Reflection.Reflection);
 include(Base, JSONSerializer);
 Base.includeRootInJson = false;
