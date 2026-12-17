@@ -89,6 +89,12 @@ export const Integration = {
       default: false,
     });
   },
+  toParam,
+  cacheKey,
+  cacheKeyWithVersion,
+  cacheVersion,
+  canUseFastCacheVersion,
+  rawTimestampToCacheVersion,
 };
 
 export const ClassMethods = {

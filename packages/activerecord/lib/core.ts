@@ -146,6 +146,33 @@ export const Core = {
     (base as { defaultRole: string }).defaultRole = writingRole();
     (base as { defaultShard: string }).defaultShard = "default";
   },
+  initAttributes,
+  initWith,
+  initWithAttributes,
+  encodeWith,
+  fullInspect,
+  isCustomInspectMethodDefined,
+  inspectionFilter,
+  inspectWithAttributes,
+  attributesForInspect,
+  allAttributesForInspect,
+  inspect,
+  prettyPrint,
+  equals,
+  eql: equals,
+  compare,
+  hash,
+  isPresent,
+  isBlank,
+  isReadonly,
+  readonlyBang,
+  isStrictLoading,
+  strictLoadingBang,
+  strictLoadingMode,
+  isStrictLoadingAll,
+  isStrictLoadingNPlusOneOnly,
+  isFrozen,
+  freeze,
 };
 
 import { ActiveRecord } from "./namespaces.js";

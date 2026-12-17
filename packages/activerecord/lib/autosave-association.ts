@@ -137,6 +137,8 @@ export const AutosaveAssociation = {
   isAssociationForeignKeyChanged,
   isInversePolymorphicAssociationChanged,
   saveBelongsToAssociation,
+  computePrimaryKey,
+  _ensureNoDuplicateErrors,
 };
 
 export function build(
