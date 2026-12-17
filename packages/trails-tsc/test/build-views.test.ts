@@ -55,6 +55,19 @@ describe("buildViews", { timeout: 30_000 }, () => {
     expect(skipped).toEqual(["users/card.html.custom"]);
   });
 
+  it("emits the raw handler's module for a template with a format and no handler", async () => {
+    const cwd = mkScratch();
+    write(cwd, "app/views/pwa/service-worker.js", "self.skipWaiting();\n");
+
+    const { files, skipped } = await buildViews({ cwd });
+
+    expect(files).toEqual(["pwa/service-worker.js"]);
+    expect(skipped).toEqual([]);
+    expect(
+      fs.readFileSync(path.join(cwd, ".trails/views/pwa/service-worker.js.js"), "utf8"),
+    ).toContain('htmlSafe("self.skipWaiting();\\n")');
+  });
+
   it("mirrors .tse files to .trails/views/ as typecheck shims", async () => {
     const cwd = mkScratch();
     write(cwd, "app/views/users/show.html.tse", "<h1><%= name %></h1>");

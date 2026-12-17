@@ -82,6 +82,7 @@ export const IO = {
     inputs: ["app/views", "lib/generators", "lib/trails/generators", ...VIEWS],
     outputs: [
       "dist/.trails",
+      ".trails",
       "dist/app/views",
       "dist/generators/action-text/install/templates",
       "dist/trails/generators/test-unit/install/templates",

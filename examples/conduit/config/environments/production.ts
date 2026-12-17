@@ -12,7 +12,7 @@ Trails.application.configure(function () {
 
   this.config.publicFileServer.headers = { "cache-control": "public, max-age=31556952" };
 
-  this.config.logTags = [":request_id"];
+  this.config.logTags = [":requestId"];
   this.config.logger = TaggedLogging.logger(process.stdout);
 
   this.config.logLevel = process.env.TRAILS_LOG_LEVEL ?? "warn";

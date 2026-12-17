@@ -54,8 +54,7 @@ describe("UploadingFilesTest", () => {
     expect.fail("no uploaded message was saved");
   }
 
-  // CONVERGEABLE campfire-upload-needs-sec-fetch-site-forgery-protection
-  it.skip("uploading a file with forgery protection on", async () => {
+  it("uploading a file with forgery protection on", async () => {
     const [fileChooser] = await Promise.all([
       page.waitForEvent("filechooser"),
       page.locator(".composer__attachment-btn").click(),
@@ -68,6 +67,6 @@ describe("UploadingFilesTest", () => {
     const message = await waitForUploadedMessage(await rooms("designers"));
     expect(String((await message.attachment.blob)!.filename)).toBe("moon.jpg");
     await expect.element(page.locator(`#${RecordIdentifier.domId(message)}`)).toBeInTheDocument();
-    await expect.poll(() => page.locator("[data-pending-message]").count()).toBe(0);
+    await expect.element(page.locator("[data-pending-message]")).not.toBeInTheDocument();
   });
 });
