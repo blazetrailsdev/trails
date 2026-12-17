@@ -20,9 +20,13 @@ a Prism node: parentheses are unwrapped, one or two positional arguments are
 `{ partial, locals }`, the `_tseBlock(...)` argument a block compiles to is not
 an argument, as in Ruby, and the argument list is split at top-level commas
 only. A `render` inside a string literal is not scanned, except inside a
-backtick's `${}`. A regex literal, a JS comment, or a backtick nested inside
-`${}` in a render call's arguments can still be misread. That gap is
-`prism-render-parser-walks-a-js-ast`.
+backtick's `${}`. Comments and regex literals are skipped anywhere in the
+source, but a `/` is told from a division by the character or keyword before
+it, so it is misread after a closing `)` (`if (x) /'/.test(s)`, a regex read
+as a division) and after a postfix `++`, `--` or `!` (`i++ / 2`, a division
+read as a regex). A misread `/` can hide the `render` calls after it. A
+backtick nested inside `${}` in a render call's arguments can also be misread.
+These gaps are `prism-render-parser-walks-a-js-ast`.
 
 ## Templates are precompiled (`Template#compile`'s `module_eval`)
 
