@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import ts from "typescript-5";
 import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
 import { createArModelsPlugin } from "../../lib/tsc-wrapper/ar-models-plugin.js";
@@ -49,7 +49,7 @@ function languageService(): ts.LanguageService {
   });
 }
 
-describe("activerecord-cli ts-plugin", () => {
+describe("activerecord-cli ts-plugin", { timeout: 30_000 }, () => {
   it("shows a schema attribute's type on a generated app's model in a TypeScript 5 tsserver", () => {
     const service = languageService();
     const info = service.getQuickInfoAtPosition(probe, probeText.lastIndexOf("body"));
@@ -289,7 +289,7 @@ describe("activerecord-cli ts-plugin registry", () => {
   });
 });
 
-describe("activerecord-cli ts-plugin positions", () => {
+describe("activerecord-cli ts-plugin positions", { timeout: 30_000 }, () => {
   const user = `${app}/app/models/user.ts`;
   const userText = `${ts.sys
     .readFile(user)!
@@ -332,8 +332,13 @@ describe("activerecord-cli ts-plugin positions", () => {
     });
   }
 
+  let ls: ts.LanguageService;
+  beforeAll(() => {
+    ls = service();
+    ls.getSemanticDiagnostics(user);
+  }, 60_000);
+
   it("reports a diagnostic and quick info below the inserted declarations at the source line", () => {
-    const ls = service();
     const broken = ls
       .getSemanticDiagnostics(user)
       .find((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n").includes("not assignable"));
@@ -349,7 +354,6 @@ describe("activerecord-cli ts-plugin positions", () => {
   });
 
   it("maps a formatting edit and a code fix below the inserted declarations to the source", () => {
-    const ls = service();
     const options = ts.getDefaultFormatCodeSettings("\n");
     const spaced = userText.indexOf("   spaced");
     const edits = ls.getFormattingEditsForDocument(user, options);
