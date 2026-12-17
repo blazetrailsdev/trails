@@ -635,7 +635,7 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
     const options = extractOptionsBang(names as unknown[]) as TouchAllOptions;
     const touchUpdates = await this.constructor.touchAttributesWithTime(
       ...(names as string[]),
-      options.time,
+      options,
     );
     if (Object.keys(touchUpdates).length !== 0) withDefaultsBang(attributes, touchUpdates);
   }

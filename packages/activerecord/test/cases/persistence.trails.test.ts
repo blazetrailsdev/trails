@@ -1,3 +1,6 @@
+import { Time as RubyTime } from "@blazetrails/date";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import type { TouchAllOptions } from "../../lib/timestamp.js";
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -30,6 +33,20 @@ describe("PersistenceTest (trails)", () => {
     expect(result).toHaveLength(2);
     expect((await Topic.find(t1.id)).title).toBe("x");
     expect((await Topic.find(t2.id)).title).toBe("y");
+  });
+
+  it("an unknown key in a touch option raises ArgumentError", async () => {
+    const topic = await Topic.find(1);
+    const options = { tiem: RubyTime.utc(2024, 3, 31) } as TouchAllOptions;
+    const unknownKeyword = new ArgumentError("unknown keyword: :tiem");
+
+    await expect(topic.updateColumns({ title: "x", touch: options })).rejects.toThrow(
+      unknownKeyword,
+    );
+    await expect(Topic.where({ id: 1 }).touchAll(options)).rejects.toThrow(unknownKeyword);
+    await expect(Topic.updateCounters(1, { replies_count: 1, touch: options })).rejects.toThrow(
+      unknownKeyword,
+    );
   });
 
   it("update with just attrs applies to every record in scope (:all default)", async () => {

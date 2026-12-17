@@ -2,7 +2,7 @@ import { DescendantsTracker } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { Time as RubyTime } from "@blazetrails/date";
+import { Date as RubyDate, Time as RubyTime } from "@blazetrails/date";
 
 function epochMs(v: unknown): number {
   if (v instanceof RubyTime) return v.toF() * 1000;
@@ -1455,7 +1455,7 @@ describe("PersistenceTest", () => {
 
   it("update column touch option with specific time", async () => {
     const topic = await Topic.find(1);
-    const newUpdatedAt = RubyTime.utc(2024, 3, 31, 12, 0, 0);
+    const newUpdatedAt = RubyDate.parse("2024-03-31 12:00:00");
 
     await assertChanges(
       () => topic.updated_at,
@@ -1546,7 +1546,7 @@ describe("PersistenceTest", () => {
 
   it("update columns touch option not overwrite explicit attribute", async () => {
     const topic = await Topic.find(1);
-    const newUpdatedAt = RubyTime.utc(2024, 3, 31, 12, 0, 0);
+    const newUpdatedAt = RubyDate.parse("2024-03-31 12:00:00");
 
     await assertChanges(
       () => topic.updated_at,
@@ -1560,7 +1560,7 @@ describe("PersistenceTest", () => {
 
   it("update columns touch option not overwrite explicit attribute with string key", async () => {
     const topic = await Topic.find(1);
-    const newUpdatedAt = RubyTime.utc(2024, 3, 31, 12, 0, 0);
+    const newUpdatedAt = RubyDate.parse("2024-03-31 12:00:00");
 
     await assertChanges(
       () => topic.updated_at,
@@ -1580,7 +1580,7 @@ describe("PersistenceTest", () => {
 
   it("update columns touch option with specific time", async () => {
     const topic = await Topic.find(1);
-    const newUpdatedAt = RubyTime.utc(2024, 3, 31, 12, 0, 0);
+    const newUpdatedAt = RubyDate.parse("2024-03-31 12:00:00");
 
     await assertChanges(
       () => topic.updated_at,
