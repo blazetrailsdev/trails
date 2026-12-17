@@ -550,7 +550,7 @@ export async function loadSchemaFromAdapter(this: SchemaKlass): Promise<void> {
   const pool = this.connectionPool();
   const schemaCache = pool.schemaCache;
   if (!schemaCache) return;
-  const table = this.tableName;
+  const table = this.tableName!;
 
   const exists = await schemaCache.dataSourceExists(table);
   if (exists === false) return;

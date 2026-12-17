@@ -389,6 +389,7 @@
     "./dist/serialization.js",
     "./dist/signed-id.js",
     "./dist/store.js",
+    "./dist/structured-event-subscriber.js",
     "./dist/suppressor.js",
     "./dist/table-metadata.js",
     "./dist/tasks/abstract-tasks.js",
