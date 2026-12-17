@@ -310,6 +310,7 @@ export async function performQuery(
   }
 
   this.verifiedBang();
+  notificationPayload.affected_rows = result.cmdTuples();
   notificationPayload.row_count = result.ntuples();
   return result;
 }

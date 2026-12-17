@@ -8,12 +8,18 @@ export interface EncryptedFixtureHost {
   cleanValues: Record<string, unknown>;
   encryptFixtureData(fixture: FixtureRow, modelClass: unknown): void;
   processPreservedOriginalColumns(fixture: FixtureRow, modelClass: unknown): void;
+  encrypt(
+    modelClass: NonNullable<FixtureModelClass>,
+    attributeName: string,
+    cleanValue: unknown,
+  ): unknown;
 }
 
 type FixtureModelClass = {
   sourceAttributeFromPreservedAttribute(attributeName: string): string | undefined;
   encryptedAttributes?: Set<string>;
   typeForAttribute(name: string): ValueType;
+  columnsHash(): Record<string, { castType: ValueType | null } | undefined>;
 } | null;
 
 export const EncryptedFixtures = {
@@ -28,9 +34,7 @@ export const EncryptedFixtures = {
       if (cleanValue != null && cleanValue !== false) {
         this.cleanValues[attributeName] = cleanValue;
 
-        const type = modelClass!.typeForAttribute(attributeName);
-        const encryptedValue = type.serialize(cleanValue);
-        fixture[attributeName] = encryptedValue;
+        fixture[attributeName] = this.encrypt(modelClass!, attributeName, cleanValue);
       }
     }
   },
@@ -45,10 +49,25 @@ export const EncryptedFixtures = {
       const sourceAttributeName = modelClass!.sourceAttributeFromPreservedAttribute(attributeName);
       if (sourceAttributeName != null) {
         const cleanValue = this.cleanValues[sourceAttributeName];
-        const type = modelClass!.typeForAttribute(attributeName);
-        const encryptedValue = type.serialize(cleanValue);
-        fixture[attributeName] = encryptedValue;
+        fixture[attributeName] = this.encrypt(modelClass!, attributeName, cleanValue);
       }
+    }
+  },
+
+  /** @internal */
+  encrypt(
+    this: EncryptedFixtureHost,
+    modelClass: NonNullable<FixtureModelClass>,
+    attributeName: string,
+    cleanValue: unknown,
+  ): unknown {
+    const encryptedValue = modelClass.typeForAttribute(attributeName).serialize(cleanValue);
+
+    const column = modelClass.columnsHash()[attributeName];
+    if (column != null) {
+      return column.castType!.deserialize(encryptedValue);
+    } else {
+      return encryptedValue;
     }
   },
 };
