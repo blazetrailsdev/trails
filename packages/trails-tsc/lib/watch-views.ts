@@ -1,6 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { buildViews, type BuildViewsOptions, type BuildViewsResult } from "./build-views.js";
+import {
+  buildViews,
+  templateMatcher,
+  type BuildViewsOptions,
+  type BuildViewsResult,
+} from "./build-views.js";
 
 export interface WatchViewsOptions extends BuildViewsOptions {
   onRebuild?: (event: {
@@ -59,11 +64,11 @@ export async function watchViews(opts: WatchViewsOptions = {}): Promise<WatchHan
     }
   };
 
-  const { Template } = await import("@blazetrails/actionview");
   let building = runBuild(undefined, "initial");
   await building;
   await fs.promises.mkdir(viewsDir, { recursive: true });
 
+  const isTemplate = await templateMatcher();
   let pending: NodeJS.Timeout | null = null;
   let lastTrigger: string | undefined;
   let changed = new Set<string>();
@@ -79,8 +84,7 @@ export async function watchViews(opts: WatchViewsOptions = {}): Promise<WatchHan
       lastTrigger = undefined;
     } else {
       const name = typeof filename === "string" ? filename : String(filename);
-      const extension = path.extname(name).slice(1);
-      if (!Template.templateHandlerExtensions().includes(extension)) return;
+      if (!isTemplate(name)) return;
       const trigger = name.split(path.sep).join("/");
       if (built.has(trigger) && (await read(trigger)) === built.get(trigger)) return;
       lastTrigger = trigger;

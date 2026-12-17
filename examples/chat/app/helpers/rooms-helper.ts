@@ -84,6 +84,7 @@ export const RoomsHelper = {
             "Are you sure you want to delete this room and all messages in it? This can’t be undone.",
         },
       },
+      null,
       async () =>
         safeJoin([
           await this.viteImageTag("images/trash.svg", { aria: { hidden: "true" }, size: 20 }),
