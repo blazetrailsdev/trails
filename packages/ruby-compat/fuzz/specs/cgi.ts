@@ -34,7 +34,7 @@ export default defineSpec({
       match: (_args, ts, rb) =>
         ts.ok && rb.ok && ts.inspect === rb.inspect && /\\xED\\x[AB]/.test(rb.inspect),
       receipt:
-        'PERMANENT CLAUDE.md, "A String has no encoding tag either": a lone surrogate is the JS string for a broken UTF-8 one',
+        'PERMANENT docs/porting/strings.md, "A String has no encoding tag either": a lone surrogate is the JS string for a broken UTF-8 one',
     },
   ],
   args: [

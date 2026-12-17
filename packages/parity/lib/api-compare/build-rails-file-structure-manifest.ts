@@ -267,7 +267,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     // Ruby classes port to TS classes: instance + static members live in the
     // class container keyed by the fqn's last segment (`Arel::Nodes::Casted` →
     // `Casted`). Ruby modules port to top-level `this`-typed / mixin functions
-    // (CLAUDE.md "Module mixins"), so their methods go in the functions bucket.
+    // (docs/porting/modules.md "Module mixins"), so their methods go in the functions bucket.
     const visitClasses = (entities: Record<string, RubyEntity>) => {
       for (const host of Object.values(entities)) {
         if (!host.file) continue;

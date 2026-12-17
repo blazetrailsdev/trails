@@ -412,10 +412,10 @@ describe("TestJSONEncoding", () => {
     expect(new NaNNumber().toJSON()).toBe('{"number":null}');
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" — `$?` is a `Process::Status` of a spawned child.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" — `$?` is a `Process::Status` of a spawned child.
   it.skip("process status", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
   it.skip("non utf8 string transcodes", () => {});
 
   it("struct to json with options", () => {

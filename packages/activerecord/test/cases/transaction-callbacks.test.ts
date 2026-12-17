@@ -14,7 +14,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { fixtures } from "../support/use-fixtures.js";
 import { setRunAfterTransactionCallbacksInOrderDefined } from "../../lib/active-record.js";
 
-function defineBehaviourTopic() {
+function defineBehaviorTopic() {
   return class extends Base {
     history: any[] = [];
     static {
@@ -22,6 +22,12 @@ function defineBehaviourTopic() {
       this.attribute("title", "string");
       this.afterCommit((r: any) => r.history.push(3));
       this.afterCommit((r: any) => r.history.push(4));
+      this.afterCommit((r: { history: unknown[] }) => r.history.push("prepend 1"), {
+        prepend: true,
+      });
+      this.afterCommit((r: { history: unknown[] }) => r.history.push("prepend 2"), {
+        prepend: true,
+      });
       this.afterSaveCommit((r: any) => r.history.push("save"));
       this.afterCreateCommit((r: any) => r.history.push("create"));
       this.afterUpdateCommit((r: any) => r.history.push("update"));
@@ -846,18 +852,18 @@ describe("TransactionCallbacksTest", () => {
   describe("CallbackOrderTest", () => {
     fixtures([], { useTransactionalTests: false });
 
-    it("callbacks run in order defined in model if not using run after transaction callbacks in order defined", async () => {
+    it("callbacks run in reverse order defined in model if not using run after transaction callbacks in order defined", async () => {
       setRunAfterTransactionCallbacksInOrderDefined(false);
-      const Topic = defineBehaviourTopic();
+      const Topic = defineBehaviorTopic();
 
       const topic = new Topic() as any;
       await topic.save();
-      expect(topic.history).toEqual([1, 2, "create", "save", 4, 3]);
+      expect(topic.history).toEqual([1, 2, "create", "save", 4, 3, "prepend 1", "prepend 2"]);
 
       topic.history = [];
       topic.title = "updated";
       await topic.save();
-      expect(topic.history).toEqual([1, 2, "update", "save", 4, 3]);
+      expect(topic.history).toEqual([1, 2, "update", "save", 4, 3, "prepend 1", "prepend 2"]);
 
       topic.history = [];
       await Topic.transaction(async () => {
@@ -869,7 +875,7 @@ describe("TransactionCallbacksTest", () => {
 
       topic.history = [];
       await topic.destroy();
-      expect(topic.history).toEqual([1, 2, "destroy", 4, 3]);
+      expect(topic.history).toEqual([1, 2, "destroy", 4, 3, "prepend 1", "prepend 2"]);
     });
   });
 });
@@ -1004,22 +1010,22 @@ describe("TransactionCallbacksTest", () => {
     fixtures([], { useTransactionalTests: false });
 
     it("callbacks run in order defined in model if using run after transaction callbacks in order defined", async () => {
-      let Topic: ReturnType<typeof defineBehaviourTopic>;
+      let Topic: ReturnType<typeof defineBehaviorTopic>;
       setRunAfterTransactionCallbacksInOrderDefined(true);
       try {
-        Topic = defineBehaviourTopic();
+        Topic = defineBehaviorTopic();
       } finally {
         setRunAfterTransactionCallbacksInOrderDefined(false);
       }
 
       const topic = new Topic() as any;
       await topic.save();
-      expect(topic.history).toEqual([1, 2, 3, 4, "save", "create"]);
+      expect(topic.history).toEqual([1, 2, "prepend 2", "prepend 1", 3, 4, "save", "create"]);
 
       topic.history = [];
       topic.title = "updated";
       await topic.save();
-      expect(topic.history).toEqual([1, 2, 3, 4, "save", "update"]);
+      expect(topic.history).toEqual([1, 2, "prepend 2", "prepend 1", 3, 4, "save", "update"]);
 
       topic.history = [];
       await Topic.transaction(async () => {
@@ -1031,7 +1037,7 @@ describe("TransactionCallbacksTest", () => {
 
       topic.history = [];
       await topic.destroy();
-      expect(topic.history).toEqual([1, 2, 3, 4, "destroy"]);
+      expect(topic.history).toEqual([1, 2, "prepend 2", "prepend 1", 3, 4, "destroy"]);
     });
   });
 

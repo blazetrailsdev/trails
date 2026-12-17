@@ -2767,7 +2767,7 @@ describe("body call capture", () => {
   });
 
   it("does not mark the identifier an X.call(...) dispatch credits", () => {
-    // The `this`-typed mixin convention (CLAUDE.md): `emitJoinPlan` really is a
+    // The `this`-typed mixin convention (docs/porting/modules.md): `emitJoinPlan` really is a
     // same-file body, so it must stay resolvable by the closure.
     const cls = extractFromSource(
       `class Foo {
@@ -5458,7 +5458,7 @@ describe("mid-line tag mentions in reason prose", () => {
       class Foo {
         /**
          * @missingRailsCall has_attribute? — PERMANENT: trails generates the readers at the
-         *   end of every schema load (tagged @noRailsEquivalent against CLAUDE.md's
+         *   end of every schema load (tagged @noRailsEquivalent against docs/porting/attribute-readers.md's
          *   "Generated attribute readers are properties").
          */
         aliasAttributeMethodDefinition(): void {}

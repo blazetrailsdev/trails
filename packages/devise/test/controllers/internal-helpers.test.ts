@@ -85,7 +85,7 @@ describe("HelpersTest", () => {
     expect(Object.fromEntries(resParams as Map<string, unknown>)).toEqual(userParams);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)".
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)".
   it.skip("resources methods are not controller actions", () => {
     expect([...MyController.actionMethods()].filter((m) => !m.includes("commenter"))).toEqual([]);
   });

@@ -33,7 +33,7 @@ describe("MarshalSerializationTest", () => {
     );
   }
 
-  // PERMANENT-SKIP: Ruby-written Marshal blobs are not loaded (CLAUDE.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: Ruby-written Marshal blobs are not loaded (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("deserializing rails 6 1 marshal basic", async () => {
     const topic = Marshal.load(await marshalFixture("rails_6_1_topic")) as Topic;
 
@@ -43,7 +43,7 @@ describe("MarshalSerializationTest", () => {
     expect(topic.content).toBe("Have a nice day");
   });
 
-  // PERMANENT-SKIP: Ruby-written Marshal blobs are not loaded (CLAUDE.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: Ruby-written Marshal blobs are not loaded (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("deserializing rails 6 1 marshal with loaded association cache", async () => {
     const topic = Marshal.load(await marshalFixture("rails_6_1_topic_associations")) as Topic;
 
@@ -55,7 +55,7 @@ describe("MarshalSerializationTest", () => {
     expect((await topic.replies.first())!.association("topic").isLoaded()).toBeTruthy();
   });
 
-  // PERMANENT-SKIP: Ruby-written Marshal blobs are not loaded (CLAUDE.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: Ruby-written Marshal blobs are not loaded (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("deserializing rails 7 1 marshal basic", async () => {
     const topic = Marshal.load(await marshalFixture("rails_7_1_topic")) as Topic;
 
@@ -65,7 +65,7 @@ describe("MarshalSerializationTest", () => {
     expect(topic.content).toBe("Have a nice day");
   });
 
-  // PERMANENT-SKIP: Ruby-written Marshal blobs are not loaded (CLAUDE.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: Ruby-written Marshal blobs are not loaded (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("deserializing rails 7 1 marshal with loaded association cache", async () => {
     const topic = Marshal.load(await marshalFixture("rails_7_1_topic_associations")) as Topic;
 
@@ -90,7 +90,7 @@ describe("MarshalSerializationTest", () => {
     expect(topic.association("replies").isLoaded()).toBeTruthy();
   });
 
-  // PERMANENT-SKIP: `format_version = 7.1` after `Base` includes `Marshalling::Methods` does not reach `Base` (CLAUDE.md, "A Ruby module is a JS object or a JS class").
+  // PERMANENT-SKIP: `format_version = 7.1` after `Base` includes `Marshalling::Methods` does not reach `Base` (docs/porting/modules.md, "A Ruby module is a JS object or a JS class").
   it.skip("rails 7 1 rountrip", async () => {
     setFormatVersion(7.1);
 

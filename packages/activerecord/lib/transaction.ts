@@ -26,7 +26,7 @@ export class Transaction {
   }
 
   isClosed(): boolean {
-    return this._internalTransaction == null || this._internalTransaction.state.finalized;
+    return this._internalTransaction == null || this._internalTransaction.closed;
   }
 
   isBlank(): boolean {

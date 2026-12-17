@@ -196,7 +196,7 @@ describe("RackProxyTest", () => {
     expect(await stream.read(1), "IO#read with a length returns nil at EOF").toBeNull();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)" — the caller's buffer is replaced in place.
+  // PERMANENT-SKIP: docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)" — the caller's buffer is replaced in place.
   it.skip("request body stream read without length fills the buffer", () => {});
 
   it("request body stream read without length rejects short bodies", async () => {

@@ -487,7 +487,7 @@ describe("Enum acronym method name consistency", () => {
           this.enum("status", { valid: 0, plain: 1 });
         }
       }
-    }).toThrow(/generate a instance method "isValid", which is already defined/);
+    }).toThrow(/generate an instance method "isValid", which is already defined/);
   });
 });
 

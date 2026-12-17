@@ -805,7 +805,7 @@ describe("AttributeMethodsTest", () => {
     expect(CanonicalTopic.skipTimeZoneConversionForAttributes).toEqual(["field_a"]);
     expect(Minimalistic.skipTimeZoneConversionForAttributes).toEqual(["field_b"]);
   });
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("attribute predicates respect access control", async () => {
     class Target extends Base {
       static {
@@ -822,7 +822,7 @@ describe("AttributeMethodsTest", () => {
     assertIncludes(exception.message, "private method");
     expect(topic.hasTitle).toBeTruthy();
   });
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("bulk updates respect access control", async () => {
     class Target extends Base {
       static {
@@ -1800,7 +1800,7 @@ describe("AttributeMethodsTest", () => {
     await assertNothingRaised(() => klass.defineAttributeMethod("bar"));
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("attribute readers respect access control", async () => {
     class Target extends Base {
       static {
@@ -1821,7 +1821,7 @@ describe("AttributeMethodsTest", () => {
     expect(topic.title).toBe("I'm private");
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("attribute writers respect access control", async () => {
     class Target extends Base {
       static {

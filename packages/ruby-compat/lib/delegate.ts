@@ -96,7 +96,7 @@ type Delegating<T extends MixinBase> = new (obj: unknown) => InstanceType<T> & {
  * `initialize` of its own is built with the object to delegate to.
  *
  * `@delegate_dc_obj` (`delegate.rb:405`) is a plain `delegateDcObj` property
- * (see CLAUDE.md, "Method visibility is compile-time only").
+ * (see docs/porting/visibility.md, "Method visibility is compile-time only").
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT

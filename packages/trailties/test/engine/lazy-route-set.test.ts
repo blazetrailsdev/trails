@@ -413,7 +413,7 @@ describe("MountedHelperTest", () => {
     expect(output).toMatch(/0 failures, 0 errors/);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Core extensions are not installed on native prototypes"
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes"
   it.skip("including url_helpers into Object does not load routes on unrelated methods", () => {});
 
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"

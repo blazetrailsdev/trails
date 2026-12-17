@@ -18,22 +18,23 @@ export default {
     {
       pattern: "testing/parallelization.rb",
       package: "activesupport",
-      reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — CLAUDE.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
+      reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — docs/porting/runtime-facts.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
     },
     {
       pattern: "testing/parallelization/server.rb",
       package: "activesupport",
-      reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — CLAUDE.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
+      reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — docs/porting/runtime-facts.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
     },
     {
       pattern: "testing/parallelization/worker.rb",
       package: "activesupport",
-      reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — CLAUDE.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
+      reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — docs/porting/runtime-facts.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
     },
     {
       pattern: "testing/parallelize_executor.rb",
       package: "activesupport",
-      reason: 'PERMANENT: exists only to drive the `Parallelization` worker pool or a thread pool for Minitest; vitest owns worker scheduling — CLAUDE.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
+      reason:
+        'PERMANENT: exists only to drive the `Parallelization` worker pool or a thread pool for Minitest; vitest owns worker scheduling — docs/porting/runtime-facts.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
     },
 
     {
@@ -147,7 +148,7 @@ export default {
         "Each asserts `assert_not_respond_to place, :street` for a delegate made private by " +
         "`private(*delegate(...))` or `delegate ..., private: true` " +
         "(core_ext/module_test.rb:500-590). trails carries no method visibility at run time " +
-        "(see CLAUDE.md, 'Method visibility is compile-time only'), so a defined delegate " +
+        "(see docs/porting/visibility.md, 'Method visibility is compile-time only'), so a defined delegate " +
         "answers `respond_to?` at both arities. The file's other delegate cases stay counted.",
     },
     {
@@ -158,7 +159,7 @@ export default {
         "Asserts `assert_raises NoMethodError` on calling the private class method " +
         "`config_accessor` from outside the class body (configurable_test.rb:125-131, " +
         "`private :config_accessor`, configurable.rb:129). trails carries no method " +
-        "visibility at run time (see CLAUDE.md, 'Method visibility is compile-time only'). " +
+        "visibility at run time (see docs/porting/visibility.md, 'Method visibility is compile-time only'). " +
         "The file's other nine cases stay counted.",
     },
   ],

@@ -461,7 +461,7 @@ describe("QueryCacheTest", () => {
   });
 
   it.skip("query cache does not allow sql key mutation", () => {
-    // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives"
+    // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives"
   });
 
   it("cache is flat", async () => {

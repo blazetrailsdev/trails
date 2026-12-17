@@ -100,7 +100,7 @@ catches a class of drift a reviewer would otherwise spend a cycle on.
    was written for.
 
    **Did you touch a constructor that inlines a Rails body?** Its
-   `@inlinedFrom` tags are gated both ways (RFC 0188; see § "A module's
+   `@inlinedFrom` tags are gated both ways (RFC 0188; see docs/porting/modules.md § "A module's
    `initialize` is inlined into the constructor"):
 
    ```bash

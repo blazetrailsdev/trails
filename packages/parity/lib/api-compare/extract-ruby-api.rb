@@ -2983,7 +2983,7 @@ class ApiExtractor
   # visibility parameter, such as `elsif !include_private_methods && super(method, true)`
   # (`activemodel/lib/active_model/attribute_methods.rb:528-533`), cannot answer
   # differently from its sibling arm in trails, which has no runtime visibility
-  # (CLAUDE.md § "Method visibility is compile-time only"). The arm, and the
+  # (docs/porting/visibility.md § "Method visibility is compile-time only"). The arm, and the
   # calls inside it, are dropped from the calls, call-argument and skeleton
   # facts every gate compares, and the entry is marked `visibilityArms`.
   VISIBILITY_PARAM_NAMES = %w[include_private include_private_methods include_all include_priv priv].freeze

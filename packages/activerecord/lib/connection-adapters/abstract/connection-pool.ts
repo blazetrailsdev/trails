@@ -1,5 +1,6 @@
 import { AtomicFixnum } from "@blazetrails/ruby-compat/concurrent/atomic-fixnum";
 import { aryDelete, aryDeleteIf } from "@blazetrails/ruby-compat/array";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { isMonOwned, synchronize } from "@blazetrails/ruby-compat/monitor";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
@@ -14,6 +15,7 @@ import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { prepend } from "@blazetrails/ruby-compat/include";
@@ -35,7 +37,6 @@ import {
   ConnectionNotEstablished,
   ConnectionTimeoutError,
   ExclusiveConnectionTimeoutError,
-  NotImplementedError,
   TransactionIsolationError,
 } from "../../errors.js";
 import { SchemaReflection, BoundSchemaReflection } from "../schema-cache.js";
@@ -124,12 +125,12 @@ export class NullPool {
     return true;
   }
 
-  get poolTransactionIsolationLevel(): null {
+  get poolTransactionIsolationLevel(): string | null {
     return null;
   }
 
   set poolTransactionIsolationLevel(_isolationLevel: string | null) {
-    // @nie disposition=TODO
+    // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError("This method should never be called");
   }
 }
@@ -508,32 +509,37 @@ export class ConnectionPool implements ReapablePool {
   }
 
   /** @inventedArm fork — PERMANENT */
-  async withPoolTransactionIsolationLevel<T>(
+  withPoolTransactionIsolationLevel<T>(
     isolationLevel: string | null,
     transactionOpen: boolean,
-    block: () => T | Promise<T>,
-  ): Promise<T> {
+    block: () => T,
+  ): T {
     if (defaultTransactionIsolationLevel() != null) {
-      const isolationLevelKey = `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`;
-      return IsolatedExecutionState.fork(isolationLevelKey, async () => {
-        let oldLevel: string | null = null;
-        try {
-          if (
-            transactionOpen &&
-            this.poolTransactionIsolationLevel !== defaultTransactionIsolationLevel()
-          ) {
-            throw new TransactionIsolationError(
-              "cannot set default isolation level while transaction is open",
-            );
-          }
+      return IsolatedExecutionState.fork(
+        `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`,
+        () => {
+          let oldLevel: string | null = null;
+          return rbEnsure(
+            () => {
+              if (
+                transactionOpen &&
+                this.poolTransactionIsolationLevel !== defaultTransactionIsolationLevel()
+              ) {
+                throw new TransactionIsolationError(
+                  "cannot set default isolation level while transaction is open",
+                );
+              }
 
-          oldLevel = this.poolTransactionIsolationLevel;
-          this.poolTransactionIsolationLevel = isolationLevel;
-          return await block();
-        } finally {
-          this.poolTransactionIsolationLevel = oldLevel;
-        }
-      });
+              oldLevel = this.poolTransactionIsolationLevel;
+              this.poolTransactionIsolationLevel = isolationLevel;
+              return block();
+            },
+            () => {
+              this.poolTransactionIsolationLevel = oldLevel;
+            },
+          );
+        },
+      );
     } else {
       return block();
     }

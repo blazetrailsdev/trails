@@ -3070,7 +3070,7 @@ describe("declFileFor", () => {
 });
 
 describe("ownerCallArgSites", () => {
-  // The trails mixin convention (CLAUDE.md "Module mixins"): ONE body exported
+  // The trails mixin convention (docs/porting/modules.md "Module mixins"): ONE body exported
   // free and re-exported through a grouping object, so the file records the
   // same sites twice — under `""` and under `TimeExt`.
   const sites = [{ name: "toTime", args: [] }];
@@ -4587,7 +4587,7 @@ describe("declarationOnlyInFile", () => {
   it("does not report the settled mixin shape, whose interface sits beside the bodies", () => {
     // `Included<>` declares the mixin's members and the `this`-typed functions
     // they type live in the SAME file, so the name has a bodied declaration
-    // there — see CLAUDE.md "Module mixins".
+    // there — see docs/porting/modules.md "Module mixins".
     const sameFileBodyless = new Map([
       ["relation/query-methods.ts", new Map([["where", new Set(["QueryMethods"])]])],
     ]);

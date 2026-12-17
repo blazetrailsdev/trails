@@ -385,7 +385,9 @@ export async function buildCanonicalRegistry(): Promise<CanonicalTableDef[]> {
     t.integer("illustrator_visibility", { default: 0 });
     t.integer("font_size", { default: 0 });
     t.integer("difficulty", { default: 0 });
+    t.float("rating");
     t.string("cover", { default: "hard" });
+    t.string("symbol_status", { default: "proposed" });
     t.string("isbn");
     t.string("external_id");
     t.string("original_name");

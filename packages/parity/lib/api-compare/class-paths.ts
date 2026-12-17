@@ -81,7 +81,7 @@ const SEATED_PACKAGES = new Set([
   "zeitwerk",
 ]);
 /**
- * A zero-import module (§ "Call-time constant resolution") in a seated
+ * A zero-import module (docs/porting/constant-resolution.md § "Call-time constant resolution") in a seated
  * package: it can take no seat block, so each module that imports it as a
  * namespace seats its rows. Imported alone, it answers no path.
  */

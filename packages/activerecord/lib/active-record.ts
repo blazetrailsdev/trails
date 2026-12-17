@@ -1,10 +1,11 @@
-import { IsolatedExecutionState, type MessageVerifiers } from "@blazetrails/activesupport";
+import type { MessageVerifiers } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/activemodel";
 import {
   ActiveSupport,
   any,
   Autoload,
   InheritableOptions,
+  IsolatedExecutionState,
   isPlainObject,
   toSentence,
 } from "@blazetrails/activesupport";
@@ -607,13 +608,6 @@ export function allOpenTransactions(): Transaction[] {
   return openTransactions;
 }
 
-YAML.loadTags["!ruby/object:ActiveRecord::AttributeSet"] = "ActiveModel::AttributeSet";
-YAML.loadTags["!ruby/object:ActiveRecord::Attribute::FromDatabase"] =
-  "ActiveModel::Attribute::FromDatabase";
-YAML.loadTags["!ruby/object:ActiveRecord::LazyAttributeHash"] = "ActiveModel::LazyAttributeHash";
-YAML.loadTags["!ruby/object:ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::MysqlString"] =
-  "ActiveRecord::Type::String";
-
 export function setDefaultTransactionIsolationLevel(isolationLevel: string | null): void {
   IsolatedExecutionState.set("active_record_transaction_isolation", isolationLevel);
 }
@@ -626,9 +620,21 @@ export function defaultTransactionIsolationLevel(): string | null {
 export function withTransactionIsolationLevel<T>(isolationLevel: string | null, block: () => T): T {
   return IsolatedExecutionState.fork("active_record_transaction_isolation", () => {
     const originalLevel = defaultTransactionIsolationLevel();
-    setDefaultTransactionIsolationLevel(isolationLevel);
-    return rbEnsure(block, () => {
-      setDefaultTransactionIsolationLevel(originalLevel);
-    });
+    return rbEnsure(
+      () => {
+        setDefaultTransactionIsolationLevel(isolationLevel);
+        return block();
+      },
+      () => {
+        setDefaultTransactionIsolationLevel(originalLevel);
+      },
+    );
   });
 }
+
+YAML.loadTags["!ruby/object:ActiveRecord::AttributeSet"] = "ActiveModel::AttributeSet";
+YAML.loadTags["!ruby/object:ActiveRecord::Attribute::FromDatabase"] =
+  "ActiveModel::Attribute::FromDatabase";
+YAML.loadTags["!ruby/object:ActiveRecord::LazyAttributeHash"] = "ActiveModel::LazyAttributeHash";
+YAML.loadTags["!ruby/object:ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::MysqlString"] =
+  "ActiveRecord::Type::String";

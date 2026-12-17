@@ -9,20 +9,22 @@ import {
 import {
   extractOptionsBang,
   included,
+  IsolatedExecutionState,
   kernelArray,
   type CallbackChain,
   type Callbacks,
   type Extended,
   type FilterListEntry,
 } from "@blazetrails/activesupport";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import type { TouchArgs } from "./timestamp.js";
-import { Rollback } from "./errors.js";
+import { Rollback, TransactionIsolationError } from "./errors.js";
+import type { ConnectionPool } from "./connection-adapters/abstract/connection-pool.js";
 export { Rollback };
 
 import { transaction as dbTransaction } from "./connection-adapters/abstract/database-statements.js";
-import type { ConnectionPool } from "./connection-adapters/abstract/connection-pool.js";
 import {
   defaultTransactionIsolationLevel,
   runAfterTransactionCallbacksInOrderDefined,
@@ -80,6 +82,40 @@ export async function transaction<R>(
   );
 }
 
+/** @inventedArm fork — PERMANENT */
+export function withPoolTransactionIsolationLevel<T>(
+  this: typeof Base,
+  isolationLevel: string | null,
+  block: () => T,
+): T {
+  return IsolatedExecutionState.fork(
+    `activerecord_pool_transaction_isolation_level_${this.connectionPool().dbConfig.name}`,
+    () => {
+      let oldLevel: string | null = null;
+      return rbEnsure(
+        () => {
+          if (this.currentTransaction().isOpen()) {
+            throw new TransactionIsolationError(
+              "cannot set default isolation level while transaction is open",
+            );
+          }
+
+          oldLevel = this.connectionPool().poolTransactionIsolationLevel;
+          this.connectionPool().poolTransactionIsolationLevel = isolationLevel;
+          return block();
+        },
+        () => {
+          this.connectionPool().poolTransactionIsolationLevel = oldLevel;
+        },
+      );
+    },
+  );
+}
+
+export function poolTransactionIsolationLevel(this: typeof Base): string | null {
+  return this.connectionPool().poolTransactionIsolationLevel;
+}
+
 type CallbackFn = (...args: any[]) => any;
 
 type TransactionCallbackFilter<T extends typeof Model> =
@@ -125,7 +161,7 @@ export function beforeCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args);
+  setOptionsForCallbacksBang("before", args);
   return setCallback.call(this, "before_commit", "before", ...args);
 }
 
@@ -133,7 +169,7 @@ export function afterCommit<T extends typeof Model>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, prependOption());
+  setOptionsForCallbacksBang("after", args);
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -141,10 +177,7 @@ export function afterSaveCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, {
-    on: ["create", "update"],
-    ...prependOption(),
-  });
+  setOptionsForCallbacksBang("after", args, { on: ["create", "update"] });
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -152,10 +185,7 @@ export function afterCreateCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, {
-    on: "create",
-    ...prependOption(),
-  });
+  setOptionsForCallbacksBang("after", args, { on: "create" });
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -163,10 +193,7 @@ export function afterUpdateCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, {
-    on: "update",
-    ...prependOption(),
-  });
+  setOptionsForCallbacksBang("after", args, { on: "update" });
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -174,10 +201,7 @@ export function afterDestroyCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, {
-    on: "destroy",
-    ...prependOption(),
-  });
+  setOptionsForCallbacksBang("after", args, { on: "destroy" });
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -185,7 +209,7 @@ export function afterRollback<T extends typeof Model>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, prependOption());
+  setOptionsForCallbacksBang("after", args);
   return setCallback.call(this, "rollback", "after", ...args);
 }
 
@@ -461,23 +485,18 @@ export function hasTransactionalCallbacks(this: Base): boolean {
   );
 }
 
-/** @internal */
-function prependOption(): Record<string, unknown> {
-  if (runAfterTransactionCallbacksInOrderDefined()) {
-    return { prepend: true };
-  } else {
-    return {};
-  }
-}
-
 const VALID_TRANSACTION_ACTIONS = new Set(["create", "update", "destroy"]);
 
 /** @internal */
 export function setOptionsForCallbacksBang(
+  position: "before" | "after",
   args: unknown[],
   enforcedOptions: Record<string, unknown> = {},
 ): void {
-  const options = Object.assign(extractOptionsBang(args), enforcedOptions);
+  const options = extractOptionsBang(args);
+  Object.assign(enforcedOptions, enforcedPrependOption(position, options));
+  Object.assign(options, enforcedOptions);
+
   args.push(options);
 
   if (rtest(options.on)) {
@@ -487,6 +506,18 @@ export function setOptionsForCallbacksBang(
       (record: Base): boolean => isTransactionIncludeAnyAction.call(record, fireOn),
       ...kernelArray(options.if),
     ];
+  }
+}
+
+/** @internal */
+function enforcedPrependOption(
+  position: "before" | "after",
+  options: Record<string, unknown>,
+): Record<string, unknown> {
+  if (position === "after" && runAfterTransactionCallbacksInOrderDefined()) {
+    return { prepend: !rtest(options.prepend) };
+  } else {
+    return {};
   }
 }
 

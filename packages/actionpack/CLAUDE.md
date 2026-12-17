@@ -10,7 +10,7 @@ code citations of the form `CLAUDE.md, "Section title"` resolve.
 Rails' `inherited` (`actionpack/lib/action_controller/metal/params_wrapper.rb:244-251`)
 runs when a controller subclass is defined: when the inherited options' `format`
 is non-empty it dups them, sets `klass` to the subclass and assigns them. The
-own-property guard (root § "`inherited` is deferred to own-property memo
+own-property guard (docs/porting/class-model.md § "`inherited` is deferred to own-property memo
 guards") is `deferInherited` (`metal/params-wrapper.ts`), which wraps the
 `_wrapperOptions` class reader on `Base` and `API`: a subclass's first read runs
 `inheritedParamsWrapper`, the ported body, once.
@@ -42,7 +42,7 @@ one action with a conversion between them was rejected in favour of one rule.
 is `public_instance_methods(true) - internal_methods`
 (`actionpack/lib/abstract_controller/base.rb:77-108`), so a `private def` helper
 is never an action. TypeScript's `private` keyword leaves nothing at run time
-(CLAUDE.md, "Method visibility is compile-time only"), so a `private` method is
+(docs/porting/visibility.md, "Method visibility is compile-time only"), so a `private` method is
 listed by `actionMethods()` and dispatchable through a dynamic `:action`
 segment. A controller's helper is written `_setPost()`, which a callback can
 still name (`beforeAction(":_setPost")`), or as an ES `#setPost()` method, which
@@ -314,7 +314,7 @@ This is a genuine language shortcoming. Ruled permanent by the operator on
 
 ## `method_missing` definers in this package
 
-Class-specific rules under root § "Ruby protocol methods with a different JS
+Class-specific rules under docs/porting/dispatch.md § "Ruby protocol methods with a different JS
 mechanism"; its cross-table rules and
 [docs/method-missing-definers.md](../../docs/method-missing-definers.md) apply too.
 

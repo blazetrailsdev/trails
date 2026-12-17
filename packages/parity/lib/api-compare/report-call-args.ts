@@ -45,7 +45,7 @@ export type TsApi = {
  */
 /**
  * Per package, the top-level functions whose first parameter is `this` — the
- * trails mixin idiom (CLAUDE.md, Module mixins). {@link classifyRow} needs it to
+ * trails mixin idiom (docs/porting/modules.md, Module mixins). {@link classifyRow} needs it to
  * tell a real `foo.call(this)` receiver from any other TS `call`.
  */
 export function thisTypedFunctionsByPackage(api: TsApi): Map<string, ReadonlySet<string>> {

@@ -2,7 +2,7 @@
    Each model below spells `include ActiveModel::Attributes` in its class body, the way the Rails
    test model it mirrors does (attributes_test.rb:6-8); the empty class/interface merge beside it is
    how `include()` surfaces those members on the type side, and a generated attribute member is an
-   accessor pair (CLAUDE.md § "Generated attribute readers are properties"). */
+   accessor pair (docs/porting/attribute-readers.md § "Generated attribute readers are properties"). */
 import { describe, it, expect } from "vitest";
 import { BigDecimal, include } from "@blazetrails/activesupport";
 import {

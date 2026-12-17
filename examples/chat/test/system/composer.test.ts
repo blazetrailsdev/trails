@@ -67,6 +67,23 @@ describe("ComposerTest", () => {
     return message!;
   }
 
+  async function watchForBothRenders(): Promise<void> {
+    await page.evaluate(`
+      window.renderedTwice = new Promise((resolve) => {
+        const rendered = new Map();
+        new MutationObserver((records) => {
+          for (const { addedNodes } of records)
+            for (const node of addedNodes) {
+              if (!node.dataset?.messageId) continue;
+              if (rendered.has(node.id) && rendered.get(node.id) !== node) resolve();
+              rendered.set(node.id, node);
+            }
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      undefined;
+    `);
+  }
+
   async function editAndSave(message: Message, expected: string): Promise<void> {
     const scope = t.withinMessage(page, message);
     await t.revealMessageActions(scope);
@@ -145,10 +162,12 @@ describe("ComposerTest", () => {
   it("editing a message with a mention keeps the mention", async () => {
     await t.typeInComposer(page, "Hey @Jas");
     await t.pickMention(page, "Jason");
+    await watchForBothRenders();
     await clickSendButton();
 
     await assertSelector(lastMessageSelector(".mention"), "Jason");
     const message = await waitForPersistedMessage();
+    await page.evaluate("window.renderedTwice");
 
     await editAndSave(message, "Jason");
 

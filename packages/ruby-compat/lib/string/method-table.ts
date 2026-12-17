@@ -244,7 +244,7 @@ export const STRING_METHOD_TABLE: Record<string, StringMethod> = Object.assign(
 
 /**
  * The {@link STRING_METHOD_TABLE} entries an ASCII-8BIT String, a `Uint8Array`
- * (CLAUDE.md, "A String has no encoding tag either"), answers: `==` and
+ * (docs/porting/strings.md, "A String has no encoding tag either"), answers: `==` and
  * `eql?` compare bytes (`rb_str_equal`, `vendor/ruby/v3.3.11/string.c:3742`;
  * `rb_str_eql`, `:3773`), `bytesize` counts them (`rb_str_bytesize`,
  * `:2225`), as `length` and `size` do (one character per byte), `getbyte`
@@ -448,7 +448,7 @@ export function rbStrSend(
 /**
  * `str.respond_to?` (`vendor/ruby/v3.3.11/vm_method.c:2977` `obj_respond_to`) over
  * {@link rbStrSend}'s names: JS's own `String.prototype` members are not
- * Ruby's. See CLAUDE.md, "Method visibility is compile-time only".
+ * Ruby's. See docs/porting/visibility.md, "Method visibility is compile-time only".
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT

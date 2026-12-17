@@ -412,7 +412,7 @@ interface TaggableDecl {
 
 /** The owner a declaration is written under: the class it sits in, else the
  *  `const` an enclosing object literal is assigned to — the settled trails
- *  mixin idiom (CLAUDE.md "Module mixins"), which extract-ts-api.ts harvests as
+ *  mixin idiom (docs/porting/modules.md "Module mixins"), which extract-ts-api.ts harvests as
  *  a module of that name — else `""` at the top level. */
 function ownerName(node: ts.Node): string {
   for (let p = node.parent; p; p = p.parent) {

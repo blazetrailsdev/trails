@@ -106,7 +106,7 @@ loads it synchronously
 (`vendor/rails/v8.1.4.1/railties/test/application/initializers/load_path_test.rb:57-72`).
 A JS class body runs while its module evaluates, before `require` sees the
 export, and cannot await a load. Such a body is a module-eval read, so by
-§ "Call-time constant resolution" it is a plain ES import of the child file:
+docs/porting/constant-resolution.md § "Call-time constant resolution" it is a plain ES import of the child file:
 `import { ReptileHouse } from "./zoo/reptile-house.js"`. The loader adds
 nothing for it: the eager load's later `require` of the child gets the same
 module instance from the module cache and seats it at `Zoo::ReptileHouse`. That

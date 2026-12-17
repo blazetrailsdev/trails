@@ -6,7 +6,7 @@
 // conventions get one extra slot of Ruby-max tolerance since the port spells
 // them out positionally — kwargs → options object, `&block` → callback.
 //
-// To absorb the port's mixin convention (CLAUDE.md), the TS side is also tried
+// To absorb the port's mixin convention (docs/porting/modules.md), the TS side is also tried
 // with a leading receiver and/or a trailing ported `&block` stripped:
 //   - leading receiver: `this:`-typed, a host type (`record: Base`, any `*Host`),
 //     a `*Class` receiver (`modelClass`), an `_`-prefixed placeholder, or a
