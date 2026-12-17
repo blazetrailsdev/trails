@@ -67,6 +67,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   chronic: { root: "Chronic", collapse: ["repeaters"], siblings: true },
   fugit: { root: "Fugit" },
   globalid: { root: "GlobalID" },
+  hashie: { root: "Hashie", siblings: true },
   i18n: { root: "I18n", siblings: true },
   listen: { root: "Listen" },
   mail: { root: "Mail", collapse: ["fields", "elements"] },
