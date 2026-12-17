@@ -91,12 +91,49 @@ export async function downloadArtifact(
   return true;
 }
 
+async function exists(target: string): Promise<boolean> {
+  return fs.lstat(target).then(
+    () => true,
+    () => false,
+  );
+}
+
 /**
- * Recompute the outputs at `sha` on a detached worktree inside `dir`, sharing
- * this checkout's installed `node_modules` and fetched vendor clones, by running
- * `command` there. The worktree is `dir` itself, so the outputs land at the
- * same repo paths a downloaded artifact has, whatever `PARITY_OUTPUT_DIR` the
- * caller has set for its own.
+ * Give the worktree `dir` this checkout's installed dependencies. A
+ * `node_modules` is copied link by link and only its `.pnpm` store is shared: a
+ * workspace link (`@blazetrails/parity -> ../../packages/parity`) and a `.bin`
+ * shim are relative, so one symlink to the whole directory would resolve both
+ * into this checkout. pnpm's own state files are left out.
+ */
+async function linkNodeModules(rootDir: string, dir: string): Promise<void> {
+  const owners = ["."];
+  for (const pkg of await fs.readdir(path.join(dir, "packages")).catch(() => [])) {
+    owners.push(path.join("packages", pkg));
+  }
+  for (const owner of owners) {
+    const from = path.join(rootDir, owner, "node_modules");
+    const to = path.join(dir, owner, "node_modules");
+    if (!(await exists(from)) || (await exists(to))) continue;
+    await fs.cp(from, to, {
+      recursive: true,
+      verbatimSymlinks: true,
+      filter: (src) => {
+        const rel = path.relative(from, src);
+        return rel === "" || !rel.startsWith(".") || rel.split(path.sep)[0] === ".bin";
+      },
+    });
+    const store = path.join(from, ".pnpm");
+    if (await exists(store)) await fs.symlink(store, path.join(to, ".pnpm"));
+  }
+}
+
+/**
+ * Recompute the outputs at `sha` on a detached worktree inside `dir`, with this
+ * checkout's installed dependencies and fetched vendor clones, by running
+ * `command` there. pnpm's dependency check is off: it would answer the missing
+ * state files with an install through the shared store. The worktree is `dir`
+ * itself, so the outputs land at the same repo paths a downloaded artifact has,
+ * whatever `PARITY_OUTPUT_DIR` the caller has set for its own.
  */
 export async function recomputeOnWorktree(
   sha: string,
@@ -108,7 +145,8 @@ export async function recomputeOnWorktree(
 ): Promise<void> {
   await runner("git", ["worktree", "prune"], rootDir, env);
   await runner("git", ["worktree", "add", "--detach", dir, sha], rootDir, env);
-  const shared = ["node_modules"];
+  await linkNodeModules(rootDir, dir);
+  const shared: string[] = [];
   for (const source of await fs.readdir(path.join(rootDir, "vendor"), { withFileTypes: true })) {
     if (!source.isDirectory()) continue;
     for (const version of await fs.readdir(path.join(rootDir, "vendor", source.name))) {
@@ -118,17 +156,13 @@ export async function recomputeOnWorktree(
   }
   for (const rel of shared) {
     const target = path.join(dir, rel);
-    const exists = await fs.lstat(target).then(
-      () => true,
-      () => false,
-    );
-    if (exists) continue;
+    if (await exists(target)) continue;
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.symlink(path.join(rootDir, rel), target);
   }
   const [cmd, ...args] = command;
   const { PARITY_OUTPUT_DIR: _outputDir, ...baseEnv } = env;
-  await runner(cmd, args, dir, baseEnv, true);
+  await runner(cmd, args, dir, { ...baseEnv, pnpm_config_verify_deps_before_run: "false" }, true);
 }
 
 /**
