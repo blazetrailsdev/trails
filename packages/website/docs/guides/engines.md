@@ -246,7 +246,7 @@ A host changes an engine's behavior without editing it:
   paths, with `as:` naming each mount's route proxy.
 - **Assets.** An engine's browser assets are served through the host's Vite
   build, not an asset pipeline; see
-  [CLAUDE.md](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
+  [docs/porting/out-of-scope.md](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
 - **Load hooks.** An engine that changes a framework class does so in an
   `onLoad` hook (see [Configuring](./configuring.md#load-hooks)), so it does
   not force the class to load early.

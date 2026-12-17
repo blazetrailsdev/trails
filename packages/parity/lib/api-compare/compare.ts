@@ -2091,7 +2091,7 @@ export function callTagKey(tsFile: string, tsClass: string, tsName: string): str
  *     a reader never does (RFC 0108). Runs first: the Ruby class's own short
  *     name (step 1) names the class the accessor sits on either way.
  *
- *  4. one BODY declared twice. The trails mixin convention (CLAUDE.md "Module
+ *  4. one BODY declared twice. The trails mixin convention (docs/porting/modules.md "Module
  *     mixins") exports a top-level function and re-exports the very same
  *     function through a grouping object — `export function toTime()` beside
  *     `export const TimeExt = { toTime }` — so the file's owners are `""` and
@@ -2315,7 +2315,7 @@ export function rubyModuleInstanceNamesByTsFile(
  * owner's body makes no calls".
  *
  * A bodyless declaration beside the body is the settled trails mixin shape
- * (CLAUDE.md "Module mixins"): `export function forgetAttributeAssignments()`
+ * (docs/porting/modules.md "Module mixins"): `export function forgetAttributeAssignments()`
  * at top level, re-declared on `interface Dirty` so the host types it. The
  * guard's original reading — "the resolved owner records nothing, so compare
  * nothing" — dropped every such pair, 68 of them measured across the compared
@@ -2608,7 +2608,7 @@ export function declFileFor(
  * `undefined` when the file gives no unambiguous answer.
  *
  * The whole-file map holds one entry per DECLARATION, so the trails mixin
- * convention (CLAUDE.md "Module mixins") — `export function toTime()` beside
+ * convention (docs/porting/modules.md "Module mixins") — `export function toTime()` beside
  * `export const TimeExt = { toTime }`, one body declared twice — always records
  * two entries and used to be dropped by a bare `length !== 1` guard, before the
  * resolved owner was ever consulted (RFC 0108). Prefer the owner-scoped list

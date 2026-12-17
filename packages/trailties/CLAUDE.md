@@ -37,7 +37,7 @@ class MyScript extends Thor {
 Three consequences follow, and they are ratified here:
 
 - **A Thor-private method is one that is never registered.** trails has no
-  run-time visibility to read (root § "Method visibility is compile-time
+  run-time visibility to read (docs/porting/visibility.md § "Method visibility is compile-time
   only"), so `rbModPublicMethodDefined` answers "defined" and the registration
   itself is the mechanism: a TS-`private` / `protected` method is not passed to
   `methodAdded`. `public_command` (`base.rb:607-612`) re-exposes the parent's
@@ -48,7 +48,7 @@ Three consequences follow, and they are ratified here:
   or declared inside `noCommands`, so a forgotten command cannot pass as a
   helper.
 - **`inherited` is deferred.** Its `@no_commands = 0` is the own-property memo
-  guard (root § "`inherited` is deferred to own-property memo guards").
+  guard (docs/porting/class-model.md § "`inherited` is deferred to own-property memo guards").
   `register_klass_file` runs from `methodAdded`, where Thor also calls it
   (`base.rb:745`), and from `namespace(name)` when a namespace is set
   explicitly — a call Thor's `namespace` does not make, carrying an
@@ -184,7 +184,7 @@ is) and a `static {}` block cannot await, so `trails new` emits it as a top-leve
 `await` in `config/application.ts`.
 
 It is about the application loader only: framework-internal call-time constant
-resolution is root § "Call-time constant resolution".
+resolution is docs/porting/constant-resolution.md § "Call-time constant resolution".
 
 ## An async `configure` block is awaited by its caller (`Railtie#configure`)
 
@@ -458,7 +458,7 @@ string that does not await goes into the `static {}` block, as before.
 
 ## `method_missing` definers in this package
 
-Class-specific rules under root § "Ruby protocol methods with a different JS
+Class-specific rules under docs/porting/dispatch.md § "Ruby protocol methods with a different JS
 mechanism"; its cross-table rules and
 [docs/method-missing-definers.md](../../docs/method-missing-definers.md) apply too.
 

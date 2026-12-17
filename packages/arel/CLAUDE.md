@@ -20,7 +20,7 @@ Converting arel's reads to direct imports puts 65 of its 92 modules in one
 cycle cluster — `nodes/node.ts` reads `Nodes.Not` while `nodes/unary.ts`
 imports `node.ts` for `class Unary extends Node`. It is still a plain
 `import { Not } from "./unary.js"`, because `Node#not` runs long after both
-module bodies finish (root CLAUDE.md § "Call-time constant resolution"). 278 of
+module bodies finish (docs/porting/constant-resolution.md § "Call-time constant resolution"). 278 of
 arel's 287 namespace reads are deferred that way; the 9 module-eval reads are 8
 erased `T extends Nodes.X` type positions, which are `import type`, and one
 alias seat.

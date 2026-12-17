@@ -61,7 +61,7 @@ below starts with a test that fails, then the code that makes it pass.
 A Rails plugin often reopens `String` or `Array` to add a method to every
 value. trails does not do this: a core extension is a function the caller
 imports, and nothing is installed on a native prototype. The ruling is
-[`CLAUDE.md` § "Core extensions are not installed on native prototypes"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#core-extensions-are-not-installed-on-native-prototypes-configactive_supportbare).
+[`docs/porting/out-of-scope.md` § "Core extensions are not installed on native prototypes"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#core-extensions-are-not-installed-on-native-prototypes-configactive_supportbare).
 
 So a plugin that wants `toSquawk` on strings exports it:
 
@@ -90,7 +90,7 @@ it("to squawk prepends the word squawk", () => {
 A common plugin shape is a class method a model calls in its body to switch
 the plugin on. In trails that method is a `this`-typed function, assigned as
 a static wherever it should be available; the pattern is
-[`CLAUDE.md` § "Module mixins"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/modules.md#module-mixins-ruby-include--typescript).
+[`docs/porting/modules.md` § "Module mixins"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/modules.md#module-mixins-ruby-include--typescript).
 
 ### Add a Class Method
 

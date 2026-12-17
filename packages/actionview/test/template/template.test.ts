@@ -154,7 +154,7 @@ describe("TestTSETemplate", () => {
     expect(result).toBe(myObject);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — the assertion is `render.encoding`.
+  // PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — the assertion is `render.encoding`.
   it.skip("resulting string is utf8", async () => {
     template = newTemplate();
     expect((await render()) as string).toBeTypeOf("string");
@@ -165,10 +165,10 @@ describe("TestTSETemplate", () => {
     expect(await render()).toBe("hello \u{fc}mlat");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — the source is a binary String under a non-UTF-8 default_external.
+  // PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — the source is a binary String under a non-UTF-8 default_external.
   it.skip("default external works", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — the magic comment re-tags a binary String.
+  // PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — the magic comment re-tags a binary String.
   it.skip("encoding can be specified with magic comment", () => {});
 
   it("locals can be disabled", async () => {
@@ -345,16 +345,16 @@ describe("TestTSETemplate", () => {
     ).toBe("Hello-2");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — the magic comment lies about a binary String's encoding.
+  // PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — the magic comment lies about a binary String's encoding.
   it.skip("lying with magic comment", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — the source is a binary String tagged by an ERB magic comment.
+  // PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — the source is a binary String tagged by an ERB magic comment.
   it.skip("encoding can be specified with magic comment in erb", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — the source is a binary String tagged by an ERB magic comment.
+  // PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — the source is a binary String tagged by an ERB magic comment.
   it.skip("encoding and arguments can be specified with magic comment in erb", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — the source is a binary String that is not valid UTF-8.
+  // PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — the source is a binary String that is not valid UTF-8.
   it.skip("error when template isnt valid utf8", () => {});
 
   it("template is marshalable", () => {

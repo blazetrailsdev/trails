@@ -8383,7 +8383,7 @@ function callSiteName(call: ts.CallExpression | ts.NewExpression): string | unde
 
 /**
  * `X.call(this, …)` / `X.apply(this, …)` is the project's `this`-typed mixin
- * convention (CLAUDE.md "Module mixins"), and the call SET already credits the
+ * convention (docs/porting/modules.md "Module mixins"), and the call SET already credits the
  * dispatched `X` alongside the literal `call`/`apply` (see collectCalls). In
  * ARGUMENT position the site name alone reads as `call:call`, which can never
  * pair with Ruby's `call:x` for the same dispatch — so resolve it here too,

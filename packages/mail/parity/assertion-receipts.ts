@@ -8,7 +8,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          "encoding_spec.rb:124 asserts `result.encoding`; a JS string has no encoding tag (CLAUDE.md, A String has no encoding tag either).",
+          "encoding_spec.rb:124 asserts `result.encoding`; a JS string has no encoding tag (docs/porting/strings.md, A String has no encoding tag either).",
       },
     ],
   "mail:mail/encodings_spec.rb › B encodings › should complain if there is no encoding passed for Ruby < 1.9":
@@ -68,7 +68,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
         value: "s:Re: Photos BroschÃ¼re Rand",
         as: "expect_to_eq",
         reason:
-          "encodings_spec.rb:615 spells the expected text as octal UTF-8 bytes; a JS string has no encoding tag, so the port spells the decoded characters (CLAUDE.md, A String has no encoding tag either).",
+          "encodings_spec.rb:615 spells the expected text as octal UTF-8 bytes; a JS string has no encoding tag, so the port spells the decoded characters (docs/porting/strings.md, A String has no encoding tag either).",
       },
     ],
   "mail:mail/encodings_spec.rb › altering an encoded text to decoded and visa versa › unquote and convert to › should unquote base64 and convert to utf-8":
@@ -78,7 +78,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
         value: "s:[166417] BekrÃ¦ftelse fra Rejsefeber",
         as: "expect_to_eq",
         reason:
-          "encodings_spec.rb:597 spells the expected text as octal UTF-8 bytes; a JS string has no encoding tag, so the port spells the decoded characters (CLAUDE.md, A String has no encoding tag either).",
+          "encodings_spec.rb:597 spells the expected text as octal UTF-8 bytes; a JS string has no encoding tag, so the port spells the decoded characters (docs/porting/strings.md, A String has no encoding tag either).",
       },
     ],
   "mail:mail/encodings_spec.rb › altering an encoded text to decoded and visa versa › unquote and convert to › should unquote multiple lines":
@@ -88,7 +88,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
         value: 's:Re: [12] #137: Inkonsistente verwendung von "HinzufÃ¼gen"',
         as: "expect_to_eq",
         reason:
-          "encodings_spec.rb:609 spells the expected text as octal UTF-8 bytes; a JS string has no encoding tag, so the port spells the decoded characters (CLAUDE.md, A String has no encoding tag either).",
+          "encodings_spec.rb:609 spells the expected text as octal UTF-8 bytes; a JS string has no encoding tag, so the port spells the decoded characters (docs/porting/strings.md, A String has no encoding tag either).",
       },
     ],
   "mail:mail/encodings_spec.rb › altering an encoded text to decoded and visa versa › unquote and convert to › should unquote quoted printable and convert to utf-8":
@@ -98,7 +98,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
         value: "s:[166417] BekrÃ¦ftelse fra Rejsefeber",
         as: "expect_to_eq",
         reason:
-          "encodings_spec.rb:591 spells the expected text as octal UTF-8 bytes; a JS string has no encoding tag, so the port spells the decoded characters (CLAUDE.md, A String has no encoding tag either).",
+          "encodings_spec.rb:591 spells the expected text as octal UTF-8 bytes; a JS string has no encoding tag, so the port spells the decoded characters (docs/porting/strings.md, A String has no encoding tag either).",
       },
     ],
   "mail:mail/example_emails_spec.rb › Test emails › invalid charsets in headers › falls back to ASCII-8BIT for unrecognized charsets":

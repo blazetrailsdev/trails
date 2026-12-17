@@ -588,31 +588,31 @@ it("parses multipart content with different filename and filename*", () => {
   expect(params["files"].filename).toBe("bar");
 });
 
-// PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — every assertion is a `.encoding`.
+// PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — every assertion is a `.encoding`.
 it.skip("sets US_ASCII encoding based on charset", () => {
   const env = MockRequest.envFor("/", multipartFixture("content_type_and_no_filename"));
   parseMultipart(env);
 });
 
-// PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — every assertion is a `.encoding`.
+// PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — every assertion is a `.encoding`.
 it.skip("sets BINARY encoding for invalid charsets", () => {
   const env = MockRequest.envFor("/", multipartFixture("content_type_and_unknown_charset"));
   parseMultipart(env);
 });
 
-// PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — every assertion is a `.encoding`.
+// PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — every assertion is a `.encoding`.
 it.skip("sets BINARY encoding on things without content type", () => {
   const env = MockRequest.envFor("/", multipartFixture("none"));
   parseMultipart(env);
 });
 
-// PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — every assertion is a `.encoding`.
+// PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — every assertion is a `.encoding`.
 it.skip("sets UTF8 encoding on names of things without a content type", () => {
   const env = MockRequest.envFor("/", multipartFixture("none"));
   parseMultipart(env);
 });
 
-// PERMANENT-SKIP: CLAUDE.md "A String has no encoding tag either" — every assertion is a `.encoding`.
+// PERMANENT-SKIP: docs/porting/strings.md "A String has no encoding tag either" — every assertion is a `.encoding`.
 it.skip("sets default text to UTF8", () => {
   const env = MockRequest.envFor("/", multipartFixture("text"));
   parseMultipart(env);

@@ -10,7 +10,7 @@ code citations of the form `CLAUDE.md, "Section title"` resolve.
 Rails' `inherited` (`actionpack/lib/action_controller/metal/params_wrapper.rb:244-251`)
 runs when a controller subclass is defined: when the inherited options' `format`
 is non-empty it dups them, sets `klass` to the subclass and assigns them. The
-own-property guard (root § "`inherited` is deferred to own-property memo
+own-property guard (docs/porting/class-model.md § "`inherited` is deferred to own-property memo
 guards") is `deferInherited` (`metal/params-wrapper.ts`), which wraps the
 `_wrapperOptions` class reader on `Base` and `API`: a subclass's first read runs
 `inheritedParamsWrapper`, the ported body, once.
@@ -291,7 +291,7 @@ draws both spellings as the same route. Ruled by the operator on 2026-11-06.
 
 ## `method_missing` definers in this package
 
-Class-specific rules under root § "Ruby protocol methods with a different JS
+Class-specific rules under docs/porting/dispatch.md § "Ruby protocol methods with a different JS
 mechanism"; its cross-table rules and
 [docs/method-missing-definers.md](../../docs/method-missing-definers.md) apply too.
 

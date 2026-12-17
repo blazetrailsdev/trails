@@ -80,7 +80,7 @@ Rails name. There is almost always a way around:
   rather than renaming the concept (a TS `set` accessor can't be awaited).
 - Ruby `include SomeModule` → `include()` / `Included<>` from
   `@blazetrails/activesupport`, or `this`-typed functions assigned to the class
-  (see "Module mixins" below), so the code still lives in the Rails file at the
+  (see docs/porting/modules.md § "Module mixins"), so the code still lives in the Rails file at the
   Rails name.
 - Ruby `obj.clone` / `obj.dup` → `rbObjClone(obj)` / `rbObjDup(obj)` from
   `@blazetrails/ruby-compat` (MRI `rb_obj_clone` / `rb_obj_dup`): they copy
@@ -642,5 +642,5 @@ file. Read the one a task or a citation names.
 - [A revived object copies a constructed instance (`init_with` / `marshal_load`'s `initialize`)](docs/porting/class-model.md#a-revived-object-copies-a-constructed-instance-init_with--marshal_loads-initialize)
 - [importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)](docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails)
 - [A boot-time file load is an awaited step (`nokogiri/extension`, mail's `unicode_tables`)](docs/porting/runtime-facts.md#a-boot-time-file-load-is-an-awaited-step-nokogiriextension-mails-unicode_tables)
-- [racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)](docs/porting/out-of-scope.md#raccs-grammar-compiler-is-not-ported-binracc-raccgrammar)
+- [racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)](packages/ruby-compat/CLAUDE.md#raccs-grammar-compiler-is-not-ported-binracc-raccgrammar)
 - [Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)](packages/trailties/CLAUDE.md#rails-api-doc-tooling-is-not-ported-railsapitask-rdocgeneratorapi)

@@ -234,7 +234,7 @@ The options live on `Encryption.config` and are camelCase:
 A context bundles the encryptor, key provider and message serializer in use.
 `ActiveRecord.Encryption` answers the `Contexts` helpers, which run a block under a different one. Each block gets a
 context of its own even when several run concurrently, as
-[CLAUDE.md](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork)
+[docs/porting/promises.md](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork)
 records:
 
 - `withEncryptionContext(properties, block)` overrides chosen properties.

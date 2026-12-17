@@ -32,7 +32,7 @@ isBlank("   "); // => true
 ```
 
 `[1, 2].many?` in Ruby is `many([1, 2])` in Trails. The root
-[`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#core-extensions-are-not-installed-on-native-prototypes-configactive_supportbare)
+[`docs/porting/out-of-scope.md`](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#core-extensions-are-not-installed-on-native-prototypes-configactive_supportbare)
 rules this, and as a consequence `config.activeSupport.bare` changes nothing:
 there is nothing to install. Where JavaScript already has the method
 (`startsWith`, `includes`, `at`), use it; the helpers exist where Ruby's
@@ -144,7 +144,7 @@ delegate.call(User, "name", { to: "profile" });
 `classAttribute(klass, "name", { default })` defines a value that subclasses
 inherit and may override without affecting the parent, the way Rails'
 `class_attribute` does. The root
-[`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/modules.md#module-mixins-ruby-include--typescript)
+[`docs/porting/modules.md`](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/modules.md#module-mixins-ruby-include--typescript)
 lists it among the mixin tools.
 
 ### Subclasses

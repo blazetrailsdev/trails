@@ -48,7 +48,7 @@ which raises on a pending list, so no one call covers both receivers.
 
 ## Ruby's `main` object (`Rake::DSL`)
 
-A runtime fact Node does not expose (root § "Runtime facts Node does not
+A runtime fact Node does not expose (docs/porting/runtime-facts.md § "Runtime facts Node does not
 expose").
 
 `self.extend Rake::DSL`
