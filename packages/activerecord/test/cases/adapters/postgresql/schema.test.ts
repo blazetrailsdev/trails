@@ -1356,16 +1356,18 @@ describeIfPg("PostgreSQLAdapter", () => {
       await withDumpSchemas("all", async () => {
         const output = await dumpAllTableSchema();
 
-        expect(output).toContain('createSchema("test_schema"');
-        expect(output).not.toContain('createSchema("public"');
-        expect(output).toContain('createEnum("test_schema.test_enum_in_test_schema"');
-        expect(output).toContain('createEnum("public.test_enum_in_public"');
-        expect(output).toContain('createTable("test_schema.test_table"');
-        expect(output).toContain('createTable("public.authors"');
+        expect(output).toContain('await ctx.createSchema("test_schema"');
+        expect(output).not.toContain('await ctx.createSchema("public"');
+        expect(output).toContain('await ctx.createEnum("test_schema.test_enum_in_test_schema"');
+        expect(output).toContain('await ctx.createEnum("public.test_enum_in_public"');
+        expect(output).toContain('await ctx.createTable("test_schema.test_table"');
+        expect(output).toContain('await ctx.createTable("public.authors"');
         expect(output).toContain(
-          'addForeignKey("test_schema.test_table2", "test_schema.test_table"',
+          'await ctx.addForeignKey("test_schema.test_table2", "test_schema.test_table"',
         );
-        expect(output).toContain('addForeignKey("public.authors", "public.author_addresses"');
+        expect(output).toContain(
+          'await ctx.addForeignKey("public.authors", "public.author_addresses"',
+        );
       });
     });
 
@@ -1373,14 +1375,14 @@ describeIfPg("PostgreSQLAdapter", () => {
       await withDumpSchemas("test_schema", async () => {
         const output = await dumpAllTableSchema();
 
-        expect(output).toContain('createSchema("test_schema"');
-        expect(output).not.toContain('createSchema("public"');
-        expect(output).toContain('createEnum("test_enum_in_test_schema"');
+        expect(output).toContain('await ctx.createSchema("test_schema"');
+        expect(output).not.toContain('await ctx.createSchema("public"');
+        expect(output).toContain('await ctx.createEnum("test_enum_in_test_schema"');
         expect(output).not.toContain("test_enum_in_public");
-        expect(output).toContain('createTable("test_table"');
-        expect(output).not.toContain('createTable("authors"');
-        expect(output).toContain('addForeignKey("test_table2", "test_table"');
-        expect(output).not.toContain('addForeignKey("authors", "author_addresses"');
+        expect(output).toContain('await ctx.createTable("test_table"');
+        expect(output).not.toContain('create table "authors"');
+        expect(output).toContain('await ctx.addForeignKey("test_table2", "test_table"');
+        expect(output).not.toContain('await ctx.addForeignKey("authors", "author_addresses"');
       });
     });
 
@@ -1389,17 +1391,19 @@ describeIfPg("PostgreSQLAdapter", () => {
         await withSchemaSearchPath("'$user',test_schema2,test_schema", async () => {
           const output = await dumpAllTableSchema();
 
-          expect(output).toContain('createSchema("test_schema"');
-          expect(output).toContain('createSchema("test_schema2"');
-          expect(output).not.toContain('createSchema("public"');
-          expect(output).toContain('createEnum("test_schema.test_enum_in_test_schema"');
-          expect(output).not.toContain('createEnum("public.test_enum_in_public"');
-          expect(output).toContain('createTable("test_schema.test_table"');
-          expect(output).not.toContain('createTable("public.authors"');
+          expect(output).toContain('await ctx.createSchema("test_schema"');
+          expect(output).toContain('await ctx.createSchema("test_schema2"');
+          expect(output).not.toContain('await ctx.createSchema("public"');
+          expect(output).toContain('await ctx.createEnum("test_schema.test_enum_in_test_schema"');
+          expect(output).not.toContain('await ctx.createEnum("public.test_enum_in_public"');
+          expect(output).toContain('await ctx.createTable("test_schema.test_table"');
+          expect(output).not.toContain('await ctx.createTable("public.authors"');
           expect(output).toContain(
-            'addForeignKey("test_schema.test_table2", "test_schema.test_table"',
+            'await ctx.addForeignKey("test_schema.test_table2", "test_schema.test_table"',
           );
-          expect(output).not.toContain('addForeignKey("public.authors", "public.author_addresses"');
+          expect(output).not.toContain(
+            'await ctx.addForeignKey("public.authors", "public.author_addresses"',
+          );
         });
       });
     });
@@ -1409,10 +1413,10 @@ describeIfPg("PostgreSQLAdapter", () => {
         const output = await dumpAllTableSchema();
 
         expect(output).toContain(
-          'addForeignKey("test_schema.cross_schema_fk_table", "test_schema2.referenced_table"',
+          'await ctx.addForeignKey("test_schema.cross_schema_fk_table", "test_schema2.referenced_table"',
         );
         expect(output).not.toContain(
-          'addForeignKey("test_schema.cross_schema_fk_table", "test_schema.test_schema2.referenced_table"',
+          'await ctx.addForeignKey("test_schema.cross_schema_fk_table", "test_schema.test_schema2.referenced_table"',
         );
       });
     });
