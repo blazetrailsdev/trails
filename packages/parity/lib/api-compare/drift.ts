@@ -25,6 +25,7 @@ import { diffGemList, gemNamesFromPaths } from "./gem-list.js";
 import type { ApiManifest } from "@blazetrails/parity/types";
 import { describeExtractorSkew, detectExtractorSkew } from "./extractor-skew.js";
 import { annotateAgainstTs, diffManifests } from "./version-diff.js";
+import { outputDir } from "../output-dir.js";
 
 export const description = "cross-version Rails API drift report for a bump (--ref <tag>)";
 
@@ -32,7 +33,7 @@ const execFileAsync = promisify(execFile);
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(DIR, "../../../..");
-const OUTPUT_DIR = join(DIR, "output");
+const OUTPUT_DIR = outputDir("api-compare");
 const DRIFT_LOCK = join(OUTPUT_DIR, "drift.lock.json");
 
 // The drift report scopes the Rails bump, so it tracks the `rails` source only.

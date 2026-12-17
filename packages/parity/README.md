@@ -87,6 +87,14 @@ none until you pass `--write` — it used to write by default, and a single
 verification run once produced 200 files that a `git add -A` swept into a
 commit.
 
+## Moving the generated output
+
+`PARITY_OUTPUT_DIR=<dir>` moves everything the API and test comparers generate
+to `<dir>/api-compare`, `<dir>/test-compare` and `<dir>/eslint` (the gitignored
+ESLint manifests; the committed ones stay). `lib/output-dir.ts` resolves it.
+Give each `scripts/ci/scoped-comparison.sh <pkg>` its own directory and several
+can run at once. Unset, the paths are the `output/` directories named here.
+
 ## The AR closure rollup
 
 `parity:api` prints an `AR closure` line beside `Data layer`: the data-layer

@@ -27,6 +27,7 @@ import {
   renderVerify,
   verifyJson,
 } from "./verify.js";
+import { outputDir } from "../../output-dir.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -58,7 +59,7 @@ interface Options {
   out: string;
 }
 
-const OUTPUT_DIR = path.join(ROOT_DIR, "packages/parity/lib/api-compare/output");
+const OUTPUT_DIR = outputDir("api-compare");
 const VERIFY_DIR = path.join(ROOT_DIR, "packages/parity/lib/engine/verify/output");
 const PARITY_BIN = "packages/parity/bin/parity.js";
 const CHILD = "packages/parity/lib/engine/verify/child.ts";

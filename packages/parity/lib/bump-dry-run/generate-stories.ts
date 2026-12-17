@@ -19,6 +19,7 @@ import { fileURLToPath } from "url";
 import type { RubyTestManifest, TestSeedRow } from "./ledger.js";
 import { planStories, renderStory, type StoryInput } from "./stories.js";
 import { loadLedgerSource, testLedgerPath } from "../api-compare/bump-ledger.js";
+import { outputDir } from "../output-dir.js";
 
 export const description = "file one story per unit a source bump touched";
 
@@ -103,7 +104,7 @@ export async function main(args: readonly string[] = []): Promise<number> {
     return path.posix.join("vendor", source.name, versionDir(ref), entry?.[kind] ?? pkg);
   };
   const testComparison = await readJson<Comparison>(
-    "packages/parity/lib/test-compare/output/convention-comparison.json",
+    path.join(outputDir("test-compare"), "convention-comparison.json"),
   );
   const input: StoryInput = {
     source: source.name,
@@ -119,10 +120,10 @@ export async function main(args: readonly string[] = []): Promise<number> {
     ),
     fromTests: await readJson<RubyTestManifest>(fromTests),
     toTests: await readJson<RubyTestManifest>(
-      flag(args, "to-tests") ?? "packages/parity/lib/test-compare/output/rails-tests.json",
+      flag(args, "to-tests") ?? path.join(outputDir("test-compare"), "rails-tests.json"),
     ),
     tsFileOf: fileMap(
-      await readJson<Comparison>("packages/parity/lib/api-compare/output/api-comparison.json"),
+      await readJson<Comparison>(path.join(outputDir("api-compare"), "api-comparison.json")),
       "expectedTsFile",
     ),
     tsTestFileOf: fileMap(testComparison, "conventionTsFile"),

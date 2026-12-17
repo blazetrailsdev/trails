@@ -72,6 +72,7 @@ import {
   serializeLedger,
   testLedgerPath,
 } from "../api-compare/bump-ledger.js";
+import { outputDir } from "../output-dir.js";
 
 export const description =
   "dry-run a vendored source bump: every gate against the new upstream tree";
@@ -115,8 +116,8 @@ type Env = Record<string, string | undefined>;
 const run = promisify(execFile);
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-const API_OUT = path.join(ROOT, "packages/parity/lib/api-compare/output");
-const TEST_OUT = path.join(ROOT, "packages/parity/lib/test-compare/output");
+const API_OUT = outputDir("api-compare");
+const TEST_OUT = outputDir("test-compare");
 
 /** Read only to size the test seed; not a gate. */
 const MISSING_REPORT = [

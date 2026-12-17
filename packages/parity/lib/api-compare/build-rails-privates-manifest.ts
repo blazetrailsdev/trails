@@ -192,7 +192,7 @@ export function ledgeredManifest(
 }
 
 export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
-  const OUT = path.join(loaded.manifestDir, "rails-private-methods.json");
+  const OUT = path.join(loaded.generatedManifestDir, "rails-private-methods.json");
   // `--check-deprecated` (CI): recompute the deprecation-parity manifest from the
   // vendored Ruby and fail if the committed file has drifted — in particular if
   // it has LOST entries. Runs before anything else because it must not depend on
