@@ -178,6 +178,14 @@ describe("changesBetween", () => {
     expect(isCurrent(entry, codeEdit.tree, objects)).toBe(false);
   });
 
+  it("throws on a blob the repository does not hold", () => {
+    const base = tree({ [FILE]: "// a\nf();\n" });
+    const now = tree({ [FILE]: "// b\nf();\n" });
+    const sha = git("rev-parse", `${base}:${FILE}`);
+    rmSync(path.join(repo, ".git/objects", sha.slice(0, 2), sha.slice(2)), { force: true });
+    expect(() => changesBetween(base, now, repo)).toThrow(`got "${sha} missing"`);
+  });
+
   it("names both paths of a rename, neither inert, and undoes an added or deleted Markdown file", () => {
     const base = tree({ [FILE]: "// a\nf();\n", "packages/thor/a.md": "a" });
     const now = tree({

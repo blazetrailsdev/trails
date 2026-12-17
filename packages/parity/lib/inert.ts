@@ -147,7 +147,10 @@ function blobs(shas: readonly string[], cwd: string): Map<string, string> {
   let at = 0;
   for (const sha of shas) {
     const start = bytes.indexOf("\n", at) + 1;
-    const size = Number(bytes.toString("utf8", at, start).trim().split(" ")[2]);
+    const header = bytes.toString("utf8", at, start).trim();
+    const [, type, length] = header.split(" ");
+    if (type !== "blob") throw new Error(`git cat-file: expected a blob, got "${header}"`);
+    const size = Number(length);
     out.set(sha, bytes.toString("utf8", start, start + size));
     at = start + size + 1;
   }
