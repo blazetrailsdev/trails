@@ -42,7 +42,7 @@ describe("ShardsKeysTest", () => {
   });
 
   afterEach(async () => {
-    self().cleanUpConnectionHandler();
+    await self().cleanUpConnectionHandler();
     Base.configurations(prevConfigs);
     await Base.establishConnection(":arunit");
     vi.unstubAllEnvs();

@@ -2,6 +2,7 @@ import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Redirect, Redirection } from "./redirection.js";
 import { Endpoint } from "./endpoint.js";
 import { Dispatcher, StaticDispatcher, type DrawCallback, type RouteSet } from "./route-set.js";
+import { deprecator } from "../deprecator.js";
 import type { DispatchableControllerClass } from "./dispatcher.js";
 import type { Request } from "../http/request.js";
 import { X_CASCADE } from "../constants.js";
@@ -1102,6 +1103,10 @@ export class Mapper {
     return this._set.defaultUrlOptions;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   get(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1111,6 +1116,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   post(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1120,6 +1129,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   patch(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1129,6 +1142,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   put(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1138,6 +1155,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   delete(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1147,6 +1168,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   options(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1160,6 +1185,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   connect(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1193,6 +1222,10 @@ export class Mapper {
     }
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   resources(...resources: Array<string | RouteOptions | MapperCallback>): this {
     const block = (typeof resources.at(-1) === "function" ? resources.pop() : undefined) as
       | MapperCallback
@@ -1246,6 +1279,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   resource(...resources: Array<string | RouteOptions | MapperCallback>): this {
     const block = (typeof resources.at(-1) === "function" ? resources.pop() : undefined) as
       | MapperCallback
@@ -1300,12 +1337,33 @@ export class Mapper {
     return this;
   }
 
-  namespace(name: string, ...options: [MapperCallback] | [ScopeOptions, MapperCallback]): void {
-    const cb = options.pop() as MapperCallback | undefined;
-    const opts: ScopeOptions = { ...extractOptionsBang(options as ScopeOptions[]) };
+  namespace(name: string, block: MapperCallback): void;
+  namespace(
+    name: string,
+    deprecatedOptions: ScopeOptions | null | undefined,
+    block: MapperCallback,
+  ): void;
+  namespace(
+    name: string,
+    deprecatedOptions: ScopeOptions | null | undefined,
+    options: ScopeOptions,
+    block: MapperCallback,
+  ): void;
+  namespace(
+    name: string,
+    deprecatedOptions: ScopeOptions | MapperCallback | null = null,
+    options: ScopeOptions | MapperCallback = {},
+    block?: MapperCallback,
+  ): void {
+    if (typeof deprecatedOptions === "function") {
+      [deprecatedOptions, block] = [null, deprecatedOptions];
+    } else if (typeof options === "function") {
+      [options, block] = [{}, options];
+    }
+    const cb = block;
     if (!cb) throw new Error("no block given (yield)");
     if (this._scope.isResourceScope()) {
-      this.nested(() => this.namespace(name, opts, cb));
+      this.nested(() => this.namespace(name, deprecatedOptions, options as ScopeOptions, cb));
       return;
     }
 
@@ -1315,13 +1373,37 @@ export class Mapper {
       shallowPath: _shallowPath,
       shallowPrefix: _shallowPrefix,
       ...rest
-    } = opts as NamespaceOptions;
+    } = options as NamespaceOptions;
     let {
       as = Mapper.DEFAULT,
       path = Mapper.DEFAULT,
       shallowPath = Mapper.DEFAULT,
       shallowPrefix = Mapper.DEFAULT,
-    } = opts as NamespaceOptions;
+    } = options as NamespaceOptions;
+    if (isPlainObject(deprecatedOptions)) {
+      if (Object.hasOwn(deprecatedOptions, "as")) {
+        as = this.assignDeprecatedOption(deprecatedOptions, "as", "namespace")!;
+      }
+      if (Object.hasOwn(deprecatedOptions, "path")) {
+        path = this.assignDeprecatedOption(
+          deprecatedOptions as NamespaceOptions,
+          "path",
+          "namespace",
+        )!;
+      }
+      if (Object.hasOwn(deprecatedOptions, "shallowPath")) {
+        shallowPath = this.assignDeprecatedOption(deprecatedOptions, "shallowPath", "namespace")!;
+      }
+      if (Object.hasOwn(deprecatedOptions, "shallowPrefix")) {
+        shallowPrefix = this.assignDeprecatedOption(
+          deprecatedOptions,
+          "shallowPrefix",
+          "namespace",
+        )!;
+      }
+      this.assignDeprecatedOptions(deprecatedOptions, rest, "namespace");
+    }
+
     name = String(name);
     rest.module ??= name;
     if (as === Mapper.DEFAULT) as = name;
@@ -1334,6 +1416,10 @@ export class Mapper {
     });
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   scope(...args: Array<string | string[] | ScopeOptions | MapperCallback>): void {
     const cb = args.pop() as MapperCallback;
     const {
@@ -1651,11 +1737,16 @@ export class Mapper {
     }
   }
 
-  mount(app?: MountableApp | null, options?: MountOptions | null): this;
+  mount(
+    app?: MountableApp | null,
+    deprecatedOptions?: MountOptions | null,
+    options?: MountOptions,
+  ): this;
   mount(app: Map<unknown, unknown>): this;
   mount(
     app: MountableApp | Map<unknown, unknown> | null = null,
-    options: MountOptions | null = null,
+    deprecatedOptions: MountOptions | null = null,
+    options: MountOptions = {},
   ): this {
     let hashMapping: [unknown, unknown][] = [];
     if (app instanceof Map) {
@@ -1663,11 +1754,9 @@ export class Mapper {
       options = Object.fromEntries(hashMapping.filter(([key]) => typeof key === "string"));
       app = null;
     }
-    const mountOptions = options ?? {};
-    let { as = Mapper.DEFAULT, via = null } = mountOptions;
-    const {
-      as: _as,
-      via: _via,
+    let {
+      as = Mapper.DEFAULT,
+      via = null,
       at = null,
       defaults = null,
       constraints = null,
@@ -1675,8 +1764,32 @@ export class Mapper {
       format = false,
       path = null,
       internal = null,
+      // eslint-disable-next-line prefer-const
       ...mapping
-    } = mountOptions;
+    } = options;
+    if (isPlainObject(deprecatedOptions)) {
+      if (Object.hasOwn(deprecatedOptions, "as")) {
+        as = this.assignDeprecatedOption(deprecatedOptions, "as", "mount") ?? null;
+      }
+      if (via == null || via === false) {
+        via = this.assignDeprecatedOption(deprecatedOptions, "via", "mount") ?? null;
+      }
+      at ??= this.assignDeprecatedOption(deprecatedOptions, "at", "mount") ?? null;
+      defaults ??= this.assignDeprecatedOption(deprecatedOptions, "defaults", "mount") ?? null;
+      constraints ??=
+        this.assignDeprecatedOption(deprecatedOptions, "constraints", "mount") ?? null;
+      if (Object.hasOwn(deprecatedOptions, "anchor")) {
+        anchor = this.assignDeprecatedOption(deprecatedOptions, "anchor", "mount")!;
+      }
+      if (Object.hasOwn(deprecatedOptions, "format")) {
+        format = this.assignDeprecatedOption(deprecatedOptions, "format", "mount")!;
+      }
+      path ??= this.assignDeprecatedOption(deprecatedOptions, "path", "mount") ?? null;
+      if (internal == null || internal === false) {
+        internal = this.assignDeprecatedOption(deprecatedOptions, "internal", "mount") ?? null;
+      }
+      this.assignDeprecatedOptions(deprecatedOptions, mapping, "mount");
+    }
 
     let pathOrAction = at;
 
@@ -1720,6 +1833,37 @@ export class Mapper {
 
     if (trailsApp) this.defineGeneratePrefix(app as TrailsApp, targetAs!);
     return this;
+  }
+
+  /** @internal */
+  private assignDeprecatedOption<T extends object, K extends keyof T & string>(
+    deprecatedOptions: T,
+    key: K,
+    methodName: string,
+  ): T[K] | undefined {
+    if (Object.hasOwn(deprecatedOptions, key)) {
+      deprecator().warn(
+        `${methodName} received a hash argument ${key}. Please use a keyword instead. Support to hash argument will be removed in Rails 8.2.`,
+      );
+      const value = deprecatedOptions[key];
+      delete deprecatedOptions[key];
+      return value;
+    }
+    return undefined;
+  }
+
+  /** @internal */
+  private assignDeprecatedOptions(
+    deprecatedOptions: object,
+    options: object,
+    methodName: string,
+  ): void {
+    for (const [key, value] of Object.entries(deprecatedOptions)) {
+      deprecator().warn(
+        `${methodName} received a hash argument ${key}. Please use a keyword instead. Support to hash argument will be removed in Rails 8.2.`,
+      );
+      Object.assign(options, { [key]: value });
+    }
   }
 
   /** @internal */

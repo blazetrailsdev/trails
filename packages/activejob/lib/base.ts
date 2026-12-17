@@ -17,8 +17,10 @@ import { Enqueuing, ClassMethods as EnqueuingClassMethods } from "./enqueuing.js
 import { ClassMethods as ExceptionsClassMethods, Exceptions } from "./exceptions.js";
 import { ClassMethods as ExecutionClassMethods, Execution } from "./execution.js";
 import "./configured-job.js";
+import type { Continuable } from "./continuable.js";
 import { Instrumentation } from "./instrumentation.js";
 import "./log-subscriber.js";
+import "./structured-event-subscriber.js";
 import { Logging } from "./logging.js";
 import { ActiveJob } from "./namespaces.js";
 import { ClassMethods as QueueAdapterClassMethods, QueueAdapter } from "./queue-adapter.js";
@@ -91,6 +93,7 @@ export class Base {
    * @inventedArm getPrototypeOf — PERMANENT
    * @inventedArm throw — PERMANENT
    * @inlinedFrom ActiveJob::Core#initialize rails/v8.1.4.1/activejob/lib/active_job/core.rb:103-112
+   * @inlinedFrom ActiveJob::Continuable#initialize rails/v8.1.4.1/activejob/lib/active_job/continuable.rb:23-27
    * @inlinedFrom ActiveJob::BatchId#initialize solid_queue/v1.7.2/lib/active_job/batch_id.rb:19-22
    */
   constructor(...arguments_: unknown[]) {
@@ -115,13 +118,19 @@ export class Base {
     if (timeZone === false) throw new NoMethodError("undefined method `name' for false", "name");
     this.timezone = timeZone?.name ?? null;
     /** @inventedArm if — PERMANENT */
-    if (isModuleIncluded(new.target, ActiveJob.BatchId as never)) {
+    if (isModuleIncluded(new.target, ActiveJob.BatchId)) {
       const host = this as this & { batchId?: unknown; isSolidQueueJob(): boolean };
       if (host.isSolidQueueJob()) {
         host.batchId = (
           TopLevel as { SolidQueue?: { Batch: { currentBatchId(): unknown } } }
         ).SolidQueue!.Batch.currentBatchId();
       }
+    }
+    /** @inventedArm if — PERMANENT */
+    if (isModuleIncluded(new.target, ActiveJob.Continuable)) {
+      const host = this as unknown as Continuable;
+      host.resumptions = 0;
+      host.continuation = new ActiveJob.Continuation(host, {});
     }
   }
 }

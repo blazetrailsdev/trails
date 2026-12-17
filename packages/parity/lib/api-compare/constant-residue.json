@@ -257,7 +257,7 @@
     }
   },
   "actionview": {
-    "rows": 175,
+    "rows": 177,
     "excluded": ["helpers/form-helper.ts::FormBuilder"],
     "unwalked": [
       "cache-expiry.ts::CacheExpiry",
@@ -322,10 +322,11 @@
     }
   },
   "activejob": {
-    "rows": 52,
+    "rows": 63,
     "excluded": [],
     "unwalked": [
       "callbacks.ts::Callbacks",
+      "continuation/validation.ts::Validation",
       "execution-state.ts::ExecutionState",
       "gem-version.ts::VERSION",
       "instrumentation.ts::Instrumentation",
@@ -392,7 +393,7 @@
     }
   },
   "activerecord": {
-    "rows": 590,
+    "rows": 591,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -678,7 +679,7 @@
     }
   },
   "activestorage": {
-    "rows": 94,
+    "rows": 97,
     "excluded": [],
     "unwalked": [
       "active-storage.ts::Transformers",

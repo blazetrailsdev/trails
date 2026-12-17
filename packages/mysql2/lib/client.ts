@@ -182,6 +182,15 @@ async function myLoadDefaults(file: string, groups: string[]): Promise<Options> 
   return defaults;
 }
 
+function connectionLost(protocol: Protocol | undefined): boolean {
+  return (
+    protocol?._closing === true ||
+    protocol?._fatalError != null ||
+    protocol?._protocolError != null ||
+    protocol?.stream?.destroyed === true
+  );
+}
+
 const CR_ERRNOS: Record<string, number> = {
   ENOENT: CR_CONNECTION_ERROR,
   ENOTFOUND: CR_UNKNOWN_HOST,
@@ -1083,7 +1092,10 @@ export class Client {
     sql: string,
     opts: QueryOptions,
   ): Promise<Mysql2Result | Mysql2StreamResult | null> {
-    if (this.reconnect === true && this.isClosed()) {
+    if (
+      this.reconnect === true &&
+      (!this.connected || connectionLost(this.connection.connection))
+    ) {
       await this.connect(...this.connectArgs);
     }
     if (typeof sql !== "string") {
@@ -1374,13 +1386,7 @@ export class Client {
   }
 
   isClosed(): boolean {
-    const protocol = this.connection?.connection;
-    return (
-      protocol?._closing === true ||
-      protocol?._fatalError != null ||
-      protocol?._protocolError != null ||
-      protocol?.stream?.destroyed === true
-    );
+    return !this.connected;
   }
 
   async ping(): Promise<boolean> {
@@ -1389,7 +1395,10 @@ export class Client {
     } else {
       const alive = await this.connection.ping().then(
         () => true,
-        () => (this.connected = false),
+        () => {
+          this.connected = !connectionLost(this.connection.connection);
+          return false;
+        },
       );
       if (alive || this.reconnect !== true) return alive;
       return await this.connect(...this.connectArgs).then(
@@ -1432,6 +1441,7 @@ export class Client {
     config: { host?: string; socketPath?: string } | undefined = this.connection?.config,
   ): never {
     if (!(e instanceof globalThis.Error)) throw e;
+    if (connectionLost(this.connection?.connection)) this.connected = false;
     const { code, errno, sqlState } = e as { code?: unknown; errno?: unknown; sqlState?: string };
     if (code === "PROTOCOL_SEQUENCE_TIMEOUT" && this.readTimeout != null) {
       this.connected = false;

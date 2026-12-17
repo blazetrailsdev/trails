@@ -98,6 +98,7 @@ export class Runner {
     const failFast = args.includes("-f") || args.includes("--fail-fast");
     const success = await rbFSystem(
       {
+        PATH: [File.expandPath("node_modules/.bin"), env.PATH ?? ""].join(File.PATH_SEPARATOR),
         ...(verbose ? { TRAILS_TEST_VERBOSE: "1" } : {}),
         ...(failFast ? { TRAILS_TEST_FAIL_FAST: "1" } : {}),
         ...(lineFiltered || name != null ? { TRAILS_TEST_FILTERED: "1" } : {}),

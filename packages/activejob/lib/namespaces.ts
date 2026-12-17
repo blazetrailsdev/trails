@@ -21,6 +21,8 @@ import type { TimeWithZoneSerializer } from "./serializers/time-with-zone-serial
 import type { TimeSerializer } from "./serializers/time-serializer.js";
 import type { SymbolSerializer } from "./serializers/symbol-serializer.js";
 import type { Callbacks } from "./callbacks.js";
+import type { Continuable } from "./continuable.js";
+import type { Continuation } from "./continuation.js";
 import type { ConfiguredJob } from "./configured-job.js";
 import type * as EnqueuingModule from "./enqueuing.js";
 import type * as EnqueueAfterTransactionCommitModule from "./enqueue-after-transaction-commit.js";
@@ -44,6 +46,8 @@ export const loadPath: Record<string, () => Promise<unknown>> = {
   "active_job/enqueue_after_transaction_commit": () =>
     import("./enqueue-after-transaction-commit.js"),
   "active_job/configured_job": () => import("./configured-job.js"),
+  "active_job/continuable": () => import("./continuable.js"),
+  "active_job/continuation": () => import("./continuation.js"),
   "active_job/arguments": () => import("./arguments.js"),
   "active_job/serializers": () => import("./serializers.js"),
   "active_job/queue_adapter": () => import("./queue-adapter.js"),
@@ -87,6 +91,8 @@ export const ActiveJob = { name: "ActiveJob", loadPath } as AutoloadModule & {
   BatchId?: object;
   ConcurrencyControls?: object;
   Arguments: typeof ArgumentsModule.Arguments;
+  Continuable: typeof Continuable;
+  Continuation: typeof Continuation;
   DeserializationError: typeof ArgumentsModule.DeserializationError;
   SerializationError: typeof ArgumentsModule.SerializationError;
   QueueAdapters: typeof QueueAdapters;
@@ -121,6 +127,8 @@ ActiveJob.autoload("SerializationError", "active_job/arguments");
 ActiveJob.autoload("UnknownJobClassError", "active_job/core");
 ActiveJob.autoload("EnqueueAfterTransactionCommit");
 ActiveJob.eagerAutoload(() => {
+  ActiveJob.autoload("Continuable");
+  ActiveJob.autoload("Continuation");
   ActiveJob.autoload("Serializers");
   ActiveJob.autoload("ConfiguredJob");
 });

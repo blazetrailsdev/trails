@@ -987,7 +987,10 @@ describe("ApplicationIntegrationTest", () => {
         this.get("foo", { to: "application_integration_test/test#index", as: "foo" });
         this.get("bar", { to: "application_integration_test/test#index", as: "bar" });
 
-        this.mount(MountedApp as unknown as MountableApp, { at: "/mounted", as: "mounted" });
+        this.mount(MountedApp as unknown as MountableApp, undefined, {
+          at: "/mounted",
+          as: "mounted",
+        });
         this.get("fooz", {
           to: (_env: RackEnv): RackResponse => [200, { [X_CASCADE]: "pass" }, ["omg"]],
           anchor: false,

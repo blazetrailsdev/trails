@@ -3,6 +3,7 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Methods } from "@blazetrails/rack-test";
+import * as Nokogiri from "@blazetrails/nokogiri";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -19,6 +20,13 @@ class RenderingTest extends TestCase {}
 include(RenderingTest, Isolation);
 include(RenderingTest, Methods);
 registerSpecType(/^RenderingTest$/, RenderingTest);
+
+const ROOT_TO_PAGES = `
+  import { Trails } from "@blazetrails/trailties";
+  Trails.application!.routes().draw(function () {
+    this.root({ to: "pages#show" });
+  });
+`;
 
 describe("RenderingTest", { timeout: 120_000 }, () => {
   let t: Host;
@@ -124,6 +132,68 @@ describe("RenderingTest", { timeout: 120_000 }, () => {
     expect(t.lastResponse().status).toBe(200);
     expect(t.lastResponse().body).toBe(
       rbInspect({ format: ":awesome", handler: constGet(TopLevel, "RubbyHandler") }),
+    );
+  });
+
+  it("template content is dumped if rendered inline and a syntax error is encountered", async () => {
+    await t.appFile("config/routes.ts", ROOT_TO_PAGES);
+
+    await t.appFile(
+      "app/controllers/pages-controller.ts",
+      `
+        import { ApplicationController } from "./application-controller.ts";
+        export class PagesController extends ApplicationController {
+          static { this.layout(false); }
+
+          async show() {
+            await this.render({ inline: "<% [ %>" });
+          }
+        }
+`,
+    );
+
+    await t.app("development");
+
+    await t.get("/", {}, { HTTPS: "on" });
+
+    expect(t.lastResponse().status).toBe(500);
+    const document = Nokogiri.HTML5.parse(t.lastResponse().body);
+    const nodes = document.css("div.exception-message>div.message");
+
+    expect(nodes).not.toBeEmpty();
+    expect(nodes.first()!.text()).toBe(
+      "Encountered a syntax error while rendering template: check <% [ %>\n",
+    );
+  });
+
+  it("template content is not dumped when rendered from file and a syntax error is encountered", async () => {
+    await t.appFile("config/routes.ts", ROOT_TO_PAGES);
+
+    await t.appFile(
+      "app/controllers/pages-controller.ts",
+      `
+        import { ApplicationController } from "./application-controller.ts";
+        export class PagesController extends ApplicationController {
+          static { this.layout(false); }
+
+          show() {}
+        }
+`,
+    );
+
+    await t.appFile("app/views/pages/show.html.tse", "<% [ %>\n");
+
+    await t.app("development");
+
+    await t.get("/", {}, { HTTPS: "on" });
+
+    expect(t.lastResponse().status).toBe(500);
+    const document = Nokogiri.HTML5.parse(t.lastResponse().body);
+    const nodes = document.css("div.exception-message>div.message");
+
+    expect(nodes).not.toBeEmpty();
+    expect(nodes.first()!.text()).toBe(
+      "Encountered a syntax error while rendering template located at: app/views/pages/show.html.tse",
     );
   });
 });

@@ -466,7 +466,7 @@ describe.skipIf(inMemoryDb())("LoadAsyncMultiThreadPoolExecutorTest", () => {
 
   afterEach(async () => {
     setAsyncQueryExecutor(oldConfig);
-    self().cleanUpConnectionHandler();
+    await self().cleanUpConnectionHandler();
     await Base.establishConnection(":arunit");
     await ARUnit2Model.establishConnection(":arunit2");
   });
@@ -615,11 +615,11 @@ describe.skipIf(inMemoryDb())("LoadAsyncMixedThreadPoolExecutorTest", () => {
     await ARUnit2Model.establishConnection(":animals");
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     setEnv("TRAILS_ENV", previousEnv);
     Base.configurations(prevConfigs);
     setAsyncQueryExecutor(oldConfig);
-    self().cleanUpConnectionHandler();
+    await self().cleanUpConnectionHandler();
   });
 
   // BLOCKED: load-async-mixed-pool-scheduled-test-needs-a-synchronous-null-executor-load

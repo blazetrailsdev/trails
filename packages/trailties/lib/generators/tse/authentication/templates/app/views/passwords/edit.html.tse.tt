@@ -1,9 +1,9 @@
 <h1>Update your password</h1>
 
-<%%= (await flash()).get("alert") != null ? tag.div((await flash()).get("alert"), { style: "color:red" }) : null %>
+<%%= (await flash).get("alert") != null ? tag().div((await flash).get("alert"), { style: "color:red" }) : null %>
 
-<%%= formWith({ url: passwordPath(params().get("token")), method: "put" }, (form) => { %>
+<%%= formWith({ url: passwordPath(params.get("token")), method: "put" }, (form) => { %>
   <%%= form.passwordField("password", { required: true, autocomplete: "new-password", placeholder: "Enter new password", maxlength: 72 }) %><br>
-  <%%= form.passwordField("password_confirmation", { required: true, autocomplete: "new-password", placeholder: "Repeat new password", maxlength: 72 }) %><br>
+  <%%= form.passwordField("passwordConfirmation", { required: true, autocomplete: "new-password", placeholder: "Repeat new password", maxlength: 72 }) %><br>
   <%%= form.submit("Save") %>
 <%% }) %>

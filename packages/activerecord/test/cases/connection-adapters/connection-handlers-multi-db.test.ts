@@ -37,8 +37,8 @@ describe("ConnectionHandlersMultiDbTest", () => {
     roPool = await handler.establishConnection(dbConfig, { role: "reading" });
   });
 
-  afterEach(() => {
-    self().cleanUpConnectionHandler();
+  afterEach(async () => {
+    await self().cleanUpConnectionHandler();
   });
 
   class SecondaryBase extends Base {

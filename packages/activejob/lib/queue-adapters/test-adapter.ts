@@ -60,6 +60,10 @@ export class TestAdapter extends AbstractAdapter {
     );
   }
 
+  override isStopping(): unknown {
+    return rbObjIsProc(this.stopping) ? this.stopping() : this.stopping;
+  }
+
   /** @internal */
   private jobToHash(
     job: TestAdapterJob,

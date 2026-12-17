@@ -2,7 +2,6 @@ import type { Column } from "../../../../lib/connection-adapters/column.js";
 import { describe, it, expect } from "vitest";
 import { sql as arelSql, Visitors } from "@blazetrails/arel";
 import { testConnection } from "@blazetrails/arel/test/support/connection.js";
-import { ArgumentError } from "@blazetrails/activemodel";
 import { Hash, hashAset } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Rollback, StatementInvalid } from "../../../../lib/errors.js";
@@ -32,7 +31,6 @@ import {
   defaultSequenceName,
   emptyInsertStatementValue,
   lastInsertedId,
-  sanitizeLimit,
   withYamlFallback,
   highPrecisionCurrentTimestamp,
   markTransactionWritten,
@@ -587,41 +585,6 @@ describe("DatabaseStatements", () => {
 
     it("empty insert statement value", () => {
       expect(emptyInsertStatementValue()).toBe("DEFAULT VALUES");
-    });
-
-    it("sanitize limit with integer", () => {
-      expect(sanitizeLimit(10)).toBe(10);
-      expect(sanitizeLimit(3.9)).toBe(3);
-      expect(sanitizeLimit(-3.9)).toBe(-3);
-    });
-
-    it("sanitize limit with string integer", () => {
-      expect(sanitizeLimit("10")).toBe(10);
-      expect(sanitizeLimit("012")).toBe(10);
-      expect(sanitizeLimit("0x1f")).toBe(31);
-      expect(sanitizeLimit("0b101")).toBe(5);
-      expect(sanitizeLimit("0o17")).toBe(15);
-      expect(sanitizeLimit("0d19")).toBe(19);
-      expect(sanitizeLimit("1_000")).toBe(1000);
-      expect(sanitizeLimit("0_1")).toBe(1);
-      expect(sanitizeLimit(" 12 ")).toBe(12);
-      expect(sanitizeLimit("-0x10")).toBe(-16);
-    });
-
-    it("sanitize limit with invalid value", () => {
-      for (const bad of ["abc", "1__0", "1e3", "12.5", "08", "0b2", "0xg", "_1", "1_", "--5"]) {
-        expect(() => sanitizeLimit(bad)).toThrow(ArgumentError);
-      }
-      expect(() => sanitizeLimit(null)).toThrow(TypeError);
-      expect(() => sanitizeLimit(null)).toThrow("can't convert nil into Integer");
-      expect(() => sanitizeLimit([1])).toThrow("can't convert Array into Integer");
-      expect(() => sanitizeLimit(true)).toThrow("can't convert true into Integer");
-      expect(() => sanitizeLimit(NaN)).toThrow(
-        expect.objectContaining({ name: "FloatDomainError", message: "NaN" }),
-      );
-      expect(() => sanitizeLimit(Infinity)).toThrow(
-        expect.objectContaining({ name: "FloatDomainError", message: "Infinity" }),
-      );
     });
 
     it("with yaml fallback passes scalar through", () => {

@@ -20,8 +20,13 @@ describe("ActiveJob", () => {
     expect(ActiveJobModule.verboseEnqueueLogs()).toBe(true);
   });
 
-  it("eager-autoloads only Serializers and ConfiguredJob", () => {
-    expect(ActiveJob._eagerloadedConstants).toEqual(["Serializers", "ConfiguredJob"]);
+  it("eager-autoloads only the continuation modules, Serializers and ConfiguredJob", () => {
+    expect(ActiveJob._eagerloadedConstants).toEqual([
+      "Continuable",
+      "Continuation",
+      "Serializers",
+      "ConfiguredJob",
+    ]);
     expect(Object.keys(ActiveJob._autoloads!)).toEqual([
       "Base",
       "QueueAdapters",
@@ -30,6 +35,8 @@ describe("ActiveJob", () => {
       "SerializationError",
       "UnknownJobClassError",
       "EnqueueAfterTransactionCommit",
+      "Continuable",
+      "Continuation",
       "Serializers",
       "ConfiguredJob",
       "TestCase",

@@ -181,6 +181,33 @@ describe("ConnectionHandlingTest", () => {
     expect(Base.connectionPool().isActiveConnection()).toBeFalsy();
   });
 
+  it("#with_connection(prevent_permanent_checkout: true) won't clear sticky lease set before by #lease_connection", async () => {
+    Base.releaseConnection();
+    expect(Base.connectionPool().isActiveConnection()).toBeFalsy();
+    try {
+      let leasedConnection: unknown = null;
+      await Base.withConnection(async (connection) => {
+        leasedConnection = await Base.leaseConnection();
+        expect(leasedConnection).toBe(connection);
+
+        await Base.withConnection(
+          (innerConnection) => {
+            expect(innerConnection).toBe(leasedConnection);
+          },
+          { preventPermanentCheckout: true },
+        );
+
+        expect(Base.connectionPool().isActiveConnection()).toBeTruthy();
+        expect(await Base.leaseConnection()).toBe(leasedConnection);
+      });
+
+      expect(Base.connectionPool().isActiveConnection()).toBeTruthy();
+      expect(await Base.leaseConnection()).toBe(leasedConnection);
+    } finally {
+      Base.releaseConnection();
+    }
+  });
+
   it("common APIs don't permanently hold a connection when permanent checkout is deprecated or disallowed", async () => {
     setPermanentConnectionCheckout("deprecated");
     Base.releaseConnection();
