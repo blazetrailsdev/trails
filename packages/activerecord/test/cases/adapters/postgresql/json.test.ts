@@ -47,9 +47,9 @@ function postgresqlJsonSharedTestCases(columnType: string): void {
   });
 
   it("default before type cast", () => {
-    expect((new klass() as any).with_defaultsBeforeTypeCast.replace(/ /g, "")).toEqual(
-      '{"list":[]}',
-    );
+    expect(
+      (new klass().readAttributeBeforeTypeCast("with_defaults") as string).replace(/ /g, ""),
+    ).toEqual('{"list":[]}');
   });
 
   it("deserialize with array", async () => {
