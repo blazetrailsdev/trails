@@ -187,7 +187,8 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
 
   stepSkipped(event: Event): void {
     const job = event.payload.job as Base;
-    const name = symbolToS(event.payload.step as string);
+    const step = event.payload.step as string;
+    const name = symbolToS(step);
 
     this.emitEvent("active_job.step_skipped", {
       jobClass: rbModName(rbObjClass(job)),

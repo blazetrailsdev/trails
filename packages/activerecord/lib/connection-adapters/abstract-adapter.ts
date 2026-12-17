@@ -915,7 +915,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   }
 
   static dbconsole(_config?: DatabaseConfig, _options: Record<string, unknown> = {}): unknown {
-    // @nie disposition=TODO
+    // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(
       `${rbModName(this)} should define \`dbconsole\` that accepts a db config and options to implement connecting to the db console`,
     );
@@ -1874,7 +1874,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
   /** @internal */
   reconnect(): void | Promise<void> {
-    // @nie disposition=TODO
+    // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError(
       `${rbModName(this.constructor)} should define \`reconnect\` to implement adapter-specific logic for reconnecting to the database`,
     );

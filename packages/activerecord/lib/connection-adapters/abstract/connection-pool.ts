@@ -1172,8 +1172,10 @@ function returnFromMaintenance(this: Pool, conn: DatabaseAdapter): void {
 
 /** @internal */
 function removeFromMaintenance(this: Pool, conn: DatabaseAdapter): Promise<void> {
-  this._maintaining -= 1;
-  return this.remove(conn);
+  return (synchronize<void>).call(this, async () => {
+    this._maintaining -= 1;
+    await this.remove(conn);
+  });
 }
 
 /** @internal */
