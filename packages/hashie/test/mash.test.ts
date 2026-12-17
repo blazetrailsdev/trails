@@ -360,7 +360,7 @@ describe("Hashie::Mash", () => {
       expect(initial.defaultProc()).not.toBeNull();
       expect(initial.default()).toBeNil();
       expect(initial.test).toEqual([]);
-      expect(initial.isTest).toBeTruthy();
+      expect(initial.isTest).toBeRubyTruthy();
     });
 
     it("allows propagation of a default block", () => {
