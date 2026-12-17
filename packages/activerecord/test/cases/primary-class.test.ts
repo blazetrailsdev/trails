@@ -22,8 +22,8 @@ class ApplicationRecord extends Base {
 describe("PrimaryClassTest", () => {
   const { self } = fixtures({}, { useTransactionalTests: false });
 
-  afterEach(() => {
-    self().cleanUpConnectionHandler();
+  afterEach(async () => {
+    await self().cleanUpConnectionHandler();
     setApplicationRecordClass(null);
     delete (globalThis as Record<string, unknown>)["ApplicationRecord"];
   });

@@ -6,6 +6,8 @@ import { Request } from "../../../lib/action-dispatch/http/request.js";
 import type { Pattern } from "../../../lib/action-dispatch/journey/path/pattern.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { assertEqual, assertRaises } from "@blazetrails/activesupport/testing/assertions";
+import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
+import { deprecator } from "../../../lib/action-dispatch/deprecator.js";
 
 class FakeSet extends RouteSet {
   override resourcesPathNames: Record<string, string> = {};
@@ -201,7 +203,7 @@ describe("MapperTest", () => {
   it("raising error when rack app is not passed", () => {
     const fakeset = new FakeSet();
     const m = new Mapper(fakeset);
-    expect(() => m.mount(10 as unknown as MountableApp, { as: "exciting" })).toThrow(
+    expect(() => m.mount(10 as unknown as MountableApp, undefined, { as: "exciting" })).toThrow(
       /rack application must be specified/,
     );
     expect(() => m.mount(new Map<unknown, unknown>([["as", "exciting"]]))).toThrow(
@@ -235,8 +237,32 @@ describe("MapperTest", () => {
     expect(fakeset.asts()[0].toString()).toBe("/*path");
   });
 
-  // BLOCKED: mapper-ports-deprecated-positional-options-hash
-  it.skip("deprecated hash", () => {});
+  it("deprecated hash", async () => {
+    const fakeset = new FakeSet();
+    const mapper = new Mapper(fakeset);
+
+    mapper.get("/foo", { to: "home#index" });
+    mapper.post("/foo", { to: "home#index" });
+    mapper.put("/foo", { to: "home#index" });
+    mapper.patch("/foo", { to: "home#index" });
+    mapper.delete("/foo", { to: "home#index" });
+    mapper.options("/foo", { to: "home#index" });
+    mapper.connect("/foo", { to: "home#index" });
+    mapper.match("/foo", { to: "home#index", via: "get" });
+
+    await assertDeprecated(deprecator(), () => {
+      mapper.mount(() => [200, {}, [""]], { at: "/" });
+    });
+
+    mapper.scope("/hello", { only: "get" }, () => {});
+
+    await assertDeprecated(deprecator(), () => {
+      mapper.namespace("admin", { module: "sekret" }, () => {});
+    });
+
+    mapper.resource("user", { only: "show" }, () => {});
+    mapper.resources("users", { only: "show" }, () => {});
+  });
 });
 
 describe("Mapper#mount dispatch", () => {
@@ -248,7 +274,7 @@ describe("Mapper#mount dispatch", () => {
     };
     const routes = new RouteSet();
     routes.draw(function () {
-      this.mount(engine, { at: "/foo" });
+      this.mount(engine, undefined, { at: "/foo" });
     });
 
     const res = await routes.call({ REQUEST_METHOD: "GET", PATH_INFO: "/foo/bar" });
@@ -268,7 +294,7 @@ describe("Mapper#mount dispatch", () => {
     };
     const routes = new RouteSet();
     routes.draw(function () {
-      this.mount(engine, { at: "/:tenant" });
+      this.mount(engine, undefined, { at: "/:tenant" });
     });
 
     await routes.call({ REQUEST_METHOD: "GET", PATH_INFO: "/acme/widgets" });

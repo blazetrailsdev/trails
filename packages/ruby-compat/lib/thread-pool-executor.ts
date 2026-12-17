@@ -50,6 +50,7 @@ export class ThreadPoolExecutor {
   private _running = 0;
   private readonly _queue: (() => unknown)[] = [];
   private readonly _workers = new Set<Thread>();
+  private readonly _callerRuns = new Set<Promise<unknown>>();
   private readonly _handoff: (() => unknown)[] = [];
   private readonly _ready: ((task: (() => unknown) | undefined) => void)[] = [];
   private _stopped = false;
@@ -147,13 +148,17 @@ export class ThreadPoolExecutor {
       case "discard":
         return false;
       case "caller_runs":
-        try {
-          task();
-        } catch {
-          return true;
-        }
+        this._trackCallerRun((async () => task())());
         return true;
     }
+  }
+
+  private _trackCallerRun(run: Promise<unknown>): void {
+    this._callerRuns.add(run);
+    const forget = (): void => {
+      this._callerRuns.delete(run);
+    };
+    run.then(forget, forget);
   }
 
   /** @noRailsEquivalent PERMANENT */

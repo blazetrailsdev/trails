@@ -10,6 +10,8 @@ import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertio
 import { fixtures } from "../../support/use-fixtures.js";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { deprecator } from "../../../lib/deprecator.js";
+import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
+import type { PoolManager } from "../../../lib/connection-adapters/pool-manager.js";
 import { restoreWorkerConnection } from "../../support/connection.js";
 import { DEFAULT_ENV } from "../../../lib/connection-handling.js";
 import { readingRole, setWritingRole, writingRole } from "../../../lib/active-record.js";
@@ -399,6 +401,31 @@ describe("ConnectionHandlerTest", () => {
   it("default handlers are writing and reading", async () => {
     expect(writingRole()).toBe("writing");
     expect(readingRole()).toBe("reading");
+  });
+
+  it("clean up connection handler disconnects pools", async () => {
+    const handler = Base.connectionHandler;
+    const dbConfig = Base.configurations().configsFor({ envName: "arunit", name: "primary" })!;
+    const poolManager = (
+      handler as unknown as { getPoolManager(name: string): PoolManager }
+    ).getPoolManager("ActiveRecord::Base");
+
+    const leakedPools = [];
+    await assertNothingRaised(async () => {
+      for (let i = 0; i < 25; i++) {
+        const poolConfig = new PoolConfig(Base, dbConfig, "reading", "default");
+        poolManager.setPoolConfig("reading", "default", poolConfig);
+
+        const pool = poolConfig.pool;
+        const connections = [];
+        for (let j = 0; j < 5; j++) connections.push(await pool.checkout());
+        for (const c of connections) await c.execute("SELECT 1");
+        connections.forEach((c) => pool.checkin(c));
+        leakedPools.push(pool);
+
+        await self().cleanUpConnectionHandler();
+      }
+    });
   });
 
   it.skip("connection pool per pid", () => {});

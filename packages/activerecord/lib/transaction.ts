@@ -1,4 +1,5 @@
 import { uuidV4 } from "@blazetrails/activesupport";
+import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { Transaction as InternalTransaction } from "./connection-adapters/abstract/transaction.js";
 
 export class Transaction {
@@ -42,3 +43,5 @@ export class Transaction {
 
   static readonly NULL_TRANSACTION = new Transaction(null);
 }
+
+rbDeclareIvar(Transaction, "@internal_transaction", "_internalTransaction");

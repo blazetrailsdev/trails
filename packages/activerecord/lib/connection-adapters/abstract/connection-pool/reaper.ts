@@ -5,6 +5,10 @@ import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
 export interface ReapablePool {
   reap(): Promise<void>;
   flush(): Promise<void>;
+  prepopulate(): Promise<void>;
+  retireOldConnections(): Promise<void>;
+  keepAlive(): Promise<void>;
+  preconnect(): Promise<void>;
   isDiscarded(): boolean;
   isMaintainable(): boolean | Promise<boolean>;
   reaperLock<T>(block: () => T | Promise<T>): T | Promise<T>;
@@ -12,17 +16,17 @@ export interface ReapablePool {
 
 export class Reaper {
   private _pool: ReapablePool;
-  private _frequency: number;
+  private _frequency: number | null;
 
   get pool(): ReapablePool {
     return this._pool;
   }
 
-  get frequency(): number {
+  get frequency(): number | null {
     return this._frequency;
   }
 
-  constructor(pool: ReapablePool, frequency: number) {
+  constructor(pool: ReapablePool, frequency: number | null) {
     this._pool = pool;
     this._frequency = frequency;
   }
@@ -79,12 +83,6 @@ export class Reaper {
     return pools.filter((_pool, i) => maintainable[i]);
   }
 
-  /**
-   * @missingRailsCall prepopulate — CONVERGEABLE reaper-pool-maintenance-calls
-   * @missingRailsCall retire_old_connections — CONVERGEABLE reaper-pool-maintenance-calls
-   * @missingRailsCall keep_alive — CONVERGEABLE reaper-pool-maintenance-calls
-   * @missingRailsCall preconnect — CONVERGEABLE reaper-pool-maintenance-calls
-   */
   private static spawnThread(frequency: number): Thread {
     return new Thread(frequency, async (t: number) => {
       Thread.current().threadVariableSet("fork_safe", true);
@@ -115,6 +113,10 @@ export class Reaper {
             await pool.reaperLock(async () => {
               await pool.reap();
               await pool.flush();
+              await pool.prepopulate();
+              await pool.retireOldConnections();
+              await pool.keepAlive();
+              await pool.preconnect();
             });
           }
         }

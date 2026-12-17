@@ -8,7 +8,7 @@ export function buildRoutes(): RouteSet {
   const hello = (_env: Record<string, unknown>) =>
     [200, { "content-type": "text/plain" }, ["hello world"]] as const;
   routes.draw(function () {
-    this.mount(hello, { at: "/hello" });
+    this.mount(hello, undefined, { at: "/hello" });
   });
   return routes;
 }

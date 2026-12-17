@@ -67,7 +67,6 @@ import { LogSubscriber as _LogSubscriber } from "./log-subscriber.js";
 _LogSubscriber.attachTo("active_record");
 
 export {
-  transaction,
   beforeCommittedBang,
   committedBang,
   rolledbackBang,

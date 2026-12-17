@@ -182,7 +182,7 @@ export class PasswordsController extends ApplicationController {
   async edit(): Promise<void> {}
 
   async update(): Promise<void> {
-    if (await this.user.update(this.params.permit("password", "password_confirmation"))) {
+    if (await this.user.update(this.params.permit("password", "passwordConfirmation"))) {
       await this.user.sessions.destroyAll();
       await this.redirectTo(this.newSessionPath(), { notice: "Password has been reset." });
     } else {

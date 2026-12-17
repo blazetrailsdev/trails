@@ -1,3 +1,4 @@
+import "../constants.null-transformer.generated.js";
 import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Transformers } from "../active-storage.js";
 import { Transformer } from "./transformer.js";

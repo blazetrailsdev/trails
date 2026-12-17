@@ -1,3 +1,4 @@
+import "../constants.image-magick.generated.js";
 import { isPresent, squish } from "@blazetrails/activesupport";
 import type { ChainableHost, ImageProcessing as Namespace } from "@blazetrails/image-processing";
 import { Hash } from "@blazetrails/ruby-compat/hash";

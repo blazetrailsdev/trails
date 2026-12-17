@@ -8,7 +8,7 @@ import {
 } from "@blazetrails/activesupport";
 import { block, rbBlockGivenP, slice } from "@blazetrails/ruby-compat/hash";
 import { Kernel, classModule } from "@blazetrails/ruby-compat/include";
-import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ActiveJob } from "./namespaces.js";
@@ -38,7 +38,7 @@ interface ExceptionsJob {
     jitter?: unknown;
   }): unknown;
   determineJitterForDelay(delay: number, jitter: number): number;
-  executionsFor(exceptions: unknown[]): number | null;
+  executionsFor(exceptions: unknown): number | null;
   runAfterDiscardProcs(exception: unknown): Promise<void>;
 }
 
@@ -209,10 +209,10 @@ export class Exceptions {
   }
 
   /** @internal */
-  executionsFor(this: ExceptionsJob, exceptions: unknown[]): number | null {
+  executionsFor(this: ExceptionsJob, exceptions: unknown): number | null {
     const exceptionExecutions = this.exceptionExecutions;
     if (exceptionExecutions != null) {
-      const key = rbInspect(exceptions);
+      const key = rbObjAsString(exceptions);
       return (exceptionExecutions[key] = (exceptionExecutions[key] ?? 0) + 1);
     } else {
       return this.executions;

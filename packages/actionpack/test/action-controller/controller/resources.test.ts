@@ -1533,7 +1533,7 @@ describe("ResourcesTest", () => {
   it("resources using namespace", async () => {
     await tc.withRouting(async (set: RouteSet) => {
       set.draw(function () {
-        this.namespace("backoffice", { path: null, as: null }, () => {
+        this.namespace("backoffice", undefined, { path: null, as: null }, () => {
           this.resources("products");
         });
       });

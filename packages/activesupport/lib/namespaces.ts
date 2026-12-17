@@ -90,6 +90,8 @@ export const ActiveSupport = {
   MessagePack?: typeof MessagePack;
   Notifications?: typeof import("./notifications.js").Notifications;
   testOrder: string | null;
+  /** @internal */
+  parallelizeTestDatabases: boolean;
   testParallelizationThreshold: number;
   errorReporter: ErrorReporter;
   /** @internal */
