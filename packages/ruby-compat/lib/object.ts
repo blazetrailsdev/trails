@@ -2256,6 +2256,10 @@ function inspectValue(value: unknown, recursing: Set<object>): string {
     }
     return `"${result}${binaryInspect(ascii)}"`;
   }
+  if (Array.isArray(value) || value instanceof Map) {
+    const inspect = (value as { inspect?: unknown }).inspect;
+    if (typeof inspect === "function") return String((inspect as () => unknown).call(value));
+  }
   if (Array.isArray(value)) return inspectAry(value, recursing);
   if ((isPlainHash(value) || isModuleObject(value)) && classpaths.has(value)) {
     return rbModToS(value as unknown as abstract new (...args: never) => unknown);
@@ -2375,6 +2379,29 @@ function inspectHash(
 }
 
 /**
+ * `rb_hash_inspect` (`vendor/ruby/v3.3.11/hash.c:3483`), `Hash#inspect` itself:
+ * a subclass's own `inspect` is not dispatched to for the receiver, only for
+ * the values in it.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbHashInspect(hash: Map<unknown, unknown>): string {
+  return inspectHash(hash, new Set());
+}
+
+/**
+ * `rb_ary_inspect` (`vendor/ruby/v3.3.11/array.c:2918`), `Array#inspect`
+ * itself, the Array twin of {@link rbHashInspect}.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbAryInspect(ary: unknown[]): string {
+  return inspectAry(ary, new Set());
+}
+
+/**
  * `inspect_ary` (`vendor/ruby/v3.3.11/array.c:2888`) under the `rb_exec_recursive`
  * `rb_ary_inspect` (`array.c:2918`) wraps it in — the Array twin of
  * {@link inspectHash}, down to the `"[...]"` recursive slot.
@@ -2473,8 +2500,9 @@ export function rbObjAsString(value: unknown): string | Uint8Array {
   if (value == null) return "";
   if (typeof value === "string") return value;
   if (value instanceof Uint8Array) return value;
-  if (Array.isArray(value)) return rbInspect(value);
-  if (isPlainHash(value) || value instanceof Map || value instanceof Set) return rbInspect(value);
+  if (Array.isArray(value)) return rbAryInspect(value);
+  if (value instanceof Map) return rbHashInspect(value);
+  if (isPlainHash(value) || value instanceof Set) return rbInspect(value);
   if (typeof value === "number" || value instanceof Number) return floToS(value);
   if (value instanceof RegExp) return rbRegToS(value);
   if (rbObjRespondTo(value, "toS")) {

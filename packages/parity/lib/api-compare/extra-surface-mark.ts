@@ -194,6 +194,7 @@ export const ROWLESS_PACKAGES = [
   "connection-pool",
   "warden",
   "controller-testing",
+  "hashie",
   "responders",
   "devise",
 ] as const;

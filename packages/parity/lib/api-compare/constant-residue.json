@@ -1033,6 +1033,14 @@
       "uri/gid.ts::MissingModelIdError": "URI::GID::MissingModelIdError"
     }
   },
+  "hashie": {
+    "rows": 7,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "extensions/stringify-keys.ts::ClassMethods": "Hashie::Extensions::StringifyKeys::ClassMethods"
+    }
+  },
   "html-sanitizer": {
     "rows": 47,
     "excluded": [],
