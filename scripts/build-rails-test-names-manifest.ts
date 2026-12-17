@@ -21,6 +21,7 @@ import { writeJsonManifest } from "@blazetrails/parity/write-json-manifest";
 import { isTestFileUnported } from "@blazetrails/parity/unported-files";
 import { rubyToConventionTs } from "../packages/parity/lib/test-compare/compare.js";
 import { normalizeTestName } from "../packages/parity/eslint/rails-test-name-parity.mjs";
+import { generatedManifestDir, outputDir } from "../packages/parity/lib/output-dir.js";
 import parityConfig from "../parity.config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -37,8 +38,11 @@ const PACKAGE_DIRS: Record<string, string> = {
   i18n: "packages/i18n/test",
 };
 
-const IN = path.join(ROOT, "packages/parity/lib/test-compare/output/rails-tests.json");
-const OUT = path.join(ROOT, parityConfig.eslintManifestDir, "rails-test-names.json");
+const IN = path.join(outputDir("test-compare"), "rails-tests.json");
+const OUT = path.join(
+  generatedManifestDir(path.join(ROOT, parityConfig.eslintManifestDir)),
+  "rails-test-names.json",
+);
 
 interface RubyTestCase {
   description: string;

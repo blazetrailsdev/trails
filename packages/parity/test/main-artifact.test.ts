@@ -115,6 +115,18 @@ describe("baseOutputs", () => {
     expect(calls).toContainEqual(["git", "worktree", "remove", "--force", base.dir]);
   });
 
+  it("recomputes without the caller's PARITY_OUTPUT_DIR", async () => {
+    const envs: Record<string, unknown>[] = [];
+    const runner: Runner = async (cmd, args, cwd, env, inherit) => {
+      if (cmd === "pnpm") envs.push(env);
+      return fakeRunner({ "git rev-parse": "abc", "gh api": "" })(cmd, args, cwd, env, inherit);
+    };
+    const env = { KEPT: "1", PARITY_OUTPUT_DIR: "/out/thor" };
+    const base = await baseOutputs(["pnpm", "x"], root, env, runner);
+    expect(envs).toEqual([{ KEPT: "1" }]);
+    await base.dispose();
+  });
+
   it("removes the worktree when the recompute fails", async () => {
     const runner = fakeRunner({ "git rev-parse": "abc", "gh api": "", pnpm: new Error("boom") });
     await expect(baseOutputs(["pnpm", "x"], root, {}, runner)).rejects.toThrow("boom");

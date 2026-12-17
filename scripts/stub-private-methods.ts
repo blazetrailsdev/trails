@@ -16,6 +16,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { outputDir } from "../packages/parity/lib/output-dir.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PKG_SRC = path.join(ROOT, "packages/activerecord/lib");
@@ -30,13 +31,10 @@ type RubyClass = {
 };
 
 const privates = JSON.parse(
-  fs.readFileSync(
-    path.join(ROOT, "packages/parity/lib/api-compare/output/api-comparison-privates-only.json"),
-    "utf8",
-  ),
+  fs.readFileSync(path.join(outputDir("api-compare"), "api-comparison-privates-only.json"), "utf8"),
 );
 const railsApi = JSON.parse(
-  fs.readFileSync(path.join(ROOT, "packages/parity/lib/api-compare/output/rails-api.json"), "utf8"),
+  fs.readFileSync(path.join(outputDir("api-compare"), "rails-api.json"), "utf8"),
 );
 
 const ar = privates.results.find((r: { package: string }) => r.package === "activerecord");

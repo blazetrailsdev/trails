@@ -42,7 +42,7 @@ import { railsApiAvailable } from "./require-rails-api.js";
 import { MANIFEST_ROOT, ROOT_DIR, type ManifestRoot } from "./config.js";
 
 export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): number {
-  const OUT = path.join(loaded.manifestDir, "rails-file-structure-method-order.json");
+  const OUT = path.join(loaded.generatedManifestDir, "rails-file-structure-method-order.json");
   if (
     !railsApiAvailable({
       scriptName: "build-rails-file-structure-manifest",

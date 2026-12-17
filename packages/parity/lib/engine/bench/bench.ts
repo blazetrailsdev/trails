@@ -40,16 +40,14 @@ import {
   medians,
   parseSpec,
 } from "./stack.js";
+import { outputDir } from "../../output-dir.js";
 
 export const ROOT_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../../..",
 );
 
-const OUTPUT_DIRS = [
-  "packages/parity/lib/api-compare/output",
-  "packages/parity/lib/test-compare/output",
-];
+const OUTPUT_DIRS = [outputDir("api-compare"), outputDir("test-compare")];
 
 /** `bg-gates.mjs` runs a task under `bash -eo pipefail -c`; a workflow step's default shell is `bash -e`. */
 const TASK_SHELL = ["-eo", "pipefail"];
@@ -340,7 +338,7 @@ async function runOnce(
   const base: Env = { ...host.env };
   delete base.CI;
   if (cache === "cold") {
-    for (const out of OUTPUT_DIRS.map((d) => path.join(ROOT_DIR, d))) {
+    for (const out of OUTPUT_DIRS) {
       await rm(out, { recursive: true, force: true });
     }
     base.API_COMPARE_FORCE = "1";

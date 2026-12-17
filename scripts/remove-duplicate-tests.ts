@@ -12,6 +12,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as typescript from "typescript-5";
+import { outputDir } from "../packages/parity/lib/output-dir.js";
 
 const ts_api = typescript;
 
@@ -79,7 +80,7 @@ interface ManifestPackage {
 }
 
 const manifest: { packages: Record<string, ManifestPackage> } = JSON.parse(
-  fs.readFileSync("packages/parity/lib/test-compare/output/ts-tests.json", "utf-8"),
+  fs.readFileSync(path.join(outputDir("test-compare"), "ts-tests.json"), "utf-8"),
 );
 const dryRun = process.argv.includes("--dry-run");
 let totalRemoved = 0;

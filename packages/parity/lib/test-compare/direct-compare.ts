@@ -12,9 +12,9 @@
 import * as fs from "fs";
 import * as path from "path";
 import type { TestManifest } from "./types.js";
+import { outputDir } from "../output-dir.js";
 
-const SCRIPT_DIR = import.meta.dirname;
-const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
+const OUTPUT_DIR = outputDir("test-compare");
 
 interface FileResult {
   rubyFile: string;

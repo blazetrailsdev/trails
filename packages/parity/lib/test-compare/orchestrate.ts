@@ -31,7 +31,7 @@
  * given `vendor/` + extractor pays for all of them.
  */
 import { execFile } from "node:child_process";
-import { access, readFile, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -49,6 +49,7 @@ import {
   publishShared,
   pruneSharedCache,
 } from "@blazetrails/parity/shared-cache";
+import { outputDir } from "../output-dir.js";
 
 export const description = "fetch, extract both sides and compare the Rails and TS test suites";
 
@@ -56,7 +57,7 @@ const execFileAsync = promisify(execFile);
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(DIR, "../../../..");
-const OUTPUT_DIR = join(DIR, "output");
+const OUTPUT_DIR = outputDir("test-compare");
 
 const force = process.env.TEST_COMPARE_FORCE === "1";
 
@@ -153,6 +154,7 @@ async function runRubyExtractShared(): Promise<void> {
   if (sharedDir && key) {
     const cached = await readSharedFor(sharedDir, "rails-tests", key, ROOT);
     if (cached !== null) {
+      await mkdir(OUTPUT_DIR, { recursive: true });
       await writeFile(railsOut, cached);
       process.stdout.write("Rails test manifest served from shared cross-worktree cache\n");
       return;

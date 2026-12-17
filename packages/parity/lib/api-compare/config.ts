@@ -2,10 +2,11 @@ import * as path from "path";
 
 import parityConfig from "../../../../parity.config.js";
 import { libPathsFromConfig, type ParityConfig } from "../config.js";
+import { generatedManifestDir, outputDir } from "../output-dir.js";
 
 export const SCRIPT_DIR = import.meta.dirname;
 export const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
-export const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
+export const OUTPUT_DIR = outputDir("api-compare");
 
 /**
  * Every package `parity.config.ts`'s `sources` compares: each source package
@@ -262,8 +263,10 @@ export interface ManifestRoot {
   /** Manifest package → config-relative POSIX TS source dir. */
   packageDirs: Record<string, string>;
   railsApiPath: string;
-  /** Absolute directory the ESLint manifests are written to. */
+  /** Absolute directory the committed ESLint manifests are written to. */
   manifestDir: string;
+  /** Absolute directory the gitignored ones are written to. */
+  generatedManifestDir: string;
 }
 
 /**
@@ -275,12 +278,14 @@ export function manifestRootOf(
   root: string,
   outputDir: string,
 ): ManifestRoot {
+  const manifestDir = path.resolve(root, config.eslintManifestDir);
   return {
     root,
     libPaths: libPathsFromConfig(config, root),
     packageDirs: Object.fromEntries(config.packages.map((pkg) => [pkg.name, pkg.tsRoot])),
     railsApiPath: path.join(outputDir, "rails-api.json"),
-    manifestDir: path.resolve(root, config.eslintManifestDir),
+    manifestDir,
+    generatedManifestDir: manifestDir,
   };
 }
 
@@ -288,6 +293,9 @@ export function manifestRootOf(
 export const MANIFEST_ROOT: ManifestRoot = {
   ...manifestRootOf(parityConfig, ROOT_DIR, OUTPUT_DIR),
   packageDirs: PACKAGE_DIRS,
+  generatedManifestDir: generatedManifestDir(
+    path.resolve(ROOT_DIR, parityConfig.eslintManifestDir),
+  ),
 };
 
 /**

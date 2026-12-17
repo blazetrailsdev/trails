@@ -95,7 +95,8 @@ export async function downloadArtifact(
  * Recompute the outputs at `sha` on a detached worktree inside `dir`, sharing
  * this checkout's installed `node_modules` and fetched vendor clones, by running
  * `command` there. The worktree is `dir` itself, so the outputs land at the
- * same repo paths a downloaded artifact has.
+ * same repo paths a downloaded artifact has, whatever `PARITY_OUTPUT_DIR` the
+ * caller has set for its own.
  */
 export async function recomputeOnWorktree(
   sha: string,
@@ -126,7 +127,8 @@ export async function recomputeOnWorktree(
     await fs.symlink(path.join(rootDir, rel), target);
   }
   const [cmd, ...args] = command;
-  await runner(cmd, args, dir, env, true);
+  const { PARITY_OUTPUT_DIR: _outputDir, ...baseEnv } = env;
+  await runner(cmd, args, dir, baseEnv, true);
 }
 
 /**

@@ -6,6 +6,12 @@
  */
 import * as path from "path";
 
+const GENERATED = new Set([
+  "rails-private-methods.json",
+  "rails-file-structure-method-order.json",
+  "rails-test-names.json",
+]);
+
 let manifestDir = null;
 
 /** Seats the manifest directory, an absolute path. */
@@ -13,7 +19,10 @@ export function setManifestDir(dir) {
   manifestDir = dir;
 }
 
-/** The absolute path of manifest `name` under the configured directory. */
+/**
+ * The absolute path of manifest `name` under the configured directory, or
+ * under `PARITY_OUTPUT_DIR` for the gitignored ones (`lib/output-dir.ts`).
+ */
 export function manifestPath(name) {
   if (manifestDir === null) {
     throw new Error(
@@ -21,5 +30,8 @@ export function manifestPath(name) {
         "call configureParityPlugin(parityConfig, rootDir) first",
     );
   }
-  return path.join(manifestDir, name);
+  const moved = process.env.PARITY_OUTPUT_DIR;
+  return moved && GENERATED.has(name)
+    ? path.join(moved, "eslint", name)
+    : path.join(manifestDir, name);
 }
