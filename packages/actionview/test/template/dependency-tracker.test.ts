@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "../../lib/base.js";
 import { DependencyTracker } from "../../lib/dependency-tracker.js";
 import { PrismRenderParser } from "../../lib/render-parser/prism-render-parser.js";
+import { RubyTracker } from "../../lib/dependency-tracker/ruby-tracker.js";
 import { TSETracker } from "../../lib/dependency-tracker/tse-tracker.js";
+import { ActionView } from "../../lib/namespaces.js";
 import { PathSet } from "../../lib/path-set.js";
 import { type TemplateHandler } from "../../lib/template/handlers.js";
 import { Template } from "../../lib/template.js";
@@ -69,6 +71,21 @@ describe("DependencyTrackerTest", () => {
     expect(dependencies).toEqual(["foo/boo/hoo"]);
   });
 
+  it("changing render tracker re registers tse tracker", () => {
+    const tseHandler = Template.handlerForExtension("tse");
+    const trackers = DependencyTracker["_trackers"];
+    const original = ActionView.renderTracker;
+    try {
+      ActionView.renderTracker = "ruby";
+      expect(trackers.get(tseHandler!)).toBe(RubyTracker);
+
+      ActionView.renderTracker = "regex";
+      expect(trackers.get(tseHandler!)).toBe(TSETracker);
+    } finally {
+      ActionView.renderTracker = original;
+    }
+  });
+
   it("returns empty array if no tracker is found", () => {
     const template = new FakeTemplate("boo/hoo", Bowtie);
     const dependencies = DependencyTracker.findDependencies("boo/hoo", asTemplate(template));
@@ -76,9 +93,12 @@ describe("DependencyTrackerTest", () => {
   });
 });
 
-describe("TSETrackerTest", () => {
+describe.each([
+  ["TSETrackerTest", TSETracker],
+  ["PrismRubyTrackerTest", RubyTracker],
+])("%s", (_name, Tracker) => {
   function makeTracker(name: string, template: FakeTemplate, viewPaths: PathSet | null = null) {
-    return new TSETracker(name, asTemplate(template), viewPaths);
+    return new Tracker(name, asTemplate(template), viewPaths);
   }
 
   it("dependency of tse template with number in filename", () => {
@@ -99,7 +119,10 @@ describe("TSETrackerTest", () => {
   });
 
   it("dependency of template layout standalone", () => {
-    const template = new FakeTemplate("<%= render layout: 'messages/layout' do %>", "tse");
+    const template = new FakeTemplate(
+      "<%= render({ layout: 'messages/layout' }, () => { %><% }) %>",
+      "tse",
+    );
     const tracker = makeTracker("messages/layout", template);
 
     expect(tracker.dependencies()).toEqual(["messages/layout"]);
@@ -211,8 +234,8 @@ describe("TSETrackerTest", () => {
 
     expect(tracker.dependencies()).toEqual([
       "globals/global",
-      "instance_variables/instance_variable",
-      "class_variables/class_variable",
+      "instance-variables/instance_variable",
+      "class-variables/class_variable",
     ]);
   });
 
@@ -342,9 +365,9 @@ describe("TSETrackerTest", () => {
   });
 });
 
-describe("TSETrackerParserTests", () => {
+describe("RubyTrackerTests", () => {
   function makeTracker(name: string, template: FakeTemplate, viewPaths: PathSet | null = null) {
-    return new TSETracker(name, asTemplate(template), viewPaths, {
+    return new RubyTracker(name, asTemplate(template), viewPaths, {
       parserClass: PrismRenderParser,
     });
   }
@@ -383,5 +406,19 @@ describe("TSETrackerParserTests", () => {
     const tracker = makeTracker("messages/show", template);
 
     expect(tracker.dependencies()).toEqual([]);
+  });
+
+  it("dependencies encode binary non ascii source before handler", () => {
+    const handler = {
+      call: (_template: Template, source: string) => source && 'render("posts/child")',
+    };
+    const template = new Template('= render "posts/child"\n介護', "posts/show", handler, {
+      virtualPath: "posts/show",
+      format: "html",
+      locals: [],
+    });
+    const tracker = new RubyTracker("posts/show", template);
+
+    expect(tracker.dependencies()).toEqual(["posts/child"]);
   });
 });

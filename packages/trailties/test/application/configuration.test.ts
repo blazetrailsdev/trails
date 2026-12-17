@@ -12,6 +12,7 @@ import {
 import { constSet, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import { ActionDispatch, Response, Session } from "@blazetrails/actionpack";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import type { MiddlewareStack } from "@blazetrails/actionpack";
 import { map } from "@blazetrails/ruby-compat/enumerable";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -3066,6 +3067,16 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     await app("production");
 
     expect(Object.getOwnPropertyNames(appConst("Post").prototype)).not.toContain("title");
+  });
+
+  it("load_defaults 8.1 registers RubyTracker for tse under eager_load", async () => {
+    await t.addToConfig(EAGER_LOAD);
+
+    await app("production");
+
+    const tseHandler = ActionView.Template.handlerForExtension("tse");
+    const trackers = ActionView.DependencyTracker["_trackers"];
+    expect(trackers.get(tseHandler!)).toBe(ActionView.DependencyTracker.RubyTracker);
   });
 
   it("the application can be eager loaded even when there are no frameworks", async () => {

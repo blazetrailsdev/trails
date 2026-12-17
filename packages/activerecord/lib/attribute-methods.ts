@@ -27,7 +27,6 @@ import {
   ArgumentError,
   type AttributeMethodPattern,
   type InstanceHost as AttributeMethodsInstanceHost,
-  type DirtyOptions,
 } from "@blazetrails/activemodel";
 import { DangerousAttributeError } from "./errors.js";
 import type { Base } from "./base.js";
@@ -634,127 +633,25 @@ export function attributeNamesForSerialization(
   return _attrNamesForSerialization.call(this);
 }
 
-import {
-  readAttributeBeforeTypeCast as _readAttributeBeforeTypeCast,
-  readAttributeForDatabase as _readAttributeForDatabase,
-  attributesBeforeTypeCast as _attributesBeforeTypeCast,
-  attributesForDatabase as _attributesForDatabase,
-  attributeBeforeTypeCast as _attributeBeforeTypeCast,
-  attributeForDatabase as _attributeForDatabase,
-  attributeCameFromUser as _attributeCameFromUser,
-} from "./attribute-methods/before-type-cast.js";
-import { queryCastAttribute as _queryCastAttribute } from "./attribute-methods/query.js";
-import {
-  isSavedChangeToAttribute as _isSavedChangeToAttribute,
-  savedChangeToAttribute as _savedChangeToAttribute,
-  attributeBeforeLastSave as _attributeBeforeLastSave,
-  isSavedChanges as _isSavedChanges,
-  isWillSaveChangeToAttribute as _isWillSaveChangeToAttribute,
-  attributeChangeToBeSaved as _attributeChangeToBeSaved,
-  attributeInDatabase as _attributeInDatabase,
-  attributeNamesForPartialUpdates as _attributeNamesForPartialUpdates,
-  attributeNamesForPartialInserts as _attributeNamesForPartialInserts,
-} from "./attribute-methods/dirty.js";
-
-export function readAttributeBeforeTypeCast(
-  this: Parameters<typeof _readAttributeBeforeTypeCast>[0],
-  attrName: string,
-): unknown {
-  return _readAttributeBeforeTypeCast(this, attrName);
-}
-export function readAttributeForDatabase(
-  this: Parameters<typeof _readAttributeForDatabase>[0],
-  attrName: string,
-): unknown {
-  return _readAttributeForDatabase(this, attrName);
-}
-export function attributesBeforeTypeCast(
-  this: ThisParameterType<typeof _attributesBeforeTypeCast>,
-): Record<string, unknown> | Hash<string, unknown> {
-  return _attributesBeforeTypeCast.call(this);
-}
-export function attributesForDatabase(
-  this: Parameters<typeof _attributesForDatabase>[0],
-): Record<string, unknown> | Hash<string, unknown> {
-  return _attributesForDatabase(this);
-}
-export function attributeBeforeTypeCast(
-  this: ThisParameterType<typeof _attributeBeforeTypeCast>,
-  attrName: string,
-): unknown {
-  return _attributeBeforeTypeCast.call(this, attrName);
-}
-export function attributeForDatabase(
-  this: ThisParameterType<typeof _attributeForDatabase>,
-  attrName: string,
-): unknown {
-  return _attributeForDatabase.call(this, attrName);
-}
-export function attributeCameFromUser(
-  this: ThisParameterType<typeof _attributeCameFromUser>,
-  attrName: string,
-): boolean {
-  return _attributeCameFromUser.call(this, attrName);
-}
-export function queryCastAttribute(
-  this: ThisParameterType<typeof _queryCastAttribute>,
-  attrName: string,
-  value: unknown,
-): unknown {
-  return _queryCastAttribute.call(this, attrName, value);
-}
-export function isSavedChangeToAttribute(
-  this: Parameters<typeof _isSavedChangeToAttribute>[0],
-  attrName: string | string[],
-  options?: DirtyOptions,
-): boolean | undefined {
-  return _isSavedChangeToAttribute(this, attrName, options);
-}
-export function savedChangeToAttribute(
-  this: Parameters<typeof _savedChangeToAttribute>[0],
-  attrName: string,
-): [unknown, unknown] | null {
-  return _savedChangeToAttribute(this, attrName);
-}
-export function attributeBeforeLastSave(
-  this: Parameters<typeof _attributeBeforeLastSave>[0],
-  attrName: string,
-): unknown {
-  return _attributeBeforeLastSave(this, attrName);
-}
-export function isSavedChanges(this: Parameters<typeof _isSavedChanges>[0]): boolean {
-  return _isSavedChanges(this);
-}
-export function isWillSaveChangeToAttribute(
-  this: Parameters<typeof _isWillSaveChangeToAttribute>[0],
-  attrName: string | string[],
-  options?: DirtyOptions,
-): boolean | undefined {
-  return _isWillSaveChangeToAttribute(this, attrName, options);
-}
-export function attributeChangeToBeSaved(
-  this: Parameters<typeof _attributeChangeToBeSaved>[0],
-  attrName: string,
-): [unknown, unknown] | null {
-  return _attributeChangeToBeSaved(this, attrName);
-}
-export function attributeInDatabase(
-  this: Parameters<typeof _attributeInDatabase>[0],
-  attrName: string,
-): unknown {
-  return _attributeInDatabase(this, attrName);
-}
-export function attributeNamesForPartialUpdates(
-  this: ThisParameterType<typeof _attributeNamesForPartialUpdates>,
-): string[] {
-  return _attributeNamesForPartialUpdates.call(this);
-}
-export function attributeNamesForPartialInserts(
-  this: ThisParameterType<typeof _attributeNamesForPartialInserts>,
-): string[] {
-  return _attributeNamesForPartialInserts.call(this);
-}
-
 ActiveRecord.AttributeMethods = AttributeMethodsNamespace;
 
 export const AttributeMethods: typeof AttributeMethodsNamespace = AttributeMethodsNamespace;
+
+Object.assign(AttributeMethodsNamespace, {
+  attributeForInspect,
+  isRespondTo,
+  respondToMissing,
+  methodMissing,
+  hasAttribute,
+  attributePresent,
+  accessedFields,
+  get,
+  set,
+  _hasAttribute,
+  isAttributeMethod,
+  attributesWithValues,
+  attributesForCreate,
+  attributesForUpdate,
+  formatForInspect,
+  pkAttribute,
+});

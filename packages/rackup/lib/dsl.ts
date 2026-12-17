@@ -1,6 +1,7 @@
 import { File } from "@blazetrails/ruby-compat/file";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { getOs } from "@blazetrails/ruby-compat/os-adapter";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { ClusterOptions } from "./cluster.js";
 
@@ -52,7 +53,7 @@ export class DSL {
   /** @noRailsEquivalent PERMANENT */
   constructor(options: DSLOptions = {}) {
     this.options = options;
-    this.options.workers ??= Number(kernelInteger(ENV["WEB_CONCURRENCY"] ?? 0));
+    if (this.options.workers == null) this.workers(ENV["WEB_CONCURRENCY"] ?? 0);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -79,7 +80,8 @@ export class DSL {
 
   /** @noRailsEquivalent PERMANENT */
   workers(count: number | string): void {
-    this.options.workers = Number(kernelInteger(count));
+    this.options.workers =
+      count === "auto" ? getOs().availableParallelism() : Number(kernelInteger(count));
   }
 
   /** @noRailsEquivalent PERMANENT */

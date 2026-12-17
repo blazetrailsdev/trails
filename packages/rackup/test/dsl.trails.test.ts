@@ -5,6 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { Dir } from "@blazetrails/ruby-compat";
+import { getOs } from "@blazetrails/ruby-compat/os-adapter";
 import { DSL } from "../lib/dsl.js";
 
 describe("DSL", () => {
@@ -14,6 +15,8 @@ describe("DSL", () => {
   it("reads WEB_CONCURRENCY for workers", () => {
     setEnv("WEB_CONCURRENCY", "4");
     expect(new DSL().options.workers).toBe(4);
+    setEnv("WEB_CONCURRENCY", "auto");
+    expect(new DSL().options.workers).toBe(getOs().availableParallelism());
     setEnv("WEB_CONCURRENCY", undefined);
     expect(new DSL().options.workers).toBe(0);
   });

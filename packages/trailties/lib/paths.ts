@@ -7,7 +7,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 export interface PathOptions {
   with?: string | string[];
-  glob?: string;
+  glob?: string | (() => string);
   loadPath?: boolean;
   eagerLoad?: boolean;
   autoload?: boolean;
@@ -94,7 +94,7 @@ export class Root {
 }
 
 export class Path {
-  glob: string | undefined;
+  private _glob: string | (() => string) | undefined;
   private _paths: string[];
   private _current: string;
   private _root: Root;
@@ -108,7 +108,7 @@ export class Path {
     this._root = root;
     this._current = current;
     this._paths = [...paths];
-    this.glob = options.glob;
+    this._glob = options.glob;
     this._exclude = options.exclude;
     if (options.autoloadOnce) this.autoloadOnceBang();
     else this.skipAutoloadOnceBang();
@@ -118,6 +118,14 @@ export class Path {
     else this.skipAutoloadBang();
     if (options.loadPath) this.loadPathBang();
     else this.skipLoadPathBang();
+  }
+
+  get glob(): string | undefined {
+    return typeof this._glob === "function" ? this._glob() : this._glob;
+  }
+
+  set glob(glob: string | undefined) {
+    this._glob = glob;
   }
 
   absoluteCurrent(): string {

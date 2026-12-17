@@ -1,6 +1,5 @@
-import { classAttribute, extend, include, included, rbHash } from "@blazetrails/activesupport";
+import { Concern, classAttribute, extend, include, rbHash } from "@blazetrails/activesupport";
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
-import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjInspect } from "@blazetrails/ruby-compat/object";
 import type { AttributeSet } from "../attribute-set.js";
 import type { Attribute } from "../attribute.js";
@@ -136,15 +135,6 @@ export const Normalization = {
   ClassMethods,
   NormalizedValueType,
 
-  [included](base: NormalizationHost): void {
-    if (!isModuleIncluded(base, Dirty)) include(base, Dirty);
-    if (!isModuleIncluded(base, Callbacks)) include(base, Callbacks);
-    extend(base, ClassMethods);
-
-    classAttribute.call(base, "normalizedAttributes", { default: new Set<string>() });
-    base.beforeValidation((record) => Normalization.normalizeChangedInPlaceAttributes.call(record));
-  },
-
   normalizeAttribute(this: NormalizationRecord, name: string): void {
     rbFSend(this, `${name}=`, rbFSend(this, name));
   },
@@ -167,3 +157,11 @@ export const Normalization = {
     );
   },
 };
+extend(Normalization, Concern).included(null, function (this: NormalizationHost) {
+  include(this, Dirty);
+  include(this, Callbacks);
+
+  classAttribute.call(this, "normalizedAttributes", { default: new Set<string>() });
+
+  this.beforeValidation((record) => Normalization.normalizeChangedInPlaceAttributes.call(record));
+});

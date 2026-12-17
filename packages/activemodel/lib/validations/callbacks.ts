@@ -55,6 +55,7 @@ type AnyClass = (new (...args: never[]) => unknown) & { prototype: object };
 
 export const Callbacks = {
   ClassMethods,
+  runValidationsBang,
   [included](base: AnyClass): void {
     extend(base, ClassMethods);
 
@@ -63,7 +64,6 @@ export const Callbacks = {
       skipAfterCallbacksIfTerminated: true,
       scope: ["kind", "name"],
     });
-    include(base, SuperMethods);
   },
 };
 
@@ -96,8 +96,6 @@ export async function runValidationsBang(this: RunValidationsBangHost): Promise<
     rbCallSuper(this, runValidationsBang),
   )) as boolean;
 }
-
-const SuperMethods = { runValidationsBang };
 
 /** @internal */
 export function setOptionsForCallback(options: CallbackOptions): void {

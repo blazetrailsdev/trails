@@ -7,6 +7,7 @@ import {
   type Reloader,
 } from "@blazetrails/activesupport";
 import { UrlFor } from "@blazetrails/actionpack";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import {
   Base,
   PartialRenderer,
@@ -42,6 +43,7 @@ export interface ActionViewConfig {
   defaultEnforceUtf8: boolean | null;
   imageLoading?: string | null;
   imageDecoding?: string | null;
+  renderTracker?: "ruby" | "regex" | null;
   applyStylesheetMediaDefault?: boolean;
   preloadLinksHeader?: boolean | null;
   prependContentExfiltrationPrevention: boolean;
@@ -241,6 +243,10 @@ export class Trailtie extends Engine {
           Resolver.caching = !app.config.isReloadingEnabled();
         }
       });
+    });
+
+    this.initializer("action_view.set_render_tracker", (app) => {
+      ActionView.renderTracker = app.config.actionView.renderTracker;
     });
 
     this.initializer("action_view.setup_action_pack", () => {
