@@ -372,6 +372,8 @@ const alias = {
   "@blazetrails/rack-session": path.resolve(__dirname, "packages/rack-session/lib/index.ts"),
   "@blazetrails/rack-test/": path.resolve(__dirname, "packages/rack-test/lib") + "/",
   "@blazetrails/rack-test": path.resolve(__dirname, "packages/rack-test/lib/index.ts"),
+  "@blazetrails/hashie/": path.resolve(__dirname, "packages/hashie/lib") + "/",
+  "@blazetrails/hashie": path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
   "@blazetrails/warden/": path.resolve(__dirname, "packages/warden/lib") + "/",
   "@blazetrails/warden": path.resolve(__dirname, "packages/warden/lib/index.ts"),
   "@blazetrails/controller-testing/":
@@ -782,6 +784,7 @@ const RUNTIME_PACKAGES = [
   "dalli",
   "date",
   "did-you-mean",
+  "hashie",
   "i18n",
   "jwt",
   "listen",

@@ -1,0 +1,74 @@
+import { Hash as RbHash } from "@blazetrails/ruby-compat/hash";
+import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
+import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { Array } from "./array.js";
+import { PrettyInspect } from "./extensions/pretty-inspect.js";
+import { StringifyKeys } from "./extensions/stringify-keys.js";
+
+export interface ToHashOptions {
+  stringifyKeys?: boolean;
+  symbolizeKeys?: boolean;
+}
+
+// eslint-disable-next-line unused-imports/no-unused-vars
+export interface Hash<K, V> extends Included<typeof PrettyInspect>, StringifyKeys {
+  inspect(): string;
+  hashInspect(): string;
+}
+
+export class Hash<K = unknown, V = unknown> extends RbHash<K, V> {
+  override toHash(options: ToHashOptions = {}): RbHash<unknown, unknown> {
+    const out = new RbHash<unknown, unknown>();
+    for (const k of this.keys() as Iterable<K>) {
+      let assignmentKey: unknown;
+      if (options.stringifyKeys) {
+        assignmentKey = isSymbol(k) ? symbolToS(k) : rbObjAsString(k);
+      } else if (options.symbolizeKeys && typeof k === "string") {
+        assignmentKey = stringToSym(k);
+      } else {
+        assignmentKey = k;
+      }
+      const value = this.get(k);
+      if (value instanceof Array) {
+        if (!rtest(out.get(assignmentKey))) out.set(assignmentKey, []);
+        value.forEach((arrayObject) => {
+          (out.get(assignmentKey) as unknown[]).push(this.maybeConvertToHash(arrayObject, options));
+        });
+      } else {
+        out.set(assignmentKey, this.maybeConvertToHash(value, options));
+      }
+    }
+    return out;
+  }
+
+  override toJSON(): Record<string, V> {
+    return this.toHash().toJSON() as Record<string, V>;
+  }
+
+  /** @internal */
+  private maybeConvertToHash(object: unknown, options: ToHashOptions): unknown {
+    if (!(object instanceof Hash || rbObjRespondTo(object, "toHash"))) return object;
+
+    return this.flexiblyConvertToHash(object as RbHash<unknown, unknown>, options);
+  }
+
+  /** @internal */
+  private flexiblyConvertToHash(
+    object: { toHash(options?: ToHashOptions): unknown },
+    options: ToHashOptions = {},
+  ): unknown {
+    if (rbObjMethod(object, ":toHash").arity() === 0) {
+      return object.toHash();
+    } else {
+      return object.toHash(options);
+    }
+  }
+}
+
+include(Hash, PrettyInspect);
+include(Hash, StringifyKeys);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Hash, null, "Hashie::Hash"]]);

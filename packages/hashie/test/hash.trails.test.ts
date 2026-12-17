@@ -1,0 +1,77 @@
+import type {} from "@blazetrails/vitest-matchers";
+import { describe, expect, it } from "vitest";
+import { Hashie } from "../lib/hashie.js";
+import { Hash as RbHash } from "@blazetrails/ruby-compat/hash";
+import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+
+const hash = () =>
+  new Hashie.Hash().replace([
+    [":z", 2],
+    ["a", new Hashie.Array([null, "x"])],
+  ]);
+
+describe("Hashie::Hash", () => {
+  it("inspects its pairs sorted by key, through rb_inspect too", () => {
+    const inspected = '#<Hashie::Hash a=#<Hashie::Array [nil, "x"]> z=2>';
+    expect(hash().inspect()).toBe(inspected);
+    expect(rbInspect([hash()])).toBe(`[${inspected}]`);
+  });
+
+  it("keeps the original inspect as hash_inspect, array_inspect and to_s", () => {
+    const inspected = '{:z=>2, "a"=>#<Hashie::Array [nil, "x"]>}';
+    expect(hash().hashInspect()).toBe(inspected);
+    expect(rbObjAsString(hash())).toBe(inspected);
+    expect(new Hashie.Array([1, 2]).arrayInspect()).toBe("[1, 2]");
+  });
+
+  it("to_hash converts the elements of a Hashie::Array and leaves a plain Array alone", () => {
+    const child = new Hashie.Hash().replace([[":b", 1]]);
+    const plain = [child];
+    const out = new Hashie.Hash()
+      .replace([
+        ["converted", new Hashie.Array([child])],
+        ["plain", plain],
+      ])
+      .toHash();
+    expect((out.get("converted") as unknown[])[0]).toBeExactInstanceOf(RbHash);
+    expect(out.get("plain")).toBe(plain);
+  });
+
+  it("serializes as an ordinary JSON object", () => {
+    expect(JSON.stringify(hash())).toBe('{"z":2,"a":[null,"x"]}');
+  });
+
+  it("calls a to_hash that takes no arguments without any", () => {
+    class Bare {
+      toHash(...args: never[]) {
+        return { given: args.length };
+      }
+    }
+    class Zero {
+      toHash() {
+        return { given: arguments.length };
+      }
+    }
+    const out = new Hashie.Hash()
+      .replace([
+        ["bare", new Bare()],
+        ["zero", new Zero()],
+      ])
+      .toHash();
+    expect(out.get("bare")).toEqual({ given: 1 });
+    expect(out.get("zero")).toEqual({ given: 0 });
+  });
+});
+
+describe("Hashie::Array", () => {
+  it("digs through nested arrays and hashes", () => {
+    const array = new Hashie.Array([new Hashie.Array(["first", "second"]), [{ a: 1 }]]);
+    expect(array.dig("0", "1")).toBe("second");
+    expect(array.dig(1, 0)).toEqual({ a: 1 });
+    expect(new RbHash().replace([["k", [[1, 2]]]]).dig("k", 0, -1)).toBe(2);
+  });
+
+  it("maps to a plain Array", () => {
+    expect(new Hashie.Array([1]).map((x) => x)).toBeExactInstanceOf(Array);
+  });
+});
