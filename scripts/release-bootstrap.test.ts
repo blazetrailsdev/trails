@@ -41,13 +41,18 @@ async function bootstrap(args: string[], trusted: string[]) {
     }
     const state = path.join(dir, "trusted");
     await writeFile(state, trusted.map((n) => `${n}\n`).join(""));
-    const env = { ...globalThis.process.env, TRUSTED_STATE: state };
-    env.PATH = `${bin}:${env.PATH}`;
     const stdout = await new Promise<string>((resolve, reject) =>
       execFile(
         "bash",
-        [path.join(dir, "scripts/release/bootstrap-packages.sh"), ...args],
-        { env },
+        [
+          "-c",
+          'PATH="$1:$PATH" TRUSTED_STATE="$2" exec bash "${@:3}"',
+          "_",
+          bin,
+          state,
+          path.join(dir, "scripts/release/bootstrap-packages.sh"),
+          ...args,
+        ],
         (error, out, err) => (error ? reject(new Error(`${out}${err}`)) : resolve(out)),
       ),
     );
