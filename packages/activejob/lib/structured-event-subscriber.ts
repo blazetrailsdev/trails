@@ -3,7 +3,7 @@ import {
   StructuredEventSubscriber as BaseStructuredEventSubscriber,
 } from "@blazetrails/activesupport";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
-import { tally } from "@blazetrails/ruby-compat/enumerable";
+import { tally as rbTally } from "@blazetrails/ruby-compat/enumerable";
 import { round, toI } from "@blazetrails/ruby-compat/numeric";
 import { rbModName, rbObjClass, rtest } from "@blazetrails/ruby-compat/object";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
@@ -63,28 +63,25 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
     this.emitEvent("active_job.enqueued_at", payload);
   }
 
-  /**
-   * @missingRailsName tally — PERMANENT
-   * @missingRailsName size — PERMANENT
-   */
   enqueueAll(event: Event): void {
     const jobs = event.payload.jobs as Base[];
     const adapter = event.payload.adapter;
     const enqueuedCount = Number(toI(event.payload.enqueued_count ?? null));
     const failedCount = jobs.length - enqueuedCount;
+    const tally = Object.fromEntries(
+      rbTally(
+        jobs
+          .filter((job) => jobs.length === enqueuedCount || rtest(job.isSuccessfullyEnqueued()))
+          .map((job) => rbModName(rbObjClass(job))),
+      ),
+    );
 
     this.emitEvent("active_job.bulk_enqueued", {
       adapter: ActiveJob.adapterName(adapter),
       jobCount: jobs.length,
       enqueuedCount,
       failedEnqueueCount: failedCount,
-      enqueuedClasses: Object.fromEntries(
-        tally(
-          jobs
-            .filter((job) => jobs.length === enqueuedCount || rtest(job.isSuccessfullyEnqueued()))
-            .map((job) => rbModName(rbObjClass(job))),
-        ),
-      ),
+      enqueuedClasses: tally,
     });
   }
 
@@ -188,18 +185,14 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
     });
   }
 
-  /**
-   * @missingRailsName name — PERMANENT
-   * @missingRailsName name — PERMANENT
-   */
   stepSkipped(event: Event): void {
     const job = event.payload.job as Base;
-    const step = event.payload.step as string;
+    const name = symbolToS(event.payload.step as string);
 
     this.emitEvent("active_job.step_skipped", {
       jobClass: rbModName(rbObjClass(job)),
       jobId: job.jobId,
-      step: symbolToS(step),
+      step: name,
     });
   }
 

@@ -650,8 +650,10 @@ puts a fake gem first on the app's load path, so the framework's own
 `require "mini_magick"` loads the fake. A trails framework package imports its
 dependencies from its own `node_modules`, not the app's, so an app cannot
 replace the copy activestorage loads. The two `engine_integration_test.rb`
-tests that stub mini_magick 5.0.1 (`:37`, `:47`) are parked as `it.skip` under
-a `PERMANENT-SKIP:` line citing this section. Ruled by the operator on
+tests that stub mini_magick 5.0.1 and the one whose app leaves image_processing
+out of its Gemfile ("default transformer missing gem warning") are parked as
+`it.skip` under a `PERMANENT-SKIP:` line citing this section, since activestorage
+resolves image-processing as its own dependency. Ruled by the operator on
 2026-12-07.
 
 ## A ported gem's Rails-version probe reads the mirrored version (`Trails.RAILS_VERSION`)
