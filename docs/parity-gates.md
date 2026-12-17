@@ -379,6 +379,12 @@ passed every unit of that package on that content, and a push whose tree
 fails `pnpm typecheck`. A rerun skips a unit whose recorded pass still holds;
 `--force` reruns every unit.
 
+A change no gate can read is inert (`packages/parity/lib/inert.ts`): any Markdown
+file, and an edit to a TypeScript file that only rewrites a Markdown citation, or a
+comment on lines of its own between two statements or class members, with no kept
+tag or directive beside it. A unit with inert changes only is not run, needs no
+pass to be pushed, and leaves every recorded pass standing.
+
 ## What the pre-commit hook regenerates
 
 The pre-commit hook regenerates and stages what a commit's inputs feed: the

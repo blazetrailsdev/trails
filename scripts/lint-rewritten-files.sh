@@ -57,12 +57,24 @@ eslint="$root/node_modules/.bin/eslint"
 printf '\n\033[1mlinting %s file(s) rewritten by this %s...\033[0m\n' \
   "${#existing[@]}" "${1:-rewrite}"
 
-if "$eslint" "${existing[@]}"; then
-  printf '\033[32m✔ rewritten files lint clean\033[0m\n\n'
-  exit 0
-fi
+# Type-aware rules hold a TypeScript program per project, so eslint outgrows
+# node's default heap (4 GB) on a large rewrite. Batching the list does not bound
+# that: 50 files can load the same programs as 200.
+NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=10240" "$eslint" "${existing[@]}"
+status=$?
 
-printf '\n\033[41;97m ✖ LINT ERRORS IN FILES AUTO-MERGED BY THIS REBASE/MERGE \033[0m\n'
-printf '\033[1;31mThese files were never seen by the pre-commit hook.\033[0m\n'
-printf '\033[1;31mFix them and commit before pushing — CI will fail otherwise.\033[0m\n\n'
+case $status in
+0)
+  printf '\033[32m✔ rewritten files lint clean\033[0m\n\n'
+  ;;
+1)
+  printf '\n\033[41;97m ✖ LINT ERRORS IN FILES AUTO-MERGED BY THIS REBASE/MERGE \033[0m\n'
+  printf '\033[1;31mThese files were never seen by the pre-commit hook.\033[0m\n'
+  printf '\033[1;31mFix them and commit before pushing — CI will fail otherwise.\033[0m\n\n'
+  ;;
+*)
+  printf '\n\033[43;30m ! THE LINT DID NOT COMPLETE (eslint exit status %s) \033[0m\n' "$status"
+  printf '\033[1;33mThe %s rewritten file(s) are unchecked: lint them before pushing.\033[0m\n\n' "${#existing[@]}"
+  ;;
+esac
 exit 0
