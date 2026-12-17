@@ -1,5 +1,6 @@
 import { AtomicFixnum } from "@blazetrails/ruby-compat/concurrent/atomic-fixnum";
 import { aryDelete, aryDeleteIf } from "@blazetrails/ruby-compat/array";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { isMonOwned, synchronize } from "@blazetrails/ruby-compat/monitor";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
@@ -13,6 +14,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { prepend } from "@blazetrails/ruby-compat/include";
@@ -20,6 +22,7 @@ import { ActiveSupport, IsolatedExecutionState, Monitor } from "@blazetrails/act
 import { NoMethodError } from "@blazetrails/activemodel";
 import {
   asyncQueryExecutor,
+  defaultTransactionIsolationLevel,
   globalThreadPoolAsyncQueryExecutor,
   lazilyLoadSchemaCache,
 } from "../../active-record.js";
@@ -33,6 +36,7 @@ import {
   ConnectionNotEstablished,
   ConnectionTimeoutError,
   ExclusiveConnectionTimeoutError,
+  TransactionIsolationError,
 } from "../../errors.js";
 import { SchemaReflection, BoundSchemaReflection } from "../schema-cache.js";
 import { Reaper, type ReapablePool } from "./connection-pool/reaper.js";
@@ -118,6 +122,15 @@ export class NullPool {
 
   get dirtiesQueryCache(): boolean {
     return true;
+  }
+
+  get poolTransactionIsolationLevel(): string | null {
+    return null;
+  }
+
+  set poolTransactionIsolationLevel(_isolationLevel: string | null) {
+    // @nie disposition=keep-as-strategy-hook
+    throw new NotImplementedError("This method should never be called");
   }
 }
 
@@ -489,6 +502,43 @@ export class ConnectionPool implements ReapablePool {
     }
   }
 
+  /** @inventedArm fork — PERMANENT */
+  withPoolTransactionIsolationLevel<T>(
+    isolationLevel: string | null,
+    transactionOpen: boolean,
+    block: () => T,
+  ): T {
+    if (defaultTransactionIsolationLevel() != null) {
+      return IsolatedExecutionState.fork(
+        `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`,
+        () => {
+          let oldLevel: string | null = null;
+          return rbEnsure(
+            () => {
+              if (
+                transactionOpen &&
+                this.poolTransactionIsolationLevel !== defaultTransactionIsolationLevel()
+              ) {
+                throw new TransactionIsolationError(
+                  "cannot set default isolation level while transaction is open",
+                );
+              }
+
+              oldLevel = this.poolTransactionIsolationLevel;
+              this.poolTransactionIsolationLevel = isolationLevel;
+              return block();
+            },
+            () => {
+              this.poolTransactionIsolationLevel = oldLevel;
+            },
+          );
+        },
+      );
+    } else {
+      return block();
+    }
+  }
+
   isConnected(): boolean {
     return this._connections != null && this._connections.some((conn) => conn.isConnected());
   }
@@ -704,6 +754,16 @@ export class ConnectionPool implements ReapablePool {
       if (ex instanceof ConnectionNotEstablished) throw ex.setPool(this);
       throw ex;
     }
+  }
+
+  get poolTransactionIsolationLevel(): string | null {
+    const isolationLevelKey = `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`;
+    return IsolatedExecutionState.get<string | null>(isolationLevelKey) ?? null;
+  }
+
+  set poolTransactionIsolationLevel(isolationLevel: string | null) {
+    const isolationLevelKey = `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`;
+    IsolatedExecutionState.set(isolationLevelKey, isolationLevel);
   }
 
   private connectionLease(): Lease {

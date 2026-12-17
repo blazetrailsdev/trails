@@ -15,9 +15,11 @@ function isTemporalDatetime(v: unknown): boolean {
 import { describe, it, expect, beforeAll } from "vitest";
 import { travel, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
 import {
+  assertChanges,
   assertDifference,
   assertEmpty,
   assertNothingRaised,
+  assertRaises,
 } from "@blazetrails/activesupport/testing/assertions";
 import { assertNoQueries } from "../../lib/testing/query-assertions.js";
 import { ArgumentError } from "@blazetrails/activemodel";
@@ -526,6 +528,23 @@ describe("PersistenceTest", () => {
   it("increment with no arg", async () => {
     const topic = topics("first");
     await expect((topic as any).incrementBang()).rejects.toThrow();
+  });
+
+  it("increment new record", async () => {
+    const topic = new Topic();
+
+    await assertNoQueries({}, async () => {
+      await assertRaises([ActiveRecordError], {}, () => topic.incrementBang("replies_count"));
+    });
+  });
+
+  it("increment destroyed record", async () => {
+    const topic = topics("first");
+    await topic.destroy();
+
+    await assertNoQueries({}, async () => {
+      await assertRaises([ActiveRecordError], {}, () => topic.incrementBang("replies_count"));
+    });
   });
 
   it("reload removes custom selects", async () => {
@@ -1419,6 +1438,35 @@ describe("PersistenceTest", () => {
     expect(topic.approved).toBeFalsy();
   });
 
+  it("update column touch option", async () => {
+    const topic = await Topic.find(1);
+
+    await assertChanges(
+      () => topic.updated_at,
+      null,
+      {},
+      async () => {
+        await travel(1, {}, async () => {
+          await topic.updateColumn("title", "super_title", { touch: true });
+        });
+      },
+    );
+  });
+
+  it("update column touch option with specific time", async () => {
+    const topic = await Topic.find(1);
+    const newUpdatedAt = RubyTime.utc(2024, 3, 31, 12, 0, 0);
+
+    await assertChanges(
+      () => topic.updated_at,
+      null,
+      { to: newUpdatedAt },
+      async () => {
+        await topic.updateColumn("title", "super_title", { touch: { time: newUpdatedAt } });
+      },
+    );
+  });
+
   it("update column should not use setter method", async () => {
     const dev = (await CanonicalDeveloper.find(1)) as any;
     Object.defineProperty(dev, "salary", {
@@ -1464,6 +1512,84 @@ describe("PersistenceTest", () => {
     await topic.reload();
     expect(topic.approved).toBeTruthy();
     expect(topic.title).toBe("Sebastian Topic");
+  });
+
+  it("update columns touch option updates timestamps", async () => {
+    const topic = await Topic.find(1);
+
+    await assertChanges(
+      () => topic.updated_at,
+      null,
+      {},
+      async () => {
+        await travel(1, {}, async () => {
+          await topic.updateColumns({ title: "super_title", touch: true });
+        });
+      },
+    );
+  });
+
+  it("update columns touch option explicit column names", async () => {
+    const topic = await Topic.find(1);
+
+    await assertChanges(
+      () => [topic.updated_at, topic.written_on],
+      null,
+      {},
+      async () => {
+        await travel(1, {}, async () => {
+          await topic.updateColumns({ title: "super_title", touch: "written_on" });
+        });
+      },
+    );
+  });
+
+  it("update columns touch option not overwrite explicit attribute", async () => {
+    const topic = await Topic.find(1);
+    const newUpdatedAt = RubyTime.utc(2024, 3, 31, 12, 0, 0);
+
+    await assertChanges(
+      () => topic.updated_at,
+      null,
+      { to: newUpdatedAt },
+      async () => {
+        await topic.updateColumns({ title: "super_title", updated_at: newUpdatedAt, touch: true });
+      },
+    );
+  });
+
+  it("update columns touch option not overwrite explicit attribute with string key", async () => {
+    const topic = await Topic.find(1);
+    const newUpdatedAt = RubyTime.utc(2024, 3, 31, 12, 0, 0);
+
+    await assertChanges(
+      () => topic.updated_at,
+      null,
+      { to: newUpdatedAt },
+      async () => {
+        await topic.updateColumns(
+          new Map<string, unknown>([
+            ["title", "super_title"],
+            ["updated_at", newUpdatedAt],
+            ["touch", true],
+          ]),
+        );
+      },
+    );
+  });
+
+  it("update columns touch option with specific time", async () => {
+    const topic = await Topic.find(1);
+    const newUpdatedAt = RubyTime.utc(2024, 3, 31, 12, 0, 0);
+
+    await assertChanges(
+      () => topic.updated_at,
+      null,
+      { to: newUpdatedAt },
+      async () => {
+        await topic.updateColumns({ title: "super_title", touch: { time: newUpdatedAt } });
+      },
+    );
   });
 
   it("update columns should raise exception if new record", async () => {
@@ -1517,6 +1643,35 @@ describe("PersistenceTest", () => {
     ];
     const ids = books.map((b) => (b.id as unknown[])[0]);
     await expect(CpkBook.destroy(ids)).rejects.toThrow(RecordNotFound);
+  });
+
+  it("delete with single composite primary key", async () => {
+    const book = cpkBooks("cpk_great_author_first_book");
+
+    await assertDifference(
+      () => CpkBook.count(),
+      -1,
+      null,
+      async () => {
+        expect(await CpkBook.delete(book.id)).toBe(1);
+      },
+    );
+  });
+
+  it("delete with multiple composite primary keys", async () => {
+    const books = [
+      cpkBooks("cpk_great_author_first_book"),
+      cpkBooks("cpk_great_author_second_book"),
+    ];
+
+    await assertDifference(
+      () => CpkBook.count(),
+      -2,
+      null,
+      async () => {
+        expect(await CpkBook.delete(books.map((b) => b.id))).toBe(2);
+      },
+    );
   });
 
   it("destroy for a failed to destroy cpk record", async () => {
@@ -1723,7 +1878,7 @@ describe("PersistenceTest", () => {
 });
 
 describe("PersistenceTest", () => {
-  fixtures(["companies"]);
+  const { topics } = fixtures(["companies", "topics"]);
   beforeAll(async () => {
     await (Company as unknown as { loadSchema(): Promise<void> }).loadSchema();
   });
@@ -1733,6 +1888,26 @@ describe("PersistenceTest", () => {
     const client = company.becomes(Client);
     expect(client.name).toBe("37signals");
     expect(client.changedAttributeNamesToSave).toEqual(["name"]);
+  });
+
+  it("becomes preserve record status", async () => {
+    const company = new Company({ name: "37signals" });
+    let client = company.becomes(Client);
+    expect(client.isNewRecord()).toBeTruthy();
+
+    await company.save();
+    client = company.becomes(Client);
+    expect(client.isPersisted()).toBeTruthy();
+    expect(client.isPreviouslyNewRecord()).toBeTruthy();
+  });
+
+  it("becomes preserve mark for destruction", () => {
+    const topic = topics("first");
+    topic.markForDestruction();
+    expect(topic.markedForDestruction()).toBeTruthy();
+
+    const reply = topic.becomes(Reply);
+    expect(reply.markedForDestruction()).toBeTruthy();
   });
 });
 
@@ -1823,7 +1998,7 @@ describe("QueryConstraintsTest", () => {
     await assertUsesQueryConstraintsOnReload(usedClothingItem, ["clothing_type", "color"]);
   });
 
-  it("child keeps parents query contraints derived from composite pk", () => {
+  it("child keeps parents query constraints derived from composite pk", () => {
     expect(queryConstraintsList.call(CpkBestSeller as any)).toEqual(["author_id", "id"]);
   });
 

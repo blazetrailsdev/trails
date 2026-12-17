@@ -352,6 +352,17 @@ export class SerializedPerson extends Base {
 constSet(TopLevel, "SerializedPerson", SerializedPerson);
 DescendantsTracker.registerSubclass(Base, SerializedPerson);
 
+export class LockVersionValidatedPerson extends Base {
+  declare lock_version: number | null;
+
+  static {
+    this._tableName = "people";
+    this.validates("lock_version", { numericality: { onlyInteger: true }, allowNil: false });
+  }
+}
+constSet(TopLevel, "LockVersionValidatedPerson", LockVersionValidatedPerson);
+DescendantsTracker.registerSubclass(Base, LockVersionValidatedPerson);
+
 constSet(TopLevel, "Person", Person);
 DescendantsTracker.registerSubclass(Base, Person);
 
