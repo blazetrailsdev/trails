@@ -88,6 +88,5 @@
 {"package":"activerecord","rubyFile":"tasks/postgresql_database_tasks.rb","rubyName":"run_cmd_error","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"activerecord","rubyFile":"tasks/postgresql_database_tasks.rb","rubyName":"structure_dump","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"activerecord","rubyFile":"tasks/postgresql_database_tasks.rb","rubyName":"structure_load","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
-{"package":"activerecord","rubyFile":"tasks/postgresql_database_tasks.rb","rubyName":"using_database_configurations?","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
-{"package":"activerecord","rubyFile":"transactions.rb","rubyName":"prepend_option","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-persistence-and-transactions"}
+{"package":"activerecord","rubyFile":"tasks/postgresql_database_tasks.rb","rubyName":"using_database_configurations?","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"}
 ]

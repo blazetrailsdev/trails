@@ -4458,7 +4458,6 @@
 {"package":"activerecord","rubyFile":"transactions.rb","rubyName":"has_transactional_callbacks?","digest":"944d134f99b437f7","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"transactions.rb","rubyName":"init_internals","digest":"245285f8cca5d3ee","ref":"v8.0.5.2","tsFiles":["base.ts"]},
 {"package":"activerecord","rubyFile":"transactions.rb","rubyName":"pool_transaction_isolation_level","digest":"269a33816543fe21","ref":"v8.1.4.1"},
-{"package":"activerecord","rubyFile":"transactions.rb","rubyName":"prepend_option","digest":"6bd0303ef151b10a","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"transactions.rb","rubyName":"remember_transaction_record_state","digest":"14cda31d1f424d87","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"transactions.rb","rubyName":"restore_transaction_record_state","digest":"8805b3d6f04264e6","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"transactions.rb","rubyName":"rolledback!","digest":"6e0d0d965c03669f","ref":"v8.0.2"},

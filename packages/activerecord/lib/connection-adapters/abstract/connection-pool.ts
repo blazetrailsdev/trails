@@ -129,7 +129,7 @@ export class NullPool {
   }
 
   set poolTransactionIsolationLevel(_isolationLevel: string | null) {
-    // @nie disposition=TODO
+    // @nie disposition=keep-as-strategy-hook
     throw new NotImplementedError("This method should never be called");
   }
 }
