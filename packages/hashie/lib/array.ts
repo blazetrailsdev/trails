@@ -14,9 +14,14 @@ export class Array<T = unknown> extends globalThis.Array<T> {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  constructor(array: readonly T[] = []) {
+  constructor(size: number | readonly T[] = 0, obj: T | null = null) {
     super();
-    for (const value of array) this.push(value);
+    if (typeof size !== "number") {
+      for (const value of size) this.push(value);
+      return;
+    }
+    if (size < 0) throw new ArgumentError("negative array size");
+    for (let i = 0; i < size; i++) this.push(obj as T);
   }
 
   dig(...indexes: unknown[]): unknown {

@@ -15,7 +15,8 @@ export const ClassMethods = {
   },
 
   stringifyKeysBang<H extends object>(hash: H): H {
-    if (!rbObjRespondTo(hash, "stringifyKeysBang")) extend(hash, StringifyKeys);
+    if (!isPlainHash(hash) && !rbObjRespondTo(hash, "stringifyKeysBang"))
+      extend(hash, StringifyKeys);
     keys<unknown>(hash as Map<unknown, unknown>).forEach((k) => {
       this.stringifyKeysRecursivelyBang(hashAref(hash, k));
       hashAset(hash, isSymbol(k) ? symbolToS(k) : rbObjAsString(k), hashDelete(hash, k));
@@ -25,7 +26,8 @@ export const ClassMethods = {
 
   stringifyKeys<H extends object>(hash: H): H {
     const copy = rbObjDup(hash);
-    if (!rbObjRespondTo(copy, "stringifyKeysBang")) extend(copy, StringifyKeys);
+    if (!isPlainHash(copy) && !rbObjRespondTo(copy, "stringifyKeysBang"))
+      extend(copy, StringifyKeys);
     this.stringifyKeysBang(copy);
     return copy;
   },

@@ -20,9 +20,9 @@ export class Hash<K = unknown, V = unknown> extends RbHash<K, V> {
     const out = new RbHash<unknown, unknown>();
     for (const k of this.keys() as Iterable<K>) {
       let assignmentKey: unknown;
-      if (options.stringifyKeys) {
+      if (rtest(options.stringifyKeys)) {
         assignmentKey = isSymbol(k) ? symbolToS(k) : rbObjAsString(k);
-      } else if (options.symbolizeKeys && typeof k === "string") {
+      } else if (rtest(options.symbolizeKeys) && typeof k === "string") {
         assignmentKey = stringToSym(k);
       } else {
         assignmentKey = k;

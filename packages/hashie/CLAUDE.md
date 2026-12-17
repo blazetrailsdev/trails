@@ -37,3 +37,12 @@ section. Ruled by the operator on 2026-12-16.
 Symbol, so a Symbol key of a `Hashie.Hash` is `":name"` and a String key is
 `"name"` (root CLAUDE.md, "`symbolize_keys` on an option hash"). `to_hash`
 answers a ruby-compat `Hash`, because its keys need not be strings.
+
+## A plain object is not extended with `StringifyKeys`
+
+`ClassMethods#stringify_keys!` and `#stringify_keys` extend a Hash that does not
+answer `stringify_keys!` (`vendor/hashie/v5.2.0/lib/hashie/extensions/stringify_keys.rb:92-118`).
+Ruby keeps a Hash's singleton methods apart from its pairs. A plain object has
+one namespace for both, so the installed `stringifyKeys` would take the place of
+a pair of that name and the pair would be lost. A plain object is therefore
+converted without being extended; a ruby-compat `Hash` is extended as in Ruby.

@@ -1034,9 +1034,9 @@
     }
   },
   "hashie": {
-    "rows": 7,
+    "rows": 9,
     "excluded": [],
-    "unwalked": [],
+    "unwalked": ["hashie.ts::Extensions.Array"],
     "residue": {
       "extensions/stringify-keys.ts::ClassMethods": "Hashie::Extensions::StringifyKeys::ClassMethods"
     }

@@ -2,7 +2,13 @@ import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
 import { Hashie } from "../lib/hashie.js";
 import { Hash as RbHash } from "@blazetrails/ruby-compat/hash";
-import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
+import {
+  rbInspect,
+  rbModName,
+  rbObjAsString,
+  rbObjClassname,
+} from "@blazetrails/ruby-compat/object";
 
 const hash = () =>
   new Hashie.Hash().replace([
@@ -81,5 +87,35 @@ describe("Hashie::Utils.safe_dup", () => {
     const value = ["hello"];
     expect(Hashie.Utils.safeDup(value)).toEqual(value);
     expect(Hashie.Utils.safeDup(value)).not.toBe(value);
+  });
+});
+
+describe("Hashie", () => {
+  it("is a module whose Extensions answer their Ruby names", () => {
+    expect(rbObjClassname(Hashie)).toBe("Module");
+    expect(rbModName(Hashie.Extensions)).toBe("Hashie::Extensions");
+    expect(rbModName(Hashie.Extensions.Array)).toBe("Hashie::Extensions::Array");
+  });
+
+  it("builds an Array from a size, an Array or a list", () => {
+    expect(new Hashie.Array(2).inspect()).toBe("#<Hashie::Array [nil, nil]>");
+    expect(rbInspect(Hashie.Array.of(10, 20))).toBe("#<Hashie::Array [10, 20]>");
+    expect(() => new Hashie.Array(-1)).toThrow("negative array size");
+  });
+
+  it("stringifies a key named after a method it extends with", () => {
+    expect(Hashie.stringifyKeysBang({ ":stringifyKeys": 1 })).toEqual({ stringifyKeys: 1 });
+  });
+
+  it("raises FrozenError for a frozen nested hash", () => {
+    for (const frozen of [Object.freeze({ ":b": 1 }), Object.freeze(new RbHash([[":b", 1]]))]) {
+      expect(() => Hashie.stringifyKeysBang({ ":a": frozen })).toThrow(FrozenError);
+    }
+  });
+
+  it("reads the to_hash options with Ruby truthiness", () => {
+    const options = { stringifyKeys: 0 as unknown as boolean };
+    const out = new Hashie.Hash().replace([[":a", 1]]).toHash(options);
+    expect(out).toEqualRuby({ a: 1 });
   });
 });
