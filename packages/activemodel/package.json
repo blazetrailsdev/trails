@@ -52,6 +52,7 @@
     "./dist/constants.generated.js",
     "./dist/conversion.js",
     "./dist/deprecator.js",
+    "./dist/dirty.js",
     "./dist/error.js",
     "./dist/errors.js",
     "./dist/forbidden-attributes-protection.js",

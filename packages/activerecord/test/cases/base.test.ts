@@ -61,8 +61,8 @@ import "../support/canonical-model-index.js";
 import { MultiparameterAssignmentErrors, type AttributeAssignmentError } from "../../lib/errors.js";
 import { sort } from "@blazetrails/ruby-compat/array";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
-import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
+import { constSet, constDefined, rbModAncestors } from "@blazetrails/ruby-compat/include";
+import { rbInspect, rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
 import { SQLite3Integer } from "../../lib/connection-adapters/sqlite3-adapter.js";
 import { Date as DateType } from "../../lib/type/date.js";
 import { DateTime as DateTimeType } from "../../lib/type/date-time.js";
@@ -264,6 +264,10 @@ describe("BasicsTest", async () => {
   it("generated relation methods module name", () => {
     const mod = Post.generatedRelationMethods();
     assertEqual("Post::GeneratedRelationMethods", rbInspect(mod));
+  });
+
+  it("no anonymous modules", () => {
+    expect(rbModAncestors(Photo).filter((m) => rbModName(m as never) == null)).toHaveLength(0);
   });
 
   it("arel attribute normalization", () => {

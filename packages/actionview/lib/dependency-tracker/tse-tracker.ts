@@ -1,8 +1,7 @@
-import { pluralize, singularize } from "@blazetrails/activesupport";
+import { dasherize, pluralize, singularize } from "@blazetrails/activesupport";
 import { StringScanner } from "@blazetrails/ruby-compat/string-scanner";
 
 import type { PathSet } from "../path-set.js";
-import type { Base } from "../render-parser.js";
 import type { Template } from "../template.js";
 import { WildcardResolver } from "./wildcard-resolver.js";
 
@@ -44,24 +43,11 @@ export class TSETracker {
   private _name: string;
   private _template: Template;
   private _viewPaths: PathSet | null;
-  private _parserClass:
-    | (new (name: string, code: string) => Base & { renderCalls(): string[] })
-    | null;
 
-  constructor(
-    name: string,
-    template: Template,
-    viewPaths: PathSet | null = null,
-    {
-      parserClass = null,
-    }: {
-      parserClass?: (new (name: string, code: string) => Base & { renderCalls(): string[] }) | null;
-    } = {},
-  ) {
+  constructor(name: string, template: Template, viewPaths: PathSet | null = null) {
     this._name = name;
     this._template = template;
     this._viewPaths = viewPaths;
-    this._parserClass = parserClass;
   }
 
   dependencies(): string[] {
@@ -87,18 +73,7 @@ export class TSETracker {
     return this.name.split("/").slice(0, -1).join("/");
   }
 
-  /** @inventedArm if — PERMANENT */
   private renderDependencies(): string[] {
-    if (this._parserClass != null) {
-      if (!this.template.source.includes("render")) return [];
-
-      const compiledSource = this.template.handler.call(this.template, this.template.encodeBang());
-
-      return new this._parserClass(this._name, compiledSource)
-        .renderCalls()
-        .map((renderCall) => renderCall.replace(/\/_/g, "/"));
-    }
-
     const dependencies: string[] = [];
     const renderCalls = [
       ...this.source.matchAll(/<%(?:(?:(?!<%).)*?\brender\b((?:(?!%>).)*?))%>/gs),
@@ -127,7 +102,7 @@ export class TSETracker {
 
   private addDynamicDependency(dependencies: string[], dependency: string | null): void {
     if (dependency != null) {
-      dependencies.push(`${pluralize(dependency)}/${singularize(dependency)}`);
+      dependencies.push(`${dasherize(pluralize(dependency))}/${singularize(dependency)}`);
     }
   }
 

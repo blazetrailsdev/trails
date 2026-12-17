@@ -41,7 +41,7 @@ import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { objRespondToMissing, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Time } from "@blazetrails/date";
@@ -1233,6 +1233,12 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     );
   }
 
+  static respondToMissing(method: string, _includePrivate = false): boolean {
+    const delegate = Object.hasOwn(this, "delegate") ? this.delegate : null;
+    if (this.nearestDelegate === delegate) return false;
+    return rbObjRespondTo(this.nearestDelegate, method);
+  }
+
   static methodMissing(name: string, ...args: unknown[]): unknown {
     return rbFSend(this.nearestDelegate, name, ...args);
   }
@@ -1258,10 +1264,9 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
         }
       }
       const strategy = this.executionStrategy as {
-        respondToMissing?: (name: string) => boolean | Promise<boolean>;
         methodMissing?: (name: string, ...args: unknown[]) => unknown;
       };
-      if ((await strategy.respondToMissing?.(name)) !== true) {
+      if (!rbObjRespondTo(strategy, name)) {
         throw new NoMethodError(
           `undefined method '${name}' for an instance of ${rbObjClassname(this)}`,
           name,
@@ -1273,6 +1278,13 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
       if (block !== undefined) args.push(block);
       return await strategy.methodMissing?.(name, ...args);
     });
+  }
+
+  respondToMissing(method: string, includePrivate = false): boolean {
+    return (
+      rbObjRespondTo(this.executionStrategy, method) ||
+      objRespondToMissing(this, method, includePrivate)
+    );
   }
 
   /** @internal */

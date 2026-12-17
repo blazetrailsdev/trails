@@ -4,6 +4,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { Migrator } from "../../lib/index.js";
@@ -344,11 +345,24 @@ describe("Migration#createTable id option type", () => {
       }
     });
 
+    it("asks the leased connection itself while migration.connection is a promise", async () => {
+      const connection = (await Base.leaseConnection()) as unknown as Record<string, unknown>;
+      const migration = new (class extends Migration.Current {})();
+      expect(migration.connection).toBeInstanceOf(Promise);
+      connection.onlyOnThisConnection = () => "hi mom!";
+      try {
+        expect(rbObjRespondTo(migration, "onlyOnThisConnection")).toBe(true);
+        expect(rbObjRespondTo(migration, "nopeNotHere")).toBe(false);
+      } finally {
+        delete connection.onlyOnThisConnection;
+      }
+    });
+
     it("forwards unknown calls through the strategy to the connection", async () => {
       const migration = new StrategyMigration();
       const strategy = migration.executionStrategy as DefaultStrategy;
-      expect(await strategy.respondToMissing("createTable")).toBe(true);
-      expect(await strategy.respondToMissing("nopeNotHere")).toBe(false);
+      expect(strategy.respondToMissing("createTable")).toBe(true);
+      expect(strategy.respondToMissing("nopeNotHere")).toBe(false);
       expect(await strategy.methodMissing("createTable")).toBe("hi mom!");
       await expect(migration.methodMissing("nopeNotHere")).rejects.toThrow(NoMethodError);
     });

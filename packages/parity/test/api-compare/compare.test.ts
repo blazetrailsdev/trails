@@ -1455,9 +1455,9 @@ describe("primaryClassesPerFile", () => {
 
   it("keeps an inheritance-skip class out of the inheritance selection", () => {
     const inheritance = primaryClassesPerFile({
-      "ActionView::DependencyTracker::RubyTracker": cls("dependency_tracker/ruby_tracker.rb"),
+      "Rails::TestUnit::TestParser": cls("rails/test_unit/test_parser.rb"),
     });
-    expect(inheritance.has("dependency_tracker/ruby_tracker.rb")).toBe(false);
+    expect(inheritance.has("rails/test_unit/test_parser.rb")).toBe(false);
   });
 
   it("ignores classes with no file", () => {

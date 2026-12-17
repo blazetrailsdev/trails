@@ -86,7 +86,6 @@ export interface Core {
 
 export const Core = {
   [included](base: object): void {
-    include(base, SuperMethods);
     Object.defineProperty(base, inherited, { configurable: true, value: _inherited });
     classAttribute.call(base, "logger", { instanceWriter: false });
     classAttribute.call(base, "_destroyAssociationAsyncJob", {
@@ -173,6 +172,9 @@ export const Core = {
   isStrictLoadingNPlusOneOnly,
   isFrozen,
   freeze,
+  clone,
+  initializeDup,
+  initializeInternalsCallback,
 };
 
 import { ActiveRecord } from "./namespaces.js";
@@ -798,11 +800,6 @@ const ACTIVE_RECORD_CONNECTION_HANDLER_KEY = "active_record_connection_handler";
 
 /** @internal */
 export const _allocation: { klass: unknown } = { klass: null };
-
-const SuperMethods = {
-  initializeDup,
-  initializeInternalsCallback,
-};
 
 export function initializeDup(
   this: Base & {

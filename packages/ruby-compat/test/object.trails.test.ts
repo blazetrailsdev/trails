@@ -306,6 +306,17 @@ describe("Object#respond_to_missing?", () => {
 });
 
 describe("Object#respond_to?", () => {
+  it("asks respond_to_missing? for an undefined method", () => {
+    class Ghost {
+      m() {}
+      n() {}
+      respondToMissing = (method: string) => method === "m";
+    }
+    for (const method of ["m", "n"]) rbModUndefMethod(Ghost, method);
+    expect(basicObjRespondTo(new Ghost(), "m")).toBe(true);
+    expect(basicObjRespondTo(new Ghost(), "n")).toBe(false);
+  });
+
   it("answers for a method the receiver's class defines, nil included", () => {
     expect(basicObjRespondTo({ id: 1 }, "id")).toBe(true);
     expect(basicObjRespondTo({}, "id")).toBe(false);
