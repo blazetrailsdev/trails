@@ -33,12 +33,13 @@ import {
 } from "./assertion-ratchet.js";
 import { baseOutputs } from "../main-artifact.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "../api-compare/scope.js";
+import { outputDir } from "../output-dir.js";
 
 export const description = "gate the assertion-level only-shrink ratchet";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
-const ARTIFACT_PATH = path.join(SCRIPT_DIR, "output", "convention-comparison.json");
+const ARTIFACT_PATH = path.join(outputDir("test-compare"), "convention-comparison.json");
 
 export const NO_REGEN_FLAG = "--no-regen";
 export const REGEN_SKIP_ENV = "TEST_COMPARE_SKIP_REGEN";

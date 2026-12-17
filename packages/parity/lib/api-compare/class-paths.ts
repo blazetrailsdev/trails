@@ -47,12 +47,13 @@ import {
 import { packageParityConfigFiles } from "../config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 import { libEntryFilesManifest } from "../../../../vendor/sources.js";
+import { outputDir } from "../output-dir.js";
 
 export const description =
   "write the per-package framework constant tables (--check verifies them)";
 
 const run = promisify(execFile);
-const OUTPUT_DIR = path.join(ROOT_DIR, "packages/parity/lib/api-compare/output");
+const OUTPUT_DIR = outputDir("api-compare");
 const GENERATED = "constants.generated.ts";
 /** The table for the classes in files outside the package entry's graph, which those files import. */
 const EXCLUDED_GENERATED = "constants.excluded.generated.ts";
