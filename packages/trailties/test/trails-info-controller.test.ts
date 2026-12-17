@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { ActionController, Mapper } from "@blazetrails/actionpack";
+import { ActionController, Mapper, type RackAppObject } from "@blazetrails/actionpack";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import { include } from "@blazetrails/activesupport";
 import { assert, assertNil } from "@blazetrails/activesupport/testing/assertions";
@@ -52,7 +52,7 @@ describe("InfoControllerTest", () => {
         to: "trails/info#properties",
         as: "named_trails_info_properties",
       });
-      this.mount(engine as never, { at: "/blog" });
+      this.mount(engine as unknown as RackAppObject, { at: "/blog" });
     });
 
     include(InfoController, routes.urlHelpers());

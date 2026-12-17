@@ -1,5 +1,6 @@
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 
 export const TRAILS_FRAMEWORK_ROOT = File.expandPath(
@@ -23,9 +24,12 @@ export class Paths {
     if (this._tmpPath != null && !(await File.isDirectoryAsync(this._tmpPath))) {
       this._tmpPath = undefined;
     }
-    this._tmpPath ??= await fs.realpath!(
-      await fs.mkdtemp!(`${File.join(TRAILS_FRAMEWORK_ROOT, "tmp")}/d`),
-    );
+    if (this._tmpPath == null) {
+      await FileUtils.mkdirPAsync(File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+      this._tmpPath = await fs.realpath!(
+        await fs.mkdtemp!(`${File.join(TRAILS_FRAMEWORK_ROOT, "tmp")}/d`),
+      );
+    }
     return File.join(this._tmpPath, ...args);
   }
 
