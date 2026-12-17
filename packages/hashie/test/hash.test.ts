@@ -8,7 +8,19 @@ import { Psych } from "@blazetrails/ruby-compat/psych";
 const hashieHash = (...pairs: [unknown, unknown][]) => new Hashie.Hash().replace(pairs);
 const rubyHash = (...pairs: [unknown, unknown][]) => new Hash<unknown, unknown>().replace(pairs);
 
+class BareCustomMash extends Hashie.Mash {
+  override toHash() {
+    return new Hash<unknown, unknown>();
+  }
+}
+
 describe("Hash", () => {
+  it("is convertible to a Hashie::Mash", () => {
+    const mash = hashieHash([":some", "hash"]).toMash();
+    expect(mash).toBeInstanceOf(Hashie.Mash);
+    expect(mash.some).toBe("hash");
+  });
+
   it("#stringify_keys! turns all keys into strings", () => {
     const hash = hashieHash([":a", "hey"], [123, "bob"]);
     hash.stringifyKeysBang();
@@ -48,6 +60,12 @@ describe("Hash", () => {
     expect(symbolizedHash).toEqualRuby(
       rubyHash([":a", "hey"], [123, "bob"], [":array", [1, 2, 3]]),
     );
+  });
+
+  it("#to_hash should not blow up when #to_hash doesn't accept arguments", () => {
+    const h = new Hashie.Hash();
+    h.set(":key", new BareCustomMash());
+    expect(() => h.toHash()).not.toThrow();
   });
 
   describe("when the value is an object that respond_to to_hash", () => {

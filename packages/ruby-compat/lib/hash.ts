@@ -1700,7 +1700,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT — Ruby core `Hash#initialize_copy` (`vendor/ruby/v3.3.11/hash.c:7190`).
    */
   initializeCopy(hash: Hash<K, V>): this {
-    return this.replace(hash);
+    return Hash.prototype.replace.call(this, hash) as this;
   }
 
   /**

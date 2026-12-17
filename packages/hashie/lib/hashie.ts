@@ -1,6 +1,7 @@
 import { classModule, extend } from "@blazetrails/ruby-compat/include";
 import { Array as HashieArray } from "./array.js";
 import { PrettyInspect as ArrayPrettyInspect } from "./extensions/array/pretty-inspect.js";
+import { KeyConflictWarning as KeyConflictWarningModule } from "./extensions/key-conflict-warning.js";
 import { PrettyInspect as HashPrettyInspect } from "./extensions/pretty-inspect.js";
 import {
   StringifyKeys as StringifyKeysModule,
@@ -8,12 +9,14 @@ import {
 } from "./extensions/stringify-keys.js";
 import { Hash as HashieHash } from "./hash.js";
 import { Hashie } from "./logger.js";
+import "./mash.js";
 import { Utils as HashieUtils } from "./utils.js";
 import { VERSION as HASHIE_VERSION } from "./version.js";
 
 export class Extensions {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
+  static readonly KeyConflictWarning: typeof KeyConflictWarningModule = KeyConflictWarningModule;
   static readonly StringifyKeys = StringifyKeysModule;
   static readonly PrettyInspect: typeof HashPrettyInspect = HashPrettyInspect;
   static readonly Array: { readonly PrettyInspect: typeof ArrayPrettyInspect } = {

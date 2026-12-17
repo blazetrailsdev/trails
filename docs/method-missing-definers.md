@@ -41,6 +41,7 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `action_dispatch/testing/assertions/routing.rb`       | Proxy (proto chain)   |
 | `action_dispatch/testing/integration.rb`              | Proxy (proto chain)   |
 | `thor/core_ext/hash_with_indifferent_access.rb`       | Proxy (proto chain)   |
+| `hashie/mash.rb`                                      | Proxy (proto chain)   |
 | `rack/multipart/uploaded_file.rb`                     | Proxy                 |
 | `rack/body_proxy.rb`                                  | Proxy (proto chain)   |
 | `rake/task_arguments.rb`                              | Proxy (proto chain)   |
