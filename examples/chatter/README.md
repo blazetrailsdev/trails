@@ -71,3 +71,18 @@ pnpm test
   URL extraction, the reply counter cache, reaction grouping).
 - `test/integration/magic-link-sign-in.test.ts`: signs in end to end through the emailed link, checks
   that the link works once, and rejects a tampered one.
+
+## Production configuration
+
+| Variable                  | Purpose                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`            | MySQL connection, merged over `config/database`                                                  |
+| `SMTP_HOST` / `SMTP_PORT` | outgoing mail relay                                                                              |
+| `SECRET_KEY_BASE`         | cookies, magic-link tokens, signed stream names                                                  |
+| `APP_HOST`                | host used in emailed links                                                                       |
+| `MAILER_FROM`             | sender address; its domain must be verified with the mail relay (Resend rejects others with 550) |
+| `FORCE_SSL`               | set to `false` to serve over plain HTTP                                                          |
+
+`bin/docker-entrypoint` runs `db:prepare` before the server starts, so migrations apply on every
+deploy. Uploads are stored in `storage/` (Active Storage's Disk service), which must persist between
+deploys. Jobs and Action Cable use the in-process `async` adapters, so run a single web process.
