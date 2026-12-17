@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { include } from "@blazetrails/ruby-compat/include";
 import type { Generation } from "../support/isolation/abstract-unit.js";
@@ -37,6 +38,28 @@ describe("GenerationTest", () => {
     await t.teardownApp();
 
     expect(await fs.exists(await t.appPath())).toBeFalsy();
+  });
+
+  it("build app after teardown app", { timeout: 120_000 }, async () => {
+    await t.buildApp();
+    const previousAppPath = await t.appPath();
+    await t.teardownApp();
+
+    await t.buildApp();
+
+    expect(await t.appPath()).not.toBe(previousAppPath);
+    expect(await fs.exists(`${await t.appPath()}/config/database.ts`)).toBeTruthy();
+  });
+
+  it("build app after tmp path is removed", { timeout: 120_000 }, async () => {
+    await t.buildApp();
+    const previousAppPath = await t.appPath();
+    await FileUtils.rmRfAsync(await t.tmpPath());
+
+    await t.buildApp();
+
+    expect(await t.appPath()).not.toBe(previousAppPath);
+    expect(await fs.exists(`${await t.appPath()}/config/database.ts`)).toBeTruthy();
   });
 
   it("add to config", { timeout: 120_000 }, async () => {

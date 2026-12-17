@@ -1,6 +1,7 @@
 import "./constants.health-controller.generated.js";
 import { htmlSafe, type SafeBuffer } from "@blazetrails/activesupport";
 import { ActionController } from "@blazetrails/actionpack";
+import { Time } from "@blazetrails/date";
 import { Trails } from "./trails.js";
 
 export class HealthController extends ActionController.Base {
@@ -14,16 +15,29 @@ export class HealthController extends ActionController.Base {
 
   /** @internal */
   async renderUp(): Promise<void> {
-    await this.render({ html: this.htmlStatus("green") });
+    await this.respondTo((format) => {
+      format.html(() => this.render({ html: this.htmlStatus({ color: "green" }) }));
+      format.json(() =>
+        this.render({ json: { status: "up", timestamp: Time.current().iso8601() } }),
+      );
+    });
   }
 
   /** @internal */
   async renderDown(): Promise<void> {
-    await this.render({ html: this.htmlStatus("red"), status: 500 });
+    await this.respondTo((format) => {
+      format.html(() => this.render({ html: this.htmlStatus({ color: "red" }), status: 500 }));
+      format.json(() =>
+        this.render({
+          json: { status: "down", timestamp: Time.current().iso8601() },
+          status: 500,
+        }),
+      );
+    });
   }
 
   /** @internal */
-  htmlStatus(color: string): SafeBuffer {
+  htmlStatus({ color }: { color: string }): SafeBuffer {
     return htmlSafe(`<!DOCTYPE html><html><body style="background-color: ${color}"></body></html>`);
   }
 }
