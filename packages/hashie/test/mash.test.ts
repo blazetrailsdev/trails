@@ -407,7 +407,7 @@ describe("Hashie::Mash", () => {
     it("converts Hashie::Mashes within Arrays back to Hashes", () => {
       const initialHash = { a: [{ b: 12, c: [{ d: 50, e: 51 }] }, 23] };
       const converted = new Hashie.Mash(initialHash);
-      const first = (converted.toHash().get("a") as unknown[])[0] as Hash;
+      const first = (converted.toHash().get("a") as unknown[])[0] as Hash<unknown, unknown>;
       expect(first).not.toBeInstanceOf(Hashie.Mash);
       expect(first).toBeInstanceOf(Hash);
       expect((first.get("c") as unknown[])[0]).not.toBeInstanceOf(Hashie.Mash);
@@ -539,7 +539,7 @@ describe("Hashie::Mash", () => {
     });
 
     it("symbolizes keys recursively", () => {
-      const outer = mash.toHash({ symbolizeKeys: true }).get(":outer") as Hash;
+      const outer = mash.toHash({ symbolizeKeys: true }).get(":outer") as Hash<unknown, unknown>;
       expect(outer.keys()).toContain(":inner");
       expect(outer.keys()).not.toContain("inner");
     });
@@ -733,7 +733,10 @@ describe("Hashie::Mash", () => {
     it("memoizes and returns classes", () => {
       const callOne = Hashie.Mash.quiet();
       const callTwo = Hashie.Mash.quiet();
-      const memoizedClasses = Reflect.get(Hashie.Mash, "_memoizedClasses") as Hash;
+      const memoizedClasses = Reflect.get(Hashie.Mash, "_memoizedClasses") as Hash<
+        unknown,
+        unknown
+      >;
       expect(memoizedClasses.size).toBe(1);
       expect(callOne).toBe(callTwo);
     });
@@ -898,8 +901,8 @@ describe("Hashie::Mash", () => {
       describe(`through ${serializer}`, () => {
         const recovered = (): InstanceType<typeof Hashie.Mash> =>
           serializer === "yaml"
-            ? Psych.unsafeLoad(Psych.dump(source))
-            : Marshal.load(Marshal.dump(source));
+            ? (Psych.unsafeLoad(Psych.dump(source)) as InstanceType<typeof Hashie.Mash>)
+            : (Marshal.load(Marshal.dump(source)) as InstanceType<typeof Hashie.Mash>);
 
         it("preserves classes and values at every level", () => {
           const r = recovered();
