@@ -10,7 +10,7 @@ describe("Rack::Protection::FormToken", () => {
   let h: SpecHelpers;
   let memo: { token?: string; maskedToken?: string; session?: Record<string, unknown> };
   const token = () => (memo.token ??= describedClass.randomToken());
-  const maskedToken = () => (memo.maskedToken ??= describedClass.token(session()));
+  const maskedToken = async () => (memo.maskedToken ??= await describedClass.token(session()));
   const badToken = () => Base64.strictEncode64("badtoken");
   const session = () => (memo.session ??= { csrf: token() });
 
@@ -31,7 +31,7 @@ describe("Rack::Protection::FormToken", () => {
   });
 
   it("accepts post requests with masked X-CSRF-Token header", async () => {
-    await h.post("/", {}, { "rack.session": session(), HTTP_X_CSRF_TOKEN: maskedToken() });
+    await h.post("/", {}, { "rack.session": session(), HTTP_X_CSRF_TOKEN: await maskedToken() });
     expect(h.lastResponse().isOk).toBeTruthy();
   });
 
@@ -46,7 +46,7 @@ describe("Rack::Protection::FormToken", () => {
   });
 
   it("accepts post form requests with masked authenticity_token field", async () => {
-    await h.post("/", { authenticity_token: maskedToken() }, { "rack.session": session() });
+    await h.post("/", { authenticity_token: await maskedToken() }, { "rack.session": session() });
     expect(h.lastResponse().isOk).toBeTruthy();
   });
 

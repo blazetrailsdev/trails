@@ -207,6 +207,13 @@ describe("readShared / writeShared", () => {
     expect(fs.readdirSync(dir).filter((f) => f.includes(".tmp-"))).toEqual([]);
   });
 
+  it("publishes while another process of the same worktree holds its tmp file", async () => {
+    const dir = path.join(mkTmp(), "cache");
+    fs.mkdirSync(path.join(dir, "ts-arel-key1.json.tmp-worktree_a"), { recursive: true });
+    await writeShared(dir, "ts-arel", "key1", '{"v":1}', "worktree/a");
+    expect(await readShared(dir, "ts-arel", "key1")).toBe('{"v":1}');
+  });
+
   it("bumps mtime on a hit so prune evicts by last access, not last write", async () => {
     const dir = path.join(mkTmp(), "cache");
     await writeShared(dir, "ts-arel", "key1", '{"v":1}', "worktree/a");

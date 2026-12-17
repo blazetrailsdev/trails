@@ -598,9 +598,9 @@ export async function readShared(dir: string, name: string, key: string): Promis
 
 /**
  * Write a cache entry atomically (tmp + rename). `tag` discriminates the tmp
- * file per writer so worktrees racing on the same key don't clobber each
- * other's partial write (final contents are identical regardless of who lands
- * last). Failures are swallowed: the cache is an optimisation, never required.
+ * file per worktree and the pid per process, so writers racing on the same key
+ * don't clobber each other's partial write (final contents are identical
+ * regardless of who lands last). Failures are swallowed: the cache is an optimisation, never required.
  */
 export async function writeShared(
   dir: string,
@@ -613,7 +613,7 @@ export async function writeShared(
     await fs.mkdir(dir, { recursive: true });
     const final = entryPath(dir, name, key);
     const safeTag = tag.replace(/[^A-Za-z0-9_.-]/g, "_");
-    const tmp = `${final}.tmp-${safeTag}`;
+    const tmp = `${final}.tmp-${safeTag}-${process.pid}`;
     await fs.writeFile(tmp, body);
     await fs.rename(tmp, final);
   } catch {

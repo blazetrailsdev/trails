@@ -875,6 +875,7 @@ jobs:
           packages/et-orbi
           packages/fugit
           packages/globalid
+          packages/hashie
           packages/html-sanitizer
           packages/i18n
           packages/mail
@@ -1203,6 +1204,7 @@ jobs:
           packages/et-orbi
           packages/fugit
           packages/globalid
+          packages/hashie
           packages/i18n
           packages/mail
           packages/actionmailer

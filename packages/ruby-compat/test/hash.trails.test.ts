@@ -37,7 +37,8 @@ import {
   shift,
 } from "../lib/hash.js";
 import { coreHashMergeKwd } from "../lib/keyword-splat.js";
-import { rbInspect } from "../lib/object.js";
+import { rbAryDig, rbObjDig } from "../lib/hash.js";
+import { rbAryInspect, rbHashInspect, rbInspect, rbObjAsString } from "../lib/object.js";
 import { KeyError } from "../lib/key-error.js";
 import { FrozenError } from "../lib/frozen-error.js";
 import { IndexError } from "../lib/index-error.js";
@@ -1565,5 +1566,40 @@ describe("shift (trails)", () => {
     expect(shift({})).toBe(null);
     expect(shift(new Map())).toBe(null);
     expect(() => shift(Object.freeze({ a: 1 }))).toThrow(FrozenError);
+  });
+});
+
+describe("rb_obj_dig", () => {
+  it("walks Hashes and Arrays, hands the rest to a dig, and ends on nil", () => {
+    expect(new Hash<string, unknown>().replace([["k", [[1, 2]]]]).dig("k", 0, -1)).toBe(2);
+    expect(rbAryDig([{ a: [null] }], 0, "a", 0, "b")).toBe(null);
+    expect(rbObjDig({ dig: 1 }, "dig")).toBe(1);
+    expect(rbObjDig([{ dig: (...args: unknown[]) => args }], 0, "dig")).toBeTypeOf("function");
+  });
+
+  it("raises for a String index and for a receiver with no dig", () => {
+    expect(() => rbAryDig([1], "x")).toThrow("no implicit conversion of String into Integer");
+    expect(() => rbAryDig([1], 0, 0)).toThrow("Integer does not have #dig method");
+  });
+});
+
+describe("rb_inspect on a Hash or Array subclass", () => {
+  class Loud extends Hash<string, number> {
+    inspect() {
+      return "loud";
+    }
+  }
+  class LoudAry extends Array<number> {
+    inspect() {
+      return "loud";
+    }
+  }
+
+  it("dispatches to its inspect, which to_s and the core inspect do not", () => {
+    const hash = new Loud().replace([["a", 1]]);
+    const ary = LoudAry.of(1) as LoudAry;
+    expect(rbInspect([hash, ary])).toBe("[loud, loud]");
+    expect([rbHashInspect(hash), rbObjAsString(hash)]).toEqual(['{"a"=>1}', '{"a"=>1}']);
+    expect([rbAryInspect(ary), rbObjAsString(ary)]).toEqual(["[1]", "[1]"]);
   });
 });

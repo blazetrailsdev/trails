@@ -1,5 +1,8 @@
 import { adapterType, ambientPoolConfiguration } from "./test-adapter.js";
+import { constDefined, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Base } from "../../lib/base.js";
+import { ConnectionAdapters } from "../../lib/namespaces.js";
 
 export type AdapterClassName =
   | "SQLite3Adapter"
@@ -7,15 +10,15 @@ export type AdapterClassName =
   | "Mysql2Adapter"
   | "TrilogyAdapter";
 
-const ADAPTER_CLASS: Record<AdapterClassName, string> = {
-  SQLite3Adapter: "sqlite",
-  PostgreSQLAdapter: "postgres",
-  Mysql2Adapter: "mysql",
-  TrilogyAdapter: "trilogy",
-};
-
 export function currentAdapter(...types: AdapterClassName[]): boolean {
-  return types.some((type) => ADAPTER_CLASS[type] === adapterType);
+  return types.some(
+    (type) =>
+      constDefined(ConnectionAdapters, type) &&
+      rbClassInheritedP(
+        Base.connectionPool().dbConfig.adapterClass(),
+        constGet(ConnectionAdapters, type),
+      ),
+  );
 }
 
 function poolConfigurationHash(): Record<string, unknown> {

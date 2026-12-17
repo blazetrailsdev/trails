@@ -93,7 +93,10 @@ commit.
 to `<dir>/api-compare`, `<dir>/test-compare` and `<dir>/eslint` (the gitignored
 ESLint manifests; the committed ones stay). `lib/output-dir.ts` resolves it.
 Give each `scripts/ci/scoped-comparison.sh <pkg>` its own directory and several
-can run at once. Unset, the paths are the `output/` directories named here.
+can run at once, as `pnpm parity:changed` does: it gives each changed package
+`lib/output/changed/<pkg>` and runs `--jobs=<n>` of them together (or
+`PARITY_CHANGED_JOBS`, by default a quarter of the cores; 1 runs them in turn).
+Only a failed package's directory outlives the run. Unset, the paths are the `output/` directories named here.
 
 ## The AR closure rollup
 

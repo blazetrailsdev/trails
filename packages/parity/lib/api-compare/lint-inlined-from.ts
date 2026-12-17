@@ -71,6 +71,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "redis",
   "dalli",
   "controller-testing",
+  "hashie",
   "responders",
   "devise",
   "useragent",

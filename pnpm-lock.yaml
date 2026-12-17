@@ -1828,6 +1828,19 @@ importers:
         specifier: 26.6.11
         version: 26.6.11
 
+  packages/hashie:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/html-sanitizer:
     dependencies:
       '@blazetrails/activesupport':
@@ -2925,6 +2938,9 @@ importers:
       '@blazetrails/rack-cors':
         specifier: workspace:*
         version: link:../rack-cors
+      '@blazetrails/rack-protection':
+        specifier: workspace:*
+        version: link:../rack-protection
       '@blazetrails/rack-test':
         specifier: workspace:*
         version: link:../rack-test
@@ -3403,6 +3419,9 @@ importers:
       '@blazetrails/globalid':
         specifier: workspace:*
         version: link:../../packages/globalid
+      '@blazetrails/hashie':
+        specifier: workspace:*
+        version: link:../../packages/hashie
       '@blazetrails/html-sanitizer':
         specifier: workspace:*
         version: link:../../packages/html-sanitizer

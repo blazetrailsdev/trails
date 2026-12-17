@@ -118,8 +118,9 @@ path and the settled shape splits it the same way:
 
 - **Warming is an explicit async step.** `SchemaCache#columnsHash`,
   `#primaryKeys` and `#dataSourceExists` are the async ports;
-  `loadSchemaFromAdapter` (`model-schema.ts`) warms all three inside a
-  `withConnection` scope and then enters the single `loadSchemaBang` body.
+  `loadSchemaFromAdapter` (`model-schema.ts`) warms all three through the pool's
+  schema cache, which leases a connection only on a miss, and then enters the
+  single `loadSchemaBang` body.
   `SchemaReflection#loadAllBang` / `BoundSchemaReflection#loadAllBang` warm a
   whole pool up front.
 - **A booted app warms before user code runs.** Rails loads schema lazily on
@@ -159,7 +160,8 @@ bless the synchronous _lease_ a peek may sit behind — `withConnectionSync`
 `abstract/connection-pool/queue.ts`'s internal poll. Those stay CONVERGEABLE and
 are owned by their own RFC: a synchronous lease is permanent, and it trips the
 `permanent_connection_checkout = :disallowed` flag, which is why
-`loadSchemaFromAdapter` wraps its warm in `withConnection`. Nothing here is a
+`loadSchemaFromAdapter` reads through the pool's schema cache and takes its one
+verify lease with `withConnection`. Nothing here is a
 receipt for a new sync lease.
 
 This is a genuine language shortcoming, ratified repo-wide here. The sync
@@ -509,7 +511,7 @@ and the synchronous body peeks at the warmed value.**
   There are three warm steps. `buildFixtureSql` is the first.
   `loadSchemaFromAdapter` is the second: a schema cache loaded from a dump answers its columns with no
   query, so nothing has verified the connection when `loadSchemaBang` reaches
-  `typeForColumn`. A failed verify is raised from that step, including where
+  `typeForColumn`. It leases and verifies only when a column has no `castType`. A failed verify is raised from that step, including where
   the step drops a failed reflection. `ConnectionPool::ExecutorHooks.run`,
   a no-op in Rails (`connection_pool.rb:214-216`), is the third:
   `active_record.clear_active_connections` (`railtie.rb:311-323`) flushes the

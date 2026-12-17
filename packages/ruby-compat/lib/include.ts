@@ -2029,6 +2029,10 @@ export function extend<
   if (argc < 1) {
     throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 1+)`);
   }
+  if (Object.isFrozen(klass)) {
+    const desc = typeof klass === "function" ? "Class" : "object";
+    throw new FrozenError(`can't modify frozen ${desc}: ${rbInspect(klass)}`, { receiver: klass });
+  }
   rbClearMethodCache();
   while (argc--) {
     extendObject(klass, argv[argc]);

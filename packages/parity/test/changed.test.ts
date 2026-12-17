@@ -5,9 +5,17 @@ import {
   objectsAt,
   passedUnits,
   plan,
+  poolSize,
+  runSchedule,
   steps,
   unitInputs,
+  unitOutputDir,
+  type Schedule,
+  type Step,
 } from "../lib/changed.js";
+
+const flat = (s: Schedule): Step[] => [...s.first, ...s.units.flat(), ...s.last];
+const labels = (s: Schedule): string[] => flat(s).map((step) => step.label);
 
 describe("changedPackages", () => {
   it("collects each packages/* directory once, ignoring files outside packages", () => {
@@ -79,41 +87,116 @@ describe("plan", () => {
 });
 
 describe("steps", () => {
-  it("runs the forced unscoped compare before any scoped run overwrites the manifest", () => {
-    const p = plan(
-      ["packages/ruby-compat/lib/a.ts", "packages/thor/lib/b.ts"],
-      new Set(["ruby-compat", "thor"]),
-    );
-    expect(steps(p, true).map((s) => [s.cmd, ...s.args].join(" "))).toEqual([
+  const p = plan(
+    ["packages/activemodel/lib/a.ts", "packages/ruby-compat/lib/b.ts", "packages/thor/lib/c.ts"],
+    new Set(["activemodel", "ruby-compat", "thor"]),
+  );
+
+  it("runs the repo-wide steps first, each unit's own steps in the pool, and the naming gate last", () => {
+    const schedule = steps(p, true);
+    expect(schedule.first.map((s) => [s.cmd, ...s.args].join(" "))).toEqual([
       "env API_COMPARE_FORCE=1 pnpm parity:api",
-      "bash scripts/ci/scoped-comparison.sh ruby-compat",
-      "env COMPARISON_UNSCOPED_RAN=1 bash scripts/ci/scoped-comparison.sh thor",
-      "pnpm exec parity api:ruby-extract",
-      "pnpm exec parity api:naming-shape",
+      "pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts",
+      "pnpm exec tsx packages/parity/lib/lint-legacy-script-names.ts",
     ]);
-    expect(steps(p, false).map((s) => s.label)).toEqual([
-      "ruby-compat",
-      "thor",
-      "whole Ruby manifest",
-      "naming-shape",
+    expect(schedule.units.map((unit) => unit.map((s) => s.label))).toEqual([
+      ["activemodel", "activemodel receipts"],
+      ["ruby-compat"],
+      ["thor"],
     ]);
+    expect(schedule.last.map((s) => s.label)).toEqual(["whole Ruby manifest", "naming-shape"]);
+    expect(labels(steps(p, false))[0]).toBe("reasons");
   });
 
-  it("audits receipts on the manifest the scoped run of an audited package wrote", () => {
-    const p = plan(
-      ["packages/activemodel/lib/a.ts", "packages/thor/lib/b.ts"],
-      new Set(["activemodel", "thor"]),
-    );
-    expect(
-      steps(p, false)
-        .slice(0, 3)
-        .map((s) => s.label),
-    ).toEqual(["activemodel", "activemodel receipts", "thor"]);
+  it("gives each unit its own output directory, which its receipt audit reads", () => {
+    for (const step of steps(p, false).units.flat()) {
+      expect(step.env?.PARITY_OUTPUT_DIR).toBe(unitOutputDir(step.unit!));
+    }
+    expect(steps(p, false).units.every(([s]) => s.env?.COMPARISON_UNSCOPED_RAN === "1")).toBe(true);
   });
 
   it("runs the naming-shape gate for a package that is not enrolled", () => {
     const p = plan(["packages/website/lib/a.ts"], new Set(["thor"]));
-    expect(steps(p, false).map((s) => s.label)).toEqual(["whole Ruby manifest", "naming-shape"]);
+    expect(labels(steps(p, false))).toEqual(["whole Ruby manifest", "naming-shape"]);
+  });
+});
+
+describe("runSchedule", () => {
+  const step = (label: string): Step => ({ label, cmd: "", args: [] });
+  const schedule: Schedule = {
+    first: [step("f1"), step("f2")],
+    units: [[step("a"), step("a receipts")], [step("b")], [step("c")]],
+    last: [step("l1"), step("l2")],
+  };
+
+  async function record(jobs: number, failing: string[] = []) {
+    const log: string[] = [];
+    let running = 0;
+    let peak = 0;
+    const failed = await runSchedule(schedule, jobs, async ({ label }) => {
+      log.push(label);
+      peak = Math.max(peak, ++running);
+      await new Promise((resolve) => setTimeout(resolve, label === "a" ? 20 : 5));
+      running--;
+      log.push(`/${label}`);
+      return failing.includes(label) ? 1 : 0;
+    });
+    return { log, peak, failed: failed.map((s) => s.label) };
+  }
+
+  it("runs the first steps in turn, then the units in the pool, then the last steps in turn", async () => {
+    const { log, peak } = await record(2);
+    expect(log.slice(0, 4)).toEqual(["f1", "/f1", "f2", "/f2"]);
+    expect(log.slice(4, 6)).toEqual(["a", "b"]);
+    expect(log.indexOf("a receipts")).toBeGreaterThan(log.indexOf("/a"));
+    expect(log.slice(-4)).toEqual(["l1", "/l1", "l2", "/l2"]);
+    expect(peak).toBe(2);
+  });
+
+  it("ends a unit once, after the last of its own steps", async () => {
+    const log: string[] = [];
+    await runSchedule(
+      schedule,
+      3,
+      async ({ label }) => {
+        await new Promise((resolve) => setTimeout(resolve, label === "a" ? 20 : 5));
+        log.push(label);
+        return 0;
+      },
+      (unit) => log.push(`end ${unit[0].label}`),
+    );
+    expect(log.filter((l) => l.startsWith("end ")).sort()).toEqual(["end a", "end b", "end c"]);
+    expect(log.indexOf("end a")).toBe(log.indexOf("a receipts") + 1);
+    expect(log.indexOf("l1")).toBeGreaterThan(log.indexOf("end a"));
+  });
+
+  it("runs every step in turn with one job", async () => {
+    const { log, peak } = await record(1);
+    expect(peak).toBe(1);
+    expect(log.filter((l) => !l.startsWith("/"))).toEqual(labels(schedule));
+  });
+
+  it("runs every step past a failure and answers the failed ones in schedule order", async () => {
+    const { log, failed } = await record(3, ["l1", "a", "c", "f1"]);
+    expect(failed).toEqual(["f1", "a", "c", "l1"]);
+    expect(log).toHaveLength(2 * labels(schedule).length);
+  });
+});
+
+describe("poolSize", () => {
+  it("is a quarter of the cores unless --jobs, then PARITY_CHANGED_JOBS, says otherwise", () => {
+    expect(poolSize([], undefined, 24)).toBe(6);
+    expect(poolSize([], undefined, 2)).toBe(1);
+    expect(poolSize([], "3", 24)).toBe(3);
+    expect(poolSize(["--full", "--jobs=1"], "3", 24)).toBe(1);
+  });
+
+  it.each(["--jobs", "--jobs=", "--jobs=0", "--jobs=x"])("refuses %s", (flag) => {
+    expect(() => poolSize([flag], undefined, 24)).toThrow("--jobs=<n> takes");
+  });
+
+  it("names PARITY_CHANGED_JOBS when its value is the bad one", () => {
+    expect(() => poolSize([], "x", 24)).toThrow("PARITY_CHANGED_JOBS takes");
   });
 });
 
@@ -125,21 +208,22 @@ describe("per-unit results", () => {
   const objects = (tree: Record<string, string>) => (_t: string, files: string[]) =>
     Object.fromEntries(files.map((f) => [f, tree[f] ?? ""]));
 
-  it("reruns only the unit whose inputs changed, the first one still running the repo-wide gates", () => {
-    expect(steps(thor, false, new Set(["rake"])).map((s) => [s.cmd, ...s.args].join(" "))).toEqual([
-      "bash scripts/ci/scoped-comparison.sh thor",
-      "pnpm exec parity api:ruby-extract",
-      "pnpm exec parity api:naming-shape",
-    ]);
-  });
-
-  it("runs the reasons and legacy gates when every unit is skipped", () => {
-    expect(steps(thor, false, new Set(["rake", "thor"])).map((s) => s.label)).toEqual([
+  it("reruns only the unit whose inputs changed, the repo-wide gates counting against it", () => {
+    const schedule = steps(thor, false, new Set(["rake"]));
+    expect(labels(schedule)).toEqual([
       "reasons",
       "legacy",
+      "thor",
       "whole Ruby manifest",
       "naming-shape",
     ]);
+    expect(schedule.first.map((s) => s.unit)).toEqual(["thor", "thor"]);
+  });
+
+  it("runs the reasons and legacy gates when every unit is skipped", () => {
+    const schedule = steps(thor, false, new Set(["rake", "thor"]));
+    expect(schedule.first.map((s) => s.unit)).toEqual([undefined, undefined]);
+    expect(labels(schedule)).toEqual(["reasons", "legacy", "whole Ruby manifest", "naming-shape"]);
   });
 
   it("reads the unit's own folder, its mixin closure and the shared inputs", () => {
