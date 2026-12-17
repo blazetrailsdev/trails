@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, it } from "vitest";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import {
   assertEqual,
@@ -58,7 +58,7 @@ describe("HealthControllerTest", () => {
 
     const jsonResponse = JSON.parse(tc.response.body);
     assertEqual("up", jsonResponse["status"]);
-    expect(jsonResponse).toHaveProperty("timestamp");
+    assertIncludes(Object.keys(jsonResponse), "timestamp");
     assertMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/, jsonResponse["timestamp"]);
   });
 
@@ -74,7 +74,7 @@ describe("HealthControllerTest", () => {
 
     const jsonResponse = JSON.parse(tc.response.body);
     assertEqual("down", jsonResponse["status"]);
-    expect(jsonResponse).toHaveProperty("timestamp");
+    assertIncludes(Object.keys(jsonResponse), "timestamp");
     assertMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/, jsonResponse["timestamp"]);
   });
 });
