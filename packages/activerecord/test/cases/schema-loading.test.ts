@@ -3,6 +3,7 @@ import { Concern } from "@blazetrails/activesupport";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
 import { extend, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Base } from "../../lib/index.js";
+import { loadSchema } from "../../lib/model-schema.js";
 import { assertNoQueries } from "../../lib/testing/query-assertions.js";
 import { inMemoryDb } from "../support/adapter-helper.js";
 import { fixtures } from "../support/use-fixtures.js";
@@ -48,8 +49,7 @@ describe("SchemaLoadingTest", () => {
     assertEqual(2, klass.loadSchemaCalls);
   });
 
-  // BLOCKED: activerecord-load-schema-skips-connection-on-cache-hit
-  it.skip("schema loading doesnt query when schema cache is loaded", async () => {
+  it("schema loading doesnt query when schema cache is loaded", async () => {
     await self().withTemporaryConnectionPool(async () => {
       if (inMemoryDb()) {
         await Base.connectionPool().withConnection(async (connection) => {
@@ -69,8 +69,8 @@ describe("SchemaLoadingTest", () => {
       await klass.connectionPool().disconnectBang();
       klass.reloadSchemaFromCache();
 
-      await assertNoQueries({ includeSchema: true }, async () => {
-        await klass.loadSchema();
+      await assertNoQueries({ includeSchema: true }, () => {
+        loadSchema.call(klass);
       });
       assertEqual(1, klass.loadSchemaCalls);
     });

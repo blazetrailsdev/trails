@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Base } from "../../lib/index.js";
+import { loadSchema } from "../../lib/model-schema.js";
 import { assertNoQueries } from "../../lib/testing/query-assertions.js";
 import { inMemoryDb } from "../support/adapter-helper.js";
 import { fixtures } from "../support/use-fixtures.js";
@@ -7,8 +8,7 @@ import { fixtures } from "../support/use-fixtures.js";
 describe("SchemaLoadingTest (trails)", () => {
   const { self } = fixtures([]);
 
-  // BLOCKED: activerecord-load-schema-skips-connection-on-cache-hit
-  it.skip("load_schema with a loaded schema cache reads the cached columns", async () => {
+  it("load_schema with a loaded schema cache reads the cached columns", async () => {
     await self().withTemporaryConnectionPool(async () => {
       if (inMemoryDb()) {
         await Base.connectionPool().withConnection(async (connection) => {
@@ -28,8 +28,8 @@ describe("SchemaLoadingTest (trails)", () => {
       await klass.connectionPool().disconnectBang();
       klass.reloadSchemaFromCache();
 
-      await assertNoQueries({ includeSchema: true }, async () => {
-        await klass.loadSchema();
+      await assertNoQueries({ includeSchema: true }, () => {
+        loadSchema.call(klass);
       });
       expect(klass.columnNames()).toEqual(expect.arrayContaining(["starting", "ending"]));
     });
