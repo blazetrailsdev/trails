@@ -2102,6 +2102,7 @@ extend(Base, {
 extend(Base, ModelSchema.ClassMethods);
 
 include(Base, _Core.Core);
+include(Base, { clone: _Core.clone });
 include(Base, _Persistence.Persistence);
 include(Base, ReadonlyAttributes.ReadonlyAttributes);
 include(Base, ModelSchema.ModelSchema);

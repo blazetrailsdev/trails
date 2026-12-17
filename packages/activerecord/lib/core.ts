@@ -158,7 +158,6 @@ export const Core = {
   allAttributesForInspect,
   slice: Access.prototype.slice,
   valuesAt: Access.prototype.valuesAt,
-  clone,
   inspect,
   prettyPrint,
   equals,
