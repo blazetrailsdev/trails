@@ -207,7 +207,8 @@ export function fetch(
   }
   const hash = receiver as Record<string, unknown> | Map<unknown, unknown>;
   const isMap = !plain && hash instanceof Map;
-  if (!(isMap ? hash.has(key) : hasKey(hash, key as string))) {
+  const table = hash instanceof Hash ? Hash.prototype : Map.prototype;
+  if (!(isMap ? table.has.call(hash, key) : hasKey(hash, key as string))) {
     if (blockGiven) {
       return (tail as (key: unknown) => unknown)(key);
     } else if (argc === 1) {
@@ -219,7 +220,7 @@ export function fetch(
       return arg;
     }
   }
-  return isMap ? hash.get(key) : (hash as Record<string, unknown>)[key as string];
+  return isMap ? table.get.call(hash, key) : (hash as Record<string, unknown>)[key as string];
 }
 
 /**
@@ -1001,8 +1002,9 @@ export function slice(
 ): Record<string, unknown> | Hash<unknown, unknown> {
   if (hash instanceof Map) {
     const result = new Hash<unknown, unknown>();
+    const table = hash instanceof Hash ? Hash.prototype : Map.prototype;
     for (const key of keys) {
-      if (hash.has(key)) result.set(key, hash.get(key));
+      if (table.has.call(hash, key)) result.set(key, table.get.call(hash, key));
     }
     return result;
   }
@@ -1909,7 +1911,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   store(key: K, value: V): this {
-    return this.set(key, value);
+    return Hash.prototype.set.call(this, key, value) as this;
   }
 
   /**
@@ -1977,7 +1979,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   toProc(): (key: never) => V | undefined | null {
-    return (key: K) => this.get(key);
+    return (key: K) => Hash.prototype.get.call(this, key) as V | undefined;
   }
 
   /**
@@ -2019,7 +2021,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   valuesAt(...keys: K[]): (V | undefined | null)[] {
-    return keys.map((key) => this.get(key));
+    return keys.map((key) => (Hash.prototype.get.call(this, key) as V | undefined) ?? null);
   }
 
   /**
@@ -2098,7 +2100,7 @@ export class Hash<K, V> extends Map<K, V> {
         newKey = key;
       }
       if (!newKeys.has(key)) this.deleteEntry(key);
-      this.set(newKey, val);
+      Hash.prototype.set.call(this, newKey, val);
       newKeys.set(newKey, null);
     }
     return this;
@@ -2153,7 +2155,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   dig(key: K, ...rest: unknown[]): unknown {
-    const obj: unknown = this.get(key);
+    const obj: unknown = Hash.prototype.get.call(this, key);
     if (rest.length === 0) return obj;
     return rbObjDig(obj, ...rest);
   }

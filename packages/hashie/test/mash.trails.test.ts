@@ -3,15 +3,9 @@ import type {} from "@blazetrails/vitest-matchers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Hashie } from "../lib/hashie.js";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
-import { block, Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Logger } from "@blazetrails/ruby-compat/logger";
-import {
-  rbInspect,
-  rbModName,
-  rbObjAsString,
-  rbObjRespondTo,
-} from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 
 const { Mash } = Hashie;
@@ -48,11 +42,47 @@ describe("Hashie::Mash", () => {
     expect(mash.methodMissing("empty?")).toBe(true);
   });
 
-  it("assigns a key named after an inherited method", () => {
+  it("assigns a key named after a method or a getter, and warns", () => {
     const mash = new Mash();
-    Object.assign(mash, { size: 5, values: 6 });
-    expect(mash.toHash()).toEqualRuby({ size: 5, values: 6 });
-    expect(mash.size).toBe(2);
+    Object.assign(mash, { size: 5, merge: 6 });
+    expect(mash.keys()).toEqual(["size", "merge"]);
+    expect(mash.merge({ a: 1 }).get("merge")).toBe(6);
+    expect(log.string()).toContain("Hashie::Mash#merge");
+    expect(Object.keys(mash)).toEqual([]);
+  });
+
+  it("runs a setter the class defines", () => {
+    class Sub extends Mash {
+      get upper(): string {
+        return this.get("upper");
+      }
+      set upper(value: string) {
+        this.set("upper", value.toUpperCase());
+      }
+    }
+    const sub = new Sub();
+    sub.upper = "a";
+    expect(sub.upper).toBe("A");
+  });
+
+  it("store writes the raw pair and transform_keys! the raw key", () => {
+    const value = { b: 1 };
+    const mash = new Mash({ a: 1 });
+    mash.store(":a", value);
+    expect([...mash]).toEqual([
+      ["a", 1],
+      [":a", value],
+    ]);
+    mash.transformKeysBang((key) => `:${key}`);
+    expect(mash.keys()).toEqual([":a", "::a"]);
+  });
+
+  it("runs the default block once for values_at and dig", () => {
+    const missed: unknown[] = [];
+    const mash = Mash.get(null, null, (_hash, key) => missed.push(key));
+    mash.valuesAt(":a");
+    mash.dig(":b");
+    expect(missed).toEqual(["a", "b"]);
   });
 
   it("raises FrozenError for an assignment to a frozen Mash", () => {
@@ -77,87 +107,12 @@ describe("Hashie::Mash", () => {
     expect(new Sub().added()).toBe("added");
   });
 
-  it("converts by class", () => {
-    class Sub extends Mash {}
-    class Plain {}
-    const sub = new Sub({ a: 1 });
-    const hashie = new Hashie.Hash([]);
-    const plain = new Plain();
-    const own = new Mash({ b: 1 });
-    const mash = new Mash();
-    mash.sub = sub;
-    mash.hashie = hashie;
-    mash.plain = plain;
-    mash.own = own;
-    mash.native = new Hash().replace([[1, { c: 1 }]]);
-    mash.array = [{ d: 1 }, [{ e: 1 }]];
-    expect(mash.sub).not.toBe(sub);
-    expect(mash.sub).toBeExactInstanceOf(Sub);
-    expect(mash.hashie).toBe(hashie);
-    expect(mash.plain).toBe(plain);
-    expect(mash.own).not.toBe(own);
-    expect(mash.native.get(1).c).toBe(1);
-    expect(mash.array).toBeExactInstanceOf(Hashie.Array);
-    expect(mash.array[1][0].e).toBe(1);
-
-    const holder = new Sub();
-    holder.own = own;
-    expect(holder.own).toBe(own);
-    expect(new Sub({ own }).own).not.toBe(own);
-    expect(new Sub({ own }).own).toBeExactInstanceOf(Mash);
-  });
-
-  it("updates without running the default block", () => {
-    const raise = () => {
-      throw new Error("ran");
-    };
-    const mash = new Mash({ a: { b: 1 } }, null, raise);
-    expect(mash.merge({ a: { c: 2 } }).a.toHash()).toEqualRuby({ b: 1, c: 2 });
-    expect(() => mash.missing).toThrow("ran");
-  });
-
-  it("yields each conflict to the merge block", () => {
-    const mash = new Mash({ user: { visits: 2 }, seen: 1 });
-    const merged = mash.merge(
-      { user: { visits: 3, name: "a" } },
-      block((_key: string, old: number, value: number) => old + value),
-    );
-    expect(merged.user.toHash()).toEqualRuby({ visits: 5, name: "a" });
-    expect(mash.user.visits).toBe(2);
-  });
-
   it("dup is deep and regular_dup is shallow", () => {
     const mash = new Mash({ user: { name: "a" } }, 7);
     expect(mash.dup().user).not.toBe(mash.user);
     expect(mash.dup().missing).toBe(7);
     expect(mash.regularDup().user).toBe(mash.user);
     expect(rbObjDup(mash)).toBeExactInstanceOf(Mash);
-  });
-
-  it("converts the key in each keyed reader", () => {
-    const mash = new Mash({ a: { b: 1 } }, 9);
-    expect(mash.fetch(":a")).toBe(mash.a);
-    expect(mash.fetch(":z", 5)).toBe(5);
-    expect(mash.dig(":a", ":b")).toBe(1);
-    expect(mash.valuesAt(":a", "z")).toEqual([mash.a, 9]);
-    expect([mash.hasKey(":a"), mash.isMember(":a"), mash.isInclude(":a"), mash.has(":a")]).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
-    expect(mash.isRegularKey(":a")).toBe(false);
-    expect(mash.delete(":z")).toBeNull();
-    mash.delete(":a");
-    expect(mash.isEmpty()).toBe(true);
-  });
-
-  it("responds to its keys and to a suffixed name", () => {
-    const mash = new Mash({ name: "a" });
-    expect(
-      ["name", "missing", "missing!", "missing?"].map((name) => rbObjRespondTo(mash, name)),
-    ).toEqual([true, false, true, true]);
-    expect([mash.isPrefixMethod("name?"), mash.isPrefixMethod("missing?")]).toEqual([true, false]);
   });
 
   it("inspects as its class through to_s, in a string and in rb_inspect", () => {

@@ -34,6 +34,7 @@ type MashClass<T> = new (
   blk?: DefaultProc<unknown, Value> | null,
 ) => T;
 
+const LOOKUP_SETTER = Reflect.get(Object.prototype, "__lookupSetter__") as (key: string) => unknown;
 const HASH_DEFAULT = RbHash.prototype.default;
 const HASH_DEFAULT_PROC = RbHash.prototype.defaultProc;
 
@@ -47,6 +48,31 @@ export class Mash extends Hash<unknown, Value> {
   declare static disableWarnings: KeyConflictWarning["disableWarnings"];
   declare static isDisableWarnings: KeyConflictWarning["isDisableWarnings"];
   declare static disabledWarnings: KeyConflictWarning["disabledWarnings"];
+
+  /** @internal */
+  private static readonly _instancePrototypes = new WeakMap<object, object>();
+
+  /** @internal */
+  private static _instancePrototype(prototype: object): object {
+    let instancePrototype = this._instancePrototypes.get(prototype);
+    if (!instancePrototype) {
+      instancePrototype = new Proxy(Object.create(prototype) as object, {
+        set(target, method, value, receiver: Mash) {
+          if (
+            typeof method === "symbol" ||
+            LOOKUP_SETTER.call(target, method) ||
+            Object.hasOwn(receiver, "constructor")
+          ) {
+            return Reflect.set(target, method, value, receiver);
+          }
+          receiver.methodMissing(`${method}=`, value);
+          return true;
+        },
+      });
+      this._instancePrototypes.set(prototype, instancePrototype);
+    }
+    return instancePrototype;
+  }
 
   /** @internal */
   declare private static _memoizedClasses?: RbHash<string[], typeof Mash>;
@@ -70,13 +96,6 @@ export class Mash extends Hash<unknown, Value> {
             return receiver.methodMissing(`${predicate[1].toLowerCase()}${predicate[2]}?`);
           }
           return receiver.methodMissing(method.replace(/(.)Bang$/, "$1!"));
-        },
-        set(target, method, value, receiver: Mash) {
-          if (typeof method === "symbol" || Object.hasOwn(receiver, "constructor")) {
-            return Reflect.set(target, method, value, receiver);
-          }
-          receiver.methodMissing(`${method}=`, value);
-          return true;
         },
       }),
     );
@@ -102,7 +121,8 @@ export class Mash extends Hash<unknown, Value> {
     blk: DefaultProc<unknown, Value> | null = null,
   ) {
     super();
-    if (sourceHash) this.deepUpdate(sourceHash);
+    Object.setPrototypeOf(this, Mash._instancePrototype(new.target.prototype));
+    if (rtest(sourceHash)) this.deepUpdate(sourceHash);
     if (rtest(defaultValue)) this.setDefault(defaultValue);
     else if (blk) this.setDefaultProc(blk);
   }
@@ -117,6 +137,16 @@ export class Mash extends Hash<unknown, Value> {
       memoizedClasses.set(methodKeys, klass);
     }
     return klass;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static get<T extends Mash>(
+    this: MashClass<T>,
+    sourceHash: AnyHash | null = null,
+    defaultValue: unknown = null,
+    blk: DefaultProc<unknown, Value> | null = null,
+  ): T {
+    return new this(sourceHash, defaultValue, blk);
   }
 
   regularReader(key: unknown): Value {
@@ -136,7 +166,10 @@ export class Mash extends Hash<unknown, Value> {
   }
 
   customWriter(key: unknown, value: unknown, convert = true): Value {
-    if (rbObjRespondTo(key, "toSym") && this.isLogCollision(stringToSym(key as string))) {
+    if (
+      rbObjRespondTo(key, "toSym") &&
+      this.isLogCollision(isSymbol(key) ? symbolToS(key) : (key as string))
+    ) {
       this.logBuiltInMessage(key as string);
     }
     return this.regularWriter(this.convertKey(key), convert ? this.convertValue(value) : value);
@@ -441,14 +474,14 @@ export class Mash extends Hash<unknown, Value> {
   /** @internal */
   private isLogCollision(methodKey: string): boolean {
     if (typeof methodKey !== "string") return false;
-    if (!rbObjRespondTo(this, symbolToS(methodKey))) return false;
+    if (!rbObjRespondTo(this, methodKey)) return false;
 
     const [, suffix] = this.methodNameAndSuffix(methodKey);
 
     return (
       (!suffix || suffix === "=") &&
       !(this.constructor as typeof Mash).isDisableWarnings(methodKey) &&
-      !(this.isRegularKey(methodKey) || this.isRegularKey(symbolToS(methodKey)))
+      !(this.isRegularKey(stringToSym(methodKey)) || this.isRegularKey(methodKey))
     );
   }
 }

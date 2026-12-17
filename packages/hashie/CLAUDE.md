@@ -59,10 +59,12 @@ spliced above `Mash.prototype`, as Thor's `HashWithIndifferentAccess` is.
   `methodMissing` and `respondToMissing` take the Ruby spelling (`"name?"`).
 - **A read with arguments or a block** is an explicit call:
   `mash.methodMissing("abc", "x")`, `mash.customReader("name", fn)`.
-- **An assignment** is Ruby's `name=`, so it stores the key, including one
-  named after an inherited `Map` or `Hash` member (`size`, `values`). A name
-  `Mash` or its subclass defines itself (`update`, `fetch`) is found before the
-  trap, and the assignment shadows that method: write `mash.set("update", v)`.
+- **An assignment** is Ruby's `name=`, so it stores the key and warns, also for
+  a name `Mash` or a subclass defines (`mash.merge = 1`). JS finds such a
+  method on the class prototype and would write an own property over it, so the
+  constructor seats a second Proxy, with the `set` trap, between the instance
+  and its class's prototype. A name with a JS setter is Ruby's defined `name=`
+  and runs the setter.
 - **A key that a member hides** is read with `mash.get("size")`. The conflict
   warning names it. `disableWarnings` and `quiet` take the bare member name
   (`"size"`).

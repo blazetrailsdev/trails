@@ -2,7 +2,6 @@ import { flatten, uniqBang } from "@blazetrails/ruby-compat/array";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Hashie } from "../logger.js";
 
 export class KeyConflictWarning {
@@ -22,7 +21,6 @@ export class KeyConflictWarning {
   /** @internal */
   private _disabledWarnings?: string[];
 
-  /** @missingRailsArgs uniq! — PERMANENT */
   disableWarnings(...methodKeys: (string | string[])[]): void {
     if ((this as unknown) === Hashie.Mash) throw new KeyConflictWarning.CannotDisableMashWarnings();
 
@@ -39,9 +37,7 @@ export class KeyConflictWarning {
 
   isDisableWarnings(methodKey: string | null = null): boolean {
     if (this.disabledWarnings().length > 0 && methodKey != null) {
-      return this.disabledWarnings().includes(
-        isSymbol(methodKey) ? symbolToS(methodKey) : methodKey,
-      );
+      return this.disabledWarnings().includes(methodKey);
     }
 
     if (!Object.hasOwn(this, "_disableWarnings")) {
