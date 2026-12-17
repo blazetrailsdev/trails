@@ -1111,7 +1111,7 @@ jobs:
           DATABASE_URL: postgres://trails:trails@127.0.0.1:5432/trails
         run: |
           docker run -d --name worker-postgres -p 127.0.0.1:5432:5432 \
-            -e POSTGRES_USER=trails -e POSTGRES_PASSWORD=trails postgres:17
+            -e POSTGRES_USER=trails -e POSTGRES_PASSWORD=trails public.ecr.aws/docker/library/postgres:17
           timeout 60 bash -c 'until docker exec worker-postgres pg_isready -h 127.0.0.1 -U trails; do sleep 1; done'
           TRAILS_ENV=production pnpm --filter @blazetrails/example-cloudflare-worker db:migrate
           pnpm --filter @blazetrails/example-cloudflare-worker build
@@ -1624,7 +1624,7 @@ jobs:
       # is the one initdb-time knob env vars can reach, skipping the fsync at
       # cluster init (safe because the cluster is disposable).
       postgres:
-        image: postgres:17
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_DB: activerecord_unittest
           POSTGRES_USER: postgres
@@ -1831,7 +1831,7 @@ jobs:
     timeout-minutes: 10
     services:
       redis:
-        image: redis:7
+        image: public.ecr.aws/docker/library/redis:7
         ports:
           - 6379:6379
           # redis-rb's test helper hard-codes port 6381 (test/helper.rb), and
@@ -1843,7 +1843,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       memcached:
-        image: memcached:1.6
+        image: public.ecr.aws/docker/library/memcached:1.6
         ports:
           - 11211:11211
     steps:
@@ -1885,7 +1885,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:17
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_DB: activerecord_unittest
           POSTGRES_USER: postgres
@@ -1924,7 +1924,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_DB: activerecord_unittest
           POSTGRES_USER: postgres
@@ -1969,7 +1969,7 @@ jobs:
     timeout-minutes: 20
     services:
       mysql:
-        image: mysql:8
+        image: public.ecr.aws/docker/library/mysql:8
         env:
           MYSQL_DATABASE: activerecord_unittest
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
@@ -2053,7 +2053,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.lanes)['maria-tests'].matrix }}
     services:
       mariadb:
-        image: mariadb:11
+        image: public.ecr.aws/docker/library/mariadb:11
         env:
           MARIADB_DATABASE: activerecord_unittest
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
@@ -2151,7 +2151,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.lanes)['maria-prepared-tests'].matrix }}
     services:
       mariadb:
-        image: mariadb:11
+        image: public.ecr.aws/docker/library/mariadb:11
         env:
           MARIADB_DATABASE: activerecord_unittest
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"

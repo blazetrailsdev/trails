@@ -73,7 +73,12 @@ function trailsDeclarations(): Plugin {
     name: "trails-declarations",
     resolveId: (id) => (id === "virtual:trails-declarations" ? DECLARATIONS : null),
     load: async (id) =>
-      id === DECLARATIONS ? `export default ${JSON.stringify(await declarationFiles())};` : null,
+      id === DECLARATIONS
+        ? {
+            code: `export default ${JSON.stringify(await declarationFiles())};`,
+            map: { mappings: "" },
+          }
+        : null,
   };
 }
 

@@ -1,7 +1,7 @@
 import "vitest";
 import { afterEach, beforeEach, expect } from "vitest";
 import type { TestContext } from "vitest";
-import { getFn, getHooks, setFn } from "vitest/suite";
+import { getCurrentSuite, getFn, getHooks, setFn } from "vitest/suite";
 import { Time } from "@blazetrails/date";
 import { publicInstanceMethods, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
@@ -122,6 +122,38 @@ const capturing = shared.capturing;
 const captured = shared.captured;
 const raised = new WeakMap<TestCase, unknown[]>();
 
+function captureHooks(suite: Parameters<typeof getHooks>[0]): void {
+  for (const name of ["beforeEach", "afterEach"] as const) {
+    const hooks = getHooks(suite)[name] as ((...args: unknown[]) => unknown)[];
+    hooks.forEach((hook, i) => {
+      if (capturing.has(hook)) return;
+      const captureHookExceptions = async function (this: unknown, ...args: unknown[]) {
+        const testCase = (args[0] as TestContext | undefined)?.testCase;
+        const isolated =
+          testCase !== undefined && isModuleIncluded(testCase.constructor, Isolation);
+        if (isolated && env["ISOLATION_TEST"] == null) return;
+        try {
+          return await hook.apply(this, args);
+        } catch (e) {
+          if (name === "beforeEach" && testCase !== undefined)
+            (raised.get(testCase) ?? raised.set(testCase, []).get(testCase)!).push(e);
+          throw e;
+        }
+      };
+      Object.assign(captureHookExceptions, hook);
+      capturing.add(captureHookExceptions);
+      hooks[i] = captureHookExceptions;
+    });
+  }
+}
+
+const collector = getCurrentSuite();
+const { on } = collector;
+collector.on = (name, ...hooks) => {
+  hooks.forEach((hook) => capturing.add(hook));
+  on(name, ...hooks);
+};
+
 beforeEach(async (context: TestContext) => {
   _takeAssertions();
   const klass = describe(context.task.suite);
@@ -129,6 +161,10 @@ beforeEach(async (context: TestContext) => {
   const defined = rbModMethodDefined(klass, testName);
   if (defined) throw new RuntimeError(`${testName} is already defined in ${rbModToS(klass)}`);
   const testCase = (context.testCase = new klass(testName));
+  const suites = [];
+  for (let suite = context.task.suite; suite !== undefined; suite = suite.suite) suites.push(suite);
+  if (!suites.includes(context.task.file)) suites.push(context.task.file);
+  suites.forEach(captureHooks);
   if (isModuleIncluded(klass, Isolation)) {
     const body = getFn(context.task);
     const isolated = async (): Promise<void> => {
@@ -149,28 +185,6 @@ beforeEach(async (context: TestContext) => {
     return;
   }
   captured.set(testCase, { from: context.task.result?.errors?.length ?? 0, at: -1, count: 0 });
-  const suites = [];
-  for (let suite = context.task.suite; suite !== undefined; suite = suite.suite) suites.push(suite);
-  if (!suites.includes(context.task.file)) suites.push(context.task.file);
-  for (const suite of suites) {
-    const hooks = getHooks(suite).beforeEach;
-    hooks.forEach((hook, i) => {
-      if (capturing.has(hook)) return;
-      const captureHookExceptions = async function (this: unknown, ...args: unknown[]) {
-        try {
-          return await (hook as (...a: unknown[]) => unknown).apply(this, args);
-        } catch (e) {
-          const raisedIn = (args[0] as TestContext | undefined)?.testCase;
-          if (raisedIn !== undefined)
-            (raised.get(raisedIn) ?? raised.set(raisedIn, []).get(raisedIn)!).push(e);
-          throw e;
-        }
-      } as typeof hook;
-      Object.assign(captureHookExceptions, hook);
-      capturing.add(captureHookExceptions);
-      hooks[i] = captureHookExceptions;
-    });
-  }
   const run = getFn(context.task);
   if (!capturing.has(run)) {
     const captureExceptions = async (): Promise<void> => {
@@ -248,6 +262,8 @@ afterEach(async (context: TestContext) => {
   }
   if (testCase.failures.length > failures) throw testCase.failures[failures];
 });
+
+collector.on = on;
 
 expect.addEqualityTesters([
   function timeEquals(a: unknown, b: unknown): boolean | undefined {

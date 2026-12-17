@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { Process } from "@blazetrails/ruby-compat/process";
@@ -13,8 +13,16 @@ include(IsolatedStateTest, Isolation);
 registerSpecType(/^IsolatedStateTest$/, IsolatedStateTest);
 
 const leaked: string[] = [];
+const hooked: string[] = [];
 
 describe("IsolatedStateTest", () => {
+  beforeEach(() => {
+    hooked.push("before");
+  });
+  afterEach(() => {
+    hooked.push("after");
+  });
+
   it("runs in a child process", { timeout: 120_000 }, () => {
     expect(env["ISOLATION_TEST"]).toBe("IsolatedStateTest");
     leaked.push("child");
@@ -23,9 +31,17 @@ describe("IsolatedStateTest", () => {
   it("does not leak child state", { timeout: 120_000 }, () => {
     expect(leaked).toEqual([]);
   });
+
+  it("runs the hooks in the child", { timeout: 120_000 }, () => {
+    expect(hooked).toEqual(["before"]);
+  });
 });
 
 describe("IsolationTest", () => {
+  it("leaves an isolated test's hooks to the child", () => {
+    expect(hooked).toEqual([]);
+  });
+
   it("parent state is untouched by the child", () => {
     expect(leaked).toEqual([]);
   });

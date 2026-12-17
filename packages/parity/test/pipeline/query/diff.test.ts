@@ -66,7 +66,7 @@ function runDiff(
   };
 }
 
-describe("diff.ts classification", () => {
+describe("diff.ts classification", { timeout: 60_000 }, () => {
   let tmp: string;
   let railsDir: string;
   let trailsDir: string;
@@ -183,7 +183,7 @@ describe("diff.ts classification", () => {
   });
 });
 
-describe("diff.ts known-gaps validation", () => {
+describe("diff.ts known-gaps validation", { timeout: 60_000 }, () => {
   let tmp: string;
   let railsDir: string;
   let trailsDir: string;

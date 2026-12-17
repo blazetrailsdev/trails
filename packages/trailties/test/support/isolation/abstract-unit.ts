@@ -148,6 +148,7 @@ export class Generation {
 
     if (!Object.hasOwn(this, "_prevTrailsEnv")) this._prevTrailsEnv = ENV["TRAILS_ENV"];
     setEnv("TRAILS_ENV", "development");
+    _resetEnv();
 
     const appPath = await this.appPath();
     await FileUtils.rmRfAsync(appPath);
