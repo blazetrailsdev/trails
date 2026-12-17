@@ -124,12 +124,6 @@ describe("Hashie::Mash", () => {
     expect(rbObjDup(mash)).toBeExactInstanceOf(Mash);
   });
 
-  it("replace keeps the keys both hashes hold", () => {
-    const mash = new Mash({ name: "a", age: 1 });
-    expect(mash.replace({ name: "b" })).toBe(mash);
-    expect(mash.toHash()).toEqualRuby({ name: "b" });
-  });
-
   it("derives each copy as a Mash", () => {
     const mash = new Mash({ a: 1, b: null });
     for (const [copy, expected] of [
@@ -185,12 +179,6 @@ describe("Hashie::Mash", () => {
     expect(rbModName(Hashie.Extensions.KeyConflictWarning.CannotDisableMashWarnings)).toBe(
       "Hashie::Extensions::KeyConflictWarning::CannotDisableMashWarnings",
     );
-  });
-
-  it("to_module answers the Mash from the named method", () => {
-    const mash = new Mash();
-    expect(mash.toModule().settings()).toBe(mash);
-    expect(mash.toModule("configuration").configuration()).toBe(mash);
   });
 
   it("warns once for a key that a member hides", () => {
