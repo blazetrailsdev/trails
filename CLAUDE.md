@@ -277,8 +277,8 @@ as convergence classes.
   show, never to narrate a line.
 - Prefer small, focused modules. No empty stubs, placeholder interfaces or files.
 - The compiler is TypeScript 7.1. A bare `typescript` import is only a version
-  string: package code uses `typescript/*`, `scripts/` the `typescript-5` alias
-  , and a lint rule that reads the checker `typescript-6`.
+  string: package code uses `typescript/*`; `scripts/` and `trails-tsc` use the
+  `typescript-5` alias; a lint rule that reads the checker uses `typescript-6`.
 
 **Test**
 
@@ -297,8 +297,9 @@ as convergence classes.
 - Table, column, model and fixture names match Rails exactly. In
   `packages/activerecord/test/`, `support/test-schema.ts`, `models/` and
   `fixtures/` mirror `schema/schema.rb`, `models/` and `fixtures/` of
-  `vendor/rails/v8.1.4.1/activerecord/test/`. Add what the canonical schema lacks
-  from `schema.rb`; if it is not there, don't invent it.
+  `vendor/rails/v8.1.4.1/activerecord/test/`. Use those models and fixtures: never
+  make up a model, a fixture row, or a table or column `schema.rb` lacks. Add what
+  the canonical schema is missing from `schema.rb`.
 - Do NOT run a whole suite locally (`pnpm test`, `pnpm -r test`,
   `pnpm --filter activerecord test`). Run the files you touched:
   `pnpm vitest run <file>` or `pnpm vitest run -t "<name>"`.
@@ -315,11 +316,11 @@ as convergence classes.
 - **Push once per review round**, after the local checks below, not per
   commit: every push starts a full CI run and cancels the last one.
 - A draft runs light CI only, so a green `CI (draft)` has not run the test suites.
-  Mark the PR ready for review to run them. `run-full-ci` is only for a PR that
-  changes the CI workflow itself (`.github/workflows/ci.yml`, `.github/actions/`,
-  `scripts/ci/plan.mjs`). Only a diff that touches adapter paths, or the
-  `run-db-adapters` label, runs the SQLite and PG lanes on a draft, or MariaDB on
-  any PR.
+  Mark the PR ready for review to run them. The `run-full-ci` label runs them and
+  the adapter lanes on a draft, only for a PR that changes the CI workflow itself
+  (`.github/workflows/ci.yml`, `.github/actions/`, `scripts/ci/plan.mjs`). A diff
+  that touches adapter paths, or the `run-db-adapters` label, runs the SQLite and
+  PG lanes on a draft, and MariaDB on any PR; a release PR runs everything above.
 - **Size.** The LOC ceiling is the number in your prompt's "Hard rules" block;
   with no such prompt, keep the PR small and ask before opening a big one. It
   counts additions plus deletions, tests and fixtures included; lockfiles,
@@ -372,41 +373,18 @@ Every ratchet is **only-shrink**: fix the code, never the mark. Delete a converg
 row by hand, narrow its mark with the gate's `:tighten` command, and never reseed
 (`--write`).
 
-1. **[Size](docs/parity-gates.md#size)** against the LOC ceiling:
-   `git diff --shortstat origin/main...HEAD -- ':!**/pnpm-lock.yaml' ':!**/__snapshots__/**' ':!**/*.md'`.
-2. **[Ported method body](docs/parity-gates.md#a-ported-method-body)**:
-   `pnpm parity:api:calls` and `pnpm parity:api:calls:args`. Call what Rails
-   calls, with what Rails passes; a row **you** must add needs a real `reason`. A
-   `naming` row is renamed or receipted, never baselined. Converge an arm or call
-   your body ADDS, or receipt it with `@inventedArm`
-   (`pnpm parity:api:arms:throws`). With `@inlinedFrom`:
-   `pnpm parity:api:inlined`.
-3. **[Signature, predicate or name shape](docs/parity-gates.md#a-signature)**:
-   `pnpm parity:api:params`; for a Ruby `foo?`, `pnpm parity:api:predicates`; for
-   a `?` or `_` in a name, `pnpm parity:api:naming-shape`.
-4. **[Public name](docs/parity-gates.md#a-public-name)**:
-   `pnpm parity:api:extra --package <pkg>`, then `pnpm parity:api:extra:gate`.
-   Delete it, fold it into the ported method, or receipt it; never allowlist it
-   or un-pin a package.
-5. **[`@internal` tag](docs/parity-gates.md#an-internal-tag)**: required where
-   Rails is private on every host; elsewhere it needs a `@noRailsEquivalent`
-   receipt. Enrollment sets only grow.
-6. **[`arel` or `activemodel`](docs/parity-gates.md#method-order-in-arel-and-activemodel)**:
-   `pnpm lint --fix` after step 2, whose manifest it needs.
-7. **[Declared type of an exported member](docs/parity-gates.md#the-declared-type-of-an-exported-member)**:
-   full-tree `pnpm lint --fix`, commit the casts it removes, then
-   `pnpm examples:typecheck`.
-8. **[Deltas](docs/parity-gates.md#parityapi-and-paritytest-deltas)** of
-   `pnpm parity:api` and `pnpm parity:test` must be non-negative.
-9. **[Bump ledger](docs/parity-gates.md#bump-ledger-parityapipinsledger)** row for
-   a unit you touched: re-read the port against the new body, converge it, and
-   `--pin` it. Never add a row or pin a body you did not re-read.
-10. **[`pnpm parity:changed`](docs/parity-gates.md#the-local-check-pnpm-paritychanged)**:
-    CI's comparison gates over each changed package. The pre-push hook requires
-    it and `pnpm typecheck`. Add `--full` when `ruby-compat` or `activesupport`
-    changed.
-11. **[`pnpm guards`](docs/parity-gates.md#hand-kept-lists-pnpm-guards)** when you
-    add a package, a test file, a script or a CI job.
+1. **[Size](docs/parity-gates.md#size)** is within the LOC ceiling.
+2. **[Ported method body](docs/parity-gates.md#a-ported-method-body)**: `pnpm parity:api:calls`, `pnpm parity:api:calls:args`. A row **you** add needs a real `reason`; a `naming` row is never baselined; an arm or call your body ADDS is converged or receipted (`@inventedArm`); `@inlinedFrom` tags pass `pnpm parity:api:inlined`.
+3. **[Signature, predicate, name shape](docs/parity-gates.md#a-signature)**: `pnpm parity:api:params`, `pnpm parity:api:predicates`, `pnpm parity:api:naming-shape`.
+4. **[Public name](docs/parity-gates.md#a-public-name)**: `pnpm parity:api:extra --package <pkg>`, `pnpm parity:api:extra:gate`. Delete, fold in or receipt; never allowlist or un-pin.
+5. **[`@internal` tag](docs/parity-gates.md#an-internal-tag)**: required where Rails is private on every host; elsewhere it needs a `@noRailsEquivalent` receipt.
+6. **[`arel` or `activemodel`](docs/parity-gates.md#method-order-in-arel-and-activemodel)**: `pnpm lint --fix`, after step 2.
+7. **[Declared type of an exported member](docs/parity-gates.md#the-declared-type-of-an-exported-member)**: full-tree `pnpm lint --fix`, then `pnpm examples:typecheck`.
+8. **[Deltas](docs/parity-gates.md#parityapi-and-paritytest-deltas)** of `pnpm parity:api` and `pnpm parity:test` are non-negative.
+9. **[Unawaited promise](docs/parity-gates.md#an-unawaited-promise)**: `pnpm parity:promises`.
+10. **[Bump-ledger row](docs/parity-gates.md#bump-ledger-parityapipinsledger)**: re-read and converge the port, then `--pin`; never add a row.
+11. **[`pnpm parity:changed`](docs/parity-gates.md#the-local-check-pnpm-paritychanged)**, with `--full` when `ruby-compat` or `activesupport` changed. The pre-push hook requires it and `pnpm typecheck`.
+12. **[`pnpm guards`](docs/parity-gates.md#hand-kept-lists-pnpm-guards)** after adding a package, test file, script or CI job.
 
 The pre-commit hook
 [regenerates generated files](docs/parity-gates.md#what-the-pre-commit-hook-regenerates);
