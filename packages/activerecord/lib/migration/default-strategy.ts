@@ -1,9 +1,5 @@
 import type { AbstractAdapter as DatabaseAdapter } from "../connection-adapters/abstract-adapter.js";
-import {
-  objRespondToMissing,
-  rbModMethodDefined,
-  rbObjRespondTo,
-} from "@blazetrails/ruby-compat/object";
+import { objRespondToMissing, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ExecutionStrategy } from "./execution-strategy.js";
 
@@ -14,10 +10,12 @@ export class DefaultStrategy extends ExecutionStrategy {
   }
 
   respondToMissing(method: string, includePrivate = false): boolean {
-    const connection = this.connection;
+    let connection: unknown = this.connection;
     if (connection instanceof Promise) {
-      new Thread(() => connection);
-      return rbModMethodDefined(this.migration.connectionPool.dbConfig.adapterClass(), method);
+      const checkout = connection;
+      new Thread(() => checkout);
+      const pool = this.migration.connectionPool;
+      connection = pool.activeConnection ?? pool.dbConfig.adapterClass().prototype;
     }
     return rbObjRespondTo(connection, method) || objRespondToMissing(this, method, includePrivate);
   }

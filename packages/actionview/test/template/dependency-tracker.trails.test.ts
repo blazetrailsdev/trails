@@ -131,6 +131,20 @@ describe("RubyTracker render call parsing", () => {
   });
 });
 
+describe("PrismRenderParser comments and regexps", () => {
+  it.each([
+    `// don't cache\nrender("a/b")`,
+    `/* don't */ render("a/b")`,
+    `const r = /'/; render("a/b")`,
+    `const r = /[/']/g; render("a/b")`,
+    `const half = total / 2; render("a/b"); const x = "/"`,
+    `render(/* it's */ "a/b")`,
+    `// render("x/y")\nrender("a/b")`,
+  ])("finds only the live render in %s", (code) => {
+    expect(new PrismRenderParser("test/show", code).renderCalls()).toEqual(["a/_b"]);
+  });
+});
+
 describe("PrismRenderParser partial directories", () => {
   it("keeps a directory's leading underscore and dasherizes the rest", () => {
     const parser = new PrismRenderParser(

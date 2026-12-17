@@ -93,9 +93,12 @@ describe("DependencyTrackerTest", () => {
   });
 });
 
-describe("TSETrackerTest", () => {
+describe.each([
+  ["TSETrackerTest", TSETracker],
+  ["PrismRubyTrackerTest", RubyTracker],
+])("%s", (_name, Tracker) => {
   function makeTracker(name: string, template: FakeTemplate, viewPaths: PathSet | null = null) {
-    return new TSETracker(name, asTemplate(template), viewPaths);
+    return new Tracker(name, asTemplate(template), viewPaths);
   }
 
   it("dependency of tse template with number in filename", () => {
@@ -116,7 +119,10 @@ describe("TSETrackerTest", () => {
   });
 
   it("dependency of template layout standalone", () => {
-    const template = new FakeTemplate("<%= render layout: 'messages/layout' do %>", "tse");
+    const template = new FakeTemplate(
+      "<%= render({ layout: 'messages/layout' }, () => { %><% }) %>",
+      "tse",
+    );
     const tracker = makeTracker("messages/layout", template);
 
     expect(tracker.dependencies()).toEqual(["messages/layout"]);
@@ -228,8 +234,8 @@ describe("TSETrackerTest", () => {
 
     expect(tracker.dependencies()).toEqual([
       "globals/global",
-      "instance_variables/instance_variable",
-      "class_variables/class_variable",
+      "instance-variables/instance_variable",
+      "class-variables/class_variable",
     ]);
   });
 
@@ -400,5 +406,19 @@ describe("RubyTrackerTests", () => {
     const tracker = makeTracker("messages/show", template);
 
     expect(tracker.dependencies()).toEqual([]);
+  });
+
+  it("dependencies encode binary non ascii source before handler", () => {
+    const handler = {
+      call: (_template: Template, source: string) => source && 'render("posts/child")',
+    };
+    const template = new Template('= render "posts/child"\n介護', "posts/show", handler, {
+      virtualPath: "posts/show",
+      format: "html",
+      locals: [],
+    });
+    const tracker = new RubyTracker("posts/show", template);
+
+    expect(tracker.dependencies()).toEqual(["posts/child"]);
   });
 });

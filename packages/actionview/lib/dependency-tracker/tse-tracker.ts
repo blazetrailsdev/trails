@@ -1,4 +1,4 @@
-import { pluralize, singularize } from "@blazetrails/activesupport";
+import { dasherize, pluralize, singularize } from "@blazetrails/activesupport";
 import { StringScanner } from "@blazetrails/ruby-compat/string-scanner";
 
 import type { PathSet } from "../path-set.js";
@@ -102,7 +102,7 @@ export class TSETracker {
 
   private addDynamicDependency(dependencies: string[], dependency: string | null): void {
     if (dependency != null) {
-      dependencies.push(`${pluralize(dependency)}/${singularize(dependency)}`);
+      dependencies.push(`${dasherize(pluralize(dependency))}/${singularize(dependency)}`);
     }
   }
 

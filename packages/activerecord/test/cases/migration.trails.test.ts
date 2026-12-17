@@ -4,6 +4,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { Migrator } from "../../lib/index.js";
@@ -341,6 +342,19 @@ describe("Migration#createTable id option type", () => {
         expect(await strategy.methodMissing("createTable")).toBe("hi mom!");
       } finally {
         setMigrationStrategy(previous);
+      }
+    });
+
+    it("asks the leased connection itself while migration.connection is a promise", async () => {
+      const connection = (await Base.leaseConnection()) as unknown as Record<string, unknown>;
+      const migration = new (class extends Migration.Current {})();
+      expect(migration.connection).toBeInstanceOf(Promise);
+      connection.onlyOnThisConnection = () => "hi mom!";
+      try {
+        expect(rbObjRespondTo(migration, "onlyOnThisConnection")).toBe(true);
+        expect(rbObjRespondTo(migration, "nopeNotHere")).toBe(false);
+      } finally {
+        delete connection.onlyOnThisConnection;
       }
     });
 

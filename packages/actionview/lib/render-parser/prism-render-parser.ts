@@ -10,6 +10,9 @@ const READ_CHAIN = new RegExp(
   "u",
 );
 
+const COMMENT_OR_REGEXP =
+  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|(?<=(?:^|[(,=:[!&|?{};+*%~^<>-]|\b(?:return|typeof|case))\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\/\w*/y;
+
 function argumentList(code: string): [string[], number] {
   const args: string[] = [];
   let depth = 0;
@@ -56,14 +59,20 @@ export class PrismRenderParser extends Base {
    * @missingRailsArgs unescaped — CONVERGEABLE prism-render-parser-walks-a-js-ast
    */
   renderCalls(): string[] {
-    const code = this._code;
+    let code = this._code;
     let masked = "";
     const quotes: string[] = [];
     for (let pos = 0; pos < code.length; pos += 1) {
       const ch = code[pos];
       const quote = quotes.at(-1);
       if (quote === undefined || quote === "{") {
-        if (ch === "'" || ch === '"' || ch === "`") quotes.push(ch);
+        COMMENT_OR_REGEXP.lastIndex = pos;
+        const skipped = ch === "/" ? COMMENT_OR_REGEXP.exec(code)?.[0].length : undefined;
+        if (skipped !== undefined) {
+          code = code.slice(0, pos) + " ".repeat(skipped) + code.slice(pos + skipped);
+          masked += " ".repeat(skipped);
+          pos += skipped - 1;
+        } else if (ch === "'" || ch === '"' || ch === "`") quotes.push(ch);
         else if (quote === "{" && ch === "{") quotes.push("{");
         else if (quote === "{" && ch === "}") quotes.pop();
         masked += ch;
