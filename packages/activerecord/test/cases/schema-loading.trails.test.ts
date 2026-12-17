@@ -34,4 +34,30 @@ describe("SchemaLoadingTest (trails)", () => {
       expect(klass.columnNames()).toEqual(expect.arrayContaining(["starting", "ending"]));
     });
   });
+
+  it("Base.loadSchema with a loaded schema cache runs no query", async () => {
+    await self().withTemporaryConnectionPool(async () => {
+      if (inMemoryDb()) {
+        await Base.connectionPool().withConnection(async (connection) => {
+          await connection.createTable("tasks", {}, (t) => {
+            t.datetime("starting");
+            t.datetime("ending");
+          });
+        });
+      }
+
+      const klass = class extends Base {};
+      klass.tableName = "tasks";
+
+      await klass.connectionPool().schemaCache.loadBang();
+      await klass.connectionPool().schemaCache.add("tasks");
+      await klass.connectionPool().disconnectBang();
+      klass.reloadSchemaFromCache();
+
+      await assertNoQueries({ includeSchema: true }, async () => {
+        await klass.loadSchema();
+      });
+      expect(klass.columnNames()).toEqual(expect.arrayContaining(["starting", "ending"]));
+    });
+  });
 });

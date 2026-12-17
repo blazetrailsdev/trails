@@ -12,7 +12,13 @@ export async function runWithoutConnection<T>(
   }
 }
 
-export async function resetConnection(): Promise<void> {
+export async function resetConnection(this: {
+  connection: { resetBang(): Promise<void> };
+}): Promise<void> {
+  await this.connection.resetBang();
+}
+
+export async function resetPool(): Promise<void> {
   const originalConnection = (await Base.removeConnection())!;
   await Base.establishConnection(originalConnection);
 }

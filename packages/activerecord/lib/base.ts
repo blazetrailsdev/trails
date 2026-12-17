@@ -12,6 +12,7 @@ import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbDeclareIvar, rbModName, toS, TopLevel } from "@blazetrails/ruby-compat/object";
 import { NotImplementedError } from "./errors.js";
 import "./i18n.js";
+import "./structured-event-subscriber.js";
 import type { Identification } from "@blazetrails/globalid";
 import { Transaction as _UserTransaction } from "./transaction.js";
 import type { ConnectionPool } from "./connection-adapters/abstract/connection-pool.js";

@@ -1203,14 +1203,17 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
     return this;
   }
 
-  const attribute = this.predicateBuilder.table.arelTable.get(pk);
+  const arelTable = this.predicateBuilder.table.arelTable;
+  const attribute = Array.isArray(pk)
+    ? new Nodes.Grouping(pk.map((col) => arelTable.get(col)))
+    : arelTable.get(pk);
   const literalIds = literalRecords.map((r) => (r instanceof ActiveRecord.Base ? r.id : r));
+  const relation = this.model.unscoped().merge(deferredRelations[0]);
   const inlineSubquery = (
-    this.predicateBuilder.build(
-      attribute,
-      this.model.unscoped().merge(deferredRelations[0]),
-    ) as Nodes.In
-  ).right as ArelNode;
+    Array.isArray(pk)
+      ? relation.select(...pk.map((col) => arelTable.get(col))).arel().ast
+      : (this.predicateBuilder.build(attribute as Arel.Attribute, relation) as Nodes.In).right
+  ) as ArelNode;
   this.whereClause = this.whereClause.plus(
     new WhereClause([
       new DeferredIdsNotIn(attribute, inlineSubquery, [
