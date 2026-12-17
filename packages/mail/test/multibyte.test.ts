@@ -12,6 +12,6 @@ describe("Mail::Multibyte::Chars", () => {
     expect(chars.downcase().toString()).toEqual("věda a výzkum");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   it.skip("doesn't mutate input string encoding", () => {});
 });

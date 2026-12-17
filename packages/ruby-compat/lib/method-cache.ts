@@ -148,7 +148,7 @@ const DISPLACED_INCLUDED = Symbol.for("@blazetrails/ruby-compat:displacedInclude
 /**
  * Symbol key marking a module reopenable: code is ported to define into it
  * after it has been included, where no load order can put the definition
- * first (CLAUDE.md, "A Ruby module is a JS object or a JS class"). A
+ * first (docs/porting/modules.md, "A Ruby module is a JS object or a JS class"). A
  * plain-object module carries it as a non-enumerable own member, a class
  * module as a `static readonly` one. Its includers share its method table, as
  * vendor/ruby/v3.3.11/class.c:1179 `rb_include_module` makes every module's.
@@ -262,7 +262,7 @@ export function _reopenableIncluders(mod: object): object[] {
  * takes, whose JS carrier is a property descriptor (see
  * `Module#instanceMethod`), so a zero-argument reader can be defined as the
  * accessor it ports to. A JS class has no metaclass apart from its own
- * statics (CLAUDE.md, "`singleton_class` is a per-object subclass"), so a
+ * statics (docs/porting/class-model.md, "`singleton_class` is a per-object subclass"), so a
  * class's `singleton_class.define_method` passes `{ prototype: klass }`.
  *
  * It replaces `mod`'s own `mid`, and its `super` reaches the next `mid` in

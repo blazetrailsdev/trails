@@ -80,7 +80,7 @@ export function setFileEvaluation(
  * Registers the modules a compiled build bundled for files it cannot reach
  * through `import(url)`, in place of the read `load_iseq_eval`
  * (`vendor/ruby/v3.3.11/load.c:744`) makes: each key is resolved against `root`, and the first
- * {@link rbFLoad} of that path imports through its thunk (RFC 0224; CLAUDE.md
+ * {@link rbFLoad} of that path imports through its thunk (RFC 0224; docs/porting/constant-resolution.md
  * § "Constant lookup is an import or a registry"). Registration lasts for the
  * process, as `$LOADED_FEATURES` does; nothing unregisters a file. A table a
  * live module graph supplies passes that graph's `load`, which

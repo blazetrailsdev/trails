@@ -1347,7 +1347,7 @@ describe("CachedViewRenderTest", () => {
     assertEqual("Hello, World!", String(await view.render(new TestRenderable())));
   });
 
-  // PERMANENT-SKIP: `type: :ruby` evaluates Ruby source, and a JS string has no in-place `<<`. (CLAUDE.md, "Templates are precompiled"; CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: `type: :ruby` evaluates Ruby source, and a JS string has no in-place `<<`. (CLAUDE.md, "Templates are precompiled"; docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("render mutate string literal", () => {});
 
   it("cache fragments inside render layout call with block", async () => {
@@ -1375,21 +1375,21 @@ describe("CachedViewRenderTest", () => {
 });
 
 describe("FrozenStringLiteralEnabledViewRenderTest", () => {
-  // PERMANENT-SKIP: `type: :ruby` evaluates Ruby source, and a JS string is always frozen. (CLAUDE.md, "Templates are precompiled"; CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: `type: :ruby` evaluates Ruby source, and a JS string is always frozen. (CLAUDE.md, "Templates are precompiled"; docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("render mutate string literal", () => {});
 });
 
 describe("LazyViewRenderTest", () => {
-  // PERMANENT-SKIP: a String has no encoding tag and Node has no `Encoding.default_external`. (CLAUDE.md, "A String has no encoding tag either").
+  // PERMANENT-SKIP: a String has no encoding tag and Node has no `Encoding.default_external`. (docs/porting/strings.md, "A String has no encoding tag either").
   it.skip("render utf8 template with magic comment", () => {});
 
-  // PERMANENT-SKIP: a String has no encoding tag and Node has no `Encoding.default_external`. (CLAUDE.md, "A String has no encoding tag either").
+  // PERMANENT-SKIP: a String has no encoding tag and Node has no `Encoding.default_external`. (docs/porting/strings.md, "A String has no encoding tag either").
   it.skip("render utf8 template with default external encoding", () => {});
 
-  // PERMANENT-SKIP: a String has no encoding tag and Node has no `Encoding.default_external`. (CLAUDE.md, "A String has no encoding tag either").
+  // PERMANENT-SKIP: a String has no encoding tag and Node has no `Encoding.default_external`. (docs/porting/strings.md, "A String has no encoding tag either").
   it.skip("render utf8 template with incompatible external encoding", () => {});
 
-  // PERMANENT-SKIP: a String has no encoding tag and Node has no `Encoding.default_external`. (CLAUDE.md, "A String has no encoding tag either").
+  // PERMANENT-SKIP: a String has no encoding tag and Node has no `Encoding.default_external`. (docs/porting/strings.md, "A String has no encoding tag either").
   it.skip("render utf8 template with partial with incompatible encoding", () => {});
 });
 

@@ -37,7 +37,7 @@ The installer adds the `trix` and `@rails/actiontext` npm packages and imports
 them in the Vite entrypoint, copies the content layout and stylesheet, and
 writes the migration for `action_text_rich_texts`. It also installs Active
 Storage if the application does not have it. JavaScript goes through Vite
-here, not importmap: see the root `CLAUDE.md` section "importmap-rails and
+here, not importmap: see `docs/porting/out-of-scope.md`, "importmap-rails and
 propshaft are out of scope".
 
 ## Creating Rich Text Content

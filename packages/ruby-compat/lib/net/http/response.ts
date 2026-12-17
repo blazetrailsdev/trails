@@ -243,7 +243,7 @@ export class HTTPResponse {
 
   /**
    * `vendor/ruby/v3.3.11/lib/net/http/response.rb:355-383`. The `@body_encoding`
-   * arm is not ported: a JS string carries no encoding tag (CLAUDE.md, "A String
+   * arm is not ported: a JS string carries no encoding tag (docs/porting/strings.md, "A String
    * has no encoding tag either"), and the body is bytes.
    *
    * @noRailsEquivalent PERMANENT

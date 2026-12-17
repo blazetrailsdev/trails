@@ -1,5 +1,5 @@
 /**
- * The module-eval import-cycle ratchet (CLAUDE.md § "Call-time constant
+ * The module-eval import-cycle ratchet (docs/porting/constant-resolution.md § "Call-time constant
  * resolution").
  *
  * Builds one graph over every package's library root (`lib`, RFC 0223, or
@@ -711,7 +711,7 @@ export async function main(args: string[] = [], root = ROOT_DIR): Promise<string
     throw new Error(
       `import-cycles gate: ${added.length} module-eval read(s) inside an import cycle are ` +
         `not on the list. Move the read into a function body, break the cycle, or use a ` +
-        `namespace seat (CLAUDE.md § "Call-time constant resolution"); never add a row:\n` +
+        `namespace seat (docs/porting/constant-resolution.md § "Call-time constant resolution"); never add a row:\n` +
         added.map((e) => `  ${describe(e)}`).join("\n"),
     );
   }

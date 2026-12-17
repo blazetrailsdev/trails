@@ -59,6 +59,6 @@ describe("IntegrationPendingTestCase", () => {
     await db2.close();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" — a synchronous engine's busy wait holds the one JS thread, so no other work advances during it.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" — a synchronous engine's busy wait holds the one JS thread, so no other work advances during it.
   it.skip("busy handler timeout releases gvl", () => {});
 });

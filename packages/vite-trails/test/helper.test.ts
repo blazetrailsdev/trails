@@ -93,7 +93,7 @@ window.__vite_plugin_react_preamble_installed__ = true
 `;
 
 describe("LegacyHelperTest", () => {
-  // PERMANENT-SKIP: vite_plugin_legacy is not ported (CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)").
+  // PERMANENT-SKIP: vite_plugin_legacy is not ported (docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)").
   it.skip("plugin legacy", () => {});
 });
 

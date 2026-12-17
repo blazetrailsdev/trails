@@ -101,10 +101,10 @@ describe("MessagePack::Unpacker", () => {
     expect(u2.isAllowUnknownExt()).toEqual(true);
   });
 
-  // PERMANENT-SKIP: a JS string has no identity, so dedup and frozenness have no observable arm (CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: a JS string has no identity, so dedup and frozenness have no observable arm (docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("ensure string hash keys are deduplicated", () => {});
 
-  // PERMANENT-SKIP: a JS string has no identity, so dedup and frozenness have no observable arm (CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: a JS string has no identity, so dedup and frozenness have no observable arm (docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("ensure strings are not deduplicated", () => {});
 
   it("gets IO or object which has #read to read data from it", async () => {
@@ -708,7 +708,7 @@ describe("MessagePack::Unpacker", () => {
         unpacker = new Unpacker({ freeze: true });
       });
 
-      // PERMANENT-SKIP: a JS string has no identity, so dedup and frozenness have no observable arm (CLAUDE.md, "Ruby Strings are JS string primitives").
+      // PERMANENT-SKIP: a JS string has no identity, so dedup and frozenness have no observable arm (docs/porting/strings.md, "Ruby Strings are JS string primitives").
       it.skip("dedups strings", () => {});
 
       it("can freeze objects when using .unpack", () => {

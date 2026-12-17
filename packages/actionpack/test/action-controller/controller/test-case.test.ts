@@ -334,7 +334,7 @@ describe("TestCaseTest", () => {
     assertEqual(toQuery(params), tc.response.body);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — the body read is a JS string, so its encoding reads UTF-8 where Ruby's is BINARY.
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — the body read is a JS string, so its encoding reads UTF-8 where Ruby's is BINARY.
   it.skip("body stream is binary", () => {});
 
   it("document body and params with post", async () => {

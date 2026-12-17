@@ -821,7 +821,7 @@ describe("TestConnectionPool", () => {
     expect(await pool.checkout()).not.toBe(preforkConnection);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (`fork`) — the child must share the parent's pool and connection, and a Node child starts on a fresh heap.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (`fork`) — the child must share the parent's pool and connection, and a Node child starts on a fresh heap.
   it.skip("automatic after fork callback", () => {});
 
   it("ractors pool usage", (ctx) => {

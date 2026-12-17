@@ -19,7 +19,7 @@ describe("Mysql2::Error", () => {
     expect(error!).toRespondTo("error");
   });
   describe("encoding", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
     it.skip("returns error messages as UTF-8 by default", () => {});
     it.skip("returns sql state as ASCII", () => {});
     it.skip("returns error messages and sql state in Encoding.default_internal if set", () => {});

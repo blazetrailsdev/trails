@@ -40,7 +40,7 @@ export class CGI {
 
   /**
    * `CGI.escapeHTML` (`vendor/ruby/v3.3.11/lib/cgi/util.rb:77-94`), its
-   * ASCII-compatible arm: a String has no encoding tag (CLAUDE.md, "A String has
+   * ASCII-compatible arm: a String has no encoding tag (docs/porting/strings.md, "A String has
    * no encoding tag either").
    *
    * @noRailsEquivalent PERMANENT — Ruby stdlib `CGI.escapeHTML`
@@ -90,7 +90,7 @@ export class CGI {
 
   /**
    * `CGI.unescapeHTML` (`vendor/ruby/v3.3.11/lib/cgi/util.rb:107-162`), its
-   * UTF-8 arm: a String has no encoding tag (CLAUDE.md, "A String has no
+   * UTF-8 arm: a String has no encoding tag (docs/porting/strings.md, "A String has no
    * encoding tag either"), so `charlimit` is `0x10ffff`.
    *
    * @noRailsEquivalent PERMANENT

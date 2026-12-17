@@ -472,7 +472,7 @@ describe("FlashIntegrationTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)".
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)".
   it.skip("flash unusable in metal without helper", async () => {
     let controllerClass: typeof Metal | null = null;
 

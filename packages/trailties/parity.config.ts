@@ -1,7 +1,7 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
 const API_DOC_TOOLING = 'PERMANENT: CLAUDE.md § "Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)".';
-const VITE = 'PERMANENT: CLAUDE.md § "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)".';
+const VITE = 'PERMANENT: docs/porting/out-of-scope.md § "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)".';
 
 export default {
   sources: [{ name: "rails", version: "v8.1.4.1" }],

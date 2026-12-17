@@ -38,7 +38,7 @@ describe("EventedFileUpdateCheckerTest", () => {
     await wait();
   };
 
-  // PERMANENT-SKIP: CLAUDE.md § "Runtime facts Node does not expose", the `fork` bullet.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md § "Runtime facts Node does not expose", the `fork` bullet.
   it.skip("notifies forked processes");
 
   it("can be garbage collected", async () => {

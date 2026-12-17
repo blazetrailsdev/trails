@@ -3,7 +3,7 @@
  * `Init_Comparable`) and the `<=>` send its members derive from. JS has no
  * `<=>` and no module to include, so both halves live here: {@link cmp} is the
  * send, and the derived operators are `this`-typed functions a class assigns to
- * itself (CLAUDE.md "Module mixins"), which is the settled idiom for a module
+ * itself (docs/porting/modules.md "Module mixins"), which is the settled idiom for a module
  * whose members need a Ruby-shaped receiver rather than a bulk splice.
  *
  * The nullable return is the point: Ruby's `<=>` answers **nil** for an operand

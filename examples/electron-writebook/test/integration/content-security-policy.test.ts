@@ -97,7 +97,7 @@ describe("ContentSecurityPolicyTest", () => {
       .filter((s) => s.get("src") == null);
     // PERMANENT-SKIP: `assert_operator inline.size, :>=, 2` counts importmap-rails'
     // two inline scripts; this app's JavaScript is served by Vite, which emits none
-    // (CLAUDE.md, "importmap-rails and propshaft are out of scope").
+    // (docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope").
     for (const script of inline) {
       expect(sources, `inline ${script.get("type")} script not allowed by hash`).toContain(
         `'sha256-${sha256(script.text())}'`,
@@ -127,7 +127,7 @@ describe("ContentSecurityPolicyTest", () => {
         const page = HTML5.Document.parse(t.response.body);
         const baseUrl = t.request.baseUrl;
         // importmap-rails' `script[type=importmap]` imports and its hash are dropped:
-        // Vite serves this app's JavaScript (CLAUDE.md, "importmap-rails and propshaft
+        // Vite serves this app's JavaScript (docs/porting/out-of-scope.md, "importmap-rails and propshaft
         // are out of scope").
         const urls = [
           ...page.css("link[rel=modulepreload]").map((it) => it.get("href")!),

@@ -561,7 +561,7 @@ describe("Mail::ContentTypeField", () => {
       expect(expected).toEqual(result);
     });
 
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — the filename is `force_encoding('SJIS')`.
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — the filename is `force_encoding('SJIS')`.
     it.skip("should encode a non us-ascii filename", () => {
       Mail.defaults(function () {
         this.paramEncodeLanguage("jp");

@@ -12,7 +12,7 @@ Rails' `DescendantsTracker#descendants`
 `Class#subclasses`, so `__update_callbacks`
 (`activesupport/lib/active_support/callbacks.rb:688-693`) reaches every subclass
 with no registration step. JS keeps no subclass list, and the missing
-`inherited` hook (root § "`inherited` is deferred to own-property memo guards")
+`inherited` hook (docs/porting/class-model.md § "`inherited` is deferred to own-property memo guards")
 means nothing can build one at definition time.
 
 A subclass that has never written its own `__callbacks` reads its parent's
@@ -25,16 +25,15 @@ An extra call has no JSDoc receipt shape, so this section is its receipt.
 
 ## Call-time constant resolution (activesupport, actionview, actionpack)
 
-The activesupport inventory for root CLAUDE.md § "Call-time constant
+The activesupport inventory for docs/porting/constant-resolution.md § "Call-time constant
 resolution", which also covers the actionview and actionpack namespace objects
 shaped the same way.
 
 A seat below is a plain `Owner.Name = Klass` assignment, and the inventory is
 of reads that happen **at module-eval time**. A read inside a function or
 method body is a plain ES import, correct even inside a cycle, so it is not
-listed here and does not need a namespace — see root CLAUDE.md
-§ "Call-time constant resolution". `constSet` appears only where the Rails
-body calls `const_set`, and a class's qualified Ruby path is a ruby-compat internal, read only to produce a name (root CLAUDE.md
+listed here and does not need a namespace — see docs/porting/constant-resolution.md § "Call-time constant resolution". `constSet` appears only where the Rails
+body calls `const_set`, and a class's qualified Ruby path is a ruby-compat internal, read only to produce a name (root docs/porting/constant-resolution.md
 § "Constant lookup is an import or a registry"), not the seat.
 
 - `activesupport/lib/namespaces.ts`, `actionview/lib/namespaces.ts`,
@@ -140,7 +139,7 @@ is (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:76-85`). Ruled by the operator on
 
 ## `Isolation::Subprocess#run_in_isolation`'s child
 
-A runtime fact Node does not expose (root § "Runtime facts Node does not
+A runtime fact Node does not expose (docs/porting/runtime-facts.md § "Runtime facts Node does not
 expose").
 
 Rails' child ends with

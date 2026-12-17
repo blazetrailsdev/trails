@@ -269,7 +269,7 @@ function withTsSuperclass(
  * Every finding over the two manifests; `enrolled` gates the missing-tag arm.
  * A constructor in `pairs` takes the Rails class compare.ts compared it
  * against, so the two gates never pair it differently; any other is paired by
- * file and short name. A guarded tag (CLAUDE.md, "A module installed at run
+ * file and short name. A guarded tag (docs/porting/modules.md, "A module installed at run
  * time is inlined behind a guard") is credited where no Rails class includes
  * its module, or where the module comes from another gem: the citation's
  * directory under `<source>/<version>/` (`actionpack`) differs from the TS

@@ -20,12 +20,12 @@ export default {
       pattern: "backend/metadata.rb",
       testFile: "backend/metadata_test.rb",
       package: "i18n",
-      reason: 'PERMANENT: attaches lookup metadata onto the translated String\'s singleton class — CLAUDE.md \u00a7 "Ruby Strings are JS string primitives (no mutable String carrier)" and \u00a7 "Core extensions are not installed on native prototypes".',
+      reason: 'PERMANENT: attaches lookup metadata onto the translated String\'s singleton class — docs/porting/strings.md \u00a7 "Ruby Strings are JS string primitives (no mutable String carrier)" and docs/porting/out-of-scope.md \u00a7 "Core extensions are not installed on native prototypes".',
     },
     {
       testFile: "api/all_features_test.rb",
       package: "i18n",
-      reason: 'PERMANENT: includes I18n::Backend::Cache and Metadata — packages/i18n/CLAUDE.md \u00a7 "A translation lookup is synchronous; the load is an awaited step" and CLAUDE.md \u00a7 "Ruby Strings are JS string primitives (no mutable String carrier)".',
+      reason: 'PERMANENT: includes I18n::Backend::Cache and Metadata — packages/i18n/CLAUDE.md \u00a7 "A translation lookup is synchronous; the load is an awaited step" and docs/porting/strings.md \u00a7 "Ruby Strings are JS string primitives (no mutable String carrier)".',
     },
     {
       pattern: "tests/",

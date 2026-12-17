@@ -178,7 +178,8 @@ export function parseClaudeSections(file: string, text: string): ClaudeSection[]
   return out;
 }
 
-const CITATION = /((?:packages\/[\w-]+\/)?CLAUDE\.md)(?:,|\s*§)\s*"([^"]+)"/g;
+const CITATION =
+  /((?:packages\/[\w-]+\/)?CLAUDE\.md|docs\/porting\/[\w-]+\.md)(?:,|\s*§)\s*"([^"]+)"/g;
 
 /**
  * The `file#anchor` of every `CLAUDE.md` section `text` cites. A citation names
@@ -496,7 +497,15 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
   }
 
   const claudeSections: ClaudeSection[] = [];
-  for (const file of ["CLAUDE.md", ...names.map((n) => `packages/${n}/CLAUDE.md`)]) {
+  const porting = (
+    (await exists(path.join(root, "docs/porting")))
+      ? await fs.readdir(path.join(root, "docs/porting"))
+      : []
+  )
+    .filter((f) => f.endsWith(".md"))
+    .sort()
+    .map((f) => `docs/porting/${f}`);
+  for (const file of ["CLAUDE.md", ...porting, ...names.map((n) => `packages/${n}/CLAUDE.md`)]) {
     const p = path.join(root, file);
     if (await exists(p))
       claudeSections.push(...parseClaudeSections(file, await fs.readFile(p, "utf-8")));

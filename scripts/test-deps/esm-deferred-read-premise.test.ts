@@ -1,4 +1,4 @@
-// Pins the ESM premise CLAUDE.md § "Call-time constant resolution" rests on
+// Pins the ESM premise docs/porting/constant-resolution.md § "Call-time constant resolution" rests on
 // (RFC 0205, story pin-the-esm-deferred-read-premise-in-ci): an import binding
 // is live, so a read inside a function or method body resolves at call time
 // even inside a cycle, while a read evaluated during module evaluation TDZs
@@ -89,11 +89,10 @@ async function enter(name: string, aBody: string, entry: "a" | "b") {
 }
 
 describe("ESM deferred-read premise", () => {
-  it("names the four module-eval shapes CLAUDE.md lists", async () => {
-    const claude = (await readFile(new URL("../../CLAUDE.md", import.meta.url), "utf8")).replace(
-      /\s+/g,
-      " ",
-    );
+  it("names the four module-eval shapes docs/porting/constant-resolution.md lists", async () => {
+    const claude = (
+      await readFile(new URL("../../docs/porting/constant-resolution.md", import.meta.url), "utf8")
+    ).replace(/\s+/g, " ");
     const start = claude.indexOf("a class body is two of them:");
     const end = claude.indexOf("When such an edge closes a cycle");
     const bullets = claude

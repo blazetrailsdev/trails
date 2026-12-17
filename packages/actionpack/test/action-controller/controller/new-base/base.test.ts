@@ -178,7 +178,7 @@ describe("BaseTest", () => {
     assertEqual("contained_sub_empty", Submodule.ContainedSubEmptyController.controllerName());
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only": `authenticate` is private in Rails (`base_test.rb:31`) and `action_methods` reads `public_instance_methods`.
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only": `authenticate` is private in Rails (`base_test.rb:31`) and `action_methods` reads `public_instance_methods`.
   it.skip("action methods", async () => {
     assertEqual(
       new Set([

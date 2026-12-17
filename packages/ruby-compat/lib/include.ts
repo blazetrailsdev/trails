@@ -208,7 +208,7 @@ export function constDefined(
  * no file and line for a binding, so a defined constant answers the empty
  * array `rb_const_location_from` (vendor/ruby/v3.3.11/variable.c:3242) answers
  * for one without a Ruby location, and an undefined one answers `null`
- * (CLAUDE.md, "Runtime facts Node does not expose").
+ * (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -250,7 +250,7 @@ export const extended = Symbol.for("@blazetrails/ruby-compat:extended");
  * calls on the superclass with the new subclass
  * (vendor/ruby/v3.3.11/class.c:963). JS runs nothing when a class is defined,
  * so the call is made where trails first learns of the subclass:
- * `DescendantsTracker.registerSubclass` adding a new edge (CLAUDE.md
+ * `DescendantsTracker.registerSubclass` adding a new edge (docs/porting/class-model.md
  * § "`inherited` is deferred to own-property memo guards").
  *
  * @noRailsEquivalent PERMANENT
@@ -476,7 +476,7 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
  * is a colon-spelled string, whose class `rbObjClass` answers as `String`, so
  * `Symbol === obj` and `String === obj` are answered by the spelling. Where
  * `obj` is not in `c`'s ancestry, a class's own `Symbol.hasInstance` hook
- * answers, the JS mechanism CLAUDE.md § "Ruby protocol methods with a
+ * answers, the JS mechanism docs/porting/dispatch.md § "Ruby protocol methods with a
  * different JS mechanism" names for a receiver's `is_a?` override
  * (`ActiveSupport::Duration#is_a?(Numeric)`).
  *
@@ -1645,7 +1645,7 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
  * a class is built with `new`, reached past a `protected` constructor; that is
  * how a `static async new` builds `this`, and why its result is typed as the
  * receiver's instance. `empty_hash_alloc` (`vendor/ruby/v3.3.11/hash.c:1488`)
- * is a `Hash`, and a String is a primitive (CLAUDE.md, "Ruby Strings are JS
+ * is a `Hash`, and a String is a primitive (docs/porting/strings.md, "Ruby Strings are JS
  * string primitives"), so `empty_str_alloc`
  * (`vendor/ruby/v3.3.11/string.c:858`) is `""`. `Class.new` is an anonymous
  * class (`rb_class_initialize`, `vendor/ruby/v3.3.11/object.c:2007`), and

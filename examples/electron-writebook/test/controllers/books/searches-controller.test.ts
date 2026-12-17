@@ -15,7 +15,7 @@ interface Element {
 
 /**
  * The shape Writebook's `assert_pattern { result => { elements: [...] } }` matches
- * against. Ruby pattern matching has no port (CLAUDE.md, "Ruby pattern matching has
+ * against. Ruby pattern matching has no port (docs/porting/out-of-scope.md, "Ruby pattern matching has
  * no port"), so each pattern is the same facts as a `toMatchObject` expectation:
  * an array pattern matches its length exactly and a hash pattern matches partially,
  * as `toMatchObject` does.
