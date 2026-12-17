@@ -1088,7 +1088,7 @@ export function preprocessQuery(this: DatabaseStatementsHost, sql: string | null
 }
 
 /** @internal */
-export function internalExecute(
+export async function internalExecute(
   this: DatabaseStatementsHost,
   sql: string,
   name: string | null = "SQL",
