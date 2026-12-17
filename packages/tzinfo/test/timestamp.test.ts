@@ -8,7 +8,6 @@ import {
   rbDbl2num,
   rbHash,
   rbObjClassname,
-  rbObjIsKindOf,
 } from "@blazetrails/ruby-compat";
 import { Timestamp } from "../lib/index.js";
 import {
@@ -47,7 +46,7 @@ function forTest(args: [unknown, ...unknown[]], block: (t: Timestamp) => void) {
     expectedClass = (args[0] as object).constructor as typeof Timestamp;
   }
 
-  expect(rbObjIsKindOf(blockResult, expectedClass)).toBe(true);
+  expect(blockResult).toBeInstanceOf(expectedClass);
 }
 
 function forRaisesTest(exception: typeof ArgumentError, message: string, ...args: unknown[]) {
@@ -78,7 +77,7 @@ describe("TCTimestamp", () => {
   it("initialize timestamp only", () => {
     const t = new Timestamp(1476316800);
     expect(t.value).toEqual(1476316800);
-    expect(rbObjIsKindOf(t.subSecond, rbCInteger)).toBe(true);
+    expect(t.subSecond).toBeInstanceOf(rbCInteger);
     expect(t.subSecond).toEqual(0);
     expect(t.utcOffset).toBeNull();
     expect(t.isUtc()).toBeNull();
@@ -91,7 +90,7 @@ describe("TCTimestamp", () => {
 
   it("initialize sub second zero", () => {
     const t = new Timestamp(1476316800, 0);
-    expect(rbObjIsKindOf(t.subSecond, rbCInteger)).toBe(true);
+    expect(t.subSecond).toBeInstanceOf(rbCInteger);
     expect(t.subSecond).toEqual(0);
   });
 
@@ -1326,7 +1325,7 @@ describe("TCTimestamp", () => {
   it("for time like with offset preserve float offset", () => {
     forTest([new TimeLikeWithOffset(1476316800, 0, 3600.1), "preserve"], (t) => {
       expect(t.value).toEqual(1476316800);
-      expect(rbObjIsKindOf(t.utcOffset, rbCInteger)).toBe(true);
+      expect(t.utcOffset).toBeInstanceOf(rbCInteger);
       expect(t.utcOffset).toEqual(3600);
     });
   });
@@ -1334,14 +1333,14 @@ describe("TCTimestamp", () => {
   it("for time like with offset preserve nil offset", () => {
     forTest([new TimeLikeWithOffset(1476316800, 0, null), "preserve"], (t) => {
       expect(t.value).toEqual(1476316800);
-      expect(rbObjIsKindOf(t.utcOffset, rbCInteger)).toBe(true);
+      expect(t.utcOffset).toBeInstanceOf(rbCInteger);
       expect(t.utcOffset).toEqual(0);
     });
   });
 
   it("for time like with offset treat float offset as utc", () => {
     forTest([new TimeLikeWithOffset(1476316800, 0, 3600.1), "treatAsUtc"], (t) => {
-      expect(rbObjIsKindOf(t.value, rbCInteger)).toBe(true);
+      expect(t.value).toBeInstanceOf(rbCInteger);
       expect(t.value).toEqual(1476320400);
       expect(t.utcOffset).toEqual(0);
     });
@@ -1349,7 +1348,7 @@ describe("TCTimestamp", () => {
 
   it("for time like with offset treat nil offset as utc", () => {
     forTest([new TimeLikeWithOffset(1476316800, 0, null), "treatAsUtc"], (t) => {
-      expect(rbObjIsKindOf(t.value, rbCInteger)).toBe(true);
+      expect(t.value).toBeInstanceOf(rbCInteger);
       expect(t.value).toEqual(1476316800);
       expect(t.utcOffset).toEqual(0);
     });

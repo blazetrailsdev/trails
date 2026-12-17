@@ -771,6 +771,9 @@ const otherSetupFiles = [
 
 const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 
+// tzinfo stays in `other`: its tests assert `toBeInstanceOf(rbCInteger)` on a
+// primitive number, which holds only once activesupport's Duration seats
+// `Symbol.hasInstance` on `rbCNumeric` (packages/activesupport/lib/duration.ts).
 const RUNTIME_PACKAGES = [
   "addressable",
   "chronic",
@@ -797,7 +800,6 @@ const RUNTIME_PACKAGES = [
   "redis",
   "tsc-core",
   "tse-compiler",
-  "tzinfo",
   "useragent",
   "vitest-matchers",
   "warden",
