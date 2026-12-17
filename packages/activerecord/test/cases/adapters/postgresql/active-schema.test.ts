@@ -54,6 +54,14 @@ describeIfPg("PostgreSQLAdapter", () => {
       );
     });
 
+    it("create database with locale provider and locale", async () => {
+      expect(
+        await adapter.createDatabase("aimonetti", { localeProvider: "builtin", locale: "C.UTF-8" }),
+      ).toBe(
+        `CREATE DATABASE "aimonetti" ENCODING = 'utf8' LOCALE_PROVIDER = 'builtin' LOCALE = 'C.UTF-8'`,
+      );
+    });
+
     it("add index", async () => {
       expect(
         await adapter.addIndex("people", "last_name", { unique: true, where: "state = 'active'" }),

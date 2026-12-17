@@ -1,5 +1,6 @@
 import "../../constants.postgresql-schema-dumper.generated.js";
 import { any } from "@blazetrails/activesupport";
+import { sort } from "@blazetrails/ruby-compat/array";
 import type { IO } from "@blazetrails/ruby-compat/io";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { SchemaDumper as AbstractSchemaDumper } from "../abstract/schema-dumper.js";
@@ -8,10 +9,21 @@ import type {
   UniqueConstraintDefinition,
 } from "./schema-definitions.js";
 import type { Column } from "./column.js";
+import type { AbstractAdapter } from "../abstract-adapter.js";
+import type { SchemaDumper as BaseSchemaDumper } from "../../schema-dumper.js";
+import { dumpSchemas as activeRecordDumpSchemas } from "../../active-record.js";
 import type { PostgreSQLAdapter } from "../postgresql-adapter.js";
 
 export class SchemaDumper extends AbstractSchemaDumper {
   declare protected connection: PostgreSQLAdapter;
+  private _dumpSchemas!: string[];
+  /** @internal */
+  private schemaName?: string;
+
+  /** @internal */
+  protected constructor(connection: AbstractAdapter, options: Record<string, unknown> = {}) {
+    super(connection, options);
+  }
 
   /** @internal */
   protected override async extensions(stream: IO | StringIO): Promise<null | undefined> {
@@ -29,22 +41,26 @@ export class SchemaDumper extends AbstractSchemaDumper {
 
   /** @internal */
   protected override async types(stream: IO | StringIO): Promise<void> {
-    const types = await this.connection.enumTypes();
-    if (any(types)) {
-      stream.puts("  // Custom types defined in this database.");
-      stream.puts(
-        "  // Note that some types may not work with other database engines. Be careful if changing database.",
-      );
-      for (const [name, values] of types.sort((a, b) => a[0].localeCompare(b[0]))) {
-        stream.puts(`  await ctx.createEnum(${JSON.stringify(name)}, ${JSON.stringify(values)});`);
+    await this.withinEachSchema(async () => {
+      const types = await this.connection.enumTypes();
+      if (any(types)) {
+        stream.puts("  // Custom types defined in this database.");
+        stream.puts(
+          "  // Note that some types may not work with other database engines. Be careful if changing database.",
+        );
+        for (const [name, values] of sort(types)) {
+          stream.puts(
+            `  await ctx.createEnum(${JSON.stringify(this.relationName(name))}, ${JSON.stringify(values)});`,
+          );
+        }
+        stream.puts("");
       }
-      stream.puts("");
-    }
+    });
   }
 
   /** @internal */
   protected override async schemas(stream: IO | StringIO): Promise<void> {
-    const schemaNames = (await this.connection.schemaNames()).filter((name) => name !== "public");
+    const schemaNames = this._dumpSchemas.filter((name) => name !== "public");
 
     if (any(schemaNames)) {
       for (const name of schemaNames.sort()) {
@@ -52,6 +68,16 @@ export class SchemaDumper extends AbstractSchemaDumper {
       }
       stream.puts("");
     }
+  }
+
+  /** @internal */
+  protected override async tables(stream: IO | StringIO): Promise<void> {
+    let previousSchemaHadTables = false;
+    await this.withinEachSchema(async () => {
+      if (previousSchemaHadTables) stream.puts();
+      await super.tables(stream);
+      previousSchemaHadTables = any(await this.connection.tables());
+    });
   }
 
   /**
@@ -64,7 +90,7 @@ export class SchemaDumper extends AbstractSchemaDumper {
   ): Promise<void> {
     let exclusionConstraints: ExclusionConstraintDefinition[];
     if (any((exclusionConstraints = await this.connection.exclusionConstraints(table)))) {
-      const addExclusionConstraintStatements = exclusionConstraints.map((exclusionConstraint) => {
+      const exclusionConstraintStatements = exclusionConstraints.map((exclusionConstraint) => {
         const parts: string[] = [];
         if (exclusionConstraint.where)
           parts.push(`where: ${JSON.stringify(exclusionConstraint.where)}`);
@@ -72,16 +98,14 @@ export class SchemaDumper extends AbstractSchemaDumper {
           parts.push(`using: ${JSON.stringify(exclusionConstraint.using)}`);
         if (exclusionConstraint.deferrable)
           parts.push(`deferrable: ${JSON.stringify(exclusionConstraint.deferrable)}`);
-
-        if (exclusionConstraint.exportNameOnSchemaDump()) {
+        if (exclusionConstraint.exportNameOnSchemaDump())
           parts.push(`name: ${JSON.stringify(exclusionConstraint.name)}`);
-        }
 
         const optStr = parts.length > 0 ? `, { ${parts.join(", ")} }` : "";
         return `    t.exclusionConstraint(${JSON.stringify(exclusionConstraint.expression)}${optStr});`;
       });
 
-      stream.puts(addExclusionConstraintStatements.sort().join("\n"));
+      stream.puts(exclusionConstraintStatements.sort().join("\n"));
     }
   }
 
@@ -95,22 +119,20 @@ export class SchemaDumper extends AbstractSchemaDumper {
   ): Promise<void> {
     let uniqueConstraints: UniqueConstraintDefinition[];
     if (any((uniqueConstraints = await this.connection.uniqueConstraints(table)))) {
-      const addUniqueConstraintStatements = uniqueConstraints.map((uniqueConstraint) => {
+      const uniqueConstraintStatements = uniqueConstraints.map((uniqueConstraint) => {
         const parts: string[] = [];
         if (uniqueConstraint.nullsNotDistinct)
           parts.push(`nullsNotDistinct: ${JSON.stringify(uniqueConstraint.nullsNotDistinct)}`);
         if (uniqueConstraint.deferrable)
           parts.push(`deferrable: ${JSON.stringify(uniqueConstraint.deferrable)}`);
-
-        if (uniqueConstraint.exportNameOnSchemaDump()) {
+        if (uniqueConstraint.exportNameOnSchemaDump())
           parts.push(`name: ${JSON.stringify(uniqueConstraint.name)}`);
-        }
 
         const optStr = parts.length > 0 ? `, { ${parts.join(", ")} }` : "";
         return `    t.uniqueConstraint(${JSON.stringify(uniqueConstraint.column)}${optStr});`;
       });
 
-      stream.puts(addUniqueConstraintStatements.sort().join("\n"));
+      stream.puts(uniqueConstraintStatements.sort().join("\n"));
     }
   }
 
@@ -121,11 +143,11 @@ export class SchemaDumper extends AbstractSchemaDumper {
 
     if ((await this.connection.supportsVirtualColumns()) && column.isVirtual()) {
       spec["as"] = this.extractExpressionForVirtualColumn(column);
-      spec["stored"] = true;
+      if (column.isVirtualStored()) spec["stored"] = "true";
       spec = { type: JSON.stringify(this.schemaType(column).replace(/^:/, "")), ...spec };
     }
 
-    if (column.isEnum()) spec["enumType"] = JSON.stringify(column.sqlType);
+    if (column.isEnum()) spec["enumType"] = JSON.stringify(this.relationName(column.sqlType));
 
     return spec;
   }
@@ -160,6 +182,53 @@ export class SchemaDumper extends AbstractSchemaDumper {
   /** @internal */
   protected extractExpressionForVirtualColumn(column: Column): string {
     return JSON.stringify(column.defaultFunction);
+  }
+
+  /** @internal */
+  private async withinEachSchema(block: () => Promise<void>): Promise<void> {
+    for (const schemaName of this._dumpSchemas) {
+      let oldSearchPath: string | null = null;
+      try {
+        oldSearchPath = await this.connection.schemaSearchPath();
+        await this.connection.setSchemaSearchPath(schemaName);
+        this.schemaName = schemaName;
+        await block();
+      } finally {
+        this.schemaName = undefined;
+        await this.connection.setSchemaSearchPath(oldSearchPath);
+      }
+    }
+  }
+
+  /** @internal */
+  override relationName(name: string): string {
+    if (this._dumpSchemas.length === 1) {
+      return name;
+    } else if (name.includes(".")) {
+      return name;
+    } else {
+      return `${this.schemaName}.${name}`;
+    }
+  }
+
+  static override async new<T extends BaseSchemaDumper>(
+    this: { prototype: T & SchemaDumper },
+    connection: PostgreSQLAdapter,
+    options: Record<string, unknown> = {},
+  ): Promise<T> {
+    const obj = await (super.new<T & SchemaDumper>).call(this, connection, options);
+
+    const dumpSchemas = activeRecordDumpSchemas();
+    if (dumpSchemas === "schema_search_path") {
+      obj._dumpSchemas = await connection.currentSchemas();
+    } else if (typeof dumpSchemas === "string" && dumpSchemas !== "all") {
+      const schemaNames = dumpSchemas.split(",").map((name) => name.trim());
+      const existingSchemaNames = await connection.schemaNames();
+      obj._dumpSchemas = schemaNames.filter((name) => existingSchemaNames.includes(name));
+    } else {
+      obj._dumpSchemas = await connection.schemaNames();
+    }
+    return obj;
   }
 
   protected override adapterType(): [name: string, path: string] {

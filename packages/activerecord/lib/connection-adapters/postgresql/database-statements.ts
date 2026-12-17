@@ -14,7 +14,6 @@ import {
 import { ExplainPrettyPrinter } from "./explain-pretty-printer.js";
 import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { b } from "@blazetrails/ruby-compat/string/b";
-import { eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
 import type { ConnectionPool, NullPool } from "../abstract/connection-pool.js";
@@ -55,27 +54,6 @@ export async function explain(
   const sql = (await this.buildExplainClause(options)) + " " + this.toSql(arel, binds);
   const result = await this.internalExecQuery(sql, "EXPLAIN", binds);
   return new ExplainPrettyPrinter().pp(result);
-}
-
-/** @internal */
-interface ExecuteHost extends PerformQueryHost {
-  preprocessQuery(sql: string | null): string | null;
-  log<T>(
-    sql: string,
-    name: string | null,
-    binds: unknown[],
-    typeCastedBinds: unknown[],
-    async: boolean,
-    block: (payload: Record<string, unknown>) => Promise<T>,
-  ): Promise<T>;
-  withRawConnection<T>(
-    options: { allowRetry?: boolean; materializeTransactions?: boolean },
-    block: (raw: unknown) => Promise<T> | T,
-  ): Promise<T>;
-  /** @internal */
-  performQuery: typeof performQuery;
-  /** @internal */
-  translateExceptionClass(nativeError: unknown, sql: unknown, binds: unknown): Promise<unknown>;
 }
 
 /** @internal */
@@ -351,21 +329,23 @@ export interface PerformQueryHost extends HandleWarningsHost {
 
 /** @internal */
 export async function castResult(this: CastResultHost, result: PG.Result): Promise<Result> {
+  let arResult: Result;
   if (result.fields().length === 0) {
-    result.clear();
-    return Result.empty();
+    arResult = Result.empty({ affectedRows: result.cmdTuples() });
+  } else {
+    const fields = result.fields();
+    const types: ValueType[] = new Array(fields.length);
+    for (let index = 0; index < fields.length; index++) {
+      const ftype = result.ftype(index);
+      const fmod = result.fmod(index);
+      types[index] = await this.getOidType(ftype, fmod, fields[index]);
+    }
+
+    arResult = new Result(fields, result.values(), Object.freeze(types), {
+      affectedRows: result.cmdTuples(),
+    });
   }
 
-  const fields = result.fields();
-  const types: ValueType[] = new Array(fields.length);
-  await eachWithIndex(fields, async (fname, i) => {
-    const ftype = result.ftype(i);
-    const fmod = result.fmod(i);
-    types[i] = await this.getOidType(ftype, fmod, fname);
-  });
-  const arResult = new Result(fields, result.values(), Object.freeze(types), {
-    affectedRows: result.cmdTuples(),
-  });
   result.clear();
   return arResult;
 }
@@ -454,7 +434,7 @@ export function suppressCompositePrimaryKey(pk: string | string[] | null): strin
 
 /** @internal */
 export function handleWarnings(this: HandleWarningsHost, _result: unknown, sql: string): void {
-  const warnings = this._noticeReceiverSqlWarnings ?? [];
+  const warnings = this._noticeReceiverSqlWarnings;
   this._noticeReceiverSqlWarnings = [];
 
   for (const warning of warnings) {
@@ -473,7 +453,7 @@ type SqlWarning = SQLWarning;
 /** @internal */
 interface HandleWarningsHost {
   /** @internal */
-  _noticeReceiverSqlWarnings?: SqlWarning[];
+  _noticeReceiverSqlWarnings: SqlWarning[];
   /** @internal */
   isWarningIgnored(warning: { message: string; code?: string | number }): boolean;
 }
@@ -487,19 +467,4 @@ export function isWarningIgnored(this: IsWarningIgnoredHost | void, warning: Sql
 /** @internal */
 interface IsWarningIgnoredHost {
   _abstractIsWarningIgnored?(warning: SqlWarning): boolean;
-}
-
-export async function execute(
-  this: ExecuteHost,
-  sql: string | null,
-  name: string | null = null,
-  { allowRetry = false }: { allowRetry?: boolean } = {},
-): Promise<PG.Result> {
-  try {
-    return (await AbstractAdapter.prototype.execute.call(this, sql, name, {
-      allowRetry,
-    })) as PG.Result;
-  } finally {
-    this._noticeReceiverSqlWarnings = [];
-  }
 }

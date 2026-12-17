@@ -203,7 +203,8 @@ export abstract class SchemaDumper {
     stream.puts("});");
   }
 
-  private async tables(stream: IO | StringIO): Promise<void> {
+  /** @internal */
+  protected async tables(stream: IO | StringIO): Promise<void> {
     const sortedTables = [...(await this.connection.tables())].sort();
 
     const notIgnoredTables = sortedTables.filter((tableName) => !this.isIgnored(tableName));

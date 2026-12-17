@@ -5835,6 +5835,19 @@ export function constClassExpression(
 }
 
 /**
+ * `(super.new<T>).call(...)`: the parentheses and type arguments of an
+ * instantiation expression type the receiver and are no part of the call, so
+ * the receiver is described as the bare `super.new`.
+ */
+function skipInstantiation(node: ts.Expression): ts.Expression {
+  let expr = node;
+  while (ts.isParenthesizedExpression(expr) || ts.isExpressionWithTypeArguments(expr)) {
+    expr = expr.expression;
+  }
+  return expr;
+}
+
+/**
  * RFC 0234 § Design 2(a): where `initialize` does async work, the class keeps
  * the synchronous part in a `protected` constructor and the rest in
  * `static async new`, which builds the object with `new this(...)` or
@@ -5847,6 +5860,9 @@ export function constClassExpression(
  * so what runs before it is the head of the chain, as a `ClassMethods#new`
  * segment is, and what runs after it is the tail, and the building call itself
  * is dropped. The `static new` member keeps no body of its own to compare.
+ * A subclass whose `initialize` adds async work builds through
+ * `super.new.call(this, ...)`, which folds the same way: its constructor makes
+ * the `super` call `initialize` makes.
  */
 export function foldStaticNewIntoConstructor(
   instanceMethods: MethodInfo[],
@@ -5855,11 +5871,36 @@ export function foldStaticNewIntoConstructor(
   const staticNew = classMethods.find((m) => m.name === "new");
   const ctor = instanceMethods.find((m) => m.name === "constructor");
   if (staticNew === undefined || ctor === undefined || ctor.visibility === "public") return;
+  const superNew = staticNew.callArgs?.find(
+    (c) => c.name === "call" && c.recv === "call:new" && c.args[0] === "id:this",
+  );
+  if (superNew !== undefined) {
+    const join = (seq: string[] | undefined, at: number, token: string) =>
+      at < 0 ? seq : [...seq!.slice(0, at), token, ...seq!.slice(at + 2)];
+    staticNew.calls = [
+      ...staticNew.calls!.filter((c) => c !== "new" && c !== "call"),
+      "constructor",
+    ];
+    staticNew.callSeq = join(
+      staticNew.callSeq,
+      staticNew.callSeq?.findIndex((c, i, seq) => c === "new" && seq[i + 1] === "call") ?? -1,
+      "constructor",
+    );
+    staticNew.skeleton = join(
+      staticNew.skeleton,
+      staticNew.skeleton?.findIndex((t, i, all) => t === "ref:new" && all[i + 1] === "ref:call") ??
+        -1,
+      "new:this",
+    );
+    staticNew.callArgs = staticNew.callArgs!.map((c) =>
+      c === superNew ? { ...c, name: "constructor" } : c,
+    );
+  }
   const tags = staticNew.inlinedFrom;
   const buildsThis = staticNew.callArgs?.some(
     (c) => c.name === "rbClassNewInstance" && c.args[0] === "id:this",
   );
-  if (tags === undefined && buildsThis !== true) return;
+  if (tags === undefined && buildsThis !== true && superNew === undefined) return;
   if (tags !== undefined) {
     ctor.inlinedFrom = [
       ...tags.filter((tag) => tag.hook === "new"),
@@ -8287,7 +8328,7 @@ function recordCallSite(
       wrapped !== undefined
         ? describeArg(wrapped, []).replace(/~other$/, "")
         : ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)
-          ? describeArg(callee.expression, []).replace(/~other$/, "")
+          ? describeArg(skipInstantiation(callee.expression), []).replace(/~other$/, "")
           : undefined;
     const rubyCompat = ts.isIdentifier(callee)
       ? rubyCompatBindingsFor(call.getSourceFile()).get(callee.text)

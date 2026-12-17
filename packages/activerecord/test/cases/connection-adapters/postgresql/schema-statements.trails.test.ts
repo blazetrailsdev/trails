@@ -642,6 +642,9 @@ function makeAdapter(options: FakeOptions = {}) {
       sql.push(text);
       return options.query ? await options.query(text) : [];
     }),
+    internalExecute: vi.fn(async (text: string) => {
+      sql.push(text);
+    }),
     queryValue: vi.fn(async (text: string) => {
       sql.push(text);
       return options.queryValue ? await options.queryValue(text) : null;
@@ -1118,16 +1121,6 @@ describe("SchemaStatements#schemaSearchPath", () => {
     const { adapter, execed } = makeSchemaAdapter();
     const ss = withSchemaStatements(adapter);
     await ss.setSchemaSearchPath(null);
-    expect(execed).toEqual([]);
-    expect(
-      (adapter as unknown as { _schemaSearchPathMemo: string | null })._schemaSearchPathMemo,
-    ).toBeNull();
-  });
-
-  it("setSchemaSearchPath with empty string is a no-op", async () => {
-    const { adapter, execed } = makeSchemaAdapter();
-    const ss = withSchemaStatements(adapter);
-    await ss.setSchemaSearchPath("");
     expect(execed).toEqual([]);
     expect(
       (adapter as unknown as { _schemaSearchPathMemo: string | null })._schemaSearchPathMemo,

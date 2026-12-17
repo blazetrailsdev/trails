@@ -9079,6 +9079,27 @@ describe("extractClass — @inlinedFrom on a static async new", () => {
     expect(ctor.calls).not.toContain("rbClassNewInstance");
   });
 
+  it("folds an untagged static new into a protected constructor at its super.new.call(this) call", () => {
+    const info = extractFromSource(
+      `class Foo extends Bar {\n  protected constructor() { super(); }\n  static override async new() { const obj = await super.new.call(this, 1); await obj.post(1); return obj; }\n}`,
+    );
+    const ctor = info.instanceMethods.find((m) => m.name === "constructor")!;
+    expect(ctor.callSeq).toEqual(["super", "post"]);
+    expect(ctor.callArgs?.map((c) => c.name)).toEqual(["super", "post"]);
+    expect(ctor.calls).not.toContain("call");
+    expect(ctor.calls).not.toContain("new");
+    expect(info.classMethods.find((m) => m.name === "new")!.foldedIntoConstructor).toBe(true);
+  });
+
+  it("folds a static new building through an instantiated (super.new<T>).call(this)", () => {
+    const info = extractFromSource(
+      `class Foo extends Bar {\n  protected constructor() { super(); }\n  static override async new<T>() { const obj = await (super.new<T>).call(this, 1); await obj.post(1); return obj; }\n}`,
+    );
+    const ctor = info.instanceMethods.find((m) => m.name === "constructor")!;
+    expect(ctor.callSeq).toEqual(["super", "post"]);
+    expect(info.classMethods.find((m) => m.name === "new")!.foldedIntoConstructor).toBe(true);
+  });
+
   it("leaves an untagged static new building another class apart", () => {
     const info = extractFromSource(
       `class Foo {\n  protected constructor() { this.a(); }\n  static async new() { return rbClassNewInstance(Bar); }\n}`,
