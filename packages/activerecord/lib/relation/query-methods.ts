@@ -1211,8 +1211,15 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
   const relation = this.model.unscoped().merge(deferredRelations[0]);
   const inlineSubquery = (
     Array.isArray(pk)
-      ? relation.select(...pk.map((col) => arelTable.get(col))).arel().ast
-      : (this.predicateBuilder.build(attribute as Arel.Attribute, relation) as Nodes.In).right
+      ? relation.reselect(...pk.map((col) => relation.table.get(col))).arel().ast
+      : (
+          this.predicateBuilder.build(
+            attribute as Arel.Attribute,
+            relation.selectValues.length === 0
+              ? relation
+              : relation.reselect(relation.table.get(pk)),
+          ) as Nodes.In
+        ).right
   ) as ArelNode;
   this.whereClause = this.whereClause.plus(
     new WhereClause([

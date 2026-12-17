@@ -60,4 +60,40 @@ describe("SchemaLoadingTest (trails)", () => {
       expect(klass.columnNames()).toEqual(expect.arrayContaining(["starting", "ending"]));
     });
   });
+
+  it("Base.loadSchema holds the verified connection while it loads a column with no cast type", async () => {
+    await self().withTemporaryConnectionPool(async () => {
+      const klass = class extends Base {};
+      klass.tableName = "tasks";
+      const pool = klass.connectionPool();
+      if (inMemoryDb()) {
+        await pool.withConnection((connection) =>
+          connection.createTable("tasks", {}, (t) => {
+            t.datetime("starting");
+          }),
+        );
+      }
+      const { columnsHash } = pool.schemaCache;
+      pool.schemaCache.columnsHash = async function (tableName) {
+        const columns = await columnsHash.call(this, tableName);
+        return Object.fromEntries(
+          Object.entries(columns).map(([name, column]) => [
+            name,
+            Object.create(column, { castType: { value: null } }),
+          ]),
+        );
+      };
+      pool.releaseConnection();
+      klass.reloadSchemaFromCache();
+
+      let leased: unknown;
+      const resetPrimaryKey = klass.resetPrimaryKey;
+      klass.resetPrimaryKey = function (this: typeof klass) {
+        leased = pool.activeConnection;
+        return resetPrimaryKey.call(this);
+      };
+      await klass.loadSchema();
+      expect(leased).toBeTruthy();
+    });
+  });
 });

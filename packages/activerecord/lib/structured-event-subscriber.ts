@@ -36,7 +36,7 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
   }
 
   sql(event: Event): unknown {
-    const payload = event.payload as Event["payload"] & { binds?: any[] | null };
+    const payload = event.payload as Event["payload"] & { binds?: unknown[] | null };
 
     if (StructuredEventSubscriber.IGNORE_PAYLOAD_NAMES.includes(payload.name as string)) {
       return null;
@@ -45,19 +45,19 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
     let binds: [string | null, unknown][] | null = null;
 
     if (payload.binds != null && any(payload.binds)) {
-      const castedParams = this.typeCastedBinds(payload.type_casted_binds);
+      const castedParams = this._typeCastedBinds(payload.type_casted_binds);
 
       binds = [];
       eachWithIndex(payload.binds, (attr, i) => {
         const attributeName: string | null = rbObjRespondTo(attr, "name")
-          ? attr.name
-          : rbObjRespondTo(attr, "get") && rbObjRespondTo(attr[i], "name")
-            ? attr[i].name
+          ? (attr as { name: string }).name
+          : rbObjRespondTo(attr, "get") && rbObjRespondTo((attr as unknown[])[i], "name")
+            ? (attr as { name: string }[])[i].name
             : null;
 
-        const filteredParams = this.filter(attributeName, castedParams[i]);
+        const filteredParams = this._filter(attributeName, castedParams[i]);
 
-        binds!.push(this.renderBind(attr, filteredParams));
+        binds!.push(this._renderBind(attr, filteredParams));
       });
     }
 
@@ -76,13 +76,15 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
     this.debugOnly("sql");
   }
 
-  private typeCastedBinds(castedBinds: unknown): unknown[] {
+  /** @internal */
+  private _typeCastedBinds(castedBinds: unknown): unknown[] {
     return (
       rbObjRespondTo(castedBinds, "call") ? rbProcCall(castedBinds) : castedBinds
     ) as unknown[];
   }
 
-  private renderBind(attr: unknown, value: unknown): [string | null, unknown] {
+  /** @internal */
+  private _renderBind(attr: unknown, value: unknown): [string | null, unknown] {
     if (attr instanceof Attribute) {
       if (attr.type!.isBinary() && rtest(attr.value())) {
         value = `<${rbStrBytesize(rbObjAsString(attr.valueForDatabase))} bytes of binary data>`;
@@ -96,7 +98,8 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
     return [(attr as { name?: string } | null)?.name ?? null, value];
   }
 
-  private filter(name: string | null, value: unknown): unknown {
+  /** @internal */
+  private _filter(name: string | null, value: unknown): unknown {
     return ActiveRecord.Base.inspectionFilter().filterParam(name as string, value);
   }
 }

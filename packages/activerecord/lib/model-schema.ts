@@ -560,8 +560,11 @@ export async function loadSchemaFromAdapter(this: SchemaKlass): Promise<void> {
   await schemaCache.primaryKeys(table);
 
   if (Object.values(columnsHash).some((column) => column.castType == null)) {
-    await pool.withConnection(async (connection: SchemaHost["connection"]) => {
+    return await pool.withConnection(async (connection: SchemaHost["connection"]) => {
       if (connection.typeMap === null) await connection.verifyBang();
+      if (this.connectionPool() !== pool) return;
+      if (!Object.hasOwn(this, "_primaryKey")) this.resetPrimaryKey();
+      loadSchema.call(this);
     });
   }
 

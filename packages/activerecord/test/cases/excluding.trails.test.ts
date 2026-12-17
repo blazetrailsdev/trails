@@ -67,4 +67,22 @@ describe("excluding a model with a composite primary key (trails)", () => {
     expect(ids).toHaveLength((await CpkBook.count()) - 1);
     expect(ids).not.toContainEqual(book.id);
   });
+
+  it("selects only the key columns of a relation that has its own select", async () => {
+    const { CpkBook } = await import("../models/cpk.js");
+    const query = CpkBook.all().select("title").where({ title: "The first book" });
+
+    const nested = CpkBook.where({ title: CpkBook.excluding(query).select("title") });
+    expect(CpkBook.excluding(query).toSql()).not.toMatch(/SELECT [^(]*title[^(]*FROM[^(]*\)$/i);
+    expect((await nested).map((record) => record.title)).not.toContain("The first book");
+  });
+});
+
+describe("excluding a relation with its own select (trails)", () => {
+  fixtures(["posts"]);
+
+  it("selects the primary key in the subquery", () => {
+    const sql = Post.excluding(Post.select("title").where({ title: "x" })).toSql();
+    expect(sql).toMatch(/IN \(SELECT \S+\.["`]id["`] FROM/);
+  });
 });
