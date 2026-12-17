@@ -109,7 +109,7 @@ Object.assign(TouchLater, {
   beforeCommittedBang,
   touchLater,
   touch,
-  hasDeferTouchAttrs,
   surreptitiouslyTouch,
   touchDeferredAttributes,
+  hasDeferTouchAttrs,
 });

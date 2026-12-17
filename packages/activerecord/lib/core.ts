@@ -58,7 +58,7 @@ import { Map as TypeCasterMap } from "./type-caster/map.js";
 import { cachedTableExists, isSchemaLoaded } from "./model-schema.js";
 import { StatementCache } from "./statement-cache.js";
 import { withConnection } from "./connection-handling.js";
-import { Access, RangeError as ActiveModelRangeError } from "@blazetrails/activemodel";
+import { RangeError as ActiveModelRangeError } from "@blazetrails/activemodel";
 import type { AttributeSet, YAMLEncoder } from "@blazetrails/activemodel";
 import { LegacyYamlAdapter } from "./legacy-yaml-adapter.js";
 import { classAttribute, included } from "@blazetrails/activesupport";
@@ -156,8 +156,6 @@ export const Core = {
   inspectWithAttributes,
   attributesForInspect,
   allAttributesForInspect,
-  slice: Access.prototype.slice,
-  valuesAt: Access.prototype.valuesAt,
   inspect,
   prettyPrint,
   equals,

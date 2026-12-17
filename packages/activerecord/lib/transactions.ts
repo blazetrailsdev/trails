@@ -389,8 +389,6 @@ export function isTriggerTransactionalCallbacks(this: TransactionsRecord): boole
   );
 }
 
-// Exported so base.ts can wire them into include(Base, {...}) for parity:api.
-
 /** @internal */
 export function _committedAlreadyCalled(this: TransactionsRecord): boolean | null {
   return this._committedAlreadyCalled ?? null;
