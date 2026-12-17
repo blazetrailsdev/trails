@@ -17,7 +17,7 @@ Trails.application.configure(function () {
   const logger = new Logger(process.stdout);
   logger.formatter = new LogScrubbingFormatter();
   this.config.logger = TaggedLogging.new(logger);
-  this.config.logTags = ["request_id"];
+  this.config.logTags = [":requestId"];
   this.config.logLevel = process.env.TRAILS_LOG_LEVEL ?? "info";
   this.config.silenceHealthcheckPath = "/up";
   this.config.activeSupport.reportDeprecations = false;
