@@ -212,24 +212,23 @@ export class SchemaDumper extends AbstractSchemaDumper {
   }
 
   static override async new<T extends BaseSchemaDumper>(
-    this: { prototype: T },
-    connection: AbstractAdapter,
+    this: { prototype: T & SchemaDumper },
+    connection: PostgreSQLAdapter,
     options: Record<string, unknown> = {},
   ): Promise<T> {
-    const obj = (await super.new.call(this, connection, options)) as unknown as SchemaDumper;
+    const obj = await (super.new<T & SchemaDumper>).call(this, connection, options);
 
-    const pgConnection = connection as PostgreSQLAdapter;
     const dumpSchemas = activeRecordDumpSchemas();
     if (dumpSchemas === "schema_search_path") {
-      obj._dumpSchemas = await pgConnection.currentSchemas();
+      obj._dumpSchemas = await connection.currentSchemas();
     } else if (typeof dumpSchemas === "string" && dumpSchemas !== "all") {
       const schemaNames = dumpSchemas.split(",").map((name) => name.trim());
-      const existingSchemaNames = await pgConnection.schemaNames();
+      const existingSchemaNames = await connection.schemaNames();
       obj._dumpSchemas = schemaNames.filter((name) => existingSchemaNames.includes(name));
     } else {
-      obj._dumpSchemas = await pgConnection.schemaNames();
+      obj._dumpSchemas = await connection.schemaNames();
     }
-    return obj as unknown as T;
+    return obj;
   }
 
   protected override adapterType(): [name: string, path: string] {

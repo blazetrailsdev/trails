@@ -5835,6 +5835,19 @@ export function constClassExpression(
 }
 
 /**
+ * `(super.new<T>).call(...)`: the parentheses and type arguments of an
+ * instantiation expression type the receiver and are no part of the call, so
+ * the receiver is described as the bare `super.new`.
+ */
+function skipInstantiation(node: ts.Expression): ts.Expression {
+  let expr = node;
+  while (ts.isParenthesizedExpression(expr) || ts.isExpressionWithTypeArguments(expr)) {
+    expr = expr.expression;
+  }
+  return expr;
+}
+
+/**
  * RFC 0234 § Design 2(a): where `initialize` does async work, the class keeps
  * the synchronous part in a `protected` constructor and the rest in
  * `static async new`, which builds the object with `new this(...)` or
@@ -8315,7 +8328,7 @@ function recordCallSite(
       wrapped !== undefined
         ? describeArg(wrapped, []).replace(/~other$/, "")
         : ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)
-          ? describeArg(callee.expression, []).replace(/~other$/, "")
+          ? describeArg(skipInstantiation(callee.expression), []).replace(/~other$/, "")
           : undefined;
     const rubyCompat = ts.isIdentifier(callee)
       ? rubyCompatBindingsFor(call.getSourceFile()).get(callee.text)
