@@ -14,9 +14,11 @@ import {
 import { ArgumentError, RuntimeError, ValueType, defaultValue } from "@blazetrails/activemodel";
 import { eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
 import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { include, rbCModule, reopenable } from "@blazetrails/ruby-compat/include";
 import {
   rbInspect,
+  rbObjClassname,
   rbModDefineMethod,
   toS,
   rbClassSuperclass,
@@ -217,7 +219,7 @@ export function _enum(
     ...options
   }: EnumMacroOptions = {},
 ): void {
-  assertValidEnumDefinitionValues(values);
+  values = assertValidEnumDefinitionValues(values);
   assertValidEnumOptions(options);
 
   const enumValues = new HashWithIndifferentAccess<EnumValue>();
@@ -324,21 +326,22 @@ export function detectEnumConflictBang(
   klassMethod = false,
 ): void {
   if (klassMethod && isDangerousClassMethod.call(this, methodName)) {
-    raiseConflictError.call(this, enumName, methodName, { type: "class" });
+    raiseConflictError.call(this, enumName, methodName, "a class");
   } else if (klassMethod && isMethodDefinedWithin.call(this, methodName, Relation)) {
-    raiseConflictError.call(this, enumName, methodName, {
-      type: "class",
+    raiseConflictError.call(this, enumName, methodName, "a class", {
       source: "ActiveRecord::Relation",
     });
   } else if (klassMethod && methodName === "id") {
-    raiseConflictError.call(this, enumName, methodName);
+    raiseConflictError.call(this, enumName, methodName, "an instance");
   } else if (!klassMethod && this.isDangerousAttributeMethod(methodName)) {
-    raiseConflictError.call(this, enumName, methodName);
+    raiseConflictError.call(this, enumName, methodName, "an instance");
   } else if (
     !klassMethod &&
     isMethodDefinedWithin.call(this, methodName, this._enumMethodsModule(), rbCModule)
   ) {
-    raiseConflictError.call(this, enumName, methodName, { source: "another enum" });
+    raiseConflictError.call(this, enumName, methodName, "an instance", {
+      source: "another enum",
+    });
   }
 }
 
@@ -347,13 +350,12 @@ export function raiseConflictError(
   this: typeof import("./base.js").Base,
   enumName: string,
   methodName: string,
-  options: { type?: string; source?: string } = {},
+  type: string,
+  { source = "Active Record" }: { source?: string } = {},
 ): never {
-  const type = options.type ?? "instance";
-  const source = options.source ?? "Active Record";
   throw new ArgumentError(
     `You tried to define an enum named "${enumName}" on the model "${this.name}", but ` +
-      `this will generate a ${type} method "${methodName}", which is already defined by ${source}.`,
+      `this will generate ${type} method "${methodName}", which is already defined by ${source}.`,
   );
 }
 
@@ -369,6 +371,29 @@ export function assertValidEnumDefinitionValues(
     if (keys.some((k) => isBlank(toS(k)))) {
       throw new ArgumentError(`Enum values ${rbInspect(values)} must not contain a blank name.`);
     }
+
+    values = Object.fromEntries(
+      Object.entries(values as Record<string, unknown>).map(([label, value]) => [
+        label,
+        isSymbol(value) ? symbolToS(value) : value,
+      ]),
+    );
+
+    for (const value of Object.values(values as object)) {
+      switch (typeof value) {
+        case "string":
+        case "number":
+        case "bigint":
+        case "boolean":
+          break;
+        default:
+          if (value == null) break;
+          throw new ArgumentError(
+            `Enum values ${rbInspect(values)} must be only booleans, integers, floats, symbols or strings, got: ${rbObjClassname(value)}`,
+          );
+      }
+    }
+
     return values;
   }
 

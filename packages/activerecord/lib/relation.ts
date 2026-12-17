@@ -6,6 +6,7 @@ import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
+import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Enumerable, type Each } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjClone } from "@blazetrails/ruby-compat/include";
@@ -979,9 +980,13 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   async touchAll(...names: TouchAllArgs): Promise<number> {
-    const { time } = extractOptionsBang(names as unknown[]) as TouchAllOptions;
+    const options = extractOptionsBang(names as unknown[]) as TouchAllOptions;
+    rbGetKwargs(options, ["time"]);
+    const { time = null } = options;
 
-    return this.updateAll(await this.model.touchAttributesWithTime(...(names as string[]), time));
+    return this.updateAll(
+      await this.model.touchAttributesWithTime(...(names as string[]), { time }),
+    );
   }
 
   async findOrCreateBy(
@@ -1537,11 +1542,11 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     if (rtest(touch)) {
       let names: CounterCacheTouchOption | undefined;
       if (touch !== true) names = touch;
-      names = wrap(names) as Array<string | { time?: RubyTime }>;
+      names = wrap(names) as Array<string | TouchAllOptions>;
       const options = extractOptionsBang(names) as TouchAllOptions;
       const touchUpdates = await this.model.touchAttributesWithTime(
         ...(names as string[]),
-        options.time,
+        options,
       );
       if (Object.keys(touchUpdates).length !== 0) Object.assign(updates, touchUpdates);
     }

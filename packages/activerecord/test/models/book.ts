@@ -128,6 +128,14 @@ export class Book extends Base {
   declare disabledBang: () => Promise<true | undefined>;
   declare static disabled: () => Relation<Book>;
   declare static notDisabled: () => Relation<Book>;
+  declare isSymbolStatusProposed: () => boolean;
+  declare symbolStatusProposedBang: () => Promise<true | undefined>;
+  declare static symbolStatusProposed: () => Relation<Book>;
+  declare static notSymbolStatusProposed: () => Relation<Book>;
+  declare isSymbolStatusPublished: () => boolean;
+  declare symbolStatusPublishedBang: () => Promise<true | undefined>;
+  declare static symbolStatusPublished: () => Relation<Book>;
+  declare static notSymbolStatusPublished: () => Relation<Book>;
   declare author_id: number;
   declare author_visibility: "visible" | "invisible" | null;
   declare boolean_status: "enabled" | "disabled" | null;
@@ -148,6 +156,8 @@ export class Book extends Base {
   declare original_name: string;
   declare published_on: RubyTime | Temporal.PlainDateTime;
   declare status: "proposed" | "written" | "published" | null;
+  declare rating: number | null;
+  declare symbol_status: "proposed" | "published" | null;
   declare tags_count: number | null;
   declare updated_at: RubyTime | Temporal.PlainDateTime;
   declare updated_on: Temporal.PlainDate;
@@ -182,6 +192,11 @@ export class Book extends Base {
     this.enum("difficulty", ["easy", "medium", "hard"], { suffix: "to_read" });
     this.enum("cover", { hard: "hard", soft: "soft" });
     this.enum("boolean_status", { enabled: true, disabled: false });
+    this.enum(
+      "symbol_status",
+      { proposed: ":proposed", published: ":published" },
+      { prefix: true },
+    );
   }
 }
 constSet(TopLevel, "Book", Book);

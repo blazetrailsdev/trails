@@ -8,10 +8,14 @@ import {
   ReadonlyAttributeError,
   RecordNotUnique,
   RecordNotFound,
+  RecordInvalid,
+  ReadOnlyError,
 } from "../../lib/index.js";
 
+import { squish } from "@blazetrails/activesupport";
+import { currentAdapter } from "../support/adapter-helper.js";
 import { fixtures } from "../support/use-fixtures.js";
-import { Person, RichPerson } from "../models/person.js";
+import { LockVersionValidatedPerson, Person, RichPerson } from "../models/person.js";
 import { Frog } from "../models/frog.js";
 import { Treasure } from "../models/treasure.js";
 import { StringKeyObject } from "../models/string-key-object.js";
@@ -317,6 +321,41 @@ describe("OptimisticLockingTest", () => {
     expect([...t1.savedChanges.keys()].sort()).toEqual(["lock_version", "updated_at"]);
   });
 
+  it("update lock version to nil without validation or constraint raises error", async () => {
+    const t1 = await LockWithoutDefault.createBang({ title: "title1" });
+    await assertRaises([RuntimeError], { match: lockingColumnNilErrorMessage() }, () =>
+      t1.update({ lock_version: null }),
+    );
+    await assertRaises([RuntimeError], { match: lockingColumnNilErrorMessage() }, () =>
+      t1.updateBang({ lock_version: null }),
+    );
+  });
+
+  it("update lock version to nil without validation raises", async () => {
+    const person = await Person.find(1);
+    await assertRaises([RuntimeError], { match: lockingColumnNilErrorMessage() }, () =>
+      person.update({ lock_version: null }),
+    );
+    await assertRaises([RuntimeError], { match: lockingColumnNilErrorMessage() }, () =>
+      person.updateBang({ lock_version: null }),
+    );
+  });
+
+  it("update lock version to nil with validation does not raise runtime lock version error", async () => {
+    const person = await LockVersionValidatedPerson.find(1);
+    await assertNothingRaised(() => person.update({ lock_version: null }));
+
+    expect(person.errors.get("lock_version")).toEqual(["is not a number"]);
+  });
+
+  it("update bang lock version to nil with validation does not raise runtime lock version error", async () => {
+    const error = await assertRaises([RecordInvalid], {}, async () =>
+      (await LockVersionValidatedPerson.find(1)).updateBang({ lock_version: null }),
+    );
+
+    expect(error.record.errors.get("lock_version")).toEqual(["is not a number"]);
+  });
+
   it("touch stale object with lock without default", async () => {
     const t1 = await LockWithoutDefault.create({ title: "title1" });
     const staleObject = await LockWithoutDefault.find(t1.id);
@@ -589,6 +628,13 @@ describe("OptimisticLockingTest", () => {
     const t2 = new LockWithoutDefault(attrs);
     expect(t1.attributes).toEqual(t2.attributes);
   });
+
+  function lockingColumnNilErrorMessage(): string {
+    return squish(`
+      For optimistic locking, locking_column ('lock_version') can't be nil.
+      Are you missing a default value or validation on 'lock_version'?
+    `);
+  }
 });
 
 describe("OptimisticLockingWithSchemaChangeTest", () => {
@@ -816,4 +862,114 @@ describe("PessimisticLockingTest", () => {
 
   // PERMANENT-SKIP: thread-based concurrency. Rails' `duel` spawns two
   it.skip("no locks no wait", () => {});
+});
+
+describe("PessimisticLockingWhilePreventingWritesTest", () => {
+  const CUSTOM_LOCK = currentAdapter("SQLite3Adapter") ? "FOR UPDATE" : "FOR SHARE";
+
+  fixtures(["people"]);
+
+  it("lock when not preventing writes", async () => {
+    const person = (await Person.lastBang()) as Person;
+    await assertNothingRaised(async () => {
+      await person.lockBang();
+    });
+  });
+
+  it("lock when preventing writes", async () => {
+    const person = (await Person.lastBang()) as Person;
+    await Base.whilePreventingWrites(async () => {
+      await assertRaises([ReadOnlyError], {}, async () => {
+        await person.lockBang();
+      });
+    });
+  });
+
+  it("lock when not preventing writes nested", async () => {
+    const person = (await Person.lastBang()) as Person;
+    await Base.whilePreventingWrites(async () => {
+      await Base.whilePreventingWrites(async () => {
+        await assertNothingRaised(async () => {
+          await person.lockBang();
+        });
+      }, false);
+    });
+  });
+
+  it("custom lock when preventing writes", async () => {
+    const person = (await Person.lastBang()) as Person;
+    await Base.whilePreventingWrites(async () => {
+      await assertRaises([ReadOnlyError], {}, async () => {
+        await person.lockBang(CUSTOM_LOCK);
+      });
+    });
+  });
+
+  it("with lock when not preventing writes", async () => {
+    const person = (await Person.lastBang()) as Person;
+    await assertNothingRaised(async () => {
+      await person.withLock(async () => {});
+    });
+  });
+
+  it("with lock when preventing writes", async () => {
+    const person = (await Person.lastBang()) as Person;
+    await Base.whilePreventingWrites(async () => {
+      await assertRaises([ReadOnlyError], {}, async () => {
+        await person.withLock(async () => {});
+      });
+    });
+  });
+
+  it("with lock when not preventing writes nested", async () => {
+    const person = (await Person.lastBang()) as Person;
+    await Base.whilePreventingWrites(async () => {
+      await Base.whilePreventingWrites(async () => {
+        await assertNothingRaised(async () => {
+          await person.withLock(async () => {});
+        });
+      }, false);
+    });
+  });
+
+  it("custom with lock when preventing writes", async () => {
+    const person = (await Person.lastBang()) as Person;
+    await Base.whilePreventingWrites(async () => {
+      await assertRaises([ReadOnlyError], {}, async () => {
+        await person.withLock(CUSTOM_LOCK, async () => {});
+      });
+    });
+  });
+
+  it("relation lock when not preventing writes", async () => {
+    await assertNothingRaised(async () => {
+      await Person.lock().findBy({ id: 1 });
+    });
+  });
+
+  it("relation lock when preventing writes", async () => {
+    await Base.whilePreventingWrites(async () => {
+      await assertRaises([ReadOnlyError], {}, async () => {
+        await Person.lock().findBy({ id: 1 });
+      });
+    });
+  });
+
+  it("relation lock when not preventing writes nested", async () => {
+    await Base.whilePreventingWrites(async () => {
+      await Base.whilePreventingWrites(async () => {
+        await assertNothingRaised(async () => {
+          await Person.lock().findBy({ id: 1 });
+        });
+      }, false);
+    });
+  });
+
+  it("custom relation lock when preventing writes", async () => {
+    await Base.whilePreventingWrites(async () => {
+      await assertRaises([ReadOnlyError], {}, async () => {
+        await Person.lock(CUSTOM_LOCK).findBy({ id: 1 });
+      });
+    });
+  });
 });

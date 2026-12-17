@@ -2,6 +2,8 @@ import { Time as RubyTime } from "@blazetrails/date";
 import { max } from "@blazetrails/ruby-compat/comparable";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbGetKwargs, rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
+import { toS } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import {
   classAttribute,
@@ -56,16 +58,18 @@ interface TimestampInstanceHost {
   constructor: TimestampHost & { recordTimestamps: boolean; partialUpdates?: boolean };
 }
 
-export type TouchAllOptions = { time?: RubyTime };
+export type TouchAllOptions = { time?: RubyTime | Temporal.PlainDate | null };
 
 export type TouchAllArgs = string[] | [...names: string[], options: TouchAllOptions];
 
 export async function touchAttributesWithTime(
   this: TimestampHost,
-  ...args: [...names: string[], time: RubyTime | undefined]
-): Promise<Record<string, RubyTime>> {
-  let names = args.slice(0, -1) as string[];
-  const time = args[args.length - 1] as RubyTime | undefined;
+  ...args: TouchAllArgs
+): Promise<Record<string, RubyTime | Temporal.PlainDate>> {
+  const [rest, options] = rbScanArgs<TouchAllOptions>(args);
+  rbGetKwargs(options, ["time"]);
+  const { time = null } = options;
+  let names = rest.map((name) => toS(name));
   names = names.map((name) => this.attributeAliases?.[name] ?? name);
   let attributeNames = this.timestampAttributesForUpdateInModel();
   attributeNames = [...new Set([...attributeNames, ...names])];
@@ -75,8 +79,8 @@ export async function touchAttributesWithTime(
 export type CounterCacheTouchOption =
   | boolean
   | string
-  | Array<string | { time?: RubyTime }>
-  | { time?: RubyTime };
+  | Array<string | TouchAllOptions>
+  | TouchAllOptions;
 
 export function timestampAttributesForCreateInModel(this: TimestampHost): readonly string[] {
   return (this._timestampAttributesForCreateInModel ??= Object.freeze(

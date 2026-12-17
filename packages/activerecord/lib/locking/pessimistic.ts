@@ -1,22 +1,28 @@
 import { extractOptionsBang, isPresent } from "@blazetrails/activesupport";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Base } from "../base.js";
+import { ReadOnlyError } from "../errors.js";
 import { Locking } from "../namespaces.js";
 
 export async function lockBang<T extends Base>(this: T, lock: boolean | string = true): Promise<T> {
+  if (this.constructor.currentPreventingWrites()) {
+    throw new ReadOnlyError("Lock query attempted while in readonly mode");
+  }
+
   if (this.isPersisted()) {
-    if (this.isChanged) {
-      const dirtyAttrs = this.changedAttributeNamesToSave.map((a) => `"${a}"`).join(", ");
+    if (this.hasChangesToSave) {
       throw new RuntimeError(
         "Locking a record with unpersisted changes is not supported. Use " +
           "`save` to persist the changes, or `reload` to discard them " +
-          `explicitly. Changed attributes: ${dirtyAttrs}.`,
+          `explicitly. Changed attributes: ${this.changed.map((attr) => rbInspect(attr)).join(", ")}.`,
       );
     }
     await (this as unknown as { reload(o: { lock: boolean | string }): Promise<unknown> }).reload({
       lock,
     });
   }
+
   return this;
 }
 
