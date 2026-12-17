@@ -43,7 +43,7 @@ ${await File.readAsync(development)}`,
     return t.trails("runner", cmd);
   }
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework package is not stubbed per app (`add_gem_stub`)".
+  // BLOCKED: default-transformer-missing-gem-warning-per-app
   it.skip("default transformer missing gem warning", async () => {
     const output = await runCommand(PUTS_VARIANT_TRANSFORMER);
 

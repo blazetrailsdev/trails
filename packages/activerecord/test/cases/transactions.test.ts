@@ -2,7 +2,7 @@ import { DescendantsTracker } from "@blazetrails/activesupport";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbObjIvarGet, TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -143,7 +143,7 @@ describe("TransactionTest", () => {
 
     called = 0;
     await Topic.transaction(async (tx) => {
-      tx._internalTransaction.invalidateBang();
+      (rbObjIvarGet(tx, "@internal_transaction") as { invalidateBang(): void }).invalidateBang();
       await afterAllTransactionsCommit(() => {
         called += 1;
       });

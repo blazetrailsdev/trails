@@ -61,7 +61,8 @@ describe("ActiveRecordRailtieTest", { timeout: 120_000 }, () => {
     );
   });
 
-  it("filter_attributes include filter_parameters", async () => {
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)".
+  it.skip("filter_attributes include filter_parameters", async () => {
     await t.appFile(
       "config/initializers/parameter-filter.ts",
       `

@@ -442,10 +442,10 @@ describe("PG::Connection#escape_identifier", () => {
 });
 
 describe("PG::Connection#finished?", () => {
-  it("is true once the client is ending or has ended", () => {
+  it("is true once the client is finished, not when the server hangs up", () => {
     expect(fakePgConnection({}).isFinished()).toBe(false);
     expect(fakePgConnection({ _ending: true }).isFinished()).toBe(true);
-    expect(fakePgConnection({ _ended: true }).isFinished()).toBe(true);
+    expect(fakePgConnection({ _ended: true }).isFinished()).toBe(false);
   });
 });
 

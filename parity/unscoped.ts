@@ -91,15 +91,6 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
       "GVL / Ruby Thread semantics — concurrent shard-swapping tests cannot translate to single-threaded Node.js.",
   },
   {
-    testFile: "connection_pool_test.rb",
-    tests: ["full pool blocking shares load interlock"],
-    reason:
-      "connection_pool_test.rb:151-188 takes `ActiveSupport::Dependencies.interlock.running` and " +
-      "`.loading`; `ActiveSupport::Dependencies::Interlock` (dependencies/interlock.rb) is not " +
-      "ported. Tracked by story " +
-      "pool-test-full-pool-blocking-shares-load-interlock-needs-owner-ruling.",
-  },
-  {
     testFile: "query_cache_test.rb",
     tests: [
       "query cache with forked processes",

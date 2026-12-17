@@ -3440,7 +3440,8 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect(t.lastResponse().body).toMatch(/csrf-param/);
   });
 
-  it("config.action_dispatch.default_headers can be set in an initializer and is applied to responses", async () => {
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)".
+  it.skip("config.action_dispatch.default_headers can be set in an initializer and is applied to responses", async () => {
     await t.appFile(
       "config/initializers/default-headers.ts",
       `

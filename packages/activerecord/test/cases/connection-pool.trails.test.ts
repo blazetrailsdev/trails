@@ -405,6 +405,18 @@ it("withConnection waits using pool default timeout without explicit checkoutTim
   expect(pool.stat().busy).toBe(0);
 });
 
+it("withConnectionSync activates the pool from another thread, as checkout does", async () => {
+  const pool = makePool(2);
+  try {
+    await new Thread(async () => {
+      pool.withConnectionSync((conn) => conn);
+    }).join();
+    expect(pool.isActivated()).toBe(true);
+  } finally {
+    await pool.disconnectBang();
+  }
+});
+
 it("withConnectionSync on a saturated pool borrows a busy connection instead of timing out", async () => {
   const pool = makePool(1);
   const held = await pool.checkout();

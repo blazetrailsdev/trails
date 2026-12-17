@@ -1,4 +1,5 @@
 import type { Base } from "./base.js";
+import type { Transaction } from "./transaction.js";
 
 import {
   ArgumentError,
@@ -65,7 +66,7 @@ type TransactionsRecord = Omit<
 
 export async function transaction<R>(
   this: typeof Base,
-  fn: (tx: any) => Promise<R> | R,
+  fn: (tx: Transaction) => Promise<R> | R,
   options: { isolation?: string; requiresNew?: boolean; joinable?: boolean } = {},
 ): Promise<R | undefined> {
   return this.withConnection((connection) =>

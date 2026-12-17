@@ -479,15 +479,12 @@ To keep using the current cache store, you can turn off cache versioning entirel
       });
     });
 
-    this.initializer("active_record.set_filter_attributes", async () => {
-      const setFilterAttributes = (base: typeof Base) => {
+    this.initializer("active_record.set_filter_attributes", () => {
+      onLoad("active_record", (base: typeof Base) => {
         base.filterAttributes = [
           ...base.filterAttributes,
           ...Trails.application!.config.filterParameters,
         ];
-      };
-      await Trails.autoloaders.main.onSetup(() => {
-        onLoad("active_record", { runOnce: true }, setFilterAttributes);
       });
     });
 

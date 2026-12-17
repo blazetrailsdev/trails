@@ -650,10 +650,8 @@ puts a fake gem first on the app's load path, so the framework's own
 `require "mini_magick"` loads the fake. A trails framework package imports its
 dependencies from its own `node_modules`, not the app's, so an app cannot
 replace the copy activestorage loads. The two `engine_integration_test.rb`
-tests that stub mini_magick 5.0.1 and the one whose app leaves image_processing
-out of its Gemfile ("default transformer missing gem warning") are parked as
-`it.skip` under a `PERMANENT-SKIP:` line citing this section, since activestorage
-resolves image-processing as its own dependency. Ruled by the operator on
+tests that stub mini_magick 5.0.1 (`:37`, `:47`) are parked as `it.skip` under
+a `PERMANENT-SKIP:` line citing this section. Ruled by the operator on
 2026-12-07.
 
 ## A ported gem's Rails-version probe reads the mirrored version (`Trails.RAILS_VERSION`)
@@ -695,6 +693,16 @@ be set by config",
 "template digests are cleared before a request",
 `vendor/rails/v8.1.4.1/railties/test/application/per_request_digest_cache_test.rb`)
 is parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section.
+
+So is a test that turns on an `on_load` block reading what `config/initializers`
+set. `active_record.set_filter_attributes` and `action_dispatch.configure`
+register a plain `onLoad`, which runs before those files do, so
+`filter_parameters` and `default_headers` reach `Base.filterAttributes` and
+`Response.defaultHeaders` only when `config/application.ts` or an environment
+file sets them. "filter_attributes include filter_parameters" and
+"config.action_dispatch.default_headers can be set in an initializer and is
+applied to responses" are parked. Deferring the two blocks to the autoloader's
+setup was rejected by the operator on 2026-12-17.
 
 ## Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)
 

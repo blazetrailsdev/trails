@@ -802,11 +802,15 @@ export class ConnectionPool implements ReapablePool {
   }
 
   async recycleBang(): Promise<void> {
-    if (this.isDiscarded()) return;
+    const discarded = await (synchronize<boolean>).call(this, () => {
+      if (this.isDiscarded()) return true;
 
-    for (const conn of this._connections!) {
-      conn.forceRetirement();
-    }
+      for (const conn of this._connections!) {
+        conn.forceRetirement();
+      }
+      return false;
+    });
+    if (discarded) return;
 
     await this.retireOldConnections();
   }
@@ -1029,6 +1033,12 @@ export class ConnectionPool implements ReapablePool {
           this._connections!.length + this._nowConnecting >= this.maxConnections)
       ) {
         return null;
+      }
+      if (
+        this._connections!.length > 0 ||
+        this._originalContext !== IsolatedExecutionState.context()
+      ) {
+        this._activated = true;
       }
       this._nowConnecting += 1;
       try {

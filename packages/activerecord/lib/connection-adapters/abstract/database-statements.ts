@@ -387,10 +387,7 @@ export async function truncateTables(
   });
 }
 
-/**
- * @missingRailsCall include? — PERMANENT
- * @inventedArm rbGetKwargs — PERMANENT
- */
+/** @inventedArm rbGetKwargs — PERMANENT */
 export async function transaction<T>(
   this: DatabaseStatementsHost,
   block: (tx?: unknown) => Promise<T> | T,
@@ -409,7 +406,7 @@ export async function transaction<T>(
     ) {
       const iso = isolation.startsWith(":") ? isolation : `:${isolation}`;
 
-      if (!Object.hasOwn(this.transactionIsolationLevels(), iso)) {
+      if (!Object.keys(this.transactionIsolationLevels()).includes(iso)) {
         throw new TransactionIsolationError(`invalid transaction isolation level: ${iso}`);
       }
 

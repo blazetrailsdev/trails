@@ -9,8 +9,6 @@ import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { round } from "@blazetrails/ruby-compat/numeric";
 import { rtest } from "@blazetrails/ruby-compat/object";
 
-export const VIEWS_PATTERN = /^app\/views\//m;
-
 interface UtilsHost {
   /** @internal */
   _root: string | null;
@@ -23,7 +21,7 @@ const Utils = {
     if (!rtest(string)) return null;
 
     string = (string as string).replace(`${this.trailsRoot() ?? ""}/`, "");
-    string = (string as string).replace(VIEWS_PATTERN, "");
+    string = (string as string).replace(StructuredEventSubscriber.VIEWS_PATTERN, "");
     return string as string;
   },
 
@@ -58,6 +56,8 @@ export class Start {
 export interface StructuredEventSubscriber extends Included<typeof Utils> {}
 
 export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
+  static readonly VIEWS_PATTERN = /^app\/views\//m;
+
   static {
     include(this, Utils);
   }
