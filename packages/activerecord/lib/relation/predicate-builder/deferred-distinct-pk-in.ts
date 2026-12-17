@@ -50,7 +50,7 @@ export class DeferredIdsIn extends Nodes.In {
 
   invert(): DeferredIdsNotIn {
     return new DeferredIdsNotIn(
-      this.left as Arel.Attribute,
+      this.left as Arel.Attribute | Nodes.Grouping,
       this.right as ArelNode,
       this.innerRelations,
     );
@@ -60,7 +60,7 @@ export class DeferredIdsIn extends Nodes.In {
 /** @noRailsEquivalent PERMANENT */
 export class DeferredIdsNotIn extends Nodes.NotIn {
   constructor(
-    attribute: Arel.Attribute,
+    attribute: Arel.Attribute | Nodes.Grouping,
     inlineSubquery: ArelNode,
     /** @noRailsEquivalent PERMANENT */
     readonly innerRelations: DeferredIds[],
@@ -70,7 +70,7 @@ export class DeferredIdsNotIn extends Nodes.NotIn {
 
   invert(): DeferredIdsIn {
     return new DeferredIdsIn(
-      this.left as Arel.Attribute,
+      this.left as Arel.Attribute | Nodes.Grouping,
       this.right as ArelNode,
       this.innerRelations,
     );
