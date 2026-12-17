@@ -213,15 +213,6 @@ export function isFinderNeedsTypeCondition(
   return modelClass._finderNeedsTypeCondition === true;
 }
 
-/** @internal */
-export function reloadSchemaFromCache(
-  this: typeof Base & { _finderNeedsTypeCondition?: boolean | null },
-  recursive = true,
-): void {
-  this._finderNeedsTypeCondition = null;
-  modelSchemaReloadSchemaFromCache.call(this as never, recursive);
-}
-
 export function primaryAbstractClass(modelClass: typeof Base): void {
   if (applicationRecordClass() && applicationRecordClass()!.name !== modelClass.name) {
     throw new ArgumentError(
@@ -278,6 +269,15 @@ export function initializeClone(this: typeof Base, other: unknown): void {
 }
 
 Object.assign(ClassMethods, { initializeClone });
+
+/** @internal */
+export function reloadSchemaFromCache(
+  this: typeof Base & { _finderNeedsTypeCondition?: boolean | null },
+  recursive = true,
+): void {
+  this._finderNeedsTypeCondition = null;
+  modelSchemaReloadSchemaFromCache.call(this as never, recursive);
+}
 
 export function initializeDup(this: Base, other: unknown): void {
   rbCallSuper(this, initializeDup, other);

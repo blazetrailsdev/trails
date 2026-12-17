@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 
 import { Notifications } from "@blazetrails/activesupport";
+import type { NotificationEvent } from "@blazetrails/activesupport";
 import {
   assertNoNotifications,
   assertNotification,
@@ -17,6 +18,10 @@ import { Student } from "../models/student.js";
 
 describe("InstrumentationTest", () => {
   fixtures(["books", "authors"]);
+
+  beforeEach(async () => {
+    await Base.schemaCache().add(Book.tableName!);
+  });
 
   it("payload name on load", async () => {
     await Book.create({ name: "test book" });
@@ -247,7 +252,7 @@ describe("InstrumentationTest", () => {
     const affectedRowValues: unknown[] = [];
 
     await Notifications.subscribed(
-      (event: any) => {
+      (event: NotificationEvent) => {
         affectedRowValues.push(event.payload.affected_rows);
       },
       "sql.active_record",
@@ -278,15 +283,15 @@ describe("InstrumentationTest", () => {
     const affectedRowValues: unknown[] = [];
 
     await Notifications.subscribed(
-      (event: any) => {
-        if (!["SCHEMA", "TRANSACTION"].includes(event.payload.name)) {
+      (event: NotificationEvent) => {
+        if (!["SCHEMA", "TRANSACTION"].includes(event.payload.name as string)) {
           affectedRowValues.push(event.payload.affected_rows);
         }
       },
       "sql.active_record",
       async () => {
         const l = await Lesson.createBang({ name: "Algebra" });
-        await (l as any).students.createBang({ name: "Jim" });
+        await l.students.createBang({ name: "Jim" });
 
         await Student.deleteAll();
       },

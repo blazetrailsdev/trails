@@ -627,16 +627,16 @@ describe("InheritanceComputeTypeTest", () => {
 
   it("inheritance new with subclass after adding type column and resetting schema cache", async () => {
     await (await Base.leaseConnection()).renameColumn("companies", "type", "old_type");
-    await (Company as any).resetColumnInformation();
+    await Company.resetColumnInformation();
     await Company.loadSchema();
     new Firm();
 
     await (await Base.leaseConnection()).renameColumn("companies", "old_type", "type");
-    await (Company as any).resetColumnInformation();
+    await Company.resetColumnInformation();
     await Company.loadSchema();
 
     const firm = new Firm();
-    expect((firm as any).type).toBe("Firm");
+    expect(firm.type).toBe("Firm");
   });
 });
 
