@@ -190,7 +190,7 @@ describe("AsynchronousExecutorTypeTest", () => {
 
       expect(handler.connectionPoolList("all").length).toEqual(2);
     } finally {
-      self().cleanUpConnectionHandler();
+      await self().cleanUpConnectionHandler();
       setAsyncQueryExecutor(oldValue);
     }
   });
@@ -224,7 +224,7 @@ describe("AsynchronousExecutorTypeTest", () => {
       expect(handler.connectionPoolList("all").length).toEqual(2);
       expect(asyncPool2).toBe(asyncPool1);
     } finally {
-      self().cleanUpConnectionHandler();
+      await self().cleanUpConnectionHandler();
       setAsyncQueryExecutor(oldValue);
     }
   });
@@ -266,7 +266,7 @@ describe("AsynchronousExecutorTypeTest", () => {
       expect(handler.connectionPoolList("all").length).toEqual(2);
       expect(asyncPool2).toBe(asyncPool1);
     } finally {
-      self().cleanUpConnectionHandler();
+      await self().cleanUpConnectionHandler();
       setGlobalExecutorConcurrency(oldConcurrency);
       setAsyncQueryExecutor(oldValue);
       rbObjIvarSet(
@@ -330,7 +330,7 @@ describe("AsynchronousExecutorTypeTest", () => {
       expect(handler.connectionPoolList("all").length).toEqual(2);
       expect(asyncPool2).not.toBe(asyncPool1);
     } finally {
-      self().cleanUpConnectionHandler();
+      await self().cleanUpConnectionHandler();
       setAsyncQueryExecutor(oldValue);
     }
   });
@@ -372,7 +372,7 @@ describe("AsynchronousExecutorTypeTest", () => {
       expect(handler.connectionPoolList("all").length).toEqual(2);
       expect(asyncPool2).not.toBe(asyncPool1);
     } finally {
-      self().cleanUpConnectionHandler();
+      await self().cleanUpConnectionHandler();
       setAsyncQueryExecutor(oldValue);
     }
   });

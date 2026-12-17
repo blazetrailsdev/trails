@@ -412,6 +412,26 @@ summary as far as Vitest allows, built from the results it recorded. The
 `executable` default is `bin/trails test`, where `reporter.rb:10` says
 `bin/trails test`, because generated applications ship `bin/trails`.
 
+## `TestUnit::Runner.run` launches Vitest (`test_unit/runner.rb`'s `run`)
+
+Rails' `Runner.run`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/test_unit/runner.rb:55-63`) requires
+`active_support/testing/autorun`, sets `load_test_files`, and leaves Minitest to
+run the files at exit in the same process. Minitest parses the remaining
+options and filters through `CompositeFilter`.
+
+A trails test file imports `vitest`, and a file that does only loads inside a
+Vitest worker, so requiring it into the CLI's process raises. Vitest has its own
+CLI, which parses its options and selects tests. **`run` hands the files to
+`vitest run` and exits with its status.** `rejectUnknownOptions` stands in for
+Minitest's option parser, and `nameFilter` and `testLocations` for the name and
+line arms of `CompositeFilter`, translated to `-t` and `path:line` arguments.
+`load_tests`, `compose_filter` and `CompositeFilter` keep their Rails bodies.
+
+`run`'s `@inventedArm rbFSystem` and `@inventedArm if` receipts are `PERMANENT`
+against this section. There is no story to run tests in the CLI's process.
+Ruled by the operator on 2026-12-17.
+
 ## `SourceAnnotationExtractor.enumerate` is async (`begin require "prism"`)
 
 `source_annotation_extractor.rb:3-9` requires Prism at load, rescuing
@@ -630,8 +650,10 @@ puts a fake gem first on the app's load path, so the framework's own
 `require "mini_magick"` loads the fake. A trails framework package imports its
 dependencies from its own `node_modules`, not the app's, so an app cannot
 replace the copy activestorage loads. The two `engine_integration_test.rb`
-tests that stub mini_magick 5.0.1 (`:37`, `:47`) are parked as `it.skip` under
-a `PERMANENT-SKIP:` line citing this section. Ruled by the operator on
+tests that stub mini_magick 5.0.1 and the one whose app leaves image_processing
+out of its Gemfile ("default transformer missing gem warning") are parked as
+`it.skip` under a `PERMANENT-SKIP:` line citing this section, since activestorage
+resolves image-processing as its own dependency. Ruled by the operator on
 2026-12-07.
 
 ## A ported gem's Rails-version probe reads the mirrored version (`Trails.RAILS_VERSION`)

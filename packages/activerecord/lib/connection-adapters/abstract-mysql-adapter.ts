@@ -869,7 +869,7 @@ WHERE fk.referenced_column_name IS NOT NULL
 
   async showVariable(name: string): Promise<unknown> {
     try {
-      return await this.queryValue(`SELECT @@${name}`, "SCHEMA", undefined, {
+      return await this.queryValue(`SELECT @@${name}`, "SCHEMA", {
         materializeTransactions: false,
         allowRetry: true,
       });
@@ -1369,7 +1369,7 @@ WHERE fk.referenced_column_name IS NOT NULL
 
         const fieldName = field["Field"] as string;
         const match = tableInfo?.match(new RegExp(`\`${fieldName}\` .+ DEFAULT ('|\\d+|[A-z]+)`));
-        if (match && /^[A-z]/.test(match[1]!)) {
+        if (match && /^[A-z]/.test(match[1])) {
           field["Extra"] = "DEFAULT_GENERATED";
         }
       }

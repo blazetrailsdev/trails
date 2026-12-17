@@ -296,6 +296,13 @@ travelTo.call({}, new Date(Date.UTC(2000, 0, 1)));
     assertMatch(/\/\/ Add comment to model/, File.read(modelFile));
   });
 
+  it("help hides test_unit when using another test_framework", async () => {
+    await t.addToConfig('this.config.generators().testFramework("rspec");');
+
+    const output = await t.trails("generate", "--help");
+    assertNoMatch("test-unit", output);
+  });
+
   it("generators with apply_eslint_autocorrect_after_generate!", async () => {
     await t.addToConfig("this.config.generators().applyEslintAutocorrectAfterGenerateBang();");
 

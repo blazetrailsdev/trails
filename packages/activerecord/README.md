@@ -226,12 +226,10 @@ chain, including the database-backed `UniquenessValidator` and
 `false` on a uniqueness collision before any save, matching Rails' `valid?`.
 `save()` and `saveBang()` run the same chain.
 
-### 4. Transactions are functions
+### 4. Transactions
 
 ```ts
-import { transaction } from "@blazetrails/activerecord";
-
-await transaction(Post, async () => {
+await Post.transaction(async () => {
   await post.saveBang();
   await comment.saveBang();
 });

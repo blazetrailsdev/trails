@@ -159,9 +159,9 @@ function RoutingAssertionsSharedTests(klass: HostClass, t: () => Host): void {
           },
         );
 
-        this.mount(engine, { at: "/shelf" });
+        this.mount(engine, undefined, { at: "/shelf" });
 
-        this.mount(rootEngine, { at: "/" });
+        this.mount(rootEngine, undefined, { at: "/" });
 
         this.get("/shelf/foo", { controller: "query_articles", action: "index" });
 

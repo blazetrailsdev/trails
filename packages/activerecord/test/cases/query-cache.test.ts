@@ -75,7 +75,7 @@ describe("QueryCacheTest", () => {
   afterEach(async () => {
     Task.connectionPool().clearQueryCache();
     Base.connectionPool().disableQueryCacheBang();
-    self().cleanUpConnectionHandler();
+    await self().cleanUpConnectionHandler();
   });
 
   it("execute clear cache", async () => {

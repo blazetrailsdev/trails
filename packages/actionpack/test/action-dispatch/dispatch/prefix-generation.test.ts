@@ -92,7 +92,7 @@ describe("WithMountedEngine", () => {
       Engine.register(this, File.dirname(FIXTURE_LOAD_PATH));
       this.routes().draw(function () {
         this.scope("/:omg", { omg: "awesome" }, () => {
-          this.mount(BlogEngine as unknown as MountableApp, {
+          this.mount(BlogEngine as unknown as MountableApp, undefined, {
             at: "/blog",
             as: "blog_engine",
           });
@@ -468,7 +468,7 @@ describe("EngineMountedAtRoot", () => {
       });
       Engine.register(this, File.dirname(FIXTURE_LOAD_PATH));
       this.routes().draw(function () {
-        this.mount(BlogEngine as unknown as MountableApp, { at: "/" });
+        this.mount(BlogEngine as unknown as MountableApp, undefined, { at: "/" });
       });
     }
   }

@@ -27,9 +27,10 @@ import { Callbacks, type ActionController } from "@blazetrails/actionpack";
 import * as ActiveRecord from "@blazetrails/activerecord";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks.js";
 import { Fixture } from "@blazetrails/activerecord/fixtures.js";
+import { JobCheckpoints } from "@blazetrails/activerecord/trailties/job-checkpoints.js";
 import { JobRuntime } from "@blazetrails/activerecord/trailties/job-runtime.js";
 import "@blazetrails/activerecord/destroy-association-async-job";
-import type { Base as ActiveJobBase } from "@blazetrails/activejob";
+import type { Base as ActiveJobBase, Continuable } from "@blazetrails/activejob";
 import {
   ActiveRecordError,
   AsynchronousQueriesTracker,
@@ -469,6 +470,24 @@ To keep using the current cache store, you can turn off cache versioning entirel
 
       onLoad("active_job", (base: typeof ActiveJobBase) => {
         include(base, JobRuntime);
+      });
+    });
+
+    this.initializer("active_record.job_checkpoints", () => {
+      onLoad("active_job_continuable", (continuable: typeof Continuable) => {
+        prepend(continuable, JobCheckpoints);
+      });
+    });
+
+    this.initializer("active_record.set_filter_attributes", async () => {
+      const setFilterAttributes = (base: typeof Base) => {
+        base.filterAttributes = [
+          ...base.filterAttributes,
+          ...Trails.application!.config.filterParameters,
+        ];
+      };
+      await Trails.autoloaders.main.onSetup(() => {
+        onLoad("active_record", { runOnce: true }, setFilterAttributes);
       });
     });
 

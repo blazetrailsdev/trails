@@ -47,7 +47,7 @@ Trails.application!.routes().disableClearAndFinalize = true;
 
 Trails.application!.routes().draw(function () {
   this.authenticate("user", () => {
-    this.mount(Engine, { at: "/mountable_engine" });
+    this.mount(Engine, undefined, { at: "/mountable_engine" });
   });
 });
 

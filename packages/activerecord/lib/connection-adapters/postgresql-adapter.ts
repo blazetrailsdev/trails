@@ -1580,7 +1580,11 @@ export interface PostgreSQLAdapter {
 
   unescapeBytea: typeof quotingUnescapeBytea;
 
-  query(sql: string, name?: string | null): Promise<unknown[][]>;
+  query(
+    sql: string,
+    name?: string | null,
+    options?: { allowRetry?: boolean; materializeTransactions?: boolean },
+  ): Promise<unknown[][]>;
 
   execInsert(
     sql: string,

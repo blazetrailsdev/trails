@@ -1,5 +1,6 @@
 import { ActionDispatch } from "../../namespaces.js";
 import { MockRequest, type RackEnv } from "@blazetrails/rack";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Request } from "../http/request.js";
 
 /** @internal */
@@ -16,6 +17,9 @@ export class TestRequest extends Request {
   }
 
   static create(env: RackEnv = {}): TestRequest {
+    if (TopLevel.Trails?.application != null) {
+      env = { ...TopLevel.Trails.application.envConfig(), ...env };
+    }
     env["rack.request.cookie_hash"] ??= {};
     return new TestRequest({ ...TestRequest.defaultEnv(), ...env });
   }

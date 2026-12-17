@@ -25,6 +25,16 @@ export function setTestOrder(value: string | null): void {
   _testOrder = value;
 }
 
+let _parallelizeTestDatabases = true;
+
+export function parallelizeTestDatabases(): boolean {
+  return _parallelizeTestDatabases;
+}
+
+export function setParallelizeTestDatabases(value: boolean): void {
+  _parallelizeTestDatabases = value;
+}
+
 let _testParallelizationThreshold = 50;
 
 export function testParallelizationThreshold(): number {
@@ -98,6 +108,12 @@ export function setUtcToLocalReturnsUtcOffsetTimes(value: boolean): void {
 
 Object.defineProperties(ActiveSupport, {
   testOrder: { get: testOrder, set: setTestOrder, configurable: true, enumerable: true },
+  parallelizeTestDatabases: {
+    get: parallelizeTestDatabases,
+    set: setParallelizeTestDatabases,
+    configurable: true,
+    enumerable: true,
+  },
   testParallelizationThreshold: {
     get: testParallelizationThreshold,
     set: setTestParallelizationThreshold,
