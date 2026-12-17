@@ -104,6 +104,9 @@ export const RECEIVER_AS_FIRST_ARG = new Set([
   // `rb_hash_update` body `merge!` above is an alias of, exported by
   // ruby-compat as `update(hash, ...others)`.
   "update",
+  // Ruby core `Array#uniq!` (`vendor/ruby/v3.3.11/array.c:6124`), exported by
+  // ruby-compat as `uniqBang(ary)`.
+  "uniq!",
   "intersect?",
   // active_support/core_ext/hash/indifferent_access.rb — `hash.with_indifferent_access`,
   // exported by @blazetrails/activesupport as `withIndifferentAccess(obj)`.

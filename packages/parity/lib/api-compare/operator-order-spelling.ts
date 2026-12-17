@@ -117,6 +117,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   "Rake::LinkedList": { "==": ["equals"] },
   "Rake::TaskArguments": { "[]": ["get"] },
   "Rack::Headers": { "self.[]": ["get"], "[]": ["get"], "[]=": ["set"] },
+  "Hashie::Mash": { "self.[]": ["get"], "[]": ["get"], "[]=": ["set"] },
   "Rack::Response": { "self.[]": ["get"] },
   // rackup/handler.rb:30 `def self.[](name)` → handler.ts `static aref`; the
   // `get` spelling is taken by `self.get` (:40).

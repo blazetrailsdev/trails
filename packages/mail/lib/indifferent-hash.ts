@@ -1,4 +1,4 @@
-import { Hash, fetch } from "@blazetrails/ruby-compat/hash";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 
 function isHash(value: unknown): boolean {
   return (
@@ -71,7 +71,7 @@ export class IndifferentHash<V = unknown> extends Hash<string, V> {
   }
 
   fetch<T = V>(key: string, ...extras: unknown[]): V | T {
-    return fetch(this as Map<string, V>, this.convertKey(key), ...extras) as V | T;
+    return super.fetch(this.convertKey(key), ...extras) as V | T;
   }
 
   valuesAt(...indices: string[]): (V | null)[] {

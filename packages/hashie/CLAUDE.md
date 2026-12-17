@@ -46,3 +46,27 @@ Ruby keeps a Hash's singleton methods apart from its pairs. A plain object has
 one namespace for both, so the installed `stringifyKeys` would take the place of
 a pair of that name and the pair would be lost. A plain object is therefore
 converted without being extended; a ruby-compat `Hash` is extended as in Ruby.
+
+## `method_missing` definers in this package
+
+`Hashie::Mash` (`vendor/hashie/v5.2.0/lib/hashie/mash.rb:473-517`) is a Proxy
+spliced above `Mash.prototype`, as Thor's `HashWithIndifferentAccess` is.
+
+- **A read** that misses the class asks `isKey` first, so a stored `isAdmin`,
+  `nameBang` or `name_` reads as itself. After that `isName` is `name?`,
+  `nameBang` is `name!` and `name_` is `name_`. `PROTOCOL_PROBES` and
+  `KERNEL_METHODS` read `undefined` unless the key is stored.
+  `methodMissing` and `respondToMissing` take the Ruby spelling (`"name?"`).
+- **A read with arguments or a block** is an explicit call:
+  `mash.methodMissing("abc", "x")`, `mash.customReader("name", fn)`.
+- **An assignment** is Ruby's `name=`, so it stores the key and warns, also for
+  a name `Mash` or a subclass defines (`mash.merge = 1`). JS finds such a
+  method on the class prototype and would write an own property over it, so the
+  constructor seats a second Proxy, with the `set` trap, between the instance
+  and its class's prototype. A name with a JS setter is Ruby's defined `name=`
+  and runs the setter.
+- **A key that a member hides** is read with `mash.get("size")`. The conflict
+  warning names it. `disableWarnings` and `quiet` take the bare member name
+  (`"size"`).
+- **`KeyConflictWarning#inherited`** is an own-property memo guard: a subclass
+  copies its parent's disabled warnings on the first read of its own.

@@ -8,8 +8,6 @@ import {
   type Block,
   block as rbBlock,
   type DefaultProc,
-  fetch,
-  slice,
   Hash,
   eachPair,
   transformValuesBang,
@@ -144,7 +142,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   fetch(key: string, ...extras: [] | [V | Block<V>]): V {
-    return fetch(this as Map<string, V>, this.convertKey(key), ...extras) as V;
+    return super.fetch(this.convertKey(key), ...extras) as V;
   }
 
   valuesAt(...keys: string[]): (V | undefined)[] {
@@ -266,7 +264,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
 
   slice(...keys: string[]): HashWithIndifferentAccess<V> {
     keys = keys.map((key) => this.convertKey(key));
-    return new HashWithIndifferentAccess<V>(slice(this as Map<string, V>, ...keys));
+    return new HashWithIndifferentAccess<V>(super.slice(...keys));
   }
 
   sliceBang(...keys: string[]): HashWithIndifferentAccess<V> {

@@ -2501,7 +2501,9 @@ export function rbObjAsString(value: unknown): string | Uint8Array {
   if (typeof value === "string") return value;
   if (value instanceof Uint8Array) return value;
   if (Array.isArray(value)) return rbAryInspect(value);
-  if (value instanceof Map) return rbHashInspect(value);
+  if (value instanceof Map) {
+    return value.toString === Object.prototype.toString ? rbHashInspect(value) : value.toString();
+  }
   if (isPlainHash(value) || value instanceof Set) return rbInspect(value);
   if (typeof value === "number" || value instanceof Number) return floToS(value);
   if (value instanceof RegExp) return rbRegToS(value);

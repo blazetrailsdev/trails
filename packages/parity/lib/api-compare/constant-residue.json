@@ -1032,9 +1032,12 @@
     }
   },
   "hashie": {
-    "rows": 9,
+    "rows": 12,
     "excluded": [],
-    "unwalked": ["hashie.ts::Extensions.Array"],
+    "unwalked": [
+      "extensions/key-conflict-warning.ts::KeyConflictWarning.CannotDisableMashWarnings",
+      "hashie.ts::Extensions.Array"
+    ],
     "residue": {
       "extensions/stringify-keys.ts::ClassMethods": "Hashie::Extensions::StringifyKeys::ClassMethods"
     }

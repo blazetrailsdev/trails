@@ -6,6 +6,8 @@ import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbo
 import { Array } from "./array.js";
 import { PrettyInspect, type PrettyInspected } from "./extensions/pretty-inspect.js";
 import { StringifyKeys } from "./extensions/stringify-keys.js";
+import { Hashie } from "./logger.js";
+import type { Mash } from "./mash.js";
 
 export interface ToHashOptions {
   stringifyKeys?: boolean;
@@ -16,6 +18,10 @@ export interface ToHashOptions {
 export interface Hash<K, V> extends PrettyInspected, StringifyKeys {}
 
 export class Hash<K = unknown, V = unknown> extends RbHash<K, V> {
+  toMash(): Mash {
+    return new Hashie.Mash(this);
+  }
+
   override toHash(options: ToHashOptions = {}): RbHash<unknown, unknown> {
     const out = new RbHash<unknown, unknown>();
     for (const k of this.keys() as Iterable<K>) {
