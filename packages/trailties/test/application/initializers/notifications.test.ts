@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
+import { assertNotification } from "@blazetrails/activesupport/testing/notification-assertions";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { ActiveRecord } from "@blazetrails/activerecord";
@@ -55,15 +56,10 @@ describe("NotificationsTest", { timeout: 120_000 }, () => {
   it("trails load_config_initializer event is instrumented", async () => {
     await t.appFile("config/initializers/foo.ts", "");
 
-    const events: unknown[][] = [];
-    const callback = (..._: unknown[]) => events.push(_);
-    await Notifications.subscribed(callback, "load_config_initializer.railties", () =>
+    const notification = await assertNotification("load_config_initializer.railties", () =>
       (t as unknown as Rack).app(),
     );
 
-    expect(events.map((e) => e[0])).toEqual(["load_config_initializer.railties"]);
-    expect((events[0].at(-1) as { initializer: string }).initializer).toContain(
-      "config/initializers/foo.ts",
-    );
+    expect(notification.payload.initializer as string).toMatch("config/initializers/foo.ts");
   });
 });

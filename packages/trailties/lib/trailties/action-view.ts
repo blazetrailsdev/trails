@@ -189,6 +189,7 @@ export class Trailtie extends Engine {
       onLoad("action_view", (base: typeof Base) => {
         const actionView = app.config.actionView;
         for (const [k, v] of Object.entries(actionView)) {
+          if (k === "renderTracker") continue;
           (base as unknown as Record<string, unknown>)[k] = v;
         }
       });

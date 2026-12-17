@@ -1,6 +1,8 @@
+import { delegateMissingTo } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { extend, include, included } from "@blazetrails/ruby-compat/include";
 import { TSort } from "@blazetrails/ruby-compat/tsort";
+import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Application } from "./application.js";
 
@@ -21,30 +23,31 @@ export type InitializerBlock<C = unknown> = (
 export class Initializer<C = unknown> {
   readonly name: string;
   readonly block: InitializerBlock<C>;
+  readonly before: string | undefined;
+  readonly after: string | undefined;
   private readonly _context: C | null;
-  private readonly _options: InitializerOptions;
+  private readonly _group: InitializerGroup;
 
   constructor(
     name: string,
     context: C | null,
-    options: InitializerOptions,
+    {
+      before,
+      after,
+      group = null,
+    }: { before: string | undefined; after: string | undefined; group?: InitializerGroup | null },
     block: InitializerBlock<C>,
   ) {
+    this._group = group ?? "default";
     this.name = name;
+    this.before = before;
+    this.after = after;
     this._context = context;
-    this._options = { ...options, group: options.group ?? "default" };
     this.block = block;
   }
 
-  get before(): string | undefined {
-    return this._options.before;
-  }
-  get after(): string | undefined {
-    return this._options.after;
-  }
-
   belongsTo(group: InitializerGroup): boolean {
-    return this._options.group === group || this._options.group === "all";
+    return this._group === group || this._group === "all";
   }
 
   run(...args: unknown[]): unknown {
@@ -61,7 +64,7 @@ export class Initializer<C = unknown> {
     return new Initializer<T>(
       this.name,
       context,
-      this._options,
+      { before: this.before, after: this.after, group: this._group },
       this.block as unknown as InitializerBlock<T>,
     );
   }
@@ -71,27 +74,49 @@ export class Initializer<C = unknown> {
   }
 }
 
-export class Collection extends Array<Initializer> {
+export class Collection {
+  declare map: <R>(block: (initializer: Initializer) => R) => R[];
+  declare find: (block: (initializer: Initializer) => unknown) => Initializer | null;
+  declare readonly length: number;
+  declare filter: Initializer[]["filter"];
+  declare some: Initializer[]["some"];
+  declare every: Initializer[]["every"];
+  declare forEach: Initializer[]["forEach"];
+  declare at: Initializer[]["at"];
+  declare includes: Initializer[]["includes"];
+
   declare tsort: TSort<Initializer>["tsort"];
   declare tsortEach: TSort<Initializer>["tsortEach"];
 
-  /** @noRailsEquivalent PERMANENT */
-  static get [Symbol.species](): ArrayConstructor {
-    return Array;
-  }
-
   /** @internal */
-  private _order = new Map<string, Set<string>>();
+  private _order: Map<string, Set<string>>;
   /** @internal */
-  private _resolve = new Map<string, Set<Initializer>>();
+  private _resolve: Map<string, Set<Initializer>>;
+  /** @internal */
+  private _collection: Initializer[];
 
-  constructor(initializers: Initializer[] | null = null) {
-    super();
+  constructor(initializers: Iterable<Initializer> | null = null) {
+    this._order = new Map();
+    this._resolve = new Map();
+    this._collection = [];
     if (initializers) this.concat(initializers);
   }
 
+  toA(): Initializer[] {
+    return this._collection;
+  }
+
+  last(): Initializer | undefined {
+    return this._collection.at(-1);
+  }
+
   each(block: (initializer: Initializer) => void): void {
-    this.forEach((initializer) => block(initializer));
+    this._collection.forEach((initializer) => block(initializer));
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  [Symbol.iterator](): Iterator<Initializer> {
+    return this._collection[Symbol.iterator]();
   }
 
   tsortEachNode(block: (initializer: Initializer) => void): void {
@@ -104,13 +129,13 @@ export class Collection extends Array<Initializer> {
     });
   }
 
-  plus(other: Initializer[]): Collection {
-    return new Collection(this).concat(other);
+  plus(other: { toA(): Iterable<Initializer> }): Collection {
+    return new Collection(this).concat(other.toA());
   }
 
-  override push(...initializers: Initializer[]): number {
+  append(...initializers: Initializer[]): this {
     for (const initializer of initializers) {
-      super.push(initializer);
+      this._collection.push(initializer);
       const { before, after, name } = initializer;
       if (before != null) {
         if (!this._order.has(before)) this._order.set(before, new Set());
@@ -123,12 +148,17 @@ export class Collection extends Array<Initializer> {
       if (!this._resolve.has(name)) this._resolve.set(name, new Set());
       this._resolve.get(name)!.add(initializer);
     }
-    return this.length;
+    return this;
   }
 
-  override concat(...initializerCollections: Initializer[][]): this {
+  push(...initializers: Initializer[]): this {
+    initializers.forEach((initializer) => this.append(initializer));
+    return this;
+  }
+
+  concat(...initializerCollections: Iterable<Initializer>[]): this {
     for (const initializers of initializerCollections) {
-      initializers.forEach((initializer) => this.push(initializer));
+      for (const initializer of initializers) this.append(initializer);
     }
     return this;
   }
@@ -137,6 +167,8 @@ export class Collection extends Array<Initializer> {
     return this._resolve.has(name as string);
   }
 }
+delegateMissingTo.call(Collection, "_collection");
+include(Collection, Enumerable);
 include(Collection, TSort);
 
 /** @internal */
@@ -196,8 +228,15 @@ export const ClassMethods = {
       throw new ArgumentError("A block must be passed when defining an initializer");
     }
     opts = { ...opts };
-    if (!this.initializers.has(opts.before)) opts.after ??= this.initializers.at(-1)?.name;
-    this.initializers.push(new Initializer<C>(name, null, opts, blk) as Initializer);
+    if (!this.initializers.has(opts.before)) opts.after ??= this.initializers.last()?.name;
+    this.initializers.push(
+      new Initializer<C>(
+        name,
+        null,
+        { before: opts.before, after: opts.after, group: opts.group },
+        blk,
+      ) as Initializer,
+    );
   },
 };
 

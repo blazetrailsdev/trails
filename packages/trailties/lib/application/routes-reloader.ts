@@ -7,6 +7,7 @@ import {
   rbFLoad,
   resolveTsThenJs,
 } from "@blazetrails/ruby-compat/load";
+import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { DrawCallback } from "@blazetrails/actionpack";
 
@@ -19,25 +20,44 @@ export interface RouteSetLike {
   drawPaths: Array<string | Pathname>;
 }
 
+type FileWatcher = new (
+  files: string[],
+  dirs: Record<string, string[]>,
+  block: () => void,
+) => FileUpdateChecker<void>;
+
 export class RoutesReloader {
   paths: string[];
   routeSets: RouteSetLike[];
   externalRoutes: Array<string | Pathname>;
   eagerLoad: boolean;
-  loaded: boolean;
   runOnceAfterLoadPaths: (() => void) | null = null;
+  /** @internal */
+  private _loadState: "loading" | "loaded" | null;
+  /** @internal */
+  private _loadLock: Monitor;
+  /** @internal */
+  private _fileWatcher: FileWatcher;
   private _updater?: FileUpdateChecker<void>;
   /** @internal */
   private _drawn: [RouteSetLike, DrawCallback][] | null = null;
   /** @internal */
   private _prefetching?: Promise<void>;
 
-  constructor() {
+  constructor({
+    fileWatcher = FileUpdateChecker as FileWatcher,
+  }: { fileWatcher?: FileWatcher } = {}) {
     this.paths = [];
     this.routeSets = [];
     this.externalRoutes = [];
     this.eagerLoad = false;
-    this.loaded = false;
+    this._loadState = null;
+    this._loadLock = new Monitor();
+    this._fileWatcher = fileWatcher;
+  }
+
+  get loaded(): boolean {
+    return this._loadState === "loaded";
   }
 
   async executeIfUpdated(block?: () => Promise<void> | void): Promise<boolean> {
@@ -50,28 +70,46 @@ export class RoutesReloader {
   }
 
   reloadBang(): void {
-    try {
-      this.clearBang();
-      this.loadPaths();
-      this.finalizeBang();
-      if (this.eagerLoad) for (const s of this.routeSets) s.eagerLoadBang();
-    } finally {
-      this.revert();
-    }
+    return this._loadLock.synchronize(() => {
+      const previousState = this._loadState;
+      this._loadState = "loading";
+      try {
+        this.clearBang();
+        this.loadPaths();
+        this.finalizeBang();
+        if (this.eagerLoad) for (const s of this.routeSets) s.eagerLoadBang();
+      } finally {
+        this._loadState = previousState;
+        this.revert();
+      }
+    }) as void;
   }
 
   execute(): void {
-    this.loaded = true;
-    return this.updater().execute();
+    return this._loadLock.synchronize(() => {
+      this.updater().execute();
+      this._loadState ??= "loaded";
+    }) as void;
   }
 
-  executeUnlessLoaded(): true | null {
-    if (!this.loaded) {
-      this.execute();
-      runLoadHooks("after_routes_loaded", TopLevel.Trails!.application);
-      return true;
-    }
-    return null;
+  executeUnlessLoaded(): boolean {
+    if (this._loadState === "loaded") return false;
+
+    return this._loadLock.synchronize(() => {
+      if (this._loadState === "loaded") return true;
+
+      if (this._loadState === "loading") return false;
+
+      this._loadState = "loading";
+      try {
+        this.execute();
+        runLoadHooks("after_routes_loaded", TopLevel.Trails!.application);
+        this._loadState = "loaded";
+        return true;
+      } finally {
+        if (this._loadState === "loading") this._loadState = null;
+      }
+    }) as boolean;
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -131,7 +169,7 @@ export class RoutesReloader {
         return hash;
       }, {});
 
-      return new FileUpdateChecker<void>(this.paths, dirs, () => this.reloadBang());
+      return new this._fileWatcher(this.paths, dirs, () => this.reloadBang());
     })());
   }
 
@@ -146,6 +184,7 @@ export class RoutesReloader {
   /**
    * @internal
    * @inventedArm throw — PERMANENT
+   * @missingRailsCall load — PERMANENT
    */
   private loadPaths(): void {
     if (this._drawn === null && this.paths.length > 0) {
