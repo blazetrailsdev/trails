@@ -75,3 +75,11 @@ describe("Hashie::Array", () => {
     expect(new Hashie.Array([1]).map((x) => x)).toBeExactInstanceOf(Array);
   });
 });
+
+describe("Hashie::Utils.safe_dup", () => {
+  it("duplicates a value that has identity", () => {
+    const value = ["hello"];
+    expect(Hashie.Utils.safeDup(value)).toEqual(value);
+    expect(Hashie.Utils.safeDup(value)).not.toBe(value);
+  });
+});

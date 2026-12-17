@@ -51,10 +51,9 @@ describe("Hashie::Utils", () => {
     });
 
     it("duplicates other values", () => {
-      const value = ["hello"];
+      const value = "hello";
 
-      expect(Hashie.Utils.safeDup(value)).toEqual(value);
-      expect(Hashie.Utils.safeDup(value)).not.toBe(value);
+      expect(Hashie.Utils.safeDup(value)).toBe(value);
     });
   });
 
