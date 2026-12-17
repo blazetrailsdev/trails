@@ -771,18 +771,26 @@ const otherSetupFiles = [
 
 const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 
+// tzinfo stays in `other`: timestamp.test.ts asserts `toBeInstanceOf(rbCInteger)`
+// on a primitive, which holds only once activesupport's Duration seats
+// `Symbol.hasInstance` on `rbCNumeric` (packages/activesupport/lib/duration.ts:836).
+// Importing it would make tzinfo depend on activesupport, which already depends on
+// tzinfo (packages/activesupport/package.json, tsconfig.json references).
 const RUNTIME_PACKAGES = [
   "addressable",
   "chronic",
+  "dalli",
   "date",
   "did-you-mean",
   "i18n",
   "jwt",
   "listen",
   "marcel",
+  "mini-magick",
   "mini-mime",
   "msgpack",
   "net-smtp",
+  "pg",
   "rack",
   "rack-cache",
   "rack-cors",
@@ -1050,7 +1058,6 @@ export default defineConfig({
               : [
                   "packages/activesupport/test/cache/stores/mem-cache-store.test.ts",
                   "packages/activesupport/test/cache/stores/mem-cache-store.trails.test.ts",
-                  "packages/dalli/test/integration/**",
                 ]),
             ...SHARED_EXCLUDE,
           ],
@@ -1164,6 +1171,7 @@ export default defineConfig({
           exclude: [
             ...SHARED_EXCLUDE,
             ...(process.env.REDIS_URL ? [] : ["packages/redis/test/**"]),
+            ...(process.env.MEMCACHE_SERVERS ? [] : ["packages/dalli/test/integration/**"]),
             ...RUBY_COMPAT_IN_OTHER.map((name) => `packages/ruby-compat/test/${name}.test.ts`),
           ],
           setupFiles: [
