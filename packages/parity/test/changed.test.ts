@@ -153,6 +153,23 @@ describe("runSchedule", () => {
     expect(peak).toBe(2);
   });
 
+  it("ends a unit once, after the last of its own steps", async () => {
+    const log: string[] = [];
+    await runSchedule(
+      schedule,
+      3,
+      async ({ label }) => {
+        await new Promise((resolve) => setTimeout(resolve, label === "a" ? 20 : 5));
+        log.push(label);
+        return 0;
+      },
+      (unit) => log.push(`end ${unit[0].label}`),
+    );
+    expect(log.filter((l) => l.startsWith("end ")).sort()).toEqual(["end a", "end b", "end c"]);
+    expect(log.indexOf("end a")).toBe(log.indexOf("a receipts") + 1);
+    expect(log.indexOf("l1")).toBeGreaterThan(log.indexOf("end a"));
+  });
+
   it("runs every step in turn with one job", async () => {
     const { log, peak } = await record(1);
     expect(peak).toBe(1);
@@ -175,7 +192,11 @@ describe("poolSize", () => {
   });
 
   it.each(["--jobs", "--jobs=", "--jobs=0", "--jobs=x"])("refuses %s", (flag) => {
-    expect(() => poolSize([flag], undefined, 24)).toThrow("--jobs=<n>");
+    expect(() => poolSize([flag], undefined, 24)).toThrow("--jobs=<n> takes");
+  });
+
+  it("names PARITY_CHANGED_JOBS when its value is the bad one", () => {
+    expect(() => poolSize([], "x", 24)).toThrow("PARITY_CHANGED_JOBS takes");
   });
 });
 

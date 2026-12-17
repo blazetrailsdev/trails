@@ -8,7 +8,7 @@
  * `--jobs=<n>` (or `PARITY_CHANGED_JOBS`) sets how many run at once, by default
  * a quarter of the cores; 1 runs them in turn. Each writes to its own
  * `output/changed/<pkg>`, kept if it fails, and prints as one block when it
- * ends. `--full` also runs the unscoped `pnpm parity:api` compare, so a
+ * ends if others run beside it. `--full` also runs the unscoped `pnpm parity:api` compare, so a
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
  * The gates that read the whole repo run first, the receipt audit after the
@@ -169,9 +169,10 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
 export function poolSize(argv: readonly string[], env: string | undefined, cores: number): number {
   const flag = argv.find((a) => a === "--jobs" || a.startsWith("--jobs="));
   const given = flag === undefined ? env : flag.slice("--jobs=".length);
+  const source = flag === undefined ? "PARITY_CHANGED_JOBS" : "--jobs=<n>";
   if (flag === undefined && !given) return Math.max(1, Math.floor(cores / 4));
   if (!/^[1-9]\d*$/.test(given ?? ""))
-    throw new Error(`parity:changed: --jobs=<n> takes a whole number above 0, got "${given}"`);
+    throw new Error(`parity:changed: ${source} takes a whole number above 0, got "${given}"`);
   return Number(given);
 }
 
@@ -189,19 +190,24 @@ async function pool<T>(
 
 /**
  * Runs `schedule`, its units at most `jobs` at a time, and answers the steps
- * that failed, in schedule order. A failed step stops none after it.
+ * that failed, in schedule order. A failed step stops none after it. `unitEnded`
+ * is called with a unit's steps once the last of them has ended.
  */
 export async function runSchedule(
   schedule: Schedule,
   jobs: number,
   run: (step: Step) => Promise<number>,
+  unitEnded: (unit: readonly Step[]) => void = () => {},
 ): Promise<Step[]> {
   const failed = new Set<Step>();
   const inTurn = async (list: readonly Step[]): Promise<void> => {
     for (const step of list) if ((await run(step)) !== 0) failed.add(step);
   };
   await inTurn(schedule.first);
-  await pool(schedule.units, jobs, inTurn);
+  await pool(schedule.units, jobs, async (unit) => {
+    await inTurn(unit);
+    unitEnded(unit);
+  });
   await inTurn(schedule.last);
   return [...schedule.first, ...schedule.units.flat(), ...schedule.last].filter((step) =>
     failed.has(step),
@@ -396,26 +402,24 @@ export function enrolledPackages(): Set<string> {
   return new Set(Object.keys(JSON.parse(out) as Record<string, string>));
 }
 
-async function sh(step: Step, buffered: boolean, env: NodeJS.ProcessEnv): Promise<number> {
+async function sh(step: Step, env: NodeJS.ProcessEnv, output?: Buffer[]): Promise<number> {
   const heading = `\nparity:changed: ${step.label}\n`;
-  if (!buffered) process.stdout.write(heading);
-  const chunks: Buffer[] = [];
-  const status = await new Promise<number>((resolve) => {
+  if (output === undefined) process.stdout.write(heading);
+  else output.push(Buffer.from(heading));
+  return new Promise<number>((resolve) => {
     const child = spawn(step.cmd, step.args, {
       cwd: ROOT_DIR,
       env: { ...env, ...step.env },
-      stdio: buffered ? ["ignore", "pipe", "pipe"] : "inherit",
+      stdio: output === undefined ? "inherit" : ["ignore", "pipe", "pipe"],
     });
-    child.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
-    child.stderr?.on("data", (chunk: Buffer) => chunks.push(chunk));
+    child.stdout?.on("data", (chunk: Buffer) => output?.push(chunk));
+    child.stderr?.on("data", (chunk: Buffer) => output?.push(chunk));
     child.on("error", (error) => {
       console.error(`parity:changed: ${step.label}: ${error.message}`);
       resolve(1);
     });
     child.on("close", (code) => resolve(code ?? 1));
   });
-  if (buffered) process.stdout.write(heading + Buffer.concat(chunks).toString("utf8"));
-  return status;
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -477,10 +481,18 @@ export async function main(argv: string[]): Promise<number> {
     CI_BG_JOBS:
       process.env.CI_BG_JOBS || String(Math.max(2, Math.floor((cores - 1) / Math.max(1, atOnce)))),
   };
-  const buffered = new Set(schedule.units.flat());
+  const outputs = new Map<string, Buffer[]>(atOnce > 1 ? units.map((unit) => [unit, []]) : []);
+  const pooled = new Set(schedule.units.flat());
   rmSync(UNIT_OUTPUTS, { recursive: true, force: true });
-  const failedSteps = await runSchedule(schedule, jobs, (step) =>
-    sh(step, buffered.has(step), buffered.has(step) ? unitEnv : process.env),
+  const failedSteps = await runSchedule(
+    schedule,
+    jobs,
+    (step) =>
+      pooled.has(step) ? sh(step, unitEnv, outputs.get(step.unit!)) : sh(step, process.env),
+    ([{ unit }]) => {
+      const output = outputs.get(unit!);
+      if (output !== undefined) process.stdout.write(Buffer.concat(output));
+    },
   );
   for (const step of failedSteps) {
     failed.push(step.label);
@@ -505,6 +517,9 @@ export async function main(argv: string[]): Promise<number> {
   console.log("");
   if (failed.length > 0) {
     console.error(`parity:changed: FAILED for ${failed.join(", ")}`);
+    for (const dir of units.map(unitOutputDir).filter((d) => existsSync(d))) {
+      console.error(`parity:changed: manifests kept in ${path.relative(ROOT_DIR, dir)}`);
+    }
     return 1;
   }
   console.log(`parity:changed: OK (${[...p.run, ...(full ? ["parity:api"] : [])].join(", ")})`);
