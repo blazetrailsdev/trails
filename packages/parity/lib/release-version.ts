@@ -1,5 +1,9 @@
+/** The files `pnpm release:version` writes. */
+export const RELEASE_VERSION_RE =
+  /(^|\/)package\.json$|^packages\/trailties\/lib\/gem-version\.ts$/;
+
 const WRITTEN: readonly [RegExp, RegExp][] = [
-  [/(^|\/)package\.json$/, /^\s*"version": "[^"]*",?$/],
+  [/(^|\/)package\.json$/, /^ {2}"version": "[^"]*",?$/],
   [
     /^packages\/trailties\/lib\/gem-version\.ts$/,
     /^const (?:(?:MAJOR|MINOR|TINY) = \d+|PRE: string \| null = (?:null|"[^"]*"));$/,

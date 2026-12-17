@@ -97,10 +97,14 @@ for (const name of names) {
 }
 
 const confirmed = names.filter((n) => (check ? !without.includes(n) : !failedNames.has(n)));
-if (stateFile && confirmed.length) {
+if (stateFile) {
   const known = (await readFile(stateFile, "utf8").catch(() => "")).split("\n").filter(Boolean);
   await mkdir(stateFile.replace(/\/[^/]*$/, ""), { recursive: true });
-  await writeFile(stateFile, [...new Set([...known, ...confirmed])].sort().join("\n") + "\n");
+  await writeFile(
+    stateFile,
+    [...new Set([...known.filter((n) => !without.includes(n)), ...confirmed])].sort().join("\n") +
+      "\n",
+  );
 }
 const failed = failedNames.size;
 if (check) {

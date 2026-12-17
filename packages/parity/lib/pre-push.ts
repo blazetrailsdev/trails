@@ -11,6 +11,7 @@ import {
   type Result,
 } from "./changed.js";
 import { changesBetween } from "./inert.js";
+import { RELEASE_VERSION_RE } from "./release-version.js";
 
 export const description = "the pre-push hook: type errors, and whether parity:changed has run";
 
@@ -93,7 +94,7 @@ export function main(): number {
     const { files, inert, tree } = changesBetween(base, sha, ROOT_DIR);
     const seen = files.filter((f) => !inert.has(f));
 
-    if (seen.some((f) => CODE_RE.test(f))) {
+    if (files.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))) {
       const dirty = git("status", "--porcelain", "-uall")
         .split("\n")
         .map((line) => line.slice(2).trim());
