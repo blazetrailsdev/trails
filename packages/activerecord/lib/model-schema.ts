@@ -337,7 +337,7 @@ export function attributesBuilder(this: SchemaKlass): AttributeSetBuilder {
     ownSchemaMemo(this, "_attributesBuilder") ??
     (this._attributesBuilder = (() => {
       const defaults = this._defaultAttributes().except(
-        ...columnNames.call(this).filter((name) => name !== this.primaryKey),
+        ...columnNames.call(this).filter((name) => !kernelArray(this.primaryKey).includes(name)),
       );
       return new AttributeSetBuilder(this.attributeTypes(), defaults);
     })())

@@ -36,6 +36,14 @@ describe("StoreTest", () => {
     expect((john as any).homepage).toBe("37signals.com");
   });
 
+  it("reading store attributes with indifferent access", () => {
+    (john as any).preferences = new Map([["rememberLogin", "yes"]]);
+    expect((john as any).rememberLogin).toBe("yes");
+
+    (john as any).preferences = { rememberLogin: "no" };
+    expect((john as any).rememberLogin).toBe("no");
+  });
+
   it("writing store attributes does not update unchanged value", () => {
     const adminUser = new AdminUser({ homepage: null });
     (adminUser as any).homepage = null;
@@ -134,6 +142,20 @@ describe("StoreTest", () => {
   it("updating the store won't mark accessor as changed if the value isn't changed", () => {
     john.color = john.color as string;
     expect((john as any).colorChanged()).toBeFalsy();
+  });
+
+  it("changing one accessor does not report a change for a sibling accessor", async () => {
+    (john as any).homepage = "http://www.example.com";
+    await john.saveBang();
+
+    john.color = "red";
+    expect((john as any).colorChanged()).toBeTruthy();
+    expect((john as any).homepageChanged()).toBeFalsy();
+    expect((john as any).homepageChange()).toBeNull();
+
+    await john.saveBang();
+    expect((john as any).isSavedChangeToColor()).toBeTruthy();
+    expect((john as any).savedChangeToHomepage()).toBeNull();
   });
 
   it("nullifying the store mark accessor as changed", () => {

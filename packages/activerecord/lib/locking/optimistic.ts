@@ -1,6 +1,7 @@
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { classAttribute, included } from "@blazetrails/activesupport";
 import type { Base } from "../base.js";
 import { StaleObjectError } from "../errors.js";
@@ -174,7 +175,14 @@ export async function _updateRow(
     if (Object.isFrozen(attributeNames)) attributeNames = [...attributeNames];
     attributeNames.push(lockingColumn);
 
-    this.writeAttribute(lockingColumn, (Number(this.readAttribute(lockingColumn)) || 0) + 1);
+    if (this.readAttribute(lockingColumn) == null) {
+      throw new RuntimeError(
+        `For optimistic locking, locking_column ('${lockingColumn}') can't be nil. ` +
+          `Are you missing a default value or validation on '${lockingColumn}'?`,
+      );
+    }
+
+    this.writeAttribute(lockingColumn, Number(this.readAttribute(lockingColumn)) + 1);
 
     const affectedRows = await ctor._updateRecord(
       attributesWithValues.call(this as any, attributeNames),

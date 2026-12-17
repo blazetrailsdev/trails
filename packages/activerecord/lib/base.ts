@@ -267,6 +267,8 @@ import {
 } from "./scoping.js";
 import {
   transaction as _transaction,
+  withPoolTransactionIsolationLevel as _withPoolTransactionIsolationLevel,
+  poolTransactionIsolationLevel as _poolTransactionIsolationLevel,
   beforeCommit as _beforeCommit,
   afterCommit as _afterCommit,
   afterRollback as _afterRollback,
@@ -1696,6 +1698,10 @@ export class Base extends Model {
     return _transaction(this, fn, options);
   }
 
+  static withPoolTransactionIsolationLevel = _withPoolTransactionIsolationLevel;
+
+  static poolTransactionIsolationLevel = _poolTransactionIsolationLevel;
+
   static currentTransaction(this: typeof Base): _UserTransaction {
     return (
       this.connectionPool().activeConnection?.currentTransaction()?.userTransaction ??
@@ -1971,7 +1977,11 @@ export interface Base
   ): Promise<void> | void;
   updateAttribute(name: string, value: unknown): Promise<boolean | undefined>;
   updateAttributeBang(name: string, value: unknown): Promise<true | undefined>;
-  updateColumn(name: string, value: unknown): Promise<boolean>;
+  updateColumn(
+    name: string,
+    value: unknown,
+    options?: { touch?: import("./timestamp.js").CounterCacheTouchOption | null },
+  ): Promise<boolean>;
   updateColumns(attributes: Record<string, unknown> | Map<string, unknown>): Promise<boolean>;
   clone(): this;
   becomes<K extends typeof Base>(klass: K): InstanceType<K>;
