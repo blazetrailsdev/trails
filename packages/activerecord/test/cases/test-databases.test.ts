@@ -123,7 +123,7 @@ describe("TestDatabasesTest", () => {
     }
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (`fork`)
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (`fork`)
   it.skip("create databases skipped if parallelize test databases is false", () => {});
 
   it.skipIf(inMemoryDb())("create databases after fork with replica", async () => {

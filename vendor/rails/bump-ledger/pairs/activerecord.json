@@ -1,7 +1,4 @@
 [
-{"package":"activerecord","rubyFile":"connection_adapters/abstract/database_statements.rb","rubyName":"mark_transaction_written_if_write","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-connection-adapters"},
-{"package":"activerecord","rubyFile":"connection_adapters/abstract/database_statements.rb","rubyName":"sanitize_limit","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-connection-adapters"},
-{"package":"activerecord","rubyFile":"connection_adapters/abstract_adapter.rb","rubyName":"check_if_write_query","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-connection-adapters"},
 {"package":"activerecord","rubyFile":"connection_adapters/postgresql/database_statements.rb","rubyName":"cast_result","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"activerecord","rubyFile":"connection_adapters/postgresql/database_statements.rb","rubyName":"execute","kind":"removed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"activerecord","rubyFile":"connection_adapters/postgresql/database_statements.rb","rubyName":"handle_warnings","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
