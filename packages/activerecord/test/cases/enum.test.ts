@@ -540,7 +540,12 @@ describe("EnumTest", () => {
       }
     }
 
-    const instance = new Klass() as any;
+    const instance = new Klass() as Klass & {
+      rating: number | string | null;
+      ratingForDatabase: number;
+      isRatingMedium(): boolean;
+      ratingMediumBang(): Promise<unknown>;
+    };
     await instance.ratingMediumBang();
     expect(instance.isRatingMedium()).toBeTruthy();
     expect(instance.ratingForDatabase).toBe(0.5);
@@ -1025,10 +1030,11 @@ describe("EnumTest", () => {
     expect((book as any).isPrefix()).toBeFalsy();
     expect((book as any).isSuffix()).toBeFalsy();
 
-    expect((book as any).isPDefaultLastRead()).toBeTruthy();
-    expect((book as any).isPScopesLastRead()).toBeFalsy();
-    expect((book as any).isPPrefixLastRead()).toBeFalsy();
-    expect((book as any).isPSuffixLastRead()).toBeFalsy();
+    const predicates = book as unknown as Record<string, () => boolean>;
+    expect(predicates.isPDefaultLastRead()).toBeTruthy();
+    expect(predicates.isPScopesLastRead()).toBeFalsy();
+    expect(predicates.isPPrefixLastRead()).toBeFalsy();
+    expect(predicates.isPSuffixLastRead()).toBeFalsy();
   });
 
   it("scopes are named like methods", () => {

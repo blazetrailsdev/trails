@@ -22,8 +22,12 @@ function defineBehaviorTopic() {
       this.attribute("title", "string");
       this.afterCommit((r: any) => r.history.push(3));
       this.afterCommit((r: any) => r.history.push(4));
-      this.afterCommit((r: any) => r.history.push("prepend 1"), { prepend: true });
-      this.afterCommit((r: any) => r.history.push("prepend 2"), { prepend: true });
+      this.afterCommit((r: { history: unknown[] }) => r.history.push("prepend 1"), {
+        prepend: true,
+      });
+      this.afterCommit((r: { history: unknown[] }) => r.history.push("prepend 2"), {
+        prepend: true,
+      });
       this.afterSaveCommit((r: any) => r.history.push("save"));
       this.afterCreateCommit((r: any) => r.history.push("create"));
       this.afterUpdateCommit((r: any) => r.history.push("update"));

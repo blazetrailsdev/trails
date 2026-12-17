@@ -1,5 +1,5 @@
 import { extractOptionsBang, isPresent } from "@blazetrails/activesupport";
-import { rbInspect } from "@blazetrails/ruby-compat/inspect";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Base } from "../base.js";
 import { ReadOnlyError } from "../errors.js";

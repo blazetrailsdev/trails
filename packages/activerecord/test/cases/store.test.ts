@@ -37,11 +37,12 @@ describe("StoreTest", () => {
   });
 
   it("reading store attributes with indifferent access", () => {
-    (john as any).preferences = new Map([["rememberLogin", "yes"]]);
-    expect((john as any).rememberLogin).toBe("yes");
+    const user = john as unknown as { preferences: unknown; rememberLogin: unknown };
+    user.preferences = new Map([["rememberLogin", "yes"]]);
+    expect(user.rememberLogin).toBe("yes");
 
-    (john as any).preferences = { rememberLogin: "no" };
-    expect((john as any).rememberLogin).toBe("no");
+    user.preferences = { rememberLogin: "no" };
+    expect(user.rememberLogin).toBe("no");
   });
 
   it("writing store attributes does not update unchanged value", () => {
@@ -145,17 +146,18 @@ describe("StoreTest", () => {
   });
 
   it("changing one accessor does not report a change for a sibling accessor", async () => {
-    (john as any).homepage = "http://www.example.com";
+    const user = john as unknown as Record<string, () => unknown> & { homepage: unknown };
+    user.homepage = "http://www.example.com";
     await john.saveBang();
 
     john.color = "red";
-    expect((john as any).colorChanged()).toBeTruthy();
-    expect((john as any).homepageChanged()).toBeFalsy();
-    expect((john as any).homepageChange()).toBeNull();
+    expect(user.colorChanged()).toBeTruthy();
+    expect(user.homepageChanged()).toBeFalsy();
+    expect(user.homepageChange()).toBeNull();
 
     await john.saveBang();
-    expect((john as any).isSavedChangeToColor()).toBeTruthy();
-    expect((john as any).savedChangeToHomepage()).toBeNull();
+    expect(user.isSavedChangeToColor()).toBeTruthy();
+    expect(user.savedChangeToHomepage()).toBeNull();
   });
 
   it("nullifying the store mark accessor as changed", () => {
