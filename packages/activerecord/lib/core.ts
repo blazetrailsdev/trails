@@ -58,7 +58,7 @@ import { Map as TypeCasterMap } from "./type-caster/map.js";
 import { cachedTableExists, isSchemaLoaded } from "./model-schema.js";
 import { StatementCache } from "./statement-cache.js";
 import { withConnection } from "./connection-handling.js";
-import { RangeError as ActiveModelRangeError } from "@blazetrails/activemodel";
+import { Access, RangeError as ActiveModelRangeError } from "@blazetrails/activemodel";
 import type { AttributeSet, YAMLEncoder } from "@blazetrails/activemodel";
 import { LegacyYamlAdapter } from "./legacy-yaml-adapter.js";
 import { classAttribute, included } from "@blazetrails/activesupport";
@@ -146,6 +146,36 @@ export const Core = {
     (base as { defaultRole: string }).defaultRole = writingRole();
     (base as { defaultShard: string }).defaultShard = "default";
   },
+  initAttributes,
+  initWith,
+  initWithAttributes,
+  encodeWith,
+  fullInspect,
+  isCustomInspectMethodDefined,
+  inspectionFilter,
+  inspectWithAttributes,
+  attributesForInspect,
+  allAttributesForInspect,
+  slice: Access.prototype.slice,
+  valuesAt: Access.prototype.valuesAt,
+  clone,
+  inspect,
+  prettyPrint,
+  equals,
+  eql: equals,
+  compare,
+  hash,
+  isPresent,
+  isBlank,
+  isReadonly,
+  readonlyBang,
+  isStrictLoading,
+  strictLoadingBang,
+  strictLoadingMode,
+  isStrictLoadingAll,
+  isStrictLoadingNPlusOneOnly,
+  isFrozen,
+  freeze,
 };
 
 import { ActiveRecord } from "./namespaces.js";

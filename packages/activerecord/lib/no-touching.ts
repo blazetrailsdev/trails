@@ -2,7 +2,9 @@ import { IsolatedExecutionState } from "@blazetrails/activesupport";
 import { rbClassInheritedP, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import type { Base } from "./base.js";
 
-export const NoTouching = {};
+export const NoTouching = {
+  isNoTouching,
+};
 
 /** @internal */
 function klasses(): Array<typeof Base> {

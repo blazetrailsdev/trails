@@ -730,6 +730,7 @@ export const ModelSchema = {
       },
     );
   },
+  _inheritanceColumn,
 };
 
 export const ClassMethods = {

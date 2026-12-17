@@ -66,7 +66,7 @@ export async function touchLater(this: TouchLaterHost, ...names: string[]): Prom
 }
 
 export async function touch(this: TouchLaterHost, ...names: TouchArgs): Promise<boolean> {
-  if (hasDeferTouchAttrs(this)) {
+  if (this.hasDeferTouchAttrs()) {
     const { time = null } = extractOptionsBang(names as unknown[]) as TouchOptions;
     names = [...new Set([...(names as string[]), ...this._deferTouchAttrs!])];
     const result = await rbCallSuper(this, touch, ...names, { time });
@@ -79,7 +79,7 @@ export async function touch(this: TouchLaterHost, ...names: TouchArgs): Promise<
 }
 
 export async function beforeCommittedBang(this: TouchLaterHost): Promise<void> {
-  if (hasDeferTouchAttrs(this) && this.isPersisted()) {
+  if (this.hasDeferTouchAttrs() && this.isPersisted()) {
     await touchDeferredAttributes.call(this);
   }
   await rbCallSuper(this, beforeCommittedBang);
@@ -100,8 +100,8 @@ export async function touchDeferredAttributes(this: TouchLaterHost): Promise<voi
 }
 
 /** @internal */
-export function hasDeferTouchAttrs(record: TouchLaterHost): boolean {
-  const attrs = record._deferTouchAttrs;
+export function hasDeferTouchAttrs(this: TouchLaterHost): boolean {
+  const attrs = this._deferTouchAttrs;
   return Array.isArray(attrs) && attrs.length > 0;
 }
 
@@ -109,4 +109,7 @@ Object.assign(TouchLater, {
   beforeCommittedBang,
   touchLater,
   touch,
+  hasDeferTouchAttrs,
+  surreptitiouslyTouch,
+  touchDeferredAttributes,
 });

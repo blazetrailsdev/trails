@@ -98,6 +98,19 @@ export const Transactions = {
       { scope: ["kind", "name"] },
     );
   },
+  committedBang,
+  rolledbackBang,
+  isTriggerTransactionalCallbacks,
+  withTransactionReturningStatus,
+  addToTransaction,
+  hasTransactionalCallbacks,
+  _committedAlreadyCalled,
+  _triggerUpdateCallback,
+  _triggerDestroyCallback,
+  clearTransactionRecordState,
+  rememberTransactionRecordState,
+  restoreTransactionRecordState,
+  isTransactionIncludeAnyAction,
 };
 
 export function beforeCommit<T extends typeof Base>(
