@@ -613,7 +613,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     await t.assertFile("after_bundle_callback_ran");
   });
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)" — dartsass-rails is not ported, and with importmap not offered (CLAUDE.md, "importmap-rails and propshaft are out of scope") every app is a JS runtime, so `runCss` (`app_base.rb:724-734`) never reaches `dartsass:install`.
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)" — dartsass-rails is not ported, and with importmap not offered (docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope") every app is a JS runtime, so `runCss` (`app_base.rb:724-734`) never reaches `dartsass:install`.
   it.skip("css option with asset pipeline sass", async () => {
     const railsCommands = await runGeneratorInstance([t.destinationRoot, "--css=sass"]);
 
@@ -1110,7 +1110,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     );
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)" — `config.assets` belongs to the asset pipeline trails does not port.
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)" — `config.assets` belongs to the asset pipeline trails does not port.
   it.skip("quiet assets in development", async () => {
     await t.runGenerator();
     await t.assertFile("config/environments/development.ts", /config\.assets\.quiet = true/);
@@ -2425,7 +2425,7 @@ describe("AppGeneratorTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)".
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)".
   it.skip("devcontainer does not add node tooling when not required", async () => {
     await t.runGenerator([t.destinationRoot, "--devcontainer"]);
 

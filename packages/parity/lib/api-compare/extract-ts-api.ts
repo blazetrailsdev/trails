@@ -125,7 +125,7 @@ const OPTION_READER_FUNCTIONS = new Set([
  * ruby-compat's `Kernel#send` (`rb_f_send`,
  * vendor/ruby/v3.3.11/vm_eval.c:1330). The call SET does not credit a
  * string-literal name as a call to that method: a name known where the call is
- * written is spelled as the direct call (CLAUDE.md, "A dispatch by name is
+ * written is spelled as the direct call (docs/porting/dispatch.md, "A dispatch by name is
  * spelled directly"), so a literal-name send leaves the Rails call missing. A
  * computed name is Ruby's own `send(name)`. In ARGUMENT position the same literal names the descriptor (`call:usec` for
  * `rbFSend(value, "usec")`), as `dispatchedCallName` does for `X.call`.
@@ -1329,7 +1329,7 @@ export function extractFromProgram(
         !isExported(node)
       ) {
         // Non-exported file-local helpers map to Rails private methods
-        // per the project mixin convention (CLAUDE.md). Record them as
+        // per the project mixin convention (docs/porting/modules.md). Record them as
         // internal so `--privates` mode can match them.
         for (const helper of extractFileLocalHelpers(node, relPath)) {
           fileFunctions.push(helper);
@@ -2405,7 +2405,7 @@ function classInfoForPrototype(
 /**
  * The module entity a plain-object module's own identifier names — the target
  * of `Object.defineProperty(Mod, "name", { value: fn })`, the non-enumerable
- * seat of a Ruby `def self.name` on a module (root CLAUDE.md, "A Ruby module
+ * seat of a Ruby `def self.name` on a module (root docs/porting/modules.md, "A Ruby module
  * is a JS object or a JS class").
  */
 function moduleInfoForSingleton(
@@ -3299,7 +3299,7 @@ function isNamespaceSeat(expr: ts.Expression, checker: ts.TypeChecker): boolean 
 /**
  * Extract file-local (non-exported) function helpers from a top-level
  * statement. These map to Rails private methods under the project's
- * mixin convention (CLAUDE.md): file-local helpers next to the class
+ * mixin convention (docs/porting/modules.md): file-local helpers next to the class
  * that owns the Rails port. Returns one MethodInfo per helper found,
  * each tagged `internal: true` so `--privates` mode picks them up and
  * public mode filters them out.
@@ -3444,7 +3444,7 @@ function guardNames(guard: IncludedGuard, tag: InlinedFrom): boolean {
 }
 
 /**
- * The modules a constructor's top-level include guards test (CLAUDE.md, "A
+ * The modules a constructor's top-level include guards test (docs/porting/modules.md, "A
  * module installed at run time is inlined behind a guard"): an
  * `if (isModuleIncluded(new.target, Mod))`, or an `if (pred(klass))` whose
  * `klass` is `new.target` and whose same-file `pred` answers
@@ -4262,7 +4262,7 @@ function collectDefineColumnMethodsMembers(
 /**
  * A `classAttribute.call(Host, "name", { … })` site — the trails port of Ruby's
  * `class_attribute` macro (activesupport/lib/class-attribute.ts), which is how
- * an `included do class_attribute :foo end` block is spelled here (CLAUDE.md,
+ * an `included do class_attribute :foo end` block is spelled here (docs/porting/modules.md,
  * _Module mixins_). Ruby's macro defines `foo`, `foo?` and `foo=`, and
  * extract-ruby-api.rb#process_mattr credits all three; ours installs the same
  * accessors on the class at load time, so the extractor credits them the same
@@ -5475,7 +5475,7 @@ export function harvestObjectLiteralMethods(
 /**
  * Credit a mixin object-literal PROPERTY by its key.
  *
- * The `include(Host, Mod)` mixin shape (CLAUDE.md, _Module mixins_) lists the
+ * The `include(Host, Mod)` mixin shape (docs/porting/modules.md, _Module mixins_) lists the
  * ported bodies in an exported object literal, and the file-function walker
  * harvests `function` DECLARATIONS — so a member whose Rails name can only be
  * spelled as a property key scores declaration-only even though its body ships:
@@ -5897,7 +5897,7 @@ export function foldStaticNewIntoConstructor(
 
 /**
  * The class descends from activerecord's `Base`, so a `declare`d field on it
- * types a generated attribute reader (CLAUDE.md § "Generated attribute readers
+ * types a generated attribute reader (docs/porting/attribute-readers.md § "Generated attribute readers
  * are properties"), spelled as its column.
  */
 function extendsRecordBase(
@@ -8383,7 +8383,7 @@ function callSiteName(call: ts.CallExpression | ts.NewExpression): string | unde
 
 /**
  * `X.call(this, …)` / `X.apply(this, …)` is the project's `this`-typed mixin
- * convention (CLAUDE.md "Module mixins"), and the call SET already credits the
+ * convention (docs/porting/modules.md "Module mixins"), and the call SET already credits the
  * dispatched `X` alongside the literal `call`/`apply` (see collectCalls). In
  * ARGUMENT position the site name alone reads as `call:call`, which can never
  * pair with Ruby's `call:x` for the same dispatch — so resolve it here too,
@@ -8805,7 +8805,7 @@ function collectCalls(
         // An invocation off another object gets the same foreign tally as a read
         // off one (see FOREIGN_READ_PREFIX). The `X.call(...)` identifier
         // credited below is deliberately NOT tallied: that dispatch really does
-        // run a same-file body — the `this`-typed mixin convention (CLAUDE.md).
+        // run a same-file body — the `this`-typed mixin convention (docs/porting/modules.md).
         if (isForeignReadReceiver(callee.expression)) tally(foreignReadOccurrences, prop);
         // `X.call(...)` / `X.apply(...)` also dispatch the function bound to
         // `X` (the project's `this`-typed mixin convention, plus Ruby's

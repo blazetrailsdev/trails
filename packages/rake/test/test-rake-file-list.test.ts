@@ -275,7 +275,7 @@ describe("TestRakeFileList", () => {
     expect(await sorted(f3)).toEqual(["abc.o", "x.o", "xyz.o"]);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby protocol methods with a different JS mechanism": `is_a?` is a hook on the class tested against, and `Array[Symbol.hasInstance]` would reroute every `instanceof Array` in the process; packages/rake/CLAUDE.md, "FileList#to_ary reads a resolved list".
+  // PERMANENT-SKIP: docs/porting/dispatch.md § "Ruby protocol methods with a different JS mechanism": `is_a?` is a hook on the class tested against, and `Array[Symbol.hasInstance]` would reroute every `instanceof Array` in the process; packages/rake/CLAUDE.md, "FileList#to_ary reads a resolved list".
   it.skip("claim to be a kind of array", () => {});
 
   it("claim to be a kind of filelist", () => {

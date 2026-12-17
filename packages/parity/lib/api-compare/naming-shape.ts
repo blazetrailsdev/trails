@@ -42,7 +42,7 @@ export interface ShapeInput {
 }
 
 /**
- * JS protocol members (CLAUDE.md § "A `?` or `_` in a name", rule 5). `then`
+ * JS protocol members (docs/porting/naming-shape.md § "A `?` or `_` in a name", rule 5). `then`
  * is ratified as a class and is not one (ruled 2026-10-26).
  */
 const JS_PROTOCOL_NAMES = new Set(["valueOf", "toJSON"]);
@@ -299,7 +299,7 @@ function addMethods(into: Map<string, boolean>, info: ClassInfo): void {
  * of that file, and with their ancestors. A `…Host` interface also pairs with
  * the Ruby classes that include those entities and their ancestors, since the
  * members it types are its host class's. Its ivars come from those entities
- * only, as Ruby sets them per class. A host interface (CLAUDE.md, "Module
+ * only, as Ruby sets them per class. A host interface (docs/porting/modules.md, "Module
  * mixins": the `…Host` type a mixin's `this` carries) also pairs with the
  * class-level ivars its own file's modules set on their includer
  * (`base.instance_eval { @timezones = [] }`,

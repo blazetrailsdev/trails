@@ -416,6 +416,18 @@ describe("package-summary", () => {
     await expect(summarize(root)).rejects.toThrow(/cites CLAUDE.md, "No such section"/);
   });
 
+  it("resolves a citation of a docs/porting section", async () => {
+    await write("docs/porting/runtime-facts.md", "# Runtime facts\n\n## Arity -1\n\nNo arity.\n");
+    await write(
+      "packages/activerecord/test/cases/c.test.ts",
+      '// PERMANENT-SKIP: docs/porting/runtime-facts.md, "Arity -1".\nit.skip("y", () => {});\n',
+    );
+    const [ar] = (await summarize(root)).packages;
+    expect(ar.permanentSkips["docs/porting/runtime-facts.md#arity--1"]).toEqual([
+      { file: "packages/activerecord/test/cases/c.test.ts", line: 1, testName: "y" },
+    ]);
+  });
+
   it("joins each api-compare file to the test file mapped onto its TS path", async () => {
     const { files } = await summarize(root);
     expect(files).toEqual([

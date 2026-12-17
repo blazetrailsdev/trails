@@ -1,8 +1,8 @@
 # image-processing — Claude guide
 
 Rules that bind only inside `packages/image-processing`. The repo-wide rules
-are in the root [CLAUDE.md](../../CLAUDE.md), whose § "Runtime facts Node does
-not expose" keeps a pointer to the section below.
+are in the root [CLAUDE.md](../../CLAUDE.md); docs/porting/runtime-facts.md
+§ "Runtime facts Node does not expose" keeps a pointer to the section below.
 
 ## A wasm-vips `Image` is freed by `delete()` only
 
@@ -33,7 +33,7 @@ upstream's own run-time skip, "libvips does not support … on this system", in
 
 ## `method_missing` definers in this package
 
-Class-specific rules under root § "Ruby protocol methods with a different JS
+Class-specific rules under docs/porting/dispatch.md § "Ruby protocol methods with a different JS
 mechanism"; its cross-table rules and
 [docs/method-missing-definers.md](../../docs/method-missing-definers.md) apply too.
 

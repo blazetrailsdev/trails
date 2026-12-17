@@ -25,7 +25,7 @@ describe("Pagy Keyset", () => {
           await expect(Pagy.Keyset.new(10)).rejects.toThrow(RubyTypeError);
         });
 
-        // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" — the VM's arity check.
+        // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" — the VM's arity check.
         it.skip("raises ArgumentError without arguments", async () => {
           await expect((Pagy.Keyset.new as () => Promise<unknown>)()).rejects.toThrow(
             ArgumentError,

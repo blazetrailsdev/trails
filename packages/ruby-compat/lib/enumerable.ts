@@ -120,7 +120,7 @@ function rbBlockCall<T, E, R>(
  * than one, as `vm_callee_setup_block_arg_arg0_splat`
  * (`vendor/ruby/v3.3.11/vm_insnhelper.c:4807`) does. A JS function's `length`
  * stands in for the iseq's `lead_num`; it does not count a defaulted or rest
- * parameter (CLAUDE.md, "Runtime facts Node does not expose", arity -1).
+ * parameter (docs/porting/runtime-facts.md, "Runtime facts Node does not expose", arity -1).
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */

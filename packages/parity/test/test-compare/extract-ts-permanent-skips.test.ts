@@ -13,7 +13,7 @@ describe("permanent skips", () => {
     expect(
       flags(`
 describe("D", () => {
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose"
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose"
   it.skip("a", () => {});
   it.skip("b", () => {});
 

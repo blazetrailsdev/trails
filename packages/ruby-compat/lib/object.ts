@@ -767,7 +767,7 @@ function temporalMethod(obj: unknown, mid: string): ((...args: unknown[]) => unk
  *
  * `method_boundp` (`vm_method.c:1788-1818`) answers `0` for a PRIVATE entry,
  * and under `BOUND_RESPONDS` a PROTECTED one, when `pub` is set. A JS entry
- * carries no visibility, so there is no `pub` to pass (see CLAUDE.md, "Method
+ * carries no visibility, so there is no `pub` to pass (see docs/porting/visibility.md, "Method
  * visibility is compile-time only").
  *
  * @nativeForm none
@@ -1367,7 +1367,7 @@ function absentHalf(id: string, write: boolean): (this: object, value?: unknown)
  * defers to the next table up the prototype chain, as Ruby's method search
  * does for an entry the table lacks. `enumerable` is set on a plain-object
  * module, whose enumerable members are the instance methods `include()` copies
- * (CLAUDE.md, "A Ruby module is a JS object or a JS class").
+ * (docs/porting/modules.md, "A Ruby module is a JS object or a JS class").
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -2484,7 +2484,7 @@ export function isNil(obj: unknown): boolean {
  * the `T_STRING` test on a `toS` answer, as it is for any class built on
  * `rbCString`; `to_str` is never called. MRI returns that String itself, and
  * the port returns its contents, since a Ruby String is a JS string primitive
- * (CLAUDE.md, "Ruby Strings are JS string primitives").
+ * (docs/porting/strings.md, "Ruby Strings are JS string primitives").
  *
  * @nativeForm `String(x) / `${x}`` member=toS kinds=string,number
  * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_as_string`

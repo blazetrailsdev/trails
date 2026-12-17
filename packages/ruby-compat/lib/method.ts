@@ -163,7 +163,7 @@ export function rbObjMethod(obj: unknown, vid: unknown): Method {
  * object: its singleton methods, its class's, then every ancestor's while
  * `recur` is set. A function entry is listed, and an accessor as `name` /
  * `name=`, as `rb_attr` (`vendor/ruby/v3.3.11/vm_method.c:1892-1895`) adds it.
- * A JS entry carries no visibility (CLAUDE.md, "Method visibility is compile-time only").
+ * A JS entry carries no visibility (docs/porting/visibility.md, "Method visibility is compile-time only").
  */
 function classInstanceMethodList(obj: unknown, recur: boolean): string[] {
   const list = new Set<string>();

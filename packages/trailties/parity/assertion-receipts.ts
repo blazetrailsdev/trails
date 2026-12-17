@@ -8,7 +8,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'configuration_test.rb:2991 `assert_nothing_raised { add_index :posts, :non_existent }` passes only where SQLite re-enables double-quoted string literals; better-sqlite3 compiles SQLITE_DQS=0 (CLAUDE.md, "Runtime facts Node does not expose")',
+          'configuration_test.rb:2991 `assert_nothing_raised { add_index :posts, :non_existent }` passes only where SQLite re-enables double-quoted string literals; better-sqlite3 compiles SQLITE_DQS=0 (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
       },
     ],
   "trailties:application/configuration_test.rb › ConfigurationTest › config.action_controller.live_streaming_excluded_keys configures ActionController::Live":
@@ -28,7 +28,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'generators_test.rb:245 asserts inside a callback the forked `rails` child inherits; trails runs the command in a fresh process, so the callback and its assertion are written into the app config (CLAUDE.md, "Runtime facts Node does not expose")',
+          'generators_test.rb:245 asserts inside a callback the forked `rails` child inherits; trails runs the command in a fresh process, so the callback and its assertion are written into the app config (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
       },
     ],
   "trailties:application/rake/dbs_test.rb › RakeDbsTest › db:prepare does not dump schema when dumping is disabled":
@@ -67,7 +67,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:respond_to_missing?",
         as: "assert_not_includes",
         reason:
-          'lazy_route_set_test.rb asserts `:respond_to_missing?` is not a private instance method; its TS spelling is `respondToMissing` (CLAUDE.md, "Ruby protocol methods with a different JS mechanism")',
+          'lazy_route_set_test.rb asserts `:respond_to_missing?` is not a private instance method; its TS spelling is `respondToMissing` (docs/porting/dispatch.md, "Ruby protocol methods with a different JS mechanism")',
       },
     ],
   "trailties:generators/api_app_generator_test.rb › ApiAppGeneratorTest › api modified files": [
@@ -93,21 +93,21 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: "s:tailwindcss:install",
         as: "assert_includes",
         reason:
-          "app_generator_test.rb:981 asserts runCss's importmap arm; a Vite app takes its css:install:tailwind arm (app_base.rb:732; CLAUDE.md, importmap-rails and propshaft are out of scope)",
+          "app_generator_test.rb:981 asserts runCss's importmap arm; a Vite app takes its css:install:tailwind arm (app_base.rb:732; docs/porting/out-of-scope.md, importmap-rails and propshaft are out of scope)",
       },
       {
         kind: "assert_gem",
         value: "s:tailwindcss-rails",
         as: null,
         reason:
-          "app_generator_test.rb:982 asserts the tailwindcss-rails Gemfile entry for an importmap app; every trails app is a Vite app, so css:install:tailwind adds @tailwindcss/vite at install time (CLAUDE.md, importmap-rails and propshaft are out of scope)",
+          "app_generator_test.rb:982 asserts the tailwindcss-rails Gemfile entry for an importmap app; every trails app is a Vite app, so css:install:tailwind adds @tailwindcss/vite at install time (docs/porting/out-of-scope.md, importmap-rails and propshaft are out of scope)",
       },
       {
         kind: "assert_no_node_files",
         value: null,
         as: null,
         reason:
-          "app_generator_test.rb:983 asserts an importmap app has no Node files; importmap is not offered and every trails app is a Vite app (CLAUDE.md, importmap-rails and propshaft are out of scope)",
+          "app_generator_test.rb:983 asserts an importmap app has no Node files; importmap is not offered and every trails app is a Vite app (docs/porting/out-of-scope.md, importmap-rails and propshaft are out of scope)",
       },
     ],
   "trailties:generators/app_generator_test.rb › AppGeneratorTest › css option with cssbundling gem":
@@ -173,7 +173,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'app_generator_test.rb:1233 asserts no node-gyp because Rails defaults to importmap; CLAUDE.md, "importmap-rails and propshaft are out of scope" makes Vite the default, so using_node? is true',
+        'app_generator_test.rb:1233 asserts no node-gyp because Rails defaults to importmap; docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope" makes Vite the default, so using_node? is true',
     },
   ],
   "trailties:generators/app_generator_test.rb › AppGeneratorTest › hotwire": [
@@ -182,7 +182,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
       value: "s:turbo-rails",
       as: null,
       reason:
-        "app_generator_test.rb:959 asserts the turbo-rails Gemfile entry; in trails turbo:install adds @hotwired/turbo-rails itself (packages/trailties/CLAUDE.md, importmap-rails and propshaft are out of scope), and the test stubs that command",
+        "app_generator_test.rb:959 asserts the turbo-rails Gemfile entry; in trails turbo:install adds @hotwired/turbo-rails itself (docs/porting/out-of-scope.md, importmap-rails and propshaft are out of scope), and the test stubs that command",
     },
     {
       kind: "assert_gem",
@@ -432,14 +432,14 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'engine_test.rb:1527 asserts `/assets/foo.js` is not found; the asset pipeline it exercises is propshaft, which is not ported (CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)")',
+          'engine_test.rb:1527 asserts `/assets/foo.js` is not found; the asset pipeline it exercises is propshaft, which is not ported (docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)")',
       },
       {
         kind: "assert_predicate",
         value: null,
         as: null,
         reason:
-          'engine_test.rb:1530 asserts `/assets/bar.js` is not found; the asset pipeline it exercises is propshaft, which is not ported (CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)")',
+          'engine_test.rb:1530 asserts `/assets/bar.js` is not found; the asset pipeline it exercises is propshaft, which is not ported (docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)")',
       },
     ],
 };

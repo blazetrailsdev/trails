@@ -851,7 +851,7 @@ describe("BufferTest", () => {
     assertEqual(3, result);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
+  // PERMANENT-SKIP: docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
   it.skip("write dups string for io copy stream safety", async () => {
     const response = await LiveResponse.new();
     response.request = Request.empty();

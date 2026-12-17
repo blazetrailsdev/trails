@@ -216,7 +216,7 @@ and `product_iteration`, an object answering `index`, `size`, `isFirst()` and
 
 Ruby pattern matching has no TypeScript form, so this section of the Rails
 guide does not apply; see
-[`CLAUDE.md`, "Ruby pattern matching has no port"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#ruby-pattern-matching-has-no-port-assert_pattern-deconstruct_keys).
+[`docs/porting/out-of-scope.md`, "Ruby pattern matching has no port"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#ruby-pattern-matching-has-no-port-assert_pattern-deconstruct_keys).
 Destructure `localAssigns` with ordinary JavaScript instead.
 
 ### Strict Locals

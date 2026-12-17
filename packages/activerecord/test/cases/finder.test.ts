@@ -1469,7 +1469,7 @@ describe("FinderTest", () => {
     await expect(Post.find({ foo: "bar", bar: "baz" } as never)).rejects.toThrow(RecordNotFound);
   });
 
-  // PERMANENT-SKIP: a Ruby Symbol is a JS string, so there is no symbol table to count (CLAUDE.md, "Ruby idioms that do not translate literally", "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: a Ruby Symbol is a JS string, so there is no symbol table to count (CLAUDE.md, "Ruby idioms that do not translate literally"; docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("symbols table ref", async () => {
     Post.where({ author_id: null });
     const x = (Symbol as any).allSymbols().length;

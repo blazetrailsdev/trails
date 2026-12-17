@@ -51,7 +51,7 @@ describe("TCTimezoneOffset", () => {
     expect(o2.abbreviation).toBe("TEST2");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("abbreviation frozen", () => {
     const abbreviation = "TEST";
     expect(Object.isFrozen(abbreviation)).toBe(false);
@@ -68,7 +68,7 @@ describe("TCTimezoneOffset", () => {
     expect(o2.abbr).toBe("TEST2");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("abbr frozen", () => {
     const abbreviation = "TEST";
     expect(Object.isFrozen(abbreviation)).toBe(false);

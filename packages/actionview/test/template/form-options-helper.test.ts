@@ -857,7 +857,7 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("collection options with private value method", async () => {
     const e = await assertRaises([Error], {}, () =>
       optionsFromCollectionForSelect(dummyPosts(), "secret", "title"),
@@ -865,7 +865,7 @@ describe("FormOptionsHelperTest", () => {
     assertMatch(/private method/, e.message);
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("collection options with private text method", async () => {
     const e = await assertRaises([Error], {}, () =>
       optionsFromCollectionForSelect(dummyPosts(), "author_name", "secret"),

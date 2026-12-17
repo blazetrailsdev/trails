@@ -19,7 +19,7 @@ describe("StringTest", () => {
     expect(type.serialize(hash)).toBe(hash);
   });
 
-  // PERMANENT-SKIP: a JS string is an immutable primitive with no identity (CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: a JS string is an immutable primitive with no identity (docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("cast strings are mutable", () => {
     const type = new Types.StringType();
 

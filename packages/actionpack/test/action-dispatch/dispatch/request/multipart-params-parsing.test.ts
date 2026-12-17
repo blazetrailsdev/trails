@@ -221,7 +221,7 @@ describe("MultipartParamsParsingTest", () => {
     assertEqual("", (params["files"] as UploadedFile).read());
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — a JS response body has no ASCII-8BIT tag to assert.
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — a JS response body has no ASCII-8BIT tag to assert.
   it.skip("uploads and reads binary file", async () => {
     await withTestRouting(async () => {
       const fixture = FIXTURE_PATH + "/ruby_on_rails.jpg";

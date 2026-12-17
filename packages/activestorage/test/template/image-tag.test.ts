@@ -47,7 +47,7 @@ describe("ActiveStorage::ImageTagTest", { timeout: 30_000 }, () => {
     tc.assertDomEqual(`<img src="${tc.polymorphicUrl(attachment)}" />`, tc.imageTag(attachment));
   });
 
-  // PERMANENT-SKIP: Rails raises through `delegate_missing_to :attachment, allow_nil: true` answering nil for `to_model`, then `nil.persisted?` raising NoMethodError; an unanswered Proxy name reads undefined and calling it is a TypeError (CLAUDE.md, "Ruby protocol methods with a different JS mechanism").
+  // PERMANENT-SKIP: Rails raises through `delegate_missing_to :attachment, allow_nil: true` answering nil for `to_model`, then `nil.persisted?` raising NoMethodError; an unanswered Proxy name reads undefined and calling it is a TypeError (docs/porting/dispatch.md, "Ruby protocol methods with a different JS mechanism").
   it.skip("error when attachment's empty", async () => {
     tc.user = await User.createBang({ name: "DHH" });
     await tc.user.avatar.load();

@@ -287,7 +287,7 @@ export async function gate(baseBranch = "origin/main"): Promise<string> {
   if (failures.length > 0) {
     throw new Error(
       `naming-shape gate: debt rose against ${baseBranch} (${ref.slice(0, 10)}); ` +
-        `CLAUDE.md § "A \`?\` or \`_\` in a name":\n${failures.join("\n")}`,
+        `docs/porting/naming-shape.md § "A \`?\` or \`_\` in a name":\n${failures.join("\n")}`,
     );
   }
   return `naming-shape gate: OK (${checked} changed file(s) in ${ENROLLED.join(", ")})`;

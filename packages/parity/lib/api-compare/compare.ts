@@ -213,7 +213,7 @@ import { isStdlibMixinGap, stdlibMixinRows } from "./stdlib-mixin-surface.js";
 // significantMissingCalls() has a dedicated, asymmetry-aware branch for it, but
 // it is deliberately NOT significant. Rails mixes modules with `include` (Ruby's
 // super walks the ancestor chain into the included module), but trails ports
-// modules as `this`-typed functions assigned to the class (see CLAUDE.md
+// modules as `this`-typed functions assigned to the class (see docs/porting/modules.md
 // "Module mixins") — there is no class-inheritance `super` to chain to, so the
 // omission is structural, not a fidelity gap. The capability is retained for an
 // opt-in, curated caller via the `significant` parameter.
@@ -424,7 +424,7 @@ function idiomSurplus(skeleton: readonly string[], counterpart: readonly string[
  * `send` / `public_send` / `__send__` stay OUT of this set and of the call-name
  * comparison: they map to no TS candidate, so significantMissingCalls drops
  * them. The two differ only in visibility, which a JS member access cannot see
- * (CLAUDE.md § "Method visibility is compile-time only"), and both port
+ * (docs/porting/visibility.md § "Method visibility is compile-time only"), and both port
  * to a computed member access — `public_send("#{name}=", value)`
  * (`persistence.rb:533`) is `this[name] = value`, with no callee. A call-name
  * check would flag that correct port too; setter-dispatch.ts reads the
@@ -898,7 +898,7 @@ export function invokeForms(calls: Iterable<string>): string[] {
  *   `Concurrent::Array.new` / `String.new`, the literal `{}` / `[]` / `""`
  *   (`associations/foreign_association.rb:14`, `core.rb:220`).
  * - `string-new`: `String.new(x)`, whose faithful port is the JS string `x`
- *   itself, a Ruby String being a JS string primitive (CLAUDE.md, "Ruby
+ *   itself, a Ruby String being a JS string primitive (docs/porting/strings.md, "Ruby
  *   Strings are JS string primitives"), so no native form is required
  *   (`relation/query_methods.rb:2047`). An argument-less `String.new` is a
  *   `literal-new`, the literal `""`.
@@ -2091,7 +2091,7 @@ export function callTagKey(tsFile: string, tsClass: string, tsName: string): str
  *     a reader never does (RFC 0108). Runs first: the Ruby class's own short
  *     name (step 1) names the class the accessor sits on either way.
  *
- *  4. one BODY declared twice. The trails mixin convention (CLAUDE.md "Module
+ *  4. one BODY declared twice. The trails mixin convention (docs/porting/modules.md "Module
  *     mixins") exports a top-level function and re-exports the very same
  *     function through a grouping object — `export function toTime()` beside
  *     `export const TimeExt = { toTime }` — so the file's owners are `""` and
@@ -2315,7 +2315,7 @@ export function rubyModuleInstanceNamesByTsFile(
  * owner's body makes no calls".
  *
  * A bodyless declaration beside the body is the settled trails mixin shape
- * (CLAUDE.md "Module mixins"): `export function forgetAttributeAssignments()`
+ * (docs/porting/modules.md "Module mixins"): `export function forgetAttributeAssignments()`
  * at top level, re-declared on `interface Dirty` so the host types it. The
  * guard's original reading — "the resolved owner records nothing, so compare
  * nothing" — dropped every such pair, 68 of them measured across the compared
@@ -2608,7 +2608,7 @@ export function declFileFor(
  * `undefined` when the file gives no unambiguous answer.
  *
  * The whole-file map holds one entry per DECLARATION, so the trails mixin
- * convention (CLAUDE.md "Module mixins") — `export function toTime()` beside
+ * convention (docs/porting/modules.md "Module mixins") — `export function toTime()` beside
  * `export const TimeExt = { toTime }`, one body declared twice — always records
  * two entries and used to be dropped by a bare `length !== 1` guard, before the
  * resolved owner was ever consulted (RFC 0108). Prefer the owner-scoped list
@@ -4860,7 +4860,7 @@ function compareUnder(
     // Param side-map for the advisory arity check (tsMethodsByFile carries only
     // names): every signature seen for a TS name, GLOBAL across this package and
     // its deps (populated below) by design. The
-    // mixin convention (CLAUDE.md `static x = x`) puts a method's real signature
+    // mixin convention (docs/porting/modules.md `static x = x`) puts a method's real signature
     // in its source file while the aggregator class Ruby maps to holds only a
     // 0-arg re-export binding (`_writeAttribute: ReadonlyAttributes._write…`);
     // pooling all signatures and matching ANY (see matchArityAgainst) finds the

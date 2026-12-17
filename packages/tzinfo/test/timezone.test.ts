@@ -826,7 +826,7 @@ describe("TCTimezone", () => {
     });
   }
 
-  // PERMANENT-SKIP: CLAUDE.md § "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md § "A String has no encoding tag either"
   it.skip("friendly identifier non binary encoding", () => {});
 
   it("to s", () => {

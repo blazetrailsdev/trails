@@ -53,7 +53,7 @@ A paginator's `paginate` counts or fetches rows, which is a query in trails
 every `*Paginator.paginate`, and `Method#pagy` over them are async, and a
 controller writes `const [pagy, records] = await this.pagy("offset", set)`.
 `Keyset` and `Keynav` fetch inside `initialize`, so they take the
-`protected constructor` + `static async new` shape of § "Every promise has an
+`protected constructor` + `static async new` shape of docs/porting/promises.md § "Every promise has an
 owner"; `Calendar.init` is async for the same reason. `Offset`, `Countless`
 and the search classes have a synchronous `initialize` and keep `new Klass`.
 

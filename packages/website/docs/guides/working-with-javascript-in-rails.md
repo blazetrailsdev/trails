@@ -27,7 +27,7 @@ Vite does both jobs, through ports of the `vite_ruby` and `vite_rails` gems:
 Vite's manifest, and `@blazetrails/vite-trails` renders the tags and proxies to
 the Vite dev server in development. The ruling, and everything that follows
 from it, is in
-[CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
+[docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
 
 So `trails new` has no `--javascript importmap`; the default is `vite`, and the
 generator runs `vite:install` for you.

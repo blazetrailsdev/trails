@@ -907,7 +907,7 @@ describe("Q encodings", () => {
   });
 });
 describe("Q encodings", () => {
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   it.skip("should round trip another complex string (koi-8)", () => {
     const original = "Слово 9999 и число";
     const mail = Mail.new();
