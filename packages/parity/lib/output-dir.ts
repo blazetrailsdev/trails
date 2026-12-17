@@ -1,9 +1,3 @@
-/**
- * Where the compare tooling keeps what it generates. `PARITY_OUTPUT_DIR`, an
- * absolute path, moves all of it, so two scoped runs with a directory each
- * cannot read each other's manifests. The Ruby extractors and
- * `eslint/manifest-dir.mjs` read the same variable.
- */
 import * as path from "path";
 
 export const ROOT_DIR = path.resolve(import.meta.dirname, "../../..");
@@ -15,7 +9,12 @@ function override(): string | undefined {
   return dir;
 }
 
-/** The directory `tool` writes to in `root`; the override moves only this checkout's. */
+/**
+ * The directory `tool` writes to in `root`. `PARITY_OUTPUT_DIR`, an absolute
+ * path, moves this checkout's, so two scoped runs with a directory each cannot
+ * read each other's manifests. The Ruby extractors and `eslint/manifest-dir.mjs`
+ * read the same variable.
+ */
 export function outputDir(tool: "api-compare" | "test-compare", root: string = ROOT_DIR): string {
   const dir = path.resolve(root) === ROOT_DIR ? override() : undefined;
   return dir === undefined

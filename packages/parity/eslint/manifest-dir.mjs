@@ -6,7 +6,6 @@
  */
 import * as path from "path";
 
-/** The gitignored manifests, which `PARITY_OUTPUT_DIR` moves (`lib/output-dir.ts`). */
 const GENERATED = new Set([
   "rails-private-methods.json",
   "rails-file-structure-method-order.json",
@@ -20,7 +19,10 @@ export function setManifestDir(dir) {
   manifestDir = dir;
 }
 
-/** The absolute path of manifest `name` under the configured directory. */
+/**
+ * The absolute path of manifest `name` under the configured directory, or
+ * under `PARITY_OUTPUT_DIR` for the gitignored ones (`lib/output-dir.ts`).
+ */
 export function manifestPath(name) {
   if (manifestDir === null) {
     throw new Error(
