@@ -60,7 +60,7 @@ describe("Railtie class-level method_missing", () => {
 
     const set = new RouteSet();
     set.draw(function () {
-      this.mount(BlogEngine as never, { at: "/blog", as: "blog" });
+      this.mount(BlogEngine as never, undefined, { at: "/blog", as: "blog" });
     });
     const output = new RoutesInspector(set.routes()).format(new ConsoleFormatter.Sheet());
 

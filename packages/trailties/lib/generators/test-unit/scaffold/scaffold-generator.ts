@@ -142,7 +142,7 @@ export class ScaffoldGenerator extends Base {
     const pairs: [string, string][] = [];
     for (const name of this.attributesNames()) {
       if (
-        ["password", "password_confirmation"].includes(name) &&
+        ["password", "passwordConfirmation"].includes(name) &&
         this.attributes.some((a) => a.passwordDigest())
       ) {
         pairs.push([name, '"secret"']);

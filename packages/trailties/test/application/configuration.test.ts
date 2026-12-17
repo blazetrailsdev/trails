@@ -28,6 +28,7 @@ import {
   ParameterFilter,
   runLoadHooks,
 } from "@blazetrails/activesupport";
+import { JSON as RbJSON } from "@blazetrails/ruby-compat/json";
 import { InvalidSignature, MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
@@ -2743,7 +2744,12 @@ type Host = Omit<IsolatedConfigurationTest, "get"> & {
   post(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
   patch(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
   put(path: string, params?: unknown, env?: Record<string, unknown>): Promise<unknown>;
-  lastResponse(): { status: number; body: string; isOk: boolean; headers: { link?: string } };
+  lastResponse(): {
+    status: number;
+    body: string;
+    isOk: boolean;
+    headers: Record<string, string | undefined>;
+  };
 };
 
 const POST_MODEL = `
@@ -3432,6 +3438,132 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
 
     await t.get("/");
     expect(t.lastResponse().body).toMatch(/csrf-param/);
+  });
+
+  it("config.action_dispatch.default_headers can be set in an initializer and is applied to responses", async () => {
+    await t.appFile(
+      "config/initializers/default-headers.ts",
+      `
+        import { Trails } from "@blazetrails/trailties";
+        Trails.application.config.actionDispatch.defaultHeaders = { "X-Custom-Header": "custom" };
+`,
+    );
+
+    await t.appFile(
+      "app/controllers/pages-controller.ts",
+      `
+        import { ApplicationController } from "./application-controller.ts";
+        export class PagesController extends ApplicationController {
+          async index() {
+            await this.render({ plain: "OK" });
+          }
+        }
+`,
+    );
+
+    await t.addToConfig(`
+        this.routes().prepend(function () {
+          this.get("/pages", { to: "pages#index" });
+        });
+`);
+
+    await app("development");
+
+    await t.get("/pages");
+    expect(t.lastResponse().headers["x-custom-header"]).toBe("custom");
+  });
+
+  it("config.active_record.use_legacy_signed_id_verifier is :generate_and_verify by default for new apps", async () => {
+    const application = await app("development");
+
+    expect(application.config.activeRecord.useLegacySignedIdVerifier).toBe("generateAndVerify");
+  });
+
+  async function signedIdVerifiers(option: string): Promise<[MessageVerifier, MessageVerifier]> {
+    await t.addToConfig(`
+        this.config.activeRecord.useLegacySignedIdVerifier = ${option};
+        this.config.secretKeyBase = "secret";
+`);
+
+    const application = await app("development");
+
+    const signedIdVerifier = Trails.application!.messageVerifiers().get("active_record/signed_id");
+
+    const secret = application.keyGenerator().generateKey("active_record/signed_id");
+    const legacyVerifier = new MessageVerifier(secret, {
+      digest: "SHA256",
+      serializer: RbJSON,
+      urlSafe: true,
+    });
+    return [signedIdVerifier, legacyVerifier];
+  }
+
+  it("Rails.application.message_verifiers['active_record/signed_id'] generates and verifies messages using legacy options when config.active_record.use_legacy_signed_id_verifier is :generate_and_verify", async () => {
+    const [signedIdVerifier, legacyVerifier] = await signedIdVerifiers('"generateAndVerify"');
+
+    expect(legacyVerifier.verify(signedIdVerifier.generate("message"))).toBe("message");
+    expect(signedIdVerifier.verify(legacyVerifier.generate("message"))).toBe("message");
+  });
+
+  it("Rails.application.message_verifiers['active_record/signed_id'] verifies messages using legacy options when config.active_record.use_legacy_signed_id_verifier is :verify", async () => {
+    const [signedIdVerifier, legacyVerifier] = await signedIdVerifiers('"verify"');
+
+    expect(signedIdVerifier.verify(legacyVerifier.generate("message"))).toBe("message");
+    await assertRaises([InvalidSignature], {}, () =>
+      legacyVerifier.verify(signedIdVerifier.generate("message")),
+    );
+  });
+
+  it("Rails.application.message_verifiers['active_record/signed_id'] does not use legacy options when config.active_record.use_legacy_signed_id_verifier is false", async () => {
+    const [signedIdVerifier, legacyVerifier] = await signedIdVerifiers("false");
+
+    await assertRaises([InvalidSignature], {}, () =>
+      signedIdVerifier.verify(legacyVerifier.generate("message")),
+    );
+    await assertRaises([InvalidSignature], {}, () =>
+      legacyVerifier.verify(signedIdVerifier.generate("message")),
+    );
+  });
+
+  it("raises when config.active_record.use_legacy_signed_id_verifier has invalid value", async () => {
+    await t.addToConfig(`
+        this.config.activeRecord.useLegacySignedIdVerifier = "invalid_option";
+`);
+
+    await assertRaises(
+      [ArgumentError],
+      { match: /config.active_record.use_legacy_signed_id_verifier/ },
+      () => app("development"),
+    );
+  });
+
+  it("ActiveRecord.message_verifiers is Rails.application.message_verifiers", async () => {
+    const application = await app("development");
+
+    expect(ActiveRecord.messageVerifiers()).toBe(application.messageVerifiers());
+  });
+
+  it("ActiveSupport.parallelize_test_databases can be configured via config.active_support.parallelize_test_databases", async () => {
+    await t.removeFromConfig(".*config\\.loadDefaults.*\\n");
+
+    await t.appFile(
+      "config/environments/test.ts",
+      `
+        import { Trails } from "@blazetrails/trailties";
+        Trails.application.configure(function () {
+          this.config.activeSupport.parallelizeTestDatabases = false;
+        });
+`,
+    );
+
+    const { parallelizeTestDatabases } = ActiveSupport;
+    onTestFinished(() => {
+      ActiveSupport.parallelizeTestDatabases = parallelizeTestDatabases;
+    });
+
+    await app("test");
+
+    expect(ActiveSupport.parallelizeTestDatabases).toBeFalsy();
   });
 
   it("default form builder specified as a string", async () => {

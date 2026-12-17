@@ -16,6 +16,8 @@ class LifecycleTestAdapter extends AbstractAdapter {
     return `"${name.replace(/"/g, '""')}"`;
   }
 
+  override reconnect(): void {}
+
   simulateConnect(): void {
     this._connected = true;
     this._rawConnection = this;
@@ -103,7 +105,7 @@ describe("AdapterConnection retryable classification (trails-only)", () => {
   });
 
   it("withRawConnection is reentrant", async () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectLifecycleAdapter({});
     let innerRan = false;
     const result = await a.withRawConnection({}, async () => {
       await a.withRawConnection({}, async () => {

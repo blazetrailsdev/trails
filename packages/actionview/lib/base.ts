@@ -14,6 +14,7 @@ import {
 } from "@blazetrails/activesupport";
 
 import "./log-subscriber.js";
+import "./structured-event-subscriber.js";
 import { ActionView } from "./namespaces.js";
 import { OutputBuffer } from "./buffers.js";
 import { Context } from "./context.js";
@@ -247,7 +248,7 @@ export class Base {
     assigns: Record<string, unknown> = {},
     controller: unknown = null,
   ) {
-    if (isModuleIncluded(new.target, TopLevel.ActionDispatch?.Routing.UrlFor as never)) {
+    if (isModuleIncluded(new.target, TopLevel.ActionDispatch?.Routing.UrlFor)) {
       this._routes = null;
     }
     this.lookupContext = lookupContext;

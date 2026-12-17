@@ -182,7 +182,7 @@ describe("ActionDispatch::Routing::Mapper::Mapping#app", () => {
     const routes = new RouteSet();
     const app = { action: () => app, call: () => [200, {}, []] };
     routes.draw(function () {
-      this.mount(app as never, { at: "/static" });
+      this.mount(app as never, undefined, { at: "/static" });
     });
     expect(routes.routes().routes[0].app).toBeInstanceOf(StaticDispatcher);
   });

@@ -576,13 +576,13 @@ describe("ScaffoldGeneratorTest", () => {
 
     await t.assertFile("app/controllers/users-controller.ts", async (content) => {
       await t.assertInstanceMethod("_userParams", content, (m) => {
-        expect(m).toMatch(/expect\(\{ user: \["name", "password", "password_confirmation"\] \}\)/);
+        expect(m).toMatch(/expect\(\{ user: \["name", "password", "passwordConfirmation"\] \}\)/);
       });
     });
 
     await t.assertFile("app/views/users/_form.html.tse", (content) => {
       expect(content).toMatch(/<%= form\.passwordField\("password"\) %>/);
-      expect(content).toMatch(/<%= form\.passwordField\("password_confirmation"\) %>/);
+      expect(content).toMatch(/<%= form\.passwordField\("passwordConfirmation"\) %>/);
     });
 
     await t.assertFile("app/views/users/index.html.tse", (content) => {
@@ -595,7 +595,7 @@ describe("ScaffoldGeneratorTest", () => {
 
     await t.assertFile("test/controllers/users-controller.test.ts", (content) => {
       expect(content).toMatch(/password: "secret"/);
-      expect(content).toMatch(/password_confirmation: "secret"/);
+      expect(content).toMatch(/passwordConfirmation: "secret"/);
     });
 
     t.assertNoFile("test/system/users.test.ts");

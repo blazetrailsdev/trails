@@ -1,3 +1,4 @@
+import type { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
 import {
   Notifications,
@@ -403,10 +404,15 @@ export class TestCase extends ActiveSupportTestCase {
     }
   }
 
-  cleanUpConnectionHandler(): void {
+  async cleanUpConnectionHandler(): Promise<void> {
     const handler = Base.connectionHandler as unknown as {
-      _connectionNameToPoolManager: { eachPair(block: (k: string, v: PoolManager) => void): void };
+      _connectionNameToPoolManager: {
+        eachPair(block: (k: string, v: PoolManager) => void): void;
+        values(): Iterable<PoolManager>;
+      };
     };
+    const removedPoolConfigs: (PoolConfig | null)[] = [];
+
     handler._connectionNameToPoolManager.eachPair((owner, poolManager) => {
       for (const roleName of [...poolManager.roleNames]) {
         if (
@@ -414,9 +420,18 @@ export class TestCase extends ActiveSupportTestCase {
           ["ActiveRecord::Base", "ARUnit2Model", "Contact", "ContactSti"].includes(owner)
         )
           continue;
-        poolManager.removeRole(roleName);
+        removedPoolConfigs.push(...Object.values(poolManager.removeRole(roleName) ?? {}));
       }
     });
+
+    const remainingPoolConfigs = [...handler._connectionNameToPoolManager.values()].flatMap(
+      (poolManager) => poolManager.poolConfigs(),
+    );
+    for (const poolConfig of new Set(removedPoolConfigs)) {
+      if (poolConfig && !remainingPoolConfigs.includes(poolConfig)) {
+        await poolConfig.disconnectBang();
+      }
+    }
   }
 
   quoteTableName(name: string): string {

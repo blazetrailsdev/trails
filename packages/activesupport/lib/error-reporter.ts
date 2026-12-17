@@ -82,12 +82,16 @@ export class ErrorReporter {
       source = ErrorReporter.DEFAULT_SOURCE,
     } = opts;
 
-    try {
-      return fn();
-    } catch (error) {
+    const rescue = (error: unknown): T | null => {
       if (!rescues(errorClasses, error)) throw error;
       this.report(error, { handled: true, severity, context, source });
       return fallback != null && fallback !== false ? (fallback as () => T)() : null;
+    };
+    try {
+      const result = fn();
+      return result instanceof Promise ? (result.catch(rescue) as T) : result;
+    } catch (error) {
+      return rescue(error);
     }
   }
 
@@ -99,12 +103,16 @@ export class ErrorReporter {
     const [errorClasses, opts, fn] = splitBlockArgs<RecordOptions, T>(args);
     const { severity = "error", context = {}, source = ErrorReporter.DEFAULT_SOURCE } = opts;
 
-    try {
-      return fn();
-    } catch (error) {
+    const rescue = (error: unknown): never => {
       if (!rescues(errorClasses, error)) throw error;
       this.report(error, { handled: false, severity, context, source });
       throw error;
+    };
+    try {
+      const result = fn();
+      return result instanceof Promise ? (result.catch(rescue) as T) : result;
+    } catch (error) {
+      return rescue(error);
     }
   }
 

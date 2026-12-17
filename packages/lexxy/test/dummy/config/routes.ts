@@ -18,5 +18,5 @@ import { TopLevel } from "@blazetrails/activesupport";
     subdomain: LexxyApp.authenticatedStorageSubdomain(),
   });
 
-  this.mount(Engine as never, { at: "/lexxy" });
+  this.mount(Engine as never, undefined, { at: "/lexxy" });
 });

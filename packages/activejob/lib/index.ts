@@ -22,3 +22,6 @@ export { InlineAdapter } from "./queue-adapters/inline-adapter.js";
 export { UnknownJobClassError } from "./core.js";
 export { EnqueueError, Enqueuing } from "./enqueuing.js";
 export { ConfiguredJob } from "./configured-job.js";
+export { Continuable } from "./continuable.js";
+export { Continuation } from "./continuation.js";
+export { StructuredEventSubscriber } from "./structured-event-subscriber.js";

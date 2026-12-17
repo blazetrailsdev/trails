@@ -1488,7 +1488,7 @@ describe("DatabaseTasksTruncateAllTest", () => {
     if (inMemoryDb()) return;
     await schemaMigration.deleteAllVersions();
     await internalMetadata.deleteAllEntries();
-    self().cleanUpConnectionHandler();
+    await self().cleanUpConnectionHandler();
     Base.configurations(oldConfigurations);
   });
 

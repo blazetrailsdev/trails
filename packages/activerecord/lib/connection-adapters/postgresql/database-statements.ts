@@ -80,7 +80,12 @@ interface ExecuteHost extends PerformQueryHost {
 
 /** @internal */
 interface QueryHost {
-  internalExecute(sql: string, name?: string | null): Promise<unknown>;
+  internalExecute(
+    sql: string,
+    name?: string | null,
+    binds?: unknown[],
+    options?: { allowRetry?: boolean; materializeTransactions?: boolean },
+  ): Promise<unknown>;
   /** @internal */
   _typeMapForResults: PG.TypeMapByOid;
 }
@@ -89,8 +94,15 @@ export async function query(
   this: QueryHost,
   sql: string,
   name: string | null = null,
+  {
+    allowRetry = true,
+    materializeTransactions = true,
+  }: { allowRetry?: boolean; materializeTransactions?: boolean } = {},
 ): Promise<unknown[][]> {
-  const result = (await this.internalExecute(sql, name)) as PG.Result;
+  const result = (await this.internalExecute(sql, name, [], {
+    allowRetry,
+    materializeTransactions,
+  })) as PG.Result;
   return result.mapTypesBang(this._typeMapForResults).values();
 }
 

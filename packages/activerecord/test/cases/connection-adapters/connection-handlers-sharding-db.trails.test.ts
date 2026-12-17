@@ -6,8 +6,8 @@ import { fixtures } from "../../support/use-fixtures.js";
 describe("ConnectionHandlersShardingDbTest (trails-only)", () => {
   const { self } = fixtures({}, { useTransactionalTests: false });
 
-  afterEach(() => {
-    self().cleanUpConnectionHandler();
+  afterEach(async () => {
+    await self().cleanUpConnectionHandler();
   });
 
   it("connectingTo uses the class defaultShard when shard is omitted", async () => {

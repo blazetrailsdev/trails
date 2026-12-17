@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Base } from "../lib/base.js";
 import { OutputBuffer } from "../lib/buffers.js";
 import { Template } from "../lib/template.js";
+import { Inline } from "../lib/template/inline.js";
 import { StrictLocalsError, SyntaxErrorInTemplate, TemplateError } from "../lib/template/error.js";
 import { type TemplateHandler } from "../lib/template/handlers.js";
 import { Raw } from "../lib/template/handlers/raw.js";
@@ -78,7 +79,7 @@ describe("ActionView::Template (smoke)", () => {
   });
 
   it("compile raises SyntaxErrorInTemplate when the compiled source will not parse", async () => {
-    const t = new Template(
+    const t = new Inline(
       "x",
       "posts/show",
       { call: () => "((((" },

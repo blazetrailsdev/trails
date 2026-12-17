@@ -137,7 +137,7 @@ import { Trails } from "@blazetrails/trailties";
 import { Blorgh } from "blorgh";
 
 Trails.application.routes().draw(function () {
-  this.mount(Blorgh.Engine, { at: "/blog" });
+  this.mount(Blorgh.Engine, undefined, { at: "/blog" });
 });
 ```
 
