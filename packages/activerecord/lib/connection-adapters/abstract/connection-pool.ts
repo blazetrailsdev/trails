@@ -507,13 +507,15 @@ export class ConnectionPool implements ReapablePool {
     }
   }
 
+  /** @inventedArm fork — PERMANENT */
   async withPoolTransactionIsolationLevel<T>(
     isolationLevel: string | null,
     transactionOpen: boolean,
     block: () => T | Promise<T>,
   ): Promise<T> {
     if (defaultTransactionIsolationLevel() != null) {
-      return IsolatedExecutionState.fork(isolationLevelKey(this), async () => {
+      const isolationLevelKey = `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`;
+      return IsolatedExecutionState.fork(isolationLevelKey, async () => {
         let oldLevel: string | null = null;
         try {
           if (
@@ -847,11 +849,13 @@ export class ConnectionPool implements ReapablePool {
   }
 
   get poolTransactionIsolationLevel(): string | null {
-    return IsolatedExecutionState.get<string | null>(isolationLevelKey(this)) ?? null;
+    const isolationLevelKey = `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`;
+    return IsolatedExecutionState.get<string | null>(isolationLevelKey) ?? null;
   }
 
   set poolTransactionIsolationLevel(isolationLevel: string | null) {
-    IsolatedExecutionState.set(isolationLevelKey(this), isolationLevel);
+    const isolationLevelKey = `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`;
+    IsolatedExecutionState.set(isolationLevelKey, isolationLevel);
   }
 
   private connectionLease(): Lease {
@@ -1099,11 +1103,6 @@ ConnectionAdapters.ConnectionPool = ConnectionPool;
 
 // @internal
 type Pool = any;
-
-/** @internal */
-function isolationLevelKey(pool: Pool): string {
-  return `activerecord_pool_transaction_isolation_level_${pool.dbConfig.name}`;
-}
 
 /** @internal */
 async function sequentialMaintenance(

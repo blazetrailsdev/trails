@@ -1103,6 +1103,10 @@ export class Mapper {
     return this._set.defaultUrlOptions;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   get(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1112,6 +1116,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   post(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1121,6 +1129,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   patch(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1130,6 +1142,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   put(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1139,6 +1155,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   delete(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1148,6 +1168,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   options(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1161,6 +1185,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   connect(...pathOrActions: MapMethodArgs): this {
     const block = rbBlockGivenP(pathOrActions.at(-1))
       ? (pathOrActions.pop() as Block<unknown>)
@@ -1194,6 +1222,10 @@ export class Mapper {
     }
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   resources(...resources: Array<string | RouteOptions | MapperCallback>): this {
     const block = (typeof resources.at(-1) === "function" ? resources.pop() : undefined) as
       | MapperCallback
@@ -1247,6 +1279,10 @@ export class Mapper {
     return this;
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   resource(...resources: Array<string | RouteOptions | MapperCallback>): this {
     const block = (typeof resources.at(-1) === "function" ? resources.pop() : undefined) as
       | MapperCallback
@@ -1345,20 +1381,27 @@ export class Mapper {
       shallowPrefix = Mapper.DEFAULT,
     } = options as NamespaceOptions;
     if (isPlainObject(deprecatedOptions)) {
-      const deprecated = deprecatedOptions as NamespaceOptions;
-      if (Object.hasOwn(deprecated, "as")) {
-        as = this.assignDeprecatedOption(deprecated, "as", "namespace")!;
+      if (Object.hasOwn(deprecatedOptions, "as")) {
+        as = this.assignDeprecatedOption(deprecatedOptions, "as", "namespace")!;
       }
-      if (Object.hasOwn(deprecated, "path")) {
-        path = this.assignDeprecatedOption(deprecated, "path", "namespace")!;
+      if (Object.hasOwn(deprecatedOptions, "path")) {
+        path = this.assignDeprecatedOption(
+          deprecatedOptions as NamespaceOptions,
+          "path",
+          "namespace",
+        )!;
       }
-      if (Object.hasOwn(deprecated, "shallowPath")) {
-        shallowPath = this.assignDeprecatedOption(deprecated, "shallowPath", "namespace")!;
+      if (Object.hasOwn(deprecatedOptions, "shallowPath")) {
+        shallowPath = this.assignDeprecatedOption(deprecatedOptions, "shallowPath", "namespace")!;
       }
-      if (Object.hasOwn(deprecated, "shallowPrefix")) {
-        shallowPrefix = this.assignDeprecatedOption(deprecated, "shallowPrefix", "namespace")!;
+      if (Object.hasOwn(deprecatedOptions, "shallowPrefix")) {
+        shallowPrefix = this.assignDeprecatedOption(
+          deprecatedOptions,
+          "shallowPrefix",
+          "namespace",
+        )!;
       }
-      this.assignDeprecatedOptions(deprecated, rest, "namespace");
+      this.assignDeprecatedOptions(deprecatedOptions, rest, "namespace");
     }
 
     name = String(name);
@@ -1373,6 +1416,10 @@ export class Mapper {
     });
   }
 
+  /**
+   * @missingRailsCall assign_deprecated_option — PERMANENT
+   * @missingRailsCall assign_deprecated_options — PERMANENT
+   */
   scope(...args: Array<string | string[] | ScopeOptions | MapperCallback>): void {
     const cb = args.pop() as MapperCallback;
     const {
@@ -1721,23 +1768,23 @@ export class Mapper {
       ...mapping
     } = options;
     if (isPlainObject(deprecatedOptions)) {
-      const deprecated = deprecatedOptions;
-      if (Object.hasOwn(deprecated, "as")) {
-        as = this.assignDeprecatedOption(deprecated, "as", "mount") ?? null;
+      if (Object.hasOwn(deprecatedOptions, "as")) {
+        as = this.assignDeprecatedOption(deprecatedOptions, "as", "mount") ?? null;
       }
-      via ??= this.assignDeprecatedOption(deprecated, "via", "mount") ?? null;
-      at ??= this.assignDeprecatedOption(deprecated, "at", "mount") ?? null;
-      defaults ??= this.assignDeprecatedOption(deprecated, "defaults", "mount") ?? null;
-      constraints ??= this.assignDeprecatedOption(deprecated, "constraints", "mount") ?? null;
-      if (Object.hasOwn(deprecated, "anchor")) {
-        anchor = this.assignDeprecatedOption(deprecated, "anchor", "mount")!;
+      via ??= this.assignDeprecatedOption(deprecatedOptions, "via", "mount") ?? null;
+      at ??= this.assignDeprecatedOption(deprecatedOptions, "at", "mount") ?? null;
+      defaults ??= this.assignDeprecatedOption(deprecatedOptions, "defaults", "mount") ?? null;
+      constraints ??=
+        this.assignDeprecatedOption(deprecatedOptions, "constraints", "mount") ?? null;
+      if (Object.hasOwn(deprecatedOptions, "anchor")) {
+        anchor = this.assignDeprecatedOption(deprecatedOptions, "anchor", "mount")!;
       }
-      if (Object.hasOwn(deprecated, "format")) {
-        format = this.assignDeprecatedOption(deprecated, "format", "mount")!;
+      if (Object.hasOwn(deprecatedOptions, "format")) {
+        format = this.assignDeprecatedOption(deprecatedOptions, "format", "mount")!;
       }
-      path ??= this.assignDeprecatedOption(deprecated, "path", "mount") ?? null;
-      internal ??= this.assignDeprecatedOption(deprecated, "internal", "mount") ?? null;
-      this.assignDeprecatedOptions(deprecated, mapping, "mount");
+      path ??= this.assignDeprecatedOption(deprecatedOptions, "path", "mount") ?? null;
+      internal ??= this.assignDeprecatedOption(deprecatedOptions, "internal", "mount") ?? null;
+      this.assignDeprecatedOptions(deprecatedOptions, mapping, "mount");
     }
 
     let pathOrAction = at;

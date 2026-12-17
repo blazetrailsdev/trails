@@ -8,7 +8,7 @@ import {
   NullLock,
   ThreadMonitor,
 } from "@blazetrails/activesupport";
-import { Base, transaction } from "../../lib/index.js";
+import { Base } from "../../lib/index.js";
 import { NullTransaction } from "../../lib/connection-adapters/abstract/transaction.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { Topic as CanonicalTopic } from "../models/topic.js";
@@ -74,7 +74,7 @@ describe("TransactionTest", () => {
   it("block-arg tx.afterCommit fires after the transaction commits", async () => {
     const log: string[] = [];
 
-    await transaction(CanonicalTopic, async (tx) => {
+    await CanonicalTopic.transaction(async (tx) => {
       await tx.afterCommit(() => {
         log.push("committed");
       });
@@ -93,7 +93,7 @@ describe("TransactionTest", () => {
       const { PreparedStatementCacheExpired } = await import("../../lib/errors.js");
       const spy = vi.spyOn(AbstractAdapter.prototype, "clearCacheBang");
       await expect(
-        transaction(CanonicalTopic, async () => {
+        CanonicalTopic.transaction(async () => {
           throw new PreparedStatementCacheExpired("cached plan expired");
         }),
       ).rejects.toBeInstanceOf(PreparedStatementCacheExpired);
@@ -103,7 +103,7 @@ describe("TransactionTest", () => {
     it("does not call clearCacheBang for unrelated errors", async () => {
       const spy = vi.spyOn(AbstractAdapter.prototype, "clearCacheBang");
       await expect(
-        transaction(CanonicalTopic, async () => {
+        CanonicalTopic.transaction(async () => {
           throw new Error("unrelated");
         }),
       ).rejects.toThrow("unrelated");
@@ -337,7 +337,7 @@ describe("SchemaAdapter TM delegation", () => {
         this.attribute("name", "string");
       }
     }
-    await transaction(Item, async () => {
+    await Item.transaction(async () => {
       await Item.create({ name: "tm-path" });
     });
     expect(spy).toHaveBeenCalled();
@@ -359,13 +359,12 @@ describe("SchemaAdapter TM delegation", () => {
     let outerType: string | undefined;
     let innerType: string | undefined;
 
-    await transaction(Item, async () => {
+    await Item.transaction(async () => {
       await Item.create({ name: "outer" });
       const cur = (testAdapter as unknown as AdapterTxView).currentTransaction?.();
       outerType = cur instanceof TxBase ? cur.constructor.name : String(cur);
 
-      await transaction(
-        Item,
+      await Item.transaction(
         async () => {
           await Item.create({ name: "inner" });
           const curIn = (testAdapter as unknown as AdapterTxView).currentTransaction?.();
@@ -394,7 +393,7 @@ describe("SchemaAdapter TM delegation", () => {
     let maxActive = 0;
     await Promise.all(
       Array.from({ length: 6 }, (_v, i) =>
-        transaction(Item, async () => {
+        Item.transaction(async () => {
           active++;
           if (active > maxActive) maxActive = active;
           try {

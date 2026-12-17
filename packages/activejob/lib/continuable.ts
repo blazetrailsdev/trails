@@ -57,7 +57,6 @@ export class Continuable {
     this._continuation = value;
   }
 
-  /** @inventedArm if — PERMANENT */
   async step(
     stepName: string,
     options: StepOptions | StepBlock = {},

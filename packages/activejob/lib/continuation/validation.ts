@@ -1,7 +1,7 @@
 import { defineModule } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { InvalidStepError } from "../continuation.js";
+import { ActiveJob } from "../namespaces.js";
 import type { Step } from "./step.js";
 
 export interface ValidationHost {
@@ -75,7 +75,7 @@ function validateStepExpectedOrderBang(this: ValidationHost, name: string): void
 
 /** @internal */
 function raiseStepErrorBang(this: ValidationHost, message: string): never {
-  throw new InvalidStepError(message);
+  throw new ActiveJob.Continuation.InvalidStepError(message);
 }
 
 export const Validation = defineModule(

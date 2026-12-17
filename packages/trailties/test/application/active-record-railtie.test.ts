@@ -57,7 +57,7 @@ describe("ActiveRecordRailtieTest", { timeout: 120_000 }, () => {
       t.trails("runner", "await ContinuableJob.performNow()"),
     );
     expect(exception.message).toContain(
-      "CheckpointError]: Cannot checkpoint job with open transactions",
+      "ActiveJob::Continuation::CheckpointError]: Cannot checkpoint job with open transactions",
     );
   });
 
@@ -128,7 +128,7 @@ describe("ActiveRecordRailtieTest", { timeout: 120_000 }, () => {
       (filter) =>
         typeof filter === "string" && (filter.includes("=>") || filter.includes("/secret/i")),
     );
-    expect(garbage).toEqual([]);
+    expect(garbage).toBeEmpty();
   });
 
   it("filter_parameters are inherited from AR parent classes", async () => {

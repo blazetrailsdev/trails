@@ -1,6 +1,27 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 export const trailties: Record<string, AssertionReceipt[]> = {
+  "trailties:application/active_record_railtie_test.rb › ActiveRecordRailtieTest › continuable jobs raise when checkpointing in a transaction":
+    [
+      {
+        kind: "assert_includes",
+        value:
+          "s:ActiveJob::Continuation::CheckpointError: Cannot checkpoint job with open transactions",
+        as: "assert_includes",
+        reason:
+          "active_record_railtie_test.rb:37 reads the child's uncaught-exception report; Node prints an error whose name ends in `Error` as `CheckpointError [ActiveJob::Continuation::CheckpointError]: message`, so the test asserts the closing bracket and the message",
+      },
+    ],
+  "trailties:application/bin_ci_test.rb › BinCiTest › bin/ci exists and is executable with default content":
+    [
+      {
+        kind: "assert_match",
+        value: null,
+        as: null,
+        reason:
+          "bin_ci_test.rb:20 matches the brakeman step; brakeman is permanently not ported (packages/trailties/CLAUDE.md, the app generator option table)",
+      },
+    ],
   "trailties:application/configuration_test.rb › ConfigurationTest › SQLite3Adapter.strict_strings_by_default is false by default for upgraded apps":
     [
       {

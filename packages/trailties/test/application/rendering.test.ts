@@ -160,7 +160,7 @@ describe("RenderingTest", { timeout: 120_000 }, () => {
     const document = Nokogiri.HTML5.parse(t.lastResponse().body);
     const nodes = document.css("div.exception-message>div.message");
 
-    expect(nodes.length).not.toBe(0);
+    expect(nodes).not.toBeEmpty();
     expect(nodes.first()!.text()).toBe(
       "Encountered a syntax error while rendering template: check <% [ %>\n",
     );
@@ -191,7 +191,7 @@ describe("RenderingTest", { timeout: 120_000 }, () => {
     const document = Nokogiri.HTML5.parse(t.lastResponse().body);
     const nodes = document.css("div.exception-message>div.message");
 
-    expect(nodes.length).not.toBe(0);
+    expect(nodes).not.toBeEmpty();
     expect(nodes.first()!.text()).toBe(
       "Encountered a syntax error while rendering template located at: app/views/pages/show.html.tse",
     );

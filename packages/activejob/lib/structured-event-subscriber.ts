@@ -63,6 +63,10 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
     this.emitEvent("active_job.enqueued_at", payload);
   }
 
+  /**
+   * @missingRailsName tally — PERMANENT
+   * @missingRailsName size — PERMANENT
+   */
   enqueueAll(event: Event): void {
     const jobs = event.payload.jobs as Base[];
     const adapter = event.payload.adapter;
@@ -184,6 +188,10 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
     });
   }
 
+  /**
+   * @missingRailsName name — PERMANENT
+   * @missingRailsName name — PERMANENT
+   */
   stepSkipped(event: Event): void {
     const job = event.payload.job as Base;
     const step = event.payload.step as string;

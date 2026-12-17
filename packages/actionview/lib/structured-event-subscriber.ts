@@ -27,7 +27,6 @@ const Utils = {
     return string as string;
   },
 
-  /** @internal */
   trailsRoot(this: UtilsHost): string | null {
     return (this._root ??= appTrailsRoot());
   },

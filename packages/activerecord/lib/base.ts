@@ -1688,13 +1688,7 @@ export class Base extends Model {
     return this.constructor.transaction(fn, options);
   }
 
-  static transaction<R>(
-    this: typeof Base,
-    fn: (tx: any) => Promise<R> | R,
-    options?: { isolation?: string; requiresNew?: boolean; joinable?: boolean },
-  ): Promise<R | undefined> {
-    return _transaction(this, fn, options);
-  }
+  static transaction = _transaction;
 
   static currentTransaction(this: typeof Base): _UserTransaction {
     return (

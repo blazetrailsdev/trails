@@ -1540,7 +1540,7 @@ it("disconnect closes in use connections when checkin fails", async () => {
     await assertNothingRaised(() => pool.disconnectBang());
 
     expect(connection.isConnected()).toBeFalsy();
-    expect(pool.connections).toEqual([]);
+    expect(pool.connections).toBeEmpty();
     expect(subscriber.events).toEqual([
       [checkinError, true, "warning", "active_record.connection_pool", {}],
     ]);
@@ -1573,7 +1573,7 @@ it("disconnect continues when connection disconnect fails", async () => {
     await assertNothingRaised(() => pool.disconnectBang());
 
     expect(disconnected).toEqual([firstConnection, secondConnection]);
-    expect(pool.connections).toEqual([]);
+    expect(pool.connections).toBeEmpty();
     expect(subscriber.events).toEqual([
       [disconnectError, true, "warning", "active_record.connection_pool", {}],
     ]);

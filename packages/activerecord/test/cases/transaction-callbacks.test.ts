@@ -1,7 +1,7 @@
 import { DescendantsTracker } from "@blazetrails/activesupport";
 import type { AssociationProxy } from "../../lib/associations/collection-proxy.js";
 import { describe, it, expect, vi } from "vitest";
-import { Base, transaction, Rollback } from "../../lib/index.js";
+import { Base, Rollback } from "../../lib/index.js";
 import { Owner } from "../models/owner.js";
 import { Pet } from "../models/pet.js";
 import { Topic as CanonicalTopic } from "../models/topic.js";
@@ -167,7 +167,7 @@ describe("TransactionCallbacksTest", () => {
 
     first.isValid = async () => false;
 
-    await transaction(TopicWithCallbacks, async () => {
+    await TopicWithCallbacks.transaction(async () => {
       expect(await first.save()).toBeFalsy();
     });
     expect(first.history).toEqual([]);
@@ -179,7 +179,7 @@ describe("TransactionCallbacksTest", () => {
     addTransactionExecutionBlocks(first);
 
     first.abortBeforeUpdate = true;
-    await transaction(TopicWithCallbacks, async () => {
+    await TopicWithCallbacks.transaction(async () => {
       await first.save();
     });
 
@@ -192,7 +192,7 @@ describe("TransactionCallbacksTest", () => {
     addTransactionExecutionBlocks(first);
 
     first.abortBeforeDestroy = true;
-    await transaction(TopicWithCallbacks, async () => {
+    await TopicWithCallbacks.transaction(async () => {
       await first.destroy();
     });
 
@@ -211,7 +211,7 @@ describe("TransactionCallbacksTest", () => {
     Topic.afterCommit(function () {
       called.push("after_commit");
     });
-    await transaction(Topic, async () => {
+    await Topic.transaction(async () => {
       await Topic.create({ title: "test" });
       expect(called).toEqual([]);
     });
@@ -286,7 +286,7 @@ describe("TransactionCallbacksTest", () => {
     Topic.afterCommit(function () {
       called.push("after_commit");
     });
-    await transaction(Topic, async () => {
+    await Topic.transaction(async () => {
       const t = new Topic({ title: "unsaved" });
       await t.destroy();
     });
@@ -305,10 +305,10 @@ describe("TransactionCallbacksTest", () => {
     Topic.afterCommit(function () {
       called.push(1);
     });
-    await transaction(Topic, async () => {
+    await Topic.transaction(async () => {
       await Topic.create({ title: "one" });
     });
-    await transaction(Topic, async () => {
+    await Topic.transaction(async () => {
       await Topic.create({ title: "two" });
     });
     expect(called.length).toBe(2);
@@ -327,9 +327,8 @@ describe("TransactionCallbacksTest", () => {
     first.afterCommitBlock(null, (r) => r.history.push("after_commit"));
     assertEmpty(first.history);
 
-    await transaction(TopicWithCallbacks, async () => {
-      await transaction(
-        TopicWithCallbacks,
+    await TopicWithCallbacks.transaction(async () => {
+      await TopicWithCallbacks.transaction(
         async () => {
           await first.touch();
         },
@@ -353,7 +352,7 @@ describe("TransactionCallbacksTest", () => {
       called.push("after_rollback");
     });
     try {
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         await Topic.create({ title: "test" });
         throw new Error("rollback");
       });
@@ -375,7 +374,7 @@ describe("TransactionCallbacksTest", () => {
       called.push("after_rollback");
     });
     try {
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         await topic.update({ title: "updated" });
         throw new Error("rollback");
       });
@@ -399,7 +398,7 @@ describe("TransactionCallbacksTest", () => {
       called.push("after_rollback");
     });
     try {
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         await topic.touch();
         throw new Error("rollback");
       });
@@ -421,7 +420,7 @@ describe("TransactionCallbacksTest", () => {
       called.push("after_rollback");
     });
     try {
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         await t.destroy();
         throw new Error("rollback");
       });
@@ -442,7 +441,7 @@ describe("TransactionCallbacksTest", () => {
       called.push("after_rollback");
     });
     try {
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         await Topic.create({ title: "test" });
         throw new Error("rollback");
       });
@@ -500,7 +499,7 @@ describe("TransactionCallbacksTest", () => {
       record.commits = (record.commits ?? 0) + 1;
     });
 
-    await transaction(Topic, async () => {
+    await Topic.transaction(async () => {
       first.title = "first-updated";
       await first.saveBang();
       await Topic.transaction(
@@ -534,7 +533,7 @@ describe("TransactionCallbacksTest", () => {
       record.commits = (record.commits ?? 0) + 1;
     });
 
-    await transaction(Topic, async () => {
+    await Topic.transaction(async () => {
       first.title = "outer";
       await first.save();
       await Topic.transaction(
@@ -571,7 +570,7 @@ describe("TransactionCallbacksTest", () => {
       throw new Error("boom");
     });
     await expect(
-      transaction(Topic, async () => {
+      Topic.transaction(async () => {
         await Topic.create({ title: "test" });
       }),
     ).rejects.toThrow("boom");
@@ -588,7 +587,7 @@ describe("TransactionCallbacksTest", () => {
     });
 
     try {
-      await transaction(CanonicalTopic, async () => {
+      await CanonicalTopic.transaction(async () => {
         await first.saveBang();
         expect(first.id).not.toBeNull();
         await second.saveBang();
@@ -613,7 +612,7 @@ describe("TransactionCallbacksTest", () => {
     });
     await expect(
       (async () => {
-        await transaction(Topic, async () => {
+        await Topic.transaction(async () => {
           await Topic.create({ title: "test" });
           throw new Error("trigger_rollback");
         });
@@ -658,7 +657,7 @@ describe("TransactionCallbacksTest", () => {
     const first = new Topic({});
     const second = new Topic({});
     try {
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         await first.saveBang();
         expect(first.id).not.toBeNull();
         await second.saveBang();
@@ -708,7 +707,7 @@ describe("TransactionCallbacksTest", () => {
       called.push("after_commit");
     });
     try {
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         await Topic.create({ title: "test" });
         throw new Error("rollback");
       });
@@ -738,7 +737,7 @@ describe("TransactionCallbacksTest", () => {
 
     const records = [new Klass(), new Klass()];
 
-    await transaction(Klass, async () => {
+    await Klass.transaction(async () => {
       for (const record of records) {
         record.afterCommitBlock(null, (r) => r.history.push("after_commit"));
         await record.saveBang();
@@ -754,7 +753,7 @@ describe("TransactionCallbacksTest", () => {
 
     const records = [new Klass(), new Klass()];
 
-    await transaction(Klass, async () => {
+    await Klass.transaction(async () => {
       for (const record of records) {
         record.afterRollbackBlock(null, (r) => r.history.push("after_rollback"));
         await record.saveBang();
@@ -861,7 +860,7 @@ describe("TransactionCallbacksTest", () => {
       expect(topic.history).toEqual([1, 2, "update", "save", 4, 3]);
 
       topic.history = [];
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         topic.title = "again";
         await topic.save();
         throw new Rollback();
@@ -1023,7 +1022,7 @@ describe("TransactionCallbacksTest", () => {
       expect(topic.history).toEqual([1, 2, 3, 4, "save", "update"]);
 
       topic.history = [];
-      await transaction(Topic, async () => {
+      await Topic.transaction(async () => {
         topic.title = "again";
         await topic.save();
         throw new Rollback();
@@ -1108,7 +1107,7 @@ describe("TransactionCallbacksTest", () => {
       const topic = new TopicWithCallbacksOnDestroy() as any;
       await topic.save();
 
-      await transaction(TopicWithCallbacksOnDestroy, async () => {
+      await TopicWithCallbacksOnDestroy.transaction(async () => {
         await topic.destroy();
         await topic.destroy();
       });
@@ -1128,7 +1127,7 @@ describe("TransactionCallbacksTest", () => {
         await topicClone.destroy();
       };
 
-      await transaction(TopicWithCallbacksOnDestroy, async () => {
+      await TopicWithCallbacksOnDestroy.transaction(async () => {
         await topic.updateBang({ author_name: "Test Author" });
         await topic.destroy();
         throw new Rollback();
@@ -1226,7 +1225,7 @@ describe("TransactionCallbacksTest", () => {
       const history: string[] = [];
       const TopicWithTitleHistory = makeTopicWithTitleHistory(history, false);
 
-      await transaction(TopicWithTitleHistory, async () => {
+      await TopicWithTitleHistory.transaction(async () => {
         const topic = await TopicWithTitleHistory.create({ title: "A" });
         await (await TopicWithTitleHistory.find(topic.id)).update({ title: "B" });
       });
@@ -1238,7 +1237,7 @@ describe("TransactionCallbacksTest", () => {
       const history: string[] = [];
       const TopicWithTitleHistory = makeTopicWithTitleHistory(history, true);
 
-      await transaction(TopicWithTitleHistory, async () => {
+      await TopicWithTitleHistory.transaction(async () => {
         const topic = await TopicWithTitleHistory.create({ title: "A" });
         await (await TopicWithTitleHistory.find(topic.id)).update({ title: "B" });
       });
@@ -1252,7 +1251,7 @@ describe("TransactionCallbacksTest", () => {
       const topic = await TopicWithTitleHistory.create({ title: "one" });
       history.length = 0;
 
-      await transaction(TopicWithTitleHistory, async () => {
+      await TopicWithTitleHistory.transaction(async () => {
         await (await TopicWithTitleHistory.find(topic.id)).update({ title: "two" });
         await (await TopicWithTitleHistory.find(topic.id)).update({ title: "three" });
       });
@@ -1266,7 +1265,7 @@ describe("TransactionCallbacksTest", () => {
       const topic = await TopicWithTitleHistory.create({ title: "one" });
       history.length = 0;
 
-      await transaction(TopicWithTitleHistory, async () => {
+      await TopicWithTitleHistory.transaction(async () => {
         await (await TopicWithTitleHistory.find(topic.id)).update({ title: "two" });
         await (await TopicWithTitleHistory.find(topic.id)).update({ title: "three" });
       });
@@ -1280,7 +1279,7 @@ describe("TransactionCallbacksTest", () => {
       const topic = await TopicWithTitleHistory.create({ title: "one" });
       history.length = 0;
 
-      await transaction(TopicWithTitleHistory, async () => {
+      await TopicWithTitleHistory.transaction(async () => {
         await (await TopicWithTitleHistory.find(topic.id)).update({ title: "two" });
         await (await TopicWithTitleHistory.find(topic.id)).destroy();
       });
@@ -1294,7 +1293,7 @@ describe("TransactionCallbacksTest", () => {
       const topic = await TopicWithTitleHistory.create({ title: "one" });
       history.length = 0;
 
-      await transaction(TopicWithTitleHistory, async () => {
+      await TopicWithTitleHistory.transaction(async () => {
         await (await TopicWithTitleHistory.find(topic.id)).update({ title: "two" });
         await (await TopicWithTitleHistory.find(topic.id)).destroy();
       });
@@ -1308,7 +1307,7 @@ describe("TransactionCallbacksTest", () => {
       const topic = await TopicWithTitleHistory.create({ title: "one" });
       history.length = 0;
 
-      await transaction(TopicWithTitleHistory, async () => {
+      await TopicWithTitleHistory.transaction(async () => {
         await (await TopicWithTitleHistory.find(topic.id)).destroy();
         await topic.update({ title: "two" });
       });
@@ -1322,7 +1321,7 @@ describe("TransactionCallbacksTest", () => {
       const topic = await TopicWithTitleHistory.create({ title: "one" });
       history.length = 0;
 
-      await transaction(TopicWithTitleHistory, async () => {
+      await TopicWithTitleHistory.transaction(async () => {
         await (await TopicWithTitleHistory.find(topic.id)).destroy();
         await topic.update({ title: "two" });
       });

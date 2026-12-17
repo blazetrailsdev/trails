@@ -21,9 +21,12 @@ import type { TouchArgs } from "./timestamp.js";
 import { Rollback } from "./errors.js";
 export { Rollback };
 
-import { Transaction as PublicTransaction } from "./transaction.js";
 import { transaction as dbTransaction } from "./connection-adapters/abstract/database-statements.js";
-import { runAfterTransactionCallbacksInOrderDefined } from "./active-record.js";
+import type { ConnectionPool } from "./connection-adapters/abstract/connection-pool.js";
+import {
+  defaultTransactionIsolationLevel,
+  runAfterTransactionCallbacksInOrderDefined,
+} from "./active-record.js";
 
 type TransactionAction = "create" | "update" | "destroy";
 
@@ -58,18 +61,23 @@ type TransactionsRecord = Omit<
   _triggerDestroyCallback?: boolean | null;
 };
 
-export async function transaction<T>(
-  modelClass: typeof Base,
-  fn: (tx: PublicTransaction) => Promise<T> | T,
+export async function transaction<R>(
+  this: typeof Base,
+  fn: (tx: any) => Promise<R> | R,
   options: { isolation?: string; requiresNew?: boolean; joinable?: boolean } = {},
-): Promise<T | undefined> {
-  return modelClass.withConnection((connection) => {
-    return dbTransaction.call(
-      connection as any,
-      fn as (tx?: unknown) => Promise<T>,
-      options,
-    ) as Promise<T | undefined>;
-  });
+): Promise<R | undefined> {
+  return this.withConnection((connection) =>
+    (connection.pool as ConnectionPool).withPoolTransactionIsolationLevel(
+      defaultTransactionIsolationLevel(),
+      connection.isTransactionOpen(),
+      () =>
+        dbTransaction.call(
+          connection as any,
+          fn as (tx?: unknown) => Promise<R>,
+          options,
+        ) as Promise<R | undefined>,
+    ),
+  );
 }
 
 type CallbackFn = (...args: any[]) => any;
@@ -356,27 +364,26 @@ export async function withTransactionReturningStatus<T>(
   this: Base,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const modelClass = this.constructor;
+  return this.constructor.withConnection((connection) =>
+    (connection.pool as ConnectionPool).withPoolTransactionIsolationLevel(
+      defaultTransactionIsolationLevel(),
+      connection.isTransactionOpen(),
+      async () => {
+        let status: T;
+        const ensureFinalize = !connection.isTransactionOpen();
 
-  let status: T;
+        await dbTransaction.call(connection as any, async () => {
+          await addToTransaction.call(this, ensureFinalize || hasTransactionalCallbacks.call(this));
+          rememberTransactionRecordState.call(this);
 
-  await modelClass.withConnection(async (connection) => {
-    const ensureFinalize = !connection.isTransactionOpen();
-
-    await dbTransaction.call(connection as any, async () => {
-      await addToTransaction.call(this, ensureFinalize || hasTransactionalCallbacks.call(this));
-      rememberTransactionRecordState.call(this);
-
-      status = await fn();
-      if (status === false || status == null) {
-        throw new Rollback();
-      }
-      return status;
-    });
-    this._lastTransactionReturnStatus = status;
-  });
-
-  return status!;
+          status = await fn();
+          if (status === false || status == null) throw new Rollback();
+        });
+        this._lastTransactionReturnStatus = status!;
+        return status!;
+      },
+    ),
+  );
 }
 
 export function isTriggerTransactionalCallbacks(this: TransactionsRecord): boolean {

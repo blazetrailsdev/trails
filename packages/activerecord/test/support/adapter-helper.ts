@@ -144,16 +144,9 @@ export const AdapterHelper = {
 
 type RawDriverHandle = { query(sql: string): Promise<unknown> } | null;
 
-function rawDriverHandle(conn: DatabaseAdapter): RawDriverHandle {
-  if (adapterType === "postgres") {
-    return (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
-  }
-  return (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
-}
-
 export async function rawTransactionOpen(conn: DatabaseAdapter): Promise<boolean> {
-  if (adapterType === "postgres" || adapterType === "mysql") {
-    const raw = rawDriverHandle(conn);
+  if (currentAdapter("PostgreSQLAdapter", "Mysql2Adapter")) {
+    const raw = (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
     if (!raw) return false;
     try {
       await raw.query("SAVEPOINT transaction_test");
@@ -178,7 +171,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 export async function remoteDisconnect(conn: DatabaseAdapter): Promise<void> {
-  if (adapterType === "postgres") {
+  if (currentAdapter("PostgreSQLAdapter")) {
     if (!(await activePredicate(conn))) {
       await conn.verifyBang();
     }
@@ -193,7 +186,7 @@ export async function remoteDisconnect(conn: DatabaseAdapter): Promise<void> {
     }
     await raw.query("set idle_in_transaction_session_timeout = '10ms'");
     await sleep(50);
-  } else if (adapterType === "mysql") {
+  } else if (currentAdapter("Mysql2Adapter")) {
     await (
       conn as unknown as {
         internalExecute(

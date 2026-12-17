@@ -201,7 +201,7 @@ export class Continuation {
       this._runningStep = true;
       this._current ??= this.newStep(name, start, { resumed: false });
 
-      await this.instrumentingStep(this._current, () => block(this.current!));
+      await this.instrumentingStep(this.current!, () => block(this.current!));
 
       this._completed.push(this._current.name);
       this._current = null;

@@ -7,7 +7,8 @@ import {
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
 import { stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { UnadvanceableCursorError, type ContinuableJob } from "../continuation.js";
+import type { ContinuableJob } from "../continuation.js";
+import { ActiveJob } from "../namespaces.js";
 
 export class Step {
   readonly name: string;
@@ -60,7 +61,7 @@ export class Step {
     } else if (rbObjRespondTo(from, "succ")) {
       to = (from as { succ(): unknown }).succ();
     } else {
-      throw new UnadvanceableCursorError(
+      throw new ActiveJob.Continuation.UnadvanceableCursorError(
         `Cursor class '${rbObjAsString(rbObjClass(from))}' does not implement 'succ'`,
       );
     }
