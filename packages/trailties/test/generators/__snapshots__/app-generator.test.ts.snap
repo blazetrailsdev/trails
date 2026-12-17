@@ -81,7 +81,7 @@ export class Application extends Trails.Application {
     Trails.Application.register(this, import.meta.dirname);
 
     // Initialize configuration defaults for originally generated trails version.
-    this.config.loadDefaults("8.0");
+    this.config.loadDefaults("8.1");
 
     // Please, add to the \`ignore\` list any other \`lib\` subdirectories that do
     // not contain \`.ts\` files, or that should not be reloaded or eager loaded.
