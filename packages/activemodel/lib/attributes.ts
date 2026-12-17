@@ -62,8 +62,6 @@ export function freeze<T extends AttributeInstanceHost>(this: T): T {
   return rbCallSuper(this, freeze) as T;
 }
 
-const SuperMethods = { initializeDup, freeze };
-
 /** @internal */
 export function _writeAttribute(
   this: AttributeInstanceHost,
@@ -157,12 +155,9 @@ export class Attributes {
     include(base, AttributeRegistration);
     include(base, AttributeMethods);
 
-    include(base, { _writeAttribute, "attribute=": _writeAttribute });
-
     extend(base, ClassMethods);
     extend(base, { defineMethodAttribute });
 
-    include(base, SuperMethods);
     rbDeclareIvar(base, "@attributes", "_attributes");
 
     base.attributeMethodSuffix("=", { parameters: "value" });
@@ -185,7 +180,13 @@ export class Attributes {
   }
 }
 
-include(Attributes, { attributeMissing: AttributeMethods.attributeMissing });
+Object.assign(Attributes.prototype, {
+  attributeMissing: AttributeMethods.attributeMissing,
+  initializeDup,
+  freeze,
+  _writeAttribute,
+  "attribute=": _writeAttribute,
+});
 
 export const ClassMethods = {
   attribute,

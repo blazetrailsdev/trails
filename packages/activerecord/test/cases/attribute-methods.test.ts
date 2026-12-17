@@ -25,7 +25,7 @@ import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { constSet, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import {
-  basicObjRespondTo,
+  rbModMethodDefined,
   rbClassInstanceMethods,
   rbInspect,
   TopLevel,
@@ -851,15 +851,15 @@ describe("AttributeMethodsTest", () => {
 
     const topic = new topicClass({ title: "New topic" }) as any;
     expect(topic.subject_to_be_undefined).toBe("New topic");
-    expect(basicObjRespondTo(topicClass.prototype, "subject_to_be_undefined")).toBe(true);
+    expect(rbModMethodDefined(topicClass, "subject_to_be_undefined")).toBe(true);
     topicClass.undefineAttributeMethods();
-    expect(basicObjRespondTo(topicClass.prototype, "subject_to_be_undefined")).toBe(false);
+    expect(rbModMethodDefined(topicClass, "subject_to_be_undefined")).toBe(false);
 
     topicClass.defineAttributeMethods();
-    expect(basicObjRespondTo(topicClass.prototype, "subject_to_be_undefined")).toBe(true);
+    expect(rbModMethodDefined(topicClass, "subject_to_be_undefined")).toBe(true);
 
     expect(topic.isRespondTo("subject_to_be_undefined")).toBe(true);
-    expect(basicObjRespondTo(topicClass.prototype, "subject_to_be_undefined")).toBe(true);
+    expect(rbModMethodDefined(topicClass, "subject_to_be_undefined")).toBe(true);
   });
   it("#define_attribute_methods brings back undefined aliases", () => {
     class topicClass extends Base {
@@ -874,11 +874,11 @@ describe("AttributeMethodsTest", () => {
     expect(topic.title_alias_to_be_undefined).toBe("New topic");
     topicClass.undefineAttributeMethods();
 
-    expect(basicObjRespondTo(topicClass.prototype, "title_alias_to_be_undefined")).toBe(false);
+    expect(rbModMethodDefined(topicClass, "title_alias_to_be_undefined")).toBe(false);
 
     topicClass.defineAttributeMethods();
 
-    expect(basicObjRespondTo(topicClass.prototype, "title_alias_to_be_undefined")).toBe(true);
+    expect(rbModMethodDefined(topicClass, "title_alias_to_be_undefined")).toBe(true);
     expect(topic.title_alias_to_be_undefined).toBe("New topic");
   });
 

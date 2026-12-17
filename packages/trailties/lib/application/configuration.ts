@@ -64,7 +64,7 @@ type WeekDay =
 type LogLevel = "debug" | "info" | "warn" | "error" | "fatal" | "unknown";
 
 /** @noRailsEquivalent PERMANENT */
-export const LOAD_DEFAULTS_VERSION = "8.0";
+export const LOAD_DEFAULTS_VERSION = "8.1";
 
 /**
  * @internal
@@ -470,7 +470,7 @@ export class Configuration extends EngineConfiguration {
 
         if (this.isRespondTo("actionView")) {
           const actionView = this.get("actionView") as Record<string, unknown>;
-          actionView.renderTracker = ":ruby";
+          actionView.renderTracker = "ruby";
           actionView.removeHiddenFieldAutocomplete = true;
         }
         break;

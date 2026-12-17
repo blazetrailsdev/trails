@@ -258,7 +258,11 @@
   },
   "actionview": {
     "rows": 172,
-    "excluded": ["helpers/form-helper.ts::FormBuilder"],
+    "excluded": [
+      "helpers/form-helper.ts::FormBuilder",
+      "render-parser.ts::Base",
+      "render-parser/prism-render-parser.ts::PrismRenderParser"
+    ],
     "unwalked": [
       "cache-expiry.ts::CacheExpiry",
       "gem-version.ts::VERSION",
@@ -425,8 +429,6 @@
       "scoping/named.ts::Named",
       "secure-password.ts::SecurePassword",
       "secure-token.ts::SecureToken",
-      "serialization.ts::Serialization",
-      "store.ts::Store",
       "suppressor.ts::Suppressor",
       "type.ts::Type",
       "validations.ts::Validations"

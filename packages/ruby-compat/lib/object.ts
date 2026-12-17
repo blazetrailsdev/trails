@@ -787,7 +787,7 @@ export function basicObjRespondTo(obj: unknown, mid: string): boolean {
     return true;
   }
   const bound = _methodBound(obj, mid);
-  if (bound !== null) return bound;
+  if (bound) return true;
   const respondToMissing = _chainEntry(obj, "respondToMissing");
   if (typeof respondToMissing !== "function") return false;
   const ret = (respondToMissing as (mid: string) => unknown).call(obj, mid);

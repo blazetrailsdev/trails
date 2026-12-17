@@ -1,3 +1,4 @@
+import type { DependencyTracker } from "./dependency-tracker.js";
 import { Autoload, extend, type Extended } from "@blazetrails/activesupport";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constSet } from "@blazetrails/ruby-compat/include";
@@ -55,6 +56,8 @@ const loadPath: Record<string, () => Promise<unknown>> = {
 
 export const ActionView = { name: "ActionView", loadPath } as AutoloadModule & {
   CacheExpiry: typeof import("./cache-expiry.js");
+  DependencyTracker: typeof DependencyTracker;
+  renderTracker: "ruby" | "regex" | null | undefined;
   Base: typeof Base;
   FileSystemResolver: typeof FileSystemResolver;
   Template: typeof Template;

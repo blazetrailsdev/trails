@@ -5,7 +5,6 @@ import { classAttribute, included } from "@blazetrails/activesupport";
 import type { Base } from "../base.js";
 import { StaleObjectError } from "../errors.js";
 import { type AttributeSet, ValueType } from "@blazetrails/activemodel";
-import { isWillSaveChangeToAttribute } from "../attribute-methods/dirty.js";
 import type { incrementBang as persistenceIncrementBang } from "../persistence.js";
 import { attributesWithValues } from "../attribute-methods.js";
 import type { CounterCacheCounters } from "../counter-cache.js";
@@ -204,7 +203,7 @@ export async function destroyRow(
 
 /** @internal */
 export function _lockValueForDatabase(this: InstanceLockingHost, lockingColumn: string): unknown {
-  if (isWillSaveChangeToAttribute(this as any, lockingColumn)) {
+  if ((this as unknown as Base).isWillSaveChangeToAttribute(lockingColumn)) {
     return this._attributes.getAttribute(lockingColumn).valueForDatabase;
   }
   return this._attributes.getAttribute(lockingColumn).originalValueForDatabase();

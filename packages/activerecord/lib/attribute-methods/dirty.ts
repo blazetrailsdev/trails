@@ -22,45 +22,45 @@ interface DirtyRecord {
 }
 
 export function isSavedChangeToAttribute(
-  record: DirtyRecord,
+  this: DirtyRecord,
   attrName: string | string[],
   options?: DirtyOptions,
 ): boolean | undefined {
-  return record.mutationsBeforeLastSave.isChanged(rbObjAsString(attrName), options);
+  return this.mutationsBeforeLastSave.isChanged(rbObjAsString(attrName), options);
 }
 
 export function savedChangeToAttribute(
-  record: DirtyRecord,
+  this: DirtyRecord,
   attrName: string,
 ): [unknown, unknown] | null {
-  return record.mutationsBeforeLastSave.changeToAttribute(attrName);
+  return this.mutationsBeforeLastSave.changeToAttribute(attrName);
 }
 
-export function attributeBeforeLastSave(record: DirtyRecord, attrName: string): unknown {
-  return record.mutationsBeforeLastSave.originalValue(attrName);
+export function attributeBeforeLastSave(this: DirtyRecord, attrName: string): unknown {
+  return this.mutationsBeforeLastSave.originalValue(attrName);
 }
 
-export function isSavedChanges(record: DirtyRecord): boolean {
-  return record.mutationsBeforeLastSave.anyChanges();
+export function isSavedChanges(this: DirtyRecord): boolean {
+  return this.mutationsBeforeLastSave.anyChanges();
 }
 
 export function isWillSaveChangeToAttribute(
-  record: DirtyRecord,
+  this: DirtyRecord,
   attrName: string | string[],
   options?: DirtyOptions,
 ): boolean | undefined {
-  return record.mutationsFromDatabase.isChanged(String(attrName), options);
+  return this.mutationsFromDatabase.isChanged(String(attrName), options);
 }
 
 export function attributeChangeToBeSaved(
-  record: DirtyRecord,
+  this: DirtyRecord,
   attrName: string,
 ): [unknown, unknown] | null {
-  return record.mutationsFromDatabase.changeToAttribute(attrName);
+  return this.mutationsFromDatabase.changeToAttribute(attrName);
 }
 
-export function attributeInDatabase(record: DirtyRecord, attrName: string): unknown {
-  return record.mutationsFromDatabase.originalValue(attrName);
+export function attributeInDatabase(this: DirtyRecord, attrName: string): unknown {
+  return this.mutationsFromDatabase.originalValue(attrName);
 }
 
 interface DirtyIncludeHost {
@@ -248,6 +248,15 @@ export function attributeNamesForPartialInserts(this: DirtyPrivateHost): string[
 
 Object.assign(Dirty, {
   reload,
+  isSavedChangeToAttribute,
+  isWillSaveChangeToAttribute,
+  savedChangeToAttribute,
+  attributeBeforeLastSave,
+  attributeChangeToBeSaved,
+  attributeInDatabase,
+  attributeNamesForPartialUpdates,
+  attributeNamesForPartialInserts,
+  isSavedChanges,
 });
 
 AttributeMethods.Dirty = Dirty;

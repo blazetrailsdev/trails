@@ -1,7 +1,13 @@
-import { HashWithIndifferentAccess, included, kernelArray } from "@blazetrails/activesupport";
-import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import {
+  Concern,
+  HashWithIndifferentAccess,
+  extend,
+  kernelArray,
+} from "@blazetrails/activesupport";
+import { classModule, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbDeclareIvar, rbObjAsString } from "@blazetrails/ruby-compat/object";
 
+import { AttributeMethods } from "./attribute-methods.js";
 import { AttributeSet } from "./attribute-set.js";
 import {
   AttributeMutationTracker,
@@ -23,16 +29,8 @@ interface DirtyIncludeHost {
 }
 
 export class Dirty {
-  static [included](base: DirtyIncludeHost): void {
-    base.attributeMethodSuffix("PreviouslyChanged", "Changed", { parameters: "**options" });
-    base.attributeMethodSuffix("Change", "WillChange!", "Was", { parameters: false });
-    base.attributeMethodSuffix("PreviousChange", "PreviouslyWas", { parameters: false });
-    base.attributeMethodAffix({ prefix: "restore", suffix: "!", parameters: false });
-    base.attributeMethodAffix({ prefix: "clear", suffix: "Change", parameters: false });
-    include(base, SuperMethods);
-    rbDeclareIvar(base, "@mutations_from_database", "_mutationsFromDatabase");
-    rbDeclareIvar(base, "@mutations_before_last_save", "_mutationsBeforeLastSave");
-  }
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
 
   /** @internal */
   declare _attributes: AttributeSet;
@@ -208,4 +206,17 @@ export function initInternals(this: DirtyInternalsHost): void {
   this._mutationsFromDatabase = null;
 }
 
-const SuperMethods = { initializeDup, initAttributes, asJson, initInternals };
+Object.assign(Dirty.prototype, { initializeDup, initAttributes, asJson, initInternals });
+extend(Dirty, Concern);
+include(Dirty, AttributeMethods);
+(
+  Dirty as unknown as { included(base: null, block: (this: DirtyIncludeHost) => void): void }
+).included(null, function (this: DirtyIncludeHost) {
+  this.attributeMethodSuffix("PreviouslyChanged", "Changed", { parameters: "**options" });
+  this.attributeMethodSuffix("Change", "WillChange!", "Was", { parameters: false });
+  this.attributeMethodSuffix("PreviousChange", "PreviouslyWas", { parameters: false });
+  this.attributeMethodAffix({ prefix: "restore", suffix: "!", parameters: false });
+  this.attributeMethodAffix({ prefix: "clear", suffix: "Change", parameters: false });
+  rbDeclareIvar(this, "@mutations_from_database", "_mutationsFromDatabase");
+  rbDeclareIvar(this, "@mutations_before_last_save", "_mutationsBeforeLastSave");
+});

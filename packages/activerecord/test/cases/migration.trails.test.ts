@@ -347,8 +347,8 @@ describe("Migration#createTable id option type", () => {
     it("forwards unknown calls through the strategy to the connection", async () => {
       const migration = new StrategyMigration();
       const strategy = migration.executionStrategy as DefaultStrategy;
-      expect(await strategy.respondToMissing("createTable")).toBe(true);
-      expect(await strategy.respondToMissing("nopeNotHere")).toBe(false);
+      expect(strategy.respondToMissing("createTable")).toBe(true);
+      expect(strategy.respondToMissing("nopeNotHere")).toBe(false);
       expect(await strategy.methodMissing("createTable")).toBe("hi mom!");
       await expect(migration.methodMissing("nopeNotHere")).rejects.toThrow(NoMethodError);
     });

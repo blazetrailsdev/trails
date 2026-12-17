@@ -17,7 +17,10 @@ export const ALL_KNOWN_KEYS = [
 ];
 export const RENDER_TYPE_KEYS = ["partial", "template", "layout"];
 
-/** @internal */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export class Base {
   protected _name: string;
   protected _code: string;

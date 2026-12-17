@@ -48,7 +48,10 @@ function unescaped(node: string): string {
   return node.slice(1, -1);
 }
 
-/** @internal */
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
 export class PrismRenderParser extends Base {
   /** @missingRailsCall parse — CONVERGEABLE prism-render-parser-walks-a-js-ast */
   renderCalls(): string[] {

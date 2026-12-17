@@ -4,6 +4,7 @@ import "../../lib/base.js";
 import { DependencyTracker } from "../../lib/dependency-tracker.js";
 import { PrismRenderParser } from "../../lib/render-parser/prism-render-parser.js";
 import { TSETracker } from "../../lib/dependency-tracker/tse-tracker.js";
+import { ActionView } from "../../lib/namespaces.js";
 import { PathSet } from "../../lib/path-set.js";
 import { type TemplateHandler } from "../../lib/template/handlers.js";
 import { Template } from "../../lib/template.js";
@@ -67,6 +68,21 @@ describe("DependencyTrackerTest", () => {
     const template = new FakeTemplate("boo/hoo");
     const dependencies = DependencyTracker.findDependencies("boo/hoo", asTemplate(template));
     expect(dependencies).toEqual(["foo/boo/hoo"]);
+  });
+
+  it("changing render tracker re registers tse tracker", () => {
+    const tseHandler = Template.handlerForExtension("tse");
+    const trackers = DependencyTracker["_trackers"];
+    const original = ActionView.renderTracker;
+    try {
+      ActionView.renderTracker = "ruby";
+      expect(trackers.get(tseHandler!)).toBe(DependencyTracker.RubyTracker);
+
+      ActionView.renderTracker = "regex";
+      expect(trackers.get(tseHandler!)).toBe(TSETracker);
+    } finally {
+      ActionView.renderTracker = original;
+    }
   });
 
   it("returns empty array if no tracker is found", () => {

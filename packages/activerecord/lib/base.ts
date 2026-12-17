@@ -70,11 +70,6 @@ import {
   EncryptableRecord as _EncryptableRecord,
   encrypts as _encrypts,
   deterministicEncryptedAttributes as _deterministicEncryptedAttributes,
-  isEncryptedAttribute as _isEncryptedAttribute,
-  ciphertextFor as _ciphertextFor,
-  encrypt as _encrypt,
-  decrypt as _decrypt,
-  cantModifyEncryptedAttributesWhenFrozen as _cantModifyEncryptedAttributesWhenFrozen,
   sourceAttributeFromPreservedAttribute as _sourceAttributeFromPreservedAttribute,
 } from "./encryption/encryptable-record.js";
 import type { EncryptsOptions } from "./encryption.js";
@@ -145,19 +140,9 @@ import {
   type HashWithIndifferentAccess,
 } from "@blazetrails/activesupport";
 import {
-  isRespondTo as _isRespondTo,
-  respondToMissing as _respondToMissing,
-  methodMissing as _methodMissing,
-  hasAttribute as _hasAttribute,
-  _hasAttribute as _privateHasAttribute,
-  attributePresent as _attributePresent,
   attributeNames as _attributeNames,
   attributes as _attributes,
-  accessedFields as _accessedFields,
-  attributesForCreate as _attributesForCreate,
-  attributesForUpdate as _attributesForUpdate,
   ClassMethods as AttributeMethodsClassMethods,
-  isAttributeMethod as _isAttributeMethod,
   defineAttributeMethods as _defineAttributeMethods,
   aliasAttribute as _aliasAttribute,
   undefineAttributeMethods as _undefineAttributeMethods,
@@ -168,32 +153,10 @@ import {
   eagerlyGenerateAliasAttributeMethods as _eagerlyGenerateAliasAttributeMethods,
   generateAliasAttributeMethods as _generateAliasAttributeMethods,
   aliasAttributeMethodDefinition as _aliasAttributeMethodDefinition,
-  attributesWithValues as _attributesWithValues,
-  formatForInspect as _formatForInspect,
-  pkAttribute as _pkAttribute,
-  readAttributeBeforeTypeCast as _readAttributeBeforeTypeCast,
-  readAttributeForDatabase as _readAttributeForDatabase,
-  attributesBeforeTypeCast as _attributesBeforeTypeCast,
-  attributesForDatabase as _attributesForDatabase,
-  attributeBeforeTypeCast as _attributeBeforeTypeCast,
-  attributeForDatabase as _attributeForDatabase,
-  isSavedChangeToAttribute as _isSavedChangeToAttribute,
-  savedChangeToAttribute as _savedChangeToAttribute,
-  attributeBeforeLastSave as _attributeBeforeLastSave,
-  isWillSaveChangeToAttribute as _isWillSaveChangeToAttribute,
-  attributeChangeToBeSaved as _attributeChangeToBeSaved,
-  attributeInDatabase as _attributeInDatabase,
-  attributeNamesForPartialUpdates as _attributeNamesForPartialUpdates,
-  attributeNamesForPartialInserts as _attributeNamesForPartialInserts,
-  isSavedChanges as _isSavedChanges,
-  get as _get,
-  set as _set,
-  attributeForInspect as _attributeForInspect,
 } from "./attribute-methods.js";
 import { Normalization, type NormalizesArgs } from "@blazetrails/activemodel";
 import * as Marshalling from "./marshalling.js";
 import {
-  toKey as _toKey,
   PrimaryKey as _PrimaryKey,
   getPrimaryKeyAttr as _getPrimaryKeyAttr,
   getPrimaryKey as _getPrimaryKey,
@@ -214,10 +177,7 @@ import {
   writeAttribute as _writeAttributeMethod,
   Write as _Write,
 } from "./attribute-methods/write.js";
-import {
-  BeforeTypeCast as _BeforeTypeCast,
-  attributeCameFromUser as _attributeCameFromUser,
-} from "./attribute-methods/before-type-cast.js";
+import { BeforeTypeCast as _BeforeTypeCast } from "./attribute-methods/before-type-cast.js";
 import { Query as _Query } from "./attribute-methods/query.js";
 import {
   Serialization as _AttrSerialization,
@@ -262,7 +222,6 @@ import {
   setCurrentScope as _setCurrentScope,
   globalCurrentScope as _globalCurrentScope,
   setGlobalCurrentScope as _setGlobalCurrentScope,
-  populateWithCurrentScopeAttributes as _populateWithCurrentScopeAttributes,
 } from "./scoping.js";
 import {
   transaction as _transaction,
@@ -283,13 +242,7 @@ import {
   unscoped as _unscoped,
 } from "./scoping/default.js";
 import * as NamedScoping from "./scoping/named.js";
-import {
-  Associations as _Associations,
-  isAssociationCached as _isAssociationCached,
-  associationInstanceGet as _associationInstanceGet,
-  association as _association,
-  associationInstanceSet as _associationInstanceSet,
-} from "./associations.js";
+import { Associations as _Associations } from "./associations.js";
 import * as _AttributeAssignment from "./attribute-assignment.js";
 import * as _NestedAttributes from "./nested-attributes.js";
 import {
@@ -302,12 +255,10 @@ import {
 } from "./secure-password.js";
 import { ClassMethods as _AggregationsClassMethods } from "./aggregations.js";
 import {
+  Store as _Store,
   ClassMethods as _StoreClassMethods,
   localStoredAttributes as _localStoredAttributes,
   storedAttributes as _storedAttributes,
-  readStoreAttribute as _readStoreAttribute,
-  writeStoreAttribute as _writeStoreAttribute,
-  storeAccessorFor as _storeAccessorFor,
 } from "./store.js";
 import { DynamicMatchers } from "./dynamic-matchers.js";
 
@@ -2108,9 +2059,6 @@ include(Base, ReadonlyAttributes.ReadonlyAttributes);
 include(Base, ModelSchema.ModelSchema);
 include(Base, Inheritance.Inheritance);
 include(Base, ActiveRecord.Scoping);
-include(Base, {
-  populateWithCurrentScopeAttributes: _populateWithCurrentScopeAttributes,
-});
 include(Base, _AttributeAssignment.AttributeAssignment);
 include(Base, _Integration);
 include(Base, _Validations.Validations);
@@ -2119,77 +2067,20 @@ include(Base, AttributeRegistration);
 include(Base, LockingOptimistic.Optimistic);
 include(Base, LockingPessimistic.Pessimistic);
 include(Base, _EncryptableRecord);
-include(Base, {
-  isEncryptedAttribute: _isEncryptedAttribute,
-  ciphertextFor: _ciphertextFor,
-  encrypt: _encrypt,
-  decrypt: _decrypt,
-  cantModifyEncryptedAttributesWhenFrozen: _cantModifyEncryptedAttributesWhenFrozen,
-});
 include(Base, AMAttributeMethods.AttributeMethods);
-include(Base, {
-  attributeForInspect: _attributeForInspect,
-  isRespondTo: _isRespondTo,
-  respondToMissing: _respondToMissing,
-  methodMissing: _methodMissing,
-  hasAttribute: _hasAttribute,
-  attributePresent: _attributePresent,
-  accessedFields: _accessedFields,
-  get: _get,
-  set: _set,
-});
-include(Base, {
-  _hasAttribute: _privateHasAttribute,
-  isAttributeMethod: _isAttributeMethod,
-  attributesWithValues: _attributesWithValues,
-  attributesForCreate: _attributesForCreate,
-  attributesForUpdate: _attributesForUpdate,
-  formatForInspect: _formatForInspect,
-  pkAttribute: _pkAttribute,
-});
+include(Base, ActiveRecord.AttributeMethods);
 include(Base, _Read);
 include(Base, _Write);
 include(Base, _BeforeTypeCast);
-include(Base, {
-  readAttributeBeforeTypeCast: _readAttributeBeforeTypeCast,
-});
-include(Base, {
-  readAttributeForDatabase: _readAttributeForDatabase,
-  attributesBeforeTypeCast: _attributesBeforeTypeCast,
-  attributesForDatabase: _attributesForDatabase,
-  attributeBeforeTypeCast: _attributeBeforeTypeCast,
-  attributeForDatabase: _attributeForDatabase,
-  attributeCameFromUser: _attributeCameFromUser,
-});
 include(Base, _Query);
 include(Base, _PrimaryKey);
-include(Base, {
-  toKey: _toKey,
-});
 include(Base, _TimeZoneConversion);
 include(Base, AMDirty);
 include(Base, _Dirty);
-include(Base, {
-  isSavedChangeToAttribute: _isSavedChangeToAttribute,
-  isWillSaveChangeToAttribute: _isWillSaveChangeToAttribute,
-  savedChangeToAttribute: _savedChangeToAttribute,
-  attributeBeforeLastSave: _attributeBeforeLastSave,
-  attributeChangeToBeSaved: _attributeChangeToBeSaved,
-  attributeInDatabase: _attributeInDatabase,
-  attributeNamesForPartialUpdates: _attributeNamesForPartialUpdates,
-  attributeNamesForPartialInserts: _attributeNamesForPartialInserts,
-  isSavedChanges: _isSavedChanges,
-});
 include(Base, _AttrSerialization);
 include(Base, _Callbacks.Callbacks);
 include(Base, Timestamp.Timestamp);
 include(Base, ActiveRecord.Associations);
-include(Base, { association: _association });
-include(Base, {
-  isAssociationCached: _isAssociationCached,
-  associationInstanceGet: _associationInstanceGet,
-  associationInstanceSet: _associationInstanceSet,
-});
 include(Base, AutosaveAssociation);
 include(Base, _NestedAttributes.NestedAttributes);
 include(Base, _Transactions.Transactions);
@@ -2198,15 +2089,8 @@ include(Base, _NoTouching.NoTouching);
 include(Base, _Reflection.Reflection);
 include(Base, JSONSerializer);
 Base.includeRootInJson = false;
-include(Base, { serializableHash: Serialization.serializableHash });
-include(Base, {
-  attributeNamesForSerialization: Serialization.attributeNamesForSerialization,
-});
-include(Base, {
-  readStoreAttribute: _readStoreAttribute,
-  writeStoreAttribute: _writeStoreAttribute,
-  storeAccessorFor: _storeAccessorFor,
-});
+include(Base, Serialization.Serialization);
+include(Base, _Store);
 include(Base, _TokenFor);
 include(Base, SignedId.SignedId);
 include(Base, Normalization);

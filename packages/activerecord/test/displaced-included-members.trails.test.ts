@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { displacedIncludedMembers, include } from "@blazetrails/ruby-compat";
 import { Base } from "../lib/index.js";
-import { attributeInDatabase } from "../lib/attribute-methods.js";
+import { attributeInDatabase } from "../lib/attribute-methods/dirty.js";
 
 describe("class-body members displacing include()d ports", () => {
   it("Base displaces no included member it does not list under shadowsIncluded", () => {
