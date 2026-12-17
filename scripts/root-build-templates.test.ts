@@ -184,4 +184,22 @@ describe("root build", () => {
     );
     expect(stdout.trim().split("\n").at(-1)).toBe("404 true");
   }, 120_000);
+
+  it("compiles the views of actiontext's engine root", async () => {
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `const { Engine } = await import("./dist/engine.js");
+         const root = Engine.instance().root().toString();
+         const { default: content } = await import(
+           root + "/.trails/views/action-text/contents/_content.html.tse.js"
+         );
+         console.log(typeof content);`,
+      ],
+      { cwd: path.join(REPO_ROOT, "packages/actiontext") },
+    );
+    expect(stdout.trim().split("\n").at(-1)).toBe("function");
+  }, 120_000);
 });

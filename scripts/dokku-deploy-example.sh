@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Builds an example app's image on the Dokku host and deploys it with
-# `git:from-image`. The workspace packages are not published, so the image is
-# built from a staged copy of the monorepo that reuses each package's dist/;
-# run `pnpm build` at the repo root first. Called by the example's bin/deploy.
-# Usage: scripts/dokku-deploy-example.sh <example> [app-name]
-# NO_DEPLOY=1 builds the image and stops.
 set -euo pipefail
 EXAMPLE="$1"
 APP="${2:-$EXAMPLE}"
@@ -14,7 +8,6 @@ trap 'rm -rf "$STAGE"' EXIT
 
 cp "$ROOT"/{package.json,pnpm-lock.yaml,pnpm-workspace.yaml,.pnpmfile.cjs,tsconfig.json} "$STAGE/"
 cp -r "$ROOT/patches" "$STAGE/"
-# Every workspace importer's manifest, so the frozen lockfile resolves.
 (cd "$ROOT" && for m in packages/*/package.json examples/*/package.json examples/*/packages/*/package.json scripts/guides-typecheck/package.json; do
   mkdir -p "$STAGE/$(dirname "$m")" && cp "$m" "$STAGE/$m"; done)
 rsync -a --exclude node_modules --exclude test --exclude dist-test --exclude '*.tsbuildinfo' "$ROOT/packages/" "$STAGE/packages/"

@@ -1,13 +1,9 @@
 # syntax=docker/dockerfile:1
-# Built by bin/deploy from a staged copy of the trails monorepo: the workspace
-# packages arrive already built (dist/), so the image only installs npm deps.
 ARG NODE_VERSION=26.13.0
 FROM node:${NODE_VERSION}-slim
 
 WORKDIR /trails
 
-# ffmpeg and ffprobe analyze and preview uploaded media. Images go through
-# libvips as wasm-vips, an npm dependency, so there is no libvips package.
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y ffmpeg && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives

@@ -1,4 +1,2 @@
 #!/usr/bin/env bash
-# Deploys chatter to Dokku. Run `pnpm build` at the repo root first.
-# Usage: bin/deploy [app-name]
 exec "$(dirname "$0")/../../../scripts/dokku-deploy-example.sh" chatter "$@"

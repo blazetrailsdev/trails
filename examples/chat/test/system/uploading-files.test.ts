@@ -67,6 +67,6 @@ describe("UploadingFilesTest", () => {
     const message = await waitForUploadedMessage(await rooms("designers"));
     expect(String((await message.attachment.blob)!.filename)).toBe("moon.jpg");
     await expect.element(page.locator(`#${RecordIdentifier.domId(message)}`)).toBeInTheDocument();
-    await expect.poll(() => page.locator("[data-pending-message]").count()).toBe(0);
+    await expect.element(page.locator("[data-pending-message]")).not.toBeInTheDocument();
   });
 });
