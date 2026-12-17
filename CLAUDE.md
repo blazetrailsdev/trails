@@ -595,7 +595,8 @@ neither is an error.
    a row, and never re-pin a body you did not re-read
    ([vendor/README.md § "Upgrading a source"](vendor/README.md#upgrading-a-source-bumping-ref)).
 10. **`pnpm parity:changed`** is the one-command local check: it runs CI's
-    comparison gate stack scoped to each changed package (~20–30s each). When
+    comparison gate stack scoped to each changed package (~20–30s each, a
+    quarter of the cores' worth at once; `--jobs=<n>` sets it). When
     `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
     `pnpm parity:api` compare; it does not run the gate stack unscoped.
     The receipt audit and the naming-shape gate run with it. The pre-push hook

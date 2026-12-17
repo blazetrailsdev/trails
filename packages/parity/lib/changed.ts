@@ -4,27 +4,31 @@
  * apps and the gems they ship included.
  *
  * Each enrolled package (one with a vendored lib path) runs
- * `scripts/ci/scoped-comparison.sh <pkg>` in turn; the others are skipped
- * with a note. `--full` also runs the unscoped `pnpm parity:api` compare, so a
+ * `scripts/ci/scoped-comparison.sh <pkg>`; the others are skipped with a note.
+ * `--jobs=<n>` (or `PARITY_CHANGED_JOBS`) sets how many run at once, by default
+ * a quarter of the cores; 1 runs them in turn. Each writes to its own
+ * `output/changed/<pkg>`, kept if it fails, and prints as one block when it
+ * ends if others run beside it. `--full` also runs the unscoped `pnpm parity:api` compare, so a
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
- * The receipt audit runs after the packages it covers, and the naming-shape
- * gate last, over a whole Ruby manifest. CI's full job stays the backstop.
+ * The gates that read the whole repo run first, the receipt audit after the
+ * package it covers, and the naming-shape gate last, over a whole Ruby manifest. CI's full job stays the backstop.
  *
  * Each run records, per unit, whether it passed and the objects of every input
  * it read. A later run skips a unit whose pass still holds, and the pre-push
  * hook reads the same entries (`pre-push.ts`).
  */
-import { execFileSync, spawnSync } from "child_process";
+import { execFile, execFileSync, spawn } from "child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
+import { availableParallelism, tmpdir } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import { promisify } from "util";
 import parityConfig from "../../../parity.config.js";
 import { packageTestGlobs } from "./config.js";
 
 export const description =
-  "run the comparison gate stack scoped to each changed package (--full adds parity:api)";
+  "run the comparison gate stack scoped to each changed package (--full, --force, --jobs=<n>)";
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -88,53 +92,129 @@ export interface Step {
   unit?: string;
   cmd: string;
   args: string[];
+  env?: Record<string, string>;
+}
+
+export interface Schedule {
+  /** The steps that run in turn before any unit. */
+  first: Step[];
+  /** Each unit's own steps, in order. The units run in the pool. */
+  units: Step[][];
+  /** The steps that run in turn once every unit has ended. */
+  last: Step[];
+}
+
+const UNIT_OUTPUTS = path.join(ROOT_DIR, "packages/parity/lib/output/changed");
+
+/**
+ * Where a unit's manifests go, so no two units read each other's. They are
+ * about 60 MB a unit, so only a failed unit's outlive the run.
+ */
+export function unitOutputDir(unit: string): string {
+  return path.join(UNIT_OUTPUTS, unit);
 }
 
 /**
- * The unscoped compare runs first and forced: a scoped run leaves
- * `rails-api.json` holding only its package, and an unscoped compare that read
- * it would find no Ruby body for an `@inlinedFrom` tag in another package.
- *
- * Only the first scoped run runs the gates that read the whole repo whatever
- * the package.
+ * The gates that read the whole repo whatever the package run once, before the
+ * units. A failure of one counts against the first unit that runs, so the
+ * pre-push hook stops on it.
  */
-export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Step[] {
-  const out: Step[] = [];
+export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Schedule {
+  const out: Schedule = { first: [], units: [], last: [] };
   if (full) {
-    out.push({
+    out.first.push({
       label: "parity:api (unscoped)",
       cmd: "env",
       args: ["API_COMPARE_FORCE=1", "pnpm", "parity:api"],
     });
   }
   const run = p.run.filter((pkg) => !skip.has(pkg));
-  if (run.length === 0 && p.run.length > 0) {
-    out.push(
-      { label: "reasons", cmd: "pnpm", args: ["exec", "tsx", ...UNSCOPED_GATES.reasons] },
-      { label: "legacy", cmd: "pnpm", args: ["exec", "tsx", ...UNSCOPED_GATES.legacy] },
-    );
+  if (p.run.length > 0) {
+    for (const [label, args] of Object.entries(UNSCOPED_GATES)) {
+      out.first.push({ label, unit: run[0], cmd: "pnpm", args: ["exec", "tsx", ...args] });
+    }
   }
-  for (const [i, pkg] of run.entries()) {
-    const scoped = ["bash", "scripts/ci/scoped-comparison.sh", pkg];
-    const [cmd, ...args] = i === 0 ? scoped : ["env", "COMPARISON_UNSCOPED_RAN=1", ...scoped];
-    out.push({ label: pkg, unit: pkg, cmd, args });
+  for (const pkg of run) {
+    const env = { PARITY_OUTPUT_DIR: unitOutputDir(pkg) };
+    const unit: Step[] = [
+      {
+        label: pkg,
+        unit: pkg,
+        cmd: "bash",
+        args: ["scripts/ci/scoped-comparison.sh", pkg],
+        env: { ...env, COMPARISON_UNSCOPED_RAN: "1" },
+      },
+    ];
     if (AUDITED.includes(pkg)) {
-      out.push({
+      unit.push({
         label: `${pkg} receipts`,
         unit: pkg,
         cmd: "pnpm",
         args: ["exec", "parity", "api:receipts", "--package", pkg, "--gate"],
+        env,
       });
     }
+    out.units.push(unit);
   }
   if (p.run.length + p.skipped.length > 0) {
-    out.push(
+    out.last.push(
       { label: "whole Ruby manifest", cmd: "pnpm", args: ["exec", "parity", "api:ruby-extract"] },
       { label: "naming-shape", cmd: "pnpm", args: ["exec", "parity", "api:naming-shape"] },
     );
   }
   return out;
 }
+
+/** How many units run at once: `--jobs=<n>`, else `PARITY_CHANGED_JOBS`, else a quarter of `cores`. */
+export function poolSize(argv: readonly string[], env: string | undefined, cores: number): number {
+  const flag = argv.find((a) => a === "--jobs" || a.startsWith("--jobs="));
+  const given = flag === undefined ? env : flag.slice("--jobs=".length);
+  const source = flag === undefined ? "PARITY_CHANGED_JOBS" : "--jobs=<n>";
+  if (flag === undefined && !given) return Math.max(1, Math.floor(cores / 4));
+  if (!/^[1-9]\d*$/.test(given ?? ""))
+    throw new Error(`parity:changed: ${source} takes a whole number above 0, got "${given}"`);
+  return Number(given);
+}
+
+async function pool<T>(
+  items: readonly T[],
+  size: number,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
+  const queue = items.values();
+  const lane = async (): Promise<void> => {
+    for (const item of queue) await work(item);
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, lane));
+}
+
+/**
+ * Runs `schedule`, its units at most `jobs` at a time, and answers the steps
+ * that failed, in schedule order. A failed step stops none after it. `unitEnded`
+ * is called with a unit's steps once the last of them has ended.
+ */
+export async function runSchedule(
+  schedule: Schedule,
+  jobs: number,
+  run: (step: Step) => Promise<number>,
+  unitEnded: (unit: readonly Step[]) => void = () => {},
+): Promise<Step[]> {
+  const failed = new Set<Step>();
+  const inTurn = async (list: readonly Step[]): Promise<void> => {
+    for (const step of list) if ((await run(step)) !== 0) failed.add(step);
+  };
+  await inTurn(schedule.first);
+  await pool(schedule.units, jobs, async (unit) => {
+    await inTurn(unit);
+    unitEnded(unit);
+  });
+  await inTurn(schedule.last);
+  return [...schedule.first, ...schedule.units.flat(), ...schedule.last].filter((step) =>
+    failed.has(step),
+  );
+}
+
+const execFileAsync = promisify(execFile);
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT_DIR, encoding: "utf8" });
@@ -275,14 +355,13 @@ export function objectsAt(tree: string, files: string[]): Record<string, string>
 }
 
 /** The unit names `scoped-comparison.sh` folds into `unit`'s run as its mixin closure. */
-function mixinClosure(unit: string): string[] {
-  const out = execFileSync("bash", ["scripts/ci/scoped-comparison.sh", unit], {
+async function mixinClosure(unit: string): Promise<string[]> {
+  const { stdout } = await execFileAsync("bash", ["scripts/ci/scoped-comparison.sh", unit], {
     cwd: ROOT_DIR,
     encoding: "utf8",
     env: { ...process.env, COMPARISON_PRINT_MIXINS: "1" },
-    stdio: ["ignore", "pipe", "inherit"],
   });
-  return JSON.parse(out.trim().split("\n").at(-1) ?? "[]") as string[];
+  return JSON.parse(stdout.trim().split("\n").at(-1) ?? "[]") as string[];
 }
 
 export function readResult(): Result {
@@ -323,13 +402,31 @@ export function enrolledPackages(): Set<string> {
   return new Set(Object.keys(JSON.parse(out) as Record<string, string>));
 }
 
-function sh(cmd: string, args: string[]): number {
-  return spawnSync(cmd, args, { cwd: ROOT_DIR, stdio: "inherit" }).status ?? 1;
+async function sh(step: Step, env: NodeJS.ProcessEnv, output?: Buffer[]): Promise<number> {
+  const heading = `\nparity:changed: ${step.label}\n`;
+  if (output === undefined) process.stdout.write(heading);
+  else output.push(Buffer.from(heading));
+  return new Promise<number>((resolve) => {
+    const child = spawn(step.cmd, step.args, {
+      cwd: ROOT_DIR,
+      env: { ...env, ...step.env },
+      stdio: output === undefined ? "inherit" : ["ignore", "pipe", "pipe"],
+    });
+    child.stdout?.on("data", (chunk: Buffer) => output?.push(chunk));
+    child.stderr?.on("data", (chunk: Buffer) => output?.push(chunk));
+    child.on("error", (error) => {
+      console.error(`parity:changed: ${step.label}: ${error.message}`);
+      resolve(1);
+    });
+    child.on("close", (code) => resolve(code ?? 1));
+  });
 }
 
-export function main(argv: string[]): number {
+export async function main(argv: string[]): Promise<number> {
   const full = argv.includes("--full");
   const force = argv.includes("--force");
+  const cores = availableParallelism();
+  const jobs = poolSize(argv, process.env.PARITY_CHANGED_JOBS, cores);
   const p = plan(changedFiles(), enrolledPackages());
   if (p.run.length === 0 && p.skipped.length === 0 && !full) {
     console.log("parity:changed: no package changed against origin/main; nothing to compare");
@@ -339,6 +436,7 @@ export function main(argv: string[]): number {
     console.log(`parity:changed: skip ${pkg} (no vendored lib path, not enrolled)`);
   }
   const failed: string[] = [];
+  const unowned: string[] = [];
   if (p.shared.length > 0 && !full) {
     console.error(
       `parity:changed: ${p.shared.join(", ")} changed. Other packages call into it, and a ` +
@@ -346,7 +444,8 @@ export function main(argv: string[]): number {
         "pnpm parity:api compare.",
     );
     if (p.run.length === 0) return 1;
-    failed.push(`${p.shared.join(", ")} (needs --full)`);
+    unowned.push(`${p.shared.join(", ")} (needs --full)`);
+    failed.push(...unowned);
   }
 
   const tree = workingTree();
@@ -355,25 +454,53 @@ export function main(argv: string[]): number {
   for (const unit of skip) console.log(`parity:changed: skip ${unit} (passed on these inputs)`);
   const unitFailed = new Set<string>();
   const inputs = new Map<string, Record<string, string>>();
-  for (const unit of p.run.filter((u) => !skip.has(u))) {
+  const units = p.run.filter((u) => !skip.has(u));
+  await pool(units, jobs, async (unit) => {
     let closure: string[] = [];
     try {
-      closure = mixinClosure(unit);
+      closure = await mixinClosure(unit);
     } catch (error) {
+      const { stdout, stderr } = error as { stdout?: string; stderr?: string };
       console.error(
-        `parity:changed: ${unit}: the mixin closure failed: ${(error as { stdout?: string }).stdout ?? String(error)}`,
+        `parity:changed: ${unit}: the mixin closure failed: ${stdout || stderr || String(error)}`,
       );
       failed.push(`${unit} (mixin closure)`);
       unitFailed.add(unit);
     }
     inputs.set(unit, objectsAt(tree, unitInputs(unit, closure)));
+  });
+  const schedule = steps(p, full, skip);
+  const atOnce = Math.min(jobs, units.length);
+  if (atOnce > 1) {
+    console.log(
+      `parity:changed: ${units.length} units, ${atOnce} at a time, each printed as it ends`,
+    );
   }
-  for (const step of steps(p, full, skip)) {
-    console.log(`\nparity:changed: ${step.label}`);
-    if (sh(step.cmd, step.args) !== 0) {
-      failed.push(step.label);
-      if (step.unit !== undefined) unitFailed.add(step.unit);
-    }
+  const unitEnv = {
+    ...process.env,
+    CI_BG_JOBS:
+      process.env.CI_BG_JOBS || String(Math.max(2, Math.floor((cores - 1) / Math.max(1, atOnce)))),
+  };
+  const outputs = new Map<string, Buffer[]>(atOnce > 1 ? units.map((unit) => [unit, []]) : []);
+  const pooled = new Set(schedule.units.flat());
+  rmSync(UNIT_OUTPUTS, { recursive: true, force: true });
+  const failedSteps = await runSchedule(
+    schedule,
+    jobs,
+    (step) =>
+      pooled.has(step) ? sh(step, unitEnv, outputs.get(step.unit!)) : sh(step, process.env),
+    ([{ unit }]) => {
+      const output = outputs.get(unit!);
+      if (output !== undefined) process.stdout.write(Buffer.concat(output));
+    },
+  );
+  for (const step of failedSteps) {
+    failed.push(step.label);
+    if (step.unit !== undefined) unitFailed.add(step.unit);
+    else unowned.push(step.label);
+  }
+  for (const unit of units.filter((u) => !unitFailed.has(u))) {
+    rmSync(unitOutputDir(unit), { recursive: true, force: true });
   }
 
   for (const [unit, objects] of inputs) {
@@ -384,14 +511,15 @@ export function main(argv: string[]): number {
       passed: !unitFailed.has(unit),
     };
   }
-  result.failed = failed.filter(
-    (label) => !unitFailed.has(label.replace(/ (receipts|\(mixin closure\))$/, "")),
-  );
+  result.failed = unowned;
   writeFileSync(resultFile(), JSON.stringify(result));
 
   console.log("");
   if (failed.length > 0) {
     console.error(`parity:changed: FAILED for ${failed.join(", ")}`);
+    for (const dir of units.map(unitOutputDir).filter((d) => existsSync(d))) {
+      console.error(`parity:changed: manifests kept in ${path.relative(ROOT_DIR, dir)}`);
+    }
     return 1;
   }
   console.log(`parity:changed: OK (${[...p.run, ...(full ? ["parity:api"] : [])].join(", ")})`);
@@ -399,5 +527,5 @@ export function main(argv: string[]): number {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(await main(process.argv.slice(2)));
 }
