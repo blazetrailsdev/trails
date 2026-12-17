@@ -82,3 +82,19 @@ describe("DelegateClass (trails)", () => {
     expect(await (async () => delegator)()).toBe(delegator);
   });
 });
+
+describe("DelegateClass(SyntaxError)", () => {
+  it("answers the wrapped exception's cause, and nothing when it has none", () => {
+    const cause = new Error("inner");
+    const Proxied = DelegateClass(SyntaxError);
+    expect(new Proxied(new SyntaxError("outer", { cause })).cause).toBe(cause);
+    expect(new Proxied(new SyntaxError("outer")).cause).toBeUndefined();
+  });
+});
+
+describe("a delegator over a delegator", () => {
+  it("reads a field through both", () => {
+    const inner = new SimpleDelegator({ path: "a.ts" });
+    expect((new SimpleDelegator(inner) as unknown as { path: string }).path).toBe("a.ts");
+  });
+});

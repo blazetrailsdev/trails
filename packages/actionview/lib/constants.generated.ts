@@ -87,26 +87,27 @@ import * as m84 from "./renderer/streaming-template-renderer.js";
 import * as m85 from "./renderer/template-renderer.js";
 import * as m86 from "./rendering.js";
 import * as m87 from "./routing-url-for.js";
-import * as m88 from "./template-details.js";
-import * as m89 from "./template-path.js";
-import * as m90 from "./template.js";
-import * as m91 from "./template/error.js";
-import * as m92 from "./template/handlers.js";
-import * as m93 from "./template/handlers/builder.js";
-import * as m94 from "./template/handlers/html.js";
-import * as m95 from "./template/handlers/raw.js";
-import * as m96 from "./template/handlers/tse.js";
-import * as m97 from "./template/html.js";
-import * as m98 from "./template/inline.js";
-import * as m99 from "./template/raw-file.js";
-import * as m100 from "./template/renderable.js";
-import * as m101 from "./template/resolver.js";
-import * as m102 from "./template/sources.js";
-import * as m103 from "./template/sources/file.js";
-import * as m104 from "./template/text.js";
-import * as m105 from "./template/types.js";
-import * as m106 from "./unbound-template.js";
-import * as m107 from "./view-paths.js";
+import * as m88 from "./structured-event-subscriber.js";
+import * as m89 from "./template-details.js";
+import * as m90 from "./template-path.js";
+import * as m91 from "./template.js";
+import * as m92 from "./template/error.js";
+import * as m93 from "./template/handlers.js";
+import * as m94 from "./template/handlers/builder.js";
+import * as m95 from "./template/handlers/html.js";
+import * as m96 from "./template/handlers/raw.js";
+import * as m97 from "./template/handlers/tse.js";
+import * as m98 from "./template/html.js";
+import * as m99 from "./template/inline.js";
+import * as m100 from "./template/raw-file.js";
+import * as m101 from "./template/renderable.js";
+import * as m102 from "./template/resolver.js";
+import * as m103 from "./template/sources.js";
+import * as m104 from "./template/sources/file.js";
+import * as m105 from "./template/text.js";
+import * as m106 from "./template/types.js";
+import * as m107 from "./unbound-template.js";
+import * as m108 from "./view-paths.js";
 
 defineConstants([
   [() => m79, "AbstractRenderer", "ActionView::AbstractRenderer"],
@@ -117,7 +118,7 @@ defineConstants([
     "ActionView::AbstractRenderer::RenderedCollection::EmptyCollection",
   ],
   [() => m79, "RenderedTemplate", "ActionView::AbstractRenderer::RenderedTemplate"],
-  [() => m91, "ActionViewError", "ActionView::ActionViewError"],
+  [() => m92, "ActionViewError", "ActionView::ActionViewError"],
   [() => m0, "Base", "ActionView::Base"],
   [() => m2, null, "ActionView::CacheExpiry"],
   [() => m2, "ViewReloader", "ActionView::CacheExpiry::ViewReloader"],
@@ -140,8 +141,8 @@ defineConstants([
   [() => m7, "Node", "ActionView::Digestor::Node"],
   [() => m7, "NullLogger", "ActionView::Digestor::NullLogger"],
   [() => m7, "Partial", "ActionView::Digestor::Partial"],
-  [() => m91, "EncodingError", "ActionView::EncodingError"],
-  [() => m101, "FileSystemResolver", "ActionView::FileSystemResolver"],
+  [() => m92, "EncodingError", "ActionView::EncodingError"],
+  [() => m102, "FileSystemResolver", "ActionView::FileSystemResolver"],
   [() => m10, "Helpers", "ActionView::Helpers"],
   [() => m11, "ActiveModelHelper", "ActionView::Helpers::ActiveModelHelper"],
   [() => m11, "ActiveModelInstanceTag", "ActionView::Helpers::ActiveModelInstanceTag"],
@@ -244,9 +245,9 @@ defineConstants([
   [() => m74, "LookupContext", "ActionView::LookupContext"],
   [() => m74, "Accessors", "ActionView::LookupContext::Accessors"],
   [() => m74, "DetailsKey", "ActionView::LookupContext::DetailsKey"],
-  [() => m91, "MissingTemplate", "ActionView::MissingTemplate"],
-  [() => m91, "Results", "ActionView::MissingTemplate::Results"],
-  [() => m91, "Result", "ActionView::MissingTemplate::Results::Result"],
+  [() => m92, "MissingTemplate", "ActionView::MissingTemplate"],
+  [() => m92, "Results", "ActionView::MissingTemplate::Results"],
+  [() => m92, "Result", "ActionView::MissingTemplate::Results::Result"],
   [() => m75, "ModelNaming", "ActionView::ModelNaming"],
   [() => m81, "ObjectRenderer", "ActionView::ObjectRenderer"],
   [() => m1, "OutputBuffer", "ActionView::OutputBuffer"],
@@ -261,39 +262,41 @@ defineConstants([
   [() => m83, "Renderer", "ActionView::Renderer"],
   [() => m86, "Rendering", "ActionView::Rendering"],
   [() => m86, "ClassMethods", "ActionView::Rendering::ClassMethods"],
-  [() => m101, "Resolver", "ActionView::Resolver"],
-  [() => m101, "PathParser", "ActionView::Resolver::PathParser"],
-  [() => m101, "ParsedPath", "ActionView::Resolver::PathParser::ParsedPath"],
+  [() => m102, "Resolver", "ActionView::Resolver"],
+  [() => m102, "PathParser", "ActionView::Resolver::PathParser"],
+  [() => m102, "ParsedPath", "ActionView::Resolver::PathParser::ParsedPath"],
   [() => m87, "RoutingUrlFor", "ActionView::RoutingUrlFor"],
   [() => m1, "StreamingBuffer", "ActionView::StreamingBuffer"],
   [() => m8, "StreamingFlow", "ActionView::StreamingFlow"],
   [() => m84, "StreamingTemplateRenderer", "ActionView::StreamingTemplateRenderer"],
   [() => m84, "Body", "ActionView::StreamingTemplateRenderer::Body"],
-  [() => m91, "StrictLocalsError", "ActionView::StrictLocalsError"],
-  [() => m91, "SyntaxErrorInTemplate", "ActionView::SyntaxErrorInTemplate"],
-  [() => m90, "Template", "ActionView::Template"],
-  [() => m91, "TemplateError", "ActionView::Template::Error"],
-  [() => m92, "Handlers", "ActionView::Template::Handlers"],
-  [() => m93, "Builder", "ActionView::Template::Handlers::Builder"],
-  [() => m94, "Html", "ActionView::Template::Handlers::Html"],
-  [() => m95, "Raw", "ActionView::Template::Handlers::Raw"],
-  [() => m96, "TSE", "ActionView::Template::Handlers::TSE"],
-  [() => m96, "LocationParsingError", "ActionView::Template::Handlers::TSE::LocationParsingError"],
-  [() => m97, "HTML", "ActionView::Template::HTML"],
-  [() => m98, "Inline", "ActionView::Template::Inline"],
-  [() => m99, "RawFile", "ActionView::Template::RawFile"],
-  [() => m100, "Renderable", "ActionView::Template::Renderable"],
-  [() => m105, "SimpleType", "ActionView::Template::SimpleType"],
-  [() => m102, null, "ActionView::Template::Sources"],
-  [() => m103, "File", "ActionView::Template::Sources::File"],
-  [() => m104, "Text", "ActionView::Template::Text"],
-  [() => m88, "TemplateDetails", "ActionView::TemplateDetails"],
-  [() => m88, "Requested", "ActionView::TemplateDetails::Requested"],
-  [() => m89, "TemplatePath", "ActionView::TemplatePath"],
+  [() => m92, "StrictLocalsError", "ActionView::StrictLocalsError"],
+  [() => m88, "StructuredEventSubscriber", "ActionView::StructuredEventSubscriber"],
+  [() => m88, "Start", "ActionView::StructuredEventSubscriber::Start"],
+  [() => m92, "SyntaxErrorInTemplate", "ActionView::SyntaxErrorInTemplate"],
+  [() => m91, "Template", "ActionView::Template"],
+  [() => m92, "TemplateError", "ActionView::Template::Error"],
+  [() => m93, "Handlers", "ActionView::Template::Handlers"],
+  [() => m94, "Builder", "ActionView::Template::Handlers::Builder"],
+  [() => m95, "Html", "ActionView::Template::Handlers::Html"],
+  [() => m96, "Raw", "ActionView::Template::Handlers::Raw"],
+  [() => m97, "TSE", "ActionView::Template::Handlers::TSE"],
+  [() => m97, "LocationParsingError", "ActionView::Template::Handlers::TSE::LocationParsingError"],
+  [() => m98, "HTML", "ActionView::Template::HTML"],
+  [() => m99, "Inline", "ActionView::Template::Inline"],
+  [() => m100, "RawFile", "ActionView::Template::RawFile"],
+  [() => m101, "Renderable", "ActionView::Template::Renderable"],
+  [() => m106, "SimpleType", "ActionView::Template::SimpleType"],
+  [() => m103, null, "ActionView::Template::Sources"],
+  [() => m104, "File", "ActionView::Template::Sources::File"],
+  [() => m105, "Text", "ActionView::Template::Text"],
+  [() => m89, "TemplateDetails", "ActionView::TemplateDetails"],
+  [() => m89, "Requested", "ActionView::TemplateDetails::Requested"],
+  [() => m90, "TemplatePath", "ActionView::TemplatePath"],
   [() => m85, "TemplateRenderer", "ActionView::TemplateRenderer"],
-  [() => m106, "UnboundTemplate", "ActionView::UnboundTemplate"],
+  [() => m107, "UnboundTemplate", "ActionView::UnboundTemplate"],
   [() => m9, "VERSION", "ActionView::VERSION"],
-  [() => m107, "ViewPaths", "ActionView::ViewPaths"],
-  [() => m107, "ClassMethods", "ActionView::ViewPaths::ClassMethods"],
-  [() => m91, "WrongEncodingError", "ActionView::WrongEncodingError"],
+  [() => m108, "ViewPaths", "ActionView::ViewPaths"],
+  [() => m108, "ClassMethods", "ActionView::ViewPaths::ClassMethods"],
+  [() => m92, "WrongEncodingError", "ActionView::WrongEncodingError"],
 ]);

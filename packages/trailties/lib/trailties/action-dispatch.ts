@@ -106,7 +106,7 @@ export class Trailtie extends BaseTrailtie {
       app.deprecators.set("actionDispatch", deprecator());
     });
 
-    this.initializer("action_dispatch.configure", (app) => {
+    this.initializer("action_dispatch.configure", async (app) => {
       this.config.afterInitialize(() => {
         const cookiesSerializer = this.config.actionDispatch.cookiesSerializer;
         if (
@@ -137,9 +137,12 @@ export class Trailtie extends BaseTrailtie {
         Request.Utils.performDeepMunge = app.config.actionDispatch.performDeepMunge;
       });
 
-      onLoad("action_dispatch_response", function (this: typeof Response) {
+      const configureResponse = function (this: typeof Response) {
         this.defaultCharset = app.config.actionDispatch.defaultCharset || `${app.config.encoding}`;
         this.defaultHeaders = app.config.actionDispatch.defaultHeaders;
+      };
+      await Trails.autoloaders.main.onSetup(() => {
+        onLoad("action_dispatch_response", { runOnce: true }, configureResponse);
       });
 
       Object.assign(ExceptionWrapper.rescueResponses, this.config.actionDispatch.rescueResponses);

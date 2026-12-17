@@ -63,7 +63,7 @@ describe("ApplicationRoutingTest", { timeout: 240_000 }, () => {
 import { Trails } from "@blazetrails/trailties";
 import { constGet, TopLevel } from "@blazetrails/ruby-compat";
 Trails.application.routes().draw(function () {
-  this.mount(constGet(TopLevel, "Weblog::Engine"), { at: "/", as: "weblog" });
+  this.mount(constGet(TopLevel, "Weblog::Engine"), undefined, { at: "/", as: "weblog" });
   this.resources("posts");
   this.get("/engine_route", { to: "application_generating#engineRoute" });
   this.get("/engine_route_in_view", { to: "application_generating#engineRouteInView" });
@@ -74,9 +74,9 @@ Trails.application.routes().draw(function () {
   this.get("/polymorphic_route", { to: "application_generating#polymorphicRoute" });
   this.get("/application_polymorphic_path", { to: "application_generating#applicationPolymorphicPath" });
   this.scope("/:user", { user: "anonymous" }, function () {
-    this.mount(constGet(TopLevel, "Blog::Engine"), { at: "/blog" });
+    this.mount(constGet(TopLevel, "Blog::Engine"), undefined, { at: "/blog" });
   });
-  this.mount(constGet(TopLevel, "Metrics::Engine"), { at: "/metrics" });
+  this.mount(constGet(TopLevel, "Metrics::Engine"), undefined, { at: "/metrics" });
   this.root({ to: "main#index" });
 });
 `,

@@ -122,4 +122,60 @@ describe("TestDatabasesTest", () => {
       setEnv("TRAILS_ENV", previousEnv);
     }
   });
+
+  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (`fork`)
+  it.skip("create databases skipped if parallelize test databases is false", () => {});
+
+  it.skipIf(inMemoryDb())("create databases after fork with replica", async () => {
+    const previousEnv = getEnv("TRAILS_ENV");
+    setEnv("TRAILS_ENV", "arunit");
+    const prevConfigs = Base.configurations();
+    Base.configurations({
+      arunit: {
+        primary: { adapter: "sqlite3", database: "test/db/primary.sqlite3" },
+        replica: { adapter: "sqlite3", database: "test/db/primary.sqlite3", replica: true },
+      },
+    });
+    try {
+      const idx = 42;
+      const primaryDbConfig = Base.configurations().configsFor({
+        envName: "arunit",
+        name: "primary",
+      })!;
+      const expectedPrimaryDatabase = `${primaryDbConfig.database}_${idx}`;
+      const replicaDbConfig = Base.configurations().configsFor({
+        envName: "arunit",
+        name: "replica",
+        includeHidden: true,
+      })!;
+      const expectedReplicaDatabase = `${replicaDbConfig.database}_${idx}`;
+
+      await stub(
+        DatabaseTasks,
+        "reconstructFromSchema",
+        (dbConfig: HashConfig) => {
+          expect(dbConfig.database).toEqual(expectedPrimaryDatabase);
+        },
+        undefined,
+        async () => {
+          await TestDatabases.createAndLoadSchema(idx, { envName: "arunit" });
+        },
+      );
+
+      expect(
+        Base.configurations().configsFor({ envName: "arunit", name: "primary" })!.database,
+      ).toEqual(expectedPrimaryDatabase);
+      expect(
+        Base.configurations().configsFor({
+          envName: "arunit",
+          name: "replica",
+          includeHidden: true,
+        })!.database,
+      ).toEqual(expectedReplicaDatabase);
+    } finally {
+      Base.configurations(prevConfigs);
+      await Base.establishConnection(":arunit");
+      setEnv("TRAILS_ENV", previousEnv);
+    }
+  });
 });

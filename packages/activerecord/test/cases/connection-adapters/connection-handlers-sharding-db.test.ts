@@ -15,8 +15,8 @@ describe("ConnectionHandlersShardingDbTest", () => {
 
   const { self } = fixtures(["people"], { useTransactionalTests: false });
 
-  afterEach(() => {
-    self().cleanUpConnectionHandler();
+  afterEach(async () => {
+    await self().cleanUpConnectionHandler();
   });
 
   it.skipIf(inMemoryDb())(

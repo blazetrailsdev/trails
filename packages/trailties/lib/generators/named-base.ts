@@ -232,7 +232,7 @@ export class NamedBase extends GeneratorBase {
     const names: string[] = [];
     for (const a of this.attributes) {
       names.push(a.columnName());
-      if (a.passwordDigest()) names.push("password_confirmation");
+      if (a.passwordDigest()) names.push("passwordConfirmation");
       if (a.polymorphic()) names.push(`${a.name}_type`);
     }
     return names;

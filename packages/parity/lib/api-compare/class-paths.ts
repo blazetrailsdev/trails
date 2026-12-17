@@ -157,6 +157,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "encryption/read-only-null-encryptor.ts",
     "test-databases.ts",
     "testing/query-assertions.ts",
+    "trailties/job-checkpoints.ts",
     "trailties/job-runtime.ts",
   ],
   actioncable: [
@@ -180,6 +181,9 @@ const LAZY_DIRS: Record<string, string[]> = {
     "fixture-set.ts",
     "service/gcs-service.ts",
     "service/s3-service.ts",
+    "transformers/image-magick.ts",
+    "transformers/null-transformer.ts",
+    "transformers/vips.ts",
   ],
   activesupport: ["executor/test-helper.ts", "ordered-hash.ts"],
   actiontext: ["encrypted-rich-text.ts", "generators/", "rich-text.ts"],

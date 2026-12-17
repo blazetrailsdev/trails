@@ -1392,6 +1392,10 @@ describe("execution context at Rails thread-spawn sites", () => {
         seen.set(frequency, ids);
       },
       flush: async () => {},
+      prepopulate: async () => {},
+      retireOldConnections: async () => {},
+      keepAlive: async () => {},
+      preconnect: async () => {},
       isDiscarded: () => stopped,
       isMaintainable: () => true,
       reaperLock: <T>(block: () => T | Promise<T>) => block(),

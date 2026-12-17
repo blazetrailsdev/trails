@@ -491,7 +491,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     api,
 
     async config(config, { command }) {
-      const base = autoload.config(config);
+      const base = autoload.config(config, { command });
       isBuilding = options.target !== undefined && command === "build" && !config.build?.ssr;
       if (isBuilding) {
         root = normalizePath(await applicationRoot(config.root ?? "."));

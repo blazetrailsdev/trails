@@ -20,6 +20,7 @@ import { ENCODING_FLAG } from "./action-view.js";
 import type { Base, CompiledMethod, CompiledMethodContainer } from "./base.js";
 import { OutputBuffer, StreamingBuffer } from "./buffers.js";
 import { ActionView } from "./namespaces.js";
+import type { Inline } from "./template/inline.js";
 import { SyntaxErrorInTemplate, TemplateError, WrongEncodingError } from "./template/error.js";
 import { Handlers, type TemplateHandler } from "./template/handlers.js";
 import { SimpleType } from "./template/types.js";
@@ -106,6 +107,8 @@ export interface TemplateOptions {
 }
 
 export class Template {
+  declare static Inline: typeof Inline;
+
   declare static registerTemplateHandler: Handlers["registerTemplateHandler"];
   declare static unregisterTemplateHandler: Handlers["unregisterTemplateHandler"];
   declare static templateHandlerExtensions: Handlers["templateHandlerExtensions"];

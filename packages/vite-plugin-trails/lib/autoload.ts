@@ -1,4 +1,5 @@
-import type { Plugin, UserConfig } from "vite";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+import type { ConfigEnv, Plugin, UserConfig } from "vite";
 
 const AUTOLOAD = "virtual:trails/autoload";
 /** @noRailsEquivalent PERMANENT */
@@ -21,7 +22,7 @@ type AutoloadConfig = UserConfig & { test?: { root?: string; env?: Record<string
 
 /** @noRailsEquivalent PERMANENT */
 export interface AutoloadPlugin extends Plugin {
-  config(config: UserConfig): AutoloadConfig;
+  config(config: UserConfig, configEnv?: Pick<ConfigEnv, "command">): AutoloadConfig;
   resolveId(source: string, importer: string | undefined): string | null;
   load(id: string): string | null;
   transform(code: string, id: string): { code: string; map: null } | null;
@@ -36,10 +37,16 @@ export function autoloadPlugin(
     name: "trails:autoload",
     enforce: "post",
 
-    config(config) {
+    config(config, configEnv) {
       if (resolveRoot === undefined) return {};
-      const appRoot = (config as AutoloadConfig).test?.root ?? config.root ?? ".";
-      return { test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } } };
+      const testRoot = (config as AutoloadConfig).test?.root;
+      const appRoot = testRoot ?? config.root ?? ".";
+      return {
+        ...(env.VITEST !== undefined && configEnv?.command === "serve" && testRoot !== undefined
+          ? { root: testRoot }
+          : {}),
+        test: { env: { TRAILS_AUTOLOAD_TABLE: appRoot } },
+      };
     },
 
     async configResolved(config) {

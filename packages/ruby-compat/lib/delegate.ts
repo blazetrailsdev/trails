@@ -221,6 +221,15 @@ export function DelegateClass<T extends MixinBase>(
     }
   }
 
+  if (superclass.prototype instanceof Error && !("cause" in superclass.prototype)) {
+    Object.defineProperty(klass.prototype, "cause", {
+      configurable: true,
+      get(this: InstanceType<typeof klass>): unknown {
+        return (this.__getobj__() as Error).cause;
+      },
+    });
+  }
+
   block?.call(klass as unknown as Delegating<T>);
 
   return klass as unknown as Delegating<T>;

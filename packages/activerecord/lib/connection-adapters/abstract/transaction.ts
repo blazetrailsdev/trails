@@ -934,11 +934,13 @@ export class TransactionManager {
     options: { isolation?: string | null; joinable?: boolean },
     fn: (tx: UserTransaction) => Promise<T> | T,
   ): Promise<T> {
+    const isolation =
+      options.isolation ?? this._connection.pool?.poolTransactionIsolationLevel ?? null;
     return await this._connection.lock.synchronize(async () => {
       let transaction: Transaction | undefined;
       try {
         transaction = await this.beginTransaction({
-          isolation: options.isolation,
+          isolation,
           joinable: options.joinable,
         });
         let failed = false;

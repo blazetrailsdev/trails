@@ -35,7 +35,7 @@ Trails.application.routes().draw(function () {
   this.resources("products");
   this.resources("users", { module: "trails/engine/lazy_route_set_test" });
   this.resolve("Comment", () => "https://example.org");
-  this.mount(constGet(TopLevel, "Plugin::Engine"), { at: "/plugin" });
+  this.mount(constGet(TopLevel, "Plugin::Engine"), undefined, { at: "/plugin" });
 });
 `,
     );

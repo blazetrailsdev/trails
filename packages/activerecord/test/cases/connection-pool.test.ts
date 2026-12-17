@@ -1,9 +1,14 @@
-import { afterEach, beforeEach, describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
-import { rbObjSingletonClass, rbFSend, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
+import {
+  rbObjSingletonClass,
+  rbFSend,
+  rbObjIvarGet,
+  rbObjIvarSet,
+} from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -11,12 +16,18 @@ import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import {
+  ActiveSupport,
+  Dependencies,
+  deprecator,
   IsolatedExecutionState,
   Monitor,
   Notifications,
   NullLock,
 } from "@blazetrails/activesupport";
+import { assertDeprecated } from "@blazetrails/activesupport/testing/deprecation";
 import {
+  assertInDelta,
+  assertNothingRaised,
   assertRaise,
   assertRaises,
   assertRespondTo,
@@ -37,8 +48,12 @@ import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/con
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import { SchemaReflection } from "../../lib/connection-adapters/schema-cache.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { ambientPoolConfiguration, rawTestAdapterConfiguration } from "../support/test-adapter.js";
-import { inMemoryDb } from "../support/adapter-helper.js";
+import {
+  adapterType,
+  ambientPoolConfiguration,
+  rawTestAdapterConfiguration,
+} from "../support/test-adapter.js";
+import { activePredicate, inMemoryDb, remoteDisconnect } from "../support/adapter-helper.js";
 import {
   AbstractAdapter,
   type AbstractAdapter as DatabaseAdapter,
@@ -204,7 +219,7 @@ it("active connection in use", async () => {
 it("full pool exception", async () => {
   const pool = makePool();
   pool.checkoutTimeout = 0.001;
-  for (let i = 0; i < pool.size; i++) expect(await pool.checkout()).toBeTruthy();
+  for (let i = 0; i < pool.size!; i++) expect(await pool.checkout()).toBeTruthy();
 
   const error = await assertRaises([ConnectionTimeoutError], {}, () => pool.checkout());
   expect(error.connectionPool).toBe(pool);
@@ -223,7 +238,7 @@ it("full pool blocks", async () => {
 it("removing releases latch", async () => {
   const pool = makePool();
   const cs = [];
-  for (let i = 0; i < pool.size; i++) cs.push(await pool.checkout());
+  for (let i = 0; i < pool.size!; i++) cs.push(await pool.checkout());
   const t = new Thread(() => pool.checkout());
 
   while (pool.numWaitingInQueue() !== 1) await new Promise((resolve) => setTimeout(resolve, 1));
@@ -274,7 +289,7 @@ it("inactive are returned from dead thread", async () => {
   const pool = makePool();
   try {
     const ready = new Concurrent.CountDownLatch();
-    rbObjIvarSet(pool, "@size", 1);
+    rbObjIvarSet(pool, "@max_connections", 1);
 
     const child = newThread(async () => {
       await pool.checkout();
@@ -433,8 +448,8 @@ it("checkout order is lifo", async () => {
 
 it("checkout fairness", async () => {
   const pool = makePool();
-  rbObjIvarSet(pool, "@size", 10);
-  const expected = Array.from({ length: pool.size }, (_, i) => i + 1);
+  rbObjIvarSet(pool, "@max_connections", 10);
+  const expected = Array.from({ length: pool.size! }, (_, i) => i + 1);
   const conns = [];
   for (const _ of expected) conns.push(await pool.checkout());
   const mutex = new Mutex();
@@ -474,7 +489,7 @@ it("checkout fairness", async () => {
 
 it("checkout fairness by group", async () => {
   const pool = makePool();
-  rbObjIvarSet(pool, "@size", 10);
+  rbObjIvarSet(pool, "@max_connections", 10);
   const conns: DatabaseAdapter[] = [];
   for (let i = 1; i <= 10; i++) conns.push(await pool.checkout());
   const mutex = new Mutex();
@@ -642,7 +657,7 @@ it("concurrent connection establishment", async () => {
   expect(pool.connections.length).toBeLessThanOrEqual(1);
 
   const allThreadsInNewConnection = new Concurrent.CountDownLatch(
-    pool.size - pool.connections.length,
+    pool.size! - pool.connections.length,
   );
   const allGo = new Concurrent.CountDownLatch();
 
@@ -655,7 +670,7 @@ it("concurrent connection establishment", async () => {
   });
 
   const connectingThreads: Thread<unknown>[] = [];
-  for (let i = 0; i < pool.size; i++) {
+  for (let i = 0; i < pool.size!; i++) {
     connectingThreads.push(newThread(() => pool.checkout()));
   }
 
@@ -1050,6 +1065,744 @@ it("checkout callback error does not affect permanent lease and active connectio
     (
       AbstractAdapter as unknown as { skipCallback(name: string, ...filterList: unknown[]): void }
     ).skipCallback("checkout", "after", procToRaise);
+  }
+});
+
+class ErrorSubscriber {
+  events: unknown[][] = [];
+
+  report(
+    error: unknown,
+    {
+      handled,
+      severity,
+      source,
+      context,
+    }: { handled: boolean; severity: unknown; source: string; context: unknown },
+  ): void {
+    this.events.push([error, handled, severity, source, context]);
+  }
+}
+
+function newPoolWithOptions({
+  async = true,
+  ...options
+}: { async?: boolean } & Record<string, unknown> = {}): ConnectionPool {
+  const pool = makeAmbientPool(options);
+  if (!async) rbObjIvarSet(pool, "@async_executor", null);
+  return pool;
+}
+
+const now = () => Process.clockGettime(Process.CLOCK_MONOTONIC);
+
+const maintain = (
+  pool: ConnectionPool,
+  selector: (conn: DatabaseAdapter) => boolean,
+  work: (conn: DatabaseAdapter) => unknown,
+) =>
+  (
+    pool as unknown as {
+      sequentialMaintenance(
+        selector: (conn: DatabaseAdapter) => boolean,
+        work: (conn: DatabaseAdapter) => unknown,
+      ): Promise<void>;
+    }
+  ).sequentialMaintenance(selector, work);
+
+it("full pool blocking shares load interlock", async () => {
+  const pool = makePool();
+  rbObjIvarSet(pool, "@max_connections", 1);
+
+  const loadInterlockLatch = new Concurrent.CountDownLatch();
+  const connectionLatch = new Concurrent.CountDownLatch();
+
+  let ableToGetConnection = false;
+  let ableToLoad = false;
+
+  const threadWithLoadInterlock = newThread(() =>
+    Dependencies.interlock.running(async () => {
+      loadInterlockLatch.countDown();
+      await connectionLatch.wait();
+
+      await pool.withConnection(() => {
+        ableToGetConnection = true;
+      });
+    }),
+  );
+
+  const threadWithLastConnection = newThread(() =>
+    pool.withConnection(async () => {
+      connectionLatch.countDown();
+      await loadInterlockLatch.wait();
+
+      await assertDeprecated(
+        /ActiveSupport::Dependencies::Interlock#loading is deprecated/,
+        deprecator(),
+        () =>
+          Dependencies.interlock.loading(() => {
+            ableToLoad = true;
+          }),
+      );
+    }),
+  );
+
+  await threadWithLoadInterlock.join();
+  await threadWithLastConnection.join();
+
+  expect(ableToGetConnection).toBeTruthy();
+  expect(ableToLoad).toBeTruthy();
+});
+
+it("min connections configuration", async () => {
+  const pool = newPoolWithOptions({ minConnections: 1 });
+
+  pool.activate();
+  await pool.prepopulate();
+  expect(pool.connections.length).toBe(1);
+});
+
+it("idle timeout configuration with min connections", async () => {
+  const pool = newPoolWithOptions({ idleTimeout: "200", minConnections: 1 });
+  const connections = [await pool.checkout(), await pool.checkout()];
+  connections.forEach((conn) => pool.checkin(conn));
+
+  connections.forEach((conn) => rbObjIvarSet(conn, "@idle_since", now() - 199));
+
+  await pool.flush();
+  expect(pool.connections.length).toBe(2);
+
+  connections.forEach((conn) => rbObjIvarSet(conn, "@idle_since", now() - 201));
+
+  await pool.flush();
+  expect(pool.connections.length).toBe(1);
+});
+
+it("automatic activation", async () => {
+  const pool = makePool();
+  expect(pool.isActivated()).toBeFalsy();
+
+  const ownConn = await pool.checkout();
+
+  expect(pool.isActivated()).toBeFalsy();
+
+  await newThread(async () => {
+    const conn = await pool.checkout();
+
+    expect(pool.isActivated()).toBeTruthy();
+    pool.checkin(conn);
+  }).join();
+
+  pool.checkin(ownConn);
+
+  expect(pool.isActivated()).toBeTruthy();
+
+  await pool.flushBang();
+
+  expect(pool.isActivated()).toBeFalsy();
+
+  await newThread(async () => {
+    pool.checkin(await pool.checkout());
+  }).join();
+
+  expect(pool.isActivated()).toBeTruthy();
+});
+
+it("prepopulate", async () => {
+  const pool = newPoolWithOptions({ minConnections: 3, maxConnections: 3, async: false });
+
+  expect(pool.connections.length).toBe(0);
+  expect(pool.isActivated()).toBeFalsy();
+
+  await pool.prepopulate();
+
+  expect(pool.connections.length).toBe(0);
+  pool.activate();
+
+  expect(pool.isActivated()).toBeTruthy();
+  await pool.prepopulate();
+
+  expect(pool.connections.length).toBe(3);
+});
+
+it("preconnect", async () => {
+  const pool = newPoolWithOptions({ minConnections: 3, maxConnections: 3, async: false });
+  pool.activate();
+  await pool.prepopulate();
+
+  expect(pool.connections.length).toBe(3);
+  pool.connections.forEach((conn) => {
+    expect(conn.isConnected()).toBeFalsy();
+  });
+
+  await pool.preconnect();
+
+  expect(pool.connections.length).toBe(3);
+  pool.connections.forEach((conn) => {
+    expect(conn.isConnected()).toBeTruthy();
+  });
+});
+
+it("prepopulated connections have allow preconnect true", async () => {
+  const pool = newPoolWithOptions({ minConnections: 2, maxConnections: 5, async: false });
+  pool.activate();
+  await pool.prepopulate();
+
+  expect(pool.connections.length).toBe(2);
+  pool.connections.forEach((conn) => {
+    expect(conn.allowPreconnect).toBe(true);
+  });
+});
+
+it("normal checkout connections have allow preconnect false", async () => {
+  const pool = newPoolWithOptions({ minConnections: 0, maxConnections: 5, async: false });
+  pool.activate();
+
+  const conn = await pool.checkout();
+  try {
+    expect(conn.allowPreconnect).toBe(false);
+  } finally {
+    pool.checkin(conn);
+  }
+});
+
+it("preconnect only connects allow preconnect connections", async () => {
+  const pool = newPoolWithOptions({ minConnections: 2, maxConnections: 5, async: false });
+  pool.activate();
+  await pool.prepopulate();
+
+  expect(pool.connections.length).toBe(2);
+
+  const conn1 = await pool.checkout();
+  const conn2 = await pool.checkout();
+
+  const conn3 = await pool.checkout();
+  expect(conn3.allowPreconnect).toBe(false);
+
+  pool.checkin(conn1);
+  pool.checkin(conn2);
+  pool.checkin(conn3);
+
+  expect(pool.connections.length).toBe(3);
+
+  pool.connections.forEach((c) => {
+    expect(c.isConnected()).toBeFalsy();
+  });
+
+  await pool.preconnect();
+
+  const connectedCount = pool.connections.filter((c) => c.isConnected()).length;
+  expect(connectedCount).toBe(2);
+
+  expect(conn3.isConnected()).toBeFalsy();
+});
+
+it("max age", async () => {
+  const pool = newPoolWithOptions({ maxAge: 10, poolJitter: 0, async: false });
+
+  const conn = await pool.checkout();
+
+  expect(conn.isConnected()).toBeFalsy();
+  expect(conn.connectionAge).toBeNull();
+
+  await conn.connectBang();
+
+  expect(conn.isConnected()).toBeTruthy();
+  expect(conn.connectionAge).toBeGreaterThanOrEqual(0);
+  expect(conn.connectionAge).toBeLessThan(1);
+
+  rbObjIvarSet(conn, "@connected_since", now() - 11);
+
+  expect(conn.connectionAge).toBeGreaterThan(10);
+
+  pool.checkin(conn);
+  await pool.retireOldConnections();
+
+  expect(conn.isConnected()).toBeFalsy();
+});
+
+it("max age with jitter", async () => {
+  const pool = newPoolWithOptions({ maxAge: 20, poolJitter: 0, async: false });
+
+  const conn = await pool.checkout();
+  rbObjIvarSet(conn, "@pool_jitter", 0.5);
+
+  expect(conn.isConnected()).toBeFalsy();
+  expect(conn.connectionAge).toBeNull();
+
+  await conn.connectBang();
+
+  expect(conn.isConnected()).toBeTruthy();
+  expect(conn.connectionAge).toBeGreaterThanOrEqual(0);
+  expect(conn.connectionAge).toBeLessThan(1);
+
+  rbObjIvarSet(conn, "@connected_since", now() - 11);
+
+  expect(conn.connectionAge).toBeGreaterThan(10);
+
+  pool.checkin(conn);
+  await pool.retireOldConnections();
+
+  expect(conn.isConnected()).toBeFalsy();
+});
+
+it("jitter calculated on new connections", async () => {
+  const pool = newPoolWithOptions({ maxAge: 10, poolJitter: 0.5, async: false });
+
+  const conns = [];
+  for (let i = 0; i < 4; i++) conns.push(await pool.checkout());
+
+  const observedJitters = conns.map((conn) => rbObjIvarGet(conn, "@pool_jitter") as number);
+
+  expect(Math.min(...observedJitters)).toBeGreaterThanOrEqual(0.0);
+  expect(Math.max(...observedJitters)).toBeGreaterThan(0.0);
+  expect(Math.max(...observedJitters)).toBeLessThanOrEqual(0.5);
+});
+
+it("jitter evaluation", async () => {
+  const pool = newPoolWithOptions({ maxAge: 10, poolJitter: 0.5, async: false });
+  const conn = await pool.checkout();
+
+  rbObjIvarSet(conn, "@pool_jitter", 0.25);
+
+  expect(conn.poolJitter(100)).toBe(75);
+});
+
+it("explicit retirement", async () => {
+  const pool = newPoolWithOptions({ maxAge: null, async: false });
+
+  const conn = await pool.checkout();
+
+  expect(conn.isConnected()).toBeFalsy();
+  expect(conn.connectionAge).toBeNull();
+
+  await conn.connectBang();
+
+  expect(conn.isConnected()).toBeTruthy();
+  expect(conn.connectionAge).toBeGreaterThanOrEqual(0);
+  expect(conn.connectionAge).toBeLessThan(1);
+
+  await pool.recycleBang();
+
+  expect(conn.connectionAge).toBe(Infinity);
+
+  pool.checkin(conn);
+  await pool.retireOldConnections();
+
+  expect(conn.isConnected()).toBeFalsy();
+});
+
+it("keepalive", async () => {
+  const pool = newPoolWithOptions({ keepalive: 100, poolJitter: 0, async: false });
+  const conn = await pool.checkout();
+  await conn.connectBang();
+  pool.checkin(conn);
+
+  expect(conn.secondsSinceLastActivity).toBeLessThan(5);
+
+  rbObjIvarSet(conn, "@last_activity", now() - 50);
+
+  assertInDelta(50, conn.secondsSinceLastActivity!, 500);
+
+  await pool.keepAlive();
+
+  assertInDelta(50, conn.secondsSinceLastActivity!, 500);
+
+  rbObjIvarSet(conn, "@last_activity", now() - 150);
+
+  await pool.keepAlive();
+
+  expect(conn.secondsSinceLastActivity).toBeLessThan(5);
+});
+
+it("keepalive with jitter", async () => {
+  const pool = newPoolWithOptions({ keepalive: 200, poolJitter: 0, async: false });
+  const conn = await pool.checkout();
+  rbObjIvarSet(conn, "@pool_jitter", 0.5);
+  await conn.connectBang();
+  pool.checkin(conn);
+
+  expect(conn.secondsSinceLastActivity).toBeLessThan(5);
+
+  rbObjIvarSet(conn, "@last_activity", now() - 50);
+
+  assertInDelta(50, conn.secondsSinceLastActivity!, 500);
+
+  await pool.keepAlive();
+
+  assertInDelta(50, conn.secondsSinceLastActivity!, 500);
+
+  rbObjIvarSet(conn, "@last_activity", now() - 150);
+
+  await pool.keepAlive();
+
+  expect(conn.secondsSinceLastActivity).toBeLessThan(5);
+});
+
+it.skipIf(adapterType === "sqlite")("keepalive notices problems", async () => {
+  const pool = newPoolWithOptions({ keepalive: 100, poolJitter: 0, async: false });
+  const conn = await pool.checkout();
+  await conn.connectBang();
+  pool.checkin(conn);
+
+  const originalBrokenConnection = rbObjIvarGet(conn, "@raw_connection");
+
+  expect(conn.isConnected()).toBeTruthy();
+
+  await remoteDisconnect(conn);
+
+  expect(rbObjIvarGet(conn, "@raw_connection")).toBe(originalBrokenConnection);
+
+  await pool.keepAlive();
+
+  expect(rbObjIvarGet(conn, "@raw_connection")).toBe(originalBrokenConnection);
+  expect(conn.isConnected()).toBeTruthy();
+  expect(await activePredicate(conn)).toBeFalsy();
+
+  rbObjIvarSet(conn, "@last_activity", now() - 200);
+  await pool.keepAlive();
+
+  expect(conn.isConnected()).toBeFalsy();
+
+  await pool.preconnect();
+
+  expect(rbObjIvarGet(conn, "@raw_connection")).not.toBe(originalBrokenConnection);
+  expect(conn.isConnected()).toBeTruthy();
+  expect(await activePredicate(conn)).toBeTruthy();
+});
+
+it("idle through keepalive", async () => {
+  let monotonicTime = now();
+  const realClockGettime = Process.clockGettime.bind(Process);
+
+  const stub = vi
+    .spyOn(Process, "clockGettime")
+    .mockImplementation((clockId: string, ...args: []) =>
+      clockId === Process.CLOCK_MONOTONIC ? monotonicTime : realClockGettime(clockId, ...args),
+    );
+  try {
+    const pool = newPoolWithOptions({
+      keepalive: 0.1,
+      poolJitter: 0,
+      idleTimeout: 0.5,
+      async: false,
+      reapingFrequency: null,
+    });
+    const conn = await pool.checkout();
+    await conn.connectBang();
+    pool.checkin(conn);
+
+    expect(conn.isConnected()).toBeTruthy();
+    expect(conn.secondsSinceLastActivity).toBeLessThan(0.1);
+    expect(conn.secondsIdle).toBeLessThan(0.1);
+
+    monotonicTime += 0.2;
+
+    expect(conn.secondsSinceLastActivity).toBeGreaterThan(0.1);
+    expect(conn.secondsIdle).toBeGreaterThan(0.1);
+    expect(conn.secondsIdle).toBeLessThan(0.5);
+
+    await pool.keepAlive();
+    await pool.flush();
+
+    expect(conn.isConnected()).toBeTruthy();
+    expect(conn.secondsSinceLastActivity).toBeLessThan(0.1);
+    expect(conn.secondsIdle).toBeGreaterThan(0.1);
+    expect(conn.secondsIdle).toBeLessThan(0.5);
+
+    monotonicTime += 0.4;
+
+    expect(conn.isConnected()).toBeTruthy();
+    expect(conn.secondsSinceLastActivity).toBeGreaterThan(0.1);
+    expect(conn.secondsIdle).toBeGreaterThan(0.5);
+
+    await pool.keepAlive();
+    await pool.flush();
+
+    expect(conn.isConnected()).toBeFalsy();
+  } finally {
+    stub.mockRestore();
+  }
+});
+
+it("disconnect closes in use connections when checkin fails", async () => {
+  const pool = makePool();
+  const connection = await pool.leaseConnection();
+  await connection.connectBang();
+
+  const checkinError = new StandardError("error during checkin");
+  const procToRaise = () => {
+    throw checkinError;
+  };
+  const subscriber = new ErrorSubscriber();
+  ActiveSupport.errorReporter.subscribe(subscriber);
+  AbstractAdapter.setCallback("checkin", "before", procToRaise);
+  try {
+    await assertNothingRaised(() => pool.disconnectBang());
+
+    expect(connection.isConnected()).toBeFalsy();
+    expect(pool.connections).toEqual([]);
+    expect(subscriber.events).toEqual([
+      [checkinError, true, "warning", "active_record.connection_pool", {}],
+    ]);
+  } finally {
+    (
+      AbstractAdapter as unknown as { skipCallback(name: string, ...filterList: unknown[]): void }
+    ).skipCallback("checkin", "before", procToRaise);
+    ActiveSupport.errorReporter.unsubscribe(subscriber);
+    await connection.disconnectBang().catch(() => null);
+  }
+});
+
+it("disconnect continues when connection disconnect fails", async () => {
+  const pool = makePool();
+  const firstConnection = await pool.checkout();
+  const secondConnection = await pool.checkout();
+  const disconnectError = new StandardError("error during disconnect");
+  const disconnected: DatabaseAdapter[] = [];
+  const subscriber = new ErrorSubscriber();
+  ActiveSupport.errorReporter.subscribe(subscriber);
+
+  firstConnection.disconnectBang = async () => {
+    disconnected.push(firstConnection);
+    throw disconnectError;
+  };
+  secondConnection.disconnectBang = async () => {
+    disconnected.push(secondConnection);
+  };
+  try {
+    await assertNothingRaised(() => pool.disconnectBang());
+
+    expect(disconnected).toEqual([firstConnection, secondConnection]);
+    expect(pool.connections).toEqual([]);
+    expect(subscriber.events).toEqual([
+      [disconnectError, true, "warning", "active_record.connection_pool", {}],
+    ]);
+  } finally {
+    ActiveSupport.errorReporter.unsubscribe(subscriber);
+    delete (firstConnection as Partial<DatabaseAdapter>).disconnectBang;
+    delete (secondConnection as Partial<DatabaseAdapter>).disconnectBang;
+    await firstConnection.disconnectBang();
+    await secondConnection.disconnectBang();
+  }
+});
+
+it("sequential maintenance loop is incremental", async () => {
+  const pool = makePool();
+  const workQueue: (() => unknown)[] = [];
+  const workCollector = { post: (block: () => unknown) => workQueue.push(block) };
+
+  const completionList: DatabaseAdapter[] = [];
+  const selectionList: DatabaseAdapter[] = [];
+
+  rbObjIvarSet(pool, "@max_connections", 3);
+  rbObjIvarSet(pool, "@async_executor", workCollector);
+
+  const conns = [await pool.checkout(), await pool.checkout(), await pool.checkout()];
+  conns.forEach((conn) => pool.checkin(conn));
+
+  const selector = (conn: DatabaseAdapter) => {
+    expect(conn.isInUse()).toBeFalsy();
+    expect(pool.numAvailableInQueue()).toBe(3);
+
+    selectionList.push(conn);
+    return true;
+  };
+
+  await maintain(pool, selector, (conn) => {
+    expect(conn.isInUse()).toBeTruthy();
+    expect(pool.numAvailableInQueue()).toBe(2);
+
+    completionList.push(conn);
+  });
+
+  for (let i = 0; i < 4; i++) {
+    expect(workQueue.length).toBe(1);
+    await workQueue.shift()!();
+    expect(pool.numAvailableInQueue()).toBe(3);
+  }
+  expect(workQueue.length).toBe(0);
+
+  expect(completionList.length).toBe(3);
+  expect(selectionList.length).toBe(3 * 4);
+});
+
+it("sequential maintenance can run inline", async () => {
+  const pool = makePool();
+  const completionList: DatabaseAdapter[] = [];
+  const selectionList: DatabaseAdapter[] = [];
+
+  rbObjIvarSet(pool, "@max_connections", 3);
+  rbObjIvarSet(pool, "@async_executor", null);
+
+  const conns = [await pool.checkout(), await pool.checkout(), await pool.checkout()];
+  conns.forEach((conn) => pool.checkin(conn));
+
+  const selector = (conn: DatabaseAdapter) => {
+    expect(conn.isInUse()).toBeFalsy();
+    expect(pool.numAvailableInQueue()).toBe(3);
+
+    selectionList.push(conn);
+    return true;
+  };
+
+  await maintain(pool, selector, (conn) => {
+    expect(conn.isInUse()).toBeTruthy();
+    expect(pool.numAvailableInQueue()).toBe(2);
+
+    completionList.push(conn);
+  });
+
+  expect(pool.numAvailableInQueue()).toBe(3);
+
+  expect(completionList.length).toBe(3);
+
+  expect(selectionList.length).toBe(3 * 4);
+});
+
+it("unlimited connections with nil", async () => {
+  const pool = newPoolWithOptions({ maxConnections: null });
+
+  expect(pool.maxConnections).toBeNull();
+  expect(pool.size).toBeNull();
+
+  const connections: DatabaseAdapter[] = [];
+  for (let i = 0; i < 10; i++) {
+    connections.push(await pool.checkout());
+  }
+
+  expect(connections.length).toBe(10);
+  connections.forEach((conn) => pool.checkin(conn));
+});
+
+it("unlimited connections with negative one", async () => {
+  const pool = newPoolWithOptions({ maxConnections: -1 });
+
+  expect(pool.maxConnections).toBeNull();
+  expect(pool.size).toBeNull();
+
+  const connections: DatabaseAdapter[] = [];
+  for (let i = 0; i < 10; i++) {
+    connections.push(await pool.checkout());
+  }
+
+  expect(connections.length).toBe(10);
+  connections.forEach((conn) => pool.checkin(conn));
+});
+
+it("zero connections means zero limit", async () => {
+  const pool = newPoolWithOptions({ maxConnections: 0 });
+
+  expect(pool.maxConnections).toBe(0);
+  expect(pool.size).toBe(0);
+
+  const error = await assertRaises([ConnectionTimeoutError], {}, () => pool.checkout());
+  expect(error.message).toMatch(/could not obtain a connection from the pool/);
+});
+
+it("unlimited connections stat reports nil size", () => {
+  const pool = newPoolWithOptions({ maxConnections: null });
+
+  const stat = pool.stat();
+  expect(stat.size).toBeNull();
+  expect(stat.connections).toBe(0);
+  expect(stat.busy).toBe(0);
+  expect(stat.idle).toBe(0);
+});
+
+it("checkout queues behind maintenance connections", async () => {
+  const pool = newPoolWithOptions({ maxConnections: 3, reapingFrequency: null, async: false });
+
+  const conn1 = await pool.checkout();
+  const conn2 = await pool.checkout();
+  pool.checkin(conn1);
+
+  const maintenanceStarted = new Concurrent.Event();
+  const maintenanceContinuing = new Concurrent.Event();
+  const checkoutComplete = new Concurrent.Event();
+
+  const maintenanceThread = newThread(async () => {
+    let n = 0;
+
+    await maintain(
+      pool,
+      () => true,
+      async () => {
+        maintenanceStarted.set();
+        await maintenanceContinuing.wait();
+
+        n += 1;
+      },
+    );
+
+    return n;
+  });
+
+  await maintenanceStarted.wait();
+
+  const checkoutThread = newThread(async () => {
+    const conn = await pool.checkout();
+
+    checkoutComplete.set();
+    pool.checkin(conn);
+    return conn;
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 10));
+
+  expect(pool.numWaitingInQueue()).toBe(1);
+  expect(checkoutComplete.isSet()).toBeFalsy();
+
+  maintenanceContinuing.set();
+
+  expect(await checkoutThread.value()).toBe(conn1);
+
+  expect(pool.connections.length).toBe(2);
+
+  expect(await maintenanceThread.value()).toBe(1);
+
+  pool.checkin(conn2);
+});
+
+it("checkout queued behind maintenance respects checkout timeout", async () => {
+  const pool = newPoolWithOptions({
+    maxConnections: 3,
+    checkoutTimeout: 0.1,
+    reapingFrequency: null,
+    async: false,
+  });
+
+  const conn1 = await pool.checkout();
+  const conn2 = await pool.checkout();
+  pool.checkin(conn1);
+
+  const maintenanceStarted = new Concurrent.Event();
+  const maintenanceContinuing = new Concurrent.Event();
+
+  const maintenanceThread = newThread(() =>
+    maintain(
+      pool,
+      () => true,
+      async () => {
+        maintenanceStarted.set();
+        await maintenanceContinuing.wait();
+      },
+    ),
+  );
+  try {
+    await maintenanceStarted.wait();
+
+    const checkoutThread = newThread(() => pool.checkout());
+    checkoutThread.reportOnException = false;
+
+    await assertRaises([ConnectionTimeoutError], {}, async () => {
+      if (!(await checkoutThread.join(1))) {
+        expect.fail("checkout blocked well beyond the pool's configured checkout_timeout of 0.1s");
+      }
+    });
+  } finally {
+    maintenanceContinuing.set();
+    await maintenanceThread.join(2);
+    pool.checkin(conn2);
   }
 });
 

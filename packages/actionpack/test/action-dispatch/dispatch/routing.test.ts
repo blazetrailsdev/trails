@@ -605,7 +605,7 @@ describe("TestRoutingMapper", () => {
 
   it("namespace with options", async () => {
     draw(function () {
-      this.namespace("users", { path: "usuarios" }, () => {
+      this.namespace("users", undefined, { path: "usuarios" }, () => {
         this.root({ to: "home#index" });
       });
     });
@@ -616,9 +616,11 @@ describe("TestRoutingMapper", () => {
   });
 
   it("namespace with deprecated path hash option", async () => {
-    draw(function () {
-      this.namespace("users", { path: "usuarios" }, () => {
-        this.root({ to: "home#index" });
+    await assertDeprecated(deprecator(), () => {
+      draw(function () {
+        this.namespace("users", { path: "usuarios" }, () => {
+          this.root({ to: "home#index" });
+        });
       });
     });
 
@@ -628,10 +630,12 @@ describe("TestRoutingMapper", () => {
   });
 
   it("namespace with deprecated shallow path hash option", async () => {
-    draw(function () {
-      this.namespace("foo", { shallowPath: "bar" }, () => {
-        this.resources("posts", { only: ["index", "show"] }, () => {
-          this.resources("comments", { only: ["index", "show"], shallow: true });
+    await assertDeprecated(deprecator(), () => {
+      draw(function () {
+        this.namespace("foo", { shallowPath: "bar" }, () => {
+          this.resources("posts", { only: ["index", "show"] }, () => {
+            this.resources("comments", { only: ["index", "show"], shallow: true });
+          });
         });
       });
     });
@@ -642,10 +646,12 @@ describe("TestRoutingMapper", () => {
   });
 
   it("namespace with deprecated shallow prefix hash option", async () => {
-    draw(function () {
-      this.namespace("foo", { shallowPrefix: "bar" }, () => {
-        this.resources("posts", { only: ["index", "show"] }, () => {
-          this.resources("comments", { only: ["index", "show"], shallow: true });
+    await assertDeprecated(deprecator(), () => {
+      draw(function () {
+        this.namespace("foo", { shallowPrefix: "bar" }, () => {
+          this.resources("posts", { only: ["index", "show"] }, () => {
+            this.resources("comments", { only: ["index", "show"], shallow: true });
+          });
         });
       });
     });
@@ -2801,7 +2807,7 @@ describe("TestRoutingMapper", () => {
   it("namespaced shallow routes with module option", () => {
     const routes = new RouteSet();
     routes.draw(function () {
-      this.namespace("foo", { module: "bar" }, () => {
+      this.namespace("foo", undefined, { module: "bar" }, () => {
         this.resources("posts", { only: ["index", "show"] }, () => {
           this.resources("comments", { only: ["index", "show"], shallow: true });
         });
@@ -2820,7 +2826,7 @@ describe("TestRoutingMapper", () => {
   it("namespaced shallow routes with path option", () => {
     const routes = new RouteSet();
     routes.draw(function () {
-      this.namespace("foo", { path: "bar" }, () => {
+      this.namespace("foo", undefined, { path: "bar" }, () => {
         this.resources("posts", { only: ["index", "show"] }, () => {
           this.resources("comments", { only: ["index", "show"], shallow: true });
         });
@@ -2839,7 +2845,7 @@ describe("TestRoutingMapper", () => {
   it("namespaced shallow routes with as option", () => {
     const routes = new RouteSet();
     routes.draw(function () {
-      this.namespace("foo", { as: "bar" }, () => {
+      this.namespace("foo", undefined, { as: "bar" }, () => {
         this.resources("posts", { only: ["index", "show"] }, () => {
           this.resources("comments", { only: ["index", "show"], shallow: true });
         });
@@ -2858,7 +2864,7 @@ describe("TestRoutingMapper", () => {
   it("namespaced shallow routes with shallow path option", () => {
     const routes = new RouteSet();
     routes.draw(function () {
-      this.namespace("foo", { shallowPath: "bar" }, () => {
+      this.namespace("foo", undefined, { shallowPath: "bar" }, () => {
         this.resources("posts", { only: ["index", "show"] }, () => {
           this.resources("comments", { only: ["index", "show"], shallow: true });
         });
@@ -2877,7 +2883,7 @@ describe("TestRoutingMapper", () => {
   it("namespaced shallow routes with shallow prefix option", () => {
     const routes = new RouteSet();
     routes.draw(function () {
-      this.namespace("foo", { shallowPrefix: "bar" }, () => {
+      this.namespace("foo", undefined, { shallowPrefix: "bar" }, () => {
         this.resources("posts", { only: ["index", "show"] }, () => {
           this.resources("comments", { only: ["index", "show"], shallow: true });
         });
@@ -4139,7 +4145,7 @@ describe("TestRoutingMapper", () => {
 
   it("mount with hash constraints", async () => {
     draw(function () {
-      this.mount((_env: Record<string, unknown>) => [200, {}, ["mounted"]], {
+      this.mount((_env: Record<string, unknown>) => [200, {}, ["mounted"]], undefined, {
         at: "/app",
         constraints: { subdomain: "admin" },
       });
@@ -4156,7 +4162,9 @@ describe("TestRoutingMapper", () => {
   it("mount inside hash constraints", async () => {
     draw(function () {
       this.constraints({ subdomain: "admin" }, () => {
-        this.mount((_env: Record<string, unknown>) => [200, {}, ["mounted"]], { at: "/app" });
+        this.mount((_env: Record<string, unknown>) => [200, {}, ["mounted"]], undefined, {
+          at: "/app",
+        });
       });
     });
 
@@ -4538,7 +4546,7 @@ describe("TestRoutingMapper", () => {
   it("head fetch with mount on root", async () => {
     draw(function () {
       this.get({ "/home": "test#index" });
-      this.mount((env: Record<string, unknown>) => [200, {}, [env["REQUEST_METHOD"]]], {
+      this.mount((env: Record<string, unknown>) => [200, {}, [env["REQUEST_METHOD"]]], undefined, {
         at: "/",
       });
     });
@@ -5663,8 +5671,8 @@ describe("TestRackAppRouteGeneration", () => {
         { "Content-Type": "text/plain" },
         [],
       ];
-      this.mount(rackApp, { at: "/account", as: "account" });
-      this.mount(rackApp, { at: "/:locale/account", as: "localized_account" });
+      this.mount(rackApp, undefined, { at: "/account", as: "account" });
+      this.mount(rackApp, undefined, { at: "/:locale/account", as: "localized_account" });
     });
     return routes;
   });

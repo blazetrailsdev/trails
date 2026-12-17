@@ -1,3 +1,4 @@
+import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import { adapterType, ambientPoolConfiguration } from "./test-adapter.js";
 import { constDefined, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -140,3 +141,97 @@ export const AdapterHelper = {
   enableExtensionBang,
   disableExtensionBang,
 };
+
+type RawDriverHandle = { query(sql: string): Promise<unknown> } | null;
+
+function rawDriverHandle(conn: DatabaseAdapter): RawDriverHandle {
+  if (adapterType === "postgres") {
+    return (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
+  }
+  return (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
+}
+
+export async function rawTransactionOpen(conn: DatabaseAdapter): Promise<boolean> {
+  if (adapterType === "postgres" || adapterType === "mysql") {
+    const raw = rawDriverHandle(conn);
+    if (!raw) return false;
+    try {
+      await raw.query("SAVEPOINT transaction_test");
+      await raw.query("RELEASE SAVEPOINT transaction_test");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    await (
+      conn as unknown as { _rawConnection: { transaction(mode: null, block: () => null): unknown } }
+    )._rawConnection.transaction(null, () => null);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+export async function remoteDisconnect(conn: DatabaseAdapter): Promise<void> {
+  if (adapterType === "postgres") {
+    if (!(await activePredicate(conn))) {
+      await conn.verifyBang();
+    }
+    const raw = (
+      conn as unknown as {
+        _rawConnection: { query(sql: string): Promise<unknown> } | null;
+      }
+    )._rawConnection;
+    if (!raw) return;
+    if (!(await rawTransactionOpen(conn))) {
+      await raw.query("begin");
+    }
+    await raw.query("set idle_in_transaction_session_timeout = '10ms'");
+    await sleep(50);
+  } else if (adapterType === "mysql") {
+    await (
+      conn as unknown as {
+        internalExecute(
+          sql: string,
+          name?: string,
+          binds?: unknown[],
+          opts?: { materializeTransactions?: boolean },
+        ): Promise<unknown>;
+      }
+    ).internalExecute("set @@wait_timeout=1", "SQL", [], { materializeTransactions: false });
+    await sleep(1200);
+  }
+}
+
+export async function activePredicate(conn: DatabaseAdapter): Promise<boolean> {
+  if (adapterType === "postgres") {
+    const raw = (
+      conn as unknown as {
+        _rawConnection: { query(sql: string): Promise<unknown> } | null;
+      }
+    )._rawConnection;
+    if (!raw) return false;
+    try {
+      await raw.query(";");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (adapterType === "mysql") {
+    const raw = (conn as unknown as { _rawConnection: { ping(): Promise<boolean> } | null })
+      ._rawConnection;
+    if (!raw) return false;
+    try {
+      return await raw.ping();
+    } catch {
+      return false;
+    }
+  }
+  return conn.active();
+}

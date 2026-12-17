@@ -26,16 +26,20 @@ async function pinnedPool(a: AbstractAdapter): Promise<ConnectionPool> {
   return pool;
 }
 
+class ReconnectableAdapter extends AbstractAdapter {
+  override reconnect(): void {}
+}
+
 describe("AbstractAdapter connection lifecycle privates", () => {
   it("verifiedBang sets _verified and _lastActivity", () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     a.verifiedBang();
     expect((a as any)._verified).toBe(true);
     expect((a as any)._lastActivity).toBeGreaterThan(0);
   });
 
   it("retryable error predicates match Rails semantics", () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     expect(a.isRetryableConnectionError(new ConnectionNotEstablished("x"))).toBe(true);
     expect(a.isRetryableConnectionError(new ConnectionNotDefined("x"))).toBe(false);
     expect(a.isRetryableConnectionError(new ConnectionFailed("x"))).toBe(true);
@@ -47,7 +51,7 @@ describe("AbstractAdapter connection lifecycle privates", () => {
   it("backoff sleeps proportionally to counter", async () => {
     vi.useFakeTimers();
     try {
-      const a = new AbstractAdapter({});
+      const a = new ReconnectableAdapter({});
       let resolved = false;
       const backedOff = a.backoff(2).then(() => (resolved = true));
       await vi.advanceTimersByTimeAsync(150);
@@ -61,7 +65,7 @@ describe("AbstractAdapter connection lifecycle privates", () => {
   });
 
   it("extendedTypeMapKey + typeMap default behavior", () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     expect(a.extendedTypeMapKey()).toBeNull();
     (a as any)._defaultTimezone = "utc";
     expect(a.extendedTypeMapKey()).toEqual({ defaultTimezone: "utc" });
@@ -69,7 +73,7 @@ describe("AbstractAdapter connection lifecycle privates", () => {
   });
 
   it("withRawConnection serializes concurrent calls and yields the connection", async () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     const pool = await pinnedPool(a);
     const order: number[] = [];
     let release!: () => void;
@@ -99,7 +103,7 @@ describe("AbstractAdapter connection lifecycle privates", () => {
   });
 
   it("configureConnection invokes checkVersion", async () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     let called = 0;
     a.checkVersion = async () => void (called += 1);
     await a.configureConnection();
@@ -109,13 +113,13 @@ describe("AbstractAdapter connection lifecycle privates", () => {
 
 describe("AbstractAdapter#databaseExists", () => {
   it("proves the database by connecting, not by a cached handle", async () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     expect((a as any)._rawConnection).toBe(null);
     expect(await a.databaseExists()).toBe(true);
   });
 
   it("returns false when connect! raises NoDatabaseError", async () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     a.connectBang = async () => {
       throw new NoDatabaseError("no such database");
     };
@@ -124,7 +128,7 @@ describe("AbstractAdapter#databaseExists", () => {
   });
 
   it("re-raises errors other than NoDatabaseError", async () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     a.connectBang = async () => {
       throw new ConnectionFailed("boom");
     };
@@ -134,7 +138,7 @@ describe("AbstractAdapter#databaseExists", () => {
 
 describe("AbstractAdapter connection lifecycle critical sections", () => {
   it("reconnectBang serializes concurrent callers", async () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     const pool = await pinnedPool(a);
     const events: string[] = [];
     let release!: () => void;
@@ -161,7 +165,7 @@ describe("AbstractAdapter connection lifecycle critical sections", () => {
   });
 
   it("verifyBang serializes concurrent callers and promotes the unconfigured connection once", async () => {
-    const a = new AbstractAdapter({});
+    const a = new ReconnectableAdapter({});
     const pool = await pinnedPool(a);
     const events: string[] = [];
     (a as any).active = async () => false;
@@ -198,7 +202,7 @@ describe("AbstractAdapter#initialize", () => {
     const logger = { info() {} } as unknown as NonNullable<typeof Base.logger>;
     Base.logger = logger;
     try {
-      expect(new AbstractAdapter({}).logger).toBe(logger);
+      expect(new ReconnectableAdapter({}).logger).toBe(logger);
       expect(new AbstractAdapter(null).logger).toBe(logger);
       const deprecated = { info() {} };
       expect(new AbstractAdapter(null, deprecated).logger).toBe(deprecated);

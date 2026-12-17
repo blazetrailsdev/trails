@@ -30,7 +30,12 @@ import {
 import { Result } from "../../lib/result.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { adapterType } from "../support/test-adapter.js";
-import { inMemoryDb } from "../support/adapter-helper.js";
+import {
+  activePredicate,
+  inMemoryDb,
+  rawTransactionOpen,
+  remoteDisconnect,
+} from "../support/adapter-helper.js";
 import { itIfSupports } from "../support/supports.js";
 import { runWithoutConnection } from "../support/connection-helper.js";
 import "../support/canonical-model-index.js";
@@ -82,72 +87,6 @@ async function roundTripBinds(conn: DatabaseAdapter, binds: unknown[]): Promise<
   expect(empty.first()).toBeUndefined();
 }
 
-type RawDriverHandle = { query(sql: string): Promise<unknown> } | null;
-
-function rawDriverHandle(conn: DatabaseAdapter): RawDriverHandle {
-  if (adapterType === "postgres") {
-    return (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
-  }
-  return (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
-}
-
-async function rawTransactionOpen(conn: DatabaseAdapter): Promise<boolean> {
-  if (adapterType === "postgres" || adapterType === "mysql") {
-    const raw = rawDriverHandle(conn);
-    if (!raw) return false;
-    try {
-      await raw.query("SAVEPOINT transaction_test");
-      await raw.query("RELEASE SAVEPOINT transaction_test");
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  try {
-    await (
-      conn as unknown as { _rawConnection: { transaction(mode: null, block: () => null): unknown } }
-    )._rawConnection.transaction(null, () => null);
-    return false;
-  } catch {
-    return true;
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
-async function remoteDisconnect(conn: DatabaseAdapter): Promise<void> {
-  if (adapterType === "postgres") {
-    if (!(await activePredicate(conn))) {
-      await conn.verifyBang();
-    }
-    const raw = (
-      conn as unknown as {
-        _rawConnection: { query(sql: string): Promise<unknown> } | null;
-      }
-    )._rawConnection;
-    if (!raw) return;
-    if (!(await rawTransactionOpen(conn))) {
-      await raw.query("begin");
-    }
-    await raw.query("set idle_in_transaction_session_timeout = '10ms'");
-    await sleep(50);
-  } else if (adapterType === "mysql") {
-    await (
-      conn as unknown as {
-        internalExecute(
-          sql: string,
-          name?: string,
-          binds?: unknown[],
-          opts?: { materializeTransactions?: boolean },
-        ): Promise<unknown>;
-      }
-    ).internalExecute("set @@wait_timeout=1", "SQL", [], { materializeTransactions: false });
-    await sleep(1200);
-  }
-}
-
 async function killConnectionFromServer(
   conn: DatabaseAdapter,
   connectionId: unknown,
@@ -165,34 +104,6 @@ async function killConnectionFromServer(
   } finally {
     pool.checkin(killer);
   }
-}
-
-async function activePredicate(conn: DatabaseAdapter): Promise<boolean> {
-  if (adapterType === "postgres") {
-    const raw = (
-      conn as unknown as {
-        _rawConnection: { query(sql: string): Promise<unknown> } | null;
-      }
-    )._rawConnection;
-    if (!raw) return false;
-    try {
-      await raw.query(";");
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  if (adapterType === "mysql") {
-    const raw = (conn as unknown as { _rawConnection: { ping(): Promise<boolean> } | null })
-      ._rawConnection;
-    if (!raw) return false;
-    try {
-      return await raw.ping();
-    } catch {
-      return false;
-    }
-  }
-  return conn.active();
 }
 
 describe("AdapterTest", () => {
@@ -238,11 +149,13 @@ describe("AdapterTest", () => {
   it("valid column", () => {
     for (const type of Object.keys(connection.nativeDatabaseTypes())) {
       expect(connection.isValidType(type)).toBeTruthy();
+      expect((connection.constructor as typeof AbstractAdapter).isValidType(type)).toBeTruthy();
     }
   });
 
   it("invalid column", () => {
     expect(connection.isValidType("foobar")).toBeFalsy();
+    expect((connection.constructor as typeof AbstractAdapter).isValidType("foobar")).toBeFalsy();
   });
 
   it("tables", async () => {
@@ -1026,7 +939,7 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
       await assertRaises([ConnectionFailed], {}, async () => {
         await connection.withRawConnection({ allowRetry: true }, async () => {
           if (attempts === 0) {
-            await sleep(200);
+            await new Promise((r) => setTimeout(r, 200));
             attempts++;
             throw new ConnectionFailed("Something happened to the connection");
           }

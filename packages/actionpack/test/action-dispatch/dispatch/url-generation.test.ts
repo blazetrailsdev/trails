@@ -63,7 +63,7 @@ describe("WithMountPoint", () => {
 
     this.resources("bars");
 
-    this.mount(MyRouteGeneratingController.action("index"), { at: "/bar" });
+    this.mount(MyRouteGeneratingController.action("index"), undefined, { at: "/bar" });
   });
 
   const APP = IntegrationTest.buildApp(Routes);

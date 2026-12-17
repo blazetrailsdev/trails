@@ -1,6 +1,4 @@
 [
-{"package":"activerecord","rubyFile":"adapter_test.rb","path":"AdapterTest > invalid column","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-connection-adapters"},
-{"package":"activerecord","rubyFile":"adapter_test.rb","path":"AdapterTest > valid column","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-connection-adapters"},
 {"package":"activerecord","rubyFile":"adapters/postgresql/enum_test.rb","path":"PostgresqlEnumTest > schema dump scoped to schemas","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"activerecord","rubyFile":"adapters/postgresql/range_test.rb","path":"PostgresqlRangeTest > unbounded tsrange","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"activerecord","rubyFile":"adapters/postgresql/virtual_column_test.rb","path":"PostgresqlVirtualColumnTest > change table","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
