@@ -1,5 +1,6 @@
 import "../../constants.postgresql-schema-dumper.generated.js";
 import { any } from "@blazetrails/activesupport";
+import { sort } from "@blazetrails/ruby-compat/array";
 import type { IO } from "@blazetrails/ruby-compat/io";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { SchemaDumper as AbstractSchemaDumper } from "../abstract/schema-dumper.js";
@@ -47,7 +48,7 @@ export class SchemaDumper extends AbstractSchemaDumper {
         stream.puts(
           "  // Note that some types may not work with other database engines. Be careful if changing database.",
         );
-        for (const [name, values] of types.sort((a, b) => a[0].localeCompare(b[0]))) {
+        for (const [name, values] of sort(types)) {
           stream.puts(
             `  await ctx.createEnum(${JSON.stringify(this.relationName(name))}, ${JSON.stringify(values)});`,
           );

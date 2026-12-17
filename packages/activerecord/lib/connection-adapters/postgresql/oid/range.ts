@@ -122,7 +122,7 @@ export class RangeType extends ValueType<Range<unknown>> {
     };
   }
 
-  static readonly BOUNDS = /^((?:"(?:[^"\\]|""|\\.)*"(?!")|[^,"])*),(.*)$/s;
+  static readonly BOUNDS = /^((?:"(?:[^"\\]|""|\\.)*"|[^,"])*),(.*)$/s;
 
   private splitBounds(value: string): (string | null)[] {
     if (!value.includes('"')) return stringSplit(value, ",", 2);
