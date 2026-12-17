@@ -5,16 +5,13 @@ import {
   type ValueType,
   AttributeRegistration,
 } from "@blazetrails/activemodel";
+import { reloadSchemaFromCache as inheritanceReloadSchemaFromCache } from "./inheritance.js";
 import { registerSubclass } from "@blazetrails/activesupport";
 import { block, hashAset } from "@blazetrails/ruby-compat/hash";
 import type { Column } from "./connection-adapters/column.js";
 import { _asyncCapableTypes } from "./type/serialized.js";
 import { lookup as typeLookup, adapterNameFrom } from "./type.js";
-import {
-  isSchemaLoaded,
-  reloadSchemaFromCache as modelSchemaReloadSchemaFromCache,
-  typeForColumn as modelSchemaTypeForColumn,
-} from "./model-schema.js";
+import { isSchemaLoaded, typeForColumn as modelSchemaTypeForColumn } from "./model-schema.js";
 
 type AnyClass = any;
 
@@ -95,7 +92,7 @@ export function _defaultAttributes(this: AnyClass): AttributeSet {
 /** @internal */
 export function reloadSchemaFromCache(this: AnyClass, recursive = true): void {
   this.resetDefaultAttributesBang();
-  modelSchemaReloadSchemaFromCache.call(this, recursive);
+  inheritanceReloadSchemaFromCache.call(this as never, recursive);
 }
 
 const NO_DEFAULT_PROVIDED = Symbol("NO_DEFAULT_PROVIDED");

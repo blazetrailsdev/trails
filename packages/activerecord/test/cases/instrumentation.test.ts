@@ -12,6 +12,8 @@ import "../support/canonical-model-index.js";
 import { Book } from "../models/book.js";
 import { Author } from "../models/author.js";
 import { ClothingItem } from "../models/clothing-item.js";
+import { Lesson } from "../models/lesson.js";
+import { Student } from "../models/student.js";
 
 describe("InstrumentationTest", () => {
   fixtures(["books", "authors"]);
@@ -239,6 +241,59 @@ describe("InstrumentationTest", () => {
     expect(payloads.length).toBe(2);
     expect(payloads[0].connection).toBe(connection);
     expect(payloads[1].connection).toBe(connection);
+  });
+
+  it("payload affected rows", async () => {
+    const affectedRowValues: unknown[] = [];
+
+    await Notifications.subscribed(
+      (event: any) => {
+        affectedRowValues.push(event.payload.affected_rows);
+      },
+      "sql.active_record",
+      async () => {
+        await Book.insertAllBang(
+          [{ name: "One" }, { name: "Two" }, { name: "Three" }, { name: "Four" }],
+          { returning: false },
+        );
+
+        await Book.where({ name: ["One", "Two", "Three"] }).pluck("id");
+
+        await Book.where({ name: ["One", "Two", "Three"] }).updateAll({ status: "published" });
+
+        await Book.where({ name: ["Three", "Four"] }).deleteAll();
+
+        await Book.where({ name: ["Three", "Four"] }).deleteAll();
+      },
+    );
+
+    expect(affectedRowValues[0]).toBe(4);
+    expect(affectedRowValues[1]).not.toEqual(affectedRowValues[0]);
+    expect(affectedRowValues[2]).toBe(3);
+    expect(affectedRowValues[3]).toBe(2);
+    expect(affectedRowValues[4]).toBe(0);
+  });
+
+  it("payload affected rows cascade", async () => {
+    const affectedRowValues: unknown[] = [];
+
+    await Notifications.subscribed(
+      (event: any) => {
+        if (!["SCHEMA", "TRANSACTION"].includes(event.payload.name)) {
+          affectedRowValues.push(event.payload.affected_rows);
+        }
+      },
+      "sql.active_record",
+      async () => {
+        const l = await Lesson.createBang({ name: "Algebra" });
+        await (l as any).students.createBang({ name: "Jim" });
+
+        await Student.deleteAll();
+      },
+    );
+
+    expect(affectedRowValues.length).toBe(4);
+    expect(affectedRowValues[3]).toBe(1);
   });
 
   it("no instantiation notification when no records", async () => {

@@ -16,6 +16,7 @@ import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbClassSuperclass, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { demodulize } from "@blazetrails/activesupport";
 import { applicationRecordClass, setApplicationRecordClass } from "./active-record.js";
+import { reloadSchemaFromCache as modelSchemaReloadSchemaFromCache } from "./model-schema.js";
 
 export interface Inheritance {
   readonly storeFullClassName: boolean;
@@ -203,10 +204,22 @@ export function findStiClass(this: typeof Base, typeName: string): typeof Base {
 export function isFinderNeedsTypeCondition(
   modelClass: typeof Base & { _finderNeedsTypeCondition?: boolean },
 ): boolean {
-  if (!Object.hasOwn(modelClass, "_finderNeedsTypeCondition")) {
+  if (
+    !Object.hasOwn(modelClass, "_finderNeedsTypeCondition") ||
+    modelClass._finderNeedsTypeCondition == null
+  ) {
     modelClass._finderNeedsTypeCondition = !modelClass.isDescendsFromActiveRecord();
   }
   return modelClass._finderNeedsTypeCondition === true;
+}
+
+/** @internal */
+export function reloadSchemaFromCache(
+  this: typeof Base & { _finderNeedsTypeCondition?: boolean | null },
+  recursive = true,
+): void {
+  this._finderNeedsTypeCondition = null;
+  modelSchemaReloadSchemaFromCache.call(this as never, recursive);
 }
 
 export function primaryAbstractClass(modelClass: typeof Base): void {

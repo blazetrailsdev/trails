@@ -90,8 +90,6 @@
 {"package":"activerecord","rubyFile":"connection_adapters/postgresql_adapter.rb","rubyName":"native_database_types","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"activerecord","rubyFile":"connection_adapters/postgresql_adapter.rb","rubyName":"perform_query","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"activerecord","rubyFile":"connection_adapters/postgresql_adapter.rb","rubyName":"translate_exception","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
-{"package":"activerecord","rubyFile":"encryption/encrypted_fixtures.rb","rubyName":"encrypt_fixture_data","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-other-remainder"},
-{"package":"activerecord","rubyFile":"encryption/encrypted_fixtures.rb","rubyName":"process_preserved_original_columns","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-other-remainder"},
 {"package":"activerecord","rubyFile":"enum.rb","rubyName":"_enum","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-persistence-and-transactions"},
 {"package":"activerecord","rubyFile":"enum.rb","rubyName":"assert_valid_enum_definition_values","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-persistence-and-transactions"},
 {"package":"activerecord","rubyFile":"enum.rb","rubyName":"detect_enum_conflict!","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-persistence-and-transactions"},
