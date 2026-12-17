@@ -1058,7 +1058,6 @@ export default defineConfig({
               : [
                   "packages/activesupport/test/cache/stores/mem-cache-store.test.ts",
                   "packages/activesupport/test/cache/stores/mem-cache-store.trails.test.ts",
-                  "packages/dalli/test/integration/**",
                 ]),
             ...SHARED_EXCLUDE,
           ],
@@ -1172,6 +1171,7 @@ export default defineConfig({
           exclude: [
             ...SHARED_EXCLUDE,
             ...(process.env.REDIS_URL ? [] : ["packages/redis/test/**"]),
+            ...(process.env.MEMCACHE_SERVERS ? [] : ["packages/dalli/test/integration/**"]),
             ...RUBY_COMPAT_IN_OTHER.map((name) => `packages/ruby-compat/test/${name}.test.ts`),
           ],
           setupFiles: [
