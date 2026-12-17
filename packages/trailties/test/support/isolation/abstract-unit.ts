@@ -241,7 +241,8 @@ export class Generation {
       for (const key of Object.keys(options)) if (!(key in snapshot)) delete options[key];
       Object.assign(options, snapshot);
     }
-    await FileUtils.rmRfAsync(await this.tmpPath());
+    if (this._tmpPath != null) await FileUtils.rmRfAsync(this._tmpPath);
+    this._tmpPath = undefined;
   }
 
   defaultDatabaseConfigs(): string {

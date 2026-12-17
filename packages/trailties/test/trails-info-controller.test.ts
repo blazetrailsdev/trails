@@ -5,6 +5,7 @@ import { include } from "@blazetrails/activesupport";
 import { assert, assertNil } from "@blazetrails/activesupport/testing/assertions";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { Application } from "../lib/application.js";
+import { Engine } from "../lib/engine.js";
 import { InfoController } from "../lib/info-controller.js";
 import { Info, PropertyList } from "../lib/info.js";
 import { Trails } from "../lib/trails.js";
@@ -26,6 +27,17 @@ describe("InfoControllerTest", () => {
   beforeEach(async ({ task }) => {
     Trails.application = InfoControllerTestApp.instance();
     Trails.application.config.secretKeyBase = "secret_key_base".repeat(4);
+
+    const engine = class extends Engine {};
+    engine.calledFrom(import.meta.dirname);
+    engine.railtieName("blorgh");
+    engine
+      .instance()
+      .routes()
+      .draw(function () {
+        this.resources("posts");
+      });
+
     const routes = Trails.application.routes();
     routes.clearBang();
     routes.draw(function () {
@@ -40,6 +52,7 @@ describe("InfoControllerTest", () => {
         to: "trails/info#properties",
         as: "named_trails_info_properties",
       });
+      this.mount(engine as never, { at: "/blog" });
     });
 
     include(InfoController, routes.urlHelpers());
@@ -124,6 +137,20 @@ describe("InfoControllerTest", () => {
     }
   });
 
+  test("info controller routes shows engine routes", async () => {
+    await tc.get("routes");
+
+    tc.assertSelect(
+      "table tr",
+      block(() => {
+        tc.assertSelect("td", { text: "blorgh_path" });
+        tc.assertSelect("td", { text: "/blog" });
+        tc.assertSelect("td", { text: "posts_path" });
+        tc.assertSelect("td", { text: "posts#index" });
+      }),
+    );
+  });
+
   test("info controller search returns exact matches for route names", async () => {
     await tc.get("routes", { params: { query: "trails_info_" } });
     assert(exactResults(tc).length === 0, "should not match incomplete route names");
@@ -142,6 +169,10 @@ describe("InfoControllerTest", () => {
     await tc.get("routes", { params: { query: "trails_info_properties_url" } });
     assert(exactResults(tc).length === 1, "should match complete route urls");
     assert(exactResults(tc).includes("/trails/info/properties(.:format)"));
+
+    await tc.get("routes", { params: { query: "blog" } });
+    assert(exactResults(tc).length === 1, "should match complete engine route paths");
+    assert(exactResults(tc).includes("/blog"));
   });
 
   test("info controller search returns exact matches for route paths", async () => {

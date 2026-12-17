@@ -61,6 +61,13 @@ describe("Trails::InfoController#notes", () => {
     tc.assertSelect("#route_table tbody th[rowspan='2']", 1);
     tc.assertSelect("td.tag", "TODO");
     tc.assertSelect("td.tag", "FIXME");
+
+    await tc.get("notes", { params: { tag: "FIXME" } });
+
+    tc.assertSelect("#route_table tbody tr", 1);
+    tc.assertSelect("td.tag", "FIXME");
+    tc.assertSelect(".filter form[action='/trails/info/notes'][method='get'] label[for='tag']", 1);
+    tc.assertSelect("select[name='tag'] option[value='FIXME'][selected]", 1);
   });
 });
 

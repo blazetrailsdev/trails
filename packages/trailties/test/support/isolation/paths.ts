@@ -20,6 +20,9 @@ export class Paths {
 
   async tmpPath(...args: string[]): Promise<string> {
     const fs = getFs();
+    if (this._tmpPath != null && !(await File.isDirectoryAsync(this._tmpPath))) {
+      this._tmpPath = undefined;
+    }
     this._tmpPath ??= await fs.realpath!(
       await fs.mkdtemp!(`${File.join(TRAILS_FRAMEWORK_ROOT, "tmp")}/d`),
     );
