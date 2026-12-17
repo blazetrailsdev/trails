@@ -125,11 +125,13 @@ async function linkNodeModules(rootDir: string, dir: string): Promise<void> {
  * checkout's installed dependencies and fetched vendor clones, by running
  * `command` there. Each `node_modules` is copied link by link and only its
  * `.pnpm` store is shared: workspace links and `.bin` shims are relative, so a
- * symlink to the whole directory would resolve them into this checkout. pnpm's
- * state files are left out and its dependency check is off, since it would
- * answer their absence with an install through the shared store. The worktree is
- * `dir` itself, so the outputs land at the same repo paths a downloaded artifact
- * has, whatever `PARITY_OUTPUT_DIR` the caller has set for its own.
+ * symlink to the whole directory would resolve them into this checkout. The
+ * store's own hoisted workspace links still do, which only a bare import the
+ * worktree's `node_modules` cannot answer would reach. pnpm's state files are
+ * left out and its dependency check is off, since it would answer their absence
+ * with an install through the shared store. The worktree is `dir` itself, so the
+ * outputs land at the same repo paths a downloaded artifact has, whatever
+ * `PARITY_OUTPUT_DIR` the caller has set for its own.
  */
 export async function recomputeOnWorktree(
   sha: string,
