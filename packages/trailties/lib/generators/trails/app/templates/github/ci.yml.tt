@@ -111,6 +111,9 @@ jobs:
       - name: Install dependencies
         run: npm install -g corepack && corepack enable && <%= this.packageManager %> install
 
+      - name: Install browser
+        run: <%= this.packageManager %> exec playwright install --with-deps chromium
+
       - name: Run System Tests
         env:
           TRAILS_ENV: test

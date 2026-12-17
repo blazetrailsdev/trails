@@ -1,3 +1,4 @@
+import { ActionView } from "./namespaces.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { dasherize } from "@blazetrails/activesupport";
 
@@ -46,3 +47,5 @@ export class Base {
     }
   }
 }
+
+ActionView.RenderParser = { Base } as (typeof ActionView)["RenderParser"];

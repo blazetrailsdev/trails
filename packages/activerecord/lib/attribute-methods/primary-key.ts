@@ -306,4 +306,6 @@ function attributeMethod(
   return Array.isArray(pk) ? pk.includes(attrName) : attrName === pk;
 }
 
+Object.assign(PrimaryKey.prototype, { toKey });
+
 AttributeMethods.PrimaryKey = PrimaryKey;

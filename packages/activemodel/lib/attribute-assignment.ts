@@ -252,6 +252,7 @@ export async function awaitingAssignment<R, K = never>(
 }
 
 export const AttributeAssignment = {
+  setAttributes,
   assignAttributes,
   attributeWriterMissing,
   _assignAttributes,

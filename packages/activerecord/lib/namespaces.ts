@@ -261,11 +261,11 @@ export const ActiveRecord = {
   Middleware: typeof Middleware;
   Sanitization: typeof import("./sanitization.js");
   SecureToken: typeof import("./secure-token.js");
-  Store: typeof import("./store.js");
+  Store: (typeof import("./store.js"))["Store"];
   Querying: typeof import("./querying.js");
   RuntimeRegistry: typeof import("./runtime-registry.js");
   SecurePassword: typeof import("./secure-password.js");
-  Serialization: typeof import("./serialization.js");
+  Serialization: (typeof import("./serialization.js"))["Serialization"];
   Suppressor: typeof import("./suppressor.js");
   Trailties: { name: string };
   Railtie?: unknown;

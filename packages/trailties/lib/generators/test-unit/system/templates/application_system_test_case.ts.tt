@@ -1,6 +1,12 @@
 import "./test-helper<%= this.ext() %>";
 import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
 
+await SystemTestCase.startApplication(
+  await import("vitest"),
+  await import("vite"),
+  await import("playwright"),
+);
+
 export class ApplicationSystemTestCase extends SystemTestCase {
   static {
     this.drivenBy("playwright", { screenSize: [1400, 1400] });

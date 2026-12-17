@@ -120,14 +120,13 @@ describe("virtual:trails/autoload", () => {
     });
   });
 
-  it("keeps test.root as the root vitest reads, over a plugin that sets its own", async () => {
+  it("keeps test.root under vitest when another plugin moved the Vite root", async () => {
     const plugin = trailsPlugin() as unknown as {
       config(config: object, env: object): Promise<{ root?: string }>;
     };
-    const env = { command: "serve" };
     const config = { root: "/app/app/javascript", test: { root: "/app" } };
-    expect((await plugin.config(config, env)).root).toBe("/app");
-    expect((await plugin.config({ root: "/site" }, env)).root).toBeUndefined();
+    const vitest = { ...config, plugins: [{ name: "vitest" }] };
+    expect((await plugin.config(vitest, { command: "serve" })).root).toBe("/app");
     expect((await plugin.config(config, { command: "build" })).root).toBeUndefined();
   });
 

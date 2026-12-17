@@ -3,42 +3,30 @@
 Rules that bind inside `packages/actionview`. The repo-wide rules are in the
 root [CLAUDE.md](../../CLAUDE.md).
 
-## `TSETracker` answers what `RubyTracker` answers (`DependencyTracker::RubyTracker`)
+## `RubyTracker` reads a template's compiled TypeScript (`DependencyTracker::RubyTracker`)
 
-Rails' `RubyTracker` reads a template's compiled Ruby through `RenderParser`
-(`actionview/lib/action_view/render_parser/prism_render_parser.rb:6-37,84-88`),
-and its three tests (`actionview/test/template/dependency_tracker_test.rb:311-339`)
-are run against it only. No trails handler compiles to Ruby, so there is no
-`RubyTracker`. By operator ruling (2026-10-18), `TSETracker` answers those
-three tests, and only those, instead: a `<%#` comment is not searched for `render`, a keyword-hash
-`render` call whose options fail `render_call_options` is skipped, and a String
-`spacerTemplate:` is a dependency ahead of the partial.
+`RubyTracker` (`vendor/rails/v8.1.4.1/actionview/lib/action_view/dependency_tracker/ruby_tracker.rb`)
+hands the handler's compiled source to `RenderParser::Default`, which is
+`PrismRenderParser`
+(`vendor/rails/v8.1.4.1/actionview/lib/action_view/render_parser/prism_render_parser.rb`).
+`ActionView.renderTracker = "ruby"` registers it, and `load_defaults "8.1"`
+sets that; `TSETracker` is the `"regex"` one. This replaces the ruling of
+2026-10-18 that `TSETracker` answers `RubyTracker`'s three tests, which was made
+when there was no `RubyTracker`.
 
-`parity:api` measures `ruby_tracker.rb` against `TSETracker` through a
-`RUBY_FILE_TS_OVERRIDES` row: its pass admits `erb_tracker.rb`'s names, so
-neither class's members read as moved.
-
-The tracker reads render calls from `@blazetrails/tse-compiler`'s `parse`
-node list, not the raw source: a `<%#` comment is its own node kind and is
-never searched, and a `%>` closes a tag exactly where the compiler closes it.
-Within each node, `renderCallOptions` mirrors `render_call_options`
-(`prism_render_parser.rb:42-91`) over the node's JS text: parentheses are
-unwrapped, one or two positional arguments are `{ partial, locals }`, a
-keyword hash (an object literal or bare `key: value` pairs) must have only
-identifier keys, the keys must intersect `RENDER_TYPE_KEYS` and lie inside
-`ALL_KNOWN_KEYS` (camelCase), and the argument list is split at top-level
-commas only, so a nested hash or a `key:` inside a string or ternary is not
-read as an option. `renderDependencies` then takes `render_calls`'
-`object:`/`collection:`-without-`partial:` skip (`:21-24`). The template is
-`renderCallTemplate(options[renderType])` (`render_call_template`, `:97-135`):
-a plain string, a backtick literal with each `${}` as `*`, or an
-identifier/member chain or call, and a call with no template is skipped
-(`:18-19`). A String `spacerTemplate:` or `layout:` is added as written
-(`:26-32`). A `render` inside a string literal is not scanned, except inside a
-backtick's `${}`. The answer keeps `ERBTracker`'s shape (no `_` prefix). An
-argument list ends at a top-level ` do`, where Ruby's block begins. No full JS parse is run, so a regex
-literal, a JS comment, or a backtick nested inside `${}` in a render call's
-arguments can still be misread.
+trails' handler emits TypeScript, and no JS parser ships with actionview, so
+`renderCallOptions` and `renderCallTemplate` read each call's text rather than
+a Prism node: parentheses are unwrapped, one or two positional arguments are
+`{ partial, locals }`, the `_tseBlock(...)` argument a block compiles to is not
+an argument, as in Ruby, and the argument list is split at top-level commas
+only. A `render` inside a string literal is not scanned, except inside a
+backtick's `${}`. Comments and regex literals are skipped anywhere in the
+source, but a `/` is told from a division by the character or keyword before
+it, so it is misread after a closing `)` (`if (x) /'/.test(s)`, a regex read
+as a division) and after a postfix `++`, `--` or `!` (`i++ / 2`, a division
+read as a regex). A misread `/` can hide the `render` calls after it. A
+backtick nested inside `${}` in a render call's arguments can also be misread.
+These gaps are `prism-render-parser-walks-a-js-ast`.
 
 ## Templates are precompiled (`Template#compile`'s `module_eval`)
 

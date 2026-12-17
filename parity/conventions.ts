@@ -1144,14 +1144,6 @@ export const INHERITANCE_SKIP_CLASSES: RubyOnlyClass[] = [
       'PERMANENT: packages/trailties/CLAUDE.md, "`TestParser` reads TypeScript, so its Ripper fallback is not ported": `class TestParser < Ripper` (test_unit/test_parser.rb:52) is the fallback.',
   },
   {
-    fqn: "ActionView::DependencyTracker::RubyTracker",
-    reason:
-      'packages/actionview/CLAUDE.md, "`TSETracker` answers what `RubyTracker` ' +
-      'answers": by operator ruling (2026-10-18) there is no `RubyTracker`; ' +
-      "`ruby_tracker.rb` maps onto `dependency-tracker/tse-tracker.ts`, whose " +
-      "`TSETracker` carries its methods.",
-  },
-  {
     fqn: "Hash",
     reason:
       'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',

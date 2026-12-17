@@ -290,4 +290,12 @@ export function cantModifyEncryptedAttributesWhenFrozen(this: Base): void {
   }
 }
 
+Object.assign(EncryptableRecord.prototype, {
+  isEncryptedAttribute,
+  ciphertextFor,
+  encrypt,
+  decrypt,
+  cantModifyEncryptedAttributesWhenFrozen,
+});
+
 Encryption.EncryptableRecord = EncryptableRecord;

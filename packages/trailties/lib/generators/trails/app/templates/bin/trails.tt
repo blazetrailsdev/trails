@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { setAppPath } from "@blazetrails/trailties/app-path";
 
 const APP_PATH = join(import.meta.dirname, "../config/application");
-setAppPath(
-  await access(`${APP_PATH}.ts`).then(
-    () => `${APP_PATH}.ts`,
-    () => `${APP_PATH}.js`,
-  ),
+const ext = await access(`${APP_PATH}.ts`).then(
+  () => ".ts",
+  () => ".js",
 );
+setAppPath(`${APP_PATH}${ext}`);
+await import(join(import.meta.dirname, `../config/boot${ext}`));
 await import("@blazetrails/trailties/commands");

@@ -1,11 +1,5 @@
 import { extend, include, included } from "@blazetrails/activesupport";
-import {
-  assignAttributes,
-  setAttributes,
-  attributeWriterMissing,
-  _assignAttributes,
-  _assignAttribute,
-} from "./attribute-assignment.js";
+import { AttributeAssignment } from "./attribute-assignment.js";
 import { ForbiddenAttributesProtection } from "./forbidden-attributes-protection.js";
 import { Validations, type ValidationContext } from "./validations.js";
 import type { AttrNameArg } from "./validations/helper-methods.js";
@@ -18,13 +12,7 @@ type IncludingClass = (new (...args: never[]) => unknown) & { prototype: object 
 
 export class API {
   static [included](base: IncludingClass): void {
-    include(base, {
-      assignAttributes,
-      setAttributes,
-      attributeWriterMissing,
-      _assignAttributes,
-      _assignAttribute,
-    });
+    include(base, AttributeAssignment);
 
     include(base, ForbiddenAttributesProtection);
 

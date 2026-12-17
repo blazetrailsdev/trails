@@ -1624,7 +1624,7 @@ describe("AppGeneratorTest", () => {
         'const APP_PATH = join(import.meta.dirname, "../config/application");',
       );
       expect(trails).toContain(
-        "await access(`${APP_PATH}.ts`).then(\n    () => `${APP_PATH}.ts`,\n    () => `${APP_PATH}.js`,\n  ),",
+        'await access(`${APP_PATH}.ts`).then(\n  () => ".ts",\n  () => ".js",\n);',
       );
       expect(trails).toContain('await import("@blazetrails/trailties/commands");');
     });
