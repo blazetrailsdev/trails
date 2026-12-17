@@ -50,9 +50,10 @@ const create = (name, config) =>
     { type: config.type, claims: config.claims, permissions: config.permissions },
   ]);
 
+const stateFile = process.env.TRUSTED_STATE;
 const backupDir = "node_modules/.cache/release-trust-backups";
 const without = [];
-let failed = 0;
+const failedNames = new Set();
 for (const name of names) {
   const configs = await request(trustUri(name), "GET");
   const ours = (Array.isArray(configs) ? configs : []).find(isOurs);
@@ -90,11 +91,18 @@ for (const name of names) {
       throw error;
     }
   } catch (error) {
-    failed++;
+    failedNames.add(name);
     console.error(`${name}: ${error.message}`);
   }
 }
 
+const confirmed = names.filter((n) => (check ? !without.includes(n) : !failedNames.has(n)));
+if (stateFile && confirmed.length) {
+  const known = (await readFile(stateFile, "utf8").catch(() => "")).split("\n").filter(Boolean);
+  await mkdir(stateFile.replace(/\/[^/]*$/, ""), { recursive: true });
+  await writeFile(stateFile, [...new Set([...known, ...confirmed])].sort().join("\n") + "\n");
+}
+const failed = failedNames.size;
 if (check) {
   if (without.length) console.log(`Without "Allow npm dist-tag": ${without.join(" ")}`);
   else console.log(`Every package's Trusted Publisher may move dist-tags.`);

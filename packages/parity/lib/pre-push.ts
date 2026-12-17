@@ -91,8 +91,9 @@ export function main(): number {
     }
     const base = git("merge-base", "origin/main", sha);
     const { files, inert, tree } = changesBetween(base, sha, ROOT_DIR);
+    const seen = files.filter((f) => !inert.has(f));
 
-    if (files.some((f) => CODE_RE.test(f))) {
+    if (seen.some((f) => CODE_RE.test(f))) {
       const dirty = git("status", "--porcelain", "-uall")
         .split("\n")
         .map((line) => line.slice(2).trim());
@@ -108,7 +109,6 @@ export function main(): number {
       }
     }
 
-    const seen = files.filter((f) => !inert.has(f));
     if (!seen.some((f) => COMPARED_RE.test(f))) continue;
     const enrolled = enrolledPackages();
     const gated = comparedPackages(seen, enrolled);

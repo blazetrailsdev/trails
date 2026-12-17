@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "child_process";
 import { createHash } from "crypto";
 import { existsSync, readFileSync } from "fs";
 import * as path from "path";
+import { isReleaseVersion } from "./release-version.js";
 import { SOURCES, sourceRoot, VENDOR_DIR, type UpstreamSource } from "../../../vendor/sources.js";
 
 const ROOT_DIR = path.resolve(import.meta.dirname, "../../..");
@@ -58,7 +59,9 @@ export function plan(files: readonly StagedFile[], compared: ReadonlySet<string>
   }
   return {
     conventions: files.some((f) => CONVENTIONS_RE.test(f.path)),
-    papers: files.some((f) => PAPERS_RE.test(f.path)),
+    papers: files.some(
+      (f) => PAPERS_RE.test(f.path) && !isReleaseVersion(f.path, f.before, f.after),
+    ),
     tables: [...tables].filter((dir) => !records.has(dir)).sort(),
     records: [...records].sort(),
     staleTables: files.some((f) => TABLES_RE.test(f.path)),
@@ -75,7 +78,9 @@ function stagedFiles(): StagedFile[] {
   for (let i = 0; i + 1 < fields.length; i += 2) {
     const [status, file] = [fields[i], fields[i + 1]];
     const read = (rev: string, absent: string): string =>
-      LIB_RE.test(file) && status !== absent ? git("show", `${rev}:${file}`) : "";
+      (LIB_RE.test(file) || /(^|\/)package\.json$/.test(file)) && status !== absent
+        ? git("show", `${rev}:${file}`)
+        : "";
     files.push({ path: file, before: read("HEAD", "A"), after: read("", "D") });
   }
   return files;

@@ -5,9 +5,11 @@ import * as path from "path";
 import * as ts from "typescript-5";
 import { lineLeadingTag } from "../eslint/jsdoc-tag-line.mjs";
 import { DIRECTIVE_RE, KEPT_TAG_NAMES } from "../eslint/no-freeform-comments.mjs";
+import { isReleaseVersion } from "./release-version.js";
 
 const SOURCE_RE = /\.[mc]?tsx?$/;
 const MARKDOWN_RE = /\.md$/;
+const READABLE_RE = /\.[mc]?tsx?$|(^|\/)package\.json$/;
 const KEPT_TAG_RE = new RegExp(`@(?:${KEPT_TAG_NAMES})\\b`, "u");
 
 const READ_RE = /^\s*\/\/\/\s*<|\bfrom\s+["']|\.js["']|\bclasspaths\.set\(/mu;
@@ -123,7 +125,7 @@ export function fingerprint(file: string, text: string): string | null {
 
 /** Whether no gate can see the change of `file` from `before` to `after`, null where it is absent. */
 export function isInert(file: string, before: string | null, after: string | null): boolean {
-  if (MARKDOWN_RE.test(file)) return true;
+  if (MARKDOWN_RE.test(file) || isReleaseVersion(file, before, after)) return true;
   if (!SOURCE_RE.test(file) || before === null || after === null) return false;
   const was = fingerprint(file, before);
   return was !== null && was === fingerprint(file, after);
@@ -168,7 +170,7 @@ export function changesBetween(base: string, tree: string, cwd: string): Changes
     if (i % 2 === 1 || fields[i + 1] === undefined) return [];
     const [oldMode, newMode, was, now] = field.slice(1).split(" ");
     const file = fields[i + 1];
-    const readable = oldMode === newMode && FILE_MODES.has(oldMode) && SOURCE_RE.test(file);
+    const readable = oldMode === newMode && FILE_MODES.has(oldMode) && READABLE_RE.test(file);
     return [{ file, oldMode, was, now, readable }];
   });
   const text = blobs([...new Set(rows.flatMap((r) => (r.readable ? [r.was, r.now] : [])))], cwd);
