@@ -548,34 +548,24 @@ function applyColumnsHash(host: SchemaHost, hash: Record<string, Column>): void 
 export async function loadSchemaFromAdapter(this: SchemaKlass): Promise<void> {
   if (this.isAbstractClass()) return;
   const pool = this.connectionPool();
-  const startingAdapter: SchemaHost["connection"] | undefined = pool.activeConnection ?? undefined;
-  if (!startingAdapter) {
-    return await pool.withConnection(async (connection: SchemaHost["connection"]) => {
-      if (connection.typeMap === null) await connection.verifyBang();
-      return loadSchemaFromAdapter.call(this);
-    });
-  }
-  const adapterOwner = this;
-  const cache = startingAdapter.schemaCache;
-  if (!cache) return;
+  const schemaCache = pool.schemaCache;
+  if (!schemaCache) return;
   const table = this.tableName;
 
-  const exists = await cache.dataSourceExists(table);
+  const exists = await schemaCache.dataSourceExists(table);
   if (exists === false) return;
 
-  await cache.columnsHash(table);
+  const columnsHash = await schemaCache.columnsHash(table);
 
-  await cache.primaryKeys(table);
+  await schemaCache.primaryKeys(table);
 
-  if (startingAdapter.typeMap === null) await startingAdapter.verifyBang();
-
-  let currentAdapter: SchemaHost["connection"] | undefined;
-  try {
-    currentAdapter = reflectionAdapter(adapterOwner);
-  } catch {
-    currentAdapter = undefined;
+  if (Object.values(columnsHash).some((column) => column.castType == null)) {
+    await pool.withConnection(async (connection: SchemaHost["connection"]) => {
+      if (connection.typeMap === null) await connection.verifyBang();
+    });
   }
-  if (currentAdapter !== startingAdapter) return;
+
+  if (this.connectionPool() !== pool) return;
 
   if (!Object.hasOwn(this, "_primaryKey")) {
     this.resetPrimaryKey();
