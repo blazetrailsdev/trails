@@ -1,9 +1,10 @@
 import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
-import { aryDelete } from "./array.js";
+import { aryDelete, arySlice } from "./array.js";
 import { Enumerator } from "./enumerator.js";
 import { FrozenError } from "./frozen-error.js";
 import { KeyError } from "./key-error.js";
+import { rbNum2Int } from "./kernel-integer.js";
 import { NoMethodError } from "./no-method-error.js";
 import {
   isPlainHash,
@@ -590,6 +591,49 @@ export function hashAref(hash: object, key: unknown): unknown {
   if (Object.hasOwn(hash, key as PropertyKey))
     return (hash as Record<string, unknown>)[key as string];
   return null;
+}
+
+/**
+ * `rb_obj_dig` (`vendor/ruby/v3.3.11/object.c:3906`): `nil` ends the walk, a
+ * receiver defining its own `dig` is handed the rest, an Array is indexed
+ * through `rb_ary_at` and a Hash through `rb_hash_aref`, and anything else is
+ * `no_dig_method`'s TypeError (`:3897`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbObjDig(obj: unknown, ...argv: unknown[]): unknown {
+  for (let i = 0; i < argv.length; i++) {
+    if (obj == null) return null;
+    if (isPlainHash(obj)) {
+      obj = hashAref(obj, argv[i]);
+      continue;
+    }
+    const dig = (obj as { dig?: unknown }).dig;
+    if (typeof dig === "function") return dig.call(obj, ...argv.slice(i));
+    if (Array.isArray(obj)) {
+      obj = arySlice(obj, rbNum2Int(argv[i]));
+    } else if (obj instanceof Map) {
+      obj = hashAref(obj, argv[i]);
+    } else {
+      throw new TypeError(`${rbObjClassname(obj)} does not have #dig method`);
+    }
+  }
+  return obj;
+}
+
+/**
+ * `Array#dig` (`vendor/ruby/v3.3.11/array.c:7921` `rb_ary_dig`): `at(index)`,
+ * then {@link rbObjDig} over the rest.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbAryDig(self: readonly unknown[], ...argv: unknown[]): unknown {
+  if (argv.length === 0) {
+    throw new ArgumentError("wrong number of arguments (given 0, expected 1+)");
+  }
+  return rbObjDig(arySlice(self, rbNum2Int(argv[0])), ...argv.slice(1));
 }
 
 /**
@@ -2111,12 +2155,7 @@ export class Hash<K, V> extends Map<K, V> {
   dig(key: K, ...rest: unknown[]): unknown {
     const obj: unknown = this.get(key);
     if (rest.length === 0) return obj;
-    if (obj == null) return null;
-    const dig = (obj as { dig?: unknown }).dig;
-    if (typeof dig !== "function") {
-      throw new TypeError(`${rbBuiltinClassName(obj)} does not have #dig method`);
-    }
-    return dig.call(obj, ...rest);
+    return rbObjDig(obj, ...rest);
   }
 
   /**

@@ -224,7 +224,7 @@ describe("OrderedHashTest", () => {
   });
 
   it("inspect", () => {
-    expect(orderedHash.inspect()).toContain(rbInspect(hash));
+    expect(rbInspect(orderedHash)).toContain(rbInspect(hash));
   });
 
   it("json", () => {

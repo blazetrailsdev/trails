@@ -121,11 +121,6 @@ export class OrderedHash<K, V> extends Hash<K, V> {
     return result;
   }
 
-  inspect(): string {
-    const parts = [...this.entries()].map(([k, v]) => `${JSON.stringify(k)}=>${JSON.stringify(v)}`);
-    return `{${parts.join(", ")}}`;
-  }
-
   /**
    * Ruby core `Hash#each_value` (`vendor/ruby/v3.3.11/hash.c:3060`), inherited by `OrderedHash < ::Hash`.
    *
