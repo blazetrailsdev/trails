@@ -10,6 +10,7 @@ import {
   unitFolder,
   type Result,
 } from "./changed.js";
+import { changesBetween } from "./inert.js";
 
 export const description = "the pre-push hook: type errors, and whether parity:changed has run";
 
@@ -78,6 +79,7 @@ function git(...args: string[]): string {
  * Reads git's `<local ref> <local sha> <remote ref> <remote sha>` lines from stdin.
  * Stops a push of code whose tree fails `tsc --build`, and one that changes `lib` or
  * `test` of a compared package `pnpm parity:changed` has not passed as pushed.
+ * A change no gate can see (`inert.ts`) needs no pass.
  */
 export function main(): number {
   const head = git("rev-parse", "HEAD");
@@ -88,7 +90,7 @@ export function main(): number {
       continue;
     }
     const base = git("merge-base", "origin/main", sha);
-    const files = git("diff", "--name-only", base, sha).split("\n").filter(Boolean);
+    const { files, inert, tree } = changesBetween(base, sha, ROOT_DIR);
 
     if (files.some((f) => CODE_RE.test(f))) {
       const dirty = git("status", "--porcelain", "-uall")
@@ -106,11 +108,12 @@ export function main(): number {
       }
     }
 
-    if (!files.some((f) => COMPARED_RE.test(f))) continue;
+    const seen = files.filter((f) => !inert.has(f));
+    if (!seen.some((f) => COMPARED_RE.test(f))) continue;
     const enrolled = enrolledPackages();
-    const gated = comparedPackages(files, enrolled);
+    const gated = comparedPackages(seen, enrolled);
     const result = readResult();
-    const missing = unmeasured(gated, unitsByPackage(files, enrolled), result, sha, objectsAt);
+    const missing = unmeasured(gated, unitsByPackage(seen, enrolled), result, tree, objectsAt);
     if (missing.length > 0) {
       console.error(
         `pre-push: the comparison gates have not passed on this ${missing.join(", ")}: run \`pnpm parity:changed\``,
