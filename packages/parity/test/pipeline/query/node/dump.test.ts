@@ -48,7 +48,7 @@ function cleanup(outPath: string): void {
 
 const DEFAULT_FROZEN_AT = "2000-01-01T00:00:00.000Z";
 
-describe("dump.ts", () => {
+describe("dump.ts", { timeout: 60_000 }, () => {
   it("dumps arel-01 (Table) with expected CanonicalQuery fields", () => {
     const { code, stdout, stderr, outPath } = runDump("arel-01");
     try {

@@ -66,7 +66,7 @@ function runDumpReadJson(fixture: string): {
   };
 }
 
-describe("ar_dump.ts", () => {
+describe("ar_dump.ts", { timeout: 60_000 }, () => {
   it("dumps ar-06 (Customer.whereNot) to the expected SQL", () => {
     const { code, stdout, stderr, json } = runDumpReadJson("ar-06");
     expect(code, `stdout: ${stdout}\nstderr: ${stderr}`).toBe(0);

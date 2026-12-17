@@ -1,0 +1,36 @@
+name: SVG timing (temporary)
+on:
+  pull_request:
+    paths: [".github/workflows/svg-timing.tmp.yml"]
+permissions:
+  contents: read
+jobs:
+  time:
+    strategy:
+      matrix: { n: [1, 2, 3, 4] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/activestorage-media-binaries
+      - run: |
+          export MAGICK_CONFIGURE_PATH="$PWD/packages/activestorage/lib/image-magick"
+          f=packages/activestorage/test/fixtures/files
+          ms() { s=$(date +%s%N); timeout 60 "$@" >/dev/null 2>&1; echo "$(( ($(date +%s%N)-s)/1000000 ))ms rc=$? ${*: -1}"; }
+          echo "first call after install"; ms identify -format '%m %w %h %b' "$f/icon.svg[0]"
+          for i in 1 2 3; do ms identify -format '%m %w %h %b' "$f/icon.svg[0]"; done
+          for i in 1 2 3 4 5; do
+            sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
+            echo "cold page cache $i"; ms identify -format '%m %w %h %b' "$f/icon.svg[0]"
+            ms identify -format '%m %w %h %b' "$f/icon.svg[0]"
+            sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
+            echo "cold, jpeg first $i"; ms identify -format '%m %w %h %b' "$f/racecar.jpg[0]"; ms identify -format '%m %w %h %b' "$f/icon.svg[0]"
+          done
+          cat > /tmp/one.sh <<'X'
+          s=$(date +%s%N); timeout 60 identify -format '%m %w %h %b' "$1" >/dev/null 2>&1; echo "$(( ($(date +%s%N)-s)/1000000 ))"
+          X
+          for p in 1 4 16; do
+            seq 2000 | xargs -P $p -I{} sh /tmp/one.sh "$f/icon.svg[0]" | sort -n |
+              awk -v p=$p '{a[NR]=$1} END{print "warm, " p " at once: n=" NR " p50=" a[int(NR/2)] " p99=" a[int(NR*.99)] " max=" a[NR] " ms"}'
+          done

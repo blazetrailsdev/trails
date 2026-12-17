@@ -82,11 +82,13 @@ const shared = ((globalThis as Record<string, unknown>).__asAutorunState ??= {
   described: new WeakMap<object, SpecClass>(),
   executions: new WeakMap<TestCase, CompletableExecution>(),
   capturing: new WeakSet<object>(),
+  childOnly: new WeakSet<object>(),
   captured: new WeakMap<TestCase, { from: number; at: number; count: number }>(),
 }) as {
   described: WeakMap<object, SpecClass>;
   executions: WeakMap<TestCase, CompletableExecution>;
   capturing: WeakSet<object>;
+  childOnly: WeakSet<object>;
   captured: WeakMap<TestCase, { from: number; at: number; count: number }>;
   fileClass?: SpecClass;
 };
@@ -119,8 +121,26 @@ export function describe(suite: DescribedSuite | undefined): SpecClass {
 const executions = shared.executions;
 
 const capturing = shared.capturing;
+const childOnly = shared.childOnly;
 const captured = shared.captured;
 const raised = new WeakMap<TestCase, unknown[]>();
+
+function leaveHooksToChild(suite: Parameters<typeof getHooks>[0]): void {
+  for (const name of ["beforeEach", "afterEach"] as const) {
+    const hooks = getHooks(suite)[name] as ((...args: unknown[]) => unknown)[];
+    hooks.forEach((hook, i) => {
+      if (childOnly.has(hook)) return;
+      const runInChild = function (this: unknown, ...args: unknown[]) {
+        const testCase = (args[0] as TestContext).testCase;
+        if (testCase !== undefined && isModuleIncluded(testCase.constructor, Isolation)) return;
+        return hook.apply(this, args);
+      };
+      Object.assign(runInChild, hook);
+      childOnly.add(runInChild);
+      hooks[i] = runInChild;
+    });
+  }
+}
 
 beforeEach(async (context: TestContext) => {
   _takeAssertions();
@@ -129,7 +149,11 @@ beforeEach(async (context: TestContext) => {
   const defined = rbModMethodDefined(klass, testName);
   if (defined) throw new RuntimeError(`${testName} is already defined in ${rbModToS(klass)}`);
   const testCase = (context.testCase = new klass(testName));
+  const suites = [];
+  for (let suite = context.task.suite; suite !== undefined; suite = suite.suite) suites.push(suite);
+  if (!suites.includes(context.task.file)) suites.push(context.task.file);
   if (isModuleIncluded(klass, Isolation)) {
+    if (env["ISOLATION_TEST"] == null) suites.forEach(leaveHooksToChild);
     const body = getFn(context.task);
     const isolated = async (): Promise<void> => {
       try {
@@ -149,9 +173,6 @@ beforeEach(async (context: TestContext) => {
     return;
   }
   captured.set(testCase, { from: context.task.result?.errors?.length ?? 0, at: -1, count: 0 });
-  const suites = [];
-  for (let suite = context.task.suite; suite !== undefined; suite = suite.suite) suites.push(suite);
-  if (!suites.includes(context.task.file)) suites.push(context.task.file);
   for (const suite of suites) {
     const hooks = getHooks(suite).beforeEach;
     hooks.forEach((hook, i) => {

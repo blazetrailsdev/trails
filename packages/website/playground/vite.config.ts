@@ -68,12 +68,21 @@ function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
     : "assets/[name]-[hash].js";
 }
 
+/**
+ * The empty map matters: for a module with none, Vite's dev server generates a
+ * source map on every request, which for these ~5 MB blocks its event loop for hundreds of milliseconds.
+ */
 function trailsDeclarations(): Plugin {
   return {
     name: "trails-declarations",
     resolveId: (id) => (id === "virtual:trails-declarations" ? DECLARATIONS : null),
     load: async (id) =>
-      id === DECLARATIONS ? `export default ${JSON.stringify(await declarationFiles())};` : null,
+      id === DECLARATIONS
+        ? {
+            code: `export default ${JSON.stringify(await declarationFiles())};`,
+            map: { mappings: "" },
+          }
+        : null,
   };
 }
 

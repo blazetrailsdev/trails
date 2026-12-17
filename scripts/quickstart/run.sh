@@ -137,9 +137,10 @@ token() {
 }
 
 expect_notice() {
-  local location
+  local location page
   location=$(grep -i '^location:' "$WORK/headers" | tr -d '\r' | awk '{print $2}')
-  curl -s -b "$JAR" -c "$JAR" "$location" | grep -qF "$1" || fail "no notice \"$1\" at $location"
+  page=$(curl -s -b "$JAR" -c "$JAR" "$location") || fail "no answer from $location"
+  [[ "$page" == *"$1"* ]] || fail "no notice \"$1\" at $location"
 }
 
 echo "== server"
