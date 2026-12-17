@@ -17,7 +17,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
  * A bare `§ "Section"` resolves to the citing package's own `CLAUDE.md`, then
  * the root file; `root § "Section"` names the root file, `activerecord §
  * "Section"` that package's, and `RFC 0213 § "Section"` is not checked. Only a `CLAUDE.md`
- * is read for bare citations: elsewhere a bare `§` cites the file's own sections.
+ * or JSON file is read for bare citations: elsewhere a bare `§` cites the file's own sections.
  */
 const CITATION_RE =
   /(?:(?:\b([A-Za-z][\w-]*) `?)?((?:[\w.-]+\/)*[\w.-]+\.md)`?(?:,\s*§?|\s*§)|(?<!RFC \d+ )(?:\b([A-Za-z][\w-]*) )?§)\s*"([^"]+)"( in the root\b)?/g;
