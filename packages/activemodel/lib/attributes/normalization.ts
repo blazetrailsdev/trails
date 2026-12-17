@@ -157,12 +157,7 @@ export const Normalization = {
     );
   },
 };
-extend(Normalization, Concern);
-(
-  Normalization as unknown as {
-    included(base: null, block: (this: NormalizationHost) => void): void;
-  }
-).included(null, function (this: NormalizationHost) {
+extend(Normalization, Concern).included(null, function (this: NormalizationHost) {
   include(this, Dirty);
   include(this, Callbacks);
 

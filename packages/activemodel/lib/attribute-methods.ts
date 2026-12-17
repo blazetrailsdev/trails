@@ -586,10 +586,7 @@ export const AttributeMethods = {
     return rbFSend(this, attr);
   },
 };
-extend(AttributeMethods, Concern);
-(
-  AttributeMethods as unknown as { included(base: null, block: (this: object) => void): void }
-).included(null, function (this: object) {
+extend(AttributeMethods, Concern).included(null, function (this: object) {
   classAttribute.call(this, "attributeAliases", { instanceWriter: false, default: {} });
   classAttribute.call(this, "attributeMethodPatterns", {
     instanceWriter: false,

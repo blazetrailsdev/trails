@@ -41,7 +41,7 @@ import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { objRespondToMissing, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Time } from "@blazetrails/date";
@@ -1280,8 +1280,11 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     });
   }
 
-  respondToMissing(method: string, _includePrivate = false): boolean {
-    return rbObjRespondTo(this.executionStrategy, method);
+  respondToMissing(method: string, includePrivate = false): boolean {
+    return (
+      rbObjRespondTo(this.executionStrategy, method) ||
+      objRespondToMissing(this, method, includePrivate)
+    );
   }
 
   /** @internal */

@@ -119,6 +119,7 @@ export async function updateCounters(
 }
 
 type InstanceLockingHost = {
+  isWillSaveChangeToAttribute(attrName: string): boolean | undefined;
   constructor: typeof Base & LockingHost;
   _attributes: AttributeSet;
   readAttribute(name: string): unknown;
@@ -203,7 +204,7 @@ export async function destroyRow(
 
 /** @internal */
 export function _lockValueForDatabase(this: InstanceLockingHost, lockingColumn: string): unknown {
-  if ((this as unknown as Base).isWillSaveChangeToAttribute(lockingColumn)) {
+  if (this.isWillSaveChangeToAttribute(lockingColumn)) {
     return this._attributes.getAttribute(lockingColumn).valueForDatabase;
   }
   return this._attributes.getAttribute(lockingColumn).originalValueForDatabase();

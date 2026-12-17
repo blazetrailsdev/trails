@@ -59,6 +59,7 @@ export const ActionView = { name: "ActionView", loadPath } as AutoloadModule & {
   DependencyTracker: typeof DependencyTracker & { RubyTracker: Tracker; TSETracker: Tracker };
   RenderParser: {
     Base: typeof import("./render-parser.js").Base;
+    Default: typeof import("./render-parser/prism-render-parser.js").PrismRenderParser;
     PrismRenderParser: typeof import("./render-parser/prism-render-parser.js").PrismRenderParser;
   };
   renderTracker: "ruby" | "regex" | null | undefined;

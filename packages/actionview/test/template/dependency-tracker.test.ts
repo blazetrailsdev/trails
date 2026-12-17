@@ -359,9 +359,9 @@ describe("TSETrackerTest", () => {
   });
 });
 
-describe("TSETrackerParserTests", () => {
+describe("RubyTrackerTests", () => {
   function makeTracker(name: string, template: FakeTemplate, viewPaths: PathSet | null = null) {
-    return new TSETracker(name, asTemplate(template), viewPaths, {
+    return new RubyTracker(name, asTemplate(template), viewPaths, {
       parserClass: PrismRenderParser,
     });
   }

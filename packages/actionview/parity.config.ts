@@ -27,9 +27,7 @@ export default {
     {
       pattern: "render_parser/ripper_render_parser.rb",
       package: "actionview",
-      reason:
-        "`RenderParser::RipperRenderParser` (ripper_render_parser.rb) reads a template's compiled Ruby. " +
-        'No trails handler compiles to Ruby, so there is no `RubyTracker` and nothing for a `RenderParser` to parse: by repo-owner ruling (2026-10-18), recorded in packages/actionview/CLAUDE.md § "`TSETracker` answers what `RubyTracker` answers", `TSETracker` answers the three `RubyTrackerTests` (dependency_tracker_test.rb:274-302) instead. PERMANENT.',
+      reason: "`RenderParser::RipperRenderParser` (ripper_render_parser.rb) is the parser Rails falls back to " + "when the `prism` gem is missing (render_parser.rb:28-37). trails has one parser, " + "`PrismRenderParser`, which is `RenderParser::Default`. PERMANENT.",
     },
   ],
 } satisfies PackageParityConfig;

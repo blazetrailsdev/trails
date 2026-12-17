@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Base } from "../../lib/base.js";
 import { PrismRenderParser } from "../../lib/render-parser/prism-render-parser.js";
+import { RubyTracker } from "../../lib/dependency-tracker/ruby-tracker.js";
 import { TSETracker } from "../../lib/dependency-tracker/tse-tracker.js";
 import { PathSet } from "../../lib/path-set.js";
 import { Template } from "../../lib/template.js";
@@ -80,7 +81,7 @@ describe("TSETracker interpolation holding an expression", () => {
   });
 });
 
-describe("TSETracker render call parsing", () => {
+describe("RubyTracker render call parsing", () => {
   it("skips a render call whose template is not a string or a variable/call read", () => {
     const template = {
       source: "<%= render (opts) + more %>",
@@ -90,11 +91,7 @@ describe("TSETracker render call parsing", () => {
       },
     } as unknown as Template;
 
-    expect(
-      new TSETracker("messages/show", template, null, {
-        parserClass: PrismRenderParser,
-      }).dependencies(),
-    ).toEqual([]);
+    expect(new RubyTracker("messages/show", template).dependencies()).toEqual([]);
   });
 
   it("does not scan a render inside a string literal", () => {
@@ -106,11 +103,7 @@ describe("TSETracker render call parsing", () => {
       },
     } as unknown as Template;
 
-    expect(
-      new TSETracker("messages/show", template, null, {
-        parserClass: PrismRenderParser,
-      }).dependencies(),
-    ).toEqual([]);
+    expect(new RubyTracker("messages/show", template).dependencies()).toEqual([]);
   });
 
   it("scans a render inside a backtick interpolation", () => {
@@ -122,11 +115,19 @@ describe("TSETracker render call parsing", () => {
       },
     } as unknown as Template;
 
-    expect(
-      new TSETracker("messages/show", template, null, {
-        parserClass: PrismRenderParser,
-      }).dependencies(),
-    ).toEqual(["messages/message"]);
+    expect(new RubyTracker("messages/show", template).dependencies()).toEqual(["messages/message"]);
+  });
+
+  it.each([
+    `<%= render({ layout: "messages/layout" }, () => { %>body<% }) %>`,
+    `<%= render("messages/layout", () => { %>body<% }) %>`,
+  ])("does not count the block as an argument: %s", (source) => {
+    const template = {
+      source,
+      handler: new TSE(),
+      encodeBang: () => source,
+    } as unknown as Template;
+    expect(new RubyTracker("messages/show", template).dependencies()).toEqual(["messages/layout"]);
   });
 });
 

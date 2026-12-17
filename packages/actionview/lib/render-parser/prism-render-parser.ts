@@ -120,7 +120,9 @@ export class PrismRenderParser extends Base {
   private renderCallOptions(node: string): Record<string, string | null> | null {
     const source = node.startsWith("(") ? node.slice(1) : node.trimStart();
 
-    let arguments_ = argumentList(source)[0];
+    let arguments_ = argumentList(source)[0].filter(
+      (argument) => !argument.startsWith("_tseBlock("),
+    );
     const isKeywordHash = (argument: string): boolean =>
       argument.startsWith("{") || KEYWORD_PAIR.test(argument);
     if (arguments_.length > 0 && !arguments_[0].startsWith("{") && isKeywordHash(arguments_[0])) {
@@ -194,3 +196,4 @@ export class PrismRenderParser extends Base {
 }
 
 ActionView.RenderParser.PrismRenderParser = PrismRenderParser;
+ActionView.RenderParser.Default = PrismRenderParser;

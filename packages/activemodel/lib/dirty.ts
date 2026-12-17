@@ -1,10 +1,5 @@
-import {
-  Concern,
-  HashWithIndifferentAccess,
-  extend,
-  kernelArray,
-} from "@blazetrails/activesupport";
-import { classModule, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { Concern, HashWithIndifferentAccess, kernelArray } from "@blazetrails/activesupport";
+import { classModule, extend, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbDeclareIvar, rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 import { AttributeMethods } from "./attribute-methods.js";
@@ -207,11 +202,7 @@ export function initInternals(this: DirtyInternalsHost): void {
 }
 
 Object.assign(Dirty.prototype, { initializeDup, initAttributes, asJson, initInternals });
-extend(Dirty, Concern);
-include(Dirty, AttributeMethods);
-(
-  Dirty as unknown as { included(base: null, block: (this: DirtyIncludeHost) => void): void }
-).included(null, function (this: DirtyIncludeHost) {
+extend(Dirty, Concern).included(null, function (this: DirtyIncludeHost) {
   this.attributeMethodSuffix("PreviouslyChanged", "Changed", { parameters: "**options" });
   this.attributeMethodSuffix("Change", "WillChange!", "Was", { parameters: false });
   this.attributeMethodSuffix("PreviousChange", "PreviouslyWas", { parameters: false });
@@ -220,3 +211,4 @@ include(Dirty, AttributeMethods);
   rbDeclareIvar(this, "@mutations_from_database", "_mutationsFromDatabase");
   rbDeclareIvar(this, "@mutations_before_last_save", "_mutationsBeforeLastSave");
 });
+include(Dirty, AttributeMethods);
