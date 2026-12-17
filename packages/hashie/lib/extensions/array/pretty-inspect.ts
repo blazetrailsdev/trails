@@ -1,6 +1,12 @@
 import { included } from "@blazetrails/ruby-compat/include";
 import { rbAryInspect, rbInspect, rbModToS, rbObjClass } from "@blazetrails/ruby-compat/object";
 
+export type PrettyInspected = {
+  inspect(): string;
+  arrayInspect(): string;
+  hashieInspect(): string;
+};
+
 export const PrettyInspect = {
   [included](base: {
     prototype: { inspect?(): string; arrayInspect?(): string; hashieInspect(): string };

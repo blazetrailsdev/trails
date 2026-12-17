@@ -32,6 +32,7 @@ export const ClassMethods = {
 };
 
 export class StringifyKeys {
+  /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
   static readonly ClassMethods = ClassMethods;
   declare static stringifyKeysRecursivelyBang: (typeof ClassMethods)["stringifyKeysRecursivelyBang"];

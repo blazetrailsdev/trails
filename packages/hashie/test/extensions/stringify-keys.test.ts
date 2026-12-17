@@ -30,8 +30,8 @@ function itBehavesLikeStringifyKeysBang() {
     hashAset(object, 123, "123");
     invokeStringify("stringifyKeysBang");
     expect(
-      keys(object as Hash<string, unknown>).filter((k) => ["abc", "123"].includes(k)),
-    ).toHaveLength(2);
+      keys(object as Hash<string, unknown>).filter((k) => ["abc", "123"].includes(k)).length,
+    ).toBe(2);
   });
 
   it("converts nested instances of the same class", () => {

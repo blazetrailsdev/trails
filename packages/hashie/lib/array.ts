@@ -1,14 +1,11 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbAryDig } from "@blazetrails/ruby-compat/hash";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { include } from "@blazetrails/ruby-compat/include";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
-import { PrettyInspect } from "./extensions/array/pretty-inspect.js";
+import { PrettyInspect, type PrettyInspected } from "./extensions/array/pretty-inspect.js";
 
-// eslint-disable-next-line unused-imports/no-unused-vars
-export interface Array<T> extends Included<typeof PrettyInspect> {
-  inspect(): string;
-  arrayInspect(): string;
-}
+// eslint-disable-next-line unused-imports/no-unused-vars, @typescript-eslint/no-empty-object-type
+export interface Array<T> extends PrettyInspected {}
 
 export class Array<T = unknown> extends globalThis.Array<T> {
   /** @noRailsEquivalent PERMANENT */

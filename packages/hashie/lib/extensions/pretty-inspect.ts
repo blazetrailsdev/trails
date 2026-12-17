@@ -10,6 +10,8 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
+export type PrettyInspected = { inspect(): string; hashInspect(): string; hashieInspect(): string };
+
 export const PrettyInspect = {
   [included](base: {
     prototype: { inspect?(): string; hashInspect?(): string; hashieInspect(): string };

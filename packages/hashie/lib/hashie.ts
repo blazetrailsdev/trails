@@ -20,8 +20,5 @@ Hashie.Extensions = {
 
 extend(Hashie, StringifyKeys.ClassMethods);
 
-export { Array } from "./array.js";
-export { Hash, type ToHashOptions } from "./hash.js";
+export type { ToHashOptions } from "./hash.js";
 export { Hashie } from "./logger.js";
-export { Utils } from "./utils.js";
-export { VERSION } from "./version.js";

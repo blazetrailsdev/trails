@@ -1,10 +1,10 @@
 import { Hash as RbHash } from "@blazetrails/ruby-compat/hash";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { include } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Array } from "./array.js";
-import { PrettyInspect } from "./extensions/pretty-inspect.js";
+import { PrettyInspect, type PrettyInspected } from "./extensions/pretty-inspect.js";
 import { StringifyKeys } from "./extensions/stringify-keys.js";
 
 export interface ToHashOptions {
@@ -13,10 +13,7 @@ export interface ToHashOptions {
 }
 
 // eslint-disable-next-line unused-imports/no-unused-vars
-export interface Hash<K, V> extends Included<typeof PrettyInspect>, StringifyKeys {
-  inspect(): string;
-  hashInspect(): string;
-}
+export interface Hash<K, V> extends PrettyInspected, StringifyKeys {}
 
 export class Hash<K = unknown, V = unknown> extends RbHash<K, V> {
   override toHash(options: ToHashOptions = {}): RbHash<unknown, unknown> {

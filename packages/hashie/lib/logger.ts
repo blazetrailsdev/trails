@@ -4,10 +4,12 @@ import { stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 import type { ClassMethods } from "./extensions/stringify-keys.js";
 
 export class Hashie {
+  /** @noRailsEquivalent PERMANENT */
   declare static VERSION: string;
   declare static Array: typeof import("./array.js").Array;
   declare static Hash: typeof import("./hash.js").Hash;
   declare static Utils: typeof import("./utils.js").Utils;
+  /** @noRailsEquivalent PERMANENT */
   declare static Extensions: {
     StringifyKeys: typeof import("./extensions/stringify-keys.js").StringifyKeys;
     PrettyInspect: typeof import("./extensions/pretty-inspect.js").PrettyInspect;

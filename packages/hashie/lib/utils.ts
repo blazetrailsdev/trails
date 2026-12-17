@@ -7,6 +7,7 @@ import { Rational } from "@blazetrails/ruby-compat/rational";
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 
 export class Utils {
+  /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
   /** @internal */
