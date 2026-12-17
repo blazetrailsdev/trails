@@ -704,6 +704,14 @@ file sets them. "filter_attributes include filter_parameters" and
 applied to responses" are parked. Deferring the two blocks to the autoloader's
 setup was rejected by the operator on 2026-12-17.
 
+So the application generator writes Rails' `filter_parameter_logging.rb` list
+(`vendor/rails/v8.1.4.1/railties/lib/rails/generators/rails/app/templates/config/initializers/filter_parameter_logging.rb.tt`)
+into `config/application.ts`, and the generated
+`config/initializers/filter-parameter-logging.ts` holds only a comment saying
+so. In the initializer the list would not reach `Base.filterAttributes`, and
+inspecting a record would print its password and token columns. Ruled by the
+operator on 2026-12-17.
+
 ## Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)
 
 `railties/lib/rails/api/task.rb` and `api/generator.rb` build the Rails
