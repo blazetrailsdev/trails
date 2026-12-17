@@ -217,6 +217,18 @@ and omniauth 2.4.2's (579 examples), with no failures.
 `compareApi` and `compareTests` are off until the RFC creates
 `packages/hashie` and `packages/omniauth`.
 
+## `vendor/omniauth-rails_csrf_protection/` — the OmniAuth CSRF anchor
+
+The omniauth-gem-port RFC also ports `omniauth-rails_csrf_protection`
+(**2.0.1**), the gem that verifies Rails' CSRF token on OmniAuth's request
+phase. Rails does not depend on it, so the RFC is the pin's authority. It is a
+Railtie and one class, `TokenVerifier`
+(`vendor/omniauth-rails_csrf_protection/v2.0.1/lib/omniauth/rails_csrf_protection/token_verifier.rb:17`),
+and its gemspec asks for `omniauth ~> 2.0`, which the omniauth pin satisfies.
+
+`compareApi` and `compareTests` are off until the RFC creates
+`packages/omniauth-rails-csrf-protection`.
+
 ## Scoping a Rails bump (dry run)
 
 Scope any bump, Rails or a gem, with the dry run (RFC 0191 § 7):

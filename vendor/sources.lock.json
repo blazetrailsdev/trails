@@ -156,6 +156,10 @@
       "ref": "v2.4.2",
       "sha": "2045f32693592360488c833b1505658dceddcd03"
     },
+    "omniauth-rails_csrf_protection": {
+      "ref": "v2.0.1",
+      "sha": "c4f53d72e6a278c02f1a6d294c4f8004354ee0b7"
+    },
     "orm_adapter": {
       "ref": "v0.5.0",
       "sha": "93a6383012c81df718f424af50feca5478aa10c2"

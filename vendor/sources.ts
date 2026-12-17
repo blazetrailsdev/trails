@@ -1826,6 +1826,28 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "omniauth-rails_csrf_protection",
+    origin: {
+      type: "git",
+      url: "https://github.com/cookpad/omniauth-rails_csrf_protection.git",
+      ref: "v2.0.1",
+    },
+    packages: [
+      {
+        name: "omniauth-rails-csrf-protection",
+        libPath: "lib/omniauth/rails_csrf_protection",
+        libEntryFile: "lib/omniauth/rails_csrf_protection.rb",
+        testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "extract-ts-api.ts refuses a package with no dist; the omniauth-gem-port RFC's omniauth-rails-csrf-protection-port story creates packages/omniauth-rails-csrf-protection and enrolls it.",
+        compareTests: false,
+        testsExcludedReason:
+          "no packages/omniauth-rails-csrf-protection exists yet; the omniauth-gem-port RFC's omniauth-rails-csrf-protection-port story enrolls it.",
+      },
+    ],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",
