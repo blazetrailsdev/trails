@@ -1878,7 +1878,7 @@ the branch as it is: `ClassAttribute.redefine`'s instance-reader arm
 `@klass.superclass` (`uniqueness.rb:16`).
 
 Because a Ruby singleton class never fires `inherited`, the own-property memo
-guards (§ "`inherited` is deferred") treat it as an unreset subclass. Do not
+guards (§ "`inherited` is deferred to own-property memo guards") treat it as an unreset subclass. Do not
 read class-level schema memos off a singleton class. Rails does not either:
 every Rails call that reaches them goes through `record.class`.
 

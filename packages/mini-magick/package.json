@@ -40,6 +40,7 @@
     "node": ">=26"
   },
   "devDependencies": {
+    "@blazetrails/date": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "mirrors": [
