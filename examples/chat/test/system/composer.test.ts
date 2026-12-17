@@ -67,10 +67,7 @@ describe("ComposerTest", () => {
     return message!;
   }
 
-  // A sent message is appended twice, by the cable broadcast and by the form's
-  // turbo stream response, in either order. The second append replaces the
-  // element, which closes its open menu and discards its open editor.
-  async function watchForBothRenders(): Promise<() => Promise<void>> {
+  async function watchForBothRenders(): Promise<void> {
     await page.evaluate(`
       window.renderedTwice = new Promise((resolve) => {
         const rendered = new Map();
@@ -85,9 +82,6 @@ describe("ComposerTest", () => {
       });
       undefined;
     `);
-    return async () => {
-      await page.evaluate("window.renderedTwice");
-    };
   }
 
   async function editAndSave(message: Message, expected: string): Promise<void> {
@@ -168,12 +162,12 @@ describe("ComposerTest", () => {
   it("editing a message with a mention keeps the mention", async () => {
     await t.typeInComposer(page, "Hey @Jas");
     await t.pickMention(page, "Jason");
-    const waitForBothRenders = await watchForBothRenders();
+    await watchForBothRenders();
     await clickSendButton();
 
     await assertSelector(lastMessageSelector(".mention"), "Jason");
     const message = await waitForPersistedMessage();
-    await waitForBothRenders();
+    await page.evaluate("window.renderedTwice");
 
     await editAndSave(message, "Jason");
 
