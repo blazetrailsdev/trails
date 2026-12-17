@@ -121,7 +121,7 @@ describe("MessagePack", () => {
     expect(v).toBe("string");
   });
 
-  // PERMANENT-SKIP: a JS string has no encoding to transcode from (CLAUDE.md, "A String has no encoding tag either").
+  // PERMANENT-SKIP: a JS string has no encoding to transcode from (docs/porting/strings.md, "A String has no encoding tag either").
   it.skip("str transcode EUC-JP 7bit unsafe", () => {});
 
   it("symbol to str", () => {
@@ -136,7 +136,7 @@ describe("MessagePack", () => {
     expect(v).toBe(a);
   });
 
-  // PERMANENT-SKIP: a Symbol is a JS string and cannot hold ASCII-8BIT bytes (CLAUDE.md, "A String has no encoding tag either").
+  // PERMANENT-SKIP: a Symbol is a JS string and cannot hold ASCII-8BIT bytes (docs/porting/strings.md, "A String has no encoding tag either").
   it.skip("symbol to bin", () => {});
 
   it("bin 8", () => {

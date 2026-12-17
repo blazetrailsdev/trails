@@ -156,7 +156,7 @@ Cable, Action Mailbox, Action Text and the test framework. A trailtie is a
 framework's hook into the boot: it adds configuration under `config.<name>`
 and the initializers that apply it. A framework is loaded by an ES import, not
 by a load path; see
-[CLAUDE.md, "Core extensions are not installed on native prototypes"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#core-extensions-are-not-installed-on-native-prototypes-configactive_supportbare).
+[docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#core-extensions-are-not-installed-on-native-prototypes-configactive_supportbare).
 
 ### Back to `config/environment.ts`
 

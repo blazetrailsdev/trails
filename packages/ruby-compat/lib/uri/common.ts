@@ -276,7 +276,7 @@ export class URI {
   /**
    * `URI.decode_www_form_component` (`vendor/ruby/v3.3.11/lib/uri/common.rb:370-372`).
    * `enc` is accepted for Ruby's signature; the result is always the UTF-8 arm,
-   * since a JS string has no encoding tag (CLAUDE.md, "A String has no encoding
+   * since a JS string has no encoding tag (docs/porting/strings.md, "A String has no encoding
    * tag either").
    *
    * @noRailsEquivalent PERMANENT — Ruby stdlib, not Rails:
@@ -289,7 +289,7 @@ export class URI {
   /**
    * `URI._decode_uri_component` (`vendor/ruby/v3.3.11/lib/uri/common.rb:399-402`),
    * private in MRI. `str.b` is the String's bytes one character per byte; the
-   * `force_encoding` is its UTF-8 arm (CLAUDE.md, "A String has no encoding tag
+   * `force_encoding` is its UTF-8 arm (docs/porting/strings.md, "A String has no encoding tag
    * either"), so a byte that is not well-formed UTF-8 is carried, not raised on.
    *
    * @perf 4x — PERMANENT

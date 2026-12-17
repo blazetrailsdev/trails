@@ -143,7 +143,7 @@ function FullSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     );
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   test.skip("sanitize ascii 8bit string", () => {});
 }
 
@@ -193,7 +193,7 @@ function LinkSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     ).toBe("Magic");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   test.skip("sanitize ascii 8bit string", () => {});
 }
 
@@ -617,7 +617,7 @@ function SafeListSanitizerTest(moduleUnderTest: ModuleUnderTest) {
     assertSanitized(`<a href="http&#x3A;//legit">asdf</a>`, `<a href="http://legit">asdf</a>`);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   test.skip("sanitize ascii 8bit string", () => {});
 
   test("sanitize data attributes", () => {

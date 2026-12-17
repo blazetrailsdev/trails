@@ -128,7 +128,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'field_spec.rb:103 asserts `field.value.encoding`; a JS string has no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'field_spec.rb:103 asserts `field.value.encoding`; a JS string has no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "mail:mail/field_spec.rb › parsing › parses full header fields": [
@@ -137,7 +137,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'field_spec.rb:17 asserts `field.value.encoding`; a JS string has no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+        'field_spec.rb:17 asserts `field.value.encoding`; a JS string has no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
     },
   ],
   "mail:mail/header_spec.rb › encoding › should output a parsed version of itself to US-ASCII on encoded and tidy up and sort correctly":
@@ -147,7 +147,7 @@ export const mail: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'header_spec.rb:583 asserts `encoded.encoding`; a JS string has no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'header_spec.rb:583 asserts `encoded.encoding`; a JS string has no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
 };

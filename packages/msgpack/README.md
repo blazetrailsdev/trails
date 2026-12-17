@@ -16,7 +16,7 @@ The gem is a C extension, so each file mirrors both halves: `packer.ts` is
 
 `namespaces.ts` holds the `MessagePack` module and imports nothing at run
 time. Each constant is seated on it by the module that defines it, as the gem's
-files do (CLAUDE.md, "Call-time constant resolution").
+files do (docs/porting/constant-resolution.md, "Call-time constant resolution").
 
 ## `to_msgpack` on a core class
 

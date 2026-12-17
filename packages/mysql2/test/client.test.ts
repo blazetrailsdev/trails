@@ -171,7 +171,7 @@ describe("Mysql2::Client", () => {
       expect(closed).toBe(true);
     }).not.toChange(async () => (await state.client.query("SHOW STATUS LIKE 'Aborted_%'"))!.toA());
   });
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
   it.skip("should not leave dangling connections after garbage collection", () => {});
   describe("#set_server_option", () => {
     it("returns true when multi_statements is enable", async () => {
@@ -230,7 +230,7 @@ describe("Mysql2::Client", () => {
       client.automaticClose = 9;
       expect(client.automaticClose).toBe(true);
     });
-    // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
+    // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
     it.skip("should not close connections when running in a child process", () => {});
   });
   it("should be able to connect to database with numeric-only name", async () => {
@@ -483,11 +483,11 @@ describe("Mysql2::Client", () => {
     it.skip("should detect closed connection on query read error", () => {});
     // PERMANENT-SKIP: `async: true` sends a query without reading its result; npm mysql2's command queue always reads each command's response before it settles.
     it.skip("should not allow another query to be sent without fetching a result first", () => {});
-    // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
+    // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
     it.skip("should describe the thread holding the active query", () => {});
     // PERMANENT-SKIP: `read_timeout: 0` is libmysqlclient's immediate timeout; npm mysql2 reads a query `timeout` of 0 as no timeout.
     it.skip("should timeout if we wait longer than :read_timeout", () => {});
-    // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
+    // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
     it.skip("should run signal handlers while waiting for a response", () => {});
     // PERMANENT-SKIP: `#socket` answers the connection's file descriptor, which Node's `net.Socket` does not expose.
     it.skip("#socket should return a Fixnum (file descriptor from C)", () => {});
@@ -497,11 +497,11 @@ describe("Mysql2::Client", () => {
     describe("when a non-standard exception class is raised", () => {
       // PERMANENT-SKIP: `Timeout.timeout` raises into the thread blocked on the socket read; a JS promise cannot be interrupted mid-await.
       it.skip("should close the connection when an exception is raised", () => {});
-      // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
+      // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
       it.skip("should handle Timeouts without leaving the connection hanging if reconnect is true", () => {});
       it.skip("should handle Timeouts without leaving the connection hanging if reconnect is set to true after construction", () => {});
     });
-    // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
+    // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
     it.skip("threaded queries should be supported", () => {});
     it.skip("evented async queries should be supported", () => {});
     describe("Multiple results sets", () => {
@@ -585,14 +585,14 @@ describe("Mysql2::Client", () => {
       const str = "plain";
       expect(Mysql2.Client.escape(str)).toBe(str);
     });
-    // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
+    // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
     it.skip("should not overflow the thread stack", () => {});
     it("should not overflow the process stack", async () => {
       await expect(
         Promise.resolve(new Thread(() => Mysql2.Client.escape("'".repeat(1024 * 1024 * 4))).join()),
       ).resolves.not.toThrow();
     });
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
     it.skip("should carry over the original string's encoding", () => {});
   });
   it("should respond to #escape", async () => {
@@ -606,7 +606,7 @@ describe("Mysql2::Client", () => {
       const str = "plain";
       expect(state.client.escape(str)).toBe(str);
     });
-    // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
+    // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (fork, threads and signal interrupts).
     it.skip("should not overflow the thread stack", () => {});
     it("should not overflow the process stack", async () => {
       await expect(
@@ -618,7 +618,7 @@ describe("Mysql2::Client", () => {
       expect(() => state.client.escape("")).toThrow(Mysql2.Error);
     });
     describe("when mysql encoding is not utf8", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
       it.skip("should return a internal encoding string if Encoding.default_internal is set", () => {});
     });
   });
@@ -626,11 +626,11 @@ describe("Mysql2::Client", () => {
   it.skip("should respond to #info", () => {});
   it.skip("#info should return a hash containing the client version ID and String", () => {});
   describe("strings returned by #info", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
     it.skip("should be tagged as ascii", () => {});
   });
   describe("strings returned by .info", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
     it.skip("should be tagged as ascii", () => {});
   });
   it("should respond to #server_info", async () => {
@@ -649,7 +649,7 @@ describe("Mysql2::Client", () => {
     expect(() => state.client.serverInfo()).toThrow(Mysql2.Error);
   });
   describe("strings returned by #server_info", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
     it.skip("should default to the connection's encoding if Encoding.default_internal is nil", () => {});
     it.skip("should use Encoding.default_internal", () => {});
   });
@@ -802,6 +802,6 @@ describe("Mysql2::Client", () => {
     const client = await newClient({ enableCleartextPlugin: true });
     await client.query("SELECT 1");
   });
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
   it.skip("should respond to #encoding", () => {});
 });

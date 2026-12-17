@@ -1083,6 +1083,6 @@ describe("AccountsTest", () => {
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
   it.skip("running with ruby can set env via cmdline", async () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose": Ruby's parser warnings.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose": Ruby's parser warnings.
   it.skip("warnings option", async () => {});
 });

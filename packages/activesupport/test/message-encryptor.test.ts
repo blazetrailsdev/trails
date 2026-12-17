@@ -73,7 +73,7 @@ describe("MessageEncryptorTest", () => {
     expect(encryptor.decryptAndVerify(message)).toEqual(data);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose"
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose"
   it.skip("backwards compat for 64 bytes key", () => {
     const secret = Buffer.from(
       "3942b1bf81e622559ed509e3ff274a780784fe9e75b065866bd270438c74da822219de3156473cc27df1fd590e4baf68c95eeb537b6e4d4c5a10f41635b5597e",
@@ -176,7 +176,7 @@ describe("MessageEncryptorTest", () => {
     assertAeadNotDecrypted(encryptor, [text, iv, authTag.slice(0, -1)].join("--"));
   });
 
-  // PERMANENT-SKIP: the messages were Marshal-dumped by Ruby (CLAUDE.md, "Runtime facts Node does not expose": a Marshal blob written by Ruby, ruled 2026-11-19).
+  // PERMANENT-SKIP: the messages were Marshal-dumped by Ruby (docs/porting/runtime-facts.md, "Runtime facts Node does not expose": a Marshal blob written by Ruby, ruled 2026-11-19).
   it.skip("backwards compatibility decrypt previously encrypted messages without metadata", () => {});
 
   it("inspect does not show secrets", () => {

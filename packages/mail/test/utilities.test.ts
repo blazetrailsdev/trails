@@ -87,14 +87,14 @@ describe("Utilities Module", () => {
     });
 
     describe("given a non-unsafe string", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — the assertion is on `String#encoding`.
+      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — the assertion is on `String#encoding`.
       it.skip("should not change the encoding", () => {
         expect(self.quotePhrase("blargh")).toBe("blargh");
       });
     });
 
     describe("given an unsafe string", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — the assertion is on `String#encoding`.
+      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — the assertion is on `String#encoding`.
       it.skip("should not change the encoding", () => {
         expect(self.quotePhrase("Bjørn")).toBe('"Bjørn"');
       });

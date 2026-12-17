@@ -38,7 +38,7 @@ import { strictLoadingViolationBang } from "../core.js";
 import type { Result } from "../result.js";
 import { deprecator } from "../deprecator.js";
 
-/** @ts-expect-error TS2430: CLAUDE.md, "Override signature on the instance side". */
+/** @ts-expect-error TS2430: docs/porting/override-arity.md, "Override signature on the instance side". */
 export interface CollectionProxy<T extends Base = Base> {
   /** @noRailsEquivalent PERMANENT */
   then<TResult1 = T[], TResult2 = never>(
@@ -262,7 +262,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return this.push(...records);
   }
 
-  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */
+  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   async delete(...records: Array<T | number | string | bigint>): Promise<Base[] | undefined> {
     const removed = await this._association.delete(
       ...(records as Array<Base | number | string | bigint>),
@@ -271,7 +271,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return removed;
   }
 
-  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */
+  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   async destroy(...records: Array<T | number | string | bigint>): Promise<Base[] | undefined> {
     const removed = await this._association.destroy(
       ...(records as Array<Base | number | string | bigint>),

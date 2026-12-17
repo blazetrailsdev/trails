@@ -1191,7 +1191,7 @@ Content-Type: application/octet-stream;\r
   expect(params["upload"].type).toBe('application/octet-stream; name="file.php"');
 });
 
-// PERMANENT-SKIP: asserts an ISO-2022-JP String encoding; CLAUDE.md, "A String has no encoding tag either".
+// PERMANENT-SKIP: asserts an ISO-2022-JP String encoding; docs/porting/strings.md, "A String has no encoding tag either".
 it.skip("supports ISO-2022-JP-encoded part", () => {});
 
 function withMultipartLimit(limit: number | null, block: () => void): void {

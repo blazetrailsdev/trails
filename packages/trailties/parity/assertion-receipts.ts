@@ -8,7 +8,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'configuration_test.rb:2991 `assert_nothing_raised { add_index :posts, :non_existent }` passes only where SQLite re-enables double-quoted string literals; better-sqlite3 compiles SQLITE_DQS=0 (CLAUDE.md, "Runtime facts Node does not expose")',
+          'configuration_test.rb:2991 `assert_nothing_raised { add_index :posts, :non_existent }` passes only where SQLite re-enables double-quoted string literals; better-sqlite3 compiles SQLITE_DQS=0 (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
       },
     ],
   "trailties:application/configuration_test.rb › ConfigurationTest › config.action_controller.live_streaming_excluded_keys configures ActionController::Live":
@@ -28,7 +28,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'generators_test.rb:245 asserts inside a callback the forked `rails` child inherits; trails runs the command in a fresh process, so the callback and its assertion are written into the app config (CLAUDE.md, "Runtime facts Node does not expose")',
+          'generators_test.rb:245 asserts inside a callback the forked `rails` child inherits; trails runs the command in a fresh process, so the callback and its assertion are written into the app config (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
       },
     ],
   "trailties:application/rake/dbs_test.rb › RakeDbsTest › db:prepare does not dump schema when dumping is disabled":
@@ -163,7 +163,7 @@ export const trailties: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'app_generator_test.rb:1233 asserts no node-gyp because Rails defaults to importmap; CLAUDE.md, "importmap-rails and propshaft are out of scope" makes Vite the default, so using_node? is true',
+        'app_generator_test.rb:1233 asserts no node-gyp because Rails defaults to importmap; docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope" makes Vite the default, so using_node? is true',
     },
   ],
   "trailties:generators/app_generator_test.rb › AppGeneratorTest › hotwire": [
@@ -422,14 +422,14 @@ export const trailties: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'engine_test.rb:1527 asserts `/assets/foo.js` is not found; the asset pipeline it exercises is propshaft, which is not ported (CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)")',
+          'engine_test.rb:1527 asserts `/assets/foo.js` is not found; the asset pipeline it exercises is propshaft, which is not ported (docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)")',
       },
       {
         kind: "assert_predicate",
         value: null,
         as: null,
         reason:
-          'engine_test.rb:1530 asserts `/assets/bar.js` is not found; the asset pipeline it exercises is propshaft, which is not ported (CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)")',
+          'engine_test.rb:1530 asserts `/assets/bar.js` is not found; the asset pipeline it exercises is propshaft, which is not ported (docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)")',
       },
     ],
 };

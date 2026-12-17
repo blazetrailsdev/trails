@@ -221,7 +221,7 @@ describe("MemCacheStoreTest", () => {
   });
 
   it.skip("raw values with marshal", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
   });
 
   it("local cache raw values", async () => {
@@ -286,10 +286,10 @@ describe("MemCacheStoreTest", () => {
   });
 
   it.skip("local cache raw values with marshal", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
   });
   it.skip("read should return a different object id each time it is called", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
+    // PERMANENT-SKIP: docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
   });
   it("no compress when below threshold", async () => {
     const compressor = { deflate: vi.fn(Zlib.deflate), inflate: Zlib.inflate };

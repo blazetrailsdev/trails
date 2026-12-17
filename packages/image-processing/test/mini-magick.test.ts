@@ -55,7 +55,7 @@ describe("ImageProcessing::MiniMagick", () => {
     await assertSimilar(expected, actual);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — the private `Processor#thumbnail` answers `respond_to?`, so the operation never reaches the tool.
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — the private `Processor#thumbnail` answers `respond_to?`, so the operation never reaches the tool.
   it.skip("applies thumbnail operation", async () => {
     const magick = (await MiniMagick.thumbnail("400x400").call(portrait, {
       save: false,

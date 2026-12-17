@@ -598,7 +598,7 @@ export interface TaggedEntry {
   fileLevel?: boolean;
   /**
    * True on a `_`-prefixed member: its tag is the receipt
-   * CLAUDE.md § "A `?` or `_` in a name" rule 2(e) requires, read by
+   * docs/porting/naming-shape.md § "A `?` or `_` in a name" rule 2(e) requires, read by
    * `parity:api:naming-shape`, so it is never stale here.
    */
   namingShapeReceipt?: boolean;
@@ -1269,7 +1269,7 @@ function walkTsFileSurface(
  *
  * `railsBlocks` and `railsBlocksKeyed` are the same walk over the `.rb`'s
  * public methods that take a block (`visibility: "block"`). A generator named
- * there, on the same owner, stands in for that block, and CLAUDE.md § "A private
+ * there, on the same owner, stands in for that block, and docs/porting/dispatch.md § "A private
  * generator may stand in for a block" requires its `@internal`.
  *
  * A `#`-private field is a Ruby ivar, not surface, so it is not counted either.
@@ -1591,7 +1591,7 @@ function foldClassMethodsModules(modules: Record<string, ClassInfo>): Set<string
  * `static [included](base)` / `static [extended](base)`, keyed by the symbols
  * `packages/ruby-compat/lib/include.ts` exports
  * (`Symbol.for("@blazetrails/ruby-compat:included")` and its `extended`
- * twin). CLAUDE.md § "Module mixins" ratifies the shape repo-wide.
+ * twin). docs/porting/modules.md § "Module mixins" ratifies the shape repo-wide.
  *
  * The extractor records a computed member by its source text
  * (`getMemberName`), so the manifest name IS the bracketed spelling below —

@@ -1,4 +1,4 @@
-// Pins the ESM premise CLAUDE.md § "Call-time constant resolution" rests on
+// Pins the ESM premise docs/porting/constant-resolution.md § "Call-time constant resolution" rests on
 // (RFC 0205, story pin-the-esm-deferred-read-premise-in-ci): an import binding
 // is live, so a read inside a function or method body resolves at call time
 // even inside a cycle, while a read evaluated during module evaluation TDZs

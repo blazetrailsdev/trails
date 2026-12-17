@@ -1,6 +1,6 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
-const COMPILER = 'PERMANENT: CLAUDE.md § "racc\'s grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)".';
+const COMPILER = 'PERMANENT: docs/porting/out-of-scope.md § "racc\'s grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)".';
 
 const COMPILER_FILES = ["grammarfileparser.rb", "grammar.rb", "state.rb", "iset.rb", "statetransitiontable.rb", "parserfilegenerator.rb", "logfilegenerator.rb", "sourcetext.rb", "debugflags.rb", "info.rb", "static.rb"];
 

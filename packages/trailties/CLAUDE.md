@@ -387,7 +387,7 @@ declaration, so this section is its receipt.
 `Base.inherited` adds a named subclass not ending in `Base` to
 `Rails::Command.subclasses`
 (`vendor/rails/v8.1.4.1/railties/lib/rails/command/base.rb:57-63`). JS has no hook
-at `extends` (CLAUDE.md § "`inherited` is deferred to own-property memo guards"),
+at `extends` (docs/porting/class-model.md § "`inherited` is deferred to own-property memo guards"),
 so `Base.methodAdded` seats the class the first time it adds a command, and
 `Base.namespace(name)` seats it when it names its namespace, both with
 `inherited`'s guard. That second seat registers a class that defines no command
@@ -651,3 +651,34 @@ and `Rails.gem_version` is `new Gem.Version(Trails.RAILS_VERSION.STRING)`.
 version, for trails' own banners and generated files.
 `packages/trailties/test/version.trails.test.ts` holds the constant to the
 vendored `rails` ref. Ruled by the operator on 2026-12-09.
+
+## A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)
+
+In Rails an `on_load` block runs when its framework class is first referenced,
+because Zeitwerk or `autoload` evaluates the class body at that moment, and that
+can be after boot: `ActiveJob::Base`'s options are read at its first reference
+(`vendor/rails/v8.1.4.1/activejob/lib/active_job/railtie.rb`), and both
+`on_load(:action_view)` blocks that clear `DetailsKey`
+(`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch.rb:160`,
+`vendor/rails/v8.1.4.1/actionmailer/lib/action_mailer.rb:110`) run inside the first
+request. trails loads a framework class by an ES import, so
+`runLoadHooks("active_job", Base)` has run before the initializers do, and an
+`onLoad` block runs where it is registered. No `on_load` block of a framework
+class waits for a first reference after boot, and trails adds no lazy loader to
+make it wait.
+
+A Rails test that turns on that later moment ("ActiveJob::Base.retry_jitter can
+be set by config",
+`vendor/rails/v8.1.4.1/railties/test/application/configuration_test.rb:3615-3621`;
+"template digests are cleared before a request",
+`vendor/rails/v8.1.4.1/railties/test/application/per_request_digest_cache_test.rb`)
+is parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section.
+
+## Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)
+
+`railties/lib/rails/api/task.rb` and `api/generator.rb` build the Rails
+repository's own API documentation with SDoc and RDoc. They ship inside
+railties but document the Rails repo, not an application. trails' API docs
+are built by its own TypeDoc pipeline (`packages/website`), which is not a
+mirror of either class. Both files' unported-files rows are permanent, as
+Trilogy's are.

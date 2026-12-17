@@ -645,15 +645,15 @@ describe("MissingHTMLParserTest", () => {
 });
 
 describe("AHelperWithInitializeTest", () => {
-  // PERMANENT-SKIP: CLAUDE.md, "A module's `initialize` is inlined into the constructor (`@inlinedFrom`)" — a helper module has no `initialize` to run.
+  // PERMANENT-SKIP: docs/porting/modules.md, "A module's `initialize` is inlined into the constructor (`@inlinedFrom`)" — a helper module has no `initialize` to run.
   it.skip("the helper's initialize was actually called", () => {});
 });
 
 describe("PatternMatchingTestCases", () => {
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)".
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)".
   it.skip("document_root_element integrates with pattern matching", () => {});
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)".
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)".
   it.skip("rendered.html integrates with pattern matching", () => {});
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)".
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)".
   it.skip("rendered.json integrates with pattern matching", () => {});
 });

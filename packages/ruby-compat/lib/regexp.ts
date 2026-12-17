@@ -40,7 +40,7 @@ const CONTROL_ESCAPES: Record<string, string> = {
  * array passed alone. A String is escaped ({@link regexpEscape}) and a Regexp
  * is embedded as its `to_s` ({@link rbRegToS}), which carries its own options
  * with it. No pattern is `/(?!)/`, and a lone Regexp is returned itself. MRI's
- * encoding compatibility checks have nothing to read (CLAUDE.md, "A String has
+ * encoding compatibility checks have nothing to read (docs/porting/strings.md, "A String has
  * no encoding tag either").
  *
  * @nativeForm none

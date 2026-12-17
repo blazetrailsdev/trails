@@ -44,7 +44,7 @@ export class Base64 {
    * `str.unpack1("m")` (`base64.rb:242`): the lenient decode of
    * `vendor/ruby/v3.3.11/pack.c:1463`, skipping every character outside
    * the alphabet and stopping at padding in the third or fourth place of a group. It answers an ASCII-8BIT String, which is a
-   * `Uint8Array` (CLAUDE.md, "A String has no encoding tag either").
+   * `Uint8Array` (docs/porting/strings.md, "A String has no encoding tag either").
    *
    * @noRailsEquivalent PERMANENT — Ruby stdlib `Base64.decode64`
    * (`vendor/ruby/v3.3.11/lib/base64.rb:241`).

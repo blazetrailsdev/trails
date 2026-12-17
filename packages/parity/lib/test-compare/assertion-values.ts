@@ -278,7 +278,7 @@ function foldCell(text: string): string {
 /**
  * Propshaft's `/assets` row in a Rails routes table
  * (railties/test/commands/routes_test.rb:206). trails serves assets through
- * Vite and never mounts `Propshaft::Server` (CLAUDE.md, "importmap-rails and
+ * Vite and never mounts `Propshaft::Server` (docs/porting/out-of-scope.md, "importmap-rails and
  * propshaft are out of scope"), so the row is dropped before the table is
  * re-padded.
  */

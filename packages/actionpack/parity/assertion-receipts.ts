@@ -57,7 +57,7 @@ export const actioncontroller: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'controller/routing_test.rb:112 `assert_equal ::Encoding::UTF_8, hash["id"].encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+        'controller/routing_test.rb:112 `assert_equal ::Encoding::UTF_8, hash["id"].encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
     },
   ],
 };
@@ -97,7 +97,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'dispatch/request/multipart_params_parsing_test.rb:139 `files.bytesize` — rack.input stays one byte per character, but tag_multipart_encoding `body.force_encoding(UTF_8)` (rack parser.rb:483) only re-tags in Ruby; with no tag to set, forceEncoding must decode, and invalid UTF-8 cannot survive as a JS string — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'dispatch/request/multipart_params_parsing_test.rb:139 `files.bytesize` — rack.input stays one byte per character, but tag_multipart_encoding `body.force_encoding(UTF_8)` (rack parser.rb:483) only re-tags in Ruby; with no tag to set, forceEncoding must decode, and invalid UTF-8 cannot survive as a JS string — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "actiondispatch:dispatch/request/multipart_params_parsing_test.rb › MultipartParamsParsingTest › parses utf8 filename with percent character":
@@ -107,7 +107,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'dispatch/request/multipart_params_parsing_test.rb:86 `file.original_filename` is a binary String decoded only by UploadedFile#initialize\'s encode! rescue arm — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'dispatch/request/multipart_params_parsing_test.rb:86 `file.original_filename` is a binary String decoded only by UploadedFile#initialize\'s encode! rescue arm — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "actiondispatch:dispatch/request/session_test.rb › Request › SessionTest › dig": [
@@ -125,7 +125,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'dispatch/response_test.rb:381 `assert @response.respond_to?(:method_missing, true)` — a JS method entry carries no visibility, so no private `method_missing` exists to answer only at `include_private` (CLAUDE.md, "Method visibility is compile-time only")',
+        'dispatch/response_test.rb:381 `assert @response.respond_to?(:method_missing, true)` — a JS method entry carries no visibility, so no private `method_missing` exists to answer only at `include_private` (docs/porting/visibility.md, "Method visibility is compile-time only")',
     },
   ],
   "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated path hash option":
@@ -249,7 +249,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: "assert_equal",
         reason:
-          'dispatch/uploaded_file_test.rb:23 `assert_not_equal file_str.object_id, uf.original_filename.object_id` — a JS string has no identity, so the port asserts the copied value (CLAUDE.md, "Ruby Strings are JS string primitives")',
+          'dispatch/uploaded_file_test.rb:23 `assert_not_equal file_str.object_id, uf.original_filename.object_id` — a JS string has no identity, so the port asserts the copied value (docs/porting/strings.md, "Ruby Strings are JS string primitives")',
       },
     ],
 };

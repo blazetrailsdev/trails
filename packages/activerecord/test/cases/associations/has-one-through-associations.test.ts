@@ -405,7 +405,7 @@ describe("HasOneThroughAssociationsTest", () => {
   });
 
   it.skip("has one through proxy should not respond to private methods", () => {
-    // PERMANENT-SKIP: asserts NoMethodError on a private call — CLAUDE.md § "Method visibility is compile-time only".
+    // PERMANENT-SKIP: asserts NoMethodError on a private call — docs/porting/visibility.md § "Method visibility is compile-time only".
   });
 
   it("has one through proxy should respond to private methods via send", async () => {

@@ -5120,7 +5120,7 @@ describe("FormHelperTest", () => {
     assertDomEqual(expected, rendered);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — a TS private method is callable at run time, so no NoMethodError is raised.
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — a TS private method is callable at run time, so no NoMethodError is raised.
   it.skip("form tags do not call private properties on form object", async () => {
     const obj = new (class {
       private privateProperty(): never {

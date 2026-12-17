@@ -424,7 +424,7 @@ function idiomSurplus(skeleton: readonly string[], counterpart: readonly string[
  * `send` / `public_send` / `__send__` stay OUT of this set and of the call-name
  * comparison: they map to no TS candidate, so significantMissingCalls drops
  * them. The two differ only in visibility, which a JS member access cannot see
- * (CLAUDE.md § "Method visibility is compile-time only"), and both port
+ * (docs/porting/visibility.md § "Method visibility is compile-time only"), and both port
  * to a computed member access — `public_send("#{name}=", value)`
  * (`persistence.rb:533`) is `this[name] = value`, with no callee. A call-name
  * check would flag that correct port too; setter-dispatch.ts reads the
@@ -898,7 +898,7 @@ export function invokeForms(calls: Iterable<string>): string[] {
  *   `Concurrent::Array.new` / `String.new`, the literal `{}` / `[]` / `""`
  *   (`associations/foreign_association.rb:14`, `core.rb:220`).
  * - `string-new`: `String.new(x)`, whose faithful port is the JS string `x`
- *   itself, a Ruby String being a JS string primitive (CLAUDE.md, "Ruby
+ *   itself, a Ruby String being a JS string primitive (docs/porting/strings.md, "Ruby
  *   Strings are JS string primitives"), so no native form is required
  *   (`relation/query_methods.rb:2047`). An argument-less `String.new` is a
  *   `literal-new`, the literal `""`.

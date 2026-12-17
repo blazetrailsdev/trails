@@ -3,7 +3,7 @@ import type { AssertionReceipt } from "../../../packages/parity/lib/test-compare
 const CSP = "chat:integration/content_security_policy_test.rb › ContentSecurityPolicyTest › ";
 
 const VITE =
-  'CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"';
+  'docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"';
 
 const propshaft = (line: number, value: string): AssertionReceipt => ({
   kind: "assert_includes",
