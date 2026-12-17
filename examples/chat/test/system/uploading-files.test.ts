@@ -54,8 +54,7 @@ describe("UploadingFilesTest", () => {
     expect.fail("no uploaded message was saved");
   }
 
-  // CONVERGEABLE campfire-upload-needs-sec-fetch-site-forgery-protection
-  it.skip("uploading a file with forgery protection on", async () => {
+  it("uploading a file with forgery protection on", async () => {
     const [fileChooser] = await Promise.all([
       page.waitForEvent("filechooser"),
       page.locator(".composer__attachment-btn").click(),
