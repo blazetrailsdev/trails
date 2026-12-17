@@ -190,7 +190,7 @@ export function fetch(
     if (value !== undefined && Object.hasOwn(receiver, key as string)) return value;
   }
   if (!plain) {
-    const own = ownMethod(receiver, "fetch");
+    const own = receiver instanceof Hash ? receiver.fetch : ownMethod(receiver, "fetch");
     if (own) {
       if (given === 2) return own.call(receiver, key);
       if (given === 3) return own.call(receiver, key, arg);
@@ -207,8 +207,7 @@ export function fetch(
   }
   const hash = receiver as Record<string, unknown> | Map<unknown, unknown>;
   const isMap = !plain && hash instanceof Map;
-  const table = hash instanceof Hash ? Hash.prototype : Map.prototype;
-  if (!(isMap ? table.has.call(hash, key) : hasKey(hash, key as string))) {
+  if (!(isMap ? hash.has(key) : hasKey(hash, key as string))) {
     if (blockGiven) {
       return (tail as (key: unknown) => unknown)(key);
     } else if (argc === 1) {
@@ -220,7 +219,7 @@ export function fetch(
       return arg;
     }
   }
-  return isMap ? table.get.call(hash, key) : (hash as Record<string, unknown>)[key as string];
+  return isMap ? hash.get(key) : (hash as Record<string, unknown>)[key as string];
 }
 
 /**
@@ -1000,11 +999,11 @@ export function slice(
   hash: Record<string, unknown> | Map<unknown, unknown>,
   ...keys: unknown[]
 ): Record<string, unknown> | Hash<unknown, unknown> {
+  if (hash instanceof Hash) return hash.slice(...keys);
   if (hash instanceof Map) {
     const result = new Hash<unknown, unknown>();
-    const table = hash instanceof Hash ? Hash.prototype : Map.prototype;
     for (const key of keys) {
-      if (table.has.call(hash, key)) result.set(key, table.get.call(hash, key));
+      if (hash.has(key)) result.set(key, hash.get(key));
     }
     return result;
   }
@@ -1915,13 +1914,23 @@ export class Hash<K, V> extends Map<K, V> {
   }
 
   /**
-   * `Hash#fetch` (`vendor/ruby/v3.3.11/hash.c:2176` `rb_hash_fetch_m`); the body is
-   * {@link fetch}'s.
+   * `Hash#fetch` (`vendor/ruby/v3.3.11/hash.c:2176` `rb_hash_fetch_m`).
    *
    * @noRailsEquivalent PERMANENT
    */
   fetch(key: K, ...rest: unknown[]): unknown {
-    return fetch(this as Map<K, V>, key, ...rest);
+    const blockGiven = rbBlockGivenP(rest.at(-1));
+    const argc = 1 + rest.length - (blockGiven ? 1 : 0);
+    if (argc > 2) {
+      throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 1..2)`);
+    }
+    if (Hash.prototype.has.call(this, key)) return Hash.prototype.get.call(this, key);
+    if (blockGiven) return (rest.at(-1) as (key: unknown) => unknown)(key);
+    if (argc === 2) return rest[0];
+    throw new KeyError(`key not found: ${strEllipsize(rbInspect(key), 65)}`, {
+      receiver: this,
+      key,
+    });
   }
 
   /**
@@ -2025,13 +2034,18 @@ export class Hash<K, V> extends Map<K, V> {
   }
 
   /**
-   * `Hash#slice` (`vendor/ruby/v3.3.11/hash.c:2651` `rb_hash_slice`); the body is
-   * {@link slice}'s.
+   * `Hash#slice` (`vendor/ruby/v3.3.11/hash.c:2651` `rb_hash_slice`).
    *
    * @noRailsEquivalent PERMANENT
    */
   slice(...keys: K[]): Hash<K, V> {
-    return slice(this as Map<K, V>, ...keys);
+    const result = new Hash<K, V>();
+    for (const key of keys) {
+      if (Hash.prototype.has.call(this, key)) {
+        result.set(key, Hash.prototype.get.call(this, key) as V);
+      }
+    }
+    return result;
   }
 
   /**
@@ -2167,7 +2181,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   fetchValues(...argv: K[]): V[] {
-    return argv.map((key) => fetch(this as Map<K, V>, key) as V);
+    return argv.map((key) => Hash.prototype.fetch.call(this, key) as V);
   }
 
   /**

@@ -1603,3 +1603,54 @@ describe("rb_inspect on a Hash or Array subclass", () => {
     expect([rbAryInspect(ary), rbObjAsString(ary)]).toEqual(["[1]", "[1]"]);
   });
 });
+
+describe("a Hash subclass that converts its keys", () => {
+  class Downcased extends Hash<string, unknown> {
+    override has(key: string) {
+      return super.has(key.toLowerCase());
+    }
+    override get(key: string) {
+      return super.get(key.toLowerCase());
+    }
+    override set(key: string, value: unknown) {
+      return super.set(key.toLowerCase(), value);
+    }
+    override fetch(key: string, ...rest: unknown[]) {
+      return super.fetch(key.toLowerCase(), ...rest);
+    }
+    override slice(...keys: string[]) {
+      return super.slice(...keys.map((key) => key.toLowerCase()));
+    }
+    override toString() {
+      return "downcased";
+    }
+  }
+  const hash = () => new Downcased().set("A", 1);
+
+  it("answers the free fetch and slice through its own methods", () => {
+    expect([fetch(hash(), "A"), fetch(hash(), "Z", 2)]).toEqual([1, 2]);
+    expect([...slice(hash(), "A")]).toEqual([["a", 1]]);
+    expect(() => Hash.prototype.fetch.call(hash(), "A")).toThrow(KeyError);
+    expect(Hash.prototype.slice.call(hash(), "A").size).toBe(0);
+  });
+
+  it("is read and written raw by the methods rb_hash_aref and rb_hash_aset back", () => {
+    expect([hash().dig("A"), hash().valuesAt("A"), hash().toProc()("A" as never)]).toEqual([
+      undefined,
+      [null],
+      undefined,
+    ]);
+    expect(() => hash().fetchValues("A")).toThrow(KeyError);
+    expect(hash().store("B", 2).keys()).toEqual(["a", "B"]);
+    expect(
+      hash()
+        .transformKeysBang(() => "C")
+        .keys(),
+    ).toEqual(["C"]);
+  });
+
+  it("copies raw through initialize_copy and renders its own to_s", () => {
+    expect(rbObjDup(hash().store("B", 2)).keys()).toEqual(["a", "B"]);
+    expect(rbObjAsString(hash())).toBe("downcased");
+  });
+});

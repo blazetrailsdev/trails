@@ -1,5 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { dup, eachPair, except, fetch, Hash } from "@blazetrails/ruby-compat/hash";
+import { dup, eachPair, except, Hash } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { Rack } from "./namespaces.js";
 
@@ -142,7 +142,7 @@ export class Headers extends Hash<string, string> {
 
   fetch(key: string, ...defaultValue: any[]): string {
     key = this.downcaseKey(key);
-    return fetch(this as Map<string, string>, key, ...defaultValue) as string;
+    return super.fetch(key, ...defaultValue) as string;
   }
 
   override fetchValues(...a: string[]): string[] {

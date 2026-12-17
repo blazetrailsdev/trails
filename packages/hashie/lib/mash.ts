@@ -60,7 +60,7 @@ export class Mash extends Hash<unknown, Value> {
         set(target, method, value, receiver: Mash) {
           if (
             typeof method === "symbol" ||
-            LOOKUP_SETTER.call(target, method) ||
+            (method !== "__proto__" && LOOKUP_SETTER.call(target, method)) ||
             Object.hasOwn(receiver, "constructor")
           ) {
             return Reflect.set(target, method, value, receiver);
@@ -139,7 +139,6 @@ export class Mash extends Hash<unknown, Value> {
     return klass;
   }
 
-  /** @noRailsEquivalent PERMANENT */
   static get<T extends Mash>(
     this: MashClass<T>,
     sourceHash: AnyHash | null = null,
@@ -175,12 +174,10 @@ export class Mash extends Hash<unknown, Value> {
     return this.regularWriter(this.convertKey(key), convert ? this.convertValue(value) : value);
   }
 
-  /** @noRailsEquivalent PERMANENT */
   override get(key: unknown, blk?: (value: Value) => unknown): Value {
     return Mash.prototype.customReader.call(this, key, blk);
   }
 
-  /** @noRailsEquivalent PERMANENT */
   override set(key: unknown, value: unknown): this {
     Mash.prototype.customWriter.call(this, key, value);
     return this;

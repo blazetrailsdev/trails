@@ -1,4 +1,4 @@
-import { Hash, dup, eachPair, fetch, mergeBang, slice } from "@blazetrails/ruby-compat/hash";
+import { Hash, dup, eachPair, mergeBang } from "@blazetrails/ruby-compat/hash";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
@@ -63,11 +63,11 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   fetch(key: string, ...args: unknown[]): unknown {
-    return fetch(this, this.convertKey(key), ...args);
+    return super.fetch(this.convertKey(key), ...args);
   }
 
   slice(...keys: string[]): Hash<string, V> {
-    return slice(this, ...keys.map((key) => this.convertKey(key)));
+    return super.slice(...keys.map((key) => this.convertKey(key)));
   }
 
   hasKey(key: string): boolean {
