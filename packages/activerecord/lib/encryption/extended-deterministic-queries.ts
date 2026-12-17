@@ -8,7 +8,13 @@ import {
   transformKeys,
 } from "@blazetrails/activesupport";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
-import { extend, type Extended, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import {
+  constSet,
+  extend,
+  type Extended,
+  include,
+  rbCallSuper,
+} from "@blazetrails/ruby-compat/include";
 import { prepend } from "@blazetrails/ruby-compat/include";
 import { Relation } from "../relation.js";
 import { Base } from "../base.js";
@@ -176,3 +182,4 @@ function serialize(this: object, data: unknown): unknown {
 export const ExtendedEncryptableType = { serialize };
 
 Encryption.ExtendedDeterministicQueries = ExtendedDeterministicQueries;
+constSet(ExtendedDeterministicQueries, "CoreQueries", CoreQueries);

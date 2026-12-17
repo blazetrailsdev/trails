@@ -8,9 +8,11 @@ root [CLAUDE.md](../../CLAUDE.md).
 Rails' `RubyTracker` reads a template's compiled Ruby through `RenderParser`
 (`actionview/lib/action_view/render_parser/prism_render_parser.rb:6-37,84-88`),
 and its three tests (`actionview/test/template/dependency_tracker_test.rb:311-339`)
-are run against it only. No trails handler compiles to Ruby, so there is no
-`RubyTracker`. By operator ruling (2026-10-18), `TSETracker` answers those
-three tests, and only those, instead: a `<%#` comment is not searched for `render`, a keyword-hash
+are run against it only. No trails handler compiles to Ruby, so `RubyTracker`
+is a subclass of `TSETracker` that only passes `PrismRenderParser`, the port
+that reads the handler's compiled TypeScript. `ActionView.renderTracker =
+"ruby"` registers it, as `action_view.rb:97-106` does. By operator ruling
+(2026-10-18), `TSETracker` answers those three tests, and only those: a `<%#` comment is not searched for `render`, a keyword-hash
 `render` call whose options fail `render_call_options` is skipped, and a String
 `spacerTemplate:` is a dependency ahead of the partial.
 

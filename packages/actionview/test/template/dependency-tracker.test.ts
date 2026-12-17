@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "../../lib/base.js";
 import { DependencyTracker } from "../../lib/dependency-tracker.js";
 import { PrismRenderParser } from "../../lib/render-parser/prism-render-parser.js";
+import { RubyTracker } from "../../lib/dependency-tracker/ruby-tracker.js";
 import { TSETracker } from "../../lib/dependency-tracker/tse-tracker.js";
 import { ActionView } from "../../lib/namespaces.js";
 import { PathSet } from "../../lib/path-set.js";
@@ -76,7 +77,7 @@ describe("DependencyTrackerTest", () => {
     const original = ActionView.renderTracker;
     try {
       ActionView.renderTracker = "ruby";
-      expect(trackers.get(tseHandler!)).toBe(DependencyTracker.RubyTracker);
+      expect(trackers.get(tseHandler!)).toBe(RubyTracker);
 
       ActionView.renderTracker = "regex";
       expect(trackers.get(tseHandler!)).toBe(TSETracker);

@@ -1,5 +1,6 @@
 import { pluralize, singularize } from "@blazetrails/activesupport";
 
+import { ActionView } from "../namespaces.js";
 import { ALL_KNOWN_KEYS, Base, RENDER_TYPE_KEYS } from "../render-parser.js";
 
 const IDENTIFIER = /[\p{ID_Start}$_][\p{ID_Continue}$]*/u;
@@ -48,12 +49,12 @@ function unescaped(node: string): string {
   return node.slice(1, -1);
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 export class PrismRenderParser extends Base {
-  /** @missingRailsCall parse — CONVERGEABLE prism-render-parser-walks-a-js-ast */
+  /**
+   * @missingRailsCall parse — CONVERGEABLE prism-render-parser-walks-a-js-ast
+   * @missingRailsArgs unescaped — CONVERGEABLE prism-render-parser-walks-a-js-ast
+   */
   renderCalls(): string[] {
     const code = this._code;
     let masked = "";
@@ -80,13 +81,13 @@ export class PrismRenderParser extends Base {
         masked += " ";
       }
     }
-    const queue = [...masked.matchAll(/\brender(?:ToString)?\b/g)];
+    const queue = [...masked.matchAll(/\brender(?:ToString)?\b/g)].map((call, index, calls) =>
+      code.slice(call.index + call[0].length, calls[index + 1]?.index),
+    );
     const templates: string[] = [];
 
-    for (const [index, node] of queue.entries()) {
-      const options = this.renderCallOptions(
-        code.slice(node.index + node[0].length, queue[index + 1]?.index),
-      );
+    for (const node of queue) {
+      const options = this.renderCallOptions(node);
       if (options == null) continue;
 
       const renderType = Object.keys(options).find((key) => RENDER_TYPE_KEYS.includes(key))!;
@@ -112,9 +113,12 @@ export class PrismRenderParser extends Base {
     return templates;
   }
 
-  /** @internal */
-  private renderCallOptions(code: string): Record<string, string | null> | null {
-    const source = code.startsWith("(") ? code.slice(1) : code.trimStart();
+  /**
+   * @internal
+   * @missingRailsCall unescaped — CONVERGEABLE prism-render-parser-walks-a-js-ast
+   */
+  private renderCallOptions(node: string): Record<string, string | null> | null {
+    const source = node.startsWith("(") ? node.slice(1) : node.trimStart();
 
     let arguments_ = argumentList(source)[0];
     const isKeywordHash = (argument: string): boolean =>
@@ -188,3 +192,5 @@ export class PrismRenderParser extends Base {
     return [template, objectTemplate];
   }
 }
+
+ActionView.RenderParser.PrismRenderParser = PrismRenderParser;

@@ -257,12 +257,8 @@
     }
   },
   "actionview": {
-    "rows": 172,
-    "excluded": [
-      "helpers/form-helper.ts::FormBuilder",
-      "render-parser.ts::Base",
-      "render-parser/prism-render-parser.ts::PrismRenderParser"
-    ],
+    "rows": 175,
+    "excluded": ["helpers/form-helper.ts::FormBuilder"],
     "unwalked": [
       "cache-expiry.ts::CacheExpiry",
       "gem-version.ts::VERSION",

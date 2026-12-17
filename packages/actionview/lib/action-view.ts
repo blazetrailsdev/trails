@@ -4,13 +4,12 @@ import { I18n } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { en } from "./locale/en.js";
 import { ActionView } from "./namespaces.js";
-import type { DependencyTracker } from "./dependency-tracker.js";
 
 let _renderTracker: (typeof ActionView)["renderTracker"] = "regex";
 
 Object.defineProperty(ActionView, "renderTracker", {
   get: () => _renderTracker,
-  set(this: { DependencyTracker: typeof DependencyTracker }, value: typeof _renderTracker) {
+  set(this: typeof ActionView, value: typeof _renderTracker) {
     _renderTracker = value;
     switch (value) {
       case "ruby":

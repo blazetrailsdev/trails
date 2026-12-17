@@ -1,3 +1,4 @@
+import { ActionView } from "./namespaces.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { dasherize } from "@blazetrails/activesupport";
 
@@ -17,10 +18,7 @@ export const ALL_KNOWN_KEYS = [
 ];
 export const RENDER_TYPE_KEYS = ["partial", "template", "layout"];
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
+/** @internal */
 export class Base {
   protected _name: string;
   protected _code: string;
@@ -49,3 +47,5 @@ export class Base {
     }
   }
 }
+
+ActionView.RenderParser = { Base } as (typeof ActionView)["RenderParser"];

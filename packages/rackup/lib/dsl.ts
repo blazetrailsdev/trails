@@ -29,11 +29,6 @@ export const DEFAULTS = Object.freeze({
 
 let loads = 0;
 
-function parseWorkers(value: number | string): number {
-  if (value === "auto") return getOs().availableParallelism();
-  return Number(kernelInteger(value));
-}
-
 /** @noRailsEquivalent PERMANENT */
 export class DSL {
   /** @noRailsEquivalent PERMANENT */
@@ -58,7 +53,7 @@ export class DSL {
   /** @noRailsEquivalent PERMANENT */
   constructor(options: DSLOptions = {}) {
     this.options = options;
-    this.options.workers ??= parseWorkers(ENV["WEB_CONCURRENCY"] ?? 0);
+    if (this.options.workers == null) this.workers(ENV["WEB_CONCURRENCY"] ?? 0);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -85,7 +80,8 @@ export class DSL {
 
   /** @noRailsEquivalent PERMANENT */
   workers(count: number | string): void {
-    this.options.workers = parseWorkers(count);
+    this.options.workers =
+      count === "auto" ? getOs().availableParallelism() : Number(kernelInteger(count));
   }
 
   /** @noRailsEquivalent PERMANENT */

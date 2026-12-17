@@ -875,8 +875,8 @@ describe("MigrationTest", () => {
     }
 
     rbModUndefMethod(MigrationClass, "createTable");
-    expect(rbObjRespondTo(new MigrationClass(), "createTable")).toBe(true);
-    expect(rbObjRespondTo(MigrationClass, "createTable")).toBe(true);
+    expect(rbObjRespondTo(new MigrationClass(), "createTable")).toBeTruthy();
+    expect(rbObjRespondTo(MigrationClass, "createTable")).toBeTruthy();
   });
 
   it("filtering migrations", async () => {

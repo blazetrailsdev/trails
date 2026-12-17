@@ -142,6 +142,7 @@ import {
 import {
   attributeNames as _attributeNames,
   attributes as _attributes,
+  AttributeMethods as _AttributeMethods,
   ClassMethods as AttributeMethodsClassMethods,
   defineAttributeMethods as _defineAttributeMethods,
   aliasAttribute as _aliasAttribute,
@@ -1784,6 +1785,8 @@ export interface Base
   /** @internal */
   destroyAssociations: OmitThisParameter<typeof _Persistence.destroyAssociations>;
   /** @internal */
+  isAttributeMethod(attrName: string): boolean | undefined;
+  /** @internal */
   destroyRow: OmitThisParameter<typeof _Persistence.destroyRow>;
   /** @internal */
   _deleteRow: OmitThisParameter<typeof _Persistence._deleteRow>;
@@ -1923,6 +1926,7 @@ export interface Base
   updateAttributeBang(name: string, value: unknown): Promise<true | undefined>;
   updateColumn(name: string, value: unknown): Promise<boolean>;
   updateColumns(attributes: Record<string, unknown> | Map<string, unknown>): Promise<boolean>;
+  /** @noRailsEquivalent PERMANENT */
   clone(): this;
   becomes<K extends typeof Base>(klass: K): InstanceType<K>;
   becomesBang<K extends typeof Base>(klass: K): InstanceType<K>;
@@ -2053,7 +2057,6 @@ extend(Base, {
 extend(Base, ModelSchema.ClassMethods);
 
 include(Base, _Core.Core);
-include(Base, { clone: _Core.clone });
 include(Base, _Persistence.Persistence);
 include(Base, ReadonlyAttributes.ReadonlyAttributes);
 include(Base, ModelSchema.ModelSchema);
@@ -2068,7 +2071,7 @@ include(Base, LockingOptimistic.Optimistic);
 include(Base, LockingPessimistic.Pessimistic);
 include(Base, _EncryptableRecord);
 include(Base, AMAttributeMethods.AttributeMethods);
-include(Base, ActiveRecord.AttributeMethods);
+include(Base, _AttributeMethods);
 include(Base, _Read);
 include(Base, _Write);
 include(Base, _BeforeTypeCast);

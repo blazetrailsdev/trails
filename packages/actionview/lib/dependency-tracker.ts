@@ -3,7 +3,7 @@ import { ActionView } from "./namespaces.js";
 import "./template.js";
 import { Template } from "./template.js";
 import type { TemplateHandler } from "./template/handlers.js";
-import { PrismRenderParser } from "./render-parser/prism-render-parser.js";
+import { RubyTracker } from "./dependency-tracker/ruby-tracker.js";
 import { TSETracker } from "./dependency-tracker/tse-tracker.js";
 
 /** @internal */
@@ -14,15 +14,6 @@ export interface Tracker {
 
 /** @internal */
 export class DependencyTracker {
-  static readonly TSETracker = TSETracker;
-  static readonly RubyTracker: Tracker = {
-    supportsViewPaths: () => true,
-    call: (name, template, viewPaths) =>
-      new TSETracker(name, template, viewPaths, {
-        parserClass: PrismRenderParser,
-      }).dependencies(),
-  };
-
   private static _trackers = new Map<TemplateHandler | null, Tracker>();
 
   static findDependencies(
@@ -52,11 +43,11 @@ export class DependencyTracker {
   }
 }
 
-ActionView.DependencyTracker = DependencyTracker;
+ActionView.DependencyTracker = Object.assign(DependencyTracker, { RubyTracker, TSETracker });
 
 switch (ActionView.renderTracker) {
   case "ruby":
-    DependencyTracker.registerTracker("tse", DependencyTracker.RubyTracker);
+    DependencyTracker.registerTracker("tse", RubyTracker);
     break;
   default:
     DependencyTracker.registerTracker("tse", TSETracker);

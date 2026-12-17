@@ -9,7 +9,6 @@ export class DefaultStrategy extends ExecutionStrategy {
     return (conn[method] as (...a: unknown[]) => unknown).apply(conn, args);
   }
 
-  /** @inventedArm if — PERMANENT */
   respondToMissing(method: string, _includePrivate = false): boolean {
     const connection = this.connection;
     if (connection instanceof Promise) {
