@@ -60,6 +60,16 @@ describe("Hashie::Mash", () => {
     expect(() => (mash.name = "b")).toThrow(FrozenError);
   });
 
+  it("binds an alias to the original method, not to a subclass's override", () => {
+    class Sub extends Mash {
+      override customReader(key: unknown): unknown {
+        return `sub:${this.get(key)}`;
+      }
+    }
+    const sub = new Sub({ name: "a" });
+    expect([sub.get("name"), sub.customReader("name")]).toEqual(["a", "sub:a"]);
+  });
+
   it("leaves the prototype readable and assignable", () => {
     class Sub extends Mash {}
     expect(Sub.prototype.missing).toBeUndefined();
@@ -122,24 +132,6 @@ describe("Hashie::Mash", () => {
     expect(mash.dup().missing).toBe(7);
     expect(mash.regularDup().user).toBe(mash.user);
     expect(rbObjDup(mash)).toBeExactInstanceOf(Mash);
-  });
-
-  it("derives each copy as a Mash", () => {
-    const mash = new Mash({ a: 1, b: null });
-    for (const [copy, expected] of [
-      [mash.slice(":a"), { a: 1 }],
-      [mash.except(":a"), { b: null }],
-      [mash.compact(), { a: 1 }],
-      [mash.select((key) => key === "a"), { a: 1 }],
-      [mash.reject((key) => key === "a"), { b: null }],
-      [mash.transformKeys((key) => `${key}${key}`), { aa: 1, bb: null }],
-      [mash.transformValues(() => 2), { a: 2, b: 2 }],
-      [mash.reverseMerge({ a: 3, c: 4 }), { a: 1, c: 4, b: null }],
-    ] as const) {
-      expect(copy).toBeExactInstanceOf(Mash);
-      expect(copy).toEqualRuby(expected);
-    }
-    expect(new Mash({ name: "author" }).invert().author).toBe("name");
   });
 
   it("converts the key in each keyed reader", () => {

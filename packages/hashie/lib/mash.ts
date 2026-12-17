@@ -34,7 +34,6 @@ type MashClass<T> = new (
   blk?: DefaultProc<unknown, Value> | null,
 ) => T;
 
-const ALLOWED_SUFFIXES = ["?", "!", "=", "_"];
 const HASH_DEFAULT = RbHash.prototype.default;
 const HASH_DEFAULT_PROC = RbHash.prototype.defaultProc;
 
@@ -43,7 +42,7 @@ export interface Mash {
 }
 
 export class Mash extends Hash<unknown, Value> {
-  static readonly ALLOWED_SUFFIXES = ALLOWED_SUFFIXES;
+  static readonly ALLOWED_SUFFIXES = ["?", "!", "=", "_"];
 
   declare static disableWarnings: KeyConflictWarning["disableWarnings"];
   declare static isDisableWarnings: KeyConflictWarning["isDisableWarnings"];
@@ -94,7 +93,7 @@ export class Mash extends Hash<unknown, Value> {
   }
 
   override toString(): string {
-    return this.inspect();
+    return Hash.prototype.inspect.call(this);
   }
 
   constructor(
@@ -145,12 +144,12 @@ export class Mash extends Hash<unknown, Value> {
 
   /** @noRailsEquivalent PERMANENT */
   override get(key: unknown, blk?: (value: Value) => unknown): Value {
-    return this.customReader(key, blk);
+    return Mash.prototype.customReader.call(this, key, blk);
   }
 
   /** @noRailsEquivalent PERMANENT */
   override set(key: unknown, value: unknown): this {
-    this.customWriter(key, value);
+    Mash.prototype.customWriter.call(this, key, value);
     return this;
   }
 
@@ -217,15 +216,15 @@ export class Mash extends Hash<unknown, Value> {
   }
 
   override hasKey(key: unknown): boolean {
-    return this.isKey(key);
+    return Mash.prototype.isKey.call(this, key);
   }
 
   override isInclude(key: unknown): boolean {
-    return this.isKey(key);
+    return Mash.prototype.isKey.call(this, key);
   }
 
   override isMember(key: unknown): boolean {
-    return this.isKey(key);
+    return Mash.prototype.isKey.call(this, key);
   }
 
   deepMerge(...otherHashes: (object | undefined)[]): this {
@@ -241,19 +240,19 @@ export class Mash extends Hash<unknown, Value> {
   }
 
   override merge(...otherHashes: (object | undefined)[]): this {
-    return this.deepMerge(...otherHashes);
+    return Mash.prototype.deepMerge.call(this, ...otherHashes) as this;
   }
 
   deepMergeBang(...otherHashes: unknown[]): this {
-    return this.deepUpdate(...otherHashes);
+    return Mash.prototype.deepUpdate.call(this, ...otherHashes) as this;
   }
 
   override update(...otherHashes: unknown[]): this {
-    return this.deepUpdate(...otherHashes);
+    return Mash.prototype.deepUpdate.call(this, ...otherHashes) as this;
   }
 
   override mergeBang(...otherHashes: unknown[]): this {
-    return this.update(...otherHashes);
+    return Mash.prototype.update.call(this, ...otherHashes) as this;
   }
 
   /** @internal */
@@ -316,7 +315,7 @@ export class Mash extends Hash<unknown, Value> {
   isPrefixMethod(methodName: string): boolean {
     methodName = isSymbol(methodName) ? symbolToS(methodName) : methodName;
     return (
-      ALLOWED_SUFFIXES.some((suffix) => methodName.endsWith(suffix)) &&
+      Mash.ALLOWED_SUFFIXES.some((suffix) => methodName.endsWith(suffix)) &&
       this.isKey(methodName.slice(0, -1))
     );
   }
@@ -383,7 +382,7 @@ export class Mash extends Hash<unknown, Value> {
   /** @internal */
   protected methodNameAndSuffix(methodName: string): [string, string | null] {
     methodName = isSymbol(methodName) ? symbolToS(methodName) : methodName;
-    if (ALLOWED_SUFFIXES.some((suffix) => methodName.endsWith(suffix))) {
+    if (Mash.ALLOWED_SUFFIXES.some((suffix) => methodName.endsWith(suffix))) {
       return [methodName.slice(0, -1), methodName.at(-1)!];
     } else {
       return [methodName, null];
@@ -393,7 +392,7 @@ export class Mash extends Hash<unknown, Value> {
   /** @internal */
   protected methodSuffix(methodName: string): string | null {
     methodName = isSymbol(methodName) ? symbolToS(methodName) : methodName;
-    return ALLOWED_SUFFIXES.some((suffix) => methodName.endsWith(suffix))
+    return Mash.ALLOWED_SUFFIXES.some((suffix) => methodName.endsWith(suffix))
       ? methodName.at(-1)!
       : null;
   }
