@@ -76,6 +76,13 @@ describe("excluding a model with a composite primary key (trails)", () => {
     expect(CpkBook.excluding(query).toSql()).not.toMatch(/SELECT [^(]*title[^(]*FROM[^(]*\)$/i);
     expect((await nested).map((record) => record.title)).not.toContain("The first book");
   });
+
+  it("keeps the join of an eager-loading relation in the subquery", async () => {
+    const { CpkBook } = await import("../models/cpk.js");
+    const query = CpkBook.eagerLoad("author").where({ cpk_authors: { name: "x" } });
+
+    expect(CpkBook.excluding(query).toSql()).toMatch(/IN \(SELECT .*JOIN .cpk_authors. .*WHERE/);
+  });
 });
 
 describe("excluding a relation with its own select (trails)", () => {
