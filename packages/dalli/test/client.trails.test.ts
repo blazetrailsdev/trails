@@ -1,3 +1,4 @@
+import "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { describe, expect, it } from "vitest";
 import { Client } from "../lib/client.js";
