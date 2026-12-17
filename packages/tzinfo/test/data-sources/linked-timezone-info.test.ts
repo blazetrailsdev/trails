@@ -25,7 +25,7 @@ describe("TCLinkedTimezoneInfo", () => {
     expect(lti.identifier).toBe("Test/Zone");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("identifier frozen", () => {
     const identifier = "Test/Zone";
     const lti = new LinkedTimezoneInfo(identifier, "Test/Linked");
@@ -39,7 +39,7 @@ describe("TCLinkedTimezoneInfo", () => {
     expect(Object.isFrozen(lti.linkToIdentifier)).toBeTruthy();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("link to identifier frozen", () => {
     const linkToIdentifier = "Test/Linked";
     const lti = new LinkedTimezoneInfo("Test/Zone", linkToIdentifier);

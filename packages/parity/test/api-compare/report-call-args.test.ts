@@ -95,7 +95,7 @@ describe("renderReport", () => {
 
 describe("thisTypedFunctionsByPackage", () => {
   // The mixin idiom is a top-level function whose first parameter is `this`
-  // (CLAUDE.md, Module mixins); anything else is an ordinary helper.
+  // (docs/porting/modules.md, Module mixins); anything else is an ordinary helper.
   it("collects the this-typed top-level functions of each package", () => {
     const api = {
       packages: {

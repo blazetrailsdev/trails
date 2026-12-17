@@ -28,7 +28,7 @@ export default {
     {
       testFile: "spec_server.rb",
       tests: ["#start daemonizes if daemonize option is given"],
-      reason: 'Process.daemon forks: CLAUDE.md, "Runtime facts Node does not expose".',
+      reason: 'Process.daemon forks: docs/porting/runtime-facts.md, "Runtime facts Node does not expose".',
     },
     {
       testFile: "spec_server.rb",

@@ -4,7 +4,7 @@ const asyncRespondTo = (line: number, kind: string, as: string): AssertionReceip
   kind,
   value: null,
   as,
-  reason: `test_connection_pool.rb:${line} \`${kind}\` — Wrapper#respond_to? checks the name out through the pool, and a checkout is async (CLAUDE.md, "Every promise has an owner"), so the port awaits the answer and asserts its truthiness`,
+  reason: `test_connection_pool.rb:${line} \`${kind}\` — Wrapper#respond_to? checks the name out through the pool, and a checkout is async (docs/porting/promises.md, "Every promise has an owner"), so the port awaits the answer and asserts its truthiness`,
 });
 
 const ractor = (line: number, kind: string): AssertionReceipt => ({

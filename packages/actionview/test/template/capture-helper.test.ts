@@ -254,7 +254,7 @@ describe("CaptureHelperTest", () => {
     expect(buffer === av.outputBuffer).toBeTruthy();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — an OutputBuffer holds a JS string, which has no encoding to force or read.
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — an OutputBuffer holds a JS string, which has no encoding to force or read.
   it.skip("with output buffer sets proper encoding", () => {
     av.outputBuffer = new OutputBuffer();
     const buffer = av.outputBuffer as unknown as {

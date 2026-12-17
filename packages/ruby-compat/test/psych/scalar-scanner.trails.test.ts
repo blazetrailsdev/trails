@@ -127,10 +127,10 @@ describe("Psych::TestScalarScanner", () => {
     expect(ss.tokenize("+.")).toBe("+.");
   });
 
-  // PERMANENT-SKIP: counts `match?` calls on a String subclass; a JS string is a primitive that cannot be subclassed (CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: counts `match?` calls on a String subclass; a JS string is a primitive that cannot be subclassed (docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("scan ascii matches quickly", () => {});
 
-  // PERMANENT-SKIP: counts `match?` calls on a String subclass; a JS string is a primitive that cannot be subclassed (CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: counts `match?` calls on a String subclass; a JS string is a primitive that cannot be subclassed (docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("scan unicode matches quickly", () => {});
 });
 

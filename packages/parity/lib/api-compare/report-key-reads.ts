@@ -436,7 +436,7 @@ export function rubyBodyOf(
  * The TS body a pair reads: its owner's, on the seat the Ruby def is defined
  * on. Where the owner records none, the file's lone body answers only when it
  * is a top-level function with a `this` parameter, which is how a mixin's
- * method is ported (CLAUDE.md, "Module mixins"); a top-level function where
+ * method is ported (docs/porting/modules.md, "Module mixins"); a top-level function where
  * the owner is the namespace named for the Ruby module, which compare.ts
  * re-lists the file's top-level functions under (`recordSkeletonBody`); or
  * the class compare.ts names `<Owner>__mixin`.

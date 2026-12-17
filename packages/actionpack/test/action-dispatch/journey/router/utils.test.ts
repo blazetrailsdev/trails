@@ -36,7 +36,7 @@ describe("Router", () => {
       expect(Utils.normalizePath("/foo%aAbar%Aabaz")).toBe("/foo%AAbar%AAbaz");
     });
 
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — the test asserts `normalize_path(path).encoding` keeps ASCII-8BIT.
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — the test asserts `normalize_path(path).encoding` keeps ASCII-8BIT.
     it.skip("normalize path maintains string encoding", () => {});
 
     it("normalize path with nil", () => {

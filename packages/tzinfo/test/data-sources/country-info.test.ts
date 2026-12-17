@@ -33,7 +33,7 @@ describe("TCCountryInfo", () => {
     expect(ci.code).toBe("ZZ");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("code frozen", () => {
     const code = "ZZ";
     const ci = new CountryInfo(code, "Zzz", []);
@@ -46,7 +46,7 @@ describe("TCCountryInfo", () => {
     expect(ci.name).toBe("Zzz");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("name frozen", () => {
     const name = "Zzz";
     const ci = new CountryInfo("ZZ", name, []);

@@ -164,7 +164,7 @@ export const TOKEN_RENAMES: Readonly<Record<string, string>> =
  * - `Rails` → `Trails`: top-level `module Rails` (`railties/lib/rails.rb`)
  *   maps to the `Trails` global in `packages/trailties/lib/trails.ts`.
  * - `ViteRuby` → `ViteAssets`: vite_ruby is ported as
- *   `@blazetrails/vite-assets`, and no TS name spells Ruby (CLAUDE.md,
+ *   `@blazetrails/vite-assets`, and no TS name spells Ruby (docs/porting/out-of-scope.md,
  *   "importmap-rails and propshaft are out of scope").
  * - `ViteRails` → `ViteTrails`: vite_rails is ported as
  *   `@blazetrails/vite-trails`; the token rename does not split a compound

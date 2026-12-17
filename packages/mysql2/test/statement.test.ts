@@ -178,7 +178,7 @@ describe("Mysql2::Statement", () => {
     }
   });
   describe("utf8_db", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
     it.skip("should be able to retrieve utf8 field names correctly", () => {});
     it.skip("should be able to retrieve utf8 param query correctly", () => {});
     it.skip("should be able to retrieve query with param in different encoding correctly", () => {});
@@ -452,7 +452,7 @@ describe("Mysql2::Statement", () => {
       expect(message).toBe("Invalid date in field 'bad_datetime': 1972-00-27 00:00:00");
     });
     describe("string encoding for ENUM values", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
       it.skip("should default to the connection's encoding if Encoding.default_internal is nil", () => {});
       it.skip("should use Encoding.default_internal", () => {});
     });
@@ -462,7 +462,7 @@ describe("Mysql2::Statement", () => {
       expect(test_result["set_test"]).toBe("val1,val2");
     });
     describe("string encoding for SET values", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
       it.skip("should default to the connection's encoding if Encoding.default_internal is nil", () => {});
       it.skip("should use Encoding.default_internal", () => {});
     });
@@ -474,7 +474,7 @@ describe("Mysql2::Statement", () => {
       ]);
     });
     describe("string encoding for BINARY values", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
       it.skip("should default to binary if Encoding.default_internal is nil", () => {});
       it.skip("should not use Encoding.default_internal", () => {});
     });
@@ -500,7 +500,7 @@ describe("Mysql2::Statement", () => {
       }
     });
     describe("string encoding for #{type} values", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
       it.skip("should default to binary if Encoding.default_internal is nil", () => {});
       it.skip("should not use Encoding.default_internal", () => {});
       it.skip("should default to utf-8 if Encoding.default_internal is nil", () => {});

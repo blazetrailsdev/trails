@@ -35,11 +35,11 @@ one JavaScript thread. Two rules follow from it, and both are ruled repo-wide:
 
 - Every promise has an owner. Background work is a `Thread`, never a promise
   left to float; see
-  [CLAUDE.md, "Every promise has an owner"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#every-promise-has-an-owner-async-initialize-is-an-awaited-static-new-rfc-0234).
+  [docs/porting/promises.md, "Every promise has an owner"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/promises.md#every-promise-has-an-owner-async-initialize-is-an-awaited-static-new-rfc-0234).
 - A block that pushes onto a per-context stack gets its own copy for the
   duration of the block, so two concurrent blocks never see each other's
   entries; see
-  [CLAUDE.md, "A thread-local block stack forks per async block"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork).
+  [docs/porting/promises.md, "A thread-local block stack forks per async block"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork).
 
 ```ts
 import { Thread } from "@blazetrails/ruby-compat";

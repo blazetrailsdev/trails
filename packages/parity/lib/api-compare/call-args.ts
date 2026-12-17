@@ -168,7 +168,7 @@ const KERNEL_CONVERSION_METHODS = new Set([
  * spelling for (`@ast` is `this.ast`, which the TS extractor records as
  * `id:ast`). An instance variable keeps one leading `@` so {@link refKeysEqual}
  * can tell `@options` (ported as `this._options` or `this.options`) from a
- * method call `options`, whose `_options` spelling is debt (CLAUDE.md, "A `?`
+ * method call `options`, whose `_options` spelling is debt (docs/porting/naming-shape.md, "A `?`
  * or `_` in a name" 2(e)).
  *
  * A name carrying a `?` / `!` / `=` keeps its RAW Ruby spelling, uncamelized:
@@ -611,7 +611,7 @@ for (const [mri, { tsExport }] of RECEIVER_KEYED_RUBY_COMPAT_EXPORTS) {
  * The reflection calls whose trailing argument only asks for private methods
  * too: `respond_to?(name, true)` (`vendor/ruby/v3.3.11/vm_method.c:2864`),
  * `methods(true)`, `method_defined?(name, true)`. trails has no runtime
- * visibility, so the port takes no such argument (CLAUDE.md § "Method
+ * visibility, so the port takes no such argument (docs/porting/visibility.md § "Method
  * visibility is compile-time only") and the Ruby list is compared without it.
  */
 const VISIBILITY_FLAG_CALLS = new Set([
@@ -672,7 +672,7 @@ function stripEnumerableBlockArg(ruby: CallSite, ts: CallSite, tsArgs: string[])
 /** Ruby core `Module#prepend` / `Module#include` / `Object#extend`
  *  (`vendor/ruby/v3.3.11/eval.c:1196,1139,1778`), ported by ruby-compat's
  *  `prepend(klass, mod)` / `include(klass, mod)` / `extend(obj, mod)` with the
- *  Ruby receiver as argument 1. CLAUDE.md § "Module mixins" names them as the
+ *  Ruby receiver as argument 1. docs/porting/modules.md § "Module mixins" names them as the
  *  ports; aligned by callee only, since `self.include(UrlFor)` on a live
  *  `Module` is the method form and compares as written. A site importing the
  *  `@blazetrails/activesupport` re-export records no `rubyCompat`, so it is

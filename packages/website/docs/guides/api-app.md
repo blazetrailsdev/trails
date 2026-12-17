@@ -230,8 +230,8 @@ use.
 
 A module from `ActionController.Base`'s list can be mixed into an API
 controller. trails spells Ruby's `include` as the `include()` function, as
-described in the root `CLAUDE.md` section
-["Module mixins"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#module-mixins-ruby-include--typescript).
+described in `docs/porting/modules.md`, section
+["Module mixins"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/modules.md#module-mixins-ruby-include--typescript).
 Common additions are the cookies module, for reading a signed cookie; the
 token half of HTTP authentication, for `authenticateOrRequestWithHttpToken`;
 and `MimeResponds`, for `respondTo` when one action answers more than JSON.

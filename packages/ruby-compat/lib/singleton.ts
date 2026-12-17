@@ -4,7 +4,7 @@ import { rbModName } from "./object.js";
 /**
  * `Singleton::SingletonClassMethods` (`vendor/ruby/v3.3.11/lib/singleton.rb:110-131`).
  * `inherited`'s `Singleton.__init__(sub_klass)` is the own-property memo guard
- * of CLAUDE.md § "`inherited` is deferred to own-property memo guards".
+ * of docs/porting/class-model.md § "`inherited` is deferred to own-property memo guards".
  */
 const SingletonClassMethods = {
   instance(this: (new () => unknown) & { _singletonInstance?: unknown }): unknown {

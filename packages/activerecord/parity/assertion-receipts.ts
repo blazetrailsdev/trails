@@ -18,7 +18,7 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'adapters/sqlite3/sqlite3_adapter_test.rb:485 `assert_equal Encoding::ASCII_8BIT, name.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'adapters/sqlite3/sqlite3_adapter_test.rb:485 `assert_equal Encoding::ASCII_8BIT, name.encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "activerecord:asynchronous_queries_test.rb › AsynchronousQueriesTest › async select all": [
@@ -88,7 +88,7 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
       value: "s:c",
       as: null,
       reason:
-        'base_test.rb:991 `assert_equal("c", duped_topic.title)` — reads the `duped_topic.title.replace "c"` of :979 back after save; a JS string cannot be mutated in place (CLAUDE.md, "Ruby Strings are JS string primitives")',
+        'base_test.rb:991 `assert_equal("c", duped_topic.title)` — reads the `duped_topic.title.replace "c"` of :979 back after save; a JS string cannot be mutated in place (docs/porting/strings.md, "Ruby Strings are JS string primitives")',
     },
   ],
   "activerecord:connection_adapters/schema_cache_test.rb › SchemaCacheTest › yaml load 8 0 dump without cast type still get the right one":
@@ -162,7 +162,7 @@ export const activerecord: Record<string, AssertionReceipt[]> = {
         value: "b:false",
         as: null,
         reason:
-          'fixtures_test.rb:771 `assert_equal false, respond_to?(:topics, false)` — a JS method entry carries no visibility, so a fixture accessor answers `respond_to?` at both `include_private` values (CLAUDE.md, "Method visibility is compile-time only")',
+          'fixtures_test.rb:771 `assert_equal false, respond_to?(:topics, false)` — a JS method entry carries no visibility, so a fixture accessor answers `respond_to?` at both `include_private` values (docs/porting/visibility.md, "Method visibility is compile-time only")',
       },
     ],
   "activerecord:relations_test.rb › RelationTest › delegations do not leak to other classes": [

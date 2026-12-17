@@ -12,7 +12,7 @@ extension resizes in place and appends the read bytes to.
 (`vendor/msgpack/v1.8.0/ext/msgpack/buffer.c:627-655`) reads straight into an
 empty out String and copies through `io_buffer` otherwise.
 
-An ASCII-8BIT String is a `Uint8Array` (root CLAUDE.md, "A String has no
+An ASCII-8BIT String is a `Uint8Array` (root docs/porting/strings.md, "A String has no
 encoding tag either"), and a `Uint8Array` cannot be resized. So the port
 type-checks `out` with `CHECK_STRING_TYPE`, never writes it, and answers a new
 `Uint8Array`; `readFromIoToString` has the one arm, the read answering its own

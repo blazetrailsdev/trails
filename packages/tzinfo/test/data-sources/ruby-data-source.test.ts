@@ -151,7 +151,7 @@ describe("TCRubyDataSource", () => {
     expect(Object.isFrozen(info.identifier)).toBeTruthy();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("load timezone info parameter remains unfrozen", () => {
     const identifier = "Europe/London";
     const info = ds.loadTimezoneInfo(identifier);

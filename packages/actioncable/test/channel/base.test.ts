@@ -225,7 +225,7 @@ describe("ActionCable::Channel::BaseTest", () => {
     expect(channel.lastAction).toEqual(["speak", data]);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — a private `rm_rf` is still a public instance method, so it is dispatched.
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — a private `rm_rf` is still a public instance method, so it is dispatched.
   it.skip("should not dispatch a private method", async () => {
     await channel.performAction({ action: "rmRf" });
     expect(channel.lastAction).toBeUndefined();
@@ -271,7 +271,7 @@ describe("ActionCable::Channel::BaseTest", () => {
     expect(connection.lastTransmission).toEqual(expected);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — the private `rm_rf` and `error_handler` are still listed by `action_methods`.
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — the private `rm_rf` and `error_handler` are still listed by `action_methods`.
   it.skip("actions available on Channel", () => {
     const availableActions = new Set([
       "room",

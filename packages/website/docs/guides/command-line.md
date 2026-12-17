@@ -65,7 +65,7 @@ an API-only application (see
 
 JavaScript is served through Vite, so `--javascript` defaults to `vite`. The
 importmap and propshaft options Rails offers are not ported; the ruling is
-[CLAUDE.md, "importmap-rails and propshaft are out of scope"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
+[docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
 
 ## Command Line Basics
 

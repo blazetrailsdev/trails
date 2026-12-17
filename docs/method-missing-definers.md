@@ -1,7 +1,7 @@
 # `method_missing` definers
 
 Per-class trails status of every Rails file that defines `method_missing` /
-`respond_to_missing?`, decided under root `CLAUDE.md` § "Ruby protocol methods
+`respond_to_missing?`, decided under `docs/porting/dispatch.md` § "Ruby protocol methods
 with a different JS mechanism", whose cross-table rules apply to every row.
 Class-specific rules live in the owning package's `CLAUDE.md`, under
 "`method_missing` definers in this package".

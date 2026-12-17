@@ -341,7 +341,7 @@ describe("PG::Connection", () => {
 
   describe("multinationalization support", () => {
     describe("rubyforge #22925: m17n support", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — node-pg decodes each value to a JS string before `Result` sees it, so a result records no fetch-time encoding.
+      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — node-pg decodes each value to a JS string before `Result` sees it, so a result records no fetch-time encoding.
       it.skip("returns the results in the correct encoding even if the client_encoding has changed since the results were fetched", async () => {
         await conn.setClientEncoding("EUC-JP");
         const stmt = "VALUES ('世界線航跡蔵')";

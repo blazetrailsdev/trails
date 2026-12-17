@@ -461,7 +461,7 @@ The operator reversed two rulings on 2026-10-30, in RFC 0213.
 
 ## A class's own method reaches an included module with `rbCallSuper`
 
-CLAUDE.md § "A module's `initialize` is inlined into the constructor", under
+docs/porting/modules.md § "A module's `initialize` is inlined into the constructor", under
 "A module included by an open set of classes binds `super` at include time".
 trails#11008 took `ActiveModel::SecurePassword::InstanceMethodsOnActivation`
 off the ruby-compat `Module` carrier. The carrier had sat in the prototype

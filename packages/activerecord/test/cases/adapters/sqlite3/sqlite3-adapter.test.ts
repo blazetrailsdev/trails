@@ -1242,7 +1242,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (bun:sqlite DQS)
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (bun:sqlite DQS)
   it.skipIf(runtime() === "bun")("strict strings by default and true in database yml", async () => {
     let conn = new SQLite3Adapter({ database: ":memory:", strict: true });
     await conn.createTable("testings");

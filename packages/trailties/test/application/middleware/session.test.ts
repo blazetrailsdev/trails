@@ -346,7 +346,7 @@ describe("MiddlewareSessionTest", { timeout: 120_000 }, () => {
     ).toBe(1);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (A Marshal blob written by Ruby): the fixture cookie is a Ruby Marshal dump.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (A Marshal blob written by Ruby): the fixture cookie is a Ruby Marshal dump.
   it.skip("session upgrading from AES-CBC-HMAC encryption to AES-GCM encryption", async () => {
     await t.appFile("config/routes.ts", routes(`this.get(":controller(/:action)");`));
 

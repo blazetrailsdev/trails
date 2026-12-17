@@ -28,20 +28,20 @@ describe("ProxyWrappersTest", () => {
     deprecator = new Deprecation();
   });
 
-  // PERMANENT-SKIP: a JS constructor cannot answer nil (CLAUDE.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: a JS constructor cannot answer nil (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("deprecated object proxy doesnt wrap falsy objects", () => {
     // @ts-expect-error -- Ruby passes no deprecator
     const proxy = new DeprecatedObjectProxy(null, "message");
     expect(proxy).toBeFalsy();
   });
 
-  // PERMANENT-SKIP: a JS constructor cannot answer nil (CLAUDE.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: a JS constructor cannot answer nil (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("deprecated instance variable proxy doesnt wrap falsy objects", () => {
     const proxy = new DeprecatedInstanceVariableProxy(null, "waffles");
     expect(proxy).toBeFalsy();
   });
 
-  // PERMANENT-SKIP: a JS constructor cannot answer nil (CLAUDE.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: a JS constructor cannot answer nil (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("deprecated constant proxy doesnt wrap falsy objects", () => {
     // @ts-expect-error -- Ruby passes no deprecator
     const proxy = new DeprecatedConstantProxy(Waffles, NewWaffles);

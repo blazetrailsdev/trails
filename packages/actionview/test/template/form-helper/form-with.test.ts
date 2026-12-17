@@ -1255,7 +1255,7 @@ describe("FormWithActsLikeFormForTest", () => {
     }
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)"
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)"
   it.skip("form with doesnt call private or protected properties on form object skipping value", async () => {
     const obj = new (class {
       private privateProperty(): string {

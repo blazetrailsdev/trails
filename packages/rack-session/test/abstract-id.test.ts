@@ -27,7 +27,7 @@ describe("Rack::Session::Abstract::ID", () => {
   });
 
   it.skip("should warn when subclassing", () => {
-    // PERMANENT-SKIP: `ID.inherited` (abstract/id.rb:500-507) warns when `Class.new(@id)` is defined; CLAUDE.md § "`inherited` is deferred to own-property memo guards"
+    // PERMANENT-SKIP: `ID.inherited` (abstract/id.rb:500-507) warns when `Class.new(@id)` is defined; docs/porting/class-model.md § "`inherited` is deferred to own-property memo guards"
   });
 
   it("#find_session should find session in request", async () => {

@@ -574,7 +574,7 @@ describe("ModuleTest", () => {
     expect(event.foo()).toEqual(1);
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("private delegate", () => {
     class Location {
       "@place": Somewhere;
@@ -593,7 +593,7 @@ describe("ModuleTest", () => {
     assert("city" in place);
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("private delegate prefixed", () => {
     class Location {
       "@place": Somewhere;
@@ -618,7 +618,7 @@ describe("ModuleTest", () => {
     assert("the_city" in place);
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("private delegate with private option", () => {
     class Location {
       "@place": Somewhere;
@@ -637,7 +637,7 @@ describe("ModuleTest", () => {
     assert("city" in place);
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("some public some private delegate with private option", () => {
     class Location {
       "@place": Somewhere;
@@ -656,7 +656,7 @@ describe("ModuleTest", () => {
     assert("city" in place);
   });
 
-  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+  // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
   it.skip("private delegate prefixed with private option", () => {
     class Location {
       "@place": Somewhere;

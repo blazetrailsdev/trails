@@ -850,7 +850,7 @@ export default {
     { testFile: "/version_spec.rb", package: "addressable", reason: NOT_CALLED },
     {
       testFile: "unicode_normalization_spec.rb",
-      reason: 'A JS string is always valid UTF-16, so "\\xFF" has no invalid-encoding form to raise on. PERMANENT: CLAUDE.md § "A String has no encoding tag either".',
+      reason: 'A JS string is always valid UTF-16, so "\\xFF" has no invalid-encoding form to raise on. PERMANENT: docs/porting/strings.md § "A String has no encoding tag either".',
       tests: ["raises for a string that isn't valid UTF-8, as String does"],
     },
     {
@@ -862,7 +862,7 @@ export default {
       testFile: "uri_spec.rb",
       className: "#request_uri",
       tests: ["keeps bytes that aren't valid UTF-8"],
-      reason: 'The example asserts request_uri.encoding == Encoding::BINARY on a .b String, and a JS string carries no encoding. PERMANENT: CLAUDE.md § "A String has no encoding tag either".',
+      reason: 'The example asserts request_uri.encoding == Encoding::BINARY on a .b String, and a JS string carries no encoding. PERMANENT: docs/porting/strings.md § "A String has no encoding tag either".',
     },
     {
       testFile: "uri_spec.rb",
@@ -934,7 +934,7 @@ export default {
       testFile: "uri_spec.rb",
       className: "when unencoding a multibyte string",
       tests: ["should consistently use UTF-8 internally"],
-      reason: 'A JS string carries no encoding, so a String that is not valid UTF-8 has no JS form. PERMANENT: CLAUDE.md § "A String has no encoding tag either".',
+      reason: 'A JS string carries no encoding, so a String that is not valid UTF-8 has no JS form. PERMANENT: docs/porting/strings.md § "A String has no encoding tag either".',
     },
     {
       testFile: "uri_spec.rb",

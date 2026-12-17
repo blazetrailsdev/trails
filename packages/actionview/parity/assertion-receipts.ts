@@ -7,7 +7,7 @@ export const actionview: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'template/date_helper_test.rb:3670 `time_select` over a Date reaches `Date#min` through `send`, a private method (`date_core.c:9759`); a JS method entry carries no visibility, so porting it would make every Date `respond_to?(:min)` (CLAUDE.md, "Method visibility is compile-time only")',
+        'template/date_helper_test.rb:3670 `time_select` over a Date reaches `Date#min` through `send`, a private method (`date_core.c:9759`); a JS method entry carries no visibility, so porting it would make every Date `respond_to?(:min)` (docs/porting/visibility.md, "Method visibility is compile-time only")',
     },
   ],
   "actionview:template/form_collections_helper_test.rb › FormCollectionsHelperTest › collection check boxes correctly builds unique DOM IDs for float values":
@@ -186,7 +186,7 @@ export const actionview: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'template/template_test.rb:150 `render.encoding` is Encoding::UTF_8 — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+        'template/template_test.rb:150 `render.encoding` is Encoding::UTF_8 — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
     },
   ],
   "actionview:template/template_test.rb › TestERBTemplate › strict locals with non ascii default values":
@@ -196,14 +196,14 @@ export const actionview: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'template/template_test.rb:344 `source.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'template/template_test.rb:344 `source.encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
       {
         kind: "assert_equal",
         value: null,
         as: null,
         reason:
-          'template/template_test.rb:347 `render.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'template/template_test.rb:347 `render.encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "actionview:template/template_test.rb › TestERBTemplate › strict locals with non ascii default values and ascii only body":
@@ -213,14 +213,14 @@ export const actionview: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'template/template_test.rb:354 `source.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'template/template_test.rb:354 `source.encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
       {
         kind: "assert_equal",
         value: null,
         as: null,
         reason:
-          'template/template_test.rb:357 `render.encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'template/template_test.rb:357 `render.encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
 };

@@ -772,7 +772,7 @@ describe("PluginGeneratorTest", () => {
     );
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
   it.skip("dummy application skips asset pipeline when simple railtie", async () => {
     await t.runGenerator();
     await t.assertFile("package.json", (content: string) =>
@@ -784,14 +784,14 @@ describe("PluginGeneratorTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
   it.skip("dummy application configures asset pipeline when mountable", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
     await t.assertFile("package.json", /"propshaft": /);
     await t.assertFile("test/dummy/config/initializers/assets.ts");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
   it.skip("dummy application configures asset pipeline when full", async () => {
     await t.runGenerator([t.destinationRoot, "--full"]);
     await t.assertFile("package.json", /"propshaft": /);
@@ -801,7 +801,7 @@ describe("PluginGeneratorTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
   it.skip("dummy application skips asset pipeline when flag skip asset pipeline", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable", "--skip-asset-pipeline"]);
     await t.assertFile("package.json", (content: string) =>
@@ -813,7 +813,7 @@ describe("PluginGeneratorTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
   it.skip("no asset pipeline gem when no dummy application", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable", "--skip-test"]);
     await t.assertFile("package.json", (content: string) =>

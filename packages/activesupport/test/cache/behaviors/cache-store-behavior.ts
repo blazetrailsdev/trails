@@ -572,7 +572,7 @@ export function cacheStoreBehavior(host: CacheStoreBehaviorHost): void {
     assertNot(await cache.isExist(otherKey));
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("original store objects should not be immutable", async () => {
     const bar = "bar";
     const key = alphanumeric();

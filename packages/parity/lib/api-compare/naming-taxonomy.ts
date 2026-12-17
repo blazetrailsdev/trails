@@ -78,7 +78,7 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
     reason:
       "Ruby calls a method or reads a local `foo` where trails reads `this._foo`. A Ruby ivar " +
       "keeps its `@` and pairs with its `_` spelling before reaching here, so a non-ivar's `_` " +
-      'spelling is debt (CLAUDE.md, "A `?` or `_` in a name" 2(e)): read the Rails accessor.',
+      'spelling is debt (docs/porting/naming-shape.md, "A `?` or `_` in a name" 2(e)): read the Rails accessor.',
   },
   {
     name: "ivar-method-collision",
@@ -94,7 +94,7 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
     name: "module-mixin-call",
     permanent: true,
     reason:
-      "The settled `this`-typed mixin idiom (CLAUDE.md, Module mixins) turns Ruby's " +
+      "The settled `this`-typed mixin idiom (docs/porting/modules.md, Module mixins) turns Ruby's " +
       "`columns_hash` into `columnsHash.call(this)` (model-schema.ts:775); the recorder takes " +
       "the outermost callee, so the argument records as `call`. Only counted when the Ruby " +
       "name really is a `this`-typed function in the package.",
@@ -141,7 +141,7 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
     permanent: true,
     reason:
       "Ruby `String#b` re-tags a String ASCII-8BIT — `File.join(@root, path.b)` (static.rb:145). " +
-      "A JS string carries no encoding tag (CLAUDE.md, A String has no encoding tag either), so " +
+      "A JS string carries no encoding tag (docs/porting/strings.md, A String has no encoding tag either), so " +
       "where the TS passes the receiver itself the value is the same and only Ruby's tag is gone. " +
       "Its twin is an ASCII-8BIT read handed to a byte sink — `gzip.write(part)` " +
       "(deflater.rb:105-106): ruby-compat's `IO#read` answers one char per byte and " +
@@ -301,7 +301,7 @@ export const AWAITED_MEMO_PEEKS: ReadonlyMap<string, ReadonlySet<string>> = new 
  */
 export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   class: ["constructor"],
-  /** `Module.new` is a plain object (CLAUDE.md, "A Ruby module is a JS object or a JS class"): core.rb:340, encryptable_record.rb:110. */
+  /** `Module.new` is a plain object (docs/porting/modules.md, "A Ruby module is a JS object or a JS class"): core.rb:340, encryptable_record.rb:110. */
   "Module.constructor": ["defineProperty"],
   collect: ["map"],
   /** `Hash.new` is a prototype-less plain object, `Object.create(null)`: thor base.rb:484. */

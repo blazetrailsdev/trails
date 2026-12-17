@@ -94,7 +94,7 @@ describe("PerRequestDigestCacheTest", { timeout: 120_000 }, () => {
     expect(t.lastResponse().body.trim().split(/\s+/)).toEqual(["david", "dingus"]);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
   it.skip("template digests are cleared before a request", async () => {
     await assertCalled(LookupContext.DetailsKey, "clear", null, { times: 2 }, async () => {
       await t.get("/customers");

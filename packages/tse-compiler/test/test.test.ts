@@ -550,7 +550,7 @@ _buf.to_s
     expect(new Engine("", { outvar: "foo" }).bufvar).toBe("foo");
   });
 
-  // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (CLAUDE.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
   it.skip("should work with BasicObject methods", () => {
     new Engine("2");
   });
@@ -1102,42 +1102,42 @@ _buf.to_s
   });
 
   describe("CaptureBlockEngine", () => {
-    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (CLAUDE.md, "Runtime facts Node does not expose").
+    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
     it.skip("should allow <%= and <% for capturing when with :escape => true", () => {
       new CaptureBlockEngine(
         "<table>\n <tbody>\n  <%= bar do %>\n   <b><%= '&' %></b>\n <% end %>\n </tbody>\n</table>\n",
         { bufvar: "@a", escape: true },
       );
     });
-    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (CLAUDE.md, "Runtime facts Node does not expose").
+    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
     it.skip("should handle loops in <%= and <% for capturing when with :escape => true", () => {
       new CaptureBlockEngine(
         '<table>\n <tbody>\n  <%= quux do |i| %>\n   <b><%= "#{i}&" %></b>\n <% end %>\n </tbody>\n</table>\n',
         { bufvar: "@a", escape: true },
       );
     });
-    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (CLAUDE.md, "Runtime facts Node does not expose").
+    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
     it.skip("should allow <%= and <% for nested capturing when with :escape => true", () => {
       new CaptureBlockEngine(
         "<table>\n <tbody>\n  <%= bar do %>\n   <b><%= '&' %></b>\n   <%= baz do %>e<% end %>\n <% end %>\n </tbody>\n</table>\n",
         { bufvar: "@a", escape: true },
       );
     });
-    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (CLAUDE.md, "Runtime facts Node does not expose").
+    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
     it.skip("should allow <%== and <% for capturing when with :escape => false", () => {
       new CaptureBlockEngine(
         "<table>\n <tbody>\n  <%== bar do %>\n   <b><%== '&' %></b>\n <% end %>\n </tbody>\n</table>\n",
         { bufvar: "@a", escape: false },
       );
     });
-    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (CLAUDE.md, "Runtime facts Node does not expose").
+    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
     it.skip("should handle loops in <%== and <% for capturing when with :escape => false", () => {
       new CaptureBlockEngine(
         '<table>\n <tbody>\n  <%== quux do |i| %>\n   <b><%== "#{i}&" %></b>\n <% end %>\n </tbody>\n</table>\n',
         { bufvar: "@a", escape: false },
       );
     });
-    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (CLAUDE.md, "Runtime facts Node does not expose").
+    // PERMANENT-SKIP: generated Ruby src cannot be evaluated in process (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
     it.skip("should allow <%== and <% for nested capturing when with :escape => false", () => {
       new CaptureBlockEngine(
         "<table>\n <tbody>\n  <%== bar do %>\n   <b><%== '&' %></b>\n   <%== baz do %>e<% end %>\n <% end %>\n </tbody>\n</table>\n",

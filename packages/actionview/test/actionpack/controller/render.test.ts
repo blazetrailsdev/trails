@@ -907,7 +907,7 @@ describe("RenderTest", () => {
     await expect(testCase.get("clone")).rejects.toThrow(AbstractController.ActionNotFound);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — a private `determine_layout` is still a defined action.
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — a private `determine_layout` is still a defined action.
   test.skip("private methods", async () => {
     await expect(testCase.get("determineLayout")).rejects.toThrow(
       AbstractController.ActionNotFound,

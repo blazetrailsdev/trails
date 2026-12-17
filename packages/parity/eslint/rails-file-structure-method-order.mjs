@@ -235,7 +235,7 @@ function isOrderableObjectMember(node) {
 
 /**
  * Top-level `const Name = { … }` / `export const Name = { … }` mixin object
- * literals as orderable containers — the CLAUDE.md "Module mixins" port shape
+ * literals as orderable containers — the docs/porting/modules.md "Module mixins" port shape
  * for a Ruby module of methods (`packages/arel/lib/math.ts`), which is neither
  * a ClassBody nor a FunctionDeclaration and so matched nothing before.
  *
