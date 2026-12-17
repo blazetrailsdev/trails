@@ -2003,7 +2003,7 @@ export class StatementPool extends GenericStatementPool<PreparedStatement> {
         if (await this._connection.supportsClosePrepared()) {
           await conn.closePrepared(key.name);
         } else {
-          await conn.query(`DEALLOCATE ${pgQuoteColumnName(key.name)}`);
+          await conn.query(`DEALLOCATE ${key.name}`);
         }
       }
     } catch (error) {
