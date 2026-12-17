@@ -7,6 +7,7 @@ import {
   baseOutputs,
   baseSha,
   downloadArtifact,
+  run,
   type Runner,
 } from "../lib/main-artifact.js";
 
@@ -123,8 +124,61 @@ describe("baseOutputs", () => {
     };
     const env = { KEPT: "1", PARITY_OUTPUT_DIR: "/out/thor" };
     const base = await baseOutputs(["pnpm", "x"], root, env, runner);
-    expect(envs).toEqual([{ KEPT: "1" }]);
+    expect(envs).toEqual([{ KEPT: "1", pnpm_config_verify_deps_before_run: "false" }]);
     await base.dispose();
+  });
+
+  it("resolves the workspace packages to the base worktree when recomputing", async () => {
+    const checkout = async (at: string): Promise<void> => {
+      const bin = path.join(at, "packages/parity/bin");
+      await fs.mkdir(bin, { recursive: true });
+      await fs.writeFile(path.join(bin, "parity.js"), "");
+    };
+    await checkout(root);
+    const modules = path.join(root, "node_modules");
+    await fs.mkdir(path.join(modules, "@blazetrails"), { recursive: true });
+    await fs.symlink("../../packages/parity", path.join(modules, "@blazetrails/parity"));
+    await fs.mkdir(path.join(modules, ".bin"));
+    await fs.writeFile(
+      path.join(modules, ".bin/parity"),
+      '#!/bin/sh\nrealpath "$(dirname "$0")/../@blazetrails/parity/bin/parity.js"\n',
+      { mode: 0o755 },
+    );
+    await fs.mkdir(path.join(modules, ".pnpm/tsx"), { recursive: true });
+    await fs.symlink(".pnpm/tsx", path.join(modules, "tsx"));
+    await fs.writeFile(path.join(modules, ".modules.yaml"), "");
+    const own = path.join(root, "packages/parity/node_modules");
+    await fs.mkdir(own);
+    await fs.symlink("../../../node_modules/.pnpm/tsx", path.join(own, "tsx"));
+
+    const resolved: string[] = [];
+    const runner: Runner = async (cmd, args, cwd, env, inherit) => {
+      if (cmd === "git" && args[1] === "add") await checkout(args[3]);
+      if (cmd === "pnpm") {
+        resolved.push(
+          await fs.realpath(path.join(cwd, "node_modules/@blazetrails/parity")),
+          await run(path.join(cwd, "node_modules/.bin/parity"), [], cwd, {
+            PATH: process.env.PATH,
+          }),
+          await fs.realpath(path.join(cwd, "node_modules/tsx")),
+          await fs.realpath(path.join(cwd, "packages/parity/node_modules/tsx")),
+        );
+        expect(await fs.readdir(path.join(cwd, "node_modules"))).not.toContain(".modules.yaml");
+        resolved.push(await fs.realpath(cwd));
+      }
+      return fakeRunner({ "git rev-parse": "abc", "gh api": "" })(cmd, args, cwd, env, inherit);
+    };
+    const base = await baseOutputs(["pnpm", "x"], root, {}, runner);
+    const baseDir = resolved.pop() ?? "";
+    const store = path.join(await fs.realpath(modules), ".pnpm/tsx");
+    expect(resolved).toEqual([
+      path.join(baseDir, "packages/parity"),
+      path.join(baseDir, "packages/parity/bin/parity.js"),
+      store,
+      store,
+    ]);
+    await base.dispose();
+    expect(await fs.readdir(path.join(modules, ".pnpm"))).toEqual(["tsx"]);
   });
 
   it("removes the worktree when the recompute fails", async () => {
