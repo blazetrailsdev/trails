@@ -1794,12 +1794,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "lib/hashie",
         libEntryFile: "lib/hashie.rb",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "extract-ts-api.ts refuses a package with no dist; the omniauth-gem-port RFC's hashie package story creates packages/hashie and enrolls it.",
-        compareTests: false,
-        testsExcludedReason:
-          "no packages/hashie exists yet; the omniauth-gem-port RFC's hashie package story enrolls it.",
       },
     ],
   },

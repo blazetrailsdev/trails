@@ -18,6 +18,7 @@
   "connection-pool",
   "et-orbi",
   "fugit",
+  "hashie",
   "html-sanitizer",
   "image-processing",
   "jbuilder",

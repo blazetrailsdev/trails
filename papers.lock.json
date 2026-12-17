@@ -417,6 +417,15 @@
         "globalid@v1.3.0"
       ]
     },
+    "@blazetrails/hashie": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "hashie@v5.2.0"
+      ]
+    },
     "@blazetrails/html-sanitizer": {
       "license": "MIT",
       "dependencies": [

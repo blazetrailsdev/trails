@@ -1,0 +1,56 @@
+{
+  "name": "@blazetrails/hashie",
+  "version": "0.1.0-alpha0.14",
+  "description": "Hash-like objects for Trails, mirroring the hashie gem's Mash",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/hashie"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/hashie#readme",
+  "type": "module",
+  "main": "dist/hashie.js",
+  "types": "dist/hashie.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/hashie.d.ts",
+      "default": "./dist/hashie.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "hashie",
+      "ref": "v5.2.0",
+      "sha": "dc2e9d8d05aad81ed8cee484b1701003ddbe4d53"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

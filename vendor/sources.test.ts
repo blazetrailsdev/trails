@@ -292,6 +292,7 @@ describe("vendor/sources.ts", () => {
       "orm-adapter",
       "devise",
       "controller-testing",
+      "hashie",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");
