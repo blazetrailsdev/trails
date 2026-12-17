@@ -126,7 +126,7 @@ describe("FiberPoolTest", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (`fork`).
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (`fork`).
   it.skip("starts the reactor lazily so the pool can be built before forking", async () => {
     await withExecutionIsolation("fiber", async () => {
       pool = new FiberPool(1);

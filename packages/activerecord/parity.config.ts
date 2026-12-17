@@ -10,7 +10,7 @@ export default {
     {
       testFile: "normalized_attribute_test.rb",
       tests: ["normalizes changed-in-place value before validation", "normalizes value on demand"],
-      reason: "Both call `@aircraft.name.downcase!`, mutating a String in place; a JS string is an " + 'immutable primitive (CLAUDE.md, "Ruby Strings are JS string primitives").',
+      reason: "Both call `@aircraft.name.downcase!`, mutating a String in place; a JS string is an " + 'immutable primitive (docs/porting/strings.md, "Ruby Strings are JS string primitives").',
     },
     {
       testFile: "finder_test.rb",
@@ -25,7 +25,7 @@ export default {
     {
       testFile: "marshal_serialization_test.rb",
       tests: ["deserializing rails 6 1 marshal basic", "deserializing rails 6 1 marshal with loaded association cache", "deserializing rails 7 1 marshal basic", "deserializing rails 7 1 marshal with loaded association cache"],
-      reason: "Unmarshals Marshal blobs written by real Ruby Rails 6.1/7.1 processes; loading " + 'Ruby-written Marshal data is out of scope (CLAUDE.md, "Runtime facts Node does not expose").',
+      reason: "Unmarshals Marshal blobs written by real Ruby Rails 6.1/7.1 processes; loading " + 'Ruby-written Marshal data is out of scope (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").',
     },
     {
       testFile: "has_many_through_disable_joins_associations_test.rb",
@@ -40,7 +40,7 @@ export default {
     {
       testFile: "has_one_associations_test.rb",
       tests: ["has one proxy should not respond to private methods"],
-      reason: "Asserts `respond_to?` differs for private methods; visibility has no runtime residue " + '(CLAUDE.md, "Method visibility is compile-time only").',
+      reason: "Asserts `respond_to?` differs for private methods; visibility has no runtime residue " + '(docs/porting/visibility.md, "Method visibility is compile-time only").',
     },
     {
       pattern: "tools.rb",

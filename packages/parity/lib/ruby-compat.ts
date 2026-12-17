@@ -64,7 +64,7 @@ export const RUBY_COMPAT_RECORDED_NAMES: Readonly<Record<string, string>> = {
  * (`NO_JS_CALL_FORM`'s note, `packages/parity/lib/api-compare/compare.ts`), its faithful
  * port is a direct or computed member access, and the reverse reading would
  * otherwise demand `rbFSend` there. `Kernel#public_send` maps to `rbFSend`, the
- * port of `rb_f_public_send` (`vendor/ruby/v3.3.11/vm_eval.c:1350`) that CLAUDE.md,
+ * port of `rb_f_public_send` (`vendor/ruby/v3.3.11/vm_eval.c:1350`) that docs/porting/dispatch.md,
  * "A dispatch by name is spelled directly", names for a surviving `public_send`.
  */
 export const RUBY_COMPAT_EXPORTS = new Map<string, string>([

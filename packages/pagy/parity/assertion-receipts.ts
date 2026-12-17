@@ -4,7 +4,7 @@ const encoding = (line: number): AssertionReceipt => ({
   kind: "must_equal",
   value: null,
   as: null,
-  reason: `linkable_test.rb:${line} \`_(escaped.encoding).must_equal expected.encoding\` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either"), so there is no value to compare`,
+  reason: `linkable_test.rb:${line} \`_(escaped.encoding).must_equal expected.encoding\` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either"), so there is no value to compare`,
 });
 
 const camelCased = (line: number, value: string): AssertionReceipt => ({

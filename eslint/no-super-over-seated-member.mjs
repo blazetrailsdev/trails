@@ -79,7 +79,7 @@ const rule = {
     },
     messages: {
       seated:
-        '`super.{{name}}` finds nothing: `{{name}}` is seated by {{by}} and is reached with `rbCallSuper(this, <own {{name}}>, ...args)` (CLAUDE.md, "A module included by an open set of classes binds `super` at include time").',
+        '`super.{{name}}` finds nothing: `{{name}}` is seated by {{by}} and is reached with `rbCallSuper(this, <own {{name}}>, ...args)` (docs/porting/modules.md, "A module included by an open set of classes binds `super` at include time").',
     },
     schema: [],
   },

@@ -8,7 +8,7 @@ import { bytes } from "./bytes.js";
  * receiver itself untouched, which is the whole difference from
  * {@link forceEncoding}'s in-place `rb_str_force_encoding`.
  *
- * An ASCII-8BIT String is a `Uint8Array` (CLAUDE.md, "A String has no
+ * An ASCII-8BIT String is a `Uint8Array` (docs/porting/strings.md, "A String has no
  * encoding tag either"), so the copy is the receiver's bytes: a JS string's
  * UTF-8 bytes, trails' external encoding, with an invalid byte carried as a
  * lone surrogate (`bytes.ts`) answering that byte, and a `Uint8Array`'s own.

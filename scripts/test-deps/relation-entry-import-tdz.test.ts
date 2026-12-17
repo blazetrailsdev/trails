@@ -10,7 +10,7 @@
 // now resolve at call time through the `ActiveSupport::Autoload` namespaces in
 // `packages/activerecord/lib/namespaces.ts` (`Associations.CollectionProxy`,
 // `ActiveRecord.AssociationRelation`, `Associations.DisableJoinsAssociationScope`)
-// — see CLAUDE.md, "Call-time constant resolution".
+// — see docs/porting/constant-resolution.md, "Call-time constant resolution".
 //
 // Like the adapter-graph guard next door, this lives in the `other` vitest
 // project, which does NOT preload the ActiveRecord graph via setupFiles, so the

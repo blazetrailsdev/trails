@@ -78,7 +78,7 @@ export const NAMING_CLASSES: NamingClassInfo[] = [
     reason:
       "Ruby calls a method or reads a local `foo` where trails reads `this._foo`. A Ruby ivar " +
       "keeps its `@` and pairs with its `_` spelling before reaching here, so a non-ivar's `_` " +
-      'spelling is debt (CLAUDE.md, "A `?` or `_` in a name" 2(e)): read the Rails accessor.',
+      'spelling is debt (docs/porting/naming-shape.md, "A `?` or `_` in a name" 2(e)): read the Rails accessor.',
   },
   {
     name: "ivar-method-collision",
@@ -301,7 +301,7 @@ export const AWAITED_MEMO_PEEKS: ReadonlyMap<string, ReadonlySet<string>> = new 
  */
 export const NO_JS_EQUIVALENT: Record<string, string[]> = {
   class: ["constructor"],
-  /** `Module.new` is a plain object (CLAUDE.md, "A Ruby module is a JS object or a JS class"): core.rb:340, encryptable_record.rb:110. */
+  /** `Module.new` is a plain object (docs/porting/modules.md, "A Ruby module is a JS object or a JS class"): core.rb:340, encryptable_record.rb:110. */
   "Module.constructor": ["defineProperty"],
   collect: ["map"],
   /** `Hash.new` is a prototype-less plain object, `Object.create(null)`: thor base.rb:484. */

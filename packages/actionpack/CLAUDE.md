@@ -42,7 +42,7 @@ one action with a conversion between them was rejected in favour of one rule.
 is `public_instance_methods(true) - internal_methods`
 (`actionpack/lib/abstract_controller/base.rb:77-108`), so a `private def` helper
 is never an action. TypeScript's `private` keyword leaves nothing at run time
-(CLAUDE.md, "Method visibility is compile-time only"), so a `private` method is
+(docs/porting/visibility.md, "Method visibility is compile-time only"), so a `private` method is
 listed by `actionMethods()` and dispatchable through a dynamic `:action`
 segment. A controller's helper is written `_setPost()`, which a callback can
 still name (`beforeAction(":_setPost")`), or as an ES `#setPost()` method, which

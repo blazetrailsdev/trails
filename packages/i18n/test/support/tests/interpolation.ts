@@ -81,19 +81,19 @@ export function testsInterpolation(): void {
     );
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
   it.skip("interpolation: given a euc-jp translation and a utf-8 value it raises Encoding::CompatibilityError", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
   it.skip("interpolation: given a utf-8 translation and a euc-jp value it raises Encoding::CompatibilityError", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
   it.skip("interpolation: ASCII strings in the backend should be encoded to UTF8 if interpolation options are in UTF8", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
   it.skip("interpolation: UTF8 strings in the backend are still returned as UTF8 with ASCII interpolation", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
   it.skip("interpolation: UTF8 strings in the backend are still returned as UTF8 even with numbers interpolation", () => {});
 
   it("interpolation: given a translations containing a reserved key it raises I18n::ReservedInterpolationKey", () => {

@@ -1147,7 +1147,7 @@ describe("TestDocument", () => {
       expect((exception as XPathSyntaxError).message).toContain("Unregistered function");
     });
 
-    // PERMANENT-SKIP: CLAUDE.md, "Ruby pattern matching has no port".
+    // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Ruby pattern matching has no port".
     it.skip("create element with a prefix declared on the root uses that namespace", () => {
       const doc = Document.parse("<root xmlns:foo='http://example.org/foo'/>");
       const node = doc.createElement("foo:child");

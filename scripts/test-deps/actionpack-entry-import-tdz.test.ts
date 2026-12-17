@@ -7,7 +7,7 @@
 // `ReferenceError: Cannot access 'HelperMethodBuilder' before initialization`.
 // `RoutesProxy` now resolves at call time through the `ActionDispatch::Routing`
 // Autoload namespace (`packages/actionpack/lib/namespaces.ts`, mirroring
-// `action_dispatch/routing.rb:254`) — see CLAUDE.md, "Call-time constant
+// `action_dispatch/routing.rb:254`) — see docs/porting/constant-resolution.md, "Call-time constant
 // resolution".
 //
 // A vitest import enters the funnel module first and masks the TDZ, so this

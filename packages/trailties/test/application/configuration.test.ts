@@ -2504,7 +2504,7 @@ setUtcToLocalReturnsUtcOffsetTimes(true);
     expect(Trails.application!.config.rakeEagerLoad).toBe(true);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)"
   it.skip("unknown_asset_fallback is false by default", async () => {
     await (await app("development")).initializeBang();
 
@@ -3319,7 +3319,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect((await (await app()).credentials()).dig("secret_key_base")).toBeFalsy();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (`fork`) — the boot must abort in a forked child so `$?.exitstatus` can be read.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (`fork`) — the boot must abort in a forked child so `$?.exitstatus` can be read.
   it.skip("require_master_key aborts app boot when missing key", async () => {
     await t.removeFile("config/master.key");
     await t.addToConfig("this.config.requireMasterKey = true;");
@@ -4105,7 +4105,7 @@ ${POSTS_ROUTES}
     expect((Trails.logger as unknown as BroadcastLogger).broadcasts).toContain(logger);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — `respond_to?(:method_missing)` and `respond_to?(:method_missing, true)` answer the same.
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — `respond_to?(:method_missing)` and `respond_to?(:method_missing, true)` answer the same.
   it.skip("respond_to? accepts include_private", async () => {
     await makeBasicApp();
 
@@ -4841,12 +4841,12 @@ Trails.application.config.middleware.delete(CustomMiddlewareThree);
     ).toBeNull();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose": V8 has no regex match timeout.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose": V8 has no regex match timeout.
   it.skip("Regexp.timeout is set to 1s by default", async () => {
     await app("development");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose": V8 has no regex match timeout.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose": V8 has no regex match timeout.
   it.skip("Regexp.timeout can be configured", async () => {
     await t.addToConfig("Regexp.timeout = 5");
     await app("development");

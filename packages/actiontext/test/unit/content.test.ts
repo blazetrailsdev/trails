@@ -265,6 +265,6 @@ describe("ActionText::ContentTest", () => {
     expect(replacedFragment.toHtml()).toBe(expectedHtml.trim());
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)" — every assertion is `content => [h1, div]` or an `assert_pattern` / `refute_pattern`.
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)" — every assertion is `content => [h1, div]` or an `assert_pattern` / `refute_pattern`.
   it.skip("delegates pattern matching to Nokogiri", () => {});
 });

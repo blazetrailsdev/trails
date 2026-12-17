@@ -23,7 +23,7 @@ describe("Trails::Command::DevcontainerTest", { timeout: 120_000 }, () => {
 
   const readFile = async (relative: string) => File.readAsync(await t.appPath(relative));
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose".
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose".
   it.skip("generates devcontainer for default app with solid gems", async () => {
     await t.buildApp();
 

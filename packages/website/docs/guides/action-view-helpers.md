@@ -175,7 +175,7 @@ The asset helpers build the tags that reference images, scripts, stylesheets
 and media. They resolve a bare name against the asset host and directory, and
 know nothing about how assets are bundled: in a trails application JavaScript
 and CSS are served by Vite, as ruled in
-[`CLAUDE.md`, "importmap-rails and propshaft are out of scope"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails),
+[`CLAUDE.md`, "importmap-rails and propshaft are out of scope"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails),
 whose tags come from the [vite-trails package](/api/@blazetrails/vite-trails/README).
 
 ### audio_tag

@@ -28,7 +28,7 @@ controllers and views the same way a record does. Active Model gives you those
 pieces one module at a time. Each one is mixed in with `include()` from
 [activesupport](/api/@blazetrails/activesupport/README), the trails spelling of Ruby's
 `include`, as
-[`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#module-mixins-ruby-include--typescript)
+[`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/modules.md#module-mixins-ruby-include--typescript)
 explains.
 
 ### API
@@ -91,7 +91,7 @@ person.age;
 ```
 
 `person.age` reads `42`, a number. The reader is a property, not a method;
-[`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#generated-attribute-readers-are-properties-define_method_attribute)
+[`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/attribute-readers.md#generated-attribute-readers-are-properties-define_method_attribute)
 records why.
 
 #### Method: `attributeNames`
@@ -239,7 +239,7 @@ The generic forms take the attribute's name: `attributeChanged("name")`,
 also generates per-attribute forms from them through attribute method
 suffixes, such as `nameChanged()`. A Ruby String cannot be changed in place in JS, so only
 assignment marks a string attribute changed; the ruling is in
-[`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#ruby-strings-are-js-string-primitives-no-mutable-string-carrier).
+[`CLAUDE.md`](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/strings.md#ruby-strings-are-js-string-primitives-no-mutable-string-carrier).
 
 ### Naming
 

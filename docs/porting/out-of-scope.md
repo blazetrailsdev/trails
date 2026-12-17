@@ -1,0 +1,163 @@
+# Out of scope
+
+## RubyGems is not ported (`Gem::Deprecate`)
+
+RubyGems is Ruby's package manager; trails ships through npm, so a gem body's
+RubyGems machinery has no port. `RQRCodeCore::QRCode`'s
+`extend Gem::Deprecate` and its `deprecate` call
+(`vendor/rqrcode_core/v2.1.0/lib/rqrcode_core/qrcode/qr_code.rb:157-159`) are
+omitted, and the method is a plain port, as `Mail::CheckDeliveryParams`' were
+until mail 2.9.0 removed that module. ruby-compat keeps only the `Gem::Deprecate.skip`
+state `Gem::Version` reads.
+
+## Core extensions are not installed on native prototypes (`config.active_support.bare`)
+
+Rails' `active_support/railtie.rb` requires `active_support/all` unless
+`config.active_support.bare`, which reopens `Array`, `String` and the other core
+classes (`[1, 2, 3].sample`, `"hello".exclude?`). trails installs nothing on
+`Array.prototype`, `String.prototype` or any other native prototype: a core
+extension is a free function the caller imports. So `active_support.bare` has
+no observable arm, and a Rails test that asserts a core-ext method is present
+or absent on a native value
+(`vendor/rails/v8.1.4.1/railties/test/application/initializers/frameworks_test.rb:186-201`)
+is parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section.
+
+For the same reason a framework is loaded by an ES import, not by a load path:
+`use_frameworks`' `$:.reject!`
+(`vendor/rails/v8.1.4.1/railties/test/isolation/abstract_unit.rb:558`) has no
+port, and a test asserting a framework constant is undefined in a process that
+imports it (`frameworks_test.rb:212-216`) is parked the same way.
+
+## Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)
+
+Ruby's `case`/`in` and rightward `=>` pattern matching
+(`vendor/ruby/v3.3.11/compile.c`, `iseq_compile_pattern_each`) are syntax: a
+pattern binds and destructures through `deconstruct` / `deconstruct_keys` and
+raises `NoMatchingPatternKeyError` on a miss. JS has no pattern syntax, and a
+pattern written as data or a predicate is a new mini-language Rails readers
+would not recognise. **trails does not port Ruby pattern matching**: Minitest's
+`assert_pattern` / `refute_pattern` have no trails counterpart, and the
+`deconstruct_keys` members already ported (`Date`, `GlobalID`, `URI::GID`,
+ruby-compat's `Hash`) stay as plain methods. A Rails test
+whose assertions are patterns (`PatternMatchingTestCases`,
+`vendor/rails/v8.1.4.1/actionview/test/template/test_case_test.rb:488-515`) is
+parked as `it.skip` under a `PERMANENT-SKIP:` line citing this section.
+
+## importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)
+
+A Rails 8 app serves JavaScript through importmap-rails and assets through
+propshaft (`railties/lib/rails/generators/app_base.rb`'s `javascript`
+default of `importmap`), and an older one through Sprockets
+(sprockets-rails). trails ports none of the three. Sprockets was ruled out of
+scope by the operator on 2026-11-19; the heading keeps its original wording so
+citations resolve. Vite fills both roles,
+through ports of the `vite_ruby` and `vite_rails` gems
+(`vendor/vite_ruby/v3.11.1/`): `ViteRuby::Config` reads
+`config/vite.json`, `ViteRuby::Manifest` resolves entries,
+`ViteRuby::DevServerProxy` proxies to the Vite dev server, and
+`ViteTrails::TagHelpers` renders the tags. The npm `vite`,
+`vite-plugin-ruby`, `@hotwired/turbo-rails` and `@hotwired/stimulus` are
+dependencies, not ports.
+
+- The app generator's `--javascript` default is `vite`, and `runJavascript`
+  calls `vite:install`. This is a deliberate deviation from
+  `app_base.rb`. `importmap` is not offered.
+- actionview's `AssetUrlHelper` and `AssetTagHelper` stay faithful and do not
+  know about any pipeline. Nothing in actionview names Vite. All Vite
+  knowledge lives in `@blazetrails/vite-assets` (the `vite_ruby` port) and
+  `@blazetrails/vite-trails`.
+- `@blazetrails/vite-assets` and `@blazetrails/vite-trails` handle only the
+  app's browser assets, and remain ports of their gems.
+  `@blazetrails/vite-plugin-trails` is the one package that hosts a trails
+  application in Vite; it may import both. No framework package depends on it
+  or imports it statically: for server mode, `trailties/lib/vite-handler.ts`
+  finds the copy the application installed and loads it by path. The website
+  build imports none of the three. A vitest config imports
+  neither port; a generated app's `vite.config.ts` and this repo's
+  `vitest.config.ts` import `vite-plugin-trails`, for the application's
+  import graph. An ESLint `no-restricted-imports` boundary enforces this.
+- `@blazetrails/turbo` and `@blazetrails/stimulus` (the turbo-rails and
+  stimulus-rails ports) stay Vite-free. Their `turbo:install` and
+  `stimulus:install` port only the non-importmap (jsbundling) branch, and that
+  branch targets the vite_rails entrypoint layout: the generated
+  `config/vite.json` sets `sourceCodeDir: "app/javascript"`, so the
+  templates write `app/javascript/entrypoints/application.js` (one changed
+  path segment, receipted).
+- trails apps use pnpm. The generated app is a pnpm project
+  (`pnpm-lock.yaml`), and the install templates' hard-coded `yarn add`
+  becomes `pnpm add`, a receipted one-token change. yarn is not used. The
+  templates hard-code pnpm, rather than reusing vite_ruby's lockfile
+  detection, so a trails app always gets pnpm and does not depend on which
+  lockfile is present. vite_ruby's detection is still ported as written for
+  `vite:install`, and it resolves to pnpm in a generated app. The bun arm
+  fires only in an app the user has moved to bun (`bun.lockb` present). It
+  is kept so the port stays faithful, and a generated app never takes it. `turbo:install` and
+  `stimulus:install` pick bun when `using_bun?` is true and node otherwise,
+  as upstream does with the importmap arm removed.
+- The npm package is `@hotwired/turbo-rails`, as `turbo_with_node.rb` adds
+  it. stimulus-rails' node branch is ported verbatim, `Stimulus::Manifest`
+  included, so `controllers/index.js` is a static manifest and not an
+  `import.meta.glob`.
+- `stimulus:install` appends `import "~/controllers"` to the entrypoint
+  where `stimulus_with_node.rb:10-12` appends `import "./controllers"`: from
+  `entrypoints/`, `./controllers` does not resolve, and vite-plugin-ruby's
+  `~` alias names `sourceCodeDir`.
+- `trailsPlugin` and `DevServer` (the Rackup handler `vite`) live in
+  `@blazetrails/vite-plugin-trails` as supported API, not test
+  infrastructure. By default the generated `vite.config.ts` adds
+  `trailsPlugin()` with no options, so it supplies the application's import graph under vitest and
+  leaves how `trails server` runs unchanged.
+- Package and identifier names follow the `rails` → `trails` token rename
+  in `docs/ruby-ts-conventions.md`, compound names included: `vite_rails`
+  is `@blazetrails/vite-trails` and `ViteRails::*` is `ViteTrails::*`.
+  turbo-rails and stimulus-rails drop the suffix and become
+  `@blazetrails/turbo` and `@blazetrails/stimulus`, as `bcrypt-ruby` is
+  `@blazetrails/bcrypt`. vite_ruby is `@blazetrails/vite-assets`. The Rails
+  spelling survives only where text quotes the Ruby side.
+- Vite covers CSS as it covers JavaScript: cssbundling-rails is not ported.
+  `runCss` keeps `app_base.rb:728-738`'s dispatch, and in a vite app its
+  `css:install:<css>` arm (one per `CSS_OPTIONS` entry) is defined by
+  `@blazetrails/vite-trails` (`lib/tasks/css.rake.ts`), which adds the npm
+  packages Vite needs and imports the stylesheet from the entrypoint.
+- In development, `trails server` serves the Rack app through rackup's Node
+  handler and does not start Vite; the generated `bin/dev` runs
+  `Procfile.dev` (`web:` plus `vite: bin/vite dev`), as Rails 8's jsbundling
+  layout runs it through foreman, and `vite_trails.proxy` inserts
+  `DevServerProxy` at position 0 when `ViteAssets.isRunProxy()`
+  (`vite_rails/engine.rb:6-8`). This is the default. An application may
+  instead turn on the server mode of `@blazetrails/vite-plugin-trails`
+  (`trailsPlugin({ server: true })`, which
+  `trails new --dev-server=in-process` generates): `trails server` then runs
+  Vite in process, loads the application through Vite's module runner and
+  mounts it as dev-server middleware, so one process serves the Rack app and
+  its assets
+  ([packages/trailties/CLAUDE.md](../../packages/trailties/CLAUDE.md#the-development-host-may-be-vites-module-runner-servercommandperforms-require-app_path)).
+  Both topologies are supported and tested (`scripts/generated-app-smoke.sh`).
+  A built application never loads Vite.
+- dry-cli is not ported. `bin/vite` (`ViteRuby::CLI`) is built on
+  `@blazetrails/thor`, with the gem's command class names and `call`
+  bodies unchanged and one receipt on the base class and option DSL.
+- importmap-rails', propshaft's and Sprockets' unported-files rows are
+  permanent, as Trilogy's are, and so are railties' asset-pipeline test files
+  (`application/sprockets_assets_test.rb`, `assets_test.rb`,
+  `asset_debugging_test.rb`), each of which boots an app on Sprockets or
+  Propshaft. A Rails test arm that exists only for importmap or propshaft
+  is dropped. `vite_hanami`, `vite_padrino` and `vite_plugin_legacy` are not
+  ported.
+
+## racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)
+
+trails ports racc's runtime, `racc/parser.rb`
+(`packages/ruby-compat/lib/racc/parser.ts`), and ships the parsers racc
+generated. On each racc version bump, every grammar a ported gem
+ships is regenerated with Ruby's `racc` and the generated parser is ported;
+trails itself never runs `racc`. The grammar compiler (`grammarfileparser.rb`,
+`grammar.rb`, `state.rb`, `iset.rb`, `statetransitiontable.rb`,
+`parserfilegenerator.rb`, `logfilegenerator.rb`, `sourcetext.rb`,
+`debugflags.rb`, `info.rb`, `static.rb` under
+`vendor/racc/v1.8.1/lib/racc/`, and `bin/racc`) is out of scope. Its
+unported-files rows are permanent, as Trilogy's are, and so are the rows for
+the test files that drive it: `test_racc_command.rb` (every test goes through
+`assert_compile` / `assert_debugfile` / `assert_output_unchanged`,
+`test/helper.rb`), `test_grammar.rb`, `test_grammar_file_parser.rb`,
+`test_chk_y.rb`, `test_scan_y.rb` and `test_parser_text.rb`.

@@ -75,7 +75,7 @@ describe("JbuilderTest", () => {
     expect(result["content"]).toEqual("hello");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — the private `method_missing` is answered directly, so it never falls through to `set!`.
+  // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — the private `method_missing` is answered directly, so it never falls through to `set!`.
   it.skip("method_missing key", async () => {
     const result = await jbuild(async (json: Json) => {
       await json.methodMissing("hello");

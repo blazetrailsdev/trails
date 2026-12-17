@@ -210,7 +210,7 @@ describe("Rackup::Server", () => {
     }
   });
 
-  // PERMANENT-SKIP: Process.daemon forks, CLAUDE.md § "Runtime facts Node does not expose".
+  // PERMANENT-SKIP: Process.daemon forks, docs/porting/runtime-facts.md § "Runtime facts Node does not expose".
   it.skip("#start daemonizes if daemonize option is given", () => {});
 
   // PERMANENT-SKIP: stackprof has no Node counterpart, RFC 0217-rackup-gem-port § Design.

@@ -1192,7 +1192,7 @@ describe("RequestParameters", () => {
     );
     assertEqual("Invalid path parameters: Invalid encoding for parameter: \ufffd", err.message);
   });
-  // PERMANENT-SKIP: CLAUDE.md § "A String has no encoding tag either" — both assertions read `String#encoding`.
+  // PERMANENT-SKIP: docs/porting/strings.md § "A String has no encoding tag either" — both assertions read `String#encoding`.
   it.skip("path parameters don't re-encode frozen strings", async () => {
     const request = await stubRequest();
 

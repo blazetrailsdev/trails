@@ -50,7 +50,7 @@ describe("Rack::Protection::PathTraversal", () => {
   });
 
   describe("PATH_INFO's encoding", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
     it.skip("should remain unchanged as ASCII-8BIT", async () => {
       const app = new PathTraversal((e: RackEnv) => [
         200,

@@ -69,7 +69,7 @@ describe("Listen::FSM", () => {
       expect(fsm.enteredStarted).toEqual(undefined);
     });
 
-    // PERMANENT-SKIP: CLAUDE.md, "Method visibility is compile-time only".
+    // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only".
     it.skip("declares transition and transition! private", () => {});
 
     describe("#wait_for_state", () => {

@@ -1,9 +1,10 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 const reason = (line: string): string =>
-  `${line} \`refute(identifier.frozen?)\` — a JS string is a primitive and \`Object.isFrozen\` is true of every one, so no unfrozen identifier exists to refute (CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)")`;
+  `${line} \`refute(identifier.frozen?)\` — a JS string is a primitive and \`Object.isFrozen\` is true of every one, so no unfrozen identifier exists to refute (docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)")`;
 
-const STRINGS = 'CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)"';
+const STRINGS =
+  'docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)"';
 
 const dedupeTestsReceipts: AssertionReceipt[] = [
   {
@@ -66,7 +67,7 @@ export const tzinfo: Record<string, AssertionReceipt[]> = {
         kind: "assert_equal",
         value: null,
         as: null,
-        reason: `data_sources/tc_ruby_data_source.rb:59 \`assert_equal(Encoding::UTF_8, error.message.encoding)\` — a JS string has no encoding tag (CLAUDE.md § "A String has no encoding tag either")`,
+        reason: `data_sources/tc_ruby_data_source.rb:59 \`assert_equal(Encoding::UTF_8, error.message.encoding)\` — a JS string has no encoding tag (docs/porting/strings.md § "A String has no encoding tag either")`,
       },
     ],
   "tzinfo:data_sources/tc_ruby_data_source.rb › TCRubyDataSource › load timezone info in index but file does not exist with utf 8 encoded identifier":
@@ -75,7 +76,7 @@ export const tzinfo: Record<string, AssertionReceipt[]> = {
         kind: "assert_equal",
         value: null,
         as: null,
-        reason: `data_sources/tc_ruby_data_source.rb:59 \`assert_equal(Encoding::UTF_8, error.message.encoding)\` — a JS string has no encoding tag (CLAUDE.md § "A String has no encoding tag either")`,
+        reason: `data_sources/tc_ruby_data_source.rb:59 \`assert_equal(Encoding::UTF_8, error.message.encoding)\` — a JS string has no encoding tag (docs/porting/strings.md § "A String has no encoding tag either")`,
       },
     ],
   "tzinfo:data_sources/tc_transitions_data_timezone_info.rb › TCTransitionsDataTimezoneInfo › initialize transitions":

@@ -27,7 +27,7 @@ describe("TCTimezoneInfo", () => {
     expect(ti.identifier).toBe("Test/Zone");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
+  // PERMANENT-SKIP: docs/porting/strings.md § "Ruby Strings are JS string primitives (no mutable String carrier)"
   it.skip("identifier frozen", () => {
     const identifier = "Test/Zone";
     const ti = new TimezoneInfo(identifier);

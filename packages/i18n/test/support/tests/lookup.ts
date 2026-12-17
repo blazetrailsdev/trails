@@ -67,7 +67,7 @@ export function testsLookup(): void {
     expect(() => t("bar", { locale: null })).not.toThrow();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
+  // PERMANENT-SKIP: docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
   it.skip("lookup: a resulting String is not frozen", () => {
     expect(Object.isFrozen(t("string"))).toBe(false);
   });

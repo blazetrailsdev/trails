@@ -315,6 +315,6 @@ describe("TestStatement", () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" — Ruby's VM arity check has no run-time counterpart; TypeScript rejects the surplus argument at compile time.
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" — Ruby's VM arity check has no run-time counterpart; TypeScript rejects the surplus argument at compile time.
   it.skip("raise if bind params not an array", () => {});
 });

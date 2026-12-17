@@ -24,7 +24,7 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
         value: null,
         as: "assert_equal",
         reason:
-          'core_ext/kernel/concern_test.rb:9 `assert_kind_of ActiveSupport::Concern, ::ToplevelConcern` — `Concern` is a plain-object module (CLAUDE.md, "A Ruby module is a JS object or a JS class"), which no JS `instanceof` can test; the port asserts `rbObjIsKindOf(mod, Concern)` equals true',
+          'core_ext/kernel/concern_test.rb:9 `assert_kind_of ActiveSupport::Concern, ::ToplevelConcern` — `Concern` is a plain-object module (docs/porting/modules.md, "A Ruby module is a JS object or a JS class"), which no JS `instanceof` can test; the port asserts `rbObjIsKindOf(mod, Concern)` equals true',
       },
     ],
   "activesupport:core_ext/module_test.rb › ModuleTest › delegation arity to self class": [
@@ -33,35 +33,35 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
       value: "n:-1",
       as: null,
       reason:
-        'module_test.rb:662 `assert_equal(-1, d.instance_method(:opt).arity)` — `Function.length` cannot express a method that takes any number of arguments (CLAUDE.md, "Runtime facts Node does not expose")',
+        'module_test.rb:662 `assert_equal(-1, d.instance_method(:opt).arity)` — `Function.length` cannot express a method that takes any number of arguments (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
     },
     {
       kind: "assert_equal",
       value: "n:-1",
       as: null,
       reason:
-        'module_test.rb:663 `assert_equal(-1, d.instance_method(:kwargs).arity)` — `Function.length` cannot express a method that takes any number of arguments (CLAUDE.md, "Runtime facts Node does not expose")',
+        'module_test.rb:663 `assert_equal(-1, d.instance_method(:kwargs).arity)` — `Function.length` cannot express a method that takes any number of arguments (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
     },
     {
       kind: "assert_equal",
       value: "n:-1",
       as: null,
       reason:
-        'module_test.rb:664 `assert_equal(-1, d.instance_method(:kwargs_with_block).arity)` — `Function.length` cannot express a method that takes any number of arguments (CLAUDE.md, "Runtime facts Node does not expose")',
+        'module_test.rb:664 `assert_equal(-1, d.instance_method(:kwargs_with_block).arity)` — `Function.length` cannot express a method that takes any number of arguments (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
     },
     {
       kind: "assert_equal",
       value: "n:-1",
       as: null,
       reason:
-        'module_test.rb:665 `assert_equal(-1, d.instance_method(:opt_kwargs).arity)` — `Function.length` cannot express a method that takes any number of arguments (CLAUDE.md, "Runtime facts Node does not expose")',
+        'module_test.rb:665 `assert_equal(-1, d.instance_method(:opt_kwargs).arity)` — `Function.length` cannot express a method that takes any number of arguments (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
     },
     {
       kind: "assert_equal",
       value: "n:-1",
       as: null,
       reason:
-        'module_test.rb:666 `assert_equal(-1, d.instance_method(:opt_kwargs_with_block).arity)` — `Function.length` cannot express a method that takes any number of arguments (CLAUDE.md, "Runtime facts Node does not expose")',
+        'module_test.rb:666 `assert_equal(-1, d.instance_method(:opt_kwargs_with_block).arity)` — `Function.length` cannot express a method that takes any number of arguments (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
     },
   ],
   "activesupport:core_ext/string_ext_test.rb › CoreExtStringMultibyteTest › string should recognize utf8 strings":
@@ -96,7 +96,7 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'log_subscriber_test.rb:101 `assert_operator event.allocations, :>, 0` — V8 reports heap occupancy, not a monotonic allocated-object count, so `Event#allocations` answers 0 (CLAUDE.md, "Runtime facts Node does not expose")',
+        'log_subscriber_test.rb:101 `assert_operator event.allocations, :>, 0` — V8 reports heap occupancy, not a monotonic allocated-object count, so `Event#allocations` answers 0 (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
     },
   ],
   "activesupport:message_pack/cache_serializer_test.rb › roundtrips ActiveSupport::SafeBuffer preserving encoding":
@@ -106,7 +106,7 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'message_pack/shared_serializer_tests.rb:156 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+          'message_pack/shared_serializer_tests.rb:156 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "activesupport:message_pack/cache_serializer_test.rb › roundtrips ActiveSupport::SafeBuffer preserving html_safe?":
@@ -116,14 +116,14 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'message_pack/shared_serializer_tests.rb:165 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+          'message_pack/shared_serializer_tests.rb:165 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (docs/porting/strings.md, "A String has no encoding tag either")',
       },
       {
         kind: "assert_equal",
         value: null,
         as: null,
         reason:
-          'message_pack/shared_serializer_tests.rb:174 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+          'message_pack/shared_serializer_tests.rb:174 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "activesupport:message_pack/serializer_test.rb › roundtrips ActiveSupport::SafeBuffer preserving encoding":
@@ -133,7 +133,7 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'message_pack/shared_serializer_tests.rb:156 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+          'message_pack/shared_serializer_tests.rb:156 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "activesupport:message_pack/serializer_test.rb › roundtrips ActiveSupport::SafeBuffer preserving html_safe?":
@@ -143,14 +143,14 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'message_pack/shared_serializer_tests.rb:165 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+          'message_pack/shared_serializer_tests.rb:165 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (docs/porting/strings.md, "A String has no encoding tag either")',
       },
       {
         kind: "assert_equal",
         value: null,
         as: null,
         reason:
-          'message_pack/shared_serializer_tests.rb:174 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (CLAUDE.md, "A String has no encoding tag either")',
+          'message_pack/shared_serializer_tests.rb:174 `assert_equal Encoding::UTF_8, deserialized.encoding` — a JS string has no encoding (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "activesupport:notifications_test.rb › SubscribeEventObjectsTest › subscribe events": [
@@ -159,7 +159,7 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'notifications_test.rb:38 `assert_operator event.allocations, :>, 0` — V8 reports heap occupancy, not a monotonic allocated-object count, so `Event#allocations` answers 0 (CLAUDE.md, "Runtime facts Node does not expose")',
+        'notifications_test.rb:38 `assert_operator event.allocations, :>, 0` — V8 reports heap occupancy, not a monotonic allocated-object count, so `Event#allocations` answers 0 (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
     },
   ],
   "activesupport:notifications_test.rb › SubscribeEventObjectsTest › subscribe via top level api": [
@@ -168,7 +168,7 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'notifications_test.rb:79 `assert_operator event.allocations, :>=, 100` — V8 reports heap occupancy, not a monotonic allocated-object count, so `Event#allocations` answers 0 (CLAUDE.md, "Runtime facts Node does not expose")',
+        'notifications_test.rb:79 `assert_operator event.allocations, :>=, 100` — V8 reports heap occupancy, not a monotonic allocated-object count, so `Event#allocations` answers 0 (docs/porting/runtime-facts.md, "Runtime facts Node does not expose")',
     },
   ],
   "activesupport:safe_buffer_test.rb › SafeBufferTest › Should not fail if the returned object is not a string":

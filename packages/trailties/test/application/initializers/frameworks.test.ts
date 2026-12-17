@@ -285,14 +285,14 @@ describe("FrameworksTest", { concurrent: true, timeout: 120_000 }, () => {
     expect(rt.lastResponse().body).toBe('{"omg":"omg"}');
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Core extensions are not installed on native prototypes (`config.active_support.bare`)" — `Array.prototype.sample` is never installed.
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes (`config.active_support.bare`)" — `Array.prototype.sample` is never installed.
   it.skip("if there's no config.active_support.bare, all of ActiveSupport is required", async () => {
     await t.useFrameworks([]);
     await (t as unknown as Rack).app("development");
     expect(() => ([1, 2, 3] as unknown as { sample(): unknown }).sample()).not.toThrow();
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Core extensions are not installed on native prototypes (`config.active_support.bare`)" — `String.prototype.isExclude` is never installed.
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes (`config.active_support.bare`)" — `String.prototype.isExclude` is never installed.
   it.skip("config.active_support.bare does not require all of ActiveSupport", async () => {
     await t.addToConfig("this.config.activeSupport.bare = true;");
 
@@ -306,7 +306,7 @@ describe("FrameworksTest", { concurrent: true, timeout: 120_000 }, () => {
     });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Core extensions are not installed on native prototypes (`config.active_support.bare`)" — this file imports `@blazetrails/activerecord`, so `ActiveRecord.Base` is always defined.
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes (`config.active_support.bare`)" — this file imports `@blazetrails/activerecord`, so `ActiveRecord.Base` is always defined.
   it.skip("database middleware doesn't initialize when activerecord is not in frameworks", async () => {
     await t.useFrameworks([]);
     await (t as unknown as Rack).app("development");

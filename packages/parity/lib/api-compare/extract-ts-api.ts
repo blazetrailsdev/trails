@@ -125,7 +125,7 @@ const OPTION_READER_FUNCTIONS = new Set([
  * ruby-compat's `Kernel#send` (`rb_f_send`,
  * vendor/ruby/v3.3.11/vm_eval.c:1330). The call SET does not credit a
  * string-literal name as a call to that method: a name known where the call is
- * written is spelled as the direct call (CLAUDE.md, "A dispatch by name is
+ * written is spelled as the direct call (docs/porting/dispatch.md, "A dispatch by name is
  * spelled directly"), so a literal-name send leaves the Rails call missing. A
  * computed name is Ruby's own `send(name)`. In ARGUMENT position the same literal names the descriptor (`call:usec` for
  * `rbFSend(value, "usec")`), as `dispatchedCallName` does for `X.call`.
@@ -2405,7 +2405,7 @@ function classInfoForPrototype(
 /**
  * The module entity a plain-object module's own identifier names — the target
  * of `Object.defineProperty(Mod, "name", { value: fn })`, the non-enumerable
- * seat of a Ruby `def self.name` on a module (root CLAUDE.md, "A Ruby module
+ * seat of a Ruby `def self.name` on a module (root docs/porting/modules.md, "A Ruby module
  * is a JS object or a JS class").
  */
 function moduleInfoForSingleton(
@@ -3444,7 +3444,7 @@ function guardNames(guard: IncludedGuard, tag: InlinedFrom): boolean {
 }
 
 /**
- * The modules a constructor's top-level include guards test (CLAUDE.md, "A
+ * The modules a constructor's top-level include guards test (docs/porting/modules.md, "A
  * module installed at run time is inlined behind a guard"): an
  * `if (isModuleIncluded(new.target, Mod))`, or an `if (pred(klass))` whose
  * `klass` is `new.target` and whose same-file `pred` answers
@@ -5897,7 +5897,7 @@ export function foldStaticNewIntoConstructor(
 
 /**
  * The class descends from activerecord's `Base`, so a `declare`d field on it
- * types a generated attribute reader (CLAUDE.md § "Generated attribute readers
+ * types a generated attribute reader (docs/porting/attribute-readers.md § "Generated attribute readers
  * are properties"), spelled as its column.
  */
 function extendsRecordBase(
