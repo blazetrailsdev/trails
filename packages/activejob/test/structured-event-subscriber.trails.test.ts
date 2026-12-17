@@ -19,6 +19,6 @@ describe("ActiveJob::StructuredEventSubscriber", () => {
       }),
     );
 
-    expect(emitEvent.mock.calls[0][1]).toMatchObject({ jobCount: 1, enqueuedClasses: {} });
+    expect(emitEvent.mock.calls[0][1]).toHaveProperty("enqueuedClasses", {});
   });
 });

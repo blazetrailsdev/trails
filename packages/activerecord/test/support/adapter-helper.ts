@@ -170,7 +170,10 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-export async function remoteDisconnect(conn: DatabaseAdapter): Promise<void> {
+export async function remoteDisconnect(
+  conn: DatabaseAdapter,
+  ctx?: { skip(note?: string): never },
+): Promise<void> {
   if (currentAdapter("PostgreSQLAdapter")) {
     if (!(await activePredicate(conn))) {
       await conn.verifyBang();
@@ -198,6 +201,8 @@ export async function remoteDisconnect(conn: DatabaseAdapter): Promise<void> {
       }
     ).internalExecute("set @@wait_timeout=1", "SQL", [], { materializeTransactions: false });
     await sleep(1200);
+  } else {
+    ctx?.skip("remote_disconnect unsupported");
   }
 }
 

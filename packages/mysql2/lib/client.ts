@@ -1395,7 +1395,10 @@ export class Client {
     } else {
       const alive = await this.connection.ping().then(
         () => true,
-        () => (this.connected = false),
+        () => {
+          this.connected = !connectionLost(this.connection.connection);
+          return false;
+        },
       );
       if (alive || this.reconnect !== true) return alive;
       return await this.connect(...this.connectArgs).then(

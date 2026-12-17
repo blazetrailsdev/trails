@@ -48,11 +48,7 @@ import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/con
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import { SchemaReflection } from "../../lib/connection-adapters/schema-cache.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import {
-  adapterType,
-  ambientPoolConfiguration,
-  rawTestAdapterConfiguration,
-} from "../support/test-adapter.js";
+import { ambientPoolConfiguration, rawTestAdapterConfiguration } from "../support/test-adapter.js";
 import { activePredicate, inMemoryDb, remoteDisconnect } from "../support/adapter-helper.js";
 import {
   AbstractAdapter,
@@ -1438,7 +1434,7 @@ it("keepalive with jitter", async () => {
   expect(conn.secondsSinceLastActivity).toBeLessThan(5);
 });
 
-it.skipIf(adapterType === "sqlite")("keepalive notices problems", async () => {
+it("keepalive notices problems", async (ctx) => {
   const pool = newPoolWithOptions({ keepalive: 100, poolJitter: 0, async: false });
   const conn = await pool.checkout();
   await conn.connectBang();
@@ -1448,7 +1444,7 @@ it.skipIf(adapterType === "sqlite")("keepalive notices problems", async () => {
 
   expect(conn.isConnected()).toBeTruthy();
 
-  await remoteDisconnect(conn);
+  await remoteDisconnect(conn, ctx);
 
   expect(rbObjIvarGet(conn, "@raw_connection")).toBe(originalBrokenConnection);
 
@@ -1763,49 +1759,6 @@ it("checkout queues behind maintenance connections", async () => {
   pool.checkin(conn2);
 });
 
-it("checkout queued behind maintenance respects checkout timeout", async () => {
-  const pool = newPoolWithOptions({
-    maxConnections: 3,
-    checkoutTimeout: 0.1,
-    reapingFrequency: null,
-    async: false,
-  });
-
-  const conn1 = await pool.checkout();
-  const conn2 = await pool.checkout();
-  pool.checkin(conn1);
-
-  const maintenanceStarted = new Concurrent.Event();
-  const maintenanceContinuing = new Concurrent.Event();
-
-  const maintenanceThread = newThread(() =>
-    maintain(
-      pool,
-      () => true,
-      async () => {
-        maintenanceStarted.set();
-        await maintenanceContinuing.wait();
-      },
-    ),
-  );
-  try {
-    await maintenanceStarted.wait();
-
-    const checkoutThread = newThread(() => pool.checkout());
-    checkoutThread.reportOnException = false;
-
-    await assertRaises([ConnectionTimeoutError], {}, async () => {
-      if (!(await checkoutThread.join(1))) {
-        expect.fail("checkout blocked well beyond the pool's configured checkout_timeout of 0.1s");
-      }
-    });
-  } finally {
-    maintenanceContinuing.set();
-    await maintenanceThread.join(2);
-    pool.checkin(conn2);
-  }
-});
-
 describe("ConnectionPoolThreadTest", () => {
   const previousIsolationLevel = IsolatedExecutionState.isolationLevel!;
   beforeEach(() => {
@@ -1829,5 +1782,50 @@ describe("ConnectionPoolThreadTest", () => {
       );
       expect(await enumerator.next()).toEqual(1);
     });
+  });
+
+  it("checkout queued behind maintenance respects checkout timeout", async () => {
+    const pool = newPoolWithOptions({
+      maxConnections: 3,
+      checkoutTimeout: 0.1,
+      reapingFrequency: null,
+      async: false,
+    });
+
+    const conn1 = await pool.checkout();
+    const conn2 = await pool.checkout();
+    pool.checkin(conn1);
+
+    const maintenanceStarted = new Concurrent.Event();
+    const maintenanceContinuing = new Concurrent.Event();
+
+    const maintenanceThread = newThread(() =>
+      maintain(
+        pool,
+        () => true,
+        async () => {
+          maintenanceStarted.set();
+          await maintenanceContinuing.wait();
+        },
+      ),
+    );
+    try {
+      await maintenanceStarted.wait();
+
+      const checkoutThread = newThread(() => pool.checkout());
+      checkoutThread.reportOnException = false;
+
+      await assertRaises([ConnectionTimeoutError], {}, async () => {
+        if (!(await checkoutThread.join(1))) {
+          expect.fail(
+            "checkout blocked well beyond the pool's configured checkout_timeout of 0.1s",
+          );
+        }
+      });
+    } finally {
+      maintenanceContinuing.set();
+      await maintenanceThread.join(2);
+      pool.checkin(conn2);
+    }
   });
 });

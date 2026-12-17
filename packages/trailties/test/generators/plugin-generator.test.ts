@@ -456,7 +456,7 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("lib/bukkits/engine.ts", /this\.isolateNamespace\(Bukkits\)/);
     await t.assertFile(
       "test/dummy/config/routes.ts",
-      /this\.mount\(Bukkits\.Engine, \{ at: "\/bukkits" \}\)/,
+      /this\.mount\(Bukkits\.Engine, undefined, \{ at: "\/bukkits" \}\)/,
     );
     await t.assertFile(
       "app/controllers/bukkits/application_controller.ts",
@@ -517,7 +517,7 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /import "\.\/name\/engine\.ts"/);
     await t.assertFile(
       "hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(Hyphenated\.Name\.Engine, \{ at: "\/hyphenated-name" \}\)/,
+      /this\.mount\(Hyphenated\.Name\.Engine, undefined, \{ at: "\/hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "hyphenated-name/app/controllers/hyphenated/name/application_controller.ts",
@@ -572,7 +572,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(MyHyphenated\.Name\.Engine, \{ at: "\/my_hyphenated-name" \}\)/,
+      /this\.mount\(MyHyphenated\.Name\.Engine, undefined, \{ at: "\/my_hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "my_hyphenated-name/app/controllers/my_hyphenated/name/application_controller.ts",
@@ -630,7 +630,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "deep-hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(Deep\.Hyphenated\.Name\.Engine, \{ at: "\/deep-hyphenated-name" \}\)/,
+      /this\.mount\(Deep\.Hyphenated\.Name\.Engine, undefined, \{ at: "\/deep-hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "deep-hyphenated-name/app/controllers/deep/hyphenated/name/application_controller.ts",
