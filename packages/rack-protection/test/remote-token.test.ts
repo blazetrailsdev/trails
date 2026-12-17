@@ -10,7 +10,7 @@ describe("Rack::Protection::RemoteToken", () => {
   let h: SpecHelpers;
   let memo: { token?: string; maskedToken?: string; session?: Record<string, unknown> };
   const token = () => (memo.token ??= describedClass.randomToken());
-  const maskedToken = () => (memo.maskedToken ??= describedClass.token(session()));
+  const maskedToken = async () => (memo.maskedToken ??= await describedClass.token(session()));
   const badToken = () => Base64.strictEncode64("badtoken");
   const session = () => (memo.session ??= { csrf: token() });
 
@@ -60,7 +60,7 @@ describe("Rack::Protection::RemoteToken", () => {
         HTTP_REFERER: "http://example.com/foo",
         HTTP_HOST: "example.org",
         "rack.session": session(),
-        HTTP_X_CSRF_TOKEN: maskedToken(),
+        HTTP_X_CSRF_TOKEN: await maskedToken(),
       },
     );
     expect(h.lastResponse().isOk).toBeTruthy();
@@ -96,7 +96,7 @@ describe("Rack::Protection::RemoteToken", () => {
   it("accepts post form requests with a remote referrer and masked authenticity_token field", async () => {
     await h.post(
       "/",
-      { authenticity_token: maskedToken() },
+      { authenticity_token: await maskedToken() },
       {
         HTTP_REFERER: "http://example.com/foo",
         HTTP_HOST: "example.org",

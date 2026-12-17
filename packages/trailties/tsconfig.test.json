@@ -14,6 +14,7 @@
     { "path": "./tsconfig.json" },
     { "path": "../actionmailbox" },
     { "path": "../actiontext" },
+    { "path": "../rack-protection" },
     { "path": "../actioncable/tsconfig.test.json" }
   ]
 }
