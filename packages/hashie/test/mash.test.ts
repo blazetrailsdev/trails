@@ -10,7 +10,6 @@ import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 
 function hashOf<H extends Map<unknown, unknown>>(hash: H, entries: [unknown, unknown][]): H {
@@ -215,17 +214,17 @@ describe("Hashie::Mash", () => {
     });
 
     it("responds to a normal method", () => {
-      expect(rbObjRespondTo(subject, "isKey")).toBe(true);
+      expect(subject).toRespondTo("isKey");
     });
 
     it("responds to a set key", () => {
-      expect(rbObjRespondTo(subject, "abc")).toBe(true);
+      expect(subject).toRespondTo("abc");
       expect(rbObjMethod(subject, "abc")).not.toBeNull();
     });
 
     it("responds to a set key with a suffix", () => {
       ["=", "?", "!", "_"].forEach((suffix) => {
-        expect(rbObjRespondTo(subject, `abc${suffix}`)).toBe(true);
+        expect(subject).toRespondTo(`abc${suffix}`);
       });
     });
 
@@ -237,7 +236,7 @@ describe("Hashie::Mash", () => {
 
     it("responds to an unknown key with a suffix", () => {
       ["=", "?", "!", "_"].forEach((suffix) => {
-        expect(rbObjRespondTo(subject, `xyz${suffix}`)).toBe(true);
+        expect(subject).toRespondTo(`xyz${suffix}`);
       });
     });
 
@@ -248,7 +247,7 @@ describe("Hashie::Mash", () => {
     });
 
     it("does not respond to an unknown key without a suffix", () => {
-      expect(rbObjRespondTo(subject, "xyz")).toBe(false);
+      expect(subject).not.toRespondTo("xyz");
       expect(() => rbObjMethod(subject, "xyz")).toThrow(NameError);
     });
   });
@@ -323,9 +322,9 @@ describe("Hashie::Mash", () => {
       const source = Object.freeze([nested, Object.freeze([])]);
       const converted = new Hashie.Mash({ a: source }).a;
 
-      expect(converted.constructor).toBe(Hashie.Array);
-      expect(converted[0].constructor).toBe(Hashie.Array);
-      expect(converted.at(-1).constructor).toBe(Hashie.Array);
+      expect(converted).toBeExactInstanceOf(Hashie.Array);
+      expect(converted[0]).toBeExactInstanceOf(Hashie.Array);
+      expect(converted.at(-1)).toBeExactInstanceOf(Hashie.Array);
       expect(converted.dig("0", "0").b).toBe(12);
       converted[0][0].b = 42;
       converted[0].push(24);
@@ -339,7 +338,7 @@ describe("Hashie::Mash", () => {
       const converted = new Hashie.Mash();
       converted.a = source;
 
-      expect(converted.a.constructor).toBe(Hashie.Array);
+      expect(converted.a).toBeExactInstanceOf(Hashie.Array);
       expect(converted.a[0]).toBeInstanceOf(Hashie.Mash);
       converted.a.push(23);
       expect(source.length).toBe(1);
@@ -463,7 +462,7 @@ describe("Hashie::Mash", () => {
       expect(mash.fetch(":abc")).toBe(1);
       expect(mash.valuesAt(":abc")).toEqual([1]);
       expect(mash.delete(":abc")).toBe(1);
-      expect(mash.isEmpty()).toBe(true);
+      expect(mash).toBeEmpty();
     });
 
     // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (`GC.stat`)
@@ -602,7 +601,7 @@ describe("Hashie::Mash", () => {
 
     it("defines a settings method on the klass class that extends the module", () => {
       const subject = extend(class {}, mash.toModule()) as unknown as { settings(): unknown };
-      expect(rbObjRespondTo(subject, "settings")).toBe(true);
+      expect(subject).toRespondTo("settings");
       expect(subject.settings()).toEqualRuby(mash);
     });
 
@@ -614,7 +613,7 @@ describe("Hashie::Mash", () => {
           string,
           () => unknown
         >;
-        expect(rbObjRespondTo(subject, mashMethodName)).toBe(true);
+        expect(subject).toRespondTo(mashMethodName);
         expect(subject[mashMethodName]()).toEqualRuby(mash);
       });
     });
@@ -904,11 +903,11 @@ describe("Hashie::Mash", () => {
 
         it("preserves classes and values at every level", () => {
           const r = recovered();
-          expect(r.constructor).toBe(Hashie.Mash);
+          expect(r).toBeExactInstanceOf(Hashie.Mash);
           expect(r).toEqualRuby(source);
-          expect(r.get(":child").constructor).toBe(Hashie.Mash);
+          expect(r.get(":child")).toBeExactInstanceOf(Hashie.Mash);
           expect(r.get(":child").get(":name")).toBe("child");
-          expect(r.get(":entries").at(-1).constructor).toBe(Hashie.Mash);
+          expect(r.get(":entries").at(-1)).toBeExactInstanceOf(Hashie.Mash);
           expect(r.get(":entries").at(-1).get(":name")).toBe("child");
         });
 
