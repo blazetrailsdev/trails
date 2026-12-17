@@ -377,9 +377,10 @@ row by hand, narrow its mark with the gate's `:tighten` command, and never resee
 2. **[Ported method body](docs/parity-gates.md#a-ported-method-body)**:
    `pnpm parity:api:calls` and `pnpm parity:api:calls:args`. Call what Rails
    calls, with what Rails passes; a row **you** must add needs a real `reason`. A
-   `naming` row is renamed, never baselined. Converge an arm or call your body
-   ADDS, or receipt it with `@inventedArm` (`pnpm parity:api:arms:throws`). With
-   `@inlinedFrom`: `pnpm parity:api:inlined`.
+   `naming` row is renamed or receipted, never baselined. Converge an arm or call
+   your body ADDS, or receipt it with `@inventedArm`
+   (`pnpm parity:api:arms:throws`). With `@inlinedFrom`:
+   `pnpm parity:api:inlined`.
 3. **[Signature, predicate or name shape](docs/parity-gates.md#a-signature)**:
    `pnpm parity:api:params`; for a Ruby `foo?`, `pnpm parity:api:predicates`; for
    a `?` or `_` in a name, `pnpm parity:api:naming-shape`.
