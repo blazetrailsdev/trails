@@ -57,9 +57,6 @@ eslint="$root/node_modules/.bin/eslint"
 printf '\n\033[1mlinting %s file(s) rewritten by this %s...\033[0m\n' \
   "${#existing[@]}" "${1:-rewrite}"
 
-# Type-aware rules hold a TypeScript program per project, so eslint outgrows
-# node's default heap (4 GB) on a large rewrite. Batching the list does not bound
-# that: 50 files can load the same programs as 200.
 NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=10240" "$eslint" "${existing[@]}"
 status=$?
 

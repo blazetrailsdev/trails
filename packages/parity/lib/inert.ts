@@ -1,20 +1,3 @@
-/**
- * Which changes between two trees no comparison gate can see, read by
- * `parity:changed` and the pre-push hook.
- *
- * A change is inert when it is to a Markdown file, or when it modifies a
- * TypeScript file and leaves its `fingerprint` as it was. The fingerprint holds
- * every token and all the text between two tokens, less:
- *
- *   - the file and heading of a Markdown citation, and the line wrapping after it;
- *   - a comment on lines of its own, between two statements or class members,
- *     in a run that holds no kept tag, no directive and nothing `READ_RE` names.
- *
- * A comment anywhere else stays, because gates read it: `extract-ts-api.ts`
- * takes `getText()` of expressions and types, `lint-unexported.ts` splits an
- * export list on commas, and `underPermanentSkip` (`extract-ts-core.ts`) reads
- * the physical lines above a test.
- */
 import { execFileSync } from "child_process";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
@@ -27,14 +10,8 @@ const SOURCE_RE = /\.[mc]?tsx?$/;
 const MARKDOWN_RE = /\.md$/;
 const KEPT_TAG_RE = new RegExp(`@(?:${KEPT_TAG_NAMES})\\b`, "u");
 
-/**
- * What a reader that greps the raw text finds in a comment: a triple-slash
- * directive, and the import paths and seats `class-paths.ts` and
- * `getPackageTestFiles` match.
- */
 const READ_RE = /^\s*\/\/\/\s*<|\bfrom\s+["']|\.js["']|\bclasspaths\.set\(/mu;
 
-/** Files `class-paths.ts --check` writes again and compares whole: a generated table, a seated module. */
 const REWRITTEN_NAME_RE = /\.generated\.ts$/;
 const REWRITTEN_TEXT = '"@blazetrails/ruby-compat/classpath"';
 
@@ -45,7 +22,6 @@ function holdsDirective(line: string): boolean {
   return DIRECTIVE_RE.test(line.replace(/^\s*\/[/*]/u, ""));
 }
 
-/** Whether `line` starts a run of its own, so no wrapping joins it to `previous`. */
 function opensRun(line: string, previous: string): boolean {
   const body = line.replace(FRAME_RE, "");
   return (
@@ -72,7 +48,6 @@ function withoutCitations(run: readonly string[]): string {
   return end === 0 ? run.join("\n") : out + text.slice(end).replace(/\s*\n\s*/gu, " ");
 }
 
-/** `gap`, the text between two tokens, with each Markdown citation in it blanked. */
 function citationFree(gap: string): string {
   const runs: string[][] = [];
   let previous = "";
@@ -84,7 +59,6 @@ function citationFree(gap: string): string {
   return runs.map(withoutCitations).join("\n");
 }
 
-/** `gap` less the lines that hold only a comment, or null where a gate may read one of them. */
 function commentFree(gap: string): string | null {
   const lines = gap.split("\n");
   if (lines.length < 2) return null;
@@ -93,7 +67,6 @@ function commentFree(gap: string): string | null {
   return `${lines[0]}\n${lines.at(-1)}`;
 }
 
-/** The positions where a statement or class member, or the end of their list, begins. */
 function listPositions(node: ts.Node, out: Set<number>): Set<number> {
   const list =
     ts.isSourceFile(node) ||
@@ -112,7 +85,19 @@ function listPositions(node: ts.Node, out: Set<number>): Set<number> {
   return out;
 }
 
-/** What the comparison gates can read of `text`, or null when it does not parse. */
+/**
+ * What the comparison gates can read of `text`, or null when it does not parse:
+ * every token and all the text between two tokens, less
+ *
+ *   - the file and heading of a Markdown citation, and the line wrapping after it;
+ *   - a comment on lines of its own, between two statements or class members,
+ *     in a run that holds no kept tag, no directive and no text a gate greps for.
+ *
+ * A comment anywhere else stays, because gates read it: `extract-ts-api.ts`
+ * takes `getText()` of expressions and types, `lint-unexported.ts` splits an
+ * export list on commas, and `underPermanentSkip` (`extract-ts-core.ts`) reads
+ * the physical lines above a test.
+ */
 export function fingerprint(file: string, text: string): string | null {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const { parseDiagnostics } = source as unknown as { parseDiagnostics: readonly unknown[] };
@@ -154,7 +139,6 @@ export interface Changes {
 
 const FILE_MODES = new Set(["100644", "100755"]);
 
-/** The text of each blob in `shas`, read by one process. */
 function blobs(shas: readonly string[], cwd: string): Map<string, string> {
   const out = new Map<string, string>();
   if (shas.length === 0) return out;

@@ -10,17 +10,20 @@ import { comparedPackages } from "../lib/pre-push.js";
 const FILE = "packages/thor/lib/thor.ts";
 const inert = (before: string, after: string, file = FILE) => isInert(file, before, after);
 
+const cite = (file: string, heading: string) => `${file} § "${heading}"`;
+const WAS = cite("CLAUDE.md", "One heading");
+
 describe("isInert", () => {
   it.each([
     [
       "a rewritten citation in a tagged comment",
-      `/** @internal CLAUDE.md, "Module mixins" */\nexport const a = 1;\n`,
-      `/** @internal docs/porting/modules.md § "Module mixins (Ruby)" */\nexport const a = 1;\n`,
+      `/** @internal ${WAS} */\nexport const a = 1;\n`,
+      `/** @internal ${cite("docs/a/b.md", "Another (`x`)")} */\nexport const a = 1;\n`,
     ],
     [
       "a citation that wraps differently under a directive",
-      `it("a", () => {\n  // PERMANENT-SKIP: no carrier (CLAUDE.md, "Ruby Strings") so\n  // it stays out\n  it.skip("b", () => {});\n});\n`,
-      `it("a", () => {\n  // PERMANENT-SKIP: no carrier\n  // (docs/porting/strings.md § "Ruby Strings\n  // are primitives") so it stays out\n  it.skip("b", () => {});\n});\n`,
+      `it("a", () => {\n  // PERMANENT-SKIP: no carrier (${WAS}) so\n  // it stays out\n  it.skip("b", () => {});\n});\n`,
+      `it("a", () => {\n  // PERMANENT-SKIP: no carrier\n  // (${cite("docs/a/b.md", "Another\n  // one")}) so it stays out\n  it.skip("b", () => {});\n});\n`,
     ],
     ["an edited untagged comment", `// one\nconst a = 1;\n`, `// two\n// three\nconst a = 1;\n`],
     ["an added untagged comment", `f();\ng();\n`, `f();\n\n/** g\n * it */\ng();\n`],
@@ -56,7 +59,7 @@ describe("isInert", () => {
       `export const a = 1;\n${RECEIPT}export const b = 2;\n`,
     ],
     ["a string literal", `f("a"); // x\n`, `f("b"); // x\n`],
-    ["a citation in a string literal", `f('A.md, "B"');\n`, `f('C.md, "B"');\n`],
+    ["a citation in a string literal", `f('${WAS}');\n`, `f('${cite("a.md", "B")}');\n`],
     [
       "an untagged comment between a tag and its declaration",
       `/** @internal */\nexport const a = 1;\n`,
@@ -64,8 +67,8 @@ describe("isInert", () => {
     ],
     [
       "a heading that holds a tag",
-      `/** @internal A.md, "B" */\nf();\n`,
-      `/** @internal A.md, "B (@inlinedFrom)" */\nf();\n`,
+      `/** @internal ${WAS} */\nf();\n`,
+      `/** @internal ${cite("CLAUDE.md", "B (@inlinedFrom)")} */\nf();\n`,
     ],
     [
       "a comment in an export list",
@@ -77,7 +80,7 @@ describe("isInert", () => {
       `it.skip("a", () => {});\n`,
       `it.skip("a", () => {}); // b\n`,
     ],
-    ["a comment that changes a statement's end", `return_: {\n  a\n}\n`, `return_: {\n  a;\n}\n`],
+    ["an added semicolon", `return_: {\n  a\n}\n`, `return_: {\n  a;\n}\n`],
     [
       "a reference directive",
       `/// <reference types="a" />\nf();\n`,
@@ -87,6 +90,7 @@ describe("isInert", () => {
     ["a file that does not parse", `f(;\n`, `// a\nf(;\n`],
   ])("is false of %s", (_, before, after) => {
     expect(inert(before, after)).toBe(false);
+    expect(inert(after, before)).toBe(false);
   });
 
   it("keeps every comment of a file class-paths writes again", () => {
@@ -110,7 +114,6 @@ describe("changesBetween", () => {
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
 
-  /** Writes `files` (null deletes one) and answers the tree they make. */
   function tree(files: Record<string, string | null>): string {
     for (const [file, text] of Object.entries(files)) {
       const at = path.join(repo, file);

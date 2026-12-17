@@ -13,7 +13,6 @@ function git(...args: string[]): string {
   return execFileSync("git", [...id, ...args], { cwd: repo, encoding: "utf8" }).trim();
 }
 
-/** Runs the hook over a commit of `a.ts` with an eslint whose body is `stub`. */
 function run(stub: string): { status: number | null; output: string } {
   const eslint = path.join(repo, "node_modules/.bin/eslint");
   fs.mkdirSync(path.dirname(eslint), { recursive: true });
