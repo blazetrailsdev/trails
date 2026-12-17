@@ -175,7 +175,6 @@ export function poolSize(argv: readonly string[], env: string | undefined, cores
   return Number(given);
 }
 
-/** Runs `work` over `items`, at most `size` at a time, starting them in order. */
 async function pool<T>(
   items: readonly T[],
   size: number,
@@ -397,7 +396,6 @@ export function enrolledPackages(): Set<string> {
   return new Set(Object.keys(JSON.parse(out) as Record<string, string>));
 }
 
-/** Runs `step`, printing what it wrote as one block once it ends when `buffered`. */
 async function sh(step: Step, buffered: boolean, env: NodeJS.ProcessEnv): Promise<number> {
   const heading = `\nparity:changed: ${step.label}\n`;
   if (!buffered) process.stdout.write(heading);
