@@ -20,7 +20,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
  * is read for bare citations: elsewhere a bare `§` cites the file's own sections.
  */
 const CITATION_RE =
-  /(?:(?:\b([a-z][\w-]*) )?((?:[\w.-]+\/)*[\w.-]+\.md)`?(?:,\s*§?|\s*§)|(?<!RFC \d+ )(?:\b([a-z][\w-]*) )?§)\s*"([^"]+)"/g;
+  /(?:(?:\b([A-Za-z][\w-]*) `?)?((?:[\w.-]+\/)*[\w.-]+\.md)`?(?:,\s*§?|\s*§)|(?<!RFC \d+ )(?:\b([A-Za-z][\w-]*) )?§)\s*"([^"]+)"( in the root\b)?/g;
 
 /** One line per source line, its comment prefix (`*`, `//`, `#`) taken off. */
 function joinComments(text: string): string {
@@ -29,7 +29,10 @@ function joinComments(text: string): string {
     .map((line) => line.replace(/^\s*(?:\/\/+|\/?\*+\/?|#+(?=\s))\s?/, ""))
     .join(" ")
     .replace(/\s+/g, " ")
-    .replace(/(['"`]) ?\+ ?\1|', ' /g, "");
+    .replace(/\\"/g, '"')
+    .replace(/(['"`]) ?\+ ?(['"`])|', ' /g, (all, a, b) =>
+      a === undefined || a === b || (a !== "`" && b !== "`") ? "" : all,
+    );
 }
 
 /** A JSON file's text with `\\"` and `\\uXXXX` escapes decoded, so citations inside strings match. */
@@ -44,8 +47,13 @@ export function citations(
 ): { pkg?: string; file?: string; root?: boolean; heading: string }[] {
   return [...joinComments(text).matchAll(CITATION_RE)]
     .map((m) => ({
-      ...(m[1] && m[2] === "CLAUDE.md" ? { pkg: m[1] } : {}),
-      ...(m[2] ? { file: m[2] } : m[3] === "root" ? { root: true } : m[3] ? { pkg: m[3] } : {}),
+      ...(m[1] && m[2] === "CLAUDE.md" && m[1].toLowerCase() !== "root" ? { pkg: m[1] } : {}),
+      ...(m[2] ? { file: m[2] } : {}),
+      ...((m[1] ?? m[3])?.toLowerCase() === "root" || m[5]
+        ? { root: true }
+        : m[3]
+          ? { pkg: m[3] }
+          : {}),
       heading: m[4].replace(/\\(.)/g, "$1").trim(),
     }))
     .filter(({ heading }) => /\w{2}/.test(heading) && heading !== "Section title");
@@ -127,6 +135,32 @@ describe("markdown section citations", () => {
     ]);
   });
 
+  it("matches an escaped or mixed-quote concatenation and pins every root form to the root file", () => {
+    const ts = [
+      '"thread (packages/actioncable/CLAUDE.md, \\"Node\'s event loop stands in for nio4r " +',
+      "'selector\"). `spawn`'",
+      '"file (packages/zeitwerk/CLAUDE.md § " +',
+      "'\"`Module#autoload` is a build step\").'",
+    ].join("\n");
+    expect(citations(ts)).toEqual([
+      {
+        file: "packages/actioncable/CLAUDE.md",
+        heading: "Node's event loop stands in for nio4r selector",
+      },
+      { file: "packages/zeitwerk/CLAUDE.md", heading: "`Module#autoload` is a build step" },
+    ]);
+    expect(
+      citations(
+        'root CLAUDE.md § "Aa" Root `CLAUDE.md` § "Bb" Root § "Cc" (§ "Dd" in the root CLAUDE.md)',
+      ),
+    ).toEqual([
+      { file: "CLAUDE.md", root: true, heading: "Aa" },
+      { file: "CLAUDE.md", root: true, heading: "Bb" },
+      { root: true, heading: "Cc" },
+      { root: true, heading: "Dd" },
+    ]);
+  });
+
   it("resolves a heading by its full text or its text before the parenthesis", () => {
     const names = headingNames(
       "## Records are not Proxies (`method_missing`)\n```\n## Not one\n```\n",
@@ -169,22 +203,24 @@ describe("markdown section citations", () => {
       if (!text.includes('"') || text.includes("\0")) continue;
       const own = /^packages\/([^/]+)\//.exec(file)?.[1];
       for (const { pkg, file: bareOrCited, root, heading } of citations(text)) {
-        if (bareOrCited === undefined && !file.endsWith("CLAUDE.md")) continue;
+        if (bareOrCited === undefined && !/(CLAUDE\.md|\.json)$/.test(file)) continue;
         const cited = bareOrCited ?? "CLAUDE.md";
         const candidates =
-          bareOrCited === undefined &&
-          pkg !== undefined &&
-          (await headingsOf(`packages/${pkg}/CLAUDE.md`)) !== null
-            ? [`packages/${pkg}/CLAUDE.md`]
-            : bareOrCited === undefined
-              ? own !== undefined && !root
-                ? [`packages/${own}/CLAUDE.md`, "CLAUDE.md"]
-                : ["CLAUDE.md"]
-              : pkg !== undefined && (await headingsOf(`packages/${pkg}/CLAUDE.md`)) !== null
-                ? [`packages/${pkg}/CLAUDE.md`]
-                : cited === "CLAUDE.md" && own !== undefined
-                  ? [cited, `packages/${own}/CLAUDE.md`]
-                  : [cited];
+          root && cited === "CLAUDE.md"
+            ? ["CLAUDE.md"]
+            : bareOrCited === undefined &&
+                pkg !== undefined &&
+                (await headingsOf(`packages/${pkg}/CLAUDE.md`)) !== null
+              ? [`packages/${pkg}/CLAUDE.md`]
+              : bareOrCited === undefined
+                ? own !== undefined && !root
+                  ? [`packages/${own}/CLAUDE.md`, "CLAUDE.md"]
+                  : ["CLAUDE.md"]
+                : pkg !== undefined && (await headingsOf(`packages/${pkg}/CLAUDE.md`)) !== null
+                  ? [`packages/${pkg}/CLAUDE.md`]
+                  : cited === "CLAUDE.md" && own !== undefined
+                    ? [cited, `packages/${own}/CLAUDE.md`]
+                    : [cited];
         const sets = (await Promise.all(candidates.map(headingsOf))).filter((x) => x !== null);
         if (sets.length === 0) {
           broken.push(`${file}: ${cited} does not exist`);

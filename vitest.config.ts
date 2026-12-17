@@ -771,6 +771,11 @@ const otherSetupFiles = [
 
 const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 
+// tzinfo stays in `other`: timestamp.test.ts asserts `toBeInstanceOf(rbCInteger)`
+// on a primitive, which holds only once activesupport's Duration seats
+// `Symbol.hasInstance` on `rbCNumeric` (packages/activesupport/lib/duration.ts:836).
+// Importing it would make tzinfo depend on activesupport, which already depends on
+// tzinfo (packages/activesupport/package.json, tsconfig.json references).
 const RUNTIME_PACKAGES = [
   "addressable",
   "chronic",
