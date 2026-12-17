@@ -147,11 +147,13 @@ export class ThreadPoolExecutor {
       case "discard":
         return false;
       case "caller_runs":
-        try {
-          task();
-        } catch {
-          return true;
-        }
+        void (async () => {
+          try {
+            await task();
+          } catch {
+            return;
+          }
+        })();
         return true;
     }
   }

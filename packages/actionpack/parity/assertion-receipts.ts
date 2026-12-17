@@ -63,13 +63,92 @@ export const actioncontroller: Record<string, AssertionReceipt[]> = {
 };
 
 export const actiondispatch: Record<string, AssertionReceipt[]> = {
+  "actiondispatch:dispatch/mapper_test.rb › MapperTest › deprecated hash": [
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:240 `mapper.get` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:244 `mapper.post` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:248 `mapper.put` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:252 `mapper.patch` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:256 `mapper.delete` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:260 `mapper.options` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:264 `mapper.connect` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:268 `mapper.match` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:276 `mapper.scope` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:284 `mapper.resource` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:288 `mapper.resources` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+  ],
   "actiondispatch:dispatch/mapper_test.rb › MapperTest › deprecated hash honors format false": [
     {
       kind: "assert_deprecated",
       value: null,
       as: null,
       reason:
-        "dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
+        'dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
     },
   ],
   "actiondispatch:dispatch/param_builder_test.rb › ParamBuilderTest › nested parameters": [
@@ -128,36 +207,6 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         'dispatch/response_test.rb:381 `assert @response.respond_to?(:method_missing, true)` — a JS method entry carries no visibility, so no private `method_missing` exists to answer only at `include_private` (docs/porting/visibility.md, "Method visibility is compile-time only")',
     },
   ],
-  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated path hash option":
-    [
-      {
-        kind: "assert_deprecated",
-        value: null,
-        as: null,
-        reason:
-          "dispatch/routing_test.rb:1204 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
-      },
-    ],
-  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated shallow path hash option":
-    [
-      {
-        kind: "assert_deprecated",
-        value: null,
-        as: null,
-        reason:
-          "dispatch/routing_test.rb:1218 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
-      },
-    ],
-  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated shallow prefix hash option":
-    [
-      {
-        kind: "assert_deprecated",
-        value: null,
-        as: null,
-        reason:
-          "dispatch/routing_test.rb:1234 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
-      },
-    ],
   "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › scope with deprecated except hash option":
     [
       {
@@ -165,7 +214,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          "dispatch/routing_test.rb:890 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
+          'dispatch/routing_test.rb:890 `assert_deprecated(ActionDispatch.deprecator)` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
       },
     ],
   "actiondispatch:dispatch/routing_test.rb › TestUrlGenerationErrors › URL helpers raise message with mixed parameters when generation fails":

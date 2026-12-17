@@ -14,6 +14,12 @@ interface ActiveStorageEngineTest extends Generation {}
 class ActiveStorageEngineTest extends TestCase {}
 include(ActiveStorageEngineTest, Isolation);
 
+const MISSING_GEM_WARNING =
+  'Generating image variants require the image_processing gem. Please add `gem "image_processing", "~> 1.2"` to your Gemfile';
+
+const PUTS_VARIANT_TRANSFORMER = `const { rbModName } = await import("@blazetrails/ruby-compat/object");
+console.log(rbModName(ActiveStorage.variantTransformer));`;
+
 describe("ApplicationTests::ActiveStorageEngineTest", { timeout: 120_000 }, () => {
   let t: ActiveStorageEngineTest;
 
@@ -36,6 +42,29 @@ ${await File.readAsync(development)}`,
   async function runCommand(cmd: string): Promise<string> {
     return t.trails("runner", cmd);
   }
+
+  // BLOCKED: default-transformer-missing-gem-warning-per-app
+  it.skip("default transformer missing gem warning", async () => {
+    const output = await runCommand(PUTS_VARIANT_TRANSFORMER);
+
+    expect(output).toContain(MISSING_GEM_WARNING);
+  });
+
+  it("default transformer with gem no warning", async () => {
+    const output = await runCommand(PUTS_VARIANT_TRANSFORMER);
+
+    expect(output).not.toContain(MISSING_GEM_WARNING);
+    expect(output).toContain("ActiveStorage::Transformers::Vips");
+  });
+
+  it("disabled transformer missing gem no warning", async () => {
+    await t.addToConfig('this.config.activeStorage.variantProcessor = "disabled";');
+
+    const output = await runCommand(PUTS_VARIANT_TRANSFORMER);
+
+    expect(output).not.toContain(MISSING_GEM_WARNING);
+    expect(output).toContain("ActiveStorage::Transformers::NullTransformer");
+  });
 
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework package is not stubbed per app (`add_gem_stub`)".
   it.skip("mini magick transformer raises at boot with unsecurable mini magick", async () => {

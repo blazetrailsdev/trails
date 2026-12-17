@@ -352,7 +352,7 @@ describe("Mapper#mount", () => {
     try {
       const set = new RouteSet();
       set.draw(function () {
-        this.mount(ShorthandApp as unknown as MountableApp, { at: "/shorthand_app" });
+        this.mount(ShorthandApp as unknown as MountableApp, undefined, { at: "/shorthand_app" });
       });
 
       expect(set.namedRoutes.isKey("shorthand_app")).toBe(true);

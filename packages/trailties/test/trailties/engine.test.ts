@@ -1015,7 +1015,7 @@ export class BukkitsEngine extends Engine {
       `import { Trails } from "@blazetrails/trailties";
 import { BukkitsEngine } from ${JSON.stringify(`${plugin.path}/lib/bukkits.ts`)};
 Trails.application!.routes().draw(function () {
-  this.mount(BukkitsEngine, { at: "/engine" });
+  this.mount(BukkitsEngine, undefined, { at: "/engine" });
   this.get("/other", { to: "other#index" });
 });
 `,
@@ -1758,13 +1758,13 @@ export class AwesomeEngine extends Engine {
 ${bukkitsImport()}
 import { AwesomeEngine } from ${JSON.stringify(`${plugin.path}/lib/bukkits/awesome.ts`)};
 Trails.application!.routes().draw(function () {
-  this.mount(BukkitsEngine, { at: "/bukkits" });
+  this.mount(BukkitsEngine, undefined, { at: "/bukkits" });
 });
 
 BukkitsEngine.routes().draw(function () {
   this.get("/foo", { to: "foo#index" });
 
-  this.mount(AwesomeEngine, { at: "/awesome" });
+  this.mount(AwesomeEngine, undefined, { at: "/awesome" });
 });
 
 AwesomeEngine.routes().draw(function () {

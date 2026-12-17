@@ -61,7 +61,7 @@ describe("RoutesInspectorTest", () => {
 
     const output = draw(function () {
       this.get("/custom/assets", { to: "custom_assets#show" });
-      this.mount(engine as unknown as MountableApp, { at: "/blog", as: "blog" });
+      this.mount(engine as unknown as MountableApp, undefined, { at: "/blog", as: "blog" });
     });
 
     expect(output).toEqual([
@@ -81,7 +81,7 @@ describe("RoutesInspectorTest", () => {
     engine.routes().draw(function () {});
 
     const output = draw(function () {
-      this.mount(engine as unknown as MountableApp, { at: "/blog", as: "blog" });
+      this.mount(engine as unknown as MountableApp, undefined, { at: "/blog", as: "blog" });
     });
 
     expect(output).toEqual([
@@ -249,7 +249,7 @@ describe("RoutesInspectorTest", () => {
 
   it("trails routes shows named route with mounted rack app", () => {
     const output = draw(function () {
-      this.mount(mountedRackApp, { at: "/foo" });
+      this.mount(mountedRackApp, undefined, { at: "/foo" });
     });
     expect(output).toEqual([
       "          Prefix Verb URI Pattern Controller#Action",
@@ -259,7 +259,7 @@ describe("RoutesInspectorTest", () => {
 
   it("trails routes shows overridden named route with mounted rack app with name", () => {
     const output = draw(function () {
-      this.mount(mountedRackApp, { at: "/foo", as: "blog" });
+      this.mount(mountedRackApp, undefined, { at: "/foo", as: "blog" });
     });
     expect(output).toEqual([
       "Prefix Verb URI Pattern Controller#Action",
@@ -276,7 +276,7 @@ describe("RoutesInspectorTest", () => {
 
     const output = draw(function () {
       this.scope({ constraint: new constraint() }, () => {
-        this.mount(mountedRackApp, { at: "/foo" });
+        this.mount(mountedRackApp, undefined, { at: "/foo" });
       });
     });
 
@@ -356,7 +356,7 @@ describe("RoutesInspectorTest", () => {
         function () {
           this.get("/custom/assets", { to: "custom_assets#show" });
           this.get("/custom/furnitures", { to: "custom_furnitures#show" });
-          this.mount(engine as unknown as MountableApp, { at: "/blog", as: "blog" });
+          this.mount(engine as unknown as MountableApp, undefined, { at: "/blog", as: "blog" });
         },
         { formatter: new ConsoleFormatter.Expanded({ width: 23 }) },
       );
@@ -505,7 +505,11 @@ describe("RoutesInspectorTest", () => {
 
     const output = draw(function () {
       this.get("/custom/assets", { to: "custom_assets#show" });
-      this.mount(engine as unknown as MountableApp, { at: "/blog", as: "blog", internal: true });
+      this.mount(engine as unknown as MountableApp, undefined, {
+        at: "/blog",
+        as: "blog",
+        internal: true,
+      });
     });
 
     expect(output).toEqual([
@@ -557,7 +561,7 @@ describe("RoutesInspectorTest", () => {
     const output = draw(
       function () {
         this.get("/custom/assets", { to: "custom_assets#show" });
-        this.mount(engine as unknown as MountableApp, { at: "/blog", as: "blog" });
+        this.mount(engine as unknown as MountableApp, undefined, { at: "/blog", as: "blog" });
       },
       { grep: "cart" },
     );
@@ -582,7 +586,7 @@ describe("RoutesInspectorTest", () => {
     const output = draw(
       function () {
         this.get("/custom/assets", { to: "custom_assets#show" });
-        this.mount(engine as unknown as MountableApp, { at: "/blog", as: "blog" });
+        this.mount(engine as unknown as MountableApp, undefined, { at: "/blog", as: "blog" });
       },
       { grep: "dummy" },
     );

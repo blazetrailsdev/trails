@@ -171,7 +171,7 @@ describe("RoutingTest", { concurrent: true, timeout: 120_000 }, () => {
     await t.appFile(
       "config/routes.ts",
       routes(`
-        this.mount((env) => [200, {}, [env["PATH_INFO"]]], { at: "/blog" });
+        this.mount((env) => [200, {}, [env["PATH_INFO"]]], undefined, { at: "/blog" });
         this.resource("user");
       `),
     );
@@ -194,7 +194,7 @@ describe("RoutingTest", { concurrent: true, timeout: 120_000 }, () => {
     await t.appFile(
       "config/routes.ts",
       routes(`
-        this.mount((env) => [200, {}, [env["PATH_INFO"]]], { at: "/blog", as: "my_blog" });
+        this.mount((env) => [200, {}, [env["PATH_INFO"]]], undefined, { at: "/blog", as: "my_blog" });
         this.get({ "/foo": "foo#index" });
       `),
     );

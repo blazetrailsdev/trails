@@ -55,6 +55,7 @@ export interface ActiveSupportConfig {
   useAuthenticatedMessageEncryption?: boolean | null;
   keyGeneratorHashDigestClass?: typeof KeyGenerator.hashDigestClass | null;
   useMessageSerializerForMetadata?: boolean;
+  parallelizeTestDatabases?: boolean;
   testParallelizationThreshold?: number;
   cacheFormatVersion?: number;
 }

@@ -133,9 +133,14 @@ Trails.application!.routes().draw(function () {
     this.deviseFor("sub_admin", { className: "Admin" });
   });
 
-  this.namespace("publisher", { pathNames: { signIn: "i_dont_care", signOut: "get_out" } }, () => {
-    this.deviseFor("accounts", { className: "Admin", pathNames: { signIn: "get_in" } });
-  });
+  this.namespace(
+    "publisher",
+    undefined,
+    { pathNames: { signIn: "i_dont_care", signOut: "get_out" } },
+    () => {
+      this.deviseFor("accounts", { className: "Admin", pathNames: { signIn: "get_in" } });
+    },
+  );
 
   this.scope(":locale", { module: "invalid" }, () => {
     this.deviseFor("accounts", {
@@ -157,7 +162,7 @@ Trails.application!.routes().draw(function () {
     });
   });
 
-  this.namespace("sign_out_via", { module: "devise" }, () => {
+  this.namespace("sign_out_via", undefined, { module: "devise" }, () => {
     this.deviseFor("deletes", { signOutVia: "delete", className: "Admin" });
     this.deviseFor("posts", { signOutVia: "post", className: "Admin" });
     this.deviseFor("gets", { signOutVia: "get", className: "Admin" });

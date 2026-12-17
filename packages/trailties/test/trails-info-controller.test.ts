@@ -52,7 +52,7 @@ describe("InfoControllerTest", () => {
         to: "trails/info#properties",
         as: "named_trails_info_properties",
       });
-      this.mount(engine as unknown as RackAppObject, { at: "/blog" });
+      this.mount(engine as unknown as RackAppObject, undefined, { at: "/blog" });
     });
 
     include(InfoController, routes.urlHelpers());

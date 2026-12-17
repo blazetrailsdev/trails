@@ -19,8 +19,8 @@
   </div>
 
   <div>
-    <%%= form.label("password_confirmation", { style: "display: block" }) %>
-    <%%= form.passwordField("password_confirmation") %>
+    <%%= form.label("passwordConfirmation", { style: "display: block" }) %>
+    <%%= form.passwordField("passwordConfirmation") %>
 <% } else if (attribute.attachments()) { -%>
     <%%= form.label("<%= attribute.columnName() %>", { style: "display: block" }) %>
     <%%= form.<%= ActiveSupport.Inflector.camelize(attribute.fieldType(), false) %>("<%= attribute.columnName() %>", { multiple: true }) %>

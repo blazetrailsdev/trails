@@ -103,7 +103,7 @@ Trails.application.routes().draw(function () {
     );
   });
 
-  this.namespace("action_text", { path: null }, function () {
+  this.namespace("action_text", undefined, { path: null }, function () {
     this.get("/u/*slug", { to: "markdown/uploads#show", as: "markdown_upload" });
     this.post("/uploads", { to: "markdown/uploads#create", as: "markdown_uploads" });
   });

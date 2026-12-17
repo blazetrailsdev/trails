@@ -99,7 +99,11 @@ export const KERNEL_METHODS = new Set([
 function respondsTo(delegate: unknown, prop: string | symbol): boolean {
   if (delegate == null) return false;
   if (typeof prop === "string" && prop.startsWith("_")) return false;
-  return prop in Object(delegate);
+  if (prop in Object(delegate)) return true;
+  return (
+    "__getobj__" in Object(delegate) &&
+    respondsTo((delegate as { __getobj__(): unknown }).__getobj__(), prop)
+  );
 }
 
 /**

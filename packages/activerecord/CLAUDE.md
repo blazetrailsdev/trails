@@ -86,7 +86,10 @@ return type.
   calls it.
 - **Not wrapped**: `connections` (`:443`) and the queue's `synchronize`
   (`connection_pool/queue.rb:95-96`, a bare `block()` in `queue.ts`): no
-  `await`, and `connections` is a synchronous reader in Rails. Likewise
+  `await`, and `connections` is a synchronous reader in Rails. Nor are
+  `checkout_for_maintenance`, `return_from_maintenance` and
+  `try_to_queue_for_background_connection`, whose bodies have no `await`.
+  Likewise
   `Engine#app`'s `@app_build_lock` (`railties/lib/rails/engine.rb:447,515-523`):
   trails' `app()` builds with no `await`, so the `Mutex#synchronize`
   double-check is not ported. So are `ActionCable::Server::Base#worker_pool`'s

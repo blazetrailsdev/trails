@@ -88,7 +88,7 @@ describe("TestFixturesTest", () => {
       expect(testResult.isPassed()).toBeTruthy();
     } finally {
       Base.connectionHandler = oldHandler!;
-      self().cleanUpConnectionHandler();
+      await self().cleanUpConnectionHandler();
       FileUtils.rmR(tmpDir);
     }
   });
@@ -111,7 +111,7 @@ describe("TestFixturesTest", () => {
         self().setupSharedConnectionPool();
         expect(poolManager.getPoolConfig("reading", "default")).toBe(writingPoolConfig);
 
-        self().cleanUpConnectionHandler();
+        await self().cleanUpConnectionHandler();
         await self().teardownSharedConnectionPool();
 
         expect(writingPoolConfig.pool.automaticReconnect).toBeTruthy();
@@ -119,7 +119,7 @@ describe("TestFixturesTest", () => {
       } finally {
         if (self()._savedPoolConfigs != null && self()._savedPoolConfigs.size > 0)
           await self().teardownSharedConnectionPool();
-        self().cleanUpConnectionHandler();
+        await self().cleanUpConnectionHandler();
       }
     },
   );
