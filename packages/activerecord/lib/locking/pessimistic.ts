@@ -1,9 +1,14 @@
 import { extractOptionsBang, isPresent } from "@blazetrails/activesupport";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Base } from "../base.js";
+import { ReadOnlyError } from "../errors.js";
 import { Locking } from "../namespaces.js";
 
 export async function lockBang<T extends Base>(this: T, lock: boolean | string = true): Promise<T> {
+  if (this.constructor.currentPreventingWrites()) {
+    throw new ReadOnlyError("Lock query attempted while in readonly mode");
+  }
+
   if (this.isPersisted()) {
     if (this.isChanged) {
       const dirtyAttrs = this.changedAttributeNamesToSave.map((a) => `"${a}"`).join(", ");
@@ -17,6 +22,7 @@ export async function lockBang<T extends Base>(this: T, lock: boolean | string =
       lock,
     });
   }
+
   return this;
 }
 

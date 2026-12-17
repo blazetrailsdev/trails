@@ -1,8 +1,14 @@
 import { isPlainObject } from "@blazetrails/activesupport";
 import { Time as RubyTime } from "@blazetrails/date";
-import { type TouchArgs, type TouchOptions } from "./timestamp.js";
+import {
+  type CounterCacheTouchOption,
+  type touchAttributesWithTime,
+  type TouchAllOptions,
+  type TouchArgs,
+  type TouchOptions,
+} from "./timestamp.js";
 import { eachWithObject, eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
-import { keys } from "@blazetrails/ruby-compat/hash";
+import { hashDelete, keys } from "@blazetrails/ruby-compat/hash";
 import { methodCacheSerial, rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import {
   basicObjRespondTo,
@@ -23,7 +29,13 @@ import {
   capturingAssignment,
   type PermittedAttributes,
 } from "@blazetrails/activemodel";
-import { extractOptionsBang, indexWith, transformKeys } from "@blazetrails/activesupport";
+import {
+  extractOptionsBang,
+  indexWith,
+  transformKeys,
+  withDefaultsBang,
+  wrap,
+} from "@blazetrails/activesupport";
 import {
   InsertManager,
   UpdateManager,
@@ -405,6 +417,8 @@ type TouchOption = boolean | string | string[];
 
 interface CounterBangRecord extends AttributeIO {
   id: unknown;
+  isNewRecord(): boolean;
+  isDestroyed(): boolean;
   constructor: {
     updateCounters(id: unknown, counters: CounterCacheCounters): Promise<number>;
   };
@@ -443,6 +457,9 @@ export async function incrementBang<T extends CounterBangRecord>(
   if (attribute === undefined) {
     throw new ArgumentError("wrong number of arguments (given 0, expected 1..3)");
   }
+  if (this.isNewRecord()) throw new ActiveRecordError("cannot update a new record");
+  if (this.isDestroyed()) throw new ActiveRecordError("cannot update a destroyed record");
+
   this.increment(attribute, by);
   const inDatabase = rbFSend(this, `${attribute}InDatabase`);
   const change =
@@ -578,6 +595,7 @@ interface UpdateColumnsRecord {
   };
   constructor: {
     attributeAliases: Record<string, string>;
+    touchAttributesWithTime: OmitThisParameter<typeof touchAttributesWithTime>;
     _updateRecord(
       values: Record<string, unknown>,
       constraints: Record<string, unknown>,
@@ -589,8 +607,9 @@ export async function updateColumn<T extends UpdateColumnsRecord>(
   this: T & { updateColumns(attrs: Record<string, unknown>): Promise<boolean> },
   name: string,
   value: unknown,
+  { touch = null }: { touch?: CounterCacheTouchOption | null } = {},
 ): Promise<boolean> {
-  return this.updateColumns({ [name]: value });
+  return this.updateColumns({ [name]: value, touch });
 }
 
 export async function updateColumns<T extends UpdateColumnsRecord>(
@@ -608,9 +627,24 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
     return name;
   });
 
+  const touch = hashDelete(attributes, "touch") as CounterCacheTouchOption | null;
+  if (rtest(touch)) {
+    let names: unknown;
+    if (touch !== true) names = touch;
+    names = wrap(names);
+    const options = extractOptionsBang(names as unknown[]) as TouchAllOptions;
+    const touchUpdates = await this.constructor.touchAttributesWithTime(
+      ...(names as string[]),
+      options.time,
+    );
+    if (Object.keys(touchUpdates).length !== 0) withDefaultsBang(attributes, touchUpdates);
+  }
+
   const updateConstraints = this._queryConstraintsHash();
   attributes = eachWithObject(
-    Object.entries(attributes),
+    attributes instanceof Map
+      ? (attributes as Map<string, unknown>)
+      : Object.entries(attributes as Record<string, unknown>),
     {} as Record<string, unknown>,
     ([k, v], h) => {
       h[k] = this._attributes.writeCastValue(k, v);
@@ -680,9 +714,15 @@ interface BecomesRecord {
   /** @internal */
   _newRecord: boolean;
   /** @internal */
+  _previouslyNewRecord: boolean;
+  /** @internal */
   _destroyed: boolean;
   /** @internal */
+  _markedForDestruction: boolean;
+  /** @internal */
   _mutationsFromDatabase: unknown;
+  isPreviouslyNewRecord(): boolean;
+  markedForDestruction(): boolean;
   errors: { copyBang(other: unknown): unknown };
 }
 
@@ -710,7 +750,9 @@ export function becomes<
       this._attributes.reverseMergeBang(becoming._attributes);
       becoming._attributes = this._attributes;
       becoming._newRecord = this._newRecord;
+      becoming._previouslyNewRecord = this.isPreviouslyNewRecord();
       becoming._destroyed = this._destroyed;
+      becoming._markedForDestruction = this.markedForDestruction();
       becoming._mutationsFromDatabase = this._mutationsFromDatabase ?? null;
       becoming.errors.copyBang(this.errors);
     }) as InstanceType<K>;

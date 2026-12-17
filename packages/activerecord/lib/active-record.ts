@@ -5,9 +5,11 @@ import {
   any,
   Autoload,
   InheritableOptions,
+  IsolatedExecutionState,
   isPlainObject,
   toSentence,
 } from "@blazetrails/activesupport";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { File } from "@blazetrails/ruby-compat/file";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
@@ -604,6 +606,30 @@ export function allOpenTransactions(): Transaction[] {
     }
   });
   return openTransactions;
+}
+
+export function setDefaultTransactionIsolationLevel(isolationLevel: string | null): void {
+  IsolatedExecutionState.set("active_record_transaction_isolation", isolationLevel);
+}
+
+export function defaultTransactionIsolationLevel(): string | null {
+  return IsolatedExecutionState.get<string | null>("active_record_transaction_isolation") ?? null;
+}
+
+/** @inventedArm fork — PERMANENT */
+export function withTransactionIsolationLevel<T>(isolationLevel: string | null, block: () => T): T {
+  return IsolatedExecutionState.fork("active_record_transaction_isolation", () => {
+    const originalLevel = defaultTransactionIsolationLevel();
+    return rbEnsure(
+      () => {
+        setDefaultTransactionIsolationLevel(isolationLevel);
+        return block();
+      },
+      () => {
+        setDefaultTransactionIsolationLevel(originalLevel);
+      },
+    );
+  });
 }
 
 YAML.loadTags["!ruby/object:ActiveRecord::AttributeSet"] = "ActiveModel::AttributeSet";

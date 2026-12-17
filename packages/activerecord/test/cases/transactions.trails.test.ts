@@ -10,6 +10,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Base, transaction } from "../../lib/index.js";
 import { NullTransaction } from "../../lib/connection-adapters/abstract/transaction.js";
+import { NullPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { Topic as CanonicalTopic } from "../models/topic.js";
 import { WrongReply } from "../models/reply.js";
@@ -125,6 +126,7 @@ describe("TransactionTest", () => {
         addTransactionRecord: vi.fn(),
         active: () => true,
         lock: new Monitor(),
+        pool: new NullPool(),
       };
       const tm = new TransactionManager(conn as never);
       await expect(
@@ -153,6 +155,7 @@ describe("TransactionTest", () => {
         addTransactionRecord: vi.fn(),
         active: () => true,
         lock: new Monitor(),
+        pool: new NullPool(),
       };
       const tm = new TransactionManager(conn as never);
       await expect(
