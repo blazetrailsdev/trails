@@ -182,7 +182,7 @@ async function myLoadDefaults(file: string, groups: string[]): Promise<Options> 
   return defaults;
 }
 
-function _connectionLost(protocol: Protocol | undefined): boolean {
+function connectionLost(protocol: Protocol | undefined): boolean {
   return (
     protocol?._closing === true ||
     protocol?._fatalError != null ||
@@ -1094,7 +1094,7 @@ export class Client {
   ): Promise<Mysql2Result | Mysql2StreamResult | null> {
     if (
       this.reconnect === true &&
-      (!this.connected || _connectionLost(this.connection.connection))
+      (!this.connected || connectionLost(this.connection.connection))
     ) {
       await this.connect(...this.connectArgs);
     }
@@ -1438,7 +1438,7 @@ export class Client {
     config: { host?: string; socketPath?: string } | undefined = this.connection?.config,
   ): never {
     if (!(e instanceof globalThis.Error)) throw e;
-    if (_connectionLost(this.connection?.connection)) this.connected = false;
+    if (connectionLost(this.connection?.connection)) this.connected = false;
     const { code, errno, sqlState } = e as { code?: unknown; errno?: unknown; sqlState?: string };
     if (code === "PROTOCOL_SEQUENCE_TIMEOUT" && this.readTimeout != null) {
       this.connected = false;

@@ -1771,7 +1771,9 @@ export class Mapper {
       if (Object.hasOwn(deprecatedOptions, "as")) {
         as = this.assignDeprecatedOption(deprecatedOptions, "as", "mount") ?? null;
       }
-      via ??= this.assignDeprecatedOption(deprecatedOptions, "via", "mount") ?? null;
+      if (via == null || via === false) {
+        via = this.assignDeprecatedOption(deprecatedOptions, "via", "mount") ?? null;
+      }
       at ??= this.assignDeprecatedOption(deprecatedOptions, "at", "mount") ?? null;
       defaults ??= this.assignDeprecatedOption(deprecatedOptions, "defaults", "mount") ?? null;
       constraints ??=
@@ -1783,7 +1785,9 @@ export class Mapper {
         format = this.assignDeprecatedOption(deprecatedOptions, "format", "mount")!;
       }
       path ??= this.assignDeprecatedOption(deprecatedOptions, "path", "mount") ?? null;
-      internal ??= this.assignDeprecatedOption(deprecatedOptions, "internal", "mount") ?? null;
+      if (internal == null || internal === false) {
+        internal = this.assignDeprecatedOption(deprecatedOptions, "internal", "mount") ?? null;
+      }
       this.assignDeprecatedOptions(deprecatedOptions, mapping, "mount");
     }
 

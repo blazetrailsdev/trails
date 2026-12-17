@@ -27,7 +27,7 @@ describe("PermissionPolicyTest", { timeout: 120_000 }, () => {
 
   afterEach(() => t.teardownApp());
 
-  // PERMANENT-SKIP: CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)".
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)".
   it.skip("overriding permissions_policy raises if no global policy configured", async () => {
     await t.makeBasicApp();
     Trails.application!.config.actionDispatch.showExceptions = "none";

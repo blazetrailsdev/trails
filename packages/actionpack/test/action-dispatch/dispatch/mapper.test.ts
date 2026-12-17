@@ -241,13 +241,27 @@ describe("MapperTest", () => {
     const fakeset = new FakeSet();
     const mapper = new Mapper(fakeset);
 
+    mapper.get("/foo", { to: "home#index" });
+    mapper.post("/foo", { to: "home#index" });
+    mapper.put("/foo", { to: "home#index" });
+    mapper.patch("/foo", { to: "home#index" });
+    mapper.delete("/foo", { to: "home#index" });
+    mapper.options("/foo", { to: "home#index" });
+    mapper.connect("/foo", { to: "home#index" });
+    mapper.match("/foo", { to: "home#index", via: "get" });
+
     await assertDeprecated(deprecator(), () => {
       mapper.mount(() => [200, {}, [""]], { at: "/" });
     });
 
+    mapper.scope("/hello", { only: "get" }, () => {});
+
     await assertDeprecated(deprecator(), () => {
       mapper.namespace("admin", { module: "sekret" }, () => {});
     });
+
+    mapper.resource("user", { only: "show" }, () => {});
+    mapper.resources("users", { only: "show" }, () => {});
   });
 });
 

@@ -72,7 +72,8 @@ export class StructuredEventSubscriber extends BaseStructuredEventSubscriber {
       rbTally(
         jobs
           .filter((job) => jobs.length === enqueuedCount || rtest(job.isSuccessfullyEnqueued()))
-          .map((job) => rbModName(rbObjClass(job))),
+          .map((job) => rbModName(rbObjClass(job)))
+          .filter((name) => name != null),
       ),
     );
 
