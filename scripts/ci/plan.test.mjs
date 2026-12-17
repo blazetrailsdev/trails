@@ -497,6 +497,16 @@ describe("plan: ci-plan-remaining-lanes", () => {
     },
   );
 
+  it.each(["parity/unscoped.ts", "parity/baseline.json", "parity.config.ts"])(
+    "runs the whole Repo Checks suite, with unported-files.test.ts, on a PR that changes only %s",
+    (file) => {
+      const changes = gates({ files: [file], event: "pull_request", manifests: readManifests() });
+      const lane = plan({ ...DRAFT_PR, changes }).lanes["repo-checks"];
+      expect(lane.run).toBe(true);
+      expect(lane.steps).toMatchObject({ full: true, tree: false, narrow: false });
+    },
+  );
+
   it("splits the comparison on comparison_scope", () => {
     const scoped = { ...ALL_ON, comparison_scope: "jwt" };
     expect(runs("rails-comparison", scoped)).toBe(false);
