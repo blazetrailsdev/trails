@@ -94,9 +94,9 @@ import {
   testLedgerProblems,
   testRowKey,
 } from "../api-compare/bump-ledger.js";
+import { outputDir } from "../output-dir.js";
 
-const SCRIPT_DIR = import.meta.dirname;
-const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
+const OUTPUT_DIR = outputDir("test-compare");
 
 export const GATE_ENFORCED_PACKAGES = new Set(["activerecord"]);
 

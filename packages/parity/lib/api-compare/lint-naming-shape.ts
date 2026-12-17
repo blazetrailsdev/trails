@@ -27,6 +27,7 @@ import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "@blazetrails/parity/
 import { DIR_TO_PACKAGES, ROOT_DIR, packageSrcDir } from "./config.js";
 import { extractPackage } from "./extract-ts-api.js";
 import { labelNamingShapes } from "./naming-shape.js";
+import { outputDir } from "../output-dir.js";
 
 export const description = "gate the naming-shape debt per changed file against the merge-base";
 
@@ -189,7 +190,7 @@ async function git(args: string[]): Promise<string> {
 }
 
 async function readRails(): Promise<ApiManifest> {
-  const file = path.join(ROOT_DIR, "packages/parity/lib/api-compare/output/rails-api.json");
+  const file = path.join(outputDir("api-compare"), "rails-api.json");
   try {
     return JSON.parse(await fs.readFile(file, "utf-8")) as ApiManifest;
   } catch {
@@ -337,7 +338,7 @@ export async function list(pkgFilter?: string, dimension?: string): Promise<stri
       );
     }
   }
-  const out = path.join(ROOT_DIR, "packages/parity/lib/api-compare/output/naming-shape.json");
+  const out = path.join(outputDir("api-compare"), "naming-shape.json");
   await fs.mkdir(path.dirname(out), { recursive: true });
   await fs.writeFile(out, JSON.stringify({ totals }, null, 2) + "\n");
   for (const [pkg, t] of Object.entries(totals)) {

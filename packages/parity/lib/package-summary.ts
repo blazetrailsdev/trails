@@ -45,6 +45,7 @@ import { rowsOfKind } from "./api-compare/call-mismatch-baseline.js";
 import type { RowKind } from "./api-compare/call-mismatch-baseline.js";
 import { measure as measureSends } from "./send-count.js";
 import { TOOLING_PACKAGES } from "./tooling-packages.js";
+import { outputDir } from "./output-dir.js";
 
 export const description = "write the per-package summary trailmap's package pages read";
 
@@ -502,7 +503,6 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
       claudeSections.push(...parseClaudeSections(file, await fs.readFile(p, "utf-8")));
   }
 
-  const apiDir = path.join(root, "packages/parity/lib/api-compare");
   const baseline: {
     package: string;
     tsFile: string;
@@ -520,13 +520,15 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     parityConfig,
     root,
   );
-  const comparison = await readJson<ApiComparison>(path.join(apiDir, "output/api-comparison.json"));
+  const comparison = await readJson<ApiComparison>(
+    path.join(outputDir("api-compare", root), "api-comparison.json"),
+  );
   const testComparison = await readJson<TestComparison>(
-    path.join(root, "packages/parity/lib/test-compare/output/convention-comparison.json"),
+    path.join(outputDir("test-compare", root), "convention-comparison.json"),
   );
   const paramArtifact = await readJson<{
     mismatches: { package: string; rubyFile: string; rubyName: string }[];
-  }>(path.join(apiDir, "output/param-name-mismatches.json"));
+  }>(path.join(outputDir("api-compare", root), "param-name-mismatches.json"));
 
   const sendCounts = await measureSends(packagesDir);
 

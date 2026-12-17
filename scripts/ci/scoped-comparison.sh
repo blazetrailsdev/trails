@@ -5,6 +5,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export CI_BG_DIR="${CI_BG_DIR:-$(mktemp -d)}"
 
 pkg="${1:?usage: scoped-comparison.sh <package>}"
+if [ -n "${PARITY_OUTPUT_DIR:-}" ]; then
+  mkdir -p "$PARITY_OUTPUT_DIR"
+  PARITY_OUTPUT_DIR="$(cd "$PARITY_OUTPUT_DIR" && pwd)"
+  export PARITY_OUTPUT_DIR
+fi
 
 manifests=$(
   pnpm exec tsx --input-type=module -e "
