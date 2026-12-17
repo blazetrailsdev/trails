@@ -109,8 +109,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1142000,
-      "reason": "worker adapter (worker-adapter.js), the single-process adapter and the sync cp_r / ln_s / ln_sr of FileUtils"
+      "value": 1153505,
+      "reason": "Drift already on main (1153246 at 12d1453f53); SimpleDelegator dispatch and the owner of a caller_runs task's promise in ThreadPoolExecutor add 259 bytes (trails#11533)"
     },
     "unpacked": {
       "value": 5658423,
