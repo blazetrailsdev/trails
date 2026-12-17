@@ -6,6 +6,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
+pnpm -C "$ROOT" build
+
 cp "$ROOT"/{package.json,pnpm-lock.yaml,pnpm-workspace.yaml,.pnpmfile.cjs,tsconfig.json} "$STAGE/"
 cp -r "$ROOT/patches" "$STAGE/"
 (cd "$ROOT" && for m in packages/*/package.json examples/*/package.json examples/*/packages/*/package.json scripts/guides-typecheck/package.json; do
