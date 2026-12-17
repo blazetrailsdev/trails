@@ -140,7 +140,7 @@ export async function main(argv: string[] = []): Promise<number> {
       code = await gate(
         {
           artifact: ARTIFACT_PATH,
-          base: path.join(base.dir, path.relative(ROOT_DIR, ARTIFACT_PATH)),
+          base: path.join(outputDir("test-compare", base.dir), "convention-comparison.json"),
         },
         scope,
       );
