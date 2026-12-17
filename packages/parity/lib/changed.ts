@@ -16,7 +16,8 @@
  *
  * Each run records, per unit, whether it passed and the objects of every input
  * it read. A later run skips a unit whose pass still holds, and the pre-push
- * hook reads the same entries (`pre-push.ts`).
+ * hook reads the same entries (`pre-push.ts`). A change no gate can see
+ * (`inert.ts`) runs no unit, and the objects are those of the tree without it.
  */
 import { execFile, execFileSync, spawn } from "child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
@@ -26,6 +27,7 @@ import { fileURLToPath } from "url";
 import { promisify } from "util";
 import parityConfig from "../../../parity.config.js";
 import { packageTestGlobs } from "./config.js";
+import { changesBetween } from "./inert.js";
 
 export const description =
   "run the comparison gate stack scoped to each changed package (--full, --force, --jobs=<n>)";
@@ -38,6 +40,8 @@ export interface Plan {
   run: string[];
   skipped: string[];
   shared: string[];
+  /** The units, enrolled or not, that only an inert file changed. */
+  inert: string[];
 }
 
 const FOLDER_RE = /^(?:(?:examples\/[^/]+\/)?packages|examples)\/[^/]+(?=\/)/;
@@ -71,12 +75,17 @@ export function changedPackages(files: string[]): string[] {
   return [...pkgs].sort();
 }
 
-export function plan(files: string[], enrolled: Set<string>): Plan {
-  const pkgs = changedPackages(files);
+export function plan(
+  files: string[],
+  enrolled: Set<string>,
+  inert: ReadonlySet<string> = new Set(),
+): Plan {
+  const pkgs = changedPackages(files.filter((f) => !inert.has(f)));
   return {
     run: pkgs.filter((p) => enrolled.has(p)),
     skipped: pkgs.filter((p) => !enrolled.has(p)),
     shared: pkgs.filter((p) => SHARED_PACKAGES.includes(p)),
+    inert: changedPackages(files).filter((p) => !pkgs.includes(p)),
   };
 }
 
@@ -129,7 +138,7 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
     });
   }
   const run = p.run.filter((pkg) => !skip.has(pkg));
-  if (p.run.length > 0) {
+  if (p.run.length + p.inert.length > 0) {
     for (const [label, args] of Object.entries(UNSCOPED_GATES)) {
       out.first.push({ label, unit: run[0], cmd: "pnpm", args: ["exec", "tsx", ...args] });
     }
@@ -218,13 +227,6 @@ const execFileAsync = promisify(execFile);
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT_DIR, encoding: "utf8" });
-}
-
-function changedFiles(): string[] {
-  const base = git("merge-base", "origin/main", "HEAD").trim();
-  const tracked = git("diff", "--name-only", base).split("\n");
-  const untracked = git("ls-files", "--others", "--exclude-standard").split("\n");
-  return [...tracked, ...untracked].filter(Boolean);
 }
 
 export interface UnitResult {
@@ -427,13 +429,22 @@ export async function main(argv: string[]): Promise<number> {
   const force = argv.includes("--force");
   const cores = availableParallelism();
   const jobs = poolSize(argv, process.env.PARITY_CHANGED_JOBS, cores);
-  const p = plan(changedFiles(), enrolledPackages());
-  if (p.run.length === 0 && p.skipped.length === 0 && !full) {
+  const base = git("merge-base", "origin/main", "HEAD").trim();
+  const { files, inert, tree } = changesBetween(base, workingTree(), ROOT_DIR);
+  const enrolled = enrolledPackages();
+  const seen = plan(files, enrolled, inert);
+  const p = force ? { ...plan(files, enrolled), shared: seen.shared } : seen;
+  if (p.run.length + p.skipped.length + p.inert.length === 0 && !full) {
     console.log("parity:changed: no package changed against origin/main; nothing to compare");
     return 0;
   }
   for (const pkg of p.skipped) {
     console.log(`parity:changed: skip ${pkg} (no vendored lib path, not enrolled)`);
+  }
+  for (const pkg of p.inert) {
+    console.log(
+      `parity:changed: skip ${pkg} (only Markdown, citations or untagged comments changed, which no gate reads)`,
+    );
   }
   const failed: string[] = [];
   const unowned: string[] = [];
@@ -448,7 +459,6 @@ export async function main(argv: string[]): Promise<number> {
     failed.push(...unowned);
   }
 
-  const tree = workingTree();
   const result = readResult();
   const skip = passedUnits(p, result, tree, force, objectsAt);
   for (const unit of skip) console.log(`parity:changed: skip ${unit} (passed on these inputs)`);
@@ -522,7 +532,8 @@ export async function main(argv: string[]): Promise<number> {
     }
     return 1;
   }
-  console.log(`parity:changed: OK (${[...p.run, ...(full ? ["parity:api"] : [])].join(", ")})`);
+  const passed = [...p.run, ...(full ? ["parity:api"] : [])].join(", ");
+  console.log(`parity:changed: OK (${passed || "no unit to compare"})`);
   return 0;
 }
 
