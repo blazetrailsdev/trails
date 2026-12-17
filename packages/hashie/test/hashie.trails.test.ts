@@ -99,6 +99,7 @@ describe("Hashie", () => {
 
   it("builds an Array from a size, an Array or a list", () => {
     expect(new Hashie.Array(2).inspect()).toBe("#<Hashie::Array [nil, nil]>");
+    expect(new Hashie.Array(2.5).inspect()).toBe("#<Hashie::Array [nil, nil]>");
     expect(rbInspect(Hashie.Array.of(10, 20))).toBe("#<Hashie::Array [10, 20]>");
     expect(() => new Hashie.Array(-1)).toThrow("negative array size");
   });

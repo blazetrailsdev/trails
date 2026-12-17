@@ -1,7 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbAryDig } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
-import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { kernelInteger, rbNum2Int } from "@blazetrails/ruby-compat/kernel-integer";
 import { PrettyInspect, type PrettyInspected } from "./extensions/array/pretty-inspect.js";
 
 // eslint-disable-next-line unused-imports/no-unused-vars, @typescript-eslint/no-empty-object-type
@@ -20,8 +20,9 @@ export class Array<T = unknown> extends globalThis.Array<T> {
       for (const value of size) this.push(value);
       return;
     }
-    if (size < 0) throw new ArgumentError("negative array size");
-    for (let i = 0; i < size; i++) this.push(obj as T);
+    const len = rbNum2Int(size);
+    if (len < 0) throw new ArgumentError("negative array size");
+    for (let i = 0; i < len; i++) this.push(obj as T);
   }
 
   dig(...indexes: unknown[]): unknown {
