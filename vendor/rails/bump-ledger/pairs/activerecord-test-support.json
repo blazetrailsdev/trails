@@ -1,6 +1,0 @@
-[
-{"package":"activerecord-test-support","rubyFile":"adapter_helper.rb","rubyName":"current_adapter?","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-test-support"},
-{"package":"activerecord-test-support","rubyFile":"connection.rb","rubyName":"connect","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-test-support"},
-{"package":"activerecord-test-support","rubyFile":"connection_helper.rb","rubyName":"reset_connection","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-test-support"},
-{"package":"activerecord-test-support","rubyFile":"fake_adapter.rb","rubyName":"merge_column","kind":"drift","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-test-support"}
-]
