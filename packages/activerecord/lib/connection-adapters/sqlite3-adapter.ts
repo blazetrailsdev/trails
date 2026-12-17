@@ -1106,10 +1106,6 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
     }
   }
 
-  nativeDatabaseTypes(): NativeDatabaseTypes {
-    return (this.constructor as typeof SQLite3Adapter).nativeDatabaseTypes();
-  }
-
   static readonly VIRTUAL_TABLE_REGEX = /USING\s+(\w+)\s*\((.*)\)/i;
 
   static columnNameMatcher(): RegExp {

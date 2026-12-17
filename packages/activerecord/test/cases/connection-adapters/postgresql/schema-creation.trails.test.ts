@@ -25,6 +25,7 @@ import {
 
 const s = () =>
   new SchemaCreation({
+    databaseVersion: 170000,
     supportsCheckConstraints: async () => true,
     supportsExclusionConstraints: () => true,
     supportsIndexInclude: async () => true,
@@ -168,7 +169,7 @@ describe("PostgreSQL SchemaCreation", () => {
       s().addColumnOptionsBang("n", { as: "a||b", stored: false, column: col }),
     ).rejects.toThrow(
       new ArgumentError(
-        "PostgreSQL currently does not support VIRTUAL (not persisted) generated columns.\n" +
+        "PostgreSQL versions before 18 do not support VIRTUAL (not persisted) generated columns.\n" +
           "Specify 'stored: true' option for 'n'\n",
       ),
     );

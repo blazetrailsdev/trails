@@ -1496,10 +1496,6 @@ WHERE fk.referenced_column_name IS NOT NULL
     }
   }
 
-  nativeDatabaseTypes(): NativeDatabaseTypes {
-    return (this.constructor as typeof AbstractMysqlAdapter).nativeDatabaseTypes();
-  }
-
   /** @internal */
 
   tableAliasLength(): number {

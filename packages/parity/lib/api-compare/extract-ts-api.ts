@@ -5847,6 +5847,9 @@ export function constClassExpression(
  * so what runs before it is the head of the chain, as a `ClassMethods#new`
  * segment is, and what runs after it is the tail, and the building call itself
  * is dropped. The `static new` member keeps no body of its own to compare.
+ * A subclass whose `initialize` adds async work builds through
+ * `super.new.call(this, ...)`, which folds the same way: its constructor makes
+ * the `super` call `initialize` makes.
  */
 export function foldStaticNewIntoConstructor(
   instanceMethods: MethodInfo[],
@@ -5855,11 +5858,36 @@ export function foldStaticNewIntoConstructor(
   const staticNew = classMethods.find((m) => m.name === "new");
   const ctor = instanceMethods.find((m) => m.name === "constructor");
   if (staticNew === undefined || ctor === undefined || ctor.visibility === "public") return;
+  const superNew = staticNew.callArgs?.find(
+    (c) => c.name === "call" && c.recv === "call:new" && c.args[0] === "id:this",
+  );
+  if (superNew !== undefined) {
+    const join = (seq: string[] | undefined, at: number, token: string) =>
+      at < 0 ? seq : [...seq!.slice(0, at), token, ...seq!.slice(at + 2)];
+    staticNew.calls = [
+      ...staticNew.calls!.filter((c) => c !== "new" && c !== "call"),
+      "constructor",
+    ];
+    staticNew.callSeq = join(
+      staticNew.callSeq,
+      staticNew.callSeq?.findIndex((c, i, seq) => c === "new" && seq[i + 1] === "call") ?? -1,
+      "constructor",
+    );
+    staticNew.skeleton = join(
+      staticNew.skeleton,
+      staticNew.skeleton?.findIndex((t, i, all) => t === "ref:new" && all[i + 1] === "ref:call") ??
+        -1,
+      "new:this",
+    );
+    staticNew.callArgs = staticNew.callArgs!.map((c) =>
+      c === superNew ? { ...c, name: "constructor" } : c,
+    );
+  }
   const tags = staticNew.inlinedFrom;
   const buildsThis = staticNew.callArgs?.some(
     (c) => c.name === "rbClassNewInstance" && c.args[0] === "id:this",
   );
-  if (tags === undefined && buildsThis !== true) return;
+  if (tags === undefined && buildsThis !== true && superNew === undefined) return;
   if (tags !== undefined) {
     ctor.inlinedFrom = [
       ...tags.filter((tag) => tag.hook === "new"),

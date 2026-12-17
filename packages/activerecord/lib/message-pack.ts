@@ -8,6 +8,7 @@ import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { AssociationNotFoundError } from "./associations/errors.js";
 import { Base } from "./base.js";
+import { Value } from "./type/time.js";
 
 export const FORMAT_VERSION = 1;
 
@@ -26,6 +27,12 @@ export function load(dumped: unknown): unknown {
 
 export const Extensions = {
   install(registry: Factory | Serializer): void {
+    registry.registerType(118, Value, {
+      packer: Extensions.writeTimeValue,
+      unpacker: Extensions.readTimeValue,
+      recursive: true,
+    });
+
     registry.registerType(119, BinaryData, {
       packer: "toString",
       unpacker: "new",
@@ -36,6 +43,14 @@ export const Extensions = {
       unpacker: Extensions.readRecord,
       recursive: true,
     });
+  },
+
+  writeTimeValue(value: Value, packer: Packer): void {
+    packer.write(value.__getobj__());
+  },
+
+  readTimeValue(unpacker: Unpacker): Value {
+    return new Value(unpacker.read());
   },
 
   writeRecord(record: Base, packer: Packer): void {

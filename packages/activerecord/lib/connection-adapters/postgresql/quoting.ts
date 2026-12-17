@@ -15,8 +15,10 @@ import { Data as BitData } from "./oid/bit.js";
 import { Data as XmlData } from "./oid/xml.js";
 import { Utils } from "./utils.js";
 import { PG, type Connection as PGConnection } from "@blazetrails/pg";
+import { Date as RubyDate, DateTime as RubyDateTime, Time as RubyTime } from "@blazetrails/date";
+import { isIntersect } from "@blazetrails/ruby-compat/array";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
-import { rbFSend, toS, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, toS, rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { raiseIntWiderThan64bit } from "../../active-record.js";
@@ -218,9 +220,15 @@ export interface RegtypeOidHost {
 
 /** @internal */
 export function encodeRange(this: QuotingDispatchHost, range: Range<unknown>): string {
-  const begin = typeCastRangeValue.call(this, range.begin) ?? "";
-  const end = typeCastRangeValue.call(this, range.end) ?? "";
-  return `[${begin},${end}${range.excludeEnd ? ")" : "]"}`;
+  const lowerBound = typeCastRangeValue.call(this, range.begin);
+  let upperBound: unknown;
+  if (isDateOrTimeRange(range)) {
+    upperBound = range.end == null ? "infinity" : typeCast.call(this, range.end);
+  } else {
+    upperBound = typeCastRangeValue.call(this, range.end);
+  }
+
+  return `[${toS(lowerBound)},${toS(upperBound)}${range.excludeEnd ? ")" : "]"}`;
 }
 
 /** @internal */
@@ -243,6 +251,14 @@ function typeCastRangeValue(this: QuotingDispatchHost, value: unknown): unknown 
 /** @internal */
 function isInfinity(value: unknown): 1 | -1 | null | false {
   return rbObjRespondTo(value, "isInfinite") && (rbFSend(value, "isInfinite") as 1 | -1 | null);
+}
+
+/** @internal */
+function isDateOrTimeRange(range: Range<unknown>): boolean {
+  return isIntersect<unknown>(
+    [rbObjClass(range.begin), rbObjClass(range.end)],
+    [RubyDate, RubyDateTime, RubyTime],
+  );
 }
 
 export function columnNameMatcher(): RegExp {

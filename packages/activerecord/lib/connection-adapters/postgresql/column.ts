@@ -64,6 +64,10 @@ export class Column extends BaseColumn {
     return isPresent(this._generated);
   }
 
+  isVirtualStored(): boolean {
+    return this._generated === "s";
+  }
+
   override get hasDefault(): boolean {
     return super.hasDefault && !this.isVirtual();
   }

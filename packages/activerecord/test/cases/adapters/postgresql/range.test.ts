@@ -6,6 +6,10 @@ import { defaultTimezone } from "../../../../lib/active-record.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { inTimeZone } from "../../helper.js";
 import { Time as RubyTime } from "@blazetrails/date";
+import { Float, Integer } from "../../../../lib/type.js";
+import { Date as OidDate } from "../../../../lib/connection-adapters/postgresql/oid/date.js";
+import { RangeType } from "../../../../lib/connection-adapters/postgresql/oid/range.js";
+import { Timestamp } from "../../../../lib/connection-adapters/postgresql/oid/timestamp.js";
 import { TimeZone, setZone, zone, BigDecimal } from "@blazetrails/activesupport";
 import { fixtures } from "../../../support/use-fixtures.js";
 
@@ -335,14 +339,14 @@ describeIfPg("PostgreSQLAdapter", () => {
         const timeString = (zone() as TimeZone).now().toString();
         const time = (zone() as TimeZone).parse(timeString)!;
 
-        const record = new PostgresqlRangesTz({ tstz_range: new Range(timeString, null, true) });
-        expect(record.tstz_range).toEqual(new Range(time, null, true));
+        const record = new PostgresqlRangesTz({ tstz_range: new Range(timeString, null) });
+        expect(record.tstz_range).toEqual(new Range(time, null));
         expect(record.tstz_range.begin.timeZone).toEqual(TimeZone.find(tz));
 
         await record.saveBang();
         await record.reload();
 
-        expect(record.tstz_range).toEqual(new Range(time, null, true));
+        expect(record.tstz_range).toEqual(new Range(time, null));
         expect(record.tstz_range.begin.timeZone).toEqual(TimeZone.find(tz));
       });
     });
@@ -511,17 +515,12 @@ describeIfPg("PostgreSQLAdapter", () => {
     });
 
     it("unbounded tsrange", async () => {
-      const tz = defaultTimezone();
-      await assertEqualRoundTrip(
-        firstRange,
-        "ts_range",
-        new Range(RubyTime[tz](2010, 1, 1, 14, 30, 0), null, true),
-      );
-      await assertEqualRoundTrip(
-        firstRange,
-        "ts_range",
-        new Range(null, RubyTime[tz](2010, 1, 1, 14, 30, 0)),
-      );
+      const time = RubyTime[defaultTimezone()](2010, 1, 1, 14, 30, 0);
+
+      await assertEqualRoundTrip(firstRange, "ts_range", new Range(time, null));
+      await assertEqualRoundTrip(firstRange, "ts_range", new Range(time, null, true));
+      await assertEqualRoundTrip(firstRange, "ts_range", new Range(null, time));
+      await assertEqualRoundTrip(firstRange, "ts_range", new Range(null, time, true));
     });
 
     it("timezone awareness tsrange", async () => {
@@ -866,6 +865,65 @@ describeIfPg("PostgreSQLAdapter", () => {
       expect(escapedRange.string_range).toEqual(new Range('ca"t', "do\\g", true));
     });
 
+    it("ranges correctly parse quoted bounds with commas", async () => {
+      await connection.execute(`
+        INSERT INTO postgresql_ranges (id, string_range)
+        VALUES (107, '["a,b","c,d")')
+      `);
+      expect((await PostgresqlRanges.find(107)).string_range).toEqual(
+        new Range("a,b", "c,d", true),
+      );
+    });
+
+    it("ranges parse quoted bounds with commas quotes and backslashes", async () => {
+      await connection.execute(`
+        INSERT INTO postgresql_ranges (id, string_range)
+        VALUES (108, '["a,""b","c\\\\,d")')
+      `);
+      expect((await PostgresqlRanges.find(108)).string_range).toEqual(
+        new Range('a,"b', "c\\,d", true),
+      );
+    });
+
+    it("ranges parse partially quoted bounds with commas", async () => {
+      await connection.execute(`
+        INSERT INTO postgresql_ranges (id, string_range)
+        VALUES (109, '["x,y",z)')
+      `);
+      expect((await PostgresqlRanges.find(109)).string_range).toEqual(new Range("x,y", "z", true));
+    });
+
+    it("ranges parse open bounds with commas", async () => {
+      await connection.execute(`
+        INSERT INTO postgresql_ranges (id, string_range)
+        VALUES (110, '["a,b",)')
+      `);
+      expect((await PostgresqlRanges.find(110)).string_range).toEqual(new Range("a,b", null, true));
+      await connection.execute(`
+        INSERT INTO postgresql_ranges (id, string_range)
+        VALUES (111, '[,"c,d")')
+      `);
+      expect((await PostgresqlRanges.find(111)).string_range).toEqual(new Range(null, "c,d", true));
+    });
+
+    it("ranges parse bounds containing newlines", async () => {
+      await connection.execute(`
+        INSERT INTO postgresql_ranges (id, string_range)
+        VALUES (112, stringrange('a' || chr(10) || 'b', 'c' || chr(10) || 'd', '[)'))
+      `);
+      expect((await PostgresqlRanges.find(112)).string_range).toEqual(
+        new Range("a\nb", "c\nd", true),
+      );
+    });
+
+    it("ranges parse empty string bounds", async () => {
+      await connection.execute(`
+        INSERT INTO postgresql_ranges (id, string_range)
+        VALUES (113, '["","z")')
+      `);
+      expect((await PostgresqlRanges.find(113)).string_range).toEqual(new Range("", "z", true));
+    });
+
     it("infinity values", async () => {
       await PostgresqlRanges.createBang({
         int4_range: new Range(1, Infinity),
@@ -907,5 +965,71 @@ describeIfPg("PostgreSQLAdapter", () => {
       expect(record.int8_range).toBeNull();
       expect(record.float_range).toBeNull();
     });
+
+    it("type cast for schema with integer subtype", () => {
+      const type = new RangeType(new Integer(), "int4range");
+      expect(type.typeCastForSchema(new Range(1, 10, true))).toEqual("1...10");
+      expect(type.typeCastForSchema(new Range(1, 10))).toEqual("1..10");
+    });
+
+    it("type cast for schema with date subtype", () => {
+      const type = new RangeType(new OidDate(), "daterange");
+      expect(
+        type.typeCastForSchema(
+          new Range(
+            Temporal.PlainDate.from("2024-01-01"),
+            Temporal.PlainDate.from("2025-01-01"),
+            true,
+          ),
+        ),
+      ).toEqual('"2024-01-01"..."2025-01-01"');
+    });
+
+    it("type cast for schema with timestamp subtype", () => {
+      const type = new RangeType(new Timestamp(), "tsrange");
+      expect(
+        type.typeCastForSchema(new Range(RubyTime.utc(2024, 1, 1), RubyTime.utc(2025, 1, 1), true)),
+      ).toEqual('"2024-01-01 00:00:00"..."2025-01-01 00:00:00"');
+    });
+
+    it("type cast for schema with infinity", () => {
+      const type = new RangeType(new Float(), "numrange");
+      expect(type.typeCastForSchema(new Range(-Infinity, Infinity))).toEqual(
+        "-::Float::INFINITY..::Float::INFINITY",
+      );
+    });
+
+    it("type cast for schema with nil bounds", () => {
+      const type = new RangeType(new Integer(), "int4range");
+      expect(type.typeCastForSchema(new Range(null, 10))).toEqual("nil..10");
+      expect(type.typeCastForSchema(new Range(1, null))).toEqual("1..nil");
+    });
+
+    it("type cast for schema with infinity date range", () => {
+      const type = new RangeType(new OidDate(), "daterange");
+      expect(
+        type.typeCastForSchema(
+          new Range<unknown>(-Infinity, Temporal.PlainDate.from("2025-01-01"), true),
+        ),
+      ).toEqual('-::Float::INFINITY..."2025-01-01"');
+      expect(
+        type.typeCastForSchema(
+          new Range<unknown>(Temporal.PlainDate.from("2024-01-01"), Infinity, true),
+        ),
+      ).toEqual('"2024-01-01"...::Float::INFINITY');
+    });
+
+    it("type cast for schema with nil date range", () => {
+      const type = new RangeType(new OidDate(), "daterange");
+      expect(
+        type.typeCastForSchema(new Range(null, Temporal.PlainDate.from("2025-01-01"), true)),
+      ).toEqual('nil..."2025-01-01"');
+      expect(
+        type.typeCastForSchema(new Range(Temporal.PlainDate.from("2024-01-01"), null, true)),
+      ).toEqual('"2024-01-01"...nil');
+    });
+
+    // PERMANENT-SKIP: RubyVM::InstructionSequence.compile checks that the literal parses as Ruby; Node has no Ruby parser.
+    it.skip("type cast for schema returns valid ruby", () => {});
   });
 });

@@ -1,9 +1,4 @@
 [
-{"package":"activerecord","rubyFile":"adapters/postgresql/enum_test.rb","path":"PostgresqlEnumTest > schema dump scoped to schemas","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
-{"package":"activerecord","rubyFile":"adapters/postgresql/range_test.rb","path":"PostgresqlRangeTest > unbounded tsrange","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
-{"package":"activerecord","rubyFile":"adapters/postgresql/virtual_column_test.rb","path":"PostgresqlVirtualColumnTest > change table","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
-{"package":"activerecord","rubyFile":"adapters/postgresql/virtual_column_test.rb","path":"PostgresqlVirtualColumnTest > schema dumping","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
-{"package":"activerecord","rubyFile":"adapters/postgresql/virtual_column_test.rb","path":"PostgresqlVirtualColumnTest > stored column","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-activerecord-postgresql"},
 {"package":"actiondispatch","rubyFile":"dispatch/request_test.rb","path":"RequestIP > remote ip","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-http"},
 {"package":"actiondispatch","rubyFile":"dispatch/request_test.rb","path":"RequestIP > remote ip v6","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-http"},
 {"package":"actiondispatch","rubyFile":"dispatch/session/cookie_store_test.rb","path":"CookieStoreTest > close raises when data overflows","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"cookie-store-overflow-size-includes-marshal-trails-object-marker"},

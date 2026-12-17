@@ -24,6 +24,7 @@ function postgresqlJsonSharedTestCases(columnType: string): void {
         (name: string, options?: Record<string, unknown>) => void
       >;
       column[columnType]("payload", { default: {} });
+      column[columnType]("with_defaults", { default: { list: [] } });
       column[columnType]("settings");
       column[columnType]("objects", { array: true });
     });
@@ -43,6 +44,12 @@ function postgresqlJsonSharedTestCases(columnType: string): void {
       posts: ["read", "write"],
     });
     expect((new klass() as any).permissions).toEqual({ users: "read", posts: ["read", "write"] });
+  });
+
+  it("default before type cast", () => {
+    expect((new klass() as any).with_defaultsBeforeTypeCast.replace(/ /g, "")).toEqual(
+      '{"list":[]}',
+    );
   });
 
   it("deserialize with array", async () => {

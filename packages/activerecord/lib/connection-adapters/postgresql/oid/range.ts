@@ -2,13 +2,14 @@ import { ValueType } from "@blazetrails/activemodel";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { rbFSend, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 
 export interface RangeSubtype {
   cast(value: unknown): unknown;
   serialize(value: unknown): unknown;
   deserialize(value: unknown): unknown;
+  typeCastForSchema(value: unknown): unknown;
   /** @internal */
   infinity?(options?: { negative?: boolean }): unknown;
   userInputInTimeZone?(value: unknown): unknown;
@@ -33,7 +34,11 @@ export class RangeType extends ValueType<Range<unknown>> {
   }
 
   override typeCastForSchema(value: unknown): string {
-    return rbInspect(value).replace(/Infinity/g, "::Float::INFINITY");
+    const range = value as Range<unknown>;
+    const from = this.boundForSchema(range.begin);
+    const to = this.boundForSchema(range.end);
+    const op = range.excludeEnd ? "..." : "..";
+    return `${from}${op}${to}`;
   }
 
   castValue(value: unknown): Range<unknown> | null {
@@ -79,6 +84,18 @@ export class RangeType extends ValueType<Range<unknown>> {
     return value instanceof Range;
   }
 
+  private boundForSchema(bound: unknown): string {
+    if (bound == null) {
+      return "nil";
+    } else if (rbEqual(Infinity, bound)) {
+      return "::Float::INFINITY";
+    } else if (rbEqual(-Infinity, bound)) {
+      return "-::Float::INFINITY";
+    } else {
+      return rbObjAsString(this.subtype.typeCastForSchema(bound));
+    }
+  }
+
   private typeCastSingle(value: unknown): unknown {
     return this.isInfinity(value) ? value : this.subtype.deserialize(value);
   }
@@ -93,7 +110,7 @@ export class RangeType extends ValueType<Range<unknown>> {
     excludeStart: boolean;
     excludeEnd: boolean;
   } {
-    const [from, to] = stringSplit(value.slice(1, -1), ",", 2);
+    const [from, to] = this.splitBounds(value.slice(1, -1));
     return {
       from:
         from === "" || from === "-infinity"
@@ -103,6 +120,15 @@ export class RangeType extends ValueType<Range<unknown>> {
       excludeStart: value.startsWith("("),
       excludeEnd: value.endsWith(")"),
     };
+  }
+
+  static readonly BOUNDS = /^((?:"(?:[^"\\]|""|\\.)*"(?!")|[^,"])*),(.*)$/s;
+
+  private splitBounds(value: string): (string | null)[] {
+    if (!value.includes('"')) return stringSplit(value, ",", 2);
+
+    const match = RangeType.BOUNDS.exec(value);
+    return match ? [match[1], match[2]] : [value, null];
   }
 
   static readonly INFINITE_FLOAT_RANGE = new Range<unknown>(-Infinity, Infinity);
@@ -116,8 +142,8 @@ export class RangeType extends ValueType<Range<unknown>> {
   }
 
   /** @internal */
-  private unquote(value: string): string {
-    if (value.startsWith('"') && value.endsWith('"')) {
+  private unquote(value: string | null | undefined): string | null | undefined {
+    if (value != null && value.startsWith('"') && value.endsWith('"')) {
       let unquotedValue = value.slice(1, -1);
       unquotedValue = unquotedValue.replaceAll('""', '"');
       unquotedValue = unquotedValue.replaceAll("\\\\", "\\");
