@@ -4,287 +4,341 @@ The full contract of each step in root `CLAUDE.md` § "Before you open the PR",
 which keeps the checklist and the rules every gate shares. `§ "…"` references
 name sections of the root file.
 
-Run these in order. All of them are fast next to a review round, and each one
-catches a class of drift a reviewer would otherwise spend a cycle on.
+Run them in the order the checklist gives. All of them are fast next to a
+review round, and each one catches a class of drift a reviewer would otherwise
+spend a cycle on.
 
-1. **Size.**
-   `git diff --shortstat origin/main...HEAD -- ':!**/pnpm-lock.yaml' ':!**/__snapshots__/**' ':!**/*.md'`
-   — compare against the LOC ceiling in your prompt's "Hard rules" block (see
-   Conventions).
-2. **Did you touch a ported method body?** If yes, run the call-parity gate.
-   It detects the highest-frequency fidelity miss in this repo: a TS body that
-   omits a call the Rails body makes — a dropped delegation, an inlined helper,
-   an invented shortcut.
+## Size
 
-   ```bash
-   pnpm parity:api:calls   # the call-set ratchet (RFC 0047)
-   ```
+`git diff --shortstat origin/main...HEAD -- ':!**/pnpm-lock.yaml' ':!**/__snapshots__/**' ':!**/*.md'`
+— compare against the LOC ceiling in your prompt's "Hard rules" block (see
+Workflow).
 
-   The lint reads an artifact on disk and regenerates it first, so a plain
-   gating run is enough — gating a stale artifact reports movement that never
-   happened. `compare.ts` writes `call-mismatches.json` only under `--calls`,
-   so if you need to force past a warm cache (it under-reports vs CI):
+## A ported method body
 
-   ```bash
-   API_COMPARE_FORCE=1 pnpm parity:api --calls
-   ```
+**Did you touch a ported method body?** If yes, run the call-parity gate.
+It detects the highest-frequency fidelity miss in this repo: a TS body that
+omits a call the Rails body makes — a dropped delegation, an inlined helper,
+an invented shortcut.
 
-   **New mismatch?** The right fix is almost always to make the TS body call
-   what Rails calls. Baselining is the fallback, and it costs a reviewed
-   one-line `reason` for the row **you** add — never leave the seeded
-   placeholder there. The debt metric for this baseline is the **row count**,
-   not the unreviewed-reason count: rows converge by deletion, and inherited
-   seed strings in rows your PR did not add are not yours to wordsmith and are
-   not grounds to block a PR (RFC 0084; see
-   [CONTRIBUTING.md](../CONTRIBUTING.md#row-count-is-the-debt-metric-the-unreviewed-count-is-not)).
-   A single justified omission can also carry a `@missingRailsCall` JSDoc tag
-   at the call site instead.
+```bash
+pnpm parity:api:calls   # the call-set ratchet (RFC 0047)
+```
 
-   **Converged something?** The baseline is **only-shrink**: fixing a real
-   divergence makes its baseline row stale and turns the gate red. Delete that
-   one row by hand. Do **not** `--write`/reseed — a reseed rewrites the whole
-   exclude tree and buries the one row you meant to retire in an unreviewable
-   diff. Deleting the row lowers that source's unreviewed count below its
-   committed high-water mark, so the gate then reports a **STALE high-water
-   mark**; the remedy is narrow:
+The lint reads an artifact on disk and regenerates it first, so a plain
+gating run is enough — gating a stale artifact reports movement that never
+happened. `compare.ts` writes `call-mismatches.json` only under `--calls`,
+so if you need to force past a warm cache (it under-reports vs CI):
 
-   ```bash
-   pnpm parity:api:calls:tighten <package>/<tsFile .ts→.json>   # e.g. activerecord/insert-all.json
-   pnpm parity:api:calls:tighten                                # every stale shard
-   ```
+```bash
+API_COMPARE_FORCE=1 pnpm parity:api --calls
+```
 
-   It rewrites only the named mark shards — never the exclude tree.
+**New mismatch?** The right fix is almost always to make the TS body call
+what Rails calls. Baselining is the fallback, and it costs a reviewed
+one-line `reason` for the row **you** add — never leave the seeded
+placeholder there. The debt metric for this baseline is the **row count**,
+not the unreviewed-reason count: rows converge by deletion, and inherited
+seed strings in rows your PR did not add are not yours to wordsmith and are
+not grounds to block a PR (RFC 0084; see
+[CONTRIBUTING.md](../CONTRIBUTING.md#row-count-is-the-debt-metric-the-unreviewed-count-is-not)).
+A single justified omission can also carry a `@missingRailsCall` JSDoc tag
+at the call site instead.
 
-   **Also run the call-ARGUMENT gate**, which the call-set one cannot see past
-   — a body that calls what Rails calls, with a different argument list, is
-   green on `parity:api:calls`:
+**Converged something?** The baseline is **only-shrink**: fixing a real
+divergence makes its baseline row stale and turns the gate red. Delete that
+one row by hand. Do **not** `--write`/reseed — a reseed rewrites the whole
+exclude tree and buries the one row you meant to retire in an unreviewable
+diff. Deleting the row lowers that source's unreviewed count below its
+committed high-water mark, so the gate then reports a **STALE high-water
+mark**; the remedy is narrow:
 
-   ```bash
-   pnpm parity:api:calls:args   # the call-argument ratchet (RFC 0095)
-   ```
+```bash
+pnpm parity:api:calls:tighten <package>/<tsFile .ts→.json>   # e.g. activerecord/insert-all.json
+pnpm parity:api:calls:tighten                                # every stale shard
+```
 
-   Same only-shrink contract, same no-reseed rule, over the SAME
-   `call-mismatches-exclude/` shards — its rows carry `kind: "args"` and the
-   argument list in the key, and each gate reads only its own kind. It gates
-   `shape` rows — count, order, literal values, kwarg keys. `naming` rows (a
-   `ref:` identifier spelled differently) are never baselined: in every
-   package of the AR require-closure (resolved from `ar-closure.ts`) and in any
-   other package in `NAMING_ENROLLED_PACKAGES` (RFC 0153: every package whose
-   `parity.config.ts` does not `exempt` it from `callArgsNaming`) every differing identifier is renamed to the Rails
-   one or, when `classifyPair` files that pair permanent, receipted with
-   `@missingRailsName <ruby_identifier> — PERMANENT|CONVERGEABLE <story-id>` on
-   the enclosing declaration. A receipt on a convergeable pair, or one matching
-   no row, reds the same gate. Everywhere else they remain report-only via
-   `pnpm parity:api:calls:args:report`. New `shape` row? Pass what Rails
-   passes; baselining is the fallback and costs a one-line `reason` on the
-   baseline row. A single argument-shape deviation can instead carry a
-   `@missingRailsArgs <ruby_call> — PERMANENT|CONVERGEABLE <story-id>` JSDoc tag
-   at the call site — the call-ARGUMENT twin of `@missingRailsCall`. Its tag
-   must open with `PERMANENT` or `CONVERGEABLE`; a tag claiming neither is an
-   error, and a bare `CONVERGEABLE` with no story id is only half a receipt.
+It rewrites only the named mark shards — never the exclude tree.
 
-   **An arm or call your body ADDS to Rails'** — a branch Rails' method does
-   not take, or a call it does not make — is invisible to both call gates, which
-   flag only what Rails does and the port omits. Converge it away; where a
-   ratified language shortcoming forces it, receipt it on the declaration with
-   `@inventedArm <token> — PERMANENT|CONVERGEABLE <story-id>`, one tag per
-   invented arm: a control token the arms report files as invented for the pair
-   (`if`, `loop`, `try`, `rescue`, `throw`), or the name of the call only the TS
-   body makes. A control-token receipt is per OCCURRENCE: a body that invents
-   three `if` arms carries three `@inventedArm if` tags, the report discharges
-   at most that many, and a tag goes stale when the pair invents fewer `if`s
-   than it has tags. A call-name receipt discharges nothing, since no
-   gate flags an extra call; it records the deviation at the declaration and
-   goes stale when the body stops making the call. `pnpm parity:api:arms:throws`
-   reds on a stale receipt and on one sitting on a declaration no skeleton row
-   was written for.
+**Also run the call-ARGUMENT gate**, which the call-set one cannot see past
+— a body that calls what Rails calls, with a different argument list, is
+green on `parity:api:calls`:
 
-   **Did you touch a constructor that inlines a Rails body?** Its
-   `@inlinedFrom` tags are gated both ways (RFC 0188; see docs/porting/modules.md § "A module's
-   `initialize` is inlined into the constructor"):
+```bash
+pnpm parity:api:calls:args   # the call-argument ratchet (RFC 0095)
+```
 
-   ```bash
-   pnpm parity:api:inlined       # the inlined-from staleness gate
-   pnpm parity:api:inlined:fix   # rewrite a stale citation from the manifest
-   ```
+Same only-shrink contract, same no-reseed rule, over the SAME
+`call-mismatches-exclude/` shards — its rows carry `kind: "args"` and the
+argument list in the key, and each gate reads only its own kind. It gates
+`shape` rows — count, order, literal values, kwarg keys. `naming` rows (a
+`ref:` identifier spelled differently) are never baselined: in every
+package of the AR require-closure (resolved from `ar-closure.ts`) and in any
+other package in `NAMING_ENROLLED_PACKAGES` (RFC 0153: every package whose
+`parity.config.ts` does not `exempt` it from `callArgsNaming`) every differing identifier is renamed to the Rails
+one or, when `classifyPair` files that pair permanent, receipted with
+`@missingRailsName <ruby_identifier> — PERMANENT|CONVERGEABLE <story-id>` on
+the enclosing declaration. A receipt on a convergeable pair, or one matching
+no row, reds the same gate. Everywhere else they remain report-only via
+`pnpm parity:api:calls:args:report`. New `shape` row? Pass what Rails
+passes; baselining is the fallback and costs a one-line `reason` on the
+baseline row. A single argument-shape deviation can instead carry a
+`@missingRailsArgs <ruby_call> — PERMANENT|CONVERGEABLE <story-id>` JSDoc tag
+at the call site — the call-ARGUMENT twin of `@missingRailsCall`. Its tag
+must open with `PERMANENT` or `CONVERGEABLE`; a tag claiming neither is an
+error, and a bare `CONVERGEABLE` with no story id is only half a receipt.
 
-   It reds on a tag naming a module with no `initialize` (or a `ClassMethods`
-   with no `new`), a module the Rails class does not include, prepend or
-   extend, a `def` in the constructor's own mirrored Ruby file, a tag written
-   twice or out of Ruby's chain order, or a citation that differs from the
-   `def` span in `rails-api.json`. Only the last has an autofix. A nested
-   `ClassMethods` counts as extended only through an explicit `extend` or a
-   module that extends `ActiveSupport::Concern`. The reverse arm, a constructor missing the tag for a cross-file
-   body its Rails class reaches, gates the packages in `MISSING_TAG_PACKAGES`
-   of `packages/parity/lib/api-compare/lint-inlined-from.ts`. That set is **only-grow**: a
-   package joins in the PR that converts its constructors.
+**An arm or call your body ADDS to Rails'** — a branch Rails' method does
+not take, or a call it does not make — is invisible to both call gates, which
+flag only what Rails does and the port omits. Converge it away; where a
+ratified language shortcoming forces it, receipt it on the declaration with
+`@inventedArm <token> — PERMANENT|CONVERGEABLE <story-id>`, one tag per
+invented arm: a control token the arms report files as invented for the pair
+(`if`, `loop`, `try`, `rescue`, `throw`), or the name of the call only the TS
+body makes. A control-token receipt is per OCCURRENCE: a body that invents
+three `if` arms carries three `@inventedArm if` tags, the report discharges
+at most that many, and a tag goes stale when the pair invents fewer `if`s
+than it has tags. A call-name receipt discharges nothing, since no
+gate flags an extra call; it records the deviation at the declaration and
+goes stale when the body stops making the call. `pnpm parity:api:arms:throws`
+reds on a stale receipt and on one sitting on a declaration no skeleton row
+was written for.
 
-3. **Did you touch a signature?** Parameter NAMES are gated too (RFC 0126) —
-   `parity:api` prints a `params N/M` figure beside `arity`, `--params` lists
-   every differing position, and
+**Did you touch a constructor that inlines a Rails body?** Its
+`@inlinedFrom` tags are gated both ways (RFC 0188; see docs/porting/modules.md § "A module's
+`initialize` is inlined into the constructor"):
 
-   ```bash
-   pnpm parity:api:params   # the parameter-name ratchet
-   ```
+```bash
+pnpm parity:api:inlined       # the inlined-from staleness gate
+pnpm parity:api:inlined:fix   # rewrite a stale citation from the manifest
+```
 
-   fails on any increase over the committed per-package/per-file mark for the
-   packages in `GATED_PACKAGES` of `packages/parity/lib/api-compare/param-name-mark.ts`;
-   other packages are measured and reported and join by their own story. A
-   parameter keeps the Rails identifier, camelCased — so the fix is the rename,
-   never the mark. Converged one? `pnpm parity:api:params:tighten` writes the
-   mark DOWN; there is no reseed.
+It reds on a tag naming a module with no `initialize` (or a `ClassMethods`
+with no `new`), a module the Rails class does not include, prepend or
+extend, a `def` in the constructor's own mirrored Ruby file, a tag written
+twice or out of Ruby's chain order, or a citation that differs from the
+`def` span in `rails-api.json`. Only the last has an autofix. A nested
+`ClassMethods` counts as extended only through an explicit `extend` or a
+module that extends `ActiveSupport::Concern`. The reverse arm, a constructor missing the tag for a cross-file
+body its Rails class reaches, gates the packages in `MISSING_TAG_PACKAGES`
+of `packages/parity/lib/api-compare/lint-inlined-from.ts`. That set is **only-grow**: a
+package joins in the PR that converts its constructors.
 
-   **Did you port a Ruby predicate?** `foo?` is answered by `isFoo` (or a
-   member whose type holds a boolean), never by a value-typed `foo` getter.
+## A signature
 
-   ```bash
-   pnpm parity:api:predicates   # the predicate-kind ratchet (RFC 0156)
-   ```
+**Did you touch a signature?** Parameter NAMES are gated too (RFC 0126) —
+`parity:api` prints a `params N/M` figure beside `arity`, `--params` lists
+every differing position, and
 
-   counts, per package, each `foo?` credited only through a `foo` whose type
-   cannot hold a boolean, against `packages/<pkg>/parity/predicate-kind-mark.json`.
-   Only-shrink: the fix is the predicate, never the mark. Converged one?
-   `pnpm parity:api:predicates:tighten`; there is no reseed.
+```bash
+pnpm parity:api:params   # the parameter-name ratchet
+```
 
-   **Does the Rails method answer its block's value?**
+fails on any increase over the committed per-package/per-file mark for the
+packages in `GATED_PACKAGES` of `packages/parity/lib/api-compare/param-name-mark.ts`;
+other packages are measured and reported and join by their own story. A
+parameter keeps the Rails identifier, camelCased — so the fix is the rename,
+never the mark. Converged one? `pnpm parity:api:params:tighten` writes the
+mark DOWN; there is no reseed.
 
-   ```bash
-   pnpm parity:api:returns --gate   # the returns-block ratchet (RFC 0260)
-   ```
+**Did you port a Ruby predicate?** `foo?` is answered by `isFoo` (or a
+member whose type holds a boolean), never by a value-typed `foo` getter.
 
-   counts, per package, each matched pair whose Rails body ends in `yield`, in
-   a call whose block ends in `yield`, or in a call forwarding `&block`
-   (`returnsBlock` in the Rails manifest), and whose TS signature returns
-   `void` / `Promise<void>`, against `packages/<pkg>/parity/returns-block-mark.json`.
-   `with_lock` (`locking/pessimistic.rb:92-99`) is the shape. Only the literal last
-   statement is read, so a `yield` inside a final `if`, `case` or
-   `begin … ensure` is not counted: each mark is a floor, not an exact count. Only-shrink: the
-   fix is returning the block's value, never the mark. Converged one?
-   `pnpm parity:api:returns --gate --tighten`; there is no reseed. Without
-   `--gate` the command is the report-only caller-read audit.
+```bash
+pnpm parity:api:predicates   # the predicate-kind ratchet (RFC 0156)
+```
 
-   **Can a consumer import it?**
+counts, per package, each `foo?` credited only through a `foo` whose type
+cannot hold a boolean, against `packages/<pkg>/parity/predicate-kind-mark.json`.
+Only-shrink: the fix is the predicate, never the mark. Converged one?
+`pnpm parity:api:predicates:tighten`; there is no reseed.
 
-   ```bash
-   pnpm parity:api:exports   # the exports ratchet (RFC 0260)
-   ```
+**Did you add or rename a `?` or `_` name?** Follow docs/porting/naming-shape.md
+§ "A `?` or `_` in a name"; its gate is `pnpm parity:api:naming-shape`
+(`--list <pkg>` for the rows).
 
-   counts, per package, each top-level class, module, function or constant in
-   a Rails-matched file that no `exports` entry of the package's
-   `package.json` reaches (a `*` target names every file it matches),
-   against `packages/<pkg>/parity/unexported-mark.json`. A name is reached when
-   an entry exports it, through `export *` / `export { … } from` /
-   `export * as` or a re-exported import, or when a loaded file seats it on a
-   namespace (`Nodes.Not = Not`, `constSet(Nodes, "Not", Not)`). A helper
-   function is reached through its host: its file's class or module is
-   reached and the file names the function again. `javascriptIncludeTag`
-   before trails#10792 is the shape. Only-shrink: the fix is the export,
-   never the mark. Converged one? `pnpm parity:api:exports --tighten`; there
-   is no reseed.
+**Does the Rails method answer its block's value?**
 
-4. **Did you add any public TS name?** `pnpm parity:api:extra --package <pkg>` — it
-   lists every public TS method, getter, class, and top-level function in a
-   Rails-matched file with no Ruby counterpart. Anything you added and can't
-   trace to a Ruby method is invented surface: delete it, fold it into the
-   ported method, or tag it `@noRailsEquivalent <reason>`. Do **not** reach for
-   a baseline allowlist to defer it. The tag is a receipt, not absolution — it
-   says "known extra surface, not yet removed", and someone will come back for
-   it.
+```bash
+pnpm parity:api:returns --gate   # the returns-block ratchet (RFC 0260)
+```
 
-   The extra-surface ratchet (RFC 0117) gates the packages recorded in
-   `packages/<pkg>/parity/extra-surface-mark.json`, with the pinned/rowless
-   regimes implemented in `packages/parity/lib/api-compare/extra-surface-mark.ts`:
+counts, per package, each matched pair whose Rails body ends in `yield`, in
+a call whose block ends in `yield`, or in a call forwarding `&block`
+(`returnsBlock` in the Rails manifest), and whose TS signature returns
+`void` / `Promise<void>`, against `packages/<pkg>/parity/returns-block-mark.json`.
+`with_lock` (`locking/pessimistic.rb:92-99`) is the shape. Only the literal last
+statement is read, so a `yield` inside a final `if`, `case` or
+`begin … ensure` is not counted: each mark is a floor, not an exact count. Only-shrink: the
+fix is returning the block's value, never the mark. Converged one?
+`pnpm parity:api:returns --gate --tighten`; there is no reseed. Without
+`--gate` the command is the report-only caller-read audit.
 
-   ```bash
-   pnpm parity:api:extra:gate
-   ```
+**Can a consumer import it?**
 
-   It is **only-shrink** for every gated package, like the two call gates: a
-   new public name with no Ruby counterpart raises `novel` or `total` and turns
-   it red, and the fix is to remove the name — never to raise the mark.
-   **Converged something?** Narrow the mark with
-   `pnpm parity:api:extra:tighten`, which writes each dimension DOWN and never
-   up. There is **no reseed**. Three regimes exist, and the mark file is the
-   record of which package is in which:
-   - **Gated with a row**: `novel` and `total` ratchet down from the row.
-     A member carrying its `@noRailsEquivalent PERMANENT` receipt is subtracted
-     from both, so a receipted addition is mark-neutral (ruby-compat's
-     inventory grows this way). The receipt does not prove a call site; that
-     package's rule 1 is not enforced by this gate (see
-     [its README](../packages/ruby-compat/README.md#1-only-what-trails-actually-calls)).
-   - **Pinned**: a package that has burnt its untagged novel surface to zero has
-     `novel` pinned at the constant 0 regardless of its row, so widening the row
-     cannot clear a red run. The only remedies are a
-     `@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>` receipt at the
-     declaration, or deleting the name. Being pinned does **not** exempt
-     `total`: a moved-not-novel extra is a name Rails defines in another `.rb`,
-     and nothing else in the repo catches that cross-file relocation.
-   - **Rowless**: a package that burns `total` to zero as well carries no row,
-     both dimensions are the constant 0, and the gate fails if a row is
-     re-added. Every extra there — novel or moved — needs a receipt at its
-     declaration, a deletion, or a relocation to the file mirroring the `.rb`
-     that defines it.
+```bash
+pnpm parity:api:exports   # the exports ratchet (RFC 0260)
+```
 
-   A package is pinned or made rowless as a reviewed step of its own burndown
-   RFC. That direction is **only-grow**: no package is ever un-pinned to turn a
-   red run green, and widening `GATED_PACKAGES` is a separate decision with its
-   own burndown, not a mechanical step.
+counts, per package, each top-level class, module, function or constant in
+a Rails-matched file that no `exports` entry of the package's
+`package.json` reaches (a `*` target names every file it matches),
+against `packages/<pkg>/parity/unexported-mark.json`. A name is reached when
+an entry exports it, through `export *` / `export { … } from` /
+`export * as` or a re-exported import, or when a loaded file seats it on a
+namespace (`Nodes.Not = Not`, `constSet(Nodes, "Not", Not)`). A helper
+function is reached through its host: its file's class or module is
+reached and the file names the function again. `javascriptIncludeTag`
+before trails#10792 is the shape. Only-shrink: the fix is the export,
+never the mark. Converged one? `pnpm parity:api:exports --tighten`; there
+is no reseed.
 
-5. **Did you write an `@internal` tag?** `@internal` keeps its TypeDoc meaning —
-   it holds a member out of the generated API reference — but it also drops the
-   member from the measured surface entirely, so an `@internal` with nothing
-   behind it hides extra surface for free. Two rules police the pair, both over
-   `packages/parity/eslint/rails-private-methods.json` (built by `pnpm rails-privates:manifest`
-   from `rails-api.json`, so both run in the `rails-comparison` CI job):
-   - `blazetrails/rails-private-jsdoc` **requires** `@internal` where the Rails
-     counterpart is private on every host in that Ruby file. Autofixable.
-   - `blazetrails/unbacked-internal-needs-receipt` (RFC 0121) is the reverse: a
-     public declaration carrying `@internal` whose (file, name) is absent from
-     the manifest must ALSO carry a `@noRailsEquivalent PERMANENT|CONVERGEABLE`
-     receipt, which wins in the extractor so the member re-enters the measured
-     surface and is scored `Allowed` rather than vanishing. Not autofixable — the
-     remedies are a receipt in one of the two shapes above, or deleting a tag
-     that was never earned.
-     (A real TS `private`/`protected`/`#` member still confers internal
-     unconditionally; only the JSDoc tag yields.)
+## A public name
 
-   The reverse rule ships behind a **per-package enrollment set** — its `files`
-   list in `eslint.config.mjs` and `packages/parity/eslint/rails-private-jsdoc.config.mjs`, which
-   must stay in sync. That set is **only-grow**: a package joins once its tags
-   are burnt down (one story per package under RFC 0121), and no package is ever
-   removed to turn a red run green.
+**Did you add any public TS name?** `pnpm parity:api:extra --package <pkg>` — it
+lists every public TS method, getter, class, and top-level function in a
+Rails-matched file with no Ruby counterpart. Anything you added and can't
+trace to a Ruby method is invented surface: delete it, fold it into the
+ported method, or tag it `@noRailsEquivalent <reason>`. Do **not** reach for
+a baseline allowlist to defer it. The tag is a receipt, not absolution — it
+says "known extra surface, not yet removed", and someone will come back for
+it.
 
-6. **Working in `arel` or `activemodel`?** `pnpm lint --fix` after step 2 —
-   `blazetrails/rails-file-structure-method-order` enforces Rails source order
-   for class members and top-level functions and is autofixable, but it needs
-   the manifest `pnpm parity:api` builds. Without a compare run it silently
-   passes everything, then fails in the `Rails API/Test Comparison` CI job.
-7. **`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
-   Both leave out the files the `unportedFiles` of a package's `parity.config.ts` name (the
-   root `parity/unscoped.ts` for an entry with no `package`),
-   and `parity:test` drops the Rails assertions a package's
-   `parity/assertion-receipts.ts` receipts.
-8. **Left a promise unawaited, or started one in a constructor?**
-   `pnpm parity:promises` (RFC 0234) counts, per package, the
-   `@typescript-eslint/no-floating-promises` findings (repo-wide, sources and
-   tests, `ignoreVoid: false`, so `void <promise>` is one) and the
-   `blazetrails/constructor-creates-no-promise`,
-   `blazetrails/no-swallowed-rejection` and
-   `blazetrails/no-floating-maybe-promise` findings (the last is a dropped
-   call typed with a thenable union member, such as `PromiseLike<void> | void`,
-   which upstream skips), and the `@typescript-eslint/no-misused-promises`
-   findings (RFC 0269: an async function handed to a void-returning slot, a
-   promise in a condition, a promise spread into an object), against
-   each package's `parity/promise-count-mark.json` (package-major,
-   `{ "<pkg>": { "<rule>": n } }`; `scripts`, `website` and `parity` in the
-   root `parity/promise-count-mark.json`). All five rules are `warn` in
-   `eslint.config.mjs`; this gate is what reds. It is **only-shrink** with no
-   reseed: a package absent from the mark is held at 0, a finding converges by
-   awaiting, returning or handing the promise to a `Thread` (async
-   `initialize` work moves to `static async new` behind a `protected`
-   constructor), and `pnpm parity:promises:tighten` writes each mark DOWN
-   after a convergence. CI runs `pnpm parity:promises:ci` over the packages
-   the PR changes.
+The extra-surface ratchet (RFC 0117) gates the packages recorded in
+`packages/<pkg>/parity/extra-surface-mark.json`, with the pinned/rowless
+regimes implemented in `packages/parity/lib/api-compare/extra-surface-mark.ts`:
+
+```bash
+pnpm parity:api:extra:gate
+```
+
+It is **only-shrink** for every gated package, like the two call gates: a
+new public name with no Ruby counterpart raises `novel` or `total` and turns
+it red, and the fix is to remove the name — never to raise the mark.
+**Converged something?** Narrow the mark with
+`pnpm parity:api:extra:tighten`, which writes each dimension DOWN and never
+up. There is **no reseed**. Three regimes exist, and the mark file is the
+record of which package is in which:
+
+- **Gated with a row**: `novel` and `total` ratchet down from the row.
+  A member carrying its `@noRailsEquivalent PERMANENT` receipt is subtracted
+  from both, so a receipted addition is mark-neutral (ruby-compat's
+  inventory grows this way). The receipt does not prove a call site; that
+  package's rule 1 is not enforced by this gate (see
+  [its README](../packages/ruby-compat/README.md#1-only-what-trails-actually-calls)).
+- **Pinned**: a package that has burnt its untagged novel surface to zero has
+  `novel` pinned at the constant 0 regardless of its row, so widening the row
+  cannot clear a red run. The only remedies are a
+  `@noRailsEquivalent PERMANENT|CONVERGEABLE <story-id>` receipt at the
+  declaration, or deleting the name. Being pinned does **not** exempt
+  `total`: a moved-not-novel extra is a name Rails defines in another `.rb`,
+  and nothing else in the repo catches that cross-file relocation.
+- **Rowless**: a package that burns `total` to zero as well carries no row,
+  both dimensions are the constant 0, and the gate fails if a row is
+  re-added. Every extra there — novel or moved — needs a receipt at its
+  declaration, a deletion, or a relocation to the file mirroring the `.rb`
+  that defines it.
+
+A package is pinned or made rowless as a reviewed step of its own burndown
+RFC. That direction is **only-grow**: no package is ever un-pinned to turn a
+red run green, and widening `GATED_PACKAGES` is a separate decision with its
+own burndown, not a mechanical step.
+
+## An `@internal` tag
+
+**Did you write an `@internal` tag?** `@internal` keeps its TypeDoc meaning —
+it holds a member out of the generated API reference — but it also drops the
+member from the measured surface entirely, so an `@internal` with nothing
+behind it hides extra surface for free. Two rules police the pair, both over
+`packages/parity/eslint/rails-private-methods.json` (built by `pnpm rails-privates:manifest`
+from `rails-api.json`, so both run in the `rails-comparison` CI job):
+
+- `blazetrails/rails-private-jsdoc` **requires** `@internal` where the Rails
+  counterpart is private on every host in that Ruby file. Autofixable.
+- `blazetrails/unbacked-internal-needs-receipt` (RFC 0121) is the reverse: a
+  public declaration carrying `@internal` whose (file, name) is absent from
+  the manifest must ALSO carry a `@noRailsEquivalent PERMANENT|CONVERGEABLE`
+  receipt, which wins in the extractor so the member re-enters the measured
+  surface and is scored `Allowed` rather than vanishing. Not autofixable — the
+  remedies are a receipt in one of the two shapes above, or deleting a tag
+  that was never earned.
+  (A real TS `private`/`protected`/`#` member still confers internal
+  unconditionally; only the JSDoc tag yields.)
+
+The reverse rule ships behind a **per-package enrollment set** — its `files`
+list in `eslint.config.mjs` and `packages/parity/eslint/rails-private-jsdoc.config.mjs`, which
+must stay in sync. That set is **only-grow**: a package joins once its tags
+are burnt down (one story per package under RFC 0121), and no package is ever
+removed to turn a red run green.
+
+## Method order in `arel` and `activemodel`
+
+**Working in `arel` or `activemodel`?** `pnpm lint --fix` after step 2 —
+`blazetrails/rails-file-structure-method-order` enforces Rails source order
+for class members and top-level functions and is autofixable, but it needs
+the manifest `pnpm parity:api` builds. Without a compare run it silently
+passes everything, then fails in the `Rails API/Test Comparison` CI job.
+
+## The declared type of an exported member
+
+**Changed the declared type of an exported member?** (a narrowed return
+type, a removed union arm, a newly typed parameter) Run full-tree
+`pnpm lint --fix` and commit the casts it removes. The per-PR Lint job
+lints only changed files, so it cannot see the
+`@typescript-eslint/no-unnecessary-type-assertion` reports your change
+raises elsewhere: trails#8307 made 106 casts redundant and left `main`
+red until trails#8316.
+Then run `pnpm examples:typecheck`, which type checks the example apps, the
+guides and the playground as CI does (~2 minutes after a build).
+
+## `parity:api` and `parity:test` deltas
+
+**`pnpm parity:api` / `pnpm parity:test`** deltas must be non-negative.
+Both leave out the files the `unportedFiles` of a package's `parity.config.ts` name (the
+root `parity/unscoped.ts` for an entry with no `package`),
+and `parity:test` drops the Rails assertions a package's
+`parity/assertion-receipts.ts` receipts.
+
+## An unawaited promise
+
+**Left a promise unawaited, or started one in a constructor?**
+`pnpm parity:promises` (RFC 0234) counts, per package, the
+`@typescript-eslint/no-floating-promises` findings (repo-wide, sources and
+tests, `ignoreVoid: false`, so `void <promise>` is one) and the
+`blazetrails/constructor-creates-no-promise`,
+`blazetrails/no-swallowed-rejection` and
+`blazetrails/no-floating-maybe-promise` findings (the last is a dropped
+call typed with a thenable union member, such as `PromiseLike<void> | void`,
+which upstream skips), and the `@typescript-eslint/no-misused-promises`
+findings (RFC 0269: an async function handed to a void-returning slot, a
+promise in a condition, a promise spread into an object), against
+each package's `parity/promise-count-mark.json` (package-major,
+`{ "<pkg>": { "<rule>": n } }`; `scripts`, `website` and `parity` in the
+root `parity/promise-count-mark.json`). All five rules are `warn` in
+`eslint.config.mjs`; this gate is what reds. It is **only-shrink** with no
+reseed: a package absent from the mark is held at 0, a finding converges by
+awaiting, returning or handing the promise to a `Thread` (async
+`initialize` work moves to `static async new` behind a `protected`
+constructor), and `pnpm parity:promises:tighten` writes each mark DOWN
+after a convergence. CI runs `pnpm parity:promises:ci` over the packages
+the PR changes.
+
+## Hot-path code (`@perf`)
+
+A declaration or arm that exists only for a measured hot path
+carries `@perf <measurement> — PERMANENT|CONVERGEABLE <story-id>`, the
+measurement the number the bench showed (`100ns`, `2x`, `30%`), so a reader
+and a gate can tell it from a deviation a language shortcoming forced.
+`blazetrails/perf-tag-placement` holds the shape and reds a tag that
+documents no declaration; `stale-story-references` reds one naming a landed
+story. `@perf` exempts nothing: it is not a `@noRailsEquivalent`, does not
+discharge `@inventedArm` or any call gate, and does not take a declaration
+out of the `internal` or extra-surface counts. A module-private helper is
+still counted as internal (`extractFileLocalHelpers` marks it so); what
+keeps a perf helper out of that count is the `_` prefix
+`countTsInternalNames` skips, and the helper carries `@perf` so the prefix
+is receipted. The tag goes on the cache machinery itself, not on a
+declaration that only bumps it.
 
 ## Example apps typecheck (Build & Type Check's `Examples type check` step)
 
@@ -302,6 +356,35 @@ RFC 0191 § 3. `vendor/<source>/bump-ledger/pairs/<package>.json` lists the pair
 `ref` bump drifted or removed. `parity:api:pins` passes a ledgered pair;
 `parity:api:pins:ledger` keeps the ledger only-shrink. See CONTRIBUTING.md
 § "Body pins".
+
+**Touched a unit in a bump ledger?** A pair or test with a row in
+`vendor/<source>/bump-ledger/pairs/<package>.json` (or `<source>.tests.json`) is
+not yet re-verified against the new upstream tree. Re-read the port
+against the new body, converge it, and run
+`pnpm tsx packages/parity/lib/api-compare/body-pins.ts --pin <ruby-file>`, which deletes
+its row; from then every ratchet applies to it at full strength. Never add
+a row, and never re-pin a body you did not re-read
+([vendor/README.md § "Upgrading a source"](vendor/README.md#upgrading-a-source-bumping-ref)).
+
+## The local check (`pnpm parity:changed`)
+
+**`pnpm parity:changed`** is the one-command local check: it runs CI's
+comparison gate stack scoped to each changed package (~20–30s each, a
+quarter of the cores' worth at once; `--jobs=<n>` sets it). When
+`ruby-compat` or `activesupport` changed, `--full` adds the unscoped
+`pnpm parity:api` compare; it does not run the gate stack unscoped.
+The receipt audit and the naming-shape gate run with it. The pre-push hook
+stops a push that changes a compared package's `lib` or `test` until this has
+passed every unit of that package on that content, and a push whose tree
+fails `pnpm typecheck`. A rerun skips a unit whose recorded pass still holds;
+`--force` reruns every unit.
+
+## What the pre-commit hook regenerates
+
+The pre-commit hook regenerates and stages what a commit's inputs feed: the
+constant tables and `constant-residue.json`, `docs/ruby-ts-conventions.md`, and
+`papers.lock.json` / `LICENSES.md`. A generator that fails stops the commit and
+names its command.
 
 ## Hand-kept lists (`pnpm guards`)
 

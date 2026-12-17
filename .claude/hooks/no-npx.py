@@ -80,5 +80,5 @@ def runs_npx(script, depth=0):
 
 command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
 if runs_npx(command):
-    print('Do not use npx: run a workspace tool with `pnpm exec <tool>` (or its `pnpm <script>`). See CLAUDE.md, "Working in this repo".', file=sys.stderr)
+    print('Do not use npx: run a workspace tool with `pnpm exec <tool>` (or its `pnpm <script>`). See CLAUDE.md, "Workflow".', file=sys.stderr)
     sys.exit(2)
