@@ -1171,8 +1171,8 @@ function returnFromMaintenance(this: Pool, conn: DatabaseAdapter): void {
 }
 
 /** @internal */
-function removeFromMaintenance(this: Pool, conn: DatabaseAdapter): Promise<void> {
-  return (synchronize<void>).call(this, async () => {
+async function removeFromMaintenance(this: Pool, conn: DatabaseAdapter): Promise<void> {
+  await (synchronize<void>).call(this, async () => {
     this._maintaining -= 1;
     await this.remove(conn);
   });
