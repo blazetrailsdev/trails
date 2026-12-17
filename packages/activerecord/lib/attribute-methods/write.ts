@@ -21,6 +21,9 @@ export const Write = {
   [included](base: WriteIncludeHost): void {
     base.attributeMethodSuffix("=", { parameters: "value" });
   },
+  writeAttribute,
+  _writeAttribute,
+  "attribute=": _writeAttribute,
 };
 
 type WriteRecord = Model &

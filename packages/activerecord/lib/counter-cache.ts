@@ -24,6 +24,7 @@ export const CounterCache = {
       default: [],
     });
   },
+  _foreignKeysEqual,
 };
 
 export async function incrementCounter(

@@ -7,7 +7,10 @@ import {
   zone,
   type CallbackChain,
 } from "@blazetrails/activesupport";
-import { MethodCallAssertions } from "@blazetrails/activesupport/testing/method-call-assertions";
+import {
+  MethodCallAssertions,
+  stub,
+} from "@blazetrails/activesupport/testing/method-call-assertions";
 import { Stream } from "@blazetrails/activesupport/testing/stream";
 import {
   _assertNothingRaisedOrWarn,
@@ -38,6 +41,7 @@ import {
   setDefaultTimezone,
 } from "../../lib/active-record.js";
 import { Base } from "../../lib/base.js";
+import { ConnectionPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
 import type { PoolManager } from "../../lib/connection-adapters/pool-manager.js";
 import { FixtureSet } from "../../lib/fixtures.js";
 import { ActiveRecord } from "../../lib/namespaces.js";
@@ -294,6 +298,18 @@ export class TestCase extends ActiveSupportTestCase {
         (subclass as CallbacksHost)[`_${camelize(kind, false)}Callbacks`] =
           oldCallbacks.get(subclass);
       }
+    }
+  }
+
+  async withTemporaryConnectionPool(block: () => Promise<void>): Promise<void> {
+    let newPool: ConnectionPool | undefined;
+    try {
+      const poolConfig = Base.connectionPool().poolConfig;
+      newPool = new ConnectionPool(poolConfig);
+
+      await stub(poolConfig, "pool", newPool, [], block);
+    } finally {
+      await newPool?.disconnectBang();
     }
   }
 

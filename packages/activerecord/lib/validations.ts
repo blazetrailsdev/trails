@@ -45,9 +45,15 @@ export class RecordInvalid extends ActiveRecordError {
 export const Validations = {
   validate,
   customValidationContext,
+  defaultValidationContext,
+  raiseValidationError,
+  performValidations,
 } as {
   validate: typeof validate;
   customValidationContext: typeof customValidationContext;
+  defaultValidationContext: typeof defaultValidationContext;
+  raiseValidationError: typeof raiseValidationError;
+  performValidations: typeof performValidations;
   AbsenceValidator: typeof AbsenceValidator;
   AssociatedValidator: typeof AssociatedValidator;
   LengthValidator: typeof LengthValidator;

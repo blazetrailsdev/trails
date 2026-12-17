@@ -98,6 +98,19 @@ export const Transactions = {
       { scope: ["kind", "name"] },
     );
   },
+  committedBang,
+  rolledbackBang,
+  isTriggerTransactionalCallbacks,
+  withTransactionReturningStatus,
+  addToTransaction,
+  hasTransactionalCallbacks,
+  _committedAlreadyCalled,
+  _triggerUpdateCallback,
+  _triggerDestroyCallback,
+  clearTransactionRecordState,
+  rememberTransactionRecordState,
+  restoreTransactionRecordState,
+  isTransactionIncludeAnyAction,
 };
 
 export function beforeCommit<T extends typeof Base>(
@@ -375,8 +388,6 @@ export function isTriggerTransactionalCallbacks(this: TransactionsRecord): boole
     (triggerDestroy && this.isDestroyed())
   );
 }
-
-// Exported so base.ts can wire them into include(Base, {...}) for parity:api.
 
 /** @internal */
 export function _committedAlreadyCalled(this: TransactionsRecord): boolean | null {

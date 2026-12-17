@@ -30,6 +30,7 @@ export const Inheritance = {
 
     setBaseClass(base as typeof Base);
   },
+  ensureProperType,
 };
 
 /**

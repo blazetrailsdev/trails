@@ -3,6 +3,9 @@ import { Concern } from "@blazetrails/activesupport";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";
 import { extend, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Base } from "../../lib/index.js";
+import { loadSchema } from "../../lib/model-schema.js";
+import { assertNoQueries } from "../../lib/testing/query-assertions.js";
+import { inMemoryDb } from "../support/adapter-helper.js";
 import { fixtures } from "../support/use-fixtures.js";
 
 type SchemaLoadCounted = typeof Base & { loadSchemaCalls?: number };
@@ -19,7 +22,7 @@ const SchemaLoadCounter = {
 extend(SchemaLoadCounter, Concern);
 
 describe("SchemaLoadingTest", () => {
-  fixtures([]);
+  const { self } = fixtures([]);
 
   it("basic model is loaded once", () => {
     const klass = defineModel();
@@ -44,6 +47,33 @@ describe("SchemaLoadingTest", () => {
     klass.lockingColumn = "custom_lock_version";
     new klass();
     assertEqual(2, klass.loadSchemaCalls);
+  });
+
+  it("schema loading doesnt query when schema cache is loaded", async () => {
+    await self().withTemporaryConnectionPool(async () => {
+      if (inMemoryDb()) {
+        await Base.connectionPool().withConnection(async (connection) => {
+          await connection.createTable("tasks", {}, (t) => {
+            t.datetime("starting");
+            t.datetime("ending");
+          });
+        });
+      }
+
+      const klass = defineModel((c) => {
+        c.tableName = "tasks";
+      });
+
+      await klass.connectionPool().schemaCache.loadBang();
+      await klass.connectionPool().schemaCache.add("tasks");
+      await klass.connectionPool().disconnectBang();
+      klass.reloadSchemaFromCache();
+
+      await assertNoQueries({ includeSchema: true }, () => {
+        loadSchema.call(klass);
+      });
+      assertEqual(1, klass.loadSchemaCalls);
+    });
   });
 
   function defineModel(block?: (klass: SchemaLoadCounted) => void): SchemaLoadCounted {

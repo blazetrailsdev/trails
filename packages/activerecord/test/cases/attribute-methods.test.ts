@@ -1,4 +1,6 @@
 import { AttributeMethods as AMAttributeMethods } from "@blazetrails/activemodel";
+import { assertNoQueries } from "../../lib/testing/query-assertions.js";
+import { inMemoryDb } from "../support/adapter-helper.js";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { Time as RubyTime } from "@blazetrails/date";
 import { TimeWithZone, TimeZone, toFs, zone } from "@blazetrails/activesupport";
@@ -119,7 +121,7 @@ class AbstractClassInBetween extends ParentWithAlias {
 class ChildWithAnAliasFromAbstractClass extends AbstractClassInBetween {}
 
 describe("AttributeMethodsTest", () => {
-  const { topics, bookIdentifiers } = fixtures([
+  const { self, topics, bookIdentifiers } = fixtures([
     "topics",
     "developers",
     "companies",
@@ -878,6 +880,29 @@ describe("AttributeMethodsTest", () => {
 
     expect(basicObjRespondTo(topicClass.prototype, "title_alias_to_be_undefined")).toBe(true);
     expect(topic.title_alias_to_be_undefined).toBe("New topic");
+  });
+
+  it("#define_attribute_methods doesn't connect to the database when schema cache is present", async () => {
+    await self().withTemporaryConnectionPool(async () => {
+      if (inMemoryDb()) {
+        await Base.connectionPool().withConnection(async (connection) => {
+          await connection.createTable("tasks", {}, (t) => {
+            t.datetime("starting");
+            t.datetime("ending");
+          });
+        });
+      }
+
+      target.tableName = "tasks";
+
+      await target.connectionPool().schemaCache.loadBang();
+      await target.connectionPool().schemaCache.add("tasks");
+      await target.connectionPool().disconnectBang();
+
+      await assertNoQueries({ includeSchema: true }, () => {
+        target.defineAttributeMethods();
+      });
+    });
   });
   it("#method_missing define methods on the fly in a thread safe way", async () => {
     class TopicClass extends Base {
