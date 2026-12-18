@@ -11,6 +11,7 @@ describe("starterImages", () => {
       "images/blog.sqlite",
       "images/bookshelf.sqlite",
       "images/new.sqlite",
+      "images/chat.sqlite",
     ]);
     const fs = getFs();
     const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-test-`);
@@ -19,6 +20,7 @@ describe("starterImages", () => {
         ["blog", "app/controllers/posts-controller.ts"],
         ["bookshelf", "app/models/book.ts"],
         ["new", "config/routes.ts"],
+        ["chat", "app/models/message.ts"],
       ]) {
         const path = `${dir}/${name}.sqlite`;
         await fs.writeFile!(path, images[`images/${name}.sqlite`]);
@@ -33,6 +35,7 @@ describe("starterImages", () => {
           (r) => r[0],
         );
         expect(names).toContain(open);
+        if (name === "chat") expect(names).toContain("public/vite-playground/manifest.json");
         const [[schema]] = (await db.execute(
           "SELECT data FROM sqlar WHERE name = 'db/schema.ts'",
         )) as unknown[][];
@@ -44,5 +47,5 @@ describe("starterImages", () => {
     } finally {
       await fs.rm!(dir, { recursive: true, force: true });
     }
-  }, 120_000);
+  }, 600_000);
 });

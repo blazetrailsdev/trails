@@ -27,9 +27,11 @@ export function installHost(vfs: VirtualFs, moduleBase: string, sink: ConsoleSin
       return true;
     },
   });
-  const env: Record<string, string | undefined> = vfs.get("/config/environments/playground.ts")
+  const playground = vfs.get("/config/environments/playground.ts") !== undefined;
+  const env: Record<string, string | undefined> = playground
     ? { TRAILS_ENV: "playground", SECRET_KEY_BASE_DUMMY: "1" }
     : { TRAILS_ENV: "development" };
+  if (playground && !("process" in globalThis)) Object.assign(globalThis, { process: { env } });
   const browserProcess: ProcessAdapter = {
     envSnapshot: () => ({ ...env }),
     argvSnapshot: () => ["browser", "trails"],

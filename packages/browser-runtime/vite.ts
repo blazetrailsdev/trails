@@ -89,7 +89,7 @@ function tabUnavailable(): Plugin {
     load(id) {
       if (!id.startsWith(TAB_UNAVAILABLE_PREFIX)) return null;
       const message = TAB_UNAVAILABLE[id.slice(TAB_UNAVAILABLE_PREFIX.length)];
-      return `throw new Error(${JSON.stringify(message)});`;
+      return `throw new Error(${JSON.stringify(message)});\nexport default undefined;`;
     },
   };
 }

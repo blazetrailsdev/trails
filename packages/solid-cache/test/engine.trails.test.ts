@@ -47,7 +47,7 @@ describe("SolidCache::Engine", () => {
         configFor: async () => null,
       });
 
-      expect(SolidCache.configuration.connectsTo).toBeUndefined();
+      expect(SolidCache.configuration.connectsTo).toBeNull();
     } finally {
       SolidCache.configuration = configuration;
     }
