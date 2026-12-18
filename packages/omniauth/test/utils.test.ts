@@ -38,6 +38,13 @@ describe("OmniAuth::Utils", () => {
       });
     });
 
+    it("merges hash subclasses", () => {
+      const hash = { a: new OmniAuth.KeyStore({ b: 1 }) };
+      const otherHash = { a: new OmniAuth.KeyStore({ c: 2 }) };
+      const merged = OmniAuth.Utils.deepMerge(hash, otherHash);
+      expect(Object.fromEntries(merged.a)).toEqual({ b: 1, c: 2 });
+    });
+
     it("does not modify its arguments", () => {
       const hash = { a: { b: 1 } };
       const otherHash = { a: { c: 2 }, d: 3 };

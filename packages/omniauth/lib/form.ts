@@ -3,13 +3,13 @@ import { fetch } from "@blazetrails/ruby-compat/hash";
 import { OmniAuth } from "./omniauth.js";
 
 type Options = {
-  title?: string;
-  headerInfo?: string;
-  method?: string;
-  url?: string;
+  title?: string | null;
+  headerInfo?: string | null;
+  method?: string | null;
+  url?: string | null;
   [k: string]: unknown;
 };
-type FieldsetOptions = { style?: string; id?: string };
+type FieldsetOptions = { style?: string | null; id?: string | null };
 
 export class Form {
   static readonly DEFAULT_CSS: string = `body {
