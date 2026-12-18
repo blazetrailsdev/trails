@@ -1,8 +1,10 @@
 import "@blazetrails/date";
 import type {} from "@blazetrails/vitest-matchers";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hashie } from "../lib/hashie.js";
-import { Hash } from "@blazetrails/ruby-compat/hash";
+import { KeyConflictWarning } from "../lib/extensions/key-conflict-warning.js";
+import { rbModToS } from "@blazetrails/ruby-compat/object";
+import { Hash, block } from "@blazetrails/ruby-compat/hash";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { extend } from "@blazetrails/ruby-compat/include";
@@ -205,6 +207,382 @@ describe("Hashie::Mash", () => {
       // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
       it.skip("raises an error on insufficient permitted_symbols", () => {});
     });
+  });
+
+  describe("with a logger", () => {
+    let logger: StringIO;
+    const loggerOutput = () => logger.string();
+
+    beforeEach(() => {
+      logger = new StringIO();
+      Hashie.logger = new Logger(logger);
+    });
+
+    it("logs a warning when overriding built-in methods", () => {
+      new Hashie.Mash({ freeze: { two: 2 } });
+
+      expect(loggerOutput()).toMatch("Hashie::Mash#freeze");
+    });
+
+    it("can set keys more than once and does not warn when doing so", () => {
+      const mash = new Hashie.Mash();
+      mash.set(":test_key", "Test value");
+
+      expect(() => mash.set(":test_key", "A new value")).not.toThrow();
+      expect(loggerOutput()).toBe("");
+    });
+
+    it("does not write to the logger when warnings are disabled", () => {
+      const mashClass = class extends Hashie.Mash {
+        static {
+          this.disableWarnings();
+        }
+      };
+      new mashClass({ merge: { two: 2 } });
+
+      expect(loggerOutput()).toBe("");
+    });
+
+    it("does not write to the logger when setting most affixed keys", () => {
+      const underbang = new Hashie.Mash({ foo_: "foo" });
+      const bang = new Hashie.Mash({ "foo!": "foo" });
+      const query = new Hashie.Mash({ "foo?": "foo" });
+
+      expect(loggerOutput()).toBe("");
+      expect(underbang.foo_).toBe("foo");
+      expect(bang.methodMissing("foo!")).toBe("foo");
+      expect(query.methodMissing("foo?")).toBe("foo");
+    });
+
+    it("warns when setting a key that looks like a setter", () => {
+      const setter = new Hashie.Mash({ "foo=": "foo" });
+
+      expect(loggerOutput()).toMatch("Hashie::Mash#foo=");
+
+      setter.foo = "bar";
+
+      expect(setter.toH()).toEqualRuby({ "foo=": "foo" });
+    });
+
+    it("cannot disable logging on the base Mash", () => {
+      const expectedError = KeyConflictWarning.CannotDisableMashWarnings;
+
+      expect(() => Hashie.Mash.disableWarnings()).toThrow(expectedError);
+    });
+
+    it("carries over the disable for warnings on grandchild classes", () => {
+      const childClass = class extends Hashie.Mash {
+        static {
+          this.disableWarnings();
+        }
+      };
+      const grandchildClass = class extends childClass {};
+
+      new grandchildClass({ merge: { two: 2 } });
+
+      expect(loggerOutput()).toBe("");
+    });
+
+    it("writes to logger when a key is overridden that is not ignored", () => {
+      const mashClass = class extends Hashie.Mash {
+        static {
+          this.disableWarnings("merge");
+        }
+      };
+
+      new mashClass({ address: { keys: "90210" } });
+      expect(loggerOutput()).not.toBe("");
+    });
+
+    it("does not write to logger when a key is overridden that is ignored", () => {
+      const mashClass = class extends Hashie.Mash {
+        static {
+          this.disableWarnings("keys");
+        }
+      };
+
+      new mashClass({ address: { keys: "90210" } });
+      expect(loggerOutput()).toBe("");
+    });
+
+    it("carries over the ignored warnings list for warnings on grandchild classes", () => {
+      const childClass = class extends Hashie.Mash {
+        static {
+          this.disableWarnings("keys", "merge");
+        }
+      };
+      const grandchildClass = class extends childClass {};
+
+      new grandchildClass({ address: { keys: "90210" }, merge: true });
+
+      expect(grandchildClass.disabledWarnings()).toEqual(["keys", "merge"]);
+      expect(loggerOutput()).toBe("");
+    });
+
+    describe("multiple disable_warnings calls", () => {
+      describe("calling disable_warnings multiple times with parameters", () => {
+        it("appends each new parameter to the ignore list", () => {
+          const childClass = class extends Hashie.Mash {
+            static {
+              this.disableWarnings("keys");
+              this.disableWarnings("merge");
+              this.disableWarnings("cycle");
+            }
+          };
+
+          expect(childClass.disabledWarnings()).toEqual(["keys", "merge", "cycle"]);
+        });
+      });
+
+      describe("calling disable_warnings without keys after calling with keys", () => {
+        it("uses the last call to determine the ignore list", () => {
+          const childClass = class extends Hashie.Mash {
+            static {
+              this.disableWarnings("keys");
+              this.disableWarnings();
+            }
+          };
+
+          new childClass({ address: { keys: "90210" }, merge: true, cycle: "bi" });
+
+          expect(childClass.disabledWarnings()).toEqual([]);
+          expect(loggerOutput()).toBe("");
+        });
+      });
+
+      describe("calling disable_parameters with keys after calling without keys", () => {
+        it("only ignores logging for ignored methods", () => {
+          const childClass = class extends Hashie.Mash {
+            static {
+              this.disableWarnings();
+              this.disableWarnings("keys");
+            }
+          };
+
+          new childClass({ address: { keys: "90210" }, merge: true });
+
+          expect(loggerOutput()).toMatch(`${rbModToS(childClass)}#merge`);
+          expect(loggerOutput()).not.toMatch(`${rbModToS(childClass)}#keys`);
+        });
+      });
+    });
+  });
+
+  describe("updating", () => {
+    let subject: InstanceType<typeof Hashie.Mash>;
+    beforeEach(() => {
+      subject = new Hashie.Mash({
+        first_name: "Michael",
+        last_name: "Bleigh",
+        details: {
+          email: "michael@asf.com",
+          address: "Nowhere road",
+        },
+      });
+    });
+
+    describe("#deep_update", () => {
+      it("recursively Hashie::Mash Hashie::Mashes and hashes together", () => {
+        subject.deepUpdate({ details: { email: "michael@intridea.com", city: "Imagineton" } });
+        expect(subject.first_name).toBe("Michael");
+        expect(subject.details.email).toBe("michael@intridea.com");
+        expect(subject.details.address).toBe("Nowhere road");
+        expect(subject.details.city).toBe("Imagineton");
+      });
+
+      it("converts values only once", () => {
+        class ConvertedMash extends Hashie.Mash {}
+
+        const rhs = new ConvertedMash({ email: "foo@bar.com" });
+        const convertValue = vi.spyOn(
+          subject as unknown as { convertValue: () => unknown },
+          "convertValue",
+        );
+        subject.deepUpdate(rhs);
+        expect(convertValue).toHaveBeenCalledOnce();
+      });
+
+      it("makes #update deep by default", () => {
+        expect(subject.update({ details: { address: "Fake street" } })).toEqualRuby(subject);
+        expect(subject.details.address).toBe("Fake street");
+        expect(subject.details.email).toBe("michael@asf.com");
+      });
+
+      it("clones before a #deep_merge", () => {
+        const duped = subject.deepMerge({ details: { address: "Fake street" } });
+        expect(duped).not.toEqualRuby(subject);
+        expect(duped.details.address).toBe("Fake street");
+        expect(subject.details.address).toBe("Nowhere road");
+        expect(duped.details.email).toBe("michael@asf.com");
+      });
+
+      it("default #merge is deep", () => {
+        const duped = subject.merge({ details: { email: "michael@intridea.com" } });
+        expect(duped).not.toEqualRuby(subject);
+        expect(duped.details.email).toBe("michael@intridea.com");
+        expect(duped.details.address).toBe("Nowhere road");
+      });
+
+      it("accepts a block", () => {
+        const duped = subject.merge(
+          { details: { address: "Pasadena CA" } },
+          block((_: unknown, oldv: unknown, newv: unknown) => [oldv, newv].join(", ")),
+        );
+
+        expect(duped.details.address).toBe("Nowhere road, Pasadena CA");
+      });
+
+      it("copies values for non-duplicate keys when a block is supplied", () => {
+        const mHash = { details: { address: "Pasadena CA", state: "West Thoughtleby" } };
+        const duped = subject.merge(
+          mHash,
+          block((_: unknown, oldv: unknown) => oldv),
+        );
+
+        expect(duped.details.address).toBe("Nowhere road");
+        expect(duped.details.state).toBe("West Thoughtleby");
+      });
+
+      it("does not raise an exception when default_proc raises an error", () => {
+        const hash = new Hashie.Mash({ a: 1 }, null, () => {
+          throw new Error("Should not be raise I");
+        });
+        const otherHas = new Hashie.Mash({ a: 2, b: 2 }, null, () => {
+          throw new Error("Should not be raise II");
+        });
+        const expectedHash = new Hashie.Mash({ a: 2, b: 2 });
+
+        const res = hash.merge(otherHas);
+        expect(res).toEqualRuby(expectedHash);
+      });
+    });
+
+    describe("shallow update", () => {
+      it("shallowly Hashie::Mash Hashie::Mashes and hashes together", () => {
+        expect(
+          subject.shallowUpdate({ details: { email: "michael@intridea.com", city: "Imagineton" } }),
+        ).toEqualRuby(subject);
+
+        expect(subject.first_name).toBe("Michael");
+        expect(subject.details.email).toBe("michael@intridea.com");
+        expect(subject.details.address).toBeNull();
+        expect(subject.details.city).toBe("Imagineton");
+      });
+
+      it("clones before a #regular_merge", () => {
+        const duped = subject.shallowMerge({ details: { address: "Fake street" } });
+        expect(duped).not.toEqualRuby(subject);
+      });
+
+      it("default #merge is shallow", () => {
+        const duped = subject.shallowMerge({ details: { address: "Fake street" } });
+        expect(duped.details.address).toBe("Fake street");
+        expect(subject.details.address).toBe("Nowhere road");
+        expect(duped.details.email).toBeNull();
+      });
+    });
+
+    describe("#replace", () => {
+      beforeEach(() => {
+        subject.replace({
+          middle_name: "Cain",
+          details: { city: "Imagination" },
+        });
+      });
+
+      it("returns self", () => {
+        expect(subject.replace({ foo: "bar" }).toHash()).toEqualRuby({ foo: "bar" });
+      });
+
+      it("sets all specified keys to their corresponding values", () => {
+        expect(subject.isMiddle_name).toBeTruthy();
+        expect(subject.isDetails).toBeTruthy();
+        expect(subject.middle_name).toBe("Cain");
+        expect(subject.details.isCity).toBeTruthy();
+        expect(subject.details.city).toBe("Imagination");
+      });
+
+      it("leaves only specified keys", () => {
+        expect(subject.keys().sort()).toEqual(["details", "middle_name"]);
+        expect(subject.isFirst_name).toBeFalsy();
+        expect(subject).not.toRespondTo("first_name");
+        expect(subject.isLast_name).toBeFalsy();
+        expect(subject).not.toRespondTo("last_name");
+      });
+    });
+
+    describe("delete", () => {
+      it("deletes with String key", () => {
+        subject.delete("details");
+        expect(subject.details).toBeNull();
+        expect(subject).not.toRespondTo("details");
+      });
+
+      it("deletes with Symbol key", () => {
+        subject.delete(":details");
+        expect(subject.details).toBeNull();
+        expect(subject).not.toRespondTo("details");
+      });
+    });
+  });
+
+  it("converts hash assignments into Hashie::Mashes", () => {
+    subject.details = { email: "randy@asf.com", address: { state: "TX" } };
+    expect(subject.details.email).toBe("randy@asf.com");
+    expect(subject.details.address.state).toBe("TX");
+  });
+
+  it("does not convert the type of nested Mash subclasses to Hashie::Mash", () => {
+    class MyMash extends Hashie.Mash {}
+
+    const record = new MyMash();
+    record.son = new MyMash();
+    expect(record.son.constructor).toBe(MyMash);
+  });
+
+  it("does not change the class of Mashes when converted", () => {
+    class SubMash extends Hashie.Mash {}
+
+    const record = new Hashie.Mash();
+    const son = new SubMash();
+    record.set("submash", son);
+    expect(record.get("submash")).toBeInstanceOf(SubMash);
+  });
+
+  it("respects the class when passed a bang method for a non-existent key", () => {
+    const record = new Hashie.Mash();
+    expect(record.non_existentBang).toBeInstanceOf(Hashie.Mash);
+
+    class SubMash extends Hashie.Mash {}
+
+    const son = new SubMash();
+    expect(son.non_existentBang).toBeInstanceOf(SubMash);
+  });
+
+  it("respects the class when passed an under bang method for a non-existent key", () => {
+    const record = new Hashie.Mash();
+    expect(record.non_existent_).toBeInstanceOf(Hashie.Mash);
+
+    class SubMash extends Hashie.Mash {}
+
+    const son = new SubMash();
+    expect(son.non_existent_).toBeInstanceOf(SubMash);
+  });
+
+  it("respects the class when converting the value", () => {
+    const record = new Hashie.Mash();
+    record.details = new Hashie.Mash({ email: "randy@asf.com" });
+    expect(record.details).toBeInstanceOf(Hashie.Mash);
+  });
+
+  it("respects another subclass when converting the value", () => {
+    const record = new Hashie.Mash();
+
+    class SubMash extends Hashie.Mash {}
+
+    const son = new SubMash({ email: "foo@bar.com" });
+    record.details = son;
+    expect(record.details).toBeInstanceOf(SubMash);
   });
 
   describe("#respond_to?", () => {
