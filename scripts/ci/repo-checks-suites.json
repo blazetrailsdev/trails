@@ -274,6 +274,7 @@
     "scripts/package-publish-shape.test.ts",
     "scripts/papers/papers.test.ts",
     "scripts/rails-find/core.test.ts",
+    "scripts/release-bootstrap.test.ts",
     "scripts/start-worktree.test.ts",
     "scripts/strip-asany.test.ts",
     "scripts/tasks-shim.test.ts",

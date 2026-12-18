@@ -178,6 +178,28 @@ describe("changesBetween", () => {
     expect(isCurrent(entry, codeEdit.tree, objects)).toBe(false);
   });
 
+  it("counts the version bump release:version writes as no change to a compared package", () => {
+    const GEM = "packages/trailties/lib/gem-version.ts";
+    const PKG = "packages/trailties/package.json";
+    const gem = (tiny: number, pre: string) =>
+      `const MAJOR = 0;\nconst TINY = ${tiny};\nconst PRE: string | null = ${pre};\n`;
+    const base = tree({
+      [GEM]: gem(0, '"alpha0.13"'),
+      [PKG]: '{\n  "version": "0.1.0-alpha0.13"\n}\n',
+    });
+    const now = tree({ [GEM]: gem(1, "null"), [PKG]: '{\n  "version": "0.1.1"\n}\n' });
+    const bump = changesBetween(base, now, repo);
+    expect([...bump.inert].sort()).toEqual([GEM, PKG]);
+    expect(
+      comparedPackages(
+        bump.files.filter((f) => !bump.inert.has(f)),
+        new Set(["trailties"]),
+      ),
+    ).toEqual([]);
+    const edit = changesBetween(base, tree({ [GEM]: gem(1, "null") + "f();\n" }), repo);
+    expect(edit.inert.has(GEM)).toBe(false);
+  });
+
   it("throws on a blob the repository does not hold", () => {
     const base = tree({ [FILE]: "// a\nf();\n" });
     const now = tree({ [FILE]: "// b\nf();\n" });
