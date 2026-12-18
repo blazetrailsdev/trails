@@ -25,7 +25,13 @@ function toJSON(
   options?: EncodeOptions | string | null,
 ): unknown {
   if (typeof options === "string") {
-    return this.asJson();
+    return globalThis.JSON.parse(
+      ActiveSupportJSON.encode(this, { escape: false }),
+      (_key, value: unknown, context?: { source?: string }) =>
+        typeof value === "number" && context?.source !== undefined
+          ? (globalThis.JSON as { rawJSON(text: string): unknown }).rawJSON(context.source)
+          : value,
+    );
   } else {
     return ActiveSupportJSON.encode(this, options ?? undefined);
   }
@@ -98,9 +104,7 @@ declare module "@blazetrails/ruby-compat/string/method-table" {
 STRING_METHOD_TABLE.asJson = (self, options = null) => String.asJson(self.string, options);
 
 export class Numeric {
-  static asJson(value: number | bigint, options: EncodeOptions | null = null): number | string {
-    /** @inventedArm if — PERMANENT */
-    if (typeof value === "bigint") return value.toString();
+  static asJson(value: number | bigint, options: EncodeOptions | null = null): number | bigint {
     return value;
   }
 }

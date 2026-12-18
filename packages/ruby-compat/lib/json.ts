@@ -327,7 +327,6 @@ export namespace JSON {
       return json + "]";
     }
     if (obj instanceof Fragment) return obj.toJson();
-    if (typeof obj === "string") return rawGenerateJsonString(obj);
     if (obj == null) return "null";
     if (typeof obj === "boolean") return String(obj);
     if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
@@ -343,6 +342,17 @@ export namespace JSON {
       return generateJson((obj as { toJSON(): unknown }).toJSON(), depth);
     }
     return globalJSON.stringify(toS(obj));
+  }
+
+  /** vendor/json/v3.0.1/ext/json/ext/generator/generator.c:1037 */
+  function increaseDepth(depth: number): number {
+    depth += 1;
+    if (maxNesting !== 0 && depth > maxNesting) {
+      throw new NestingError(
+        `nesting of ${depth - 1} is too deep. Did you try to serialize objects with circular references?`,
+      );
+    }
+    return depth;
   }
 
   /**
@@ -363,12 +373,7 @@ export namespace JSON {
       if (typeof obj === "bigint") return String(obj);
       const proto: unknown = typeof obj === "object" ? Object.getPrototypeOf(obj) : undefined;
       if (proto === Array.prototype) {
-        depth += 1;
-        if (maxNesting !== 0 && depth > maxNesting) {
-          throw new NestingError(
-            `nesting of ${depth - 1} is too deep. Did you try to serialize objects with circular references?`,
-          );
-        }
+        depth = increaseDepth(depth);
         const array = obj as unknown[];
         let json = "[";
         for (let i = 0; i < array.length; i++) {
@@ -378,12 +383,7 @@ export namespace JSON {
         return json + "]";
       }
       if (proto === Object.prototype) {
-        depth += 1;
-        if (maxNesting !== 0 && depth > maxNesting) {
-          throw new NestingError(
-            `nesting of ${depth - 1} is too deep. Did you try to serialize objects with circular references?`,
-          );
-        }
+        depth = increaseDepth(depth);
         const record = obj as Record<string, unknown>;
         let json = "{";
         let first = true;
@@ -396,9 +396,12 @@ export namespace JSON {
         return json + "}";
       }
       if (proto !== undefined && rbObjClass(obj) === rbCString) {
-        return globalJSON.stringify(
-          obj instanceof Uint8Array ? new TextDecoder().decode(obj) : String(obj),
-        );
+        if (!(obj instanceof Uint8Array)) return globalJSON.stringify(String(obj));
+        try {
+          return globalJSON.stringify(new TextDecoder("utf-8", { fatal: true }).decode(obj));
+        } catch {
+          throw new GeneratorError("source sequence is illegal/malformed utf-8");
+        }
       }
       if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
         return String(obj);
@@ -408,12 +411,7 @@ export namespace JSON {
           if (asJson !== null) {
             const castedObj = asJson(obj, false);
             if (!Object.is(castedObj, obj)) {
-              if (maxNesting !== 0 && depth + 1 > maxNesting) {
-                throw new NestingError(
-                  `nesting of ${depth} is too deep. Did you try to serialize objects with circular references?`,
-                );
-              }
-              return generateJsonStrict(castedObj, asJson, depth + 1);
+              return generateJsonStrict(castedObj, asJson, increaseDepth(depth));
             }
           }
           throw new GeneratorError(`${toS(obj)} not allowed in JSON`);
@@ -422,12 +420,7 @@ export namespace JSON {
       }
       const klass = rbObjClass(obj);
       if (klass === Hash || klass === Map) {
-        depth += 1;
-        if (maxNesting !== 0 && depth > maxNesting) {
-          throw new NestingError(
-            `nesting of ${depth - 1} is too deep. Did you try to serialize objects with circular references?`,
-          );
-        }
+        depth = increaseDepth(depth);
         const pairs = obj instanceof Map ? [...obj] : Object.entries(obj);
         const members = pairs.map(([key, val]: [unknown, unknown]) => {
           let keyAsJsonCalled = false;
@@ -443,15 +436,6 @@ export namespace JSON {
           return `${rawGenerateJsonString(key)}:${generateJsonStrict(val, asJson, depth)}`;
         });
         return `{${members.join(",")}}`;
-      }
-      if (Array.isArray(obj) && klass === Array) {
-        depth += 1;
-        if (maxNesting !== 0 && depth > maxNesting) {
-          throw new NestingError(
-            `nesting of ${depth - 1} is too deep. Did you try to serialize objects with circular references?`,
-          );
-        }
-        return `[${Array.from(obj, (element) => generateJsonStrict(element, asJson, depth)).join(",")}]`;
       }
       if (klass === Fragment) return (obj as Fragment).json;
       if (asJson !== null && !asJsonCalled) {

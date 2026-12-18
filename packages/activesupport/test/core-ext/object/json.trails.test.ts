@@ -13,10 +13,9 @@ describe("asJson (TypeScript-only arms)", () => {
     });
   });
 
-  it("Numeric#as_json answers a bigint's decimal digits as a string", () => {
-    expect(asJson(99999999999999999999n)).toBe("99999999999999999999");
-    expect(asJson({ id: 12n })).toEqual({ id: "12" });
-    expect(JSON.stringify(asJson({ id: 12n }))).toBe('{"id":"12"}');
+  it("Numeric#as_json answers a bigint itself", () => {
+    expect(asJson(99999999999999999999n)).toBe(99999999999999999999n);
+    expect(asJson({ id: 12n })).toEqual({ id: 12n });
   });
 
   it("Hash#as_json and Array#as_json answer null for a true cycle", () => {

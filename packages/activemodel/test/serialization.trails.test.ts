@@ -405,8 +405,7 @@ describe("Serialization — trails-only coverage", () => {
       });
       const json = b.asJson({ include: "posts" });
       expect(Array.isArray(json.posts)).toBe(true);
-      expect((json.posts as Array<{ id: string }>)[0].id).toBe("10000000000000000000");
-      expect(() => JSON.stringify(json)).not.toThrow();
+      expect((json.posts as Array<{ id: bigint }>)[0].id).toBe(10000000000000000000n);
     });
 
     it("attribute named toJSON does not shadow Model#toJSON", () => {
@@ -462,10 +461,7 @@ describe("Serialization — trails-only coverage", () => {
       const big = 2n ** 62n;
       const r = new Row({ id: big, name: "row-2" });
       expect(() => JSON.stringify(r)).not.toThrow();
-      const parsed = JSON.parse(JSON.stringify(r));
-      expect(typeof parsed.id).toBe("string");
-      expect(parsed.id).toBe("4611686018427387904");
-      expect(parsed.name).toBe("row-2");
+      expect(JSON.stringify(r)).toBe('{"id":4611686018427387904,"name":"row-2"}');
     });
 
     it("asJson is idempotent on JSON-safe values", () => {

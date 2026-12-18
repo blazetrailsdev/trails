@@ -164,7 +164,7 @@ describe("Serializers::JSON host", () => {
     expect(p._age).toBe(40);
   });
 
-  it("asJson coerces JSON-unsafe values (e.g. bigint)", () => {
+  it("JSON.stringify writes a bigint attribute as a JSON number", () => {
     class Big {
       static {
         include(this, JSONHost);
@@ -187,7 +187,8 @@ describe("Serializers::JSON host", () => {
     interface Big extends JSONHost {}
     const b = new Big();
     b._id = 9007199254740993n;
-    expect(() => globalThis.JSON.stringify(b.asJson())).not.toThrow();
+    expect(b.asJson()).toEqual({ id: 9007199254740993n });
+    expect(globalThis.JSON.stringify(b)).toBe('{"id":9007199254740993}');
   });
 
   it("includeRootInJson accepts a string custom root", () => {

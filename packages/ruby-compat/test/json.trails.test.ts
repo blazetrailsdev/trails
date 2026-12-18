@@ -165,3 +165,11 @@ describe("SystemStackError", () => {
     expect(overflow).toThrow(SystemStackError);
   });
 });
+
+describe("JSON::Coder invalid UTF-8", () => {
+  it("raises GeneratorError for a byte String that is not valid UTF-8", () => {
+    expect(() => new JSON.Coder(() => new Uint8Array([0xff])).dump([new (class X {})()])).toThrow(
+      "source sequence is illegal/malformed utf-8",
+    );
+  });
+});
