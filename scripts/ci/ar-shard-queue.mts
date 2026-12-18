@@ -60,12 +60,12 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
     const refused =
       response instanceof Response &&
       status === 403 &&
-      claimedAny &&
+      wroteRef &&
       /resource not accessible by integration/i.test(await response.clone().text());
     if (response instanceof Response && !limited && !refused && status < 500) return response;
     if (attempt === 5)
       throw new Error(
-        `${method} ${path} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
+        `${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
       );
     const retryAfter = response instanceof Response ? response.headers.get("retry-after") : null;
     const reset = response instanceof Response ? response.headers.get("x-ratelimit-reset") : null;
@@ -84,6 +84,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
 
 async function create(ref: string): Promise<boolean> {
   const response = await request("POST", "refs", { ref: `refs/${ref}`, sha: GITHUB_SHA });
+  if (response.status === 201 || response.status === 422) wroteRef = true;
   if (response.status === 201) return true;
   if (response.status === 422) return false;
   if ((response.status === 403 || response.status === 404) && !claimedAny) {
@@ -95,6 +96,7 @@ async function create(ref: string): Promise<boolean> {
 }
 
 let claimedAny = false;
+let wroteRef = false;
 
 async function claim(i: number): Promise<boolean> {
   if (!shared) return i % count === index - 1;
