@@ -258,6 +258,16 @@ export const appendBeforeAction = beforeAction;
 export const appendAfterAction = afterAction;
 export const appendAroundAction = aroundAction;
 
+/** @internal */
+export const DEFAULT_INTERNAL_METHODS: readonly string[] = Object.freeze([
+  "_runProcessActionCallbacks",
+]);
+
+/** @internal */
+export function internalMethods(this: typeof Base): string[] {
+  return (rbCallSuper(this, internalMethods) as string[]).concat(DEFAULT_INTERNAL_METHODS);
+}
+
 export const ClassMethods = {
   _normalizeCallbackOptions,
   _normalizeCallbackOption,
@@ -274,6 +284,7 @@ export const ClassMethods = {
   prependAroundAction,
   skipAroundAction,
   appendAroundAction,
+  internalMethods,
 };
 
 /** @internal */
@@ -286,7 +297,7 @@ export async function processAction(
 
 type CallbacksIncludingClass = typeof Base & Extended<typeof ASCallbacks.ClassMethods>;
 
-export const Callbacks = { ClassMethods, processAction };
+export const Callbacks = { DEFAULT_INTERNAL_METHODS, ClassMethods, processAction };
 extend(Callbacks, Concern);
 include(Callbacks, ASCallbacks);
 Concern.included.call(Callbacks, null, function (this: CallbacksIncludingClass) {
