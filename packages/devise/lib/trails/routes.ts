@@ -17,6 +17,7 @@ import { rbFSend, rbInspect, rbObjRespondTo, rbProcCall } from "@blazetrails/rub
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { strSqueeze } from "@blazetrails/ruby-compat/string/tr";
+import type {} from "@blazetrails/omniauth";
 import type { Proxy as WardenProxy } from "@blazetrails/warden";
 import type { Mapping } from "../mapping.js";
 import { Devise } from "../namespaces.js";
@@ -27,17 +28,6 @@ type Options = Record<string, unknown>;
 type Controllers = Mapping["controllers"];
 type Request = { env: Record<string, unknown> };
 type UserBlock = (user: unknown) => unknown;
-
-interface OmniAuthConfig {
-  pathPrefix: string | null;
-  allowedRequestMethods: string[];
-}
-
-declare module "@blazetrails/ruby-compat/object" {
-  interface TopLevelConstants {
-    OmniAuth?: { config: OmniAuthConfig };
-  }
-}
 
 interface RouteSetHost {
   _deviseFinalized?: boolean;

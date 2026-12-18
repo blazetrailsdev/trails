@@ -374,6 +374,8 @@ const alias = {
   "@blazetrails/rack-test": path.resolve(__dirname, "packages/rack-test/lib/index.ts"),
   "@blazetrails/hashie/": path.resolve(__dirname, "packages/hashie/lib") + "/",
   "@blazetrails/hashie": path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
+  "@blazetrails/omniauth/": path.resolve(__dirname, "packages/omniauth/lib") + "/",
+  "@blazetrails/omniauth": path.resolve(__dirname, "packages/omniauth/lib/omniauth.ts"),
   "@blazetrails/warden/": path.resolve(__dirname, "packages/warden/lib") + "/",
   "@blazetrails/warden": path.resolve(__dirname, "packages/warden/lib/index.ts"),
   "@blazetrails/controller-testing/":
@@ -785,6 +787,7 @@ const RUNTIME_PACKAGES = [
   "date",
   "did-you-mean",
   "hashie",
+  "omniauth",
   "i18n",
   "jwt",
   "listen",

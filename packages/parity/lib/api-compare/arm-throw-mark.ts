@@ -81,6 +81,7 @@ export const GATED_PACKAGES = [
   "warden",
   "controller-testing",
   "hashie",
+  "omniauth",
   "responders",
   "devise",
   "rack-attack",

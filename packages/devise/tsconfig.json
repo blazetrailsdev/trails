@@ -16,6 +16,7 @@
     { "path": "../date" },
     { "path": "../bcrypt" },
     { "path": "../warden" },
+    { "path": "../omniauth" },
     { "path": "../responders" },
     { "path": "../orm-adapter" },
     { "path": "../trailties" }

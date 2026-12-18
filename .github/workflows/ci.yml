@@ -878,6 +878,7 @@ jobs:
           packages/fugit
           packages/globalid
           packages/hashie
+          packages/omniauth
           packages/html-sanitizer
           packages/i18n
           packages/mail
@@ -1207,6 +1208,7 @@ jobs:
           packages/fugit
           packages/globalid
           packages/hashie
+          packages/omniauth
           packages/i18n
           packages/mail
           packages/actionmailer

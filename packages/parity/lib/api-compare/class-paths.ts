@@ -76,6 +76,7 @@ const SEATED_PACKAGES = new Set([
   "warden",
   "controller-testing",
   "hashie",
+  "omniauth",
   "responders",
   "web-push",
   "zeitwerk",
