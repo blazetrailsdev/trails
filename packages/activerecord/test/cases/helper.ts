@@ -168,20 +168,18 @@ export const WaitForTestHelper = {
       await new Promise((resolve) => setTimeout(resolve, interval * 1000));
     }
   },
+
+  async waitForAsyncQuery(
+    connection?: AbstractAdapter,
+    { timeout = 5 }: { timeout?: number } = {},
+  ): Promise<void> {
+    connection ??= await Base.leaseConnection();
+    if (!connection.isAsyncEnabled()) return;
+
+    const executor = (connection.pool as ConnectionPool).asyncExecutor!;
+    await WaitForTestHelper.waitFor(
+      { message: "The async executor wasn't drained", timeout },
+      () => executor.scheduledTaskCount <= executor.completedTaskCount,
+    );
+  },
 };
-
-export async function waitForAsyncQuery(
-  connection?: AbstractAdapter,
-  { timeout = 5 }: { timeout?: number } = {},
-): Promise<void> {
-  connection ??= await Base.leaseConnection();
-  if (!connection.isAsyncEnabled()) return;
-
-  const executor = (connection.pool as ConnectionPool).asyncExecutor!;
-  for (let i = 0; i < timeout * 100; i++) {
-    if (!(executor.scheduledTaskCount > executor.completedTaskCount)) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-
-  throw new Timeout.Error(`The async executor wasn't drained after ${timeout} seconds`);
-}

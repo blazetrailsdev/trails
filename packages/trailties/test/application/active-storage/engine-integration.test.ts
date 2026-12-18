@@ -28,6 +28,12 @@ describe("ApplicationTests::ActiveStorageEngineTest", { timeout: 120_000 }, () =
     t = new ActiveStorageEngineTest("test");
     await t.buildApp();
 
+    const manifest = JSON.parse(await File.readAsync(await t.appPath("package.json"))) as {
+      dependencies: Record<string, string>;
+    };
+    delete manifest.dependencies["@blazetrails/image-processing"];
+    await t.appFile("package.json", `${JSON.stringify(manifest, null, 2)}\n`);
+
     const development = await t.appPath("config/environments/development.ts");
     await t.appFile(
       "config/environments/development.ts",

@@ -34,6 +34,25 @@ describe("AppGenerator (trails-only)", () => {
     expect(await File.isDirectory(root)).toBe(true);
   });
 
+  it("adds image-processing to package.json unless Active Storage is skipped", async () => {
+    const dependencies = async (name: string, options: object) => {
+      await new AppGenerator(
+        [name],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      return (
+        JSON.parse(await File.readAsync(File.join(tmpDir, name, "package.json"))) as {
+          dependencies: Record<string, string>;
+        }
+      ).dependencies;
+    };
+    expect(await dependencies("with-storage", {})).toHaveProperty("@blazetrails/image-processing");
+    expect(await dependencies("without-storage", { skipActiveStorage: true })).not.toHaveProperty(
+      "@blazetrails/image-processing",
+    );
+  });
+
   it("ignores public/assets unless the app is API only", async () => {
     await new AppGenerator(
       ["my-app"],

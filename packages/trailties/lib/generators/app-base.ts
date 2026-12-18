@@ -1060,6 +1060,7 @@ const TRAILS_PACKAGES: TrailsPackage[] = [
   ["@blazetrails/sqlite3", (g) => g.options.skipActiveRecord || g.database.name !== "sqlite3"],
   ["@blazetrails/trails-tsc"],
   ["@blazetrails/vite-plugin-trails"],
+  ["@blazetrails/image-processing", (g) => g.options.skipActiveStorage],
 ];
 
 export class PackageEntry {

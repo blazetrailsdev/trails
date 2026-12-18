@@ -400,6 +400,9 @@ importers:
       '@blazetrails/date':
         specifier: workspace:*
         version: link:../../packages/date
+      '@blazetrails/image-processing':
+        specifier: workspace:*
+        version: link:../../packages/image-processing
       '@blazetrails/mysql2':
         specifier: workspace:*
         version: link:../../packages/mysql2
@@ -686,6 +689,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../../packages/activesupport
+      '@blazetrails/image-processing':
+        specifier: workspace:*
+        version: link:../../packages/image-processing
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat

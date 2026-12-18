@@ -2104,7 +2104,6 @@ include(Base, _TokenFor);
 include(Base, SignedId.SignedId);
 include(Base, Marshalling.Methods);
 extend(Base, {
-  defineAttribute: _defineAttribute,
   defineAttributeMethods: _defineAttributeMethods,
   undefineAttributeMethods: _undefineAttributeMethods,
   aliasAttribute: _aliasAttribute,
@@ -2115,9 +2114,7 @@ extend(Base, {
   eagerlyGenerateAliasAttributeMethods: _eagerlyGenerateAliasAttributeMethods,
   generateAliasAttributeMethods: _generateAliasAttributeMethods,
   aliasAttributeMethodDefinition: _aliasAttributeMethodDefinition,
-  _defaultAttributes: _arDefaultAttributes,
   resolveTypeName: _resolveTypeName,
-  resetDefaultAttributes: _resetDefaultAttributes,
   reloadSchemaFromCache: Timestamp.reloadSchemaFromCache,
 });
 extend(Base, {
