@@ -593,9 +593,9 @@ function gateRegex(name: string): RegExp {
  *    with scripts/ci/scoped-comparison.sh, each gate scoped (`--package`,
  *    packages/parity/lib/api-compare/scope.ts) unless it reads no artifact;
  *    rails-comparison runs when it is empty. It is empty when the diff holds
- *    a COMPARISON_FULL_PKGS package (one other packages call into, or one
- *    owning a gate in SCOPED_COMPARISON_SKIPS); a directory compared under
- *    other keys runs each of its DIR_TO_PACKAGES units, vendor/, a parity.config.ts or an infra path,
+ *    a COMPARISON_FULL_PKGS package (one other packages call into, one
+ *    compared under another key than its directory, or one owning a gate in
+ *    SCOPED_COMPARISON_SKIPS), vendor/, a parity.config.ts or an infra path,
  *    or more than four packages. The ratchet reseed-drift step is
  *    whole-surface only: `lint-call-mismatches.ts --write` refuses a
  *    `--package` artifact, and the scoped ratchet already reds a new row, a
@@ -2390,11 +2390,8 @@ describe("CI runs every tooling test suite", () => {
       keys.set(dir, [...(keys.get(dir) ?? []), unit.name]);
     }
     const rekeyed = [...keys].filter(([dir, names]) => names.join() !== dir).map(([dir]) => dir);
+    expect(rekeyed.filter((dir) => !full.includes(dir))).toEqual([]);
     expect(rekeyed).toContain("tse-compiler");
-    const { DIR_TO_PACKAGES } = await import("../packages/parity/lib/api-compare/config.js");
-    for (const dir of rekeyed) {
-      expect(keys.get(dir)!.filter((unit) => !DIR_TO_PACKAGES[dir]?.includes(unit))).toEqual([]);
-    }
     const dirs = (await readdir(path.join(REPO_ROOT, "packages"), { withFileTypes: true }))
       .filter((e) => e.isDirectory())
       .map((e) => e.name);
@@ -2403,8 +2400,6 @@ describe("CI runs every tooling test suite", () => {
       (step: { name?: string }) => step.name === "Scoped comparison",
     ).run as string;
     expect(scoped).toContain('if grep -qxF "$pkg" <<<"$enrolled"; then');
-    expect(scoped).toContain("DIR_TO_PACKAGES[dir] ?? [dir]");
-    expect(scoped).toContain("for pkg in $units; do");
     expect(full.filter((d) => !dirs.includes(d))).toEqual([]);
   });
 

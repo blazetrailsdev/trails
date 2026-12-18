@@ -2378,9 +2378,6 @@ jobs:
         # `pnpm tsx packages/parity/lib/api-compare/lint-call-mismatches.ts --write`.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-call-mismatches.ts
       - name: Post-compare gates
-        # One process parses ts-api.json and rails-api.json once and runs every
-        # gate in post-compare-gates.ts GATES, each reported as
-        # `<script>: passed|FAILED (exit N)`, which trailmap's stats sync reads.
         run: pnpm exec tsx packages/parity/lib/api-compare/post-compare-gates.ts
       - name: Receipt audit gate
         # RFC 0130. Fails on any activerecord or activemodel receipt no other gate judges: a
@@ -2722,12 +2719,8 @@ jobs:
           set -euo pipefail
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
           enrolled=$(pnpm --silent vendor:fetch --print-lib-paths | jq -r 'keys[]')
-          units=$(pnpm exec tsx --input-type=module -e "
-            import { DIR_TO_PACKAGES } from './packages/parity/lib/api-compare/config.ts';
-            console.log(process.argv.slice(1).flatMap((dir) => DIR_TO_PACKAGES[dir] ?? [dir]).join(' '));
-          " $SCOPED_PACKAGES)
           status=0
-          for pkg in $units; do
+          for pkg in $SCOPED_PACKAGES; do
             if grep -qxF "$pkg" <<<"$enrolled"; then
               bash scripts/ci/scoped-comparison.sh "$pkg" || status=1
             else
