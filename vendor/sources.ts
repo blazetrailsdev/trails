@@ -1826,12 +1826,9 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "lib/omniauth/rails_csrf_protection",
         libEntryFile: "lib/omniauth/rails_csrf_protection.rb",
         testPath: "test",
-        compareApi: false,
-        apiExcludedReason:
-          "extract-ts-api.ts refuses a package with no dist; the omniauth-gem-port RFC's omniauth-rails-csrf-protection-port story creates packages/omniauth-rails-csrf-protection and enrolls it.",
         compareTests: false,
         testsExcludedReason:
-          "no packages/omniauth-rails-csrf-protection exists yet; the omniauth-gem-port RFC's omniauth-rails-csrf-protection-port story enrolls it.",
+          "the upstream tests boot a Rails app with OmniAuth; the omniauth-gem-port RFC's omniauth-rails-csrf-protection-port story enrolls them.",
       },
     ],
   },

@@ -82,6 +82,7 @@ export const GATED_PACKAGES = [
   "controller-testing",
   "hashie",
   "omniauth",
+  "omniauth-rails-csrf-protection",
   "responders",
   "devise",
   "rack-attack",

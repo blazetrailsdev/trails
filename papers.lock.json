@@ -614,6 +614,18 @@
         "omniauth@v2.4.2"
       ]
     },
+    "@blazetrails/omniauth-rails-csrf-protection": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/activesupport",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "omniauth-rails_csrf_protection@v2.0.1"
+      ]
+    },
     "@blazetrails/orm-adapter": {
       "license": "MIT",
       "dependencies": [

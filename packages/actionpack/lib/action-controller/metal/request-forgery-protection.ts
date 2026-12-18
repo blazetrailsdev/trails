@@ -3,6 +3,7 @@ import type { Callbacks as ASCallbacks, Extended } from "@blazetrails/activesupp
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -359,7 +360,7 @@ export interface CsrfTokenStorage {
 export interface CsrfController {
   request: CsrfRequest;
   session?: { isEnabled?: () => boolean } | Record<string, unknown> | null;
-  params?: { get(key: string): unknown };
+  params?: object;
   mediaType?: string | null;
   handleUnverifiedRequest: typeof handleUnverifiedRequest;
   unverifiedRequestWarningMessage: typeof unverifiedRequestWarningMessage;
@@ -616,7 +617,7 @@ export async function maskedAuthenticityToken(
 
 /** @internal */
 export function formAuthenticityParam(this: CsrfController): unknown {
-  return this.params!.get(this.requestForgeryProtectionToken!);
+  return hashAref(this.params!, this.requestForgeryProtectionToken!);
 }
 
 /** @internal */

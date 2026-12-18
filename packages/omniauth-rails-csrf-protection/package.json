@@ -1,0 +1,58 @@
+{
+  "name": "@blazetrails/omniauth-rails-csrf-protection",
+  "version": "0.1.0-alpha0.14",
+  "description": "Provides CSRF protection on the OmniAuth request endpoint on Rails applications, mirroring Ruby's omniauth-rails_csrf_protection",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/omniauth-rails-csrf-protection"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-rails-csrf-protection#readme",
+  "type": "module",
+  "main": "dist/rails-csrf-protection.js",
+  "types": "dist/rails-csrf-protection.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/rails-csrf-protection.d.ts",
+      "default": "./dist/rails-csrf-protection.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "omniauth-rails_csrf_protection",
+      "ref": "v2.0.1",
+      "sha": "c4f53d72e6a278c02f1a6d294c4f8004354ee0b7"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

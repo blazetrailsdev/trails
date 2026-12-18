@@ -2187,6 +2187,25 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/omniauth-rails-csrf-protection:
+    dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/orm-adapter:
     dependencies:
       '@blazetrails/activerecord':
@@ -3504,6 +3523,9 @@ importers:
       '@blazetrails/omniauth':
         specifier: workspace:*
         version: link:../../packages/omniauth
+      '@blazetrails/omniauth-rails-csrf-protection':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-rails-csrf-protection
       '@blazetrails/orm-adapter':
         specifier: workspace:*
         version: link:../../packages/orm-adapter

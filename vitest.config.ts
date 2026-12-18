@@ -374,6 +374,12 @@ const alias = {
   "@blazetrails/rack-test": path.resolve(__dirname, "packages/rack-test/lib/index.ts"),
   "@blazetrails/hashie/": path.resolve(__dirname, "packages/hashie/lib") + "/",
   "@blazetrails/hashie": path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
+  "@blazetrails/omniauth-rails-csrf-protection/":
+    path.resolve(__dirname, "packages/omniauth-rails-csrf-protection/lib") + "/",
+  "@blazetrails/omniauth-rails-csrf-protection": path.resolve(
+    __dirname,
+    "packages/omniauth-rails-csrf-protection/lib/rails-csrf-protection.ts",
+  ),
   "@blazetrails/omniauth/": path.resolve(__dirname, "packages/omniauth/lib") + "/",
   "@blazetrails/omniauth": path.resolve(__dirname, "packages/omniauth/lib/omniauth.ts"),
   "@blazetrails/warden/": path.resolve(__dirname, "packages/warden/lib") + "/",
