@@ -308,16 +308,21 @@ Concern.included.call(Behavior, null, function (this: BehaviorClass) {
   Object.setPrototypeOf(
     link,
     new Proxy(Object.create(Object.getPrototypeOf(link) as object) as object, {
-      get(target, prop, receiver: Behavior) {
-        const value = Reflect.get(target, prop, receiver);
-        if (value !== undefined || typeof prop === "symbol" || Reflect.has(target, prop)) {
-          return value;
+      get(
+        target,
+        prop,
+        receiver: Behavior & {
+          respondToMissing: typeof respondToMissing;
+          methodMissing: typeof methodMissing;
+        },
+      ) {
+        if (typeof prop === "symbol" || prop === "controller" || Reflect.has(target, prop)) {
+          return Reflect.get(target, prop, receiver);
         }
-        if (prop === "controller") return value;
-        if (respondToMissing.call(receiver, prop)) {
-          return (...args: unknown[]) => methodMissing.call(receiver, prop, ...args);
+        if (receiver.respondToMissing(prop)) {
+          return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
         }
-        return value;
+        return Reflect.get(target, prop, receiver);
       },
     }),
   );

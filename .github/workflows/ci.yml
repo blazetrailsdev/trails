@@ -1062,6 +1062,11 @@ jobs:
             files: packages/trailties/test/application/test-runner.test.ts
           - shard: test
             files: packages/trailties/test/application/test.test.ts
+    services:
+      memcached:
+        image: memcached:1.6
+        ports:
+          - 11211:11211
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

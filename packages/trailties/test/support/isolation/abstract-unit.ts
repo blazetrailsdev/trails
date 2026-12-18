@@ -15,7 +15,6 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { Dependencies } from "@blazetrails/activesupport";
 import { MethodCallAssertions } from "@blazetrails/activesupport/testing/method-call-assertions";
-import "@blazetrails/activesupport/cache/mem-cache-store";
 import { Stream } from "@blazetrails/activesupport/testing/stream";
 import { assert, assertEqual, assertMatch } from "@blazetrails/activesupport/testing/assertions";
 import { TestCase } from "@blazetrails/activesupport/test-case";

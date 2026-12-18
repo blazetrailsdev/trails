@@ -47,7 +47,12 @@ export class Middleware {
 
   equals(middleware: unknown): boolean | undefined {
     if (middleware instanceof Middleware) return this.klass === middleware.klass;
-    if (typeof middleware === "function") return this.klass === middleware;
+    if (
+      typeof middleware === "function" ||
+      (typeof middleware === "object" && middleware !== null && isModuleObject(middleware))
+    ) {
+      return this.klass === middleware;
+    }
     return undefined;
   }
 

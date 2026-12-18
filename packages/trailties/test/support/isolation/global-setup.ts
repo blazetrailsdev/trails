@@ -40,7 +40,13 @@ export default async function setup(): Promise<void> {
 
   const applicationPath = File.join(appTemplatePath, "config/application.ts");
   const contents = await File.readAsync(applicationPath);
-  await getFs().writeFile!(applicationPath, contents.replace(/^await Bundler\.require.*\n/m, ""));
+  await getFs().writeFile!(
+    applicationPath,
+    contents.replace(
+      /^await Bundler\.require.*\n/m,
+      'import "@blazetrails/activesupport/cache/mem-cache-store";\n',
+    ),
+  );
 
   const viteConfigPath = File.join(appTemplatePath, "vite.config.ts");
   const viteConfig = await File.readAsync(viteConfigPath);

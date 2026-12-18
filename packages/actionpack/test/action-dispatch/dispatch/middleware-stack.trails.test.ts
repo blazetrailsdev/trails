@@ -5,7 +5,8 @@ import {
   MiddlewareStack,
   type MiddlewareBlock,
 } from "../../../lib/action-dispatch/middleware/stack.js";
-import type { RackEnv, RackResponse } from "@blazetrails/rack";
+import { Rack, type RackEnv, type RackResponse } from "@blazetrails/rack";
+import "@blazetrails/rack-cache";
 
 type RackApp = (env: RackEnv) => Promise<RackResponse>;
 
@@ -112,5 +113,13 @@ describe("MiddlewareStack#delete on a class that is not a MiddlewareFactory", ()
     expect(() => new MiddlewareStack().deleteBang(NoRackConstructor)).toThrow(
       "No such middleware to remove",
     );
+  });
+
+  it("inspects and matches a module middleware by its name", () => {
+    const stack = new MiddlewareStack();
+    stack.use(Rack.Cache as never);
+    expect(stack.middlewares[0].inspect()).toBe("Rack::Cache");
+    stack.delete(Rack.Cache as never);
+    expect(stack.middlewares).toHaveLength(0);
   });
 });
