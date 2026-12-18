@@ -98,14 +98,14 @@ export class ExclusiveConnectionTimeoutError extends ConnectionTimeoutError {
 export class ConnectionNotDefined extends ConnectionNotEstablished {
   readonly connectionName?: string | null;
   readonly role?: string;
-  readonly shard?: string;
+  readonly shard?: string | number;
 
   constructor(
     message?: string,
     options?: {
       connectionName?: string | null;
       role?: string;
-      shard?: string;
+      shard?: string | number;
       connectionPool?: unknown;
       cause?: unknown;
     },

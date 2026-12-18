@@ -35,7 +35,9 @@ export async function connectsTo(
   this: typeof Base,
   options: {
     database?: Record<string, string | Record<string, unknown>>;
-    shards?: Record<string, Record<string, string | Record<string, unknown>>>;
+    shards?:
+      | Record<string, Record<string, string | Record<string, unknown>>>
+      | Map<string | number, Record<string, string | Record<string, unknown>>>;
   },
 ): Promise<ConnectionPool[]> {
   if (!(this === ActiveRecord.Base || this.isAbstractClass())) {
@@ -46,24 +48,29 @@ export async function connectsTo(
   }
 
   const database = options.database ?? {};
-  const shards = options.shards ?? {};
+  const shards: Map<string | number, Record<string, unknown>> = options.shards instanceof Map
+    ? options.shards
+    : new Map(Object.entries(options.shards ?? {}));
 
-  if (Object.keys(database).length > 0 && Object.keys(shards).length > 0) {
+  if (Object.keys(database).length > 0 && shards.size > 0) {
     throw new ArgumentError(
       "`connects_to` can only accept a `database` or `shards` argument, but not both arguments.",
     );
   }
 
   const connections: ConnectionPool[] = [];
-  this._shardKeys = Object.keys(shards);
-  const shardEntries: Record<string, Record<string, unknown>> = Object.keys(shards).length > 0
-    ? shards
-    : { default: database };
-  this.defaultShard = Object.keys(shardEntries)[0];
 
-  for (const [shard, dbKeys] of Object.entries(shardEntries)) {
-    for (const [role, dbKey] of Object.entries(dbKeys)) {
-      const dbConfig = resolveConfigForConnection.call(this, dbKey)!;
+  this._shardKeys = [...shards.keys()];
+
+  if (shards.size === 0) {
+    shards.set("default", database);
+  }
+
+  this.defaultShard = [...shards.keys()][0];
+
+  for (const [shard, databaseKeys] of shards) {
+    for (const [role, databaseKey] of Object.entries(databaseKeys)) {
+      const dbConfig = resolveConfigForConnection.call(this, databaseKey)!;
 
       this.connectionClass = true;
       connections.push(
@@ -81,7 +88,7 @@ export async function connectsTo(
 
 export function connectedTo<T>(
   this: typeof Base,
-  options: { role?: string; shard?: string; preventWrites?: boolean },
+  options: { role?: string; shard?: string | number; preventWrites?: boolean },
   fn: () => T,
 ): T {
   if (!(this === ActiveRecord.Base || this.isAbstractClass())) {
@@ -99,14 +106,14 @@ export function connectedTo<T>(
   }
 
   const { role, shard, preventWrites = false } = options;
-  if (!role && !shard) {
+  if (role == null && shard == null) {
     throw new ArgumentError("must provide a `shard` and/or `role`.");
   }
 
   return withRoleAndShard.call(this, role, shard, preventWrites, fn) as T;
 }
 
-type ConnectedToManyOptions = { role: string; shard?: string; preventWrites?: boolean };
+type ConnectedToManyOptions = { role: string; shard?: string | number; preventWrites?: boolean };
 
 export function connectedToMany<T>(
   this: typeof Base,
@@ -158,7 +165,7 @@ export async function connectedToAllShards<T>(
 
 export function connectingTo(
   this: typeof Base,
-  options: { role?: string; shard?: string; preventWrites?: boolean },
+  options: { role?: string; shard?: string | number; preventWrites?: boolean },
 ): void {
   const { role = this.defaultRole, shard = this.defaultShard } = options;
   let { preventWrites = false } = options;
@@ -169,7 +176,7 @@ export function connectingTo(
 
 export function isConnectedTo(
   this: typeof Base,
-  options: { role: string; shard?: string },
+  options: { role: string; shard?: string | number },
 ): boolean {
   return (
     coreCurrentRole.call(this) === options.role &&
@@ -320,7 +327,7 @@ export function clearCacheBang(this: typeof Base): void {
   this.connectionPool().schemaCache.clearBang();
 }
 
-export function shardKeys(this: typeof Base): string[] {
+export function shardKeys(this: typeof Base): (string | number)[] {
   const connClass = this.connectionClassForSelf();
   return connClass._shardKeys ?? [];
 }
@@ -336,7 +343,7 @@ export function isSharded(this: typeof Base): boolean {
 export function withRoleAndShard<T>(
   this: typeof Base,
   role: string | undefined,
-  shard: string | undefined,
+  shard: string | number | undefined,
   preventWrites: boolean,
   fn: () => T,
 ): T {
@@ -363,11 +370,11 @@ export function withRoleAndShard<T>(
 /** @internal */
 export function appendToConnectedToStack(entry: {
   role?: string;
-  shard?: string;
+  shard?: string | number;
   preventWrites?: boolean;
   klasses: any[];
 }): void {
-  if (isShardSwappingProhibited() && entry.shard) {
+  if (isShardSwappingProhibited() && presence(entry.shard) != null) {
     throw new ArgumentError("cannot swap `shard` while shard swapping is prohibited.");
   }
   connectedToStack().push(entry);

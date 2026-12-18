@@ -21,7 +21,7 @@ export const Stats = {
 
   /** @internal */
   async connectionsStats(this: StoreHost): Promise<Record<string, ConnectionStats>> {
-    const pairs: [string, ConnectionStats][] = [];
+    const pairs: [string | number, ConnectionStats][] = [];
     await this.withEachConnection({}, async () => {
       pairs.push([Entry.currentShard(), await this.connectionStats()]);
     });

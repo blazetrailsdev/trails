@@ -1391,7 +1391,7 @@ describe("TransactionalFixturesOnConnectionNotification", () => {
 
   async function fireConnectionNotification(
     pool: MockPool,
-    { shard = Base.defaultShard }: { shard?: string } = {},
+    { shard = Base.defaultShard }: { shard?: string | number } = {},
   ): Promise<void> {
     await assertCalledWith(
       Base.connectionHandler,
