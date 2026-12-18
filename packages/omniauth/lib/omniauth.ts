@@ -1,14 +1,23 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { classModule, include, rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { eachPair, Hash, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
+import { eachPair, fetch, Hash, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { Logger } from "@blazetrails/ruby-compat/logger";
-import { rbFSend, TopLevel, writerSpelling } from "@blazetrails/ruby-compat/object";
+import {
+  isPlainHash,
+  rbFSend,
+  rbObjAsString,
+  rtest,
+  TopLevel,
+  writerSpelling,
+} from "@blazetrails/ruby-compat/object";
 import { stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { Singleton } from "@blazetrails/ruby-compat/singleton";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { AuthHash } from "./auth-hash.js";
 import { AuthenticityError, AuthenticityTokenProtection } from "./authenticity-token-protection.js";
 import { FailureEndpoint } from "./failure-endpoint.js";
 import { Form } from "./form.js";
+import { KeyStore } from "./key-store.js";
 import { VERSION } from "./version.js";
 
 export class Error extends StandardError {}
@@ -28,6 +37,14 @@ export class OmniAuth {
 
   static get Strategies(): typeof Strategies {
     return Strategies;
+  }
+
+  static get AuthHash(): typeof AuthHash {
+    return AuthHash;
+  }
+
+  static get KeyStore(): typeof KeyStore {
+    return KeyStore;
   }
 
   static get Form(): typeof Form {
@@ -67,6 +84,12 @@ export class OmniAuth {
 
   static logger(): Logger {
     return this.config().logger;
+  }
+
+  static mockAuthFor(provider: string): AuthHash {
+    const mockAuth = this.config().mockAuth;
+    const mock = mockAuth[String(provider)];
+    return rtest(mock) ? mock : mockAuth["default"];
   }
 
   static get Utils(): typeof Utils {
@@ -119,6 +142,13 @@ export class Configuration {
       testMode: false,
       logger: this.defaultLogger(),
       allowedRequestMethods: ["post"],
+      mockAuth: {
+        default: new AuthHash({
+          provider: "default",
+          uid: "1234",
+          info: { name: "Example User" },
+        }),
+      },
       silenceGetWarning: false,
       allowedHosts: null,
     });
@@ -146,6 +176,7 @@ export class Configuration {
   allowedRequestMethods: string[] = null!;
   formCss: string = null!;
   testMode: boolean = null!;
+  mockAuth: Record<string, AuthHash> = null!;
   fullHost: unknown = null;
   camelizations: Record<string, string> = null!;
   logger: Logger = null!;
@@ -209,6 +240,26 @@ export class Configuration {
     } else {
       return this._afterRequestPhase;
     }
+  }
+
+  addMock(
+    provider: string,
+    original: Record<string, unknown> | Map<string, unknown> = {},
+  ): AuthHash {
+    let mock: Record<string, unknown> | AuthHash = {};
+    eachPair(original, (key, val) => {
+      (mock as Record<string, unknown>)[rbObjAsString(key)] = isPlainHash(val)
+        ? { ...val }
+        : val instanceof Hash
+          ? val.transformKeys((k) => rbObjAsString(k))
+          : val;
+    });
+
+    const default_ = fetch<AuthHash>(this.mockAuth, "default");
+    mock = default_.merge(mock);
+    (mock as AuthHash).set("provider", String(provider));
+
+    return (this.mockAuth[String(provider)] = mock as AuthHash);
   }
 
   addCamelization(name: string, camelized: string): string {
