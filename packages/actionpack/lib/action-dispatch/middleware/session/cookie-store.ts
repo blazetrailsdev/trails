@@ -2,7 +2,7 @@ import type { RackApp } from "@blazetrails/rack";
 import type { PersistedRequest } from "@blazetrails/rack-session";
 import { SessionId as RackSessionId } from "@blazetrails/rack-session";
 import { AbstractSecureStore } from "./abstract-store.js";
-import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { stringifyKeysBang } from "@blazetrails/activesupport";
 import { Session } from "../../../namespaces.js";
 
@@ -21,14 +21,14 @@ export interface CookieJarLike {
 
 export class SessionId {
   readonly #obj: RackSessionId;
-  readonly #cookieValue: Record<string, unknown>;
+  readonly #cookieValue: object;
 
-  constructor(sessionId: RackSessionId, cookieValue: Record<string, unknown> = {}) {
+  constructor(sessionId: RackSessionId, cookieValue: object = {}) {
     this.#obj = sessionId;
     this.#cookieValue = cookieValue;
   }
 
-  get cookieValue(): Record<string, unknown> {
+  get cookieValue(): object {
     return this.#cookieValue;
   }
 
@@ -129,7 +129,10 @@ export class CookieStore extends AbstractSecureStore {
     _options?: Record<string, unknown>,
   ): Promise<SessionId> {
     sessionData["session_id"] = sid.publicId;
-    return new SessionId(sid, sessionData);
+    /** @inventedArm CONVERGEABLE session-to-hash-returns-a-hash */
+    const hash = new Hash<string, unknown>();
+    for (const [k, v] of Object.entries(sessionData)) hash.set(k, v);
+    return new SessionId(sid, hash);
   }
 
   /** @internal */

@@ -99,3 +99,17 @@ from the reported column to the end of that line, and carries
 This is a genuine language shortcoming, ratified repo-wide here. Code that
 serves it cites this section, and a new instance is not a new decision to
 argue.
+
+## An annotated template keeps its source-mapped line (`ERB#call`'s preamble)
+
+Rails 8.1 annotates a template with
+`@output_buffer.safe_append='<!-- BEGIN #{template.short_identifier}\n-->';`
+(`vendor/rails/v8.1.4.1/actionview/lib/action_view/template/handlers/erb.rb:89`).
+The literal newline adds a line `compile`'s `module_eval` offset does not
+count, so an error on template line 1 is reported as line 2
+(`vendor/rails/v8.1.4.1/actionview/test/actionpack/controller/render_test.rb:1533-1545`).
+trails emits the same preamble, but one precompiled module serves both
+annotation modes and its source map names the template's own line. By
+operator ruling (2026-12-18), **an annotated template's error keeps its
+source-mapped line**: line 1 stays line 1. Reproducing Rails' line would need
+a compiled module per annotation mode and a loader that picks one.

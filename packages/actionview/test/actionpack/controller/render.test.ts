@@ -1466,6 +1466,7 @@ describe("RenderTest", () => {
     const line = exc.backtrace()![0];
     const m = line.match(/:(\d+):/);
     assert(m);
+    // PERMANENT-SKIP: packages/actionview/CLAUDE.md, "An annotated template keeps its source-mapped line (`ERB#call`'s preamble)": Rails 8.1 reports "2".
     expect(m![1]).toBe("1");
   });
 
