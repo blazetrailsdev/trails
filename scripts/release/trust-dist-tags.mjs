@@ -51,8 +51,12 @@ const request = async (uri, method, body) => {
         throw new Error(String(error?.message ?? error).split("\n")[0], { cause: error });
       approvals++;
       if (attempt > 0) {
-        console.error(`npm approval expired (link issued ${hhmm(issued)} UTC, ~5 min lifetime)`);
-        process.exit(1);
+        throw Object.assign(
+          new Error(`npm approval expired (link issued ${hhmm(issued)} UTC, ~5 min lifetime)`, {
+            cause: error,
+          }),
+          { abort: true },
+        );
       }
       console.log(`approval ${approvals} expired; asking again`);
     }
@@ -72,9 +76,13 @@ const stateFile = process.env.TRUSTED_STATE;
 const backupDir = "node_modules/.cache/release-trust-backups";
 const without = [];
 const failedNames = new Set();
+const reached = new Set();
 for (const name of names) {
+  reached.add(name);
   try {
-    const configs = await request(trustUri(name), "GET");
+    const configs = await request(trustUri(name), "GET").catch((error) => {
+      throw Object.assign(error, { abort: true });
+    });
     const ours = (Array.isArray(configs) ? configs : []).find(isOurs);
     if (ours && (ours.permissions ?? []).includes("manageDistTags")) continue;
     without.push(name);
@@ -111,10 +119,13 @@ for (const name of names) {
   } catch (error) {
     failedNames.add(name);
     console.error(`${name}: ${error.message}`);
+    if (error.abort || error.cause?.abort) break;
   }
 }
 
-const confirmed = names.filter((n) => !failedNames.has(n) && (!check || !without.includes(n)));
+const confirmed = names.filter(
+  (n) => reached.has(n) && !failedNames.has(n) && (!check || !without.includes(n)),
+);
 if (stateFile) {
   const known = (await readFile(stateFile, "utf8").catch(() => "")).split("\n").filter(Boolean);
   await mkdir(stateFile.replace(/\/[^/]*$/, ""), { recursive: true });
@@ -127,7 +138,7 @@ if (stateFile) {
 const failed = failedNames.size;
 if (check) {
   if (without.length) console.log(`Without "Allow npm dist-tag": ${without.join(" ")}`);
-  else console.log(`Every package's Trusted Publisher may move dist-tags.`);
+  else if (!failed) console.log(`Every package's Trusted Publisher may move dist-tags.`);
   process.exitCode = without.length || failed ? 1 : 0;
 } else {
   if (without.length && !failed)

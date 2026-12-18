@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,19 @@ const SCRIPT = path.resolve(
   "release/trust-dist-tags.mjs",
 );
 
-async function trust(failures: number) {
+const OURS = (permissions: string[]) =>
+  JSON.stringify([
+    {
+      id: "1",
+      type: "github",
+      permissions,
+      claims: { repository: "blazetrailsdev/trails", workflow_ref: { file: "release.yml" } },
+    },
+  ]);
+
+const EXPIRED = `Object.assign(new Error("404 Not Found - GET https://registry.npmjs.org/-/v1/done?authId=x"), { code: "E404", headers: { "set-cookie": ["__cf_bm=secret"] } })`;
+
+async function trust(args: string[], answers: Record<string, string[]>) {
   const dir = await mkdtemp(path.join(tmpdir(), "release-trust-"));
   try {
     const npmDir = path.join(dir, "npm");
@@ -26,27 +38,30 @@ async function trust(failures: number) {
     );
     await writeFile(
       path.join(npmDir, "node_modules/npm-registry-fetch/lib/index.js"),
-      `let calls = 0;
-const fetch = async () => {
-  if (calls++ < ${failures}) {
-    const error = new Error("404 Not Found - GET https://registry.npmjs.org/-/v1/done?authId=x");
-    error.code = "E404";
-    error.headers = { "set-cookie": ["__cf_bm=secret"] };
-    throw error;
-  }
-  return [{ type: "github", permissions: ["manageDistTags"], claims: { repository: "blazetrailsdev/trails", workflow_ref: { file: "release.yml" } } }];
+      `const answers = { ${Object.entries(answers)
+        .map(([method, list]) => `${method}: [${list.join(", ")}]`)
+        .join(", ")} };
+const fetch = async (uri, { method }) => {
+  const answer = answers[method].shift();
+  if (answer instanceof Error) throw answer;
+  return answer;
 };
 fetch.json = fetch;
 export default fetch;`,
     );
-    return await new Promise<{ code: number; out: string }>((resolve) =>
+    const state = path.join(dir, "trusted");
+    const result = await new Promise<{ code: number; out: string }>((resolve) =>
       execFile(
         "node",
-        [SCRIPT, "--check", "@blazetrails/a"],
-        { cwd: dir, env: { PATH: globalThis.process.env.PATH, NPM_DIR: npmDir } },
+        [SCRIPT, ...args],
+        {
+          cwd: dir,
+          env: { PATH: globalThis.process.env.PATH, NPM_DIR: npmDir, TRUSTED_STATE: state },
+        },
         (error, out, err) => resolve({ code: error ? Number(error.code) : 0, out: `${out}${err}` }),
       ),
     );
+    return { ...result, state: await readFile(state, "utf8").catch(() => null) };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -54,16 +69,43 @@ export default fetch;`,
 
 describe("trust-dist-tags.mjs", () => {
   it("asks again once when an approval expires", async () => {
-    const { code, out } = await trust(1);
+    const { code, out } = await trust(["--check", "@blazetrails/a"], {
+      GET: [EXPIRED, OURS(["manageDistTags"])],
+    });
     expect(out).toContain("approval 1 expired; asking again");
     expect(code).toBe(0);
   });
 
   it("fails with one line when the second approval expires, and logs no headers", async () => {
-    const { code, out } = await trust(2);
+    const { code, out } = await trust(["--check", "@blazetrails/a", "@blazetrails/b"], {
+      GET: [EXPIRED, EXPIRED],
+    });
     expect(code).toBe(1);
-    expect(out).toMatch(/npm approval expired \(link issued \d\d:\d\d UTC, ~5 min lifetime\)/);
-    expect(out).not.toContain("set-cookie");
+    expect(out).toMatch(
+      /^approval 1 expired; asking again\n@blazetrails\/a: npm approval expired \(link issued \d\d:\d\d UTC, ~5 min lifetime\)\n$/,
+    );
     expect(out).not.toContain("secret");
+    expect(out).not.toContain("Every package");
+  });
+
+  it("stops at the first failed check instead of failing every package", async () => {
+    const { code, out } = await trust(["--check", "@blazetrails/a", "@blazetrails/b"], {
+      GET: ['Object.assign(new Error("401 Unauthorized\\nmore"), { code: "E401" })'],
+    });
+    expect(code).toBe(1);
+    expect(out).toBe("@blazetrails/a: 401 Unauthorized\n");
+  });
+
+  it("restores the old configuration when the replacement's approval expires", async () => {
+    const { code, out, state } = await trust(["@blazetrails/a", "@blazetrails/b"], {
+      GET: [OURS([])],
+      DELETE: ["null"],
+      POST: [EXPIRED, EXPIRED, "null"],
+    });
+    expect(code).toBe(1);
+    expect(out).toContain("restoring the old configuration");
+    expect(out).toContain("@blazetrails/a: npm approval expired");
+    expect(out).not.toContain("@blazetrails/b");
+    expect(state).toBe("\n");
   });
 });

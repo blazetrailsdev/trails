@@ -55,7 +55,8 @@ with_approval() {
   local log="$TMPDIR_PACK/approval.log" attempt issued status
   for attempt in 1 2; do
     issued=$(date -u +%H:%M)
-    { "$@" 2>&1 1>&3 | grep -viE 'set-cookie|^npm (error|verbose) +(headers|cookie)' | tee "$log" >&2; status=${PIPESTATUS[0]}; } 3>&1
+    status=0
+    { "$@" 2>&1 1>&3 | tee "$log" >&2; } 3>&1 || status=$?
     [ "$status" = 0 ] && return 0
     grep -q '404 Not Found - GET .*/-/v1/done' "$log" || return 1
     [ "$attempt" = 2 ] && { echo "npm approval expired (link issued $issued UTC, ~5 min lifetime)" >&2; return 1; }
