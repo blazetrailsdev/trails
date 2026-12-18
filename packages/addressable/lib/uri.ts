@@ -675,14 +675,13 @@ export class URI {
     if (this._normalizedUserinfo !== NONE) return this._normalizedUserinfo as string | null;
     const currentUser = this.normalizedUser();
     const currentPassword = this.normalizedPassword();
+    this._normalizedUserinfo = null;
     if (currentUser == null && currentPassword == null) {
       this._normalizedUserinfo = null;
     } else if (currentUser != null && currentPassword != null) {
       this._normalizedUserinfo = `${currentUser}:${currentPassword}`;
     } else if (currentUser != null && currentPassword == null) {
       this._normalizedUserinfo = `${currentUser}`;
-    } else {
-      this._normalizedUserinfo = null;
     }
     return this._normalizedUserinfo as string | null;
   }
@@ -733,11 +732,15 @@ export class URI {
         const host = this.host.trim().toLowerCase();
         const unencoded = URI.unencodeComponent(host) as string;
         let result: string;
-        try {
-          result = IDNA.toAscii(unencoded.toLowerCase()).replaceAll("%", "%25");
-        } catch (error) {
-          if (!IDNA.CONVERSION_ERRORS.some((klass) => error instanceof klass)) throw error;
-          result = this.host.trim().replace(/[A-Z]/g, (c) => c.toLowerCase());
+        if (!unencoded.includes("\uFFFD")) {
+          try {
+            result = IDNA.toAscii(unencoded.toLowerCase()).replaceAll("%", "%25");
+          } catch (error) {
+            if (!IDNA.CONVERSION_ERRORS.some((klass) => error instanceof klass)) throw error;
+            result = this.host.trim().replace(/[A-Z]/g, (c) => c.toLowerCase());
+          }
+        } else {
+          result = host;
         }
         if (/[^.]\.$/.test(result)) {
           result = result.slice(0, -1);
