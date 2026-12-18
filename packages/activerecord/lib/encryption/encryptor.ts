@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { isPresent } from "@blazetrails/activesupport";
 import { Encoding as RbEncoding } from "@blazetrails/ruby-compat/encoding";
@@ -94,8 +95,16 @@ export class Encryptor {
     try {
       this.deserializeMessage(text);
       return true;
-    } catch {
-      return false;
+    } catch (e) {
+      if (
+        e instanceof Encoding ||
+        e instanceof OpenSSL.Cipher.CipherError ||
+        e instanceof EncryptedContentIntegrity ||
+        e instanceof Decryption
+      ) {
+        return false;
+      }
+      throw e;
     }
   }
 
@@ -140,7 +149,9 @@ export class Encryptor {
     try {
       return this.serializer().load(message);
     } catch (e) {
-      if (e instanceof ForbiddenClass || e instanceof TypeError) throw new Encoding();
+      if (e instanceof ArgumentError || e instanceof TypeError || e instanceof ForbiddenClass) {
+        throw new Encoding();
+      }
       throw e;
     }
   }
