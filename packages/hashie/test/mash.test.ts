@@ -22,14 +22,14 @@ function hashOf<H extends Map<unknown, unknown>>(hash: H, entries: [unknown, unk
 describe("Hashie::Mash", () => {
   let subject: InstanceType<typeof Hashie.Mash>;
   let originalLogger: Logger;
-  let logger: StringIO;
-  const loggerOutput = () => logger.string();
+  let log: StringIO;
+  const loggerOutput = () => log.string();
 
   beforeEach(() => {
     subject = new Hashie.Mash();
     originalLogger = Hashie.logger;
-    logger = new StringIO();
-    Hashie.logger = new Logger(logger);
+    log = new StringIO();
+    Hashie.logger = new Logger(log);
   });
 
   afterEach(() => {
