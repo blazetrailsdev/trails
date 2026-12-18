@@ -1,6 +1,7 @@
 import { BinaryType } from "@blazetrails/activemodel";
 import { Base, QueryAttribute, SchemaDumper } from "@blazetrails/activerecord";
 import { constSet, Dir, getFs, rbFLoad, StringIO, TopLevel } from "@blazetrails/ruby-compat";
+import { build } from "vite";
 import { EXAMPLES } from "../src/host/examples.ts";
 
 const APPLICATION_ID = 0x54524c53;
@@ -19,6 +20,10 @@ const STARTERS: Record<string, [string, string[]]> = {
   new: [
     new URL("../templates/new/", import.meta.url).pathname,
     ["app", "config", "db", "config.ts", "tsconfig.json"],
+  ],
+  chat: [
+    new URL("../../../../examples/chat/", import.meta.url).pathname,
+    ["app", "config", "db", "lib", "public", "config.ts", "tsconfig.json"],
   ],
 };
 
@@ -41,6 +46,7 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
   const fs = getFs();
   const [root, entries] = STARTERS[name];
   const open = EXAMPLES[name].open.slice(1);
+  if (name === "chat") await build({ root, mode: "playground", logLevel: "warn" });
   const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-`);
   const database = `${dir}/${name}.sqlite`;
   try {
@@ -53,11 +59,15 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
     await pool.migrationContext.migrate();
     pool.schemaReflection.clearBang();
     await pool.schemaReflection.loadAllBang(pool);
-    for (const file of (await fs.readdir!(`${root}app/models`)).sort()) {
+    const seeds = await fs.stat!(`${root}db/seeds.ts`).then(
+      () => true,
+      () => false,
+    );
+    for (const file of seeds ? (await fs.readdir!(`${root}app/models`)).sort() : []) {
       const exports = await import(`${root}app/models/${file}`);
       for (const [id, klass] of Object.entries(exports)) constSet(TopLevel, id, klass);
     }
-    await rbFLoad(`${root}db/seeds.ts`);
+    if (seeds) await rbFLoad(`${root}db/seeds.ts`);
 
     const files = await appFiles(root, entries);
     await pool.withConnection(async (conn) => {

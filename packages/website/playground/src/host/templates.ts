@@ -1,6 +1,7 @@
 const BLOG = "../../../../../examples/browser-sqlite/";
 const BOOKSHELF = "../../templates/bookshelf/";
 const NEW = "../../templates/new/";
+const CHAT = "../../../../../examples/chat/";
 
 const EXAMPLES: Record<string, [string, Record<string, () => Promise<string>>]> = {
   blog: [
@@ -19,6 +20,16 @@ const EXAMPLES: Record<string, [string, Record<string, () => Promise<string>>]> 
       query: "?raw",
       import: "default",
     }),
+  ],
+  chat: [
+    CHAT,
+    import.meta.glob<string>(
+      [
+        "../../../../../examples/chat/{app,config,db,lib}/**/*.{ts,tse,yml,json,css,js}",
+        "../../../../../examples/chat/{config.ts,tsconfig.json}",
+      ],
+      { query: "?raw", import: "default" },
+    ),
   ],
   new: [
     NEW,

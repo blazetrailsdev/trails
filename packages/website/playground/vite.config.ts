@@ -56,6 +56,7 @@ const STARTER_SOURCES: [string, string][] = [
   ["/examples/browser-sqlite/", "blog"],
   ["/playground/templates/bookshelf/", "bookshelf"],
   ["/playground/templates/new/", "new"],
+  ["/examples/chat/", "chat"],
 ];
 
 function editorOnlyFileName(chunk: { moduleIds: string[] }): string {

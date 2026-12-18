@@ -35,4 +35,21 @@ describe("SolidCache::Engine", () => {
       SolidCache.configuration = configuration;
     }
   });
+
+  it("treats a config file with no entry for the environment as empty options", async () => {
+    const configuration = SolidCache.configuration;
+    const paths = { add: vi.fn(), get: () => ({ first: () => import.meta.filename }) };
+    try {
+      const initializer = Engine.initializers.find(({ name }) => name === "solid_cache.config")!;
+      await initializer.bind(Engine).run({
+        paths: () => paths,
+        config: { paths: () => paths },
+        configFor: async () => null,
+      });
+
+      expect(SolidCache.configuration.connectsTo).toBeUndefined();
+    } finally {
+      SolidCache.configuration = configuration;
+    }
+  });
 });

@@ -17,7 +17,12 @@ const requested = linked.get("app") ?? new URLSearchParams(location.search).get(
 const savedExample = sessionStorage.getItem(EXAMPLE_KEY) ?? localStorage.getItem(EXAMPLE_KEY);
 const appId = (id: string | null): id is string =>
   id !== null && /^[\w-]+$/.test(id) && EXAMPLES[id]?.listed !== false;
-const example = appId(requested) ? requested : appId(savedExample) ? savedExample : "blog";
+const example =
+  appId(requested) || (requested !== null && Object.hasOwn(EXAMPLES, requested))
+    ? requested
+    : appId(savedExample)
+      ? savedExample
+      : "blog";
 const FILES_KEY = `trails-browser:${example}:files`;
 const COOKIES_KEY = `trails-browser:${example}:cookies`;
 const TMP_KEY = `trails-browser:${example}:tmp`;
@@ -1098,7 +1103,7 @@ addEventListener("message", (event: MessageEvent) => {
             document.body.dataset.storage === "memory" && mirrored ? { meta: {}, files } : legacy,
           starters: Object.fromEntries(
             Object.entries(EXAMPLES)
-              .filter(([, e]) => e.listed !== false)
+              .filter(([id, e]) => e.listed !== false || id === example)
               .map(([id, e]) => [id, e.title]),
           ),
           db: memoryDb,
@@ -1330,22 +1335,24 @@ appForm.addEventListener("keydown", (e) => {
 });
 const starterChoices = $<HTMLFieldSetElement>("starter-choices");
 starterChoices.append(
-  ...Object.entries(EXAMPLES).map(([id, e], i) => {
-    const choice = document.createElement("label");
-    choice.className = "choice";
-    const radio = Object.assign(document.createElement("input"), {
-      type: "radio",
-      name: "starter",
-      value: id,
-      defaultChecked: i === 0,
-    });
-    const title = document.createElement("strong");
-    title.textContent = e.title;
-    const blurb = document.createElement("small");
-    blurb.textContent = e.blurb;
-    choice.append(radio, title, blurb);
-    return choice;
-  }),
+  ...Object.entries(EXAMPLES)
+    .filter(([, e]) => e.starter !== false)
+    .map(([id, e], i) => {
+      const choice = document.createElement("label");
+      choice.className = "choice";
+      const radio = Object.assign(document.createElement("input"), {
+        type: "radio",
+        name: "starter",
+        value: id,
+        defaultChecked: i === 0,
+      });
+      const title = document.createElement("strong");
+      title.textContent = e.title;
+      const blurb = document.createElement("small");
+      blurb.textContent = e.blurb;
+      choice.append(radio, title, blurb);
+      return choice;
+    }),
 );
 
 const confirmDialog = $<HTMLDialogElement>("confirm-dialog");
@@ -1474,7 +1481,10 @@ async function start(): Promise<void> {
     }
   }
   sessionStorage.removeItem("trails-browser:sw-retried");
-  precache(wide.matches ? [] : ["assets/editor"]);
+  const unlisted = Object.entries(EXAMPLES)
+    .filter(([id, e]) => e.starter === false && id !== example)
+    .flatMap(([id]) => [`images/${id}.sqlite`, `assets/starter-${id}-`]);
+  precache([...(wide.matches ? [] : ["assets/editor"]), ...unlisted]);
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();
   if (owner && Object.hasOwn(EXAMPLES, example)) {

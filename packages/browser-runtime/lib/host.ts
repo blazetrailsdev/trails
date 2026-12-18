@@ -5,6 +5,7 @@ import {
   registerFsAdapter,
   type PathAdapter,
 } from "@blazetrails/ruby-compat/fs-adapter";
+import { httpAdapterConfig, registerHttpAdapter } from "@blazetrails/ruby-compat/http-adapter";
 import { osAdapterConfig, registerOsAdapter } from "@blazetrails/ruby-compat/os-adapter";
 import {
   registerProcessAdapter,
@@ -26,7 +27,9 @@ export function installHost(vfs: VirtualFs, moduleBase: string, sink: ConsoleSin
       return true;
     },
   });
-  const env: Record<string, string | undefined> = { TRAILS_ENV: "development" };
+  const env: Record<string, string | undefined> = vfs.get("/config/environments/playground.ts")
+    ? { TRAILS_ENV: "playground", SECRET_KEY_BASE_DUMMY: "1" }
+    : { TRAILS_ENV: "development" };
   const browserProcess: ProcessAdapter = {
     envSnapshot: () => ({ ...env }),
     argvSnapshot: () => ["browser", "trails"],
@@ -74,4 +77,21 @@ export function installHost(vfs: VirtualFs, moduleBase: string, sink: ConsoleSin
   });
   osAdapterConfig.adapter = "browser";
   registerPsychAdapter("yaml", yaml);
+  const noNetwork = (what: string) =>
+    new Error(`${what} needs a server, and the playground runs in a browser tab`);
+  registerHttpAdapter("browser", {
+    createServer: () => {
+      throw noNetwork("an HTTP server");
+    },
+    connect: async ({ host, port }) => {
+      throw noNetwork(`a connection to ${host}:${port}`);
+    },
+    getaddress: async (host) => {
+      throw noNetwork(`resolving ${host}`);
+    },
+    getaddrinfo: async (host) => {
+      throw noNetwork(`resolving ${host}`);
+    },
+  });
+  httpAdapterConfig.adapter = "browser";
 }

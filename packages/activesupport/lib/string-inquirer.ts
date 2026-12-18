@@ -5,10 +5,6 @@ function isPredicateSpelling(prop: string): boolean {
   return /^is[A-Z]/.test(prop) && !KERNEL_METHODS.has(prop) && !PROTOCOL_PROBES.has(prop);
 }
 
-export interface StringInquirer {
-  [predicate: `is${Capitalize<string>}`]: () => boolean;
-}
-
 export class StringInquirer extends String {}
 
 Object.setPrototypeOf(
