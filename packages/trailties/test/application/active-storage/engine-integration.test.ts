@@ -42,6 +42,14 @@ import { STDOUT } from "@blazetrails/ruby-compat/io";
 ${await File.readAsync(development)}`,
     );
     await t.addToEnvConfig("development", "this.config.activeStorage.logger = new Logger(STDOUT);");
+
+    await t.appFile(
+      "config/boot.ts",
+      `import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
+setEnv("BUNDLE_GEMFILE", ${JSON.stringify(await t.appPath("package.json"))});
+import "@blazetrails/trailties/all";
+`,
+    );
   });
 
   afterEach(() => t.teardownApp());

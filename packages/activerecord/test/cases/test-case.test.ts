@@ -47,7 +47,7 @@ describe("TestCaseLeakCheckTest", () => {
 
   it("check connection leaks does not report connections held for reaper maintenance", async () => {
     await self().withTemporaryConnectionPool(async () => {
-      const pool = Base.connectionPool() as ConnectionPool & Record<string, any>;
+      const pool = Base.connectionPool();
 
       const conn = await pool.checkout();
       let maintenanceThread: Thread | undefined;
@@ -112,7 +112,7 @@ describe("TestCaseLeakCheckTest", () => {
 
   it("check connection leaks does not report connections held for async reaper maintenance", async () => {
     await self().withTemporaryConnectionPool(async () => {
-      const pool = Base.connectionPool() as ConnectionPool & Record<string, any>;
+      const pool = Base.connectionPool();
       const originalAsyncExecutor = pool.asyncExecutor;
 
       const asyncExecutor = new FakeAsyncExecutor();
