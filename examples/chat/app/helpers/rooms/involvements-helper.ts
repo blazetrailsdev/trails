@@ -46,6 +46,7 @@ export const InvolvementsHelper = {
         tabindex: 0,
         class: `btn ${involvement}`,
       },
+      null,
       async () =>
         safeJoin([
           await this.viteImageTag(`images/notification-bell-${involvement}.svg`, {

@@ -12,6 +12,7 @@ const SKIPPED = [
   "log",
   "storage",
   "public",
+  "app/views",
   "config/environment.*",
 ];
 

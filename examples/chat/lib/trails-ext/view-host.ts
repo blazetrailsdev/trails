@@ -5,7 +5,12 @@ import type { TagElement } from "@blazetrails/actionview/helpers/tag-helper";
 export interface ViewHost {
   tag(): Record<string, TagElement>;
   linkTo: TagElement;
-  buttonTo(...args: unknown[]): Promise<SafeBuffer>;
+  buttonTo(
+    name?: unknown,
+    options?: unknown,
+    htmlOptions?: Record<string, unknown> | null,
+    block?: () => unknown,
+  ): Promise<SafeBuffer>;
   imageTag(source: unknown, options?: Record<string, unknown>): SafeBuffer;
   viteImageTag(name: string, options?: Record<string, unknown>): Promise<SafeBuffer>;
   viteAssetPath(name: string): Promise<string>;
