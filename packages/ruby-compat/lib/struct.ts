@@ -218,7 +218,10 @@ function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): bo
  */
 export const Struct = {
   /**
-   * `rb_struct_s_def` (`vendor/ruby/v3.3.11/struct.c:643`).
+   * `rb_struct_s_def` (`vendor/ruby/v3.3.11/struct.c:643`). A Ruby member is a
+   * Symbol and the class name a String; both are JS strings, so a leading
+   * capitalized String is the name `new_struct` (`struct.c:263`) seats under
+   * `Struct`.
    *
    * @noRailsEquivalent PERMANENT
    */
