@@ -1,9 +1,3 @@
-# Sourced by scripts/bench/{conduit,chat}/run.sh: pins processes to CPUs in
-# systemd units (or with taskset when sudo is missing), signals and stops them,
-# reads their cgroup counters, and runs k6 on the CPUs left over.
-#
-# The caller sets OUT and DURATION. Each unit is started with
-# `unit_start NAME CPUS LOG COMMAND [VAR=value ...]`.
 BENCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 USE_SYSTEMD=0
 if command -v systemd-run >/dev/null && sudo -n true 2>/dev/null; then USE_SYSTEMD=1; fi

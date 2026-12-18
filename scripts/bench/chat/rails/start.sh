@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# The baseline's counterpart of examples/chat/start.sh: Puma in one process
-# (WEB_CONCURRENCY=0) with RAILS_MAX_THREADS threads, and the Solid Queue
-# worker as its own process, both on YJIT.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TRAILS="$(cd "$HERE/../../../.." && pwd)"

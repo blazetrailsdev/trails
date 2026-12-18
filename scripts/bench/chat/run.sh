@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# The chat request-path benchmark (RFC 0381): the smoke check, a k6 warm-up,
-# then the measured examples/chat/test/performance/http.js run. Writes
-# $OUT/record.json and $OUT/report.md.
-#
-#   OUT=/tmp/chat bash scripts/bench/chat/run.sh
-#
-# Needs: examples/chat/build.sh run (or rails/build.sh for APP=rails), k6, jq,
-# curl, and sudo + systemd-run (falls back to taskset).
 set -euo pipefail
 APP_NAME="${APP:-trails}"
 HERE="$(cd "$(dirname "$0")" && pwd)"

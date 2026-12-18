@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# A clean checkout of upstream Campfire v1.5.13 with campfire-solid.patch
-# applied: the Rails baseline of the chat bench. Fails if the patch does not
-# apply. Ruby comes from the checkout's .ruby-version (3.4.13).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TRAILS="$(cd "$HERE/../../../.." && pwd)"

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Checks the baseline install and copies the trails seed into it. Run
-# examples/chat/build.sh first: the baseline starts from the same seed.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TRAILS="$(cd "$HERE/../../../.." && pwd)"
