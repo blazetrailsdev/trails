@@ -1,5 +1,6 @@
 import { Utils } from "@blazetrails/rack";
 import { eachPair, Hash, hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
+import { last } from "@blazetrails/ruby-compat/array";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { TopLevel, isPlainHash, rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
@@ -13,7 +14,7 @@ export interface SignInsHost {
   log(level: string, message: string): unknown;
   callbackSignInKey(): unknown;
   rememberedSignIn(): Promise<SignIn | null>;
-  rememberedSignIns(): Promise<Hash<string, SignIn>>;
+  rememberedSignIns(): Promise<Record<string, SignIn>>;
   addOriginAndParams(signIn: SignIn): Promise<void>;
   isParamsSmallEnough(params: unknown): boolean;
   paramsBytesize(value: unknown): number;
@@ -36,13 +37,16 @@ export const SignIns = {
     const signIn: SignIn = rtest(data) ? rbObjDup(data) : {};
     await this.addOriginAndParams(signIn);
     const signIns = await this.rememberedSignIns();
-    hashDelete(signIns, key);
+    delete signIns[key];
     hashAset(signIns, key, signIn);
-    const lastSignIns = new Hash<string, SignIn>();
-    for (const [k, v] of [...signIns].slice(-TopLevel.OmniAuth!.config().maxRememberedSignIns)) {
-      hashAset(lastSignIns, k, v);
-    }
-    return await hashAset(this.session(), "omniauth.sign_ins", lastSignIns);
+    return await hashAset(
+      this.session(),
+      "omniauth.sign_ins",
+      Object.fromEntries(
+        // eslint-disable-next-line blazetrails/ruby-compat-native-required -- slice(-0) keeps every entry and a negative count does not raise, unlike Array#last(n)
+        last(Object.entries(signIns), TopLevel.OmniAuth!.config().maxRememberedSignIns),
+      ),
+    );
   },
 
   callbackSignInKey(): unknown {
@@ -57,7 +61,7 @@ export const SignIns = {
     const signIns = await this.rememberedSignIns();
     const remembered =
       typeof key === "string"
-        ? ([...signIns.keys()].find((stored) => Utils.secureCompare(stored, key)) ?? null)
+        ? (Object.keys(signIns).find((stored) => Utils.secureCompare(stored, key)) ?? null)
         : null;
     const signIn = hashDelete(signIns, remembered) as SignIn | null;
     if (rtest(signIn)) await hashAset(this.session(), "omniauth.sign_ins", signIns);
@@ -74,13 +78,9 @@ export const SignIns = {
   },
 
   /** @internal */
-  async rememberedSignIns(this: SignInsHost): Promise<Hash<string, SignIn>> {
+  async rememberedSignIns(this: SignInsHost): Promise<Record<string, SignIn>> {
     const signIns = await hashAref(this.session(), "omniauth.sign_ins");
-    const dup = new Hash<string, SignIn>();
-    if (isPlainHash(signIns) || signIns instanceof Hash) {
-      eachPair(signIns as Record<string, SignIn>, (k, v) => hashAset(dup, k, v));
-    }
-    return dup;
+    return isPlainHash(signIns) ? { ...(signIns as Record<string, SignIn>) } : {};
   },
 
   /** @internal */

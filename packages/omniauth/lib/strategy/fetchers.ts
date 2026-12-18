@@ -54,7 +54,7 @@ export const Fetchers = {
   /** @internal */
   mergeStack(stack: unknown[]): Record<string, unknown> {
     const merged: Record<string, unknown> = {};
-    stack.forEach((hash) => update(merged, hash as Record<string, unknown>));
+    stack.forEach((hash) => update(merged, hash as Record<string, unknown> | Map<string, unknown>));
     return merged;
   },
 };
