@@ -15,6 +15,7 @@ import {
   planInput,
 } from "./plan.mjs";
 import { readManifests, sqlLanes } from "./sql-lanes.mjs";
+import ciYml from "../../.github/workflows/ci.yml?raw";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "plan.mjs");
 
@@ -545,6 +546,26 @@ describe("plan: ci-plan-remaining-lanes", () => {
 describe("gates: the changes job's outputs", () => {
   const manifests = readManifests();
   const at = (files, over = {}) => gates({ files, event: "pull_request", manifests, ...over });
+
+  it.each(["packages/actionview/lib/x.ts", "packages/actionview/test/fixtures/x.tse"])(
+    "an actionview-only PR touching %s runs the leaf actionview step, not trails-tsc-tests",
+    (file) => {
+      const changes = at([file]);
+      expect(changes.actionview_affected).toBe("true");
+      expect(changes.trails_tsc_affected).toBe("false");
+      const lanes = plan({ ...READY_PR, changes }).lanes;
+      expect(lanes["leaf-tests"].steps.actionview).toBe(true);
+      expect(lanes["trails-tsc-tests"].run).toBe(false);
+    },
+  );
+
+  it("the leaf actionview step runs the tse stand-in test", () => {
+    const file = "packages/trails-tsc/test/plugins/tse-stand-in.test.ts";
+    const stand = import.meta.glob("../../packages/trails-tsc/test/plugins/tse-stand-in.test.ts");
+    expect(Object.keys(stand)).toHaveLength(1);
+    const step = ciYml.split("- name: Action View tests\n")[1].split("- name:")[0];
+    expect(step).toMatch(new RegExp(`run: pnpm vitest run .*${file.replaceAll(".", "\\.")}`));
+  });
 
   it("forces every gate on a non-PR event or with no reliable diff", () => {
     for (const input of [{ event: "push" }, { event: "schedule" }, { files: null }]) {
