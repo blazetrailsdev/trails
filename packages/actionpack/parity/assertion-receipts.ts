@@ -63,16 +63,6 @@ export const actioncontroller: Record<string, AssertionReceipt[]> = {
 };
 
 export const actiondispatch: Record<string, AssertionReceipt[]> = {
-  "actiondispatch:dispatch/session/cookie_store_test.rb › CookieStoreTest › close raises when data overflows":
-    [
-      {
-        kind: "assert_equal",
-        value: "s:_myapp_session cookie overflowed with size 5626 bytes",
-        as: "assert_equal",
-        reason:
-          "dispatch/session/cookie_store_test.rb:193 counts MRI's Marshal bytes for the session Hash; trails' Marshal.dump marks a plain object with `@__trails_object`, and byte-identical MRI Marshal output is out of scope by operator ruling (2026-12-18)",
-      },
-    ],
   "actiondispatch:dispatch/mapper_test.rb › MapperTest › deprecated hash": [
     {
       kind: "assert_deprecated",
@@ -249,6 +239,16 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         as: null,
         reason:
           'dispatch/routing_test.rb:4966-4977 `{ id: nil, "id" => "url-tested" }`, in the call and in the expected message — a Ruby Symbol is a JS string, so a JS object cannot hold both `:id` and `"id"` (CLAUDE.md, "A Ruby Symbol is a JS string, never a JS `Symbol`"; packages/actionpack/CLAUDE.md, "A `null` positional keeps its url-helper slot")',
+      },
+    ],
+  "actiondispatch:dispatch/session/cookie_store_test.rb › CookieStoreTest › close raises when data overflows":
+    [
+      {
+        kind: "assert_equal",
+        value: "s:_myapp_session cookie overflowed with size 5626 bytes",
+        as: "assert_equal",
+        reason:
+          "dispatch/session/cookie_store_test.rb:193 counts MRI's Marshal bytes for the session Hash; trails' Marshal.dump marks a plain object with `@__trails_object`, and byte-identical MRI Marshal output is out of scope by operator ruling (2026-12-18)",
       },
     ],
   "actiondispatch:dispatch/system_testing/driver_test.rb › DriverTest › initializing the driver with a browser":
