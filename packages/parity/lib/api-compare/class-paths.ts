@@ -58,14 +58,14 @@ const run = promisify(execFile);
 const nodeSlots = { free: os.availableParallelism(), waiting: [] as (() => void)[] };
 
 /** A `node` child, at most `os.availableParallelism()` of them across every concurrent check. */
-async function runNode(
+export async function runNode(
   args: string[],
   options: { cwd: string },
 ): Promise<{ stdout: string; stderr: string }> {
   if (nodeSlots.free === 0) await new Promise<void>((resolve) => nodeSlots.waiting.push(resolve));
   else nodeSlots.free--;
   try {
-    return await runNode(args, options);
+    return await run("node", args, options);
   } finally {
     const next = nodeSlots.waiting.shift();
     if (next === undefined) nodeSlots.free++;
