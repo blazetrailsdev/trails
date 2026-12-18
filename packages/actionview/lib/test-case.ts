@@ -303,7 +303,7 @@ Concern.included.call(Behavior, null, function (this: BehaviorClass) {
 
   runLoadHooks("action_view_test_case", this);
 
-  const link = (this as unknown as { prototype: object }).prototype;
+  const link = (this as BehaviorClass & { prototype: object }).prototype;
   /** @noRailsEquivalent PERMANENT */
   Object.setPrototypeOf(
     link,

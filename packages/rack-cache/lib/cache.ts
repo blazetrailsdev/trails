@@ -16,7 +16,7 @@ export { Response } from "./response.js";
 export { Storage } from "./storage.js";
 
 Rack.Cache = Cache;
-markModuleObject(Cache);
+markModuleObject(Rack.Cache);
 
 function _new(
   backend: unknown,
