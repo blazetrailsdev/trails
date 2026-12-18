@@ -116,15 +116,12 @@ fieldset input {
     this.header(fetch<string>(options, "title"), fetch<string>(options, "headerInfo"));
   }
 
-  static build(
-    options: Options = {},
-    block: ((form: Form) => void) | ((this: Form) => void),
-  ): Form {
+  static build(options: Options = {}, block: (form: Form) => void): Form {
     const form = new Form(options);
     if (block.length > 0) {
-      (block as (form: Form) => void)(form); // eslint-disable-line @typescript-eslint/no-unnecessary-type-assertion
+      block(form);
     } else {
-      (block as (this: Form) => void).call(form);
+      block.call(form, form);
     }
     return form;
   }

@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { classModule, include, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { isPlainHash, rbFSend, writerSpelling } from "@blazetrails/ruby-compat/object";
@@ -58,6 +59,10 @@ export class Configuration {
   _beforeRequestPhase: Phase = null;
   /** @internal */
   _afterRequestPhase: Phase = null;
+  /** @internal */
+  _maxRememberedSignIns: number = null!;
+  /** @internal */
+  _maxRememberedParamsBytesize: number = null!;
 
   failureRaiseOutEnvironments: string[] = null!;
   pathPrefix: string | null = null;
@@ -131,6 +136,30 @@ export class Configuration {
 
   addCamelization(name: string, camelized: string): string {
     return (this.camelizations[String(name)] = String(camelized));
+  }
+
+  set maxRememberedSignIns(value: number) {
+    if (!(Number.isInteger(value) && value >= 1)) {
+      throw new ArgumentError("max_remembered_sign_ins must be an Integer of at least 1");
+    }
+
+    this._maxRememberedSignIns = value;
+  }
+
+  set maxRememberedParamsBytesize(value: number) {
+    if (!(Number.isInteger(value) && value >= 0)) {
+      throw new ArgumentError("max_remembered_params_bytesize must be an Integer of at least 0");
+    }
+
+    this._maxRememberedParamsBytesize = value;
+  }
+
+  get maxRememberedSignIns(): number {
+    return this._maxRememberedSignIns;
+  }
+
+  get maxRememberedParamsBytesize(): number {
+    return this._maxRememberedParamsBytesize;
   }
 
   setOnFailure(value: Phase): void {

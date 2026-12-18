@@ -16,6 +16,12 @@ describe("OmniAuth", () => {
     expect(config.formCss).toBe(OmniAuth.Form.DEFAULT_CSS);
   });
 
+  it("rejects a max_remembered_sign_ins below 1", () => {
+    expect(() => {
+      OmniAuth.config().maxRememberedSignIns = 0;
+    }).toThrow("max_remembered_sign_ins must be an Integer of at least 1");
+  });
+
   it("redirects to the failure path", () => {
     const [status, headers] = OmniAuth.FailureEndpoint.call({
       "omniauth.error.type": "invalid_credentials",
