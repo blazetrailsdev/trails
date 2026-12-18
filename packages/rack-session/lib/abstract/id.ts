@@ -271,10 +271,7 @@ export class SessionHash implements PersistedSession {
 
   /** @internal */
   loadBang(): void {
-    const [id, session] = this._store!.loadSession(this.req!) as [
-      unknown,
-      Record<string, unknown> | Map<string, unknown>,
-    ];
+    const [id, session] = this._store!.loadSession(this.req!) as [unknown, Record<string, unknown>];
     this.setId(id);
     this.data = this.stringifyKeys(session);
     this.loaded = true;
@@ -444,18 +441,14 @@ export class Persisted {
    */
   loadSession(
     req: PersistedRequest,
-  ):
-    | [unknown, Record<string, unknown> | Map<string, unknown>]
-    | Promise<[unknown, Record<string, unknown> | Map<string, unknown>]> {
+  ): [unknown, Record<string, unknown>] | Promise<[unknown, Record<string, unknown>]> {
     let sid = this.currentSessionId(req);
     const found = this.findSession(req, sid);
     if (found instanceof Promise) {
-      return found.then(
-        ([sid, session]): [unknown, Record<string, unknown> | Map<string, unknown>] => [
-          sid,
-          session ?? {},
-        ],
-      );
+      return found.then(([sid, session]): [unknown, Record<string, unknown>] => [
+        sid,
+        session ?? {},
+      ]);
     }
     sid = found[0];
     const session = found[1];

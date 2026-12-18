@@ -9,9 +9,7 @@ import type { Request as Req } from "../http/request.js";
 export interface SessionStore {
   loadSession(
     req: Req,
-  ):
-    | [unknown, Record<string, unknown> | Map<string, unknown>]
-    | Promise<[unknown, Record<string, unknown> | Map<string, unknown>]>;
+  ): [unknown, Record<string, unknown>] | Promise<[unknown, Record<string, unknown>]>;
   sessionExists(req: Req): boolean;
   deleteSession(req: Req, id: unknown, options: unknown): Promise<unknown>;
   extractSessionId(req: Req): unknown;
@@ -87,7 +85,7 @@ export class Session {
   private enabled: boolean;
   private _idWas: unknown;
   private idWasInitialized: boolean;
-  private loading: Promise<[unknown, Record<string, unknown> | Map<string, unknown>]> | null = null;
+  private loading: Promise<[unknown, Record<string, unknown>]> | null = null;
 
   static async create(
     store: SessionStore,

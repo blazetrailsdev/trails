@@ -122,21 +122,12 @@ export function deepUnderscoreKeys(obj: unknown): unknown {
   );
 }
 
-export function stringifyKeys<T extends AnyObject>(obj: T): Record<string, unknown>;
-export function stringifyKeys(
-  obj: AnyObject | Map<string, unknown>,
-): Record<string, unknown> | Map<string, unknown>;
-export function stringifyKeys(
-  obj: AnyObject | Map<string, unknown>,
-): Record<string, unknown> | Map<string, unknown> {
+export function stringifyKeys<T extends AnyObject>(obj: T): Record<string, unknown> {
   return transformKeys(obj, (k) => (isSymbol(k) ? symbolToS(k) : String(k)));
 }
 
 export function stringifyKeysBang<T extends Map<string, unknown>>(hash: T): T;
 export function stringifyKeysBang<T extends AnyObject>(hash: T): T;
-export function stringifyKeysBang(
-  hash: AnyObject | Map<string, unknown>,
-): AnyObject | Map<string, unknown>;
 export function stringifyKeysBang(
   hash: AnyObject | Map<string, unknown>,
 ): AnyObject | Map<string, unknown> {

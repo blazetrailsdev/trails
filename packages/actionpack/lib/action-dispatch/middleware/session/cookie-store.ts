@@ -2,7 +2,7 @@ import type { RackApp } from "@blazetrails/rack";
 import type { PersistedRequest } from "@blazetrails/rack-session";
 import { SessionId as RackSessionId } from "@blazetrails/rack-session";
 import { AbstractSecureStore } from "./abstract-store.js";
-import { Hash, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
+import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { stringifyKeysBang } from "@blazetrails/activesupport";
 import { Session } from "../../../namespaces.js";
 
@@ -21,14 +21,14 @@ export interface CookieJarLike {
 
 export class SessionId {
   readonly #obj: RackSessionId;
-  readonly #cookieValue: object;
+  readonly #cookieValue: Record<string, unknown>;
 
-  constructor(sessionId: RackSessionId, cookieValue: object = {}) {
+  constructor(sessionId: RackSessionId, cookieValue: Record<string, unknown> = {}) {
     this.#obj = sessionId;
     this.#cookieValue = cookieValue;
   }
 
-  get cookieValue(): object {
+  get cookieValue(): Record<string, unknown> {
     return this.#cookieValue;
   }
 
@@ -78,7 +78,7 @@ export class CookieStore extends AbstractSecureStore {
     return newSid;
   }
 
-  loadSession(req: any): [RackSessionId, Record<string, unknown> | Hash<string, unknown>] {
+  loadSession(req: any): [RackSessionId, Record<string, unknown>] {
     return this.staleSessionCheckBang(() => {
       let data = this.unpackedCookieData(req);
       data = this.persistentSessionIdBang(data);
@@ -95,14 +95,10 @@ export class CookieStore extends AbstractSecureStore {
   }
 
   /** @internal */
-  unpackedCookieData(req: CookieStoreRequest): Record<string, unknown> | Hash<string, unknown> {
+  unpackedCookieData(req: CookieStoreRequest): Record<string, unknown> {
     return req.fetchHeader("action_dispatch.request.unsigned_session_cookie", (k: string) => {
       const v = this.staleSessionCheckBang(() => {
-        const data = this.getCookie(req) as
-          | Record<string, unknown>
-          | Hash<string, unknown>
-          | null
-          | undefined;
+        const data = this.getCookie(req) as Record<string, unknown> | null | undefined;
         if (data != null) {
           stringifyKeysBang(data);
         }
@@ -110,14 +106,14 @@ export class CookieStore extends AbstractSecureStore {
       });
       req.setHeader(k, v);
       return v;
-    }) as Record<string, unknown> | Hash<string, unknown>;
+    }) as Record<string, unknown>;
   }
 
   /** @internal */
   persistentSessionIdBang(
-    data: Record<string, unknown> | Hash<string, unknown> | null | undefined,
+    data: Record<string, unknown> | null | undefined,
     sid: RackSessionId | null = null,
-  ): Record<string, unknown> | Hash<string, unknown> {
+  ): Record<string, unknown> {
     const out = data ?? {};
     if (hashAref(out, "session_id") == null) {
       hashAset(out, "session_id", sid ? sid.publicId : this.generateSid().publicId);
@@ -125,23 +121,14 @@ export class CookieStore extends AbstractSecureStore {
     return out;
   }
 
-  /**
-   * @internal
-   * @inventedArm if — CONVERGEABLE session-to-hash-returns-a-hash
-   * @inventedArm loop — CONVERGEABLE session-to-hash-returns-a-hash
-   */
+  /** @internal */
   async writeSession(
     _req: CookieStoreRequest | PersistedRequest,
     sid: RackSessionId,
-    sessionData: Record<string, unknown> | Hash<string, unknown>,
+    sessionData: Record<string, unknown>,
     _options?: Record<string, unknown>,
   ): Promise<SessionId> {
-    if (!(sessionData instanceof Hash)) {
-      const hash = new Hash<string, unknown>();
-      for (const [k, v] of Object.entries(sessionData)) hash.set(k, v);
-      sessionData = hash;
-    }
-    hashAset(sessionData, "session_id", sid.publicId);
+    sessionData["session_id"] = sid.publicId;
     return new SessionId(sid, sessionData);
   }
 
