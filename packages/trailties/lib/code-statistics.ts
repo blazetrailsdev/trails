@@ -45,9 +45,9 @@ export const TEST_TYPES: string[] = [
   "System tests",
 ];
 
-export const PATTERN = /^(?!\.).*?\.(rb|js|ts|tsx|css|scss|coffee|rake|tse)$/;
-
 const HEADERS = { lines: " Lines", codeLines: "   LOC", classes: "Classes", methods: "Methods" };
+
+export const PATTERN = /^(?!\.).*?\.(rb|js|ts|tsx|css|scss|coffee|rake|tse)$/;
 
 type HeaderKey = keyof typeof HEADERS;
 
