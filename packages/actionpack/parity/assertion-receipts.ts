@@ -63,6 +63,16 @@ export const actioncontroller: Record<string, AssertionReceipt[]> = {
 };
 
 export const actiondispatch: Record<string, AssertionReceipt[]> = {
+  "actiondispatch:dispatch/session/cookie_store_test.rb › CookieStoreTest › close raises when data overflows":
+    [
+      {
+        kind: "assert_equal",
+        value: "s:_myapp_session cookie overflowed with size 5626 bytes",
+        as: "assert_equal",
+        reason:
+          "dispatch/session/cookie_store_test.rb:193 counts MRI's Marshal bytes for the session Hash; trails' Marshal.dump marks a plain object with `@__trails_object`, and byte-identical MRI Marshal output is out of scope by operator ruling (2026-12-18)",
+      },
+    ],
   "actiondispatch:dispatch/mapper_test.rb › MapperTest › deprecated hash": [
     {
       kind: "assert_deprecated",
