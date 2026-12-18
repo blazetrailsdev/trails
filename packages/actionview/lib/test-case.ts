@@ -303,7 +303,7 @@ Concern.included.call(Behavior, null, function (this: BehaviorClass) {
 
   runLoadHooks("action_view_test_case", this);
 
-  spliceMethodMissing(this.prototype);
+  spliceMethodMissing((this as unknown as { prototype: object }).prototype);
 
   this.helper((helper: Record<string, unknown>) => {
     Object.assign(helper, {

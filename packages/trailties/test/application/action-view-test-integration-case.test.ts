@@ -13,9 +13,9 @@ class ActionViewTestCaseIntegrationTest extends TestCase {
   static HomeController = class HomeController extends ActionController.Base {
     index(): void {}
 
-    override urlOptions(): Record<string, unknown> {
+    override urlOptions = function (): Record<string, unknown> {
       return {};
-    }
+    };
   };
 
   async setup(): Promise<void> {
