@@ -15,10 +15,11 @@ compat:website:dependencies,peerDependencies,devDependencies'
 ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
 SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/ci/pr-scope\.sh$)'
 
-COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack html-sanitizer stimulus turbo tse-compiler activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
-COMPARISON_FULL_RE='^(vendor/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
+COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
+COMPARISON_FULL_RE='^(vendor/|parity/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/|examples/chat/(packages/[^/]+/)?)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
 COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck|rails-find)/'
 COMPARISON_MAX_PKGS=6
+COMPARISON_EXAMPLES_RE='examples/chat(/packages/[a-z0-9-]+)?'
 
 changed_packages() {
   sed -nE 's#^packages/([^/]+)/.*#\1#p' <<<"$1" | sort -u
@@ -63,9 +64,13 @@ sat_lanes() {
 
 dependents() {
   local pkgs="$1" edges next
-  edges=$(jq -r 'input_filename as $f | ((.dependencies // {}) + (.peerDependencies // {})) | keys[]
-    | select(startswith("@blazetrails/")) | "\(sub("@blazetrails/"; "")) \($f | split("/")[-2])"' \
-    "$root"/packages/*/package.json)
+  edges=$(jq -rn --arg root "$root/" '[inputs | {
+      name: (.name // "" | sub("@blazetrails/"; "")),
+      token: (input_filename | ltrimstr($root) | sub("/package.json$"; "") | sub("^packages/"; "")),
+      deps: ((.dependencies // {}) + (.peerDependencies // {}) | keys | map(select(startswith("@blazetrails/")) | sub("@blazetrails/"; "")))
+    }] | (map({key: .name, value: .token}) | from_entries) as $tokens
+    | .[] | .token as $t | .deps[] | "\($tokens[.] // .) \($t)"' \
+    "$root"/packages/*/package.json "$root"/examples/chat/package.json "$root"/examples/chat/packages/*/package.json)
   while :; do
     next=$(awk 'NR == FNR { seen[$0] = 1; print; next } ($1 in seen) { print $2 }' <(echo "$pkgs") - <<<"$edges" | sort -u)
     if [ "$next" = "$pkgs" ]; then break; fi
@@ -75,11 +80,13 @@ dependents() {
 }
 
 comparison_scope() {
-  local files="$1" pkgs
+  local files="$1" pkgs examples
   if grep -vE "$COMPARISON_FREE_RE" <<<"$files" | grep -qE "$COMPARISON_FULL_RE"; then return; fi
   pkgs=$(changed_packages "$files")
-  if [ -z "$pkgs" ] || grep -qvE '^[a-z0-9-]+$' <<<"$pkgs"; then return; fi
-  pkgs=$(dependents "$pkgs")
+  examples=$(grep -oE "^$COMPARISON_EXAMPLES_RE/" <<<"$files" | sed 's#/$##' | sort -u || true)
+  if [ -z "$pkgs$examples" ]; then return; fi
+  if [ -n "$pkgs" ] && grep -qvE '^[a-z0-9-]+$' <<<"$pkgs"; then return; fi
+  pkgs=$(dependents "$(printf '%s\n%s\n' "$pkgs" "$examples" | grep . | sort -u)")
   if grep -qxFf <(tr ' ' '\n' <<<"$COMPARISON_FULL_PKGS") <<<"$pkgs"; then return; fi
   if [ "$(wc -l <<<"$pkgs")" -gt "$COMPARISON_MAX_PKGS" ]; then return; fi
   tr '\n' ' ' <<<"$pkgs" | sed 's/ $//'
@@ -135,19 +142,26 @@ if [ "${1:-}" = --self-test ]; then
   expect ".github/workflows/ci.yml" sat_lanes "$ALL_SAT_LANES"
   expect "scripts/bench/conduit/run.sh" sat_lanes ""
 
-  expect "packages/jwt/lib/jwt.ts" comparison_scope "jwt web-push"
-  expect $'packages/web-push/lib/a.ts\npackages/jwt/test/jwt.test.ts' comparison_scope "jwt web-push"
-  expect $'packages/jwt/lib/jwt.ts\nscripts/bench/conduit/run.sh\nexamples/conduit/README.md' comparison_scope "jwt web-push"
+  expect "packages/jwt/lib/jwt.ts" comparison_scope "examples/chat jwt web-push"
+  expect $'packages/web-push/lib/a.ts\npackages/jwt/test/jwt.test.ts' comparison_scope "examples/chat jwt web-push"
+  expect $'packages/jwt/lib/jwt.ts\nscripts/bench/conduit/run.sh\nexamples/conduit/README.md' comparison_scope "examples/chat jwt web-push"
   expect "packages/thor/lib/thor.ts" comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npackages/ruby-compat/lib/object.ts' comparison_scope ""
   expect "packages/activerecord/lib/base.ts" comparison_scope ""
   expect "packages/actionpack/lib/a.ts" comparison_scope ""
   expect "packages/tse-compiler/lib/a.ts" comparison_scope ""
+  expect "packages/stimulus/lib/a.ts" comparison_scope "examples/chat stimulus"
   expect $'packages/jwt/lib/jwt.ts\nvendor/sources.ts' comparison_scope ""
+  expect $'packages/jwt/lib/jwt.ts\nparity/conventions.ts' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npackages/jwt/parity.config.ts' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npnpm-lock.yaml' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\nscripts/ci/pr-scope.sh' comparison_scope ""
   expect $'packages/a/x\npackages/b/x\npackages/c/x\npackages/d/x\npackages/e/x\npackages/f/x\npackages/g/x' comparison_scope ""
+  expect "examples/chat/app/models/room.ts" comparison_scope "examples/chat"
+  expect $'packages/jwt/lib/jwt.ts\nexamples/chat/app/a.ts\nexamples/chat/packages/surfguard/lib/a.ts' comparison_scope "examples/chat examples/chat/packages/surfguard jwt web-push"
+  expect "examples/chat/parity.config.ts" comparison_scope ""
+  expect $'packages/jwt/lib/jwt.ts\nexamples/chat/packages/surfguard/parity.config.ts' comparison_scope ""
+  expect "examples/chat/packages/surfguard/lib/a.ts" comparison_scope "examples/chat examples/chat/packages/surfguard"
   expect "docs/x.md" comparison_scope ""
   expect 'packages/$(id)/x' comparison_scope ""
   echo "pr-scope self-test: ok"

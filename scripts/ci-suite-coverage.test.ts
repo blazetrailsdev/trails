@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { parse as parseYaml } from "yaml";
 import { libPathsFromConfig, loadParityConfig, packageDir } from "../packages/parity/lib/config.js";
+import { plan as changedPlan } from "../packages/parity/lib/changed.js";
 import { changesEveryPackage } from "../packages/parity/lib/promise-count.js";
 import {
   DB_ADAPTER_RE,
@@ -593,11 +594,12 @@ function gateRegex(name: string): RegExp {
  *    with scripts/ci/scoped-comparison.sh, each gate scoped (`--package`,
  *    packages/parity/lib/api-compare/scope.ts) unless it reads no artifact;
  *    rails-comparison runs when it is empty. It is empty when the diff holds
- *    a COMPARISON_FULL_PKGS package (one other packages call into, one
- *    compared under another key than its directory, or one owning a gate in
- *    SCOPED_COMPARISON_SKIPS), vendor/, a parity.config.ts or an infra path,
- *    or more than four packages. The ratchet reseed-drift step is
- *    whole-surface only: `lint-call-mismatches.ts --write` refuses a
+ *    a COMPARISON_FULL_PKGS package (one other packages call into, or one
+ *    owning a gate in SCOPED_COMPARISON_SKIPS), vendor/, a parity.config.ts
+ *    or an infra path, or more than six packages. The scoped job maps each
+ *    package to the units parity:changed's `plan` returns for it, so a
+ *    re-keyed package (stimulus is stimulus-rails) compares under its unit
+ *    names. The ratchet reseed-drift step is whole-surface only: `lint-call-mismatches.ts --write` refuses a
  *    `--package` artifact, and the scoped ratchet already reds a new row, a
  *    stale row and mark slack for the package. The naming-shape gate reads
  *    every package's pairing, so the scoped job restores (or extracts) the
@@ -2125,7 +2127,7 @@ describe("CI runs every tooling test suite", () => {
       "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
     );
     expect(steps.map((step) => step.run)).toContain("pnpm vendor:fetch");
-    expect(steps.some((step) => step.run?.includes('scoped-comparison.sh "$pkg"'))).toBe(true);
+    expect(steps.some((step) => step.run?.includes('scoped-comparison.sh "$unit"'))).toBe(true);
   });
 
   it("keeps the whole-surface comparison and its artifact on every push to main", async () => {
@@ -2390,8 +2392,15 @@ describe("CI runs every tooling test suite", () => {
       keys.set(dir, [...(keys.get(dir) ?? []), unit.name]);
     }
     const rekeyed = [...keys].filter(([dir, names]) => names.join() !== dir).map(([dir]) => dir);
-    expect(rekeyed.filter((dir) => !full.includes(dir))).toEqual([]);
-    expect(rekeyed).toContain("tse-compiler");
+    expect(rekeyed.filter((dir) => !full.includes(dir))).toContain("stimulus");
+    expect(changedPlan(["packages/stimulus/package.json"], enrolled).run).toEqual([
+      "stimulus-rails",
+    ]);
+    expect(changedPlan(["packages/turbo/package.json"], enrolled).run).toEqual(["turbo-rails"]);
+    expect(changedPlan(["examples/chat/package.json"], enrolled).run).toEqual(["chat"]);
+    expect(changedPlan(["examples/chat/packages/surfguard/package.json"], enrolled).run).toEqual([
+      "surfguard",
+    ]);
     const dirs = (await readdir(path.join(REPO_ROOT, "packages"), { withFileTypes: true }))
       .filter((e) => e.isDirectory())
       .map((e) => e.name);
@@ -2399,7 +2408,8 @@ describe("CI runs every tooling test suite", () => {
     const scoped = wf.jobs["rails-comparison-scoped"].steps.find(
       (step: { name?: string }) => step.name === "Scoped comparison",
     ).run as string;
-    expect(scoped).toContain('if grep -qxF "$pkg" <<<"$enrolled"; then');
+    expect(scoped).toContain("import { plan } from './packages/parity/lib/changed.ts';");
+    expect(scoped).toContain('bash scripts/ci/scoped-comparison.sh "$unit"');
     expect(full.filter((d) => !dirs.includes(d))).toEqual([]);
   });
 
@@ -2444,6 +2454,7 @@ describe("CI runs every tooling test suite", () => {
   it("keeps comparison_affected off for website-only changes", async () => {
     const runGate = await gateRunner();
     expect((await runGate("packages/website/src/app.ts")).comparison_affected).toBe("false");
+    expect((await runGate("examples/chat/app/models/room.ts")).comparison_affected).toBe("true");
     expect((await runGate("packages/activerecord/lib/relation.ts")).comparison_affected).toBe(
       "true",
     );
