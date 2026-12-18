@@ -649,6 +649,10 @@ describe("gates: the changes job's outputs", () => {
     expect(at(["scripts/ci/plan.test.mjs"]).trailties_affected).toBe("false");
   });
 
+  it("sweeps a change to the AR shard queue into the activerecord gate", () => {
+    expect(at(["scripts/ci/ar-shard-queue.mts"]).activerecord_affected).toBe("true");
+  });
+
   it("does not sweep an additive registration into the package gates", () => {
     const out = at(["pnpm-lock.yaml", "packages/rack-proxy/package.json"], {
       additive: (f) => f === "pnpm-lock.yaml",
