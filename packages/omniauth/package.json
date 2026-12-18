@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth",
-  "version": "0.1.0-alpha0.14",
+  "version": "0.1.0-alpha0.15",
   "description": "A generalized Rack framework for multiple-provider authentication, mirroring Ruby's omniauth",
   "license": "MIT",
   "repository": {
