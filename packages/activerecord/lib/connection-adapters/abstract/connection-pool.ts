@@ -239,7 +239,7 @@ export class ConnectionPool implements ReapablePool {
   readonly poolConfig: PoolConfig;
   readonly dbConfig: HashConfig;
   readonly role: string;
-  readonly shard: string;
+  readonly shard: string | number;
   readonly maxConnections: number | null;
   readonly minConnections: number;
   readonly maxAge: number;
@@ -911,7 +911,11 @@ export class ConnectionPool implements ReapablePool {
   }
 
   private shardInspect(): string | null {
-    return this.shard == "default" ? null : `:${this.shard}`;
+    return this.shard == "default"
+      ? null
+      : typeof this.shard === "number"
+        ? rbInspect(this.shard)
+        : `:${this.shard}`;
   }
 
   inspect(): string {

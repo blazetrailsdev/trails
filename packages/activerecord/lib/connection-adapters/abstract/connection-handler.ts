@@ -85,7 +85,7 @@ export class ConnectionHandler {
     options: {
       ownerName?: string | ConnectionOwner;
       role?: string;
-      shard?: string;
+      shard?: string | number;
       clobber?: boolean;
     } = {},
   ): Promise<ConnectionPool> {
@@ -156,7 +156,7 @@ export class ConnectionHandler {
 
   retrieveConnection(
     connectionName: string,
-    options?: { role?: string; shard?: string },
+    options?: { role?: string; shard?: string | number },
   ): Promise<DatabaseAdapter> {
     const pool = this.retrieveConnectionPool(connectionName, {
       role: options?.role ?? ActiveRecord.Base.currentRole(),
@@ -166,7 +166,10 @@ export class ConnectionHandler {
     return pool!.leaseConnection();
   }
 
-  isConnected(connectionName: string, options?: { role?: string; shard?: string }): boolean {
+  isConnected(
+    connectionName: string,
+    options?: { role?: string; shard?: string | number },
+  ): boolean {
     const pool = this.retrieveConnectionPool(connectionName, {
       role: options?.role ?? ActiveRecord.Base.currentRole(),
       shard: options?.shard ?? ActiveRecord.Base.currentShard(),
@@ -176,7 +179,7 @@ export class ConnectionHandler {
 
   async removeConnectionPool(
     connectionName: string | null | undefined,
-    options?: { role?: string; shard?: string },
+    options?: { role?: string; shard?: string | number },
   ): Promise<HashConfig | undefined> {
     const role = options?.role ?? ActiveRecord.Base.currentRole();
     const shard = options?.shard ?? ActiveRecord.Base.currentShard();
@@ -189,7 +192,7 @@ export class ConnectionHandler {
 
   retrieveConnectionPool(
     connectionName: string | null | undefined,
-    options?: { role?: string; shard?: string; strict?: boolean },
+    options?: { role?: string; shard?: string | number; strict?: boolean },
   ): ConnectionPool | undefined {
     const role = options?.role ?? ActiveRecord.Base.currentRole();
     const shard = options?.shard ?? ActiveRecord.Base.currentShard();
@@ -243,7 +246,7 @@ export class ConnectionHandler {
   private async disconnectPoolFromPoolManager(
     poolManager: PoolManager,
     role: string,
-    shard: string,
+    shard: string | number,
   ): Promise<HashConfig | undefined> {
     const poolConfig = poolManager.removePoolConfig(role, shard);
     if (poolConfig) {
@@ -261,7 +264,7 @@ export class ConnectionHandler {
     config: DatabaseConfig | string | Record<string, unknown>,
     connectionName: ConnectionDescriptor | ConnectionOwner,
     role: string,
-    shard: string,
+    shard: string | number,
   ): Promise<PoolConfig> {
     const dbConfig = ActiveRecord.Base.configurations().resolve(config)!;
     await ConnectionAdapters.load(dbConfig.adapter);

@@ -152,7 +152,7 @@ export interface TestFixtures {
   /** @internal */
   _connectionSubscriber: NotificationSubscriber | null;
   /** @internal */
-  _savedPoolConfigs: Hash<string, Record<string, Record<string, PoolConfig>>>;
+  _savedPoolConfigs: Hash<string, Map<string | number, Record<string, PoolConfig>>>;
   /** @internal */
   _loadedFixtures: Hash<string, FixtureSet>;
   /** @internal */
@@ -229,7 +229,7 @@ async function setupFixtures(this: TestFixtures, config: typeof Base = Base): Pr
   this._connectionSubscriber = null;
   this.pendingPins = [];
   this._savedPoolConfigs = new Hash((hash, key) => {
-    const value = {};
+    const value = new Map();
     hash.set(key, value);
     return value;
   });
@@ -311,7 +311,7 @@ async function setupTransactionalFixtures(this: TestFixtures): Promise<void> {
   }
 
   this._connectionSubscriber = Notifications.subscribe("!connection.active_record", (event) => {
-    const payload = event.payload as { connection_name?: string; shard?: string };
+    const payload = event.payload as { connection_name?: string; shard?: string | number };
     const connectionName = "connection_name" in payload ? payload.connection_name : undefined;
     const shard = "shard" in payload ? payload.shard : undefined;
 
@@ -356,13 +356,13 @@ function setupSharedConnectionPool(this: TestFixtures): void {
     for (const shardName of poolManager.shardNames) {
       const writingPoolConfig = poolManager.getPoolConfig(writingRole(), shardName);
       const savedShards = this._savedPoolConfigs.get(name)!;
-      savedShards[shardName] ??= {};
+      if (!savedShards.has(shardName)) savedShards.set(shardName, {});
       for (const role of poolManager.roleNames) {
         const poolConfig = poolManager.getPoolConfig(role, shardName);
         if (!poolConfig) continue;
         if (poolConfig === writingPoolConfig) continue;
 
-        savedShards[shardName][role] = poolConfig;
+        savedShards.get(shardName)![role] = poolConfig;
         poolManager.setPoolConfig(role, shardName, writingPoolConfig!);
       }
     }
@@ -377,7 +377,7 @@ async function teardownSharedConnectionPool(this: TestFixtures): Promise<void> {
 
   for (const [name, shards] of this._savedPoolConfigs) {
     const poolManager = poolManagers.get(name)!;
-    for (const [shardName, roles] of Object.entries(shards)) {
+    for (const [shardName, roles] of shards) {
       for (const [role, poolConfig] of Object.entries(roles)) {
         if (poolManager.getPoolConfig(role, shardName)) {
           poolManager.setPoolConfig(role, shardName, poolConfig);

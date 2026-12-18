@@ -16,7 +16,12 @@ export class ExpiryJob extends Base {
       maxAge = null,
       maxEntries = null,
       maxSize = null,
-    }: { shard?: string | null; maxAge?: unknown; maxEntries?: unknown; maxSize?: unknown } = {},
+    }: {
+      shard?: string | number | null;
+      maxAge?: unknown;
+      maxEntries?: unknown;
+      maxSize?: unknown;
+    } = {},
   ): Promise<unknown> {
     return await Record.withShard(shard, () =>
       Entry.expire(count, { maxAge: maxAge, maxEntries: maxEntries, maxSize: maxSize }),

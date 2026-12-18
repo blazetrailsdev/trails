@@ -42,6 +42,7 @@ export const NON_TABLE_CATALOGUES = {
   pg_stat_activity: "backend sessions",
   pg_terminate_backend: "a function, not a relation",
   pg_type: "type names",
+  pragma_database_list: "attached database schemas and files; names no table",
   pragma_table_info: "columns of ONE table named by the caller; enumerates nothing",
   "information_schema.check_constraints": "constraint names and their clauses",
   "information_schema.columns":
