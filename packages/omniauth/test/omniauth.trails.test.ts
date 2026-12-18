@@ -7,6 +7,7 @@ function hashOf(key: string, value: number): Hash<string, number> {
   hash.set(key, value);
   return hash;
 }
+import { rbModToS } from "@blazetrails/ruby-compat/object";
 import { OmniAuth } from "../lib/omniauth.js";
 
 describe("OmniAuth", () => {
@@ -69,5 +70,9 @@ describe("OmniAuth", () => {
     expect(html).toContain("<title>T</title>");
     expect(html).toContain("<input type='text' id='name' name='name'/>");
     expect(html).toContain("<button type='submit'>Connect</button>");
+  });
+
+  it("names the nested InfoHash class", () => {
+    expect(rbModToS(OmniAuth.AuthHash.InfoHash)).toBe("OmniAuth::AuthHash::InfoHash");
   });
 });

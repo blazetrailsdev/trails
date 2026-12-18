@@ -95,4 +95,7 @@ export class AuthHash extends KeyStore {
 export type { InfoHash };
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => AuthHash, null, "OmniAuth::AuthHash"]]);
+defineConstants([
+  [() => AuthHash, null, "OmniAuth::AuthHash"],
+  [() => AuthHash, "InfoHash", "OmniAuth::AuthHash::InfoHash"],
+]);
