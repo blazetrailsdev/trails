@@ -41,11 +41,11 @@ export class TokenVerifier {
   declare request: InstanceType<typeof ActionDispatch.Request>;
 }
 
-delegate.call(TokenVerifier.prototype, "params", "session", { to: "request" });
-
 include(TokenVerifier, AbstractController.Helpers);
 include(TokenVerifier, AbstractController.Callbacks);
 include(TokenVerifier, ActionController.RequestForgeryProtection);
+
+delegate.call(TokenVerifier.prototype, "params", "session", { to: "request" });
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => TokenVerifier, null, "OmniAuth::TrailsCsrfProtection::TokenVerifier"]]);
