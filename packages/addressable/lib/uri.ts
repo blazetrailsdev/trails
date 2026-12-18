@@ -21,6 +21,8 @@ import { constSet, rbObjDup } from "@blazetrails/ruby-compat/include";
 import type { Coder } from "@blazetrails/ruby-compat/psych/coder";
 import { UnicodeNormalization } from "./unicode-normalization.js";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { rbStrCmp } from "@blazetrails/ruby-compat/string/support";
 import { IDNA } from "./idna/pure.js";
 import "./constants.generated.js";
 
@@ -162,9 +164,6 @@ const SEQUENCE_UPCASED_PERCENT_ENCODING_TABLE = Array.from(
 
 const IP_LITERAL = /^\[[\s\S]*\]$/;
 
-const SELF_REF = ".";
-const PARENT = "..";
-
 const NORMPATH = /^(?!\/)[^/:]*:.*$/m;
 
 const IPV6_PIECE = /^[0-9A-Fa-f]{1,4}$/;
@@ -200,6 +199,8 @@ export class URI {
   static readonly CharacterClassesRegexps = CharacterClassesRegexps;
 
   static readonly SLASH = "/";
+  static readonly SELF_REF = ".";
+  static readonly PARENT = "..";
   static readonly EMPTY_STR = EMPTY_STR;
   static readonly URIREGEX = URIREGEX;
   static readonly PORT_MAPPING = PORT_MAPPING;
@@ -531,7 +532,7 @@ export class URI {
       this._normalizedScheme = /^\s*ssh\+svn\s*$/im.test(this.scheme)
         ? "svn+ssh"
         : URI.normalizeComponent(
-            this.scheme.trim().toLowerCase(),
+            strip(this.scheme).toLowerCase(),
             URI.NormalizeCharacterClasses.SCHEME,
           );
     }
@@ -571,13 +572,13 @@ export class URI {
     if (this._normalizedUser !== NONE) return this._normalizedUser as string | null;
     if (
       /https?/m.test(this.normalizedScheme() ?? "") &&
-      this.user.trim() === "" &&
-      (this.password == null || this.password.trim() === "")
+      strip(this.user) === "" &&
+      (this.password == null || strip(this.password) === "")
     ) {
       this._normalizedUser = null;
     } else {
       this._normalizedUser = URI.normalizeComponent(
-        this.user.trim(),
+        strip(this.user),
         URI.NormalizeCharacterClasses.UNRESERVED,
       );
     }
@@ -618,13 +619,13 @@ export class URI {
     if (this._normalizedPassword !== NONE) return this._normalizedPassword as string | null;
     if (
       /https?/m.test(this.normalizedScheme() ?? "") &&
-      this.password.trim() === "" &&
-      (this.user == null || this.user.trim() === "")
+      strip(this.password) === "" &&
+      (this.user == null || strip(this.user) === "")
     ) {
       this._normalizedPassword = null;
     } else {
       this._normalizedPassword = URI.normalizeComponent(
-        this.password.trim(),
+        strip(this.password),
         URI.NormalizeCharacterClasses.UNRESERVED,
       );
     }
@@ -675,13 +676,14 @@ export class URI {
     if (this._normalizedUserinfo !== NONE) return this._normalizedUserinfo as string | null;
     const currentUser = this.normalizedUser();
     const currentPassword = this.normalizedPassword();
-    this._normalizedUserinfo = null;
     if (currentUser == null && currentPassword == null) {
       this._normalizedUserinfo = null;
     } else if (currentUser != null && currentPassword != null) {
       this._normalizedUserinfo = `${currentUser}:${currentPassword}`;
     } else if (currentUser != null && currentPassword == null) {
       this._normalizedUserinfo = `${currentUser}`;
+    } else {
+      this._normalizedUserinfo = null;
     }
     return this._normalizedUserinfo as string | null;
   }
@@ -728,16 +730,22 @@ export class URI {
   normalizedHost(): string | null {
     if (this.host == null) return null;
     this._normalizedHost ??= (() => {
-      if (this.host.trim() !== "") {
-        const host = this.host.trim().toLowerCase();
+      if (strip(this.host) !== "") {
+        const host = strip(this.host).toLowerCase();
         const unencoded = URI.unencodeComponent(host) as string;
         let result: string;
-        if (!unencoded.includes("\uFFFD")) {
+        let validEncoding = true;
+        try {
+          decodeURIComponent(host.replace(NormalizeByPosition.BARE_PERCENT, "%25"));
+        } catch {
+          validEncoding = false;
+        }
+        if (validEncoding) {
           try {
             result = IDNA.toAscii(unencoded.toLowerCase()).replaceAll("%", "%25");
           } catch (error) {
             if (!IDNA.CONVERSION_ERRORS.some((klass) => error instanceof klass)) throw error;
-            result = this.host.trim().replace(/[A-Z]/g, (c) => c.toLowerCase());
+            result = strip(this.host).replace(/[A-Z]/g, (c) => c.toLowerCase());
           }
         } else {
           result = host;
@@ -950,7 +958,7 @@ export class URI {
   normalizedPath(): string {
     this._normalizedPath ??= (() => {
       const path = String(this.path ?? "");
-      let result = stringSplit(path.trim(), URI.SLASH, -1)
+      let result = stringSplit(strip(path), URI.SLASH, -1)
         .map(
           (segment) =>
             URI.normalizeComponent(
@@ -1001,7 +1009,7 @@ export class URI {
     }
     let pairs = stringSplit(this.query, "&", -1);
     if (flags.includes("compacted")) pairs = [...new Set(pairs.filter((pair) => pair !== ""))];
-    if (flags.includes("sorted")) pairs.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    if (flags.includes("sorted")) pairs.sort(rbStrCmp);
     const component = pairs
       .map((pair) => NormalizeByPosition.queryPair(pair, NormalizeByPosition.QUERY_PAIR))
       .join("&");
@@ -1207,12 +1215,13 @@ export class URI {
 
   caseEquals(uri: unknown): boolean {
     let uriString: string;
-    if (rbObjRespondTo(uri, "normalize")) {
+    if (typeof uri !== "string" && rbObjRespondTo(uri, "normalize")) {
       uriString = (uri as { normalize(): URI }).normalize().toString();
     } else {
       try {
         const parsed = URI.parse(uri);
-        uriString = parsed!.normalize().toString();
+        if (parsed == null) throw new NoMethodError("undefined method 'normalize' for nil");
+        uriString = parsed.normalize().toString();
       } catch (error) {
         if (error instanceof URI.InvalidURIError || error instanceof TypeError) return false;
         throw error;
@@ -1339,14 +1348,14 @@ export class URI {
     const last = segments.length - 1;
     for (let index = 1; index <= last; index++) {
       const segment = segments[index];
-      if (segment === SELF_REF) {
+      if (segment === URI.SELF_REF) {
         if (index === last) output.push(EMPTY_STR);
-      } else if (segment === PARENT) {
+      } else if (segment === URI.PARENT) {
         if (output.length > 1) {
           output.pop();
           if (index === last) output.push(EMPTY_STR);
         } else {
-          output.push(PARENT);
+          output.push(URI.PARENT);
         }
       } else {
         output.push(segment);
@@ -1356,15 +1365,15 @@ export class URI {
 
     let start = 0;
     if (normalizedPath.startsWith(URI.SLASH)) {
-      if (normalizedPath === `/${PARENT}`) {
+      if (normalizedPath === `/${URI.PARENT}`) {
         return normalizedPath.slice(0, 1);
-      } else if (normalizedPath.startsWith(`/${PARENT}/`)) {
-        start = PARENT.length + 1;
+      } else if (normalizedPath.startsWith(`/${URI.PARENT}/`)) {
+        start = URI.PARENT.length + 1;
       }
     } else {
-      while (normalizedPath[start] === SELF_REF) {
+      while (normalizedPath[start] === URI.SELF_REF) {
         start += 1;
-        if (normalizedPath[start] === SELF_REF) start += 1;
+        if (normalizedPath[start] === URI.SELF_REF) start += 1;
         if (normalizedPath[start] === URI.SLASH) start += 1;
       }
     }

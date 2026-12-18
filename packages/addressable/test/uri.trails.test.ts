@@ -72,3 +72,33 @@ describe("when a setter is given an object that answers only toStr", () => {
     expect(uri.userinfo).toBe("v:w");
   });
 });
+
+describe("when compared roughly with a string that is not in normal form", () => {
+  it("parses the string, though a JS string answers normalize", () => {
+    uri = URI.parse("http://example.com/")!;
+    expect(uri.caseEquals("http://example.com")).toBe(true);
+    expect(uri.caseEquals("HTTP://EXAMPLE.COM:80")).toBe(true);
+  });
+});
+
+describe("when normalizing a component with whitespace Ruby's strip keeps", () => {
+  it("encodes an ideographic space at the end of the path", () => {
+    expect(URI.parse("http://example.com/a\u3000")!.normalize().toString()).toBe(
+      "http://example.com/a%E3%80%80",
+    );
+  });
+});
+
+describe("when normalizing a host with an encoded replacement character", () => {
+  it("still converts it to ASCII", () => {
+    expect(URI.parse("http://B%C3%9C%EF%BF%BD.com/")!.normalizedHost()).toBe("xn--b-eha7596q.com");
+  });
+});
+
+describe("when sorting a normalized query with characters outside the BMP", () => {
+  it("sorts by code point, as Ruby sorts by UTF-8 bytes", () => {
+    expect(URI.parse("http://example/?a=\u{1F600}&a=\uE000")!.normalizedQuery("sorted")).toBe(
+      "a=%EE%80%80&a=%F0%9F%98%80",
+    );
+  });
+});
