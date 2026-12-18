@@ -62,12 +62,16 @@ export interface PackageExports {
  * `ActiveJob::QueueAdapters::TestAdapter` is autoloaded from lib
  * (vendor/rails/v8.1.4.1/activejob/lib/active_job/queue_adapters.rb:124) and
  * resolved by `lookup(:test)` (:135) in any environment.
+ * `OmniAuth::Strategy::TestMode` is included by every strategy
+ * (vendor/omniauth/v2.4.2/lib/omniauth/strategy.rb:22) and dispatched to by
+ * `call!` when `OmniAuth.config.test_mode` is set (strategy.rb:109).
  */
 const SERVER_EXPORTS = new Set([
   "./network/delivery-methods/test-mailer",
   "./network/retriever-methods/test-retriever",
   "./test-unit/trailtie",
   "./queue-adapters/test-adapter",
+  "./strategy/test-mode",
 ]);
 
 /** True for an export key naming a testing entry. */
