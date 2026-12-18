@@ -10,6 +10,7 @@ import {
   railsComparisonScripts,
   unaccounted,
 } from "../../lib/bump-dry-run/steps.js";
+import { GATES } from "../../lib/api-compare/post-compare-gates.js";
 
 const CI_YML = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -34,6 +35,12 @@ describe("bump dry-run steps", () => {
     );
     expect(a).toEqual(["packages/parity/test/c.test.ts", "scripts/a-b"]);
     expect(b).toEqual(a);
+  });
+
+  it("accounts for every gate the post-compare runner runs", () => {
+    const scripts = GATES.map(([name]) => `packages/parity/lib/api-compare/${name}`);
+    expect(scripts.length).toBeGreaterThan(5);
+    expect(unaccounted(scripts)).toEqual([]);
   });
 
   it("names no step both run and not exercised", () => {

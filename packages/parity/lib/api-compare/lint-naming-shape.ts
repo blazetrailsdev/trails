@@ -28,6 +28,7 @@ import { DIR_TO_PACKAGES, ROOT_DIR, packageSrcDir } from "./config.js";
 import { extractPackage } from "./extract-ts-api.js";
 import { labelNamingShapes } from "./naming-shape.js";
 import { outputDir } from "../output-dir.js";
+import type { Manifests } from "./manifests.js";
 
 export const description = "gate the naming-shape debt per changed file against the merge-base";
 
@@ -189,7 +190,8 @@ async function git(args: string[]): Promise<string> {
   return stdout;
 }
 
-async function readRails(): Promise<ApiManifest> {
+async function readRails(manifests?: Manifests): Promise<ApiManifest> {
+  if (manifests) return manifests.ruby;
   const file = path.join(outputDir("api-compare"), "rails-api.json");
   try {
     return JSON.parse(await fs.readFile(file, "utf-8")) as ApiManifest;
@@ -243,7 +245,7 @@ export function parseNameStatus(pkg: string, nameStatus: string): Change[] {
   return changes;
 }
 
-export async function gate(baseBranch = "origin/main"): Promise<string> {
+export async function gate(baseBranch = "origin/main", manifests?: Manifests): Promise<string> {
   let ref: string;
   try {
     ref = (await git(["merge-base", baseBranch, "HEAD"])).trim();
@@ -254,7 +256,7 @@ export async function gate(baseBranch = "origin/main"): Promise<string> {
     );
   }
   const nameStatus = await git(["diff", "-M", "--name-status", ref, "HEAD"]);
-  const rails = await readRails();
+  const rails = await readRails(manifests);
   const failures: string[] = [];
   let checked = 0;
   for (const pkg of ENROLLED) {
@@ -310,8 +312,12 @@ function rubyCounterpart(rails: ApiManifest, row: Row): string | null {
   return null;
 }
 
-export async function list(pkgFilter?: string, dimension?: string): Promise<string> {
-  const rails = await readRails();
+export async function list(
+  pkgFilter?: string,
+  dimension?: string,
+  manifests?: Manifests,
+): Promise<string> {
+  const rails = await readRails(manifests);
   const keys = pkgFilter === undefined ? Object.keys(rails.packages) : packageKeys([pkgFilter]);
   const totals: Record<string, Partial<Record<Dimension, number>>> = {};
   const lines: string[] = [];
@@ -347,9 +353,9 @@ export async function list(pkgFilter?: string, dimension?: string): Promise<stri
   return lines.join("\n");
 }
 
-export async function main(argv: readonly string[] = []): Promise<string> {
+export async function main(argv: readonly string[] = [], manifests?: Manifests): Promise<string> {
   const i = argv.indexOf("--list");
-  if (i === -1) return gate();
+  if (i === -1) return gate(undefined, manifests);
   const [pkg, dimension] = argv.slice(i + 1).filter((a) => !a.startsWith("--"));
-  return list(pkg, dimension);
+  return list(pkg, dimension, manifests);
 }

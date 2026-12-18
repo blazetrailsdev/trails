@@ -662,6 +662,8 @@ const SCOPED_COMPARISON_SKIPS: Record<string, string> = {
     "method order: arel and activemodel only",
   "scripts/build-rails-test-names-manifest.ts": "test names: no scoped package path is enrolled",
   "packages/parity/lib/conventions-doc.ts": "generated from conventions.ts",
+  "packages/parity/lib/api-compare/lint-naming-shape.ts":
+    "reads every package's pairing; the scoped job runs it in its own step",
   "scripts/test-deps/rails-test-deps.ts": "reads packages/activerecord only",
   "scripts/test-deps/build-fixture-baseline.ts": "reads packages/activerecord only",
   "packages/parity/lib/test-compare/closure-cli.ts": "reads vendored activesupport tests only",
@@ -2411,6 +2413,8 @@ describe("CI runs every tooling test suite", () => {
         (step) => (step.run ?? "").match(/(?:scripts|packages\/parity\/lib)\/[\w/-]+\.ts/g) ?? [],
       ),
     );
+    const { GATES } = await import("../packages/parity/lib/api-compare/post-compare-gates.js");
+    for (const [name] of GATES) scripts.add(`packages/parity/lib/api-compare/${name}`);
     const driver = (await readFile(path.join(REPO_ROOT, "scripts/ci/scoped-comparison.sh"), "utf8"))
       .replaceAll("$api/", "packages/parity/lib/api-compare/")
       .replaceAll("$tests/", "packages/parity/lib/test-compare/");

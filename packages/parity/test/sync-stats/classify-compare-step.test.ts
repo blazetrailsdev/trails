@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyCompareStep } from "../../lib/sync-stats/classify-compare-step.js";
+import { parseJobLog } from "../../lib/sync-stats/parse-job-log.js";
 
 describe("classifyCompareStep", () => {
   it("separates the three api-compare runs", () => {
@@ -57,5 +58,31 @@ describe("classifyCompareStep", () => {
     ]) {
       expect(classifyCompareStep(cmd)).toBeNull();
     }
+  });
+});
+
+describe("post-compare gates step", () => {
+  it("classifies the runner and splits its log into one entry per gate", () => {
+    const command = "pnpm exec tsx packages/parity/lib/api-compare/post-compare-gates.ts";
+    expect(classifyCompareStep(command)).toBe("post_compare_gates");
+    const log = [
+      `##[group]Run ${command}`,
+      "--- extra-surface.ts ---",
+      "extra surface report",
+      "extra-surface.ts: passed in 3.2s",
+      "--- lint-unexported.ts ---",
+      "exports gate: 1 package(s) GREW past the committed mark.",
+      "lint-unexported.ts: FAILED (exit 1) in 0.4s",
+      "##[endgroup]",
+    ].join("\n");
+    const { stepLogs } = parseJobLog(log);
+    expect([...stepLogs.keys()]).toEqual([
+      "post_compare_gates",
+      "post_compare:extra-surface.ts",
+      "post_compare:lint-unexported.ts",
+    ]);
+    expect(stepLogs.get("post_compare:lint-unexported.ts")).toBe(
+      "exports gate: 1 package(s) GREW past the committed mark.\nlint-unexported.ts: FAILED in 0.4s",
+    );
   });
 });

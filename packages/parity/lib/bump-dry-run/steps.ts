@@ -23,7 +23,10 @@ export function parseArgs(argv: readonly string[]): { source?: string; ref?: str
   return { source: value("--source"), ref: value("--ref") };
 }
 
-/** The gating steps the dry run runs against both manifests, in ci.yml's order. */
+/**
+ * The gating steps the dry run runs against both manifests, each on its own: ci.yml's
+ * `rails-comparison` steps, with its `Post-compare gates` step's GATES named one by one.
+ */
 export const STEPS: Step[] = [
   ["API comparison", "packages/parity/lib/api-compare/compare.ts"],
   ["API comparison (privates)", "packages/parity/lib/api-compare/compare.ts --privates"],
@@ -93,9 +96,14 @@ export const NOT_EXERCISED: {
 }[] = [
   {
     name: "Naming-shape gate",
-    covers: ["pnpm parity:api:naming"],
+    covers: ["pnpm parity:api:naming", "packages/parity/lib/api-compare/lint-naming-shape.ts"],
     reason:
       "labels only the package lib files the branch changes against its merge-base, which a bump changes none of",
+  },
+  {
+    name: "Post-compare gates",
+    covers: ["packages/parity/lib/api-compare/post-compare-gates.ts"],
+    reason: "runs in one process GATES, each of which STEPS runs or NOT_EXERCISED names",
   },
   {
     name: "Bump-ledger gate",

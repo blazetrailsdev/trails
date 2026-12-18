@@ -524,7 +524,7 @@ export async function main(
   const cacheHits = new Set<string>();
   // Cross-worktree content-keyed cache layer (null if not a git checkout, or
   // disabled via FORCE). `tag` discriminates atomic-write tmp files per worktree.
-  const sharedDir = force ? null : await sharedCacheDir(ROOT_DIR);
+  const sharedDir = force ? null : await sharedCacheDir(ROOT_DIR, process.env.PARITY_CACHE_DIR);
   const sharedTag = path.basename(ROOT_DIR);
   const sharedHits = new Set<string>();
 

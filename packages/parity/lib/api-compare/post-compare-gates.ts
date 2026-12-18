@@ -12,6 +12,8 @@ import * as path from "path";
 import { fileURLToPath } from "url";
 import { loadManifests, type Manifests } from "./manifests.js";
 import { main as callArgs } from "./lint-call-args.js";
+import { main as extraTags } from "./extra-surface.js";
+import { main as namingShape } from "./lint-naming-shape.js";
 import { main as extraRatchet } from "./lint-extra-surface-ratchet.js";
 import { main as inlinedFrom } from "./lint-inlined-from.js";
 import { main as unexported } from "./lint-unexported.js";
@@ -21,9 +23,16 @@ type Gate = (argv: string[], manifests: Manifests) => Promise<number>;
 
 /**
  * Each gate's script, entry, the arguments its CI step passes, and whether it takes `--package`.
- * The extra-surface ratchet folds `classMethods` into the Ruby manifest it is given, so it gets a copy.
+ * The extra-surface report and ratchet fold `classMethods` into the Ruby manifest they are given, so
+ * each gets a copy. The naming-shape gate answers a line and throws on failure.
  */
 export const GATES: readonly [string, Gate, string[], boolean][] = [
+  [
+    "extra-surface.ts",
+    (argv, manifests) => extraTags(argv, { ...manifests, ruby: structuredClone(manifests.ruby) }),
+    [],
+    true,
+  ],
   ["lint-call-args.ts", callArgs, ["--no-regen"], true],
   [
     "lint-extra-surface-ratchet.ts",
@@ -35,6 +44,15 @@ export const GATES: readonly [string, Gate, string[], boolean][] = [
   ["report-void-returns.ts", voidReturns, ["--gate"], true],
   ["lint-unexported.ts", unexported, [], true],
   ["lint-inlined-from.ts", inlinedFrom, [], false],
+  [
+    "lint-naming-shape.ts",
+    async (argv, manifests) => {
+      console.log(await namingShape(argv, manifests));
+      return 0;
+    },
+    [],
+    false,
+  ],
 ];
 
 export async function runGates(
