@@ -1102,7 +1102,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return this.pool.role;
   }
 
-  get shard(): string {
+  get shard(): string | number {
     return this.pool.shard;
   }
 
@@ -2154,7 +2154,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   inspect(): string {
     const nameField =
       this.pool.dbConfig.name == "primary" ? "" : ` name=${rbInspect(this.pool.dbConfig.name)}`;
-    const shardField = this.shard == "default" ? "" : ` shard=:${this.shard}`;
+    const shardField =
+      this.shard == "default"
+        ? ""
+        : ` shard=${typeof this.shard === "number" ? rbInspect(this.shard) : `:${this.shard}`}`;
 
     return `#<${rbModName(this.constructor)}:${sprintf("%#016x", rbObjId(this) << 1)} env_name=${rbInspect(this.pool.dbConfig.envName)}${nameField} role=:${this.role}${shardField}>`;
   }

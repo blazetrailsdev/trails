@@ -515,7 +515,7 @@ export class Base extends Model {
   /** @internal */
   declare static _connectionSpecificationName?: string | null;
   /** @internal */
-  declare static _shardKeys?: string[];
+  declare static _shardKeys?: (string | number)[];
   declare static isConnected: typeof ConnectionHandling.isConnected;
   declare static readonly connection: Promise<DatabaseAdapter | null>;
   declare static isPrimaryClass: typeof ConnectionHandling.isPrimaryClass;
@@ -1514,7 +1514,7 @@ export class Base extends Model {
   declare static isDefaultConnectionHandler: () => boolean;
   declare static defaultRole: string;
   declare static isDefaultRole: boolean;
-  declare static defaultShard: string;
+  declare static defaultShard: string | number;
   declare static isDefaultShard: () => boolean;
 
   declare static belongsToRequiredByDefault: boolean | null | undefined;

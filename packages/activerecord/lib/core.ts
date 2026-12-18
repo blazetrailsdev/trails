@@ -143,7 +143,7 @@ export const Core = {
     (base as { defaultConnectionHandler: ConnectionHandler }).defaultConnectionHandler =
       new ConnectionHandler();
     (base as { defaultRole: string }).defaultRole = writingRole();
-    (base as { defaultShard: string }).defaultShard = "default";
+    (base as { defaultShard: string | number }).defaultShard = "default";
   },
   initAttributes,
   initWith,
@@ -589,7 +589,7 @@ export function isApplicationRecordClass(this: typeof Base): boolean | undefined
 
 export type ConnectedToEntry = {
   role?: string;
-  shard?: string;
+  shard?: string | number;
   klasses: any[];
   preventWrites?: boolean;
 };
@@ -618,15 +618,16 @@ export function currentRole(this: typeof Base): string {
   return (this as CoreHost & { defaultRole: string }).defaultRole;
 }
 
-export function currentShard(this: typeof Base): string {
+export function currentShard(this: typeof Base): string | number {
   const stack = connectedToStack();
   for (let i = stack.length - 1; i >= 0; i--) {
     const hash = stack[i];
-    if (hash.shard && hash.klasses.includes(ActiveRecord.Base)) return hash.shard;
-    if (hash.shard && hash.klasses.includes(connectionClassForSelf.call(this))) return hash.shard;
+    if (hash.shard != null && hash.klasses.includes(ActiveRecord.Base)) return hash.shard;
+    if (hash.shard != null && hash.klasses.includes(connectionClassForSelf.call(this)))
+      return hash.shard;
   }
 
-  return (this as CoreHost & { defaultShard: string }).defaultShard;
+  return (this as CoreHost & { defaultShard: string | number }).defaultShard;
 }
 
 export function currentPreventingWrites(this: typeof Base): boolean {

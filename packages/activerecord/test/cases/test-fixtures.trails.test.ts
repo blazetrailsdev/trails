@@ -19,6 +19,7 @@ import {
 import { File as FixtureFile } from "../../lib/fixture-set/file.js";
 import { Visitors } from "@blazetrails/arel";
 import { Base } from "../../lib/base.js";
+import { ConnectionHandler } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { Fixture, FixtureSet } from "../../lib/fixtures.js";
 import { fixtureRegistry, isJoinTableEntry } from "../support/fixtures-registry.js";
 import { withSecondPool } from "../support/setup-second-pool.js";
@@ -1173,6 +1174,35 @@ describe("TestFixtures#teardown_fixtures after a failed setup_transactional_fixt
     } finally {
       list.mockRestore();
       await instance.teardownSharedConnectionPool();
+    }
+  });
+});
+
+describe("TestFixtures shared connection pool with Integer shards", () => {
+  const { self } = fixtures([], { useTransactionalTests: false });
+
+  it("teardown_shared_connection_pool restores a non-writing pool config on Integer shard 0", async () => {
+    const connectionHandler = Base.connectionHandler;
+    const defaultShardWas = Base.defaultShard;
+    Base.connectionHandler = new ConnectionHandler();
+    try {
+      await Base.connectsTo({
+        shards: new Map([[0, { writing: ":arunit", reading: ":arunit2" }]]),
+      });
+      const poolManager = Base.connectionHandler["getPoolManager"]("ActiveRecord::Base")!;
+      const readingPoolConfig = poolManager.getPoolConfig("reading", 0);
+      const writingPoolConfig = poolManager.getPoolConfig("writing", 0);
+      expect(readingPoolConfig).not.toBe(writingPoolConfig);
+
+      self().setupSharedConnectionPool();
+      expect(poolManager.getPoolConfig("reading", 0)).toBe(writingPoolConfig);
+
+      await self().teardownSharedConnectionPool();
+      expect(poolManager.getPoolConfig("reading", 0)).toBe(readingPoolConfig);
+    } finally {
+      await Base.connectionHandler.clearAllConnectionsBang();
+      Base.defaultShard = defaultShardWas;
+      Base.connectionHandler = connectionHandler;
     }
   });
 });

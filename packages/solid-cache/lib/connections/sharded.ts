@@ -20,7 +20,7 @@ export class Sharded {
     })();
   }
 
-  with<T>(name: string, block: () => T): T {
+  with<T>(name: string | number, block: () => T): T {
     return Record.withShard(name, block);
   }
 

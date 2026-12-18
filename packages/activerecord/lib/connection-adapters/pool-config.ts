@@ -11,7 +11,7 @@ const INSTANCES = new ObjectSpace.WeakMap<PoolConfig, PoolConfig>();
 
 export class PoolConfig {
   readonly role: string;
-  readonly shard: string;
+  readonly shard: string | number;
   readonly dbConfig: HashConfig;
   private _pool: ConnectionPool | null = null;
   private _connectionDescriptor!: ConnectionDescriptor;
@@ -66,7 +66,7 @@ export class PoolConfig {
     connectionClass: ConnectionDescriptor | ConnectionOwner,
     dbConfig: HashConfig,
     role: string = "writing",
-    shard: string = "default",
+    shard: string | number = "default",
   ) {
     this.connectionDescriptor = connectionClass;
     this.dbConfig = dbConfig;
