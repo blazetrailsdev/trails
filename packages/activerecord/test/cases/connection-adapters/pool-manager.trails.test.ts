@@ -163,7 +163,7 @@ describe("PoolManager", () => {
     it("returns the removed shard map when the role existed", () => {
       const config = makePoolConfig("primary");
       manager.setPoolConfig("writing", "default", config);
-      expect(manager.removeRole("writing")).toEqual({ default: config });
+      expect(manager.removeRole("writing")).toEqual(new Map([["default", config]]));
     });
   });
 });

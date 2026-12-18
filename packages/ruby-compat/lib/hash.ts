@@ -815,6 +815,14 @@ export function eachValue<T>(
   block: ((value: T) => unknown) | undefined,
 ): Record<string, T> | Enumerator<T>;
 /**
+ * A forwarded `&block` on the Map arm.
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#each_value` (`vendor/ruby/v3.3.11/hash.c:3060`).
+ */
+export function eachValue<K, T>(
+  hash: Map<K, T>,
+  block: ((value: T) => unknown) | undefined,
+): Map<K, T> | Enumerator<T>;
+/**
  * The arms share one body.
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#each_value` (`vendor/ruby/v3.3.11/hash.c:3060`).
  */

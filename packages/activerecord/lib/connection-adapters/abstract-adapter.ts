@@ -1102,7 +1102,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return this.pool.role;
   }
 
-  get shard(): string {
+  get shard(): string | number {
     return this.pool.shard;
   }
 

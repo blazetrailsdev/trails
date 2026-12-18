@@ -80,9 +80,9 @@ describe("ShardSelectorTest", () => {
   });
   it("middleware can do granular database connection switching", async () => {
     const klass = class extends Base {
-      static connectedToShard: string | undefined;
+      static connectedToShard: string | number | undefined;
 
-      static override connectedTo<T>({ shard }: { shard?: string }, block: () => T): T {
+      static override connectedTo<T>({ shard }: { shard?: string | number }, block: () => T): T {
         this.connectedToShard = shard;
         return block();
       }

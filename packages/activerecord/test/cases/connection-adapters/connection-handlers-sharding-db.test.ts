@@ -170,8 +170,100 @@ describe("ConnectionHandlersShardingDbTest", () => {
     },
   );
 
-  // BLOCKED: connects-to-integer-shard-keys
-  it.skip("establish connection using 3 levels config with integer keys", () => {});
+  it.skipIf(inMemoryDb())(
+    "establish connection using 3 levels config with integer keys",
+    async () => {
+      class IntegerKeysBase extends Base {
+        static override abstractClass = true;
+      }
+      const previousEnv = getEnv("TRAILS_ENV");
+      setEnv("TRAILS_ENV", "default_env");
+      const defaultShardWas = Base.defaultShard;
+      Base.defaultShard = 0;
+
+      const config = {
+        default_env: {
+          primary: { adapter: "sqlite3", database: "test/db/primary.sqlite3" },
+          primary_shard_one: { adapter: "sqlite3", database: "test/db/primary_shard_one.sqlite3" },
+          primary_shard_one_replica: {
+            adapter: "sqlite3",
+            database: "test/db/primary_shard_one_replica.sqlite3",
+            replica: true,
+          },
+        },
+      };
+      prevConfigs = Base.configurations();
+      Base.configurations(config);
+      try {
+        await IntegerKeysBase.connectsTo({
+          shards: new Map([
+            [0, { writing: ":primary", reading: ":primary" }],
+            [1, { writing: ":primary_shard_one", reading: ":primary_shard_one_replica" }],
+          ]),
+        });
+
+        const connectionDescriptionName = IntegerKeysBase.name;
+        const basePool = Base.connectionHandler.retrieveConnectionPool(connectionDescriptionName);
+        const defaultPool = Base.connectionHandler.retrieveConnectionPool(
+          connectionDescriptionName,
+          {
+            shard: 0,
+          },
+        );
+
+        expect(
+          (Base.connectionHandler as any).getPoolManager(connectionDescriptionName)!.shardNames,
+        ).toEqual([0, 1]);
+        expect(basePool).toBe(defaultPool);
+        expect(defaultPool!.dbConfig.database).toBe("test/db/primary.sqlite3");
+        expect(defaultPool!.dbConfig.name).toBe("primary");
+
+        let pool = Base.connectionHandler.retrieveConnectionPool(connectionDescriptionName, {
+          shard: 1,
+        });
+        expect(pool).not.toBeNull();
+        expect(pool!.dbConfig.database).toBe("test/db/primary_shard_one.sqlite3");
+        expect(pool!.dbConfig.name).toBe("primary_shard_one");
+
+        pool = Base.connectionHandler.retrieveConnectionPool(connectionDescriptionName, {
+          role: "reading",
+          shard: 1,
+        });
+        expect(pool).not.toBeNull();
+        expect(pool!.dbConfig.database).toBe("test/db/primary_shard_one_replica.sqlite3");
+        expect(pool!.dbConfig.name).toBe("primary_shard_one_replica");
+
+        await IntegerKeysBase.connectedTo({ shard: 1 }, async () => {
+          expect(
+            await (
+              await IntegerKeysBase.leaseConnection()
+            ).queryValue("SELECT file FROM pragma_database_list;"),
+          ).toContain("primary_shard_one.sqlite3");
+        });
+
+        await IntegerKeysBase.connectedTo({ role: "reading", shard: 1 }, async () => {
+          expect(
+            await (
+              await IntegerKeysBase.leaseConnection()
+            ).queryValue("SELECT file FROM pragma_database_list;"),
+          ).toContain("primary_shard_one_replica.sqlite3");
+        });
+
+        await expect(
+          IntegerKeysBase.connectedTo({ shard: 2 }, async () => {
+            await (
+              await IntegerKeysBase.leaseConnection()
+            ).queryValue("SELECT file FROM pragma_database_list;");
+          }),
+        ).rejects.toThrow(ConnectionNotDefined);
+      } finally {
+        Base.defaultShard = defaultShardWas;
+        Base.configurations(prevConfigs);
+        await Base.establishConnection(":arunit");
+        setEnv("TRAILS_ENV", previousEnv);
+      }
+    },
+  );
 
   it.skipIf(inMemoryDb())("switching connections via handler", async () => {
     const previousEnv = getEnv("TRAILS_ENV");

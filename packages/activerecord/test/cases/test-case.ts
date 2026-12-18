@@ -446,7 +446,7 @@ export class TestCase extends ActiveSupportTestCase {
           ["ActiveRecord::Base", "ARUnit2Model", "Contact", "ContactSti"].includes(owner)
         )
           continue;
-        removedPoolConfigs.push(...Object.values(poolManager.removeRole(roleName) ?? {}));
+        removedPoolConfigs.push(...(poolManager.removeRole(roleName)?.values() ?? []));
       }
     });
 

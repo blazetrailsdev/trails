@@ -239,7 +239,7 @@ export class ConnectionPool implements ReapablePool {
   readonly poolConfig: PoolConfig;
   readonly dbConfig: HashConfig;
   readonly role: string;
-  readonly shard: string;
+  readonly shard: string | number;
   readonly maxConnections: number | null;
   readonly minConnections: number;
   readonly maxAge: number;
