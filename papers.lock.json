@@ -602,6 +602,18 @@
         "nokogiri@v1.19.7"
       ]
     },
+    "@blazetrails/omniauth": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/hashie",
+        "@blazetrails/rack",
+        "@blazetrails/rack-protection",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "omniauth@v2.4.2"
+      ]
+    },
     "@blazetrails/orm-adapter": {
       "license": "MIT",
       "dependencies": [

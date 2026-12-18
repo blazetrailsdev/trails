@@ -47,6 +47,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "autolink" },
       { dir: "controller-testing" },
       { dir: "hashie" },
+      { dir: "omniauth" },
     ],
   },
   {

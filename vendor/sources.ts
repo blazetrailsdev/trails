@@ -1810,12 +1810,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "lib/omniauth",
         libEntryFile: "lib/omniauth.rb",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "extract-ts-api.ts refuses a package with no dist; the omniauth-gem-port RFC's omniauth package story creates packages/omniauth and enrolls it.",
-        compareTests: false,
-        testsExcludedReason:
-          "no packages/omniauth exists yet; the omniauth-gem-port RFC's omniauth package story enrolls it.",
       },
     ],
   },

@@ -72,6 +72,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "dalli",
   "controller-testing",
   "hashie",
+  "omniauth",
   "responders",
   "devise",
   "useragent",
