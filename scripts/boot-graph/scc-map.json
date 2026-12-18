@@ -2318,6 +2318,10 @@
       "module": "process-adapter.js",
       "scc": 0
     },
+    "SystemStackError": {
+      "module": "exception.js",
+      "scc": null
+    },
     "take": {
       "module": "array.js",
       "scc": 0
