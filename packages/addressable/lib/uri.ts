@@ -20,6 +20,10 @@ import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { constSet, rbObjDup } from "@blazetrails/ruby-compat/include";
 import type { Coder } from "@blazetrails/ruby-compat/psych/coder";
 import { UnicodeNormalization } from "./unicode-normalization.js";
+import { stringSplit } from "@blazetrails/ruby-compat/string/split";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
+import { rbStrCmp } from "@blazetrails/ruby-compat/string/support";
+import { IDNA } from "./idna/pure.js";
 import "./constants.generated.js";
 
 type QueryValue = string | number | boolean | null | undefined | (string | number | boolean)[];
@@ -71,10 +75,46 @@ const NormalizeCharacterClasses = {
 };
 
 const NormalizeByPosition = {
+  PCHAR: new RegExp(`[^${CharacterClasses.PCHAR}%]`),
+  PATH: new RegExp(`[^${CharacterClasses.PATH}%]`),
+  QUERY: new RegExp(`[^${CharacterClasses.QUERY}%]`),
+  QUERY_PAIR: new RegExp(`[^${CharacterClasses.QUERY.replace("\\&", "").replace("\\;", "")}%]`),
+  FRAGMENT: new RegExp(`[^${CharacterClasses.FRAGMENT}%]`),
+  LEAVE_IN_SEGMENT: "%",
+  LEAVE_IN_PATH: "/%",
+  LEAVE_IN_QUERY_VALUE: "&;+%",
+  LEAVE_IN_QUERY_NAME: "&;+=%",
+  LEAVE_IN_FRAGMENT: "%",
+  FIRST_SEGMENT: /^[^/]*/,
   BARE_PERCENT: /%(?![0-9A-Fa-f]{2})/g,
   TRIPLET: /%[0-9A-Fa-f]{2}/g,
   NFC_DELIMITER: /(\u037E)/u,
   SPLIT_TRIPLETS_AND_DELIMITER: /(%[0-9A-Fa-f]{2}|\u037E)/u,
+
+  queryPair(pair: string, characterClass: RegExp): string {
+    const index = pair.indexOf("=");
+    const name = index === -1 ? pair : pair.slice(0, index);
+    const separator = index === -1 ? "" : "=";
+    const value = index === -1 ? "" : pair.slice(index + 1);
+    const normalized = URI.normalizeComponent(
+      name,
+      characterClass,
+      NormalizeByPosition.LEAVE_IN_QUERY_NAME,
+    )!;
+    if (separator === "") return normalized;
+    return (
+      normalized +
+      separator +
+      URI.normalizeComponent(value, characterClass, NormalizeByPosition.LEAVE_IN_QUERY_VALUE)!
+    );
+  },
+
+  encodeRelativeColons(path: string, scheme: string | null): string {
+    if (scheme != null || path.startsWith("/")) return path;
+    return path.replace(NormalizeByPosition.FIRST_SEGMENT, (segment) =>
+      segment.replaceAll(":", "%3A"),
+    );
+  },
 };
 
 const CharacterClassesRegexps = {
@@ -122,6 +162,8 @@ const SEQUENCE_UPCASED_PERCENT_ENCODING_TABLE = Array.from(
   (_, byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`,
 );
 
+const IP_LITERAL = /^\[[\s\S]*\]$/;
+
 const NORMPATH = /^(?!\/)[^/:]*:.*$/m;
 
 const IPV6_PIECE = /^[0-9A-Fa-f]{1,4}$/;
@@ -157,6 +199,8 @@ export class URI {
   static readonly CharacterClassesRegexps = CharacterClassesRegexps;
 
   static readonly SLASH = "/";
+  static readonly SELF_REF = ".";
+  static readonly PARENT = "..";
   static readonly EMPTY_STR = EMPTY_STR;
   static readonly URIREGEX = URIREGEX;
   static readonly PORT_MAPPING = PORT_MAPPING;
@@ -200,8 +244,8 @@ export class URI {
     if (authority != null) {
       const userinfo = authority.match(/^([^[\]]*)@/m)?.[1] ?? null;
       if (userinfo != null) {
-        user = userinfo.trim().match(/^([^:]*):?/m)?.[1] ?? null;
-        password = userinfo.trim().match(/:(.*)$/m)?.[1] ?? null;
+        user = strip(userinfo).match(/^([^:]*):?/m)?.[1] ?? null;
+        password = strip(userinfo).match(/:(.*)$/m)?.[1] ?? null;
       }
 
       host = authority.replace(/^([^[\]]*)@/m, EMPTY_STR).replace(/:([^:@[\]]*?)$/m, EMPTY_STR);
@@ -488,7 +532,7 @@ export class URI {
       this._normalizedScheme = /^\s*ssh\+svn\s*$/im.test(this.scheme)
         ? "svn+ssh"
         : URI.normalizeComponent(
-            this.scheme.trim().toLowerCase(),
+            strip(this.scheme).toLowerCase(),
             URI.NormalizeCharacterClasses.SCHEME,
           );
     }
@@ -506,7 +550,7 @@ export class URI {
       throw new URI.InvalidURIError(`Invalid scheme format: '${newScheme}'`);
     }
     this._scheme = newScheme;
-    if ((this._scheme ?? "").trim() === "") this._scheme = null;
+    if (strip(this._scheme ?? "") === "") this._scheme = null;
 
     this._normalizedScheme = NONE;
     this._normalizedUser = NONE;
@@ -521,6 +565,24 @@ export class URI {
 
   get user(): string | null {
     return this._user;
+  }
+
+  normalizedUser(): string | null {
+    if (this.user == null) return null;
+    if (this._normalizedUser !== NONE) return this._normalizedUser as string | null;
+    if (
+      /https?/m.test(this.normalizedScheme() ?? "") &&
+      strip(this.user) === "" &&
+      (this.password == null || strip(this.password) === "")
+    ) {
+      this._normalizedUser = null;
+    } else {
+      this._normalizedUser = URI.normalizeComponent(
+        strip(this.user),
+        URI.NormalizeCharacterClasses.UNRESERVED,
+      );
+    }
+    return this._normalizedUser as string | null;
   }
 
   set user(newUser: string | null) {
@@ -550,6 +612,24 @@ export class URI {
 
   get password(): string | null {
     return this._password;
+  }
+
+  normalizedPassword(): string | null {
+    if (this.password == null) return null;
+    if (this._normalizedPassword !== NONE) return this._normalizedPassword as string | null;
+    if (
+      /https?/m.test(this.normalizedScheme() ?? "") &&
+      strip(this.password) === "" &&
+      (this.user == null || strip(this.user) === "")
+    ) {
+      this._normalizedPassword = null;
+    } else {
+      this._normalizedPassword = URI.normalizeComponent(
+        strip(this.password),
+        URI.NormalizeCharacterClasses.UNRESERVED,
+      );
+    }
+    return this._normalizedPassword as string | null;
   }
 
   set password(newPassword: string | null) {
@@ -591,6 +671,23 @@ export class URI {
     return this._userinfo;
   }
 
+  normalizedUserinfo(): string | null {
+    if (this.userinfo == null) return null;
+    if (this._normalizedUserinfo !== NONE) return this._normalizedUserinfo as string | null;
+    const currentUser = this.normalizedUser();
+    const currentPassword = this.normalizedPassword();
+    if (currentUser == null && currentPassword == null) {
+      this._normalizedUserinfo = null;
+    } else if (currentUser != null && currentPassword != null) {
+      this._normalizedUserinfo = `${currentUser}:${currentPassword}`;
+    } else if (currentUser != null && currentPassword == null) {
+      this._normalizedUserinfo = `${currentUser}`;
+    } else {
+      this._normalizedUserinfo = null;
+    }
+    return this._normalizedUserinfo as string | null;
+  }
+
   set userinfo(newUserinfo: string | null) {
     if (newUserinfo != null && !rbObjRespondTo(newUserinfo, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newUserinfo)} into String.`);
@@ -599,19 +696,17 @@ export class URI {
     let newPassword: string | null;
     if (newUserinfo != null) {
       newUser =
-        (typeof newUserinfo === "string"
-          ? newUserinfo
-          : (newUserinfo as { toStr(): string }).toStr()
-        )
-          .trim()
-          .match(/^([^:]*):?/m)?.[1] ?? null;
+        strip(
+          typeof newUserinfo === "string"
+            ? newUserinfo
+            : (newUserinfo as { toStr(): string }).toStr(),
+        ).match(/^([^:]*):?/m)?.[1] ?? null;
       newPassword =
-        (typeof newUserinfo === "string"
-          ? newUserinfo
-          : (newUserinfo as { toStr(): string }).toStr()
-        )
-          .trim()
-          .match(/:(.*)$/m)?.[1] ?? null;
+        strip(
+          typeof newUserinfo === "string"
+            ? newUserinfo
+            : (newUserinfo as { toStr(): string }).toStr(),
+        ).match(/:(.*)$/m)?.[1] ?? null;
     } else {
       newUser = null;
       newPassword = null;
@@ -628,6 +723,46 @@ export class URI {
 
   get host(): string | null {
     return this._host;
+  }
+
+  normalizedHost(): string | null {
+    if (this.host == null) return null;
+    this._normalizedHost ??= (() => {
+      if (strip(this.host) !== "") {
+        const host = strip(this.host).toLowerCase();
+        const unencoded = URI.unencodeComponent(host) as string;
+        let result: string;
+        let validEncoding = true;
+        try {
+          decodeURIComponent(host.replace(NormalizeByPosition.BARE_PERCENT, "%25"));
+        } catch {
+          validEncoding = false;
+        }
+        if (validEncoding) {
+          try {
+            result = IDNA.toAscii(unencoded.toLowerCase()).replaceAll("%", "%25");
+          } catch (error) {
+            if (!IDNA.CONVERSION_ERRORS.some((klass) => error instanceof klass)) throw error;
+            result = strip(this.host).replace(/[A-Z]/g, (c) => c.toLowerCase());
+          }
+        } else {
+          result = host;
+        }
+        if (/[^.]\.$/.test(result)) {
+          result = result.slice(0, -1);
+        }
+        result = URI.normalizeComponent(
+          result,
+          IP_LITERAL.test(this.host)
+            ? URI.NormalizeCharacterClasses.HOST
+            : URI.NormalizeCharacterClasses.REG_NAME,
+        )!;
+        return result;
+      } else {
+        return EMPTY_STR;
+      }
+    })();
+    return this._normalizedHost;
   }
 
   set host(newHost: string | null) {
@@ -664,6 +799,22 @@ export class URI {
     return this._authority;
   }
 
+  normalizedAuthority(): string | null {
+    if (this.authority == null) return null;
+    this._normalizedAuthority ??= (() => {
+      let authority = "";
+      if (this.normalizedUserinfo() != null) {
+        authority += `${this.normalizedUserinfo()}@`;
+      }
+      authority += this.normalizedHost();
+      if (this.normalizedPort() != null) {
+        authority += `:${this.normalizedPort()}`;
+      }
+      return authority;
+    })();
+    return this._normalizedAuthority;
+  }
+
   set authority(newAuthority: string | null) {
     let newUser: string | null = null;
     let newPassword: string | null = null;
@@ -679,8 +830,8 @@ export class URI {
           : (newAuthority as { toStr(): string }).toStr();
       const newUserinfo = newAuthority.match(/^([^[\]]*)@/m)?.[1] ?? null;
       if (newUserinfo != null) {
-        newUser = newUserinfo.trim().match(/^([^:]*):?/m)?.[1] ?? null;
-        newPassword = newUserinfo.trim().match(/:(.*)$/m)?.[1] ?? null;
+        newUser = strip(newUserinfo).match(/^([^:]*):?/m)?.[1] ?? null;
+        newPassword = strip(newUserinfo).match(/:(.*)$/m)?.[1] ?? null;
       }
       newHost = newAuthority
         .replace(/^([^[\]]*)@/m, EMPTY_STR)
@@ -710,6 +861,17 @@ export class URI {
 
   get port(): number | null {
     return this._port;
+  }
+
+  normalizedPort(): number | null {
+    if (this.port == null) return null;
+    if (this._normalizedPort !== NONE) return this._normalizedPort as number | null;
+    if (URI.portMapping()[this.normalizedScheme() ?? ""] === this.port) {
+      this._normalizedPort = null;
+    } else {
+      this._normalizedPort = this.port;
+    }
+    return this._normalizedPort as number | null;
   }
 
   set port(newPort: string | number | null) {
@@ -758,6 +920,21 @@ export class URI {
     return this._site;
   }
 
+  normalizedSite(): string | null {
+    if (this.site == null) return null;
+    this._normalizedSite ??= (() => {
+      let siteString = "";
+      if (this.normalizedScheme() != null) {
+        siteString += `${this.normalizedScheme()}:`;
+      }
+      if (this.normalizedAuthority() != null) {
+        siteString += `//${this.normalizedAuthority()}`;
+      }
+      return siteString;
+    })();
+    return this._normalizedSite;
+  }
+
   set site(newSite: string | null) {
     if (newSite == null) {
       this.scheme = null;
@@ -774,6 +951,29 @@ export class URI {
 
   get path(): string {
     return this._path;
+  }
+
+  normalizedPath(): string {
+    this._normalizedPath ??= (() => {
+      const path = String(this.path ?? "");
+      let result = stringSplit(strip(path), URI.SLASH, -1)
+        .map(
+          (segment) =>
+            URI.normalizeComponent(
+              segment,
+              NormalizeByPosition.PCHAR,
+              NormalizeByPosition.LEAVE_IN_SEGMENT,
+            )!,
+        )
+        .join(URI.SLASH);
+
+      result = NormalizeByPosition.encodeRelativeColons(URI.normalizePath(result)!, this.scheme);
+      if (result === "" && ["http", "https", "ftp", "tftp"].includes(this.normalizedScheme()!)) {
+        result = URI.SLASH;
+      }
+      return result;
+    })();
+    return this._normalizedPath;
   }
 
   set path(newPath: string | null) {
@@ -798,6 +998,22 @@ export class URI {
 
   get query(): string | null {
     return this._query;
+  }
+
+  normalizedQuery(...flags: string[]): string | null {
+    if (this.query == null) return null;
+    if (flags.length === 0 && this._normalizedQuery !== NONE) {
+      return this._normalizedQuery as string | null;
+    }
+    let pairs = stringSplit(this.query, "&", -1);
+    if (flags.includes("compacted")) pairs = [...new Set(pairs.filter((pair) => pair !== ""))];
+    if (flags.includes("sorted")) pairs.sort(rbStrCmp);
+    const component = pairs
+      .map((pair) => NormalizeByPosition.queryPair(pair, NormalizeByPosition.QUERY_PAIR))
+      .join("&");
+    const normalizedQuery = component === "" ? null : component;
+    if (flags.length === 0) this._normalizedQuery = normalizedQuery;
+    return normalizedQuery;
   }
 
   set query(newQuery: string | null) {
@@ -931,6 +1147,18 @@ export class URI {
     return this._fragment;
   }
 
+  normalizedFragment(): string | null {
+    if (this.fragment == null) return null;
+    if (this._normalizedFragment !== NONE) return this._normalizedFragment as string | null;
+    const component = URI.normalizeComponent(
+      this.fragment,
+      NormalizeByPosition.FRAGMENT,
+      NormalizeByPosition.LEAVE_IN_FRAGMENT,
+    );
+    this._normalizedFragment = component === "" ? null : component;
+    return this._normalizedFragment as string | null;
+  }
+
   set fragment(newFragment: string | null) {
     if (newFragment != null && !rbObjRespondTo(newFragment, "toStr")) {
       throw new TypeError(`Can't convert ${rbObjClassname(newFragment)} into String.`);
@@ -950,7 +1178,7 @@ export class URI {
 
   isIpBased(): boolean {
     if (this.scheme != null) {
-      return URI.ipBasedSchemes().includes(this.scheme.trim().toLowerCase());
+      return URI.ipBasedSchemes().includes(strip(this.scheme).toLowerCase());
     }
     return false;
   }
@@ -961,6 +1189,48 @@ export class URI {
 
   isAbsolute(): boolean {
     return !this.isRelative();
+  }
+
+  normalize(): URI {
+    if (this.normalizedScheme() === "feed") {
+      if (/^feed:\/*http:\/*/m.test(this.toString())) {
+        return URI.parse(this.toString().match(/^feed:\/*(http:\/*.*)/m)?.[1] ?? null)!.normalize();
+      }
+    }
+
+    return new (this.constructor as typeof URI)({
+      scheme: this.normalizedScheme(),
+      authority: this.normalizedAuthority(),
+      path: this.normalizedPath(),
+      query: this.normalizedQuery(),
+      fragment: this.normalizedFragment(),
+    });
+  }
+
+  normalizeBang(): this {
+    return this.replaceSelf(this.normalize());
+  }
+
+  caseEquals(uri: unknown): boolean {
+    let uriString: string;
+    if (typeof uri !== "string" && rbObjRespondTo(uri, "normalize")) {
+      uriString = (uri as { normalize(): URI }).normalize().toString();
+    } else {
+      try {
+        const parsed = URI.parse(uri);
+        if (parsed == null) throw new NoMethodError("undefined method 'normalize' for nil");
+        uriString = parsed.normalize().toString();
+      } catch (error) {
+        if (error instanceof URI.InvalidURIError || error instanceof TypeError) return false;
+        throw error;
+      }
+    }
+    return this.normalize().toString() === uriString;
+  }
+
+  equals(uri: unknown): boolean {
+    if (!(uri instanceof URI)) return false;
+    return this.normalize().toString() === uri.normalize().toString();
   }
 
   eql(uri: unknown): boolean {
@@ -1067,6 +1337,47 @@ export class URI {
     return null;
   }
 
+  static normalizePath(path: string | null): string | null {
+    if (path == null) return null;
+    const segments = path.split(URI.SLASH);
+    if (path === "") return path;
+
+    const output = [segments[0]];
+    const last = segments.length - 1;
+    for (let index = 1; index <= last; index++) {
+      const segment = segments[index];
+      if (segment === URI.SELF_REF) {
+        if (index === last) output.push(EMPTY_STR);
+      } else if (segment === URI.PARENT) {
+        if (output.length > 1) {
+          output.pop();
+          if (index === last) output.push(EMPTY_STR);
+        } else {
+          output.push(URI.PARENT);
+        }
+      } else {
+        output.push(segment);
+      }
+    }
+    const normalizedPath = output.join(URI.SLASH);
+
+    let start = 0;
+    if (normalizedPath.startsWith(URI.SLASH)) {
+      if (normalizedPath === `/${URI.PARENT}`) {
+        return normalizedPath.slice(0, 1);
+      } else if (normalizedPath.startsWith(`/${URI.PARENT}/`)) {
+        start = URI.PARENT.length + 1;
+      }
+    } else {
+      while (normalizedPath[start] === URI.SELF_REF) {
+        start += 1;
+        if (normalizedPath[start] === URI.SELF_REF) start += 1;
+        if (normalizedPath[start] === URI.SLASH) start += 1;
+      }
+    }
+    return start === 0 ? normalizedPath : normalizedPath.slice(start);
+  }
+
   validate(): null | undefined {
     if (this._validationDeferred) return;
     if (
@@ -1159,6 +1470,21 @@ export class URI {
     if (!pieces.every((piece) => IPV6_PIECE.test(piece))) return false;
     groups += pieces.length;
     return halves.length === 2 ? groups <= 7 : groups === 8;
+  }
+
+  /** @internal */
+  private replaceSelf(uri: URI): this {
+    this.resetIvs();
+
+    this._scheme = uri.scheme;
+    this._user = uri.user;
+    this._password = uri.password;
+    this._host = uri.host;
+    this._port = uri.port;
+    this._path = uri.path;
+    this._query = uri.query;
+    this._fragment = uri.fragment;
+    return this;
   }
 
   removeCompositeValues(): void {
