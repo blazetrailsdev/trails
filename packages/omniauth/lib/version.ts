@@ -1,6 +1,7 @@
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
+/** @noRailsEquivalent PERMANENT */
 export class OmniAuth {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
