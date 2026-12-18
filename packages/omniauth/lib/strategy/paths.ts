@@ -34,16 +34,6 @@ export interface PathsHost {
 }
 
 export const Paths = {
-  CURRENT_PATH_REGEX: /\/$/,
-  FORMAT_EXTENSION_REGEX: /\.\w+$/,
-  EMPTY_STRING: "",
-  SSL_ENV_VALUES: {
-    HTTPS: "on",
-    HTTP_X_FORWARDED_SSL: "on",
-    HTTP_X_FORWARDED_SCHEME: "https",
-    "rack.url_scheme": "https",
-  } as Record<string, string>,
-
   isOnAuthPath(this: PathsHost): boolean {
     return this.isOnRequestPath() || this.isOnCallbackPath();
   },
@@ -108,6 +98,10 @@ export const Paths = {
     return rtest(setupPath) ? setupPath : `${this.pathPrefix()}/${this.name()}/setup`;
   },
 
+  CURRENT_PATH_REGEX: /\/$/,
+  FORMAT_EXTENSION_REGEX: /\.\w+$/,
+  EMPTY_STRING: "",
+
   currentPath(this: PathsHost): string {
     return (this._currentPath ??= strSqueeze(this.request().path.toLowerCase(), ["/"]).replace(
       Paths.CURRENT_PATH_REGEX,
@@ -162,6 +156,13 @@ export const Paths = {
     if (this.isSsl()) uri.scheme = "https";
     return uri.toString();
   },
+
+  SSL_ENV_VALUES: {
+    HTTPS: "on",
+    HTTP_X_FORWARDED_SSL: "on",
+    HTTP_X_FORWARDED_SCHEME: "https",
+    "rack.url_scheme": "https",
+  } as Record<string, string>,
 
   /** @internal */
   isSsl(this: PathsHost): boolean {

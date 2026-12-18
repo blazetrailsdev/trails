@@ -6,7 +6,7 @@ import {
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { Options, Strategy } from "../strategy.js";
 
-type Fetcher = (this: object) => unknown;
+type Fetcher = (this: object, context: object) => unknown;
 
 /** @noRailsEquivalent PERMANENT */
 export interface ClassMethodsHost {
@@ -138,7 +138,7 @@ export const ClassMethods = {
     for (const ancestor of ancestors) {
       if (!rbObjIsKindOf(ancestor, ClassMethods)) continue;
       const block = (ancestor as ClassMethodsHost)[method]();
-      if (block != null) stack.push(await block.call(context));
+      if (block != null) stack.push(await block.call(context, context));
     }
     return stack.reverse();
   },

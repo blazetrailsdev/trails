@@ -13,7 +13,7 @@ export interface SignInsHost {
   log(level: string, message: string): unknown;
   callbackSignInKey(): unknown;
   rememberedSignIn(): Promise<SignIn | null>;
-  rememberedSignIns(): Promise<Record<string, SignIn>>;
+  rememberedSignIns(): Promise<Hash<string, SignIn>>;
   addOriginAndParams(signIn: SignIn): Promise<void>;
   isParamsSmallEnough(params: unknown): boolean;
   paramsBytesize(value: unknown): number;
@@ -36,15 +36,13 @@ export const SignIns = {
     const signIn: SignIn = rtest(data) ? rbObjDup(data) : {};
     await this.addOriginAndParams(signIn);
     const signIns = await this.rememberedSignIns();
-    delete signIns[key];
-    signIns[key] = signIn;
-    return await hashAset(
-      this.session(),
-      "omniauth.sign_ins",
-      Object.fromEntries(
-        Object.entries(signIns).slice(-TopLevel.OmniAuth!.config().maxRememberedSignIns),
-      ),
-    );
+    hashDelete(signIns, key);
+    hashAset(signIns, key, signIn);
+    const lastSignIns = new Hash<string, SignIn>();
+    for (const [k, v] of [...signIns].slice(-TopLevel.OmniAuth!.config().maxRememberedSignIns)) {
+      hashAset(lastSignIns, k, v);
+    }
+    return await hashAset(this.session(), "omniauth.sign_ins", lastSignIns);
   },
 
   callbackSignInKey(): unknown {
@@ -59,7 +57,7 @@ export const SignIns = {
     const signIns = await this.rememberedSignIns();
     const remembered =
       typeof key === "string"
-        ? (Object.keys(signIns).find((stored) => Utils.secureCompare(stored, key)) ?? null)
+        ? ([...signIns.keys()].find((stored) => Utils.secureCompare(stored, key)) ?? null)
         : null;
     const signIn = hashDelete(signIns, remembered) as SignIn | null;
     if (rtest(signIn)) await hashAset(this.session(), "omniauth.sign_ins", signIns);
@@ -76,11 +74,13 @@ export const SignIns = {
   },
 
   /** @internal */
-  async rememberedSignIns(this: SignInsHost): Promise<Record<string, SignIn>> {
+  async rememberedSignIns(this: SignInsHost): Promise<Hash<string, SignIn>> {
     const signIns = await hashAref(this.session(), "omniauth.sign_ins");
-    return isPlainHash(signIns) || signIns instanceof Hash
-      ? rbObjDup(signIns as Record<string, SignIn>)
-      : {};
+    const dup = new Hash<string, SignIn>();
+    if (isPlainHash(signIns) || signIns instanceof Hash) {
+      eachPair(signIns as Record<string, SignIn>, (k, v) => hashAset(dup, k, v));
+    }
+    return dup;
   },
 
   /** @internal */

@@ -23,7 +23,8 @@ export const Hosts = {
     const host = this.request().host;
     return allowedHosts.some((allowed) =>
       allowed instanceof RegExp
-        ? host != null && new RegExp(`^(?:${allowed.source})$`, allowed.flags).test(host)
+        ? host != null &&
+          new RegExp(`^(?:${allowed.source})$`, allowed.flags.replace("m", "")).test(host)
         : isCasecmp(allowed, host) === true,
     );
   },

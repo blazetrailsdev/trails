@@ -1,3 +1,4 @@
+import { update } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall, rtest } from "@blazetrails/ruby-compat/object";
 import { AuthHash } from "../auth-hash.js";
 import type { Options } from "../strategy.js";
@@ -53,7 +54,7 @@ export const Fetchers = {
   /** @internal */
   mergeStack(stack: unknown[]): Record<string, unknown> {
     const merged: Record<string, unknown> = {};
-    stack.forEach((hash) => Object.assign(merged, hash));
+    stack.forEach((hash) => update(merged, hash as Record<string, unknown>));
     return merged;
   },
 };
