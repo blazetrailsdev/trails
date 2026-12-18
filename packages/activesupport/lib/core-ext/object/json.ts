@@ -6,6 +6,7 @@ import { ActiveSupportJSON } from "../../json.js";
 import { Encoding, type EncodeOptions } from "../../json/encoding.js";
 import { ARRAY_METHOD_TABLE } from "@blazetrails/ruby-compat/array";
 import { Hash as RubyHash } from "@blazetrails/ruby-compat/hash";
+import { JSON as RubyJSON } from "@blazetrails/ruby-compat/json";
 import { Kernel } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod, toS } from "@blazetrails/ruby-compat/object";
 import { Range as RangeValue } from "@blazetrails/ruby-compat/range";
@@ -22,13 +23,55 @@ function toJSON(this: ToJsonWithActiveSupportEncoderHost, options: string): unkn
 function toJSON(this: ToJsonWithActiveSupportEncoderHost, options?: EncodeOptions | null): string;
 function toJSON(
   this: ToJsonWithActiveSupportEncoderHost,
-  options?: EncodeOptions | string | null,
+  options?: EncodeOptions | RubyJSON.State | string | null,
 ): unknown {
-  if (typeof options === "string") {
-    return this.asJson();
+  if (options instanceof RubyJSON.State) {
+    return toS(this);
+  } else if (typeof options === "string") {
+    return rawJsonBignums(this.asJson());
   } else {
     return ActiveSupportJSON.encode(this, options ?? undefined);
   }
+}
+
+/**
+ * @noRailsEquivalent PERMANENT
+ * @perf 8x — PERMANENT
+ */
+function rawJsonBignums(value: unknown): unknown {
+  if (typeof value === "bigint") {
+    const rawJSON = Reflect.get(globalThis.JSON, "rawJSON") as (text: string) => unknown;
+    return rawJSON(value.toString());
+  }
+  if (globalThis.Array.isArray(value)) {
+    let result: unknown[] | null = null;
+    for (let i = 0; i < value.length; i++) {
+      const v = rawJsonBignums(value[i]);
+      if (result === null) {
+        if (v === value[i]) continue;
+        result = value.slice(0, i);
+      }
+      result.push(v);
+    }
+    return result ?? value;
+  }
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    globalThis.Object.getPrototypeOf(value) === globalThis.Object.prototype
+  ) {
+    let result: Record<string, unknown> | null = null;
+    for (const key of globalThis.Object.keys(value)) {
+      const v = rawJsonBignums((value as Record<string, unknown>)[key]);
+      if (result === null) {
+        if (v === (value as Record<string, unknown>)[key]) continue;
+        result = { ...(value as Record<string, unknown>) };
+      }
+      result[key] = v;
+    }
+    return result ?? value;
+  }
+  return value;
 }
 
 export const ToJsonWithActiveSupportEncoder = { toJSON };
@@ -98,8 +141,8 @@ declare module "@blazetrails/ruby-compat/string/method-table" {
 STRING_METHOD_TABLE.asJson = (self, options = null) => String.asJson(self.string, options);
 
 export class Numeric {
-  static asJson(value: number | bigint, options: EncodeOptions | null = null): number | string {
-    return typeof value === "bigint" ? value.toString() : value;
+  static asJson(value: number | bigint, options: EncodeOptions | null = null): number | bigint {
+    return value;
   }
 }
 

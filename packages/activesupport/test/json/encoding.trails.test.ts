@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 
 import { ActiveSupportJSON } from "../../lib/json.js";
-import { Encoding } from "../../lib/json/encoding.js";
+import { Encoding, JSONGemEncoder } from "../../lib/json/encoding.js";
+import { ToJsonWithActiveSupportEncoder } from "../../lib/core-ext/object/json.js";
 
 describe("JSON Encoding default time precision (trails)", () => {
   it("encodes an Instant at the default precision of 3", () => {
@@ -93,9 +94,12 @@ describe("JSONGemEncoder#jsonify copy-on-write (trails)", () => {
 
 describe("JSON Encoding a bigint (trails)", () => {
   it("encodes a bigint through Numeric#as_json at the root and nested", () => {
-    expect(ActiveSupportJSON.encode(1n)).toBe('"1"');
+    expect(ActiveSupportJSON.encode(1n)).toBe("1");
     expect(ActiveSupportJSON.encode({ id: 99999999999999999999n })).toBe(
-      '{"id":"99999999999999999999"}',
+      '{"id":99999999999999999999}',
+    );
+    expect(new JSONGemEncoder().encode({ id: 99999999999999999999n })).toBe(
+      '{"id":99999999999999999999}',
     );
   });
 });
@@ -119,5 +123,28 @@ describe("JSON Encoding a boxed Float (trails)", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("JSON round-trip of a bignum (trails)", () => {
+  it("decodes an encoded bigint past 2**53 exactly", () => {
+    expect(ActiveSupportJSON.decode(ActiveSupportJSON.encode({ id: 9007199254740993n }))).toEqual({
+      id: 9007199254740993n,
+    });
+  });
+
+  it("encodes an object whose asJson returns itself through Object#to_json", () => {
+    class SelfJson {
+      asJson(): unknown {
+        return this;
+      }
+
+      toS(): string {
+        return "self-json";
+      }
+
+      toJSON = ToJsonWithActiveSupportEncoder.toJSON;
+    }
+    expect(ActiveSupportJSON.encode([new SelfJson()])).toBe('["self-json"]');
   });
 });

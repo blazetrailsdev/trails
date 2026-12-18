@@ -255,6 +255,7 @@ export interface TopLevelConstants {
   Interrupt?: typeof import("./signal-exception.js").Interrupt;
   StandardError?: typeof import("./standard-error.js").StandardError;
   TypeError?: typeof import("./type-error.js").TypeError;
+  SystemStackError?: typeof import("./exception.js").SystemStackError;
   IndexError?: typeof import("./index-error.js").IndexError;
   KeyError?: typeof import("./key-error.js").KeyError;
   RangeError?: typeof import("./range-error.js").RangeError;

@@ -62,14 +62,12 @@ describe("bigint model round-trip (all adapters)", () => {
     expect(found.changes.get("score")).toEqual([BIG, BIG + 1n]);
   });
 
-  it("JSON.stringify emits decimal string for bigint attribute", async () => {
+  it("JSON.stringify emits a bigint attribute as a JSON number", async () => {
     const Metric = makeModel();
     const m = await Metric.create({ score: BIG, label: "a" });
     const found = await Metric.find(m.id);
     expect(() => JSON.stringify(found)).not.toThrow();
-    const parsed = JSON.parse(JSON.stringify(found));
-    expect(typeof parsed.score).toBe("string");
-    expect(parsed.score).toBe(BIG.toString());
+    expect(JSON.stringify(found)).toContain(`"score":${BIG}`);
   });
 
   it("where with bigint value finds the record", async () => {

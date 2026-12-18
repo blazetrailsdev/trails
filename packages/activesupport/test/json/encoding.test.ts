@@ -1,10 +1,13 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect } from "vitest";
 
 import { ActiveSupportJSON } from "../../lib/json.js";
 import { DateTime, Time } from "@blazetrails/date";
 import { TimeWithZone } from "../../lib/time-with-zone.js";
 import { TimeZone } from "../../lib/values/time-zone.js";
-import { Encoding, type EncodeOptions } from "../../lib/json/encoding.js";
+import { Encoding, JSONGemEncoder, type EncodeOptions } from "../../lib/json/encoding.js";
+import { SystemStackError } from "@blazetrails/ruby-compat/exception";
+import { Encoding as RubyEncoding } from "@blazetrails/ruby-compat/encoding";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { asJson, Hash, ToJsonWithActiveSupportEncoder } from "../../lib/core-ext/object/json.js";
 import { BigDecimal } from "../../lib/core-ext/big-decimal/conversions.js";
 import { Range } from "@blazetrails/ruby-compat/range";
@@ -103,7 +106,7 @@ function withTimePrecision(value: number, block: () => void): void {
   }
 }
 
-describe("TestJSONEncoding", () => {
+function testJSONEncoding(): void {
   it("numeric", () => {
     expect(ActiveSupportJSON.encode(1)).toBe("1");
     expect(ActiveSupportJSON.encode(2.5)).toBe("2.5");
@@ -180,9 +183,11 @@ describe("TestJSONEncoding", () => {
   it("utf8 string encoded properly", () => {
     let result = ActiveSupportJSON.encode("€2.99");
     expect(result).toBe('"€2.99"');
+    expect(rbObjEncoding(result)).toBe(RubyEncoding.UTF_8);
 
     result = ActiveSupportJSON.encode("✎☺");
     expect(result).toBe('"✎☺"');
+    expect(rbObjEncoding(result)).toBe(RubyEncoding.UTF_8);
   });
 
   it("wide utf8 chars", () => {
@@ -202,8 +207,30 @@ describe("TestJSONEncoding", () => {
     );
   });
 
-  // BLOCKED: json-gem-coder-encoder
-  it.skip("hash with object keys that have complex as json", () => {});
+  it("hash with object keys that have complex as json", () => {
+    const customKeyClass = class extends Struct.new("id") {
+      declare id: number;
+
+      toS(): string {
+        return `custom_${this.id}`;
+      }
+
+      asJson(_options: EncodeOptions | null = null): unknown {
+        return { id: this.id, metadata: { created_at: Time.now().iso8601() } };
+      }
+    };
+
+    const key = new customKeyClass(123);
+    const hash = new Map([[key, "some_value"]]);
+
+    expect(toS(key)).toBe("custom_123");
+    expect(key.asJson()).toBeInstanceOf(Object);
+
+    const json = ActiveSupportJSON.encode(hash);
+    const parsed = RubyJSON.parse(json) as Record<string, unknown>;
+
+    expect(parsed["custom_123"]).toBe("some_value");
+  });
 
   it("hash with keys whose as json returns a string", () => {
     withStandardJsonTimeFormat(true, () => {
@@ -531,11 +558,11 @@ describe("TestJSONEncoding", () => {
   }
 
   it("as json infinite loop", () => {
-    expect(() => ActiveSupportJSON.encode(new AsJSONLoop(Infinity))).toThrow(RangeError);
+    expect(() => ActiveSupportJSON.encode(new AsJSONLoop(Infinity))).toThrow(SystemStackError);
   });
 
   it("as json too recursive", () => {
-    expect(() => ActiveSupportJSON.encode(new AsJSONLoop(20))).toThrow(RangeError);
+    expect(() => ActiveSupportJSON.encode(new AsJSONLoop(20))).toThrow(SystemStackError);
   });
 
   it("no nesting error on consecutive encoding calls", () => {
@@ -545,8 +572,31 @@ describe("TestJSONEncoding", () => {
     const circularArray: unknown[] = [];
     circularArray.push(circularArray);
 
-    expect(() => ActiveSupportJSON.encode(circularArray)).toThrow(RangeError);
+    expect(() => ActiveSupportJSON.encode(circularArray)).toThrow(
+      expect.toSatisfy(
+        (error) => error instanceof SystemStackError || error instanceof RubyJSON.NestingError,
+      ),
+    );
 
     expect(ActiveSupportJSON.encode(hash)).toBe('{"a":1}');
+  });
+}
+
+describe("TestJSONEncoding", () => {
+  testJSONEncoding();
+
+  describe("OldJSONEncodingTest", () => {
+    let jsonEncoder: typeof Encoding.jsonEncoder;
+
+    beforeEach(() => {
+      jsonEncoder = Encoding.jsonEncoder;
+      Encoding.jsonEncoder = JSONGemEncoder;
+    });
+
+    afterEach(() => {
+      Encoding.jsonEncoder = jsonEncoder;
+    });
+
+    testJSONEncoding();
   });
 });
