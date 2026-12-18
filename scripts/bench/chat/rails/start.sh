@@ -18,7 +18,7 @@ case "${1:-web}" in
     rm -f storage/db/performance*.sqlite3*
     cp storage/bench-seed/performance*.sqlite3 storage/db/
     ;;
-  web) exec bundle exec puma -C config/puma.rb ;;
+  web) exec bundle exec puma -C config/puma.rb -b "tcp://${HOST:-127.0.0.1}:${PORT:-3000}" ;;
   jobs) exec bundle exec rake solid_queue:start ;;
   ruby-version) ruby -e 'print RUBY_VERSION' ;;
   *) echo "usage: $0 web|jobs|reset|ruby-version" >&2; exit 64 ;;
