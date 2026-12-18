@@ -18,6 +18,7 @@ import { AuthenticityError, AuthenticityTokenProtection } from "./authenticity-t
 import { FailureEndpoint } from "./failure-endpoint.js";
 import { Form } from "./form.js";
 import { KeyStore } from "./key-store.js";
+import { Strategy } from "./strategy.js";
 import { VERSION } from "./version.js";
 
 export class Error extends StandardError {}
@@ -41,6 +42,10 @@ export class OmniAuth {
 
   static get KeyStore(): typeof KeyStore {
     return KeyStore;
+  }
+
+  static get Strategy(): typeof Strategy {
+    return Strategy;
   }
 
   static get Form(): typeof Form {
@@ -151,6 +156,8 @@ export class Configuration {
       },
       silenceGetWarning: false,
       allowedHosts: null,
+      maxRememberedSignIns: Strategy.SignIns.MAX_REMEMBERED_SIGN_INS,
+      maxRememberedParamsBytesize: Strategy.SignIns.MAX_REMEMBERED_PARAMS_BYTESIZE,
     });
   }
 
