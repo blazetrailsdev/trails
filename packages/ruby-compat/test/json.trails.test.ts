@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Hash } from "../lib/hash.js";
 import { JSON } from "../lib/json.js";
+import { TypeError } from "../lib/type-error.js";
 
 describe("JSON.parse", () => {
   it("parses a string source", () => {

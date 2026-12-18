@@ -136,3 +136,32 @@ export function excSetupMessage<T>(mesg: T, errinfo: unknown): T {
 
 classpaths.set(Exception, { path: "Exception", permanent: true });
 TopLevel.Exception = Exception;
+
+/**
+ * Ruby's core `SystemStackError` (`vendor/ruby/v3.3.11/proc.c:4330-4331`), an
+ * `Exception` subclass outside `StandardError` whose message is
+ * `stack level too deep`. MRI raises it when the VM stack overflows
+ * (`ruby_error_sysstack`, `:4331`); V8 raises a `RangeError` there instead,
+ * so that `RangeError` is an instance of this class as well.
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `SystemStackError`, which Rails
+ * raises rather than defines.
+ */
+export class SystemStackError extends Exception {
+  constructor(message: string = "stack level too deep") {
+    super(message);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static [Symbol.hasInstance](instance: unknown): boolean {
+    return (
+      Function.prototype[Symbol.hasInstance].call(this, instance) ||
+      (this === SystemStackError &&
+        instance instanceof RangeError &&
+        instance.message === "Maximum call stack size exceeded")
+    );
+  }
+}
+
+classpaths.set(SystemStackError, { path: "SystemStackError", permanent: true });
+TopLevel.SystemStackError = SystemStackError;

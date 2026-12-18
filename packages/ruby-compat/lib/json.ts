@@ -3,8 +3,10 @@
 import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { Hash } from "./hash.js";
-import { rbObjClassname, toS } from "./object.js";
+import { rbObjClass, rbObjClassname, toS } from "./object.js";
 import { StandardError } from "./standard-error.js";
+import { isSymbol, symbolToS } from "./symbol.js";
+import { TypeError } from "./type-error.js";
 
 const globalJSON = globalThis.JSON;
 
@@ -208,6 +210,35 @@ export namespace JSON {
     return generateJson(obj, 0);
   }
 
+  /** @noRailsEquivalent PERMANENT */
+  export class Fragment {
+    readonly json: string;
+
+    constructor(json: unknown) {
+      if (typeof json !== "string") {
+        throw new TypeError(` no implicit conversion of ${rbObjClassname(json)} into String`);
+      }
+      this.json = json;
+    }
+
+    toJson(_state: unknown = null): string {
+      return this.json;
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  export class Coder {
+    readonly asJson: ((value: unknown, isKey: boolean) => unknown) | null;
+
+    constructor(asJson: ((value: unknown, isKey: boolean) => unknown) | null = null) {
+      this.asJson = asJson;
+    }
+
+    dump(object: unknown): string {
+      return generateJsonStrict(object, this.asJson, 0);
+    }
+  }
+
   /**
    * `JSON::JSONError` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:141`).
    *
@@ -267,8 +298,9 @@ export namespace JSON {
       if (maxNesting !== 0 && depth > maxNesting) {
         throw new NestingError(`nesting of ${depth - 1} is too deep`);
       }
-      return `[${obj.map((element) => generateJson(element, depth)).join(",")}]`;
+      return `[${Array.from(obj, (element) => generateJson(element, depth)).join(",")}]`;
     }
+    if (obj instanceof Fragment && obj.constructor === Fragment) return obj.json;
     if (typeof obj === "string") return globalJSON.stringify(obj);
     if (obj == null) return "null";
     if (typeof obj === "boolean") return String(obj);
@@ -285,6 +317,69 @@ export namespace JSON {
       return generateJson((obj as { toJSON(): unknown }).toJSON(), depth);
     }
     return globalJSON.stringify(toS(obj));
+  }
+
+  function generateJsonStrict(
+    obj: unknown,
+    asJson: ((value: unknown, isKey: boolean) => unknown) | null,
+    depth: number,
+  ): string {
+    let asJsonCalled = false;
+    for (;;) {
+      if (obj == null) return "null";
+      if (typeof obj === "boolean") return String(obj);
+      if (typeof obj === "string") return globalJSON.stringify(obj);
+      if (typeof obj === "bigint") return String(obj);
+      if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
+        return String(obj);
+      }
+      if (typeof obj === "number" || (obj instanceof Number && obj.constructor === Number)) {
+        if (!Number.isFinite(obj.valueOf())) {
+          if (asJson !== null) {
+            const castedObj = asJson(obj, false);
+            if (castedObj !== obj) return generateJsonStrict(castedObj, asJson, depth + 1);
+          }
+          throw new GeneratorError(`${toS(obj)} not allowed in JSON`);
+        }
+        return toS(obj);
+      }
+      const klass = rbObjClass(obj);
+      if (klass === Hash || klass === Map) {
+        depth += 1;
+        if (maxNesting !== 0 && depth > maxNesting) {
+          throw new NestingError(`nesting of ${depth - 1} is too deep`);
+        }
+        const pairs = obj instanceof Map ? [...obj] : Object.entries(obj);
+        const members = pairs.map(([key, val]: [unknown, unknown]) => {
+          let keyAsJsonCalled = false;
+          if (obj instanceof Hash && isSymbol(key)) key = symbolToS(key);
+          while (typeof key !== "string") {
+            if (asJson !== null && !keyAsJsonCalled) {
+              key = asJson(key, true);
+              keyAsJsonCalled = true;
+            } else {
+              throw new GeneratorError(`${rbObjClassname(key)} not allowed as object key in JSON`);
+            }
+          }
+          return `${globalJSON.stringify(key)}:${generateJsonStrict(val, asJson, depth)}`;
+        });
+        return `{${members.join(",")}}`;
+      }
+      if (Array.isArray(obj) && klass === Array) {
+        depth += 1;
+        if (maxNesting !== 0 && depth > maxNesting) {
+          throw new NestingError(`nesting of ${depth - 1} is too deep`);
+        }
+        return `[${Array.from(obj, (element) => generateJsonStrict(element, asJson, depth)).join(",")}]`;
+      }
+      if (klass === Fragment) return (obj as Fragment).json;
+      if (asJson !== null && !asJsonCalled) {
+        obj = asJson(obj, false);
+        asJsonCalled = true;
+        continue;
+      }
+      throw new GeneratorError(`${rbObjClassname(obj)} not allowed in JSON`);
+    }
   }
 
   export function dump(value: unknown): string {

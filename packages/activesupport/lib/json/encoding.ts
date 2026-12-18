@@ -1,7 +1,20 @@
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { JSON as RubyJSON } from "@blazetrails/ruby-compat/json";
+import {
+  rbCFalseClass,
+  rbCFloat,
+  rbCInteger,
+  rbCNilClass,
+  rbCString,
+  rbCSymbol,
+  rbCTrueClass,
+  rbObjClass,
+  toS,
+} from "@blazetrails/ruby-compat/object";
 import { asJson, Float, isPlainObject, Numeric } from "../core-ext/object/json.js";
+import { SystemStackError } from "@blazetrails/ruby-compat/exception";
 import { delegate } from "../module-ext.js";
 import { ActiveSupport } from "../namespaces.js";
 
@@ -50,7 +63,7 @@ export class JSONGemEncoder {
     if (typeof value === "string" || value == null || value === true || value === false) {
       return value;
     } else if (typeof value === "number" || value instanceof Number) {
-      return this._jsonifyFloat(Float.asJson(value as number));
+      return Float.asJson(value as number);
     } else if (typeof value === "bigint") {
       return Numeric.asJson(value);
     } else if (value instanceof Map) {
@@ -64,19 +77,12 @@ export class JSONGemEncoder {
     } else if (Array.isArray(value)) {
       return this._jsonifyArray(value);
     } else {
-      return this.jsonify(asJson(value));
+      if (value instanceof RubyJSON.Fragment) {
+        return value;
+      } else {
+        return this.jsonify(asJson(value));
+      }
     }
-  }
-
-  /**
-   * `generate_json_float` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1014`).
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  private _jsonifyFloat(value: unknown): unknown {
-    if (!(value instanceof Number)) return value;
-    const rawJSON = (JSON as { rawJSON?(text: string): unknown }).rawJSON;
-    return rawJSON === undefined ? value : rawJSON(rbObjAsString(value));
   }
 
   /** @perf 72% — PERMANENT */
@@ -112,16 +118,83 @@ export class JSONGemEncoder {
     return result ?? value;
   }
 
-  /** @missingRailsCall generate — PERMANENT */
   private stringify(jsonified: unknown): string {
-    const json = JSON.stringify(jsonified) ?? "null";
-    if ("rawJSON" in JSON && JSON.rawJSON !== undefined) return json;
-    let mark = "@";
-    while (json.includes(mark)) mark += "@";
-    const marked = JSON.stringify(jsonified, (_key, value) =>
-      value instanceof Number ? mark + rbObjAsString(value) : value,
-    );
-    return marked?.replace(new RegExp(`"${mark}([^"]*)"`, "g"), "$1") ?? json;
+    return RubyJSON.generate(jsonified);
+  }
+}
+
+export class JSONGemCoderEncoder {
+  static readonly JSON_NATIVE_TYPES: readonly unknown[] = Object.freeze([
+    Hash,
+    Array,
+    rbCFloat,
+    rbCString,
+    rbCSymbol,
+    rbCInteger,
+    rbCNilClass,
+    rbCTrueClass,
+    rbCFalseClass,
+    RubyJSON.Fragment,
+  ]);
+
+  static readonly CODER = new RubyJSON.Coder((value, isKey) => {
+    if (isKey) {
+      if (typeof value === "string") {
+        return value;
+      } else {
+        return toS(value);
+      }
+    }
+
+    let jsonValue = asJson(value);
+
+    if (jsonValue === value) {
+      return new RubyJSON.Fragment(RubyJSON.generate(jsonValue));
+    }
+    let count = 5;
+    while (!JSONGemCoderEncoder.JSON_NATIVE_TYPES.includes(rbObjClass(jsonValue))) {
+      if (count === 0) throw new SystemStackError();
+      jsonValue = asJson(jsonValue);
+      count -= 1;
+    }
+    return jsonValue;
+  });
+
+  readonly escape: unknown;
+  readonly options: EncodeOptions;
+
+  constructor(options: EncodeOptions | null = null) {
+    if (options != null) {
+      options = rbObjDup(options);
+      this.escape = Object.hasOwn(options, "escape") ? options.escape : true;
+      delete options.escape;
+      this.options = Object.freeze(options);
+    } else {
+      this.escape = true;
+      this.options = Object.freeze({});
+    }
+  }
+
+  encode(value: unknown): string {
+    if (Object.keys(this.options).length !== 0) value = asJson(value, this.options);
+
+    let json = JSONGemCoderEncoder.CODER.dump(value);
+
+    if (this.escape == null || this.escape === false) return json;
+
+    const escapeHtmlEntities = Object.hasOwn(this.options, "escapeHtmlEntities")
+      ? this.options.escapeHtmlEntities
+      : Encoding.escapeHtmlEntitiesInJson;
+    if (escapeHtmlEntities != null && escapeHtmlEntities !== false) {
+      if (Encoding.escapeJsSeparatorsInJson) {
+        json = json.replace(Encoding.FULL_ESCAPE_REGEX, (c) => Encoding.ESCAPED_CHARS[c]);
+      } else {
+        json = json.replace(Encoding.HTML_ENTITIES_REGEX, (c) => Encoding.ESCAPED_CHARS[c]);
+      }
+    } else if (Encoding.escapeJsSeparatorsInJson) {
+      json = json.replace(Encoding.JS_SEPARATORS_REGEX, (c) => Encoding.ESCAPED_CHARS[c]);
+    }
+    return json;
   }
 }
 
@@ -140,9 +213,11 @@ export { encode as dump };
 let _useStandardJsonTimeFormat = true;
 let _escapeHtmlEntitiesInJson = true;
 let _escapeJsSeparatorsInJson = true;
-let _jsonEncoder: typeof JSONGemEncoder = JSONGemEncoder;
-let _encoderWithoutOptions: JSONGemEncoder = new JSONGemEncoder();
-let _encoderWithoutEscape: JSONGemEncoder = new JSONGemEncoder({ escape: false });
+let _jsonEncoder: typeof JSONGemEncoder | typeof JSONGemCoderEncoder = JSONGemCoderEncoder;
+let _encoderWithoutOptions: JSONGemEncoder | JSONGemCoderEncoder = new JSONGemCoderEncoder();
+let _encoderWithoutEscape: JSONGemEncoder | JSONGemCoderEncoder = new JSONGemCoderEncoder({
+  escape: false,
+});
 let _timePrecision = 3;
 
 export class Encoding {
@@ -193,11 +268,11 @@ export class Encoding {
     _timePrecision = value;
   }
 
-  static get jsonEncoder(): typeof JSONGemEncoder {
+  static get jsonEncoder(): typeof JSONGemEncoder | typeof JSONGemCoderEncoder {
     return _jsonEncoder;
   }
 
-  static set jsonEncoder(encoder: typeof JSONGemEncoder) {
+  static set jsonEncoder(encoder: typeof JSONGemEncoder | typeof JSONGemCoderEncoder) {
     _jsonEncoder = encoder;
     _encoderWithoutOptions = new encoder();
     _encoderWithoutEscape = new encoder({ escape: false });
@@ -230,5 +305,6 @@ delegate.call(
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
   [() => Encoding, null, "ActiveSupport::JSON::Encoding"],
+  [() => JSONGemCoderEncoder, null, "ActiveSupport::JSON::Encoding::JSONGemCoderEncoder"],
   [() => JSONGemEncoder, null, "ActiveSupport::JSON::Encoding::JSONGemEncoder"],
 ]);
