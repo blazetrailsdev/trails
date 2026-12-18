@@ -254,6 +254,13 @@ export function runtimeConfig(from = ""): UserConfig {
   const chatOnly = new Set<string>();
   return {
     plugins: [
+      {
+        name: "runtime-process-env",
+        config: (_, { command }) =>
+          command === "build"
+            ? { define: { "globalThis.process.env": "globalThis.process.env" } }
+            : null,
+      },
       nodeBuiltinStubs(),
       tabActionCable(),
       tabUnavailable(),
@@ -273,7 +280,6 @@ export function runtimeConfig(from = ""): UserConfig {
       ],
     },
     esbuild: { keepNames: true },
-    define: { "globalThis.process.env": "globalThis.process.env" },
     build: { target: "esnext", rollupOptions: { preserveEntrySignatures: "strict" } },
     optimizeDeps: {
       include: [
