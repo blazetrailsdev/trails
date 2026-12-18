@@ -93,6 +93,7 @@ export namespace JSON {
       throw new TypeError(`no implicit conversion of ${rbObjClassname(source)} into String`);
     }
     let reviving = false;
+    /** @perf 6x — PERMANENT */
     const bignum = /\d{16}/.test(source);
     const reviver =
       opts?.symbolizeNames == null && opts?.freeze == null && opts?.objectClass == null
