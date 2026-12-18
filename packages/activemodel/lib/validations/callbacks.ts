@@ -1,8 +1,8 @@
 import {
   Callbacks as ASCallbacks,
+  Concern,
   extend,
   include,
-  included,
   kernelArray as array,
   type Extended,
 } from "@blazetrails/activesupport";
@@ -56,16 +56,14 @@ type AnyClass = (new (...args: never[]) => unknown) & { prototype: object };
 export const Callbacks = {
   ClassMethods,
   runValidationsBang,
-  [included](base: AnyClass): void {
-    extend(base, ClassMethods);
-
-    include(base, ASCallbacks);
-    (base as AnyClass & Extended<typeof ASCallbacks.ClassMethods>).defineCallbacks("validation", {
-      skipAfterCallbacksIfTerminated: true,
-      scope: ["kind", "name"],
-    });
-  },
 };
+extend(Callbacks, Concern).included(null, function (this: AnyClass) {
+  include(this, ASCallbacks);
+  (this as AnyClass & Extended<typeof ASCallbacks.ClassMethods>).defineCallbacks("validation", {
+    skipAfterCallbacksIfTerminated: true,
+    scope: ["kind", "name"],
+  });
+});
 
 type Conditional = ((record: unknown) => boolean) | string;
 

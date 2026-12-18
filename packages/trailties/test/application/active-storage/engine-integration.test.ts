@@ -18,7 +18,8 @@ const MISSING_GEM_WARNING =
   'Generating image variants require the image_processing gem. Please add `gem "image_processing", "~> 1.2"` to your Gemfile';
 
 const PUTS_VARIANT_TRANSFORMER = `const { rbModName } = await import("@blazetrails/ruby-compat/object");
-console.log(rbModName(ActiveStorage.variantTransformer));`;
+const transformer = ActiveStorage.variantTransformer;
+console.log(transformer == null ? "" : rbModName(transformer));`;
 
 describe("ApplicationTests::ActiveStorageEngineTest", { timeout: 120_000 }, () => {
   let t: ActiveStorageEngineTest;
@@ -26,6 +27,12 @@ describe("ApplicationTests::ActiveStorageEngineTest", { timeout: 120_000 }, () =
   beforeEach(async () => {
     t = new ActiveStorageEngineTest("test");
     await t.buildApp();
+
+    const manifest = JSON.parse(await File.readAsync(await t.appPath("package.json"))) as {
+      dependencies: Record<string, string>;
+    };
+    delete manifest.dependencies["@blazetrails/image-processing"];
+    await t.appFile("package.json", `${JSON.stringify(manifest, null, 2)}\n`);
 
     const development = await t.appPath("config/environments/development.ts");
     await t.appFile(
@@ -35,6 +42,14 @@ import { STDOUT } from "@blazetrails/ruby-compat/io";
 ${await File.readAsync(development)}`,
     );
     await t.addToEnvConfig("development", "this.config.activeStorage.logger = new Logger(STDOUT);");
+
+    await t.appFile(
+      "config/boot.ts",
+      `import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
+setEnv("BUNDLE_GEMFILE", ${JSON.stringify(await t.appPath("package.json"))});
+import "@blazetrails/trailties/all";
+`,
+    );
   });
 
   afterEach(() => t.teardownApp());
@@ -43,14 +58,19 @@ ${await File.readAsync(development)}`,
     return t.trails("runner", cmd);
   }
 
-  // BLOCKED: default-transformer-missing-gem-warning-per-app
-  it.skip("default transformer missing gem warning", async () => {
+  it("default transformer missing gem warning", async () => {
     const output = await runCommand(PUTS_VARIANT_TRANSFORMER);
 
     expect(output).toContain(MISSING_GEM_WARNING);
   });
 
   it("default transformer with gem no warning", async () => {
+    const manifest = JSON.parse(await File.readAsync(await t.appPath("package.json"))) as {
+      dependencies: Record<string, string>;
+    };
+    manifest.dependencies["@blazetrails/image-processing"] = "~1.2";
+    await t.appFile("package.json", `${JSON.stringify(manifest, null, 2)}\n`);
+
     const output = await runCommand(PUTS_VARIANT_TRANSFORMER);
 
     expect(output).not.toContain(MISSING_GEM_WARNING);

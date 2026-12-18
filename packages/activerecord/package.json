@@ -148,6 +148,7 @@
     "./dist/attribute-methods/serialization.js",
     "./dist/attribute-methods/time-zone-conversion.js",
     "./dist/attribute-methods/write.js",
+    "./dist/attributes.js",
     "./dist/autosave-association.js",
     "./dist/base.js",
     "./dist/callbacks.js",

@@ -43,6 +43,7 @@
   "sideEffects": [
     "./dist/attribute-methods.js",
     "./dist/attribute-mutation-tracker.js",
+    "./dist/attribute-registration.js",
     "./dist/attribute-set.js",
     "./dist/attribute-set/builder.js",
     "./dist/attribute.js",
@@ -82,6 +83,7 @@
     "./dist/type/value.js",
     "./dist/validations.js",
     "./dist/validations/acceptance.js",
+    "./dist/validations/callbacks.js",
     "./dist/validations/confirmation.js",
     "./dist/validations/exclusion.js",
     "./dist/validations/format.js",

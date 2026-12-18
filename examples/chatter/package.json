@@ -36,6 +36,7 @@
     "@blazetrails/activejob": "workspace:*",
     "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/activestorage": "workspace:*",
+    "@blazetrails/image-processing": "workspace:*",
     "@blazetrails/actionmailbox": "workspace:*",
     "@blazetrails/actiontext": "workspace:*",
     "@blazetrails/solid-cache": "workspace:*",
