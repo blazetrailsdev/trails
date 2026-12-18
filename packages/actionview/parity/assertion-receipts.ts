@@ -1,6 +1,16 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 export const actionview: Record<string, AssertionReceipt[]> = {
+  "actionview:actionpack/controller/render_test.rb › RenderTest › line offset with annotations enabled":
+    [
+      {
+        kind: "assert_equal",
+        value: "s:2",
+        as: "assert_equal",
+        reason:
+          'actionpack/controller/render_test.rb:1541 `assert_equal "2", $1` counts the newline erb.rb:89\'s annotation preamble adds; one precompiled module serves both annotation modes, so its source map names line 1 (packages/actionview/CLAUDE.md, "An annotated template keeps its source-mapped line (`ERB#call`\'s preamble)")',
+      },
+    ],
   "actionview:template/date_helper_test.rb › DateHelperTest › object select html safety": [
     {
       kind: "assert_predicate",
