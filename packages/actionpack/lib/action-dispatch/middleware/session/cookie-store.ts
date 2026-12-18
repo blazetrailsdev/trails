@@ -125,14 +125,17 @@ export class CookieStore extends AbstractSecureStore {
   async writeSession(
     _req: CookieStoreRequest | PersistedRequest,
     sid: RackSessionId,
-    sessionData: Record<string, unknown>,
+    sessionData: Record<string, unknown> | Hash<string, unknown>,
     _options?: Record<string, unknown>,
   ): Promise<SessionId> {
-    sessionData["session_id"] = sid.publicId;
     /** @inventedArm CONVERGEABLE session-to-hash-returns-a-hash */
-    const hash = new Hash<string, unknown>();
-    for (const [k, v] of Object.entries(sessionData)) hash.set(k, v);
-    return new SessionId(sid, hash);
+    if (!(sessionData instanceof Hash)) {
+      const hash = new Hash<string, unknown>();
+      for (const [k, v] of Object.entries(sessionData)) hash.set(k, v);
+      sessionData = hash;
+    }
+    hashAset(sessionData, "session_id", sid.publicId);
+    return new SessionId(sid, sessionData);
   }
 
   /** @internal */
