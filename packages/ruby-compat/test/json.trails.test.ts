@@ -173,3 +173,14 @@ describe("JSON::Coder invalid UTF-8", () => {
     );
   });
 });
+
+describe("JSON.parse bignum", () => {
+  it("parses an integer past 2**53 as an exact bigint", () => {
+    expect(JSON.parse('{"id":9007199254740993}')).toEqual({ id: 9007199254740993n });
+    expect(JSON.parse("[-90071992547409930, 1.5e300, 3]")).toEqual([
+      -90071992547409930n,
+      1.5e300,
+      3,
+    ]);
+  });
+});

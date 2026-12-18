@@ -93,11 +93,16 @@ export namespace JSON {
       throw new TypeError(`no implicit conversion of ${rbObjClassname(source)} into String`);
     }
     let reviving = false;
+    const bignum = /\d{16}/.test(source);
     const reviver =
       opts?.symbolizeNames == null && opts?.freeze == null && opts?.objectClass == null
-        ? undefined
-        : (_key: string, value: unknown): unknown => {
+        ? bignum
+          ? (_key: string, value: unknown, context?: { source?: string }): unknown =>
+              jsonDecodeInum(value, context)
+          : undefined
+        : (_key: string, value: unknown, context?: { source?: string }): unknown => {
             reviving = true;
+            value = jsonDecodeInum(value, context);
             if (Array.isArray(value)) return opts.freeze ? Object.freeze(value) : value;
             if (typeof value !== "object" || value === null) return value;
             const hash = opts.objectClass ? new opts.objectClass() : new Hash<string, unknown>();
@@ -146,6 +151,19 @@ export namespace JSON {
       if (error instanceof SyntaxError && !reviving) throw new ParserError(error.message);
       throw error;
     }
+  }
+
+  /** vendor/json/v3.0.1/ext/json/ext/parser/parser.c:1115 */
+  function jsonDecodeInum(value: unknown, context?: { source?: string }): unknown {
+    if (
+      typeof value === "number" &&
+      !Number.isSafeInteger(value) &&
+      context?.source !== undefined &&
+      /^-?\d+$/.test(context.source)
+    ) {
+      return BigInt(context.source);
+    }
+    return value;
   }
 
   /**
@@ -209,6 +227,21 @@ export namespace JSON {
    */
   export function generate(obj: unknown): string {
     return generateJson(obj, 0);
+  }
+
+  /**
+   * vendor/json/v3.0.1/ext/json/ext/generator/generator.c:1980
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class State {
+    /** @noRailsEquivalent PERMANENT */
+    depth: number;
+
+    /** @noRailsEquivalent PERMANENT */
+    constructor(depth: number = 0) {
+      this.depth = depth;
+    }
   }
 
   /**
@@ -339,7 +372,10 @@ export namespace JSON {
       return tmp;
     }
     if (typeof (obj as { toJSON?: unknown }).toJSON === "function") {
-      return generateJson((obj as { toJSON(): unknown }).toJSON(), depth);
+      return generateJson(
+        (obj as { toJSON(state: State): unknown }).toJSON(new State(depth)),
+        depth,
+      );
     }
     return globalJSON.stringify(toS(obj));
   }
