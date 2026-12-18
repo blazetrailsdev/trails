@@ -27,11 +27,14 @@ off both cores. `cpu_us_per_req` is the web unit's alone. As in conduit, the
 units need `sudo` for `systemd-run`; without it they are pinned with `taskset`
 and CPU and memory are not reported.
 
-Set up once (`examples/chat/build.sh` writes the seed and `cookies.txt` both apps use):
+Set up once on Ubuntu. The `install.sh` scripts run as root: `examples/chat/install.sh`
+installs Node, k6, jq and sqlite3, and `rails/install.sh` installs jemalloc and builds
+Ruby 3.4.13 with YJIT into `/opt/ruby`. `examples/chat/build.sh` writes the seed and
+`cookies.txt` both apps use.
 
 ```bash
-examples/chat/install.sh && examples/chat/build.sh
-scripts/bench/chat/rails/install.sh && scripts/bench/chat/rails/build.sh   # APP=rails only
+sudo examples/chat/install.sh && examples/chat/build.sh
+sudo scripts/bench/chat/rails/install.sh && scripts/bench/chat/rails/build.sh   # APP=rails only
 ```
 
 Each pass is one command:
@@ -53,16 +56,17 @@ and so does `cpu-profile.mjs` / `heap-profile.mjs` for a closer look, with
 `rails/campfire-solid.patch` moves upstream Campfire v1.5.13
 (`vendor/campfire/v1.5.13`) from Redis and Resque to Solid Cable, Solid Cache and
 Solid Queue, and from Rails `main` to 8.1.4.1, the version trails targets.
-`rails/install.sh` clones a clean v1.5.13 into `tmp/campfire-solid`
-(`CAMPFIRE_DIR`), applies the patch and runs `bundle install`; it fails if the
-patch does not apply. `rails/build.sh` checks the patch is applied and Rails is
-8.1.4.1, and copies trails' seed: there is no second seed, and the cookies in
-`cookies.txt`, signed by trails with `SECRET_KEY_BASE=dummy`, sign Rails in
-unchanged. `rails/start.sh` takes `web`, `jobs` and `reset` as
-`examples/chat/start.sh` does.
+`rails/build.sh` clones a clean v1.5.13 into `tmp/campfire-solid` (`CAMPFIRE_DIR`),
+from `vendor/campfire` when it is fetched and from GitHub otherwise, at upstream's
+commit. It applies the patch, failing if the patch does not apply, then runs
+`bundle install`, checks that Rails is 8.1.4.1 and precompiles assets. It then
+copies trails' seed: there is no second seed, and the cookies in `cookies.txt`,
+signed by trails with `SECRET_KEY_BASE=dummy`, sign Rails in unchanged.
+`rails/start.sh` fails if the patch is not applied, and takes `web`, `jobs` and
+`reset` as `examples/chat/start.sh` does.
 
-- **Ruby**: the checkout's `.ruby-version`, 3.4.13, with YJIT (`RUBY_YJIT_ENABLE=1`;
-  `rails/build.sh` fails on a Ruby built without it).
+- **Ruby**: 3.4.13, the checkout's `.ruby-version`, from `/opt/ruby` when present,
+  with YJIT (`RUBY_YJIT_ENABLE=1`; `rails/build.sh` fails on a Ruby built without it).
 - **Allocator**: jemalloc, preloaded as upstream's `Dockerfile` does (`libjemalloc2`,
   or set `JEMALLOC` to its path); `rails/start.sh` fails without it. Trails runs on
   glibc malloc with `MALLOC_ARENA_MAX=2` (`examples/chat/start.sh`).

@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"
-TRAILS="$(cd "$HERE/../../../.." && pwd)"
-DIR="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire-solid}"
-rm -rf "$DIR"
-git clone --quiet --no-checkout "$TRAILS/vendor/campfire/v1.5.13" "$DIR"
-git -C "$DIR" checkout --quiet --detach v1.5.13
-git -C "$DIR" apply --check "$HERE/campfire-solid.patch"
-git -C "$DIR" apply "$HERE/campfire-solid.patch"
-cd "$DIR"
-bundle config set --local path vendor/bundle
-bundle config set --local without "development test"
-bundle install
+RUBY_VERSION=3.4.13
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y build-essential git curl libffi-dev libjemalloc2 libsqlite3-dev libssl-dev \
+  libvips libyaml-dev rustc sqlite3 zlib1g-dev
+if [ "$(/opt/ruby/bin/ruby -e 'print RUBY_VERSION' 2>/dev/null)" != "$RUBY_VERSION" ]; then
+  work="$(mktemp -d)"
+  git clone -q --depth 1 https://github.com/rbenv/ruby-build.git "$work/ruby-build"
+  RUBY_CONFIGURE_OPTS=--enable-yjit "$work/ruby-build/bin/ruby-build" "$RUBY_VERSION" /opt/ruby
+  rm -rf "$work"
+fi

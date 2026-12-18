@@ -5,6 +5,7 @@ TRAILS="$(cd "$HERE/../../../.." && pwd)"
 DIR="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire-solid}"
 git -C "$DIR" apply --reverse --check "$HERE/campfire-solid.patch"
 cd "$DIR"
+export PATH="/opt/ruby/bin:$PATH"
 export RAILS_ENV=performance
 export SECRET_KEY_BASE=dummy
 export RUBY_YJIT_ENABLE=1
