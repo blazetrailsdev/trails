@@ -13,7 +13,7 @@ import {
   rbObjClass,
   toS,
 } from "@blazetrails/ruby-compat/object";
-import { asJson, Float, isPlainObject, Numeric } from "../core-ext/object/json.js";
+import { asJson, Float, isPlainObject } from "../core-ext/object/json.js";
 import { SystemStackError } from "@blazetrails/ruby-compat/exception";
 import { delegate } from "../module-ext.js";
 import { ActiveSupport } from "../namespaces.js";
@@ -60,12 +60,16 @@ export class JSONGemEncoder {
   }
 
   private jsonify(value: unknown): unknown {
-    if (typeof value === "string" || value == null || value === true || value === false) {
+    if (
+      typeof value === "string" ||
+      typeof value === "bigint" ||
+      value == null ||
+      value === true ||
+      value === false
+    ) {
       return value;
     } else if (typeof value === "number" || value instanceof Number) {
       return Float.asJson(value as number);
-    } else if (typeof value === "bigint") {
-      return Numeric.asJson(value);
     } else if (value instanceof Map) {
       const result: Record<string, unknown> = {};
       for (const [k, v] of value) {

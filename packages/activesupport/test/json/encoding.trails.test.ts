@@ -93,9 +93,13 @@ describe("JSONGemEncoder#jsonify copy-on-write (trails)", () => {
 
 describe("JSON Encoding a bigint (trails)", () => {
   it("encodes a bigint through Numeric#as_json at the root and nested", () => {
-    const encoder = new JSONGemEncoder();
-    expect(encoder.encode(1n)).toBe('"1"');
-    expect(encoder.encode({ id: 99999999999999999999n })).toBe('{"id":"99999999999999999999"}');
+    expect(ActiveSupportJSON.encode(1n)).toBe("1");
+    expect(ActiveSupportJSON.encode({ id: 99999999999999999999n })).toBe(
+      '{"id":99999999999999999999}',
+    );
+    expect(new JSONGemEncoder().encode({ id: 99999999999999999999n })).toBe(
+      '{"id":99999999999999999999}',
+    );
   });
 });
 

@@ -99,7 +99,9 @@ STRING_METHOD_TABLE.asJson = (self, options = null) => String.asJson(self.string
 
 export class Numeric {
   static asJson(value: number | bigint, options: EncodeOptions | null = null): number | string {
-    return typeof value === "bigint" ? value.toString() : value;
+    /** @inventedArm if — PERMANENT */
+    if (typeof value === "bigint") return value.toString();
+    return value;
   }
 }
 

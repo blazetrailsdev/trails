@@ -6,6 +6,8 @@ import { TimeWithZone } from "../../lib/time-with-zone.js";
 import { TimeZone } from "../../lib/values/time-zone.js";
 import { Encoding, JSONGemEncoder, type EncodeOptions } from "../../lib/json/encoding.js";
 import { SystemStackError } from "@blazetrails/ruby-compat/exception";
+import { Encoding as RubyEncoding } from "@blazetrails/ruby-compat/encoding";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { asJson, Hash, ToJsonWithActiveSupportEncoder } from "../../lib/core-ext/object/json.js";
 import { BigDecimal } from "../../lib/core-ext/big-decimal/conversions.js";
 import { Range } from "@blazetrails/ruby-compat/range";
@@ -181,9 +183,11 @@ function testJSONEncoding(): void {
   it("utf8 string encoded properly", () => {
     let result = ActiveSupportJSON.encode("€2.99");
     expect(result).toBe('"€2.99"');
+    expect(rbObjEncoding(result)).toBe(RubyEncoding.UTF_8);
 
     result = ActiveSupportJSON.encode("✎☺");
     expect(result).toBe('"✎☺"');
+    expect(rbObjEncoding(result)).toBe(RubyEncoding.UTF_8);
   });
 
   it("wide utf8 chars", () => {
@@ -580,19 +584,19 @@ function testJSONEncoding(): void {
 
 describe("TestJSONEncoding", () => {
   testJSONEncoding();
-});
 
-describe("OldJSONEncodingTest", () => {
-  let jsonEncoder: typeof Encoding.jsonEncoder;
+  describe("OldJSONEncodingTest", () => {
+    let jsonEncoder: typeof Encoding.jsonEncoder;
 
-  beforeEach(() => {
-    jsonEncoder = Encoding.jsonEncoder;
-    Encoding.jsonEncoder = JSONGemEncoder;
+    beforeEach(() => {
+      jsonEncoder = Encoding.jsonEncoder;
+      Encoding.jsonEncoder = JSONGemEncoder;
+    });
+
+    afterEach(() => {
+      Encoding.jsonEncoder = jsonEncoder;
+    });
+
+    testJSONEncoding();
   });
-
-  afterEach(() => {
-    Encoding.jsonEncoder = jsonEncoder;
-  });
-
-  testJSONEncoding();
 });

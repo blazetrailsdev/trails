@@ -158,7 +158,11 @@ export class SystemStackError extends Exception {
       Function.prototype[Symbol.hasInstance].call(this, instance) ||
       (this === SystemStackError &&
         instance instanceof RangeError &&
-        instance.message === "Maximum call stack size exceeded")
+        instance.message === "Maximum call stack size exceeded") ||
+      (this === SystemStackError &&
+        instance instanceof Error &&
+        instance.name === "InternalError" &&
+        instance.message === "too much recursion")
     );
   }
 }
