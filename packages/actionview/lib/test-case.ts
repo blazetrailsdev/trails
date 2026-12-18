@@ -303,7 +303,24 @@ Concern.included.call(Behavior, null, function (this: BehaviorClass) {
 
   runLoadHooks("action_view_test_case", this);
 
-  spliceMethodMissing((this as unknown as { prototype: object }).prototype);
+  const link = (this as unknown as { prototype: object }).prototype;
+  /** @noRailsEquivalent PERMANENT */
+  Object.setPrototypeOf(
+    link,
+    new Proxy(Object.create(Object.getPrototypeOf(link) as object) as object, {
+      get(target, prop, receiver: Behavior) {
+        const value = Reflect.get(target, prop, receiver);
+        if (value !== undefined || typeof prop === "symbol" || Reflect.has(target, prop)) {
+          return value;
+        }
+        if (prop === "controller") return value;
+        if (respondToMissing.call(receiver, prop)) {
+          return (...args: unknown[]) => methodMissing.call(receiver, prop, ...args);
+        }
+        return value;
+      },
+    }),
+  );
 
   this.helper((helper: Record<string, unknown>) => {
     Object.assign(helper, {
@@ -546,29 +563,6 @@ function methodMissing(this: Behavior, selector: string, ...args: unknown[]): un
       { receiver: this },
     );
   }
-}
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function spliceMethodMissing(link: object): void {
-  Object.setPrototypeOf(
-    link,
-    new Proxy(Object.create(Object.getPrototypeOf(link) as object) as object, {
-      get(target, prop, receiver: Behavior) {
-        const value = Reflect.get(target, prop, receiver);
-        if (value !== undefined || typeof prop === "symbol" || Reflect.has(target, prop)) {
-          return value;
-        }
-        if (prop === "controller") return value;
-        if (respondToMissing.call(receiver, prop)) {
-          return (...args: unknown[]) => methodMissing.call(receiver, prop, ...args);
-        }
-        return value;
-      },
-    }),
-  );
 }
 
 /** @internal */
