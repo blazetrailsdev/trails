@@ -3,7 +3,7 @@ import http from "k6/http";
 import { check, fail } from "k6";
 import { SharedArray } from "k6/data";
 
-export const MIX = { ROOM_PAGE: 35, PAGE_BEFORE: 25, PAGE_AFTER: 10, POST_MESSAGE: 20, SEARCH: 10 };
+export const MIX = { ROOM_PAGE: 15, PAGE_BEFORE: 25, PAGE_AFTER: 10, POST_MESSAGE: 20, SEARCH: 10 };
 
 export const SEEDED_USERS = 200;
 const ALL_HANDS_MESSAGES = 10000;
@@ -57,7 +57,7 @@ export function roomPage(v) {
     "room page 200": (r) => r.status === 200,
     "room page is the room": (r) =>
       r.body.includes(`<meta name="current-room-id" content="${v.room}">`) &&
-      r.body.includes('class="message__body"'),
+      /id="message_\d+"/.test(r.body),
   });
   if (res.status !== 200) fail(`room page ${v.room}: ${res.status}`);
   return res;
@@ -77,7 +77,8 @@ export function pageAfter(v) {
   const res = http.get(`${BASE_URL}/rooms/${v.room}/messages?after=${after}`, v.params);
   check(res, {
     "page after 200": (r) => r.status === 200,
-    "page after has messages": (r) => r.body.includes(`id="message_${after + 1}"`),
+    "page after has messages": (r) =>
+      r.body.includes(`id="message_${after + 1}"`) && !r.body.includes(`id="message_${after}"`),
   });
 }
 

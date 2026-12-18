@@ -78,12 +78,14 @@ It refuses to run on a seeded database.
 
 `test/performance/http.js` is a k6 script: it signs in by session cookie and mixes
 the room page, paging before and after, posting a message with the page's CSRF
-token, and search. The weights are `MIX` at its top, out of 100:
+token, and search. The weights are `MIX` at its top, out of 100 iterations. Posting first loads the
+room page for its CSRF token, so 100 iterations make 120 requests, and the room
+page's share of them is its own weight plus posting's:
 
-- **Room page 35**: opening a room is the request every visit starts with.
+- **Room page 15 (35 with posting's)**: opening a room is the request every visit starts with.
 - **Paging before 25**: scrolling back through history, the commonest read after it.
 - **Paging after 10**: catching up after reconnecting, rarer than scrolling back.
-- **Posting 20**: chat is write-heavy; one post per four or five reads.
+- **Posting 20**: chat is write-heavy; one post per five reads.
 - **Search 10**: occasional, and the most expensive query in the app.
 
 The script picks user `u` from 1 to 200 and room 1 or room `u + 1`, both of which

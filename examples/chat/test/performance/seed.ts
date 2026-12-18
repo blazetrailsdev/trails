@@ -36,7 +36,7 @@ function pick<T>(list: readonly T[]): T {
 }
 
 function at(minutes: number): string {
-  return new Date(EPOCH + minutes * 60000).toISOString().replace("T", " ").replace("Z", "");
+  return new Date(EPOCH + minutes * 60000).toISOString().replace("T", " ").slice(0, 19);
 }
 
 function membersOf(index: number): number[] {
