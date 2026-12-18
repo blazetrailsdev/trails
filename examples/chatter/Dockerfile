@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# Built by bin/deploy from a staged copy of the trails monorepo: the workspace
-# packages arrive already built (dist/), so the image only installs npm deps.
+# Build from the trails monorepo root, or a staged copy of it, after `pnpm build`:
+# the workspace packages arrive already built (dist/), so the image only installs npm deps.
 ARG NODE_VERSION=26.13.0
 FROM node:${NODE_VERSION}-slim
 
