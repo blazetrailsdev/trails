@@ -41,7 +41,7 @@ index ec3e598..6954790 100644
  gem "platform_agent"
  gem "thruster"
 diff --git a/Gemfile.lock b/Gemfile.lock
-index 5bbc636..26f5b1e 100644
+index 5bbc636..b34566c 100644
 --- a/Gemfile.lock
 +++ b/Gemfile.lock
 @@ -1,12 +1,14 @@
@@ -373,12 +373,6 @@ index 5bbc636..26f5b1e 100644
    sqlite3
    stimulus-rails
    surfguard!
-@@ -472,4 +483,4 @@ DEPENDENCIES
-   webmock
- 
- BUNDLED WITH
--  4.0.13
-+   2.6.9
 diff --git a/app/controllers/rooms_controller.rb b/app/controllers/rooms_controller.rb
 index 237d35a..f43c501 100644
 --- a/app/controllers/rooms_controller.rb

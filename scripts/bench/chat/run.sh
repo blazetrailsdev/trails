@@ -16,9 +16,10 @@ source "$HERE/../harness.sh"
 WORKER_CPU="${WORKER_CPU:-$(cpus_except "$(cpu_siblings "$SERVER_CPU")" | cut -d, -f1)}"
 K6_CPUS="${K6_CPUS:-$(cpus_except "$(cpu_siblings "$SERVER_CPU")" "$(cpu_siblings "$WORKER_CPU")")}"
 case "$APP_NAME" in
-  trails) START="$CHAT/start.sh" BASELINE="" ;;
+  trails) START="$CHAT/start.sh" BASELINE="" QUEUE_DB="$CHAT/storage/db/performance_queue.sqlite3" ;;
   rails)
     START="$HERE/rails/start.sh"
+    QUEUE_DB="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire-solid}/storage/db/performance_queue.sqlite3"
     BASELINE="Campfire on the Solid stack (Ruby $(bash "$START" ruby-version), Rails 8.1.4.1)"
     ;;
   *) echo "APP must be trails or rails" >&2; exit 2 ;;
@@ -33,24 +34,44 @@ mkdir -p "$OUT/prof"
 WEB="${UNIT:-chat-$$}-web"
 JOBS="${UNIT:-chat-$$}-jobs"
 
+APP_ENV=(PORT="$PORT")
+[ -n "${RAILS_MAX_THREADS:-}" ] && APP_ENV+=(RAILS_MAX_THREADS="$RAILS_MAX_THREADS")
+[ -n "${CAMPFIRE_DIR:-}" ] && APP_ENV+=(CAMPFIRE_DIR="$CAMPFIRE_DIR")
+
 start_server() {
   trap stop_server EXIT
   bash "$START" reset
-  unit_start "$JOBS" "$WORKER_CPU" "$OUT/jobs.log" "$START jobs" PORT="$PORT"
-  unit_start "$WEB" "$SERVER_CPU" "$OUT/server.log" "$START web" HOST=127.0.0.1 PORT="$PORT" \
+  unit_start "$JOBS" "$WORKER_CPU" "$OUT/jobs.log" "$START jobs" "${APP_ENV[@]}"
+  unit_start "$WEB" "$SERVER_CPU" "$OUT/server.log" "$START web" "${APP_ENV[@]}" HOST=127.0.0.1 \
     PROF_DIR="$OUT/prof" "NODE_OPTIONS=${1:-$NODE_HOOKS} ${NODE_EXTRA:-}"
   wait_for_url "$BASE_URL/up"
 }
 
 stop_server() {
   trap - EXIT
-  unit_stop "$WEB"
-  unit_stop "$JOBS"
+  local status=0
+  unit_stop "$WEB" || status=$?
+  unit_stop "$JOBS" || status=$?
+  unset "UNIT_LOG[$WEB]" "UNIT_LOG[$JOBS]"
+  return "$status"
+}
+
+drain_queue() {
+  local depth
+  for _ in $(seq 1 240); do
+    unit_alive "$JOBS" || { echo "the Solid Queue worker exited" >&2; return 1; }
+    depth="$(sqlite3 "$QUEUE_DB" "SELECT (SELECT count(*) FROM solid_queue_ready_executions) + (SELECT count(*) FROM solid_queue_claimed_executions) + (SELECT count(*) FROM solid_queue_scheduled_executions WHERE scheduled_at <= datetime('now'))")"
+    [ "$depth" = 0 ] && return 0
+    sleep 0.5
+  done
+  echo "the job queue did not drain within 120 s" >&2
+  return 1
 }
 
 cd "$CHAT/test/performance"
 start_server "$(node_hooks plain)"
-k6_run -q -e BASE_URL="$BASE_URL" smoke.js 2>&1 | tee "$OUT/smoke.log"
+taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" smoke.js 2>&1 | tee "$OUT/smoke.log"
+drain_queue
 stop_server
 rm -f "$OUT"/prof/*
 
@@ -68,6 +89,7 @@ taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" -e DURATIO
 [ "$k6_status" = 0 ] || [ "$k6_status" = 99 ] || exit "$k6_status"
 wait "$sampler" || true
 after="$(cpu_usec "$WEB")"
+drain_queue
 worker_after="$(cpu_usec "$JOBS")"
 wall_ms="$(($(date +%s%N) / 1000000 - start_ms))"
 peak="$(cgroup_stat "$WEB" memory.peak)"

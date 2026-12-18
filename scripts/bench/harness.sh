@@ -34,8 +34,8 @@ unit_start() {
 }
 
 wait_for_url() {
-  for _ in $(seq 1 "${2:-120}"); do
-    curl -fs -o /dev/null ${3:+-b "$3"} "$1" && return 0
+  for _ in $(seq 1 120); do
+    curl -fs -o /dev/null "$1" && return 0
     sleep 0.5
   done
   echo "server did not come up at $1" >&2
@@ -46,6 +46,14 @@ any_alive() {
   local p
   for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done
   return 1
+}
+
+unit_alive() {
+  if [ "$USE_SYSTEMD" = 1 ]; then
+    systemctl is-active --quiet "$1"
+  else
+    kill -0 "${UNIT_PID[$1]}" 2>/dev/null
+  fi
 }
 
 unit_signal() {
@@ -59,6 +67,7 @@ unit_signal() {
 
 unit_stop() {
   local unit="$1" i
+  [ -n "${UNIT_LOG[$unit]:-}" ] || return 0
   if [ "$USE_SYSTEMD" = 1 ]; then
     sudo systemctl kill -s SIGINT "$unit" || true
     for i in $(seq 1 600); do systemctl is-active --quiet "$unit" || break; sleep 0.5; done

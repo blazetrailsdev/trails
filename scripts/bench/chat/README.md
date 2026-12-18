@@ -11,8 +11,12 @@ It uses the profilers and `harness.sh` in [`scripts/bench`](..), as
 
 - `bench`: `"chat"`. A record without it is a conduit record.
 - `baseline`: for `APP=rails`, `Campfire on the Solid stack (Ruby …, Rails 8.1.4.1)`.
-- `worker_cpu_us_per_req`: the Solid Queue worker's CPU over the measured run,
-  divided by the run's requests.
+- `worker_cpu_us_per_req`: the Solid Queue worker's CPU from the start of the
+  measured run until its queue is empty, divided by the run's requests.
+
+After the smoke check and after the measured run, `run.sh` waits for the queue
+to drain (no ready, claimed or due scheduled jobs). It fails if the worker
+has exited or the queue does not drain within 120 s.
 
 **Rig shape.** The web process runs alone on `SERVER_CPU` (0), with its
 hyperthread siblings idle. The Solid Queue worker runs in its own unit on
@@ -57,7 +61,12 @@ unchanged. `rails/start.sh` takes `web`, `jobs` and `reset` as
 
 - **Ruby**: the checkout's `.ruby-version`, 3.4.13, with YJIT (`RUBY_YJIT_ENABLE=1`).
 - **Puma**: one process (`WEB_CONCURRENCY=0`) with 5 threads, upstream's
-  `RAILS_MAX_THREADS` default; set `RAILS_MAX_THREADS` to change it.
+  `RAILS_MAX_THREADS` default; set `RAILS_MAX_THREADS` to change it (`run.sh`
+  passes it, and `CAMPFIRE_DIR`, to both units). Upstream's `database.yml` sizes
+  the connection pool from it too, so Rails gets 5 connections where
+  `examples/chat/config/database.ts` gives trails 10.
+- **Assets**: `rails/build.sh` runs `assets:precompile`, as `examples/chat/build.sh`
+  builds trails' assets.
 - **Solid settings** match `examples/chat`'s: `config/queue.yml` is the same
   file, Solid Cable polls every 0.1 s and keeps messages a day, Solid Cache
   holds 256 MB.
