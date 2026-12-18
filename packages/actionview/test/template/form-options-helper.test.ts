@@ -28,6 +28,7 @@ class CustomEnumerable {
 include(CustomEnumerable, Enumerable);
 
 const Post = Struct.new(
+  "Post",
   "title",
   "author_name",
   "body",
@@ -36,10 +37,10 @@ const Post = Struct.new(
   "origin",
   "allow_comments",
 );
-const Continent = Struct.new("continent_name", "countries");
-const Country = Struct.new("country_id", "country_name");
-const Album = Struct.new("id", "title", "genre");
-const Digest = Struct.new("send_day");
+const Continent = Struct.new("Continent", "continent_name", "countries");
+const Country = Struct.new("Country", "country_id", "country_name");
+const Album = Struct.new("Album", "id", "title", "genre");
+const Digest = Struct.new("Digest", "send_day");
 
 class Firm {
   constructor(public time_zone: unknown = null) {}
@@ -1654,6 +1655,13 @@ describe("FormOptionsHelperTest", () => {
     assertDomEqual(
       '<select id="post_locale" name="post[locale]"><option value="en">en</option>\n<option value="ru" selected="selected">ru</option></select>',
       select("post", "locale", ["en", "ru"], { selected: "ru" }),
+    );
+  });
+
+  it("select with class", () => {
+    assertDomEqual(
+      '<select name="post[class]" id="post_class"><option value="Struct::Post">Struct::Post</option></select>',
+      select("post", "class", [Post]),
     );
   });
 
