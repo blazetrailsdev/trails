@@ -281,6 +281,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "rack-test" ||
     pkg === "warden" ||
     pkg === "hashie" ||
+    pkg === "omniauth" ||
     pkg === "thor" ||
     pkg === "bcrypt" ||
     pkg === "msgpack" ||
@@ -293,13 +294,16 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     // `lib/rack/test` root as a leading `rack/` (plus a further `test/` below
     // `rack/test_spec.rb`). Drop both, the same redundant-leading-segment case
     // as rack-session above, so both sides land on `packages/rack-test/lib/<x>`.
-    // warden's and hashie's specs likewise repeat the lib root as a leading `<pkg>/`.
+    // warden's, hashie's and omniauth's specs likewise repeat the lib root as a leading `<pkg>/`.
     let rest = rubyFile;
     if (pkg === "rack-test") {
       if (rest.startsWith("rack/")) rest = rest.slice("rack/".length);
       if (rest.startsWith("test/")) rest = rest.slice("test/".length);
     }
-    if ((pkg === "warden" || pkg === "hashie") && rest.startsWith(`${pkg}/`)) {
+    if (
+      (pkg === "warden" || pkg === "hashie" || pkg === "omniauth") &&
+      rest.startsWith(`${pkg}/`)
+    ) {
       rest = rest.slice(`${pkg}/`.length);
     }
     const dir = path.dirname(rest).replace(/_/g, "-");

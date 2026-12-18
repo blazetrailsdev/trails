@@ -17,6 +17,7 @@ import { rbFSend, rbInspect, rbObjRespondTo, rbProcCall } from "@blazetrails/rub
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { strSqueeze } from "@blazetrails/ruby-compat/string/tr";
+import type {} from "@blazetrails/omniauth";
 import type { Proxy as WardenProxy } from "@blazetrails/warden";
 import type { Mapping } from "../mapping.js";
 import { Devise } from "../namespaces.js";
@@ -27,17 +28,6 @@ type Options = Record<string, unknown>;
 type Controllers = Mapping["controllers"];
 type Request = { env: Record<string, unknown> };
 type UserBlock = (user: unknown) => unknown;
-
-interface OmniAuthConfig {
-  pathPrefix: string | null;
-  allowedRequestMethods: string[];
-}
-
-declare module "@blazetrails/ruby-compat/object" {
-  interface TopLevelConstants {
-    OmniAuth?: { config: OmniAuthConfig };
-  }
-}
 
 interface RouteSetHost {
   _deviseFinalized?: boolean;
@@ -376,7 +366,7 @@ options to another \`devise_for\` call outside the scope. Here is an example:
         this.match(`${pathPrefix}/${provider}`, {
           to: `${controllers.get("omniauthCallbacks")}#passthru`,
           as: `${provider}_omniauth_authorize`,
-          via: TopLevel.OmniAuth!.config.allowedRequestMethods,
+          via: TopLevel.OmniAuth!.config().allowedRequestMethods,
         });
 
         this.match(`${pathPrefix}/${provider}/callback`, {
@@ -447,7 +437,7 @@ rbModDefineMethod(
   Mapper,
   "setOmniauthPathPrefixBang",
   function (this: Mapper, pathPrefix: string): void {
-    const config = TopLevel.OmniAuth!.config;
+    const config = TopLevel.OmniAuth!.config();
     if (config.pathPrefix != null && config.pathPrefix !== pathPrefix) {
       throw new RuntimeError(
         "Wrong OmniAuth configuration. If you are getting this exception, it means that either:\n\n" +
