@@ -48,8 +48,6 @@ if [ ${#missing[@]} -eq 0 ] && [ ${#unknown[@]} -eq 0 ]; then
 fi
 
 [ -z "$(git status --porcelain)" ] || { echo "Working tree not clean." >&2; exit 1; }
-echo "Checking npm login..."
-npm whoami >/dev/null 2>&1 || npm login --auth-type=web
 
 with_approval() {
   local log="$TMPDIR_PACK/approval.log" attempt issued status
@@ -67,6 +65,8 @@ with_approval() {
 dir_of() { dirname "$(grep -l "\"name\": \"$1\"" packages/*/package.json)"; }
 TMPDIR_PACK=$(mktemp -d)
 trap 'git checkout -- packages/*/package.json; rm -rf "$TMPDIR_PACK"' EXIT
+echo "Checking npm login..."
+npm whoami >/dev/null 2>&1 || with_approval npm login --auth-type=web
 for name in "${missing[@]+"${missing[@]}"}"; do
   (cd "$(dir_of "$name")" && npm pkg set version="$version")
 done
