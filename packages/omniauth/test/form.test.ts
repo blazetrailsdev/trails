@@ -118,7 +118,7 @@ describe("OmniAuth::Form", () => {
         title: null,
         headerInfo: null,
         method: null,
-      } as unknown as ConstructorParameters<typeof Form>[0]);
+      });
 
       expect(form.toHtml()).toBe(page(POST, CONNECT));
     });
@@ -232,11 +232,7 @@ describe("OmniAuth::Form", () => {
 
     it("omits nil options", () => {
       const form = new Form();
-      form.fieldset(
-        "legendary",
-        { style: null, id: null } as unknown as Parameters<Form["fieldset"]>[1],
-        () => {},
-      );
+      form.fieldset("legendary", { style: null, id: null }, () => {});
 
       expect(form.toHtml()).toBe(
         page(POST, "\n<fieldset>\n  <legend>legendary</legend>\n\n</fieldset>" + CONNECT),
@@ -263,7 +259,7 @@ describe("OmniAuth::Form", () => {
     });
 
     it("omits the form action when the url is nil", () => {
-      const form = new Form({ url: null } as unknown as ConstructorParameters<typeof Form>[0]);
+      const form = new Form({ url: null });
       form.header("Again", "");
 
       expect(form.toHtml()).toBe(head(POST) + page(POST, CONNECT, { title: "Again" }));
