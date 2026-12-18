@@ -73,6 +73,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "controller-testing",
   "hashie",
   "omniauth",
+  "omniauth-rails-csrf-protection",
   "responders",
   "devise",
   "useragent",

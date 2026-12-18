@@ -223,8 +223,8 @@ Railtie and one class, `TokenVerifier`
 (`vendor/omniauth-rails_csrf_protection/v2.0.1/lib/omniauth/rails_csrf_protection/token_verifier.rb:19`),
 and its gemspec asks for `omniauth ~> 2.0`, which the omniauth pin satisfies.
 
-`compareApi` and `compareTests` are off until the RFC creates
-`packages/omniauth-rails-csrf-protection`.
+`compareTests` is off until the RFC ports the upstream tests, which boot a
+Rails app with OmniAuth.
 
 ## Scoping a Rails bump (dry run)
 

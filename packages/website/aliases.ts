@@ -63,6 +63,10 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/lexxy", "../lexxy/lib/lexxy.ts"],
   ["@blazetrails/hashie", "../hashie/lib/hashie.ts"],
   ["@blazetrails/omniauth", "../omniauth/lib/omniauth.ts"],
+  [
+    "@blazetrails/omniauth-rails-csrf-protection",
+    "../omniauth-rails-csrf-protection/lib/trails-csrf-protection.ts",
+  ],
   ["@blazetrails/useragent", "../useragent/lib/user-agent.ts"],
   ["@blazetrails/chunky-png", "../chunky-png/lib/chunky-png.ts"],
   ["@blazetrails/rqrcode-core", "../rqrcode-core/lib/rqrcode-core.ts"],

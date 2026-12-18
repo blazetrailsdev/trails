@@ -880,6 +880,7 @@ jobs:
           packages/globalid
           packages/hashie
           packages/omniauth
+          packages/omniauth-rails-csrf-protection
           packages/html-sanitizer
           packages/i18n
           packages/mail
@@ -1210,6 +1211,7 @@ jobs:
           packages/globalid
           packages/hashie
           packages/omniauth
+          packages/omniauth-rails-csrf-protection
           packages/i18n
           packages/mail
           packages/actionmailer
