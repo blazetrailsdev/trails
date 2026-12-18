@@ -22,6 +22,7 @@ import {
   TopLevel,
   any,
   getEnv,
+  isPresent,
   presence,
 } from "@blazetrails/activesupport";
 import * as ConnectionHandlingModule from "./connection-handling.js";
@@ -374,7 +375,7 @@ export function appendToConnectedToStack(entry: {
   preventWrites?: boolean;
   klasses: any[];
 }): void {
-  if (isShardSwappingProhibited() && presence(entry.shard) != null) {
+  if (isShardSwappingProhibited() && isPresent(entry.shard)) {
     throw new ArgumentError("cannot swap `shard` while shard swapping is prohibited.");
   }
   connectedToStack().push(entry);

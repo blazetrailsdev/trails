@@ -1200,6 +1200,7 @@ describe("TestFixtures shared connection pool with Integer shards", () => {
       await self().teardownSharedConnectionPool();
       expect(poolManager.getPoolConfig("reading", 0)).toBe(readingPoolConfig);
     } finally {
+      await Base.connectionHandler.clearAllConnectionsBang();
       Base.defaultShard = defaultShardWas;
       Base.connectionHandler = connectionHandler;
     }
