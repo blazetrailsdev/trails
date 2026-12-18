@@ -25,10 +25,10 @@ const EXAMPLES: Record<string, [string, Record<string, () => Promise<string>>]> 
     CHAT,
     import.meta.glob<string>(
       [
-        "../../../../../examples/chat/{app,config,db,lib,public}/**/*.{ts,tse,yml,json,css,js,svg,html,txt,map}",
+        "../../../../../examples/chat/{app,config,db,lib,public}/**/*.{ts,tse,yml,json,jbuilder,css,js,svg,html,txt,map}",
         "../../../../../examples/chat/{config.ts,tsconfig.json}",
       ],
-      { query: "?raw", import: "default" },
+      { query: "?raw", import: "default", exhaustive: true },
     ),
   ],
   new: [

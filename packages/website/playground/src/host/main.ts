@@ -295,7 +295,10 @@ filter.addEventListener("change", () => {
 let precacheExcept: string[] | null = null;
 let booted = false;
 function precache(except: string[]): void {
-  precacheExcept = except;
+  const unlisted = Object.entries(EXAMPLES)
+    .filter(([id, e]) => e.starter === false && id !== example)
+    .flatMap(([id]) => [`images/${id}.sqlite`, `assets/starter-${id}-`]);
+  precacheExcept = [...except, ...unlisted];
   if (booted) flushPrecache();
 }
 function flushPrecache(): void {
@@ -1481,10 +1484,7 @@ async function start(): Promise<void> {
     }
   }
   sessionStorage.removeItem("trails-browser:sw-retried");
-  const unlisted = Object.entries(EXAMPLES)
-    .filter(([id, e]) => e.starter === false && id !== example)
-    .flatMap(([id]) => [`images/${id}.sqlite`, `assets/starter-${id}-`]);
-  precache([...(wide.matches ? [] : ["assets/editor"]), ...unlisted]);
+  precache(wide.matches ? [] : ["assets/editor"]);
   owner = await holdExample();
   if (owner && example === "blog") await migrateLegacyStorage();
   if (owner && Object.hasOwn(EXAMPLES, example)) {

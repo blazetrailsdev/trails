@@ -88,6 +88,7 @@ function trailsStarterImages(): Plugin {
   return {
     name: "trails-starter-images",
     async buildStart() {
+      if (this.meta.watchMode) return;
       await starterAssets();
     },
     async generateBundle() {

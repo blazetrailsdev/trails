@@ -35,7 +35,7 @@ describe("starterImages", () => {
           (r) => r[0],
         );
         expect(names).toContain(open);
-        if (name === "chat") expect(names).toContain("public/vite-playground/manifest.json");
+        if (name === "chat") expect(names).toContain("public/vite-playground/.vite/manifest.json");
         const [[schema]] = (await db.execute(
           "SELECT data FROM sqlar WHERE name = 'db/schema.ts'",
         )) as unknown[][];

@@ -45,7 +45,10 @@ export function starterAssets(): Promise<unknown> {
     "pnpm",
     ["exec", "vite", "build", "--mode", "playground"],
     { cwd: STARTERS.chat[0] },
-  ));
+  ).catch((e: unknown) => {
+    assets = null;
+    throw e;
+  }));
 }
 
 async function appFiles(root: string, entries: string[]): Promise<Record<string, Uint8Array>> {

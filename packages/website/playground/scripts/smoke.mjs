@@ -1423,6 +1423,14 @@ try {
       .waitFor({ timeout: 60_000 });
     if (!(await shown())) throw new Error("chat lost the uploaded image after a restart");
     console.log("chat shows an uploaded image after the app restarts in the tab");
+    await menu("#reset-files");
+    await confirmAndReboot();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    if (!(await shown())) throw new Error("Reset files broke chat's layout or attachments");
+    console.log("Reset files keeps chat booting with its built assets");
   }
   if (overlaps.length) throw new Error(`async context scopes overlapped: ${overlaps[0]}`);
   console.log("no boot, request or socket overlapped another's async context scopes");
