@@ -1784,6 +1784,337 @@ describe("ConnectionPoolThreadTest", () => {
     });
   });
 
+  it("disconnect and clear reloadable connections are able to preempt other waiting threads", async () => {
+    await withSingleConnectionPool(async (pool) => {
+      for (const groupActionMethod of [
+        "disconnect",
+        "disconnectBang",
+        "clearReloadableConnections",
+        "clearReloadableConnectionsBang",
+      ]) {
+        const conn = await pool.leaseConnection();
+        const secondThreadDone = new Concurrent.Event();
+        let firstThread: Thread<unknown> | undefined;
+        let secondThread: Thread<unknown> | undefined;
+
+        try {
+          firstThread = newThread(() => pool.withConnection(() => secondThreadDone.wait()));
+
+          while (pool.numWaitingInQueue() !== 1) await passTo(firstThread);
+
+          secondThread = newThread(async () => {
+            await rbFSend(pool, groupActionMethod);
+            secondThreadDone.set();
+          });
+
+          while (pool.numWaitingInQueue() !== 2) await passTo(secondThread);
+
+          pool.checkin(conn);
+
+          expect(
+            await secondThread.join(2),
+            `${groupActionMethod} is not able to preempt other waiting threads`,
+          ).toBeTruthy();
+        } finally {
+          const failed = !secondThreadDone.isSet();
+
+          if (failed) {
+            secondThreadDone.set();
+
+            await firstThread?.join(2);
+            await secondThread?.join(2);
+          }
+
+          // eslint-disable-next-line no-unsafe-finally -- Ruby's `ensure` raises here (connection_pool_test.rb:772).
+          if (!(await firstThread!.join(10))) throw new RuntimeError("first_thread got stuck");
+          // eslint-disable-next-line no-unsafe-finally -- Ruby's `ensure` raises here (connection_pool_test.rb:773).
+          if (!(await secondThread!.join(10))) throw new RuntimeError("second_thread got stuck");
+        }
+      }
+    });
+  });
+
+  it("clear reloadable connections creates new connections for waiting threads if necessary", async () => {
+    await withSingleConnectionPool(async (pool) => {
+      const conn = await pool.leaseConnection();
+      conn.requiresReloading = () => true;
+
+      const stuckThread = newThread(() => pool.withConnection(() => {}));
+
+      while (pool.numWaitingInQueue() !== 1) await passTo(stuckThread);
+
+      await pool.clearReloadableConnections();
+
+      if (!(await stuckThread.join(2))) {
+        expect.fail(
+          "clear_reloadable_connections must not let other connection waiting threads get stuck in queue",
+        );
+      }
+
+      expect(pool.numWaitingInQueue()).toBe(0);
+    });
+  });
+
+  it("full pool blocks", async () => {
+    const pool = makePool(1);
+    const conn = await pool.checkout();
+    const promise = pool.checkout(1);
+    pool.checkin(conn);
+    const conn2 = await promise;
+    expect(conn2).toBe(conn);
+    pool.checkin(conn2);
+  });
+
+  it("full pool blocking shares load interlock", async () => {
+    const pool = makePool();
+    rbObjIvarSet(pool, "@max_connections", 1);
+
+    const loadInterlockLatch = new Concurrent.CountDownLatch();
+    const connectionLatch = new Concurrent.CountDownLatch();
+
+    let ableToGetConnection = false;
+    let ableToLoad = false;
+
+    const threadWithLoadInterlock = newThread(() =>
+      Dependencies.interlock.running(async () => {
+        loadInterlockLatch.countDown();
+        await connectionLatch.wait();
+
+        await pool.withConnection(() => {
+          ableToGetConnection = true;
+        });
+      }),
+    );
+
+    const threadWithLastConnection = newThread(() =>
+      pool.withConnection(async () => {
+        connectionLatch.countDown();
+        await loadInterlockLatch.wait();
+
+        await assertDeprecated(
+          /ActiveSupport::Dependencies::Interlock#loading is deprecated/,
+          deprecator(),
+          () =>
+            Dependencies.interlock.loading(() => {
+              ableToLoad = true;
+            }),
+        );
+      }),
+    );
+
+    await threadWithLoadInterlock.join();
+    await threadWithLastConnection.join();
+
+    expect(ableToGetConnection).toBeTruthy();
+    expect(ableToLoad).toBeTruthy();
+  });
+
+  it("removing releases latch", async () => {
+    const pool = makePool();
+    const cs = [];
+    for (let i = 0; i < pool.size!; i++) cs.push(await pool.checkout());
+    const t = new Thread(() => pool.checkout());
+
+    while (pool.numWaitingInQueue() !== 1) await new Promise((resolve) => setTimeout(resolve, 1));
+
+    const connection = cs[0];
+    await pool.remove(connection);
+    assertRespondTo(await t.value(), "execute");
+    await connection.close();
+  });
+
+  it("checkout fairness", async () => {
+    const pool = makePool();
+    rbObjIvarSet(pool, "@max_connections", 10);
+    const expected = Array.from({ length: pool.size! }, (_, i) => i + 1);
+    const conns = [];
+    for (const _ of expected) conns.push(await pool.checkout());
+    const mutex = new Mutex();
+    const order: number[] = [];
+    const errors: unknown[] = [];
+    const disposeHeldConnections = new Concurrent.Event();
+
+    const threads = [];
+    for (const i of expected) {
+      const t = newThread(async () => {
+        try {
+          await pool.checkout();
+          await mutex.synchronize(() => order.push(i));
+
+          await disposeHeldConnections.wait();
+        } catch (e) {
+          await mutex.synchronize(() => errors.push(e));
+        }
+      });
+      while (pool.numWaitingInQueue() !== i) await passTo(t);
+      threads.push(t);
+    }
+
+    for (const conn of conns) {
+      pool.checkin(conn);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    disposeHeldConnections.set();
+    for (const t of threads) await t.join();
+
+    // eslint-disable-next-line blazetrails/no-conditional-in-test -- mirrors Rails' `raise errors.first if errors.any?` (connection_pool_test.rb:462)
+    if (errors.length > 0) throw errors[0];
+
+    expect(order).toEqual(expected);
+  });
+
+  it("checkout fairness by group", async () => {
+    const pool = makePool();
+    rbObjIvarSet(pool, "@max_connections", 10);
+    const conns: DatabaseAdapter[] = [];
+    for (let i = 1; i <= 10; i++) conns.push(await pool.checkout());
+    const mutex = new Mutex();
+    const successes: number[] = [];
+    const errors: unknown[] = [];
+    const disposeHeldConnections = new Concurrent.Event();
+
+    const makeThread = async (i: number) => {
+      const t = newThread(async () => {
+        try {
+          await pool.checkout();
+          await mutex.synchronize(() => successes.push(i));
+
+          await disposeHeldConnections.wait();
+        } catch (e) {
+          await mutex.synchronize(() => errors.push(e));
+        }
+      });
+      while (pool.numWaitingInQueue() !== i) await passTo(t);
+      return t;
+    };
+
+    const group1 = [];
+    for (let i = 1; i <= 5; i++) group1.push(await makeThread(i));
+    const group2 = [];
+    for (let i = 6; i <= 10; i++) group2.push(await makeThread(i));
+
+    const checkin = (n: number) => {
+      for (let k = 0; k < n; k++) {
+        const c = conns.pop()!;
+        pool.checkin(c);
+      }
+    };
+
+    checkin(group1.length);
+
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      if (await mutex.synchronize(() => successes.length + errors.length === group1.length)) break;
+    }
+
+    const winners = await mutex.synchronize(() => [...successes]);
+    checkin(group2.length);
+
+    disposeHeldConnections.set();
+    for (const t of group1) await t.join();
+    for (const t of group2) await t.join();
+
+    expect(winners.sort((a, b) => a - b)).toEqual(Array.from(group1, (_, i) => i + 1));
+
+    // eslint-disable-next-line blazetrails/no-conditional-in-test -- mirrors Rails' `if errors.any?` (connection_pool_test.rb:528)
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+  });
+
+  it("concurrent connection establishment", async () => {
+    const pool = makePool();
+    expect(pool.connections.length).toBeLessThanOrEqual(1);
+
+    const allThreadsInNewConnection = new Concurrent.CountDownLatch(
+      pool.size! - pool.connections.length,
+    );
+    const allGo = new Concurrent.CountDownLatch();
+
+    Object.assign(rbObjSingletonClass(pool).prototype, {
+      async newConnection(this: ConnectionPool) {
+        allThreadsInNewConnection.countDown();
+        await allGo.wait();
+        return ConnectionPool.prototype.newConnection.call(this);
+      },
+    });
+
+    const connectingThreads: Thread<unknown>[] = [];
+    for (let i = 0; i < pool.size!; i++) {
+      connectingThreads.push(newThread(() => pool.checkout()));
+    }
+
+    try {
+      await Timeout.timeout(5, undefined, undefined, async () => {
+        await allThreadsInNewConnection.wait();
+      });
+    } catch (error) {
+      if (!(error instanceof Timeout.Error)) throw error;
+      expect.fail(
+        "pool unable to establish connections concurrently or implementation has " +
+          "changed, this test then needs to patch a different :new_connection method",
+      );
+    } finally {
+      allGo.countDown();
+      for (const thread of connectingThreads) await thread.join();
+    }
+  });
+
+  it("checkout queues behind maintenance connections", async () => {
+    const pool = newPoolWithOptions({ maxConnections: 3, reapingFrequency: null, async: false });
+
+    const conn1 = await pool.checkout();
+    const conn2 = await pool.checkout();
+    pool.checkin(conn1);
+
+    const maintenanceStarted = new Concurrent.Event();
+    const maintenanceContinuing = new Concurrent.Event();
+    const checkoutComplete = new Concurrent.Event();
+
+    const maintenanceThread = newThread(async () => {
+      let n = 0;
+
+      await maintain(
+        pool,
+        () => true,
+        async () => {
+          maintenanceStarted.set();
+          await maintenanceContinuing.wait();
+
+          n += 1;
+        },
+      );
+
+      return n;
+    });
+
+    await maintenanceStarted.wait();
+
+    const checkoutThread = newThread(async () => {
+      const conn = await pool.checkout();
+
+      checkoutComplete.set();
+      pool.checkin(conn);
+      return conn;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(pool.numWaitingInQueue()).toBe(1);
+    expect(checkoutComplete.isSet()).toBeFalsy();
+
+    maintenanceContinuing.set();
+
+    expect(await checkoutThread.value()).toBe(conn1);
+
+    expect(pool.connections.length).toBe(2);
+
+    expect(await maintenanceThread.value()).toBe(1);
+
+    pool.checkin(conn2);
+  });
+
   it("checkout queued behind maintenance respects checkout timeout", async () => {
     const pool = newPoolWithOptions({
       maxConnections: 3,
@@ -1826,6 +2157,31 @@ describe("ConnectionPoolThreadTest", () => {
       maintenanceContinuing.set();
       await maintenanceThread.join(2);
       pool.checkin(conn2);
+    }
+  });
+
+  it("disconnect and clear reloadable connections attempt to wait for threads to return their conns", async () => {
+    const pool = makePool();
+    for (const groupActionMethod of [
+      "disconnect",
+      "disconnectBang",
+      "clearReloadableConnections",
+      "clearReloadableConnectionsBang",
+    ]) {
+      let thread: Thread<unknown> | null = null;
+      let timedJoinResult: Thread<unknown> | null = null;
+      try {
+        await pool.withConnection(async () => {
+          thread = newThread(() => rbFSend(pool, groupActionMethod));
+
+          timedJoinResult = await thread.join(0.3);
+          expect(timedJoinResult).toBeNull();
+
+          expect(pool.isActiveConnection()).toBeTruthy();
+        });
+      } finally {
+        if (thread && !timedJoinResult) await (thread as Thread<unknown>).join();
+      }
     }
   });
 });
