@@ -1184,6 +1184,7 @@ describe("TestFixtures shared connection pool with Integer shards", () => {
   it("teardown_shared_connection_pool restores a non-writing pool config on Integer shard 0", async () => {
     const connectionHandler = Base.connectionHandler;
     const defaultShardWas = Base.defaultShard;
+    const shardKeysWas = Base._shardKeys;
     Base.connectionHandler = new ConnectionHandler();
     try {
       await Base.connectsTo({
@@ -1202,6 +1203,7 @@ describe("TestFixtures shared connection pool with Integer shards", () => {
     } finally {
       await Base.connectionHandler.clearAllConnectionsBang();
       Base.defaultShard = defaultShardWas;
+      Base._shardKeys = shardKeysWas;
       Base.connectionHandler = connectionHandler;
     }
   });
