@@ -209,17 +209,6 @@ function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): bo
   return true;
 }
 
-/** `new_struct` (`vendor/ruby/v3.3.11/struct.c:263`), up to `rb_define_class_id_under_no_pin`. */
-function newStruct(name: string): void {
-  if (!/^[\p{Lu}\p{Lt}][\p{L}\p{N}_]*$/u.test(name)) {
-    throw new NameError(`identifier ${name} needs to be constant`, name, { receiver: Struct });
-  }
-  if (Object.hasOwn(Struct, name)) {
-    warn(`redefining constant Struct::${name}`, { uplevel: 2 });
-    delete (Struct as unknown as Record<string, unknown>)[name];
-  }
-}
-
 /**
  * Ruby's `Struct` (`vendor/ruby/v3.3.11/struct.c:2166` `rb_cStruct`). `Struct.new`
  * returns the members' anonymous class, which `class X < Struct.new(...)`
@@ -233,8 +222,8 @@ export const Struct = {
   /**
    * `rb_struct_s_def` (`vendor/ruby/v3.3.11/struct.c:643`). A Ruby member is a
    * Symbol and the class name a String; both are JS strings, so a leading
-   * capitalized String is the name `new_struct` (`struct.c:263`) seats under
-   * `Struct`.
+   * capitalized String is the name `new_struct` (`struct.c:263`, inlined here)
+   * checks and seats under `Struct`.
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -432,7 +421,13 @@ export const Struct = {
     structClasses.add(klass.prototype);
     Object.defineProperty(klass, "name", { value: "" });
     if (name !== null) {
-      newStruct(name);
+      if (!/^[\p{Lu}\p{Lt}][\p{L}\p{N}_]*$/u.test(name)) {
+        throw new NameError(`identifier ${name} needs to be constant`, name, { receiver: Struct });
+      }
+      if (Object.hasOwn(Struct, name)) {
+        warn(`redefining constant Struct::${name}`, { uplevel: 1 });
+        delete (Struct as unknown as Record<string, unknown>)[name];
+      }
       (Struct as unknown as Record<string, unknown>)[name] = klass;
       classpaths.set(klass, { path: `Struct::${name}`, permanent: true });
     }
