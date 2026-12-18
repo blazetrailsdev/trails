@@ -301,10 +301,15 @@ describe("RequestIP", () => {
       HTTP_FORWARDED: "for=9.9.9.9",
       HTTP_X_FORWARDED_FOR: "3.4.5.6",
     });
-    const e = await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
-    assertMatch(/IP spoofing attack/, e.message);
-    assertMatch(/HTTP_X_FORWARDED_FOR="3\.4\.5\.6"/, e.message);
-    assertMatch(/HTTP_FORWARDED="for=9\.9\.9\.9"/, e.message);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:169
+    if (release() < "3") {
+      assertEqual("3.4.5.6", request.remoteIp);
+    } else {
+      const e = await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+      assertMatch(/IP spoofing attack/, e.message);
+      assertMatch(/HTTP_X_FORWARDED_FOR="3\.4\.5\.6"/, e.message);
+      assertMatch(/HTTP_FORWARDED="for=9\.9\.9\.9"/, e.message);
+    }
   });
 
   it("remote ip spoof detection with the X-Forwarded-For client listed before a spoofed Forwarded address", async () => {
@@ -312,7 +317,12 @@ describe("RequestIP", () => {
       HTTP_FORWARDED: "for=3.4.5.6, for=9.9.9.9",
       HTTP_X_FORWARDED_FOR: "3.4.5.6",
     });
-    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:185
+    if (release() < "3") {
+      assertEqual("3.4.5.6", request.remoteIp);
+    } else {
+      await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    }
   });
 
   it("remote ip spoof detection with conflicting Forwarded and X-Forwarded-For carrying a port", async () => {
@@ -320,13 +330,23 @@ describe("RequestIP", () => {
       HTTP_FORWARDED: "for=9.9.9.9",
       HTTP_X_FORWARDED_FOR: "3.4.5.6:1234",
     });
-    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:197
+    if (release() < "3") {
+      assertEqual("3.4.5.6", request.remoteIp);
+    } else {
+      await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    }
 
     request = await stubRequest({
       HTTP_FORWARDED: "for=9.9.9.9",
       HTTP_X_FORWARDED_FOR: "[2001:db8::1]:443",
     });
-    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:207
+    if (release() < "3") {
+      assertEqual("2001:db8::1", request.remoteIp);
+    } else {
+      await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    }
   });
 
   it("remote ip spoof detection with the X-Forwarded-For client spelled differently in Forwarded", async () => {
@@ -334,26 +354,45 @@ describe("RequestIP", () => {
       HTTP_FORWARDED: 'for="3.4.5.6/32"',
       HTTP_X_FORWARDED_FOR: "3.4.5.6",
     });
-    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:219
+    if (release() < "3") {
+      assertEqual("3.4.5.6", request.remoteIp);
+    } else {
+      await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    }
 
     request = await stubRequest({
       HTTP_FORWARDED: 'for="[2001:DB8::1]"',
       HTTP_X_FORWARDED_FOR: "2001:db8::1",
     });
-    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:229
+    if (release() < "3") {
+      assertEqual("2001:db8::1", request.remoteIp);
+    } else {
+      await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    }
   });
 
   it("remote ip spoof detection with conflicting Forwarded and X-Forwarded-For when Rack reads only Forwarded", async () => {
-    const originalPriority = RackRequest.forwardedPriority;
-    try {
-      RackRequest.forwardedPriority = ["forwarded"];
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:239
+    if (release() < "3") {
       const request = await stubRequest({
         HTTP_FORWARDED: "for=9.9.9.9",
         HTTP_X_FORWARDED_FOR: "3.4.5.6",
       });
-      await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
-    } finally {
-      RackRequest.forwardedPriority = originalPriority;
+      assertEqual("3.4.5.6", request.remoteIp);
+    } else {
+      const originalPriority = RackRequest.forwardedPriority;
+      try {
+        RackRequest.forwardedPriority = ["forwarded"];
+        const request = await stubRequest({
+          HTTP_FORWARDED: "for=9.9.9.9",
+          HTTP_X_FORWARDED_FOR: "3.4.5.6",
+        });
+        await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+      } finally {
+        RackRequest.forwardedPriority = originalPriority;
+      }
     }
   });
 
@@ -362,7 +401,12 @@ describe("RequestIP", () => {
       HTTP_FORWARDED: "for=unknown",
       HTTP_X_FORWARDED_FOR: "3.4.5.6",
     });
-    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:261
+    if (release() < "3") {
+      assertEqual("3.4.5.6", request.remoteIp);
+    } else {
+      await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    }
   });
 
   it("remote ip with agreeing Forwarded and X-Forwarded-For", async () => {
@@ -391,7 +435,12 @@ describe("RequestIP", () => {
       HTTP_X_FORWARDED_FOR: "10.0.0.1",
       REMOTE_ADDR: "127.0.0.1",
     });
-    assertEqual("3.4.5.6", request.remoteIp);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:290
+    if (release() < "3") {
+      assertEqual("10.0.0.1", request.remoteIp);
+    } else {
+      assertEqual("3.4.5.6", request.remoteIp);
+    }
   });
 
   it("remote ip with conflicting Forwarded and X-Forwarded-For and spoof detection disabled", async () => {
@@ -400,7 +449,12 @@ describe("RequestIP", () => {
       HTTP_X_FORWARDED_FOR: "3.4.5.6",
       ":ip_spoofing_check": false,
     });
-    assertEqual("9.9.9.9", request.remoteIp);
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors request_test.rb:301
+    if (release() < "3") {
+      assertEqual("3.4.5.6", request.remoteIp);
+    } else {
+      assertEqual("9.9.9.9", request.remoteIp);
+    }
   });
 
   it("remote ip with spoof detection disabled", async () => {
