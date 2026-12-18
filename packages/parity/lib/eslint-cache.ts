@@ -17,7 +17,7 @@ import * as path from "path";
 import { execFile, spawn } from "child_process";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
-import { CACHE_MAX_AGE_MS, contentFingerprint, sharedCacheDir } from "./shared-cache.js";
+import { CACHE_MAX_AGE_MS, contentFingerprint, hashParts, sharedCacheDir } from "./shared-cache.js";
 import { ROOT_DIR, generatedManifestDir } from "./output-dir.js";
 
 const run = promisify(execFile);
@@ -73,10 +73,9 @@ export async function cacheKey(inputs: readonly string[]): Promise<string> {
     )
   ).filter((f) => f !== null);
   const generated = (await Promise.all(generatedDirs().map(filesIn))).flat();
-  return (await contentFingerprint([...new Set([...present, ...generated])], ROOT_DIR)).slice(
-    0,
-    16,
-  );
+  const files = await contentFingerprint([...new Set([...present, ...generated])], ROOT_DIR);
+  const vendored = await fs.readdir(path.join(ROOT_DIR, "vendor/ruby")).catch(() => []);
+  return hashParts([files, ...vendored.sort()]).slice(0, 16);
 }
 
 /**

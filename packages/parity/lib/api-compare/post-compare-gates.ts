@@ -19,10 +19,19 @@ import { main as voidReturns } from "./report-void-returns.js";
 
 type Gate = (argv: string[], manifests: Manifests) => Promise<number>;
 
-/** Each gate's script, entry, the arguments its CI step passes, and whether it takes `--package`. */
+/**
+ * Each gate's script, entry, the arguments its CI step passes, and whether it takes `--package`.
+ * The extra-surface ratchet folds `classMethods` into the Ruby manifest it is given, so it gets a copy.
+ */
 export const GATES: readonly [string, Gate, string[], boolean][] = [
   ["lint-call-args.ts", callArgs, ["--no-regen"], true],
-  ["lint-extra-surface-ratchet.ts", extraRatchet, [], true],
+  [
+    "lint-extra-surface-ratchet.ts",
+    (argv, manifests) =>
+      extraRatchet(argv, { ...manifests, ruby: structuredClone(manifests.ruby) }),
+    [],
+    true,
+  ],
   ["report-void-returns.ts", voidReturns, ["--gate"], true],
   ["lint-unexported.ts", unexported, [], true],
   ["lint-inlined-from.ts", inlinedFrom, [], false],

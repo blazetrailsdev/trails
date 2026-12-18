@@ -1,5 +1,8 @@
+import * as fs from "fs/promises";
+import * as path from "path";
 import { describe, it, expect } from "vitest";
 import { BASE_INPUTS, cacheKey, lintInputs } from "../lib/eslint-cache.js";
+import { ROOT_DIR } from "../lib/output-dir.js";
 
 describe("eslint-cache", () => {
   it("keys a linted package by its own files and its dependencies' sources", async () => {
@@ -28,5 +31,16 @@ describe("eslint-cache", () => {
     expect(base).toMatch(/^[0-9a-f]{16}$/);
     expect(await cacheKey(BASE_INPUTS)).toBe(base);
     expect(await cacheKey([...BASE_INPUTS, "packages/date/lib"])).not.toBe(base);
+  });
+
+  it("names a different cache when a vendored Ruby version is fetched", async () => {
+    const dir = path.join(ROOT_DIR, "vendor/ruby", "v0.0.0-eslint-cache-test");
+    const before = await cacheKey(BASE_INPUTS);
+    await fs.mkdir(dir, { recursive: true });
+    try {
+      expect(await cacheKey(BASE_INPUTS)).not.toBe(before);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });
