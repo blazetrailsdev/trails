@@ -212,8 +212,10 @@ export namespace JSON {
 
   /** @noRailsEquivalent PERMANENT */
   export class Fragment {
+    /** @noRailsEquivalent PERMANENT */
     readonly json: string;
 
+    /** @noRailsEquivalent PERMANENT */
     constructor(json: unknown) {
       if (typeof json !== "string") {
         throw new TypeError(` no implicit conversion of ${rbObjClassname(json)} into String`);
@@ -221,6 +223,7 @@ export namespace JSON {
       this.json = json;
     }
 
+    /** @noRailsEquivalent PERMANENT */
     toJson(_state: unknown = null): string {
       return this.json;
     }
@@ -228,12 +231,15 @@ export namespace JSON {
 
   /** @noRailsEquivalent PERMANENT */
   export class Coder {
+    /** @noRailsEquivalent PERMANENT */
     readonly asJson: ((value: unknown, isKey: boolean) => unknown) | null;
 
+    /** @noRailsEquivalent PERMANENT */
     constructor(asJson: ((value: unknown, isKey: boolean) => unknown) | null = null) {
       this.asJson = asJson;
     }
 
+    /** @noRailsEquivalent PERMANENT */
     dump(object: unknown): string {
       return generateJsonStrict(object, this.asJson, 0);
     }
