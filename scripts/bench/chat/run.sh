@@ -58,8 +58,8 @@ stop_server() {
 }
 
 drain_queue() {
-  local depth
-  for _ in $(seq 1 1200); do
+  local depth finished last="" idle=0
+  while [ "$idle" -lt 240 ]; do
     unit_alive "$JOBS" || { echo "the Solid Queue worker exited" >&2; return 1; }
     depth="$(sqlite3 "$QUEUE_DB" "SELECT (SELECT count(*) FROM solid_queue_ready_executions) + (SELECT count(*) FROM solid_queue_claimed_executions) + (SELECT count(*) FROM solid_queue_scheduled_executions WHERE scheduled_at <= datetime('now'))")"
     if [ "$depth" = 0 ]; then
@@ -67,9 +67,11 @@ drain_queue() {
       echo "a job failed: see solid_queue_failed_executions in $QUEUE_DB" >&2
       return 1
     fi
+    finished="$(sqlite3 "$QUEUE_DB" "SELECT count(*) FROM solid_queue_jobs WHERE finished_at IS NOT NULL")"
+    if [ "$finished" = "$last" ]; then idle=$((idle + 1)); else idle=0 last="$finished"; fi
     sleep 0.5
   done
-  echo "the job queue did not drain within 600 s" >&2
+  echo "the job queue stalled: no job finished in 120 s" >&2
   return 1
 }
 
@@ -82,6 +84,7 @@ rm -f "$OUT"/prof/*
 
 start_server
 k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" -e DURATION="$WARMUP" http.js >"$OUT/k6-warmup.log" 2>&1
+drain_queue
 before="$(cpu_usec "$WEB")"
 worker_before="$(cpu_usec "$JOBS")"
 start_ms="$(($(date +%s%N) / 1000000))"
@@ -97,8 +100,10 @@ after="$(cpu_usec "$WEB")"
 wall_ms="$(($(date +%s%N) / 1000000 - start_ms))"
 peak="$(cgroup_stat "$WEB" memory.peak)"
 [ "$PASS" = alloc ] && finish_alloc_pass "$WEB"
-drain_queue
-worker_after="$(cpu_usec "$JOBS")"
+drained=true
+drain_queue || drained=false
+worker_after=""
+[ "$drained" = true ] && worker_after="$(cpu_usec "$JOBS")"
 stop_server
 
 BENCH_NAME=chat BENCH_BASELINE="$BASELINE" BENCH_APP="$APP_NAME" BENCH_PASS="$PASS" \
@@ -108,6 +113,10 @@ BENCH_NAME=chat BENCH_BASELINE="$BASELINE" BENCH_APP="$APP_NAME" BENCH_PASS="$PA
   "$(git -C "$TRAILS" rev-parse HEAD)" "" >"$OUT/record.json"
 node "$HERE/../report.mjs" "$OUT" >"$OUT/report.md"
 cat "$OUT/record.json"
+if [ "$drained" != true ]; then
+  echo "the record has no worker CPU: the queue did not drain" >&2
+  exit 1
+fi
 if [ "$k6_status" != 0 ]; then
   echo "the measured run crossed the mix's k6 thresholds" >&2
   exit "$k6_status"

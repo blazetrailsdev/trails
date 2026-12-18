@@ -14,9 +14,11 @@ It uses the profilers and `harness.sh` in [`scripts/bench`](..), as
 - `worker_cpu_us_per_req`: the Solid Queue worker's CPU from the start of the
   measured run until its queue is empty, divided by the run's requests.
 
-After the smoke check and after the measured run, `run.sh` waits for the queue
+After the smoke check, the warm-up and the measured run, `run.sh` waits for the queue
 to drain (no ready, claimed or due scheduled jobs). It fails if a job failed, the worker
-has exited or the queue does not drain within 600 s.
+has exited or no job finishes for 120 s while jobs are
+queued. After the measured run it
+still writes the record, with `worker_cpu_us_per_req` null, then exits 1.
 
 **Rig shape.** The web process runs alone on `SERVER_CPU` (0), with its
 hyperthread siblings idle. The Solid Queue worker runs in its own unit on
