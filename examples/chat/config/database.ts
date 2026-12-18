@@ -33,6 +33,7 @@ export default {
     primary: { ...defaults, database: "storage/db/performance.sqlite3" },
     ...solid("performance"),
   },
+  playground: { primary: { adapter: "expo-sqlite", database: "chat.db" } },
   production: {
     primary: {
       ...defaults,
