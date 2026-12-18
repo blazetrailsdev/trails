@@ -43,6 +43,7 @@ type RegisteredApplication = ApplicationRegistry extends { application: infer A 
   : Application | null;
 
 let _cache: CacheStore | null = null;
+let _logger: Logger | null = null;
 let _env: EnvironmentInquirer | undefined;
 let _backtraceCleaner: BacktraceCleaner | undefined;
 
@@ -125,7 +126,12 @@ export class Trails {
   }
 
   static appClass: typeof Application | null = null;
-  static logger: Logger | null = null;
+  static get logger(): Logger | null {
+    return _logger;
+  }
+  static set logger(value: Logger | null) {
+    _logger = value;
+  }
 
   static VERSION = VERSION;
   /** @noRailsEquivalent PERMANENT */
