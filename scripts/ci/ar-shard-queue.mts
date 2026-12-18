@@ -57,7 +57,12 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
           (response.headers.has("retry-after") ||
             response.headers.get("x-ratelimit-remaining") === "0" ||
             /secondary rate limit/i.test(await response.clone().text()))));
-    if (response instanceof Response && !limited && status < 500) return response;
+    const refused =
+      response instanceof Response &&
+      status === 403 &&
+      claimedAny &&
+      /resource not accessible by integration/i.test(await response.clone().text());
+    if (response instanceof Response && !limited && !refused && status < 500) return response;
     if (attempt === 5)
       throw new Error(
         `${method} ${path} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
