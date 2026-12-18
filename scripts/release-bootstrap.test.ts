@@ -15,12 +15,20 @@ echo "$(basename "$0") $*" >> ${log}
 case "$(basename "$0") $1" in
   "git describe") echo v0.1.0 ;;
   "git status") ;;
-  "curl "*) echo 200 ;;
+  "curl "*) echo \${CURL_STATUS:-200} ;;
+  "pnpm pack") echo /tmp/pkg.tgz ;;
+  "pnpm "*) ;;
+  "npm pkg"|"npm whoami") [ -n "\${EXPIRING:-}" ] || { echo "npm asked for auth" >&2; exit 1; } ;;
+  "npm publish")
+    [ -n "\${EXPIRING:-}" ] || { echo "npm asked for auth" >&2; exit 1; }
+    n=$(( $(cat "$EXPIRING" 2>/dev/null || echo 0) + 1 )); echo $n > "$EXPIRING"
+    [ $n -gt \${EXPIRES:-0} ] && exit 0
+    echo "npm error 404 Not Found - GET https://registry.npmjs.org/-/v1/done?authId=x" >&2; exit 1 ;;
   "npm "*) echo "npm asked for auth" >&2; exit 1 ;;
 esac
 `;
 
-async function bootstrap(args: string[], trusted: string[]) {
+async function bootstrap(args: string[], trusted: string[], env: Record<string, string> = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), "release-bootstrap-"));
   try {
     const bin = path.join(dir, "bin");
@@ -32,32 +40,41 @@ async function bootstrap(args: string[], trusted: string[]) {
       await mkdir(path.join(dir, "packages", name), { recursive: true });
       await writeFile(
         path.join(dir, "packages", name, "package.json"),
-        JSON.stringify({ name: `@blazetrails/${name}` }),
+        JSON.stringify({ name: `@blazetrails/${name}` }, null, 2),
       );
     }
-    for (const tool of ["git", "curl", "npm"]) {
+    await writeFile(path.join(dir, "scripts/release/trust-dist-tags.sh"), "#!/bin/sh\n");
+    await chmod(path.join(dir, "scripts/release/trust-dist-tags.sh"), 0o755);
+    for (const tool of ["git", "curl", "npm", "pnpm"]) {
       await writeFile(path.join(bin, tool), STUB(log));
       await chmod(path.join(bin, tool), 0o755);
     }
     const state = path.join(dir, "trusted");
     await writeFile(state, trusted.map((n) => `${n}\n`).join(""));
+    let code = 0;
     const stdout = await new Promise<string>((resolve, reject) =>
       execFile(
         "bash",
         [
           "-c",
-          'PATH="$1:$PATH" TRUSTED_STATE="$2" exec bash "${@:3}"',
+          'PATH="$1:$PATH" TRUSTED_STATE="$2" EXPIRING="$3" CURL_STATUS="$4" EXPIRES="$5" exec bash "${@:6}"',
           "_",
           bin,
           state,
+          env.EXPIRES ? path.join(dir, "publishes") : "",
+          env.EXPIRES ? "404" : "200",
+          env.EXPIRES ?? "0",
           path.join(dir, "scripts/release/bootstrap-packages.sh"),
           ...args,
         ],
-        (error, out, err) => (error ? reject(new Error(`${out}${err}`)) : resolve(out)),
+        (error, out, err) =>
+          error && !env.EXPIRES
+            ? reject(new Error(`${out}${err}`))
+            : ((code = error ? Number(error.code) : 0), resolve(`${out}${err}`)),
       ),
     );
     const calls = (await readFile(log, "utf8")).split("\n");
-    return { stdout, npm: calls.filter((c) => c.startsWith("npm ")) };
+    return { code, stdout, npm: calls.filter((c) => c.startsWith("npm ")) };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -76,5 +93,19 @@ describe("bootstrap-packages.sh", () => {
     const { stdout, npm } = await bootstrap(["--dry-run"], ["@blazetrails/a"]);
     expect(npm).toEqual([]);
     expect(stdout).toContain("Trusted Publisher not yet confirmed for: @blazetrails/b");
+  });
+
+  it("asks again once when an npm approval expires", async () => {
+    const { code, stdout } = await bootstrap([], all, { EXPIRES: "1" });
+    expect(code).toBe(0);
+    expect(stdout).toContain("approval 1 expired; asking again");
+    expect(stdout).not.toContain("npm approval expired");
+  });
+
+  it("fails with one line when the second npm approval expires", async () => {
+    const { code, stdout, npm } = await bootstrap([], all, { EXPIRES: "9" });
+    expect(code).not.toBe(0);
+    expect(stdout).toMatch(/npm approval expired \(link issued \d\d:\d\d UTC, ~5 min lifetime\)/);
+    expect(npm.filter((c) => c.startsWith("npm publish"))).toHaveLength(2);
   });
 });
