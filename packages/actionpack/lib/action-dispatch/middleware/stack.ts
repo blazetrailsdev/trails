@@ -1,4 +1,5 @@
 import { deleteAt } from "@blazetrails/ruby-compat/array";
+import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbModName, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -51,9 +52,11 @@ export class Middleware {
   }
 
   inspect(): string {
-    return typeof this.klass === "function"
-      ? this.klass.name
-      : (this.klass as object).constructor.name;
+    if (typeof this.klass === "function" || isModuleObject(this.klass)) {
+      return rbModName(this.klass) ?? String(this.klass);
+    } else {
+      return (this.klass as object).constructor.name;
+    }
   }
 
   build(app: RackApp | RackAppObject): RackApp | RackAppObject {
