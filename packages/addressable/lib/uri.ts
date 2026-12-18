@@ -244,8 +244,8 @@ export class URI {
     if (authority != null) {
       const userinfo = authority.match(/^([^[\]]*)@/m)?.[1] ?? null;
       if (userinfo != null) {
-        user = userinfo.trim().match(/^([^:]*):?/m)?.[1] ?? null;
-        password = userinfo.trim().match(/:(.*)$/m)?.[1] ?? null;
+        user = strip(userinfo).match(/^([^:]*):?/m)?.[1] ?? null;
+        password = strip(userinfo).match(/:(.*)$/m)?.[1] ?? null;
       }
 
       host = authority.replace(/^([^[\]]*)@/m, EMPTY_STR).replace(/:([^:@[\]]*?)$/m, EMPTY_STR);
@@ -550,7 +550,7 @@ export class URI {
       throw new URI.InvalidURIError(`Invalid scheme format: '${newScheme}'`);
     }
     this._scheme = newScheme;
-    if ((this._scheme ?? "").trim() === "") this._scheme = null;
+    if (strip(this._scheme ?? "") === "") this._scheme = null;
 
     this._normalizedScheme = NONE;
     this._normalizedUser = NONE;
@@ -696,19 +696,17 @@ export class URI {
     let newPassword: string | null;
     if (newUserinfo != null) {
       newUser =
-        (typeof newUserinfo === "string"
-          ? newUserinfo
-          : (newUserinfo as { toStr(): string }).toStr()
-        )
-          .trim()
-          .match(/^([^:]*):?/m)?.[1] ?? null;
+        strip(
+          typeof newUserinfo === "string"
+            ? newUserinfo
+            : (newUserinfo as { toStr(): string }).toStr(),
+        ).match(/^([^:]*):?/m)?.[1] ?? null;
       newPassword =
-        (typeof newUserinfo === "string"
-          ? newUserinfo
-          : (newUserinfo as { toStr(): string }).toStr()
-        )
-          .trim()
-          .match(/:(.*)$/m)?.[1] ?? null;
+        strip(
+          typeof newUserinfo === "string"
+            ? newUserinfo
+            : (newUserinfo as { toStr(): string }).toStr(),
+        ).match(/:(.*)$/m)?.[1] ?? null;
     } else {
       newUser = null;
       newPassword = null;
@@ -832,8 +830,8 @@ export class URI {
           : (newAuthority as { toStr(): string }).toStr();
       const newUserinfo = newAuthority.match(/^([^[\]]*)@/m)?.[1] ?? null;
       if (newUserinfo != null) {
-        newUser = newUserinfo.trim().match(/^([^:]*):?/m)?.[1] ?? null;
-        newPassword = newUserinfo.trim().match(/:(.*)$/m)?.[1] ?? null;
+        newUser = strip(newUserinfo).match(/^([^:]*):?/m)?.[1] ?? null;
+        newPassword = strip(newUserinfo).match(/:(.*)$/m)?.[1] ?? null;
       }
       newHost = newAuthority
         .replace(/^([^[\]]*)@/m, EMPTY_STR)
@@ -1180,7 +1178,7 @@ export class URI {
 
   isIpBased(): boolean {
     if (this.scheme != null) {
-      return URI.ipBasedSchemes().includes(this.scheme.trim().toLowerCase());
+      return URI.ipBasedSchemes().includes(strip(this.scheme).toLowerCase());
     }
     return false;
   }

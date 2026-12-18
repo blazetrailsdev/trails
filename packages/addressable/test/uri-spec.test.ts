@@ -178,6 +178,11 @@ describe("newline normalization", () => {
     const uri = URI.parse("http://foo%0abar@localhost/")!.normalize();
     expect(uri.toString()).toBe("http://foo%0Abar@localhost/");
   });
+
+  it("should not unescape newline in username", () => {
+    const uri = URI.parse("http://example:foo%0abar@example/")!.normalize();
+    expect(uri.toString()).toBe("http://example:foo%0Abar@example/");
+  });
 });
 
 describe("when created with ambiguous path", () => {
@@ -507,6 +512,54 @@ describe("when initialized from frozen individual components", () => {
   it("returns #to_s", () => {
     expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
   });
+
+  it("returns 'user' for #normalized_user", () => {
+    expect(uri.normalizedUser()).toBe("user");
+  });
+
+  it("returns 'password' for #normalized_password", () => {
+    expect(uri.normalizedPassword()).toBe("password");
+  });
+
+  it("returns 'user:password' for #normalized_userinfo", () => {
+    expect(uri.normalizedUserinfo()).toBe("user:password");
+  });
+
+  it("returns 'example.com' for #normalized_host", () => {
+    expect(uri.normalizedHost()).toBe("example.com");
+  });
+
+  it("returns 'user:password@example.com:8080' for #normalized_authority", () => {
+    expect(uri.normalizedAuthority()).toBe("user:password@example.com:8080");
+  });
+
+  it("returns 8080 for #normalized_port", () => {
+    expect(uri.normalizedPort()).toBe(8080);
+  });
+
+  it("returns 'http://user:password@example.com:8080' for #site", () => {
+    expect(uri.site).toBe("http://user:password@example.com:8080");
+  });
+
+  it("returns 'http://user:password@example.com:8080' for #normalized_site", () => {
+    expect(uri.normalizedSite()).toBe("http://user:password@example.com:8080");
+  });
+
+  it("returns '/path' for #normalized_path", () => {
+    expect(uri.normalizedPath()).toBe("/path");
+  });
+
+  it("returns 'query=value' for #normalized_query", () => {
+    expect(uri.normalizedQuery()).toBe("query=value");
+  });
+
+  it("returns 'fragment' for #normalized_fragment", () => {
+    expect(uri.normalizedFragment()).toBe("fragment");
+  });
+
+  it("should allow destructive operations", () => {
+    expect(() => uri.normalizeBang()).not.toThrow();
+  });
 });
 
 describe("when parsed from a frozen string", () => {
@@ -564,6 +617,54 @@ describe("when parsed from a frozen string", () => {
 
   it("returns #to_s", () => {
     expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
+  });
+
+  it("returns 'user' for #normalized_user", () => {
+    expect(uri.normalizedUser()).toBe("user");
+  });
+
+  it("returns 'password' for #normalized_password", () => {
+    expect(uri.normalizedPassword()).toBe("password");
+  });
+
+  it("returns 'user:password' for #normalized_userinfo", () => {
+    expect(uri.normalizedUserinfo()).toBe("user:password");
+  });
+
+  it("returns 'example.com' for #normalized_host", () => {
+    expect(uri.normalizedHost()).toBe("example.com");
+  });
+
+  it("returns 'user:password@example.com:8080' for #normalized_authority", () => {
+    expect(uri.normalizedAuthority()).toBe("user:password@example.com:8080");
+  });
+
+  it("returns 8080 for #normalized_port", () => {
+    expect(uri.normalizedPort()).toBe(8080);
+  });
+
+  it("returns 'http://user:password@example.com:8080' for #site", () => {
+    expect(uri.site).toBe("http://user:password@example.com:8080");
+  });
+
+  it("returns 'http://user:password@example.com:8080' for #normalized_site", () => {
+    expect(uri.normalizedSite()).toBe("http://user:password@example.com:8080");
+  });
+
+  it("returns '/path' for #normalized_path", () => {
+    expect(uri.normalizedPath()).toBe("/path");
+  });
+
+  it("returns 'query=value' for #normalized_query", () => {
+    expect(uri.normalizedQuery()).toBe("query=value");
+  });
+
+  it("returns 'fragment' for #normalized_fragment", () => {
+    expect(uri.normalizedFragment()).toBe("fragment");
+  });
+
+  it("should allow destructive operations", () => {
+    expect(() => uri.normalizeBang()).not.toThrow();
   });
 });
 
@@ -630,6 +731,44 @@ describe("when parsed with a host with characters nameprep maps to nothing", () 
     expect(uri.normalizedHost()).toBe("internal.example");
     expect(uri.equals(URI.parse("http://internal.example/"))).toBe(true);
   });
+
+  for (const input of [
+    "http://%E2%80%8B/",
+    "http://%E2%80%8B.internal.example/",
+    "http://%C2%AD%E2%80%8D/x",
+  ]) {
+    it(`should not normalize ${input} to an empty label`, () => {
+      expect(URI.parse(input)!.normalize().toString()).toBe(input);
+    });
+  }
+});
+
+describe("when parsed with a host IDNA rejects", () => {
+  for (const [input, host, inspected] of [
+    ["http://%E2%80%8B.example/", "%E2%80%8B.example", '"http://%E2%80%8B.example/"'],
+    ["http://​.example/", "%E2%80%8B.example", '"http://​.example/"'],
+    [
+      "http://b%C3%BCcher.%E2%80%8B.example/",
+      "b%C3%BCcher.%E2%80%8B.example",
+      '"http://b%C3%BCcher.%E2%80%8B.example/"',
+    ],
+    ["http://%E2%80%8B.EXAMPLE:8080/", "%E2%80%8B.example", '"http://%E2%80%8B.EXAMPLE:8080/"'],
+    ["http://%e2%80%8b.Ä/", "%E2%80%8B.%C3%84", '"http://%e2%80%8b.Ä/"'],
+  ]) {
+    it(`keeps the host of ${inspected} pct-encoded`, () => {
+      const uri = URI.parse(input)!;
+      expect(uri.normalizedHost()).toBe(host);
+      expect(uri.normalize().host).toBe(host);
+    });
+
+    it(`compares ${inspected} without raising`, () => {
+      const uri = URI.parse(input)!;
+      expect(uri.caseEquals(input)).toBe(true);
+      expect(uri.caseEquals("http://example/")).toBe(false);
+      expect(URI.parse("http://example/")!.caseEquals(input)).toBe(false);
+      expect(uri.equals(URI.parse(uri.normalize().toString()))).toBe(true);
+    });
+  }
 });
 
 describe("when parsed with a host whose pct-encoded bytes aren't valid UTF-8", () => {
@@ -1937,6 +2076,10 @@ describe("when parsed from 'http://example.com/path%2Fsegment/'", () => {
 
   it("should not be equal to 'http://example.com/path/segment/'", () => {
     expect(uri.equals(URI.parse("http://example.com/path/segment/"))).not.toBe(true);
+  });
+
+  it("should not be equal to 'http://example.com/path/segment/'", () => {
+    expect(uri.normalize().eql(URI.parse("http://example.com/path/segment/"))).toBeFalsy();
   });
 });
 
@@ -4291,6 +4434,18 @@ describe("when assigning path values", () => {
     expect(uri.path).toBe("acct:bob@sporkmonger.com");
     expect(uri.normalize().toStr()).toBe("acct%3Abob@sporkmonger.com");
     expect(() => uri.toString()).toThrow(URI.InvalidURIError);
+  });
+
+  it("should correctly assign paths containing colons", () => {
+    uri.path = "/acct:bob@sporkmonger.com";
+    uri.authority = "example.com";
+    expect(uri.normalize().toStr()).toBe("//example.com/acct:bob@sporkmonger.com");
+  });
+
+  it("should correctly assign paths containing colons", () => {
+    uri.path = "acct:bob@sporkmonger.com";
+    uri.scheme = "something";
+    expect(uri.normalize().toStr()).toBe("something:acct:bob@sporkmonger.com");
   });
 });
 
