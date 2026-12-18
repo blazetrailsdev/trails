@@ -19,6 +19,7 @@
   "et-orbi",
   "fugit",
   "hashie",
+  "omniauth",
   "html-sanitizer",
   "image-processing",
   "jbuilder",

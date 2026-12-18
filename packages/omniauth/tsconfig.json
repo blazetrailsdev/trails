@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib"],
+  "references": [
+    { "path": "../hashie" },
+    { "path": "../rack" },
+    { "path": "../rack-protection" },
+    { "path": "../ruby-compat" }
+  ]
+}

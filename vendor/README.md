@@ -214,9 +214,6 @@ snaky_hash back to older releases.
 Both suites were run against these pins on ruby 3.3.11: devise 5.0.4's (878 runs)
 and omniauth 2.4.2's (579 examples), with no failures.
 
-`compareApi` and `compareTests` are off for omniauth until the RFC creates
-`packages/omniauth`.
-
 ## `vendor/omniauth-rails_csrf_protection/` — the OmniAuth CSRF anchor
 
 The omniauth-gem-port RFC also ports `omniauth-rails_csrf_protection`
