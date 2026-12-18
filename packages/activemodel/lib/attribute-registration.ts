@@ -1,4 +1,4 @@
-import { DescendantsTracker, extend, included, registerSubclass } from "@blazetrails/activesupport";
+import { Concern, DescendantsTracker, extend, registerSubclass } from "@blazetrails/activesupport";
 import { Hash, block as rbBlock, fetch, hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ValueType } from "./type/value.js";
@@ -253,7 +253,5 @@ export const ClassMethods = {
 
 export const AttributeRegistration = {
   ClassMethods,
-  [included](base: new (...args: never[]) => unknown): void {
-    extend(base, ClassMethods);
-  },
 };
+extend(AttributeRegistration, Concern);

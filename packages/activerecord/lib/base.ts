@@ -2072,7 +2072,6 @@ include(Base, _AttributeAssignment.AttributeAssignment);
 include(Base, _Integration);
 include(Base, _Validations.Validations);
 include(Base, CounterCache.CounterCache);
-include(Base, AttributeRegistration);
 include(Base, Attributes);
 include(Base, LockingOptimistic.Optimistic);
 include(Base, LockingPessimistic.Pessimistic);

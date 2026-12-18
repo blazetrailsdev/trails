@@ -154,4 +154,5 @@ export const Attributes = {
   ClassMethods: { defineAttribute, _defaultAttributes, resetDefaultAttributes },
 };
 extend(Attributes, Concern);
+include(Attributes, AttributeRegistration);
 include(Attributes, Normalization);

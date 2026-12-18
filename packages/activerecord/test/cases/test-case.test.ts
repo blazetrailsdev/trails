@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { IsolatedExecutionState } from "@blazetrails/activesupport";
 import { assertNotPredicate, assertPredicate } from "@blazetrails/activesupport/testing/assertions";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
-import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Base } from "../../lib/index.js";
 import type { ConnectionPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
@@ -13,34 +12,29 @@ const { waitFor } = WaitForTestHelper;
 
 class FakeAsyncExecutor {
   readonly threads: Thread[] = [];
-  private _mutex = new Mutex();
   private _scheduledTaskCount = 0;
   private _completedTaskCount = 0;
 
   post(block: () => unknown): void {
-    this._mutex.synchronize(() => {
-      this._scheduledTaskCount += 1;
-    });
+    this._scheduledTaskCount += 1;
 
     this.threads.push(
       new Thread(async () => {
         try {
           await block();
         } finally {
-          this._mutex.synchronize(() => {
-            this._completedTaskCount += 1;
-          });
+          this._completedTaskCount += 1;
         }
       }),
     );
   }
 
   get scheduledTaskCount(): number {
-    return this._mutex.synchronize(() => this._scheduledTaskCount) as number;
+    return this._scheduledTaskCount;
   }
 
   get completedTaskCount(): number {
-    return this._mutex.synchronize(() => this._completedTaskCount) as number;
+    return this._completedTaskCount;
   }
 }
 
@@ -80,10 +74,10 @@ describe("TestCaseLeakCheckTest", () => {
 
         const originalReaperLockMethod = pool.reaperLock.bind(pool);
 
-        const stub = vi.spyOn(pool, "reaperLock").mockImplementation(((block: () => unknown) => {
+        const stub = vi.spyOn(pool, "reaperLock").mockImplementation((block: () => unknown) => {
           leakCheckAttempted.set();
           return originalReaperLockMethod(block as () => Promise<unknown>);
-        }) as typeof pool.reaperLock);
+        });
         let leakCheckThread: Thread | undefined;
         try {
           leakCheckThread = new Thread(() => self().checkConnectionLeaks([pool]));
@@ -94,7 +88,7 @@ describe("TestCaseLeakCheckTest", () => {
           );
 
           releaseMaintenance.set();
-          await expect(Promise.resolve(leakCheckThread.value())).resolves.not.toThrow();
+          await leakCheckThread.value();
         } finally {
           releaseMaintenance.set();
           await leakCheckThread?.join();
