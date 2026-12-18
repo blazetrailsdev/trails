@@ -77,8 +77,12 @@ function tabActionCable(): Plugin {
 
 const TAB_UNAVAILABLE_PREFIX = "\0tab-unavailable:";
 
-const TAB_UNAVAILABLE: Record<string, string> = {
-  "wasm-vips": "wasm-vips needs SharedArrayBuffer, which the playground does not serve",
+const TAB_UNAVAILABLE: Record<string, [message: string, exports: string[]]> = {
+  "wasm-vips": ["wasm-vips needs SharedArrayBuffer, which the playground does not serve", []],
+  "@google-cloud/storage": [
+    "@google-cloud/storage needs Node, and the playground runs in a browser tab",
+    ["ApiError", "Storage"],
+  ],
 };
 
 function tabUnavailable(): Plugin {
@@ -88,8 +92,12 @@ function tabUnavailable(): Plugin {
     resolveId: (id) => (Object.hasOwn(TAB_UNAVAILABLE, id) ? TAB_UNAVAILABLE_PREFIX + id : null),
     load(id) {
       if (!id.startsWith(TAB_UNAVAILABLE_PREFIX)) return null;
-      const message = TAB_UNAVAILABLE[id.slice(TAB_UNAVAILABLE_PREFIX.length)];
-      return `throw new Error(${JSON.stringify(message)});\nexport default undefined;`;
+      const [message, names] = TAB_UNAVAILABLE[id.slice(TAB_UNAVAILABLE_PREFIX.length)];
+      return [
+        `throw Object.assign(new Error(${JSON.stringify(message)}), { code: "ERR_MODULE_NOT_FOUND" });`,
+        "export default undefined;",
+        ...names.map((name) => `export const ${name} = undefined;`),
+      ].join("\n");
     },
   };
 }

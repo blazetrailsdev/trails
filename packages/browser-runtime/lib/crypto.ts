@@ -180,6 +180,7 @@ export function installCrypto(): void {
       for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
       return diff === 0;
     },
+    opensslVersion: () => "3.0.0",
     getCipherInfo: (name) => {
       try {
         return cipherInfo(name);

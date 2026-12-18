@@ -29,7 +29,7 @@ const STARTERS: Record<string, [string, string[], true?]> = {
   ],
   chat: [
     new URL("../../../../examples/chat/", import.meta.url).pathname,
-    ["app", "config", "db", "lib", "public", "config.ts", "tsconfig.json"],
+    ["app", "config", "db", "lib", "public", "config.ts", "tsconfig.json", "package.json"],
     true,
   ],
 };

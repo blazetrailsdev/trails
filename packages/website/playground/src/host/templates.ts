@@ -27,7 +27,7 @@ const EXAMPLES: Record<string, [string, Record<string, () => Promise<string>>]> 
       [
         "../../../../../examples/chat/{app,config,db,lib,public}/**/*.{ts,tse,yml,json,jbuilder,css,js,svg,html,txt,map}",
         "!../../../../../examples/chat/public/vite-playground/**",
-        "../../../../../examples/chat/{config.ts,tsconfig.json}",
+        "../../../../../examples/chat/{config.ts,tsconfig.json,package.json}",
       ],
       { query: "?raw", import: "default" },
     ),
