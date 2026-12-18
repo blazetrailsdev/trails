@@ -85,7 +85,7 @@ requests, and each figure below is a share of those 100:
 - **Room page 15 (35 with posting's)**: opening a room is the request every visit starts with.
 - **Paging before 25**: scrolling back through history, the commonest read after it.
 - **Paging after 10**: catching up after reconnecting, rarer than scrolling back.
-- **Posting 20**: chat is write-heavy; one post per five reads.
+- **Posting 20**: chat is write-heavy; one post per four reads.
 - **Search 10**: occasional, and the most expensive query in the app.
 
 The script picks user `u` from 1 to 200 and room 1 or room `u + 1`, both of which
