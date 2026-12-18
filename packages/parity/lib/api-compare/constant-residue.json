@@ -224,7 +224,7 @@
     }
   },
   "actiontext": {
-    "rows": 29,
+    "rows": 30,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -249,6 +249,7 @@
       "gem-version.ts::VERSION": "ActionText::VERSION",
       "generators/action-text/install/install-generator.ts::InstallGenerator": "ActionText::Generators::InstallGenerator",
       "html-conversion.ts::HtmlConversion": "ActionText::HtmlConversion",
+      "plain-text-conversion.ts::BottomUpReducer": "ActionText::PlainTextConversion::BottomUpReducer",
       "plain-text-conversion.ts::PlainTextConversion": "ActionText::PlainTextConversion",
       "rendering.ts::Rendering": "ActionText::Rendering",
       "rendering.ts::Rendering.ClassMethods": "ActionText::Rendering::ClassMethods",

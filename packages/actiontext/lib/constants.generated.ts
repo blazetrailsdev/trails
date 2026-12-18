@@ -43,6 +43,7 @@ defineConstants([
   [() => m13, "Fragment", "ActionText::Fragment"],
   [() => m15, "HtmlConversion", "ActionText::HtmlConversion"],
   [() => m16, "PlainTextConversion", "ActionText::PlainTextConversion"],
+  [() => m16, "BottomUpReducer", "ActionText::PlainTextConversion::BottomUpReducer"],
   [() => m17, "Rendering", "ActionText::Rendering"],
   [() => m17, "Rendering.ClassMethods", "ActionText::Rendering::ClassMethods"],
   [() => m18, "Serialization", "ActionText::Serialization"],
