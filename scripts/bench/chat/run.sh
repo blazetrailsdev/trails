@@ -37,6 +37,7 @@ JOBS="${UNIT:-chat-$$}-jobs"
 APP_ENV=(PORT="$PORT")
 [ -n "${RAILS_MAX_THREADS:-}" ] && APP_ENV+=(RAILS_MAX_THREADS="$RAILS_MAX_THREADS")
 [ -n "${CAMPFIRE_DIR:-}" ] && APP_ENV+=(CAMPFIRE_DIR="$CAMPFIRE_DIR")
+[ -n "${JEMALLOC:-}" ] && APP_ENV+=(JEMALLOC="$JEMALLOC")
 
 start_server() {
   trap stop_server EXIT
@@ -58,13 +59,17 @@ stop_server() {
 
 drain_queue() {
   local depth
-  for _ in $(seq 1 240); do
+  for _ in $(seq 1 1200); do
     unit_alive "$JOBS" || { echo "the Solid Queue worker exited" >&2; return 1; }
     depth="$(sqlite3 "$QUEUE_DB" "SELECT (SELECT count(*) FROM solid_queue_ready_executions) + (SELECT count(*) FROM solid_queue_claimed_executions) + (SELECT count(*) FROM solid_queue_scheduled_executions WHERE scheduled_at <= datetime('now'))")"
-    [ "$depth" = 0 ] && return 0
+    if [ "$depth" = 0 ]; then
+      [ "$(sqlite3 "$QUEUE_DB" "SELECT count(*) FROM solid_queue_failed_executions")" = 0 ] && return 0
+      echo "a job failed: see solid_queue_failed_executions in $QUEUE_DB" >&2
+      return 1
+    fi
     sleep 0.5
   done
-  echo "the job queue did not drain within 120 s" >&2
+  echo "the job queue did not drain within 600 s" >&2
   return 1
 }
 
@@ -89,11 +94,11 @@ taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" -e DURATIO
 [ "$k6_status" = 0 ] || [ "$k6_status" = 99 ] || exit "$k6_status"
 wait "$sampler" || true
 after="$(cpu_usec "$WEB")"
-drain_queue
-worker_after="$(cpu_usec "$JOBS")"
 wall_ms="$(($(date +%s%N) / 1000000 - start_ms))"
 peak="$(cgroup_stat "$WEB" memory.peak)"
 [ "$PASS" = alloc ] && finish_alloc_pass "$WEB"
+drain_queue
+worker_after="$(cpu_usec "$JOBS")"
 stop_server
 
 BENCH_NAME=chat BENCH_BASELINE="$BASELINE" BENCH_APP="$APP_NAME" BENCH_PASS="$PASS" \

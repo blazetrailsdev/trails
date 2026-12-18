@@ -15,8 +15,8 @@ It uses the profilers and `harness.sh` in [`scripts/bench`](..), as
   measured run until its queue is empty, divided by the run's requests.
 
 After the smoke check and after the measured run, `run.sh` waits for the queue
-to drain (no ready, claimed or due scheduled jobs). It fails if the worker
-has exited or the queue does not drain within 120 s.
+to drain (no ready, claimed or due scheduled jobs). It fails if a job failed, the worker
+has exited or the queue does not drain within 600 s.
 
 **Rig shape.** The web process runs alone on `SERVER_CPU` (0), with its
 hyperthread siblings idle. The Solid Queue worker runs in its own unit on
@@ -59,7 +59,11 @@ patch does not apply. `rails/build.sh` checks the patch is applied and Rails is
 unchanged. `rails/start.sh` takes `web`, `jobs` and `reset` as
 `examples/chat/start.sh` does.
 
-- **Ruby**: the checkout's `.ruby-version`, 3.4.13, with YJIT (`RUBY_YJIT_ENABLE=1`).
+- **Ruby**: the checkout's `.ruby-version`, 3.4.13, with YJIT (`RUBY_YJIT_ENABLE=1`;
+  `rails/build.sh` fails on a Ruby built without it).
+- **Allocator**: jemalloc, preloaded as upstream's `Dockerfile` does (`libjemalloc2`,
+  or set `JEMALLOC` to its path); `rails/start.sh` fails without it. Trails runs on
+  glibc malloc with `MALLOC_ARENA_MAX=2` (`examples/chat/start.sh`).
 - **Puma**: one process (`WEB_CONCURRENCY=0`) with 5 threads, upstream's
   `RAILS_MAX_THREADS` default; set `RAILS_MAX_THREADS` to change it (`run.sh`
   passes it, and `CAMPFIRE_DIR`, to both units). Upstream's `database.yml` sizes

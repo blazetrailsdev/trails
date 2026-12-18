@@ -8,6 +8,9 @@ cd "$DIR"
 export RAILS_ENV=performance
 export SECRET_KEY_BASE=dummy
 export RUBY_YJIT_ENABLE=1
+JEMALLOC="${JEMALLOC:-/usr/lib/x86_64-linux-gnu/libjemalloc.so.2}"
+[ -r "$JEMALLOC" ] || { echo "jemalloc not found at $JEMALLOC: install libjemalloc2 or set JEMALLOC" >&2; exit 1; }
+export LD_PRELOAD="$JEMALLOC"
 export WEB_CONCURRENCY=0
 export RAILS_MAX_THREADS="${RAILS_MAX_THREADS:-5}"
 case "${1:-web}" in
