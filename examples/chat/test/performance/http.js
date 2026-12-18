@@ -117,7 +117,7 @@ export function search(v) {
 
 export default function () {
   const v = visitor();
-  const roll = random(100);
+  const roll = random(Object.values(MIX).reduce((sum, weight) => sum + weight, 0));
   let bound = MIX.ROOM_PAGE;
   if (roll < bound) return roomPage(v);
   if (roll < (bound += MIX.PAGE_BEFORE)) return pageBefore(v);
