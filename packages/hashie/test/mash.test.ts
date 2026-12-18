@@ -258,7 +258,7 @@ describe("Hashie::Mash", () => {
       const setter = new Hashie.Mash({ "foo=": "foo" });
 
       expect(loggerOutput()).toMatch("Hashie::Mash#foo=");
-      expect(setter.foo).toBeNull();
+      expect(() => new Function("setter.foo=")).toThrow(SyntaxError);
 
       setter.foo = "bar";
 
