@@ -225,7 +225,12 @@ export const Struct = {
   new<M extends string, T extends Record<M, unknown> = Record<M, unknown>>(
     ...args: M[] | [...M[], { keywordInit?: unknown }]
   ): (new (...values: unknown[]) => StructInstance & T) & { keywordInit(): boolean | null } {
+    let name: string | null = null;
     let opt: { keywordInit?: unknown } | null = null;
+    if (typeof args[0] === "string" && /^[\p{Lu}\p{Lt}]/u.test(args[0])) {
+      name = args[0];
+      args = args.slice(1) as M[];
+    }
     const last = args.at(-1);
     if (typeof last === "object" && last !== null) {
       opt = last;
@@ -410,6 +415,10 @@ export const Struct = {
     });
     structClasses.add(klass.prototype);
     Object.defineProperty(klass, "name", { value: "" });
+    if (name !== null) {
+      (Struct as unknown as Record<string, unknown>)[name] = klass;
+      classpaths.set(klass, { path: `Struct::${name}`, permanent: true });
+    }
     return klass as unknown as (new (...values: unknown[]) => StructInstance & T) & {
       keywordInit(): boolean | null;
     };

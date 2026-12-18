@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { FrozenError } from "../lib/frozen-error.js";
+import { rbModName } from "../lib/object.js";
 import { rbEql, rbEqual } from "../lib/rb-equal.js";
 import { rbHash } from "../lib/rb-hash.js";
 import { Struct } from "../lib/struct.js";
@@ -95,5 +96,12 @@ describe("Struct", () => {
     expect(() => {
       joe.zip = 3;
     }).toThrow(FrozenError);
+  });
+
+  it("seats a leading capitalized name as Struct::<Name>", () => {
+    const Point = Struct.new("Point", "x", "y");
+    expect(rbModName(Point)).toBe("Struct::Point");
+    expect((Struct as unknown as Record<string, unknown>).Point).toBe(Point);
+    expect(new Point(1, 2).members()).toEqual(["x", "y"]);
   });
 });

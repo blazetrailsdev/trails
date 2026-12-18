@@ -42,7 +42,7 @@ import {
   assertNotIncludes,
 } from "@blazetrails/activesupport/testing/assertions";
 import { stub } from "@blazetrails/activesupport/testing/method-call-assertions";
-import { MockRequest, release } from "@blazetrails/rack";
+import { MockRequest, Request as RackRequest, release } from "@blazetrails/rack";
 import { Time } from "@blazetrails/date";
 import {
   IpSpoofAttackError,
@@ -191,6 +191,9 @@ describe("RequestIP", () => {
     request = await stubRequest({ HTTP_X_FORWARDED_FOR: "3.4.5.6,127.0.0.1" });
     assertEqual("3.4.5.6", request.remoteIp);
 
+    request = await stubRequest({ HTTP_X_FORWARDED_FOR: "3.4.5.6:1234,127.0.0.1" });
+    assertEqual("3.4.5.6", request.remoteIp);
+
     request = await stubRequest({ HTTP_X_FORWARDED_FOR: "unknown,192.168.0.1" });
     assertEqual("192.168.0.1", request.remoteIp);
 
@@ -239,6 +242,11 @@ describe("RequestIP", () => {
     assertEqual("2001:0db8:85a3:0000:0000:8a2e:0370:7335", request.remoteIp);
 
     request = await stubRequest({
+      HTTP_X_FORWARDED_FOR: "[fe80:0000:0000:0000:0202:b3ff:fe1e:8329]:3000,unknown",
+    });
+    assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
+
+    request = await stubRequest({
       HTTP_X_FORWARDED_FOR: "fe80:0000:0000:0000:0202:b3ff:fe1e:8329,::1",
     });
     assertEqual("fe80:0000:0000:0000:0202:b3ff:fe1e:8329", request.remoteIp);
@@ -273,6 +281,126 @@ describe("RequestIP", () => {
     assertMatch(/IP spoofing attack/, e.message);
     assertMatch(/HTTP_X_FORWARDED_FOR="1\.1\.1\.1"/, e.message);
     assertMatch(/HTTP_CLIENT_IP="2\.2\.2\.2"/, e.message);
+  });
+
+  it("remote ip spoof detection with both headers", async () => {
+    const request = await stubRequest({
+      HTTP_X_FORWARDED_FOR: "1.1.1.1",
+      HTTP_FORWARDED: "for=2.2.2.2, for=3.3.3.3",
+      HTTP_CLIENT_IP: "127.0.0.1",
+    });
+    const e = await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    assertMatch(/IP spoofing attack/, e.message);
+    assertMatch(/HTTP_X_FORWARDED_FOR="1\.1\.1\.1"/, e.message);
+    assertMatch(/HTTP_FORWARDED="for=2\.2\.2\.2, for=3\.3\.3\.3"/, e.message);
+    assertMatch(/HTTP_CLIENT_IP="127\.0\.0\.1"/, e.message);
+  });
+
+  it("remote ip spoof detection with conflicting Forwarded and X-Forwarded-For", async () => {
+    const request = await stubRequest({
+      HTTP_FORWARDED: "for=9.9.9.9",
+      HTTP_X_FORWARDED_FOR: "3.4.5.6",
+    });
+    const e = await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    assertMatch(/IP spoofing attack/, e.message);
+    assertMatch(/HTTP_X_FORWARDED_FOR="3\.4\.5\.6"/, e.message);
+    assertMatch(/HTTP_FORWARDED="for=9\.9\.9\.9"/, e.message);
+  });
+
+  it("remote ip spoof detection with the X-Forwarded-For client listed before a spoofed Forwarded address", async () => {
+    const request = await stubRequest({
+      HTTP_FORWARDED: "for=3.4.5.6, for=9.9.9.9",
+      HTTP_X_FORWARDED_FOR: "3.4.5.6",
+    });
+    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+  });
+
+  it("remote ip spoof detection with conflicting Forwarded and X-Forwarded-For carrying a port", async () => {
+    let request = await stubRequest({
+      HTTP_FORWARDED: "for=9.9.9.9",
+      HTTP_X_FORWARDED_FOR: "3.4.5.6:1234",
+    });
+    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+
+    request = await stubRequest({
+      HTTP_FORWARDED: "for=9.9.9.9",
+      HTTP_X_FORWARDED_FOR: "[2001:db8::1]:443",
+    });
+    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+  });
+
+  it("remote ip spoof detection with the X-Forwarded-For client spelled differently in Forwarded", async () => {
+    let request = await stubRequest({
+      HTTP_FORWARDED: 'for="3.4.5.6/32"',
+      HTTP_X_FORWARDED_FOR: "3.4.5.6",
+    });
+    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+
+    request = await stubRequest({
+      HTTP_FORWARDED: 'for="[2001:DB8::1]"',
+      HTTP_X_FORWARDED_FOR: "2001:db8::1",
+    });
+    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+  });
+
+  it("remote ip spoof detection with conflicting Forwarded and X-Forwarded-For when Rack reads only Forwarded", async () => {
+    const originalPriority = RackRequest.forwardedPriority;
+    try {
+      RackRequest.forwardedPriority = ["forwarded"];
+      const request = await stubRequest({
+        HTTP_FORWARDED: "for=9.9.9.9",
+        HTTP_X_FORWARDED_FOR: "3.4.5.6",
+      });
+      await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+    } finally {
+      RackRequest.forwardedPriority = originalPriority;
+    }
+  });
+
+  it("remote ip spoof detection with unparseable Forwarded hiding X-Forwarded-For", async () => {
+    const request = await stubRequest({
+      HTTP_FORWARDED: "for=unknown",
+      HTTP_X_FORWARDED_FOR: "3.4.5.6",
+    });
+    await assertRaise([IpSpoofAttackError], {}, () => request.remoteIp);
+  });
+
+  it("remote ip with agreeing Forwarded and X-Forwarded-For", async () => {
+    let request = await stubRequest({
+      HTTP_FORWARDED: "for=3.4.5.6;proto=https",
+      HTTP_X_FORWARDED_FOR: "3.4.5.6",
+    });
+    assertEqual("3.4.5.6", request.remoteIp);
+
+    request = await stubRequest({
+      HTTP_FORWARDED: 'for="3.4.5.6:5555"',
+      HTTP_X_FORWARDED_FOR: "3.4.5.6:1234",
+    });
+    assertEqual("3.4.5.6", request.remoteIp);
+
+    request = await stubRequest({
+      HTTP_FORWARDED: 'for="[2001:db8::1]"',
+      HTTP_X_FORWARDED_FOR: "2001:db8::1",
+    });
+    assertEqual("2001:db8::1", request.remoteIp);
+  });
+
+  it("remote ip with Forwarded and trusted-proxy-only X-Forwarded-For", async () => {
+    const request = await stubRequest({
+      HTTP_FORWARDED: "for=3.4.5.6",
+      HTTP_X_FORWARDED_FOR: "10.0.0.1",
+      REMOTE_ADDR: "127.0.0.1",
+    });
+    assertEqual("3.4.5.6", request.remoteIp);
+  });
+
+  it("remote ip with conflicting Forwarded and X-Forwarded-For and spoof detection disabled", async () => {
+    const request = await stubRequest({
+      HTTP_FORWARDED: "for=9.9.9.9",
+      HTTP_X_FORWARDED_FOR: "3.4.5.6",
+      ":ip_spoofing_check": false,
+    });
+    assertEqual("9.9.9.9", request.remoteIp);
   });
 
   it("remote ip with spoof detection disabled", async () => {
