@@ -31,7 +31,7 @@ reachable as `Trails.autoloaders.main` and `Trails.autoloaders.once`.
 One thing differs at the root. Ruby can bind a constant name to a file and run
 the `require` synchronously the moment the name is first read. JavaScript has
 no hook on an unresolved name and no synchronous `import()`, so a trails loader
-does its `import()` ahead of the read: `Trails.initialize()` awaits each
+does its `import()` ahead of the read: `Trails.initializeBang()` awaits each
 loader's eager load during boot, and a production build can record the whole
 directory walk ahead of time. The ruling and its consequences are in
 [packages/zeitwerk/CLAUDE.md, "`Module#autoload` is a build step"](https://github.com/blazetrailsdev/trails/blob/main/packages/zeitwerk/CLAUDE.md#moduleautoload-is-a-build-step-zeitwerkloaderdefine_autoload)

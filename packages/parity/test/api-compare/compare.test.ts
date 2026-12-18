@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   augmentsForeignClass,
+  importsForeignClass,
   ownerRecordsNothing,
   skeletonIsAnotherOwners,
   skeletonsOfOwner,
@@ -5171,7 +5172,9 @@ describe("augmentsForeignClass", () => {
     expect(augmentsForeignClass(src, "Local")).toBe(false);
     expect(augmentsForeignClass(src, "Message")).toBe(false);
   });
+});
 
+describe("importsForeignClass", () => {
   it("answers a class imported as a value from another package", () => {
     const reopen = [
       "import {",
@@ -5180,8 +5183,21 @@ describe("augmentsForeignClass", () => {
       "  GlobalID,",
       '} from "@blazetrails/globalid";',
     ].join("\n");
-    expect(augmentsForeignClass(reopen, "GlobalID")).toBe(true);
-    expect(augmentsForeignClass(reopen, "FixtureSetHost")).toBe(false);
+    const namespaceOnly = { instanceMethods: [], classMethods: [], includes: [], extends: [] };
+    expect(importsForeignClass(reopen, "GlobalID", namespaceOnly)).toBe(true);
+    expect(importsForeignClass(reopen, "FixtureSetHost", namespaceOnly)).toBe(false);
+    expect(augmentsForeignClass(reopen, "GlobalID")).toBe(false);
+  });
+
+  it("does not answer an imported class the Ruby file defines members on", () => {
+    const uses = 'import { GlobalID } from "@blazetrails/globalid";';
+    const defines = {
+      instanceMethods: [{ name: "locate" }] as unknown as ClassInfo["instanceMethods"],
+      classMethods: [],
+      includes: [],
+      extends: [],
+    };
+    expect(importsForeignClass(uses, "GlobalID", defines)).toBe(false);
   });
 });
 

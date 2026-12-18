@@ -118,6 +118,8 @@ export class Trails {
     return Trails.application!.autoloaders;
   }
 
+  static appClass: typeof Application | null = null;
+
   static get cache(): CacheStore | null {
     return _cache;
   }
@@ -125,7 +127,6 @@ export class Trails {
     _cache = value;
   }
 
-  static appClass: typeof Application | null = null;
   static get logger(): Logger | null {
     return _logger;
   }

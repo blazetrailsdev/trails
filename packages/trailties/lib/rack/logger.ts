@@ -4,7 +4,12 @@ import { BodyProxy } from "@blazetrails/rack";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Request } from "@blazetrails/actionpack";
 import { LogSubscriber, Notifications } from "@blazetrails/activesupport";
-import type { NotificationHandle, TaggedLogger } from "@blazetrails/activesupport";
+import type {
+  NotificationHandle,
+  Logger as ActiveSupportLogger,
+  TaggedLogger,
+} from "@blazetrails/activesupport";
+import { Trails } from "../trails.js";
 
 export type Tagger = string | ((request: Request) => string);
 
@@ -70,6 +75,11 @@ export class Logger extends LogSubscriber {
       }
       return tag;
     });
+  }
+
+  /** @internal */
+  override get logger(): ActiveSupportLogger | null {
+    return Trails.logger;
   }
 
   private finishRequestInstrumentation(

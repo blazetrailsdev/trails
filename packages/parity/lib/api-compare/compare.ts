@@ -3283,16 +3283,34 @@ const RUBY_ERROR_BUILTINS = new Set([
 /**
  * Does `source` reopen `short` inside a `declare module "@blazetrails/…"`
  * block, the TS port of a superclass-less Ruby reopen of another gem's class
- * (`class Mail::Address` in `actionmailbox/lib/action_mailbox/mail_ext/address_equality.rb`),
- * or import `short` as a value from another `@blazetrails/…` package, the port
- * of a reopen that only nests a constant in it (`class GlobalID` around
- * `GlobalID::Railtie` in `globalid/lib/global_id/railtie.rb`)?
+ * (`class Mail::Address` in `actionmailbox/lib/action_mailbox/mail_ext/address_equality.rb`)?
  */
 export function augmentsForeignClass(source: string, short: string): boolean {
   const member = new RegExp(`^\\s*(?:export\\s+)?(?:interface|class)\\s+${short}\\b`, "m");
   for (const block of source.matchAll(/^declare module "@blazetrails\/[^"]*" \{\n([^]*?)^\}/gm)) {
     if (member.test(block[1])) return true;
   }
+  return false;
+}
+
+/**
+ * Does `source` import `short` as a value from another `@blazetrails/…`
+ * package? For a Ruby class with no superclass, members or mixins in its file,
+ * that import is the port of a reopen that only nests a constant in it
+ * (`class GlobalID` around `GlobalID::Railtie` in `globalid/lib/global_id/railtie.rb:9-12`).
+ */
+export function importsForeignClass(
+  source: string,
+  short: string,
+  info: Pick<ClassInfo, "instanceMethods" | "classMethods" | "includes" | "extends">,
+): boolean {
+  if (
+    info.instanceMethods.length > 0 ||
+    info.classMethods.length > 0 ||
+    info.includes.length > 0 ||
+    info.extends.length > 0
+  )
+    return false;
   const specifier = new RegExp(`(?:^|,)\\s*${short}\\s*(?:,|$)`);
   for (const imported of source.matchAll(/^import \{([^}]*)\} from "@blazetrails\/[^"]*";/gm)) {
     if (specifier.test(imported[1])) return true;
@@ -7166,9 +7184,10 @@ function compareUnder(
             inheritance.checked--; // don't score; file-missing is tracked elsewhere
             continue;
           }
+          const tsSource = fs.readFileSync(path.join(pkgSrcDir, expectedTs), "utf8");
           if (
             rubySuper === null &&
-            augmentsForeignClass(fs.readFileSync(path.join(pkgSrcDir, expectedTs), "utf8"), short)
+            (augmentsForeignClass(tsSource, short) || importsForeignClass(tsSource, short, info))
           ) {
             inheritance.checked--;
             continue;

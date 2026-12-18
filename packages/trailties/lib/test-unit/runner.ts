@@ -46,7 +46,11 @@ export class Runner {
   ];
   static readonly PATH_ARGUMENT_PATTERN = /^(?!\/.+\/$)[.\w]*[/\\]/m;
   static readonly filters: Pattern[] = [];
-  static loadTestFiles = false;
+  static #loadTestFiles = false;
+
+  static get loadTestFiles(): boolean {
+    return Runner.#loadTestFiles;
+  }
 
   get loadTestFiles(): boolean {
     return Runner.loadTestFiles;
@@ -90,7 +94,7 @@ export class Runner {
    * @inventedArm if — PERMANENT
    */
   static async run(args: string[] = []): Promise<void> {
-    this.loadTestFiles = true;
+    Runner.#loadTestFiles = true;
     this.rejectUnknownOptions(args);
     const testFiles = args.filter(
       (arg, index) => !arg.startsWith("-") && !["-n", "--name", "--seed"].includes(args[index - 1]),

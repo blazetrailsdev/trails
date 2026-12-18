@@ -228,15 +228,16 @@ export class LogSubscriber extends Subscriber {
     return `\x1b[${modes.join(";")}m`;
   }
 
-  private _logException(name: string, e: Error): void {
+  private _logException(name: string, e: Error): boolean | null {
     currentErrorReporter.report(e, { source: name });
 
     const l = this.logger;
     if (l) {
-      l.error(
+      return l.error(
         `Could not log ${JSON.stringify(name)} event. ${rbModName(e.constructor)}: ${e.message} ${e.stack}`,
       );
     }
+    return null;
   }
 }
 

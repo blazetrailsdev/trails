@@ -139,7 +139,7 @@ Trails.autoloaders.each((loader) => {
 });
 setLoadImporter((url) => import(url));
 
-export default await Trails.initialize();
+export default await Trails.initializeBang();
 ```
 
 The `import(url)` calls must be written in the application so that module
@@ -160,7 +160,7 @@ by a load path; see
 
 ### Back to `config/environment.ts`
 
-`Trails.initialize()` calls `initializeBang` on the application. That method
+`Trails.initializeBang()` calls `initializeBang` on the application. That method
 gathers every initializer, sorts them, and runs them in order, awaiting each
 one, then marks the application initialized.
 
@@ -184,7 +184,7 @@ join in with `this.initializer(...)` in the application class or an engine,
 and frameworks expose load hooks you can register with `onLoad` from
 `@blazetrails/activesupport`; see [Configuring](./configuring.md#load-hooks).
 
-When the last initializer finishes, `Trails.initialize()` resolves with the
+When the last initializer finishes, `Trails.initializeBang()` resolves with the
 application, `config.ru` passes it to `run`, and the server starts accepting
 requests.
 
