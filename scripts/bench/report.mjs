@@ -18,12 +18,18 @@ const table = (head, body) => {
 };
 const code = (s) => `\`${s.replaceAll("|", "\\|").replaceAll("`", "'")}\``;
 
-lines.push(`# conduit bench: ${record.app ?? "trails"}, ${record.pass ?? "plain"} pass`, "");
+const bench = record.bench ?? "conduit";
+const appName =
+  bench === "chat" && record.app === "rails" ? record.baseline : (record.app ?? "trails");
+lines.push(`# ${bench} bench: ${appName}, ${record.pass ?? "plain"} pass`, "");
 if (record.thresholds_ok === false) {
-  lines.push("**The measured run crossed the challenge's k6 thresholds.**", "");
+  lines.push(
+    `**The measured run crossed the ${bench === "chat" ? "mix's" : "challenge's"} k6 thresholds.**`,
+    "",
+  );
 }
 lines.push(
-  `trails \`${record.trails_sha?.slice(0, 10)}\`, challenge \`${record.challenge_sha?.slice(0, 10)}\`, ${record.cpu_model ?? "unknown CPU"}, ${record.date}`,
+  `trails \`${record.trails_sha?.slice(0, 10)}\`${record.challenge_sha ? `, challenge \`${record.challenge_sha.slice(0, 10)}\`` : ""}, ${record.cpu_model ?? "unknown CPU"}, ${record.date}`,
   "",
 );
 table(
@@ -38,6 +44,7 @@ table(
     "Errors",
     "Peak memory",
     "GC busy",
+    ...(bench === "chat" ? ["Worker CPU per request"] : []),
   ],
   [
     [
@@ -51,6 +58,9 @@ table(
       record.error_rate,
       record.peak_rss_bytes == null ? "n/a" : `${Math.round(record.peak_rss_bytes / 1048576)} MB`,
       record.gc_busy_pct == null ? "n/a" : `${record.gc_busy_pct}%`,
+      ...(bench === "chat"
+        ? [record.worker_cpu_us_per_req == null ? "n/a" : `${record.worker_cpu_us_per_req} µs`]
+        : []),
     ],
   ],
 );

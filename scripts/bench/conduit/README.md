@@ -1,7 +1,7 @@
 # conduit bench
 
 The request-path benchmark of [`examples/conduit`](../../../examples/conduit) (set `APP_DIR` to
-point elsewhere, and pass the same `APP_DIR` to `cpu-profile.mjs` / `heap-profile.mjs` so
+point elsewhere, and pass the same `APP_DIR` to `../cpu-profile.mjs` / `../heap-profile.mjs` so
 the app's frames fold into `app/`) and of the challenge's Rails submission (`APP=rails`).
 
 `run.sh` is the slim profile harness (RFC 0241). It first runs the challenge's `test/test.sh` on a
@@ -30,23 +30,23 @@ A warm-up that crosses the challenge's k6 thresholds is ignored. If the measured
 record says `"thresholds_ok": false` and the report says so, and `run.sh` still writes both, then exits
 with k6's status (99), so the daily `perf.yml` job goes red on a breach.
 
-`PASS=cpu` profiles with `--cpu-prof`. `PASS=alloc` loads `alloc-hook.mjs`, which samples
+`PASS=cpu` profiles with `--cpu-prof`. `PASS=alloc` loads `../alloc-hook.mjs`, which samples
 allocations from just before the measured run to just after it (`SIGUSR2` / `SIGWINCH`). The report is
 `$OUT/report.md`. For a closer look at one profile:
 
 ```bash
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof pkg                    # self time by package
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof incl 40                # inclusive time by function
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof under 30 sql            # what runs below a function
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof callers 20 rbObjClone   # who calls a function
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof attribute 30 ruby-compat
-node scripts/bench/conduit/heap-profile.mjs /tmp/alloc/prof "$(jq .http_reqs /tmp/alloc/record.json)" incl 40
+node scripts/bench/cpu-profile.mjs /tmp/cpu/prof pkg                    # self time by package
+node scripts/bench/cpu-profile.mjs /tmp/cpu/prof incl 40                # inclusive time by function
+node scripts/bench/cpu-profile.mjs /tmp/cpu/prof under 30 sql            # what runs below a function
+node scripts/bench/cpu-profile.mjs /tmp/cpu/prof callers 20 rbObjClone   # who calls a function
+node scripts/bench/cpu-profile.mjs /tmp/cpu/prof attribute 30 ruby-compat
+node scripts/bench/heap-profile.mjs /tmp/alloc/prof "$(jq .http_reqs /tmp/alloc/record.json)" incl 40
 ```
 
-Given a directory, `cpu-profile.mjs` picks the server's profile. `--cpu-prof` also writes one for the
+Given a directory, `../cpu-profile.mjs` picks the server's profile. `--cpu-prof` also writes one for the
 `trails server` launcher, which is almost all `node:internal`.
 
-`prof-hooks.mjs` also runs `v8.GCProfiler` in every process `NODE_OPTIONS` reaches, restarting it on
+`../prof-hooks.mjs` also runs `v8.GCProfiler` in every process `NODE_OPTIONS` reaches, restarting it on
 `SIGUSR2` at the start of the measured run. `record.json` reports two fields from it:
 `heap_growth_per_scavenge_bytes`, the mean old-space promotion per scavenge, and
 `promoted_bytes_per_req`, the old-space growth summed over the run's scavenges divided by its

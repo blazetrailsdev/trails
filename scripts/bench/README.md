@@ -39,3 +39,11 @@ Proxy costs nothing at `Object.create` or `Object.setPrototypeOf`; it costs at
 
 [`conduit/`](conduit/README.md) is the request-path benchmark of `examples/conduit` and the Rails
 app it ports: a k6 load run with plain, CPU-profile and allocation passes.
+
+## Request-path harnesses
+
+`conduit/run.sh` and `chat/run.sh` share `harness.sh` (CPU pinning, systemd
+units, cgroup counters, k6) and the profilers beside it: `prof-hooks.mjs`,
+`alloc-hook.mjs`, `cpu-profile.mjs`, `heap-profile.mjs`, `summarize.mjs` and
+`report.mjs`. A `record.json` names its bench in `bench`; one without it is a
+conduit record.
