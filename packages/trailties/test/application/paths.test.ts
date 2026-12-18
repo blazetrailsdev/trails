@@ -6,7 +6,6 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { include } from "@blazetrails/ruby-compat/include";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import type { Path, Root } from "../../lib/paths.js";
 import type { Generation } from "../support/isolation/abstract-unit.js";
@@ -40,7 +39,7 @@ describe("PathsTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   function root(...path: string[]): string {

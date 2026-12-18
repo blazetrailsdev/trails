@@ -5171,6 +5171,18 @@ describe("augmentsForeignClass", () => {
     expect(augmentsForeignClass(src, "Local")).toBe(false);
     expect(augmentsForeignClass(src, "Message")).toBe(false);
   });
+
+  it("answers a class imported as a value from another package", () => {
+    const reopen = [
+      "import {",
+      "  FixtureSet,",
+      "  type FixtureSetHost,",
+      "  GlobalID,",
+      '} from "@blazetrails/globalid";',
+    ].join("\n");
+    expect(augmentsForeignClass(reopen, "GlobalID")).toBe(true);
+    expect(augmentsForeignClass(reopen, "FixtureSetHost")).toBe(false);
+  });
 });
 
 describe("includeCreditPairsAnOverride", () => {

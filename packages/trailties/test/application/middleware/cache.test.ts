@@ -4,7 +4,6 @@ import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Methods } from "@blazetrails/rack-test";
 import { extend, include } from "@blazetrails/ruby-compat/include";
-import { Application } from "../../../lib/application.js";
 import { Trails } from "../../../lib/trails.js";
 import type { Generation, Rack } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -79,7 +78,7 @@ describe("CacheTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("cache keeps if modified since", async () => {

@@ -14,7 +14,6 @@ import {
   TopLevel,
 } from "@blazetrails/ruby-compat";
 import { Loader } from "@blazetrails/zeitwerk";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
@@ -45,7 +44,7 @@ describe("ZeitwerkIntegrationTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("The integration is minimally looking good", async () => {

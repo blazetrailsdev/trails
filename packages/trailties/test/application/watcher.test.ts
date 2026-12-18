@@ -22,7 +22,7 @@ describe("ApplicationTests::WatcherTest", { timeout: 120_000 }, () => {
 
   afterEach(async () => {
     await t.teardownApp();
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   function app(): Application {

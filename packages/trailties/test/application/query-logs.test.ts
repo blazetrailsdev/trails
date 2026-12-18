@@ -8,7 +8,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { disablePreparedStatements, QueryLogs, queryTransformers } from "@blazetrails/activerecord";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
@@ -104,7 +103,7 @@ Trails.application!.routes().draw(function () {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   async function bootApp(env = "production"): Promise<void> {

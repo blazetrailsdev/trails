@@ -293,7 +293,7 @@ describe("ConfigurationTest", () => {
     }
     Resolver.caching = true;
     SanitizeHelper.sanitizerVendor = sanitizerVendor;
-    Application.appClass = null;
+    Trails.appClass = null;
     delete ActionViewTrailtie.config.actionView.cacheTemplateLoading;
     ActionMailerTrailtie.config.actionMailer.showPreviews = null;
     Object.assign(ActionMailboxEngine.config.actionMailbox, actionMailbox);
@@ -2939,7 +2939,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     I18nTrailtie._i18nInited = false;
     I18nTrailtie.config.i18n.clear().update(i18nConfig);
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   }
 
   function assertUtf8() {

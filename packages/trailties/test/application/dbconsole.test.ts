@@ -7,7 +7,6 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import { assertOutput } from "../support/console-helpers.js";
 import type { Generation } from "../support/isolation/abstract-unit.js";
@@ -28,7 +27,7 @@ describe("ApplicationTests::DBConsoleTest", { timeout: 300_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   async function spawnDbconsole(input: string, options: string | null = null): Promise<StringIO> {

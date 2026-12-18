@@ -3283,12 +3283,19 @@ const RUBY_ERROR_BUILTINS = new Set([
 /**
  * Does `source` reopen `short` inside a `declare module "@blazetrails/…"`
  * block, the TS port of a superclass-less Ruby reopen of another gem's class
- * (`class Mail::Address` in `actionmailbox/lib/action_mailbox/mail_ext/address_equality.rb`)?
+ * (`class Mail::Address` in `actionmailbox/lib/action_mailbox/mail_ext/address_equality.rb`),
+ * or import `short` as a value from another `@blazetrails/…` package, the port
+ * of a reopen that only nests a constant in it (`class GlobalID` around
+ * `GlobalID::Railtie` in `globalid/lib/global_id/railtie.rb`)?
  */
 export function augmentsForeignClass(source: string, short: string): boolean {
   const member = new RegExp(`^\\s*(?:export\\s+)?(?:interface|class)\\s+${short}\\b`, "m");
   for (const block of source.matchAll(/^declare module "@blazetrails\/[^"]*" \{\n([^]*?)^\}/gm)) {
     if (member.test(block[1])) return true;
+  }
+  const specifier = new RegExp(`(?:^|,)\\s*${short}\\s*(?:,|$)`);
+  for (const imported of source.matchAll(/^import \{([^}]*)\} from "@blazetrails\/[^"]*";/gm)) {
+    if (specifier.test(imported[1])) return true;
   }
   return false;
 }

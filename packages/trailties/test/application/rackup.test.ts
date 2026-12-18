@@ -32,7 +32,7 @@ describe("RackupTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("Trails app is present", async () => {

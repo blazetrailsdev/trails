@@ -46,7 +46,7 @@ describe("trails server environment (trails)", () => {
     runOptions = [];
     runApps = [];
     Trails.logger = new BroadcastLogger(new Logger(null)) as unknown as Logger;
-    vi.spyOn(Trails, "initialize").mockResolvedValue({
+    vi.spyOn(Trails, "initializeBang").mockResolvedValue({
       app: () => () => [200, {}, []],
       loadServer: async () => {},
     } as never);
@@ -60,7 +60,7 @@ describe("trails server environment (trails)", () => {
     }) as never);
     vi.spyOn(Trails, "root").mockReturnValue(new Pathname(tmpDir));
     vi.spyOn(Builder, "parseFile").mockImplementation((async () => {
-      const app = await Trails.initialize();
+      const app = await Trails.initializeBang();
       await app.loadServer();
       return app;
     }) as never);
@@ -131,7 +131,7 @@ describe("trails server environment (trails)", () => {
 
   it("awaits the server blocks before it binds", async () => {
     const order: string[] = [];
-    vi.spyOn(Trails, "initialize").mockResolvedValue({
+    vi.spyOn(Trails, "initializeBang").mockResolvedValue({
       app: () => () => [200, {}, []],
       loadServer: async () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -149,7 +149,7 @@ describe("trails server environment (trails)", () => {
   });
 
   it("does not bind when a server block rejects", async () => {
-    vi.spyOn(Trails, "initialize").mockResolvedValue({
+    vi.spyOn(Trails, "initializeBang").mockResolvedValue({
       app: () => () => [200, {}, []],
       loadServer: async () => {
         throw new Error("no database");
@@ -175,18 +175,18 @@ describe("trails server environment (trails)", () => {
     beforeAll(async () => {
       await import("../fixtures/boot-app/config/application.js");
       Trails.application!.config.setRoot(new URL("../fixtures/boot-app", import.meta.url).pathname);
-      app = await Trails.initialize();
+      app = await Trails.initializeBang();
     }, 15_000);
 
     beforeEach(() => {
-      vi.spyOn(Trails, "initialize").mockResolvedValue(app);
+      vi.spyOn(Trails, "initializeBang").mockResolvedValue(app);
       vi.spyOn(Trails, "application", "get").mockReturnValue(app);
       vi.spyOn(app, "root").mockReturnValue(new Pathname(tmpDir));
     });
 
     afterAll(() => {
       Trails.application = null;
-      Application.appClass = null;
+      Trails.appClass = null;
     });
 
     async function served(trailsApp: Application): Promise<RackEnv> {

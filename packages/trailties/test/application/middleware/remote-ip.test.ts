@@ -10,7 +10,6 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { assertNotDeprecated } from "@blazetrails/activesupport/testing/deprecation";
 import { assertNothingRaised, assertRaises } from "@blazetrails/activesupport/testing/assertions";
-import { Application } from "../../../lib/application.js";
 import { Trails } from "../../../lib/trails.js";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -53,7 +52,7 @@ describe("RemoteIpTest", () => {
 
   afterEach(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("remote_ip works", async () => {

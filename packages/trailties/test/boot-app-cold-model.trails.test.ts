@@ -7,7 +7,6 @@ import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../lib/application.js";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
 describe("a booted app's models are warm before user code runs", () => {
@@ -30,7 +29,7 @@ describe("a booted app's models are warm before user code runs", () => {
 
     await import("./fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
-    await Trails.initialize();
+    await Trails.initializeBang();
   }
 
   afterEach(async () => {
@@ -39,7 +38,7 @@ describe("a booted app's models are warm before user code runs", () => {
     setEnv("DATABASE_URL", savedUrl);
     _resetTrailsEnv();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("answers a first-request form POST that builds the model with new", async () => {

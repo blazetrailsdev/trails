@@ -1825,7 +1825,7 @@ describe("AppGeneratorTest", () => {
     });
     await t.assertFile("my-app/config/environment.ts", (environment: string) => {
       expect(environment).toContain(`import "./application.ts";`);
-      expect(environment).toContain("await Trails.initialize()");
+      expect(environment).toContain("await Trails.initializeBang()");
       expect(environment).not.toContain("loader.importer");
       expect(environment).not.toContain("setLoadImporter");
     });

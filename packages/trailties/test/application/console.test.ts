@@ -20,7 +20,6 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { ActiveRecord, AbstractAdapter } from "@blazetrails/activerecord";
-import { Application } from "../../lib/application.js";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
@@ -375,7 +374,7 @@ export class Post extends Base {}
     for (const key of spawnedEnv.splice(0)) setEnv(key, undefined);
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
     Trails.env = previousEnv;
     vi.restoreAllMocks();
   });

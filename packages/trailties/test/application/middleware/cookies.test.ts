@@ -13,7 +13,6 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbInspect, TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
-import { Application } from "../../../lib/application.js";
 import { Trails } from "../../../lib/trails.js";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -55,7 +54,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
       if (Object.hasOwn(TopLevel, name)) rbModRemoveConst(TopLevel, name);
     }
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("always_write_cookie is true by default in development", async () => {

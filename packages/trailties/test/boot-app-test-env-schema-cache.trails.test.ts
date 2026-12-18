@@ -3,7 +3,6 @@ import { Base, SchemaReflection } from "@blazetrails/activerecord";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../lib/application.js";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
 describe("a booted app in the test env", () => {
@@ -17,7 +16,7 @@ describe("a booted app in the test env", () => {
     setEnv("DATABASE_URL", savedUrl);
     _resetTrailsEnv();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("leaves the schema cache cold for db:test:prepare", async () => {
@@ -31,7 +30,7 @@ describe("a booted app in the test env", () => {
 
     await import("./fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     expect(loadAllBang).not.toHaveBeenCalled();
   });

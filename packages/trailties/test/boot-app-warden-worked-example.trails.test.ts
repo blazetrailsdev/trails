@@ -12,7 +12,6 @@ import {
 } from "@blazetrails/warden";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 type User = { id: number; name: string };
@@ -58,7 +57,7 @@ describe("warden worked example: password strategy, protected controller, failur
         manager.failureApp = SessionsController.action("new");
       }),
     );
-    await Trails.initialize();
+    await Trails.initializeBang();
   });
 
   afterEach(() => {
@@ -68,7 +67,7 @@ describe("warden worked example: password strategy, protected controller, failur
   afterAll(() => {
     Strategies.clearBang();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("sends an unauthenticated request to the failure app with the attempted path", async ({

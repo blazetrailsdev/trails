@@ -46,7 +46,7 @@ describe("MiddlewareExceptionsTest", { concurrent: true, timeout: 120_000 }, () 
     async teardown(): Promise<void> {
       await t.teardownApp();
       Trails.application = null;
-      Application.appClass = null;
+      Trails.appClass = null;
     },
   });
 

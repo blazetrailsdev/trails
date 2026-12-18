@@ -4,7 +4,6 @@ import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { include } from "@blazetrails/ruby-compat/include";
 import { NameError as ZeitwerkNameError } from "@blazetrails/zeitwerk";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import { ZeitwerkChecker } from "../../lib/zeitwerk-checker.js";
 import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
@@ -30,7 +29,7 @@ describe("ZeitwerkCheckerTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("returns an empty list for a default application", async () => {

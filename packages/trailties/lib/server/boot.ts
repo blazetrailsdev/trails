@@ -40,7 +40,7 @@ export async function serve(options: ServeOptions = {}): Promise<HttpServer> {
   if (getEnv("TRAILS_ENV") === undefined) setEnv("TRAILS_ENV", serverEnvironment(options));
 
   if (APP_PATH != null) await import(getPath().pathToFileURL!(APP_PATH).href);
-  const app = await Trails.initialize();
+  const app = await Trails.initializeBang();
   const host = serverHost(options);
   const port = serverPort(options);
   const node = (await Handler.get("node")) as typeof Handler.Node;

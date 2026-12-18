@@ -104,9 +104,9 @@ export class Trails {
 
   static get application(): RegisteredApplication {
     if (_application) return _application;
-    const klass = Application.appClass;
-    if (!klass) return null as RegisteredApplication;
-    _application = klass.instance();
+    const appClass = Trails.appClass;
+    if (!appClass) return null as RegisteredApplication;
+    _application = appClass.instance();
     return _application;
   }
   static set application(app: Application | null) {
@@ -124,6 +124,7 @@ export class Trails {
     _cache = value;
   }
 
+  static appClass: typeof Application | null = null;
   static logger: Logger | null = null;
 
   static VERSION = VERSION;
@@ -147,7 +148,7 @@ export class Trails {
     _env = typeof value === "string" ? new EnvironmentInquirer(value) : value;
   }
 
-  static async initialize(group: InitializerGroup = "default"): Promise<Application> {
+  static async initializeBang(group: InitializerGroup = "default"): Promise<Application> {
     const app = Trails.application;
     if (!app)
       throw new Error("Trails.application is not set — register an Application subclass first.");

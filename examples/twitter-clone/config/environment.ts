@@ -4,4 +4,4 @@ import { Trails } from "@blazetrails/trailties";
 import "./application.ts";
 
 // Initialize the trails application.
-export default await Trails.initialize();
+export default await Trails.initializeBang();

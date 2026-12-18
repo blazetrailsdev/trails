@@ -3,7 +3,6 @@ import { Base, Migration } from "@blazetrails/activerecord";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../lib/application.js";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
 describe("a generated app's vitest globalSetup", () => {
@@ -17,7 +16,7 @@ describe("a generated app's vitest globalSetup", () => {
     setEnv("DATABASE_URL", savedUrl);
     _resetTrailsEnv();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("maintains the test schema once, so concurrent workers find it current on a fresh database", async () => {

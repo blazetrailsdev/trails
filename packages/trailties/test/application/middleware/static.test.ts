@@ -6,7 +6,6 @@ import { Methods } from "@blazetrails/rack-test";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
-import { Application } from "../../../lib/application.js";
 import { Trails } from "../../../lib/trails.js";
 import type { Generation, Rack } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -34,7 +33,7 @@ describe("MiddlewareStaticTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("doesn't set Cache-Control header when it is nil", async () => {

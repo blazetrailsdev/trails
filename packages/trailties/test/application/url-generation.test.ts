@@ -22,7 +22,7 @@ class UrlGenerationTest {
 describe("UrlGenerationTest", () => {
   afterEach(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("it works", { timeout: 60_000 }, async () => {

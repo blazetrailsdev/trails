@@ -1,7 +1,6 @@
 import { block } from "@blazetrails/ruby-compat/hash";
 import { Config, Manager } from "@blazetrails/warden";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 describe("a booted app mounts Warden::Manager through config.middleware.use", () => {
@@ -17,12 +16,12 @@ describe("a booted app mounts Warden::Manager through config.middleware.use", ()
         yielded = manager;
       }),
     );
-    await Trails.initialize();
+    await Trails.initializeBang();
   });
 
   afterAll(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("yields the manager's Warden::Config to the use block", async () => {

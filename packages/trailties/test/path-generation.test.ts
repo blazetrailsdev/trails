@@ -84,7 +84,7 @@ describe("PathGenerationTest", () => {
 
   afterEach(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("original script name", async () => {

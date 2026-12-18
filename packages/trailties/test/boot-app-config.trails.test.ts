@@ -17,7 +17,7 @@ describe("a generated app's config files configure the application", () => {
     setEnv("TRAILS_ENV", previousEnv);
     Trails.application = null;
     Trails.logger = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("applies config/environments/test.ts and config/initializers/filter-parameter-logging.ts", async () => {
@@ -27,7 +27,7 @@ describe("a generated app's config files configure the application", () => {
     expect(app.config.considerAllRequestsLocal).toBe(false);
     expect(app.config.filterParameters).toEqual([]);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     expect(Trails.application!.config.enableReloading).toBe(false);
     expect(Trails.application!.config.considerAllRequestsLocal).toBe(true);

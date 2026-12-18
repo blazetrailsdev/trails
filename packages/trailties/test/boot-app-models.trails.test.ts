@@ -9,7 +9,7 @@ import { Trails } from "../lib/trails.js";
 describe("a generated app's models resolve string association targets", () => {
   afterEach(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("registers every app/models class so an association names its target by string", async () => {
@@ -17,7 +17,7 @@ describe("a generated app's models resolve string association targets", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     const Post = constGet(Object, "Post") as typeof Base;
     const Comment = constGet(Object, "Comment") as typeof Base;
@@ -34,7 +34,7 @@ describe("a generated app's models resolve string association targets", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     const { User } = await import("./fixtures/boot-app/app/models/admin/user.js");
     const { Superuser } = await import("./fixtures/boot-app/app/models/admin/superuser.js");

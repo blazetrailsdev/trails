@@ -41,7 +41,6 @@ import { Logger } from "@blazetrails/activesupport";
 import type { MiddlewareStack, RackApp, RackAppObject, Request } from "@blazetrails/actionpack";
 import type { RackEnv } from "@blazetrails/rack";
 
-let _appClass: typeof Application | null = null;
 /** @internal */
 const _registered = new WeakSet<typeof Application>();
 
@@ -116,17 +115,10 @@ export class Application extends Engine {
     return new this(initialVariableValues, block).runLoadHooksBang();
   }
 
-  static get appClass(): typeof Application | null {
-    return _appClass;
-  }
-  static set appClass(klass: typeof Application | null) {
-    _appClass = klass;
-  }
-
   static override register(subclass: typeof Application, calledFrom?: string): void {
     const fresh = !_registered.has(subclass);
     super.register(subclass, calledFrom);
-    _appClass = subclass;
+    Trails.appClass = subclass;
     if (fresh) {
       _registered.add(subclass);
       this.addLibToLoadPathBang(subclass.findRoot(subclass.calledFrom()));

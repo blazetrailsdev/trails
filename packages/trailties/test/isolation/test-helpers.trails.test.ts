@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
@@ -40,7 +39,7 @@ describe("TestHelpers::Generation#build_app", () => {
     await t.bootTrails();
 
     expect(Trails.application).not.toBeNull();
-    expect(Application.appClass).not.toBeNull();
+    expect(Trails.appClass).not.toBeNull();
     expect(String(Trails.application!.config.root)).toBe(await t.appPath());
   }, 60_000);
 });

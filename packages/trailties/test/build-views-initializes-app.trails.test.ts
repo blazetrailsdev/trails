@@ -16,7 +16,7 @@ describe("trails-tsc build views with an uninitialized app", () => {
   afterEach(() => {
     delete seats.trailsBuildViewsRan;
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("loads config/initializers after the framework initializers", async () => {

@@ -209,7 +209,7 @@ describe("RailtieTest (trails-only)", () => {
     } finally {
       Trailtie.config.set("activeRecord", saved);
       Trails.application = null;
-      Application.appClass = null;
+      Trails.appClass = null;
       _resetTrailsEnv();
       LogSubscriber.backtraceCleaner = savedCleaner;
       Base.logger = savedLogger;
