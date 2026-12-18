@@ -178,6 +178,39 @@ describe("changesBetween", () => {
     expect(isCurrent(entry, codeEdit.tree, objects)).toBe(false);
   });
 
+  it("holds a recorded pass over a comment edit to a file with a code change, and drops it on a code edit", () => {
+    const base = tree({ [FILE]: "f();\n", [AS]: "f();\n" });
+    const inputs = ["packages/thor/lib", "packages/activesupport"];
+    const ran = changesBetween(base, tree({ [FILE]: "// a\ng();\n", [AS]: "// a\ng();\n" }), repo);
+    expect(ran.inert.size).toBe(0);
+    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const p = plan(ran.files, enrolled, ran.inert);
+    const result = { failed: [], units: { thor: entry } };
+
+    const commentEdit = changesBetween(
+      base,
+      tree({ [FILE]: "// b\ng();\n", [AS]: "// b\n// c\ng();\n" }),
+      repo,
+    );
+    expect([...passedUnits(p, result, commentEdit.tree, false, objects)]).toEqual(["thor"]);
+    const thorEdit = changesBetween(base, tree({ [FILE]: "// b\nh();\n" }), repo);
+    expect(isCurrent(entry, thorEdit.tree, objects)).toBe(false);
+    const sharedEdit = changesBetween(base, tree({ [FILE]: "// a\ng();\n", [AS]: "h();\n" }), repo);
+    expect(isCurrent(entry, sharedEdit.tree, objects)).toBe(false);
+  });
+
+  it("holds a recorded pass over a comment edit to an added file, and drops it on a code edit", () => {
+    const ADDED = "packages/thor/lib/added.ts";
+    const base = tree({ [FILE]: "f();\n" });
+    const inputs = ["packages/thor/lib"];
+    const ran = changesBetween(base, tree({ [ADDED]: "// a\ng();\n" }), repo);
+    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const commentEdit = changesBetween(base, tree({ [ADDED]: "// b\ng();\n" }), repo);
+    expect(isCurrent(entry, commentEdit.tree, objects)).toBe(true);
+    const codeEdit = changesBetween(base, tree({ [ADDED]: "// b\nh();\n" }), repo);
+    expect(isCurrent(entry, codeEdit.tree, objects)).toBe(false);
+  });
+
   it("counts the version bump release:version writes as no change to a compared package", () => {
     const GEM = "packages/trailties/lib/gem-version.ts";
     const PKG = "packages/trailties/package.json";

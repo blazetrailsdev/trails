@@ -135,7 +135,10 @@ export interface Changes {
   /** Every path that differs, a rename being the path it left and the one it took. */
   files: string[];
   inert: Set<string>;
-  /** The changed tree with each inert change undone, so its objects are those of the base. */
+  /**
+   * The changed tree with each inert change undone, so its objects are those of the base,
+   * and each other modified source file held as a blob of its `fingerprint()`.
+   */
   tree: string;
 }
 
@@ -171,18 +174,31 @@ export function changesBetween(base: string, tree: string, cwd: string): Changes
     const [oldMode, newMode, was, now] = field.slice(1).split(" ");
     const file = fields[i + 1];
     const readable = oldMode === newMode && FILE_MODES.has(oldMode) && READABLE_RE.test(file);
-    return [{ file, oldMode, was, now, readable }];
+    const added = oldMode === "000000" && FILE_MODES.has(newMode) && SOURCE_RE.test(file);
+    return [{ file, oldMode, newMode, was, now, readable, added }];
   });
-  const text = blobs([...new Set(rows.flatMap((r) => (r.readable ? [r.was, r.now] : [])))], cwd);
+  const text = blobs(
+    [...new Set(rows.flatMap((r) => (r.readable ? [r.was, r.now] : r.added ? [r.now] : [])))],
+    cwd,
+  );
   const inert = rows.filter((r) =>
     isInert(r.file, text.get(r.was) ?? null, text.get(r.now) ?? null),
   );
   const out = { files: rows.map((r) => r.file), inert: new Set(inert.map((r) => r.file)), tree };
-  if (inert.length === 0) return out;
+  const held = rows.flatMap((r) => {
+    if (out.inert.has(r.file) || !(r.readable || r.added) || !SOURCE_RE.test(r.file)) return [];
+    const now = text.get(r.now);
+    const print = now === undefined ? null : fingerprint(r.file, now);
+    if (print === null) return [];
+    const sha = git(["hash-object", "-w", "--stdin"], { input: print }).trim();
+    return [{ ...r, oldMode: r.newMode, was: sha }];
+  });
+  const index = [...inert, ...held];
+  if (index.length === 0) return out;
   const dir = mkdtempSync(path.join(tmpdir(), "parity-inert-"));
   try {
     const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, "index") };
-    const input = inert.map((r) => `${r.oldMode} ${r.was}\t${r.file}\0`).join("");
+    const input = index.map((r) => `${r.oldMode} ${r.was}\t${r.file}\0`).join("");
     git(["read-tree", tree], { env });
     git(["update-index", "-z", "--index-info"], { env, input });
     return { ...out, tree: git(["write-tree"], { env }).trim() };
