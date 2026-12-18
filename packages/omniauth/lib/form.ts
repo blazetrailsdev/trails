@@ -1,5 +1,6 @@
 import { Response } from "@blazetrails/rack";
-import { OmniAuth } from "./omniauth.js";
+import { fetch } from "@blazetrails/ruby-compat/hash";
+import { OmniAuth } from "./version.js";
 
 type Options = {
   title?: string;
@@ -112,7 +113,7 @@ fieldset input {
     this._html = "";
     this._withCustomButton = false;
     this._footer = null;
-    this.header(options.title, options.headerInfo);
+    this.header(fetch<string>(options, "title"), fetch<string>(options, "headerInfo"));
   }
 
   static build(
@@ -158,7 +159,7 @@ fieldset input {
   }
 
   fieldset(legend: string, options: FieldsetOptions = {}, block: (this: Form) => void): this {
-    this._html += `\n<fieldset${options.style != null ? ` style='${options.style}'` : ""}${options.id != null ? ` id='${options.id}'` : ""}>\n  <legend>${legend}</legend>\n`;
+    this._html += `\n<fieldset${options.style != null ? ` style='${fetch<string>(options, "style")}'` : ""}${options.id != null ? ` id='${fetch<string>(options, "id")}'` : ""}>\n  <legend>${legend}</legend>\n`;
     block.call(this);
     this._html += "\n</fieldset>";
     return this;
@@ -175,7 +176,7 @@ fieldset input {
       </head>
       <body>
       <h1>${title}</h1>
-      <form method='${this.options.method}' ${this.options.url != null ? `action='${this.options.url}' ` : ""}noValidate='noValidate'>
+      <form method='${fetch<string>(this.options, "method")}' ${this.options.url != null ? `action='${fetch<string>(this.options, "url")}' ` : ""}noValidate='noValidate'>
 `;
     return this;
   }
@@ -204,9 +205,11 @@ fieldset input {
 
   /** @internal */
   protected css(): string {
-    return `\n<style type='text/css'>${OmniAuth.config.formCss}</style>`;
+    return `\n<style type='text/css'>${OmniAuth.config().formCss}</style>`;
   }
 }
+
+OmniAuth.Form = Form;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Form, null, "OmniAuth::Form"]]);

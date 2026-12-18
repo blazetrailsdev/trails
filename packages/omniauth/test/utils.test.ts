@@ -5,7 +5,7 @@ import { OmniAuth } from "../lib/omniauth.js";
 describe("OmniAuth::Utils", () => {
   describe(".form_css", () => {
     it("returns a style tag with the configured form_css", () => {
-      vi.spyOn(OmniAuth, "config", "get").mockReturnValue({ formCss: "css.css" } as never);
+      vi.spyOn(OmniAuth, "config").mockReturnValue({ formCss: "css.css" } as never);
       try {
         expect(OmniAuth.Utils.formCss()).toBe("<style type='text/css'>css.css</style>");
       } finally {
@@ -51,12 +51,12 @@ describe("OmniAuth::Utils", () => {
     let oldCamelizations: Record<string, string>;
 
     beforeEach(() => {
-      oldCamelizations = OmniAuth.config.camelizations;
-      OmniAuth.config.camelizations = { ...oldCamelizations };
+      oldCamelizations = OmniAuth.config().camelizations;
+      OmniAuth.config().camelizations = { ...oldCamelizations };
     });
 
     afterEach(() => {
-      OmniAuth.config.camelizations = oldCamelizations;
+      OmniAuth.config().camelizations = oldCamelizations;
     });
 
     it("works on normal cases", () => {
@@ -76,7 +76,7 @@ describe("OmniAuth::Utils", () => {
     });
 
     it("works in special cases that have been added", () => {
-      OmniAuth.config.addCamelization("oauth", "OAuth");
+      OmniAuth.config().addCamelization("oauth", "OAuth");
       expect(OmniAuth.Utils.camelize("oauth")).toBe("OAuth");
       expect(OmniAuth.Utils.camelize("oauth_two")).toBe("OauthTwo");
     });

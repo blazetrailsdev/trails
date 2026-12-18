@@ -1,13 +1,13 @@
 import { classModule, include, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Logger } from "@blazetrails/ruby-compat/logger";
-import { isPlainHash, rbFSend, TopLevel, writerSpelling } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbFSend, writerSpelling } from "@blazetrails/ruby-compat/object";
 import { stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { Singleton } from "@blazetrails/ruby-compat/singleton";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { AuthenticityTokenProtection } from "./authenticity-token-protection.js";
-import { FailureEndpoint } from "./failure-endpoint.js";
-import { Form } from "./form.js";
-import { VERSION } from "./version.js";
+import { OmniAuth } from "./version.js";
+import "./form.js";
+import "./failure-endpoint.js";
+import "./authenticity-token-protection.js";
 
 export class Error extends StandardError {}
 
@@ -30,14 +30,14 @@ export class Configuration {
     return (this._defaults ??= {
       camelizations: {},
       pathPrefix: "/auth",
-      onFailure: FailureEndpoint,
+      onFailure: OmniAuth.FailureEndpoint,
       failureRaiseOutEnvironments: ["development"],
-      requestValidationPhase: AuthenticityTokenProtection,
+      requestValidationPhase: OmniAuth.AuthenticityTokenProtection,
       beforeRequestPhase: null,
       afterRequestPhase: null,
       beforeCallbackPhase: null,
       beforeOptionsPhase: null,
-      formCss: Form.DEFAULT_CSS,
+      formCss: OmniAuth.Form.DEFAULT_CSS,
       testMode: false,
       logger: this.defaultLogger(),
       allowedRequestMethods: ["post"],
@@ -165,7 +165,7 @@ export class Utils {
   static readonly [classModule] = true;
 
   static formCss(): string {
-    return `<style type='text/css'>${OmniAuth.config.formCss}</style>`;
+    return `<style type='text/css'>${OmniAuth.config().formCss}</style>`;
   }
 
   static deepMerge(
@@ -184,7 +184,7 @@ export class Utils {
   }
 
   static camelize(word: string, firstLetterInUppercase = true): string {
-    const camelized = OmniAuth.config.camelizations[String(word)];
+    const camelized = OmniAuth.config().camelizations[String(word)];
     if (camelized != null) return camelized;
 
     if (firstLetterInUppercase) {
@@ -200,45 +200,46 @@ export class Utils {
   }
 }
 
-export class OmniAuth {
-  /** @noRailsEquivalent PERMANENT */
-  static readonly [classModule] = true;
+/** @internal */
+let _strategies: unknown[] | null = null;
 
-  static readonly VERSION = VERSION;
-  static readonly Error = Error;
-  static readonly Configuration = Configuration;
-  static readonly Utils = Utils;
-  static readonly Form = Form;
-  static readonly FailureEndpoint = FailureEndpoint;
-  static readonly AuthenticityTokenProtection = AuthenticityTokenProtection;
+OmniAuth.strategies = function strategies(): unknown[] {
+  return (_strategies ??= []);
+};
 
-  /** @internal */
-  private static _strategies: unknown[] | null = null;
+OmniAuth.config = function config(): Configuration {
+  return Configuration.instance();
+};
 
-  static get strategies(): unknown[] {
-    return (this._strategies ??= []);
-  }
+OmniAuth.configure = function configure<T>(block: (config: Configuration) => T): T {
+  return block(OmniAuth.config());
+};
 
-  static get config(): Configuration {
-    return Configuration.instance();
-  }
+OmniAuth.logger = function logger(): Logger {
+  return OmniAuth.config().logger;
+};
 
-  static configure(block: (config: Configuration) => void): void {
-    block(this.config);
-  }
+OmniAuth.Error = Error;
+OmniAuth.Configuration = Configuration;
+OmniAuth.Utils = Utils;
 
-  static get logger(): Logger {
-    return this.config.logger;
+declare module "./version.js" {
+  namespace OmniAuth {
+    let strategies: () => unknown[];
+    let config: () => Configuration;
+    let configure: <T>(block: (config: Configuration) => T) => T;
+    let logger: () => Logger;
+    let Error: typeof import("./omniauth.js").Error;
+    let Configuration: typeof import("./omniauth.js").Configuration;
+    let Utils: typeof import("./omniauth.js").Utils;
+    let Form: typeof import("./form.js").Form;
+    let FailureEndpoint: typeof import("./failure-endpoint.js").FailureEndpoint;
+    let AuthenticityTokenProtection: typeof import("./authenticity-token-protection.js").AuthenticityTokenProtection;
+    let AuthenticityError: typeof import("./authenticity-token-protection.js").AuthenticityError;
   }
 }
 
-TopLevel.OmniAuth = OmniAuth;
-
-declare module "@blazetrails/ruby-compat/object" {
-  interface TopLevelConstants {
-    OmniAuth?: typeof OmniAuth;
-  }
-}
+export { OmniAuth };
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([

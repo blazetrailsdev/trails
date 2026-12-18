@@ -1,5 +1,6 @@
 import { Response, Utils, type RackEnv } from "@blazetrails/rack";
-import { Error, OmniAuth } from "./omniauth.js";
+import { OmniAuth } from "./version.js";
+import { fetch } from "@blazetrails/ruby-compat/hash";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 
 type ErrorStrategy = { pathPrefix: string; name: string };
@@ -16,7 +17,7 @@ export class FailureEndpoint {
   }
 
   call(): ReturnType<Response["finish"]> {
-    if (OmniAuth.config.failureRaiseOutEnvironments.includes(ENV["RACK_ENV"] ?? "")) {
+    if (OmniAuth.config().failureRaiseOutEnvironments.includes(ENV["RACK_ENV"] ?? "")) {
       this.raiseOutBang();
     }
     return this.redirectToFailure();
@@ -26,7 +27,7 @@ export class FailureEndpoint {
     const error = this.env["omniauth.error"];
     throw error != null && error !== false
       ? error
-      : new Error(this.env["omniauth.error.type"] as string);
+      : new OmniAuth.Error(this.env["omniauth.error.type"] as string);
   }
 
   redirectToFailure(): ReturnType<Response["finish"]> {
@@ -38,16 +39,16 @@ export class FailureEndpoint {
 
   strategyPathPrefix(): string | null {
     if (this.env["omniauth.error.strategy"] != null) {
-      return (this.env["omniauth.error.strategy"] as ErrorStrategy).pathPrefix;
+      return fetch<ErrorStrategy>(this.env, "omniauth.error.strategy").pathPrefix;
     } else {
-      return OmniAuth.config.pathPrefix;
+      return OmniAuth.config().pathPrefix;
     }
   }
 
   strategyNameQueryParam(): string {
     if (this.env["omniauth.error.strategy"] == null) return "";
 
-    return `&strategy=${(this.env["omniauth.error.strategy"] as ErrorStrategy).name}`;
+    return `&strategy=${fetch<ErrorStrategy>(this.env, "omniauth.error.strategy").name}`;
   }
 
   originQueryParam(): string {
@@ -56,6 +57,8 @@ export class FailureEndpoint {
     return `&origin=${Utils.escape(this.env["omniauth.origin"])}`;
   }
 }
+
+OmniAuth.FailureEndpoint = FailureEndpoint;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => FailureEndpoint, null, "OmniAuth::FailureEndpoint"]]);

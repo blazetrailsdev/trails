@@ -2,7 +2,7 @@ import type { RackEnv } from "@blazetrails/rack";
 import { AuthenticityToken } from "@blazetrails/rack-protection";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { OmniAuth } from "./omniauth.js";
+import { OmniAuth } from "./version.js";
 
 export class AuthenticityError extends StandardError {}
 
@@ -25,7 +25,7 @@ export class AuthenticityTokenProtection extends AuthenticityToken {
 
   /** @internal */
   override deny(_env: RackEnv): never {
-    OmniAuth.logger.warn(`Attack prevented by ${rbModName(this.constructor)}`);
+    OmniAuth.logger().warn(`Attack prevented by ${rbModName(this.constructor)}`);
     throw new AuthenticityError(this.options.message as string);
   }
 
@@ -35,6 +35,9 @@ export class AuthenticityTokenProtection extends AuthenticityToken {
 AuthenticityTokenProtection.prototype.call = AuthenticityTokenProtection.prototype
   .callBang as AuthenticityToken["call"];
 AuthenticityTokenProtection.prototype.defaultReaction = AuthenticityTokenProtection.prototype.deny;
+
+OmniAuth.AuthenticityError = AuthenticityError;
+OmniAuth.AuthenticityTokenProtection = AuthenticityTokenProtection;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([

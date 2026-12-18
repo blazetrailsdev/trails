@@ -8,7 +8,7 @@ describe("OmniAuth", () => {
   });
 
   it("seeds the configuration from its defaults", () => {
-    const config = OmniAuth.config;
+    const config = OmniAuth.config();
     expect(config.pathPrefix).toBe("/auth");
     expect(config.allowedRequestMethods).toEqual(["post"]);
     expect(config.onFailure()).toBe(OmniAuth.FailureEndpoint);
