@@ -51,6 +51,7 @@ async function bootstrap(args: string[], trusted: string[], env: Record<string, 
     }
     const state = path.join(dir, "trusted");
     await writeFile(state, trusted.map((n) => `${n}\n`).join(""));
+    let code = 0;
     const stdout = await new Promise<string>((resolve, reject) =>
       execFile(
         "bash",
@@ -67,11 +68,13 @@ async function bootstrap(args: string[], trusted: string[], env: Record<string, 
           ...args,
         ],
         (error, out, err) =>
-          error && !env.EXPIRES ? reject(new Error(`${out}${err}`)) : resolve(`${out}${err}`),
+          error && !env.EXPIRES
+            ? reject(new Error(`${out}${err}`))
+            : ((code = error ? Number(error.code) : 0), resolve(`${out}${err}`)),
       ),
     );
     const calls = (await readFile(log, "utf8")).split("\n");
-    return { stdout, npm: calls.filter((c) => c.startsWith("npm ")) };
+    return { code, stdout, npm: calls.filter((c) => c.startsWith("npm ")) };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -93,13 +96,15 @@ describe("bootstrap-packages.sh", () => {
   });
 
   it("asks again once when an npm approval expires", async () => {
-    const { stdout } = await bootstrap([], all, { EXPIRES: "1" });
+    const { code, stdout } = await bootstrap([], all, { EXPIRES: "1" });
+    expect(code).toBe(0);
     expect(stdout).toContain("approval 1 expired; asking again");
     expect(stdout).not.toContain("npm approval expired");
   });
 
   it("fails with one line when the second npm approval expires", async () => {
-    const { stdout, npm } = await bootstrap([], all, { EXPIRES: "9" });
+    const { code, stdout, npm } = await bootstrap([], all, { EXPIRES: "9" });
+    expect(code).not.toBe(0);
     expect(stdout).toMatch(/npm approval expired \(link issued \d\d:\d\d UTC, ~5 min lifetime\)/);
     expect(npm.filter((c) => c.startsWith("npm publish"))).toHaveLength(2);
   });
