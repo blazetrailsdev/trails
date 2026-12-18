@@ -56,6 +56,10 @@ type CallbackOptionsWithFilters = CallbackOptions & {
   filters?: AnyCallbackFilter[];
 };
 
+export const DEFAULT_INTERNAL_METHODS: readonly string[] = Object.freeze([
+  "_runProcessActionCallbacks",
+]);
+
 /** @internal */
 export class ActionFilter implements CallbackPredicateLike {
   private readonly _filters: ReadonlyArray<AnyCallbackFilter>;
@@ -257,10 +261,6 @@ export function skipAroundAction<
 export const appendBeforeAction = beforeAction;
 export const appendAfterAction = afterAction;
 export const appendAroundAction = aroundAction;
-
-export const DEFAULT_INTERNAL_METHODS: readonly string[] = Object.freeze([
-  "_runProcessActionCallbacks",
-]);
 
 export function internalMethods(this: typeof Base): string[] {
   return (rbCallSuper(this, internalMethods) as string[]).concat(DEFAULT_INTERNAL_METHODS);
