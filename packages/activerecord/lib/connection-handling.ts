@@ -113,7 +113,7 @@ export function connectedTo<T>(
   return withRoleAndShard.call(this, role, shard, preventWrites, fn) as T;
 }
 
-type ConnectedToManyOptions = { role: string; shard?: string; preventWrites?: boolean };
+type ConnectedToManyOptions = { role: string; shard?: string | number; preventWrites?: boolean };
 
 export function connectedToMany<T>(
   this: typeof Base,
@@ -176,7 +176,7 @@ export function connectingTo(
 
 export function isConnectedTo(
   this: typeof Base,
-  options: { role: string; shard?: string },
+  options: { role: string; shard?: string | number },
 ): boolean {
   return (
     coreCurrentRole.call(this) === options.role &&
@@ -374,7 +374,7 @@ export function appendToConnectedToStack(entry: {
   preventWrites?: boolean;
   klasses: any[];
 }): void {
-  if (isShardSwappingProhibited() && entry.shard != null) {
+  if (isShardSwappingProhibited() && presence(entry.shard) != null) {
     throw new ArgumentError("cannot swap `shard` while shard swapping is prohibited.");
   }
   connectedToStack().push(entry);

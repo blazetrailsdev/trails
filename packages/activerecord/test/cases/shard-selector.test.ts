@@ -91,7 +91,12 @@ describe("ShardSelectorTest", () => {
         return block();
       }
 
-      static override isConnectedTo({ shard }: { role?: string; shard?: string }): boolean {
+      static override isConnectedTo({
+        shard,
+      }: {
+        role?: string;
+        shard?: string | number;
+      }): boolean {
         return this.connectedToShard === shard;
       }
     };

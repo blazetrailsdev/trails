@@ -911,7 +911,11 @@ export class ConnectionPool implements ReapablePool {
   }
 
   private shardInspect(): string | null {
-    return this.shard == "default" ? null : `:${this.shard}`;
+    return this.shard == "default"
+      ? null
+      : typeof this.shard === "number"
+        ? rbInspect(this.shard)
+        : `:${this.shard}`;
   }
 
   inspect(): string {

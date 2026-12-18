@@ -212,7 +212,7 @@ describe("ConnectionHandlersShardingDbTest", () => {
         );
 
         expect(
-          (Base.connectionHandler as any).getPoolManager(connectionDescriptionName)!.shardNames,
+          Base.connectionHandler["getPoolManager"](connectionDescriptionName)!.shardNames,
         ).toEqual([0, 1]);
         expect(basePool).toBe(defaultPool);
         expect(defaultPool!.dbConfig.database).toBe("test/db/primary.sqlite3");
@@ -221,7 +221,7 @@ describe("ConnectionHandlersShardingDbTest", () => {
         let pool = Base.connectionHandler.retrieveConnectionPool(connectionDescriptionName, {
           shard: 1,
         });
-        expect(pool).not.toBeNull();
+        expect(pool).not.toBeUndefined();
         expect(pool!.dbConfig.database).toBe("test/db/primary_shard_one.sqlite3");
         expect(pool!.dbConfig.name).toBe("primary_shard_one");
 
@@ -229,7 +229,7 @@ describe("ConnectionHandlersShardingDbTest", () => {
           role: "reading",
           shard: 1,
         });
-        expect(pool).not.toBeNull();
+        expect(pool).not.toBeUndefined();
         expect(pool!.dbConfig.database).toBe("test/db/primary_shard_one_replica.sqlite3");
         expect(pool!.dbConfig.name).toBe("primary_shard_one_replica");
 

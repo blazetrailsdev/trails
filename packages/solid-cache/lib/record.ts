@@ -42,7 +42,7 @@ export class Record extends Base {
   }
 
   static withShard<T>(shard: string | number | null | undefined, block: () => T): T {
-    if (shard && SolidCache.configuration.isSharded()) {
+    if (shard != null && SolidCache.configuration.isSharded()) {
       return this.connectedTo({ shard, role: this.defaultRole, preventWrites: false }, block);
     } else {
       return block();
