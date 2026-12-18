@@ -85,6 +85,8 @@
     { "path": "packages/hashie/tsconfig.test.json" },
     { "path": "packages/omniauth" },
     { "path": "packages/omniauth/tsconfig.test.json" },
+    { "path": "packages/omniauth-rails-csrf-protection" },
+    { "path": "packages/omniauth-rails-csrf-protection/tsconfig.test.json" },
     { "path": "packages/controller-testing" },
     { "path": "packages/controller-testing/tsconfig.test.json" },
     { "path": "packages/responders" },

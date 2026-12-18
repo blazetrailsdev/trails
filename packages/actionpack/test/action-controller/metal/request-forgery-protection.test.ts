@@ -328,7 +328,7 @@ describe("isVerifiedRequest", () => {
       request: { ...verbs, method: "POST", baseUrl: "https://example.com", cookieJar, env },
     });
     const masked = maskToken.call(controller(), await globalCsrfToken.call(c));
-    const withParam = (value: unknown) => ({ get: () => value });
+    const withParam = (value: unknown) => ({ authenticity_token: value });
     expect(
       await isVerifiedRequest.call({
         ...c,
@@ -389,21 +389,20 @@ describe("P20b/P20c smoke", () => {
   it("isAnyAuthenticityTokenValid: masked global via param + X-CSRF; rejects empty", async () => {
     const c = tokenC();
     const masked = maskToken.call(controller(), await globalCsrfToken.call(c));
-    const params = (hash: Record<string, unknown>) => ({ get: (key: string) => hash[key] });
     expect(
       await isAnyAuthenticityTokenValid.call({
         ...c,
-        params: params({ authenticity_token: masked }),
+        params: { authenticity_token: masked },
       }),
     ).toBe(true);
     expect(
       await isAnyAuthenticityTokenValid.call({
         ...c,
-        params: params({}),
+        params: {},
         request: { ...c.request, xCsrfToken: masked },
       }),
     ).toBe(true);
-    expect(await isAnyAuthenticityTokenValid.call({ ...c, params: params({}) })).toBe(false);
+    expect(await isAnyAuthenticityTokenValid.call({ ...c, params: {} })).toBe(false);
     expect(await isValidAuthenticityToken.call(c, null, "")).toBe(false);
   });
 
@@ -442,7 +441,7 @@ describe("P20b/P20c smoke", () => {
 
   it("requestAuthenticityTokens + formAuthenticityParam honor custom token name", () => {
     const c = tokenC({
-      params: { get: (key: string) => ({ my: "p" })[key] },
+      params: { my: "p" },
       requestForgeryProtectionToken: "my",
       request: { ...tokenC().request, xCsrfToken: "x" },
     });

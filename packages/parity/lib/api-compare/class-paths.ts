@@ -77,6 +77,7 @@ const SEATED_PACKAGES = new Set([
   "controller-testing",
   "hashie",
   "omniauth",
+  "omniauth-rails-csrf-protection",
   "responders",
   "web-push",
   "zeitwerk",

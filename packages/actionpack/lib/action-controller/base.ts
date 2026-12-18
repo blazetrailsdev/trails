@@ -534,7 +534,8 @@ export class Base extends Metal {
   declare readonly notice: unknown;
   declare readonly alert: unknown;
 
-  declare static configAccessor: RequestForgeryProtectionHost["configAccessor"];
+  declare static config: () => Configuration;
+  declare static configAccessor: (...names: string[]) => void;
   declare static logger: LoggerHost["logger"] | null;
   declare static requestForgeryProtectionToken: RequestForgeryProtectionHost["requestForgeryProtectionToken"];
   declare static forgeryProtectionStrategy: RequestForgeryProtectionHost["forgeryProtectionStrategy"];

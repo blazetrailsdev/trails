@@ -196,6 +196,7 @@ export const ROWLESS_PACKAGES = [
   "controller-testing",
   "hashie",
   "omniauth",
+  "omniauth-rails-csrf-protection",
   "responders",
   "devise",
 ] as const;
