@@ -33,7 +33,9 @@ describe("TokenVerifier", () => {
   });
 
   it("passes a POST request with a valid token", async () => {
-    const verifier = new TokenVerifier();
+    const verifier = new TokenVerifier() as TokenVerifier & {
+      formAuthenticityToken(): Promise<string>;
+    };
     verifier.request = new ActionDispatch.Request(envFor("GET"));
     const token = await verifier.formAuthenticityToken();
     await verifier.commitCsrfToken(verifier.request);

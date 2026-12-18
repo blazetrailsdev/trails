@@ -1,12 +1,10 @@
 import { AbstractController, ActionController, ActionDispatch } from "@blazetrails/actionpack";
 import type { RackEnv } from "@blazetrails/rack";
-import { Configurable, include } from "@blazetrails/activesupport";
+import { Configurable, delegate, include } from "@blazetrails/activesupport";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 
 export interface TokenVerifier {
   commitCsrfToken(request: InstanceType<typeof ActionDispatch.Request>): Promise<void>;
-  /** @internal */
-  formAuthenticityToken(): Promise<string>;
   /** @internal */
   isVerifiedRequest(): Promise<boolean>;
 }
@@ -45,17 +43,9 @@ export class TokenVerifier {
 
   /** @internal */
   declare request: InstanceType<typeof ActionDispatch.Request>;
-
-  /** @internal */
-  get params(): Record<string, unknown> {
-    return this.request.params;
-  }
-
-  /** @internal */
-  get session(): InstanceType<typeof ActionDispatch.Request>["session"] {
-    return this.request.session;
-  }
 }
+
+delegate.call(TokenVerifier.prototype, "params", "session", { to: "request" });
 
 include(TokenVerifier, AbstractController.Helpers);
 include(TokenVerifier, AbstractController.Callbacks);
