@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { IsolatedExecutionState } from "@blazetrails/activesupport";
-import { assertNotPredicate, assertPredicate } from "@blazetrails/activesupport/testing/assertions";
+import {
+  assertNothingRaised,
+  assertNotPredicate,
+  assertPredicate,
+} from "@blazetrails/activesupport/testing/assertions";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Base } from "../../lib/index.js";
@@ -88,7 +92,7 @@ describe("TestCaseLeakCheckTest", () => {
           );
 
           releaseMaintenance.set();
-          await leakCheckThread.value();
+          await assertNothingRaised(() => leakCheckThread!.value());
         } finally {
           releaseMaintenance.set();
           await leakCheckThread?.join();
