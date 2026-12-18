@@ -1436,6 +1436,17 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [],
   },
   {
+    name: "json",
+    origin: {
+      type: "git",
+      url: "https://github.com/ruby/json.git",
+      // vendor/rails/v8.1.4.1/Gemfile.lock:294 resolves json (3.0.1), the gem
+      // whose JSON::Coder and JSON::Fragment select JSONGemCoderEncoder.
+      ref: "v3.0.1",
+    },
+    packages: [],
+  },
+  {
     name: "listen",
     origin: {
       type: "git",

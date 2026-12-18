@@ -3,8 +3,11 @@
 import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { Hash } from "./hash.js";
-import { rbObjClassname, toS } from "./object.js";
+import { rbCString, rbObjClass, rbObjClassname, toS } from "./object.js";
+import { rbCheckStringType } from "./string/support.js";
 import { StandardError } from "./standard-error.js";
+import { isSymbol, symbolToS } from "./symbol.js";
+import { TypeError } from "./type-error.js";
 
 const globalJSON = globalThis.JSON;
 
@@ -90,11 +93,17 @@ export namespace JSON {
       throw new TypeError(`no implicit conversion of ${rbObjClassname(source)} into String`);
     }
     let reviving = false;
+    /** @perf 6x — PERMANENT */
+    const bignum = /\d{16}/.test(source);
     const reviver =
       opts?.symbolizeNames == null && opts?.freeze == null && opts?.objectClass == null
-        ? undefined
-        : (_key: string, value: unknown): unknown => {
+        ? bignum
+          ? (_key: string, value: unknown, context?: { source?: string }): unknown =>
+              jsonDecodeInum(value, context)
+          : undefined
+        : (_key: string, value: unknown, context?: { source?: string }): unknown => {
             reviving = true;
+            value = jsonDecodeInum(value, context);
             if (Array.isArray(value)) return opts.freeze ? Object.freeze(value) : value;
             if (typeof value !== "object" || value === null) return value;
             const hash = opts.objectClass ? new opts.objectClass() : new Hash<string, unknown>();
@@ -145,6 +154,19 @@ export namespace JSON {
     }
   }
 
+  /** vendor/json/v3.0.1/ext/json/ext/parser/parser.c:1115 */
+  function jsonDecodeInum(value: unknown, context?: { source?: string }): unknown {
+    if (
+      typeof value === "number" &&
+      !Number.isSafeInteger(value) &&
+      context?.source !== undefined &&
+      /^-?\d+$/.test(context.source)
+    ) {
+      return BigInt(context.source);
+    }
+    return value;
+  }
+
   /**
    * `JSON.pretty_generate` (`vendor/ruby/v3.3.11/ext/json/lib/json/common.rb:374`) over
    * `generate_json_object` / `generate_json_array` and `json_object_i`
@@ -190,7 +212,7 @@ export namespace JSON {
         Object.entries(value).forEach(([key, val], i) => {
           if (i > 0) buffer += ",";
           buffer += objectNl + indent.repeat(depth);
-          buffer += globalJSON.stringify(key) + ":" + space + generate(val, depth);
+          buffer += rawGenerateJsonString(key) + ":" + space + generate(val, depth);
         });
         return buffer + objectNl + indent.repeat(depth - 1) + "}";
       }
@@ -206,6 +228,65 @@ export namespace JSON {
    */
   export function generate(obj: unknown): string {
     return generateJson(obj, 0);
+  }
+
+  /**
+   * vendor/json/v3.0.1/ext/json/ext/generator/generator.c:1980
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class State {
+    /** @noRailsEquivalent PERMANENT */
+    depth: number;
+
+    /** @noRailsEquivalent PERMANENT */
+    constructor(depth: number = 0) {
+      this.depth = depth;
+    }
+  }
+
+  /**
+   * vendor/json/v3.0.1/lib/json/common.rb:232
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class Fragment {
+    /** @noRailsEquivalent PERMANENT */
+    readonly json: string;
+
+    /** @noRailsEquivalent PERMANENT */
+    constructor(json: unknown) {
+      const string = rbCheckStringType(json);
+      if (string == null) {
+        throw new TypeError(` no implicit conversion of ${rbObjClassname(json)} into String`);
+      }
+      this.json = string;
+    }
+
+    /** @noRailsEquivalent PERMANENT */
+    toJson(_state: unknown = null): string {
+      return this.json;
+    }
+  }
+
+  /**
+   * vendor/json/v3.0.1/lib/json/common.rb:792
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  export class Coder {
+    /** @noRailsEquivalent PERMANENT */
+    readonly asJson: ((value: unknown, isKey: boolean) => unknown) | null;
+
+    /** @noRailsEquivalent PERMANENT */
+    constructor(asJson: ((value: unknown, isKey: boolean) => unknown) | null = null) {
+      this.asJson = asJson;
+    }
+
+    /** @noRailsEquivalent PERMANENT */
+    dump(object: unknown): string {
+      return generateJsonStrict(object, this.asJson, 0);
+    }
   }
 
   /**
@@ -247,29 +328,39 @@ export namespace JSON {
    * `:924-930`).
    */
   function generateJson(obj: unknown, depth: number): string {
+    if (typeof obj === "string") return rawGenerateJsonString(obj);
     if (obj instanceof Hash) obj = obj.toJSON();
-    if (
-      obj !== null &&
-      typeof obj === "object" &&
-      [Object.prototype, null].includes(Object.getPrototypeOf(obj))
-    ) {
+    const proto: unknown =
+      obj !== null && typeof obj === "object" ? Object.getPrototypeOf(obj) : undefined;
+    if (proto === Object.prototype || proto === null) {
       depth += 1;
       if (maxNesting !== 0 && depth > maxNesting) {
         throw new NestingError(`nesting of ${depth - 1} is too deep`);
       }
-      const members = Object.entries(obj).map(
-        ([key, val]) => `${globalJSON.stringify(key)}:${generateJson(val, depth)}`,
-      );
-      return `{${members.join(",")}}`;
+      const record = obj as Record<string, unknown>;
+      let json = "{";
+      let first = true;
+      for (const key in record) {
+        if (!Object.hasOwn(record, key)) continue;
+        if (first) first = false;
+        else json += ",";
+        json += rawGenerateJsonString(key) + ":" + generateJson(record[key], depth);
+      }
+      return json + "}";
     }
     if (Array.isArray(obj)) {
       depth += 1;
       if (maxNesting !== 0 && depth > maxNesting) {
         throw new NestingError(`nesting of ${depth - 1} is too deep`);
       }
-      return `[${obj.map((element) => generateJson(element, depth)).join(",")}]`;
+      let json = "[";
+      for (let i = 0; i < obj.length; i++) {
+        if (i > 0) json += ",";
+        json += generateJson(obj[i], depth);
+      }
+      return json + "]";
     }
-    if (typeof obj === "string") return globalJSON.stringify(obj);
+    if (obj instanceof Fragment) return obj.toJson();
     if (obj == null) return "null";
     if (typeof obj === "boolean") return String(obj);
     if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
@@ -282,9 +373,127 @@ export namespace JSON {
       return tmp;
     }
     if (typeof (obj as { toJSON?: unknown }).toJSON === "function") {
-      return generateJson((obj as { toJSON(): unknown }).toJSON(), depth);
+      return generateJson(
+        (obj as { toJSON(state: State): unknown }).toJSON(new State(depth)),
+        depth,
+      );
     }
     return globalJSON.stringify(toS(obj));
+  }
+
+  /** vendor/json/v3.0.1/ext/json/ext/generator/generator.c:1037 */
+  function increaseDepth(depth: number): number {
+    depth += 1;
+    if (maxNesting !== 0 && depth > maxNesting) {
+      throw new NestingError(
+        `nesting of ${depth - 1} is too deep. Did you try to serialize objects with circular references?`,
+      );
+    }
+    return depth;
+  }
+
+  /**
+   * vendor/json/v3.0.1/ext/json/ext/generator/generator.c:1196
+   *
+   * @perf 3x — PERMANENT
+   */
+  function generateJsonStrict(
+    obj: unknown,
+    asJson: ((value: unknown, isKey: boolean) => unknown) | null,
+    depth: number,
+  ): string {
+    let asJsonCalled = false;
+    for (;;) {
+      if (obj == null) return "null";
+      if (typeof obj === "boolean") return String(obj);
+      if (typeof obj === "string") return rawGenerateJsonString(obj);
+      if (typeof obj === "bigint") return String(obj);
+      const proto: unknown = typeof obj === "object" ? Object.getPrototypeOf(obj) : undefined;
+      if (proto === Array.prototype) {
+        depth = increaseDepth(depth);
+        const array = obj as unknown[];
+        let json = "[";
+        for (let i = 0; i < array.length; i++) {
+          if (i > 0) json += ",";
+          json += generateJsonStrict(array[i], asJson, depth);
+        }
+        return json + "]";
+      }
+      if (proto === Object.prototype) {
+        depth = increaseDepth(depth);
+        const record = obj as Record<string, unknown>;
+        let json = "{";
+        let first = true;
+        for (const key in record) {
+          if (!Object.hasOwn(record, key)) continue;
+          if (first) first = false;
+          else json += ",";
+          json += rawGenerateJsonString(key) + ":" + generateJsonStrict(record[key], asJson, depth);
+        }
+        return json + "}";
+      }
+      if (proto !== undefined && rbObjClass(obj) === rbCString) {
+        if (!(obj instanceof Uint8Array)) return globalJSON.stringify(String(obj));
+        try {
+          return globalJSON.stringify(new TextDecoder("utf-8", { fatal: true }).decode(obj));
+        } catch {
+          throw new GeneratorError("source sequence is illegal/malformed utf-8");
+        }
+      }
+      if (typeof obj === "number" && Number.isSafeInteger(obj) && !Object.is(obj, -0)) {
+        return String(obj);
+      }
+      if (typeof obj === "number" || (obj instanceof Number && obj.constructor === Number)) {
+        if (!Number.isFinite(obj.valueOf())) {
+          if (asJson !== null) {
+            const castedObj = asJson(obj, false);
+            if (!Object.is(castedObj, obj)) {
+              return generateJsonStrict(castedObj, asJson, increaseDepth(depth));
+            }
+          }
+          throw new GeneratorError(`${toS(obj)} not allowed in JSON`);
+        }
+        return toS(obj);
+      }
+      const klass = rbObjClass(obj);
+      if (klass === Hash || klass === Map) {
+        depth = increaseDepth(depth);
+        const pairs = obj instanceof Map ? [...obj] : Object.entries(obj);
+        const members = pairs.map(([key, val]: [unknown, unknown]) => {
+          let keyAsJsonCalled = false;
+          if (obj instanceof Hash && isSymbol(key)) key = symbolToS(key);
+          while (typeof key !== "string") {
+            if (asJson !== null && !keyAsJsonCalled) {
+              key = asJson(key, true);
+              keyAsJsonCalled = true;
+            } else {
+              throw new GeneratorError(`${rbObjClassname(key)} not allowed as object key in JSON`);
+            }
+          }
+          return `${rawGenerateJsonString(key)}:${generateJsonStrict(val, asJson, depth)}`;
+        });
+        return `{${members.join(",")}}`;
+      }
+      if (klass === Fragment) return (obj as Fragment).json;
+      if (asJson !== null && !asJsonCalled) {
+        obj = asJson(obj, false);
+        asJsonCalled = true;
+        continue;
+      }
+      throw new GeneratorError(`${rbObjClassname(obj)} not allowed in JSON`);
+    }
+  }
+
+  /**
+   * vendor/json/v3.0.1/ext/json/ext/generator/generator.c:893
+   *
+   * @perf 10% — PERMANENT
+   */
+  function rawGenerateJsonString(string: string): string {
+    // eslint-disable-next-line no-control-regex -- generator.c escapes U+0000 to U+001F
+    return /["\\\u0000-\u001f\ud800-\udfff]/.test(string)
+      ? globalJSON.stringify(string)
+      : `"${string}"`;
   }
 
   export function dump(value: unknown): string {

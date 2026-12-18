@@ -74,22 +74,6 @@ export const activesupport: Record<string, AssertionReceipt[]> = {
           'core_ext/string_ext_test.rb:799 `EUC_JP_STRING` — a JS string carries no encoding tag, so `"さよなら".encode("EUC-JP")` has no JS value distinct from the UTF-8 string (ruby-compat/lib/string/force-encoding.ts)',
       },
     ],
-  "activesupport:json/encoding_test.rb › TestJSONEncoding › utf8 string encoded properly": [
-    {
-      kind: "assert_equal",
-      value: null,
-      as: null,
-      reason:
-        "json/encoding_test.rb:77 `result.encoding` — a JS string carries no encoding tag (ruby-compat/lib/string/force-encoding.ts)",
-    },
-    {
-      kind: "assert_equal",
-      value: null,
-      as: null,
-      reason:
-        "json/encoding_test.rb:81 `result.encoding` — a JS string carries no encoding tag (ruby-compat/lib/string/force-encoding.ts)",
-    },
-  ],
   "activesupport:log_subscriber_test.rb › SyncLogSubscriberTest › event attributes": [
     {
       kind: "assert_operator",

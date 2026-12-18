@@ -1,6 +1,10 @@
 import { ActiveRecord } from "../namespaces.js";
 import { ActiveSupportJSON, isBlank } from "@blazetrails/activesupport";
-import { Encoding, type JSONGemEncoder } from "@blazetrails/activesupport/json/encoding";
+import {
+  Encoding,
+  type JSONGemCoderEncoder,
+  type JSONGemEncoder,
+} from "@blazetrails/activesupport/json/encoding";
 
 type EncodeOptions = ConstructorParameters<typeof JSONGemEncoder>[0];
 type DecodeOptions = Parameters<typeof ActiveSupportJSON.decode>[1];
@@ -11,7 +15,7 @@ export class JSON {
   /** @internal */
   private _decodeOptions: DecodeOptions;
   /** @internal */
-  private _encoder: JSONGemEncoder;
+  private _encoder: JSONGemEncoder | JSONGemCoderEncoder;
 
   constructor({
     encodeOptions = null,
