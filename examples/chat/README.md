@@ -78,7 +78,16 @@ It refuses to run on a seeded database.
 
 `test/performance/http.js` is a k6 script: it signs in by session cookie and mixes
 the room page, paging before and after, posting a message with the page's CSRF
-token, and search. The weights, with their reasons, are `MIX` at its top. Every
+token, and search. The weights are `MIX` at its top, out of 100:
+
+- **Room page 35**: opening a room is the request every visit starts with.
+- **Paging before 25**: scrolling back through history, the commonest read after it.
+- **Paging after 10**: catching up after reconnecting, rarer than scrolling back.
+- **Posting 20**: chat is write-heavy; one post per four or five reads.
+- **Search 10**: occasional, and the most expensive query in the app.
+
+The script picks user `u` from 1 to 200 and room 1 or room `u + 1`, both of which
+`u` belongs to; message ids follow from the seed's fixed layout. Every
 response is checked for its status and for markup only the right page has, and a
 failed check or request fails the run. `smoke.js` makes each request once; run it
 before every measured run. Neither fetches anything from a CDN.

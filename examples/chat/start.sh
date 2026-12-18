@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# start.sh web | jobs | reset. `reset` copies the seed fresh; run it before each
-# measured run, then start `web` and `jobs` as separate processes.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="/opt/node/bin:$PATH"

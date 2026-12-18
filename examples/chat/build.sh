@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Builds the app and the benchmark seed once. The seed lands in storage/bench-seed/
-# and cookies.txt in test/performance/; start.sh copies the seed fresh on every run.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PATH="/opt/node/bin:$PATH"

@@ -1,4 +1,3 @@
-// Makes each request of the HTTP mix once; run before every measured run.
 import { pageAfter, pageBefore, postMessage, roomPage, search, visitor } from "./http.js";
 
 export const options = {

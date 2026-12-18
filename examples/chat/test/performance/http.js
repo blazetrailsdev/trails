@@ -1,22 +1,10 @@
 /* global __ENV, __VU, __ITER, open */
-// HTTP mix for the chat benchmark. Runs unchanged against upstream Campfire on the
-// same seed (seed.ts): it uses only Campfire's URLs, its session_token cookie and
-// markup both apps render.
 import http from "k6/http";
 import { check, fail } from "k6";
 import { SharedArray } from "k6/data";
 
-// Weights, out of 100.
-//  ROOM_PAGE 35: opening a room is the request every visit starts with.
-//  PAGE_BEFORE 25: scrolling back through history, the commonest read after it.
-//  PAGE_AFTER 10: catching up after reconnecting, rarer than scrolling back.
-//  POST_MESSAGE 20: chat is write-heavy; one post per four or five reads.
-//  SEARCH 10: occasional, and the most expensive query in the app.
 export const MIX = { ROOM_PAGE: 35, PAGE_BEFORE: 25, PAGE_AFTER: 10, POST_MESSAGE: 20, SEARCH: 10 };
 
-// The seed's layout (seed.ts): room 1 holds every user and 10,000 messages
-// (ids 1..10000); room n+1 (n = 1..200) holds the users dividing n and 100 messages.
-// User u (1..200) is a member of rooms 1 and u+1.
 export const SEEDED_USERS = 200;
 const ALL_HANDS_MESSAGES = 10000;
 const ROOM_MESSAGES = 100;

@@ -1,13 +1,13 @@
 import { ApplicationRecord } from "../../app/models/application-record.ts";
 import { User } from "../../app/models/user.ts";
 
-export const USERS = 10000;
-export const ROOMS = 201;
-export const ALL_HANDS_MESSAGES = 10000;
-export const ROOM_MESSAGES = 100;
-export const BOOST_EVERY = 7;
-export const SEED = 0x5eed;
-export const EPOCH = Date.UTC(2026, 0, 1);
+const USERS = 10000;
+const ROOMS = 201;
+const ALL_HANDS_MESSAGES = 10000;
+const ROOM_MESSAGES = 100;
+const BOOST_EVERY = 7;
+const SEED = 0x5eed;
+const EPOCH = Date.UTC(2026, 0, 1);
 
 const PASSWORD_DIGEST = "$2a$04$abcdefghijklmnopqrstuughE8Ev8uGFaUgY2cNEySvxngrb/Jzdm";
 const USER_AGENT =
