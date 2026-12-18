@@ -212,10 +212,10 @@ function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): bo
 /** `new_struct` (`vendor/ruby/v3.3.11/struct.c:263`), up to `rb_define_class_id_under_no_pin`. */
 function newStruct(name: string): void {
   if (!/^[\p{Lu}\p{Lt}][\p{L}\p{N}_]*$/u.test(name)) {
-    throw new NameError(`identifier ${name} needs to be constant`, name);
+    throw new NameError(`identifier ${name} needs to be constant`, name, { receiver: Struct });
   }
   if (Object.hasOwn(Struct, name)) {
-    warn(`redefining constant Struct::${name}`, { uplevel: 0 });
+    warn(`redefining constant Struct::${name}`, { uplevel: 2 });
     delete (Struct as unknown as Record<string, unknown>)[name];
   }
 }
