@@ -62,7 +62,7 @@ describe("OmniAuth::Form", () => {
         f.textField("Name", "name");
       });
 
-      expect(form.constructor).toBe(Form);
+      expect(form).toBeExactInstanceOf(Form);
       expect(yielded).toBe(form);
       expect(context[0]).toBe(this);
       expect(form.toHtml()).toBe(page(POST, NAME_FIELD + CONNECT, { title: "Built" }));
@@ -80,7 +80,7 @@ describe("OmniAuth::Form", () => {
     });
 
     it("builds an OmniAuth::Form even when called on a subclass", () => {
-      expect(class extends Form {}.build({}, () => {}).constructor).toBe(Form);
+      expect(class extends Form {}.build({}, () => {})).toBeExactInstanceOf(Form);
     });
   });
 

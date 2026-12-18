@@ -88,10 +88,13 @@ describe("OmniAuth::AuthenticityTokenProtection", () => {
     });
 
     it("does not instrument an accepted request", async () => {
-      const instrumenter = { instrument: vi.fn() };
+      const instrumenter = {
+        instrument: () => {
+          throw new Error("received unexpected message :instrument");
+        },
+      };
 
       await new describedClass({ instrumenter }).callBang(envFor("GET"));
-      expect(instrumenter.instrument).not.toHaveBeenCalled();
     });
 
     it("raises an AuthenticityError and logs a warning when reacting with #deny", async () => {

@@ -33,7 +33,7 @@ describe("OmniAuth::AuthHash", () => {
 
   it("converts info written with a symbol key", () => {
     subject.set(stringToSym("info"), { firstName: "Awesome" });
-    expect(subject.get("info").constructor).toBe(InfoHash);
+    expect(subject.get("info")).toBeExactInstanceOf(InfoHash);
   });
 
   it("does not try to parse `string` as InfoHash", () => {
@@ -60,17 +60,17 @@ describe("OmniAuth::AuthHash", () => {
 
     it("requires a uid", () => {
       subject.uid = null;
-      expect(subject.isValid()).toBe(false);
+      expect(subject.isValid()).toBeFalsy();
     });
 
     it("requires a provider", () => {
       subject.provider = null;
-      expect(subject.isValid()).toBe(false);
+      expect(subject.isValid()).toBeFalsy();
     });
 
     it("requires a name in the user info hash", () => {
       subject.info.name = null;
-      expect(subject.isValid()).toBe(false);
+      expect(subject.isValid()).toBeFalsy();
     });
   });
 
@@ -145,7 +145,7 @@ describe("OmniAuth::AuthHash", () => {
     });
 
     it("has string keys", () => {
-      expect([...hash().keys()]).toContain("uid");
+      expect([...hash().keys()].includes("uid")).toBeTruthy();
     });
 
     it("converts an info hash as well", () => {
