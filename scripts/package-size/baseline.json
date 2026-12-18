@@ -5,8 +5,8 @@
       "reason": "Drift already on main (973856 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 1.5KB"
     },
     "unpacked": {
-      "value": 5199596,
-      "reason": "Rails 8.1 convergence: MySQL index disabling, ExclusionViolation and check/exclusion violation translation (PR adds 12,904 bytes over main's 5,186,692)"
+      "value": 5256758,
+      "reason": "Rails 8.1 postgresql convergence: schema-dumper per-schema dump, range typeCastForSchema, virtual columns, close_prepared (PR measures 5,256,758)"
     },
     "entries": {
       "value": 1165,

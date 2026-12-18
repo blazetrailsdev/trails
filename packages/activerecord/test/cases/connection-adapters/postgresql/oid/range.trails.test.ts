@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TimeZone } from "@blazetrails/activesupport";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RangeType } from "../../../../../lib/connection-adapters/postgresql/oid/range.js";
 import { Range } from "@blazetrails/ruby-compat/range";
 
@@ -7,6 +7,7 @@ const integerSubtype = {
   cast: (value: unknown) => (value == null ? null : Number(value)),
   serialize: (value: unknown) => (value == null ? null : Number(value)),
   deserialize: (value: unknown) => (value == null ? null : Number(value)),
+  typeCastForSchema: (value: unknown) => rbInspect(value),
 };
 
 describe("PostgreSQL::OID::Range", () => {
@@ -66,7 +67,12 @@ describe("PostgreSQL::OID::Range", () => {
   it("keeps an endless daterange's Infinity end against a Date begin", () => {
     const toDate = (value: unknown) =>
       value == null ? null : Temporal.PlainDate.from(String(value));
-    const dateSubtype = { cast: toDate, serialize: (value: unknown) => value, deserialize: toDate };
+    const dateSubtype = {
+      ...integerSubtype,
+      cast: toDate,
+      serialize: (value: unknown) => value,
+      deserialize: toDate,
+    };
     const type = new RangeType(dateSubtype, "daterange");
     const range = type.castValue("[2012-01-02,)") as Range;
 
@@ -113,29 +119,12 @@ describe("PostgreSQL::OID::Range", () => {
       cast: (v: unknown) => v,
       serialize: (v: unknown) => v,
       deserialize: (v: unknown) => v,
+      typeCastForSchema: (v: unknown) => rbInspect(v),
     };
 
     it("formats a value as a string via String()", () => {
       const type = new RangeType(passthroughSubtype, "int4range");
       expect(type.typeCastForSchema(new Range(1, 10))).toBe("1..10");
-    });
-
-    it("formats a Temporal.Instant value via inspect()", () => {
-      const type = new RangeType(passthroughSubtype, "tstzrange");
-      const instant = Temporal.Instant.from("2026-04-28T00:00:00Z");
-      expect(type.typeCastForSchema(instant)).toContain("2026-04-28");
-    });
-
-    it("formats a TimeWithZone via its own inspect, as range.rb:16's value.inspect", () => {
-      const type = new RangeType(passthroughSubtype, "tstzrange");
-      const twz = TimeZone.find("UTC")!.local(2026, 4, 28);
-      expect(type.typeCastForSchema(twz)).toBe(twz.inspect());
-    });
-
-    it("does not reject a Date passed directly to typeCastForSchema / inspect()", () => {
-      const type = new RangeType(passthroughSubtype, "tsrange");
-      const date = new Date(Date.UTC(2020, 0, 2, 3, 4, 5));
-      expect(type.typeCastForSchema(date)).toBe(String(date));
     });
   });
 

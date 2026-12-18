@@ -161,5 +161,46 @@ describeIfPg("PostgreSQLAdapter", () => {
         await adapter.execute(`DROP SCHEMA IF EXISTS referential_integrity_test_schema CASCADE`);
       }
     });
+
+    it("all foreign keys valid having foreign keys with partitioned table", async () => {
+      try {
+        // eslint-disable-next-line blazetrails/require-table-teardown -- the finally drops the partitioned parent, which drops its partition
+        await adapter.execute(`
+          CREATE TABLE table_referenced_by_partioned_table (
+            id          BIGSERIAL,
+            PRIMARY KEY(id)
+          );
+
+          CREATE TABLE partitioned_table_with_foreign_key (
+            id          BIGSERIAL,
+            company_id   INT      NOT NULL,
+            PRIMARY KEY(company_id, id),
+            CONSTRAINT fk_reference FOREIGN KEY(company_id)
+                                      REFERENCES table_referenced_by_partioned_table(id)
+          ) PARTITION BY LIST (company_id);
+
+          CREATE TABLE partitioned_table_with_foreign_key_1 PARTITION OF partitioned_table_with_foreign_key FOR VALUES IN (1);
+        `);
+
+        await adapter.checkAllForeignKeysValidBang();
+
+        const result = Array.from(
+          await adapter.execute(`
+            SELECT count(*) AS count
+            FROM pg_constraint
+            WHERE convalidated = false
+              AND conrelid::regclass IN ('partitioned_table_with_foreign_key'::regclass, 'partitioned_table_with_foreign_key_1'::regclass);
+          `),
+        );
+
+        expect(result[0].count).toEqual(0);
+      } finally {
+        await adapter.dropTable("partitioned_table_with_foreign_key", {
+          ifExists: true,
+          force: true,
+        });
+        await adapter.dropTable("table_referenced_by_partioned_table", { ifExists: true });
+      }
+    });
   });
 });

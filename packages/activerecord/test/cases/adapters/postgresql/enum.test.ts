@@ -1,7 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
-import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describeIfPg, PostgreSQLAdapter, pgServerVersion } from "./test-helper.js";
-import { SchemaDumper } from "../../../../lib/connection-adapters/abstract/schema-dumper.js";
 import { Base, Schema } from "../../../../lib/index.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { isBlank } from "@blazetrails/activesupport";
@@ -298,25 +296,42 @@ describeIfPg("PostgreSQLAdapter", () => {
 
         await withTestSchema(adapter, "test_schema", async () => {
           await adapter.createEnum("mood_in_test_schema", ["sad", "ok", "happy"]);
-          await adapter.execute(`
-            CREATE TABLE "postgresql_enums_in_test_schema" (
-              "id" SERIAL PRIMARY KEY,
-              "current_mood" mood_in_test_schema
-            )
-          `);
+          await adapter.createTable("postgresql_enums_in_test_schema", (t) => {
+            t.column("current_mood", "mood_in_test_schema");
+          });
 
-          const output = (await SchemaDumper.dump(Base.connectionPool(), new StringIO())).string();
+          const output = await dumpTableSchema("postgresql_enums_in_test_schema");
 
           expect(output).toContain('await ctx.createEnum("public.mood", ["sad","ok","happy"]);');
           expect(output).toContain(
-            'await ctx.createEnum("mood_in_test_schema", ["sad","ok","happy"]);',
+            'await ctx.createEnum("test_schema.mood_in_test_schema", ["sad","ok","happy"]);',
           );
-          expect(output).toContain('t.enum("current_mood", { enumType: "mood_in_test_schema" })');
+          expect(output).toContain(
+            't.enum("current_mood", { enumType: "test_schema.mood_in_test_schema" })',
+          );
           expect(output).not.toContain('await ctx.createEnum("other_schema.mood_in_other_schema"');
         });
       } finally {
         await adapter.dropSchema("other_schema", { ifExists: true });
       }
+    });
+
+    it("schema dump enums with same name in different schemas", async () => {
+      await withTestSchema(adapter, "test_schema", async () => {
+        await adapter.createEnum("test_schema.mood", ["angry", "frustrated", "content"]);
+
+        await adapter.createTable("postgresql_enums_in_test_schema", (t) => {
+          t.column("current_mood", "mood");
+        });
+
+        const output = await dumpTableSchema("postgresql_enums_in_test_schema");
+
+        expect(output).toContain('await ctx.createEnum("public.mood", ["sad","ok","happy"]);');
+        expect(output).toContain(
+          'await ctx.createEnum("test_schema.mood", ["angry","frustrated","content"]);',
+        );
+        expect(output).toContain('t.enum("current_mood", { enumType: "test_schema.mood" })');
+      });
     });
 
     it("schema load scoped to schemas", async () => {

@@ -9,7 +9,6 @@ import { itIfSupports } from "../../../support/supports.js";
 import { fixtures } from "../../../support/use-fixtures.js";
 import * as Arel from "@blazetrails/arel";
 import {
-  ConnectionFailed,
   ConnectionNotEstablished,
   RecordNotUnique,
   SQLWarning,
@@ -145,7 +144,7 @@ describeIfPg("PostgreSQLAdapter", () => {
       }
     });
 
-    it("reconnect after bad connection on check version", async () => {
+    it("reconnect after bad connection on check version with 0 return", async () => {
       const connection = new PostgreSQLAdapter({ ...PG_TEST_CONFIG, connectionRetries: 0 });
       try {
         await connection.connectBang();
@@ -154,7 +153,9 @@ describeIfPg("PostgreSQLAdapter", () => {
         const versionSpy = vi
           .spyOn(connection._rawConnection as PGConnection, "serverVersion")
           .mockReturnValue(0);
-        const error = await assertRaises([ConnectionFailed], {}, () => connection.reconnectBang());
+        const error = await assertRaises([ConnectionNotEstablished], {}, () =>
+          connection.reconnectBang(),
+        );
         expect(error.message).toBe("Could not determine PostgreSQL version");
         versionSpy.mockRestore();
 
@@ -593,6 +594,36 @@ describeIfPg("PostgreSQLAdapter", () => {
       });
     });
 
+    it("index keyword column name", async () => {
+      await withExampleTable("timestamp integer", async () => {
+        await adapter.addIndex("ex", "timestamp", { name: "keyword" });
+        const index = (await adapter.indexes("ex")).find((idx) => idx.name === "keyword")!;
+        expect(index.columns).toEqual(["timestamp"]);
+      });
+    });
+
+    it("index escaped quotes column name", async () => {
+      await withExampleTable(`"I""like""quotes" integer`, async () => {
+        await adapter.addIndex("ex", ['I"like"quotes'], { name: "quotes" });
+        const index = (await adapter.indexes("ex")).find((idx) => idx.name === "quotes")!;
+        expect(index.columns).toEqual(['I"like"quotes']);
+      });
+    });
+
+    it("index with comment on table with schema", async () => {
+      try {
+        await adapter.createSchema("second_schema");
+        // eslint-disable-next-line blazetrails/require-table-teardown -- the finally drops the schema
+        await adapter.createTable("second_schema.posts");
+        await adapter.addIndex("second_schema.posts", "id", { comment: "test comment" });
+
+        const index = (await adapter.indexes("second_schema.posts"))[0];
+        expect(index.comment).toEqual("test comment");
+      } finally {
+        await adapter.dropSchema("second_schema");
+      }
+    });
+
     it("columns for distinct zero orders", () => {
       expect(adapter.columnsForDistinct("posts.id", [])).toBe("posts.id");
     });
@@ -784,7 +815,7 @@ describeIfPg("PostgreSQLAdapter", () => {
       }
     });
 
-    it("ignores warnings when behaviour ignore", async () => {
+    it("ignores warnings when behavior ignore", async () => {
       await self().withDbWarningsAction("ignore", undefined, async () => {
         let err = "";
         const listener = (notice: { severity?: string; message?: string }) => {
@@ -804,7 +835,7 @@ describeIfPg("PostgreSQLAdapter", () => {
       });
     });
 
-    it("logs warnings when behaviour log", async () => {
+    it("logs warnings when behavior log", async () => {
       await self().withDbWarningsAction("log", undefined, async () => {
         const sqlWarning = "[ActiveRecord::SQLWarning] PostgreSQL SQL warning (01000)";
         const logger = { isDebug: () => false, isInfo: () => false, warn: vi.fn() };
@@ -819,7 +850,7 @@ describeIfPg("PostgreSQLAdapter", () => {
       });
     });
 
-    it("raises warnings when behaviour raise", async () => {
+    it("raises warnings when behavior raise", async () => {
       await self().withDbWarningsAction("raise", undefined, async () => {
         const error = await assertRaises([SQLWarning], {}, () =>
           adapter.execute("do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$"),
@@ -828,7 +859,7 @@ describeIfPg("PostgreSQLAdapter", () => {
       });
     });
 
-    it("reports when behaviour report", async () => {
+    it("reports when behavior report", async () => {
       const { ActiveSupport, ErrorReporter } = await import("@blazetrails/activesupport");
       const previousReporter = ActiveSupport.errorReporter;
       const reporter = new ErrorReporter();
@@ -852,7 +883,7 @@ describeIfPg("PostgreSQLAdapter", () => {
       }
     });
 
-    it("warnings behaviour can be customized with a proc", async () => {
+    it("warnings behavior can be customized with a proc", async () => {
       let warningMessage: string | null = null;
       let warningLevel: string | null = null;
       const warningAction = (warning: SQLWarning) => {
@@ -864,6 +895,61 @@ describeIfPg("PostgreSQLAdapter", () => {
 
         expect(warningMessage).toBe("PostgreSQL SQL warning");
         expect(warningLevel).toBe("WARNING");
+      });
+    });
+
+    it("clears warnings after handling non execute query", async () => {
+      const warningSql = "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$";
+      const warnings: unknown[] = [];
+      const warningAction = (warning: SQLWarning) => {
+        warnings.push([warning.message, warning.sql]);
+      };
+
+      await self().withDbWarningsAction(warningAction, undefined, async () => {
+        await adapter.execQuery(warningSql);
+        await adapter.execQuery("SELECT 1");
+      });
+
+      expect(warnings).toEqual([["PostgreSQL SQL warning", warningSql]]);
+    });
+
+    it("clears warnings after non execute warning action raises", async () => {
+      await self().withDbWarningsAction("raise", undefined, async () => {
+        await assertRaises([SQLWarning], {}, () =>
+          adapter.execQuery("do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$"),
+        );
+
+        await assertNothingRaised(() => adapter.execQuery("SELECT 1"));
+      });
+    });
+
+    it("handles warnings after non execute query raises", async () => {
+      const warningSql =
+        "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; RAISE EXCEPTION 'PostgreSQL SQL error'; END; $$";
+      const warnings: unknown[] = [];
+      const warningAction = (warning: SQLWarning) => {
+        warnings.push([warning.message, warning.sql]);
+      };
+
+      await self().withDbWarningsAction(warningAction, undefined, async () => {
+        await assertRaises([StatementInvalid], {}, () => adapter.execQuery(warningSql));
+
+        await adapter.execQuery("SELECT 1");
+      });
+
+      expect(warnings).toEqual([["PostgreSQL SQL warning", warningSql]]);
+    });
+
+    it("warning action does not hide non execute query error", async () => {
+      await self().withDbWarningsAction("raise", undefined, async () => {
+        const error = await assertRaises([StatementInvalid], {}, () =>
+          adapter.execQuery(
+            "do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; RAISE EXCEPTION 'PostgreSQL SQL error'; END; $$",
+          ),
+        );
+        expect(error.message).toMatch(/PostgreSQL SQL error/);
+
+        await assertNothingRaised(() => adapter.execQuery("SELECT 1"));
       });
     });
 

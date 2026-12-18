@@ -75,7 +75,7 @@ export class TypeMapInitializer {
     this.registerWithSubtype(
       row.oid,
       toI(row.typelem) as number,
-      (subtype) => new OidArray(subtype, row.typdelim),
+      (subtype) => new OidArray(subtype, Object.freeze(row.typdelim)),
     );
   }
 

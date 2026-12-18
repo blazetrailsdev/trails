@@ -55,10 +55,12 @@ export class Array extends ValueType<unknown> {
       name: `${this.type() ?? ""}[]`,
       delimiter: delimiter,
     });
+    Object.freeze(this.pgEncoder);
     this.pgDecoder = new PG.TextDecoder.Array(null, {
       name: `${this.type() ?? ""}[]`,
       delimiter: delimiter,
     });
+    Object.freeze(this.pgDecoder);
   }
 
   override deserialize(value: unknown): unknown {

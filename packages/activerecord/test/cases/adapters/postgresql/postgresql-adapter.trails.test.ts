@@ -528,6 +528,7 @@ describeIfPg("PostgreSQLAdapter", () => {
           sql.startsWith("DEALLOCATE")
             ? Promise.reject(new Error("dealloc failed"))
             : (query as (...args: unknown[]) => unknown)(sql, ...rest)) as typeof raw.query);
+        vi.spyOn(raw, "closePrepared").mockRejectedValue(new Error("dealloc failed"));
         await expect(other.clearCacheBang()).rejects.toThrow("dealloc failed");
       } finally {
         vi.restoreAllMocks();

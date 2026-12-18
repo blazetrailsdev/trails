@@ -6,6 +6,7 @@ import { itIfSupports } from "../../../support/supports.js";
 import { FixtureSet } from "../../../../lib/fixtures.js";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { virtualColumnFixtureData } from "../../../fixtures/virtual-columns.js";
+import type { Column } from "../../../../lib/connection-adapters/postgresql/column.js";
 import { Base } from "../../../../lib/index.js";
 import { dumpTableSchema } from "../../../support/schema-dumping-helper.js";
 
@@ -25,6 +26,7 @@ describeIfPg("PostgreSQLAdapter", () => {
 
   beforeAll(async () => {
     adapter = (await Base.leaseConnection()) as PostgreSQLAdapter;
+    const databaseVersion = await adapter.databaseVersion;
     await adapter.execute(`DROP TABLE IF EXISTS virtual_columns`);
     await adapter.createTable("virtual_columns", (t) => {
       t.string("name");
@@ -33,6 +35,10 @@ describeIfPg("PostgreSQLAdapter", () => {
       t.virtual("name_octet_length", { type: "integer", as: "OCTET_LENGTH(name)", stored: true });
       t.integer("column1");
       t.virtual("column2", { type: "integer", as: "column1 + 1", stored: true });
+      if (databaseVersion >= 180000) {
+        t.virtual("column3", { type: "integer", as: "column1 + 2", stored: false });
+        t.virtual("column4", { type: "integer", as: "column1 + 3" });
+      }
     });
     class VirtualColumnCls extends Base {
       static tableName = "virtual_columns";
@@ -74,6 +80,9 @@ describeIfPg("PostgreSQLAdapter", () => {
     itIfSupports("virtual_columns", "stored column", async () => {
       const column = await findColumn("name_length");
       expect(column!.isVirtual()).toBeTruthy();
+      if ((await adapter.databaseVersion) >= 180000) {
+        expect((column as Column).isVirtualStored()).toBeTruthy();
+      }
       const row = await VirtualColumn.take();
       expect(row.name_length).toBe(5);
     });
@@ -87,16 +96,48 @@ describeIfPg("PostgreSQLAdapter", () => {
       await VirtualColumn.loadSchema();
       const column = await findColumn("lower_name");
       expect(column!.isVirtual()).toBeTruthy();
+      if ((await adapter.databaseVersion) >= 180000) {
+        expect((column as Column).isVirtualStored()).toBeTruthy();
+      }
       const row = await VirtualColumn.take();
       expect(row.lower_name).toBe("rails");
     });
 
-    itIfSupports("virtual_columns", "non persisted column", async () => {
+    itIfSupports("virtual_columns", "change table as stored false", async ({ skip }) => {
+      skip((await adapter.databaseVersion) < 180000);
+      await adapter.changeTable("virtual_columns", {}, async (t) => {
+        await t.virtual("reversed_name", { type: "string", as: "REVERSE(name)", stored: false });
+      });
+      await VirtualColumn.resetColumnInformation();
+      await VirtualColumn.loadSchema();
+      const column = VirtualColumn.columnsHash()["reversed_name"] as Column;
+      expect(column.isVirtual()).toBeTruthy();
+      expect(column.isVirtualStored()).toBeFalsy();
+      expect((await VirtualColumn.take()).reversed_name).toBe("sliaR");
+    });
+
+    itIfSupports("virtual_columns", "change table without stored option", async ({ skip }) => {
+      skip((await adapter.databaseVersion) < 180000);
+      await adapter.changeTable("virtual_columns", {}, async (t) => {
+        await t.virtual("ascii_name", { type: "string", as: "ASCII(name)" });
+      });
+      await VirtualColumn.resetColumnInformation();
+      await VirtualColumn.loadSchema();
+      const column = VirtualColumn.columnsHash()["ascii_name"] as Column;
+      expect(column.isVirtual()).toBeTruthy();
+      expect(column.isVirtualStored()).toBeFalsy();
+      expect((await VirtualColumn.take()).ascii_name).toBe("82");
+    });
+
+    itIfSupports("virtual_columns", "non persisted column", async ({ skip }) => {
+      skip((await adapter.databaseVersion) >= 180000);
       await expect(
         adapter.changeTable("virtual_columns", {}, async (t) => {
           await t.virtual("invalid_definition", { type: "string", as: "LOWER(name)" });
         }),
-      ).rejects.toThrow(/does not support VIRTUAL.*Specify 'stored: true'/s);
+      ).rejects.toThrow(
+        /PostgreSQL versions before 18 do not support VIRTUAL \(not persisted\) generated columns\.\nSpecify 'stored: true' option for 'invalid_definition'/,
+      );
     });
 
     itIfSupports("virtual_columns", "schema dumping", async () => {
@@ -113,6 +154,14 @@ describeIfPg("PostgreSQLAdapter", () => {
       expect(output).toMatch(
         /t\.virtual\(\s*"column2",\s*\{\s*type:\s*"integer",\s*as:\s*"\(column1 \+ 1\)",\s*stored:\s*true\s*\}\s*\)/i,
       );
+      if ((await adapter.databaseVersion) >= 180000) {
+        expect(output).toMatch(
+          /t\.virtual\(\s*"column3",\s*\{\s*type:\s*"integer",\s*as:\s*"\(column1 \+ 2\)"\s*\}\s*\)/i,
+        );
+        expect(output).toMatch(
+          /t\.virtual\(\s*"column4",\s*\{\s*type:\s*"integer",\s*as:\s*"\(column1 \+ 3\)"\s*\}\s*\)/i,
+        );
+      }
     });
 
     itIfSupports("virtual_columns", "build fixture sql", async () => {

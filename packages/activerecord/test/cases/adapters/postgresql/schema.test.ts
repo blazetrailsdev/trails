@@ -13,6 +13,7 @@ import { ArgumentError } from "@blazetrails/activemodel";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { dumpAllTableSchema, dumpTableSchema } from "../../../support/schema-dumping-helper.js";
 import type { AssociationProxy } from "../../../../lib/associations/collection-proxy.js";
+import { dumpSchemas, setDumpSchemas } from "../../../../lib/active-record.js";
 import { Base } from "../../../../lib/index.js";
 import { Default } from "../../../models/default.js";
 import { BigDecimal } from "@blazetrails/activesupport";
@@ -97,6 +98,19 @@ beforeAll(() => {
 afterAll(() => {
   vi.unstubAllEnvs();
 });
+
+async function withDumpSchemas(
+  value: ReturnType<typeof dumpSchemas>,
+  block: () => Promise<void>,
+): Promise<void> {
+  const previous = dumpSchemas();
+  setDumpSchemas(value);
+  try {
+    await block();
+  } finally {
+    setDumpSchemas(previous);
+  }
+}
 
 const SCHEMA_NAME = "test_schema";
 const SCHEMA2_NAME = "test_schema2";
@@ -389,6 +403,37 @@ describeIfPg("PostgreSQLAdapter", () => {
     it("drop schema with nonexisting schema", async () => {
       await expect(adapter.dropSchema("idontexist")).rejects.toThrow();
       await expect(adapter.dropSchema("idontexist", { ifExists: true })).resolves.not.toThrow();
+    });
+
+    it("rename schema", async () => {
+      try {
+        await adapter.createSchema("test_schema3");
+        await adapter.renameSchema("test_schema3", "test_schema4");
+        expect(await adapter.schemaNames()).not.toContain("test_schema3");
+        expect(await adapter.schemaNames()).toContain("test_schema4");
+      } finally {
+        await adapter.dropSchema("test_schema3", { ifExists: true });
+        await adapter.dropSchema("test_schema4", { ifExists: true });
+      }
+    });
+
+    it("rename schema with nonexisting schema", async () => {
+      await expect(adapter.renameSchema("idontexist", "neitherdoi")).rejects.toThrow(
+        StatementInvalid,
+      );
+    });
+
+    it("rename schema with existing target name", async () => {
+      try {
+        await adapter.createSchema("test_schema3");
+        await adapter.createSchema("test_schema4");
+        await expect(adapter.renameSchema("test_schema3", "test_schema4")).rejects.toThrow(
+          StatementInvalid,
+        );
+      } finally {
+        await adapter.dropSchema("test_schema3", { ifExists: true });
+        await adapter.dropSchema("test_schema4", { ifExists: true });
+      }
     });
 
     it("raise wrapped exception on bad prepare", async () => {
@@ -855,10 +900,13 @@ describeIfPg("PostgreSQLAdapter", () => {
     });
 
     it("dumping schemas", async () => {
-      const output = await dumpAllTableSchema([/./]);
-      expect(output).not.toMatch(/createSchema\("public"\)/);
-      expect(output).toMatch(/createSchema\("test_schema"\)/);
-      expect(output).toMatch(/createSchema\("test_schema2"\)/);
+      await withDumpSchemas("test_schema,test_schema2,public", async () => {
+        const output = await dumpAllTableSchema([/./]);
+
+        expect(output).not.toMatch(/createSchema\("public"\)/);
+        expect(output).toMatch(/createSchema\("test_schema"\)/);
+        expect(output).toMatch(/createSchema\("test_schema2"\)/);
+      });
     }, 30_000);
   });
 
@@ -928,6 +976,7 @@ describeIfPg("PostgreSQLAdapter", () => {
     });
     afterEach(async () => {
       await adapter.dropTable("trains", { ifExists: true });
+      await adapter.disableExtension("pg_trgm", { force: "cascade" });
     });
 
     it("string opclass is dumped", async () => {
@@ -961,6 +1010,26 @@ describeIfPg("PostgreSQLAdapter", () => {
 
       expect(output).toMatch(/opclass: "gin_trgm_ops"/);
       expect(output).toMatch(/opclass: \{ position: "text_pattern_ops" \}/);
+    });
+
+    it("opclass class parsing from another schema", async () => {
+      await adapter.createSchema("test_schema");
+      try {
+        await adapter.enableExtension("test_schema.pg_trgm");
+        await adapter.execute(
+          "CREATE INDEX trains_position ON trains USING gin(position test_schema.gin_trgm_ops)",
+        );
+
+        await withDumpSchemas("schema_search_path", async () => {
+          await withSchemaSearchPath("public,test_schema", async () => {
+            const output = await dumpTableSchema("trains");
+
+            expect(output).toMatch(/opclass: "gin_trgm_ops"/);
+          });
+        });
+      } finally {
+        await adapter.dropSchema("test_schema");
+      }
     });
   });
 
@@ -1235,7 +1304,7 @@ describeIfPg("PostgreSQLAdapter", () => {
         t.string("kind");
       });
 
-      const options = "INHERITS (transportation_modes, vehicles)";
+      const options = "INHERITS (vehicles, transportation_modes)";
 
       await adapter.createTable("trains", { options });
 
@@ -1252,6 +1321,104 @@ describeIfPg("PostgreSQLAdapter", () => {
       const output = await dumpTableSchema("trains");
 
       expect(output).not.toMatch("options:");
+    });
+  });
+
+  describe("DumpSchemasTest", () => {
+    beforeEach(async () => {
+      await adapter.createSchema("test_schema");
+      await adapter.createSchema("test_schema2");
+      await adapter.createEnum("test_schema.test_enum_in_test_schema", ["foo", "bar"]);
+      await adapter.createEnum("test_enum_in_public", ["foo", "bar"]);
+      // eslint-disable-next-line blazetrails/require-table-teardown -- afterEach drops the schema
+      await adapter.createTable("test_schema.test_table");
+      // eslint-disable-next-line blazetrails/require-table-teardown -- afterEach drops the schema
+      await adapter.createTable("test_schema.test_table2", (t) => {
+        t.integer("test_table_id");
+        t.foreignKey("test_schema.test_table");
+      });
+      // eslint-disable-next-line blazetrails/require-table-teardown -- afterEach drops the schema
+      await adapter.createTable("test_schema2.referenced_table");
+      // eslint-disable-next-line blazetrails/require-table-teardown -- afterEach drops the schema
+      await adapter.createTable("test_schema.cross_schema_fk_table", (t) => {
+        t.integer("referenced_table_id");
+        t.foreignKey("test_schema2.referenced_table");
+      });
+    });
+
+    afterEach(async () => {
+      await adapter.dropSchema("test_schema");
+      await adapter.dropSchema("test_schema2");
+      await adapter.dropEnum("test_enum_in_public");
+    });
+
+    it("schema dump with dump schemas all", { timeout: 60_000 }, async () => {
+      await withDumpSchemas("all", async () => {
+        const output = await dumpAllTableSchema();
+
+        expect(output).toContain('await ctx.createSchema("test_schema"');
+        expect(output).not.toContain('await ctx.createSchema("public"');
+        expect(output).toContain('await ctx.createEnum("test_schema.test_enum_in_test_schema"');
+        expect(output).toContain('await ctx.createEnum("public.test_enum_in_public"');
+        expect(output).toContain('await ctx.createTable("test_schema.test_table"');
+        expect(output).toContain('await ctx.createTable("public.authors"');
+        expect(output).toContain(
+          'await ctx.addForeignKey("test_schema.test_table2", "test_schema.test_table"',
+        );
+        expect(output).toContain(
+          'await ctx.addForeignKey("public.authors", "public.author_addresses"',
+        );
+      });
+    });
+
+    it("schema dump with dump schemas string", { timeout: 60_000 }, async () => {
+      await withDumpSchemas("test_schema", async () => {
+        const output = await dumpAllTableSchema();
+
+        expect(output).toContain('await ctx.createSchema("test_schema"');
+        expect(output).not.toContain('await ctx.createSchema("public"');
+        expect(output).toContain('await ctx.createEnum("test_enum_in_test_schema"');
+        expect(output).not.toContain("test_enum_in_public");
+        expect(output).toContain('await ctx.createTable("test_table"');
+        expect(output).not.toContain('create table "authors"');
+        expect(output).toContain('await ctx.addForeignKey("test_table2", "test_table"');
+        expect(output).not.toContain('await ctx.addForeignKey("authors", "author_addresses"');
+      });
+    });
+
+    it("schema dump with dump schemas schema search path", { timeout: 60_000 }, async () => {
+      await withDumpSchemas("schema_search_path", async () => {
+        await withSchemaSearchPath("'$user',test_schema2,test_schema", async () => {
+          const output = await dumpAllTableSchema();
+
+          expect(output).toContain('await ctx.createSchema("test_schema"');
+          expect(output).toContain('await ctx.createSchema("test_schema2"');
+          expect(output).not.toContain('await ctx.createSchema("public"');
+          expect(output).toContain('await ctx.createEnum("test_schema.test_enum_in_test_schema"');
+          expect(output).not.toContain('await ctx.createEnum("public.test_enum_in_public"');
+          expect(output).toContain('await ctx.createTable("test_schema.test_table"');
+          expect(output).not.toContain('await ctx.createTable("public.authors"');
+          expect(output).toContain(
+            'await ctx.addForeignKey("test_schema.test_table2", "test_schema.test_table"',
+          );
+          expect(output).not.toContain(
+            'await ctx.addForeignKey("public.authors", "public.author_addresses"',
+          );
+        });
+      });
+    });
+
+    it("schema dump with cross schema foreign key", { timeout: 60_000 }, async () => {
+      await withDumpSchemas("all", async () => {
+        const output = await dumpAllTableSchema();
+
+        expect(output).toContain(
+          'await ctx.addForeignKey("test_schema.cross_schema_fk_table", "test_schema2.referenced_table"',
+        );
+        expect(output).not.toContain(
+          'await ctx.addForeignKey("test_schema.cross_schema_fk_table", "test_schema.test_schema2.referenced_table"',
+        );
+      });
     });
   });
 });

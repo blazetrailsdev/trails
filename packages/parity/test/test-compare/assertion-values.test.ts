@@ -487,6 +487,26 @@ describe("assertionValueMismatch", () => {
     ).toBeNull();
   });
 
+  it("folds the schema, table and foreign-key dump statements (schema_test.rb:1049-1098)", () => {
+    expect(
+      assertionValueMismatch(
+        ["assert_includes", "assert_not_includes", "assert_includes"],
+        [
+          's:create_schema "test_schema"',
+          's:create_table "public.authors"',
+          's:add_foreign_key "test_schema.test_table2", "test_schema.test_table"',
+        ],
+        ["toContain", "not.toContain", "toContain"],
+        [
+          's:await ctx.createSchema("test_schema"',
+          's:await ctx.createTable("public.authors"',
+          's:await ctx.addForeignKey("test_schema.test_table2", "test_schema.test_table"',
+        ],
+        false,
+      ),
+    ).toBeNull();
+  });
+
   it("still flags a folded dump statement whose values differ", () => {
     expect(
       assertionValueMismatch(

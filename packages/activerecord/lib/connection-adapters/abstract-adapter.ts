@@ -1,3 +1,4 @@
+import type { NativeDatabaseTypes } from "./abstract/native-database-types.js";
 import type { SqlTypeMetadata } from "./sql-type-metadata.js";
 import type { DatabaseConfig } from "../database-configurations/database-config.js";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
@@ -566,7 +567,6 @@ export interface AbstractAdapter<RawResult = unknown>
   extractNewCommentValue(defaultOrChanges: CommentOrChanges): string | null;
   tableAliasFor(tableName: string): string;
   tableAliasLength(): number;
-  nativeDatabaseTypes(): Record<string, unknown>;
   typeToSql(type: ColumnType, options?: ColumnOptions): string;
   dataSources(): Promise<string[]>;
   dataSourceExists(name: string): Promise<boolean | null>;
@@ -1072,6 +1072,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
   isValidType(type: string | null | undefined): boolean {
     return (this.constructor as typeof AbstractAdapter).isValidType(type);
+  }
+
+  nativeDatabaseTypes(): NativeDatabaseTypes {
+    return (this.constructor as typeof AbstractAdapter).nativeDatabaseTypes();
   }
 
   lease(): void {
@@ -1682,7 +1686,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return m;
   }
 
-  declare static nativeDatabaseTypes: () => Record<string, unknown>;
+  declare static nativeDatabaseTypes: () => NativeDatabaseTypes;
 
   static isValidType(type: string | null | undefined): boolean {
     return !isNil(this.nativeDatabaseTypes()[type as string]);

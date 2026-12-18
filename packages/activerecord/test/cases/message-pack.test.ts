@@ -14,6 +14,7 @@ import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { BinaryData } from "@blazetrails/activemodel";
 import { Base } from "../../lib/index.js";
+import { Value } from "../../lib/type/time.js";
 import { Extensions } from "../../lib/message-pack.js";
 import { fixtures } from "../support/use-fixtures.js";
 import { assertNoQueries } from "../../lib/testing/query-assertions.js";
@@ -47,6 +48,7 @@ describe("ActiveRecordMessagePackTest", () => {
 
   it("enshrines type IDs", () => {
     const expected = {
+      118: Value,
       119: BinaryData,
       120: Base,
     };
@@ -109,6 +111,11 @@ describe("ActiveRecordMessagePackTest", () => {
   it("roundtrips binary attribute", () => {
     const binary = new Binary({ data: Marshal.dump("data") });
     assertEqual(binary.attributes, roundtrip(binary).attributes);
+  });
+
+  it("roundtrips time attribute", () => {
+    const topic = new Topic({ bonus_time: "09:30:00" });
+    assertEqual(topic.attributes, roundtrip(topic).attributes);
   });
 
   it("raises ActiveSupport::MessagePack::MissingClassError if record class no longer exists", async () => {
