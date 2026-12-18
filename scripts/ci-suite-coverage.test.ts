@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { parse as parseYaml } from "yaml";
 import { libPathsFromConfig, loadParityConfig, packageDir } from "../packages/parity/lib/config.js";
+import { plan as changedPlan } from "../packages/parity/lib/changed.js";
 import { changesEveryPackage } from "../packages/parity/lib/promise-count.js";
 import {
   DB_ADAPTER_RE,
@@ -593,12 +594,12 @@ function gateRegex(name: string): RegExp {
  *    with scripts/ci/scoped-comparison.sh, each gate scoped (`--package`,
  *    packages/parity/lib/api-compare/scope.ts) unless it reads no artifact;
  *    rails-comparison runs when it is empty. It is empty when the diff holds
- *    a COMPARISON_FULL_PKGS package (one other packages call into, or one owning a gate in
- *    SCOPED_COMPARISON_SKIPS), vendor/, a parity.config.ts or an infra path,
- *     or more than six packages. The scoped job maps each package to the units
- *    parity:changed's `plan` returns for it, so a re-keyed package
- *    (stimulus is stimulus-rails) compares under its unit names. The ratchet reseed-drift step is
- *    whole-surface only: `lint-call-mismatches.ts --write` refuses a
+ *    a COMPARISON_FULL_PKGS package (one other packages call into, or one
+ *    owning a gate in SCOPED_COMPARISON_SKIPS), vendor/, a parity.config.ts
+ *    or an infra path, or more than six packages. The scoped job maps each
+ *    package to the units parity:changed's `plan` returns for it, so a
+ *    re-keyed package (stimulus is stimulus-rails) compares under its unit
+ *    names. The ratchet reseed-drift step is whole-surface only: `lint-call-mismatches.ts --write` refuses a
  *    `--package` artifact, and the scoped ratchet already reds a new row, a
  *    stale row and mark slack for the package. The naming-shape gate reads
  *    every package's pairing, so the scoped job restores (or extracts) the
@@ -2391,8 +2392,11 @@ describe("CI runs every tooling test suite", () => {
       keys.set(dir, [...(keys.get(dir) ?? []), unit.name]);
     }
     const rekeyed = [...keys].filter(([dir, names]) => names.join() !== dir).map(([dir]) => dir);
-    expect(rekeyed).toContain("stimulus");
     expect(rekeyed.filter((dir) => !full.includes(dir))).toContain("stimulus");
+    expect(changedPlan(["packages/stimulus/package.json"], enrolled).run).toEqual([
+      "stimulus-rails",
+    ]);
+    expect(changedPlan(["packages/turbo/package.json"], enrolled).run).toEqual(["turbo-rails"]);
     const dirs = (await readdir(path.join(REPO_ROOT, "packages"), { withFileTypes: true }))
       .filter((e) => e.isDirectory())
       .map((e) => e.name);
