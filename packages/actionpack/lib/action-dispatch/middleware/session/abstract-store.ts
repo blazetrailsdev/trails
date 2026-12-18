@@ -50,12 +50,14 @@ export const StaleSessionCheck = {
   loadSession(
     this: StaleSessionCheckHost,
     env: PersistedRequest,
-  ): [unknown, Record<string, unknown>] | Promise<[unknown, Record<string, unknown>]> {
+  ):
+    | [unknown, Record<string, unknown> | Map<string, unknown>]
+    | Promise<[unknown, Record<string, unknown> | Map<string, unknown>]> {
     return this.staleSessionCheckBang(
       () =>
         rbCallSuper(this, StaleSessionCheck.loadSession, env) as
-          | [unknown, Record<string, unknown>]
-          | Promise<[unknown, Record<string, unknown>]>,
+          | [unknown, Record<string, unknown> | Map<string, unknown>]
+          | Promise<[unknown, Record<string, unknown> | Map<string, unknown>]>,
     );
   },
 

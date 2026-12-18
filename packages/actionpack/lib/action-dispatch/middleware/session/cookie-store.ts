@@ -78,7 +78,7 @@ export class CookieStore extends AbstractSecureStore {
     return newSid;
   }
 
-  loadSession(req: any): [RackSessionId, Record<string, unknown>] {
+  loadSession(req: any): [RackSessionId, Record<string, unknown> | Hash<string, unknown>] {
     return this.staleSessionCheckBang(() => {
       let data = this.unpackedCookieData(req);
       data = this.persistentSessionIdBang(data);
@@ -95,10 +95,14 @@ export class CookieStore extends AbstractSecureStore {
   }
 
   /** @internal */
-  unpackedCookieData(req: CookieStoreRequest): Record<string, unknown> {
+  unpackedCookieData(req: CookieStoreRequest): Record<string, unknown> | Hash<string, unknown> {
     return req.fetchHeader("action_dispatch.request.unsigned_session_cookie", (k: string) => {
       const v = this.staleSessionCheckBang(() => {
-        const data = this.getCookie(req) as Record<string, unknown> | null | undefined;
+        const data = this.getCookie(req) as
+          | Record<string, unknown>
+          | Hash<string, unknown>
+          | null
+          | undefined;
         if (data != null) {
           stringifyKeysBang(data);
         }
@@ -106,14 +110,14 @@ export class CookieStore extends AbstractSecureStore {
       });
       req.setHeader(k, v);
       return v;
-    }) as Record<string, unknown>;
+    }) as Record<string, unknown> | Hash<string, unknown>;
   }
 
   /** @internal */
   persistentSessionIdBang(
-    data: Record<string, unknown> | null | undefined,
+    data: Record<string, unknown> | Hash<string, unknown> | null | undefined,
     sid: RackSessionId | null = null,
-  ): Record<string, unknown> {
+  ): Record<string, unknown> | Hash<string, unknown> {
     const out = data ?? {};
     if (hashAref(out, "session_id") == null) {
       hashAset(out, "session_id", sid ? sid.publicId : this.generateSid().publicId);
@@ -121,14 +125,17 @@ export class CookieStore extends AbstractSecureStore {
     return out;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm if — CONVERGEABLE session-to-hash-returns-a-hash
+   * @inventedArm loop — CONVERGEABLE session-to-hash-returns-a-hash
+   */
   async writeSession(
     _req: CookieStoreRequest | PersistedRequest,
     sid: RackSessionId,
     sessionData: Record<string, unknown> | Hash<string, unknown>,
     _options?: Record<string, unknown>,
   ): Promise<SessionId> {
-    /** @inventedArm CONVERGEABLE session-to-hash-returns-a-hash */
     if (!(sessionData instanceof Hash)) {
       const hash = new Hash<string, unknown>();
       for (const [k, v] of Object.entries(sessionData)) hash.set(k, v);
