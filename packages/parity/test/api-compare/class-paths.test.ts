@@ -9,6 +9,7 @@ import {
   keptResidue,
   neededUnits,
   renderSeatBlock,
+  runNode,
   seatedRows,
   splitKey,
   unreceiptedExclusions,
@@ -356,5 +357,15 @@ describe("neededUnits", () => {
     expect(neededUnits("thor")).toEqual(["thor"]);
     expect(neededUnits("ruby-compat")).toEqual(["racc"]);
     expect(neededUnits("turbo")).toEqual(["turbo-rails"]);
+  });
+});
+
+describe("runNode", () => {
+  it("answers the child's stdout, past the process limit", async () => {
+    const runs = Array.from({ length: os.availableParallelism() + 2 }, (_, i) =>
+      runNode(["-e", `console.log(${i})`], { cwd: process.cwd() }),
+    );
+    const outs = await Promise.all(runs);
+    expect(outs.map((o) => o.stdout.trim())).toEqual(runs.map((_, i) => String(i)));
   });
 });

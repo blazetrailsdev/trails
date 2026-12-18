@@ -23,6 +23,7 @@
  * the inheritance check finds its counterpart.
  */
 import * as fs from "node:fs/promises";
+import * as os from "node:os";
 import * as path from "node:path";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -53,6 +54,24 @@ export const description =
   "write the per-package framework constant tables (--check verifies them)";
 
 const run = promisify(execFile);
+
+const nodeSlots = { free: os.availableParallelism(), waiting: [] as (() => void)[] };
+
+/** A `node` child, at most `os.availableParallelism()` of them across every concurrent check. */
+export async function runNode(
+  args: string[],
+  options: { cwd: string },
+): Promise<{ stdout: string; stderr: string }> {
+  if (nodeSlots.free === 0) await new Promise<void>((resolve) => nodeSlots.waiting.push(resolve));
+  else nodeSlots.free--;
+  try {
+    return await run("node", args, options);
+  } finally {
+    const next = nodeSlots.waiting.shift();
+    if (next === undefined) nodeSlots.free++;
+    else next();
+  }
+}
 const OUTPUT_DIR = outputDir("api-compare");
 const GENERATED = "constants.generated.ts";
 /** The table for the classes in files outside the package entry's graph, which those files import. */
@@ -315,8 +334,15 @@ export interface ClassPathEntry {
   from?: string;
 }
 
+const jsonCache = new Map<string, Promise<unknown>>();
+
 async function readJson<T>(name: string): Promise<T> {
-  return JSON.parse(await fs.readFile(path.join(OUTPUT_DIR, name), "utf8")) as T;
+  let parsed = jsonCache.get(name);
+  if (parsed === undefined) {
+    parsed = fs.readFile(path.join(OUTPUT_DIR, name), "utf8").then((raw) => JSON.parse(raw));
+    jsonCache.set(name, parsed);
+  }
+  return parsed as Promise<T>;
 }
 
 /** A file the package build leaves out (`src/test-case.ts`) is not in its entry graph. */
@@ -341,7 +367,11 @@ async function testProjectFiles(dir: string): Promise<string[]> {
  * `parity:api` matches it, so `Rails::Railtie` is `Rails::Trailtie`, and
  * `Erb::Generators` is `Tse::Generators`, so `Base.namespace` answers `tse:`.
  */
+const renamed = new Map<string, string>();
+
 function renameTokens(fqn: string): string {
+  const hit = renamed.get(fqn);
+  if (hit !== undefined) return hit;
   let out = fqn
     .split("::")
     .map((seg) => (BRAND_RENAMES.includes(seg) ? TS_CLASS_RENAMES[seg] : seg))
@@ -352,6 +382,7 @@ function renameTokens(fqn: string): string {
       .replace(new RegExp(`(?<![A-Za-z])${tok.toUpperCase()}(?![a-z])`, "g"), to.toUpperCase())
       .replace(new RegExp(`(?<![A-Za-z])${cap(tok)}(?![a-z])`, "g"), cap(to));
   }
+  renamed.set(fqn, out);
   return out;
 }
 
@@ -842,7 +873,8 @@ async function checkSeatedPaths(
   dir: string,
   paths: readonly string[],
   requires: readonly string[] = [],
-): Promise<void> {
+): Promise<string[]> {
+  const errors: string[] = [];
   const cwd = packageDirPath(dir);
   const script = [
     `await import(${JSON.stringify(await entryFile(cwd))});`,
@@ -853,10 +885,9 @@ async function checkSeatedPaths(
     "}",
     "console.log(JSON.stringify(classPathMismatches()));",
   ].join("\n");
-  const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+  const { stdout } = await runNode(["--input-type=module", "-e", script], { cwd }).catch(
     (e: { stdout: string; stderr: string }) => {
-      console.error(`${dir}: ${e.stderr.trim()}`);
-      process.exitCode = 1;
+      errors.push(`${dir}: ${e.stderr.trim()}`);
       return e;
     },
   );
@@ -867,14 +898,31 @@ async function checkSeatedPaths(
     () => false,
   );
   if (hasTable) {
-    await run("node", ["--input-type=module", "-e", `await import(${JSON.stringify(table)});`], {
+    await runNode(["--input-type=module", "-e", `await import(${JSON.stringify(table)});`], {
       cwd,
     });
   }
   for (const [seated, generated] of JSON.parse(stdout) as [string, string][]) {
-    console.error(`${dir}: seated ${seated}, generated ${generated}`);
-    process.exitCode = 1;
+    errors.push(`${dir}: seated ${seated}, generated ${generated}`);
   }
+  return errors;
+}
+
+/** `work` over `items`, at most `os.availableParallelism()` at once, answered in `items`' order. */
+async function inPool<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: Promise<R>[] = [];
+  const running = new Set<Promise<unknown>>();
+  for (const item of items) {
+    if (running.size >= os.availableParallelism()) await Promise.race(running);
+    const done = work(item);
+    results.push(done);
+    const slot: Promise<unknown> = done.then(
+      () => running.delete(slot),
+      () => running.delete(slot),
+    );
+    running.add(slot);
+  }
+  return Promise.all(results);
 }
 
 /**
@@ -1160,7 +1208,7 @@ async function checkCoreSeatsAlone(): Promise<string[]> {
       'const { rbModName } = await import("./dist/object.js");',
       `console.log(rbModName(m.${binding}));`,
     ].join("\n");
-    const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+    const { stdout } = await runNode(["--input-type=module", "-e", script], { cwd }).catch(
       (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
     );
     if (stdout.trim() !== fqn) bad.push(`${fqn} (${file}): ${stdout.trim()}`);
@@ -1197,7 +1245,7 @@ async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]):
         "  if (name !== fqn) console.log(`${fqn}: ${name}`);",
         "}",
       ].join("\n");
-      const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+      const { stdout } = await runNode(["--input-type=module", "-e", script], { cwd }).catch(
         (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
       );
       for (const line of stdout.trim().split("\n").filter(Boolean)) bad.push(`${file}: ${line}`);
@@ -1298,9 +1346,17 @@ async function git(args: string[]): Promise<string | null> {
  * `origin/main`, or `HEAD^1`/`HEAD^2`'s on a GitHub merge checkout, which
  * carries no `origin/main` ref), against which `excluded` only shrinks.
  */
-async function baseRecord(): Promise<Record<string, ConstantResidue>> {
-  const revs = await resolveRevisions(git, "origin/main");
+let originRevs: ReturnType<typeof resolveRevisions> | undefined;
+
+async function originRevisions(): Promise<{ fork: string }> {
+  originRevs ??= resolveRevisions(git, "origin/main");
+  const revs = await originRevs;
   if ("error" in revs) throw new Error(revs.error);
+  return revs;
+}
+
+async function baseRecord(): Promise<Record<string, ConstantResidue>> {
+  const revs = await originRevisions();
   const file = path.relative(ROOT_DIR, RECORD);
   const show = (at: string) =>
     run("git", ["show", `${revs.fork}:${at}`], { cwd: ROOT_DIR, maxBuffer: 1 << 26 });
@@ -1349,8 +1405,7 @@ async function readBlobs(objects: readonly string[]): Promise<string[]> {
  * receipt says trails keeps the class: `rbModName` still answers its Ruby name.
  */
 async function baseTablePaths(dir: string): Promise<Map<string, string>> {
-  const revs = await resolveRevisions(git, "origin/main");
-  if ("error" in revs) throw new Error(revs.error);
+  const revs = await originRevisions();
   const lib = `packages/${dir}/lib`;
   const grep = ["grep", "-l", "defineConstants(", revs.fork, "--", `${lib}/*.ts`];
   const { stdout: listing } = await run("git", grep, { cwd: ROOT_DIR }).catch((e) => {
@@ -1425,20 +1480,34 @@ async function topLevelRubyConstants(dir: string): Promise<Set<string>> {
  * misplaces in the file that defines or assigns it (`DidYouMean::Correctable`,
  * `did_you_mean/core_ext/name_error.rb:1-2`; `Thor::Correctable`, `thor/error.rb:2`).
  */
+let constantNames: Promise<{ topLevel: Set<string>; known: Set<string> }> | undefined;
+
+/** Every Ruby class and module `rails-api.json` names, and its top-level modules, renamed. */
+function rubyConstantNames(): Promise<{ topLevel: Set<string>; known: Set<string> }> {
+  constantNames ??= (async () => {
+    const ruby = await readJson<Manifest>("rails-api.json").catch(() => null);
+    const topLevel = new Set<string>();
+    const known = new Set<string>();
+    for (const rubyPkg of Object.values(ruby?.packages ?? {})) {
+      for (const kind of ["classes", "modules"] as const) {
+        for (const fqn of Object.keys(rubyPkg[kind] ?? {})) {
+          known.add(renameTokens(fqn));
+          if (kind === "modules" && !fqn.includes("::")) topLevel.add(renameTokens(fqn));
+        }
+      }
+    }
+    return { topLevel, known };
+  })();
+  return constantNames;
+}
+
 async function rubyAnswered(dir: string): Promise<(key: string, fqn: string) => boolean> {
   const ruby = await readJson<Manifest>("rails-api.json").catch(() => null);
-  const topLevel = new Set<string>();
-  const known = new Set<string>();
+  const { topLevel, known } = await rubyConstantNames();
   const reopened = new Map<string, string>();
   const defined = new Set<string>();
   const assigned = new Set<string>();
   for (const [pkg, rubyPkg] of Object.entries(ruby?.packages ?? {})) {
-    for (const kind of ["classes", "modules"] as const) {
-      for (const fqn of Object.keys(rubyPkg[kind] ?? {})) {
-        known.add(renameTokens(fqn));
-        if (kind === "modules" && !fqn.includes("::")) topLevel.add(renameTokens(fqn));
-      }
-    }
     if ((PACKAGE_DIR_OVERRIDES[pkg] ?? pkg) !== dir) continue;
     const subDir = path.relative(path.join(packageDirPath(dir), "lib"), packageSrcDir(pkg));
     const tsFile = (rubyFile: string) => path.join(subDir, rubyFileToTs(rubyFile, pkg));
@@ -1479,6 +1548,7 @@ export async function unreceiptedExclusions(
   dir: string,
   record: ConstantResidue,
   base: Record<string, ConstantResidue>,
+  warn: (line: string) => void = console.warn,
 ): Promise<string[]> {
   const before = new Set((base[dir]?.excluded ?? []).map(renamedKey));
   const topLevel = await topLevelRubyConstants(dir);
@@ -1489,7 +1559,7 @@ export async function unreceiptedExclusions(
     if (topLevel.has(key)) continue;
     if (PACKAGE_CORE_CLASSES.some(([d, k]) => d === dir && k === key)) continue;
     if (ambiguousUnseated.has(`${dir}/${key}`)) {
-      console.warn(`${dir}: ${key} pairs with several Ruby classes and none is seated`);
+      warn(`${dir}: ${key} pairs with several Ruby classes and none is seated`);
       continue;
     }
     const source = await fs.readFile(path.join(packageDirPath(dir), "lib", file), "utf8");
@@ -1590,11 +1660,10 @@ async function checkConstantResidue(
   const current = await fs.readFile(RECORD, "utf8").catch(() => "{}");
   const record = JSON.parse(current) as Record<string, ConstantResidue>;
   const base = await baseRecord();
-  for (const [dir, entries] of tables) {
-    if (entries.length === 0) {
-      delete record[dir];
-      continue;
-    }
+  const residueOf = async (dir: string, entries: ClassPathEntry[]) => {
+    const errors: string[] = [];
+    const warnings: string[] = [];
+    let failed = false;
     const prior = record[dir]?.kept ?? {};
     record[dir] = await constantResidue(dir, entries);
     const baseExcluded = new Set(base[dir]?.excluded ?? []);
@@ -1608,11 +1677,13 @@ async function checkConstantResidue(
       (key) => isReceiptedKey(dir, key),
     );
     if (Object.keys(kept).length > 0) record[dir].kept = kept;
-    for (const key of await unreceiptedExclusions(dir, record[dir], base)) {
-      console.error(
+    for (const key of await unreceiptedExclusions(dir, record[dir], base, (line) =>
+      warnings.push(line),
+    )) {
+      errors.push(
         `${dir}: ${key} is a new walked export with no Ruby counterpart: receipt it with @noRailsEquivalent, or remove it`,
       );
-      process.exitCode = 1;
+      failed = true;
     }
     const walked = new Set((await walkedClassPaths(dir, record[dir])).map(entryKey));
     const paired = new Set(entries.map(entryKey));
@@ -1621,9 +1692,26 @@ async function checkConstantResidue(
     const invents = [...walked].filter(
       (row) => !paired.has(row) && !keptKeys.has(`${JSON.parse(row)[0]}::${JSON.parse(row)[1]}`),
     );
-    for (const row of misses) console.error(`${dir}: walk misses ${row}`);
-    for (const row of invents) console.error(`${dir}: walk invents ${row}`);
-    if (misses.length + invents.length > 0) process.exitCode = 1;
+    for (const row of misses) errors.push(`${dir}: walk misses ${row}`);
+    for (const row of invents) errors.push(`${dir}: walk invents ${row}`);
+    if (misses.length + invents.length > 0) failed = true;
+    return { errors, warnings, failed };
+  };
+  const work = [...tables].filter(([dir, entries]) => {
+    if (entries.length === 0) delete record[dir];
+    return entries.length > 0;
+  });
+  const residues = await inPool(work, ([dir, entries]) =>
+    residueOf(dir, entries).catch((error: unknown) => ({
+      errors: [`${dir}: ${error instanceof globalThis.Error ? error.message : String(error)}`],
+      warnings: [] as string[],
+      failed: true,
+    })),
+  );
+  for (const { errors, warnings, failed } of residues) {
+    for (const line of warnings) console.warn(line);
+    for (const line of errors) console.error(line);
+    if (failed) process.exitCode = 1;
   }
   if (only === undefined) {
     for (const dir of Object.keys(record)) if (!tables.has(dir)) delete record[dir];
@@ -1799,7 +1887,8 @@ export async function main(argv: string[]): Promise<void> {
     process.exitCode = 1;
   }
   if (check) {
-    for (const [dir, entries] of tables) {
+    const checked = await inPool([...tables], async ([dir, entries]) => {
+      const errors: string[] = [];
       if (SEATED_PACKAGES.has(dir)) {
         const seated = await seatedRows(
           path.join(packageDirPath(dir), "lib"),
@@ -1807,31 +1896,38 @@ export async function main(argv: string[]): Promise<void> {
           ZERO_IMPORT_MODULES[dir] ?? [],
         );
         for (const row of await checkSeatsAlone(dir, seated)) {
-          console.error(`${dir}: class not seated by its own module: ${row}`);
-          process.exitCode = 1;
+          errors.push(`${dir}: class not seated by its own module: ${row}`);
         }
       }
       for (const file of await lazyFilesMissingTable(dir, entries)) {
-        console.error(`${dir}/lib/${file} does not import its constant table`);
-        process.exitCode = 1;
+        errors.push(`${dir}/lib/${file} does not import its constant table`);
       }
       if (entries.length > 0) {
         const lazyOwners = entries.filter((e) => e.table).map((e) => `${e.fqn}::`);
-        await checkSeatedPaths(
-          dir,
-          entries
-            .filter((e) => !e.excluded && !e.table)
-            .map((e) => e.fqn)
-            .filter((fqn) => !lazyOwners.some((owner) => fqn.startsWith(owner))),
+        errors.push(
+          ...(await checkSeatedPaths(
+            dir,
+            entries
+              .filter((e) => !e.excluded && !e.table)
+              .map((e) => e.fqn)
+              .filter((fqn) => !lazyOwners.some((owner) => fqn.startsWith(owner))),
+          )),
         );
       }
-    }
+      return errors;
+    });
     if (only === undefined || only === "ruby-compat") {
-      await checkSeatedPaths(
-        "ruby-compat",
-        CORE_CLASSES.map(([p]) => p),
-        ["./dist/racc/parser.js"],
+      checked.push(
+        await checkSeatedPaths(
+          "ruby-compat",
+          CORE_CLASSES.map(([p]) => p),
+          ["./dist/racc/parser.js"],
+        ),
       );
+    }
+    for (const line of checked.flat()) {
+      console.error(line);
+      process.exitCode = 1;
     }
   }
   if (stale.length > 0) {

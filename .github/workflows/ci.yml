@@ -2309,6 +2309,12 @@ jobs:
           if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
             git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
           fi
+      - name: Restore ESLint gate caches
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/parity-cache/v3/eslint
+          key: eslint-gates-${{ github.sha }}
+          restore-keys: eslint-gates-
       - name: Start background gates
         env:
           RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
@@ -2323,9 +2329,9 @@ jobs:
           privates-manifest after ruby-api,deprecated: pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts
           method-order-manifest after ruby-api: RAILS_STRUCTURE_REPORT=1 pnpm exec tsx packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts
           test-names-manifest after ruby-tests: pnpm exec tsx scripts/build-rails-test-names-manifest.ts
-          rails-private after privates-manifest: pnpm exec eslint --no-inline-config --config packages/parity/eslint/rails-private-jsdoc.config.mjs packages
-          method-order after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec eslint packages/arel/lib packages/activemodel/lib
-          test-names after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec eslint packages/actionview/test packages/arel/test packages/date/test packages/did-you-mean/test packages/globalid/test packages/i18n/test --rule '@typescript-eslint/no-floating-promises: off' --rule 'blazetrails/constructor-creates-no-promise: off' --rule 'blazetrails/no-floating-maybe-promise: off' --max-warnings 0
+          rails-private after privates-manifest: pnpm exec tsx packages/parity/lib/eslint-cache.ts rails-private -- --no-inline-config --config packages/parity/eslint/rails-private-jsdoc.config.mjs packages
+          method-order after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec tsx packages/parity/lib/eslint-cache.ts method-order -- packages/arel/lib packages/activemodel/lib
+          test-names after privates-manifest,eslint-excludes,method-order-manifest,test-names-manifest: pnpm exec tsx packages/parity/lib/eslint-cache.ts test-names -- packages/actionview/test packages/arel/test packages/date/test packages/did-you-mean/test packages/globalid/test packages/i18n/test --rule '@typescript-eslint/no-floating-promises: off' --rule 'blazetrails/constructor-creates-no-promise: off' --rule 'blazetrails/no-floating-maybe-promise: off' --max-warnings 0
           dep-lint after ruby-api: pnpm exec tsx packages/parity/lib/api-compare/lint-deps.ts
           detached-jsdoc: pnpm exec tsx packages/parity/lib/api-compare/lint-detached-jsdoc-tags.ts
           test-compare after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/extract-ts-tests.ts && pnpm exec tsx packages/parity/lib/test-compare/compare.ts --gates --check
@@ -2676,6 +2682,12 @@ jobs:
         # written by the step above — --no-regen because CI must not pay for the
         # extraction twice.
         run: node scripts/ci/bg-gates.mjs wait assertions
+      - name: Save ESLint gate caches
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/parity-cache/v3/eslint
+          key: eslint-gates-${{ github.sha }}
       - name: Package summary
         if: ${{ !cancelled() }}
         run: pnpm parity:packages

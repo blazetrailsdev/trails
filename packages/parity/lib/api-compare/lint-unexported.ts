@@ -25,6 +25,7 @@
  * Run `pnpm parity:api` first so output/ts-api.json and api-comparison.json
  * are fresh.
  */
+import type { Manifests } from "./manifests.js";
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import parityConfig from "../../../../parity.config.js";
 import * as path from "path";
@@ -242,8 +243,12 @@ interface ComparisonResult {
 }
 
 /** Each package's unreached `file::name`s, for the matched files only. */
-export async function unexported(only: string | null): Promise<Record<string, string[]>> {
-  const tsApi = JSON.parse(await readFile(path.join(OUTPUT_DIR, "ts-api.json"), "utf8")) as {
+export async function unexported(
+  only: string | null,
+  manifests?: Manifests,
+): Promise<Record<string, string[]>> {
+  const tsApi = (manifests?.ts ??
+    JSON.parse(await readFile(path.join(OUTPUT_DIR, "ts-api.json"), "utf8"))) as {
     packages: Record<string, TsPackage>;
   };
   const comparison = JSON.parse(
@@ -313,10 +318,10 @@ export async function unexported(only: string | null): Promise<Record<string, st
   return out;
 }
 
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], manifests?: Manifests): Promise<number> {
   const scope = scopeOf(argv);
   const tighten = argv.includes("--tighten");
-  const rows = await unexported(scope);
+  const rows = await unexported(scope, manifests);
   const current = Object.fromEntries(Object.entries(rows).map(([pkg, r]) => [pkg, r.length]));
   const marks = scopedMarks(await readPackageMarks<number>(MARK_GATE, parityConfig), scope);
   const grew = exceedances(marks, current);

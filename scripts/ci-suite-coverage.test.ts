@@ -652,6 +652,8 @@ const TRAILTIES_SUITES = [
  * the test that reads this table.
  */
 const SCOPED_COMPARISON_SKIPS: Record<string, string> = {
+  "packages/parity/lib/eslint-cache.ts":
+    "wraps the full lane's ESLint gates; the scoped lane lints one package's src with eslint directly",
   "packages/parity/lib/api-compare/lint-deps.ts": "no dependency rule names a scoped package",
   "packages/parity/lib/api-compare/lint-bump-ledger.ts":
     "reads the ledger against the whole surface and the PR's git history",
