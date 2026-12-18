@@ -115,6 +115,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
   // rack/headers.rb:91 `def self.[](*items)` → headers.ts `static get`, :110
   // `def [](key)` → `get`, and :114 `def []=(key, value)` → `set`.
   "Rake::LinkedList": { "==": ["equals"] },
+  "Addressable::URI": { "==": ["equals"], "===": ["caseEquals"] },
   "Rake::TaskArguments": { "[]": ["get"] },
   "Rack::Headers": { "self.[]": ["get"], "[]": ["get"], "[]=": ["set"] },
   "Hashie::Mash": { "self.[]": ["get"], "[]": ["get"], "[]=": ["set"] },

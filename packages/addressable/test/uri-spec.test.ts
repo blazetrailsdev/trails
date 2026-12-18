@@ -163,6 +163,21 @@ describe("newline normalization", () => {
       uri.host = "local\nhost";
     }).toThrow(URI.InvalidURIError);
   });
+
+  it("should not unescape newline in path", () => {
+    const uri = URI.parse("http://localhost/%0a")!.normalize();
+    expect(uri.toString()).toBe("http://localhost/%0A");
+  });
+
+  it("should not unescape newline in hostname", () => {
+    const uri = URI.parse("http://local%0ahost/")!.normalize();
+    expect(uri.toString()).toBe("http://local%0Ahost/");
+  });
+
+  it("should not unescape newline in username", () => {
+    const uri = URI.parse("http://foo%0abar@localhost/")!.normalize();
+    expect(uri.toString()).toBe("http://foo%0Abar@localhost/");
+  });
 });
 
 describe("when created with ambiguous path", () => {
@@ -373,6 +388,50 @@ describe("when initialized from individual components", () => {
   it("returns #to_s", () => {
     expect(uri.toString()).toBe("http://user:password@example.com:8080/path?query=value#fragment");
   });
+
+  it("returns 'user' for #normalized_user", () => {
+    expect(uri.normalizedUser()).toBe("user");
+  });
+
+  it("returns 'password' for #normalized_password", () => {
+    expect(uri.normalizedPassword()).toBe("password");
+  });
+
+  it("returns 'user:password' for #normalized_userinfo", () => {
+    expect(uri.normalizedUserinfo()).toBe("user:password");
+  });
+
+  it("returns 'example.com' for #normalized_host", () => {
+    expect(uri.normalizedHost()).toBe("example.com");
+  });
+
+  it("returns 'user:password@example.com:8080' for #normalized_authority", () => {
+    expect(uri.normalizedAuthority()).toBe("user:password@example.com:8080");
+  });
+
+  it("returns 8080 for #normalized_port", () => {
+    expect(uri.normalizedPort()).toBe(8080);
+  });
+
+  it("returns 'http://user:password@example.com:8080' for #normalized_site", () => {
+    expect(uri.normalizedSite()).toBe("http://user:password@example.com:8080");
+  });
+
+  it("returns '/path' for #normalized_path", () => {
+    expect(uri.normalizedPath()).toBe("/path");
+  });
+
+  it("returns 'query=value' for #normalized_query", () => {
+    expect(uri.normalizedQuery()).toBe("query=value");
+  });
+
+  it("returns 'fragment' for #normalized_fragment", () => {
+    expect(uri.normalizedFragment()).toBe("fragment");
+  });
+
+  it("should allow destructive operations", () => {
+    expect(() => uri.normalizeBang()).not.toThrow();
+  });
 });
 
 describe("when initialized from frozen individual components", () => {
@@ -516,6 +575,31 @@ describe("when created with both an authority and a user", () => {
   });
 });
 
+describe("when created with a host with trailing dots", () => {
+  beforeEach(() => {
+    uri = new URI({ authority: "example..." });
+  });
+
+  it("should have a stable normalized form", () => {
+    expect(uri.normalize().normalize().normalize().host).toBe(uri.normalize().host);
+  });
+});
+
+describe("when parsed with an internationalized host with trailing dots", () => {
+  it("should drop a single trailing dot when normalized", () => {
+    const uri = URI.parse("http://bücher.example./")!;
+    expect(uri.normalize().toString()).toBe("http://xn--bcher-kva.example/");
+  });
+});
+
+describe("when parsed with a host with characters nameprep maps to nothing", () => {
+  it("should drop them when normalized", () => {
+    const uri = URI.parse("http://in%C2%ADter%E2%80%8Bnal.example/")!;
+    expect(uri.normalizedHost()).toBe("internal.example");
+    expect(uri.equals(URI.parse("http://internal.example/"))).toBe(true);
+  });
+});
+
 describe("when created with a host with a backslash", () => {
   it("should raise an error", () => {
     expect(() => {
@@ -580,6 +664,10 @@ describe("when parsed from ''", () => {
   it("should have a request URI of '/'", () => {
     expect(uri.requestUri).toBe("/");
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when parsed from 'ftp://ftp.is.co.za/rfc/rfc1808.txt'", () => {
@@ -606,6 +694,10 @@ describe("when parsed from 'ftp://ftp.is.co.za/rfc/rfc1808.txt'", () => {
   it("should not have a request URI", () => {
     expect(uri.requestUri).toBe(null);
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when parsed from 'http://www.ietf.org/rfc/rfc2396.txt'", () => {
@@ -631,6 +723,10 @@ describe("when parsed from 'http://www.ietf.org/rfc/rfc2396.txt'", () => {
 
   it("should have a request URI of '/rfc/rfc2396.txt'", () => {
     expect(uri.requestUri).toBe("/rfc/rfc2396.txt");
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
   });
 });
 
@@ -668,6 +764,10 @@ describe("when parsed from 'ldap://[2001:db8::7]/c=GB?objectClass?one'", () => {
       uri.requestUri = "/";
     }).toThrow(URI.InvalidURIError);
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when parsed from 'mailto:John.Doe@example.com'", () => {
@@ -689,6 +789,10 @@ describe("when parsed from 'mailto:John.Doe@example.com'", () => {
 
   it("should not have a request URI", () => {
     expect(uri.requestUri).toBe(null);
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
   });
 });
 
@@ -712,6 +816,10 @@ describe("when parsed from 'mailto:?to=addr1@an.example,addr2@an.example'", () =
   it("should not have a request URI", () => {
     expect(uri.requestUri).toBe(null);
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when parsed from 'news:comp.infosystems.www.servers.unix'", () => {
@@ -734,6 +842,10 @@ describe("when parsed from 'news:comp.infosystems.www.servers.unix'", () => {
   it("should not have a request URI", () => {
     expect(uri.requestUri).toBe(null);
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when parsed from 'tel:+1-816-555-1212'", () => {
@@ -755,6 +867,10 @@ describe("when parsed from 'tel:+1-816-555-1212'", () => {
 
   it("should not have a request URI", () => {
     expect(uri.requestUri).toBe(null);
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
   });
 });
 
@@ -786,6 +902,10 @@ describe("when parsed from 'telnet://192.0.2.16:80/'", () => {
   it("should not have a request URI", () => {
     expect(uri.requestUri).toBe(null);
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when parsed from 'urn:oasis:names:specification:docbook:dtd:xml:4.1.2'", () => {
@@ -807,6 +927,10 @@ describe("when parsed from 'urn:oasis:names:specification:docbook:dtd:xml:4.1.2'
 
   it("should not have a request URI", () => {
     expect(uri.requestUri).toBe(null);
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
   });
 });
 
@@ -956,6 +1080,36 @@ describe("when parsed from 'http://example.com'", () => {
 
   it("should have a different hash from http://EXAMPLE.com", () => {
     expect(uri.hash()).not.toBe(URI.parse("http://EXAMPLE.com")!.hash());
+  });
+
+  it("should not be exactly equal to 42", () => {
+    expect(uri.eql(42)).toBe(false);
+  });
+
+  it("should not be equal to 42", () => {
+    expect(uri.equals(42)).toBe(false);
+  });
+
+  it("should not be roughly equal to 42", () => {
+    expect(uri.caseEquals(42)).toBe(false);
+  });
+
+  it("should be exactly equal to http://example.com", () => {
+    expect(uri.eql(URI.parse("http://example.com"))).toBe(true);
+  });
+
+  it("should be roughly equal to http://example.com/", () => {
+    expect(uri.caseEquals(URI.parse("http://example.com/"))).toBe(true);
+  });
+
+  it("should be roughly equal to the string 'http://example.com/'", () => {
+    expect(uri.caseEquals("http://example.com/")).toBe(true);
+  });
+
+  it("should not be roughly equal to the string 'http://example.com:bogus/'", () => {
+    expect(() => {
+      expect(uri.caseEquals("http://example.com:bogus/")).toBe(false);
+    }).not.toThrow();
   });
 });
 
@@ -1381,6 +1535,11 @@ describe("when parsing a host in brackets", () => {
       new URI({ scheme: "http", host: "[::1][::2]" });
     }).toThrow(URI.InvalidURIError);
   });
+
+  it("still normalizes an IPv6 host", () => {
+    const uri = URI.parse("HTTP://[FE80::A]:80/")!;
+    expect(uri.normalize().toString()).toBe("http://[fe80::a]/");
+  });
 });
 
 describe("when parsed from 'http://example.com/'", () => {
@@ -1481,6 +1640,10 @@ describe("when parsed from 'http://example.com?#'", () => {
   it("should have a request URI of '/?'", () => {
     expect(uri.requestUri).toBe("/?");
   });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+  });
 });
 
 describe("when parsed from 'http://@example.com/'", () => {
@@ -1499,6 +1662,16 @@ describe("when parsed from 'http://@example.com/'", () => {
       query: null,
       fragment: null,
     });
+  });
+});
+
+describe("when parsed from 'http://example.com./'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com./")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
   });
 });
 
@@ -1537,6 +1710,56 @@ describe("when parsed from 'HTTP://EXAMPLE.COM/'", () => {
       query: null,
       fragment: null,
     });
+  });
+});
+
+describe("when parsed from 'http://example.com/%E8'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/%E8")!;
+  });
+
+  it("should not raise an exception when normalized", () => {
+    expect(() => {
+      uri.normalize();
+    }).not.toThrow();
+  });
+});
+
+describe("when parsed from 'http://example.com/path%2Fsegment/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/path%2Fsegment/")!;
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
+
+  it("should be equal to 'http://example.com/path%2Fsegment/'", () => {
+    expect(uri.normalize().eql(URI.parse("http://example.com/path%2Fsegment/"))).toBeTruthy();
+  });
+});
+
+describe("when parsed from 'http://example.com/?%F6'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?%F6")!;
+  });
+
+  it("should not raise an exception when normalized", () => {
+    expect(() => {
+      uri.normalize();
+    }).not.toThrow();
+  });
+});
+
+describe("when parsed from 'http://example.com/#%F6'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/#%F6")!;
+  });
+
+  it("should not raise an exception when normalized", () => {
+    expect(() => {
+      uri.normalize();
+    }).not.toThrow();
   });
 });
 
@@ -1589,6 +1812,10 @@ describe("when parsed from 'http://example.com/?q=string'", () => {
 
   it("should have no fragment", () => {
     expect(uri.fragment).toBe(null);
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
   });
 });
 
@@ -1645,6 +1872,24 @@ describe("when parsed from 'http://example.com:80/'", () => {
       fragment: null,
     });
   });
+
+  it("should be exactly equal to http://example.com:80/", () => {
+    expect(uri.eql(URI.parse("http://example.com:80/"))).toBe(true);
+  });
+
+  it("should be roughly equal to http://example.com/", () => {
+    expect(uri.caseEquals(URI.parse("http://example.com/"))).toBe(true);
+  });
+
+  it("should be roughly equal to the string 'http://example.com/'", () => {
+    expect(uri.caseEquals("http://example.com/")).toBe(true);
+  });
+
+  it("should not be roughly equal to the string 'http://example.com:bogus/'", () => {
+    expect(() => {
+      expect(uri.caseEquals("http://example.com:bogus/")).toBe(false);
+    }).not.toThrow();
+  });
 });
 
 describe("when parsed from 'http://example.com:8080/'", () => {
@@ -1700,6 +1945,10 @@ describe("when parsed from 'http://example.com:8080/'", () => {
       fragment: null,
     });
   });
+
+  it("should be exactly equal to http://example.com:8080/", () => {
+    expect(uri.eql(URI.parse("http://example.com:8080/"))).toBe(true);
+  });
 });
 
 describe("when parsed from 'http://example.com:%38%30/'", () => {
@@ -1710,6 +1959,98 @@ describe("when parsed from 'http://example.com:%38%30/'", () => {
   it("should have the correct port", () => {
     expect(uri.port).toBe(80);
   });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from 'http://example.com/..'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/..")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from 'http://example.com/../..'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/../..")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from 'http://example.com/path(/..'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/path(/..")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from 'http://example.com/(path)/..'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/(path)/..")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from 'http://example.com/path(/../'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/path(/../")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+  });
+});
+
+describe("when parsed from 'http://example.com/(path)/../'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/(path)/../")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+  });
 });
 
 describe("when parsed from '/..//example.com'", () => {
@@ -1719,6 +2060,54 @@ describe("when parsed from '/..//example.com'", () => {
 
   it("should have a path of '/..//example.com'", () => {
     expect(uri.path).toBe("/..//example.com");
+  });
+
+  it("should become invalid when normalized", () => {
+    expect(() => {
+      uri.normalize();
+    }).toThrow(invalidURIError(/authority/));
+  });
+});
+
+describe("when parsed from '/a/b/c/./../../g'", () => {
+  beforeEach(() => {
+    uri = URI.parse("/a/b/c/./../../g")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to '/a/g'", () => {
+    expect(uri.normalize().toString()).toBe("/a/g");
+  });
+});
+
+describe("when parsed from 'mid/content=5/../6'", () => {
+  beforeEach(() => {
+    uri = URI.parse("mid/content=5/../6")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'mid/6'", () => {
+    expect(uri.normalize().toString()).toBe("mid/6");
+  });
+});
+
+describe("when parsed from 'http://www.example.com///../'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://www.example.com///../")!;
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
+
+  it("should normalize to 'http://www.example.com//'", () => {
+    expect(uri.normalize().toString()).toBe("http://www.example.com//");
   });
 });
 
@@ -1770,6 +2159,10 @@ describe("when parsed from 'http://example.com/path/to/resource/'", () => {
       query: null,
       fragment: null,
     });
+  });
+
+  it("should be exactly equal to http://example.com:8080/", () => {
+    expect(uri.eql(URI.parse("http://example.com/path/to/resource/"))).toBe(true);
   });
 });
 
@@ -1981,6 +2374,10 @@ describe("when parsed from 'http://example.com/file.txt;x=y'", () => {
   it("should have no fragment", () => {
     expect(uri.fragment).toBe(null);
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when parsed from 'svn+ssh://developername@rubyforge.org/var/svn/project'", () => {
@@ -2006,6 +2403,10 @@ describe("when parsed from 'svn+ssh://developername@rubyforge.org/var/svn/projec
 
   it("should have no password", () => {
     expect(uri.password).toBe(null);
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
   });
 });
 
@@ -2037,6 +2438,14 @@ describe("when parsed from 'ssh+svn://developername@RUBYFORGE.ORG/var/svn/projec
   it("should have no password", () => {
     expect(uri.password).toBe(null);
   });
+
+  it("should have a normalized site of 'svn+ssh'", () => {
+    expect(uri.normalizedSite()).toBe("svn+ssh://developername@rubyforge.org");
+  });
+
+  it("should not be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeFalsy();
+  });
 });
 
 describe("when parsed from 'mailto:user@example.com'", () => {
@@ -2058,6 +2467,10 @@ describe("when parsed from 'mailto:user@example.com'", () => {
 
   it("should have no user", () => {
     expect(uri.user).toBe(null);
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
   });
 });
 
@@ -2081,6 +2494,30 @@ describe("when parsed from 'tag:example.com,2006-08-18:/path/to/something'", () 
   it("should have no user", () => {
     expect(uri.user).toBe(null);
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
+});
+
+describe("when parsed from 'http://example.com/x;y/'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/x;y/")!;
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
+});
+
+describe("when parsed from 'http://example.com/?x=1&y=2'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?x=1&y=2")!;
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when parsed from 'view-source:http://example.com/'", () => {
@@ -2094,6 +2531,10 @@ describe("when parsed from 'view-source:http://example.com/'", () => {
 
   it("should have a path of 'http://example.com/'", () => {
     expect(uri.path).toBe("http://example.com/");
+  });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
   });
 });
 
@@ -2222,6 +2663,10 @@ describe("when parsed from 'http://user:pass@example.com/path/to/resource?query=
     expect(uri.fragment).toBe(null);
     expect(uri.toString()).toBe("http://user:pass@example.com/path/to/resource?query=x");
   });
+
+  it("should be considered to be in normal form", () => {
+    expect(uri.normalize().eql(uri)).toBeTruthy();
+  });
 });
 
 describe("when assigning userinfo", () => {
@@ -2340,6 +2785,10 @@ describe("when parsed from 'http://example.com/search?q=Q%26A'", () => {
   it("should have query_values of {'q' => 'Q&A'}", () => {
     expect(uri.queryValues()).toEqual({ q: "Q&A" });
   });
+
+  it("should normalize to the original uri (with the ampersand properly percent-encoded)", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/search?q=Q%26A");
+  });
 });
 
 describe("when parsed from 'http://example.com/?&x=b'", () => {
@@ -2367,6 +2816,10 @@ describe("when parsed from 'http://example.com/?q='one;two'&x=1'", () => {
 
   it('should have query_values of {"q" => "\'one;two\'", "x" => "1"}', () => {
     expect(uri.queryValues()).toEqual({ q: "'one;two'", x: "1" });
+  });
+
+  it("should escape the ';' character when normalizing to avoid ambiguity with the W3C HTML 4.01 specification", () => {
+    expect(uri.normalize().query).toBe("q='one%3Btwo'&x=1");
   });
 });
 
@@ -2423,6 +2876,10 @@ describe("when parsed from 'http://example.com/?q=a+b'", () => {
 
   it("should have query_values of {'q' => 'a b'}", () => {
     expect(uri.queryValues()).toEqual({ q: "a b" });
+  });
+
+  it("should have a normalized query of 'q=a+b'", () => {
+    expect(uri.normalizedQuery()).toBe("q=a+b");
   });
 });
 
@@ -2486,6 +2943,80 @@ describe("when parsed from 'http://example.com/?q=a%2bb'", () => {
   it("should have query_values of {'q' => 'a+b'}", () => {
     expect(uri.queryValues()).toEqual({ q: "a+b" });
   });
+
+  it("should have a normalized query of 'q=a%2Bb'", () => {
+    expect(uri.normalizedQuery()).toBe("q=a%2Bb");
+  });
+});
+
+describe("when parsed from 'http://example.com/?v=%7E&w=%&x=%25&y=%2B&z=C%CC%A7'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?v=%7E&w=%&x=%25&y=%2B&z=C%CC%A7")!;
+  });
+
+  it("should have a normalized query of 'v=~&w=%25&x=%25&y=%2B&z=%C3%87'", () => {
+    expect(uri.normalizedQuery()).toBe("v=~&w=%25&x=%25&y=%2B&z=%C3%87");
+  });
+});
+
+describe("when parsed from 'http://example.com/?v=%7E&w=%&x=%25&y=+&z=C%CC%A7'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?v=%7E&w=%&x=%25&y=+&z=C%CC%A7")!;
+  });
+
+  it("should have a normalized query of 'v=~&w=%25&x=%25&y=+&z=%C3%87'", () => {
+    expect(uri.normalizedQuery()).toBe("v=~&w=%25&x=%25&y=+&z=%C3%87");
+  });
+});
+
+describe("when parsed from 'http://example/?b=1&a=2&c=3'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example/?b=1&a=2&c=3")!;
+  });
+
+  it("should have a sorted normalized query of 'a=2&b=1&c=3'", () => {
+    expect(uri.normalizedQuery("sorted")).toBe("a=2&b=1&c=3");
+  });
+});
+
+describe("when parsed from 'http://example/?&a&&c&'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example/?&a&&c&")!;
+  });
+
+  it("should have a compacted normalized query of 'a&c'", () => {
+    expect(uri.normalizedQuery("compacted")).toBe("a&c");
+  });
+});
+
+describe("when parsed from 'http://example.com/?a=1&a=1'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?a=1&a=1")!;
+  });
+
+  it("should have a compacted normalized query of 'a=1'", () => {
+    expect(uri.normalizedQuery("compacted")).toBe("a=1");
+  });
+});
+
+describe("when parsed from 'http://example.com/?a=1&a=2'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/?a=1&a=2")!;
+  });
+
+  it("should have a compacted normalized query of 'a=1&a=2'", () => {
+    expect(uri.normalizedQuery("compacted")).toBe("a=1&a=2");
+  });
+});
+
+describe("when parsed from 'http://example.com/sound%2bvision'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://example.com/sound%2bvision")!;
+  });
+
+  it("should have a normalized path of '/sound+vision'", () => {
+    expect(uri.normalizedPath()).toBe("/sound+vision");
+  });
 });
 
 describe("when parsed from 'http://example.com/?q='", () => {
@@ -2545,6 +3076,10 @@ describe("when parsed from 'http://user@example.com'", () => {
       uri.authority = null;
     }).toThrow(URI.InvalidURIError);
   });
+
+  it("should have a normalized userinfo of 'user'", () => {
+    expect(uri.normalizedUserinfo()).toBe("user");
+  });
 });
 
 describe("when parsed from 'http://user:@example.com'", () => {
@@ -2579,6 +3114,10 @@ describe("when parsed from 'http://user:@example.com'", () => {
     uri.password = "newpass";
     expect(uri.password).toBe("newpass");
     expect(uri.toString()).toBe("http://user:newpass@example.com");
+  });
+
+  it("should have a normalized userinfo of 'user:'", () => {
+    expect(uri.normalizedUserinfo()).toBe("user:");
   });
 });
 
@@ -2620,6 +3159,10 @@ describe("when parsed from 'http://:pass@example.com'", () => {
     expect(uri.user).toBe("");
     expect(uri.toString()).toBe("http://:newpass@example.com");
   });
+
+  it("should have a normalized userinfo of ':pass'", () => {
+    expect(uri.normalizedUserinfo()).toBe(":pass");
+  });
 });
 
 describe("when parsed from 'http://:@example.com'", () => {
@@ -2656,6 +3199,10 @@ describe("when parsed from 'http://:@example.com'", () => {
     expect(uri.user).toBe("");
     expect(uri.toString()).toBe("http://:newpass@example.com");
   });
+
+  it("should have a normalized userinfo of nil", () => {
+    expect(uri.normalizedUserinfo()).toBe(null);
+  });
 });
 
 describe("when parsed from '#example'", () => {
@@ -2677,6 +3224,10 @@ describe("when parsed from '#example'", () => {
 
   it("should have a fragment of 'example'", () => {
     expect(uri.fragment).toBe("example");
+  });
+
+  it("should have a normalized_site of nil", () => {
+    expect(uri.normalizedSite()).toBe(null);
   });
 });
 
@@ -2716,6 +3267,11 @@ describe("when parsed from 'feed:http://example.com/'", () => {
   it("should have a path of 'http://example.com/'", () => {
     expect(uri.path).toBe("http://example.com/");
   });
+
+  it("should normalize to 'http://example.com/'", () => {
+    expect(uri.normalize().toString()).toBe("http://example.com/");
+    expect(uri.normalizeBang().toString()).toBe("http://example.com/");
+  });
 });
 
 describe("when parsed from 'http://example.com/indirect/path/./to/../resource/'", () => {
@@ -2733,6 +3289,11 @@ describe("when parsed from 'http://example.com/indirect/path/./to/../resource/'"
 
   it("should have a path of '/indirect/path/./to/../resource/'", () => {
     expect(uri.path).toBe("/indirect/path/./to/../resource/");
+  });
+
+  it("should have a normalized path of '/indirect/path/resource/'", () => {
+    expect(uri.normalize().path).toBe("/indirect/path/resource/");
+    expect(uri.normalizeBang().path).toBe("/indirect/path/resource/");
   });
 });
 
@@ -2773,6 +3334,10 @@ describe("when parsed from '?'", () => {
     expect(uri.queryValues()).toEqual({});
     expect(uri.queryValues(Object)).toEqual({});
     expect(uri.queryValues(Array)).toEqual([]);
+  });
+
+  it("should normalize to ''", () => {
+    expect(uri.normalize().toString()).toBe("");
   });
 });
 
@@ -2954,6 +3519,21 @@ describe("when parsed from '?one[two][three][2]=four&one[two][three][1]=five'", 
   });
 });
 
+describe("when parsed from 'http://www.詹姆斯.com/atomtests/iri/詹.html'", () => {
+  beforeEach(() => {
+    uri = URI.parse("http://www.詹姆斯.com/atomtests/iri/詹.html")!;
+  });
+
+  it("should normalize to http://www.xn--8ws00zhy3a.com/atomtests/iri/%E8%A9%B9.html", () => {
+    expect(uri.normalize().toString()).toBe(
+      "http://www.xn--8ws00zhy3a.com/atomtests/iri/%E8%A9%B9.html",
+    );
+    expect(uri.normalizeBang().toString()).toBe(
+      "http://www.xn--8ws00zhy3a.com/atomtests/iri/%E8%A9%B9.html",
+    );
+  });
+});
+
 describe("when parsing a non-String object", () => {
   it("should correctly parse anything with a 'to_str' method", () => {
     URI.parse(new SuperString(42));
@@ -2981,6 +3561,20 @@ describe("when normalizing a non-String object", () => {
     expect(() => {
       URI.normalizeComponent("component", 42 as never);
     }).toThrow(TypeError);
+  });
+});
+
+describe("when normalizing a path with special unicode", () => {
+  it("does not stop at or ignore null bytes", () => {
+    expect(URI.parse("/path%00segment/")!.normalize().path).toBe("/path%00segment/");
+  });
+
+  it("does apply NFC unicode normalization", () => {
+    expect(URI.parse("/%E2%84%A6")!.normalize().path).toBe("/%CE%A9");
+  });
+
+  it("does not apply NFKC unicode normalization", () => {
+    expect(URI.parse("/%C2%AF%C2%A0")!.normalize().path).toBe("/%C2%AF%C2%A0");
   });
 });
 
@@ -3226,6 +3820,13 @@ describe("when assigning path values", () => {
       uri.scheme = "urn";
     }).not.toThrow();
   });
+
+  it("should correctly assign paths containing colons", () => {
+    uri.path = "acct:bob@sporkmonger.com";
+    expect(uri.path).toBe("acct:bob@sporkmonger.com");
+    expect(uri.normalize().toStr()).toBe("acct%3Abob@sporkmonger.com");
+    expect(() => uri.toString()).toThrow(URI.InvalidURIError);
+  });
 });
 
 describe("support serialization roundtrip", () => {
@@ -3259,6 +3860,25 @@ describe("YAML safe loading", () => {
   it("doesn't serialize anonymous objects", () => {
     const url = URI.parse("http://example.com/")!;
     expect(Psych.dump(url)).not.toContain("!ruby/object {}");
+  });
+});
+
+describe("when a host has a colon that isn't the port's", () => {
+  it("keeps the colon pct-encoded next to a port", () => {
+    const uri = URI.parse("http://example.com%3A8080:9090/")!;
+    expect(uri.normalize().toString()).toBe("http://example.com%3A8080:9090/");
+    expect(uri.normalize().port).toBe(9090);
+  });
+
+  it("keeps pct-encoded brackets encoded in a registered name", () => {
+    const uri = URI.parse("http://a%5Bb%5D.example.com/")!;
+    expect(uri.normalizedHost()).toBe("a%5Bb%5D.example.com");
+  });
+
+  it("still keeps the colons and brackets of an IP literal", () => {
+    const uri = URI.parse("http://[2001:DB8::1]:8080/")!;
+    expect(uri.normalizedHost()).toBe("[2001:db8::1]");
+    expect(uri.normalize().toString()).toBe("http://[2001:db8::1]:8080/");
   });
 });
 
