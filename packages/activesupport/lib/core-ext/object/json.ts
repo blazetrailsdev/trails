@@ -29,7 +29,9 @@ function toJSON(
       ActiveSupportJSON.encode(this, { escape: false }),
       (_key, value: unknown, context?: { source?: string }) =>
         typeof value === "number" && context?.source !== undefined
-          ? (globalThis.JSON as { rawJSON(text: string): unknown }).rawJSON(context.source)
+          ? (globalThis.JSON as unknown as { rawJSON(text: string): unknown }).rawJSON(
+              context.source,
+            )
           : value,
     );
   } else {
