@@ -649,7 +649,7 @@ describe("gates: the changes job's outputs", () => {
     expect(at(["scripts/ci/plan.test.mjs"]).trailties_affected).toBe("false");
   });
 
-  it("sweeps a change to the AR shard queue into every package gate", () => {
+  it("sweeps a change to the AR shard queue into the activerecord gate", () => {
     expect(at(["scripts/ci/ar-shard-queue.mts"]).activerecord_affected).toBe("true");
   });
 
