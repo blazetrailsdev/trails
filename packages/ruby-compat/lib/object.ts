@@ -515,7 +515,7 @@ export function rbClassAttachedObject(klass: abstract new (...args: never) => un
  */
 export function rbModToS(klass: abstract new (...args: never) => unknown): string {
   if (typeof klass !== "function") {
-    return classpaths.get(klass)?.path ?? `#<Module:${objAddress(klass)}>`;
+    return rbClassPath(klass) ?? `#<Module:${objAddress(klass)}>`;
   }
   if (rbModSingletonP(klass)) {
     let s = "#<Class:";

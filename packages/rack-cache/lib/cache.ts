@@ -1,3 +1,4 @@
+import { markModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { Rack } from "@blazetrails/rack";
 import * as Cache from "./cache.js";
 
@@ -15,6 +16,7 @@ export { Response } from "./response.js";
 export { Storage } from "./storage.js";
 
 Rack.Cache = Cache;
+markModuleObject(Rack.Cache);
 
 function _new(
   backend: unknown,

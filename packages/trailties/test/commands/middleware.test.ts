@@ -49,8 +49,7 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
 
   const app = () => Trails.application!;
 
-  // BLOCKED: isolation-harness-cache-store-is-mem-cache-store
-  it.skip("default middleware stack", async () => {
+  it("default middleware stack", async () => {
     await t.addToConfig(`this.config.activeRecord.migrationError = "page_load";`);
     await t.addToConfig("this.config.serverTiming = true;");
 
@@ -84,8 +83,7 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
     ]);
   });
 
-  // BLOCKED: isolation-harness-cache-store-is-mem-cache-store
-  it.skip("default middleware stack when requests are local", async () => {
+  it("default middleware stack when requests are local", async () => {
     await t.addToConfig("this.config.considerAllRequestsLocal = true;");
     await t.addToConfig(`this.config.activeRecord.migrationError = "page_load";`);
     await t.addToConfig("this.config.serverTiming = true;");
@@ -121,8 +119,7 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
     ]);
   });
 
-  // BLOCKED: isolation-harness-cache-store-is-mem-cache-store
-  it.skip("api middleware stack", async () => {
+  it("api middleware stack", async () => {
     await t.addToConfig("this.config.apiOnly = true;");
 
     await t.bootBang();
@@ -370,8 +367,7 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
     expect(Trails.cache).toBeInstanceOf(FileStore);
   });
 
-  // BLOCKED: isolation-harness-cache-store-is-mem-cache-store
-  it.skip("Trails.cache does respond to middleware", async () => {
+  it("Trails.cache does respond to middleware", async () => {
     await t.bootBang();
     expect(t.middleware()[4]).toBe("ActiveSupport::Cache::Strategy::LocalCache");
     expect(t.middleware()[5]).toBe("Rack::Runtime");

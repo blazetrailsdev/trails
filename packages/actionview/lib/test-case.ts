@@ -14,7 +14,12 @@ import { ConstantLookup } from "@blazetrails/activesupport/testing/constant-look
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
 import { AbstractController, ActionController, ActionDispatch } from "@blazetrails/actionpack";
 import { ControllerTestRequest } from "@blazetrails/actionpack/testing";
-import { classModule, include, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import {
+  classModule,
+  include,
+  rbCallSuper,
+  rbClassNewInstance,
+} from "@blazetrails/ruby-compat/include";
 import {
   isPlainHash,
   rbClassSuperclass,
@@ -22,14 +27,12 @@ import {
   rbFSend,
   rbModDefineMethod,
   rbModMethodDefined,
-  rbObjClassname,
   rbObjInstanceVariables,
   rbObjIvarGet,
   rbObjIvarSet,
   rbObjRespondTo,
   rbObjSingletonClass,
 } from "@blazetrails/ruby-compat/object";
-import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbStrSend, stringSuperclass } from "@blazetrails/ruby-compat/string/method-table";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -303,6 +306,30 @@ Concern.included.call(Behavior, null, function (this: BehaviorClass) {
 
   runLoadHooks("action_view_test_case", this);
 
+  const link = (this as BehaviorClass & { prototype: object }).prototype;
+  /** @noRailsEquivalent PERMANENT */
+  Object.setPrototypeOf(
+    link,
+    new Proxy(Object.create(Object.getPrototypeOf(link) as object) as object, {
+      get(
+        target,
+        prop,
+        receiver: Behavior & {
+          respondToMissing: typeof respondToMissing;
+          methodMissing: typeof methodMissing;
+        },
+      ) {
+        if (typeof prop === "symbol" || prop === "controller" || Reflect.has(target, prop)) {
+          return Reflect.get(target, prop, receiver);
+        }
+        if (receiver.respondToMissing(prop)) {
+          return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    }),
+  );
+
   this.helper((helper: Record<string, unknown>) => {
     Object.assign(helper, {
       isProtectAgainstForgery(): boolean {
@@ -532,17 +559,7 @@ function methodMissing(this: Behavior, selector: string, ...args: unknown[]): un
   ) {
     return rbFSend(this.controller, selector, ...args);
   } else {
-    const superMethodMissing = (
-      ActiveSupportTestCase.prototype as { methodMissing?: (...a: unknown[]) => unknown }
-    ).methodMissing;
-    if (superMethodMissing !== undefined) return superMethodMissing.call(this, selector, ...args);
-    throw new NoMethodError(
-      `undefined method '${selector}' for an instance of ${rbObjClassname(this)}`,
-      selector,
-      args,
-      false,
-      { receiver: this },
-    );
+    return rbCallSuper(this, methodMissing, selector, ...args);
   }
 }
 
