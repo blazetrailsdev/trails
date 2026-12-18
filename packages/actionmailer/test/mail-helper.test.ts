@@ -4,6 +4,10 @@ import { Base } from "../lib/base.js";
 import type { Collector } from "../lib/collector.js";
 import type { MessageDelivery } from "../lib/message-delivery.js";
 import { MailHelper } from "../lib/mail-helper.js";
+import {
+  autoIncludeNonceForStyles,
+  setAutoIncludeNonceForStyles,
+} from "@blazetrails/actionview/helpers/asset-tag-helper";
 
 type Format = Collector & Record<string, (...args: unknown[]) => unknown>;
 
@@ -84,6 +88,14 @@ The second
     });
   }
 
+  useStylesheetLinkTag() {
+    return this.mailWithDefaults(async (format) => {
+      await (format as Format).html(() =>
+        this.render({ inline: "<%= stylesheetLinkTag('mailer') %>" }),
+      );
+    });
+  }
+
   private mailWithDefaults(block: (format: Collector) => Promise<void>) {
     return this.mail(
       { to: "test@localhost", from: "tester@example.com", subject: "using helpers" },
@@ -142,6 +154,21 @@ describe("MailerHelperTest", () => {
       const mail = await mailer.useCache().message();
       expect(mail.body().encoded()).toBe("Greetings from a cache helper block");
     });
+  });
+
+  it("stylesheet link tag without nonce method", async () => {
+    const originalAutoIncludeNonceForStyles = autoIncludeNonceForStyles;
+    setAutoIncludeNonceForStyles(true);
+    try {
+      const mail = await mailer.useStylesheetLinkTag().message();
+
+      expect(mail.body().encoded()).toContain(
+        '<link rel="stylesheet" href="/stylesheets/mailer.css"',
+      );
+      expect(mail.body().encoded()).not.toContain("nonce=");
+    } finally {
+      setAutoIncludeNonceForStyles(originalAutoIncludeNonceForStyles);
+    }
   });
 
   function helper() {

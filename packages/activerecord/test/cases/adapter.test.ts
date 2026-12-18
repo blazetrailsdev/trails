@@ -128,6 +128,9 @@ describe("AdapterTest", () => {
     await connection.materializeTransactions();
   });
 
+  // PERMANENT-SKIP: JavaScript has no Ractors, so no value is Ractor-shareable.
+  it.skip("type map is ractor shareable", () => {});
+
   it.skipIf(adapterType === "postgres")("update prepared statement", async () => {
     const b = await Book.create({ name: "my \x00 book" });
     await b.reload();
@@ -244,6 +247,27 @@ describe("AdapterTest", () => {
     expect(result).toBeInstanceOf(Result);
     assertEmpty(result.rows);
     assertEmpty(result.columns);
+  });
+
+  it("#exec_query queries return an ActiveRecord::Result with affected rows", async () => {
+    let result = await connection.execQuery(
+      "INSERT INTO subscribers(nick, name) VALUES('me', 'me'), ('you', 'you')",
+    );
+    expect(result.affectedRows).toBe(2);
+
+    const updateResult = await connection.execQuery(
+      "UPDATE subscribers SET name = 'you' WHERE name = 'me'",
+    );
+    expect(updateResult.affectedRows).toBe(1);
+
+    const selectResult = await connection.execQuery("SELECT * FROM subscribers");
+    expect(selectResult.affectedRows).not.toBe(updateResult.affectedRows);
+
+    result = await connection.execQuery("DELETE FROM subscribers WHERE name = 'you'");
+    expect(result.affectedRows).toBe(2);
+
+    result = await connection.execQuery("DELETE FROM subscribers WHERE name = 'you'");
+    expect(result.affectedRows).toBe(0);
   });
 
   it("#exec_query queries with an empty result set still return the columns", async () => {

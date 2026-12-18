@@ -170,6 +170,9 @@ describe("ConnectionHandlersShardingDbTest", () => {
     },
   );
 
+  // BLOCKED: connects-to-integer-shard-keys
+  it.skip("establish connection using 3 levels config with integer keys", () => {});
+
   it.skipIf(inMemoryDb())("switching connections via handler", async () => {
     const previousEnv = getEnv("TRAILS_ENV");
     setEnv("TRAILS_ENV", "default_env");

@@ -1,6 +1,4 @@
 [
-{"package":"actiondispatch","rubyFile":"dispatch/request_test.rb","path":"RequestIP > remote ip","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-http"},
-{"package":"actiondispatch","rubyFile":"dispatch/request_test.rb","path":"RequestIP > remote ip v6","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"rails-8-1-4-1-actiondispatch-http"},
 {"package":"actiondispatch","rubyFile":"dispatch/session/cookie_store_test.rb","path":"CookieStoreTest > close raises when data overflows","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"cookie-store-overflow-size-includes-marshal-trails-object-marker"},
 {"package":"actionview","rubyFile":"actionpack/controller/render_test.rb","path":"RenderTest > line offset with annotations enabled","kind":"changed","from":"v8.0.5.2","to":"v8.1.4.1","story":"tse-annotation-preamble-line-offset"}
 ]

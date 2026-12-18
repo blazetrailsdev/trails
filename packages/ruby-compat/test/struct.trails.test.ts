@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { stderr } from "../lib/process-adapter.js";
 import { FrozenError } from "../lib/frozen-error.js";
+import { rbModName } from "../lib/object.js";
 import { rbEql, rbEqual } from "../lib/rb-equal.js";
 import { rbHash } from "../lib/rb-hash.js";
 import { Struct } from "../lib/struct.js";
@@ -95,5 +97,31 @@ describe("Struct", () => {
     expect(() => {
       joe.zip = 3;
     }).toThrow(FrozenError);
+  });
+
+  it("seats a leading capitalized name as Struct::<Name>", () => {
+    const Point = Struct.new("Point", "x", "y");
+    expect(rbModName(Point)).toBe("Struct::Point");
+    expect((Struct as unknown as Record<string, unknown>).Point).toBe(Point);
+    expect(new Point(1, 2).members()).toEqual(["x", "y"]);
+  });
+
+  it("raises NameError for a capitalized name that is not a constant name", () => {
+    expect(() => Struct.new("Foo-Bar", "x")).toThrow("identifier Foo-Bar needs to be constant");
+  });
+
+  it("warns and replaces a redefined Struct::<Name>", () => {
+    const write = vi.spyOn(stderr, "write").mockImplementation(() => true);
+    try {
+      const First = Struct.new("Redefined", "x");
+      const Second = Struct.new("Redefined", "y");
+      expect(write).toHaveBeenCalledWith(
+        expect.stringContaining("warning: redefining constant Struct::Redefined"),
+      );
+      expect((Struct as unknown as Record<string, unknown>).Redefined).toBe(Second);
+      expect(First).not.toBe(Second);
+    } finally {
+      write.mockRestore();
+    }
   });
 });
