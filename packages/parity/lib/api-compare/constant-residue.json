@@ -1376,10 +1376,10 @@
     }
   },
   "omniauth": {
-    "rows": 11,
+    "rows": 19,
     "excluded": [],
     "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
-    "residue": {}
+    "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
   },
   "omniauth-rails-csrf-protection": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "orm-adapter": {
