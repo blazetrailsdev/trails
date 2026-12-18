@@ -15,7 +15,7 @@ compat:website:dependencies,peerDependencies,devDependencies'
 ALL_SAT_LANES=$(cut -d: -f1 <<<"$SATELLITES" | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
 SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|scripts/ci/pr-scope\.sh$)'
 
-COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack html-sanitizer stimulus turbo tse-compiler activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
+COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
 COMPARISON_FULL_RE='^(vendor/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
 COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck|rails-find)/'
 COMPARISON_MAX_PKGS=6
@@ -143,6 +143,7 @@ if [ "${1:-}" = --self-test ]; then
   expect "packages/activerecord/lib/base.ts" comparison_scope ""
   expect "packages/actionpack/lib/a.ts" comparison_scope ""
   expect "packages/tse-compiler/lib/a.ts" comparison_scope ""
+  expect "packages/stimulus/lib/a.ts" comparison_scope "stimulus"
   expect $'packages/jwt/lib/jwt.ts\nvendor/sources.ts' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npackages/jwt/parity.config.ts' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npnpm-lock.yaml' comparison_scope ""
