@@ -9,6 +9,7 @@
   "references": [
     { "path": "../actionpack" },
     { "path": "../activesupport" },
+    { "path": "../omniauth" },
     { "path": "../rack" },
     { "path": "../ruby-compat" }
   ]

@@ -677,6 +677,17 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/orm-adapter/lib/index.ts"),
   },
   {
+    find: /^@blazetrails\/omniauth$/,
+    replacement: path.resolve(__dirname, "packages/omniauth/lib/omniauth.ts"),
+  },
+  {
+    find: /^@blazetrails\/omniauth-rails-csrf-protection$/,
+    replacement: path.resolve(
+      __dirname,
+      "packages/omniauth-rails-csrf-protection/lib/rails-csrf-protection.ts",
+    ),
+  },
+  {
     find: /^@blazetrails\/devise$/,
     replacement: path.resolve(__dirname, "packages/devise/lib/index.ts"),
   },

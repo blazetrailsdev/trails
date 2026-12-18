@@ -1823,7 +1823,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     packages: [
       {
         name: "omniauth-rails-csrf-protection",
-        libPath: "lib/omniauth/rails_csrf_protection",
+        libPath: "lib/omniauth",
         libEntryFile: "lib/omniauth/rails_csrf_protection.rb",
         testPath: "test",
         compareTests: false,

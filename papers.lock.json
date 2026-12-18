@@ -619,6 +619,7 @@
       "dependencies": [
         "@blazetrails/actionpack",
         "@blazetrails/activesupport",
+        "@blazetrails/omniauth",
         "@blazetrails/rack",
         "@blazetrails/ruby-compat"
       ],

@@ -9,6 +9,8 @@ export interface TokenVerifier {
   formAuthenticityToken(): Promise<string>;
   /** @internal */
   isVerifiedRequest(): Promise<boolean>;
+  /** @internal */
+  _markedForSameOriginVerification: boolean | null;
 }
 
 export class TokenVerifier {
@@ -16,11 +18,13 @@ export class TokenVerifier {
     return ActionController.Base.config();
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE request-forgery-protection-included-delegates-to-config
-   */
+  /** @internal */
   static configAccessor = Configurable.ClassMethods.configAccessor;
+
+  /** @inlinedFrom ActionController::RequestForgeryProtection#initialize rails/v8.1.4.1/actionpack/lib/action_controller/metal/request_forgery_protection.rb:373-376 */
+  constructor() {
+    this._markedForSameOriginVerification = null;
+  }
 
   config() {
     return (this.constructor as typeof TokenVerifier).config();
