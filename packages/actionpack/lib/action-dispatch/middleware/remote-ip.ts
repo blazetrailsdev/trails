@@ -104,9 +104,8 @@ function proxyMatches(proxy: Proxy | null, ipStr: string | undefined): boolean {
 }
 
 /** @internal */
-class XForwardedForParser extends RackRequest {
+export class XForwardedForParser extends RackRequest {
   /** @internal */
-  // @ts-expect-error TS2425: Rack::Request::Helpers is merged into Request as an interface, so TS sees forwardedPriority as a property
   override forwardedPriority(): Array<"forwarded" | "x_forwarded" | null> {
     return ["x_forwarded"];
   }
