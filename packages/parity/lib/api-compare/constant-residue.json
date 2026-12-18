@@ -1374,12 +1374,7 @@
       "xml/xpath/syntax-error.ts::SyntaxError": "Nokogiri::XML::XPath::SyntaxError"
     }
   },
-  "omniauth": {
-    "rows": 11,
-    "excluded": [],
-    "unwalked": [],
-    "residue": { "auth-hash.ts::InfoHash": "OmniAuth::AuthHash::InfoHash" }
-  },
+  "omniauth": { "rows": 10, "excluded": [], "unwalked": [], "residue": {} },
   "orm-adapter": {
     "rows": 4,
     "excluded": [],

@@ -2,31 +2,10 @@ import { Mash } from "@blazetrails/hashie/mash";
 import { Hash, type Hash as RbHash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { KeyStore } from "./key-store.js";
 
-export class AuthHash extends KeyStore {
-  static subkeyClass(): typeof Mash {
-    return Mash;
-  }
-
-  isValid(): boolean {
-    const info = this.info as InfoHash | null;
-    return rtest(this.isUid) && rtest(this.isProvider) && info != null && info.isValid();
-  }
-
-  override regularWriter(key: unknown, value: unknown): unknown {
-    if (key === "info" && rbObjIsKindOf(value, Hash) && !(value instanceof InfoHash)) {
-      value = new InfoHash(value as Record<string, unknown>);
-    }
-    return super.regularWriter(key, value);
-  }
-
-  static get InfoHash(): typeof InfoHash {
-    return InfoHash;
-  }
-}
-
-export class InfoHash extends KeyStore {
+class InfoHash extends KeyStore {
   #subset = false;
 
   static subkeyClass(): typeof Mash {
@@ -36,7 +15,7 @@ export class InfoHash extends KeyStore {
   get name(): unknown {
     if (rtest(this.get("name"))) return this.fetch("name");
     if (rtest(this.isFirstName) || rtest(this.isLastName)) {
-      return `${rbObjAsString(this.firstName)} ${rbObjAsString(this.lastName)}`.trim();
+      return strip(`${rbObjAsString(this.firstName)} ${rbObjAsString(this.lastName)}`);
     }
     if (rtest(this.isNickname)) return this.nickname;
 
@@ -80,6 +59,12 @@ export class InfoHash extends KeyStore {
     return hash;
   }
 
+  override initializeCopy(orig: InfoHash): this {
+    super.initializeCopy(orig);
+    if (orig.#subset) this.#subset = true;
+    return this;
+  }
+
   /** @internal */
   private subset<T extends InfoHash>(info: T): T {
     info.#subset = true;
@@ -87,8 +72,27 @@ export class InfoHash extends KeyStore {
   }
 }
 
+export class AuthHash extends KeyStore {
+  static readonly InfoHash = InfoHash;
+
+  static subkeyClass(): typeof Mash {
+    return Mash;
+  }
+
+  isValid(): boolean {
+    const info = this.info as InfoHash | null;
+    return rtest(this.isUid) && rtest(this.isProvider) && info != null && info.isValid();
+  }
+
+  override regularWriter(key: unknown, value: unknown): unknown {
+    if (key === "info" && rbObjIsKindOf(value, Hash) && !(value instanceof InfoHash)) {
+      value = new InfoHash(value as Record<string, unknown>);
+    }
+    return super.regularWriter(key, value);
+  }
+}
+
+export type { InfoHash };
+
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([
-  [() => AuthHash, null, "OmniAuth::AuthHash"],
-  [() => InfoHash, null, "OmniAuth::AuthHash::InfoHash"],
-]);
+defineConstants([[() => AuthHash, null, "OmniAuth::AuthHash"]]);

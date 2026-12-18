@@ -39,16 +39,16 @@ export class OmniAuth {
     return Strategies;
   }
 
-  static get AuthHash(): typeof AuthHash {
-    return AuthHash;
-  }
-
   static get KeyStore(): typeof KeyStore {
     return KeyStore;
   }
 
   static get Form(): typeof Form {
     return Form;
+  }
+
+  static get AuthHash(): typeof AuthHash {
+    return AuthHash;
   }
 
   static get FailureEndpoint(): typeof FailureEndpoint {
@@ -88,7 +88,7 @@ export class OmniAuth {
 
   static mockAuthFor(provider: string): AuthHash {
     const mockAuth = this.config().mockAuth;
-    const mock = mockAuth[String(provider)];
+    const mock = Object.hasOwn(mockAuth, String(provider)) ? mockAuth[String(provider)] : null;
     return rtest(mock) ? mock : mockAuth["default"];
   }
 

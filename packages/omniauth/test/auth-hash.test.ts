@@ -5,7 +5,9 @@ import { Hash } from "@blazetrails/ruby-compat/hash";
 import type { Logger } from "@blazetrails/ruby-compat/logger";
 import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthHash, InfoHash } from "../lib/auth-hash.js";
+import { AuthHash } from "../lib/auth-hash.js";
+
+const InfoHash = AuthHash.InfoHash;
 
 type H = Hash<string, unknown>;
 
