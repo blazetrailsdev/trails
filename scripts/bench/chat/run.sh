@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH="/opt/node/bin:$PATH"
 APP_NAME="${APP:-trails}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TRAILS="$(cd "$HERE/../../.." && pwd)"

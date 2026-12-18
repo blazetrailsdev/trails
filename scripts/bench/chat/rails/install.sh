@@ -11,3 +11,4 @@ if [ "$(/opt/ruby/bin/ruby -e 'print RUBY_VERSION' 2>/dev/null)" != "$RUBY_VERSI
   RUBY_CONFIGURE_OPTS=--enable-yjit "$work/ruby-build/bin/ruby-build" "$RUBY_VERSION" /opt/ruby
   rm -rf "$work"
 fi
+/opt/ruby/bin/gem install --no-document bundler -v 4.0.13
