@@ -31,15 +31,33 @@ if (names.length === 0) {
 
 const npm = new Npm();
 await npm.load();
-const request = (uri, method, body) =>
-  otplease(npm, npm.flatOptions, (opts) =>
-    (method === "DELETE" ? npmFetch : npmFetch.json)(uri, {
-      ...opts,
-      npmCommand: "trust",
-      method,
-      ...(body && { body }),
-    }),
-  );
+const isExpired = (error) => error?.code === "E404" && /\/-\/v1\/done/.test(error.message ?? "");
+const hhmm = (date) => date.toISOString().slice(11, 16);
+let approvals = 0;
+const request = async (uri, method, body) => {
+  for (let attempt = 0; ; attempt++) {
+    const issued = new Date();
+    try {
+      return await otplease(npm, npm.flatOptions, (opts) =>
+        (method === "DELETE" ? npmFetch : npmFetch.json)(uri, {
+          ...opts,
+          npmCommand: "trust",
+          method,
+          ...(body && { body }),
+        }),
+      );
+    } catch (error) {
+      if (!isExpired(error))
+        throw new Error(String(error?.message ?? error).split("\n")[0], { cause: error });
+      approvals++;
+      if (attempt > 0) {
+        console.error(`npm approval expired (link issued ${hhmm(issued)} UTC, ~5 min lifetime)`);
+        process.exit(1);
+      }
+      console.log(`approval ${approvals} expired; asking again`);
+    }
+  }
+};
 const trustUri = (name) => `/-/package/${name.replace("/", "%2f")}/trust`;
 const isOurs = (config) =>
   config.type === "github" &&
@@ -55,12 +73,12 @@ const backupDir = "node_modules/.cache/release-trust-backups";
 const without = [];
 const failedNames = new Set();
 for (const name of names) {
-  const configs = await request(trustUri(name), "GET");
-  const ours = (Array.isArray(configs) ? configs : []).find(isOurs);
-  if (ours && (ours.permissions ?? []).includes("manageDistTags")) continue;
-  without.push(name);
-  if (check) continue;
   try {
+    const configs = await request(trustUri(name), "GET");
+    const ours = (Array.isArray(configs) ? configs : []).find(isOurs);
+    if (ours && (ours.permissions ?? []).includes("manageDistTags")) continue;
+    without.push(name);
+    if (check) continue;
     if (!ours) {
       console.log(`${name}: no Trusted Publisher; adding one.`);
       await create(name, {
@@ -96,7 +114,7 @@ for (const name of names) {
   }
 }
 
-const confirmed = names.filter((n) => (check ? !without.includes(n) : !failedNames.has(n)));
+const confirmed = names.filter((n) => !failedNames.has(n) && (!check || !without.includes(n)));
 if (stateFile) {
   const known = (await readFile(stateFile, "utf8").catch(() => "")).split("\n").filter(Boolean);
   await mkdir(stateFile.replace(/\/[^/]*$/, ""), { recursive: true });
@@ -110,7 +128,7 @@ const failed = failedNames.size;
 if (check) {
   if (without.length) console.log(`Without "Allow npm dist-tag": ${without.join(" ")}`);
   else console.log(`Every package's Trusted Publisher may move dist-tags.`);
-  process.exitCode = without.length ? 1 : 0;
+  process.exitCode = without.length || failed ? 1 : 0;
 } else {
   if (without.length && !failed)
     console.log(`Done. Publish within two days, or npm expires the new configurations.`);
