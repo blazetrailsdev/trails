@@ -546,6 +546,18 @@ describe("gates: the changes job's outputs", () => {
   const manifests = readManifests();
   const at = (files, over = {}) => gates({ files, event: "pull_request", manifests, ...over });
 
+  it.each(["packages/actionview/lib/x.ts", "packages/actionview/test/fixtures/x.tse"])(
+    "an actionview-only PR touching %s runs the leaf actionview step, not trails-tsc-tests",
+    (file) => {
+      const changes = at([file]);
+      expect(changes.actionview_affected).toBe("true");
+      expect(changes.trails_tsc_affected).toBe("false");
+      const lanes = plan({ ...READY_PR, changes }).lanes;
+      expect(lanes["leaf-tests"].steps.actionview).toBe(true);
+      expect(lanes["trails-tsc-tests"].run).toBe(false);
+    },
+  );
+
   it("forces every gate on a non-PR event or with no reliable diff", () => {
     for (const input of [{ event: "push" }, { event: "schedule" }, { files: null }]) {
       const out = at(["docs/a.md"], input);
