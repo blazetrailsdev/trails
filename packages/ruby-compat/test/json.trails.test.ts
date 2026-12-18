@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { Hash } from "../lib/hash.js";
 import { JSON } from "../lib/json.js";
+import { TypeError } from "../lib/type-error.js";
+import { SystemStackError } from "../lib/exception.js";
 
 describe("JSON.parse", () => {
   it("parses a string source", () => {
@@ -87,5 +89,98 @@ describe("JSON.prettyGenerate", () => {
     expect(JSON.prettyGenerate({ e: "1", f: { g: {} } }, { indent: "  ", objectNl: "\n  " })).toBe(
       '{\n    "e": "1",\n    "f": {\n      "g": {\n      }\n    }\n  }',
     );
+  });
+});
+
+describe("JSON::Fragment", () => {
+  it("writes its json verbatim from generate and from a Coder", () => {
+    const fragment = new JSON.Fragment('{"a":[1,2]}');
+    expect(JSON.generate([fragment])).toBe('[{"a":[1,2]}]');
+    expect(new JSON.Coder().dump({ x: fragment })).toBe('{"x":{"a":[1,2]}}');
+  });
+
+  it("converts a to_str argument and raises TypeError for anything else", () => {
+    expect(new JSON.Fragment({ toStr: () => "1" }).json).toBe("1");
+    expect(() => new JSON.Fragment(1)).toThrow(TypeError);
+  });
+
+  it("writes a subclass's json from the non-strict generate", () => {
+    class F extends JSON.Fragment {}
+    expect(JSON.generate([new F("true")])).toBe("[true]");
+  });
+});
+
+describe("JSON::Coder", () => {
+  it("passes a non-native value and a non-String key through the block", () => {
+    const seen: [unknown, boolean][] = [];
+    const coder = new JSON.Coder((value, isKey) => {
+      seen.push([value, isKey]);
+      return isKey ? `k${String(value)}` : "obj";
+    });
+    const key = { k: 1 } as object;
+    const value = new (class Thing {})();
+    expect(coder.dump(new Map<unknown, unknown>([[key, value]]))).toBe(
+      '{"k[object Object]":"obj"}',
+    );
+    expect(seen).toEqual([
+      [key, true],
+      [value, false],
+    ]);
+  });
+
+  it("writes a String object or a byte String the block returns as a String", () => {
+    expect(new JSON.Coder(() => new String("hi")).dump([new (class X {})()])).toBe('["hi"]');
+    expect(new JSON.Coder(() => new Uint8Array([104, 105])).dump([new (class X {})()])).toBe(
+      '["hi"]',
+    );
+  });
+
+  it("raises GeneratorError without a block, or when the block returns a non-native value", () => {
+    const thing = new (class Thing {})();
+    expect(() => new JSON.Coder().dump(thing)).toThrow(JSON.GeneratorError);
+    expect(() => new JSON.Coder((v) => v).dump(thing)).toThrow(JSON.GeneratorError);
+    expect(() => new JSON.Coder(() => 1).dump(new Map([[{}, 1]]))).toThrow(
+      "Integer not allowed as object key in JSON",
+    );
+  });
+
+  it("raises GeneratorError for a non-finite Float the block returns unchanged", () => {
+    expect(() => new JSON.Coder((v) => v).dump(NaN)).toThrow("NaN not allowed in JSON");
+    expect(new JSON.Coder(() => null).dump([Infinity])).toBe("[null]");
+  });
+
+  it("raises NestingError past max_nesting", () => {
+    const a: unknown[] = [];
+    a.push(a);
+    expect(() => new JSON.Coder().dump(a)).toThrow(
+      "nesting of 100 is too deep. Did you try to serialize objects with circular references?",
+    );
+  });
+});
+
+describe("SystemStackError", () => {
+  it("is raised with Ruby's message and matches a V8 stack overflow", () => {
+    expect(new SystemStackError().message).toBe("stack level too deep");
+    const overflow = (): number => overflow() + 1;
+    expect(overflow).toThrow(SystemStackError);
+  });
+});
+
+describe("JSON::Coder invalid UTF-8", () => {
+  it("raises GeneratorError for a byte String that is not valid UTF-8", () => {
+    expect(() => new JSON.Coder(() => new Uint8Array([0xff])).dump([new (class X {})()])).toThrow(
+      "source sequence is illegal/malformed utf-8",
+    );
+  });
+});
+
+describe("JSON.parse bignum", () => {
+  it("parses an integer past 2**53 as an exact bigint", () => {
+    expect(JSON.parse('{"id":9007199254740993}')).toEqual({ id: 9007199254740993n });
+    expect(JSON.parse("[-90071992547409930, 1.5e300, 3]")).toEqual([
+      -90071992547409930n,
+      1.5e300,
+      3,
+    ]);
   });
 });

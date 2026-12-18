@@ -478,7 +478,7 @@ export {
 } from "./variable.js";
 export { isEmpty } from "./ruby-empty.js";
 export { RuntimeError } from "./runtime-error.js";
-export { Exception, excSetupMessage } from "./exception.js";
+export { Exception, excSetupMessage, SystemStackError } from "./exception.js";
 export { excToS } from "./exc-to-s.js";
 export { StandardError } from "./standard-error.js";
 export { Interrupt, SignalException } from "./signal-exception.js";

@@ -702,7 +702,7 @@
     }
   },
   "activesupport": {
-    "rows": 214,
+    "rows": 215,
     "excluded": [
       "cache/deserialization-error.ts::DeserializationError",
       "cache/store.ts::Store",
@@ -822,6 +822,7 @@
       "event-reporter.ts::EventContext": "ActiveSupport::EventContext",
       "event-reporter.ts::TagStack": "ActiveSupport::TagStack",
       "json/encoding.ts::Encoding": "ActiveSupport::JSON::Encoding",
+      "json/encoding.ts::JSONGemCoderEncoder": "ActiveSupport::JSON::Encoding::JSONGemCoderEncoder",
       "json/encoding.ts::JSONGemEncoder": "ActiveSupport::JSON::Encoding::JSONGemEncoder",
       "notifications/fanout.ts::AllMessages": "ActiveSupport::Notifications::Fanout::Subscribers::Matcher::AllMessages",
       "notifications/fanout.ts::EventObject": "ActiveSupport::Notifications::Fanout::Subscribers::EventObject",

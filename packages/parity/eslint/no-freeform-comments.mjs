@@ -65,6 +65,9 @@ import { lineLeadingTag } from "./jsdoc-tag-line.mjs";
  * specific than what was there. The marker's own reason text is kept with it,
  * as with `eslint-disable-next-line -- <reason>`.
  *
+ * A `vendor/json/<file>:<line>` citation names the json gem source, which MRI
+ * 3.3 does not bundle at the version Rails 8.1 selects `JSONGemCoderEncoder` on.
+ *
  * A `vendor/ruby/<file>:<line>` citation is read by
  * `packages/parity/eslint/ruby-compat-needs-mri-citation.mjs`, which REQUIRES one on every
  * `@blazetrails/ruby-compat` export and RESOLVES it against the pinned
@@ -81,7 +84,7 @@ import { lineLeadingTag } from "./jsdoc-tag-line.mjs";
  * prose instead. No skip in the repo uses the legacy form.
  */
 const DIRECTIVE_RE =
-  /^[\s*]*(?:eslint-(?:disable|enable)(?:-next-line|-line)?\b|eslint\s|globals?\s|exported\b|@ts-(?:expect-error|ignore|nocheck)\b|prettier-ignore\b|(?:v8|c8|istanbul|node:coverage)\s+ignore\b|@vitest-environment\b|#!)|\bboundary:|@boundary-file:|@nie\s+disposition=|\bdrift-ok:|\bPERMANENT-SKIP:|\bBLOCKED:|\bvendor\/ruby\/[A-Za-z0-9_./+-]+:\d+/iu;
+  /^[\s*]*(?:eslint-(?:disable|enable)(?:-next-line|-line)?\b|eslint\s|globals?\s|exported\b|@ts-(?:expect-error|ignore|nocheck)\b|prettier-ignore\b|(?:v8|c8|istanbul|node:coverage)\s+ignore\b|@vitest-environment\b|#!)|\bboundary:|@boundary-file:|@nie\s+disposition=|\bdrift-ok:|\bPERMANENT-SKIP:|\bBLOCKED:|\bvendor\/(?:ruby|json)\/[A-Za-z0-9_./+-]+:\d+/iu;
 
 /**
  * The repo's own JSDoc flags, the only tags that survive. Each is read by a
