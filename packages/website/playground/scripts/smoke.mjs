@@ -1239,7 +1239,10 @@ try {
           const cache = await caches.open(`trails-playground-${version}`);
           const keys = (await cache.keys()).map((r) => new URL(r.url).pathname);
           const assets = files.filter(
-            (f) => f.startsWith("assets/") && !f.startsWith("assets/editor"),
+            (f) =>
+              f.startsWith("assets/") &&
+              !f.startsWith("assets/editor") &&
+              !f.startsWith("assets/starter-chat-"),
           );
           return keys.filter((k) => k.includes("/assets/")).length >= assets.length ? keys : null;
         });
