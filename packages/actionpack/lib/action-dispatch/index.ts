@@ -126,6 +126,7 @@ export { DebugView } from "./middleware/debug-view.js";
 export {
   RemoteIp,
   GetIp,
+  XForwardedForParser,
   IpSpoofAttackError,
   TRUSTED_PROXIES,
   type Proxy,

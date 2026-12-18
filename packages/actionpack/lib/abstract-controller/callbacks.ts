@@ -258,12 +258,10 @@ export const appendBeforeAction = beforeAction;
 export const appendAfterAction = afterAction;
 export const appendAroundAction = aroundAction;
 
-/** @internal */
 export const DEFAULT_INTERNAL_METHODS: readonly string[] = Object.freeze([
   "_runProcessActionCallbacks",
 ]);
 
-/** @internal */
 export function internalMethods(this: typeof Base): string[] {
   return (rbCallSuper(this, internalMethods) as string[]).concat(DEFAULT_INTERNAL_METHODS);
 }
