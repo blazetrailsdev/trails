@@ -1,6 +1,5 @@
 import { Utils } from "@blazetrails/rack";
 import { eachPair, Hash, hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { last } from "@blazetrails/ruby-compat/array";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { TopLevel, isPlainHash, rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
@@ -43,8 +42,7 @@ export const SignIns = {
       this.session(),
       "omniauth.sign_ins",
       Object.fromEntries(
-        // eslint-disable-next-line blazetrails/ruby-compat-native-required -- slice(-0) keeps every entry and a negative count does not raise, unlike Array#last(n)
-        last(Object.entries(signIns), TopLevel.OmniAuth!.config().maxRememberedSignIns),
+        Object.entries(signIns).slice(-TopLevel.OmniAuth!.config().maxRememberedSignIns),
       ),
     );
   },
@@ -63,7 +61,7 @@ export const SignIns = {
       typeof key === "string"
         ? (Object.keys(signIns).find((stored) => Utils.secureCompare(stored, key)) ?? null)
         : null;
-    const signIn = hashDelete(signIns, remembered) as SignIn | null;
+    const signIn = remembered === null ? null : hashDelete<SignIn>(signIns, remembered);
     if (rtest(signIn)) await hashAset(this.session(), "omniauth.sign_ins", signIns);
     return (this._rememberedSignIn = signIn);
   },
