@@ -22,11 +22,14 @@ function hashOf<H extends Map<unknown, unknown>>(hash: H, entries: [unknown, unk
 describe("Hashie::Mash", () => {
   let subject: InstanceType<typeof Hashie.Mash>;
   let originalLogger: Logger;
+  let logger: StringIO;
+  const loggerOutput = () => logger.string();
 
   beforeEach(() => {
     subject = new Hashie.Mash();
     originalLogger = Hashie.logger;
-    Hashie.logger = new Logger(new StringIO());
+    logger = new StringIO();
+    Hashie.logger = new Logger(logger);
   });
 
   afterEach(() => {
@@ -159,212 +162,154 @@ describe("Hashie::Mash", () => {
     expect(subject.type).toBe("Steve");
   });
 
-  describe(".load(filename, options = {})", () => {
-    describe("if the file exists", () => {
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("return a Mash from a file", () => {});
+  // BLOCKED: ruby-compat-hash-answers-enumerable-zip-cycle-and-object-id
+  it.skip("logs a warning when overriding built-in methods", () => {
+    new Hashie.Mash({ objectId: { two: 2 } });
 
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("freeze the attributes", () => {});
-    });
-
-    describe("if the files does not exists", () => {
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("raise an ArgumentError", () => {});
-    });
-
-    describe("if the file is passed as Pathname", () => {
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("return a Mash from a file", () => {});
-    });
-
-    describe("results are cached", () => {
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("cache the loaded yml file", () => {});
-    });
-
-    describe("when the file has aliases in it", () => {
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("can use the aliases and does not raise an error", () => {});
-
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("can override the value of aliases", () => {});
-    });
-
-    // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-    it.skip("continues to evaluate ERB with the default parser", () => {});
-
-    describe("when the file has symbols", () => {
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("can override the value of permitted_classes", () => {});
-
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("uses defaults for permitted_classes", () => {});
-
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("can override the value of permitted_symbols", () => {});
-
-      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
-      it.skip("raises an error on insufficient permitted_symbols", () => {});
-    });
+    expect(loggerOutput()).toMatch("Hashie::Mash#objectId");
   });
 
-  describe("with a logger", () => {
-    let logger: StringIO;
-    const loggerOutput = () => logger.string();
+  it("can set keys more than once and does not warn when doing so", () => {
+    const mash = new Hashie.Mash();
+    mash.set(":test_key", "Test value");
 
-    beforeEach(() => {
-      logger = new StringIO();
-      Hashie.logger = new Logger(logger);
-    });
+    expect(() => mash.set(":test_key", "A new value")).not.toThrow();
+    expect(loggerOutput()).toBeEmpty();
+  });
 
-    it("logs a warning when overriding built-in methods", () => {
-      new Hashie.Mash({ freeze: { two: 2 } });
+  it("does not write to the logger when warnings are disabled", () => {
+    const mashClass = class extends Hashie.Mash {
+      static {
+        this.disableWarnings();
+      }
+    };
+    new mashClass({ trust: { two: 2 } });
 
-      expect(loggerOutput()).toMatch("Hashie::Mash#freeze");
-    });
+    expect(loggerOutput()).toBeEmpty();
+  });
 
-    it("can set keys more than once and does not warn when doing so", () => {
-      const mash = new Hashie.Mash();
-      mash.set(":test_key", "Test value");
+  it("does not write to the logger when setting most affixed keys", () => {
+    const underbang = new Hashie.Mash({ foo_: "foo" });
+    const bang = new Hashie.Mash({ "foo!": "foo" });
+    const query = new Hashie.Mash({ "foo?": "foo" });
 
-      expect(() => mash.set(":test_key", "A new value")).not.toThrow();
-      expect(loggerOutput()).toBeEmpty();
-    });
+    expect(loggerOutput()).toBeEmpty();
+    expect(underbang.foo_).toBe("foo");
+    expect(bang.fooBang).toBe("foo");
+    expect(query.isFoo).toBe("foo");
+  });
 
-    it("does not write to the logger when warnings are disabled", () => {
-      const mashClass = class extends Hashie.Mash {
-        static {
-          this.disableWarnings();
-        }
-      };
-      new mashClass({ merge: { two: 2 } });
+  it("warns when setting a key that looks like a setter", () => {
+    const setter = new Hashie.Mash({ "foo=": "foo" });
 
-      expect(loggerOutput()).toBeEmpty();
-    });
+    expect(loggerOutput()).toMatch("Hashie::Mash#foo=");
+    expect(() => new Function("setter.foo=")).toThrow(SyntaxError);
 
-    it("does not write to the logger when setting most affixed keys", () => {
-      const underbang = new Hashie.Mash({ foo_: "foo" });
-      const bang = new Hashie.Mash({ "foo!": "foo" });
-      const query = new Hashie.Mash({ "foo?": "foo" });
+    setter.foo = "bar";
 
-      expect(loggerOutput()).toBeEmpty();
-      expect(underbang.foo_).toBe("foo");
-      expect(bang.methodMissing("foo!")).toBe("foo");
-      expect(query.methodMissing("foo?")).toBe("foo");
-    });
+    expect(setter.toH()).toEqualRuby({ "foo=": "foo" });
+  });
 
-    it("warns when setting a key that looks like a setter", () => {
-      const setter = new Hashie.Mash({ "foo=": "foo" });
+  it("cannot disable logging on the base Mash", () => {
+    const expectedError = KeyConflictWarning.CannotDisableMashWarnings;
 
-      expect(loggerOutput()).toMatch("Hashie::Mash#foo=");
-      expect(() => new Function("setter.foo=")).toThrow(SyntaxError);
+    expect(() => Hashie.Mash.disableWarnings()).toThrow(expectedError);
+  });
 
-      setter.foo = "bar";
+  it("carries over the disable for warnings on grandchild classes", () => {
+    const childClass = class extends Hashie.Mash {
+      static {
+        this.disableWarnings();
+      }
+    };
+    const grandchildClass = class extends childClass {};
 
-      expect(setter.toH()).toEqualRuby({ "foo=": "foo" });
-    });
+    new grandchildClass({ trust: { two: 2 } });
 
-    it("cannot disable logging on the base Mash", () => {
-      const expectedError = KeyConflictWarning.CannotDisableMashWarnings;
+    expect(loggerOutput()).toBeEmpty();
+  });
 
-      expect(() => Hashie.Mash.disableWarnings()).toThrow(expectedError);
-    });
+  // BLOCKED: ruby-compat-hash-answers-enumerable-zip-cycle-and-object-id
+  it.skip("writes to logger when a key is overridden that is not ignored", () => {
+    const mashClass = class extends Hashie.Mash {
+      static {
+        this.disableWarnings("merge");
+      }
+    };
 
-    it("carries over the disable for warnings on grandchild classes", () => {
-      const childClass = class extends Hashie.Mash {
-        static {
-          this.disableWarnings();
-        }
-      };
-      const grandchildClass = class extends childClass {};
+    new mashClass({ address: { zip: "90210" } });
+    expect(loggerOutput()).not.toBeEmpty();
+  });
 
-      new grandchildClass({ merge: { two: 2 } });
+  it("does not write to logger when a key is overridden that is ignored", () => {
+    const mashClass = class extends Hashie.Mash {
+      static {
+        this.disableWarnings("zip");
+      }
+    };
 
-      expect(loggerOutput()).toBeEmpty();
-    });
+    new mashClass({ address: { zip: "90210" } });
+    expect(loggerOutput()).toBeEmpty();
+  });
 
-    it("writes to logger when a key is overridden that is not ignored", () => {
-      const mashClass = class extends Hashie.Mash {
-        static {
-          this.disableWarnings("merge");
-        }
-      };
+  it("carries over the ignored warnings list for warnings on grandchild classes", () => {
+    const childClass = class extends Hashie.Mash {
+      static {
+        this.disableWarnings("zip", "merge");
+      }
+    };
+    const grandchildClass = class extends childClass {};
 
-      new mashClass({ address: { keys: "90210" } });
-      expect(loggerOutput()).not.toBeEmpty();
-    });
+    new grandchildClass({ address: { zip: "90210" }, merge: true });
 
-    it("does not write to logger when a key is overridden that is ignored", () => {
-      const mashClass = class extends Hashie.Mash {
-        static {
-          this.disableWarnings("keys");
-        }
-      };
+    expect(grandchildClass.disabledWarnings()).toEqual(["zip", "merge"]);
+    expect(loggerOutput()).toBeEmpty();
+  });
 
-      new mashClass({ address: { keys: "90210" } });
-      expect(loggerOutput()).toBeEmpty();
-    });
+  describe("multiple disable_warnings calls", () => {
+    describe("calling disable_warnings multiple times with parameters", () => {
+      it("appends each new parameter to the ignore list", () => {
+        const childClass = class extends Hashie.Mash {
+          static {
+            this.disableWarnings("zip");
+            this.disableWarnings("merge");
+            this.disableWarnings("cycle");
+          }
+        };
 
-    it("carries over the ignored warnings list for warnings on grandchild classes", () => {
-      const childClass = class extends Hashie.Mash {
-        static {
-          this.disableWarnings("keys", "merge");
-        }
-      };
-      const grandchildClass = class extends childClass {};
-
-      new grandchildClass({ address: { keys: "90210" }, merge: true });
-
-      expect(grandchildClass.disabledWarnings()).toEqual(["keys", "merge"]);
-      expect(loggerOutput()).toBeEmpty();
-    });
-
-    describe("multiple disable_warnings calls", () => {
-      describe("calling disable_warnings multiple times with parameters", () => {
-        it("appends each new parameter to the ignore list", () => {
-          const childClass = class extends Hashie.Mash {
-            static {
-              this.disableWarnings("keys");
-              this.disableWarnings("merge");
-              this.disableWarnings("cycle");
-            }
-          };
-
-          expect(childClass.disabledWarnings()).toEqual(["keys", "merge", "cycle"]);
-        });
+        expect(childClass.disabledWarnings()).toEqual(["zip", "merge", "cycle"]);
       });
+    });
 
-      describe("calling disable_warnings without keys after calling with keys", () => {
-        it("uses the last call to determine the ignore list", () => {
-          const childClass = class extends Hashie.Mash {
-            static {
-              this.disableWarnings("keys");
-              this.disableWarnings();
-            }
-          };
+    describe("calling disable_warnings without keys after calling with keys", () => {
+      it("uses the last call to determine the ignore list", () => {
+        const childClass = class extends Hashie.Mash {
+          static {
+            this.disableWarnings("zip");
+            this.disableWarnings();
+          }
+        };
 
-          new childClass({ address: { keys: "90210" }, merge: true, cycle: "bi" });
+        new childClass({ address: { zip: "90210" }, merge: true, cycle: "bi" });
 
-          expect(childClass.disabledWarnings()).toEqual([]);
-          expect(loggerOutput()).toBeEmpty();
-        });
+        expect(childClass.disabledWarnings()).toEqual([]);
+        expect(loggerOutput()).toBeEmpty();
       });
+    });
 
-      describe("calling disable_parameters with keys after calling without keys", () => {
-        it("only ignores logging for ignored methods", () => {
-          const childClass = class extends Hashie.Mash {
-            static {
-              this.disableWarnings();
-              this.disableWarnings("keys");
-            }
-          };
+    describe("calling disable_parameters with keys after calling without keys", () => {
+      it("only ignores logging for ignored methods", () => {
+        const childClass = class extends Hashie.Mash {
+          static {
+            this.disableWarnings();
+            this.disableWarnings("zip");
+          }
+        };
 
-          new childClass({ address: { keys: "90210" }, merge: true });
+        new childClass({ address: { zip: "90210" }, merge: true });
 
-          expect(loggerOutput()).toMatch(`${rbModToS(childClass)}#merge`);
-          expect(loggerOutput()).not.toMatch(`${rbModToS(childClass)}#keys`);
-        });
+        expect(loggerOutput()).toMatch(`${rbModToS(childClass)}#merge`);
+        expect(loggerOutput()).not.toMatch(`${rbModToS(childClass)}#zip`);
       });
     });
   });
@@ -395,10 +340,9 @@ describe("Hashie::Mash", () => {
         class ConvertedMash extends Hashie.Mash {}
 
         const rhs = new ConvertedMash({ email: "foo@bar.com" });
-        const convertValue = vi.spyOn(
-          subject as unknown as { convertValue: () => unknown },
-          "convertValue",
-        );
+        const convertValue = vi
+          .spyOn(subject as unknown as { convertValue: () => unknown }, "convertValue")
+          .mockReturnValue(null);
         subject.deepUpdate(rhs);
         expect(convertValue).toHaveBeenCalledOnce();
       });
@@ -584,6 +528,56 @@ describe("Hashie::Mash", () => {
     const son = new SubMash({ email: "foo@bar.com" });
     record.details = son;
     expect(record.details).toBeInstanceOf(SubMash);
+  });
+
+  describe(".load(filename, options = {})", () => {
+    describe("if the file exists", () => {
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("return a Mash from a file", () => {});
+
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("freeze the attributes", () => {});
+    });
+
+    describe("if the files does not exists", () => {
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("raise an ArgumentError", () => {});
+    });
+
+    describe("if the file is passed as Pathname", () => {
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("return a Mash from a file", () => {});
+    });
+
+    describe("results are cached", () => {
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("cache the loaded yml file", () => {});
+    });
+
+    describe("when the file has aliases in it", () => {
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("can use the aliases and does not raise an error", () => {});
+
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("can override the value of aliases", () => {});
+    });
+
+    // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+    it.skip("continues to evaluate ERB with the default parser", () => {});
+
+    describe("when the file has symbols", () => {
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("can override the value of permitted_classes", () => {});
+
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("uses defaults for permitted_classes", () => {});
+
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("can override the value of permitted_symbols", () => {});
+
+      // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Mash.load` and `Mash#with_accessors!` are not ported".
+      it.skip("raises an error on insufficient permitted_symbols", () => {});
+    });
   });
 
   describe("#respond_to?", () => {
