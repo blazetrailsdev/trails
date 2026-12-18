@@ -165,13 +165,13 @@ export class LogSubscriber extends Subscriber {
     return check ? check(l) : false;
   }
 
-  override call(event: Event): void {
-    if (!this.logger) return;
+  override call(event: Event): unknown {
     try {
-      super.call(event);
+      if (this.logger) return super.call(event);
+      return null;
     } catch (e) {
       if (!(e instanceof Error)) throw e;
-      this._logException(event.name, e);
+      return this._logException(event.name, e);
     }
   }
 
