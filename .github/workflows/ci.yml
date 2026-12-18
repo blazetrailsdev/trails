@@ -789,11 +789,14 @@ jobs:
           scripts/mysql-grant-namespaces.test.ts
           scripts/stale-story-references.test.ts
           scripts/start-worktree.test.ts
+          scripts/lint-rewritten-files.test.ts
           scripts/closing-story-references.test.ts
           scripts/non-transactional-row-writes.test.ts
           scripts/package-files-field.test.ts
           scripts/package-publish-shape.test.ts
           scripts/typescript-prerelease-pin.test.ts
+          scripts/release-bootstrap.test.ts
+          scripts/release-trust.test.ts
           scripts/package-size/side-effects.test.ts
           scripts/package-size/optional-peers-dts.test.ts
           scripts/require-canonical-rebuild-directives.test.ts
@@ -875,6 +878,8 @@ jobs:
           packages/et-orbi
           packages/fugit
           packages/globalid
+          packages/hashie
+          packages/omniauth
           packages/html-sanitizer
           packages/i18n
           packages/mail
@@ -959,7 +964,7 @@ jobs:
         run: pnpm vitest run packages/actioncable
       - name: Action View tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.actionview }}
-        run: pnpm vitest run packages/actionview packages/autolink
+        run: pnpm vitest run packages/actionview packages/autolink packages/trails-tsc/test/plugins/tse-stand-in.test.ts
       - name: TSE Compiler tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps['tse-compiler'] }}
         run: pnpm vitest run packages/tse-compiler
@@ -1203,6 +1208,8 @@ jobs:
           packages/et-orbi
           packages/fugit
           packages/globalid
+          packages/hashie
+          packages/omniauth
           packages/i18n
           packages/mail
           packages/actionmailer

@@ -528,6 +528,13 @@ describe("CompositePrimaryKeyTest", () => {
     }
   });
 
+  it("reading composite primary key after partial select returns nil", async () => {
+    const book = (await CpkBook.select("title").first()) as CpkBook;
+
+    expect(book.author_id).toBeNull();
+    expect(book.id).toEqual([null, null]);
+  });
+
   it("assigning a non array value to model with composite primary key raises", async () => {
     const book = new CpkBook();
 

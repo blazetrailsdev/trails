@@ -303,7 +303,11 @@ export class SyntaxErrorInTemplate extends TemplateError {
     super(template, original);
     this.offendingCodeString = offendingCodeString;
     this.name = "ActionView::SyntaxErrorInTemplate";
-    this.message = `Encountered a syntax error while rendering template: check ${this.offendingCodeString}\n`;
+    if (template instanceof ActionView.Template.Inline) {
+      this.message = `Encountered a syntax error while rendering template: check ${this.offendingCodeString}\n`;
+    } else {
+      this.message = `Encountered a syntax error while rendering template located at: ${template.shortIdentifier}`;
+    }
   }
 
   override annotatedSourceCode(): string[] {

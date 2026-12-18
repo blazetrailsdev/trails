@@ -9,7 +9,7 @@ function adapterWith(raw: unknown): Mysql2Adapter {
   return adapter;
 }
 
-async function promiseConnection(base: object): Promise<unknown> {
+async function promiseConnection(base: object) {
   const PromiseConnection = (mysql as unknown as { PromiseConnection: new (c: object) => unknown })
     .PromiseConnection;
   const connection = new PromiseConnection(Object.assign(Object.create({ on() {} }), base));
@@ -32,12 +32,23 @@ describe("Mysql2Adapter#isConnected", () => {
     expect(adapterWith(await promiseConnection({ _closing: false })).isConnected()).toBe(true);
   });
 
-  it("is false once the driver connection is closing", async () => {
-    expect(adapterWith(await promiseConnection({ _closing: true })).isConnected()).toBe(false);
+  it("is false once the client has closed", async () => {
+    const raw = await promiseConnection({
+      _closing: false,
+      end: (cb: () => void) => cb(),
+    });
+    await raw.close();
+    expect(adapterWith(raw).isConnected()).toBe(false);
   });
 
-  it("is false once the driver stream is destroyed", async () => {
-    const raw = await promiseConnection({ _closing: false, stream: { destroyed: true } });
+  it("is true after the driver stream is destroyed until a ping notices", async () => {
+    const raw = await promiseConnection({
+      _closing: false,
+      stream: { destroyed: true },
+      ping: (cb: (e: Error) => void) => cb(new Error("closed")),
+    });
+    expect(adapterWith(raw).isConnected()).toBe(true);
+    expect(await raw.ping()).toBe(false);
     expect(adapterWith(raw).isConnected()).toBe(false);
   });
 });

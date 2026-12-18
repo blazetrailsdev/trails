@@ -54,14 +54,14 @@ export const INFRA_RE =
   /^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|scripts\/|\.github\/workflows\/ci\.yml$|\.github\/actions\/)/;
 /** Subtrees of scripts/ that INFRA_RE sweeps up but that are not cross-cutting. */
 export const INFRA_CARVEOUT_RE =
-  /^scripts\/((tasks|ci(?!\/plan\.mjs$)|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)\/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(canonical-zone-identifiers|fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)/;
+  /^scripts\/((tasks|ci(?!\/(plan\.mjs|ar-shard-queue\.mts)$)|guides-typecheck|rails-find|phase-g-hunt|fixtures-inventory|test-deps|__fixtures__|fixtures-compare|schema-compare|bench|boot-graph|package-size|papers)\/|(strip-asany|ci-suite-coverage|mixin-declaration-drift|mysql-grant-namespaces|stale-story-references|closing-story-references|generate-(canonical-zone-identifiers|fixture-parity-(exclude|map)|onigmo-ctype|tzdata-(abbreviations|isdst)|unicode-normalize-tables))(\.test)?\.ts$)/;
 /** The draft opt-in for the PG/MariaDB suites. */
 export const DB_ADAPTER_RE =
   /^(packages\/activerecord\/(test\/cases\/adapters\/(postgresql|abstract-mysql-adapter)|(lib|test\/cases)\/connection-adapters\/(postgresql|mysql|mysql2|abstract-mysql-adapter|abstract\/|abstract-adapter\.ts|column\.ts|adapter-args\.ts|sql-classification\.ts|pool))|packages\/mysql2\/|packages\/pg\/|packages\/arel\/lib\/visitors\/(postgres|mysql)|packages\/activerecord-cli\/test\/__e2e__\/(postgres|mysql))/;
 export const TRAILS_TSC_RE = /^packages\/(trails-tsc|tsc-core)\//;
 export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
-  /^(packages\/|examples\/[^/]+\/packages\/|scripts\/|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+\/bump-ledger\/))/;
+  /^(packages\/|examples\/[^/]+\/packages\/|scripts\/|parity\/|parity\.config\.ts$|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts|fetch(\.test)?\.ts)$|[^/]+\/bump-ledger\/))/;
 /** A PR's own example, guide and playground paths; the nightly adds their package dependencies. */
 export const EXAMPLES_RE =
   /^(examples\/|scripts\/(guides-typecheck\/|examples-typecheck\.sh$)|packages\/website\/(docs\/guides|playground)\/)/;
@@ -89,7 +89,7 @@ const PACKAGE_ONLY_RE =
 const UNSCOPED_RE =
   /^(scripts\/ci\/(plan|unit-packages|sql-lanes)\.mjs$|(packages\/parity\/)?eslint\/|eslint\.config\.mjs$|vendor\/)/;
 const UNIT_RE =
-  /^packages\/(arel|activejob|activemodel|activesupport|bcrypt|builder|chronic|date|did-you-mean|et-orbi|fugit|globalid|html-sanitizer|i18n|listen|mail|marcel|image-processing|mini-magick|mini-mime|msgpack|net-smtp|nokogiri|raabro|connection-pool|rake|ruby-compat|tzinfo|vitest-matchers|zeitwerk|addressable|jwt|web-push|rqrcode-core|rqrcode|chunky-png)$/;
+  /^packages\/(arel|activejob|activemodel|activesupport|bcrypt|builder|chronic|date|did-you-mean|et-orbi|fugit|globalid|hashie|omniauth|html-sanitizer|i18n|listen|mail|marcel|image-processing|mini-magick|mini-mime|msgpack|net-smtp|nokogiri|raabro|connection-pool|rake|ruby-compat|tzinfo|vitest-matchers|zeitwerk|addressable|jwt|web-push|rqrcode-core|rqrcode|chunky-png)$/;
 
 /**
  * The package gates derived from the workspace graph: each names the suites

@@ -170,15 +170,27 @@ jobs:
           set -euo pipefail
           npm --version
           case "$GITHUB_REF_TYPE:$GITHUB_REF_NAME" in branch:*) tag=rc ;; *-alpha*) tag=alpha ;; *) tag=latest ;; esac
-          while read -r f; do
-            manifest="$(tar -xzOf "$f" package/package.json)"
-            spec="$(jq -r '"\(.name)@\(.version)"' <<<"$manifest")"
+          export tag
+          failed="$RUNNER_TEMP/failed.txt"
+          : > "$failed"
+          publish_one() {
+            local f=$1 spec
+            spec="$(tar -xzOf "$f" package/package.json | jq -r '"\(.name)@\(.version)"')"
             if [ "$(npm view "$spec" version 2>/dev/null)" = "${spec##*@}" ]; then
               echo "$spec is already published"
-              continue
+            elif npm publish "$f" --ignore-scripts --provenance --access public --tag "$tag" >"$f.log" 2>&1; then
+              echo "published $spec"
+            else
+              cat "$f.log" >&2
+              echo "$spec" >> "$RUNNER_TEMP/failed.txt"
             fi
-            npm publish "$f" --ignore-scripts --provenance --access public --tag "$tag"
-          done < "$RUNNER_TEMP/order.txt"
+          }
+          export -f publish_one
+          xargs -P 8 -I{} bash -c 'publish_one "$1"' _ {} < "$RUNNER_TEMP/order.txt"
+          if [ -s "$failed" ]; then
+            echo "::error::npm publish failed for: $(sort "$failed" | tr '\n' ' ')"
+            exit 1
+          fi
 
   registry:
     name: Registry check

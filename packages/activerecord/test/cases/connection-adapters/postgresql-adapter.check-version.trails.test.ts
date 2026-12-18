@@ -14,7 +14,7 @@ describe("PostgreSQLAdapter#checkVersion", () => {
     adapter.lock = NullLock;
     (adapter as unknown as { getDatabaseVersion: () => number }).getDatabaseVersion = () => 90_2_00;
     await expect(adapter.checkVersion()).rejects.toThrow(
-      "Your version of PostgreSQL (90200) is too old. Active Record supports PostgreSQL >= 9.3.",
+      "Your version of PostgreSQL (90200) is too old. Active Record supports PostgreSQL >= 9.5.",
     );
   });
 
@@ -28,7 +28,7 @@ describe("PostgreSQLAdapter#checkVersion", () => {
     >;
     adapter.pool = new NullPool();
     adapter.lock = NullLock;
-    (adapter as unknown as { getDatabaseVersion: () => number }).getDatabaseVersion = () => 9_03_00;
+    (adapter as unknown as { getDatabaseVersion: () => number }).getDatabaseVersion = () => 9_05_00;
     await expect(adapter.checkVersion()).resolves.toBeUndefined();
   });
 });

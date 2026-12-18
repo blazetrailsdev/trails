@@ -10,7 +10,7 @@ code citations of the form `CLAUDE.md, "Section title"` resolve.
 Rails' `inherited` (`actionpack/lib/action_controller/metal/params_wrapper.rb:244-251`)
 runs when a controller subclass is defined: when the inherited options' `format`
 is non-empty it dups them, sets `klass` to the subclass and assigns them. The
-own-property guard (root § "`inherited` is deferred to own-property memo
+own-property guard (docs/porting/class-model.md § "`inherited` is deferred to own-property memo
 guards") is `deferInherited` (`metal/params-wrapper.ts`), which wraps the
 `_wrapperOptions` class reader on `Base` and `API`: a subclass's first read runs
 `inheritedParamsWrapper`, the ported body, once.
@@ -42,7 +42,7 @@ one action with a conversion between them was rejected in favour of one rule.
 is `public_instance_methods(true) - internal_methods`
 (`actionpack/lib/abstract_controller/base.rb:77-108`), so a `private def` helper
 is never an action. TypeScript's `private` keyword leaves nothing at run time
-(CLAUDE.md, "Method visibility is compile-time only"), so a `private` method is
+(docs/porting/visibility.md, "Method visibility is compile-time only"), so a `private` method is
 listed by `actionMethods()` and dispatchable through a dynamic `:action`
 segment. A controller's helper is written `_setPost()`, which a callback can
 still name (`beforeAction(":_setPost")`), or as an ES `#setPost()` method, which
@@ -289,9 +289,32 @@ Rails' `post ":action", to: ...`
 `this.post("/:action", { to })`. `Mapping.normalize_path` (`mapper.rb:116-117`, called at `:2210`)
 draws both spellings as the same route. Ruled by the operator on 2026-11-06.
 
+## A trailing options object is the keywords (`Mapper`'s deprecated positional Hash)
+
+Rails 8.1's route helpers take keywords, and still accept a trailing options
+Hash, which warns and is copied into them (`assign_deprecated_option` /
+`assign_deprecated_options`,
+`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/routing/mapper.rb:667-684`).
+
+- `mount` and both `namespace`s name that Hash in a slot of its own
+  (`deprecated_options = nil`, `:605`, `:1097`, `:1775`). Both slots are
+  ported, so a caller passes `undefined` for the deprecated one:
+  `this.mount(Engine, undefined, { at: "/blog" })`,
+  `this.namespace("admin", undefined, { path: "sekret" }, block)`. An object in
+  the deprecated slot warns and works, as in Rails.
+- `get`, `post`, `patch`, `put`, `delete`, `options`, `connect`, `scope`,
+  `resource`, `resources` and `match` take it from a splat
+  (`grep(Hash).any? && extract_options!`). A trailing JS object there is both
+  Ruby's Hash and its keywords, so no call can reach the arm: the object is the
+  keywords, and nothing warns. A keyword carrier was rejected, since every
+  route file would have to wrap its options.
+
+This is a genuine language shortcoming. Ruled permanent by the operator on
+2026-12-17.
+
 ## `method_missing` definers in this package
 
-Class-specific rules under root § "Ruby protocol methods with a different JS
+Class-specific rules under docs/porting/dispatch.md § "Ruby protocol methods with a different JS
 mechanism"; its cross-table rules and
 [docs/method-missing-definers.md](../../docs/method-missing-definers.md) apply too.
 

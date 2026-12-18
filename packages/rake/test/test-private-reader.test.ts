@@ -15,7 +15,7 @@ include(Sample, PrivateReader);
 Sample.privateReader("reader", "a");
 
 describe("TestPrivateAttrs", () => {
-  // PERMANENT-SKIP: visibility has no runtime form (CLAUDE.md § "Method visibility is compile-time only").
+  // PERMANENT-SKIP: visibility has no runtime form (docs/porting/visibility.md § "Method visibility is compile-time only").
   it.skip("private reader is private", () => {});
 
   it("private reader returns data", () => {

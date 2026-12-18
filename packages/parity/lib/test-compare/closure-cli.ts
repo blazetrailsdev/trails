@@ -25,12 +25,13 @@ import {
   partitionActivesupportTests,
   tableProblems,
 } from "./closure-manifest.js";
+import { outputDir } from "../output-dir.js";
 
 export const description =
   "classify a Rails activesupport test file against the AR closure (--check gates)";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
-const RAILS_TESTS_JSON = resolve(DIR, "output/rails-tests.json");
+const RAILS_TESTS_JSON = join(outputDir("test-compare"), "rails-tests.json");
 
 const execFileAsync = promisify(execFile);
 

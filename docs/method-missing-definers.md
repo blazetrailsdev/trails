@@ -1,7 +1,7 @@
 # `method_missing` definers
 
 Per-class trails status of every Rails file that defines `method_missing` /
-`respond_to_missing?`, decided under root `CLAUDE.md` § "Ruby protocol methods
+`respond_to_missing?`, decided under `docs/porting/dispatch.md` § "Ruby protocol methods
 with a different JS mechanism", whose cross-table rules apply to every row.
 Class-specific rules live in the owning package's `CLAUDE.md`, under
 "`method_missing` definers in this package".
@@ -41,6 +41,7 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `action_dispatch/testing/assertions/routing.rb`       | Proxy (proto chain)   |
 | `action_dispatch/testing/integration.rb`              | Proxy (proto chain)   |
 | `thor/core_ext/hash_with_indifferent_access.rb`       | Proxy (proto chain)   |
+| `hashie/mash.rb`                                      | Proxy (proto chain)   |
 | `rack/multipart/uploaded_file.rb`                     | Proxy                 |
 | `rack/body_proxy.rb`                                  | Proxy (proto chain)   |
 | `rake/task_arguments.rb`                              | Proxy (proto chain)   |

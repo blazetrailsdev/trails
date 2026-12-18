@@ -70,7 +70,7 @@ describe("NormalizedAttributeTest", () => {
     expect(aircraft.name).toBe("Fly Higher");
   });
 
-  // PERMANENT-SKIP: `@aircraft.name.downcase!` mutates a String in place, and a JS string is an immutable primitive (CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: `@aircraft.name.downcase!` mutates a String in place, and a JS string is an immutable primitive (docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("normalizes changed-in-place value before validation", async () => {
     aircraft.name.downcaseBang();
     expect(aircraft.name).toBe("fly high");
@@ -79,7 +79,7 @@ describe("NormalizedAttributeTest", () => {
     expect(aircraft.validated_name).toBe("Fly High");
   });
 
-  // PERMANENT-SKIP: `@aircraft.name.downcase!` mutates a String in place, and a JS string is an immutable primitive (CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: `@aircraft.name.downcase!` mutates a String in place, and a JS string is an immutable primitive (docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("normalizes value on demand", () => {
     aircraft.name.downcaseBang();
     expect(aircraft.name).toBe("fly high");
@@ -139,7 +139,7 @@ describe("NormalizedAttributeTest", () => {
     expect(aircraft.name).toBe("b");
   });
 
-  // PERMANENT-SKIP: `aircraft.name.replace("0")` mutates a String in place, and a JS string is an immutable primitive (CLAUDE.md, "Ruby Strings are JS string primitives").
+  // PERMANENT-SKIP: `aircraft.name.replace("0")` mutates a String in place, and a JS string is an immutable primitive (docs/porting/strings.md, "Ruby Strings are JS string primitives").
   it.skip("minimizes number of times normalization is applied", () => {
     const countApplied = class extends Aircraft {};
     countApplied.normalizes("name", { with: (name: string) => succ(name) });

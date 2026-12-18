@@ -81,12 +81,30 @@ export class Application extends Trails.Application {
     Trails.Application.register(this, import.meta.dirname);
 
     // Initialize configuration defaults for originally generated trails version.
-    this.config.loadDefaults("8.0");
+    this.config.loadDefaults("8.1");
 
     // Please, add to the \`ignore\` list any other \`lib\` subdirectories that do
     // not contain \`.ts\` files, or that should not be reloaded or eager loaded.
     // Common ones are \`templates\`, \`generators\`, or \`middleware\`, for example.
     this.config.autoloadLib({ ignore: ["assets", "tasks"] });
+
+    // Configure parameters to be partially matched (e.g. passw matches password) and filtered from the log file
+    // and from the output of inspecting a record. Use this to limit dissemination of sensitive information.
+    // See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
+    this.config.filterParameters.push(
+      "passw",
+      "email",
+      "secret",
+      "token",
+      "_key",
+      "crypt",
+      "salt",
+      "certificate",
+      "otp",
+      "ssn",
+      "cvv",
+      "cvc",
+    );
 
     // Configuration for the application, engines, and trailties goes here.
     //

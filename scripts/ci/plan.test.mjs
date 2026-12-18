@@ -15,6 +15,7 @@ import {
   planInput,
 } from "./plan.mjs";
 import { readManifests, sqlLanes } from "./sql-lanes.mjs";
+import ciYml from "../../.github/workflows/ci.yml?raw";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "plan.mjs");
 
@@ -497,6 +498,16 @@ describe("plan: ci-plan-remaining-lanes", () => {
     },
   );
 
+  it.each(["parity/unscoped.ts", "parity/baseline.json", "parity.config.ts"])(
+    "runs the whole Repo Checks suite, with unported-files.test.ts, on a PR that changes only %s",
+    (file) => {
+      const changes = gates({ files: [file], event: "pull_request", manifests: readManifests() });
+      const lane = plan({ ...DRAFT_PR, changes }).lanes["repo-checks"];
+      expect(lane.run).toBe(true);
+      expect(lane.steps).toMatchObject({ full: true, tree: false, narrow: false });
+    },
+  );
+
   it("splits the comparison on comparison_scope", () => {
     const scoped = { ...ALL_ON, comparison_scope: "jwt" };
     expect(runs("rails-comparison", scoped)).toBe(false);
@@ -535,6 +546,26 @@ describe("plan: ci-plan-remaining-lanes", () => {
 describe("gates: the changes job's outputs", () => {
   const manifests = readManifests();
   const at = (files, over = {}) => gates({ files, event: "pull_request", manifests, ...over });
+
+  it.each(["packages/actionview/lib/x.ts", "packages/actionview/test/fixtures/x.tse"])(
+    "an actionview-only PR touching %s runs the leaf actionview step, not trails-tsc-tests",
+    (file) => {
+      const changes = at([file]);
+      expect(changes.actionview_affected).toBe("true");
+      expect(changes.trails_tsc_affected).toBe("false");
+      const lanes = plan({ ...READY_PR, changes }).lanes;
+      expect(lanes["leaf-tests"].steps.actionview).toBe(true);
+      expect(lanes["trails-tsc-tests"].run).toBe(false);
+    },
+  );
+
+  it("the leaf actionview step runs the tse stand-in test", () => {
+    const file = "packages/trails-tsc/test/plugins/tse-stand-in.test.ts";
+    const stand = import.meta.glob("../../packages/trails-tsc/test/plugins/tse-stand-in.test.ts");
+    expect(Object.keys(stand)).toHaveLength(1);
+    const step = ciYml.split("- name: Action View tests\n")[1].split("- name:")[0];
+    expect(step).toMatch(new RegExp(`run: pnpm vitest run .*${file.replaceAll(".", "\\.")}`));
+  });
 
   it("forces every gate on a non-PR event or with no reliable diff", () => {
     for (const input of [{ event: "push" }, { event: "schedule" }, { files: null }]) {
@@ -616,6 +647,10 @@ describe("gates: the changes job's outputs", () => {
     const out = at(["scripts/ci/plan.mjs"]);
     for (const gate of Object.keys(PACKAGE_GATES)) expect(out[gate], gate).toBe("true");
     expect(at(["scripts/ci/plan.test.mjs"]).trailties_affected).toBe("false");
+  });
+
+  it("sweeps a change to the AR shard queue into the activerecord gate", () => {
+    expect(at(["scripts/ci/ar-shard-queue.mts"]).activerecord_affected).toBe("true");
   });
 
   it("does not sweep an additive registration into the package gates", () => {

@@ -164,4 +164,6 @@ export function scopeRegistry(): ScopeRegistry {
   return ScopeRegistry.instance();
 }
 
+Object.assign(Scoping, { populateWithCurrentScopeAttributes });
+
 constSet(ActiveRecord, "Scoping", Scoping);

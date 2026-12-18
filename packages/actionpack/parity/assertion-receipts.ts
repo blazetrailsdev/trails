@@ -57,19 +57,98 @@ export const actioncontroller: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'controller/routing_test.rb:112 `assert_equal ::Encoding::UTF_8, hash["id"].encoding` — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+        'controller/routing_test.rb:112 `assert_equal ::Encoding::UTF_8, hash["id"].encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
     },
   ],
 };
 
 export const actiondispatch: Record<string, AssertionReceipt[]> = {
+  "actiondispatch:dispatch/mapper_test.rb › MapperTest › deprecated hash": [
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:240 `mapper.get` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:244 `mapper.post` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:248 `mapper.put` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:252 `mapper.patch` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:256 `mapper.delete` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:260 `mapper.options` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:264 `mapper.connect` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:268 `mapper.match` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:276 `mapper.scope` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:284 `mapper.resource` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+    {
+      kind: "assert_deprecated",
+      value: null,
+      as: null,
+      reason:
+        'dispatch/mapper_test.rb:288 `mapper.resources` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
+    },
+  ],
   "actiondispatch:dispatch/mapper_test.rb › MapperTest › deprecated hash honors format false": [
     {
       kind: "assert_deprecated",
       value: null,
       as: null,
       reason:
-        "dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
+        'dispatch/mapper_test.rb:229 `assert_deprecated(ActionDispatch.deprecator)` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
     },
   ],
   "actiondispatch:dispatch/param_builder_test.rb › ParamBuilderTest › nested parameters": [
@@ -97,7 +176,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'dispatch/request/multipart_params_parsing_test.rb:139 `files.bytesize` — rack.input stays one byte per character, but tag_multipart_encoding `body.force_encoding(UTF_8)` (rack parser.rb:483) only re-tags in Ruby; with no tag to set, forceEncoding must decode, and invalid UTF-8 cannot survive as a JS string — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'dispatch/request/multipart_params_parsing_test.rb:139 `files.bytesize` — rack.input stays one byte per character, but tag_multipart_encoding `body.force_encoding(UTF_8)` (rack parser.rb:483) only re-tags in Ruby; with no tag to set, forceEncoding must decode, and invalid UTF-8 cannot survive as a JS string — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "actiondispatch:dispatch/request/multipart_params_parsing_test.rb › MultipartParamsParsingTest › parses utf8 filename with percent character":
@@ -107,7 +186,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          'dispatch/request/multipart_params_parsing_test.rb:86 `file.original_filename` is a binary String decoded only by UploadedFile#initialize\'s encode! rescue arm — a JS string carries no encoding tag (CLAUDE.md, "A String has no encoding tag either")',
+          'dispatch/request/multipart_params_parsing_test.rb:86 `file.original_filename` is a binary String decoded only by UploadedFile#initialize\'s encode! rescue arm — a JS string carries no encoding tag (docs/porting/strings.md, "A String has no encoding tag either")',
       },
     ],
   "actiondispatch:dispatch/request/session_test.rb › Request › SessionTest › dig": [
@@ -125,39 +204,9 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
       value: null,
       as: null,
       reason:
-        'dispatch/response_test.rb:381 `assert @response.respond_to?(:method_missing, true)` — a JS method entry carries no visibility, so no private `method_missing` exists to answer only at `include_private` (CLAUDE.md, "Method visibility is compile-time only")',
+        'dispatch/response_test.rb:381 `assert @response.respond_to?(:method_missing, true)` — a JS method entry carries no visibility, so no private `method_missing` exists to answer only at `include_private` (docs/porting/visibility.md, "Method visibility is compile-time only")',
     },
   ],
-  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated path hash option":
-    [
-      {
-        kind: "assert_deprecated",
-        value: null,
-        as: null,
-        reason:
-          "dispatch/routing_test.rb:1204 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
-      },
-    ],
-  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated shallow path hash option":
-    [
-      {
-        kind: "assert_deprecated",
-        value: null,
-        as: null,
-        reason:
-          "dispatch/routing_test.rb:1218 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
-      },
-    ],
-  "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › namespace with deprecated shallow prefix hash option":
-    [
-      {
-        kind: "assert_deprecated",
-        value: null,
-        as: null,
-        reason:
-          "dispatch/routing_test.rb:1234 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
-      },
-    ],
   "actiondispatch:dispatch/routing_test.rb › TestRoutingMapper › scope with deprecated except hash option":
     [
       {
@@ -165,7 +214,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: null,
         reason:
-          "dispatch/routing_test.rb:890 `assert_deprecated(ActionDispatch.deprecator)` — the deprecated positional-Hash arm is not ported yet (story mapper-ports-deprecated-positional-options-hash)",
+          'dispatch/routing_test.rb:890 `assert_deprecated(ActionDispatch.deprecator)` — a trailing object is both the deprecated Hash and the keywords (packages/actionpack/CLAUDE.md, "A trailing options object is the keywords")',
       },
     ],
   "actiondispatch:dispatch/routing_test.rb › TestUrlGenerationErrors › URL helpers raise message with mixed parameters when generation fails":
@@ -249,7 +298,7 @@ export const actiondispatch: Record<string, AssertionReceipt[]> = {
         value: null,
         as: "assert_equal",
         reason:
-          'dispatch/uploaded_file_test.rb:23 `assert_not_equal file_str.object_id, uf.original_filename.object_id` — a JS string has no identity, so the port asserts the copied value (CLAUDE.md, "Ruby Strings are JS string primitives")',
+          'dispatch/uploaded_file_test.rb:23 `assert_not_equal file_str.object_id, uf.original_filename.object_id` — a JS string has no identity, so the port asserts the copied value (docs/porting/strings.md, "Ruby Strings are JS string primitives")',
       },
     ],
 };

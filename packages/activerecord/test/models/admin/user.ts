@@ -50,7 +50,8 @@ export class AdminUser extends Base {
     this.store("configs", { accessors: ["secretQuestion"] });
     this.store("configs", { accessors: ["twoFactorAuth"], suffix: true });
     this.storeAccessor("configs", "loginRetry", { suffix: "config" });
-    this.store("preferences", { accessors: ["rememberLogin"] });
+    this.serialize("preferences", { type: Object, coder: new Coder() });
+    this.storeAccessor("preferences", "rememberLogin");
     this.store("json_data", { accessors: ["height", "weight"], coder: new Coder() });
     this.store("json_data_empty", { accessors: ["isAGoodGuy"], coder: new Coder() });
     this.storeAccessor("json_options", "enableFriendRequests");

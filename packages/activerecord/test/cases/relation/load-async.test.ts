@@ -14,7 +14,7 @@ import type { Relation } from "../../../lib/relation.js";
 import { Post } from "../../models/post.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { inMemoryDb } from "../../support/adapter-helper.js";
-import { waitForAsyncQuery } from "../helper.js";
+import { WaitForTestHelper } from "../helper.js";
 import { Base } from "../../../lib/base.js";
 import { ARUnit2Model } from "../../models/arunit2-model.js";
 import { OtherDog } from "../../models/other-dog.js";
@@ -24,6 +24,8 @@ import "../../models/comment.js";
 
 type LogMethod = (...args: unknown[]) => Promise<unknown>;
 type Status = { executed?: boolean; async?: unknown };
+
+const { waitForAsyncQuery } = WaitForTestHelper;
 
 describe("LoadAsyncTest", () => {
   fixtures(["posts", "comments", "categories", "categoriesPosts"]);
@@ -466,7 +468,7 @@ describe.skipIf(inMemoryDb())("LoadAsyncMultiThreadPoolExecutorTest", () => {
 
   afterEach(async () => {
     setAsyncQueryExecutor(oldConfig);
-    self().cleanUpConnectionHandler();
+    await self().cleanUpConnectionHandler();
     await Base.establishConnection(":arunit");
     await ARUnit2Model.establishConnection(":arunit2");
   });
@@ -615,11 +617,11 @@ describe.skipIf(inMemoryDb())("LoadAsyncMixedThreadPoolExecutorTest", () => {
     await ARUnit2Model.establishConnection(":animals");
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     setEnv("TRAILS_ENV", previousEnv);
     Base.configurations(prevConfigs);
     setAsyncQueryExecutor(oldConfig);
-    self().cleanUpConnectionHandler();
+    await self().cleanUpConnectionHandler();
   });
 
   // BLOCKED: load-async-mixed-pool-scheduled-test-needs-a-synchronous-null-executor-load

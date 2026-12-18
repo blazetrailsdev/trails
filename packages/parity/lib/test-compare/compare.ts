@@ -94,9 +94,9 @@ import {
   testLedgerProblems,
   testRowKey,
 } from "../api-compare/bump-ledger.js";
+import { outputDir } from "../output-dir.js";
 
-const SCRIPT_DIR = import.meta.dirname;
-const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
+const OUTPUT_DIR = outputDir("test-compare");
 
 export const GATE_ENFORCED_PACKAGES = new Set(["activerecord"]);
 
@@ -280,6 +280,8 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
   if (
     pkg === "rack-test" ||
     pkg === "warden" ||
+    pkg === "hashie" ||
+    pkg === "omniauth" ||
     pkg === "thor" ||
     pkg === "bcrypt" ||
     pkg === "msgpack" ||
@@ -292,13 +294,18 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     // `lib/rack/test` root as a leading `rack/` (plus a further `test/` below
     // `rack/test_spec.rb`). Drop both, the same redundant-leading-segment case
     // as rack-session above, so both sides land on `packages/rack-test/lib/<x>`.
-    // warden's specs likewise repeat its `lib/warden` root as a leading `warden/`.
+    // warden's, hashie's and omniauth's specs likewise repeat the lib root as a leading `<pkg>/`.
     let rest = rubyFile;
     if (pkg === "rack-test") {
       if (rest.startsWith("rack/")) rest = rest.slice("rack/".length);
       if (rest.startsWith("test/")) rest = rest.slice("test/".length);
     }
-    if (pkg === "warden" && rest.startsWith("warden/")) rest = rest.slice("warden/".length);
+    if (
+      (pkg === "warden" || pkg === "hashie" || pkg === "omniauth") &&
+      rest.startsWith(`${pkg}/`)
+    ) {
+      rest = rest.slice(`${pkg}/`.length);
+    }
     const dir = path.dirname(rest).replace(/_/g, "-");
     const base = path.basename(rest, ".rb").replace(/_spec$/, "");
     const tsFile = base.replace(/_/g, "-") + ".test.ts";

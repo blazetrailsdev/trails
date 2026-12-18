@@ -21,6 +21,7 @@ import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-ad
 import type { Column } from "../../lib/connection-adapters/column.js";
 import type { IndexDefinition } from "../../lib/connection-adapters/abstract/schema-definitions.js";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbModUndefMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Column as MysqlColumn } from "../../lib/connection-adapters/mysql/column.js";
 import { Migration, InvalidMigrationTimestampError } from "../../lib/migration.js";
 import { GiveMeBigNumbers } from "../migrations/decimal/1_give_me_big_numbers.js";
@@ -864,6 +865,18 @@ describe("MigrationTest", () => {
     }
     const migration = new M();
     expect(await migration.methodMissing("createTable")).toBe("hi mom!");
+  });
+
+  it("respond to for migration method", async () => {
+    class MigrationClass extends Migration.Current {
+      override get connection(): DatabaseAdapter {
+        return { createTable: () => null } as unknown as DatabaseAdapter;
+      }
+    }
+
+    rbModUndefMethod(MigrationClass, "createTable");
+    expect(rbObjRespondTo(new MigrationClass(), "createTable")).toBeTruthy();
+    expect(rbObjRespondTo(MigrationClass, "createTable")).toBeTruthy();
   });
 
   it("filtering migrations", async () => {

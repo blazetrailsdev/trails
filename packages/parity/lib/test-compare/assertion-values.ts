@@ -159,17 +159,20 @@ function foldIvarToken(token: string): string {
  * `t.enum("current_mood", { enumType: "mood" })` on the trails side and
  * `create_enum "mood", ["sad", "ok"]` / `t.enum "current_mood", enum_type: "mood"`
  * on the Rails side (activerecord/test/cases/adapters/postgresql/enum_test.rb:108-117),
+ * and `create_schema` / `create_table` / `add_foreign_key "a", "b"`
+ * (activerecord/test/cases/adapters/postgresql/schema_test.rb:1049-1098),
  * and the PostgreSQL dumper's `// Note that some types …` header is Ruby's
  * `# Note …` (enum_test.rb:106). That is the dump file's host language, not a
  * fidelity divergence. Only those evidenced shapes fold, and only on the trails
- * side. The fold turns a `createEnum` / `t.enum` call's parentheses into Ruby's
+ * side. The fold turns such a call's parentheses into Ruby's
  * bare call (an unterminated prefix such as
  * `await ctx.createEnum("x"` folds too, for `assert_not_includes` at
  * enum_test.rb:254), unwraps a trailing options object into kwargs and spaces
  * a string array's commas as Ruby's `inspect` does; foldNameToken then aligns
  * `create_enum` / `enum_type`.
  */
-const DUMP_STATEMENT_RE = /^s:(?:await ctx\.(createEnum)|(t\.enum))\((.*?)(?:\);?)?$/s;
+const DUMP_STATEMENT_RE =
+  /^s:(?:await ctx\.(createEnum|createSchema|createTable|addForeignKey)|(t\.enum))\((.*?)(?:\);?)?$/s;
 const DUMP_ENUM_NOTE = "// Note that some types may not work with other database engines.";
 
 function foldDumpStatementToken(token: string): string {
@@ -278,7 +281,7 @@ function foldCell(text: string): string {
 /**
  * Propshaft's `/assets` row in a Rails routes table
  * (railties/test/commands/routes_test.rb:206). trails serves assets through
- * Vite and never mounts `Propshaft::Server` (CLAUDE.md, "importmap-rails and
+ * Vite and never mounts `Propshaft::Server` (docs/porting/out-of-scope.md, "importmap-rails and
  * propshaft are out of scope"), so the row is dropped before the table is
  * re-padded.
  */

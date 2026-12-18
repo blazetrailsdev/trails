@@ -29,7 +29,7 @@ describe("PostgreSQLAdapter#getClient (single persistent connection)", () => {
     adapter._rawConnection = fakePgConnection({ _ending: true });
     expect(adapter.isConnected()).toBe(false);
     adapter._rawConnection = fakePgConnection({ _ended: true });
-    expect(adapter.isConnected()).toBe(false);
+    expect(adapter.isConnected()).toBe(true);
 
     adapter._rawConnection = fakePgConnection({ _queryable: false });
     expect(adapter.isConnected()).toBe(true);

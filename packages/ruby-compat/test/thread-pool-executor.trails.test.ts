@@ -43,6 +43,31 @@ describe("ThreadPoolExecutor", () => {
     executor.shutdown();
   });
 
+  it("caller_runs rescues a rejection of the task it runs", async () => {
+    const executor = new ThreadPoolExecutor({
+      minThreads: 0,
+      maxThreads: 1,
+      maxQueue: 1,
+      fallbackPolicy: "caller_runs",
+    });
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", listener);
+    try {
+      executor.shutdown();
+      expect(executor.post(() => Promise.reject(new Error("async")))).toBe(true);
+      expect(
+        executor.post(() => {
+          throw new Error("sync");
+        }),
+      ).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listener);
+    }
+  });
+
   it("starts tasks in post order when an idle worker and a new worker share the work", async () => {
     const executor = new ThreadPoolExecutor({ minThreads: 1, maxThreads: 10, maxQueue: 0 });
     const order: string[] = [];

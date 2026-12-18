@@ -1,3 +1,4 @@
+import "../constants.vips.generated.js";
 import type { ChainableHost, ImageProcessing as Namespace } from "@blazetrails/image-processing";
 import { Transformers } from "../active-storage.js";
 import { ImageProcessingTransformer } from "./image-processing-transformer.js";

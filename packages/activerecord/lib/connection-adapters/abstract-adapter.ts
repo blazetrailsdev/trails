@@ -1,3 +1,4 @@
+import type { NativeDatabaseTypes } from "./abstract/native-database-types.js";
 import type { SqlTypeMetadata } from "./sql-type-metadata.js";
 import type { DatabaseConfig } from "../database-configurations/database-config.js";
 import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
@@ -39,7 +40,7 @@ import { Process } from "@blazetrails/ruby-compat/process";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { abort, env, exec } from "@blazetrails/ruby-compat/process-adapter";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
-import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { clamp, cmp } from "@blazetrails/ruby-compat/comparable";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { Exception, excSetupMessage } from "@blazetrails/ruby-compat/exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -47,11 +48,14 @@ import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { isMatch } from "@blazetrails/ruby-compat/string/sub";
 import {
   isNil,
+  rbDeclareIvar,
   rbDefineInspectCustom,
   rbObjAsString as toS,
 } from "@blazetrails/ruby-compat/object";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
-import { toI } from "@blazetrails/ruby-compat/numeric";
+import { toF, toI } from "@blazetrails/ruby-compat/numeric";
+import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { EventPayload } from "@blazetrails/activesupport";
 import { ACTIVE_RECORD_INSTRUMENTER } from "../future-result.js";
@@ -563,11 +567,9 @@ export interface AbstractAdapter<RawResult = unknown>
   extractNewCommentValue(defaultOrChanges: CommentOrChanges): string | null;
   tableAliasFor(tableName: string): string;
   tableAliasLength(): number;
-  nativeDatabaseTypes(): Record<string, unknown>;
   typeToSql(type: ColumnType, options?: ColumnOptions): string;
   dataSources(): Promise<string[]>;
   dataSourceExists(name: string): Promise<boolean | null>;
-  sanitizeLimit(limit: unknown): number | bigint | Nodes.SqlLiteral;
   resetTransaction(): void;
   resetTransaction(
     options: { restore?: boolean },
@@ -604,20 +606,17 @@ export interface AbstractAdapter<RawResult = unknown>
   queryValue(
     sql: string,
     name?: string | null,
-    binds?: unknown[],
-    options?: { prepare?: boolean; allowRetry?: boolean; materializeTransactions?: boolean },
+    options?: { allowRetry?: boolean; materializeTransactions?: boolean },
   ): Promise<unknown>;
   queryValues(
     sql: string,
     name?: string | null,
-    binds?: unknown[],
-    options?: { prepare?: boolean; allowRetry?: boolean; materializeTransactions?: boolean },
+    options?: { allowRetry?: boolean; materializeTransactions?: boolean },
   ): Promise<unknown[]>;
   query(
     sql: string,
     name?: string | null,
-    binds?: unknown[],
-    options?: { prepare?: boolean; allowRetry?: boolean; materializeTransactions?: boolean },
+    options?: { allowRetry?: boolean; materializeTransactions?: boolean },
   ): Promise<unknown[][]>;
   execQuery(
     sql: string,
@@ -813,6 +812,9 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   _rawConnection: unknown = null;
   private _owner: Thread | Fiber | null = null;
   pinned = false;
+  private _allowPreconnect = false;
+  private _connectedSince: number | null = null;
+  private _poolJitter: number;
   private _preparedStatements: unknown = false;
   private _schemaCache: BoundSchemaReflection | null = null;
   private _idleSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
@@ -835,6 +837,14 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
   /** @internal */
   _statements?: StatementPool | null;
+
+  get allowPreconnect(): boolean {
+    return this._allowPreconnect;
+  }
+
+  set allowPreconnect(value: boolean) {
+    this._allowPreconnect = value;
+  }
 
   isInUse(): Thread | Fiber | null {
     return this.owner;
@@ -904,9 +914,11 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     }
   }
 
-  static dbconsole(_config?: DatabaseConfig, _options?: Record<string, unknown>): unknown {
-    // @nie disposition=port-real rails=activerecord/lib/active_record/connection_adapters/abstract_adapter.rb:128
-    throw new NotImplementedError();
+  static dbconsole(_config?: DatabaseConfig, _options: Record<string, unknown> = {}): unknown {
+    // @nie disposition=keep-as-strategy-hook
+    throw new NotImplementedError(
+      `${rbModName(this)} should define \`dbconsole\` that accepts a db config and options to implement connecting to the db console`,
+    );
   }
 
   /**
@@ -924,6 +936,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
     this._rawConnection = null;
     this._unconfiguredConnection = null;
+    this._connectedSince = null;
 
     if (isPlainConfigHash(configOrDeprecatedConnection)) {
       this._config = { ...configOrDeprecatedConnection };
@@ -940,6 +953,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
       }
     } else {
       this._unconfiguredConnection = configOrDeprecatedConnection ?? null;
+      this._connectedSince = Process.clockGettime(Process.CLOCK_MONOTONIC);
       this.logger = rtest(deprecatedLogger)
         ? deprecatedLogger
         : (ActiveRecord.Base?.logger ?? null);
@@ -953,6 +967,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     }
 
     this.pool = new NullPool();
+    this._allowPreconnect = false;
     this._visitor = this.arelVisitor();
     this._statements = this.buildStatementPool() as StatementPool | null;
 
@@ -975,6 +990,8 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     this._defaultTimezone = (this.constructor as typeof AbstractAdapter).validateDefaultTimezone(
       this._config.defaultTimezone,
     );
+
+    this._poolJitter = (kernelRand() as number) * this.maxJitter;
   }
 
   setLockThread(lockThread: unknown): void {
@@ -990,6 +1007,15 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     if (this.isPreventingWrites()) {
       throw new ReadOnlyError("Write query attempted while in readonly mode: " + sql);
     }
+  }
+
+  static readonly MAX_JITTER = new Range(0.0, 1.0);
+
+  get maxJitter(): number {
+    return clamp.call(
+      toF(this._config.poolJitter ?? 0.2) as never,
+      AbstractAdapter.MAX_JITTER,
+    ) as number;
   }
 
   isReplica(): boolean {
@@ -1048,6 +1074,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return (this.constructor as typeof AbstractAdapter).isValidType(type);
   }
 
+  nativeDatabaseTypes(): NativeDatabaseTypes {
+    return (this.constructor as typeof AbstractAdapter).nativeDatabaseTypes();
+  }
+
   lease(): void {
     if (this.isInUse()) {
       let msg = "Cannot lease connection, ";
@@ -1084,6 +1114,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
         this,
       ))
     );
+  }
+
+  poolJitter(duration: number): number {
+    return duration * (1.0 - this._poolJitter);
   }
 
   expire(updateIdle = true): void {
@@ -1133,6 +1167,15 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   get secondsSinceLastActivity(): number | null {
     if (!this._rawConnection || this._lastActivity == null) return null;
     return Process.clockGettime(Process.CLOCK_MONOTONIC) - this._lastActivity;
+  }
+
+  get connectionAge(): number | null {
+    if (!this._rawConnection || this._connectedSince == null) return null;
+    return Process.clockGettime(Process.CLOCK_MONOTONIC) - this._connectedSince;
+  }
+
+  forceRetirement(): void {
+    if (this._connectedSince != null) this._connectedSince = -Infinity;
   }
 
   unpreparedStatement<T>(fn: () => Promise<T> | T): Promise<T> | T {
@@ -1417,12 +1460,17 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
       await this.attemptConfigureConnection(async () => {
         for (;;) {
           try {
+            this._allowPreconnect = false;
+
             await this.reconnect();
 
             this.enableLazyTransactionsBang();
             this._rawConnectionDirty = false;
-            this._lastActivity = Process.clockGettime(Process.CLOCK_MONOTONIC);
+            this._lastActivity = this._connectedSince = Process.clockGettime(
+              Process.CLOCK_MONOTONIC,
+            );
             this._verified = true;
+            this._allowPreconnect = true;
 
             await this.resetTransaction(
               { restore: opts.restoreTransactions ?? false },
@@ -1458,11 +1506,12 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
   async disconnectBang(): Promise<void> {
     await this.lock.synchronize(async () => {
-      this._lastActivity = null;
-      this._verified = false;
       await this.clearCacheBang({ newConnection: true });
       this.resetTransaction();
       this._rawConnectionDirty = false;
+      this._connectedSince = null;
+      this._lastActivity = null;
+      this._verified = false;
     });
   }
 
@@ -1509,6 +1558,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
             await this.configureConnection();
             this._lastActivity = Process.clockGettime(Process.CLOCK_MONOTONIC);
             this._verified = true;
+            this._allowPreconnect = true;
           });
           return;
         }
@@ -1517,6 +1567,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
       });
     }
 
+    this._lastActivity = Process.clockGettime(Process.CLOCK_MONOTONIC);
     this._verified = true;
   }
 
@@ -1619,7 +1670,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   ): void {
     (mapping as TypeMap).registerType(key, undefined, (...args: string[]) => {
       const precision = this.extractPrecision(args.at(-1)!);
-      return new klass({ precision, ...kwargs }) as ReturnType<TypeMap["lookup"]>;
+      return Object.freeze(new klass({ precision, ...kwargs })) as ReturnType<TypeMap["lookup"]>;
     });
   }
 
@@ -1635,7 +1686,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return m;
   }
 
-  declare static nativeDatabaseTypes: () => Record<string, unknown>;
+  declare static nativeDatabaseTypes: () => NativeDatabaseTypes;
 
   static isValidType(type: string | null | undefined): boolean {
     return !isNil(this.nativeDatabaseTypes()[type as string]);
@@ -1660,13 +1711,15 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     m.aliasType(/number/i, "decimal");
     m.aliasType(/double/i, "float");
 
-    m.registerType(/^json/i, new JsonType());
+    m.registerType(/^json/i, Object.freeze(new JsonType()) as JsonType);
 
     m.registerType(/decimal/i, undefined, (sqlType: string) => {
       const scale = this.extractScale(sqlType);
       const precision = this.extractPrecision(sqlType);
-      if (scale === 0) return new DecimalWithoutScale({ precision });
-      return new DecimalType({ precision, scale });
+      if (scale === 0) {
+        return Object.freeze(new DecimalWithoutScale({ precision })) as DecimalWithoutScale;
+      }
+      return Object.freeze(new DecimalType({ precision, scale })) as DecimalType;
     });
   }
 
@@ -1679,7 +1732,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   ): void {
     (mapping as TypeMap).registerType(key, undefined, (...args: string[]) => {
       const limit = this.extractLimit(args.at(-1)!);
-      return new klass({ limit }) as ReturnType<TypeMap["lookup"]>;
+      return Object.freeze(new klass({ limit })) as ReturnType<TypeMap["lookup"]>;
     });
   }
 
@@ -1824,7 +1877,12 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   }
 
   /** @internal */
-  reconnect(): void | Promise<void> {}
+  reconnect(): void | Promise<void> {
+    // @nie disposition=keep-as-strategy-hook
+    throw new NotImplementedError(
+      `${rbModName(this.constructor)} should define \`reconnect\` to implement adapter-specific logic for reconnecting to the database`,
+    );
+  }
 
   /** @internal */
   anyRawConnection(): unknown {
@@ -2152,6 +2210,11 @@ Object.defineProperty(AbstractAdapter, "name", {
 
 let abstractTypeMap: TypeMap | undefined;
 
+rbDeclareIvar(AbstractAdapter, "@raw_connection", "_rawConnection");
+rbDeclareIvar(AbstractAdapter, "@idle_since", "_idleSince");
+rbDeclareIvar(AbstractAdapter, "@connected_since", "_connectedSince");
+rbDeclareIvar(AbstractAdapter, "@last_activity", "_lastActivity");
+rbDeclareIvar(AbstractAdapter, "@pool_jitter", "_poolJitter");
 rbDefineInspectCustom(AbstractAdapter);
 include(AbstractAdapter, DatabaseStatements);
 include(AbstractAdapter, SchemaStatements);

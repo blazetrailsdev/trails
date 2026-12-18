@@ -169,7 +169,8 @@ The `post-rewrite` and `post-merge` husky hooks now lint the files each
 deliberately narrower than `<old>..<new>`, which is a tree diff across the base
 move and would also name every file the new upstream changed and your commit
 never did. They **report and never block** — a rebase is not a commit you can
-amend in flight — so read the output: a failure prints a red banner. A plain
+amend in flight — so read the output: a lint error prints a red banner, and a lint that did not
+complete prints a yellow one, with the files left unchecked. A plain
 `git commit --amend` is skipped, since pre-commit already linted its staged
 files.
 

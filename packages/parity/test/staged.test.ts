@@ -68,6 +68,28 @@ describe("staged plan", () => {
     });
   });
 
+  it("regenerates nothing for the version bump release:version writes", () => {
+    const manifest = (v: string) =>
+      `{\n  "name": "@blazetrails/rake",\n  "version": "${v}",\n  "license": "MIT"\n}\n`;
+    const gem = (pre: string) =>
+      `const MAJOR = 0;\nconst PRE: string | null = ${pre};\nexport const V = PRE;\n`;
+    const bump = [
+      { path: "packages/rake/package.json", before: manifest("0.1.0"), after: manifest("0.1.1") },
+      {
+        path: "packages/trailties/lib/gem-version.ts",
+        before: gem("null"),
+        after: gem('"alpha1"'),
+      },
+    ];
+    expect(plan(bump, new Set(["rake", "trailties"]))).toMatchObject({
+      papers: false,
+      tables: [],
+      records: [],
+    });
+    const license = { ...bump[0], after: manifest("0.1.1").replace("MIT", "ISC") };
+    expect(plan([license], COMPARED).papers).toBe(true);
+  });
+
   it("reads the papers inputs ci.yml gates", async () => {
     const root = path.resolve(import.meta.dirname, "../../..");
     const yml = await readFile(path.join(root, ".github/workflows/ci.yml"), "utf8");

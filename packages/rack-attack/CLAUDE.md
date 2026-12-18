@@ -40,5 +40,5 @@ arm `store.with { |conn| conn.is_a?(::Dalli::Client) }` (`dalli_proxy.rb:15-16`)
 is `@blazetrails/connection-pool`'s `with`, which checks a connection out asynchronously. So
 `BaseProxy.lookup`, `Cache#store=` (`setStore`), `Cache.new` and
 `Rack::Attack.cache` are async, and `Cache` is `protected constructor` +
-`static async new` (root § "Every promise has an owner"). Ruled by the operator
+`static async new` (docs/porting/promises.md § "Every promise has an owner"). Ruled by the operator
 on 2026-12-08 (trails#11282).

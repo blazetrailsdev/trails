@@ -64,12 +64,6 @@ describe("Rack::Response with a byte part", () => {
     expect([...body]).toEqual([bytes, "—", "x"]);
   });
 
-  it("counts an Array body's byte part by its bytes", () => {
-    const response = new Response([bytes, "—"]);
-
-    expect(response.finish()[1]["content-length"]).toBe("8");
-  });
-
   it("writes a byte chunk as it is", () => {
     const response = new Response();
     response.write(bytes);

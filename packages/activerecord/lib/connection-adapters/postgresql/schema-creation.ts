@@ -21,6 +21,7 @@ import { ExclusionConstraintDefinition, UniqueConstraintDefinition } from "./sch
 export interface PgSchemaCreationHost extends SchemaCreationConn {
   typeToSql(type: string, options?: Record<string, unknown>): string;
   quotedIncludeColumnsForIndex(columnNames: string | string[]): Promise<string>;
+  readonly databaseVersion: number | Promise<number>;
 }
 
 export class SchemaCreation extends AbstractSchemaCreation {
@@ -28,6 +29,10 @@ export class SchemaCreation extends AbstractSchemaCreation {
 
   protected async quotedIncludeColumnsForIndex(o: string | string[]): Promise<string> {
     return this.conn.quotedIncludeColumnsForIndex(o);
+  }
+
+  get databaseVersion(): number | Promise<number> {
+    return this.conn.databaseVersion;
   }
 
   /** @internal */
@@ -174,7 +179,7 @@ export class SchemaCreation extends AbstractSchemaCreation {
   }
 
   /** @internal */
-  protected override addColumnOptionsBang(
+  protected override async addColumnOptionsBang(
     sql: string,
     options: AddColumnOptions & Record<string, unknown>,
   ): Promise<string> {
@@ -184,16 +189,17 @@ export class SchemaCreation extends AbstractSchemaCreation {
 
     const as = options["as"];
     if (rtest(as)) {
-      sql += ` GENERATED ALWAYS AS (${as})`;
+      const stored = options["stored"];
 
-      if (rtest(options["stored"])) {
-        sql += " STORED";
-      } else {
+      if (stored !== true && (await this.databaseVersion) < 180000) {
         throw new ArgumentError(
-          `PostgreSQL currently does not support VIRTUAL (not persisted) generated columns.\n` +
+          `PostgreSQL versions before 18 do not support VIRTUAL (not persisted) generated columns.\n` +
             `Specify 'stored: true' option for '${(options["column"] as { name?: string }).name}'\n`,
         );
       }
+
+      sql += ` GENERATED ALWAYS AS (${as})`;
+      sql += rtest(stored) ? " STORED" : " VIRTUAL";
     }
     return super.addColumnOptionsBang(sql, options);
   }

@@ -1,7 +1,7 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeAll } from "vitest";
-import { transaction } from "../../../lib/index.js";
+
 import { fixtures } from "../../support/use-fixtures.js";
 import { Publication } from "../../models/publication.js";
 import { Editor } from "../../models/editor.js";
@@ -25,7 +25,7 @@ describe("ReloadAssociationCacheTest", () => {
       editors: { replace(records: Editor[]): Promise<void> };
       buildEditorInChief(attrs: { name: string }): Editor;
     };
-    await transaction(Publication, async () => {
+    await Publication.transaction(async () => {
       await pub.editors.replace([pub.buildEditorInChief({ name: "Alex Black" })]);
       await publication.saveBang();
     });

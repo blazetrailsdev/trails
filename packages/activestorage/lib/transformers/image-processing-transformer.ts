@@ -1,7 +1,10 @@
 import { isPresent, squish } from "@blazetrails/activesupport";
 import type { ChainableHost } from "@blazetrails/image-processing";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Bundler } from "@blazetrails/ruby-compat/bundler";
+import { File } from "@blazetrails/ruby-compat/file";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Transformers } from "../active-storage.js";
@@ -9,9 +12,20 @@ import { Transformer } from "./transformer.js";
 import "../constants.excluded.generated.js";
 
 try {
+  const gemfile = env.BUNDLE_GEMFILE ? await Bundler.defaultGemfile() : null;
+  if (gemfile != null && (await File.isExistAsync(gemfile))) {
+    const { dependencies, devDependencies } = JSON.parse(await File.readAsync(gemfile)) as {
+      dependencies?: object;
+      devDependencies?: object;
+    };
+    if (!Object.hasOwn({ ...dependencies, ...devDependencies }, "@blazetrails/image-processing")) {
+      throw new LoadError("cannot load such file -- image_processing");
+    }
+  }
   await import("@blazetrails/image-processing");
 } catch (error) {
-  if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND") throw error;
+  if (!(error instanceof LoadError) && (error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND")
+    throw error;
   throw new LoadError(
     'Generating image variants require the image_processing gem. Please add `gem "image_processing", "~> 1.2"` to your Gemfile.',
   );

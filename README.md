@@ -620,17 +620,17 @@ from one generated table,
 [docs/ruby-ts-conventions.md](docs/ruby-ts-conventions.md), which is also what
 `parity:api` matches on.
 
-| Ruby / Rails               | trails                                         |
-| -------------------------- | ---------------------------------------------- |
-| `save!`, `create!`         | `saveBang()`, `createBang()`                   |
-| `valid?`                   | `await isValid()`: runs DB-backed validators   |
-| `changed?`, `persisted?`   | `isChanged` (getter), `isPersisted()`          |
-| `model[:title]`            | `model.readAttribute("title")`                 |
-| `model[:title] = "x"`      | `model.writeAttribute("title", "x")`           |
-| `relation.to_a`            | `await relation.toArray()`                     |
-| `Post.transaction { ... }` | `await transaction(Post, async () => { ... })` |
-| `arel_table[:id]`          | `table.get("id")`                              |
-| `Time` / `Date` values     | `Temporal` types from `@blazetrails/date`      |
+| Ruby / Rails               | trails                                        |
+| -------------------------- | --------------------------------------------- |
+| `save!`, `create!`         | `saveBang()`, `createBang()`                  |
+| `valid?`                   | `await isValid()`: runs DB-backed validators  |
+| `changed?`, `persisted?`   | `isChanged` (getter), `isPersisted()`         |
+| `model[:title]`            | `model.readAttribute("title")`                |
+| `model[:title] = "x"`      | `model.writeAttribute("title", "x")`          |
+| `relation.to_a`            | `await relation.toArray()`                    |
+| `Post.transaction { ... }` | `await Post.transaction(async () => { ... })` |
+| `arel_table[:id]`          | `table.get("id")`                             |
+| `Time` / `Date` values     | `Temporal` types from `@blazetrails/date`     |
 
 Date and time values are `Temporal` objects, not JS `Date`. A JS `Date` passed
 as a bind raises `TypeError: quote: JS Date is not accepted — use a Temporal

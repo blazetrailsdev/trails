@@ -112,7 +112,7 @@ describe("MessagePack", () => {
   });
 
   describe("with different external encoding", () => {
-    // PERMANENT-SKIP: a JS string has no encoding to transcode from (CLAUDE.md, "A String has no encoding tag either").
+    // PERMANENT-SKIP: a JS string has no encoding to transcode from (docs/porting/strings.md, "A String has no encoding tag either").
     it.skip("transcodes strings when encoding", () => {});
   });
 
@@ -152,7 +152,7 @@ describe("MessagePack", () => {
       expect(typeof unpacked["hello"]).toBe("string");
     });
 
-    // PERMANENT-SKIP: a JS string has no encoding to transcode from (CLAUDE.md, "A String has no encoding tag either").
+    // PERMANENT-SKIP: a JS string has no encoding to transcode from (docs/porting/strings.md, "A String has no encoding tag either").
     it.skip("can pack strings with a specified encoding", () => {});
   });
 

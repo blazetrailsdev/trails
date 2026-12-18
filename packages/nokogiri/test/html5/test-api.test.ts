@@ -67,10 +67,10 @@ describe("TestHtml5API", () => {
     expect(doc.errors[0].file).toEqual(url);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   it.skip("parse encoding", () => {});
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   it.skip("fragment encoding", () => {});
 
   it("fragment serialization encoding", () => {
@@ -216,7 +216,7 @@ describe("TestHtml5API", () => {
     expect(() => Document.parse(html as never)).toThrow(ArgumentError);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   it.skip("ownership", () => {});
 
   it("fragment from node", () => {

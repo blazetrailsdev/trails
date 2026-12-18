@@ -1,21 +1,4 @@
-// Be sure to restart your server when you modify this file.
-
-import { Trails } from "@blazetrails/trailties";
-
-// Configure parameters to be partially matched (e.g. passw matches password) and filtered from the log file.
-// Use this to limit dissemination of sensitive information.
-// See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
-Trails.application.config.filterParameters = Trails.application.config.filterParameters.concat([
-  "passw",
-  "email",
-  "secret",
-  "token",
-  "_key",
-  "crypt",
-  "salt",
-  "certificate",
-  "otp",
-  "ssn",
-  "cvv",
-  "cvc",
-]);
+// The parameters filtered from the log file are set in config/application.ts.
+//
+// ActiveRecord::Base reads config.filterParameters before the files in config/initializers run. A parameter
+// added here would be filtered from the log file but not from the output of inspecting a record.

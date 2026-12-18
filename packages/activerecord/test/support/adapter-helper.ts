@@ -1,5 +1,9 @@
+import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import { adapterType, ambientPoolConfiguration } from "./test-adapter.js";
+import { constDefined, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Base } from "../../lib/base.js";
+import { ConnectionAdapters } from "../../lib/namespaces.js";
 
 export type AdapterClassName =
   | "SQLite3Adapter"
@@ -7,15 +11,15 @@ export type AdapterClassName =
   | "Mysql2Adapter"
   | "TrilogyAdapter";
 
-const ADAPTER_CLASS: Record<AdapterClassName, string> = {
-  SQLite3Adapter: "sqlite",
-  PostgreSQLAdapter: "postgres",
-  Mysql2Adapter: "mysql",
-  TrilogyAdapter: "trilogy",
-};
-
 export function currentAdapter(...types: AdapterClassName[]): boolean {
-  return types.some((type) => ADAPTER_CLASS[type] === adapterType);
+  return types.some(
+    (type) =>
+      constDefined(ConnectionAdapters, type) &&
+      rbClassInheritedP(
+        Base.connectionPool().dbConfig.adapterClass(),
+        constGet(ConnectionAdapters, type),
+      ),
+  );
 }
 
 function poolConfigurationHash(): Record<string, unknown> {
@@ -137,3 +141,95 @@ export const AdapterHelper = {
   enableExtensionBang,
   disableExtensionBang,
 };
+
+type RawDriverHandle = { query(sql: string): Promise<unknown> } | null;
+
+export async function rawTransactionOpen(conn: DatabaseAdapter): Promise<boolean> {
+  if (currentAdapter("PostgreSQLAdapter") || currentAdapter("Mysql2Adapter", "TrilogyAdapter")) {
+    const raw = (conn as unknown as { _rawConnection: RawDriverHandle })._rawConnection;
+    if (!raw) return false;
+    try {
+      await raw.query("SAVEPOINT transaction_test");
+      await raw.query("RELEASE SAVEPOINT transaction_test");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    await (
+      conn as unknown as { _rawConnection: { transaction(mode: null, block: () => null): unknown } }
+    )._rawConnection.transaction(null, () => null);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+export async function remoteDisconnect(
+  conn: DatabaseAdapter,
+  ctx?: { skip(note?: string): never },
+): Promise<void> {
+  if (currentAdapter("PostgreSQLAdapter")) {
+    if (!(await activePredicate(conn))) {
+      await conn.verifyBang();
+    }
+    const raw = (
+      conn as unknown as {
+        _rawConnection: { query(sql: string): Promise<unknown> } | null;
+      }
+    )._rawConnection;
+    if (!raw) return;
+    if (!(await rawTransactionOpen(conn))) {
+      await raw.query("begin");
+    }
+    await raw.query("set idle_in_transaction_session_timeout = '10ms'");
+    await sleep(50);
+  } else if (currentAdapter("Mysql2Adapter", "TrilogyAdapter")) {
+    await (
+      conn as unknown as {
+        internalExecute(
+          sql: string,
+          name?: string,
+          binds?: unknown[],
+          opts?: { materializeTransactions?: boolean },
+        ): Promise<unknown>;
+      }
+    ).internalExecute("set @@wait_timeout=1", "SQL", [], { materializeTransactions: false });
+    await sleep(1200);
+  } else {
+    ctx?.skip("remote_disconnect unsupported");
+  }
+}
+
+export async function activePredicate(conn: DatabaseAdapter): Promise<boolean> {
+  if (adapterType === "postgres") {
+    const raw = (
+      conn as unknown as {
+        _rawConnection: { query(sql: string): Promise<unknown> } | null;
+      }
+    )._rawConnection;
+    if (!raw) return false;
+    try {
+      await raw.query(";");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (adapterType === "mysql") {
+    const raw = (conn as unknown as { _rawConnection: { ping(): Promise<boolean> } | null })
+      ._rawConnection;
+    if (!raw) return false;
+    try {
+      return await raw.ping();
+    } catch {
+      return false;
+    }
+  }
+  return conn.active();
+}

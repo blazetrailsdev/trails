@@ -43,9 +43,9 @@ export const SKIP_GROUPS: SkipGroup[] = [
     reason:
       "PERMANENT — dispatch by name and visibility reflection. trails has no runtime " +
       "visibility, so `send` / `public_send` dispatch alike and the `*_methods` / " +
-      '`*_method_defined?` readers have no fact to report (CLAUDE.md § "Method ' +
+      '`*_method_defined?` readers have no fact to report (docs/porting/visibility.md § "Method ' +
       'visibility is compile-time only"). A dispatch with a literal name is spelled ' +
-      'as the direct member call (CLAUDE.md § "A dispatch by name is spelled directly").',
+      'as the direct member call (docs/porting/dispatch.md § "A dispatch by name is spelled directly").',
     names: [
       "send",
       "public_send",
@@ -72,7 +72,7 @@ export const SKIP_GROUPS: SkipGroup[] = [
       "PERMANENT for scoring by name — JS spells `is_a?` as `instanceof`, customised by " +
       "`static [Symbol.hasInstance]` on the class tested AGAINST, so " +
       "`TimeWithZone#is_a?(Time)` ports as a hook on `Time`. A same-named `isA` is " +
-      'judged against its Rails body per class (CLAUDE.md § "Ruby protocol methods ' +
+      'judged against its Rails body per class (docs/porting/dispatch.md § "Ruby protocol methods ' +
       'with a different JS mechanism").',
     names: ["is_a?", "kind_of?"],
   },
@@ -80,7 +80,7 @@ export const SKIP_GROUPS: SkipGroup[] = [
     reason:
       "Decided per class — the JS mechanism is a `Proxy` trap, or typed forwarders, and " +
       "`respond_to?` is `rbObjRespondTo`, a function; `in` sees no name a " +
-      '`respond_to_missing?` answers (CLAUDE.md § "Ruby protocol methods with a ' +
+      '`respond_to_missing?` answers (docs/porting/dispatch.md § "Ruby protocol methods with a ' +
       'different JS mechanism", which lists every Rails definer).',
     names: ["method_missing", "respond_to_missing?", "respond_to?"],
   },
@@ -122,7 +122,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "`GeneratedRelationMethods#generate_method` (relation/delegation.rb:66-85) " +
       "`module_eval`s a delegator per scope onto a module every Relation subclass " +
       "includes. trails generates none: a delegated class method answers through " +
-      "the Relation Proxy's miss path (RFC 0266, question 2, option C, CLAUDE.md " +
+      "the Relation Proxy's miss path (RFC 0266, question 2, option C, docs/porting/modules.md " +
       '"Many includers: no list"). PERMANENT.',
     names: ["generate_method"],
     rubyFiles: ["relation/delegation.rb"],
@@ -393,7 +393,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
     reason:
       "`ViteRuby::Commands#legacy_yarn_version?` (vite_ruby/lib/vite_ruby/commands.rb:44-46) and its " +
       "`YARN_PRODUCTION` arm (lib/tasks/vite.rake:92-94) are not ported: trails apps use pnpm, never yarn " +
-      '(CLAUDE.md, "importmap-rails and propshaft are out of scope"). PERMANENT.',
+      '(docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope"). PERMANENT.',
     names: ["legacy_yarn_version?"],
     rubyFiles: ["commands.rb"],
     packages: ["vite-assets"],
@@ -419,7 +419,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   {
     reason:
       "`Testing::Isolation::Forking#run_in_isolation` is not ported: Ruby's `fork` has no Node " +
-      'counterpart (CLAUDE.md, "Runtime facts Node does not expose"), so only the Subprocess ' +
+      'counterpart (docs/porting/runtime-facts.md, "Runtime facts Node does not expose"), so only the Subprocess ' +
       "arm's `runInIsolation` exists. PERMANENT.",
     names: ["run_in_isolation"],
     rubyFiles: ["isolation.rb"],
@@ -846,7 +846,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "appends `.rb` and searches `autoload_paths` to hand `Kernel#require` an " +
       "absolute path. `require_dependency` is obsolete in Rails and is not " +
       "ported: ESM has no synchronous `require`, and a constant is reached by a " +
-      'plain ES import (CLAUDE.md, "Call-time constant resolution"). Scoped to ' +
+      'plain ES import (docs/porting/constant-resolution.md, "Call-time constant resolution"). Scoped to ' +
       "dependencies.rb.",
     names: ["search_for_file"],
     rubyFiles: ["dependencies.rb"],
@@ -1040,7 +1040,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "`nil`, defined only so `Array#flatten` does not reach a record's " +
       "`method_missing`. A trails record has no `method_missing` to reach " +
       '(packages/activerecord/CLAUDE.md § "Records are not Proxies"), and a private method is ' +
-      'visible to `rbObjRespondTo` (CLAUDE.md § "Method visibility is ' +
+      'visible to `rbObjRespondTo` (docs/porting/visibility.md § "Method visibility is ' +
       'compile-time only"), so a `toAry` member would make every record ' +
       "answer `respond_to?(:to_ary)`, which Rails' record does not: " +
       "`serializable_hash` (active_model/serialization.rb:141) and " +
@@ -1068,7 +1068,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "`OutputBuffer` delegates `encoding`, `encode!` and `force_encoding` to its " +
       "raw String (buffers.rb:27). " +
       "Each reads or rewrites a String's encoding tag, which a JS string does not " +
-      'have (CLAUDE.md § "A String has no encoding tag either"). PERMANENT.',
+      'have (docs/porting/strings.md § "A String has no encoding tag either"). PERMANENT.',
     names: ["encoding", "encode!", "force_encoding"],
     rubyFiles: ["buffers.rb"],
     packages: ["actionview"],
@@ -1144,51 +1144,43 @@ export const INHERITANCE_SKIP_CLASSES: RubyOnlyClass[] = [
       'PERMANENT: packages/trailties/CLAUDE.md, "`TestParser` reads TypeScript, so its Ripper fallback is not ported": `class TestParser < Ripper` (test_unit/test_parser.rb:52) is the fallback.',
   },
   {
-    fqn: "ActionView::DependencyTracker::RubyTracker",
-    reason:
-      'packages/actionview/CLAUDE.md, "`TSETracker` answers what `RubyTracker` ' +
-      'answers": by operator ruling (2026-10-18) there is no `RubyTracker`; ' +
-      "`ruby_tracker.rb` maps onto `dependency-tracker/tse-tracker.ts`, whose " +
-      "`TSETracker` carries its methods.",
-  },
-  {
     fqn: "Hash",
     reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+      'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
   {
     fqn: "Class",
     reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+      'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
   {
     fqn: "DateTime",
     reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+      'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
   {
     fqn: "ERB",
     reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+      'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
   {
     fqn: "File",
     reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+      'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
   {
     fqn: "Integer",
     reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+      'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
   {
     fqn: "Object",
     reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+      'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
   {
     fqn: "Data",
     reason:
-      'PERMANENT: an activesupport core-class reopen with no trails class — CLAUDE.md, "Core extensions are not installed on native prototypes".',
+      'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
 ];

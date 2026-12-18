@@ -428,4 +428,4 @@ const rule = {
 };
 
 export default rule;
-export { keptLineLeadingTag, DIRECTIVE_RE };
+export { keptLineLeadingTag, DIRECTIVE_RE, KEPT_TAG_NAMES };

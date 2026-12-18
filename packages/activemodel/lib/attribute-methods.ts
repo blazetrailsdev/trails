@@ -24,9 +24,9 @@ import {
   camelize,
   classAttribute,
   CodeGenerator,
+  Concern,
   extend,
   include,
-  included,
   type Extended,
   type Included,
   upcaseFirst,
@@ -518,15 +518,6 @@ export const ClassMethods = {
 
 export const AttributeMethods = {
   ClassMethods,
-  [included](base: (new (...args: never[]) => unknown) & { prototype: object }): void {
-    extend(base, ClassMethods);
-
-    classAttribute.call(base, "attributeAliases", { instanceWriter: false, default: {} });
-    classAttribute.call(base, "attributeMethodPatterns", {
-      instanceWriter: false,
-      default: [new AttributeMethodPattern()],
-    });
-  },
 
   methodMissing(this: InstanceMethodsHost, method: string, ...args: unknown[]): unknown {
     if (this.isRespondToWithoutAttributes(method, true)) {
@@ -595,6 +586,13 @@ export const AttributeMethods = {
     return rbFSend(this, attr);
   },
 };
+extend(AttributeMethods, Concern).included(null, function (this: object) {
+  classAttribute.call(this, "attributeAliases", { instanceWriter: false, default: {} });
+  classAttribute.call(this, "attributeMethodPatterns", {
+    instanceWriter: false,
+    default: [new AttributeMethodPattern()],
+  });
+});
 
 function answersWithAMethod(klass: unknown, name: string): boolean {
   const start = (klass as { prototype?: object }).prototype;

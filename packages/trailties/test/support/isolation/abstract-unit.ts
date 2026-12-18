@@ -148,6 +148,7 @@ export class Generation {
 
     if (!Object.hasOwn(this, "_prevTrailsEnv")) this._prevTrailsEnv = ENV["TRAILS_ENV"];
     setEnv("TRAILS_ENV", "development");
+    _resetEnv();
 
     const appPath = await this.appPath();
     await FileUtils.rmRfAsync(appPath);
@@ -241,7 +242,8 @@ export class Generation {
       for (const key of Object.keys(options)) if (!(key in snapshot)) delete options[key];
       Object.assign(options, snapshot);
     }
-    await FileUtils.rmRfAsync(await this.tmpPath());
+    if (this._tmpPath != null) await FileUtils.rmRfAsync(this._tmpPath);
+    this._tmpPath = undefined;
   }
 
   defaultDatabaseConfigs(): string {

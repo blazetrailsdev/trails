@@ -100,12 +100,12 @@ describe("AbstractAdapter query/logging infrastructure (PR 25b)", () => {
     };
 
     it("reports an open transaction in the payload", async () => {
-      const openTx = new Transaction({ state: { finalized: false } } as never);
+      const openTx = new Transaction({ closed: false } as never);
       expect(await logTransactionPayload(openTx)).toBe(openTx);
     });
 
     it("reports a closed transaction as null in the payload", async () => {
-      const finalizedTx = new Transaction({ state: { finalized: true } } as never);
+      const finalizedTx = new Transaction({ closed: true } as never);
       expect(await logTransactionPayload(finalizedTx)).toBeNull();
     });
 

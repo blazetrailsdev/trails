@@ -10,18 +10,18 @@ export class SessionHijacking extends Base {
     this.defaultOptions({ trackingKey: "tracking", track: ["HTTP_USER_AGENT"] });
   }
 
-  override isAccepts(env: RackEnv): unknown {
+  override async isAccepts(env: RackEnv): Promise<unknown> {
     const session = this.session(env);
     const key = this.options.trackingKey;
-    if (hasKey(session, key)) {
-      return Object.entries(hashAref(session, key) as Record<string, unknown>).every(
+    if (await (hasKey(session, key) as boolean | Promise<boolean>)) {
+      return Object.entries((await hashAref(session, key)) as Record<string, unknown>).every(
         ([k, v]) => v === this.encode(env[k]),
       );
     } else {
-      hashAset(session, key, {});
+      await hashAset(session, key, {});
       const track = this.options.track as string[];
       for (const k of track) {
-        (hashAref(session, key) as Record<string, unknown>)[k] = this.encode(env[k]);
+        ((await hashAref(session, key)) as Record<string, unknown>)[k] = this.encode(env[k]);
       }
       return track;
     }

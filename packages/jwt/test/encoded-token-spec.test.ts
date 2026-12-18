@@ -318,7 +318,7 @@ describe("JWT::EncodedToken", () => {
     });
 
     describe("when algorithm is not given", () => {
-      // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (the VM's arity check).
+      // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (the VM's arity check).
       it.skip("raises an error", () => {});
     });
 

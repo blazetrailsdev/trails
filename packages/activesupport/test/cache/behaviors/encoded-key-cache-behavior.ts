@@ -15,7 +15,7 @@ export function encodedKeyCacheBehavior(host?: EncodedKeyCacheBehaviorHost): voi
     cache = host.lookupStore({ expiresIn: 60 });
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   it.skip("encoded values", async () => {
     const key = "foo_utf_8";
     expect(await cache.write(key, "1", { raw: true })).toBeTruthy();
@@ -38,7 +38,7 @@ export function encodedKeyCacheBehavior(host?: EncodedKeyCacheBehaviorHost): voi
     expect(await cache.decrement(key)).toBe(2);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
   it.skip("retains encoding", async () => {
     const key = "ümlaut";
     expect(await cache.write(key, "1", { raw: true })).toBeTruthy();

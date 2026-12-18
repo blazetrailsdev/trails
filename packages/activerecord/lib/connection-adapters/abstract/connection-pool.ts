@@ -1,10 +1,10 @@
 import { AtomicFixnum } from "@blazetrails/ruby-compat/concurrent/atomic-fixnum";
 import { aryDelete, aryDeleteIf } from "@blazetrails/ruby-compat/array";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { isMonOwned, synchronize } from "@blazetrails/ruby-compat/monitor";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
-import { Mutex } from "@blazetrails/ruby-compat/mutex";
-import { count } from "@blazetrails/ruby-compat/enumerable";
+import { count, sortBy } from "@blazetrails/ruby-compat/enumerable";
 import {
   rbDefineInspectCustom,
   rbInspect,
@@ -12,7 +12,10 @@ import {
   rtest,
 } from "@blazetrails/ruby-compat/object";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { prepend } from "@blazetrails/ruby-compat/include";
@@ -20,6 +23,7 @@ import { ActiveSupport, IsolatedExecutionState, Monitor } from "@blazetrails/act
 import { NoMethodError } from "@blazetrails/activemodel";
 import {
   asyncQueryExecutor,
+  defaultTransactionIsolationLevel,
   globalThreadPoolAsyncQueryExecutor,
   lazilyLoadSchemaCache,
 } from "../../active-record.js";
@@ -33,6 +37,7 @@ import {
   ConnectionNotEstablished,
   ConnectionTimeoutError,
   ExclusiveConnectionTimeoutError,
+  TransactionIsolationError,
 } from "../../errors.js";
 import { SchemaReflection, BoundSchemaReflection } from "../schema-cache.js";
 import { Reaper, type ReapablePool } from "./connection-pool/reaper.js";
@@ -56,7 +61,7 @@ export class NullPool {
   static readonly NullConfig = NullConfig;
   static readonly NULL_CONFIG = NULL_CONFIG;
 
-  private readonly _mutex = new Mutex();
+  private readonly _monitor = new Monitor();
   private _serverVersion: unknown = null;
   private _serverVersionFetcher: DatabaseAdapter | null = null;
   private _schemaReflection: SchemaReflection | null = null;
@@ -74,7 +79,7 @@ export class NullPool {
     if (this._serverVersionFetcher !== null && isMonOwned.call(this._serverVersionFetcher.lock)) {
       return connection.getDatabaseVersion?.();
     }
-    return this._mutex.synchronize(async () => {
+    return this._monitor.synchronize(async () => {
       this._serverVersionFetcher = connection;
       try {
         this._serverVersion ??= await connection.getDatabaseVersion?.();
@@ -119,6 +124,15 @@ export class NullPool {
   get dirtiesQueryCache(): boolean {
     return true;
   }
+
+  get poolTransactionIsolationLevel(): string | null {
+    return null;
+  }
+
+  set poolTransactionIsolationLevel(_isolationLevel: string | null) {
+    // @nie disposition=keep-as-strategy-hook
+    throw new NotImplementedError("This method should never be called");
+  }
 }
 
 Object.setPrototypeOf(
@@ -152,10 +166,9 @@ export class WeakThreadKeyMap<V> {
     return this._map.get(key);
   }
 
-  /** @missingRailsCall select! — CONVERGEABLE weak-thread-key-map-prunes-through-hash-select-bang */
   set(key: Thread | Fiber, value: V): void {
-    for (const c of [...this._map.keys()]) {
-      if (!c?.isAlive()) this._map.delete(c);
+    for (const thread of [...this._map.keys()]) {
+      if (!thread?.isAlive()) this._map.delete(thread);
     }
     this._map.set(key, value);
   }
@@ -185,20 +198,11 @@ export class Lease {
 
 const leaseHolds = new WeakMap<Lease, { holders: number; release: boolean }>();
 
-export class LeaseRegistry {
-  private _map = new WeakMap<object, Lease>();
-
-  get(context: object): Lease {
-    let lease = this._map.get(context);
-    if (!lease) {
-      lease = new Lease();
-      this._map.set(context, lease);
-    }
+export class LeaseRegistry extends WeakThreadKeyMap<Lease> {
+  override get(context: Thread | Fiber): Lease {
+    let lease = super.get(context);
+    if (!lease) this.set(context, (lease = new Lease()));
     return lease;
-  }
-
-  clear(): void {
-    this._map = new WeakMap();
   }
 }
 
@@ -236,7 +240,10 @@ export class ConnectionPool implements ReapablePool {
   readonly dbConfig: HashConfig;
   readonly role: string;
   readonly shard: string;
-  readonly size: number;
+  readonly maxConnections: number | null;
+  readonly minConnections: number;
+  readonly maxAge: number;
+  readonly keepalive: number | null;
   readonly reaper: Reaper;
   readonly asyncExecutor: ThreadPoolExecutor | null;
 
@@ -245,6 +252,7 @@ export class ConnectionPool implements ReapablePool {
 
   private _connections: DatabaseAdapter[] | null = [];
   private _nowConnecting = 0;
+  private _maintaining = 0;
   private _threadsBlockingNewConnections = 0;
   private _available: ConnectionLeasingQueue | null;
   private _leases: LeaseRegistry | null = new LeaseRegistry();
@@ -253,13 +261,17 @@ export class ConnectionPool implements ReapablePool {
   private _pinnedConnection: DatabaseAdapter | null = null;
   private _pinnedConnectionsDepth = 0;
   private _reaperLock: Monitor;
-  private _minConnections: number;
   private _activated: boolean;
+  private _originalContext: Thread | Fiber;
 
   static installExecutorHooks(
     executor: { registerHook(hooks: typeof ExecutorHooks): void } = Executor,
   ): void {
     executor.registerHook(ExecutorHooks);
+  }
+
+  get size(): number | null {
+    return this.maxConnections;
   }
 
   get schemaReflection(): SchemaReflection {
@@ -287,18 +299,23 @@ export class ConnectionPool implements ReapablePool {
     this.role = poolConfig.role;
     this.shard = poolConfig.shard;
 
-    this.size = this.dbConfig.maxConnections!;
     this.checkoutTimeout = this.dbConfig.checkoutTimeout;
     this._idleTimeout = this.dbConfig.idleTimeout;
-    this._minConnections = this.dbConfig.minConnections;
-    this._available = new ConnectionLeasingQueue();
+    this.maxConnections = this.dbConfig.maxConnections;
+    this.minConnections = this.dbConfig.minConnections;
+    this.maxAge = this.dbConfig.maxAge;
+    this.keepalive = this.dbConfig.keepalive;
+
+    this._available = new ConnectionLeasingQueue(this);
 
     this.asyncExecutor = this.buildAsyncExecutor();
 
     this._activated = false;
+    this._originalContext = IsolatedExecutionState.context();
+
     this._reaperLock = new Monitor();
 
-    this.reaper = new Reaper(this, this.dbConfig.reapingFrequency ?? 0);
+    this.reaper = new Reaper(this, this.dbConfig.reapingFrequency);
     this.reaper.run();
 
     this._queryCacheVersion = new AtomicFixnum();
@@ -441,6 +458,8 @@ export class ConnectionPool implements ReapablePool {
   }
 
   releaseConnection(_existingLease: Lease | null = null): boolean {
+    if (this.isDiscarded()) return false;
+
     const conn = this.connectionLease().release();
     if (conn) {
       this.checkin(conn);
@@ -474,7 +493,7 @@ export class ConnectionPool implements ReapablePool {
       try {
         return await fn(await lease.connection);
       } finally {
-        if (preventPermanentCheckout && !stickyWas) lease.sticky = stickyWas;
+        if (preventPermanentCheckout) lease.sticky = stickyWas;
         leave(false);
       }
     } else {
@@ -483,9 +502,46 @@ export class ConnectionPool implements ReapablePool {
         return await fn((lease.connection = await (lease.connection = checkout)));
       } finally {
         if (lease.connection === checkout) lease.connection = null;
-        if (preventPermanentCheckout && !stickyWas) lease.sticky = stickyWas;
+        if (preventPermanentCheckout) lease.sticky = stickyWas;
         leave(true);
       }
+    }
+  }
+
+  /** @inventedArm fork — PERMANENT */
+  withPoolTransactionIsolationLevel<T>(
+    isolationLevel: string | null,
+    transactionOpen: boolean,
+    block: () => T,
+  ): T {
+    if (defaultTransactionIsolationLevel() != null) {
+      return IsolatedExecutionState.fork(
+        `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`,
+        () => {
+          let oldLevel: string | null = null;
+          return rbEnsure(
+            () => {
+              if (
+                transactionOpen &&
+                this.poolTransactionIsolationLevel !== defaultTransactionIsolationLevel()
+              ) {
+                throw new TransactionIsolationError(
+                  "cannot set default isolation level while transaction is open",
+                );
+              }
+
+              oldLevel = this.poolTransactionIsolationLevel;
+              this.poolTransactionIsolationLevel = isolationLevel;
+              return block();
+            },
+            () => {
+              this.poolTransactionIsolationLevel = oldLevel;
+            },
+          );
+        },
+      );
+    } else {
+      return block();
     }
   }
 
@@ -554,8 +610,7 @@ export class ConnectionPool implements ReapablePool {
   isMaintainable(): boolean | Promise<boolean> {
     return (synchronize<boolean>).call(
       this,
-      () =>
-        (this._connections?.length ?? 0) > 0 || (this.isActivated() && this._minConnections > 0),
+      () => (this._connections?.length ?? 0) > 0 || (this.isActivated() && this.minConnections > 0),
     );
   }
 
@@ -620,7 +675,7 @@ export class ConnectionPool implements ReapablePool {
     aryDelete(this._connections!, conn);
     this._available!.delete(conn);
 
-    needsNewConnection = this._available!.isAnyWaiting();
+    needsNewConnection = this._available!.numWaiting() > this._maintaining;
 
     if (needsNewConnection) await this.bulkMakeNewConnections(1);
   }
@@ -647,17 +702,35 @@ export class ConnectionPool implements ReapablePool {
 
   async flush(minimumIdle: number | null = this._idleTimeout): Promise<void> {
     if (minimumIdle == null) return;
-    if (this.isDiscarded()) return;
-    const idleConnections = this._connections!.filter(
-      (conn) => !conn.isInUse() && conn.secondsIdle >= minimumIdle,
-    );
-    for (const conn of idleConnections) {
-      conn.lease();
-      this._available!.delete(conn);
-      aryDelete(this._connections!, conn);
-    }
 
-    for (const conn of idleConnections) {
+    const removedConnections = await (synchronize<DatabaseAdapter[] | undefined>).call(this, () => {
+      if (this.isDiscarded()) return;
+
+      const idleConnections = sortBy(
+        this._connections!.filter((conn) => !conn.isInUse() && conn.secondsIdle >= minimumIdle),
+        (conn) => -conn.secondsIdle,
+      );
+
+      const idlesToRetain =
+        minimumIdle > 0
+          ? this.minConnections - (this._connections!.length - idleConnections.length)
+          : 0;
+
+      if (idlesToRetain > 0) {
+        idleConnections.splice(Math.max(idleConnections.length - idlesToRetain, 0));
+      }
+
+      for (const conn of idleConnections) {
+        conn.lease();
+
+        this._available!.delete(conn);
+        aryDelete(this._connections!, conn);
+      }
+      return idleConnections;
+    });
+    if (removedConnections === undefined) return;
+
+    for (const conn of removedConnections) {
       await conn.disconnectBang();
     }
   }
@@ -665,14 +738,93 @@ export class ConnectionPool implements ReapablePool {
   async flushBang(): Promise<void> {
     await this.reap();
     await this.flush(-1);
+
+    this._activated = false;
+  }
+
+  async prepopulate(): Promise<void> {
+    const needNewConnections = await (synchronize<boolean>).call(this, () => {
+      if (this.isDiscarded()) return false;
+
+      if (!this._activated) return false;
+
+      return this._connections!.length < this.minConnections;
+    });
+
+    if (needNewConnections) {
+      let newConn: DatabaseAdapter | null;
+      while (
+        (newConn = await this.tryToCheckoutNewConnection(
+          () => this._connections!.length < this.minConnections,
+        ))
+      ) {
+        newConn.allowPreconnect = true;
+        this.checkin(newConn);
+      }
+    }
+  }
+
+  async retireOldConnections(maxAge: number | null = this.maxAge): Promise<void> {
+    maxAge ??= Infinity;
+
+    await this.sequentialMaintenance(
+      (c) => c.connectionAge != null && c.connectionAge >= c.poolJitter(maxAge),
+      async (conn) => {
+        await conn.disconnectBang();
+      },
+    );
+  }
+
+  async preconnect(): Promise<void> {
+    await this.reaperLock(() =>
+      this.sequentialMaintenance(
+        (c) => (!c.isConnected() || !c.isVerified()) && c.allowPreconnect,
+        async (conn) => {
+          try {
+            await conn.connectBang();
+          } catch (error) {
+            if (error instanceof Exception && !(error instanceof StandardError)) throw error;
+          }
+        },
+      ),
+    );
+  }
+
+  async keepAlive(threshold: number | null = this.keepalive): Promise<void> {
+    if (threshold == null) return;
+
+    await this.sequentialMaintenance(
+      (c) => (c.secondsSinceLastActivity ?? 0) > c.poolJitter(threshold),
+      async (conn) => {
+        if (!(await conn.active())) await conn.disconnectBang();
+      },
+    );
+  }
+
+  async recycleBang(): Promise<void> {
+    const discarded = await (synchronize<boolean>).call(this, () => {
+      if (this.isDiscarded()) return true;
+
+      for (const conn of this._connections!) {
+        conn.forceRetirement();
+      }
+      return false;
+    });
+    if (discarded) return;
+
+    await this.retireOldConnections();
   }
 
   numWaitingInQueue(): number {
-    return this._available?.numWaiting() ?? 0;
+    return this._available!.numWaiting();
+  }
+
+  numAvailableInQueue(): number {
+    return this._available!.size();
   }
 
   stat(): {
-    size: number;
+    size: number | null;
     connections: number;
     busy: number;
     dead: number;
@@ -706,6 +858,16 @@ export class ConnectionPool implements ReapablePool {
     }
   }
 
+  get poolTransactionIsolationLevel(): string | null {
+    const isolationLevelKey = `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`;
+    return IsolatedExecutionState.get<string | null>(isolationLevelKey) ?? null;
+  }
+
+  set poolTransactionIsolationLevel(isolationLevel: string | null) {
+    const isolationLevelKey = `activerecord_pool_transaction_isolation_level_${this.dbConfig.name}`;
+    IsolatedExecutionState.set(isolationLevelKey, isolationLevel);
+  }
+
   private connectionLease(): Lease {
     return this._leases!.get(IsolatedExecutionState.context());
   }
@@ -713,14 +875,19 @@ export class ConnectionPool implements ReapablePool {
   private buildAsyncExecutor(): ThreadPoolExecutor | null {
     switch (asyncQueryExecutor()) {
       case "multi_thread_pool":
-        return this.dbConfig.maxThreads > 0
-          ? new ThreadPoolExecutor({
-              minThreads: this.dbConfig.minThreads,
-              maxThreads: this.dbConfig.maxThreads,
-              maxQueue: this.dbConfig.maxQueue,
-              fallbackPolicy: "caller_runs",
-            })
-          : null;
+        if (this.dbConfig.maxThreads > 0) {
+          const nameWithShard = [this.nameInspect(), this.shardInspect()]
+            .join("-")
+            .replaceAll("_", "-");
+          return new ThreadPoolExecutor({
+            name: `ActiveRecord-${nameWithShard}-async-query-executor`,
+            minThreads: this.dbConfig.minThreads,
+            maxThreads: this.dbConfig.maxThreads,
+            maxQueue: this.dbConfig.maxQueue,
+            fallbackPolicy: "caller_runs",
+          });
+        }
+        return null;
       case "global_thread_pool":
         return globalThreadPoolAsyncQueryExecutor();
       default:
@@ -739,10 +906,17 @@ export class ConnectionPool implements ReapablePool {
     }
   }
 
+  private nameInspect(): string | null {
+    return this.dbConfig.name == "primary" ? null : rbInspect(this.dbConfig.name);
+  }
+
+  private shardInspect(): string | null {
+    return this.shard == "default" ? null : `:${this.shard}`;
+  }
+
   inspect(): string {
-    const nameField =
-      this.dbConfig.name == "primary" ? "" : ` name=${rbInspect(this.dbConfig.name)}`;
-    const shardField = this.shard == "default" ? "" : ` shard=:${this.shard}`;
+    const nameField = this.nameInspect() != null ? ` name=${this.nameInspect()}` : "";
+    const shardField = this.shardInspect() != null ? ` shard=${this.shardInspect()}` : "";
 
     return `#<${rbModName(this.constructor)} env_name=${rbInspect(this.dbConfig.envName)}${nameField} role=:${this.role}${shardField}>`;
   }
@@ -767,7 +941,7 @@ export class ConnectionPool implements ReapablePool {
         hold.holders++;
         hold.release ||= release;
         return result.finally(() => {
-          if (preventPermanentCheckout && !stickyWas) lease.sticky = stickyWas;
+          if (preventPermanentCheckout) lease.sticky = stickyWas;
           if (--hold.holders === 0) {
             if (leaseHolds.get(lease) === hold) leaseHolds.delete(lease);
             if (hold.release && !lease.sticky) this.releaseConnection(lease);
@@ -775,7 +949,7 @@ export class ConnectionPool implements ReapablePool {
         }) as T;
       }
       const restore = () => {
-        if (preventPermanentCheckout && !stickyWas) lease.sticky = stickyWas;
+        if (preventPermanentCheckout) lease.sticky = stickyWas;
         if (release && !lease.sticky) this.releaseConnection(lease);
       };
       restore();
@@ -798,7 +972,8 @@ export class ConnectionPool implements ReapablePool {
           !this.isDiscarded() &&
           conns &&
           !this._available?.isAny() &&
-          conns.length + this._nowConnecting >= this.size
+          this.maxConnections != null &&
+          conns.length + this._nowConnecting >= this.maxConnections
             ? conns.find((c) => c.isInUse() && !c.isTransactionOpen())
             : undefined;
         if (borrowed) {
@@ -818,7 +993,7 @@ export class ConnectionPool implements ReapablePool {
         /** @inventedArm if — CONVERGEABLE with-connection-sync-is-a-lease-no-claude-md-section-ratifies */
         if (lease.connection instanceof Promise) {
           const restore = () => {
-            if (preventPermanentCheckout && !stickyWas) lease.sticky = stickyWas;
+            if (preventPermanentCheckout) lease.sticky = stickyWas;
             this.checkin(conn);
           };
           let value: T;
@@ -854,9 +1029,16 @@ export class ConnectionPool implements ReapablePool {
     const tryToCheckoutNewConnection = (): DatabaseAdapter | null => {
       if (
         this._threadsBlockingNewConnections !== 0 ||
-        this._connections!.length + this._nowConnecting >= this.size
+        (this.maxConnections != null &&
+          this._connections!.length + this._nowConnecting >= this.maxConnections)
       ) {
         return null;
+      }
+      if (
+        this._connections!.length > 0 ||
+        this._originalContext !== IsolatedExecutionState.context()
+      ) {
+        this._activated = true;
       }
       this._nowConnecting += 1;
       try {
@@ -913,6 +1095,11 @@ export class ConnectionPool implements ReapablePool {
     drain.then(forget, forget);
   }
 
+  private sequentialMaintenance = sequentialMaintenance;
+  private checkoutForMaintenance = checkoutForMaintenance;
+  private returnFromMaintenance = returnFromMaintenance;
+  private removeFromMaintenance = removeFromMaintenance;
+  private tryToQueueForBackgroundConnection = tryToQueueForBackgroundConnection;
   private bulkMakeNewConnections = bulkMakeNewConnections;
   private withExclusivelyAcquiredAllConnections = withExclusivelyAcquiredAllConnections;
   private attemptToCheckoutAllExistingConnections = attemptToCheckoutAllExistingConnections;
@@ -934,8 +1121,71 @@ ConnectionAdapters.ConnectionPool = ConnectionPool;
 type Pool = any;
 
 /** @internal */
-function buildAsyncExecutor(_pool: Pool): null {
-  return null;
+async function sequentialMaintenance(
+  this: Pool,
+  candidateSelector: (conn: DatabaseAdapter) => boolean,
+  maintenanceWork: (conn: DatabaseAdapter) => Promise<void>,
+): Promise<void> {
+  const connectionsVisited = new Set<DatabaseAdapter>();
+
+  const performWork = async (): Promise<boolean> => {
+    const connectionToMaintain = await (synchronize<DatabaseAdapter | undefined>).call(this, () => {
+      if (!this.isDiscarded()) {
+        const connectionToMaintain = sortBy(
+          (this._connections as DatabaseAdapter[])
+            .filter((conn) => !conn.isInUse())
+            .filter(candidateSelector),
+          (conn) => conn.secondsIdle,
+        ).find((conn) => !connectionsVisited.has(conn));
+        if (connectionToMaintain) this.checkoutForMaintenance(connectionToMaintain);
+        return connectionToMaintain;
+      }
+    });
+
+    if (connectionToMaintain) {
+      connectionsVisited.add(connectionToMaintain);
+
+      this.asyncExecutor?.post(performWork);
+
+      try {
+        await maintenanceWork(connectionToMaintain);
+      } finally {
+        this.returnFromMaintenance(connectionToMaintain);
+      }
+
+      return true;
+    }
+    return false;
+  };
+
+  if (this.asyncExecutor) {
+    this.asyncExecutor.post(performWork);
+  } else {
+    while (await performWork());
+  }
+}
+
+/** @internal */
+function checkoutForMaintenance(this: Pool, conn: DatabaseAdapter): DatabaseAdapter {
+  this._maintaining += 1;
+  this._available.delete(conn);
+  conn.lease();
+  return conn;
+}
+
+/** @internal */
+function returnFromMaintenance(this: Pool, conn: DatabaseAdapter): void {
+  conn.expire(false);
+  this._available.addBack(conn);
+  this._maintaining -= 1;
+}
+
+/** @internal */
+async function removeFromMaintenance(this: Pool, conn: DatabaseAdapter): Promise<void> {
+  await (synchronize<void>).call(this, async () => {
+    this._maintaining -= 1;
+    await this.remove(conn);
+  });
 }
 
 /** @internal */
@@ -1076,15 +1326,17 @@ async function acquireConnection(this: Pool, checkoutTimeout: number): Promise<D
   };
   try {
     ensureLive();
-    let conn = this._available?.poll() as DatabaseAdapter | undefined;
-    if (conn) return conn;
-    conn = (await this.tryToCheckoutNewConnection()) ?? undefined;
+    let conn: DatabaseAdapter | null | undefined =
+      this._available?.poll() ??
+      (await (this.tryToQueueForBackgroundConnection(checkoutTimeout) ??
+        this.tryToCheckoutNewConnection()));
     if (conn) return conn;
     await this.reap();
     ensureLive();
-    conn = this._available?.poll() as DatabaseAdapter | undefined;
-    if (conn) return conn;
-    conn = (await this.tryToCheckoutNewConnection()) ?? undefined;
+    conn =
+      this._available?.poll() ??
+      (await (this.tryToQueueForBackgroundConnection(checkoutTimeout) ??
+        this.tryToCheckoutNewConnection()));
     if (conn) return conn;
     const polled = this._available?.poll(checkoutTimeout);
     const waited = polled instanceof Promise;
@@ -1100,6 +1352,18 @@ async function acquireConnection(this: Pool, checkoutTimeout: number): Promise<D
   } catch (err) {
     throw tagPool(err);
   }
+}
+
+/** @internal */
+function tryToQueueForBackgroundConnection(
+  this: Pool,
+  checkoutTimeout: number,
+): Promise<DatabaseAdapter> | DatabaseAdapter | null {
+  if (!(this._maintaining > 0)) return null;
+
+  if (!(this._maintaining > this._available.numWaiting())) return null;
+
+  return this._available.poll(checkoutTimeout);
 }
 
 /** @internal */
@@ -1119,12 +1383,26 @@ function release(pool: Pool, conn: DatabaseAdapter, ownerThread?: Thread | Fiber
 }
 
 /** @internal */
-async function tryToCheckoutNewConnection(this: Pool): Promise<DatabaseAdapter | null> {
+async function tryToCheckoutNewConnection(
+  this: Pool,
+  block?: () => boolean,
+): Promise<DatabaseAdapter | null> {
+  if (this.isDiscarded()) return null;
+
   let doCheckout = false;
   if (
     this._threadsBlockingNewConnections === 0 &&
-    this._connections!.length + this._nowConnecting < this.size
+    (this.maxConnections == null ||
+      this._connections!.length + this._nowConnecting < this.maxConnections) &&
+    (!block || block())
   ) {
+    if (
+      this._connections!.length > 0 ||
+      this._originalContext !== IsolatedExecutionState.context()
+    ) {
+      this._activated = true;
+    }
+
     this._nowConnecting += 1;
     doCheckout = true;
   }
@@ -1134,11 +1412,16 @@ async function tryToCheckoutNewConnection(this: Pool): Promise<DatabaseAdapter |
     conn = await this.checkoutNewConnection();
   } finally {
     await synchronize.call(this, async () => {
-      if (conn) {
-        await this.adoptConnection(conn);
-        conn.lease?.();
-      }
       this._nowConnecting -= 1;
+      if (conn) {
+        if (this.isDiscarded()) {
+          await conn.discardBang();
+        } else {
+          const adopted = this.adoptConnection(conn);
+          conn.lease();
+          await adopted;
+        }
+      }
     });
   }
   return conn!;

@@ -767,7 +767,7 @@ function temporalMethod(obj: unknown, mid: string): ((...args: unknown[]) => unk
  *
  * `method_boundp` (`vm_method.c:1788-1818`) answers `0` for a PRIVATE entry,
  * and under `BOUND_RESPONDS` a PROTECTED one, when `pub` is set. A JS entry
- * carries no visibility, so there is no `pub` to pass (see CLAUDE.md, "Method
+ * carries no visibility, so there is no `pub` to pass (see docs/porting/visibility.md, "Method
  * visibility is compile-time only").
  *
  * @nativeForm none
@@ -787,7 +787,7 @@ export function basicObjRespondTo(obj: unknown, mid: string): boolean {
     return true;
   }
   const bound = _methodBound(obj, mid);
-  if (bound !== null) return bound;
+  if (bound) return true;
   const respondToMissing = _chainEntry(obj, "respondToMissing");
   if (typeof respondToMissing !== "function") return false;
   const ret = (respondToMissing as (mid: string) => unknown).call(obj, mid);
@@ -1367,7 +1367,7 @@ function absentHalf(id: string, write: boolean): (this: object, value?: unknown)
  * defers to the next table up the prototype chain, as Ruby's method search
  * does for an entry the table lacks. `enumerable` is set on a plain-object
  * module, whose enumerable members are the instance methods `include()` copies
- * (CLAUDE.md, "A Ruby module is a JS object or a JS class").
+ * (docs/porting/modules.md, "A Ruby module is a JS object or a JS class").
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -2256,6 +2256,10 @@ function inspectValue(value: unknown, recursing: Set<object>): string {
     }
     return `"${result}${binaryInspect(ascii)}"`;
   }
+  if (Array.isArray(value) || value instanceof Map) {
+    const inspect = (value as { inspect?: unknown }).inspect;
+    if (typeof inspect === "function") return String((inspect as () => unknown).call(value));
+  }
   if (Array.isArray(value)) return inspectAry(value, recursing);
   if ((isPlainHash(value) || isModuleObject(value)) && classpaths.has(value)) {
     return rbModToS(value as unknown as abstract new (...args: never) => unknown);
@@ -2375,6 +2379,29 @@ function inspectHash(
 }
 
 /**
+ * `rb_hash_inspect` (`vendor/ruby/v3.3.11/hash.c:3483`), `Hash#inspect` itself:
+ * a subclass's own `inspect` is not dispatched to for the receiver, only for
+ * the values in it.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbHashInspect(hash: Map<unknown, unknown>): string {
+  return inspectHash(hash, new Set());
+}
+
+/**
+ * `rb_ary_inspect` (`vendor/ruby/v3.3.11/array.c:2918`), `Array#inspect`
+ * itself, the Array twin of {@link rbHashInspect}.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbAryInspect(ary: unknown[]): string {
+  return inspectAry(ary, new Set());
+}
+
+/**
  * `inspect_ary` (`vendor/ruby/v3.3.11/array.c:2888`) under the `rb_exec_recursive`
  * `rb_ary_inspect` (`array.c:2918`) wraps it in — the Array twin of
  * {@link inspectHash}, down to the `"[...]"` recursive slot.
@@ -2457,7 +2484,7 @@ export function isNil(obj: unknown): boolean {
  * the `T_STRING` test on a `toS` answer, as it is for any class built on
  * `rbCString`; `to_str` is never called. MRI returns that String itself, and
  * the port returns its contents, since a Ruby String is a JS string primitive
- * (CLAUDE.md, "Ruby Strings are JS string primitives").
+ * (docs/porting/strings.md, "Ruby Strings are JS string primitives").
  *
  * @nativeForm `String(x) / `${x}`` member=toS kinds=string,number
  * @noRailsEquivalent PERMANENT — Ruby core `rb_obj_as_string`
@@ -2473,8 +2500,11 @@ export function rbObjAsString(value: unknown): string | Uint8Array {
   if (value == null) return "";
   if (typeof value === "string") return value;
   if (value instanceof Uint8Array) return value;
-  if (Array.isArray(value)) return rbInspect(value);
-  if (isPlainHash(value) || value instanceof Map || value instanceof Set) return rbInspect(value);
+  if (Array.isArray(value)) return rbAryInspect(value);
+  if (value instanceof Map) {
+    return value.toString === Object.prototype.toString ? rbHashInspect(value) : value.toString();
+  }
+  if (isPlainHash(value) || value instanceof Set) return rbInspect(value);
   if (typeof value === "number" || value instanceof Number) return floToS(value);
   if (value instanceof RegExp) return rbRegToS(value);
   if (rbObjRespondTo(value, "toS")) {

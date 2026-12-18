@@ -1,9 +1,10 @@
 import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
-import { aryDelete } from "./array.js";
+import { aryDelete, arySlice } from "./array.js";
 import { Enumerator } from "./enumerator.js";
 import { FrozenError } from "./frozen-error.js";
 import { KeyError } from "./key-error.js";
+import { rbNum2Int } from "./kernel-integer.js";
 import { NoMethodError } from "./no-method-error.js";
 import {
   isPlainHash,
@@ -189,7 +190,7 @@ export function fetch(
     if (value !== undefined && Object.hasOwn(receiver, key as string)) return value;
   }
   if (!plain) {
-    const own = ownMethod(receiver, "fetch");
+    const own = receiver instanceof Hash ? receiver.fetch : ownMethod(receiver, "fetch");
     if (own) {
       if (given === 2) return own.call(receiver, key);
       if (given === 3) return own.call(receiver, key, arg);
@@ -593,6 +594,49 @@ export function hashAref(hash: object, key: unknown): unknown {
 }
 
 /**
+ * `rb_obj_dig` (`vendor/ruby/v3.3.11/object.c:3906`): `nil` ends the walk, a
+ * receiver defining its own `dig` is handed the rest, an Array is indexed
+ * through `rb_ary_at` and a Hash through `rb_hash_aref`, and anything else is
+ * `no_dig_method`'s TypeError (`:3897`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbObjDig(obj: unknown, ...argv: unknown[]): unknown {
+  for (let i = 0; i < argv.length; i++) {
+    if (obj == null) return null;
+    if (isPlainHash(obj)) {
+      obj = hashAref(obj, argv[i]);
+      continue;
+    }
+    const dig = (obj as { dig?: unknown }).dig;
+    if (typeof dig === "function") return dig.call(obj, ...argv.slice(i));
+    if (Array.isArray(obj)) {
+      obj = arySlice(obj, rbNum2Int(argv[i]));
+    } else if (obj instanceof Map) {
+      obj = hashAref(obj, argv[i]);
+    } else {
+      throw new TypeError(`${rbObjClassname(obj)} does not have #dig method`);
+    }
+  }
+  return obj;
+}
+
+/**
+ * `Array#dig` (`vendor/ruby/v3.3.11/array.c:7921` `rb_ary_dig`): `at(index)`,
+ * then {@link rbObjDig} over the rest.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbAryDig(self: readonly unknown[], ...argv: unknown[]): unknown {
+  if (argv.length === 0) {
+    throw new ArgumentError("wrong number of arguments (given 0, expected 1+)");
+  }
+  return rbObjDig(arySlice(self, rbNum2Int(argv[0])), ...argv.slice(1));
+}
+
+/**
  * A receiver whose own `[]=` (`set`) is async answers a promise of the value.
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#[]=` (`vendor/ruby/v3.3.11/hash.c:2018`).
  */
@@ -955,6 +999,7 @@ export function slice(
   hash: Record<string, unknown> | Map<unknown, unknown>,
   ...keys: unknown[]
 ): Record<string, unknown> | Hash<unknown, unknown> {
+  if (hash instanceof Hash) return hash.slice(...keys);
   if (hash instanceof Map) {
     const result = new Hash<unknown, unknown>();
     for (const key of keys) {
@@ -1656,7 +1701,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT — Ruby core `Hash#initialize_copy` (`vendor/ruby/v3.3.11/hash.c:7190`).
    */
   initializeCopy(hash: Hash<K, V>): this {
-    return this.replace(hash);
+    return Hash.prototype.replace.call(this, hash) as this;
   }
 
   /**
@@ -1865,17 +1910,27 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   store(key: K, value: V): this {
-    return this.set(key, value);
+    return Hash.prototype.set.call(this, key, value) as this;
   }
 
   /**
-   * `Hash#fetch` (`vendor/ruby/v3.3.11/hash.c:2176` `rb_hash_fetch_m`); the body is
-   * {@link fetch}'s.
+   * `Hash#fetch` (`vendor/ruby/v3.3.11/hash.c:2176` `rb_hash_fetch_m`).
    *
    * @noRailsEquivalent PERMANENT
    */
   fetch(key: K, ...rest: unknown[]): unknown {
-    return fetch(this as Map<K, V>, key, ...rest);
+    const blockGiven = rbBlockGivenP(rest.at(-1));
+    const argc = 1 + rest.length - (blockGiven ? 1 : 0);
+    if (argc > 2) {
+      throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 1..2)`);
+    }
+    if (Hash.prototype.has.call(this, key)) return Hash.prototype.get.call(this, key);
+    if (blockGiven) return (rest.at(-1) as (key: unknown) => unknown)(key);
+    if (argc === 2) return rest[0];
+    throw new KeyError(`key not found: ${strEllipsize(rbInspect(key), 65)}`, {
+      receiver: this,
+      key,
+    });
   }
 
   /**
@@ -1933,7 +1988,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   toProc(): (key: never) => V | undefined | null {
-    return (key: K) => this.get(key);
+    return (key: K) => Hash.prototype.get.call(this, key) as V | undefined;
   }
 
   /**
@@ -1975,17 +2030,22 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   valuesAt(...keys: K[]): (V | undefined | null)[] {
-    return keys.map((key) => this.get(key));
+    return keys.map((key) => (Hash.prototype.get.call(this, key) as V | undefined) ?? null);
   }
 
   /**
-   * `Hash#slice` (`vendor/ruby/v3.3.11/hash.c:2651` `rb_hash_slice`); the body is
-   * {@link slice}'s.
+   * `Hash#slice` (`vendor/ruby/v3.3.11/hash.c:2651` `rb_hash_slice`).
    *
    * @noRailsEquivalent PERMANENT
    */
   slice(...keys: K[]): Hash<K, V> {
-    return slice(this as Map<K, V>, ...keys);
+    const result = new Hash<K, V>();
+    for (const key of keys) {
+      if (Hash.prototype.has.call(this, key)) {
+        result.set(key, Hash.prototype.get.call(this, key) as V);
+      }
+    }
+    return result;
   }
 
   /**
@@ -2054,7 +2114,7 @@ export class Hash<K, V> extends Map<K, V> {
         newKey = key;
       }
       if (!newKeys.has(key)) this.deleteEntry(key);
-      this.set(newKey, val);
+      Hash.prototype.set.call(this, newKey, val);
       newKeys.set(newKey, null);
     }
     return this;
@@ -2109,14 +2169,9 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   dig(key: K, ...rest: unknown[]): unknown {
-    const obj: unknown = this.get(key);
+    const obj: unknown = Hash.prototype.get.call(this, key);
     if (rest.length === 0) return obj;
-    if (obj == null) return null;
-    const dig = (obj as { dig?: unknown }).dig;
-    if (typeof dig !== "function") {
-      throw new TypeError(`${rbBuiltinClassName(obj)} does not have #dig method`);
-    }
-    return dig.call(obj, ...rest);
+    return rbObjDig(obj, ...rest);
   }
 
   /**
@@ -2126,7 +2181,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   fetchValues(...argv: K[]): V[] {
-    return argv.map((key) => fetch(this as Map<K, V>, key) as V);
+    return argv.map((key) => Hash.prototype.fetch.call(this, key) as V);
   }
 
   /**

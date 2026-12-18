@@ -244,6 +244,7 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_to_raise_error: "raises",
   expect_to_raise_exception: "raises",
   expect_not_to_raise_error: "nothingRaised",
+  expect_not_to_parse_as_valid_ruby: "raises",
   "expect_to_be_==": "equal",
   "expect_to_be_>": "operator",
   "expect_to_be_>=": "operator",

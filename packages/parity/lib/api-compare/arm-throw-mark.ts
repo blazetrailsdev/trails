@@ -80,6 +80,8 @@ export const GATED_PACKAGES = [
   "connection-pool",
   "warden",
   "controller-testing",
+  "hashie",
+  "omniauth",
   "responders",
   "devise",
   "rack-attack",

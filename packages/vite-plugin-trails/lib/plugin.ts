@@ -491,7 +491,14 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     api,
 
     async config(config, { command }) {
-      const base = autoload.config(config);
+      const isVitest = (config.plugins ?? [])
+        .flat()
+        .some((plugin) => plugin && "name" in plugin && /^vitest(:project)?$/.test(plugin.name));
+      const testRoot = (config as { test?: { root?: string } }).test?.root;
+      const base = {
+        ...autoload.config(config),
+        ...(isVitest && testRoot != null ? { root: testRoot } : {}),
+      };
       isBuilding = options.target !== undefined && command === "build" && !config.build?.ssr;
       if (isBuilding) {
         root = normalizePath(await applicationRoot(config.root ?? "."));

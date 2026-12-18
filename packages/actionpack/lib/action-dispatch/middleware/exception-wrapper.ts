@@ -137,7 +137,7 @@ export class ExceptionWrapper {
     this.exceptionClassName = rbObjClassname(exception);
     this.wrappedCauses = this.wrappedCausesFor(exception, backtraceCleaner);
     this.exception = exception;
-    if (exception instanceof SyntaxError) {
+    if (exception instanceof SyntaxError && !(exception instanceof SyntaxErrorProxy)) {
       this.exception = new SyntaxErrorProxy(exception);
     }
     this.statusCode = this.computeStatusCode();

@@ -137,7 +137,7 @@ import { Trails } from "@blazetrails/trailties";
 import { Blorgh } from "blorgh";
 
 Trails.application.routes().draw(function () {
-  this.mount(Blorgh.Engine, { at: "/blog" });
+  this.mount(Blorgh.Engine, undefined, { at: "/blog" });
 });
 ```
 
@@ -240,13 +240,13 @@ A host changes an engine's behavior without editing it:
   `app/views/blorgh/articles/index.html.tse`, is found before the engine's.
 - **Overriding models and controllers.** The host reopens an engine class in
   an initializer, or includes a concern into it, through the
-  [module mixins](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#module-mixins-ruby-include--typescript)
+  [module mixins](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/modules.md#module-mixins-ruby-include--typescript)
   trails uses for Ruby's `include`.
 - **Routes.** The host can mount the engine more than once, at different
   paths, with `as:` naming each mount's route proxy.
 - **Assets.** An engine's browser assets are served through the host's Vite
   build, not an asset pipeline; see
-  [CLAUDE.md](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
+  [docs/porting/out-of-scope.md](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
 - **Load hooks.** An engine that changes a framework class does so in an
   `onLoad` hook (see [Configuring](./configuring.md#load-hooks)), so it does
   not force the class to load early.

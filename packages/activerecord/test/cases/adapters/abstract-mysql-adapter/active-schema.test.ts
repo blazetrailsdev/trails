@@ -3,7 +3,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { leaseMysqlAdapter, Mysql2Adapter } from "./test-helper.js";
-import { resetConnection } from "../../../support/connection-helper.js";
+import { resetPool } from "../../../support/connection-helper.js";
 import { Notifications } from "@blazetrails/activesupport";
 import { assertNothingRaised, assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import {
@@ -31,7 +31,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     });
 
     afterEach(async () => {
-      await resetConnection();
+      await resetPool();
     });
 
     const { self } = fixtures(["people"], {

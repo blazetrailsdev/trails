@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import "../../lib/index.js";
 import {
   assertEmpty,
+  assertIncludes,
   assertNotEmpty,
+  assertNotIncludes,
   assertRaises,
 } from "@blazetrails/activesupport/testing/assertions";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -14,6 +16,7 @@ import { fixtures } from "../support/use-fixtures.js";
 import type { Relation } from "../../lib/relation.js";
 import { Post } from "../models/post.js";
 import { Comment } from "../models/comment.js";
+import { CpkBook } from "../models/cpk.js";
 
 const ids = (records: { id: unknown }[]) => records.map((r) => r.id);
 
@@ -26,7 +29,7 @@ async function assertNoExcludes(post: Post, relation: Relation<Post>) {
 }
 
 describe("ExcludingTest", () => {
-  const { self, posts, comments } = fixtures(["posts", "comments"]);
+  const { self, posts, comments, cpkBooks } = fixtures(["posts", "comments", "cpkBooks"]);
 
   it("result set does not include single excluded record", async () => {
     const post = posts("welcome");
@@ -168,5 +171,24 @@ describe("ExcludingTest", () => {
     expect(error.message).toBe(
       "You must only pass a single or collection of Post objects to #without.",
     );
+  });
+
+  it("result set does not include excluded records for a composite primary key model", async () => {
+    const excluded = cpkBooks("cpk_great_author_first_book");
+    const other = cpkBooks("cpk_great_author_second_book");
+    const relation = CpkBook.where({ author_id: excluded.author_id }).excluding(excluded);
+
+    assertNotIncludes(await relation, excluded);
+    assertIncludes(await relation, other);
+  });
+
+  it("result set does not include excluded records from a query for a composite primary key model", async () => {
+    const excluded = cpkBooks("cpk_great_author_first_book");
+    const other = cpkBooks("cpk_great_author_second_book");
+    const query = CpkBook.where({ id: excluded.id });
+    const relation = CpkBook.where({ author_id: excluded.author_id }).excluding(query);
+
+    assertNotIncludes(await relation, excluded);
+    assertIncludes(await relation, other);
   });
 });

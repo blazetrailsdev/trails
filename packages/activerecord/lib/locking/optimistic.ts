@@ -1,11 +1,11 @@
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { classAttribute, included } from "@blazetrails/activesupport";
 import type { Base } from "../base.js";
 import { StaleObjectError } from "../errors.js";
 import { type AttributeSet, ValueType } from "@blazetrails/activemodel";
-import { isWillSaveChangeToAttribute } from "../attribute-methods/dirty.js";
 import type { incrementBang as persistenceIncrementBang } from "../persistence.js";
 import { attributesWithValues } from "../attribute-methods.js";
 import type { CounterCacheCounters } from "../counter-cache.js";
@@ -120,6 +120,7 @@ export async function updateCounters(
 }
 
 type InstanceLockingHost = {
+  isWillSaveChangeToAttribute(attrName: string): boolean | undefined;
   constructor: typeof Base & LockingHost;
   _attributes: AttributeSet;
   readAttribute(name: string): unknown;
@@ -174,7 +175,14 @@ export async function _updateRow(
     if (Object.isFrozen(attributeNames)) attributeNames = [...attributeNames];
     attributeNames.push(lockingColumn);
 
-    this.writeAttribute(lockingColumn, (Number(this.readAttribute(lockingColumn)) || 0) + 1);
+    if (this.readAttribute(lockingColumn) == null) {
+      throw new RuntimeError(
+        `For optimistic locking, locking_column ('${lockingColumn}') can't be nil. ` +
+          `Are you missing a default value or validation on '${lockingColumn}'?`,
+      );
+    }
+
+    this.writeAttribute(lockingColumn, Number(this.readAttribute(lockingColumn)) + 1);
 
     const affectedRows = await ctor._updateRecord(
       attributesWithValues.call(this as any, attributeNames),
@@ -204,7 +212,7 @@ export async function destroyRow(
 
 /** @internal */
 export function _lockValueForDatabase(this: InstanceLockingHost, lockingColumn: string): unknown {
-  if (isWillSaveChangeToAttribute(this as any, lockingColumn)) {
+  if (this.isWillSaveChangeToAttribute(lockingColumn)) {
     return this._attributes.getAttribute(lockingColumn).valueForDatabase;
   }
   return this._attributes.getAttribute(lockingColumn).originalValueForDatabase();

@@ -125,7 +125,7 @@ const OPTION_READER_FUNCTIONS = new Set([
  * ruby-compat's `Kernel#send` (`rb_f_send`,
  * vendor/ruby/v3.3.11/vm_eval.c:1330). The call SET does not credit a
  * string-literal name as a call to that method: a name known where the call is
- * written is spelled as the direct call (CLAUDE.md, "A dispatch by name is
+ * written is spelled as the direct call (docs/porting/dispatch.md, "A dispatch by name is
  * spelled directly"), so a literal-name send leaves the Rails call missing. A
  * computed name is Ruby's own `send(name)`. In ARGUMENT position the same literal names the descriptor (`call:usec` for
  * `rbFSend(value, "usec")`), as `dispatchedCallName` does for `X.call`.
@@ -1329,7 +1329,7 @@ export function extractFromProgram(
         !isExported(node)
       ) {
         // Non-exported file-local helpers map to Rails private methods
-        // per the project mixin convention (CLAUDE.md). Record them as
+        // per the project mixin convention (docs/porting/modules.md). Record them as
         // internal so `--privates` mode can match them.
         for (const helper of extractFileLocalHelpers(node, relPath)) {
           fileFunctions.push(helper);
@@ -2405,7 +2405,7 @@ function classInfoForPrototype(
 /**
  * The module entity a plain-object module's own identifier names — the target
  * of `Object.defineProperty(Mod, "name", { value: fn })`, the non-enumerable
- * seat of a Ruby `def self.name` on a module (root CLAUDE.md, "A Ruby module
+ * seat of a Ruby `def self.name` on a module (root docs/porting/modules.md, "A Ruby module
  * is a JS object or a JS class").
  */
 function moduleInfoForSingleton(
@@ -3299,7 +3299,7 @@ function isNamespaceSeat(expr: ts.Expression, checker: ts.TypeChecker): boolean 
 /**
  * Extract file-local (non-exported) function helpers from a top-level
  * statement. These map to Rails private methods under the project's
- * mixin convention (CLAUDE.md): file-local helpers next to the class
+ * mixin convention (docs/porting/modules.md): file-local helpers next to the class
  * that owns the Rails port. Returns one MethodInfo per helper found,
  * each tagged `internal: true` so `--privates` mode picks them up and
  * public mode filters them out.
@@ -3444,7 +3444,7 @@ function guardNames(guard: IncludedGuard, tag: InlinedFrom): boolean {
 }
 
 /**
- * The modules a constructor's top-level include guards test (CLAUDE.md, "A
+ * The modules a constructor's top-level include guards test (docs/porting/modules.md, "A
  * module installed at run time is inlined behind a guard"): an
  * `if (isModuleIncluded(new.target, Mod))`, or an `if (pred(klass))` whose
  * `klass` is `new.target` and whose same-file `pred` answers
@@ -4262,7 +4262,7 @@ function collectDefineColumnMethodsMembers(
 /**
  * A `classAttribute.call(Host, "name", { … })` site — the trails port of Ruby's
  * `class_attribute` macro (activesupport/lib/class-attribute.ts), which is how
- * an `included do class_attribute :foo end` block is spelled here (CLAUDE.md,
+ * an `included do class_attribute :foo end` block is spelled here (docs/porting/modules.md,
  * _Module mixins_). Ruby's macro defines `foo`, `foo?` and `foo=`, and
  * extract-ruby-api.rb#process_mattr credits all three; ours installs the same
  * accessors on the class at load time, so the extractor credits them the same
@@ -5475,7 +5475,7 @@ export function harvestObjectLiteralMethods(
 /**
  * Credit a mixin object-literal PROPERTY by its key.
  *
- * The `include(Host, Mod)` mixin shape (CLAUDE.md, _Module mixins_) lists the
+ * The `include(Host, Mod)` mixin shape (docs/porting/modules.md, _Module mixins_) lists the
  * ported bodies in an exported object literal, and the file-function walker
  * harvests `function` DECLARATIONS — so a member whose Rails name can only be
  * spelled as a property key scores declaration-only even though its body ships:
@@ -5835,6 +5835,19 @@ export function constClassExpression(
 }
 
 /**
+ * `(super.new<T>).call(...)`: the parentheses and type arguments of an
+ * instantiation expression type the receiver and are no part of the call, so
+ * the receiver is described as the bare `super.new`.
+ */
+function skipInstantiation(node: ts.Expression): ts.Expression {
+  let expr = node;
+  while (ts.isParenthesizedExpression(expr) || ts.isExpressionWithTypeArguments(expr)) {
+    expr = expr.expression;
+  }
+  return expr;
+}
+
+/**
  * RFC 0234 § Design 2(a): where `initialize` does async work, the class keeps
  * the synchronous part in a `protected` constructor and the rest in
  * `static async new`, which builds the object with `new this(...)` or
@@ -5847,6 +5860,9 @@ export function constClassExpression(
  * so what runs before it is the head of the chain, as a `ClassMethods#new`
  * segment is, and what runs after it is the tail, and the building call itself
  * is dropped. The `static new` member keeps no body of its own to compare.
+ * A subclass whose `initialize` adds async work builds through
+ * `super.new.call(this, ...)`, which folds the same way: its constructor makes
+ * the `super` call `initialize` makes.
  */
 export function foldStaticNewIntoConstructor(
   instanceMethods: MethodInfo[],
@@ -5855,11 +5871,36 @@ export function foldStaticNewIntoConstructor(
   const staticNew = classMethods.find((m) => m.name === "new");
   const ctor = instanceMethods.find((m) => m.name === "constructor");
   if (staticNew === undefined || ctor === undefined || ctor.visibility === "public") return;
+  const superNew = staticNew.callArgs?.find(
+    (c) => c.name === "call" && c.recv === "call:new" && c.args[0] === "id:this",
+  );
+  if (superNew !== undefined) {
+    const join = (seq: string[] | undefined, at: number, token: string) =>
+      at < 0 ? seq : [...seq!.slice(0, at), token, ...seq!.slice(at + 2)];
+    staticNew.calls = [
+      ...staticNew.calls!.filter((c) => c !== "new" && c !== "call"),
+      "constructor",
+    ];
+    staticNew.callSeq = join(
+      staticNew.callSeq,
+      staticNew.callSeq?.findIndex((c, i, seq) => c === "new" && seq[i + 1] === "call") ?? -1,
+      "constructor",
+    );
+    staticNew.skeleton = join(
+      staticNew.skeleton,
+      staticNew.skeleton?.findIndex((t, i, all) => t === "ref:new" && all[i + 1] === "ref:call") ??
+        -1,
+      "new:this",
+    );
+    staticNew.callArgs = staticNew.callArgs!.map((c) =>
+      c === superNew ? { ...c, name: "constructor" } : c,
+    );
+  }
   const tags = staticNew.inlinedFrom;
   const buildsThis = staticNew.callArgs?.some(
     (c) => c.name === "rbClassNewInstance" && c.args[0] === "id:this",
   );
-  if (tags === undefined && buildsThis !== true) return;
+  if (tags === undefined && buildsThis !== true && superNew === undefined) return;
   if (tags !== undefined) {
     ctor.inlinedFrom = [
       ...tags.filter((tag) => tag.hook === "new"),
@@ -5897,7 +5938,7 @@ export function foldStaticNewIntoConstructor(
 
 /**
  * The class descends from activerecord's `Base`, so a `declare`d field on it
- * types a generated attribute reader (CLAUDE.md § "Generated attribute readers
+ * types a generated attribute reader (docs/porting/attribute-readers.md § "Generated attribute readers
  * are properties"), spelled as its column.
  */
 function extendsRecordBase(
@@ -8287,7 +8328,7 @@ function recordCallSite(
       wrapped !== undefined
         ? describeArg(wrapped, []).replace(/~other$/, "")
         : ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)
-          ? describeArg(callee.expression, []).replace(/~other$/, "")
+          ? describeArg(skipInstantiation(callee.expression), []).replace(/~other$/, "")
           : undefined;
     const rubyCompat = ts.isIdentifier(callee)
       ? rubyCompatBindingsFor(call.getSourceFile()).get(callee.text)
@@ -8383,7 +8424,7 @@ function callSiteName(call: ts.CallExpression | ts.NewExpression): string | unde
 
 /**
  * `X.call(this, …)` / `X.apply(this, …)` is the project's `this`-typed mixin
- * convention (CLAUDE.md "Module mixins"), and the call SET already credits the
+ * convention (docs/porting/modules.md "Module mixins"), and the call SET already credits the
  * dispatched `X` alongside the literal `call`/`apply` (see collectCalls). In
  * ARGUMENT position the site name alone reads as `call:call`, which can never
  * pair with Ruby's `call:x` for the same dispatch — so resolve it here too,
@@ -8805,7 +8846,7 @@ function collectCalls(
         // An invocation off another object gets the same foreign tally as a read
         // off one (see FOREIGN_READ_PREFIX). The `X.call(...)` identifier
         // credited below is deliberately NOT tallied: that dispatch really does
-        // run a same-file body — the `this`-typed mixin convention (CLAUDE.md).
+        // run a same-file body — the `this`-typed mixin convention (docs/porting/modules.md).
         if (isForeignReadReceiver(callee.expression)) tally(foreignReadOccurrences, prop);
         // `X.call(...)` / `X.apply(...)` also dispatch the function bound to
         // `X` (the project's `this`-typed mixin convention, plus Ruby's

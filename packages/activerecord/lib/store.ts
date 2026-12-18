@@ -7,16 +7,18 @@ import {
 } from "@blazetrails/activesupport";
 import { buildColumnSerializer } from "./attribute-methods/serialization.js";
 import { YAMLColumn, type YamlColumnOptions } from "./coders/yaml-column.js";
-import { type Hash, block, update } from "@blazetrails/ruby-compat/hash";
+import { type Hash, block, hashAref, hashAset, update } from "@blazetrails/ruby-compat/hash";
 import { include, reopenable } from "@blazetrails/ruby-compat/include";
 import {
   rbClassSuperclass,
+  rbFSend,
   rbModDefineMethod,
   rbObjRespondTo,
   rtest,
+  toS,
 } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ActiveRecord } from "./namespaces.js";
-import * as Store from "./store.js";
 
 interface CoderLike {
   dump(v: unknown): unknown;
@@ -77,52 +79,59 @@ export function storedAttributes(this: typeof Base): Record<string, string[]> {
 }
 
 export class HashAccessor {
+  static get(storeObject: unknown, key: string): unknown {
+    if (rtest(storeObject)) {
+      return hashAref(storeObject as Record<string, unknown>, key);
+    }
+    return null;
+  }
+
   static read(object: Base, attribute: string, key: string): unknown {
-    this.prepare(object, attribute);
-    const hash = object.readAttribute(attribute);
-    const value =
-      hash instanceof HashWithIndifferentAccess
-        ? hash.get(key)
-        : (hash as Record<string, unknown>)[key];
-    return value ?? null;
+    const storeObject = this.prepare(object, attribute);
+    return hashAref(storeObject, key);
   }
 
   static write(object: Base, attribute: string, key: string, value: unknown): void {
-    this.prepare(object, attribute);
-    if (value !== this.read(object, attribute, key)) {
-      const hash = object.readAttribute(attribute);
-      if (hash instanceof HashWithIndifferentAccess) {
-        hash.set(key, value);
-      } else {
-        (hash as Record<string, unknown>)[key] = value;
-      }
-    }
+    const storeObject = this.prepare(object, attribute);
+    if (!rbEqual(value, hashAref(storeObject, key))) hashAset(storeObject, key, value);
   }
 
-  static prepare(object: Base, attribute: string): void {
-    const val = object.readAttribute(attribute);
-    if (val == null || val === false) {
-      object.writeAttribute(attribute, {});
-    }
-  }
-}
+  static prepare(object: Base, attribute: string): Record<string, unknown> {
+    let storeObject = rbFSend(object, attribute) as Record<string, unknown> | null;
 
-export class IndifferentHashAccessor extends HashAccessor {
-  static override prepare(object: Base, attribute: string): void {
-    const val = object.readAttribute(attribute);
-    if (!(val instanceof HashWithIndifferentAccess)) {
-      object.writeAttribute(attribute, asIndifferentHash(val));
+    if (storeObject == null) {
+      storeObject = {};
+      rbFSend(object, `${attribute}=`, storeObject);
     }
+
+    return storeObject;
   }
 }
 
 export class StringKeyedHashAccessor extends HashAccessor {
+  static override get(storeObject: unknown, key: unknown): unknown {
+    return super.get(storeObject, toS(key));
+  }
+
   static override read(object: Base, attribute: string, key: unknown): unknown {
-    return super.read(object, attribute, String(key));
+    return super.read(object, attribute, toS(key));
   }
 
   static override write(object: Base, attribute: string, key: unknown, value: unknown): void {
-    super.write(object, attribute, String(key), value);
+    super.write(object, attribute, toS(key), value);
+  }
+}
+
+export class IndifferentHashAccessor extends HashAccessor {
+  static override prepare(object: Base, attribute: string): Record<string, unknown> {
+    let storeObject = rbFSend(object, attribute);
+
+    if (!(storeObject instanceof HashWithIndifferentAccess)) {
+      storeObject = asIndifferentHash(storeObject);
+      rbFSend(object, `${attribute}=`, storeObject);
+    }
+
+    return storeObject as Record<string, unknown>;
   }
 }
 
@@ -178,41 +187,43 @@ function storeAccessor(
 
     const cap = accessorKey.charAt(0).toUpperCase() + accessorKey.slice(1);
 
-    rbModDefineMethod(mod, `${accessorKey}Changed`, function (this: StoreDirtyHost) {
+    rbModDefineMethod(mod, `${accessorKey}Changed`, function (this: Base & StoreDirtyHost) {
       if (!this.attributeChanged(storeAttribute)) return false;
-      const [prevStore, newStore] = this.changes.get(storeAttribute) ?? [undefined, undefined];
-      return dig(prevStore, key) !== dig(newStore, key);
+      const [prevStore, newStore] = this.changes.get(storeAttribute)!;
+      const accessor = this.storeAccessorFor(storeAttribute);
+      return !rbEqual(accessor.get(prevStore, key), accessor.get(newStore, key));
     });
-    rbModDefineMethod(mod, `${accessorKey}Change`, function (this: StoreDirtyHost) {
+    rbModDefineMethod(mod, `${accessorKey}Change`, function (this: Base & StoreDirtyHost) {
       if (!this.attributeChanged(storeAttribute)) return null;
-      const [prevStore, newStore] = this.changes.get(storeAttribute) ?? [undefined, undefined];
-      return [dig(prevStore, key) ?? null, dig(newStore, key) ?? null];
+      const [prevStore, newStore] = this.changes.get(storeAttribute)!;
+      const accessor = this.storeAccessorFor(storeAttribute);
+      const [prevValue, newValue] = [accessor.get(prevStore, key), accessor.get(newStore, key)];
+      return rbEqual(prevValue, newValue) ? null : [prevValue, newValue];
     });
-    rbModDefineMethod(mod, `${accessorKey}Was`, function (this: StoreDirtyHost) {
+    rbModDefineMethod(mod, `${accessorKey}Was`, function (this: Base & StoreDirtyHost) {
       if (!this.attributeChanged(storeAttribute)) return null;
-      const [prevStore] = this.changes.get(storeAttribute) ?? [undefined];
-      return dig(prevStore, key) ?? null;
+      const [prevStore, _newStore] = this.changes.get(storeAttribute)!;
+      const accessor = this.storeAccessorFor(storeAttribute);
+      return accessor.get(prevStore, key);
     });
-    rbModDefineMethod(mod, `isSavedChangeTo${cap}`, function (this: StoreDirtyHost) {
-      if (!this.isSavedChangeToAttribute?.(storeAttribute)) return false;
-      const [prevStore, newStore] = this.savedChanges?.get(storeAttribute) ?? [
-        undefined,
-        undefined,
-      ];
-      return dig(prevStore, key) !== dig(newStore, key);
+    rbModDefineMethod(mod, `isSavedChangeTo${cap}`, function (this: Base & StoreDirtyHost) {
+      if (!this.isSavedChangeToAttribute(storeAttribute)) return false;
+      const [prevStore, newStore] = this.savedChanges.get(storeAttribute)!;
+      const accessor = this.storeAccessorFor(storeAttribute);
+      return !rbEqual(accessor.get(prevStore, key), accessor.get(newStore, key));
     });
-    rbModDefineMethod(mod, `savedChangeTo${cap}`, function (this: StoreDirtyHost) {
-      if (!this.isSavedChangeToAttribute?.(storeAttribute)) return null;
-      const [prevStore, newStore] = this.savedChanges?.get(storeAttribute) ?? [
-        undefined,
-        undefined,
-      ];
-      return [dig(prevStore, key) ?? null, dig(newStore, key) ?? null];
+    rbModDefineMethod(mod, `savedChangeTo${cap}`, function (this: Base & StoreDirtyHost) {
+      if (!this.isSavedChangeToAttribute(storeAttribute)) return null;
+      const [prevStore, newStore] = this.savedChanges.get(storeAttribute)!;
+      const accessor = this.storeAccessorFor(storeAttribute);
+      const [prevValue, newValue] = [accessor.get(prevStore, key), accessor.get(newStore, key)];
+      return rbEqual(prevValue, newValue) ? null : [prevValue, newValue];
     });
-    rbModDefineMethod(mod, `${accessorKey}BeforeLastSave`, function (this: StoreDirtyHost) {
-      if (!this.isSavedChangeToAttribute?.(storeAttribute)) return null;
-      const [prevStore] = this.savedChanges?.get(storeAttribute) ?? [undefined];
-      return dig(prevStore, key) ?? null;
+    rbModDefineMethod(mod, `${accessorKey}BeforeLastSave`, function (this: Base & StoreDirtyHost) {
+      if (!this.isSavedChangeToAttribute(storeAttribute)) return null;
+      const [prevStore, _newStore] = this.savedChanges.get(storeAttribute)!;
+      const accessor = this.storeAccessorFor(storeAttribute);
+      return accessor.get(prevStore, key);
     });
   }
 
@@ -230,13 +241,6 @@ interface StoreDirtyHost {
   isSavedChangeToAttribute(name: string): boolean;
   changes: HashWithIndifferentAccess<[unknown, unknown]>;
   savedChanges: Hash<string, [unknown, unknown]>;
-}
-
-function dig(obj: unknown, key: string): unknown {
-  if (obj == null) return undefined;
-  if (obj instanceof HashWithIndifferentAccess) return obj.dig(key);
-  if (typeof obj === "object") return (obj as Record<string, unknown>)[key];
-  return undefined;
 }
 
 function store(this: typeof Base, storeAttribute: string, options: StoreOptions = {}): void {
@@ -302,5 +306,16 @@ export function asIndifferentHash(obj: unknown): HashWithIndifferentAccess<unkno
   }
   return new HashWithIndifferentAccess();
 }
+
+export const Store = {
+  ClassMethods,
+  HashAccessor,
+  IndifferentCoder,
+  IndifferentHashAccessor,
+  StringKeyedHashAccessor,
+  readStoreAttribute,
+  writeStoreAttribute,
+  storeAccessorFor,
+};
 
 ActiveRecord.Store = Store;

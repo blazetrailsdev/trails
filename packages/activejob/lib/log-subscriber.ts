@@ -24,14 +24,16 @@ import {
   rbObjAsString,
   rbObjClass,
   rtest,
+  toS,
 } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { verboseEnqueueLogs } from "./active-job.js";
 import { Base } from "./base.js";
 import { ActiveJob } from "./namespaces.js";
 
 interface LoggedStep {
-  name: unknown;
+  name: string;
   cursor: unknown;
   isResumed(): unknown;
 }
@@ -201,7 +203,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   interrupt(event: Event): void {
     const job = event.payload.job as LoggedJob;
     this.info(null, () => {
-      return `Interrupted ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) ${rbObjAsString(event.payload.description)} (${rbObjAsString(event.payload.reason)})`;
+      return `Interrupted ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) ${rbObjAsString(event.payload.description)} (${toS(event.payload.reason)})`;
     });
   }
 
@@ -215,7 +217,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   stepSkipped(event: Event): void {
     const job = event.payload.job as LoggedJob;
     this.info(null, () => {
-      return `Step '${rbObjAsString((event.payload.step as LoggedStep).name)}' skipped ${rbObjAsString(rbObjClass(job))}`;
+      return `Step '${symbolToS(event.payload.step as string)}' skipped ${rbObjAsString(rbObjClass(job))}`;
     });
   }
 
@@ -224,9 +226,9 @@ export class LogSubscriber extends BaseLogSubscriber {
     const step = event.payload.step as LoggedStep;
     this.info(null, () => {
       if (rtest(step.isResumed())) {
-        return `Step '${rbObjAsString(step.name)}' resumed from cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId})`;
+        return `Step '${symbolToS(step.name)}' resumed from cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId})`;
       } else {
-        return `Step '${rbObjAsString(step.name)}' started for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId})`;
+        return `Step '${symbolToS(step.name)}' started for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId})`;
       }
     });
   }
@@ -238,15 +240,15 @@ export class LogSubscriber extends BaseLogSubscriber {
 
     if (rtest(event.payload.interrupted)) {
       this.info(null, () => {
-        return `Step '${rbObjAsString(step.name)}' interrupted at cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms`;
+        return `Step '${symbolToS(step.name)}' interrupted at cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms`;
       });
     } else if (ex) {
       this.error(null, () => {
-        return `Error during step '${rbObjAsString(step.name)}' at cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)})`;
+        return `Error during step '${symbolToS(step.name)}' at cursor '${rbObjAsString(step.cursor)}' for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms: ${rbObjAsString(rbObjClass(ex))} (${rbObjAsString(ex.message)})`;
       });
     } else {
       this.info(null, () => {
-        return `Step '${rbObjAsString(step.name)}' completed for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms`;
+        return `Step '${symbolToS(step.name)}' completed for ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) in ${rbObjAsString(new Number(round(event.duration, 2)))}ms`;
       });
     }
   }

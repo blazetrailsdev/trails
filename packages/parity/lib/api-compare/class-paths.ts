@@ -47,12 +47,13 @@ import {
 import { packageParityConfigFiles } from "../config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 import { libEntryFilesManifest } from "../../../../vendor/sources.js";
+import { outputDir } from "../output-dir.js";
 
 export const description =
   "write the per-package framework constant tables (--check verifies them)";
 
 const run = promisify(execFile);
-const OUTPUT_DIR = path.join(ROOT_DIR, "packages/parity/lib/api-compare/output");
+const OUTPUT_DIR = outputDir("api-compare");
 const GENERATED = "constants.generated.ts";
 /** The table for the classes in files outside the package entry's graph, which those files import. */
 const EXCLUDED_GENERATED = "constants.excluded.generated.ts";
@@ -74,12 +75,14 @@ const SEATED_PACKAGES = new Set([
   "vite-trails",
   "warden",
   "controller-testing",
+  "hashie",
+  "omniauth",
   "responders",
   "web-push",
   "zeitwerk",
 ]);
 /**
- * A zero-import module (§ "Call-time constant resolution") in a seated
+ * A zero-import module (docs/porting/constant-resolution.md § "Call-time constant resolution") in a seated
  * package: it can take no seat block, so each module that imports it as a
  * namespace seats its rows. Imported alone, it answers no path.
  */
@@ -155,6 +158,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "encryption/read-only-null-encryptor.ts",
     "test-databases.ts",
     "testing/query-assertions.ts",
+    "trailties/job-checkpoints.ts",
     "trailties/job-runtime.ts",
   ],
   actioncable: [
@@ -178,6 +182,9 @@ const LAZY_DIRS: Record<string, string[]> = {
     "fixture-set.ts",
     "service/gcs-service.ts",
     "service/s3-service.ts",
+    "transformers/image-magick.ts",
+    "transformers/null-transformer.ts",
+    "transformers/vips.ts",
   ],
   activesupport: ["executor/test-helper.ts", "ordered-hash.ts"],
   actiontext: ["encrypted-rich-text.ts", "generators/", "rich-text.ts"],

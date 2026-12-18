@@ -160,7 +160,6 @@ import {
   explain as pgExplain,
   query as pgQuery,
   isWriteQuery as pgIsWriteQuery,
-  execute as pgExecute,
   execInsert as pgExecInsert,
   beginDbTransaction as pgBeginDbTransaction,
   beginIsolatedDbTransaction as pgBeginIsolatedDbTransaction,
@@ -488,6 +487,10 @@ export class PostgreSQLAdapter
 
   async supportsNativePartitioning(): Promise<boolean> {
     return (await this.databaseVersion) >= 100000;
+  }
+
+  async supportsClosePrepared(): Promise<boolean> {
+    return (await this.databaseVersion) >= 170000;
   }
 
   indexAlgorithms(): Record<string, string> {
@@ -884,7 +887,7 @@ export class PostgreSQLAdapter
     return await this.withRawConnection({}, async (conn) => {
       const version = (conn as PGConnection).serverVersion();
       if (version === 0) {
-        throw new ConnectionFailed("Could not determine PostgreSQL version");
+        throw new ConnectionNotEstablished("Could not determine PostgreSQL version");
       }
       return version;
     });
@@ -922,9 +925,9 @@ export class PostgreSQLAdapter
     return sql;
   }
   override async checkVersion(): Promise<void> {
-    if ((await this.databaseVersion) < 9_03_00) {
+    if ((await this.databaseVersion) < 9_05_00) {
       throw new RuntimeError(
-        `Your version of PostgreSQL (${await this.databaseVersion}) is too old. Active Record supports PostgreSQL >= 9.3.`,
+        `Your version of PostgreSQL (${await this.databaseVersion}) is too old. Active Record supports PostgreSQL >= 9.5.`,
       );
     }
   }
@@ -1426,10 +1429,6 @@ WHERE t.typname IN (${knownCoderTypes.join(", ")})
     return new coderClass(undefined, { oid: Number(row.oid), name: row.typname });
   }
 
-  nativeDatabaseTypes(): NativeDatabaseTypes {
-    return (this.constructor as typeof PostgreSQLAdapter).nativeDatabaseTypes();
-  }
-
   static columnNameMatcher(): RegExp {
     return pgColumnNameMatcher();
   }
@@ -1580,7 +1579,11 @@ export interface PostgreSQLAdapter {
 
   unescapeBytea: typeof quotingUnescapeBytea;
 
-  query(sql: string, name?: string | null): Promise<unknown[][]>;
+  query(
+    sql: string,
+    name?: string | null,
+    options?: { allowRetry?: boolean; materializeTransactions?: boolean },
+  ): Promise<unknown[][]>;
 
   execInsert(
     sql: string,
@@ -1703,9 +1706,13 @@ export interface PostgreSQLAdapter {
 
   dropSchema(schemaName: string, options?: { ifExists?: boolean }): Promise<void>;
 
+  renameSchema(schemaName: string, newName: string): Promise<void>;
+
   schemaExists(name: string): Promise<boolean>;
 
   currentSchema(): Promise<string>;
+
+  currentSchemas(): Promise<string[]>;
 
   columnsForDistinct(columns: string | string[], orders?: (string | ArelNode)[]): string;
 
@@ -1867,7 +1874,7 @@ export interface PostgreSQLAdapter {
 
   schemaSearchPath(): Promise<string>;
 
-  setSchemaSearchPath(searchPath: string | null): Promise<void>;
+  setSchemaSearchPath(schemaCsv: string | null): Promise<void>;
 
   clientMinMessages(): Promise<string>;
 
@@ -1991,10 +1998,12 @@ export class StatementPool extends GenericStatementPool<PreparedStatement> {
 
   protected override async dealloc(key: PreparedStatement): Promise<void> {
     try {
-      const conn = this._connection._rawConnection;
-      if (conn) {
-        if (conn.status() === PG.CONNECTION_OK) {
-          await conn.query(`DEALLOCATE ${pgQuoteColumnName(key.name)}`);
+      let conn: PGConnection | null;
+      if ((conn = this._connection._rawConnection) && conn.status() === PG.CONNECTION_OK) {
+        if (await this._connection.supportsClosePrepared()) {
+          await conn.closePrepared(key.name);
+        } else {
+          await conn.query(`DEALLOCATE ${key.name}`);
         }
       }
     } catch (error) {
@@ -2024,7 +2033,6 @@ PostgreSQLAdapter.prototype.explain = pgExplain;
 PostgreSQLAdapter.prototype.query = pgQuery;
 PostgreSQLAdapter.prototype.unescapeBytea = quotingUnescapeBytea;
 PostgreSQLAdapter.prototype.isWriteQuery = pgIsWriteQuery;
-PostgreSQLAdapter.prototype.execute = pgExecute;
 PostgreSQLAdapter.prototype.execInsert = pgExecInsert;
 PostgreSQLAdapter.prototype.beginDbTransaction = pgBeginDbTransaction;
 PostgreSQLAdapter.prototype.beginIsolatedDbTransaction = pgBeginIsolatedDbTransaction;

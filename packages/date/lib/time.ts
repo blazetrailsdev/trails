@@ -129,7 +129,7 @@ function subsecNanoseconds(sec: number | Rational): number {
  * `rb_rational_canonicalize` (`:529`, `:542`) is not called: every
  * caller does Rational arithmetic on the result, where `(3/1)` and `3` are the same
  * value. The `T_STRING` arm is `typeof v === "string"`, since a Ruby String is a JS
- * string primitive (CLAUDE.md § "Ruby Strings are JS string primitives").
+ * string primitive (docs/porting/strings.md § "Ruby Strings are JS string primitives").
  */
 function numExactCheck(v: unknown): Rational | null {
   if (rbIntegerTypeP(v)) return new Rational(v, 1);

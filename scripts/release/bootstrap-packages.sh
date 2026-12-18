@@ -7,6 +7,7 @@ set -euo pipefail
 
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
+export TRUSTED_STATE=${TRUSTED_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/blazetrails/trusted-publishers}
 TRAILS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$TRAILS"
 
@@ -30,13 +31,19 @@ else
   echo "Not on npm: ${missing[*]}"
   echo "Each is published at $version, the last release tag ($tag)."
 fi
+unknown=()
+while IFS= read -r name; do
+  grep -qxF "$name" "$TRUSTED_STATE" 2>/dev/null || unknown+=("$name")
+done < <(sed -n 's/^[0-9]* //p' <<<"$probe")
+if [ ${#unknown[@]} -gt 0 ]; then
+  echo "Trusted Publisher not yet confirmed for: ${unknown[*]}"
+fi
 if [ "$DRY_RUN" = 1 ]; then
-  if npm whoami >/dev/null 2>&1; then
-    echo "Checking Trusted Publishers (npm asks for 2FA)..."
-    scripts/release/trust-dist-tags.sh --check || true
-  else
-    echo "Not logged in to npm, so Trusted Publishers were not checked."
-  fi
+  [ ${#unknown[@]} -eq 0 ] || echo "A real run checks those (npm asks for 2FA)."
+  exit 0
+fi
+if [ ${#missing[@]} -eq 0 ] && [ ${#unknown[@]} -eq 0 ]; then
+  echo "Nothing is new and every Trusted Publisher is confirmed; npm is not asked anything."
   exit 0
 fi
 
@@ -45,11 +52,16 @@ echo "Checking npm login..."
 npm whoami >/dev/null 2>&1 || npm login --auth-type=web
 
 with_approval() {
-  local log="$TMPDIR_PACK/approval.log"
-  { "$@" 2>&1 1>&3 | tee "$log" >&2; } 3>&1 && return 0
-  grep -q '404 Not Found - GET .*/-/v1/done' "$log" || return 1
-  echo "The approval expired; asking again with a fresh link."
-  "$@"
+  local log="$TMPDIR_PACK/approval.log" attempt issued status
+  for attempt in 1 2; do
+    issued=$(date -u +%H:%M)
+    status=0
+    { "$@" 2>&1 1>&3 | tee "$log" >&2; } 3>&1 || status=$?
+    [ "$status" = 0 ] && return 0
+    grep -q '404 Not Found - GET .*/-/v1/done' "$log" || return 1
+    [ "$attempt" = 2 ] && { echo "npm approval expired (link issued $issued UTC, ~5 min lifetime)" >&2; return 1; }
+    echo "approval $attempt expired; asking again"
+  done
 }
 
 dir_of() { dirname "$(grep -l "\"name\": \"$1\"" packages/*/package.json)"; }
@@ -86,4 +98,4 @@ done
 fi
 
 echo "Checking Trusted Publishers (npm asks for 2FA)..."
-scripts/release/trust-dist-tags.sh
+scripts/release/trust-dist-tags.sh "${unknown[@]}"

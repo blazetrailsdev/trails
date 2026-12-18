@@ -706,7 +706,7 @@ describe("MessagePack::Factory", () => {
           expect(roundtrip(":fée")).toBe(":fée");
         });
 
-        // PERMANENT-SKIP: a Symbol is a JS string and carries no ISO-8859-1 encoding to lose (CLAUDE.md, "A String has no encoding tag either").
+        // PERMANENT-SKIP: a Symbol is a JS string and carries no ISO-8859-1 encoding to lose (docs/porting/strings.md, "A String has no encoding tag either").
         it.skip("does not handle symbols in other encodings", () => {});
       });
 

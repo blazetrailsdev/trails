@@ -14,3 +14,5 @@ export class Inline extends Template {
     ObjectSpace.defineFinalizer(this, Inline.Finalizer(this.methodName(), mod));
   }
 }
+
+Template.Inline = Inline;

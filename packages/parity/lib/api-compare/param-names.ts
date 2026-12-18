@@ -322,7 +322,7 @@ export function isNestedConstructorHomonym(
 /**
  * The parameter lists of an owner's OWN `def self.new`, which also stand for its
  * constructor: a class's own `self.new` is the first part of the constructor
- * (CLAUDE.md, "A module's `initialize` is inlined into the constructor"), so
+ * (docs/porting/modules.md, "A module's `initialize` is inlined into the constructor"), so
  * `Version.new(obj = nil)` (`useragent/v0.16.11/lib/user_agent/version.rb:5`)
  * names `constructor(obj)` as faithfully as `initialize(str)` does. A `new`
  * reached through an extended `ClassMethods` is an `@inlinedFrom` segment, not

@@ -173,7 +173,7 @@ describe("ActiveStorage::Service::DiskServiceTest", () => {
     expect(() => ctx.service.pathFor("..something")).toThrow(InvalidKeyError);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either" — a JS string cannot be UTF-16LE-tagged.
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — a JS string cannot be UTF-16LE-tagged.
   it.skip("path_for raises InvalidKeyError for non-ASCII-compatible encoded key", () => {
     expect(() => ctx.service.pathFor("abc")).toThrow(InvalidKeyError);
   });

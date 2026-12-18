@@ -86,7 +86,10 @@ return type.
   calls it.
 - **Not wrapped**: `connections` (`:443`) and the queue's `synchronize`
   (`connection_pool/queue.rb:95-96`, a bare `block()` in `queue.ts`): no
-  `await`, and `connections` is a synchronous reader in Rails. Likewise
+  `await`, and `connections` is a synchronous reader in Rails. Nor are
+  `checkout_for_maintenance`, `return_from_maintenance` and
+  `try_to_queue_for_background_connection`, whose bodies have no `await`.
+  Likewise
   `Engine#app`'s `@app_build_lock` (`railties/lib/rails/engine.rb:447,515-523`):
   trails' `app()` builds with no `await`, so the `Mutex#synchronize`
   double-check is not ported. So are `ActionCable::Server::Base#worker_pool`'s
@@ -118,8 +121,9 @@ path and the settled shape splits it the same way:
 
 - **Warming is an explicit async step.** `SchemaCache#columnsHash`,
   `#primaryKeys` and `#dataSourceExists` are the async ports;
-  `loadSchemaFromAdapter` (`model-schema.ts`) warms all three inside a
-  `withConnection` scope and then enters the single `loadSchemaBang` body.
+  `loadSchemaFromAdapter` (`model-schema.ts`) warms all three through the pool's
+  schema cache, which leases a connection only on a miss, and then enters the
+  single `loadSchemaBang` body.
   `SchemaReflection#loadAllBang` / `BoundSchemaReflection#loadAllBang` warm a
   whole pool up front.
 - **A booted app warms before user code runs.** Rails loads schema lazily on
@@ -159,7 +163,8 @@ bless the synchronous _lease_ a peek may sit behind — `withConnectionSync`
 `abstract/connection-pool/queue.ts`'s internal poll. Those stay CONVERGEABLE and
 are owned by their own RFC: a synchronous lease is permanent, and it trips the
 `permanent_connection_checkout = :disallowed` flag, which is why
-`loadSchemaFromAdapter` wraps its warm in `withConnection`. Nothing here is a
+`loadSchemaFromAdapter` reads through the pool's schema cache and takes its one
+verify lease with `withConnection`. Nothing here is a
 receipt for a new sync lease.
 
 This is a genuine language shortcoming, ratified repo-wide here. The sync
@@ -231,7 +236,7 @@ find-by statement cache and the generated modules. JS has no definition-time
 hook, and a static read on the child walks the prototype chain to the parent's
 value.
 
-**The whole chain is ported as the own-property guard the root CLAUDE.md
+**The whole chain is ported as the own-property guard docs/porting/class-model.md
 ratifies. No link is ported as a method, and nothing dispatches the chain.**
 Ruled by the operator (2026-10-09), over a single first-read dispatch on
 `Base` that would run each ported link in Rails' order: that needs every ivar
@@ -509,7 +514,7 @@ and the synchronous body peeks at the warmed value.**
   There are three warm steps. `buildFixtureSql` is the first.
   `loadSchemaFromAdapter` is the second: a schema cache loaded from a dump answers its columns with no
   query, so nothing has verified the connection when `loadSchemaBang` reaches
-  `typeForColumn`. A failed verify is raised from that step, including where
+  `typeForColumn`. It leases and verifies only when a column has no `castType`. A failed verify is raised from that step, including where
   the step drops a failed reflection. `ConnectionPool::ExecutorHooks.run`,
   a no-op in Rails (`connection_pool.rb:214-216`), is the third:
   `active_record.clear_active_connections` (`railtie.rb:311-323`) flushes the
@@ -556,7 +561,7 @@ against this section, and there is no story to convert the fixtures to `.yml`.
 
 ## Call-time constant resolution (activerecord)
 
-The activerecord inventory for root CLAUDE.md § "Call-time constant
+The activerecord inventory for docs/porting/constant-resolution.md § "Call-time constant
 resolution". `activerecord/lib/namespaces.ts` holds the `ActiveRecord`,
 `ActiveRecord::Associations`, `ActiveRecord::ConnectionAdapters`,
 `ActiveRecord::Encryption` and `ActiveRecord::Tasks` namespace objects, extended with
@@ -567,9 +572,8 @@ by the module that defines it.
 A seat below is a plain `Owner.Name = Klass` assignment, and the inventory is
 of reads that happen **at module-eval time**. A read inside a function or
 method body is a plain ES import, correct even inside a cycle, so it is not
-listed here and does not need a namespace — see root CLAUDE.md
-§ "Call-time constant resolution". `constSet` appears only where the Rails
-body calls `const_set`, and a class's qualified Ruby path is a ruby-compat internal, read only to produce a name (root CLAUDE.md
+listed here and does not need a namespace — see docs/porting/constant-resolution.md § "Call-time constant resolution". `constSet` appears only where the Rails
+body calls `const_set`, and a class's qualified Ruby path is a ruby-compat internal, read only to produce a name (root docs/porting/constant-resolution.md
 § "Constant lookup is an import or a registry"), not the seat.
 
 The seated constants:
@@ -810,7 +814,7 @@ the Rails `NoMethodError` arms port the assertions that do not depend on the
 hook, and there is no story to proxy records or to replace the Migration
 forwarders. It does not rule out a `Proxy` on some other non-record object whose
 Rails counterpart dispatches through `method_missing`; that is decided per class
-(see § "Ruby protocol methods with a different JS mechanism").
+(see docs/porting/dispatch.md § "Ruby protocol methods with a different JS mechanism").
 
 ## A record is built with `new Klass` only (`Inheritance::ClassMethods#new`)
 
@@ -853,7 +857,7 @@ As a consequence:
   association `build` / `create`) runs Rails' replace. The refusal carries
   `PERMANENT` receipts. Ruled by the operator on 2026-12-01 (RFC 0087,
   amendment of 2026-11-25).
-- This rule bounds root `CLAUDE.md` § "Every promise has an owner; async
+- This rule bounds `docs/porting/promises.md` § "Every promise has an owner; async
   `initialize` is an awaited `static new`": a class whose `initialize` does
   async work gets a protected constructor and `static async new`, but a record
   never does. Records stay `new Klass`.
@@ -872,7 +876,7 @@ This is ratified repo-wide here by the operator.
 
 ## A `ClassMethods#new` that runs after `super` (`Deduplicable`)
 
-A runtime fact Node does not expose (root § "Runtime facts Node does not
+A runtime fact Node does not expose (docs/porting/runtime-facts.md § "Runtime facts Node does not
 expose").
 
 `Deduplicable::ClassMethods#new` is `super.deduplicate`
@@ -889,7 +893,7 @@ Ruled by the operator on 2026-10-27.
 
 ## SQLite's double-quoted-string setting
 
-A runtime fact Node does not expose (root § "Runtime facts Node does not
+A runtime fact Node does not expose (docs/porting/runtime-facts.md § "Runtime facts Node does not
 expose").
 
 better-sqlite3 compiles with
@@ -900,7 +904,7 @@ driver. bun:sqlite is the reverse: it exposes no `sqlite3_db_config`, so
 
 ## `method_missing` definers in this package
 
-Class-specific rules under root § "Ruby protocol methods with a different JS
+Class-specific rules under docs/porting/dispatch.md § "Ruby protocol methods with a different JS
 mechanism"; its cross-table rules and
 [docs/method-missing-definers.md](../../docs/method-missing-definers.md) apply too.
 

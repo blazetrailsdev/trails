@@ -43,25 +43,25 @@ Router.draw(function () {
     [`${env["SCRIPT_NAME"]} -- ${env["PATH_INFO"]}`],
   ];
 
-  this.mount(SprocketsApp, { at: "/sprockets" });
-  this.mount(SprocketsApp, { at: "/star*" });
+  this.mount(SprocketsApp, undefined, { at: "/sprockets" });
+  this.mount(SprocketsApp, undefined, { at: "/star*" });
   this.mount(new Map([[SprocketsApp, "/shorthand"]]));
 
-  this.mount(SinatraLikeApp, { at: "/fakeengine", as: "fake" });
-  this.mount(SinatraLikeApp, { at: "/getfake", via: ":get" });
+  this.mount(SinatraLikeApp, undefined, { at: "/fakeengine", as: "fake" });
+  this.mount(SinatraLikeApp, undefined, { at: "/getfake", via: ":get" });
 
   this.scope("/its_a", () => {
-    this.mount(SprocketsApp, { at: "/sprocket" });
+    this.mount(SprocketsApp, undefined, { at: "/sprocket" });
   });
 
   this.resources("users", () => {
-    this.mount(AppWithRoutes as unknown as MountableApp, {
+    this.mount(AppWithRoutes as unknown as MountableApp, undefined, {
       at: "/fakeengine",
       as: "fake_mounted_at_resource",
     });
   });
 
-  this.mount(SprocketsApp, { at: "/", via: ":get" });
+  this.mount(SprocketsApp, undefined, { at: "/", via: ":get" });
 });
 
 const APP = new RoutedRackApp(Router);

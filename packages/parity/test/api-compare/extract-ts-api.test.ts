@@ -2767,7 +2767,7 @@ describe("body call capture", () => {
   });
 
   it("does not mark the identifier an X.call(...) dispatch credits", () => {
-    // The `this`-typed mixin convention (CLAUDE.md): `emitJoinPlan` really is a
+    // The `this`-typed mixin convention (docs/porting/modules.md): `emitJoinPlan` really is a
     // same-file body, so it must stay resolvable by the closure.
     const cls = extractFromSource(
       `class Foo {
@@ -5458,7 +5458,7 @@ describe("mid-line tag mentions in reason prose", () => {
       class Foo {
         /**
          * @missingRailsCall has_attribute? — PERMANENT: trails generates the readers at the
-         *   end of every schema load (tagged @noRailsEquivalent against CLAUDE.md's
+         *   end of every schema load (tagged @noRailsEquivalent against docs/porting/attribute-readers.md's
          *   "Generated attribute readers are properties").
          */
         aliasAttributeMethodDefinition(): void {}
@@ -9077,6 +9077,27 @@ describe("extractClass — @inlinedFrom on a static async new", () => {
     const ctor = info.instanceMethods.find((m) => m.name === "constructor")!;
     expect(ctor.callArgs?.map((c) => c.name)).toEqual(["constructor"]);
     expect(ctor.calls).not.toContain("rbClassNewInstance");
+  });
+
+  it("folds an untagged static new into a protected constructor at its super.new.call(this) call", () => {
+    const info = extractFromSource(
+      `class Foo extends Bar {\n  protected constructor() { super(); }\n  static override async new() { const obj = await super.new.call(this, 1); await obj.post(1); return obj; }\n}`,
+    );
+    const ctor = info.instanceMethods.find((m) => m.name === "constructor")!;
+    expect(ctor.callSeq).toEqual(["super", "post"]);
+    expect(ctor.callArgs?.map((c) => c.name)).toEqual(["super", "post"]);
+    expect(ctor.calls).not.toContain("call");
+    expect(ctor.calls).not.toContain("new");
+    expect(info.classMethods.find((m) => m.name === "new")!.foldedIntoConstructor).toBe(true);
+  });
+
+  it("folds a static new building through an instantiated (super.new<T>).call(this)", () => {
+    const info = extractFromSource(
+      `class Foo extends Bar {\n  protected constructor() { super(); }\n  static override async new<T>() { const obj = await (super.new<T>).call(this, 1); await obj.post(1); return obj; }\n}`,
+    );
+    const ctor = info.instanceMethods.find((m) => m.name === "constructor")!;
+    expect(ctor.callSeq).toEqual(["super", "post"]);
+    expect(info.classMethods.find((m) => m.name === "new")!.foldedIntoConstructor).toBe(true);
   });
 
   it("leaves an untagged static new building another class apart", () => {

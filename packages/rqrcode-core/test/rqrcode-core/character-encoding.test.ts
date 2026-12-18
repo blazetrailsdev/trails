@@ -81,7 +81,7 @@ describe("CharacterEncodingTest", () => {
     }
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either".
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either".
   it.skip("output maintains utf8 encoding", () => {
     const qr = new QRCode("Hello 世界");
     qr.toString();

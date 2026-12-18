@@ -8,12 +8,14 @@ require "ripper"
 require "json"
 require "pathname"
 require "time"
+require "fileutils"
 require "set"
 require "digest"
 require "date"
 
 SCRIPT_DIR = File.dirname(__FILE__)
-OUTPUT_DIR = File.join(SCRIPT_DIR, "output")
+PARITY_OUTPUT_DIR = ENV.fetch("PARITY_OUTPUT_DIR", "")
+OUTPUT_DIR = PARITY_OUTPUT_DIR.empty? ? File.join(SCRIPT_DIR, "output") : File.join(PARITY_OUTPUT_DIR, "api-compare")
 
 # Content hash of this extractor, stamped into every manifest header
 # (`extractorHash`). The cross-version drift report (drift.ts) compares the
@@ -2981,7 +2983,7 @@ class ApiExtractor
   # visibility parameter, such as `elsif !include_private_methods && super(method, true)`
   # (`activemodel/lib/active_model/attribute_methods.rb:528-533`), cannot answer
   # differently from its sibling arm in trails, which has no runtime visibility
-  # (CLAUDE.md § "Method visibility is compile-time only"). The arm, and the
+  # (docs/porting/visibility.md § "Method visibility is compile-time only"). The arm, and the
   # calls inside it, are dropped from the calls, call-argument and skeleton
   # facts every gate compares, and the entry is marked `visibilityArms`.
   VISIBILITY_PARAM_NAMES = %w[include_private include_private_methods include_all include_priv priv].freeze
@@ -6121,7 +6123,7 @@ def run
     abort "Lib directory for #{pkg} not found at #{dir}. Run `pnpm vendor:fetch` first."
   end
 
-  Dir.mkdir(OUTPUT_DIR) unless File.directory?(OUTPUT_DIR)
+  FileUtils.mkdir_p(OUTPUT_DIR)
 
   manifest = {
     source: "ruby",

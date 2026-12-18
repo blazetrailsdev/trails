@@ -2,11 +2,11 @@ import { DescendantsTracker } from "@blazetrails/activesupport";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbObjIvarGet, TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { transaction, Rollback, RecordInvalid } from "../../lib/index.js";
+import { Rollback, RecordInvalid } from "../../lib/index.js";
 import { afterAllTransactionsCommit } from "../../lib/active-record.js";
 import { deprecator } from "../../lib/deprecator.js";
 
@@ -143,7 +143,7 @@ describe("TransactionTest", () => {
 
     called = 0;
     await Topic.transaction(async (tx) => {
-      tx._internalTransaction.invalidateBang();
+      (rbObjIvarGet(tx, "@internal_transaction") as { invalidateBang(): void }).invalidateBang();
       await afterAllTransactionsCommit(() => {
         called += 1;
       });
@@ -309,7 +309,7 @@ describe("TransactionTest", () => {
   it("rollback dirty changes", async () => {
     const topic = (await Topic.find((topics("fifth") as any).id)) as any;
 
-    await transaction(Base, async () => {
+    await Base.transaction(async () => {
       await topic.update({ title: "Ruby on Rails" });
       throw new Rollback();
     });
@@ -327,7 +327,7 @@ describe("TransactionTest", () => {
   it("rollback dirty changes multiple saves", async () => {
     const topic = (await Topic.find((topics("fifth") as any).id)) as any;
 
-    await transaction(Base, async () => {
+    await Base.transaction(async () => {
       await topic.update({ title: "Ruby on Rails" });
       await topic.update({ title: "Another Title" });
       throw new Rollback();
@@ -339,7 +339,7 @@ describe("TransactionTest", () => {
   it("rollback dirty changes then retry save", async () => {
     const topic = (await Topic.find((topics("fifth") as any).id)) as any;
 
-    await transaction(Base, async () => {
+    await Base.transaction(async () => {
       await topic.update({ title: "Ruby on Rails" });
       throw new Rollback();
     });
@@ -356,7 +356,7 @@ describe("TransactionTest", () => {
   it("rollback dirty changes then retry save on new record", async () => {
     const topic = new Topic({ title: "Ruby on Rails" }) as any;
 
-    await transaction(Base, async () => {
+    await Base.transaction(async () => {
       await topic.save();
       throw new Rollback();
     });

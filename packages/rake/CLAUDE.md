@@ -21,7 +21,7 @@ the resolving read, and `toAry` carries its receipts against this section.
 
 `is_a?(Array)` (`file_list.rb:187`) is not ported, so `claim to be a kind of
 array` stays parked: `Array[Symbol.hasInstance]` would reroute every
-`instanceof Array` in the process (CLAUDE.md § "Ruby protocol methods with a
+`instanceof Array` in the process (docs/porting/dispatch.md § "Ruby protocol methods with a
 different JS mechanism").
 
 Ruled by the operator on 2026-10-30. A new instance is not a new decision to
@@ -48,7 +48,7 @@ which raises on a pending list, so no one call covers both receivers.
 
 ## Ruby's `main` object (`Rake::DSL`)
 
-A runtime fact Node does not expose (root § "Runtime facts Node does not
+A runtime fact Node does not expose (docs/porting/runtime-facts.md § "Runtime facts Node does not
 expose").
 
 `self.extend Rake::DSL`

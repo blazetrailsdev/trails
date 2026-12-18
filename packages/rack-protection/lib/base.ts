@@ -33,7 +33,7 @@ export type Session =
   | {
       get(key: unknown): unknown;
       set(key: unknown, value: unknown): unknown;
-      isKey(key: unknown): boolean;
+      isKey(key: unknown): boolean | Promise<boolean>;
       clear(): unknown;
     };
 
@@ -158,10 +158,10 @@ export class Base {
     );
   }
 
-  dropSession(env: RackEnv): unknown {
+  async dropSession(env: RackEnv): Promise<unknown> {
     if (!this.isSession(env)) return null;
 
-    hashClear(this.session(env));
+    await hashClear(this.session(env));
 
     if (["1", "true"].includes(ENV["RACK_PROTECTION_SILENCE_DROP_SESSION_WARNING"]!)) return null;
 

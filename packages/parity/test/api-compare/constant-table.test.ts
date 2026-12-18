@@ -60,7 +60,7 @@ describe("derivedConstantPath", () => {
       "Rails::Trailtie",
     );
     expect(
-      await derivedConstantPath("actionview", "dependency-tracker/tse-tracker.ts", "RubyTracker"),
+      await derivedConstantPath("actionview", "dependency-tracker/ruby-tracker.ts", "RubyTracker"),
     ).toBe("ActionView::DependencyTracker::RubyTracker");
   });
 

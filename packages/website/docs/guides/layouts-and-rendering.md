@@ -231,7 +231,7 @@ partials.
 `autoDiscoveryLinkTag`, `videoTag` and `audioTag` write the matching HTML tags.
 They know nothing about where assets come from: Trails serves JavaScript and
 CSS through Vite, with tags from `@blazetrails/vite-trails`; see
-[CLAUDE.md, "importmap-rails and propshaft are out of scope"](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
+[docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope"](https://github.com/blazetrailsdev/trails/blob/main/docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails).
 
 ### Understanding `yield`
 

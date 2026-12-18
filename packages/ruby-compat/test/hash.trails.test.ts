@@ -37,7 +37,8 @@ import {
   shift,
 } from "../lib/hash.js";
 import { coreHashMergeKwd } from "../lib/keyword-splat.js";
-import { rbInspect } from "../lib/object.js";
+import { rbAryDig, rbObjDig } from "../lib/hash.js";
+import { rbAryInspect, rbHashInspect, rbInspect, rbObjAsString } from "../lib/object.js";
 import { KeyError } from "../lib/key-error.js";
 import { FrozenError } from "../lib/frozen-error.js";
 import { IndexError } from "../lib/index-error.js";
@@ -1565,5 +1566,91 @@ describe("shift (trails)", () => {
     expect(shift({})).toBe(null);
     expect(shift(new Map())).toBe(null);
     expect(() => shift(Object.freeze({ a: 1 }))).toThrow(FrozenError);
+  });
+});
+
+describe("rb_obj_dig", () => {
+  it("walks Hashes and Arrays, hands the rest to a dig, and ends on nil", () => {
+    expect(new Hash<string, unknown>().replace([["k", [[1, 2]]]]).dig("k", 0, -1)).toBe(2);
+    expect(rbAryDig([{ a: [null] }], 0, "a", 0, "b")).toBe(null);
+    expect(rbObjDig({ dig: 1 }, "dig")).toBe(1);
+    expect(rbObjDig([{ dig: (...args: unknown[]) => args }], 0, "dig")).toBeTypeOf("function");
+  });
+
+  it("raises for a String index and for a receiver with no dig", () => {
+    expect(() => rbAryDig([1], "x")).toThrow("no implicit conversion of String into Integer");
+    expect(() => rbAryDig([1], 0, 0)).toThrow("Integer does not have #dig method");
+  });
+});
+
+describe("rb_inspect on a Hash or Array subclass", () => {
+  class Loud extends Hash<string, number> {
+    inspect() {
+      return "loud";
+    }
+  }
+  class LoudAry extends Array<number> {
+    inspect() {
+      return "loud";
+    }
+  }
+
+  it("dispatches to its inspect, which to_s and the core inspect do not", () => {
+    const hash = new Loud().replace([["a", 1]]);
+    const ary = LoudAry.of(1) as LoudAry;
+    expect(rbInspect([hash, ary])).toBe("[loud, loud]");
+    expect([rbHashInspect(hash), rbObjAsString(hash)]).toEqual(['{"a"=>1}', '{"a"=>1}']);
+    expect([rbAryInspect(ary), rbObjAsString(ary)]).toEqual(["[1]", "[1]"]);
+  });
+});
+
+describe("a Hash subclass that converts its keys", () => {
+  class Downcased extends Hash<string, unknown> {
+    override has(key: string) {
+      return super.has(key.toLowerCase());
+    }
+    override get(key: string) {
+      return super.get(key.toLowerCase());
+    }
+    override set(key: string, value: unknown) {
+      return super.set(key.toLowerCase(), value);
+    }
+    override fetch(key: string, ...rest: unknown[]) {
+      return super.fetch(key.toLowerCase(), ...rest);
+    }
+    override slice(...keys: string[]) {
+      return super.slice(...keys.map((key) => key.toLowerCase()));
+    }
+    override toString() {
+      return "downcased";
+    }
+  }
+  const hash = () => new Downcased().set("A", 1);
+
+  it("answers the free fetch and slice through its own methods", () => {
+    expect([fetch(hash(), "A"), fetch(hash(), "Z", 2)]).toEqual([1, 2]);
+    expect([...slice(hash(), "A")]).toEqual([["a", 1]]);
+    expect(() => Hash.prototype.fetch.call(hash(), "A")).toThrow(KeyError);
+    expect(Hash.prototype.slice.call(hash(), "A").size).toBe(0);
+  });
+
+  it("is read and written raw by the methods rb_hash_aref and rb_hash_aset back", () => {
+    expect([hash().dig("A"), hash().valuesAt("A"), hash().toProc()("A" as never)]).toEqual([
+      undefined,
+      [null],
+      undefined,
+    ]);
+    expect(() => hash().fetchValues("A")).toThrow(KeyError);
+    expect(hash().store("B", 2).keys()).toEqual(["a", "B"]);
+    expect(
+      hash()
+        .transformKeysBang(() => "C")
+        .keys(),
+    ).toEqual(["C"]);
+  });
+
+  it("copies raw through initialize_copy and renders its own to_s", () => {
+    expect(rbObjDup(hash().store("B", 2)).keys()).toEqual(["a", "B"]);
+    expect(rbObjAsString(hash())).toBe("downcased");
   });
 });

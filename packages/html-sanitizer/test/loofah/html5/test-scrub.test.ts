@@ -171,16 +171,16 @@ describe("UnitHTML5Scrub", () => {
   });
 
   describe(".allowed_uri?", () => {
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
     it.skip("transcodes a string in another encoding before checking it", () => {});
 
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
     it.skip("rejects a string with an invalid byte sequence", () => {});
 
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
     it.skip("rejects a string that has no UTF-8 representation", () => {});
 
-    // PERMANENT-SKIP: CLAUDE.md, "A String has no encoding tag either"
+    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
     it.skip("accepts ASCII-only strings in other ASCII-compatible encodings", () => {});
 
     it("allows http URIs", () => {

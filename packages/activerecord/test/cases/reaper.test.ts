@@ -25,6 +25,10 @@ function makePool(): ReapablePool & {
     async flush() {
       this.flushed = true;
     },
+    async prepopulate() {},
+    async retireOldConnections() {},
+    async keepAlive() {},
+    async preconnect() {},
     isDiscarded() {
       return this._discarded;
     },
@@ -34,6 +38,13 @@ function makePool(): ReapablePool & {
     reaperLock<T>(block: () => T | Promise<T>) {
       return block();
     },
+  };
+}
+
+function reaperInternals() {
+  return Reaper as unknown as {
+    _pools: Map<number, WeakRef<ReapablePool>[]>;
+    threads: Map<number, Thread>;
   };
 }
 
@@ -119,6 +130,53 @@ describe("ReaperTest", () => {
       expect(pool.reaper.frequency).toBe(10.01);
     } finally {
       await pool.discardBang();
+    }
+  });
+
+  it("discard pool removes pool from registry", async () => {
+    const poolConfig = duplicatedPoolConfig({ reapingFrequency: "0.1" });
+    const pool = new ConnectionPool(poolConfig);
+
+    expect(
+      [...reaperInternals()._pools.values()].some((refs) =>
+        refs.some((ref) => ref.deref() === pool),
+      ),
+    ).toBeTruthy();
+
+    await pool.discardBang();
+
+    expect(
+      [...reaperInternals()._pools.values()].every((refs) =>
+        refs.every((ref) => ref.deref() !== pool),
+      ),
+    ).toBeTruthy();
+  });
+
+  it("discard pool kills reaper thread when no pools remain", async () => {
+    const poolConfig = duplicatedPoolConfig({ reapingFrequency: "100" });
+    const pool = new ConnectionPool(poolConfig);
+
+    const thread = reaperInternals().threads.get(100.0)!;
+    expect(thread?.isAlive()).toBeTruthy();
+
+    await pool.discardBang();
+
+    expect(thread.isAlive()).toBeFalsy();
+  });
+
+  it("discard pool does not kill thread when other pools remain", async () => {
+    const poolConfig = duplicatedPoolConfig({ reapingFrequency: "100" });
+    const pool1 = new ConnectionPool(poolConfig);
+    const pool2 = new ConnectionPool(poolConfig);
+    try {
+      const thread = reaperInternals().threads.get(100.0)!;
+      expect(thread?.isAlive()).toBeTruthy();
+
+      await pool1.discardBang();
+
+      expect(thread.isAlive()).toBeTruthy();
+    } finally {
+      await pool2.discardBang();
     }
   });
 

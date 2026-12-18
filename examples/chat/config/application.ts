@@ -32,6 +32,26 @@ export class Application extends Trails.Application {
 
     this.config.autoloadLib({ ignore: ["assets", "tasks", "trails-ext"] });
 
+    // Configure parameters to be partially matched (e.g. passw matches password) and filtered from the log file
+    // and from the output of inspecting a record. Use this to limit dissemination of sensitive information.
+    // See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
+    this.config.filterParameters.push(
+      "passw",
+      "email",
+      "secret",
+      "token",
+      "_key",
+      "crypt",
+      "salt",
+      "certificate",
+      "otp",
+      "ssn",
+      "cvv",
+      "cvc",
+      "endpoint",
+      "message.body",
+    );
+
     this.config.i18n.fallbacks = true;
   }
 }

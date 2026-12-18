@@ -83,6 +83,6 @@ describe("TestResponseTest", () => {
     ]);
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)".
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Ruby pattern matching has no port (`assert_pattern`, `deconstruct_keys`)".
   it.skip("HTML response pattern matching", () => {});
 });

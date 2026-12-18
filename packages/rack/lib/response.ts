@@ -289,10 +289,6 @@ export class Response {
       this._body = [body];
       this._buffered = true;
       this.length = Buffer.byteLength(body);
-    } else if (Array.isArray(body)) {
-      this._body = body;
-      this._buffered = true;
-      this.length = body.reduce((s: number, p: string | Uint8Array) => s + Buffer.byteLength(p), 0);
     } else {
       this._body = body;
       this._buffered = null;

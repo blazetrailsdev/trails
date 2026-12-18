@@ -433,7 +433,7 @@ export class OptionParser {
 
   /**
    * `OptionParser#visit`, `vendor/ruby/v3.3.11/lib/optparse.rb:1830-1835`. A JS
-   * string cannot be appended to in place (CLAUDE.md, "Ruby Strings are JS
+   * string cannot be appended to in place (docs/porting/strings.md, "Ruby Strings are JS
    * string primitives"), so each `add_banner` result is threaded into the next
    * call and returned where Ruby mutates its argument and returns `nil`.
    *

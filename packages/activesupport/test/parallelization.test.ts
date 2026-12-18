@@ -35,12 +35,12 @@ describe("ParallelizationTest", () => {
     expect(instance.parallelWorkerId).toEqual(5);
   });
 
-  // PERMANENT-SKIP: `Parallelization` forks its workers and the test kills one by pid; Node's `child_process.fork` starts a fresh process rather than copying the parent (CLAUDE.md, "Runtime facts Node does not expose", the `fork` bullet).
+  // PERMANENT-SKIP: `Parallelization` forks its workers and the test kills one by pid; Node's `child_process.fork` starts a fresh process rather than copying the parent (docs/porting/runtime-facts.md, "Runtime facts Node does not expose", the `fork` bullet).
   it.skip("shutdown handles dead workers gracefully");
 
-  // PERMANENT-SKIP: `Parallelization` is not ported, so it starts no DRb service (CLAUDE.md, "Runtime facts Node does not expose", the `fork` bullet).
+  // PERMANENT-SKIP: `Parallelization` is not ported, so it starts no DRb service (docs/porting/runtime-facts.md, "Runtime facts Node does not expose", the `fork` bullet).
   it.skip("shutdown stops the DRb service started in initialize");
 
-  // PERMANENT-SKIP: `Parallelization` is not ported, so it has no cleanup hooks (CLAUDE.md, "Runtime facts Node does not expose", the `fork` bullet).
+  // PERMANENT-SKIP: `Parallelization` is not ported, so it has no cleanup hooks (docs/porting/runtime-facts.md, "Runtime facts Node does not expose", the `fork` bullet).
   it.skip("shutdown calls run_cleanup_hooks");
 });

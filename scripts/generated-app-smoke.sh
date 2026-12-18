@@ -66,7 +66,7 @@ EOF
 pnpm test
 
 check_development() {
-  local html=""
+  local html="" asset=""
   DEV_LOG="$WORK/$1.log"
   shift
   set -m
@@ -81,8 +81,10 @@ check_development() {
   done
   [[ "$html" == *"Pages#home"* ]]
   [[ "$html" == *"/vite-dev/@vite/client"* ]]
-  curl -fsS "http://localhost:$DEV_PORT/vite-dev/entrypoints/application.js" | grep -q "Vite"
-  curl -fsS "http://localhost:$DEV_PORT/icon.svg" | grep -q "<svg"
+  asset="$(curl -fsS "http://localhost:$DEV_PORT/vite-dev/entrypoints/application.js")"
+  [[ "$asset" == *"Vite"* ]]
+  asset="$(curl -fsS "http://localhost:$DEV_PORT/icon.svg")"
+  [[ "$asset" == *"<svg"* ]]
   kill -INT -- "-$DEV_SERVER"
   DEV_STATUS=0
   wait "$DEV_SERVER" || DEV_STATUS=$?
@@ -140,7 +142,8 @@ SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 for _ in $(seq 60); do curl -fs "http://127.0.0.1:$PORT/up" >/dev/null && break; sleep 0.5; done
 curl -fsS "http://127.0.0.1:$PORT/up" >/dev/null
-curl -fsS "http://127.0.0.1:$PORT/posts" | grep -q "<h1>Posts</h1>"
+POSTS="$(curl -fsS "http://127.0.0.1:$PORT/posts")"
+[[ "$POSTS" == *"<h1>Posts</h1>"* ]]
 $TRAILS runner 'await PingJob.performLater()'
 rm -f tmp/ping-performed
 node --no-experimental-strip-types bin/jobs &

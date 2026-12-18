@@ -111,7 +111,7 @@ describe("Thor::Command", () => {
       expect(dub.can_has).toHaveBeenCalled();
     });
 
-    // PERMANENT-SKIP: Ruby method visibility is not carried at run time (CLAUDE.md, "Method visibility is compile-time only").
+    // PERMANENT-SKIP: Ruby method visibility is not carried at run time (docs/porting/visibility.md, "Method visibility is compile-time only").
     it.skip("raises an error if the method to be invoked is private", async () => {
       const klass = class Klass {
         declare ["constructor"]: typeof Klass;

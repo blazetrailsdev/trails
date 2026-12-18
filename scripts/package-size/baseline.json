@@ -5,8 +5,8 @@
       "reason": "Drift already on main (973856 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 1.5KB"
     },
     "unpacked": {
-      "value": 5199596,
-      "reason": "Rails 8.1 convergence: MySQL index disabling, ExclusionViolation and check/exclusion violation translation (PR adds 12,904 bytes over main's 5,186,692)"
+      "value": 5256758,
+      "reason": "Rails 8.1 postgresql convergence: schema-dumper per-schema dump, range typeCastForSchema, virtual columns, close_prepared (PR measures 5,256,758)"
     },
     "entries": {
       "value": 1165,
@@ -109,12 +109,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1142000,
-      "reason": "worker adapter (worker-adapter.js), the single-process adapter and the sync cp_r / ln_s / ln_sr of FileUtils"
+      "value": 1153505,
+      "reason": "Drift already on main (1153246 at 12d1453f53); SimpleDelegator dispatch and the owner of a caller_runs task's promise in ThreadPoolExecutor add 259 bytes (trails#11533)"
     },
     "unpacked": {
-      "value": 5602000,
-      "reason": "worker adapter (worker-adapter.js), the single-process adapter and the sync cp_r / ln_s / ln_sr of FileUtils"
+      "value": 5658423,
+      "reason": "Drift already on main (5653109 at run 49967488270); rb_obj_dig, rb_ary_dig, rb_hash_inspect, rb_ary_inspect and extend's frozen check for hashie add 5314 bytes (trails#11522)"
     },
     "entries": {
       "value": 690,

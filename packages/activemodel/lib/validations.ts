@@ -85,9 +85,6 @@ export class Validations {
   declare static PresenceValidator: typeof PresenceValidator;
   declare static WithValidator: typeof WithValidator;
   static [included](base: IncludingClass): void {
-    include(base, SuperMethods);
-    include(base, { validatesWith: withValidatesWith });
-
     extend(base, ClassMethods);
     extend(base, WithClassMethods);
     extend(base, {
@@ -402,7 +399,12 @@ function inherited(this: ValidationsClassHost, base: ValidationsClassHost): void
   base._validators = dup;
 }
 
-const SuperMethods = { freeze, initializeDup, initInternals };
+Object.assign(Validations.prototype, {
+  freeze,
+  initializeDup,
+  initInternals,
+  validatesWith: withValidatesWith,
+});
 
 export type ConditionFn = ((record: ValidatableRecord) => boolean) | string;
 

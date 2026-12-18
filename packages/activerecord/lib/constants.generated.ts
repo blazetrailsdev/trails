@@ -184,37 +184,38 @@ import * as m181 from "./serialization.js";
 import * as m182 from "./signed-id.js";
 import * as m183 from "./statement-cache.js";
 import * as m184 from "./store.js";
-import * as m185 from "./suppressor.js";
-import * as m186 from "./table-metadata.js";
-import * as m187 from "./timestamp.js";
-import * as m188 from "./token-for.js";
-import * as m189 from "./touch-later.js";
-import * as m190 from "./trailties/controller-runtime.js";
-import * as m191 from "./transaction.js";
-import * as m192 from "./transactions.js";
-import * as m193 from "./translation.js";
-import * as m194 from "./type-caster/connection.js";
-import * as m195 from "./type-caster/map.js";
-import * as m196 from "./type.js";
-import * as m197 from "./type/adapter-specific-registry.js";
-import * as m198 from "./type/date-time.js";
-import * as m199 from "./type/date.js";
-import * as m200 from "./type/decimal-without-scale.js";
-import * as m201 from "./type/hash-lookup-type-map.js";
-import * as m202 from "./type/internal/timezone.js";
-import * as m203 from "./type/json.js";
-import * as m204 from "./type/serialized.js";
-import * as m205 from "./type/text.js";
-import * as m206 from "./type/time.js";
-import * as m207 from "./type/type-map.js";
-import * as m208 from "./type/unsigned-integer.js";
-import * as m209 from "./validations.js";
-import * as m210 from "./validations/absence.js";
-import * as m211 from "./validations/associated.js";
-import * as m212 from "./validations/length.js";
-import * as m213 from "./validations/numericality.js";
-import * as m214 from "./validations/presence.js";
-import * as m215 from "./validations/uniqueness.js";
+import * as m185 from "./structured-event-subscriber.js";
+import * as m186 from "./suppressor.js";
+import * as m187 from "./table-metadata.js";
+import * as m188 from "./timestamp.js";
+import * as m189 from "./token-for.js";
+import * as m190 from "./touch-later.js";
+import * as m191 from "./trailties/controller-runtime.js";
+import * as m192 from "./transaction.js";
+import * as m193 from "./transactions.js";
+import * as m194 from "./translation.js";
+import * as m195 from "./type-caster/connection.js";
+import * as m196 from "./type-caster/map.js";
+import * as m197 from "./type.js";
+import * as m198 from "./type/adapter-specific-registry.js";
+import * as m199 from "./type/date-time.js";
+import * as m200 from "./type/date.js";
+import * as m201 from "./type/decimal-without-scale.js";
+import * as m202 from "./type/hash-lookup-type-map.js";
+import * as m203 from "./type/internal/timezone.js";
+import * as m204 from "./type/json.js";
+import * as m205 from "./type/serialized.js";
+import * as m206 from "./type/text.js";
+import * as m207 from "./type/time.js";
+import * as m208 from "./type/type-map.js";
+import * as m209 from "./type/unsigned-integer.js";
+import * as m210 from "./validations.js";
+import * as m211 from "./validations/absence.js";
+import * as m212 from "./validations/associated.js";
+import * as m213 from "./validations/length.js";
+import * as m214 from "./validations/numericality.js";
+import * as m215 from "./validations/presence.js";
+import * as m216 from "./validations/uniqueness.js";
 
 defineConstants([
   [() => m114, "ActiveRecordError", "ActiveRecord::ActiveRecordError"],
@@ -753,7 +754,7 @@ defineConstants([
   [() => m149, "HasReadonlyAttributes", "ActiveRecord::ReadonlyAttributes::HasReadonlyAttributes"],
   [() => m114, "ReadOnlyError", "ActiveRecord::ReadOnlyError"],
   [() => m114, "ReadOnlyRecord", "ActiveRecord::ReadOnlyRecord"],
-  [() => m209, "RecordInvalid", "ActiveRecord::RecordInvalid"],
+  [() => m210, "RecordInvalid", "ActiveRecord::RecordInvalid"],
   [() => m114, "RecordNotDestroyed", "ActiveRecord::RecordNotDestroyed"],
   [() => m114, "RecordNotFound", "ActiveRecord::RecordNotFound"],
   [() => m114, "RecordNotSaved", "ActiveRecord::RecordNotSaved"],
@@ -803,7 +804,7 @@ defineConstants([
   [() => m179, null, "ActiveRecord::SecurePassword"],
   [() => m180, null, "ActiveRecord::SecureToken"],
   [() => m180, "MinimumLengthError", "ActiveRecord::SecureToken::MinimumLengthError"],
-  [() => m181, null, "ActiveRecord::Serialization"],
+  [() => m181, "Serialization", "ActiveRecord::Serialization"],
   [() => m114, "SerializationFailure", "ActiveRecord::SerializationFailure"],
   [() => m114, "SerializationTypeMismatch", "ActiveRecord::SerializationTypeMismatch"],
   [() => m182, "SignedId", "ActiveRecord::SignedId"],
@@ -827,16 +828,17 @@ defineConstants([
   [() => m183, "Substitute", "ActiveRecord::StatementCache::Substitute"],
   [() => m114, "StatementInvalid", "ActiveRecord::StatementInvalid"],
   [() => m114, "StatementTimeout", "ActiveRecord::StatementTimeout"],
-  [() => m184, null, "ActiveRecord::Store"],
+  [() => m184, "Store", "ActiveRecord::Store"],
   [() => m184, "ClassMethods", "ActiveRecord::Store::ClassMethods"],
   [() => m184, "HashAccessor", "ActiveRecord::Store::HashAccessor"],
   [() => m184, "IndifferentCoder", "ActiveRecord::Store::IndifferentCoder"],
   [() => m184, "IndifferentHashAccessor", "ActiveRecord::Store::IndifferentHashAccessor"],
   [() => m184, "StringKeyedHashAccessor", "ActiveRecord::Store::StringKeyedHashAccessor"],
   [() => m114, "StrictLoadingViolationError", "ActiveRecord::StrictLoadingViolationError"],
+  [() => m185, "StructuredEventSubscriber", "ActiveRecord::StructuredEventSubscriber"],
   [() => m114, "SubclassNotFound", "ActiveRecord::SubclassNotFound"],
-  [() => m185, null, "ActiveRecord::Suppressor"],
-  [() => m186, "TableMetadata", "ActiveRecord::TableMetadata"],
+  [() => m186, null, "ActiveRecord::Suppressor"],
+  [() => m187, "TableMetadata", "ActiveRecord::TableMetadata"],
   [() => m114, "TableNotSpecified", "ActiveRecord::TableNotSpecified"],
   [() => m141, "Tasks", "ActiveRecord::Tasks"],
   [
@@ -849,49 +851,49 @@ defineConstants([
     "ThroughNestedAssociationsAreReadonly",
     "ActiveRecord::ThroughNestedAssociationsAreReadonly",
   ],
-  [() => m187, "Timestamp", "ActiveRecord::Timestamp"],
-  [() => m188, "TokenFor", "ActiveRecord::TokenFor"],
-  [() => m188, "RelationMethods", "ActiveRecord::TokenFor::RelationMethods"],
-  [() => m188, "TokenDefinition", "ActiveRecord::TokenFor::TokenDefinition"],
-  [() => m189, "TouchLater", "ActiveRecord::TouchLater"],
-  [() => m190, "ControllerRuntime", "ActiveRecord::Trailties::ControllerRuntime"],
-  [() => m190, "ClassMethods", "ActiveRecord::Trailties::ControllerRuntime::ClassMethods"],
-  [() => m191, "Transaction", "ActiveRecord::Transaction"],
+  [() => m188, "Timestamp", "ActiveRecord::Timestamp"],
+  [() => m189, "TokenFor", "ActiveRecord::TokenFor"],
+  [() => m189, "RelationMethods", "ActiveRecord::TokenFor::RelationMethods"],
+  [() => m189, "TokenDefinition", "ActiveRecord::TokenFor::TokenDefinition"],
+  [() => m190, "TouchLater", "ActiveRecord::TouchLater"],
+  [() => m191, "ControllerRuntime", "ActiveRecord::Trailties::ControllerRuntime"],
+  [() => m191, "ClassMethods", "ActiveRecord::Trailties::ControllerRuntime::ClassMethods"],
+  [() => m192, "Transaction", "ActiveRecord::Transaction"],
   [() => m114, "TransactionIsolationError", "ActiveRecord::TransactionIsolationError"],
   [() => m114, "TransactionRollbackError", "ActiveRecord::TransactionRollbackError"],
-  [() => m192, "Transactions", "ActiveRecord::Transactions"],
-  [() => m193, "Translation", "ActiveRecord::Translation"],
-  [() => m196, null, "ActiveRecord::Type"],
-  [() => m197, "AdapterSpecificRegistry", "ActiveRecord::Type::AdapterSpecificRegistry"],
-  [() => m199, "Date", "ActiveRecord::Type::Date"],
-  [() => m198, "DateTime", "ActiveRecord::Type::DateTime"],
-  [() => m200, "DecimalWithoutScale", "ActiveRecord::Type::DecimalWithoutScale"],
-  [() => m197, "DecorationRegistration", "ActiveRecord::Type::DecorationRegistration"],
-  [() => m201, "HashLookupTypeMap", "ActiveRecord::Type::HashLookupTypeMap"],
-  [() => m202, "Timezone", "ActiveRecord::Type::Internal::Timezone"],
-  [() => m203, "Json", "ActiveRecord::Type::Json"],
-  [() => m197, "Registration", "ActiveRecord::Type::Registration"],
-  [() => m204, "Serialized", "ActiveRecord::Type::Serialized"],
-  [() => m205, "Text", "ActiveRecord::Type::Text"],
-  [() => m206, "Time", "ActiveRecord::Type::Time"],
-  [() => m206, "Value", "ActiveRecord::Type::Time::Value"],
-  [() => m207, "TypeMap", "ActiveRecord::Type::TypeMap"],
-  [() => m208, "UnsignedInteger", "ActiveRecord::Type::UnsignedInteger"],
-  [() => m194, "Connection", "ActiveRecord::TypeCaster::Connection"],
-  [() => m195, "Map", "ActiveRecord::TypeCaster::Map"],
-  [() => m197, "TypeConflictError", "ActiveRecord::TypeConflictError"],
+  [() => m193, "Transactions", "ActiveRecord::Transactions"],
+  [() => m194, "Translation", "ActiveRecord::Translation"],
+  [() => m197, null, "ActiveRecord::Type"],
+  [() => m198, "AdapterSpecificRegistry", "ActiveRecord::Type::AdapterSpecificRegistry"],
+  [() => m200, "Date", "ActiveRecord::Type::Date"],
+  [() => m199, "DateTime", "ActiveRecord::Type::DateTime"],
+  [() => m201, "DecimalWithoutScale", "ActiveRecord::Type::DecimalWithoutScale"],
+  [() => m198, "DecorationRegistration", "ActiveRecord::Type::DecorationRegistration"],
+  [() => m202, "HashLookupTypeMap", "ActiveRecord::Type::HashLookupTypeMap"],
+  [() => m203, "Timezone", "ActiveRecord::Type::Internal::Timezone"],
+  [() => m204, "Json", "ActiveRecord::Type::Json"],
+  [() => m198, "Registration", "ActiveRecord::Type::Registration"],
+  [() => m205, "Serialized", "ActiveRecord::Type::Serialized"],
+  [() => m206, "Text", "ActiveRecord::Type::Text"],
+  [() => m207, "Time", "ActiveRecord::Type::Time"],
+  [() => m207, "Value", "ActiveRecord::Type::Time::Value"],
+  [() => m208, "TypeMap", "ActiveRecord::Type::TypeMap"],
+  [() => m209, "UnsignedInteger", "ActiveRecord::Type::UnsignedInteger"],
+  [() => m195, "Connection", "ActiveRecord::TypeCaster::Connection"],
+  [() => m196, "Map", "ActiveRecord::TypeCaster::Map"],
+  [() => m198, "TypeConflictError", "ActiveRecord::TypeConflictError"],
   [() => m114, "UnknownAttributeReference", "ActiveRecord::UnknownAttributeReference"],
   [() => m133, "UnknownMigrationVersionError", "ActiveRecord::UnknownMigrationVersionError"],
   [() => m114, "UnknownPrimaryKey", "ActiveRecord::UnknownPrimaryKey"],
   [() => m114, "UnmodifiableRelation", "ActiveRecord::UnmodifiableRelation"],
-  [() => m209, "Validations", "ActiveRecord::Validations"],
-  [() => m210, "AbsenceValidator", "ActiveRecord::Validations::AbsenceValidator"],
-  [() => m211, "AssociatedValidator", "ActiveRecord::Validations::AssociatedValidator"],
-  [() => m210, "ClassMethods", "ActiveRecord::Validations::ClassMethods"],
-  [() => m212, "LengthValidator", "ActiveRecord::Validations::LengthValidator"],
-  [() => m213, "NumericalityValidator", "ActiveRecord::Validations::NumericalityValidator"],
-  [() => m214, "PresenceValidator", "ActiveRecord::Validations::PresenceValidator"],
-  [() => m215, "UniquenessValidator", "ActiveRecord::Validations::UniquenessValidator"],
+  [() => m210, "Validations", "ActiveRecord::Validations"],
+  [() => m211, "AbsenceValidator", "ActiveRecord::Validations::AbsenceValidator"],
+  [() => m212, "AssociatedValidator", "ActiveRecord::Validations::AssociatedValidator"],
+  [() => m211, "ClassMethods", "ActiveRecord::Validations::ClassMethods"],
+  [() => m213, "LengthValidator", "ActiveRecord::Validations::LengthValidator"],
+  [() => m214, "NumericalityValidator", "ActiveRecord::Validations::NumericalityValidator"],
+  [() => m215, "PresenceValidator", "ActiveRecord::Validations::PresenceValidator"],
+  [() => m216, "UniquenessValidator", "ActiveRecord::Validations::UniquenessValidator"],
   [() => m114, "ValueTooLong", "ActiveRecord::ValueTooLong"],
   [() => m119, "VERSION", "ActiveRecord::VERSION"],
   [() => m114, "WrappedDatabaseException", "ActiveRecord::WrappedDatabaseException"],

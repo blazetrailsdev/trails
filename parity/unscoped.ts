@@ -55,7 +55,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       "Removes the Owner constant and `Kernel.load`s models/owner.rb again inside " +
       "ActiveSupport::Testing::Isolation, whose forked child keeps the reload out of later " +
-      'tests. Node has no fork (CLAUDE.md § "Runtime facts Node does not expose").',
+      'tests. Node has no fork (docs/porting/runtime-facts.md § "Runtime facts Node does not expose").',
   },
   {
     testFile: "inheritance_test.rb",
@@ -91,15 +91,6 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
       "GVL / Ruby Thread semantics — concurrent shard-swapping tests cannot translate to single-threaded Node.js.",
   },
   {
-    testFile: "connection_pool_test.rb",
-    tests: ["full pool blocking shares load interlock"],
-    reason:
-      "connection_pool_test.rb:151-188 takes `ActiveSupport::Dependencies.interlock.running` and " +
-      "`.loading`; `ActiveSupport::Dependencies::Interlock` (dependencies/interlock.rb) is not " +
-      "ported. Tracked by story " +
-      "pool-test-full-pool-blocking-shares-load-interlock-needs-owner-ruling.",
-  },
-  {
     testFile: "query_cache_test.rb",
     tests: [
       "query cache with forked processes",
@@ -119,7 +110,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       "Asserts NoMethodError on a direct call of a private method " +
       "(has_one_associations_test.rb:492-495). trails carries no method visibility at run " +
-      "time (see CLAUDE.md, 'Method visibility is compile-time only'); the via-send " +
+      "time (see docs/porting/visibility.md, 'Method visibility is compile-time only'); the via-send " +
       "sibling IS ported.",
   },
   {
@@ -128,7 +119,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       "Asserts NoMethodError on a direct call of a private method " +
       "(has_one_through_associations_test.rb:241-244). trails carries no method visibility at run " +
-      "time (see CLAUDE.md, 'Method visibility is compile-time only'); the via-send " +
+      "time (see docs/porting/visibility.md, 'Method visibility is compile-time only'); the via-send " +
       "sibling IS ported.",
   },
   {
@@ -151,7 +142,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       "A subscriber calls `payload[:sql].downcase!` and the test asserts FrozenError " +
       "(query_cache_test.rb:508-522). A JS string has no in-place mutation and no frozen " +
-      'state to raise on. PERMANENT: CLAUDE.md § "Ruby Strings are JS string primitives".',
+      'state to raise on. PERMANENT: docs/porting/strings.md § "Ruby Strings are JS string primitives".',
   },
   {
     testFile: "inherited_test.rb",
@@ -159,7 +150,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       "Each defines `self.inherited(subclass)` on a model and asserts the filter_attributes " +
       "it sets around `super` (inherited_test.rb:11-29). JS has no hook that fires when a " +
-      'subclass is defined. PERMANENT: CLAUDE.md § "`inherited` is deferred to own-property ' +
+      'subclass is defined. PERMANENT: docs/porting/class-model.md § "`inherited` is deferred to own-property ' +
       'memo guards".',
   },
   {
@@ -191,7 +182,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     tests: ["respect internal encoding"],
     reason:
       "Sets Encoding.default_internal and asserts the encoding of the column names read back. " +
-      'PERMANENT: CLAUDE.md § "A String has no encoding tag either".',
+      'PERMANENT: docs/porting/strings.md § "A String has no encoding tag either".',
   },
   {
     testFile: "base_test.rb",
@@ -244,7 +235,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
       "`assert_not_respond_to`, `assert_raise(NoMethodError)` on the direct call, and " +
       "`public_send` refused by a private writer so mass assignment raises " +
       "UnknownAttributeError (attribute_methods_test.rb:998-1033). trails carries no method " +
-      "visibility at run time (see CLAUDE.md, 'Method visibility is compile-time only').",
+      "visibility at run time (see docs/porting/visibility.md, 'Method visibility is compile-time only').",
   },
   {
     testFile: "cases/binary_test.rb",
@@ -361,7 +352,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       'All three mutate a String in place (`catchphrase << " matey!"`, `data << "bar"`; ' +
       "dirty_test.rb:668/689/799) and assert the attribute reads changed with no assignment. " +
-      'PERMANENT: CLAUDE.md § "Ruby Strings are JS string primitives".',
+      'PERMANENT: docs/porting/strings.md § "Ruby Strings are JS string primitives".',
   },
   {
     testFile: "database_selector_test.rb",
@@ -397,7 +388,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
   {
     testFile: "backend/transliterator_test.rb",
     tests: ["default transliterator raises errors for invalid UTF-8"],
-    reason: 'PERMANENT: CLAUDE.md \u00a7 "A String has no encoding tag either".',
+    reason: 'PERMANENT: docs/porting/strings.md \u00a7 "A String has no encoding tag either".',
   },
   {
     testFile: "test_date_new.rb",
@@ -430,7 +421,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     reason:
       "Each asserts Ruby String identity or in-place mutation (`dup` yielding a second " +
       'object, `value << "!"` marking the attribute changed). A JS string is an ' +
-      'immutable primitive with no identity (CLAUDE.md, "Ruby Strings are JS string ' +
+      'immutable primitive with no identity (docs/porting/strings.md, "Ruby Strings are JS string ' +
       'primitives"); the stubs stay `it.skip` under PERMANENT-SKIP in attribute.test.ts. ' +
       "`className` keeps the other *attribute_test.rb files counted.",
   },
@@ -440,7 +431,7 @@ export const UNSCOPED_UNPORTED_FILES: UnportedFile[] = [
     tests: ["cast strings are mutable"],
     reason:
       "Asserts `Type::String#cast` answers an unfrozen copy of a frozen String. A JS " +
-      'string is an immutable primitive (CLAUDE.md, "Ruby Strings are JS string ' +
+      'string is an immutable primitive (docs/porting/strings.md, "Ruby Strings are JS string ' +
       'primitives"); the stub stays `it.skip` under PERMANENT-SKIP in type/string.test.ts. ' +
       "`className` keeps activerecord's StringTypeTest counted.",
   },

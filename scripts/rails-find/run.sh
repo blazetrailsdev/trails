@@ -6,6 +6,7 @@
 # the cached manifests first, forcing a rebuild against the current vendor tree
 # (bin.ts warns when a manifest predates the vendor lockfile).
 set -euo pipefail
+unset PARITY_OUTPUT_DIR
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DIR/../.." && pwd)"

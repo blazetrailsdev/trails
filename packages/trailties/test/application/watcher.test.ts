@@ -17,6 +17,7 @@ describe("ApplicationTests::WatcherTest", { timeout: 120_000 }, () => {
   beforeEach(async () => {
     t = new WatcherTest("test") as unknown as Generation;
     await t.buildApp();
+    Trails.env = "test";
   });
 
   afterEach(async () => {

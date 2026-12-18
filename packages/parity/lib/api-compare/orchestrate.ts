@@ -67,6 +67,7 @@ import {
   publishShared,
   pruneSharedCache,
 } from "@blazetrails/parity/shared-cache";
+import { outputDir } from "../output-dir.js";
 
 export const description = "fetch, extract both sides and compare the Rails and TS APIs";
 
@@ -76,7 +77,7 @@ const ROOT = resolve(DIR, "../../../..");
 const force = process.env.API_COMPARE_FORCE === "1";
 const refresh = process.env.API_COMPARE_REFRESH === "1";
 
-const OUTPUT_DIR = join(DIR, "output");
+const OUTPUT_DIR = outputDir("api-compare");
 
 // The inputs the Ruby extractor's mtime gate watches: the lockfile
 // (re-fetch), sources.ts (registry edits), parity.config.ts (package Ruby

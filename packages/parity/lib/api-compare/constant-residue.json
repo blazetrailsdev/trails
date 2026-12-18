@@ -257,7 +257,7 @@
     }
   },
   "actionview": {
-    "rows": 172,
+    "rows": 177,
     "excluded": ["helpers/form-helper.ts::FormBuilder"],
     "unwalked": [
       "cache-expiry.ts::CacheExpiry",
@@ -322,10 +322,11 @@
     }
   },
   "activejob": {
-    "rows": 52,
+    "rows": 63,
     "excluded": [],
     "unwalked": [
       "callbacks.ts::Callbacks",
+      "continuation/validation.ts::Validation",
       "execution-state.ts::ExecutionState",
       "gem-version.ts::VERSION",
       "instrumentation.ts::Instrumentation",
@@ -392,7 +393,7 @@
     }
   },
   "activerecord": {
-    "rows": 589,
+    "rows": 591,
     "excluded": [
       "associations/errors.ts::CollectionIdsAssignmentError",
       "associations/errors.ts::CollectionPersistedAssignmentError",
@@ -425,8 +426,6 @@
       "scoping/named.ts::Named",
       "secure-password.ts::SecurePassword",
       "secure-token.ts::SecureToken",
-      "serialization.ts::Serialization",
-      "store.ts::Store",
       "suppressor.ts::Suppressor",
       "type.ts::Type",
       "validations.ts::Validations"
@@ -680,7 +679,7 @@
     }
   },
   "activestorage": {
-    "rows": 94,
+    "rows": 97,
     "excluded": [],
     "unwalked": [
       "active-storage.ts::Transformers",
@@ -1033,6 +1032,17 @@
       "uri/gid.ts::MissingModelIdError": "URI::GID::MissingModelIdError"
     }
   },
+  "hashie": {
+    "rows": 12,
+    "excluded": [],
+    "unwalked": [
+      "extensions/key-conflict-warning.ts::KeyConflictWarning.CannotDisableMashWarnings",
+      "hashie.ts::Extensions.Array"
+    ],
+    "residue": {
+      "extensions/stringify-keys.ts::ClassMethods": "Hashie::Extensions::StringifyKeys::ClassMethods"
+    }
+  },
   "html-sanitizer": {
     "rows": 47,
     "excluded": [],
@@ -1363,6 +1373,12 @@
       "xml/xpath-context.ts::XPathContext": "Nokogiri::XML::XPathContext",
       "xml/xpath/syntax-error.ts::SyntaxError": "Nokogiri::XML::XPath::SyntaxError"
     }
+  },
+  "omniauth": {
+    "rows": 11,
+    "excluded": [],
+    "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
+    "residue": {}
   },
   "orm-adapter": {
     "rows": 4,

@@ -90,6 +90,34 @@ describe("main", () => {
   });
 });
 
+describe("main under PARITY_OUTPUT_DIR", () => {
+  afterEach(() => {
+    vi.doUnmock("../../lib/main-artifact.js");
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("compares the moved artifact with the base's own", async () => {
+    const base = path.join(dir, "checkout");
+    paths = {
+      artifact: path.join(dir, "out/test-compare/convention-comparison.json"),
+      base: path.join(base, "packages/parity/lib/test-compare/output/convention-comparison.json"),
+    };
+    for (const file of Object.values(paths)) {
+      await fs.mkdir(path.dirname(file), { recursive: true });
+    }
+    await writeFixtures({ thor: [3, 0, 0] }, { thor: [2, 0, 0] });
+    vi.stubEnv("PARITY_OUTPUT_DIR", path.join(dir, "out"));
+    vi.resetModules();
+    vi.doMock("../../lib/main-artifact.js", () => ({
+      baseOutputs: async () => ({ sha: "abc", dir: base, dispose: async () => {} }),
+    }));
+    const { main } = await import("../../lib/test-compare/lint-assertion-mismatches.js");
+    expect(await main([NO_REGEN_FLAG, "--package", "thor"])).toBe(1);
+    expect(vi.mocked(console.error).mock.calls.join("\n")).toContain("3 (base 2, +1)");
+  });
+});
+
 describe("shouldRegenerate", () => {
   it("regenerates the artifact for a plain local run", () => {
     expect(shouldRegenerate([], {})).toBe(true);

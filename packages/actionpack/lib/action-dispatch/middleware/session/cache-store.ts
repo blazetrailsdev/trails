@@ -121,7 +121,7 @@ export class CacheStore extends AbstractSecureStore {
     }
   }
 
-  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". @internal */
+  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". @internal */
   override async generateSid(): Promise<SessionId> {
     if (this._checkCollisions) {
       for (;;) {

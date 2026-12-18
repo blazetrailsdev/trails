@@ -121,6 +121,16 @@ describe("virtual:trails/autoload", () => {
     });
   });
 
+  it("keeps test.root under vitest when another plugin moved the Vite root", async () => {
+    const plugin = trailsPlugin() as unknown as {
+      config(config: object, env: object): Promise<{ root?: string }>;
+    };
+    const config = { root: "/app/app/javascript", test: { root: "/app" } };
+    const vitest = { ...config, plugins: [{ name: "vitest" }] };
+    expect((await plugin.config(vitest, { command: "serve" })).root).toBe("/app");
+    expect((await plugin.config(config, { command: "build" })).root).toBeUndefined();
+  });
+
   it("seats the resolved root for an in-process server and clears it on close", async () => {
     const key = Symbol.for("@blazetrails/vite-plugin-trails:autoload-root");
     const root = await app();

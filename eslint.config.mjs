@@ -151,10 +151,10 @@ const typescriptEslintRecommended = tseslint.configs.recommended.map((config) =>
 );
 
 const VITE_APP_ASSETS_MESSAGE =
-  "@blazetrails/vite-assets and @blazetrails/vite-trails handle only an app's browser assets; of trails' other packages, only @blazetrails/vite-plugin-trails may import them (see CLAUDE.md, \"importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)\").";
+  "@blazetrails/vite-assets and @blazetrails/vite-trails handle only an app's browser assets; of trails' other packages, only @blazetrails/vite-plugin-trails may import them (see docs/porting/out-of-scope.md, \"importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)\").";
 
 const VITE_PLUGIN_TRAILS_MESSAGE =
-  '@blazetrails/vite-plugin-trails hosts a trails application in Vite; an application\'s vite config imports it, and no framework package imports it statically (see CLAUDE.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)").';
+  '@blazetrails/vite-plugin-trails hosts a trails application in Vite; an application\'s vite config imports it, and no framework package imports it statically (see docs/porting/out-of-scope.md, "importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)").';
 
 export default defineConfig(
   {
@@ -528,7 +528,7 @@ export default defineConfig(
 
   // ── no-super-over-seated-member ──
   // A member include() seats beneath a class has no JS `super` link; reach it
-  // with rbCallSuper (CLAUDE.md, "A module included by an open set of classes
+  // with rbCallSuper (docs/porting/modules.md, "A module included by an open set of classes
   // binds `super` at include time").
   {
     files: ["packages/**/*.ts"],
@@ -1580,7 +1580,7 @@ export default defineConfig(
       ],
     },
   },
-  // CLAUDE.md, "Module mixins": an `interface X extends Included<typeof M> {}` merged
+  // docs/porting/modules.md, "Module mixins": an `interface X extends Included<typeof M> {}` merged
   // with its class is the typed form of `include(X, M)`; conduit is the example app that ships it
   // without per-line suppressions.
   {
@@ -1614,6 +1614,8 @@ export default defineConfig(
       "packages/date/**/*.{ts,tsx,mts,cts}",
       "packages/devise/**/*.{ts,tsx,mts,cts}",
       "packages/fugit/**/*.{ts,tsx,mts,cts}",
+      "packages/hashie/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth/**/*.{ts,tsx,mts,cts}",
       "packages/i18n/**/*.{ts,tsx,mts,cts}",
       "packages/image-processing/**/*.{ts,tsx,mts,cts}",
       "packages/jbuilder/**/*.{ts,tsx,mts,cts}",

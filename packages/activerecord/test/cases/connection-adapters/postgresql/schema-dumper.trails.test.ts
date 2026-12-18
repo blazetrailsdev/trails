@@ -9,6 +9,9 @@ import { SqlTypeMetadata } from "../../../../lib/connection-adapters/sql-type-me
 
 const emptySource: any = {
   supportsVirtualColumns: async () => false,
+  currentSchemas: async () => ["public"],
+  schemaSearchPath: async () => "public",
+  setSchemaSearchPath: async () => {},
   tables: async () => [],
   columns: async () => [],
   indexes: async () => [],
@@ -133,9 +136,7 @@ describe("PostgreSQL::SchemaDumper", () => {
 
     it("adds virtual column options when adapter supports virtual columns", async () => {
       const mockAdapter = {
-        tables: async () => [],
-        columns: async () => [],
-        indexes: async () => [],
+        ...emptySource,
         supportsVirtualColumns: () => true,
       };
       const dumper = await (SchemaDumper as any).new(mockAdapter);
@@ -152,15 +153,13 @@ describe("PostgreSQL::SchemaDumper", () => {
       );
       const spec = await dumper.prepareColumnOptions(col);
       expect(spec["as"]).toBe(JSON.stringify("(a + b)"));
-      expect(spec["stored"]).toBe(true);
+      expect(spec["stored"]).toBe("true");
       expect(spec["type"]).toBe('"integer"');
     });
 
     it("adds enum_type even for virtual enum columns (Rails continues after virtual block)", async () => {
       const mockAdapter = {
-        tables: async () => [],
-        columns: async () => [],
-        indexes: async () => [],
+        ...emptySource,
         supportsVirtualColumns: () => true,
       };
       const dumper = await (SchemaDumper as any).new(mockAdapter);
@@ -176,7 +175,7 @@ describe("PostgreSQL::SchemaDumper", () => {
         },
       );
       const spec = await dumper.prepareColumnOptions(col);
-      expect(spec["stored"]).toBe(true);
+      expect(spec["stored"]).toBe("true");
       expect(spec["enumType"]).toBe(JSON.stringify("mood"));
     });
 
@@ -198,9 +197,7 @@ describe("PostgreSQL::SchemaDumper", () => {
 
     it("skips virtual options when adapter does not support virtual columns", async () => {
       const mockAdapter = {
-        tables: async () => [],
-        columns: async () => [],
-        indexes: async () => [],
+        ...emptySource,
         supportsVirtualColumns: () => false,
       };
       const dumper = await (SchemaDumper as any).new(mockAdapter);
@@ -367,7 +364,7 @@ describe("PostgreSQL::SchemaDumper", () => {
     it("emits create_schema lines sorted, excluding public, with trailing blank", async () => {
       const adapter = {
         ...emptySource,
-        schemaNames: async () => ["public", "myschema", "analytics"],
+        currentSchemas: async () => ["public", "myschema", "analytics"],
       };
       const dumper = await (SchemaDumper as any).new(adapter);
       const io = new StringIO();

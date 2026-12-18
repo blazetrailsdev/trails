@@ -54,6 +54,8 @@ import {
 
 export interface CreateDatabaseOptions {
   encoding?: string;
+  localeProvider?: string;
+  locale?: string;
   collation?: string;
   ctype?: string;
   owner?: string;
@@ -118,6 +120,12 @@ export class SchemaStatements extends AbstractSchemaStatements {
           break;
         case "encoding":
           optionString += ` ENCODING = '${toS(value)}'`;
+          break;
+        case "localeProvider":
+          optionString += ` LOCALE_PROVIDER = '${toS(value)}'`;
+          break;
+        case "locale":
+          optionString += ` LOCALE = '${toS(value)}'`;
           break;
         case "collation":
           optionString += ` LC_COLLATE = '${toS(value)}'`;
@@ -330,7 +338,8 @@ export class SchemaStatements extends AbstractSchemaStatements {
        LEFT JOIN pg_namespace n ON n.oid = child.relnamespace
        WHERE child.relname = ${scope.name}
          AND child.relkind IN (${scope.type})
-         AND n.nspname = ${scope.schema}`,
+         AND n.nspname = ${scope.schema}
+       ORDER BY i.inhseqno`,
       "SCHEMA",
     );
     return names as string[];
@@ -342,6 +351,12 @@ export class SchemaStatements extends AbstractSchemaStatements {
 
   async currentSchema(): Promise<string> {
     return (await this.queryValue("SELECT current_schema", "SCHEMA")) as string;
+  }
+
+  async currentSchemas(): Promise<string[]> {
+    const schemas = (await this.queryValue("SELECT current_schemas(false)", "SCHEMA")) as string;
+    const decoder = new PG.TextDecoder.Array();
+    return decoder.decode(schemas) as string[];
   }
 
   async encoding(): Promise<string> {
@@ -399,10 +414,18 @@ export class SchemaStatements extends AbstractSchemaStatements {
     await this.execute(`DROP SCHEMA${ifExists} ${this.quoteSchemaName(schemaName)} CASCADE`);
   }
 
-  async setSchemaSearchPath(searchPath: string | null): Promise<void> {
-    if (!searchPath) return;
-    await this.internalExecute(`SET search_path TO ${searchPath}`);
-    this._schemaSearchPathMemo = searchPath;
+  async renameSchema(schemaName: string, newName: string): Promise<void> {
+    await this.execute(
+      `ALTER SCHEMA ${this.quoteSchemaName(schemaName)} RENAME TO ${this.quoteSchemaName(newName)}`,
+    );
+  }
+
+  async setSchemaSearchPath(schemaCsv: string | null): Promise<void> {
+    if (schemaCsv === this._schemaSearchPathMemo) return;
+    if (schemaCsv != null) {
+      await this.internalExecute(`SET search_path TO ${schemaCsv}`);
+      this._schemaSearchPathMemo = schemaCsv;
+    }
   }
 
   async schemaSearchPath(): Promise<string> {
@@ -452,7 +475,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     if (pk) {
       if (sequence) {
         const quotedSequence = this.quoteTableName(sequence);
-        await this.queryValue(`SELECT setval(${this.quote(quotedSequence)}, ${value})`, "SCHEMA");
+        await this.internalExecute(
+          `SELECT setval(${this.quote(quotedSequence)}, ${value})`,
+          "SCHEMA",
+        );
       } else {
         if (this.logger != null) {
           (this.logger as { warn(message: string): void }).warn(
@@ -499,7 +525,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
           : await this.queryValue(`SELECT min_value FROM ${quotedSequence}`, "SCHEMA");
     }
 
-    await this.queryValue(
+    await this.internalExecute(
       `SELECT setval(${this.quote(quotedSequence)}, ${maxPk ?? minvalue}, ${maxPk == null ? "false" : "true"})`,
       "SCHEMA",
     );
@@ -568,16 +594,13 @@ export class SchemaStatements extends AbstractSchemaStatements {
   async primaryKeys(tableName: string): Promise<string[]> {
     const names = await this.queryValues(
       `SELECT a.attname
-       FROM (
-         SELECT indrelid, indkey, generate_subscripts(indkey, 1) idx
-           FROM pg_index
-          WHERE indrelid = ${this.quote(this.quoteTableName(tableName))}::regclass
-            AND indisprimary
-       ) i
+       FROM pg_index i
        JOIN pg_attribute a
          ON a.attrelid = i.indrelid
-        AND a.attnum = i.indkey[i.idx]
-       ORDER BY i.idx`,
+         AND a.attnum = ANY(i.indkey)
+       WHERE i.indrelid = ${this.quote(this.quoteTableName(tableName))}::regclass
+         AND i.indisprimary
+       ORDER BY array_position(i.indkey, a.attnum)`,
       "SCHEMA",
     );
     return names as string[];
@@ -765,8 +788,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
 
     const index = createIndex.index;
     if (index.comment) {
+      const name = Utils.extractSchemaQualifiedName(toS(tableName));
+      const indexName = name.schema ? new Name(name.schema, index.name).toString() : index.name;
       await this.execute(
-        `COMMENT ON INDEX ${this.quoteColumnName(index.name)} IS ${this.quote(index.comment)}`,
+        `COMMENT ON INDEX ${this.quoteTableName(indexName)} IS ${this.quote(index.comment)}`,
       );
     }
     return result;
@@ -859,7 +884,6 @@ export class SchemaStatements extends AbstractSchemaStatements {
     await super.addForeignKey(fromTable, toTable, options);
   }
 
-  /** @missingRailsCall order:unquoteIdentifier,map — CONVERGEABLE pg-schema-statements-reflection-maps-rows-through-an-awaiting-map */
   override async foreignKeys(tableName: string): Promise<ForeignKeyDefinition[]> {
     const scope = this.quotedScope(tableName);
     const fkInfo = await this.internalExecQuery(
@@ -985,7 +1009,7 @@ export class SchemaStatements extends AbstractSchemaStatements {
         predicate = predicate.replace(/ DEFERRABLE(?: INITIALLY (?:IMMEDIATE|DEFERRED))?/, "");
         predicate = predicate.slice(2, -2);
       }
-      const parts = methodAndElements.match(/EXCLUDE(?:\s+USING\s+(\S+))?\s+\((.+)\)/s);
+      const parts = methodAndElements.match(/EXCLUDE(?: USING (\S+))? \((.+)\)/s);
       const using = parts?.[1];
       const expression = parts?.[2] ?? "";
       const deferrable = this.extractConstraintDeferrable(
@@ -1001,7 +1025,6 @@ export class SchemaStatements extends AbstractSchemaStatements {
     });
   }
 
-  /** @missingRailsCall order:split,map — CONVERGEABLE pg-schema-statements-reflection-maps-rows-through-an-awaiting-map */
   async uniqueConstraints(tableName: string): Promise<UniqueConstraintDefinition[]> {
     const scope = this.quotedScope(tableName);
     const uniqueInfo = await this.internalExecQuery(
@@ -1473,6 +1496,12 @@ export class SchemaStatements extends AbstractSchemaStatements {
   ): Promise<Map<string, string>> {
     quotedColumns = this.addIndexOpclass(quotedColumns, options);
     return super.addOptionsForIndexColumns(quotedColumns, options);
+  }
+
+  /** @internal */
+  override validateTableLengthBang(tableName: string): void {
+    [, tableName] = this.extractSchemaQualifiedName(tableName);
+    super.validateTableLengthBang(tableName);
   }
 
   /** @internal */

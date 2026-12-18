@@ -18,10 +18,10 @@ export class AuthenticityToken extends Base {
     this.defaultOptions({ authenticityParam: "authenticity_token", key: "csrf", allowIf: null });
   }
 
-  static token(
+  static async token(
     session: Session,
     { path = null, method = "post" }: { path?: string | null; method?: string | null } = {},
-  ): string {
+  ): Promise<string> {
     return new this(null).maskAuthenticityToken(session, { path, method });
   }
 
@@ -34,12 +34,12 @@ export class AuthenticityToken extends Base {
   override async isAccepts(env: RackEnv): Promise<unknown> {
     try {
       const session = this.session(env);
-      this.setToken(session);
+      await this.setToken(session);
 
       return (
         this.isSafe(env) ||
-        this.isValidToken(env, env["HTTP_X_CSRF_TOKEN"] as string | undefined) ||
-        this.isValidToken(env, new Request(env).params[this.options.authenticityParam]) ||
+        (await this.isValidToken(env, env["HTTP_X_CSRF_TOKEN"] as string | undefined)) ||
+        (await this.isValidToken(env, new Request(env).params[this.options.authenticityParam])) ||
         (this.options.allowIf == null ? null : await rbProcCall(this.options.allowIf, env))
       );
     } catch (e) {
@@ -48,16 +48,16 @@ export class AuthenticityToken extends Base {
     }
   }
 
-  maskAuthenticityToken(
+  async maskAuthenticityToken(
     session: Session,
     { path = null, method = "post" }: { path?: string | null; method?: string | null } = {},
-  ): string {
-    this.setToken(session);
+  ): Promise<string> {
+    await this.setToken(session);
 
     const token =
       path != null && method != null
-        ? this.perFormToken(session, path, method)
-        : this.globalToken(session);
+        ? await this.perFormToken(session, path, method)
+        : await this.globalToken(session);
 
     return this.maskToken(token);
   }
@@ -65,15 +65,18 @@ export class AuthenticityToken extends Base {
   static readonly GLOBAL_TOKEN_IDENTIFIER = "!real_csrf_token";
 
   /** @internal */
-  protected setToken(session: Session): unknown {
+  protected async setToken(session: Session): Promise<unknown> {
     const key = this.options.key;
-    const token = hashAref(session, key);
+    const token = await hashAref(session, key);
     if (token != null && token !== false) return token;
     return hashAset(session, key, (this.constructor as typeof AuthenticityToken).randomToken());
   }
 
   /** @internal */
-  protected isValidToken(env: RackEnv, token: string | Uint8Array | null | undefined): boolean {
+  protected async isValidToken(
+    env: RackEnv,
+    token: string | Uint8Array | null | undefined,
+  ): Promise<boolean> {
     if (token == null || typeof token !== "string" || token.length === 0) return false;
 
     const session = this.session(env);
@@ -91,9 +94,9 @@ export class AuthenticityToken extends Base {
       token = this.unmaskToken(token);
 
       return (
-        this.compareWithGlobalToken(token, session) ||
-        this.compareWithRealToken(token, session) ||
-        this.compareWithPerFormToken(token, session, new Request(env))
+        (await this.compareWithGlobalToken(token, session)) ||
+        (await this.compareWithRealToken(token, session)) ||
+        (await this.compareWithPerFormToken(token, session, new Request(env)))
       );
     } else {
       return false;
@@ -127,39 +130,43 @@ export class AuthenticityToken extends Base {
   }
 
   /** @internal */
-  protected compareWithRealToken(token: Uint8Array, session: Session): boolean {
-    return this.secureCompare(token, this.realToken(session));
+  protected async compareWithRealToken(token: Uint8Array, session: Session): Promise<boolean> {
+    return this.secureCompare(token, await this.realToken(session));
   }
 
   /** @internal */
-  protected compareWithGlobalToken(token: Uint8Array, session: Session): boolean {
-    return this.secureCompare(token, this.globalToken(session));
+  protected async compareWithGlobalToken(token: Uint8Array, session: Session): Promise<boolean> {
+    return this.secureCompare(token, await this.globalToken(session));
   }
 
   /** @internal */
-  protected compareWithPerFormToken(
+  protected async compareWithPerFormToken(
     token: Uint8Array,
     session: Session,
     request: Request,
-  ): boolean {
+  ): Promise<boolean> {
     return this.secureCompare(
       token,
-      this.perFormToken(session, chomp(request.path, "/"), request.requestMethod),
+      await this.perFormToken(session, chomp(request.path, "/"), request.requestMethod),
     );
   }
 
   /** @internal */
-  protected realToken(session: Session): Uint8Array {
-    return this.decodeToken(hashAref(session, this.options.key) as string);
+  protected async realToken(session: Session): Promise<Uint8Array> {
+    return this.decodeToken((await hashAref(session, this.options.key)) as string);
   }
 
   /** @internal */
-  protected globalToken(session: Session): Uint8Array {
+  protected async globalToken(session: Session): Promise<Uint8Array> {
     return this.tokenHmac(session, AuthenticityToken.GLOBAL_TOKEN_IDENTIFIER);
   }
 
   /** @internal */
-  protected perFormToken(session: Session, path: string, method: string): Uint8Array {
+  protected async perFormToken(
+    session: Session,
+    path: string,
+    method: string,
+  ): Promise<Uint8Array> {
     return this.tokenHmac(session, `${path}#${method.toLowerCase()}`);
   }
 
@@ -174,8 +181,12 @@ export class AuthenticityToken extends Base {
   }
 
   /** @internal */
-  protected tokenHmac(session: Session, identifier: string): Uint8Array {
-    return OpenSSL.HMAC.digest(OpenSSL.Digest.new("SHA256"), this.realToken(session), identifier);
+  protected async tokenHmac(session: Session, identifier: string): Promise<Uint8Array> {
+    return OpenSSL.HMAC.digest(
+      OpenSSL.Digest.new("SHA256"),
+      await this.realToken(session),
+      identifier,
+    );
   }
 
   /** @internal */

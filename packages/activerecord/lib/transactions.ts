@@ -1,4 +1,5 @@
 import type { Base } from "./base.js";
+import type { Transaction } from "./transaction.js";
 
 import {
   ArgumentError,
@@ -9,21 +10,26 @@ import {
 import {
   extractOptionsBang,
   included,
+  IsolatedExecutionState,
   kernelArray,
   type CallbackChain,
   type Callbacks,
   type Extended,
   type FilterListEntry,
 } from "@blazetrails/activesupport";
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import type { TouchArgs } from "./timestamp.js";
-import { Rollback } from "./errors.js";
+import { Rollback, TransactionIsolationError } from "./errors.js";
+import type { ConnectionPool } from "./connection-adapters/abstract/connection-pool.js";
 export { Rollback };
 
-import { Transaction as PublicTransaction } from "./transaction.js";
 import { transaction as dbTransaction } from "./connection-adapters/abstract/database-statements.js";
-import { runAfterTransactionCallbacksInOrderDefined } from "./active-record.js";
+import {
+  defaultTransactionIsolationLevel,
+  runAfterTransactionCallbacksInOrderDefined,
+} from "./active-record.js";
 
 type TransactionAction = "create" | "update" | "destroy";
 
@@ -58,18 +64,57 @@ type TransactionsRecord = Omit<
   _triggerDestroyCallback?: boolean | null;
 };
 
-export async function transaction<T>(
-  modelClass: typeof Base,
-  fn: (tx: PublicTransaction) => Promise<T> | T,
+export async function transaction<R>(
+  this: typeof Base,
+  fn: (tx: Transaction) => Promise<R> | R,
   options: { isolation?: string; requiresNew?: boolean; joinable?: boolean } = {},
-): Promise<T | undefined> {
-  return modelClass.withConnection((connection) => {
-    return dbTransaction.call(
-      connection as any,
-      fn as (tx?: unknown) => Promise<T>,
-      options,
-    ) as Promise<T | undefined>;
-  });
+): Promise<R | undefined> {
+  return this.withConnection((connection) =>
+    (connection.pool as ConnectionPool).withPoolTransactionIsolationLevel(
+      defaultTransactionIsolationLevel(),
+      connection.isTransactionOpen(),
+      () =>
+        dbTransaction.call(
+          connection as any,
+          fn as (tx?: unknown) => Promise<R>,
+          options,
+        ) as Promise<R | undefined>,
+    ),
+  );
+}
+
+/** @inventedArm fork — PERMANENT */
+export function withPoolTransactionIsolationLevel<T>(
+  this: typeof Base,
+  isolationLevel: string | null,
+  block: () => T,
+): T {
+  return IsolatedExecutionState.fork(
+    `activerecord_pool_transaction_isolation_level_${this.connectionPool().dbConfig.name}`,
+    () => {
+      let oldLevel: string | null = null;
+      return rbEnsure(
+        () => {
+          if (this.currentTransaction().isOpen()) {
+            throw new TransactionIsolationError(
+              "cannot set default isolation level while transaction is open",
+            );
+          }
+
+          oldLevel = this.connectionPool().poolTransactionIsolationLevel;
+          this.connectionPool().poolTransactionIsolationLevel = isolationLevel;
+          return block();
+        },
+        () => {
+          this.connectionPool().poolTransactionIsolationLevel = oldLevel;
+        },
+      );
+    },
+  );
+}
+
+export function poolTransactionIsolationLevel(this: typeof Base): string | null {
+  return this.connectionPool().poolTransactionIsolationLevel;
 }
 
 type CallbackFn = (...args: any[]) => any;
@@ -117,7 +162,7 @@ export function beforeCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args);
+  setOptionsForCallbacksBang("before", args);
   return setCallback.call(this, "before_commit", "before", ...args);
 }
 
@@ -125,7 +170,7 @@ export function afterCommit<T extends typeof Model>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, prependOption());
+  setOptionsForCallbacksBang("after", args);
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -133,10 +178,7 @@ export function afterSaveCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, {
-    on: ["create", "update"],
-    ...prependOption(),
-  });
+  setOptionsForCallbacksBang("after", args, { on: ["create", "update"] });
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -144,10 +186,7 @@ export function afterCreateCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, {
-    on: "create",
-    ...prependOption(),
-  });
+  setOptionsForCallbacksBang("after", args, { on: "create" });
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -155,10 +194,7 @@ export function afterUpdateCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, {
-    on: "update",
-    ...prependOption(),
-  });
+  setOptionsForCallbacksBang("after", args, { on: "update" });
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -166,10 +202,7 @@ export function afterDestroyCommit<T extends typeof Base>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, {
-    on: "destroy",
-    ...prependOption(),
-  });
+  setOptionsForCallbacksBang("after", args, { on: "destroy" });
   return setCallback.call(this, "commit", "after", ...args);
 }
 
@@ -177,7 +210,7 @@ export function afterRollback<T extends typeof Model>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
-  setOptionsForCallbacksBang(args, prependOption());
+  setOptionsForCallbacksBang("after", args);
   return setCallback.call(this, "rollback", "after", ...args);
 }
 
@@ -356,27 +389,26 @@ export async function withTransactionReturningStatus<T>(
   this: Base,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const modelClass = this.constructor;
+  return this.constructor.withConnection((connection) =>
+    (connection.pool as ConnectionPool).withPoolTransactionIsolationLevel(
+      defaultTransactionIsolationLevel(),
+      connection.isTransactionOpen(),
+      async () => {
+        let status: T;
+        const ensureFinalize = !connection.isTransactionOpen();
 
-  let status: T;
+        await dbTransaction.call(connection as any, async () => {
+          await addToTransaction.call(this, ensureFinalize || hasTransactionalCallbacks.call(this));
+          rememberTransactionRecordState.call(this);
 
-  await modelClass.withConnection(async (connection) => {
-    const ensureFinalize = !connection.isTransactionOpen();
-
-    await dbTransaction.call(connection as any, async () => {
-      await addToTransaction.call(this, ensureFinalize || hasTransactionalCallbacks.call(this));
-      rememberTransactionRecordState.call(this);
-
-      status = await fn();
-      if (status === false || status == null) {
-        throw new Rollback();
-      }
-      return status;
-    });
-    this._lastTransactionReturnStatus = status;
-  });
-
-  return status!;
+          status = await fn();
+          if (status === false || status == null) throw new Rollback();
+        });
+        this._lastTransactionReturnStatus = status!;
+        return status!;
+      },
+    ),
+  );
 }
 
 export function isTriggerTransactionalCallbacks(this: TransactionsRecord): boolean {
@@ -454,23 +486,18 @@ export function hasTransactionalCallbacks(this: Base): boolean {
   );
 }
 
-/** @internal */
-function prependOption(): Record<string, unknown> {
-  if (runAfterTransactionCallbacksInOrderDefined()) {
-    return { prepend: true };
-  } else {
-    return {};
-  }
-}
-
 const VALID_TRANSACTION_ACTIONS = new Set(["create", "update", "destroy"]);
 
 /** @internal */
 export function setOptionsForCallbacksBang(
+  position: "before" | "after",
   args: unknown[],
   enforcedOptions: Record<string, unknown> = {},
 ): void {
-  const options = Object.assign(extractOptionsBang(args), enforcedOptions);
+  const options = extractOptionsBang(args);
+  Object.assign(enforcedOptions, enforcedPrependOption(position, options));
+  Object.assign(options, enforcedOptions);
+
   args.push(options);
 
   if (rtest(options.on)) {
@@ -480,6 +507,18 @@ export function setOptionsForCallbacksBang(
       (record: Base): boolean => isTransactionIncludeAnyAction.call(record, fireOn),
       ...kernelArray(options.if),
     ];
+  }
+}
+
+/** @internal */
+function enforcedPrependOption(
+  position: "before" | "after",
+  options: Record<string, unknown>,
+): Record<string, unknown> {
+  if (position === "after" && runAfterTransactionCallbacksInOrderDefined()) {
+    return { prepend: !rtest(options.prepend) };
+  } else {
+    return {};
   }
 }
 

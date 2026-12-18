@@ -296,3 +296,10 @@ Object.defineProperty(AssociationsNamespace, "eagerLoadBang", {
   writable: true,
   configurable: true,
 });
+
+Object.assign(AssociationsNamespace, {
+  association,
+  isAssociationCached,
+  associationInstanceGet,
+  associationInstanceSet,
+});

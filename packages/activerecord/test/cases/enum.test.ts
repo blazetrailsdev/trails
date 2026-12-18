@@ -523,8 +523,33 @@ describe("EnumTest", () => {
     e = await assertRaises([ArgumentError], {}, () => defineStatusEnum(["active", ""]));
     expect(e.message).toMatch(/must not contain a blank name\.$/);
 
+    e = await assertRaises([ArgumentError], {}, () =>
+      defineStatusEnum({ proposed: new (class {})(), active: ":active" }),
+    );
+    expect(e.message).toMatch(/must be only booleans, integers, floats, symbols or strings/);
+
     e = await assertRaises([ArgumentError], {}, () => defineStatusEnum(new (class {})()));
     expect(e.message).toMatch(/must be either a non-empty hash or an array\.$/);
+  });
+
+  it("enum with float values", async () => {
+    class Klass extends Base {
+      static tableName = "books";
+      static {
+        this.enum("rating", { low: 0.0, medium: 0.5, high: 1.0 }, { prefix: true });
+      }
+    }
+
+    const instance = new Klass() as Klass & {
+      rating: number | string | null;
+      ratingForDatabase: number;
+      isRatingMedium(): boolean;
+      ratingMediumBang(): Promise<unknown>;
+    };
+    await instance.ratingMediumBang();
+    expect(instance.isRatingMedium()).toBeTruthy();
+    expect(instance.ratingForDatabase).toBe(0.5);
+    expect(instance.rating).toBe("medium");
   });
 
   it("reserved enum names", async () => {
@@ -585,6 +610,22 @@ describe("EnumTest", () => {
       void Klass;
     }).not.toThrow();
   });
+  it("conflict message grammar", async () => {
+    const conflicts = {
+      column: /will generate a class method/,
+      logger: /will generate an instance method/,
+    };
+
+    for (const [name, pattern] of Object.entries(conflicts)) {
+      await assertRaises([ArgumentError], { match: pattern }, () => {
+        class Klass extends Base {
+          static tableName = "books";
+        }
+        Klass.enum(name, ["value"]);
+      });
+    }
+  });
+
   it("overriding enum method should not raise", () => {
     expect(() => {
       class Klass extends Base {
@@ -737,6 +778,12 @@ describe("EnumTest", () => {
     record = await (Klass as any).find(record.id);
     expect(record.isProposed()).toBeTruthy();
     expect(record.aliased_status).toBe("proposed");
+  });
+
+  it("enum with a hash with symbol values", async () => {
+    const book = await Book.createBang({ symbol_status: ":proposed" });
+    expect(book.symbol_status).toBe("proposed");
+    expect(book.isSymbolStatusProposed()).toBeTruthy();
   });
 
   it("query state by predicate with prefix", () => {
@@ -970,6 +1017,11 @@ describe("EnumTest", () => {
       static tableName = "books";
       static {
         this.enum("status", { default: 0, scopes: 1, prefix: 2, suffix: 3 });
+        this.enum(
+          "last_read",
+          { default: 0, scopes: 1, prefix: 2, suffix: 3 },
+          { prefix: "p", suffix: true },
+        );
       }
     }
     const book = new K();
@@ -977,6 +1029,12 @@ describe("EnumTest", () => {
     expect((book as any).isScopes()).toBeFalsy();
     expect((book as any).isPrefix()).toBeFalsy();
     expect((book as any).isSuffix()).toBeFalsy();
+
+    const predicates = book as unknown as Record<string, () => boolean>;
+    expect(predicates.isPDefaultLastRead()).toBeTruthy();
+    expect(predicates.isPScopesLastRead()).toBeFalsy();
+    expect(predicates.isPPrefixLastRead()).toBeFalsy();
+    expect(predicates.isPSuffixLastRead()).toBeFalsy();
   });
 
   it("scopes are named like methods", () => {

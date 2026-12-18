@@ -12,4 +12,7 @@ describe("AdapterTest", () => {
       rbModName(rbObjClass(ActiveJob.Base.queueAdapter)),
     );
   });
+
+  // PERMANENT-SKIP: trails ports no queue-gem adapters, so `adapter_is?(:sidekiq)` never holds (trails#11473).
+  it.skip("sidekiq adapter should be deprecated", () => {});
 });

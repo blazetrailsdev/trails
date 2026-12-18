@@ -19,15 +19,12 @@ interface BeforeTypeCastRecord extends AttributeOwner {
   };
 }
 
-export function readAttributeBeforeTypeCast(
-  record: BeforeTypeCastRecord,
-  attrName: string,
-): unknown {
+export function readAttributeBeforeTypeCast(this: BeforeTypeCastRecord, attrName: string): unknown {
   const name = (
-    record.constructor as unknown as { resolveAttributeName(n: string): string }
+    this.constructor as unknown as { resolveAttributeName(n: string): string }
   ).resolveAttributeName(String(attrName));
 
-  return attributeBeforeTypeCast.call(record, name) ?? null;
+  return attributeBeforeTypeCast.call(this, name) ?? null;
 }
 
 export function attributesBeforeTypeCast(
@@ -42,16 +39,16 @@ interface DatabaseRecord extends AttributeOwner {
   };
 }
 
-export function readAttributeForDatabase(record: DatabaseRecord, attrName: string): unknown {
-  const name = record.constructor.attributeAliases?.[attrName] ?? attrName;
+export function readAttributeForDatabase(this: DatabaseRecord, attrName: string): unknown {
+  const name = this.constructor.attributeAliases?.[attrName] ?? attrName;
 
-  return attributeForDatabase.call(record, name);
+  return attributeForDatabase.call(this, name);
 }
 
 export function attributesForDatabase(
-  record: DatabaseRecord,
+  this: DatabaseRecord,
 ): Record<string, unknown> | Hash<string, unknown> {
-  return record._attributes.valuesForDatabase();
+  return this._attributes.valuesForDatabase();
 }
 
 interface AttributeOwner {
@@ -80,5 +77,15 @@ export function attributeCameFromUser(this: AttributeOwner, attrName: string): b
   const name = this.constructor.attributeAliases?.[attrName] ?? attrName;
   return this._attributes.getAttribute(name).cameFromUser();
 }
+
+Object.assign(BeforeTypeCast, {
+  readAttributeBeforeTypeCast,
+  readAttributeForDatabase,
+  attributesBeforeTypeCast,
+  attributesForDatabase,
+  attributeBeforeTypeCast,
+  attributeForDatabase,
+  attributeCameFromUser,
+});
 
 AttributeMethods.BeforeTypeCast = BeforeTypeCast;

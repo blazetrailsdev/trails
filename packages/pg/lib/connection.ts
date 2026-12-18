@@ -1238,7 +1238,7 @@ export class Connection {
   }
 
   isFinished(): boolean {
-    return this.client._ending === true || this.client._ended === true;
+    return this.client._ending === true;
   }
 
   escapeIdentifier(string: unknown): string {

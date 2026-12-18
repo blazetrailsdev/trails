@@ -23,7 +23,6 @@ import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { RangeError as ActiveModelRangeError } from "@blazetrails/activemodel";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { aryReject } from "@blazetrails/ruby-compat/array";
-import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { rbInspect, rtest, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
@@ -267,7 +266,7 @@ export function cacheableQuery(
     collector.retryable = true;
     const [sql, compiledBinds] = visitor.compile(ast, collector) as unknown as [string, unknown[]];
     binds = compiledBinds;
-    query = klass.query(sql, { retryable: collector.retryable! });
+    query = klass.query(sql, { retryable: collector.retryable });
   } else {
     const collector = klass.partialQueryCollector() as Collectors.Composite;
     collector.retryable = true;
@@ -276,7 +275,7 @@ export function cacheableQuery(
       unknown[],
     ];
     binds = compiledBinds;
-    query = klass.partialQuery(parts, { retryable: collector.retryable! });
+    query = klass.partialQuery(parts, { retryable: collector.retryable });
   }
   return [query, binds];
 }
@@ -285,31 +284,31 @@ export async function queryValue(
   this: DatabaseStatementsHost & { query: typeof query },
   sql: string,
   name?: string | null,
-  binds?: unknown[],
-  options?: { prepare?: boolean; allowRetry?: boolean; materializeTransactions?: boolean },
+  options?: { allowRetry?: boolean; materializeTransactions?: boolean },
 ): Promise<unknown> {
-  return singleValueFromRows(await this.query(sql, name, binds, options));
+  return singleValueFromRows(await this.query(sql, name, options));
 }
 
 export function queryValues(
   this: DatabaseStatementsHost & { query: typeof query },
   sql: string,
   name?: string | null,
-  binds?: unknown[],
-  options?: { prepare?: boolean; allowRetry?: boolean; materializeTransactions?: boolean },
+  options?: { allowRetry?: boolean; materializeTransactions?: boolean },
 ): Promise<unknown[]> {
-  return this.query(sql, name, binds, options).then((rows) => rows.map((row) => row[0]));
+  return this.query(sql, name, options).then((rows) => rows.map((row) => row[0]));
 }
 
 export async function query(
   this: DatabaseStatementsHost,
   sql: string,
-  name?: string | null,
-  binds?: unknown[],
-  options?: { prepare?: boolean; allowRetry?: boolean; materializeTransactions?: boolean },
+  name: string | null = null,
+  {
+    allowRetry = true,
+    materializeTransactions = true,
+  }: { allowRetry?: boolean; materializeTransactions?: boolean } = {},
 ): Promise<unknown[][]> {
   const run = (this.internalExecQuery ?? internalExecQuery).bind(this);
-  const result = await run(sql, name, binds, options);
+  const result = await run(sql, name, [], { allowRetry, materializeTransactions });
   return result.rows;
 }
 
@@ -407,7 +406,7 @@ export async function transaction<T>(
     ) {
       const iso = isolation.startsWith(":") ? isolation : `:${isolation}`;
 
-      if (!Object.hasOwn(this.transactionIsolationLevels(), iso)) {
+      if (!Object.keys(this.transactionIsolationLevels()).includes(iso)) {
         throw new TransactionIsolationError(`invalid transaction isolation level: ${iso}`);
       }
 
@@ -1044,7 +1043,6 @@ export const DatabaseStatements = {
   resetSequenceBang,
   insertFixture,
   insertFixturesSet,
-  sanitizeLimit,
   withYamlFallback,
   highPrecisionCurrentTimestamp,
   rawExecQuery,
@@ -1090,7 +1088,7 @@ export function preprocessQuery(this: DatabaseStatementsHost, sql: string | null
 }
 
 /** @internal */
-export function internalExecute(
+export async function internalExecute(
   this: DatabaseStatementsHost,
   sql: string,
   name: string | null = "SQL",
@@ -1360,15 +1358,4 @@ export function extractTableRefFromInsertSql(
   const match = sql.match(/into\s("[-A-Za-z0-9_."[\]\s]+"|[A-Za-z0-9_.[\]"]+)\s*/im);
   if (!match) return null;
   return match[1].replace(/"/g, "").trim();
-}
-
-export function sanitizeLimit(limit: unknown): number | bigint | Nodes.SqlLiteral {
-  if (
-    (typeof limit === "number" && Number.isInteger(limit)) ||
-    typeof limit === "bigint" ||
-    limit instanceof Nodes.SqlLiteral
-  ) {
-    return limit;
-  }
-  return kernelInteger(limit);
 }

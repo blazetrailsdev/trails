@@ -96,7 +96,7 @@ describe("TestCref", () => {
     expect(() => newCref().remove()).toThrow("not defined");
   });
 
-  // PERMANENT-SKIP: CLAUDE.md, "Runtime facts Node does not expose" (a constant's source location).
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (a constant's source location).
   it.skip("#location returns file:line if the constant exists", () => {});
 
   it("#location returns nil if the constant does not exist", () => {

@@ -13,12 +13,13 @@ import {
 import { scopeOf } from "../api-compare/scope.js";
 import { packageTestGlobs } from "../config.js";
 import parityConfig from "../../../../parity.config.js";
+import { outputDir } from "../output-dir.js";
 
 export { extractTestsFromSource } from "./extract-ts-core.js";
 
 const SCRIPT_DIR = import.meta.dirname;
 const ROOT_DIR = path.resolve(SCRIPT_DIR, "../../../..");
-const OUTPUT_DIR = path.join(SCRIPT_DIR, "output");
+const OUTPUT_DIR = outputDir("test-compare");
 
 export function getPackageTestFiles(): Record<string, string[]> {
   const result: Record<string, string[]> = {};

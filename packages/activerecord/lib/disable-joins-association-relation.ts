@@ -22,7 +22,7 @@ export class DisableJoinsAssociationRelation<T extends Base> extends Relation<T,
     return uniq(await this._ids);
   }
 
-  /** @ts-expect-error TS2416: CLAUDE.md, "Override signature on the instance side". */
+  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override async limit(value: number | null): Promise<T[]> {
     const records = await this.toArray();
     return take(records, value as number);

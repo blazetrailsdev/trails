@@ -1,6 +1,6 @@
 import "./constants.info-controller.generated.js";
-import { isBlank } from "@blazetrails/activesupport";
-import { DebugView, RoutesInspector, RouteWrapper, type RouteSet } from "@blazetrails/actionpack";
+import { isBlank, presence } from "@blazetrails/activesupport";
+import { DebugView, RoutesInspector, RouteWrapper } from "@blazetrails/actionpack";
 import { File } from "@blazetrails/ruby-compat/file";
 import { RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
 import { ApplicationController } from "./application-controller.js";
@@ -51,17 +51,14 @@ export class InfoController extends ApplicationController {
         },
       });
     } else {
-      this.routesInspector = new RoutesInspector(
-        (this as unknown as { _routes: RouteSet })._routes.routes(),
-      );
+      this.routesInspector = new RoutesInspector(Trails.application!.routes().routes());
       this.pageTitle = "Routes";
     }
   }
 
   notes(): void {
-    this.annotations = new SourceAnnotationExtractor(Annotation.tags.join("|")).find(
-      Annotation.directories,
-    );
+    const tags = (presence(this.params.get("tag")) as string | null) ?? Annotation.tags.join("|");
+    this.annotations = new SourceAnnotationExtractor(tags).find(Annotation.directories);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -89,7 +86,7 @@ export class InfoController extends ApplicationController {
     const queryWithoutUrlOrPathSuffix = query
       .replace(/(\w)(_path$)/, "$1")
       .replace(/(\w)(_url$)/, "$1");
-    return [...(this as unknown as { _routes: RouteSet })._routes.routes()].flatMap((route) => {
+    return [...Trails.application!.routes().routes()].flatMap((route) => {
       const routeWrapper = new RouteWrapper(route);
       let match: unknown;
       if (exactMatch) {

@@ -1,5 +1,5 @@
 /**
- * The literal-name send ratchet (CLAUDE.md § "A dispatch by name is spelled
+ * The literal-name send ratchet (docs/porting/dispatch.md § "A dispatch by name is spelled
  * directly").
  *
  * Counts, per non-test `.ts` file under each package's `src`, the lines matching
@@ -162,7 +162,7 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
     throw new Error(
       `send-count gate: ${grew.length} file(s) above their count at ${baseBranch} ` +
         `(${ref.slice(0, 10)}). Spell the member call, or ruby-compat's named helper ` +
-        `where a JS primitive has no such member (CLAUDE.md § "A dispatch by name is ` +
+        `where a JS primitive has no such member (docs/porting/dispatch.md § "A dispatch by name is ` +
         `spelled directly"):\n` +
         grew.map((v) => `  ${v.file}: ${v.base} → ${v.current}`).join("\n") +
         "\nA file moved, renamed or split on this branch counts 0 at the base, " +

@@ -57,6 +57,7 @@ export { DisableJoinsAssociationRelation } from "./disable-joins-association-rel
 export type { AssociationOptions } from "./associations.js";
 export { Transaction } from "./transaction.js";
 export { LogSubscriber } from "./log-subscriber.js";
+export { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 export { ExplainRegistry } from "./explain-registry.js";
 export { collectingQueriesForExplain, execExplain } from "./explain.js";
 
@@ -66,7 +67,6 @@ import { LogSubscriber as _LogSubscriber } from "./log-subscriber.js";
 _LogSubscriber.attachTo("active_record");
 
 export {
-  transaction,
   beforeCommittedBang,
   committedBang,
   rolledbackBang,
