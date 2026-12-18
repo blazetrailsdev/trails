@@ -963,7 +963,7 @@ jobs:
         run: pnpm vitest run packages/actioncable
       - name: Action View tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps.actionview }}
-        run: pnpm vitest run packages/actionview packages/autolink
+        run: pnpm vitest run packages/actionview packages/autolink packages/trails-tsc/test/plugins/tse-stand-in.test.ts
       - name: TSE Compiler tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps['tse-compiler'] }}
         run: pnpm vitest run packages/tse-compiler
