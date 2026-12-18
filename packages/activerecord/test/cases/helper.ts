@@ -2,6 +2,7 @@ import "../../lib/associations/collection-proxy.js";
 import "../../lib/association-relation.js";
 import "../../lib/associations/disable-joins-association-scope.js";
 import { afterAll, afterEach, expect } from "vitest";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { Base } from "../../lib/base.js";
 import "./test-case.js";
@@ -152,18 +153,33 @@ export async function inTimeZone(
   }
 }
 
-export async function waitForAsyncQuery(
-  connection?: AbstractAdapter,
-  { timeout = 5 }: { timeout?: number } = {},
-): Promise<void> {
-  connection ??= await Base.leaseConnection();
-  if (!connection.isAsyncEnabled()) return;
+export const WaitForTestHelper = {
+  async waitFor(
+    { message = "condition not met", timeout = 5, interval = 0.01 } = {},
+    block: () => unknown,
+  ): Promise<void> {
+    const deadline = Process.clockGettime(Process.CLOCK_MONOTONIC) + timeout;
+    for (;;) {
+      const result = await block();
+      if (result != null && result !== false) return;
+      if (Process.clockGettime(Process.CLOCK_MONOTONIC) > deadline) {
+        throw new Timeout.Error(`${message} after ${timeout} seconds`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, interval * 1000));
+    }
+  },
 
-  const executor = (connection.pool as ConnectionPool).asyncExecutor!;
-  for (let i = 0; i < timeout * 100; i++) {
-    if (!(executor.scheduledTaskCount > executor.completedTaskCount)) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  async waitForAsyncQuery(
+    connection?: AbstractAdapter,
+    { timeout = 5 }: { timeout?: number } = {},
+  ): Promise<void> {
+    connection ??= await Base.leaseConnection();
+    if (!connection.isAsyncEnabled()) return;
 
-  throw new Timeout.Error(`The async executor wasn't drained after ${timeout} seconds`);
-}
+    const executor = (connection.pool as ConnectionPool).asyncExecutor!;
+    await WaitForTestHelper.waitFor(
+      { message: "The async executor wasn't drained", timeout },
+      () => executor.scheduledTaskCount <= executor.completedTaskCount,
+    );
+  },
+};

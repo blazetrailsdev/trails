@@ -29,7 +29,9 @@ import {
   type Extended,
 } from "@blazetrails/ruby-compat/include";
 import { puts } from "@blazetrails/ruby-compat/io";
+import { synchronize } from "@blazetrails/ruby-compat/monitor";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { setEnv, stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { rbEqq, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -105,11 +107,13 @@ export class TestCase extends ActiveSupportTestCase {
     await this.checkConnectionLeaks();
   }
 
-  async checkConnectionLeaks(): Promise<void> {
+  async checkConnectionLeaks(
+    connectionPools: Iterable<ConnectionPool> | null = null,
+  ): Promise<void> {
     if (this.inMemoryDb()) return;
 
     const leakedConn: [Thread | Fiber, unknown][] = [];
-    for (const pool of Base.connectionHandler.eachConnectionPool()) {
+    for (const pool of connectionPools ?? Base.connectionHandler.eachConnectionPool()) {
       if (pool.asyncExecutor) {
         if (pool.asyncExecutor.scheduledTaskCount !== pool.asyncExecutor.completedTaskCount) {
           for (const conn of pool.connections) {
@@ -126,17 +130,21 @@ export class TestCase extends ActiveSupportTestCase {
         }
       }
 
-      await pool.reap();
-      for (const conn of pool.connections) {
-        if (conn.isInUse()) {
-          if (conn.owner !== Fiber.current() && conn.owner !== Thread.current()) {
-            leakedConn.push([conn.owner!, (conn.owner as { backtrace?: unknown }).backtrace]);
-            (conn.owner as Thread | null)?.kill();
+      await pool.reaperLock(async () => {
+        await this.waitForPoolMaintenance(pool);
+
+        await pool.reap();
+        for (const conn of pool.connections) {
+          if (conn.isInUse()) {
+            if (conn.owner !== Fiber.current() && conn.owner !== Thread.current()) {
+              leakedConn.push([conn.owner!, (conn.owner as { backtrace?: unknown }).backtrace]);
+              (conn.owner as Thread | null)?.kill();
+            }
+            conn.stealBang();
+            pool.checkin(conn);
           }
-          conn.stealBang();
-          pool.checkin(conn);
         }
-      }
+      });
     }
 
     if (leakedConn.length > 0) {
@@ -149,6 +157,24 @@ export class TestCase extends ActiveSupportTestCase {
       throw new RuntimeError(
         `Found ${leakedConn.length} leaked connection after ${this.constructor.name}#${this.name}`,
       );
+    }
+  }
+
+  async waitForPoolMaintenance(pool: ConnectionPool): Promise<void> {
+    const deadline = Process.clockGettime(Process.CLOCK_MONOTONIC) + 5;
+
+    while (Process.clockGettime(Process.CLOCK_MONOTONIC) < deadline) {
+      const done = await synchronize.call(pool, () => {
+        const executor = pool.asyncExecutor;
+
+        return (
+          pool["_maintaining"] === 0 &&
+          executor?.completedTaskCount === executor?.scheduledTaskCount
+        );
+      });
+      if (done) return;
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
 
