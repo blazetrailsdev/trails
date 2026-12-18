@@ -256,6 +256,11 @@ for (const [p, source] of Object.entries(info)) {
   const relative = p.slice(p.indexOf("/templates/"));
   vfs.write(`${FRAMEWORK_ROOT}/trailties/dist${relative}`, source as string, false);
 }
+vfs.write(
+  `${FRAMEWORK_ROOT}/vite-assets/default.vite.json`,
+  (await import("../../vite-assets/default.vite.json?raw")).default,
+  false,
+);
 const engineHelpers = import.meta.glob("../../turbo/lib/app/helpers/**/*-helper.ts", {
   query: "?raw",
   import: "default",
