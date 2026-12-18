@@ -2397,6 +2397,10 @@ describe("CI runs every tooling test suite", () => {
       "stimulus-rails",
     ]);
     expect(changedPlan(["packages/turbo/package.json"], enrolled).run).toEqual(["turbo-rails"]);
+    expect(changedPlan(["examples/chat/package.json"], enrolled).run).toEqual(["chat"]);
+    expect(changedPlan(["examples/chat/packages/surfguard/package.json"], enrolled).run).toEqual([
+      "surfguard",
+    ]);
     const dirs = (await readdir(path.join(REPO_ROOT, "packages"), { withFileTypes: true }))
       .filter((e) => e.isDirectory())
       .map((e) => e.name);
@@ -2450,6 +2454,7 @@ describe("CI runs every tooling test suite", () => {
   it("keeps comparison_affected off for website-only changes", async () => {
     const runGate = await gateRunner();
     expect((await runGate("packages/website/src/app.ts")).comparison_affected).toBe("false");
+    expect((await runGate("examples/chat/app/models/room.ts")).comparison_affected).toBe("true");
     expect((await runGate("packages/activerecord/lib/relation.ts")).comparison_affected).toBe(
       "true",
     );

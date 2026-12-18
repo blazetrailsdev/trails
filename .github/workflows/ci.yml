@@ -2763,7 +2763,7 @@ jobs:
             import { plan } from './packages/parity/lib/changed.ts';
             import { libPathsFromConfig } from './packages/parity/lib/config.ts';
             const enrolled = new Set(Object.keys(libPathsFromConfig(parityConfig, process.cwd())));
-            const p = plan(process.argv.slice(1).map((d) => 'packages/' + d + '/package.json'), enrolled);
+            const p = plan(process.argv.slice(1).map((d) => (d.startsWith('examples/') ? d : 'packages/' + d) + '/package.json'), enrolled);
             for (const unit of p.skipped) console.error('skip ' + unit + ': no vendored lib path, so nothing compares it');
             console.log(p.run.join(' '));
           " $SCOPED_PACKAGES)
