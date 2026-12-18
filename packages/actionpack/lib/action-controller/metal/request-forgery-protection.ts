@@ -1,8 +1,10 @@
 import { ActionController } from "../../namespaces.js";
+import { delegate } from "@blazetrails/activesupport";
 import type { Callbacks as ASCallbacks, Extended } from "@blazetrails/activesupport";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -194,7 +196,7 @@ export async function commitCsrfToken(
 export interface RequestForgeryProtectionHost
   extends Extended<typeof ASCallbacks.ClassMethods>, HelpersClassMethods {
   new (...args: never[]): unknown;
-  configAccessor(...names: string[]): void;
+  prototype: object;
   helperMethod: OmitThisParameter<typeof helperMethod>;
   beforeAction: typeof beforeAction;
   appendAfterAction: typeof afterAction;
@@ -264,26 +266,54 @@ export class RequestForgeryProtection {
       decodeCsrfToken,
     });
 
-    base.configAccessor("requestForgeryProtectionToken");
+    delegate.call(base, "requestForgeryProtectionToken=", "requestForgeryProtectionToken", {
+      to: "config",
+    });
+    delegate.call(
+      base.prototype,
+      "requestForgeryProtectionToken=",
+      "requestForgeryProtectionToken",
+      { to: "config" },
+    );
     if (!rtest(base.requestForgeryProtectionToken))
       base.requestForgeryProtectionToken = "authenticity_token";
 
-    base.configAccessor("forgeryProtectionStrategy");
+    delegate.call(base, "forgeryProtectionStrategy=", "forgeryProtectionStrategy", {
+      to: "config",
+    });
+    delegate.call(base.prototype, "forgeryProtectionStrategy=", "forgeryProtectionStrategy", {
+      to: "config",
+    });
     base.forgeryProtectionStrategy = null;
 
-    base.configAccessor("allowForgeryProtection");
+    delegate.call(base, "allowForgeryProtection=", "allowForgeryProtection", { to: "config" });
+    delegate.call(base.prototype, "allowForgeryProtection=", "allowForgeryProtection", {
+      to: "config",
+    });
     if (base.allowForgeryProtection == null) base.allowForgeryProtection = true;
 
-    base.configAccessor("logWarningOnCsrfFailure");
+    delegate.call(base, "logWarningOnCsrfFailure=", "logWarningOnCsrfFailure", { to: "config" });
+    delegate.call(base.prototype, "logWarningOnCsrfFailure=", "logWarningOnCsrfFailure", {
+      to: "config",
+    });
     base.logWarningOnCsrfFailure = true;
 
-    base.configAccessor("forgeryProtectionOriginCheck");
+    delegate.call(base, "forgeryProtectionOriginCheck=", "forgeryProtectionOriginCheck", {
+      to: "config",
+    });
+    delegate.call(base.prototype, "forgeryProtectionOriginCheck=", "forgeryProtectionOriginCheck", {
+      to: "config",
+    });
     base.forgeryProtectionOriginCheck = false;
 
-    base.configAccessor("perFormCsrfTokens");
+    delegate.call(base, "perFormCsrfTokens=", "perFormCsrfTokens", { to: "config" });
+    delegate.call(base.prototype, "perFormCsrfTokens=", "perFormCsrfTokens", { to: "config" });
     base.perFormCsrfTokens = false;
 
-    base.configAccessor("csrfTokenStorageStrategy");
+    delegate.call(base, "csrfTokenStorageStrategy=", "csrfTokenStorageStrategy", { to: "config" });
+    delegate.call(base.prototype, "csrfTokenStorageStrategy=", "csrfTokenStorageStrategy", {
+      to: "config",
+    });
     base.csrfTokenStorageStrategy = new SessionStore();
 
     base.helperMethod("formAuthenticityToken");
@@ -359,7 +389,7 @@ export interface CsrfTokenStorage {
 export interface CsrfController {
   request: CsrfRequest;
   session?: { isEnabled?: () => boolean } | Record<string, unknown> | null;
-  params?: { get(key: string): unknown };
+  params?: object;
   mediaType?: string | null;
   handleUnverifiedRequest: typeof handleUnverifiedRequest;
   unverifiedRequestWarningMessage: typeof unverifiedRequestWarningMessage;
@@ -616,7 +646,7 @@ export async function maskedAuthenticityToken(
 
 /** @internal */
 export function formAuthenticityParam(this: CsrfController): unknown {
-  return this.params!.get(this.requestForgeryProtectionToken!);
+  return hashAref(this.params!, this.requestForgeryProtectionToken!);
 }
 
 /** @internal */

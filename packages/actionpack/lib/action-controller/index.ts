@@ -53,6 +53,7 @@ export { Options as ParamsWrapperOptions } from "./metal/params-wrapper.js";
 export {
   InvalidAuthenticityToken,
   InvalidCrossOriginRequest,
+  RequestForgeryProtection,
 } from "./metal/request-forgery-protection.js";
 export {
   Live,

@@ -1616,6 +1616,7 @@ export default defineConfig(
       "packages/fugit/**/*.{ts,tsx,mts,cts}",
       "packages/hashie/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth-rails-csrf-protection/**/*.{ts,tsx,mts,cts}",
       "packages/i18n/**/*.{ts,tsx,mts,cts}",
       "packages/image-processing/**/*.{ts,tsx,mts,cts}",
       "packages/jbuilder/**/*.{ts,tsx,mts,cts}",
