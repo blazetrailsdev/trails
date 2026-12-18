@@ -193,39 +193,23 @@ describe("OmniAuth::AuthHash", () => {
 
     describe("subsets", () => {
       const info = () => new InfoHash({ email: "fry@planetexpress.com", nickname: "meatbag" });
+      const plain = (h: AuthHash.InfoHash) => Object.fromEntries(h.toHash());
+      const fry = { email: "fry@planetexpress.com" };
 
       it("does not add a calculated name to a slice", () => {
-        expect(Object.fromEntries(info().slice("email").toHash())).toEqual({
-          email: "fry@planetexpress.com",
-        });
+        expect(plain(info().slice("email"))).toEqual(fry);
       });
 
       it("does not add a calculated name to an except", () => {
-        expect(Object.fromEntries(info().except("nickname").toHash())).toEqual({
-          email: "fry@planetexpress.com",
-        });
+        expect(plain(info().except("nickname"))).toEqual(fry);
       });
 
       it("does not add a calculated name to a select", () => {
-        expect(
-          Object.fromEntries(
-            info()
-              .select((_, value) => String(value).includes("@"))
-              .toHash(),
-          ),
-        ).toEqual({ email: "fry@planetexpress.com" });
+        expect(plain(info().select((_, value) => String(value).includes("@")))).toEqual(fry);
       });
 
       it("does not add a calculated name to a reject", () => {
-        expect(
-          Object.fromEntries(
-            info()
-              .reject((key) => key === "nickname")
-              .toHash(),
-          ),
-        ).toEqual({
-          email: "fry@planetexpress.com",
-        });
+        expect(plain(info().reject((key) => key === "nickname"))).toEqual(fry);
       });
 
       it("still adds a calculated name to the full hash", () => {
