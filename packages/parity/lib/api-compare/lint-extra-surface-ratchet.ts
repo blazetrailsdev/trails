@@ -39,6 +39,7 @@
  * entry guard is the sole exception), async fs only, no third-party runtime deps.
  */
 
+import type { Manifests } from "./manifests.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -85,7 +86,7 @@ async function readManifest(name: string): Promise<ApiManifest> {
   return JSON.parse(await fs.readFile(path.join(OUTPUT_DIR, name), "utf-8")) as ApiManifest;
 }
 
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], manifests?: Manifests): Promise<number> {
   const tighten = argv.includes("--tighten");
   const scope = scopeOf(argv);
   if (
@@ -98,8 +99,8 @@ export async function main(argv: string[]): Promise<number> {
     );
     return 1;
   }
-  const ruby = await readManifest("rails-api.json");
-  const ts = await readManifest("ts-api.json");
+  const ruby = manifests?.ruby ?? (await readManifest("rails-api.json"));
+  const ts = manifests?.ts ?? (await readManifest("ts-api.json"));
   if (scope !== null) {
     const mismatch = scopeMismatch("extra-surface gate", Object.keys(ts.packages), scope);
     if (mismatch !== null) {

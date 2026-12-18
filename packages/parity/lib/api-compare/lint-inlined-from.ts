@@ -30,6 +30,7 @@
  * Hard rules: no node:* imports, async fs only, no third-party runtime deps.
  */
 
+import type { Manifests } from "./manifests.js";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -458,7 +459,7 @@ export function fixCitations(text: string, findings: readonly InlinedFromFinding
   );
 }
 
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], manifests?: Manifests): Promise<number> {
   const fix = argv.includes("--fix");
   const read = async (name: string) =>
     JSON.parse(await fs.readFile(path.join(OUTPUT_DIR, name), "utf-8")) as ApiManifest;
@@ -472,8 +473,8 @@ export async function main(argv: string[]): Promise<number> {
       );
     });
   let findings = inlinedFromFindings(
-    await read("rails-api.json"),
-    await read("ts-api.json"),
+    manifests?.ruby ?? (await read("rails-api.json")),
+    manifests?.ts ?? (await read("ts-api.json")),
     MISSING_TAG_PACKAGES,
     pairs,
   );

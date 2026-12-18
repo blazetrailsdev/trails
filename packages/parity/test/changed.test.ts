@@ -233,9 +233,9 @@ describe("per-unit results", () => {
         "packages/thor/lib",
         "packages/thor/parity",
         "packages/rake/lib",
-        "packages/ruby-compat",
-        "packages/activesupport",
-        "packages/parity",
+        "packages/ruby-compat/lib",
+        "packages/activesupport/lib",
+        "packages/parity/lib",
         "parity.config.ts",
         "vendor/sources.lock.json",
         "scripts/ci/bg-gates.mjs",
@@ -258,8 +258,22 @@ describe("per-unit results", () => {
   });
 
   it("invalidates an entry when packages/parity changes", () => {
-    const entry = { dirs: [], inputs: { "packages/parity": "p1" }, passed: true };
-    expect(isCurrent(entry, "t", objects({ "packages/parity": "p2" }))).toBe(false);
+    const entry = { dirs: [], inputs: { "packages/parity/lib": "p1" }, passed: true };
+    expect(isCurrent(entry, "t", objects({ "packages/parity/lib": "p2" }))).toBe(false);
+  });
+
+  it("keeps a pass across a test-only edit to a shared tree, and voids it on a source edit", () => {
+    const inputs = unitInputs("thor", []);
+    for (const tree of ["ruby-compat", "activesupport", "parity"]) {
+      expect(inputs).not.toContain(`packages/${tree}`);
+      expect(inputs).not.toContain(`packages/${tree}/test`);
+      const src = `packages/${tree}/lib`;
+      const recorded = Object.fromEntries(inputs.map((f) => [f, "1"]));
+      const entry = { dirs: [], inputs: recorded, passed: true };
+      const testEdit = { ...recorded, [`packages/${tree}/test`]: "2" };
+      expect(isCurrent(entry, "t", objects(testEdit))).toBe(true);
+      expect(isCurrent(entry, "t", objects({ ...recorded, [src]: "2" }))).toBe(false);
+    }
   });
 
   it("skips only a unit whose recorded pass still holds, and none under --force", () => {

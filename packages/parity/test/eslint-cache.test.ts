@@ -1,0 +1,23 @@
+import { describe, it, expect } from "vitest";
+import { BASE_INPUTS, cacheKey, lintInputs } from "../lib/eslint-cache.js";
+
+describe("eslint-cache", () => {
+  it("keys a linted package by its own files and its dependencies' sources", async () => {
+    const inputs = await lintInputs(["--max-warnings", "0", "packages/arel/lib"]);
+    expect(inputs).toEqual(
+      expect.arrayContaining([
+        "packages/arel/lib",
+        "packages/activemodel/lib",
+        "packages/ruby-compat/lib",
+      ]),
+    );
+    expect(inputs).not.toContain("--max-warnings");
+  });
+
+  it("names a different cache when an input changes", async () => {
+    const base = await cacheKey(BASE_INPUTS);
+    expect(base).toMatch(/^[0-9a-f]{16}$/);
+    expect(await cacheKey(BASE_INPUTS)).toBe(base);
+    expect(await cacheKey([...BASE_INPUTS, "packages/date/lib"])).not.toBe(base);
+  });
+});

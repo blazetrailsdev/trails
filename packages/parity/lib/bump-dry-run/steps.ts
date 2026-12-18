@@ -69,8 +69,10 @@ export const STEPS: Step[] = [
   .concat({
     name: "Rails-private JSDoc lint",
     args: [
-      "exec",
-      "eslint",
+      ...TSX,
+      "packages/parity/lib/eslint-cache.ts",
+      "rails-private",
+      "--",
       "--no-inline-config",
       "--config",
       "packages/parity/eslint/rails-private-jsdoc.config.mjs",

@@ -72,7 +72,7 @@ export LIB_PATHS_JSON LIB_ENTRY_FILES_JSON LIB_EXTRA_PATHS_JSON TEST_PATHS_JSON 
 api='pnpm exec tsx packages/parity/lib/api-compare'
 tests='pnpm exec tsx packages/parity/lib/test-compare'
 unscoped_reasons=(
-  "inlined: takes no --package; reads the pairs the scoped compare wrote"
+  "inlined (in post-compare): takes no --package; reads the pairs the scoped compare wrote"
   "reasons: takes no --package; reads committed @missingRailsCall tags and baseline reasons"
   "legacy: takes no --package; greps the repo for retired script names"
 )
@@ -89,23 +89,19 @@ ruby-api: cd packages/parity/lib/api-compare && API_COMPARE_FORCE=1 ruby extract
 ruby-tests: cd packages/parity/lib/test-compare && ruby extract-ruby-tests.rb
 compare after ts-api,ruby-api: $api/compare.ts --package $pkg && $api/compare.ts --privates --package $pkg && $api/compare.ts --calls --package $pkg
 extra-tags after compare: $api/extra-surface.ts --package $pkg
-extra-ratchet after compare: $api/lint-extra-surface-ratchet.ts --package $pkg
 body-pins after compare: $api/lint-body-pins.ts --package $pkg
+post-compare after compare: $api/post-compare-gates.ts --package $pkg $api/lint-call-args.ts $api/lint-extra-surface-ratchet.ts $api/report-void-returns.ts $api/lint-unexported.ts $api/lint-inlined-from.ts
 call-mismatches after compare: $api/lint-call-mismatches.ts --no-regen --package $pkg
-call-args after compare: $api/lint-call-args.ts --no-regen --package $pkg
 ruby-compat after compare: $api/lint-ruby-compat-calls.ts --no-regen --package $pkg
 arms-report after compare: $api/report-arms.ts --report --package=$pkg
 arm-throws after compare: $api/lint-arm-throws.ts --package $pkg
 params after compare: $api/lint-param-names.ts --package $pkg
 blocks after compare: $api/lint-block-params.ts --package $pkg
 predicates after compare: $api/lint-predicate-kinds.ts --package $pkg
-returns after compare: $api/report-void-returns.ts --gate --package $pkg
-exports after compare: $api/lint-unexported.ts --package $pkg
 parents after compare: $api/lint-ambiguous-parents.ts --package $pkg
-inlined after compare: $api/lint-inlined-from.ts
 class-paths after compare: $api/class-paths.ts --check --package $pkg
 privates-manifest after ruby-api: pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts --package $pkg
-rails-private after privates-manifest: pnpm exec eslint --no-inline-config --no-error-on-unmatched-pattern --config packages/parity/eslint/rails-private-jsdoc.config.mjs $src
+rails-private after privates-manifest: pnpm exec tsx packages/parity/lib/eslint-cache.ts rails-private -- --no-inline-config --no-error-on-unmatched-pattern --config packages/parity/eslint/rails-private-jsdoc.config.mjs $src
 detached-jsdoc: $api/lint-detached-jsdoc-tags.ts --package $pkg
 test-compare after ruby-tests: $tests/extract-ts-tests.ts --package $pkg && $tests/compare.ts --package $pkg --gates
 assertions after test-compare: $tests/lint-assertion-mismatches.ts --no-regen --package $pkg
