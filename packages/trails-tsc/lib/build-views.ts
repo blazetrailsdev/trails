@@ -90,7 +90,10 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
       }
     }
   }
-  const { files, skipped } = await walkTemplates(viewsDir, Template.templateHandlerExtensions());
+  const { files, skipped } = await walkTemplates(
+    viewsDir,
+    besideTemplates ? hasRegisteredHandler(Template) : await templateMatcher(),
+  );
   const build: Build = { opts, cwd, viewsDir, outDir, besideTemplates, files, skipped };
   const sources = new Map<string, string>();
   if (besideTemplates) return compileViews(build, outViews, sources);
@@ -348,9 +351,28 @@ async function deepestExisting(p: string): Promise<string> {
   return cur;
 }
 
+function hasRegisteredHandler(
+  Template: typeof import("@blazetrails/actionview").Template,
+): (name: string) => boolean {
+  const extensions = Template.templateHandlerExtensions();
+  return (name) => extensions.includes(path.extname(name).slice(1));
+}
+
+export async function templateMatcher(): Promise<(name: string) => boolean> {
+  const { PathParser, Template } = await import("@blazetrails/actionview");
+  const isHandled = hasRegisteredHandler(Template);
+  const pathParser = new PathParser();
+  return (name) => {
+    const file = path.basename(name);
+    if (isHandled(file)) return true;
+    if (file.startsWith(".") || isHandled(file.replace(/\.js$/u, ""))) return false;
+    return pathParser.parse(file).details.format != null;
+  };
+}
+
 async function walkTemplates(
   dir: string,
-  extensions: readonly string[],
+  isTemplate: (name: string) => boolean,
 ): Promise<{ files: string[]; skipped: string[] }> {
   if (!(await exists(dir))) return { files: [], skipped: [] };
   const files: string[] = [];
@@ -363,8 +385,7 @@ async function walkTemplates(
       (e as Dirent & { path?: string }).path ??
       dir;
     const rel = path.relative(dir, path.join(parent, e.name)).split(path.sep).join("/");
-    const dot = e.name.lastIndexOf(".");
-    if (dot !== -1 && extensions.includes(e.name.slice(dot + 1))) files.push(rel);
+    if (isTemplate(e.name)) files.push(rel);
     else if (!e.name.startsWith(".") && !/\.(?:js|ts)(?:\.map)?$/u.test(e.name)) skipped.push(rel);
   }
   return { files: files.sort(), skipped: skipped.sort() };

@@ -72,45 +72,17 @@ pnpm test
 - `test/integration/magic-link-sign-in.test.ts`: signs in end to end through the emailed link, checks
   that the link works once, and rejects a tampered one.
 
-## Deploying to Dokku
+## Production configuration
 
-The deploy builds the image on the Dokku host from a staged copy of the monorepo (the workspace
-packages are not published to npm), then hands it to Dokku with `git:from-image`.
-
-One-time setup:
-
-```sh
-sudo dokku plugin:install https://github.com/dokku/dokku-mysql.git mysql
-dokku apps:create chatter
-dokku domains:set chatter chatter.deanoftech.com
-dokku mysql:create chatter-db
-dokku mysql:link chatter-db chatter            # sets DATABASE_URL
-dokku mail:link default chatter                # sets SMTP_HOST / SMTP_PORT
-dokku config:set chatter SECRET_KEY_BASE=$(openssl rand -hex 64) APP_HOST=chatter.deanoftech.com
-dokku storage:ensure-directory chatter
-dokku storage:mount chatter /var/lib/dokku/data/storage/chatter:/trails/examples/chatter/storage
-dokku ports:set chatter http:80:5000
-dokku letsencrypt:enable chatter
-```
-
-Each deploy (run `pnpm build` at the repo root first):
-
-```sh
-bin/deploy            # or: bin/deploy <app-name>
-```
+| Variable                  | Purpose                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`            | MySQL connection, merged over `config/database`                                                  |
+| `SMTP_HOST` / `SMTP_PORT` | outgoing mail relay                                                                              |
+| `SECRET_KEY_BASE`         | cookies, magic-link tokens, signed stream names                                                  |
+| `APP_HOST`                | host used in emailed links                                                                       |
+| `MAILER_FROM`             | sender address; its domain must be verified with the mail relay (Resend rejects others with 550) |
+| `FORCE_SSL`               | set to `false` to serve over plain HTTP                                                          |
 
 `bin/docker-entrypoint` runs `db:prepare` before the server starts, so migrations apply on every
-deploy. Uploads are stored on the mounted `storage/` volume (Active Storage's Disk service).
-
-### Production configuration
-
-| Variable           | Set by       | Purpose                                                                                          |
-| ------------------ | ------------ | ------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`     | `mysql:link` | MySQL connection, merged over `config/database`                                                  |
-| `SMTP_HOST`/`PORT` | `mail:link`  | outgoing mail relay                                                                              |
-| `SECRET_KEY_BASE`  | `config:set` | cookies, magic-link tokens, signed stream names                                                  |
-| `APP_HOST`         | `config:set` | host used in emailed links                                                                       |
-| `MAILER_FROM`      | `config:set` | sender address; its domain must be verified with the mail relay (Resend rejects others with 550) |
-| `FORCE_SSL`        | `config:set` | set to `false` to serve over plain HTTP                                                          |
-
-Jobs and Action Cable use the in-process `async` adapters, so run a single web process.
+deploy. Uploads are stored in `storage/` (Active Storage's Disk service), which must persist between
+deploys. Jobs and Action Cable use the in-process `async` adapters, so run a single web process.

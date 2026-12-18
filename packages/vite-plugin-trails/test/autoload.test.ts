@@ -34,6 +34,7 @@ describe("virtual:trails/autoload", () => {
       "app/models/post.ts": "export class Post {}\n",
       "extras/money.ts": "export class Money {}\n",
       "app/models/post.test.ts": "export {};\n",
+      "app/views/pwa/service-worker.js": "self.skipWaiting();\n",
       "test/models/post.ts": "export {};\n",
       "node_modules/pkg/index.js": "export {};\n",
       "load-stub.js": [
