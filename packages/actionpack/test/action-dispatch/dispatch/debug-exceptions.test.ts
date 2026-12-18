@@ -435,8 +435,7 @@ describe("DebugExceptionsTest", () => {
     assertMatch(/ActionDispatch::Http::MimeNegotiation::InvalidType/, body());
   });
 
-  // BLOCKED: port-did-you-mean-correctable-onto-name-error
-  it.skip("rescue with suggestions", async () => {
+  it("rescue with suggestions", async () => {
     t.app = DevelopmentApp;
     const tc = t as never as { assertSelect(...a: unknown[]): void };
 

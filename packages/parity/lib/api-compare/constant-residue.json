@@ -72,7 +72,7 @@
     }
   },
   "actionpack": {
-    "rows": 341,
+    "rows": 342,
     "excluded": [
       "action-dispatch/journey/scanner.ts::Scanner",
       "action-dispatch/testing/test-helpers/page-dump-helper.ts::Launchy"
@@ -191,6 +191,7 @@
       "action-dispatch/journey/visitors.ts::Parameter": "ActionDispatch::Journey::Format::Parameter",
       "action-dispatch/middleware/assume-ssl.ts::AssumeSSL": "ActionDispatch::AssumeSSL",
       "action-dispatch/middleware/cookies.ts::RequestCookieMethods": "ActionDispatch::RequestCookieMethods",
+      "action-dispatch/middleware/remote-ip.ts::XForwardedForParser": "ActionDispatch::RemoteIp::GetIp::XForwardedForParser",
       "action-dispatch/middleware/session/abstract-store.ts::AbstractSecureStore": "ActionDispatch::Session::AbstractSecureStore",
       "action-dispatch/middleware/session/abstract-store.ts::Compatibility": "ActionDispatch::Session::Compatibility",
       "action-dispatch/middleware/session/abstract-store.ts::SessionObject": "ActionDispatch::Session::SessionObject",

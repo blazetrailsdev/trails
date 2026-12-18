@@ -780,6 +780,11 @@ export class Request {
 include(Request, Env);
 include(Request, Helpers);
 export interface Request
-  extends Env, Omit<Helpers, "env" | "getHeader" | "setHeader" | "fetchHeader"> {}
+  extends
+    Env,
+    Omit<Helpers, "env" | "getHeader" | "setHeader" | "fetchHeader" | "forwardedPriority"> {
+  /** @internal */
+  forwardedPriority(): Array<"forwarded" | "x_forwarded" | null>;
+}
 
 Rack.Request = Request;

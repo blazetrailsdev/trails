@@ -415,6 +415,7 @@ defineConstants([
   [() => m96, "Reloader", "ActionDispatch::Reloader"],
   [() => m97, "RemoteIp", "ActionDispatch::RemoteIp"],
   [() => m97, "GetIp", "ActionDispatch::RemoteIp::GetIp"],
+  [() => m97, "XForwardedForParser", "ActionDispatch::RemoteIp::GetIp::XForwardedForParser"],
   [() => m97, "IpSpoofAttackError", "ActionDispatch::RemoteIp::IpSpoofAttackError"],
   [() => m67, "Request", "ActionDispatch::Request"],
   [() => m67, "PASS_NOT_FOUND", "ActionDispatch::Request::PASS_NOT_FOUND"],

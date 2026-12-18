@@ -37,3 +37,13 @@ describe("Concern#included", () => {
     expect(Reflect.get(Concerned.prototype, "requireAnswer")).toBe(Answered.requireAnswer);
   });
 });
+
+describe("Callbacks::ClassMethods#internal_methods", () => {
+  it("appends DEFAULT_INTERNAL_METHODS to Base's internal methods", () => {
+    const internal = (Answering as unknown as { internalMethods(): string[] }).internalMethods();
+    expect(internal).toContain("_runProcessActionCallbacks");
+    expect(internal).toContain("processAction");
+    expect(internal).not.toContain("index");
+    expect(Answering.actionMethods().has("_runProcessActionCallbacks")).toBe(false);
+  });
+});

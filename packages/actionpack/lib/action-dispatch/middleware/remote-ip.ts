@@ -104,9 +104,11 @@ function proxyMatches(proxy: Proxy | null, ipStr: string | undefined): boolean {
 }
 
 /** @internal */
-class XForwardedForParser extends RackRequest {
+export class XForwardedForParser extends RackRequest {
   /** @internal */
-  override forwardedPriority = (): Array<"forwarded" | "x_forwarded" | null> => ["x_forwarded"];
+  override forwardedPriority(): Array<"forwarded" | "x_forwarded" | null> {
+    return ["x_forwarded"];
+  }
 }
 
 export class GetIp {
