@@ -9,7 +9,7 @@
  *   tsx packages/parity/lib/eslint-cache.ts <gate> -- <eslint args>
  *
  * The cache sits under the shared cache root, so worktrees share it and CI's
- * `actions/cache` of `.git/parity-cache` carries it between runs. A changed
+ * `actions/cache` of `PARITY_CACHE_DIR` carries it between runs. A changed
  * input names a new directory.
  */
 import * as fs from "fs/promises";

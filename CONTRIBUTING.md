@@ -311,7 +311,7 @@ RFC 0095 adds a second, independent gate over the same `--calls` extraction:
 `parity:api:calls` compares the SET OF CALL NAMES a body makes, so a port can call
 `where` where Rails calls `where`, hand it a completely different argument list,
 and stay green. `pnpm parity:api:calls:args` (`lint-call-args.ts`, CI step
-"Call-argument ratchet") ratchets `output/call-arg-mismatches.json` against the
+"Post-compare gates") ratchets `output/call-arg-mismatches.json` against the
 **same** `packages/<pkg>/parity/call-mismatches-exclude/` shards the call-set gate
 uses — one shard file per source file, holding both dimensions. Its rows carry
 `kind: "args"` and are keyed `package + tsFile + rubyName + call + rubyArgs`;

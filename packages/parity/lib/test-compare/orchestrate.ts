@@ -148,7 +148,7 @@ async function runRubyExtractShared(): Promise<void> {
     return;
   }
 
-  const sharedDir = force ? null : await sharedCacheDir(ROOT);
+  const sharedDir = force ? null : await sharedCacheDir(ROOT, process.env.PARITY_CACHE_DIR);
   const key = sharedDir ? await railsCacheKey() : null;
 
   if (sharedDir && key) {
@@ -227,7 +227,7 @@ export async function main(argv: string[] = []): Promise<void> {
 async function prune(): Promise<void> {
   if (force) return;
   try {
-    const pruned = await pruneSharedCache(ROOT);
+    const pruned = await pruneSharedCache(ROOT, { override: process.env.PARITY_CACHE_DIR });
     if (
       pruned.removedEntries ||
       pruned.removedFragments ||

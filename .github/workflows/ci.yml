@@ -2633,7 +2633,7 @@ jobs:
       - name: Prune parity shared cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
-          find "$RUNNER_TEMP/parity-cache" -type f -mtime +14 -delete 2>/dev/null || true
+          find "$RUNNER_TEMP/parity-cache" -type f -mtime +2 -delete 2>/dev/null || true
           du -sh "$RUNNER_TEMP/parity-cache" || true
       - name: Save parity shared cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}

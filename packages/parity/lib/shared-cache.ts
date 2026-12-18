@@ -520,12 +520,14 @@ export async function pruneSharedCache(
   if (!currentDir) return result;
   const parent = path.dirname(currentDir);
   const legacyDir = path.join(path.dirname(parent), LEGACY_CACHE_DIR_NAME);
-  try {
-    await fs.stat(legacyDir);
-    await fs.rm(legacyDir, { recursive: true, force: true });
-    result.removedLegacyDir = true;
-  } catch {
-    // best-effort
+  if (!opts.override) {
+    try {
+      await fs.stat(legacyDir);
+      await fs.rm(legacyDir, { recursive: true, force: true });
+      result.removedLegacyDir = true;
+    } catch {
+      // best-effort
+    }
   }
   const now = opts.now ?? Date.now();
   const maxAgeMs = opts.maxAgeMs ?? CACHE_MAX_AGE_MS;
