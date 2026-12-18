@@ -15,6 +15,7 @@ import {
   planInput,
 } from "./plan.mjs";
 import { readManifests, sqlLanes } from "./sql-lanes.mjs";
+import ciYml from "../../.github/workflows/ci.yml?raw";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "plan.mjs");
 
@@ -557,6 +558,14 @@ describe("gates: the changes job's outputs", () => {
       expect(lanes["trails-tsc-tests"].run).toBe(false);
     },
   );
+
+  it("the leaf actionview step runs the tse stand-in test", () => {
+    const file = "packages/trails-tsc/test/plugins/tse-stand-in.test.ts";
+    const stand = import.meta.glob("../../packages/trails-tsc/test/plugins/tse-stand-in.test.ts");
+    expect(Object.keys(stand)).toHaveLength(1);
+    const step = ciYml.split("- name: Action View tests\n")[1].split("- name:")[0];
+    expect(step).toMatch(new RegExp(`run: pnpm vitest run .*${file.replaceAll(".", "\\.")}`));
+  });
 
   it("forces every gate on a non-PR event or with no reliable diff", () => {
     for (const input of [{ event: "push" }, { event: "schedule" }, { files: null }]) {
