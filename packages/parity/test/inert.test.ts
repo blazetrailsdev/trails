@@ -199,6 +199,18 @@ describe("changesBetween", () => {
     expect(isCurrent(entry, sharedEdit.tree, objects)).toBe(false);
   });
 
+  it("holds a recorded pass over a comment edit to an added file, and drops it on a code edit", () => {
+    const ADDED = "packages/thor/lib/added.ts";
+    const base = tree({ [FILE]: "f();\n" });
+    const inputs = ["packages/thor/lib"];
+    const ran = changesBetween(base, tree({ [ADDED]: "// a\ng();\n" }), repo);
+    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const commentEdit = changesBetween(base, tree({ [ADDED]: "// b\ng();\n" }), repo);
+    expect(isCurrent(entry, commentEdit.tree, objects)).toBe(true);
+    const codeEdit = changesBetween(base, tree({ [ADDED]: "// b\nh();\n" }), repo);
+    expect(isCurrent(entry, codeEdit.tree, objects)).toBe(false);
+  });
+
   it("counts the version bump release:version writes as no change to a compared package", () => {
     const GEM = "packages/trailties/lib/gem-version.ts";
     const PKG = "packages/trailties/package.json";

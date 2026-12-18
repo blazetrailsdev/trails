@@ -174,20 +174,24 @@ export function changesBetween(base: string, tree: string, cwd: string): Changes
     const [oldMode, newMode, was, now] = field.slice(1).split(" ");
     const file = fields[i + 1];
     const readable = oldMode === newMode && FILE_MODES.has(oldMode) && READABLE_RE.test(file);
-    return [{ file, oldMode, was, now, readable }];
+    const added = oldMode === "000000" && FILE_MODES.has(newMode) && SOURCE_RE.test(file);
+    return [{ file, oldMode, newMode, was, now, readable, added }];
   });
-  const text = blobs([...new Set(rows.flatMap((r) => (r.readable ? [r.was, r.now] : [])))], cwd);
+  const text = blobs(
+    [...new Set(rows.flatMap((r) => (r.readable ? [r.was, r.now] : r.added ? [r.now] : [])))],
+    cwd,
+  );
   const inert = rows.filter((r) =>
     isInert(r.file, text.get(r.was) ?? null, text.get(r.now) ?? null),
   );
   const out = { files: rows.map((r) => r.file), inert: new Set(inert.map((r) => r.file)), tree };
   const held = rows.flatMap((r) => {
-    if (out.inert.has(r.file) || !r.readable || !SOURCE_RE.test(r.file)) return [];
+    if (out.inert.has(r.file) || !(r.readable || r.added) || !SOURCE_RE.test(r.file)) return [];
     const now = text.get(r.now);
     const print = now === undefined ? null : fingerprint(r.file, now);
     if (print === null) return [];
     const sha = git(["hash-object", "-w", "--stdin"], { input: print }).trim();
-    return [{ ...r, was: sha }];
+    return [{ ...r, oldMode: r.newMode, was: sha }];
   });
   const index = [...inert, ...held];
   if (index.length === 0) return out;
