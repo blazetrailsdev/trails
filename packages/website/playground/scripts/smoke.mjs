@@ -1251,6 +1251,10 @@ try {
       if (!keys) throw new Error("a phone did not precache the app within 120s");
       const editorFiles = keys.filter((k) => k.includes("/assets/editor"));
       if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
+      const chatFiles = keys.filter((k) =>
+        /\/assets\/starter-chat-|\/images\/chat\.sqlite/.test(k),
+      );
+      if (chatFiles.length) throw new Error(`the blog precached chat: ${chatFiles[0]}`);
       const checkerFiles = keys.filter((k) => k.includes("declarations"));
       if (checkerFiles.length) {
         throw new Error(`a phone precached the type checker: ${checkerFiles[0]}`);
@@ -1324,6 +1328,7 @@ try {
   }
   {
     const chatUrl = `${url.split("#")[0]}#app=chat`;
+    await page.goto("about:blank");
     await page.goto(chatUrl);
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
     const chat = page.frameLocator("#preview");
