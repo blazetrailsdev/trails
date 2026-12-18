@@ -2,6 +2,8 @@ import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { Hash } from "./hash.js";
+import { warn } from "./kernel-warn.js";
+import { NameError } from "./name-error.js";
 import { rbInspect, rbObjClassname } from "./object.js";
 import { rbEql, rbEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
@@ -205,6 +207,17 @@ function recursiveEql(s: StructInstance, s2: StructInstance, recur: boolean): bo
     if (!rbEql(rstructGet(s, i), rstructGet(s2, i))) return false;
   }
   return true;
+}
+
+/** `new_struct` (`vendor/ruby/v3.3.11/struct.c:263`), up to `rb_define_class_id_under_no_pin`. */
+function newStruct(name: string): void {
+  if (!/^[\p{Lu}\p{Lt}][\p{L}\p{N}_]*$/u.test(name)) {
+    throw new NameError(`identifier ${name} needs to be constant`, name);
+  }
+  if (Object.hasOwn(Struct, name)) {
+    warn(`redefining constant Struct::${name}`, { uplevel: 0 });
+    delete (Struct as unknown as Record<string, unknown>)[name];
+  }
 }
 
 /**
@@ -419,6 +432,7 @@ export const Struct = {
     structClasses.add(klass.prototype);
     Object.defineProperty(klass, "name", { value: "" });
     if (name !== null) {
+      newStruct(name);
       (Struct as unknown as Record<string, unknown>)[name] = klass;
       classpaths.set(klass, { path: `Struct::${name}`, permanent: true });
     }

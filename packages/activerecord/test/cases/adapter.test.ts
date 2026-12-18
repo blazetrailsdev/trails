@@ -128,7 +128,7 @@ describe("AdapterTest", () => {
     await connection.materializeTransactions();
   });
 
-  // PERMANENT-SKIP: JavaScript has no Ractors, so no value is Ractor-shareable (docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
+  // PERMANENT-SKIP: JavaScript has no Ractors, so no value is Ractor-shareable.
   it.skip("type map is ractor shareable", () => {});
 
   it.skipIf(adapterType === "postgres")("update prepared statement", async () => {

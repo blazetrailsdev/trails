@@ -55,6 +55,7 @@ import {
   type AbstractAdapter as DatabaseAdapter,
 } from "../../lib/connection-adapters/abstract-adapter.js";
 import { Base } from "../../lib/base.js";
+import { WaitForTestHelper } from "./helper.js";
 import { assertNoQueries } from "../../lib/testing/query-assertions.js";
 
 interface AmbientPoolOptions {
@@ -120,8 +121,11 @@ function passTo(_thread: Thread): Promise<null> {
   return Thread.pass();
 }
 
-async function withSingleConnectionPool(block: (pool: ConnectionPool) => Promise<void>) {
-  const pool = makeAmbientPool({ pool: 1 });
+async function withSingleConnectionPool(
+  options: Record<string, unknown>,
+  block: (pool: ConnectionPool) => Promise<void>,
+) {
+  const pool = makeAmbientPool({ maxConnections: 1, ...options });
   try {
     await block(pool);
   } finally {
@@ -222,22 +226,25 @@ it("full pool exception", async () => {
 });
 
 it("full pool blocks", async () => {
-  const pool = makePool(1);
-  const conn = await pool.checkout();
-  const promise = pool.checkout(1);
-  pool.checkin(conn);
-  const conn2 = await promise;
-  expect(conn2).toBe(conn);
-  pool.checkin(conn2);
+  const pool = makePool();
+  const cs = [];
+  for (let i = 0; i < pool.size!; i++) cs.push(await pool.checkout());
+  const t = newThread(() => pool.checkout());
+
+  while (pool.numWaitingInQueue() !== 1) await passTo(t);
+
+  const connection = cs[0];
+  await connection.close();
+  expect(await t.value()).toBe(connection);
 });
 
 it("removing releases latch", async () => {
   const pool = makePool();
   const cs = [];
   for (let i = 0; i < pool.size!; i++) cs.push(await pool.checkout());
-  const t = new Thread(() => pool.checkout());
+  const t = newThread(() => pool.checkout());
 
-  while (pool.numWaitingInQueue() !== 1) await new Promise((resolve) => setTimeout(resolve, 1));
+  while (pool.numWaitingInQueue() !== 1) await passTo(t);
 
   const connection = cs[0];
   await pool.remove(connection);
@@ -444,6 +451,7 @@ it("checkout order is lifo", async () => {
 
 it("checkout fairness", async () => {
   const pool = makePool();
+  pool.checkoutTimeout = 5;
   rbObjIvarSet(pool, "@max_connections", 10);
   const expected = Array.from({ length: pool.size! }, (_, i) => i + 1);
   const conns = [];
@@ -485,6 +493,8 @@ it("checkout fairness", async () => {
 
 it("checkout fairness by group", async () => {
   const pool = makePool();
+  const groupWaitTimeout = 5;
+  pool.checkoutTimeout = groupWaitTimeout + 1;
   rbObjIvarSet(pool, "@max_connections", 10);
   const conns: DatabaseAdapter[] = [];
   for (let i = 1; i <= 10; i++) conns.push(await pool.checkout());
@@ -522,10 +532,10 @@ it("checkout fairness by group", async () => {
 
   checkin(group1.length);
 
-  for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    if (await mutex.synchronize(() => successes.length + errors.length === group1.length)) break;
-  }
+  await WaitForTestHelper.waitFor(
+    { message: "group1 threads did not finish", timeout: groupWaitTimeout, interval: 0.1 },
+    () => mutex.synchronize(() => successes.length + errors.length === group1.length),
+  );
 
   const winners = await mutex.synchronize(() => [...successes]);
   checkin(group2.length);
@@ -701,6 +711,7 @@ it("non bang disconnect and clear reloadable connections throw exception if thre
 
 it("disconnect and clear reloadable connections attempt to wait for threads to return their conns", async () => {
   const pool = makePool();
+  pool.checkoutTimeout = 1.0;
   for (const groupActionMethod of [
     "disconnect",
     "disconnectBang",
@@ -745,7 +756,7 @@ it("bang versions of disconnect and clear reloadable connections if unable to ac
 });
 
 it("disconnect and clear reloadable connections are able to preempt other waiting threads", async () => {
-  await withSingleConnectionPool(async (pool) => {
+  await withSingleConnectionPool({ checkoutTimeout: 1.0 }, async (pool) => {
     for (const groupActionMethod of [
       "disconnect",
       "disconnectBang",
@@ -795,7 +806,7 @@ it("disconnect and clear reloadable connections are able to preempt other waitin
 });
 
 it("clear reloadable connections creates new connections for waiting threads if necessary", async () => {
-  await withSingleConnectionPool(async (pool) => {
+  await withSingleConnectionPool({ checkoutTimeout: 1.0 }, async (pool) => {
     const conn = await pool.leaseConnection();
     conn.requiresReloading = () => true;
 
@@ -1785,7 +1796,7 @@ describe("ConnectionPoolThreadTest", () => {
   });
 
   it("disconnect and clear reloadable connections are able to preempt other waiting threads", async () => {
-    await withSingleConnectionPool(async (pool) => {
+    await withSingleConnectionPool({ checkoutTimeout: 1.0 }, async (pool) => {
       for (const groupActionMethod of [
         "disconnect",
         "disconnectBang",
@@ -1835,7 +1846,7 @@ describe("ConnectionPoolThreadTest", () => {
   });
 
   it("clear reloadable connections creates new connections for waiting threads if necessary", async () => {
-    await withSingleConnectionPool(async (pool) => {
+    await withSingleConnectionPool({ checkoutTimeout: 1.0 }, async (pool) => {
       const conn = await pool.leaseConnection();
       conn.requiresReloading = () => true;
 
@@ -1856,13 +1867,16 @@ describe("ConnectionPoolThreadTest", () => {
   });
 
   it("full pool blocks", async () => {
-    const pool = makePool(1);
-    const conn = await pool.checkout();
-    const promise = pool.checkout(1);
-    pool.checkin(conn);
-    const conn2 = await promise;
-    expect(conn2).toBe(conn);
-    pool.checkin(conn2);
+    const pool = makePool();
+    const cs = [];
+    for (let i = 0; i < pool.size!; i++) cs.push(await pool.checkout());
+    const t = newThread(() => pool.checkout());
+
+    while (pool.numWaitingInQueue() !== 1) await passTo(t);
+
+    const connection = cs[0];
+    await connection.close();
+    expect(await t.value()).toBe(connection);
   });
 
   it("full pool blocking shares load interlock", async () => {
@@ -1913,9 +1927,9 @@ describe("ConnectionPoolThreadTest", () => {
     const pool = makePool();
     const cs = [];
     for (let i = 0; i < pool.size!; i++) cs.push(await pool.checkout());
-    const t = new Thread(() => pool.checkout());
+    const t = newThread(() => pool.checkout());
 
-    while (pool.numWaitingInQueue() !== 1) await new Promise((resolve) => setTimeout(resolve, 1));
+    while (pool.numWaitingInQueue() !== 1) await passTo(t);
 
     const connection = cs[0];
     await pool.remove(connection);
@@ -1925,6 +1939,7 @@ describe("ConnectionPoolThreadTest", () => {
 
   it("checkout fairness", async () => {
     const pool = makePool();
+    pool.checkoutTimeout = 5;
     rbObjIvarSet(pool, "@max_connections", 10);
     const expected = Array.from({ length: pool.size! }, (_, i) => i + 1);
     const conns = [];
@@ -1966,6 +1981,8 @@ describe("ConnectionPoolThreadTest", () => {
 
   it("checkout fairness by group", async () => {
     const pool = makePool();
+    const groupWaitTimeout = 5;
+    pool.checkoutTimeout = groupWaitTimeout + 1;
     rbObjIvarSet(pool, "@max_connections", 10);
     const conns: DatabaseAdapter[] = [];
     for (let i = 1; i <= 10; i++) conns.push(await pool.checkout());
@@ -2003,10 +2020,10 @@ describe("ConnectionPoolThreadTest", () => {
 
     checkin(group1.length);
 
-    for (;;) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      if (await mutex.synchronize(() => successes.length + errors.length === group1.length)) break;
-    }
+    await WaitForTestHelper.waitFor(
+      { message: "group1 threads did not finish", timeout: groupWaitTimeout, interval: 0.1 },
+      () => mutex.synchronize(() => successes.length + errors.length === group1.length),
+    );
 
     const winners = await mutex.synchronize(() => [...successes]);
     checkin(group2.length);
@@ -2162,6 +2179,7 @@ describe("ConnectionPoolThreadTest", () => {
 
   it("disconnect and clear reloadable connections attempt to wait for threads to return their conns", async () => {
     const pool = makePool();
+    pool.checkoutTimeout = 1.0;
     for (const groupActionMethod of [
       "disconnect",
       "disconnectBang",
