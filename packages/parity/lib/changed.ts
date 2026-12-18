@@ -244,9 +244,14 @@ export interface Result {
 }
 
 const GLOBAL_INPUTS = [
-  "packages/ruby-compat",
-  "packages/activesupport",
-  "packages/parity",
+  "packages/ruby-compat/lib",
+  "packages/ruby-compat/package.json",
+  "packages/activesupport/lib",
+  "packages/activesupport/package.json",
+  "packages/parity/bin",
+  "packages/parity/eslint",
+  "packages/parity/lib",
+  "packages/parity/package.json",
   "parity.config.ts",
   "tsconfig.json",
   "parity/conventions.ts",
@@ -300,7 +305,11 @@ export function unitInputs(unit: string, closure: readonly string[]): string[] {
     const folder = unitFolder(name);
     if (folder === undefined) continue;
     folders.add(folder);
-    for (const dep of dependencyFolders(folder)) folders.add(dep);
+    for (const dep of dependencyFolders(folder)) {
+      paths.add(`${dep}/lib`);
+      paths.add(`${dep}/package.json`);
+      paths.add(`${dep}/tsconfig.json`);
+    }
   }
   for (const folder of folders) {
     for (const sub of [

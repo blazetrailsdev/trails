@@ -44,6 +44,7 @@
  * entry guard is the sole exception, matching lint-call-mismatches.ts), async fs.
  */
 
+import type { Manifests } from "./manifests.js";
 import parityConfig from "../../../../parity.config.js";
 import { enrolledUnits } from "../config.js";
 import * as fs from "fs/promises";
@@ -235,7 +236,11 @@ export function renderKey(k: CallArgKey): string {
   return `${k.package}  ${k.tsFile}  ${k.rubyName}  ${k.call}(${k.rubyArgs.join(", ")})`;
 }
 
-export async function gate(write: boolean, scope: string | null = null): Promise<number> {
+export async function gate(
+  write: boolean,
+  scope: string | null = null,
+  manifests?: Manifests,
+): Promise<number> {
   const ledger = await loadLedgerScope();
   const fullArtifact = await loadArtifact();
   const mismatches = skipLedgered(fullArtifact.mismatches, ledger.pair);
@@ -312,7 +317,7 @@ export async function gate(write: boolean, scope: string | null = null): Promise
   const { added, stale } = diffAgainstBaseline(current, inScope(baseline, scope));
   const staleTags = artifact.staleTags ?? [];
   if (staleTags.length > 0) console.error(renderStaleTags(staleTags));
-  const api = await readJson<TsApi>(TS_API_PATH);
+  const api = (manifests?.ts as TsApi | undefined) ?? (await readJson<TsApi>(TS_API_PATH));
   const gated = namingGatedPackages(await readJson<ArClosure>(AR_CLOSURE_PATH));
   const naming = namingFindings(artifact, thisTypedFunctionsByPackage(api), gated);
   if (naming.length > 0) console.error(renderNamingFindings(naming));
@@ -369,7 +374,7 @@ async function reportMain(top: number): Promise<number> {
   return 0;
 }
 
-export async function main(argv: string[] = []): Promise<number> {
+export async function main(argv: string[] = [], manifests?: Manifests): Promise<number> {
   if (argv.includes("--report")) {
     let top: number;
     try {
@@ -395,7 +400,7 @@ export async function main(argv: string[] = []): Promise<number> {
     console.error(staleArtifactMessage("call-args ratchet", ARTIFACT_PATH));
     return 2;
   }
-  return await gate(argv.includes("--write"), scopeOf(argv));
+  return await gate(argv.includes("--write"), scopeOf(argv), manifests);
 }
 
 if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? "")) {

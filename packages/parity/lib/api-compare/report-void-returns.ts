@@ -40,6 +40,7 @@
  *
  * Run `pnpm parity:api --calls` first so output/call-skeletons.json is fresh.
  */
+import type { Manifests } from "./manifests.js";
 import { readPackageMarks, writePackageMarks } from "./baseline-json.js";
 import parityConfig from "../../../../parity.config.js";
 import * as path from "path";
@@ -326,14 +327,14 @@ async function railsReturnUses(packages: readonly string[]): Promise<ReturnUses>
   );
 }
 
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], manifests?: Manifests): Promise<number> {
   const files = ["call-skeletons.json", "ts-api.json", "rails-api.json"].map((f) =>
     path.join(OUTPUT_DIR, f),
   );
   const [artifact, tsApi, rubyApi] = await Promise.all([
     readJson<SkeletonArtifact>(files[0]),
-    readJson<ApiManifest>(files[1]),
-    readJson<ApiManifest>(files[2]),
+    manifests?.ts ?? readJson<ApiManifest>(files[1]),
+    manifests?.ruby ?? readJson<ApiManifest>(files[2]),
   ]);
   if (artifact === undefined || tsApi === undefined || rubyApi === undefined) {
     console.error(

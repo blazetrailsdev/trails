@@ -18,7 +18,7 @@ SAT_ALL_RE='^(pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/|sc
 COMPARISON_FULL_PKGS='ruby-compat activesupport parity actionpack html-sanitizer stimulus turbo tse-compiler activerecord activemodel arel actionview date did-you-mean globalid i18n mail tzinfo'
 COMPARISON_FULL_RE='^(vendor/|eslint|docs/ruby-ts-conventions\.md$|(packages/[^/]+/)?parity\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$|vitest[^/]*\.config\.ts$|\.github/|scripts/)'
 COMPARISON_FREE_RE='^scripts/(bench|boot-graph|package-size|papers|tasks|guides-typecheck|rails-find)/'
-COMPARISON_MAX_PKGS=4
+COMPARISON_MAX_PKGS=6
 
 changed_packages() {
   sed -nE 's#^packages/([^/]+)/.*#\1#p' <<<"$1" | sort -u
@@ -61,11 +61,25 @@ sat_lanes() {
   echo "${out% }"
 }
 
+dependents() {
+  local pkgs="$1" edges next
+  edges=$(jq -r 'input_filename as $f | ((.dependencies // {}) + (.peerDependencies // {})) | keys[]
+    | select(startswith("@blazetrails/")) | "\(sub("@blazetrails/"; "")) \($f | split("/")[-2])"' \
+    "$root"/packages/*/package.json)
+  while :; do
+    next=$(awk 'NR == FNR { seen[$0] = 1; print; next } ($1 in seen) { print $2 }' <(echo "$pkgs") - <<<"$edges" | sort -u)
+    if [ "$next" = "$pkgs" ]; then break; fi
+    pkgs="$next"
+  done
+  echo "$pkgs"
+}
+
 comparison_scope() {
   local files="$1" pkgs
   if grep -vE "$COMPARISON_FREE_RE" <<<"$files" | grep -qE "$COMPARISON_FULL_RE"; then return; fi
   pkgs=$(changed_packages "$files")
   if [ -z "$pkgs" ] || grep -qvE '^[a-z0-9-]+$' <<<"$pkgs"; then return; fi
+  pkgs=$(dependents "$pkgs")
   if grep -qxFf <(tr ' ' '\n' <<<"$COMPARISON_FULL_PKGS") <<<"$pkgs"; then return; fi
   if [ "$(wc -l <<<"$pkgs")" -gt "$COMPARISON_MAX_PKGS" ]; then return; fi
   tr '\n' ' ' <<<"$pkgs" | sed 's/ $//'
@@ -121,9 +135,10 @@ if [ "${1:-}" = --self-test ]; then
   expect ".github/workflows/ci.yml" sat_lanes "$ALL_SAT_LANES"
   expect "scripts/bench/conduit/run.sh" sat_lanes ""
 
-  expect "packages/jwt/lib/jwt.ts" comparison_scope "jwt"
-  expect $'packages/thor/lib/thor.ts\npackages/jwt/test/jwt.test.ts' comparison_scope "jwt thor"
-  expect $'packages/jwt/lib/jwt.ts\nscripts/bench/conduit/run.sh\nexamples/conduit/README.md' comparison_scope "jwt"
+  expect "packages/jwt/lib/jwt.ts" comparison_scope "jwt web-push"
+  expect $'packages/web-push/lib/a.ts\npackages/jwt/test/jwt.test.ts' comparison_scope "jwt web-push"
+  expect $'packages/jwt/lib/jwt.ts\nscripts/bench/conduit/run.sh\nexamples/conduit/README.md' comparison_scope "jwt web-push"
+  expect "packages/thor/lib/thor.ts" comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npackages/ruby-compat/lib/object.ts' comparison_scope ""
   expect "packages/activerecord/lib/base.ts" comparison_scope ""
   expect "packages/actionpack/lib/a.ts" comparison_scope ""
@@ -132,7 +147,7 @@ if [ "${1:-}" = --self-test ]; then
   expect $'packages/jwt/lib/jwt.ts\npackages/jwt/parity.config.ts' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\npnpm-lock.yaml' comparison_scope ""
   expect $'packages/jwt/lib/jwt.ts\nscripts/ci/pr-scope.sh' comparison_scope ""
-  expect $'packages/a/x\npackages/b/x\npackages/c/x\npackages/d/x\npackages/e/x' comparison_scope ""
+  expect $'packages/a/x\npackages/b/x\npackages/c/x\npackages/d/x\npackages/e/x\npackages/f/x\npackages/g/x' comparison_scope ""
   expect "docs/x.md" comparison_scope ""
   expect 'packages/$(id)/x' comparison_scope ""
   echo "pr-scope self-test: ok"
