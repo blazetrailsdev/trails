@@ -81,6 +81,7 @@ import {
   _defaultAttributes as _arDefaultAttributes,
   resolveTypeName as _resolveTypeName,
   resetDefaultAttributes as _resetDefaultAttributes,
+  Attributes,
 } from "./attributes.js";
 import * as Timestamp from "./timestamp.js";
 import * as _TouchLater from "./touch-later.js";
@@ -156,7 +157,7 @@ import {
   generateAliasAttributeMethods as _generateAliasAttributeMethods,
   aliasAttributeMethodDefinition as _aliasAttributeMethodDefinition,
 } from "./attribute-methods.js";
-import { Normalization, type NormalizesArgs } from "@blazetrails/activemodel";
+import type { NormalizesArgs } from "@blazetrails/activemodel";
 import * as Marshalling from "./marshalling.js";
 import {
   PrimaryKey as _PrimaryKey,
@@ -2072,6 +2073,7 @@ include(Base, _Integration);
 include(Base, _Validations.Validations);
 include(Base, CounterCache.CounterCache);
 include(Base, AttributeRegistration);
+include(Base, Attributes);
 include(Base, LockingOptimistic.Optimistic);
 include(Base, LockingPessimistic.Pessimistic);
 include(Base, _EncryptableRecord);
@@ -2101,7 +2103,6 @@ include(Base, Serialization.Serialization);
 include(Base, _Store);
 include(Base, _TokenFor);
 include(Base, SignedId.SignedId);
-include(Base, Normalization);
 include(Base, Marshalling.Methods);
 extend(Base, {
   defineAttribute: _defineAttribute,

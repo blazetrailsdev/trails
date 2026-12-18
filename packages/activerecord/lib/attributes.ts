@@ -4,9 +4,10 @@ import {
   UserProvidedDefault,
   type ValueType,
   AttributeRegistration,
+  Normalization,
 } from "@blazetrails/activemodel";
 import { reloadSchemaFromCache as inheritanceReloadSchemaFromCache } from "./inheritance.js";
-import { registerSubclass } from "@blazetrails/activesupport";
+import { Concern, extend, include, registerSubclass } from "@blazetrails/activesupport";
 import { block, hashAset } from "@blazetrails/ruby-compat/hash";
 import type { Column } from "./connection-adapters/column.js";
 import { _asyncCapableTypes } from "./type/serialized.js";
@@ -152,3 +153,5 @@ function typeForColumn(this: AnyClass, connection: unknown, column: unknown): Va
 export const Attributes = {
   ClassMethods: { defineAttribute, _defaultAttributes, resetDefaultAttributes },
 };
+extend(Attributes, Concern);
+include(Attributes, Normalization);

@@ -159,6 +159,7 @@
   "devDependencies": {
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/image-processing": "workspace:*",
     "@blazetrails/parity": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
