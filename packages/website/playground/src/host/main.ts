@@ -887,7 +887,11 @@ async function resetFiles(): Promise<void> {
   const original = await templateFiles();
   if (example !== app) return;
   write({
-    ...Object.fromEntries(Object.keys(files).map((path) => [path, null])),
+    ...Object.fromEntries(
+      Object.keys(files)
+        .filter((path) => !path.startsWith("/public/vite-playground/"))
+        .map((path) => [path, null]),
+    ),
     ...original,
   });
   open(current in files ? current : Object.keys(files)[0]);
