@@ -54,6 +54,24 @@ export const description =
   "write the per-package framework constant tables (--check verifies them)";
 
 const run = promisify(execFile);
+
+const nodeSlots = { free: os.availableParallelism(), waiting: [] as (() => void)[] };
+
+/** A `node` child, at most `os.availableParallelism()` of them across every concurrent check. */
+async function runNode(
+  args: string[],
+  options: { cwd: string },
+): Promise<{ stdout: string; stderr: string }> {
+  if (nodeSlots.free === 0) await new Promise<void>((resolve) => nodeSlots.waiting.push(resolve));
+  else nodeSlots.free--;
+  try {
+    return await runNode(args, options);
+  } finally {
+    const next = nodeSlots.waiting.shift();
+    if (next === undefined) nodeSlots.free++;
+    else next();
+  }
+}
 const OUTPUT_DIR = outputDir("api-compare");
 const GENERATED = "constants.generated.ts";
 /** The table for the classes in files outside the package entry's graph, which those files import. */
@@ -867,7 +885,7 @@ async function checkSeatedPaths(
     "}",
     "console.log(JSON.stringify(classPathMismatches()));",
   ].join("\n");
-  const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+  const { stdout } = await runNode(["--input-type=module", "-e", script], { cwd }).catch(
     (e: { stdout: string; stderr: string }) => {
       errors.push(`${dir}: ${e.stderr.trim()}`);
       return e;
@@ -880,7 +898,7 @@ async function checkSeatedPaths(
     () => false,
   );
   if (hasTable) {
-    await run("node", ["--input-type=module", "-e", `await import(${JSON.stringify(table)});`], {
+    await runNode(["--input-type=module", "-e", `await import(${JSON.stringify(table)});`], {
       cwd,
     });
   }
@@ -1190,7 +1208,7 @@ async function checkCoreSeatsAlone(): Promise<string[]> {
       'const { rbModName } = await import("./dist/object.js");',
       `console.log(rbModName(m.${binding}));`,
     ].join("\n");
-    const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+    const { stdout } = await runNode(["--input-type=module", "-e", script], { cwd }).catch(
       (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
     );
     if (stdout.trim() !== fqn) bad.push(`${fqn} (${file}): ${stdout.trim()}`);
@@ -1227,7 +1245,7 @@ async function checkSeatsAlone(dir: string, entries: readonly ClassPathEntry[]):
         "  if (name !== fqn) console.log(`${fqn}: ${name}`);",
         "}",
       ].join("\n");
-      const { stdout } = await run("node", ["--input-type=module", "-e", script], { cwd }).catch(
+      const { stdout } = await runNode(["--input-type=module", "-e", script], { cwd }).catch(
         (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
       );
       for (const line of stdout.trim().split("\n").filter(Boolean)) bad.push(`${file}: ${line}`);
@@ -1530,6 +1548,7 @@ export async function unreceiptedExclusions(
   dir: string,
   record: ConstantResidue,
   base: Record<string, ConstantResidue>,
+  warn: (line: string) => void = console.warn,
 ): Promise<string[]> {
   const before = new Set((base[dir]?.excluded ?? []).map(renamedKey));
   const topLevel = await topLevelRubyConstants(dir);
@@ -1540,7 +1559,7 @@ export async function unreceiptedExclusions(
     if (topLevel.has(key)) continue;
     if (PACKAGE_CORE_CLASSES.some(([d, k]) => d === dir && k === key)) continue;
     if (ambiguousUnseated.has(`${dir}/${key}`)) {
-      console.warn(`${dir}: ${key} pairs with several Ruby classes and none is seated`);
+      warn(`${dir}: ${key} pairs with several Ruby classes and none is seated`);
       continue;
     }
     const source = await fs.readFile(path.join(packageDirPath(dir), "lib", file), "utf8");
@@ -1643,6 +1662,7 @@ async function checkConstantResidue(
   const base = await baseRecord();
   const residueOf = async (dir: string, entries: ClassPathEntry[]) => {
     const errors: string[] = [];
+    const warnings: string[] = [];
     let failed = false;
     const prior = record[dir]?.kept ?? {};
     record[dir] = await constantResidue(dir, entries);
@@ -1657,7 +1677,9 @@ async function checkConstantResidue(
       (key) => isReceiptedKey(dir, key),
     );
     if (Object.keys(kept).length > 0) record[dir].kept = kept;
-    for (const key of await unreceiptedExclusions(dir, record[dir], base)) {
+    for (const key of await unreceiptedExclusions(dir, record[dir], base, (line) =>
+      warnings.push(line),
+    )) {
       errors.push(
         `${dir}: ${key} is a new walked export with no Ruby counterpart: receipt it with @noRailsEquivalent, or remove it`,
       );
@@ -1673,15 +1695,21 @@ async function checkConstantResidue(
     for (const row of misses) errors.push(`${dir}: walk misses ${row}`);
     for (const row of invents) errors.push(`${dir}: walk invents ${row}`);
     if (misses.length + invents.length > 0) failed = true;
-    return { errors, failed };
+    return { errors, warnings, failed };
   };
   const work = [...tables].filter(([dir, entries]) => {
     if (entries.length === 0) delete record[dir];
     return entries.length > 0;
   });
-  for (const { errors, failed } of await inPool(work, ([dir, entries]) =>
-    residueOf(dir, entries),
-  )) {
+  const residues = await inPool(work, ([dir, entries]) =>
+    residueOf(dir, entries).catch((error: unknown) => ({
+      errors: [`${dir}: ${error instanceof globalThis.Error ? error.message : String(error)}`],
+      warnings: [] as string[],
+      failed: true,
+    })),
+  );
+  for (const { errors, warnings, failed } of residues) {
+    for (const line of warnings) console.warn(line);
     for (const line of errors) console.error(line);
     if (failed) process.exitCode = 1;
   }

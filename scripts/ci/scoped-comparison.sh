@@ -90,7 +90,7 @@ ruby-tests: cd packages/parity/lib/test-compare && ruby extract-ruby-tests.rb
 compare after ts-api,ruby-api: $api/compare.ts --package $pkg && $api/compare.ts --privates --package $pkg && $api/compare.ts --calls --package $pkg
 extra-tags after compare: $api/extra-surface.ts --package $pkg
 body-pins after compare: $api/lint-body-pins.ts --package $pkg
-post-compare after compare: $api/post-compare-gates.ts --package $pkg $api/lint-call-args.ts $api/lint-extra-surface-ratchet.ts $api/report-void-returns.ts $api/lint-unexported.ts $api/lint-inlined-from.ts
+post-compare after compare: $api/post-compare-gates.ts --package $pkg packages/parity/lib/api-compare/lint-call-args.ts packages/parity/lib/api-compare/lint-extra-surface-ratchet.ts packages/parity/lib/api-compare/report-void-returns.ts packages/parity/lib/api-compare/lint-unexported.ts packages/parity/lib/api-compare/lint-inlined-from.ts
 call-mismatches after compare: $api/lint-call-mismatches.ts --no-regen --package $pkg
 ruby-compat after compare: $api/lint-ruby-compat-calls.ts --no-regen --package $pkg
 arms-report after compare: $api/report-arms.ts --report --package=$pkg
@@ -101,7 +101,7 @@ predicates after compare: $api/lint-predicate-kinds.ts --package $pkg
 parents after compare: $api/lint-ambiguous-parents.ts --package $pkg
 class-paths after compare: $api/class-paths.ts --check --package $pkg
 privates-manifest after ruby-api: pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts --package $pkg
-rails-private after privates-manifest: pnpm exec tsx packages/parity/lib/eslint-cache.ts rails-private -- --no-inline-config --no-error-on-unmatched-pattern --config packages/parity/eslint/rails-private-jsdoc.config.mjs $src
+rails-private after privates-manifest: pnpm exec eslint --no-inline-config --no-error-on-unmatched-pattern --config packages/parity/eslint/rails-private-jsdoc.config.mjs $src
 detached-jsdoc: $api/lint-detached-jsdoc-tags.ts --package $pkg
 test-compare after ruby-tests: $tests/extract-ts-tests.ts --package $pkg && $tests/compare.ts --package $pkg --gates
 assertions after test-compare: $tests/lint-assertion-mismatches.ts --no-regen --package $pkg

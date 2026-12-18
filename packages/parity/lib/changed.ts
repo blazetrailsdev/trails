@@ -308,6 +308,7 @@ export function unitInputs(unit: string, closure: readonly string[]): string[] {
     for (const dep of dependencyFolders(folder)) {
       paths.add(`${dep}/lib`);
       paths.add(`${dep}/package.json`);
+      paths.add(`${dep}/tsconfig.json`);
     }
   }
   for (const folder of folders) {

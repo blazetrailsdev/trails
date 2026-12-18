@@ -270,8 +270,6 @@ describe("per-unit results", () => {
       const src = `packages/${tree}/lib`;
       const recorded = Object.fromEntries(inputs.map((f) => [f, "1"]));
       const entry = { dirs: [], inputs: recorded, passed: true };
-      const testEdit = { ...recorded, [`packages/${tree}/test`]: "2" };
-      expect(isCurrent(entry, "t", objects(testEdit))).toBe(true);
       expect(isCurrent(entry, "t", objects({ ...recorded, [src]: "2" }))).toBe(false);
     }
   });

@@ -35,7 +35,7 @@ export async function runGates(
   const at = argv.indexOf("--package");
   const scope = at === -1 ? [] : ["--package", argv[at + 1]];
   const named = argv
-    .filter((arg, i) => arg.endsWith(".ts") && (at === -1 || i !== at + 1))
+    .filter((arg, i) => !arg.startsWith("--") && (at === -1 || i !== at + 1))
     .map((arg) => path.basename(arg));
   const unknown = named.filter((script) => !GATES.some(([name]) => name === script));
   if (unknown.length > 0) throw new Error(`post-compare gates: no gate ${unknown.join(", ")}`);

@@ -79,8 +79,8 @@ comparison_scope() {
   if grep -vE "$COMPARISON_FREE_RE" <<<"$files" | grep -qE "$COMPARISON_FULL_RE"; then return; fi
   pkgs=$(changed_packages "$files")
   if [ -z "$pkgs" ] || grep -qvE '^[a-z0-9-]+$' <<<"$pkgs"; then return; fi
-  if grep -qxFf <(tr ' ' '\n' <<<"$COMPARISON_FULL_PKGS") <<<"$pkgs"; then return; fi
   pkgs=$(dependents "$pkgs")
+  if grep -qxFf <(tr ' ' '\n' <<<"$COMPARISON_FULL_PKGS") <<<"$pkgs"; then return; fi
   if [ "$(wc -l <<<"$pkgs")" -gt "$COMPARISON_MAX_PKGS" ]; then return; fi
   tr '\n' ' ' <<<"$pkgs" | sed 's/ $//'
 }

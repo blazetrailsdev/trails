@@ -14,6 +14,15 @@ describe("eslint-cache", () => {
     expect(inputs).not.toContain("--max-warnings");
   });
 
+  it("keys a test directory by its package's dev dependencies", async () => {
+    expect(await lintInputs(["packages/globalid/test"])).toContain("packages/activemodel/lib");
+  });
+
+  it("keys an untyped gate by no linted path, so an edit re-lints only that file", async () => {
+    const args = ["--config", "packages/parity/eslint/rails-private-jsdoc.config.mjs", "packages"];
+    expect(await lintInputs(args)).toEqual([]);
+  });
+
   it("names a different cache when an input changes", async () => {
     const base = await cacheKey(BASE_INPUTS);
     expect(base).toMatch(/^[0-9a-f]{16}$/);
