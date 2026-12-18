@@ -12,7 +12,9 @@ import {
   constSet,
   include,
   kernelThrow,
+  rbCNumeric,
   rbModName,
+  rbObjIsKindOf,
   RuntimeError,
   StandardError,
 } from "@blazetrails/ruby-compat";
@@ -190,7 +192,7 @@ describe("ActiveJob::StructuredEventSubscriberTest", () => {
     );
     const payload = event!.payload as Reported;
     assert(isPresent(payload.jobId));
-    assert(typeof payload.duration === "number");
+    assert(rbObjIsKindOf(payload.duration, rbCNumeric));
   });
 
   it("perform failed job", async () => {
@@ -209,7 +211,7 @@ describe("ActiveJob::StructuredEventSubscriberTest", () => {
     const payload = event!.payload as Reported;
     assert(Array.isArray(payload.exceptionBacktrace));
     assert(isPresent(payload.jobId));
-    assert(typeof payload.duration === "number");
+    assert(rbObjIsKindOf(payload.duration, rbCNumeric));
   });
 
   it("enqueue failed job", async () => {
