@@ -55,7 +55,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2AdapterPerformQueryTest (
     expect(summed).toBe(3);
     expect(big).toBe(9007199254740993n);
     expect(new BigIntegerType({ limit: 8 }).cast(big)).toBe(9007199254740993n);
-    expect(asJson([summed, big])).toEqual([3, "9007199254740993"]);
+    expect(asJson([summed, big])).toEqual([3, 9007199254740993n]);
   });
 
   it("update and delete source affected rows through the affectedRows port", async () => {
