@@ -229,7 +229,7 @@ describe("Hashie::Mash", () => {
       mash.set(":test_key", "Test value");
 
       expect(() => mash.set(":test_key", "A new value")).not.toThrow();
-      expect(loggerOutput()).toBe("");
+      expect(loggerOutput()).toBeEmpty();
     });
 
     it("does not write to the logger when warnings are disabled", () => {
@@ -240,7 +240,7 @@ describe("Hashie::Mash", () => {
       };
       new mashClass({ merge: { two: 2 } });
 
-      expect(loggerOutput()).toBe("");
+      expect(loggerOutput()).toBeEmpty();
     });
 
     it("does not write to the logger when setting most affixed keys", () => {
@@ -248,7 +248,7 @@ describe("Hashie::Mash", () => {
       const bang = new Hashie.Mash({ "foo!": "foo" });
       const query = new Hashie.Mash({ "foo?": "foo" });
 
-      expect(loggerOutput()).toBe("");
+      expect(loggerOutput()).toBeEmpty();
       expect(underbang.foo_).toBe("foo");
       expect(bang.methodMissing("foo!")).toBe("foo");
       expect(query.methodMissing("foo?")).toBe("foo");
@@ -258,6 +258,7 @@ describe("Hashie::Mash", () => {
       const setter = new Hashie.Mash({ "foo=": "foo" });
 
       expect(loggerOutput()).toMatch("Hashie::Mash#foo=");
+      expect(setter.foo).toBeNull();
 
       setter.foo = "bar";
 
@@ -280,7 +281,7 @@ describe("Hashie::Mash", () => {
 
       new grandchildClass({ merge: { two: 2 } });
 
-      expect(loggerOutput()).toBe("");
+      expect(loggerOutput()).toBeEmpty();
     });
 
     it("writes to logger when a key is overridden that is not ignored", () => {
@@ -291,7 +292,7 @@ describe("Hashie::Mash", () => {
       };
 
       new mashClass({ address: { keys: "90210" } });
-      expect(loggerOutput()).not.toBe("");
+      expect(loggerOutput()).not.toBeEmpty();
     });
 
     it("does not write to logger when a key is overridden that is ignored", () => {
@@ -302,7 +303,7 @@ describe("Hashie::Mash", () => {
       };
 
       new mashClass({ address: { keys: "90210" } });
-      expect(loggerOutput()).toBe("");
+      expect(loggerOutput()).toBeEmpty();
     });
 
     it("carries over the ignored warnings list for warnings on grandchild classes", () => {
@@ -316,7 +317,7 @@ describe("Hashie::Mash", () => {
       new grandchildClass({ address: { keys: "90210" }, merge: true });
 
       expect(grandchildClass.disabledWarnings()).toEqual(["keys", "merge"]);
-      expect(loggerOutput()).toBe("");
+      expect(loggerOutput()).toBeEmpty();
     });
 
     describe("multiple disable_warnings calls", () => {
@@ -346,7 +347,7 @@ describe("Hashie::Mash", () => {
           new childClass({ address: { keys: "90210" }, merge: true, cycle: "bi" });
 
           expect(childClass.disabledWarnings()).toEqual([]);
-          expect(loggerOutput()).toBe("");
+          expect(loggerOutput()).toBeEmpty();
         });
       });
 
