@@ -98,6 +98,11 @@ export const NOT_EXERCISED: {
       "labels only the package lib files the branch changes against its merge-base, which a bump changes none of",
   },
   {
+    name: "Post-compare gates",
+    covers: ["packages/parity/lib/api-compare/post-compare-gates.ts"],
+    reason: "runs in one process the gates STEPS runs one by one",
+  },
+  {
     name: "Bump-ledger gate",
     covers: ["packages/parity/lib/api-compare/lint-bump-ledger.ts"],
     reason: "checks the ledger the dry run seeds, against the PR's git history",

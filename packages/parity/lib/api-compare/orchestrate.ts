@@ -141,7 +141,7 @@ export async function runRubyExtractShared(cwd: string = ROOT): Promise<void> {
   const whole = await isWhole(railsOut);
   if (!force && whole && (await railsOutputFresh(railsOut))) return;
 
-  const sharedDir = force ? null : await sharedCacheDir(ROOT);
+  const sharedDir = force ? null : await sharedCacheDir(ROOT, process.env.PARITY_CACHE_DIR);
   const key = sharedDir ? await railsCacheKey() : null;
 
   if (sharedDir && key) {
@@ -251,7 +251,7 @@ export async function main(
   // the cross-worktree cache grows without bound. Runs after the work so a
   // failure here can never affect the comparison result.
   if (!force) {
-    const pruned = await pruneSharedCache(ROOT);
+    const pruned = await pruneSharedCache(ROOT, { override: process.env.PARITY_CACHE_DIR });
     if (
       pruned.removedEntries ||
       pruned.removedFragments ||

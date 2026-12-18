@@ -112,7 +112,7 @@ async function main(argv: string[]): Promise<number> {
   const eslintArgs = argv.slice(split + 1);
   const key = await cacheKey([...BASE_INPUTS, ...(await lintInputs(eslintArgs))]);
   const root = path.join(
-    (await sharedCacheDir(ROOT_DIR)) ?? path.join(ROOT_DIR, ".cache"),
+    (await sharedCacheDir(ROOT_DIR, process.env.PARITY_CACHE_DIR)) ?? path.join(ROOT_DIR, ".cache"),
     "eslint",
   );
   await fs.mkdir(root, { recursive: true });

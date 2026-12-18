@@ -88,9 +88,8 @@ ts-api: $api/extract-ts-api.ts --package $pkg
 ruby-api: cd packages/parity/lib/api-compare && API_COMPARE_FORCE=1 ruby extract-ruby-api.rb
 ruby-tests: cd packages/parity/lib/test-compare && ruby extract-ruby-tests.rb
 compare after ts-api,ruby-api: $api/compare.ts --package $pkg && $api/compare.ts --privates --package $pkg && $api/compare.ts --calls --package $pkg
-extra-tags after compare: $api/extra-surface.ts --package $pkg
 body-pins after compare: $api/lint-body-pins.ts --package $pkg
-post-compare after compare: $api/post-compare-gates.ts --package $pkg packages/parity/lib/api-compare/lint-call-args.ts packages/parity/lib/api-compare/lint-extra-surface-ratchet.ts packages/parity/lib/api-compare/report-void-returns.ts packages/parity/lib/api-compare/lint-unexported.ts packages/parity/lib/api-compare/lint-inlined-from.ts
+post-compare after compare: $api/post-compare-gates.ts --package $pkg packages/parity/lib/api-compare/extra-surface.ts packages/parity/lib/api-compare/lint-call-args.ts packages/parity/lib/api-compare/lint-extra-surface-ratchet.ts packages/parity/lib/api-compare/report-void-returns.ts packages/parity/lib/api-compare/lint-unexported.ts packages/parity/lib/api-compare/lint-inlined-from.ts
 call-mismatches after compare: $api/lint-call-mismatches.ts --no-regen --package $pkg
 ruby-compat after compare: $api/lint-ruby-compat-calls.ts --no-regen --package $pkg
 arms-report after compare: $api/report-arms.ts --report --package=$pkg

@@ -113,6 +113,7 @@ import { operatorSpelling } from "./operator-order-spelling.js";
 import { stdlibFilesByTsFile, stdlibPrivates } from "./stdlib-privates.js";
 import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import { manifestIsStale } from "./build-freshness.js";
+import { loadManifests, type Manifests } from "./manifests.js";
 import { libExtraPathsManifest, libPathsManifest } from "../../../../vendor/sources.js";
 
 /**
@@ -3581,16 +3582,16 @@ export function gateUnclassified(tagged: TaggedSummary): string | null {
   );
 }
 
-export async function main(argv = process.argv.slice(2)): Promise<void> {
+export async function main(argv = process.argv.slice(2), manifests?: Manifests): Promise<number> {
   const args = parseArgs(argv);
 
   const rubyPath = path.join(OUTPUT_DIR, "rails-api.json");
   const tsPath = path.join(OUTPUT_DIR, "ts-api.json");
-  if (!fs.existsSync(rubyPath) || !fs.existsSync(tsPath)) {
+  if (!manifests && (!fs.existsSync(rubyPath) || !fs.existsSync(tsPath))) {
     console.error(
       `Missing ${path.basename(fs.existsSync(rubyPath) ? tsPath : rubyPath)}. Run \`pnpm parity:api\` first to generate the manifests.`,
     );
-    process.exit(1);
+    return 1;
   }
   // A manifest older than the sources describes a different commit — reporting
   // its totals as this checkout's is exactly the stale baseline this guard
@@ -3604,10 +3605,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         "different checkout.\n" +
         "Run `pnpm parity:api` to regenerate the manifests before measuring.",
     );
-    process.exit(1);
+    return 1;
   }
-  const ruby: ApiManifest = JSON.parse(fs.readFileSync(rubyPath, "utf-8"));
-  const ts: ApiManifest = JSON.parse(fs.readFileSync(tsPath, "utf-8"));
+  const { ruby, ts } = manifests ?? (await loadManifests());
 
   const report = buildReport(ruby, ts, {
     filterPkg: args.filterPkg,
@@ -3641,9 +3641,9 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   const rejectedMessage = gateFileTagRejections(report.fileTagRejections);
   if (rejectedMessage) failures.push(rejectedMessage);
 
-  if (failures.length === 0) return;
+  if (failures.length === 0) return 0;
   for (const failure of failures) console.error(failure);
-  process.exit(1);
+  return 1;
 }
 
 const invokedAsScript =
@@ -3651,4 +3651,4 @@ const invokedAsScript =
   Array.isArray(process.argv) &&
   typeof process.argv[1] === "string" &&
   path.basename(process.argv[1]) === "extra-surface.ts";
-if (invokedAsScript) void main();
+if (invokedAsScript) process.exitCode = await main();

@@ -61,6 +61,12 @@ describe("sharedCacheDir", () => {
   it("returns null when there is no .git", async () => {
     expect(await sharedCacheDir(mkTmp())).toBeNull();
   });
+
+  it("anchors at the override, with or without a .git", async () => {
+    const root = mkTmp();
+    expect(await sharedCacheDir(root, "cache")).toBe(path.join(root, "cache", `v${CACHE_VERSION}`));
+    expect(await sharedCacheDir(root, "")).toBeNull();
+  });
 });
 
 describe("contentFingerprint", () => {

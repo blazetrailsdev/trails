@@ -40,8 +40,11 @@ export const CACHE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
  * git checkout. `<root>/.git` is a directory in the main checkout and a
  * `gitdir: <path>` pointer file in a linked worktree; the git COMMON dir
  * (`.../<repo>/.git`) is shared by all of them, so we anchor the cache there.
+ * `override` (CI passes `PARITY_CACHE_DIR`) replaces that anchor, so the cache
+ * can live outside `.git` where `actions/cache` saves and restores it.
  */
-export async function sharedCacheDir(rootDir: string): Promise<string | null> {
+export async function sharedCacheDir(rootDir: string, override?: string): Promise<string | null> {
+  if (override) return path.join(path.resolve(rootDir, override), `v${CACHE_VERSION}`);
   const dotGit = path.join(rootDir, ".git");
   let stat;
   try {
@@ -505,7 +508,7 @@ export interface PruneResult {
  */
 export async function pruneSharedCache(
   rootDir: string,
-  opts: { now?: number; maxAgeMs?: number } = {},
+  opts: { now?: number; maxAgeMs?: number; override?: string } = {},
 ): Promise<PruneResult> {
   const result: PruneResult = {
     removedEntries: 0,
@@ -513,7 +516,7 @@ export async function pruneSharedCache(
     removedVersionDirs: 0,
     removedLegacyDir: false,
   };
-  const currentDir = await sharedCacheDir(rootDir);
+  const currentDir = await sharedCacheDir(rootDir, opts.override);
   if (!currentDir) return result;
   const parent = path.dirname(currentDir);
   const legacyDir = path.join(path.dirname(parent), LEGACY_CACHE_DIR_NAME);

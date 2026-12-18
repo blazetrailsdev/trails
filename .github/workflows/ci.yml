@@ -2309,14 +2309,15 @@ jobs:
           if git rev-parse --verify -q HEAD^2 >/dev/null && ! git merge-base HEAD^1 HEAD^2 >/dev/null; then
             git fetch --no-tags --deepen=500 origin "$GITHUB_REF"
           fi
-      - name: Restore ESLint gate caches
+      - name: Restore parity shared cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .git/parity-cache/v3/eslint
-          key: eslint-gates-${{ github.sha }}
-          restore-keys: eslint-gates-
+          path: ${{ runner.temp }}/parity-cache
+          key: parity-cache-${{ github.sha }}
+          restore-keys: parity-cache-
       - name: Start background gates
         env:
+          PARITY_CACHE_DIR: ${{ runner.temp }}/parity-cache
           RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -2353,13 +2354,6 @@ jobs:
         run: node scripts/ci/bg-gates.mjs wait ts-api && pnpm exec tsx packages/parity/lib/api-compare/compare.ts
       - name: API comparison (privates)
         run: pnpm exec tsx packages/parity/lib/api-compare/compare.ts --privates
-      - name: Extra-surface tag gates
-        # RFC 0072. Fails on a STALE `@noRailsEquivalent` (tag on a name that no
-        # longer flags), a reason stating neither PERMANENT nor CONVERGEABLE, or
-        # a refused file-level tag. Rides this job because the gates read the
-        # api-compare manifests the step above already wrote. No --exclude-glob:
-        # an exclusion disarms the stale gate (see extra-surface.ts `main()`).
-        run: pnpm exec tsx packages/parity/lib/api-compare/extra-surface.ts
       - name: Body-pins gate
         # Source-hash pinning (RFC 0025). Fails when a pinned pair's normalized
         # Rails body digest drifts from the current vendored source
@@ -2383,13 +2377,11 @@ jobs:
         # call-mismatches-unreviewed/; reseed with
         # `pnpm tsx packages/parity/lib/api-compare/lint-call-mismatches.ts --write`.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-call-mismatches.ts
-      - name: Call-argument ratchet
-        # Gates the RFC 0095 call-ARGUMENT artifact (written by the `--calls`
-        # step above) against the `kind: "args"` rows of the shared
-        # call-mismatches-exclude/ shards, only-shrink. `shape` rows only;
-        # `naming` rows are report-only. Reports instead of failing until the
-        # seed PR lands — see the UNSEEDED arm in lint-call-args.ts.
-        run: pnpm exec tsx packages/parity/lib/api-compare/lint-call-args.ts
+      - name: Post-compare gates
+        # One process parses ts-api.json and rails-api.json once and runs every
+        # gate in post-compare-gates.ts GATES, each reported as
+        # `<script>: passed|FAILED (exit N)`, which trailmap's stats sync reads.
+        run: pnpm exec tsx packages/parity/lib/api-compare/post-compare-gates.ts
       - name: Receipt audit gate
         # RFC 0130. Fails on any activerecord or activemodel receipt no other gate judges: a
         # `@noRailsEquivalent` covering nothing, one on a declaration the
@@ -2426,26 +2418,6 @@ jobs:
         # to raise what Rails raises, never to raise the mark. Converged one?
         # `pnpm parity:api:arms:throws:tighten`; there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-arm-throws.ts
-      - name: Extra-surface ratchet
-        # RFC 0117. Gates extra surface — public TS names in a Rails-matched
-        # file with no Ruby counterpart — against the committed marks in
-        # packages/<pkg>/parity/extra-surface-mark.json. Only-shrink for every
-        # gated package: fails on any increase in `novel` or `total`, reports a
-        # mark left above the current measurement, and never raises one.
-        # Converged surface? Narrow the mark with
-        # `pnpm parity:api:extra:tighten` — there is no reseed. activerecord
-        # joined under RFC 0119 with the connection-adapter burndown behind it.
-        #
-        # A package that reaches zero untagged novel surface additionally has
-        # its `novel` PINNED at 0 independently of its row (arel today), so a
-        # widened row cannot clear a red run — the only remedies are a
-        # `@noRailsEquivalent` receipt at the declaration or deleting the name.
-        # `total` stays gated in both modes: nothing else in the repo catches a
-        # name Rails defines in a different `.rb`. A package that burns `total`
-        # to zero too is ROWLESS (activemodel and activerecord today): both
-        # dimensions pinned at 0, no row in the mark file, and a re-added row
-        # fails the gate. Enrollment is only-grow.
-        run: pnpm exec tsx packages/parity/lib/api-compare/lint-extra-surface-ratchet.ts
       - name: Parameter-name ratchet
         # RFC 0126. Gates arel's param-name row count (a matched pair whose
         # signatures line up positionally but whose parameters are spelled
@@ -2471,27 +2443,6 @@ jobs:
         # packages/<pkg>/parity/predicate-kind-mark.json. Only-shrink; narrow with
         # `pnpm parity:api:predicates:tighten` — there is no reseed.
         run: pnpm exec tsx packages/parity/lib/api-compare/lint-predicate-kinds.ts
-      - name: Returns-block ratchet
-        run: pnpm exec tsx packages/parity/lib/api-compare/report-void-returns.ts --gate
-      - name: Exports ratchet
-        # RFC 0260. A top-level TS name in a Rails-matched file that no
-        # package.json `exports` entry reaches, counted per package against
-        # packages/<pkg>/parity/unexported-mark.json. Only-shrink; narrow with
-        # `pnpm parity:api:exports --tighten` — there is no reseed.
-        run: pnpm exec tsx packages/parity/lib/api-compare/lint-unexported.ts
-      - name: Inlined-from staleness gate
-        # RFC 0188. An `@inlinedFrom` tag naming a `def` the Rails manifest
-        # does not hold, citing it at another path or span, naming a module the
-        # Rails class does not mix in, or naming a body from the constructor's
-        # own mirrored file is red. A stale citation is rewritten by
-        # `pnpm parity:api:inlined:fix`. The missing-tag arm gates the packages
-        # in MISSING_TAG_PACKAGES (lint-inlined-from.ts), an only-grow set.
-        run: pnpm exec tsx packages/parity/lib/api-compare/lint-inlined-from.ts
-      - name: Naming-shape gate
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
-          pnpm parity:api:naming-shape
       - name: Ambiguous-parent ratchet
         # RFC 0126. An inheritance edge whose parent name resolves to several
         # same-named candidates, none sharing a leading path segment with the
@@ -2682,12 +2633,17 @@ jobs:
         # written by the step above — --no-regen because CI must not pay for the
         # extraction twice.
         run: node scripts/ci/bg-gates.mjs wait assertions
-      - name: Save ESLint gate caches
+      - name: Prune parity shared cache
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          find "$RUNNER_TEMP/parity-cache" -type f -mtime +14 -delete 2>/dev/null || true
+          du -sh "$RUNNER_TEMP/parity-cache" || true
+      - name: Save parity shared cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .git/parity-cache/v3/eslint
-          key: eslint-gates-${{ github.sha }}
+          path: ${{ runner.temp }}/parity-cache
+          key: parity-cache-${{ github.sha }}
       - name: Package summary
         if: ${{ !cancelled() }}
         run: pnpm parity:packages
@@ -2752,15 +2708,26 @@ jobs:
           key: vendor-sources-${{ hashFiles('vendor/sources.ts', 'vendor/sources.lock.json', 'vendor/fetch.ts') }}
       - name: Fetch upstream Ruby sources
         run: pnpm vendor:fetch
+      - name: Restore parity shared cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/parity-cache
+          key: parity-cache-${{ github.sha }}
+          restore-keys: parity-cache-
       - name: Scoped comparison
         env:
           GH_TOKEN: ${{ github.token }}
+          PARITY_CACHE_DIR: ${{ runner.temp }}/parity-cache
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
           enrolled=$(pnpm --silent vendor:fetch --print-lib-paths | jq -r 'keys[]')
+          units=$(pnpm exec tsx --input-type=module -e "
+            import { DIR_TO_PACKAGES } from './packages/parity/lib/api-compare/config.ts';
+            console.log(process.argv.slice(1).flatMap((dir) => DIR_TO_PACKAGES[dir] ?? [dir]).join(' '));
+          " $SCOPED_PACKAGES)
           status=0
-          for pkg in $SCOPED_PACKAGES; do
+          for pkg in $units; do
             if grep -qxF "$pkg" <<<"$enrolled"; then
               bash scripts/ci/scoped-comparison.sh "$pkg" || status=1
             else

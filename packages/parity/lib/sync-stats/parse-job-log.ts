@@ -9,6 +9,7 @@ import { extractStepLogs } from "./extract-step-logs.js";
 import { type ApiComparePackageStats, parseApiCompareFromLogs } from "./parse-api-compare.js";
 import { type BumpLedgerStat, parseBumpLedgerSummaries } from "./parse-bump-history.js";
 import { type CallSummary, parseCallSummariesFromLogs } from "./parse-call-summaries.js";
+import { parsePostCompareGates } from "./parse-post-compare-gates.js";
 import { type TestComparePackageStats, parseTestCompareFromLogs } from "./parse-test-compare.js";
 
 export interface JobLogStats {
@@ -23,6 +24,13 @@ export interface JobLogStats {
 
 export function parseJobLog(logs: string): JobLogStats {
   const stepLogs = extractStepLogs(logs);
+  for (const [script, gate] of parsePostCompareGates(stepLogs.get("post_compare_gates") ?? "")) {
+    const result = gate.passed ? "passed" : "FAILED";
+    stepLogs.set(
+      `post_compare:${script}`,
+      `${gate.output}\n${script}: ${result} in ${gate.seconds}s`,
+    );
+  }
   // Parse the public-API step in isolation so the privates step (same log
   // format, appended below it) doesn't overwrite entries.
   const apiStepLog = stepLogs.get("api_compare") ?? "";
