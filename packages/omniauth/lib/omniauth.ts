@@ -1,16 +1,92 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { classModule, include, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { classModule, include, rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { eachPair, Hash, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { Logger } from "@blazetrails/ruby-compat/logger";
-import { isPlainHash, rbFSend, writerSpelling } from "@blazetrails/ruby-compat/object";
+import { rbFSend, TopLevel, writerSpelling } from "@blazetrails/ruby-compat/object";
 import { stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { Singleton } from "@blazetrails/ruby-compat/singleton";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { OmniAuth } from "./version.js";
-import "./form.js";
-import "./failure-endpoint.js";
-import "./authenticity-token-protection.js";
+import { AuthenticityError, AuthenticityTokenProtection } from "./authenticity-token-protection.js";
+import { FailureEndpoint } from "./failure-endpoint.js";
+import { Form } from "./form.js";
+import { VERSION } from "./version.js";
 
 export class Error extends StandardError {}
+
+export class Strategies {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+}
+
+export class OmniAuth {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+
+  static get Error(): typeof Error {
+    return Error;
+  }
+
+  static get Strategies(): typeof Strategies {
+    return Strategies;
+  }
+
+  static get Form(): typeof Form {
+    return Form;
+  }
+
+  static get FailureEndpoint(): typeof FailureEndpoint {
+    return FailureEndpoint;
+  }
+
+  static get AuthenticityError(): typeof AuthenticityError {
+    return AuthenticityError;
+  }
+
+  static get AuthenticityTokenProtection(): typeof AuthenticityTokenProtection {
+    return AuthenticityTokenProtection;
+  }
+
+  /** @internal */
+  static _strategies: unknown[] | null = null;
+
+  static strategies(): unknown[] {
+    return (this._strategies ??= []);
+  }
+
+  static get Configuration(): typeof Configuration {
+    return Configuration;
+  }
+
+  static config(): Configuration {
+    return Configuration.instance();
+  }
+
+  static configure<T>(block: (config: Configuration) => T): T {
+    return block(this.config());
+  }
+
+  static logger(): Logger {
+    return this.config().logger;
+  }
+
+  static get Utils(): typeof Utils {
+    return Utils;
+  }
+}
+
+export declare namespace OmniAuth {
+  let VERSION: string;
+}
+
+OmniAuth.VERSION = VERSION;
+
+TopLevel.OmniAuth = OmniAuth;
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    OmniAuth?: typeof OmniAuth;
+  }
+}
 
 type Block = (...args: never[]) => unknown;
 type Phase = Block | { call(env: Record<string, unknown>): unknown } | null;
@@ -28,6 +104,7 @@ export class Configuration {
   }
 
   static defaults(): Record<string, unknown> {
+    if (!Object.hasOwn(this, "_defaults")) this._defaults = null;
     return (this._defaults ??= {
       camelizations: {},
       pathPrefix: "/auth",
@@ -197,23 +274,31 @@ export class Utils {
     return `<style type='text/css'>${OmniAuth.config().formCss}</style>`;
   }
 
-  static deepMerge(
-    hash: Record<string, unknown>,
-    otherHash: Record<string, unknown>,
-  ): Record<string, unknown> {
+  static deepMerge<H extends object>(
+    hash: H,
+    otherHash: Record<string, unknown> | Map<string, unknown>,
+  ): H {
     const target = rbObjDup(hash);
 
-    for (const [key, value] of Object.entries(otherHash)) {
-      const current = hash[key];
-      target[key] =
-        isPlainHash(current) && isPlainHash(value) ? Utils.deepMerge(current, value) : value;
-    }
+    eachPair(otherHash, (key, value) => {
+      const current = hashAref(hash, key);
+      hashAset(
+        target,
+        key,
+        rbObjIsKindOf(current, Hash) && rbObjIsKindOf(value, Hash)
+          ? Utils.deepMerge(current as object, value as Record<string, unknown>)
+          : value,
+      );
+    });
 
     return target;
   }
 
   static camelize(word: string, firstLetterInUppercase = true): string {
-    const camelized = OmniAuth.config().camelizations[String(word)];
+    const camelizations = OmniAuth.config().camelizations;
+    const camelized = Object.hasOwn(camelizations, String(word))
+      ? camelizations[String(word)]
+      : null;
     if (camelized != null) return camelized;
 
     if (firstLetterInUppercase) {
@@ -229,50 +314,10 @@ export class Utils {
   }
 }
 
-/** @internal */
-let _strategies: unknown[] | null = null;
-
-OmniAuth.strategies = function strategies(): unknown[] {
-  return (_strategies ??= []);
-};
-
-OmniAuth.config = function config(): Configuration {
-  return Configuration.instance();
-};
-
-OmniAuth.configure = function configure<T>(block: (config: Configuration) => T): T {
-  return block(OmniAuth.config());
-};
-
-OmniAuth.logger = function logger(): Logger {
-  return OmniAuth.config().logger;
-};
-
-OmniAuth.Error = Error;
-OmniAuth.Configuration = Configuration;
-OmniAuth.Utils = Utils;
-
-declare module "./version.js" {
-  namespace OmniAuth {
-    let strategies: () => unknown[];
-    let config: () => Configuration;
-    let configure: <T>(block: (config: Configuration) => T) => T;
-    let logger: () => Logger;
-    let Error: typeof import("./omniauth.js").Error;
-    let Configuration: typeof import("./omniauth.js").Configuration;
-    let Utils: typeof import("./omniauth.js").Utils;
-    let Form: typeof import("./form.js").Form;
-    let FailureEndpoint: typeof import("./failure-endpoint.js").FailureEndpoint;
-    let AuthenticityTokenProtection: typeof import("./authenticity-token-protection.js").AuthenticityTokenProtection;
-    let AuthenticityError: typeof import("./authenticity-token-protection.js").AuthenticityError;
-  }
-}
-
-export { OmniAuth };
-
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
   [() => Configuration, null, "OmniAuth::Configuration"],
   [() => Error, null, "OmniAuth::Error"],
+  [() => Strategies, null, "OmniAuth::Strategies"],
   [() => Utils, null, "OmniAuth::Utils"],
 ]);

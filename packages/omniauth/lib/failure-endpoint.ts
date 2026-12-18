@@ -1,5 +1,5 @@
 import { Response, Utils, type RackEnv } from "@blazetrails/rack";
-import { OmniAuth } from "./version.js";
+import { OmniAuth } from "./omniauth.js";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 
@@ -33,7 +33,7 @@ export class FailureEndpoint {
   redirectToFailure(): ReturnType<Response["finish"]> {
     const messageKey = this.env["omniauth.error.type"] as string | null;
 
-    const newPath = `${(this.env["SCRIPT_NAME"] as string | undefined) ?? ""}${this.strategyPathPrefix()}/failure?message=${Utils.escape(messageKey)}${this.originQueryParam()}${this.strategyNameQueryParam()}`;
+    const newPath = `${(this.env["SCRIPT_NAME"] as string | undefined) ?? ""}${this.strategyPathPrefix() ?? ""}/failure?message=${Utils.escape(messageKey)}${this.originQueryParam()}${this.strategyNameQueryParam()}`;
     return new Response(["302 Moved"], 302, { Location: newPath }).finish();
   }
 
@@ -57,8 +57,6 @@ export class FailureEndpoint {
     return `&origin=${Utils.escape(this.env["omniauth.origin"])}`;
   }
 }
-
-OmniAuth.FailureEndpoint = FailureEndpoint;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => FailureEndpoint, null, "OmniAuth::FailureEndpoint"]]);

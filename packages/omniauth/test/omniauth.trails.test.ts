@@ -1,5 +1,12 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+
+function hashOf(key: string, value: number): Hash<string, number> {
+  const hash = new Hash<string, number>();
+  hash.set(key, value);
+  return hash;
+}
 import { OmniAuth } from "../lib/omniauth.js";
 
 describe("OmniAuth", () => {
@@ -29,6 +36,27 @@ describe("OmniAuth", () => {
     });
     expect(status).toBe(302);
     expect(headers["location"]).toBe("/auth/failure?message=invalid_credentials&origin=%2Fa+b");
+  });
+
+  it("misses a camelization for an Object.prototype name", () => {
+    expect(OmniAuth.Utils.camelize("constructor")).toBe("Constructor");
+  });
+
+  it("deep merges a ruby-compat Hash", () => {
+    const merged = OmniAuth.Utils.deepMerge({ a: hashOf("b", 1) }, { a: hashOf("c", 2) });
+    expect([...merged.a.entries()]).toEqual([
+      ["b", 1],
+      ["c", 2],
+    ]);
+  });
+
+  it("yields the form to a fieldset block", () => {
+    const form = new OmniAuth.Form();
+    let yielded: unknown = null;
+    form.fieldset("L", {}, (f) => {
+      yielded = f;
+    });
+    expect(yielded).toBe(form);
   });
 
   it("builds a form", () => {

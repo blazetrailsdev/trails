@@ -1,6 +1,6 @@
 import { Response } from "@blazetrails/rack";
 import { fetch } from "@blazetrails/ruby-compat/hash";
-import { OmniAuth } from "./version.js";
+import { OmniAuth } from "./omniauth.js";
 
 type Options = {
   title?: string;
@@ -155,9 +155,13 @@ fieldset input {
     return (this._html += html);
   }
 
-  fieldset(legend: string, options: FieldsetOptions = {}, block: (this: Form) => void): this {
+  fieldset(
+    legend: string,
+    options: FieldsetOptions = {},
+    block: (this: Form, form: Form) => void,
+  ): this {
     this._html += `\n<fieldset${options.style != null ? ` style='${fetch<string>(options, "style")}'` : ""}${options.id != null ? ` id='${fetch<string>(options, "id")}'` : ""}>\n  <legend>${legend}</legend>\n`;
-    block.call(this);
+    block.call(this, this);
     this._html += "\n</fieldset>";
     return this;
   }
@@ -205,8 +209,6 @@ fieldset input {
     return `\n<style type='text/css'>${OmniAuth.config().formCss}</style>`;
   }
 }
-
-OmniAuth.Form = Form;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Form, null, "OmniAuth::Form"]]);
