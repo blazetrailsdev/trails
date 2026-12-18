@@ -1,4 +1,4 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["lib/rails-csrf-protection.ts"]
+  "entryPoints": ["lib/trails-csrf-protection.ts"]
 }

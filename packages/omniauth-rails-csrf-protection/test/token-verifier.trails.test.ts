@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ActionController, ActionDispatch } from "@blazetrails/actionpack";
 import { TestSession } from "@blazetrails/actionpack/testing";
-import { TokenVerifier } from "../lib/rails-csrf-protection.js";
+import { TokenVerifier } from "../lib/trails-csrf-protection.js";
 
 const session = new TestSession();
 

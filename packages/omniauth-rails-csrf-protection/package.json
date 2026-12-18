@@ -9,12 +9,12 @@
   },
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-rails-csrf-protection#readme",
   "type": "module",
-  "main": "dist/rails-csrf-protection.js",
-  "types": "dist/rails-csrf-protection.d.ts",
+  "main": "dist/trails-csrf-protection.js",
+  "types": "dist/trails-csrf-protection.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/rails-csrf-protection.d.ts",
-      "default": "./dist/rails-csrf-protection.js"
+      "types": "./dist/trails-csrf-protection.d.ts",
+      "default": "./dist/trails-csrf-protection.js"
     },
     "./*.js": {
       "types": "./dist/*.d.ts",

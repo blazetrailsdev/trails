@@ -1375,6 +1375,7 @@
     }
   },
   "omniauth": { "rows": 8, "excluded": [], "unwalked": [], "residue": {} },
+  "omniauth-rails-csrf-protection": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
   "orm-adapter": {
     "rows": 4,
     "excluded": [],

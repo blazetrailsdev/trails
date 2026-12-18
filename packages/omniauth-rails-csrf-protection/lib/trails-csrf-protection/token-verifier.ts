@@ -9,8 +9,6 @@ export interface TokenVerifier {
   formAuthenticityToken(): Promise<string>;
   /** @internal */
   isVerifiedRequest(): Promise<boolean>;
-  /** @internal */
-  _markedForSameOriginVerification: boolean | null;
 }
 
 export class TokenVerifier {
@@ -41,6 +39,9 @@ export class TokenVerifier {
       throw new ActionController.InvalidAuthenticityToken();
     }
   }
+
+  /** @internal */
+  declare _markedForSameOriginVerification: boolean | null;
 
   /** @internal */
   declare request: InstanceType<typeof ActionDispatch.Request>;
