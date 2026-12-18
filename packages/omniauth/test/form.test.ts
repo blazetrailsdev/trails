@@ -14,38 +14,17 @@ describe("OmniAuth::Form", () => {
     OmniAuth.config().formCss = originalCss;
   });
 
-  function head(
+  const head = (
     formTag: string,
     { title = "Authentication Info Required", headerInfo = "" } = {},
-  ): string {
-    return [
-      "      <!DOCTYPE html>",
-      "      <html>",
-      "      <head>",
-      '        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">',
-      `        <title>${title}</title>`,
-      "        ",
-      "<style type='text/css'>body { color: red; }</style>",
-      `        ${headerInfo}`,
-      "      </head>",
-      "      <body>",
-      `      <h1>${title}</h1>`,
-      `      ${formTag}`,
-      "",
-    ].join("\n");
-  }
-
-  function foot(): string {
-    return "      </form>\n      </body>\n      </html>\n";
-  }
-
-  function page(
+  ) =>
+    `      <!DOCTYPE html>\n      <html>\n      <head>\n        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">\n        <title>${title}</title>\n        \n<style type='text/css'>body { color: red; }</style>\n        ${headerInfo}\n      </head>\n      <body>\n      <h1>${title}</h1>\n      ${formTag}\n`;
+  const foot = () => "      </form>\n      </body>\n      </html>\n";
+  const page = (
     formTag: string,
     fields: string,
     options: { title?: string; headerInfo?: string } = {},
-  ): string {
-    return head(formTag, options) + fields + foot();
-  }
+  ) => head(formTag, options) + fields + foot();
 
   const POST = "<form method='post' noValidate='noValidate'>";
   const CONNECT = "\n<button type='submit'>Connect</button>";

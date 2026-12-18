@@ -10,6 +10,8 @@ import { OmniAuth } from "../lib/omniauth.js";
 
 describe("OmniAuth::AuthenticityTokenProtection", () => {
   const describedClass = AuthenticityTokenProtection;
+  const forbidden = new AuthenticityError("Forbidden");
+  const invalid = new AuthenticityError("Invalid token");
   let memo: { token?: string; session?: Record<string, unknown> };
   const token = () => (memo.token ??= AuthenticityToken.randomToken());
   const session = () => (memo.session ??= { csrf: token() });
@@ -41,9 +43,7 @@ describe("OmniAuth::AuthenticityTokenProtection", () => {
     });
 
     it("raises an AuthenticityError and logs a warning for a request without a token", async () => {
-      await expect(describedClass.call(envFor("POST"))).rejects.toThrow(
-        new AuthenticityError("Forbidden"),
-      );
+      await expect(describedClass.call(envFor("POST"))).rejects.toThrow(forbidden);
       expect(OmniAuth.logger().warn).toHaveBeenCalledExactlyOnceWith(
         "Attack prevented by OmniAuth::AuthenticityTokenProtection",
       );
@@ -55,9 +55,7 @@ describe("OmniAuth::AuthenticityTokenProtection", () => {
       const protection = new describedClass();
 
       expect(await protection.call(envFor("POST", { authenticity_token: token() }))).toBeNull();
-      await expect(protection.call(envFor("POST"))).rejects.toThrow(
-        new AuthenticityError("Forbidden"),
-      );
+      await expect(protection.call(envFor("POST"))).rejects.toThrow(forbidden);
     });
   });
 
@@ -71,9 +69,7 @@ describe("OmniAuth::AuthenticityTokenProtection", () => {
     it("raises an AuthenticityError with the configured message", async () => {
       const protection = new describedClass({ message: "Invalid token" });
 
-      await expect(protection.callBang(envFor("POST"))).rejects.toThrow(
-        new AuthenticityError("Invalid token"),
-      );
+      await expect(protection.callBang(envFor("POST"))).rejects.toThrow(invalid);
     });
 
     it("instruments a rejected request", async () => {
@@ -100,9 +96,7 @@ describe("OmniAuth::AuthenticityTokenProtection", () => {
     it("raises an AuthenticityError and logs a warning when reacting with #deny", async () => {
       const protection = new describedClass({ reaction: "deny", message: "Invalid token" });
 
-      await expect(protection.callBang(envFor("POST"))).rejects.toThrow(
-        new AuthenticityError("Invalid token"),
-      );
+      await expect(protection.callBang(envFor("POST"))).rejects.toThrow(invalid);
       expect(OmniAuth.logger().warn).toHaveBeenCalledExactlyOnceWith(
         "Attack prevented by OmniAuth::AuthenticityTokenProtection",
       );

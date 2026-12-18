@@ -7,6 +7,8 @@ import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthHash, InfoHash } from "../lib/auth-hash.js";
 
+type H = Hash<string, unknown>;
+
 describe("OmniAuth::AuthHash", () => {
   let subject: AuthHash;
   beforeEach(() => {
@@ -156,15 +158,12 @@ describe("OmniAuth::AuthHash", () => {
 
     it("supplies the calculated name in the converted hash", () => {
       subject.info = { firstName: "Examplar", lastName: "User" };
-      expect((hash().get("info") as Hash<string, unknown>).get("name")).toBe("Examplar User");
+      expect((hash().get("info") as H).get("name")).toBe("Examplar User");
     });
 
     it("does not pollute the URL hash with 'name' etc", () => {
       subject.info = { urls: { Homepage: "http://homepage.com" } };
-      const urls = (subject.toHash().get("info") as Hash<string, unknown>).get("urls") as Hash<
-        string,
-        unknown
-      >;
+      const urls = (subject.toHash().get("info") as H).get("urls") as H;
       expect(Object.fromEntries(urls)).toEqual({ Homepage: "http://homepage.com" });
     });
   });
@@ -243,9 +242,7 @@ describe("OmniAuth::AuthHash", () => {
 
       it("does not log anything in Hashie 3.5.1+", () => {
         const logger = { warn: vi.fn() };
-
         Hashie.logger = logger as unknown as Logger;
-
         subject.name = "test";
         expect(logger.warn).not.toHaveBeenCalled();
       });

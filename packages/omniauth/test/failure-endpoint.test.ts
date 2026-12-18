@@ -7,6 +7,8 @@ import { OmniAuth } from "../lib/omniauth.js";
 
 describe("OmniAuth::FailureEndpoint", () => {
   const subject = FailureEndpoint;
+  const example = new OmniAuth.Error("example");
+  const blah = new StandardError("Blah");
   let rackEnv: string | undefined;
   let defaultEnvironments: string[];
 
@@ -20,15 +22,11 @@ describe("OmniAuth::FailureEndpoint", () => {
     });
 
     it("raises out the error", () => {
-      expect(() => subject.call({ "omniauth.error": new StandardError("Blah") })).toThrow(
-        new StandardError("Blah"),
-      );
+      expect(() => subject.call({ "omniauth.error": new StandardError("Blah") })).toThrow(blah);
     });
 
     it("raises out an OmniAuth::Error if no omniauth.error is set", () => {
-      expect(() => subject.call({ "omniauth.error.type": "example" })).toThrow(
-        new OmniAuth.Error("example"),
-      );
+      expect(() => subject.call({ "omniauth.error.type": "example" })).toThrow(example);
     });
 
     it("raises out a bare OmniAuth::Error if no error type is set either", () => {
@@ -56,9 +54,7 @@ describe("OmniAuth::FailureEndpoint", () => {
     it("raises out when the blank environment is a raise-out environment", () => {
       OmniAuth.config().failureRaiseOutEnvironments = [""];
 
-      expect(() => subject.call({ "omniauth.error.type": "example" })).toThrow(
-        new OmniAuth.Error("example"),
-      );
+      expect(() => subject.call({ "omniauth.error.type": "example" })).toThrow(example);
     });
 
     it("redirects otherwise", () => {
@@ -78,11 +74,9 @@ describe("OmniAuth::FailureEndpoint", () => {
       const [status, headers, body] = response as [number, Record<string, string>, unknown];
       expect(status).toBe(302);
       expect([...(body as Iterable<string>)]).toEqual(["302 Moved"]);
-      const downcased = Object.fromEntries(
-        Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]),
-      );
-      expect(Object.keys(downcased)).toEqual(["location"]);
-      return downcased["location"];
+      const h = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+      expect(Object.keys(h)).toEqual(["location"]);
+      return h["location"];
     }
 
     it("redirects to the global failure path without a strategy", () => {
