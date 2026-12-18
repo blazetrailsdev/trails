@@ -48,7 +48,7 @@ describe("token-for relation finders", () => {
     const definition = fetch<TokenDefinition>(TokenUser.tokenDefinitions, "lookup");
     expect(
       definition.messageVerifier().verified(token, { purpose: definition.fullPurpose() }),
-    ).toEqual(["1152921504606846977"]);
+    ).toEqual([2n ** 60n + 1n]);
   });
 
   it("resolves a token for an id past Number.MAX_SAFE_INTEGER back to its record", async () => {

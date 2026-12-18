@@ -1,3 +1,4 @@
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { describe, it, expect } from "vitest";
 import { MessageSerializer } from "../../../lib/encryption/message-serializer.js";
 import { Message } from "../../../lib/encryption/message.js";

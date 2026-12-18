@@ -1,3 +1,4 @@
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { isPresent } from "@blazetrails/activesupport";
 import { Encoding as RbEncoding } from "@blazetrails/ruby-compat/encoding";
 import { EncodingError } from "@blazetrails/ruby-compat/encoding-error";

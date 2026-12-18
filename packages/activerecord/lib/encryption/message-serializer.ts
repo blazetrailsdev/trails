@@ -1,3 +1,4 @@
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Encryption } from "../namespaces.js";
 import { isPlainObject } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
