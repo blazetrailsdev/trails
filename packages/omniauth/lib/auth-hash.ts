@@ -26,7 +26,8 @@ export class AuthHash extends KeyStore {
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace AuthHash {
   export class InfoHash extends KeyStore {
-    #subset = false;
+    /** @internal */
+    _subset = false;
 
     static subkeyClass(): typeof Mash {
       return Mash;
@@ -73,24 +74,15 @@ export namespace AuthHash {
 
     override toHash(): RbHash<unknown, unknown> {
       const hash = super.toHash();
-      if (!this.#subset) {
+      if (!this._subset) {
         if (!rtest(hash.get("name"))) hash.set("name", this.name);
       }
       return hash;
     }
 
-    /**
-     * @noRailsEquivalent PERMANENT — Ruby copies `@subset` in `rb_obj_copy_ivar` (`vendor/ruby/v3.3.11/object.c:295`); a `#private` field is not copied by `rbObjClone`.
-     */
-    override initializeCopy(orig: InfoHash): this {
-      super.initializeCopy(orig);
-      if (orig.#subset) this.#subset = true;
-      return this;
-    }
-
     /** @internal */
     private subset<T extends InfoHash>(info: T): T {
-      info.#subset = true;
+      info._subset = true;
       return info;
     }
   }
