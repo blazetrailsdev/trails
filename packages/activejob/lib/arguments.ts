@@ -201,8 +201,11 @@ function serializeHash(argument: AnyHash): Record<string, unknown> {
 
 /** @internal */
 async function deserializeHash(serializedHash: AnyHash): Promise<unknown> {
-  let result = transformValues(serializedHash, (v) => deserializeArgument(v)) as AnyHash;
-  for (const key of eachKey(result)) hashAset(result, key, await hashAref(result, key));
+  let result = transformValues(serializedHash, (v) => v) as AnyHash;
+  for (const key of eachKey(result)) {
+    const v = hashAref(result, key);
+    hashAset(result, key, await deserializeArgument(v));
+  }
   let symbolKeys: unknown;
   if (rtest(hashDelete(result, WITH_INDIFFERENT_ACCESS_KEY))) {
     result = withIndifferentAccess(result as Record<string, unknown>);

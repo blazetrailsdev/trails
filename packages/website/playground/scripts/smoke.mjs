@@ -1452,6 +1452,9 @@ try {
           { timeout: 60_000 },
         );
     if (!(await shown())) throw new Error("chat did not show the uploaded image");
+    if ((await jobErrors()).length > 0) {
+      throw new Error(`chat's jobs failed in the tab:\n${(await jobErrors()).join("\n")}`);
+    }
     await page.reload();
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
     await chat

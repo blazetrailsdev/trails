@@ -48,4 +48,9 @@ describe("ActiveJob::Arguments", () => {
     await deserialize(serialize([new Slow("a"), [new Slow("b"), new Slow("c")]]));
     expect(log).toEqual(["start a", "end a", "start b", "end b", "start c", "end c"]);
   });
+
+  it("deserializes a hash's values one at a time, as Rails' transform_values does", async () => {
+    await deserialize(serialize([{ first: new Slow("a"), second: new Slow("b") }]));
+    expect(log).toEqual(["start a", "end a", "start b", "end b"]);
+  });
 });
