@@ -373,9 +373,10 @@ export const Strategy = {
     return Options;
   },
 
+  /* eslint-disable no-control-regex */
   /** @internal */
-  // eslint-disable-next-line no-control-regex
   JAVASCRIPT_UNSAFE: /[\x00-\x1f"&'<>\\\u2028\u2029]/g,
+  /* eslint-enable no-control-regex */
 
   /** @internal */
   escapeJavascript(value: unknown): string {
@@ -387,9 +388,10 @@ export const Strategy = {
     );
   },
 
+  /* eslint-disable no-control-regex */
   /** @internal */
-  // eslint-disable-next-line no-control-regex
   NEEDS_NORMALIZING: /[\t\r\n]|^[\x00-\x20]/,
+  /* eslint-enable no-control-regex */
 
   /** @internal */
   DANGEROUS_SCHEME: /^(?:javascript|vbscript|data):/i,

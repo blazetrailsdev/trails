@@ -1,8 +1,13 @@
-import { rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { describe, expect, it } from "vitest";
+import { rbCallSuper, rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@blazetrails/ruby-compat/include", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@blazetrails/ruby-compat/include")>();
+  return { ...original, rbModInstanceMethod: vi.fn(original.rbModInstanceMethod) };
+});
 import { strategyClass } from "../helper.js";
 
-describe("OmniAuth::Strategy class methods", () => {
+describe("class methods", () => {
   describe("configure", () => {
     it("leaves the default options alone when given neither options nor a block", () => {
       const klass = strategyClass();
@@ -18,9 +23,10 @@ describe("OmniAuth::Strategy class methods", () => {
   describe("default_dispatch?", () => {
     it("looks the dispatch methods up once per class", () => {
       const klass = strategyClass();
+      vi.mocked(rbModInstanceMethod).mockClear();
       expect(klass.isDefaultDispatch()).toBe(true);
-      expect(Object.hasOwn(klass, "_defaultDispatch")).toBe(true);
       expect(klass.isDefaultDispatch()).toBe(true);
+      expect(rbModInstanceMethod).toHaveBeenCalledTimes(5);
     });
 
     it("remembers a false answer too", () => {
@@ -32,7 +38,9 @@ describe("OmniAuth::Strategy class methods", () => {
       }
       const overriding = Overriding as unknown as typeof base;
       expect(overriding.isDefaultDispatch()).toBe(false);
+      vi.mocked(rbModInstanceMethod).mockClear();
       expect(overriding.isDefaultDispatch()).toBe(false);
+      expect(rbModInstanceMethod).not.toHaveBeenCalled();
     });
   });
 

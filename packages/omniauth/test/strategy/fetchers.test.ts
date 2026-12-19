@@ -3,7 +3,7 @@ import { strategyClass } from "../helper.js";
 
 type Self = { options: { get(k: string): unknown } };
 
-describe("OmniAuth::Strategy fetchers", () => {
+describe("fetchers", () => {
   const build = () => {
     const parentClass = strategyClass();
     parentClass.uid(() => "parent");
@@ -46,6 +46,6 @@ describe("OmniAuth::Strategy fetchers", () => {
 
   it("is not skipping info when the skip_info callable is falsy for the uid", async () => {
     const strategy = new (build())(null, { skipInfo: (uid: string) => uid === "other-uid" });
-    expect(await strategy.isSkipInfo()).toBe(false);
+    expect(await strategy.isSkipInfo()).toBeFalsy();
   });
 });

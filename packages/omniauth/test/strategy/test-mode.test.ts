@@ -1,8 +1,9 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { OmniAuth } from "../../lib/omniauth.js";
 import { ExampleStrategy } from "../helper.js";
 
-describe("OmniAuth::Strategy test mode", () => {
+describe("test mode", () => {
   const app = (env: Record<string, unknown>) => [200, {}, [String("omniauth.auth" in env)]];
 
   beforeEach(() => {
@@ -49,7 +50,7 @@ describe("OmniAuth::Strategy test mode", () => {
       (OmniAuth.config().mockAuth as Record<string, unknown>)["test"] = "invalid-credentials";
       const strategy = new ExampleStrategy(app);
       await strategy.call(rackEnv("/auth/test/callback"));
-      expect(strategy.env).not.toHaveProperty(["omniauth.auth"]);
+      expect(strategy.env).not.toHaveKey("omniauth.auth");
       expect(strategy.env["omniauth.error.type"]).toBe("invalid-credentials");
     });
   });
