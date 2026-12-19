@@ -740,7 +740,7 @@ Until `trailties-parity-100-gate` lands, CI's "Trailties parity ratchet" step
   neither a `PERMANENT-SKIP:` line nor a `BLOCKED: <story-id>` line naming a
   story that is not done or closed, read as `parity:test`'s extractor reads it
   (`skipReceipt`, `extract-ts-core.ts`);
-- test Miss or API Miss differs from
+- test Miss or API Miss is above
   `packages/trailties/parity/parity-ratchet.json`.
 
 The baseline only goes down. A count below it passes and prints the lower
@@ -748,6 +748,12 @@ figure; the PR that ports the test lowers `testMissing` or `apiMissing` in that
 file by hand. Never raise either: port the test, or park it as a receipted
 skip. Run the step locally after `pnpm parity:api` and `pnpm parity:test`,
 which write the outputs it reads.
+
+Nothing forces that hand edit: a porting PR that leaves the baseline above the
+measured count leaves slack a later PR can spend by raising Miss back up to it.
+That is the price of not failing on a fall, which would red `main` whenever two
+PRs each port a test and both write the same lowered figure. Lower the baseline
+in the PR that lowers the count.
 
 The receipt is read as `parity:test` reads it: upward past blank lines and
 one-line `it.skip(...)` siblings to the nearest comment block. So a one-line

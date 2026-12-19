@@ -2649,9 +2649,9 @@ jobs:
         run: node scripts/ci/bg-gates.mjs wait assertions
       - name: Trailties parity ratchet
         # RFC 0248 trailties-parity-ratchet-gate: Desc and Move stay 0, every
-        # skip carries a PERMANENT-SKIP: or BLOCKED: <story-id> line, and test /
-        # API Miss stay at packages/trailties/parity/parity-ratchet.json, which
-        # only goes down. Reads the api-compare and test-compare outputs above.
+        # skip carries a PERMANENT-SKIP: or BLOCKED: <open-story-id> line, and test /
+        # API Miss stay at or below packages/trailties/parity/parity-ratchet.json,
+        # which only goes down. Reads the api-compare and test-compare outputs above.
         run: pnpm parity:test:ratchet --package trailties
       - name: Prune parity shared cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
