@@ -15,20 +15,20 @@ interface UtilsHost {
   trailsRoot(): string | null;
 }
 
-const Utils = {
-  /** @internal */
-  fromTrailsRoot(this: UtilsHost, string: unknown): string | null {
-    if (!rtest(string)) return null;
+/** @internal */
+function fromTrailsRoot(this: UtilsHost, string: unknown): string | null {
+  if (!rtest(string)) return null;
 
-    string = (string as string).replace(`${this.trailsRoot() ?? ""}/`, "");
-    string = (string as string).replace(StructuredEventSubscriber.VIEWS_PATTERN, "");
-    return string as string;
-  },
+  string = (string as string).replace(`${this.trailsRoot() ?? ""}/`, "");
+  string = (string as string).replace(StructuredEventSubscriber.VIEWS_PATTERN, "");
+  return string as string;
+}
 
-  trailsRoot(this: UtilsHost): string | null {
-    return (this._root ??= appTrailsRoot());
-  },
-};
+export function trailsRoot(this: UtilsHost): string | null {
+  return (this._root ??= appTrailsRoot());
+}
+
+const Utils = { fromTrailsRoot, trailsRoot };
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Start extends Included<typeof Utils> {}
