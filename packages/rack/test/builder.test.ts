@@ -34,7 +34,7 @@ describe("Rack::Builder", () => {
 
   it("can provide options", () => {
     const builder = new Builder(null, { foo: ":bar" });
-    expect(builder.options.foo).toEqual(":bar");
+    expect(builder.options().foo).toEqual(":bar");
   });
 
   it("supports run with block", async () => {

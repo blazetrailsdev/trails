@@ -20,7 +20,8 @@ export class Builder {
   private _run: RackApp | null = null;
   private _warmupBlock: ((app: RackApp) => void) | null = null;
   private _freezeApp = false;
-  readonly options: Record<string, unknown>;
+  /** @internal */
+  _options: Record<string, unknown>;
 
   constructor(
     defaultApp: RackApp | null = null,
@@ -28,7 +29,7 @@ export class Builder {
     block?: (builder: Builder) => void,
   ) {
     this._run = defaultApp;
-    this.options = options;
+    this._options = options;
 
     if (block) block(this);
   }
@@ -125,6 +126,10 @@ export class Builder {
   freezeApp(): this {
     this._freezeApp = true;
     return this;
+  }
+
+  options(): Record<string, unknown> {
+    return this._options;
   }
 
   static app(defaultApp: RackApp | null = null, block?: (b: Builder) => void): RackApp {

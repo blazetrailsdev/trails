@@ -20,17 +20,23 @@ import { Form } from "./form.js";
 import { KeyStore } from "./key-store.js";
 import { Strategy } from "./strategy.js";
 import { VERSION } from "./version.js";
+import type { Builder } from "./builder.js";
+import type { Developer } from "./strategies/developer.js";
 
 export class Error extends StandardError {}
 
 export class Strategies {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
+
+  declare static Developer: typeof Developer;
 }
 
 export class OmniAuth {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
+
+  declare static Builder: typeof Builder;
 
   static get Error(): typeof Error {
     return Error;
@@ -91,10 +97,10 @@ export class OmniAuth {
     return this.config().logger;
   }
 
-  static mockAuthFor(provider: string): AuthHash {
+  static mockAuthFor(provider: string): AuthHash | null {
     const mockAuth = this.config().mockAuth;
     const mock = Object.hasOwn(mockAuth, String(provider)) ? mockAuth[String(provider)] : null;
-    return rtest(mock) ? mock : mockAuth["default"];
+    return rtest(mock) ? mock : (mockAuth["default"] ?? null);
   }
 
   static get Utils(): typeof Utils {
