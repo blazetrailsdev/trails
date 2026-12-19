@@ -696,6 +696,7 @@ export async function main(
     );
   }
 
+  orderManifestPackages(manifest, packages);
   splitDepPackages(manifest, depPackages);
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const outputPath = path.join(OUTPUT_DIR, "ts-api.json");
@@ -705,6 +706,20 @@ export async function main(
   fs.writeFileSync(sourceDigestPath(outputPath), `${digest}\n`);
   fs.writeFileSync(outputPath, serialized);
   console.log(`Written to ${outputPath}`);
+}
+
+/**
+ * Cache hits land in `manifest.packages` before cache misses, so its key order
+ * depends on cache state. Consumers that take the first match while walking
+ * the packages (`inlinedHookTags`) need one order: `packages`' own.
+ */
+export function orderManifestPackages(manifest: ApiManifest, packages: readonly string[]): void {
+  const ordered: ApiManifest["packages"] = {};
+  for (const pkg of packages) {
+    const data = manifest.packages[pkg];
+    if (data !== undefined) ordered[pkg] = data;
+  }
+  manifest.packages = ordered;
 }
 
 /**
