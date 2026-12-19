@@ -55,4 +55,15 @@ describe("transpile", () => {
     expect(out).toContain('"./post.ts"');
     expect(out).toContain('"./concerns/index.ts"');
   });
+
+  it("leaves a method named require alone", async () => {
+    const { transpile } = await import("@blazetrails/browser-runtime/modules.ts");
+    const out = transpile(
+      'import { x } from "pkg";\nx.params.require("user");\n',
+      "/app/controllers/users-controller.ts",
+      "/pkg/",
+    );
+    expect(out).toContain('x.params.require("user")');
+    expect(out).toContain('"/pkg/pkg"');
+  });
 });

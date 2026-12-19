@@ -71,14 +71,12 @@ export function serialize(arguments_: Enumerable): unknown[] {
 /** @inventedArm entries — PERMANENT */
 export async function deserialize(arguments_: Enumerable): Promise<unknown[]> {
   try {
-    return await Promise.all(
-      Array.from(
-        Symbol.iterator in Object(arguments_)
-          ? (arguments_ as Iterable<unknown>)
-          : Object.entries(arguments_),
-        (argument) => deserializeArgument(argument),
-      ),
-    );
+    const deserialized: unknown[] = [];
+    for (const argument of Symbol.iterator in Object(arguments_)
+      ? (arguments_ as Iterable<unknown>)
+      : Object.entries(arguments_))
+      deserialized.push(await deserializeArgument(argument));
+    return deserialized;
   } catch (error) {
     if (error instanceof Exception && !(error instanceof StandardError)) throw error;
     throw new DeserializationError(error);
@@ -161,7 +159,9 @@ async function deserializeArgument(argument: unknown): Promise<unknown> {
   ) {
     return argument;
   } else if (Array.isArray(argument)) {
-    return Promise.all(argument.map((arg) => deserializeArgument(arg)));
+    const deserialized: unknown[] = [];
+    for (const arg of argument) deserialized.push(await deserializeArgument(arg));
+    return deserialized;
   } else if (rbObjIsKindOf(argument, Hash)) {
     if (isSerializedGlobalId(argument as AnyHash)) {
       return deserializeGlobalId(argument as AnyHash);
@@ -201,8 +201,11 @@ function serializeHash(argument: AnyHash): Record<string, unknown> {
 
 /** @internal */
 async function deserializeHash(serializedHash: AnyHash): Promise<unknown> {
-  let result = transformValues(serializedHash, (v) => deserializeArgument(v)) as AnyHash;
-  for (const key of eachKey(result)) hashAset(result, key, await hashAref(result, key));
+  let result = transformValues(serializedHash, (v) => v) as AnyHash;
+  for (const key of eachKey(result)) {
+    const v = hashAref(result, key);
+    hashAset(result, key, await deserializeArgument(v));
+  }
   let symbolKeys: unknown;
   if (rtest(hashDelete(result, WITH_INDIFFERENT_ACCESS_KEY))) {
     result = withIndifferentAccess(result as Record<string, unknown>);
