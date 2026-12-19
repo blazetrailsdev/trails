@@ -5223,7 +5223,8 @@ export class Foo extends ApplicationRecord {
     expect(ActiveRecord.Base.filterAttributes).not.toContain("content");
   });
 
-  it("ActiveRecord::Encryption.config is ready when accessed before loading ActiveRecord::Base", async () => {
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ActiveRecord::Encryption.config is ready when accessed before loading ActiveRecord::Base", async () => {
     await t.addToConfig(`
         this.config.enableReloading = false;
         this.config.eagerLoad = false;

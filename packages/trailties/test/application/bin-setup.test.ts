@@ -34,7 +34,7 @@ describe("ApplicationTests", () => {
           (
             await t.trails(
               "runner",
-              "console.log(JSON.stringify((await (await ActiveRecord.Base.leaseConnection()).tables()).sort()))",
+              "console.log(JSON.stringify((await (await ActiveRecord.Base.leaseConnection()).tables()).sort()).replaceAll(',', ', '))",
             )
           ).trim();
         File.write("log/test.log", "zomg!");
@@ -45,7 +45,9 @@ describe("ApplicationTests", () => {
 
         await rbFBackquote("bin/setup --skip-server 2>&1");
         expect(File.size("log/test.log")).toBe(0);
-        expect(await listTables()).toBe('["ar_internal_metadata","articles","schema_migrations"]');
+        expect(await listTables()).toBe(
+          '["ar_internal_metadata", "articles", "schema_migrations"]',
+        );
       });
     });
   });
