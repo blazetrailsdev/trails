@@ -465,7 +465,10 @@ export const ClassMethods = {
   publicCommand(this: BaseClass, ...names: string[]): void {
     names.forEach((name) => {
       const prototype = this.prototype;
-      if (!Object.hasOwn(prototype, name))
+      if (
+        !Object.hasOwn(prototype, name) ||
+        Object.getOwnPropertyDescriptor(prototype, name)!.value === undefined
+      )
         Object.defineProperty(this.prototype, name, {
           value: function (this: object, ...args: unknown[]) {
             return (

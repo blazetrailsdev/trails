@@ -457,6 +457,18 @@ describe("Thor::Base", () => {
       );
       expect(Object.keys(child.commands())).toEqual(["build"]);
     });
+
+    it("redefines an undefined command so it reaches the parent again", () => {
+      const parent = baseclass();
+      parent.prototype.build = (name: string) => `built ${name}`;
+      const child = subclass(parent);
+      child.publicCommand("build");
+      child.removeCommand("build", { undefine: true });
+      child.publicCommand("build");
+      expect((new child() as Instance & { build(name: string): string }).build("app")).toBe(
+        "built app",
+      );
+    });
   });
 
   describe(".namespace", () => {
