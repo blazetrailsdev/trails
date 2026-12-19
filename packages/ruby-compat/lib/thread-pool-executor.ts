@@ -217,7 +217,7 @@ export class ThreadPoolExecutor {
         const run = task;
         const posted = (run === this._shiftTask ? this._handoff[0] : run) as { seat?: unknown };
         await (
-          adapter.turn ? adapter.turn(posted?.seat ?? seat, run) : (async () => run())()
+          adapter.turn ? adapter.turn(seat, run, posted?.seat ?? seat) : (async () => run())()
         ).catch(() => null);
         this.completedTaskCount += 1;
         task = this._queue.shift() ?? (await this._nextTask());
