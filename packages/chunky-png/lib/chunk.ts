@@ -1,3 +1,4 @@
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { fetch } from "@blazetrails/ruby-compat/hash";
@@ -184,16 +185,9 @@ export class Transparency extends Generic {
 export class ImageData extends Generic {
   static combineChunks(dataChunks: ImageData[]): Uint8Array {
     const zstream = new Zlib.Inflate();
-    const parts: Uint8Array[] = [];
-    dataChunks.forEach((c) => parts.push(zstream.inflate(c.content)));
-    parts.push(zstream.finish());
+    dataChunks.forEach((c) => zstream.append(c.content));
+    const inflated = zstream.finish();
     zstream.close();
-    const inflated = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    let offset = 0;
-    for (const p of parts) {
-      inflated.set(p, offset);
-      offset += p.length;
-    }
     return inflated;
   }
 
@@ -397,7 +391,7 @@ export class InternationalText extends Base {
   }
 
   get content(): Uint8Array {
-    let textField = this.text;
+    let textField = encode(this.text, "utf-8");
     textField =
       this.compressed === ChunkyPNG.COMPRESSED_CONTENT
         ? Zlib.Deflate.deflate(textField)
@@ -408,7 +402,7 @@ export class InternationalText extends Base {
         this.compressed,
         this.compression,
         this.languageTag,
-        this.translatedKeyword,
+        encode(this.translatedKeyword, "utf-8"),
         textField,
       ],
       "Z*CCZ*Z*a*",

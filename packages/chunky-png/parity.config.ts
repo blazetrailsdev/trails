@@ -27,19 +27,6 @@ export default {
       testFile,
       reason: NOT_NEEDED,
     })),
-    ...(
-      [
-        [".from_io", ["should raise an error when loading a file with a bad signature", "should raise an error if the CRC of a chunk is incorrect", "should raise an error for a stream that is too short", "should read a stream with trailing data without failing"]],
-        ["#metadata", ["should load uncompressed tXTt chunks correctly", "should load compressed zTXt chunks correctly", "ignores iTXt chunks"]],
-        ["#physical_chunk", ["should read and write pHYs chunks correctly"]],
-        ["#iTXt_chunk", ["should read iTXt chunks correctly", "should handle incorrect UTF-8 encoding in iTXt chunks", "should handle UTF-8 in iTXt compressed chunks correctly", "should handle UTF-8 in iTXt chunks correctly", "should transform non UTF-8 iTXt fields to UTF-8 on write"]],
-      ] as [string, string[]][]
-    ).map(([className, tests]) => ({
-      testFile: "datastream_spec.rb",
-      className,
-      tests,
-      reason: DECODES,
-    })),
     { package: "chunky-png", testFile: "/image_spec.rb", reason: DECODES },
     {
       testFile: "canvas_spec.rb",

@@ -331,3 +331,77 @@ describe("Zlib.inflate", () => {
     expect(hex(Zlib.inflate(Zlib.deflate(BINARY)))).toBe(hex(BINARY));
   });
 });
+
+describe("Zlib::Inflate#<<", () => {
+  it("buffers each chunk's output for finish", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated.subarray(0, 5)).append(deflated.subarray(5));
+    expect(new TextDecoder().decode(zstream.finish())).toBe("hello world");
+  });
+
+  it("leaves its output for the next inflate", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated.subarray(0, 8));
+    expect(new TextDecoder().decode(zstream.inflate(deflated.subarray(8)))).toBe("hello world");
+  });
+
+  it("passes input after the end of the stream through to the output", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const xy = new TextEncoder().encode("XY");
+    const joined = new Uint8Array(deflated.length + 2);
+    joined.set(deflated);
+    joined.set(xy, deflated.length);
+    const z1 = new Zlib.Inflate();
+    z1.append(joined);
+    expect(new TextDecoder().decode(z1.finish())).toBe("hello worldXY");
+    const z2 = new Zlib.Inflate();
+    z2.append(deflated).append(xy);
+    expect(new TextDecoder().decode(z2.finish())).toBe("hello worldXY");
+  });
+
+  it("raises BufError when nil ends a truncated stream", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated.subarray(0, 6));
+    expect(() => zstream.append(null)).toThrow(Zlib.BufError);
+  });
+
+  it("inflate passes input after the end of the stream through", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const xy = new TextEncoder().encode("XY");
+    const joined = new Uint8Array(deflated.length + 2);
+    joined.set(deflated);
+    joined.set(xy, deflated.length);
+    const z1 = new Zlib.Inflate();
+    expect(new TextDecoder().decode(z1.inflate(joined))).toBe("hello world");
+    expect(new TextDecoder().decode(z1.finish())).toBe("XY");
+    const z2 = new Zlib.Inflate();
+    z2.append(joined);
+    expect(z2.inflate(xy)).toEqual(new Uint8Array());
+    expect(new TextDecoder().decode(z2.finish())).toBe("hello worldXYXY");
+  });
+
+  it("inflate after a stream that ended exactly at its input passes the input through", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated);
+    expect(zstream.inflate(new TextEncoder().encode("XY"))).toEqual(new Uint8Array());
+    expect(new TextDecoder().decode(zstream.finish())).toBe("hello worldXY");
+  });
+
+  it("raises BufError when nil ends a gzip stream with a cut trailer", () => {
+    const gz = new Zlib.Deflate(-1, Zlib.MAX_WBITS + 16).deflate("hello world", Zlib.FINISH);
+    const zstream = new Zlib.Inflate(31);
+    zstream.append(gz.subarray(0, gz.length - 4));
+    expect(() => zstream.append(null)).toThrow(Zlib.BufError);
+  });
+
+  it("finish raises BufError on a truncated stream", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated.subarray(0, 6));
+    expect(() => zstream.finish()).toThrow(Zlib.BufError);
+  });
+});

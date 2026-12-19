@@ -346,23 +346,39 @@ function doWriteconv(string: string, enc: Encoding | null): Uint8Array {
   return new TextEncoder().encode(string);
 }
 
-/** `FMODE_READABLE` (`vendor/ruby/v3.3.11/include/ruby/io.h:270`). */
-const FMODE_READABLE = 0x00000001;
+/**
+ * `FMODE_READABLE` (`vendor/ruby/v3.3.11/include/ruby/io.h:270`).
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `FMODE_READABLE`.
+ */
+export const FMODE_READABLE = 0x00000001;
 
-/** `FMODE_WRITABLE` (`vendor/ruby/v3.3.11/include/ruby/io.h:273`). */
-const FMODE_WRITABLE = 0x00000002;
+/**
+ * `FMODE_WRITABLE` (`vendor/ruby/v3.3.11/include/ruby/io.h:273`).
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `FMODE_WRITABLE`.
+ */
+export const FMODE_WRITABLE = 0x00000002;
 
 /** `FMODE_READWRITE` (`vendor/ruby/v3.3.11/include/ruby/io.h:276`). */
 const FMODE_READWRITE = FMODE_READABLE | FMODE_WRITABLE;
 
-/** `FMODE_BINMODE` (`vendor/ruby/v3.3.11/include/ruby/io.h:287`). */
-const FMODE_BINMODE = 0x00000004;
+/**
+ * `FMODE_BINMODE` (`vendor/ruby/v3.3.11/include/ruby/io.h:287`).
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `FMODE_BINMODE`.
+ */
+export const FMODE_BINMODE = 0x00000004;
 
 /** `FMODE_SYNC` (`vendor/ruby/v3.3.11/include/ruby/io.h:294`). */
 const FMODE_SYNC = 0x00000008;
 
-/** `FMODE_APPEND` (`vendor/ruby/v3.3.11/include/ruby/io.h:315`). */
-const FMODE_APPEND = 0x00000040;
+/**
+ * `FMODE_APPEND` (`vendor/ruby/v3.3.11/include/ruby/io.h:315`).
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `FMODE_APPEND`.
+ */
+export const FMODE_APPEND = 0x00000040;
 
 /** `FMODE_CREATE` (`vendor/ruby/v3.3.11/include/ruby/io.h:323`). */
 const FMODE_CREATE = 0x00000080;
@@ -370,8 +386,12 @@ const FMODE_CREATE = 0x00000080;
 /** `FMODE_EXCL` (`vendor/ruby/v3.3.11/include/ruby/io.h:331`). */
 const FMODE_EXCL = 0x00000400;
 
-/** `FMODE_TRUNC` (`vendor/ruby/v3.3.11/include/ruby/io.h:337`). */
-const FMODE_TRUNC = 0x00000800;
+/**
+ * `FMODE_TRUNC` (`vendor/ruby/v3.3.11/include/ruby/io.h:337`).
+ *
+ * @noRailsEquivalent PERMANENT — Ruby core `FMODE_TRUNC`.
+ */
+export const FMODE_TRUNC = 0x00000800;
 
 /** `FMODE_TEXTMODE` (`vendor/ruby/v3.3.11/include/ruby/io.h:351`). */
 const FMODE_TEXTMODE = 0x00001000;
@@ -409,8 +429,11 @@ function rbEncWarn(message: string): void {
  * `rb_io_modestr_fmode` (`vendor/ruby/v3.3.11/io.c:6443`) — the `FMODE_*` flags a mode
  * string names, which `rb_io_extract_modeenc` (`io.c:6881`) records on the
  * stream as `fptr->mode`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT — Ruby core `rb_io_modestr_fmode` (`vendor/ruby/v3.3.11/io.c:6443`).
  */
-function rbIoModestrFmode(modestr: string): number {
+export function rbIoModestrFmode(modestr: string): number {
   let fmode = 0;
   let m = 0;
   switch (modestr[m++]) {

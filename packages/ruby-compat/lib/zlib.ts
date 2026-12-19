@@ -648,6 +648,7 @@ function _gzipMember(): ZStream {
       shiftInput(8);
       state = "done";
     }
+    if (flush === Zlib.FINISH && state !== "done") throw new ZError("buffer error");
   };
   z.isFinished = () => state === "done";
   return z;
@@ -710,12 +711,51 @@ class Inflate {
   }
 
   /** `rb_inflate_inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2145`). */
-  inflate(string: string | Uint8Array): Uint8Array {
-    const bytes = typeof string === "string" ? binaryBytes(string) : string;
+  inflate(src: string | Uint8Array | null): Uint8Array {
+    let dst: Uint8Array;
+    if (this.z.isFinished()) {
+      if (src == null) {
+        dst = this.z.detachBuffer();
+      } else {
+        this.z.appendBuffer(typeof src === "string" ? binaryBytes(src) : src);
+        dst = new Uint8Array();
+      }
+    } else {
+      const totalIn = this.z.totalIn;
+      this.doInflate(src);
+      if (this.z.isFinished() && this.z.totalIn === totalIn) {
+        this.zstreamPassthroughInput();
+        dst = new Uint8Array();
+      } else {
+        dst = this.z.detachBuffer();
+        if (this.z.isFinished()) this.zstreamPassthroughInput();
+      }
+    }
+    return dst;
+  }
+
+  /** `zstream_passthrough_input` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:942`). */
+  private zstreamPassthroughInput(): void {
+    if (this.z.input.length > 0) {
+      this.z.appendBuffer(this.z.input);
+      this.z.input = new Uint8Array();
+    }
+  }
+
+  /** `do_inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2064`). */
+  private doInflate(src: string | Uint8Array | null): void {
+    if (src == null) {
+      try {
+        this.z.run(new Uint8Array(), Zlib.FINISH);
+      } catch {
+        throw new BufError("buffer error");
+      }
+      return;
+    }
+    const bytes = typeof src === "string" ? binaryBytes(src) : src;
     this.fed.push(bytes);
     try {
       this.z.run(bytes, Zlib.SYNC_FLUSH);
-      return this.z.detachBuffer();
     } catch (error) {
       throw new ZError((error as Error).message);
     }
@@ -761,11 +801,28 @@ class Inflate {
   }
 
   /**
-   * `rb_zstream_finish` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1409`). Every
-   * chunk was inflated to a sync point as it arrived, so nothing is left.
+   * `rb_zstream_finish` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1409`): its
+   * `Z_FINISH` run raises `Zlib::BufError` on a stream that has not ended,
+   * and otherwise answers the output still held in the buffer.
    */
   finish(): Uint8Array {
-    return new Uint8Array();
+    if (!this.z.isFinished(true)) throw new BufError("buffer error");
+    return this.z.detachBuffer();
+  }
+
+  /**
+   * `rb_inflate_addstr` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2210`), `Zlib::Inflate#<<`:
+   * inflates the chunk and leaves its output in the buffer; once the stream
+   * has ended, input is passed through to the buffer as it is.
+   */
+  append(src: string | Uint8Array | null): this {
+    if (this.z.isFinished()) {
+      if (src != null) this.z.appendBuffer(typeof src === "string" ? binaryBytes(src) : src);
+    } else {
+      this.doInflate(src);
+      if (this.z.isFinished()) this.zstreamPassthroughInput();
+    }
+    return this;
   }
 }
 
