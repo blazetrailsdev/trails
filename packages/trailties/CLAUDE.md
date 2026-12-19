@@ -735,9 +735,11 @@ Until `trailties-parity-100-gate` lands, CI's "Trailties parity ratchet" step
 
 - a trailties test is under the wrong describe (Desc) or in the wrong file
   (Move), as `pnpm parity:test --package trailties --missing` reports;
-- an `it.skip`, `test.skip` or `describe.skip` under `packages/trailties/test`
-  has no `PERMANENT-SKIP:` or `BLOCKED: <story-id>` comment line directly above
-  it, or above the run of one-line skips it belongs to;
+- a skipped or todo test or suite under `packages/trailties/test` (`it.skip`,
+  `test.skip`, `describe.skip`, their `.each` forms, `it.todo`, `xit`) has
+  neither a `PERMANENT-SKIP:` line nor a `BLOCKED: <story-id>` line naming a
+  story that is not done or closed, read as `parity:test`'s extractor reads it
+  (`skipReceipt`, `extract-ts-core.ts`);
 - test Miss or API Miss differs from
   `packages/trailties/parity/parity-ratchet.json`.
 

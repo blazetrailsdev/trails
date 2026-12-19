@@ -106,18 +106,19 @@ export default class VitestReporter implements Reporter {
     const codes = this.results.map((result) => result.resultCode);
     const count = (code: string) => codes.filter((resultCode) => resultCode === code).length;
     const totalTime = (performance.now() - this.startTime) / 1000;
+    if (env.TRAILS_TEST_VERBOSE == null) STDOUT.puts();
     STDOUT.puts();
     STDOUT.puts(
       `Finished in ${totalTime.toFixed(6)}s, ${(codes.length / totalTime).toFixed(4)} runs/s.`,
     );
     for (const error of errors) {
-      STDOUT.puts();
       if (error.message.startsWith("Transform failed with ")) {
         for (const [, location, text] of error.message.matchAll(/^(.+?): ERROR: (.+)$/gm)) {
           STDERR.puts(`${location}: syntax error, ${text}`);
         }
         continue;
       }
+      STDOUT.puts();
       const missing = /Cannot find (?:module|package) '([^']+)'/.exec(error.message);
       STDOUT.puts(missing ? `cannot load such file -- ${missing[1]}` : error.message);
     }
