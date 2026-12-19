@@ -331,3 +331,12 @@ describe("Zlib.inflate", () => {
     expect(hex(Zlib.inflate(Zlib.deflate(BINARY)))).toBe(hex(BINARY));
   });
 });
+
+describe("Zlib::Inflate#<<", () => {
+  it("buffers each chunk's output for finish", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated.subarray(0, 5)).append(deflated.subarray(5));
+    expect(new TextDecoder().decode(zstream.finish())).toBe("hello world");
+  });
+});

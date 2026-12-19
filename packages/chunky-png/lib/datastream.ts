@@ -1,8 +1,13 @@
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { pack } from "@blazetrails/ruby-compat/array";
 import { type Enumerator, toEnum } from "@blazetrails/ruby-compat/enumerator";
 import { File } from "@blazetrails/ruby-compat/file";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import type { Base, ChunkIO, End, Header, ImageData, Palette, Transparency } from "./chunk.js";
+import * as Chunk from "./chunk.js";
+import type { Base, ChunkIO, Physical, ChunkReadIO } from "./chunk.js";
+import { End, Header, ImageData, Palette, Transparency } from "./chunk.js";
+import { ChunkyPNG } from "./namespaces.js";
 
 export class Datastream {
   static readonly SIGNATURE: Uint8Array = pack([137, 80, 78, 71, 13, 10, 26, 10], "C8");
@@ -15,7 +20,7 @@ export class Datastream {
 
   transparencyChunk: Transparency | null = null;
 
-  physicalChunk: Base | null = null;
+  physicalChunk: Physical | null = null;
 
   dataChunks: ImageData[];
 
@@ -24,6 +29,49 @@ export class Datastream {
   constructor() {
     this.otherChunks = [];
     this.dataChunks = [];
+  }
+
+  static fromBlob(str: Uint8Array): Datastream {
+    return this.fromIo(new StringIO<Uint8Array>(str, "rb"));
+  }
+
+  static fromString(str: Uint8Array): Datastream {
+    return this.fromBlob(str);
+  }
+
+  static async fromFile(filename: string): Promise<Datastream> {
+    let ds: Datastream | null = null;
+    await File.openAsync(filename, "rb", (f) => {
+      ds = this.fromIo(f);
+    });
+    return ds!;
+  }
+
+  static fromIo(io: ChunkReadIO & { setEncoding(enc: string): unknown }): Datastream {
+    io.setEncoding("BINARY");
+    this.verifySignatureBang(io);
+
+    const ds = new this();
+    while (ds.endChunk == null) {
+      const chunk = Chunk.read(io);
+      if (chunk instanceof Header) ds.headerChunk = chunk;
+      else if (chunk instanceof Palette) ds.paletteChunk = chunk;
+      else if (chunk instanceof Transparency) ds.transparencyChunk = chunk;
+      else if (chunk instanceof ImageData) ds.dataChunks.push(chunk);
+      else if (chunk instanceof Chunk.Physical) ds.physicalChunk = chunk;
+      else if (chunk instanceof End) ds.endChunk = chunk;
+      else ds.otherChunks.push(chunk);
+    }
+    return ds;
+  }
+
+  static verifySignatureBang(io: ChunkReadIO): void {
+    const signature = io.read(Datastream.SIGNATURE.length);
+    if (!rbEqual(signature, Datastream.SIGNATURE)) {
+      throw new ChunkyPNG.SignatureMismatch(
+        `PNG signature not found, found ${rbInspect(signature)} instead of ${rbInspect(Datastream.SIGNATURE)}!`,
+      );
+    }
   }
 
   eachChunk<T>(block: (chunk: Base) => T): T {
@@ -48,6 +96,10 @@ export class Datastream {
       }
     });
     return metadata;
+  }
+
+  imagedata(): Uint8Array {
+    return ImageData.combineChunks(this.dataChunks);
   }
 
   write(io: ChunkIO): void {

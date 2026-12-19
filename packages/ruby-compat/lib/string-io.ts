@@ -32,7 +32,7 @@ export class StringIO<S extends string | Uint8Array = string> {
   #_readable = true;
   #_writable = true;
 
-  constructor(string: S = "" as S) {
+  constructor(string: S = "" as S, mode: string | null = null) {
     this.#ptr = {
       string: new Uint8Array(0),
       binary: string instanceof Uint8Array,
@@ -41,6 +41,9 @@ export class StringIO<S extends string | Uint8Array = string> {
     };
     this.write(string);
     this.#ptr.pos = 0;
+    if (mode == null) return;
+    if (mode.startsWith("r") && !mode.includes("+")) this.#_writable = false;
+    if (mode.includes("b")) this.binmode();
   }
 
   /**

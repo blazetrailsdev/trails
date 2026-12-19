@@ -690,6 +690,7 @@ class Inflate {
   private readonly z: ZStream;
   private readonly windowBits: number;
   private readonly fed: Uint8Array[] = [];
+  private readonly buffered: Uint8Array[] = [];
 
   constructor(windowBits = 15) {
     this.windowBits = windowBits;
@@ -762,10 +763,27 @@ class Inflate {
 
   /**
    * `rb_zstream_finish` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1409`). Every
-   * chunk was inflated to a sync point as it arrived, so nothing is left.
+   * chunk was inflated to a sync point as it arrived, so what is left is the
+   * output {@link Inflate#append} buffered.
    */
   finish(): Uint8Array {
-    return new Uint8Array();
+    const buffered = this.buffered.splice(0);
+    const out = new Uint8Array(buffered.reduce((n, b) => n + b.length, 0));
+    let at = 0;
+    for (const b of buffered) {
+      out.set(b, at);
+      at += b.length;
+    }
+    return out;
+  }
+
+  /**
+   * `rb_inflate_addstr` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2210`), `Zlib::Inflate#<<`:
+   * inflates the chunk and keeps its output for {@link Inflate#finish}.
+   */
+  append(src: string | Uint8Array): this {
+    this.buffered.push(this.inflate(src));
+    return this;
   }
 }
 

@@ -159,3 +159,11 @@ describe("StringIO#truncate", () => {
     expect(() => io.truncate(0)).toThrow(IOError);
   });
 });
+
+describe("StringIO.new with a mode", () => {
+  it("opens read-only and binary for rb", () => {
+    const io = new StringIO<Uint8Array>(new Uint8Array([1, 2]), "rb");
+    expect(io.read(2)).toEqual(new Uint8Array([1, 2]));
+    expect(io.isClosedWrite()).toBe(true);
+  });
+});
