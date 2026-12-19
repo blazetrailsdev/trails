@@ -1,4 +1,4 @@
-// Folds one scripts/bench/conduit/run.sh pass into a single JSON record for perf/history.jsonl.
+// Folds one scripts/bench/{conduit,chat}/run.sh pass into a single JSON record for perf/history.jsonl.
 import { readFile, readdir } from "node:fs/promises";
 import { cpus } from "node:os";
 import { analyzeHeap, heapServerScore } from "./heap-profile.mjs";
@@ -38,15 +38,21 @@ const allocBytes = (await readdir(`${out}/prof`)).some((f) => f.endsWith(".heapp
   ? analyzeHeap(loadProfile(`${out}/prof`, ".heapprofile", heapServerScore).profile).total
   : null;
 
+const bench = process.env.BENCH_NAME ?? "conduit";
+const workerUsage =
+  num(process.env.BENCH_WORKER_AFTER) !== null && num(process.env.BENCH_WORKER_BEFORE) !== null
+    ? num(process.env.BENCH_WORKER_AFTER) - num(process.env.BENCH_WORKER_BEFORE)
+    : null;
 const round = (x, p = 2) => (x === null || x === undefined ? null : +x.toFixed(p));
 console.log(
   JSON.stringify({
     date: new Date().toISOString(),
+    ...(bench === "conduit" ? {} : { bench, baseline: process.env.BENCH_BASELINE || null }),
     app: process.env.BENCH_APP ?? "trails",
     pass: process.env.BENCH_PASS ?? "plain",
     thresholds_ok: process.env.BENCH_THRESHOLDS_OK !== "false",
     trails_sha: trailsSha,
-    challenge_sha: challengeSha,
+    challenge_sha: challengeSha || null,
     release: process.env.BENCH_RELEASE || null,
     side: process.env.BENCH_SIDE || null,
     runner: process.env.RUNNER_NAME ?? null,
@@ -57,6 +63,12 @@ console.log(
     http_reqs: reqs,
     req_per_s: round(m.http_reqs?.rate),
     cpu_us_per_req: usage !== null && reqs > 0 ? round(usage / reqs) : null,
+    ...(bench === "conduit"
+      ? {}
+      : {
+          worker_cpu_us_per_req:
+            workerUsage !== null && reqs > 0 ? round(workerUsage / reqs) : null,
+        }),
     p50_ms: round(dur.med),
     p95_ms: round(dur["p(95)"]),
     p99_ms: round(dur["p(99)"]),
