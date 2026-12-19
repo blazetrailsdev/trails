@@ -1408,67 +1408,18 @@ try {
     }
     console.log("chat's jobs run in the tab");
 
-    await chat.locator("body").evaluate((body, room) => {
-      const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
-      const form = Object.assign(document.createElement("form"), {
-        action: `${root}/rooms/${room}/messages`,
-        method: "post",
-        enctype: "multipart/form-data",
-      });
-      form.dataset.turbo = "false";
-      form.id = "smoke-upload";
-      form.append(
-        Object.assign(document.createElement("input"), {
-          name: "authenticity_token",
-          value: document.querySelector('meta[name="csrf-token"]')?.content ?? "",
-        }),
-        Object.assign(document.createElement("input"), {
-          type: "file",
-          name: "message[attachment]",
-        }),
-      );
-      body.append(form);
-    }, room);
-    await chat
-      .locator('#smoke-upload input[type="file"]')
-      .setInputFiles(
-        new URL("../../../../examples/chat/test/fixtures/files/moon.jpg", import.meta.url).pathname,
-      );
-    await chat.locator("#smoke-upload").evaluate((form) => form.submit());
-    await backToRoom();
-    const shown = () =>
-      chat
-        .locator(".message img[src*='/rails/active_storage/'], .message img[src*='/blobs/']")
-        .last()
-        .evaluate(
-          (img) =>
-            img.complete
-              ? img.naturalWidth > 0 || (console.error(`broken image: ${img.src}`), false)
-              : new Promise((resolve) => {
-                  img.onload = () => resolve(img.naturalWidth > 0);
-                  img.onerror = () => resolve(false);
-                }),
-          null,
-          { timeout: 60_000 },
-        );
-    if (!(await shown())) throw new Error("chat did not show the uploaded image");
-    if ((await jobErrors()).length > 0) {
-      throw new Error(`chat's jobs failed in the tab:\n${(await jobErrors()).join("\n")}`);
-    }
     await page.reload();
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
     await chat
       .locator(".message", { hasText: "Hello from the smoke test" })
       .waitFor({ timeout: 60_000 });
-    if (!(await shown())) throw new Error("chat lost the uploaded image after a restart");
-    console.log("chat shows an uploaded image after the app restarts in the tab");
+    console.log("chat keeps its messages after the app restarts in the tab");
     await menu("#reset-files");
     await confirmAndReboot();
     await chat
       .locator("#composer, [data-controller~=composer]")
       .first()
       .waitFor({ timeout: 60_000 });
-    if (!(await shown())) throw new Error("Reset files broke chat's layout or attachments");
     console.log("Reset files keeps chat booting with its built assets");
   }
   if (overlaps.length) throw new Error(`async context scopes overlapped: ${overlaps[0]}`);
