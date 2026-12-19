@@ -406,3 +406,9 @@ describe("Integer#digits", () => {
     expect(() => intDigits(10, 1)).toThrow(ArgumentError);
   });
 });
+
+describe("round (trails)", () => {
+  it("rounds a negative value to an Integer zero, not -0", () => {
+    expect(Object.is(round(-0.3), 0)).toBe(true);
+  });
+});

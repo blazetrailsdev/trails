@@ -66,7 +66,7 @@ export function round(x: number | { round(ndigits?: number): unknown }, ndigits 
 
 function roundHalfUp(x: number, s: number): number {
   const xs = x * s;
-  let f = Math.sign(xs) * Math.round(Math.abs(xs));
+  let f = Math.sign(xs) * Math.round(Math.abs(xs)) + 0;
   if (s === 1) return f;
   if (x > 0) {
     if ((f + 0.5) / s <= x) f += 1;

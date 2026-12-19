@@ -23,8 +23,11 @@ describe("ChunkyPNG::Chunk (trails)", () => {
     const text = roundTrip(new Chunk.Text("Title", "Hello")) as Chunk.Text;
     expect([text.keyword, text.value]).toEqual(["Title", "Hello"]);
 
-    const ztext = roundTrip(new Chunk.CompressedText("Comment", "zipped")) as Chunk.Text;
-    expect([ztext.keyword, ztext.value]).toEqual(["Comment", "zipped"]);
+    const ztext = roundTrip(roundTrip(new Chunk.CompressedText("Commént", "zippé"))) as Chunk.Text;
+    expect([ztext.keyword, ztext.value]).toEqual(["Commént", "zippé"]);
+
+    const ntext = roundTrip(roundTrip(new Chunk.Text("Tïtle", "héllo"))) as Chunk.Text;
+    expect([ntext.keyword, ntext.value]).toEqual(["Tïtle", "héllo"]);
 
     const generic = roundTrip(new Chunk.Generic("abCD", "xyz"));
     expect(generic).toBeInstanceOf(Chunk.Generic);
@@ -76,7 +79,7 @@ describe("ChunkyPNG::Chunk (trails)", () => {
     itxt.setLanguageTag("fr-FR");
     itxt.setTranslatedKeyword("Titre");
     itxt.setText("bonjour é");
-    const read = roundTrip(itxt) as Chunk.InternationalText;
+    const read = roundTrip(roundTrip(itxt)) as Chunk.InternationalText;
     expect(read).toBeInstanceOf(Chunk.InternationalText);
     expect([read.keyword, read.text, read.languageTag, read.translatedKeyword]).toEqual([
       "Title",

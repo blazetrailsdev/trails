@@ -1,7 +1,9 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { fetch } from "@blazetrails/ruby-compat/hash";
 import { binaryString } from "@blazetrails/ruby-compat/io";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { forceEncoding, isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { ChunkyPNG } from "./namespaces.js";
@@ -21,10 +23,10 @@ export function read(io: ChunkReadIO): Base {
 
   verifyCrcBang(type, content, crc);
 
-  const klass = Object.hasOwn(CHUNK_TYPES, binaryString(type))
-    ? CHUNK_TYPES[binaryString(type)]
-    : Generic;
-  return klass.read(binaryString(type), content);
+  return fetch<(typeof CHUNK_TYPES)[string]>(CHUNK_TYPES, binaryString(type), Generic).read(
+    binaryString(type),
+    content,
+  );
 }
 
 export function readBytes(io: ChunkReadIO, length: number): string | Uint8Array {
@@ -217,7 +219,7 @@ export class Text extends Base {
 
   static read(type: string, content: string | Uint8Array): Text {
     const [keyword, value] = unpack(content, "Z*a*") as Uint8Array[];
-    return new Text(binaryString(keyword), binaryString(value));
+    return new Text(strNew(keyword), strNew(value));
   }
 
   get content(): Uint8Array {
@@ -246,7 +248,7 @@ export class CompressedText extends Base {
         `Compression method ${rbInspect(compression)} not supported!`,
       );
     }
-    return new CompressedText(binaryString(keyword), binaryString(Zlib.Inflate.inflate(value)));
+    return new CompressedText(strNew(keyword), strNew(Zlib.Inflate.inflate(value)));
   }
 
   get content(): Uint8Array {
@@ -357,7 +359,8 @@ export class InternationalText extends Base {
   }
 
   static read(type: string, content: string | Uint8Array): InternationalText {
-    const [keyword, compressed, compression, languageTag, translatedKeyword, rawText] = unpack(
+    // eslint-disable-next-line prefer-const -- Ruby reassigns only `text` of this multiple assignment
+    let [keyword, compressed, compression, languageTag, translatedKeyword, text] = unpack(
       content,
       "Z*CCZ*Z*a*",
     ) as [Uint8Array, number, number, Uint8Array, Uint8Array, Uint8Array];
@@ -374,7 +377,6 @@ export class InternationalText extends Base {
       );
     }
 
-    let text = rawText;
     if (compressed === ChunkyPNG.COMPRESSED_CONTENT) text = Zlib.Inflate.inflate(text);
 
     if (!isValidEncoding(text, "utf-8")) {
@@ -385,9 +387,9 @@ export class InternationalText extends Base {
     }
 
     return new InternationalText(
-      binaryString(keyword),
+      strNew(keyword),
       forceEncoding(text, "utf-8"),
-      binaryString(languageTag),
+      strNew(languageTag),
       forceEncoding(translatedKeyword, "utf-8"),
       compressed,
       compression,
