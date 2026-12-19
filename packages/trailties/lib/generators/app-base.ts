@@ -555,8 +555,9 @@ ${requireStatements.join("\n")}`;
     if (this.options.skipActiveRecord) return;
 
     const [gemName, gemVersion] = this.database.gem();
-    if (this.database.name === "sqlite3" && this.sqliteDriver !== "better-sqlite3") {
-      if (this.sqliteDriver !== "expo-sqlite") return;
+    const sqliteDriver = this.sqliteDriver ?? "better-sqlite3";
+    if (this.database.name === "sqlite3" && sqliteDriver !== "better-sqlite3") {
+      if (sqliteDriver !== "expo-sqlite") return;
       return PackageEntry.version(
         "expo-sqlite",
         "^15.0.0",

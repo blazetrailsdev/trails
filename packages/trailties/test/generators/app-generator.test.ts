@@ -12,9 +12,9 @@ import { assertNoChanges, assertNoMatch } from "@blazetrails/activesupport/testi
 import { capture, quietly } from "@blazetrails/activesupport/testing/stream";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as Actions from "../../lib/generators/actions.js";
 import { AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
 import { TestCase } from "../../lib/generators/test-case.js";
+import * as SharedGeneratorTests from "./shared-generator-tests.js";
 import {
   assertComposeFile,
   assertDevcontainerJsonFile,
@@ -69,47 +69,12 @@ function assertNoGem(name: string): Promise<void> {
   });
 }
 
-async function runGeneratorInstance(
-  args: string[],
-  bundleCommands: string[] = [],
-): Promise<string[]> {
-  const railsCommands: string[] = [];
-  const proto = AppGenerator.prototype as unknown as {
-    isInstall(): boolean;
-    installCommand(command: string): Promise<void>;
-  };
-  const stubs = [
-    vi.spyOn(proto, "isInstall").mockReturnValue(true),
-    vi.spyOn(proto, "installCommand").mockImplementation(async (command: string) => {
-      bundleCommands.push(command);
-    }),
-    vi.spyOn(Actions, "trailsCommand").mockImplementation(async (command: string) => {
-      railsCommands.push(command);
-    }),
-  ];
-  try {
-    await t.runGenerator(args);
-  } finally {
-    for (const stub of stubs) stub.mockRestore();
-  }
-  return railsCommands;
+function runGeneratorInstance(args: string[], bundleCommands: string[] = []): Promise<string[]> {
+  return SharedGeneratorTests.runGeneratorInstance(t, AppGenerator, args, bundleCommands);
 }
 
-async function runGeneratorUsingPrerelease(args: string[]): Promise<void> {
-  const projectPath = File.expandPath(
-    args.find((arg) => !arg.startsWith("--"))!,
-    t.destinationRoot,
-  );
-  const exit = vi.spyOn(process, "exit").mockImplementation((() => {
-    for (const file of ["package.json", "pnpm-lock.yaml"]) {
-      if (File.isExist(File.join(projectPath, file))) File.delete(File.join(projectPath, file));
-    }
-  }) as never);
-  try {
-    await runGeneratorInstance(args);
-  } finally {
-    exit.mockRestore();
-  }
+function runGeneratorUsingPrerelease(args: string[]): Promise<void> {
+  return SharedGeneratorTests.runGeneratorUsingPrerelease(t, AppGenerator, args);
 }
 
 function json(content: string) {

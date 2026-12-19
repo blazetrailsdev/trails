@@ -18,4 +18,5 @@ const APP_PATH = resolveTsThenJs(
 setAppPath(APP_PATH);
 <% } -%>
 
+<%= this.trailsRequireStatement() %>
 await import("@blazetrails/trailties/engine/commands");
