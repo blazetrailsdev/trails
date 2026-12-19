@@ -116,8 +116,8 @@ export namespace Color {
   /** @internal */
   export function cylindricalToCubic(
     hue: number,
-    _saturation: number,
-    _yComponent: number,
+    saturation: number,
+    yComponent: number,
     chroma: number,
   ): number[] | null {
     const huePrime = hue / 60;

@@ -108,7 +108,7 @@ export class Header extends Base {
     this.interlace ??= ChunkyPNG.INTERLACING_NONE;
   }
 
-  static read(_type: string, content: string | Uint8Array): Header {
+  static read(type: string, content: string | Uint8Array): Header {
     const fields = unpack(content, "NNC5") as number[];
     return new Header({
       width: fields[0],
@@ -142,7 +142,7 @@ export class End extends Base {
     super("IEND");
   }
 
-  static read(_type: string, content: string | Uint8Array): End {
+  static read(type: string, content: string | Uint8Array): End {
     if (content.length > 0) {
       throw new ChunkyPNG.ExpectationFailed("The IEND chunk should be empty!");
     }
@@ -213,7 +213,7 @@ export class Text extends Base {
     this.value = value;
   }
 
-  static read(_type: string, content: string | Uint8Array): Text {
+  static read(type: string, content: string | Uint8Array): Text {
     const [keyword, value] = unpack(content, "Z*a*") as Uint8Array[];
     return new Text(binaryString(keyword), binaryString(value));
   }
@@ -233,7 +233,7 @@ export class CompressedText extends Base {
     this.value = value;
   }
 
-  static read(_type: string, content: string | Uint8Array): CompressedText {
+  static read(type: string, content: string | Uint8Array): CompressedText {
     const [keyword, compression, value] = unpack(content, "Z*Ca*") as [
       Uint8Array,
       number,
@@ -300,7 +300,7 @@ export class Physical extends Base {
     return this.ppuy * Physical.INCHES_PER_METER;
   }
 
-  static read(_type: string, content: string | Uint8Array): Physical {
+  static read(type: string, content: string | Uint8Array): Physical {
     const [ppux, ppuy, rawUnit] = unpack(content, "NNC") as number[];
     const unit = rawUnit === 1 ? "meters" : "unknown";
     return new Physical(ppux, ppuy, unit);
@@ -354,7 +354,7 @@ export class InternationalText extends Base {
     return (this.compressed = value);
   }
 
-  static read(_type: string, content: string | Uint8Array): InternationalText {
+  static read(type: string, content: string | Uint8Array): InternationalText {
     const [keyword, compressed, compression, languageTag, translatedKeyword, rawText] = unpack(
       content,
       "Z*CCZ*Z*a*",
@@ -393,9 +393,7 @@ export class InternationalText extends Base {
   }
 
   get content(): Uint8Array {
-    const utf8 = (str: string | Uint8Array) =>
-      typeof str === "string" ? new TextEncoder().encode(str) : str;
-    let textField = utf8(this.text);
+    let textField = this.text;
     textField =
       this.compressed === ChunkyPNG.COMPRESSED_CONTENT
         ? Zlib.Deflate.deflate(textField)
@@ -406,7 +404,7 @@ export class InternationalText extends Base {
         this.compressed,
         this.compression,
         this.languageTag,
-        utf8(this.translatedKeyword),
+        this.translatedKeyword,
         textField,
       ],
       "Z*CCZ*Z*a*",
