@@ -8,6 +8,8 @@ A group chat app: a trails port of 37signals' [once-campfire](https://github.com
 `db/seeds.ts`: a small team two weeks into using Chat, with about 500 messages
 across open, closed and direct rooms, ending a few minutes before the seed runs.
 It seeds nothing in the `production`, `performance` and `test` environments.
+It is not idempotent: on a database that already has users it raises, so run
+`bin/trails db:reset` to seed again.
 
 Sign in as any of them with the password `secret123456`:
 

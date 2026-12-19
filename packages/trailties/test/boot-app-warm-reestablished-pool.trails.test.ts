@@ -36,10 +36,16 @@ describe("a booted app whose connection is re-established", () => {
 
     await Base.removeConnection();
     const pool = await Base.establishConnection();
-    await Promise.all([
-      Trails.application!.executor.wrap(() => undefined),
-      Trails.application!.executor.wrap(() => undefined),
+    let loaded = false;
+    loadAll.mockImplementationOnce(async function (this: SchemaReflection) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      loaded = true;
+    });
+    const sawLoaded = await Promise.all([
+      Trails.application!.executor.wrap(() => loaded),
+      Trails.application!.executor.wrap(() => loaded),
     ]);
+    expect(sawLoaded).toEqual([true, true]);
     expect(loadAll).toHaveBeenCalledTimes(2);
     expect(loadAll.mock.calls[1][0]).toBe(pool);
 
