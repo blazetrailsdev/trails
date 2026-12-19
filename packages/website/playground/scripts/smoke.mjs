@@ -1396,6 +1396,20 @@ try {
       .locator(".message", { hasText: "Hello from the Lexxy composer" })
       .waitFor({ timeout: 60_000 });
     console.log("chat's Lexxy composer sends a message that appears by Turbo Stream");
+    const avatars = await chat.locator("body").evaluate(async () => {
+      const images = [...document.querySelectorAll('img[src*="/avatar"]')];
+      const types = await Promise.all(
+        images.map((img) => fetch(img.src).then((r) => r.headers.get("content-type") ?? "")),
+      );
+      return {
+        count: images.length,
+        loaded: types.filter((type) => type.startsWith("image/") && !type.includes("svg")).length,
+      };
+    });
+    if (!avatars.loaded) {
+      throw new Error(`chat's seeded files did not load: ${avatars.loaded}/${avatars.count}`);
+    }
+    console.log(`chat shows ${avatars.count} files its seed stored through Active Storage`);
 
     await submit("/session", {}, "delete");
     await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
