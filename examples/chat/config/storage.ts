@@ -1,10 +1,12 @@
+import { Trails } from "@blazetrails/trailties";
+
 export default {
   test: {
     service: "Disk",
-    root: "tmp/storage",
+    root: String(Trails.root()!.join("tmp/storage")),
   },
   local: {
     service: "Disk",
-    root: "storage/files",
+    root: String(Trails.root()!.join("storage", "files")),
   },
 };

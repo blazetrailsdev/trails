@@ -14,6 +14,7 @@
     "src",
     "templates",
     "vite.config.ts",
+    "scripts/seed-image.ts",
     "../node_modules/@blazetrails/browser-runtime/lib/virtual.d.ts"
   ]
 }
