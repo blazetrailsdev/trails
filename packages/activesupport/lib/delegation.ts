@@ -42,6 +42,7 @@ export interface DelegateOptions {
   signature?: string | null;
 }
 
+/** @perf 2% — PERMANENT */
 function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
   const read = (value as Record<string, unknown>)[name];
   if (typeof read !== "function") return read;
