@@ -40,6 +40,7 @@ describe("a booted app whose connection is re-established", () => {
     loadAll.mockImplementationOnce(async function (this: SchemaReflection) {
       await new Promise((resolve) => setTimeout(resolve, 10));
       loaded = true;
+      return this;
     });
     const sawLoaded = await Promise.all([
       Trails.application!.executor.wrap(() => loaded),
