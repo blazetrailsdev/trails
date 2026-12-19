@@ -56,17 +56,16 @@ async function v4UrlForDirectUpload(
   return v4Url;
 }
 
-function stubIamRequests(): string[] {
-  const requested: string[] = [];
-  vi.stubGlobal("fetch", async (url: string | URL) => {
-    requested.push(String(url));
-    if (new URL(String(url)).hostname === "169.254.169.254")
+function stubIamRequests() {
+  const requested = vi.fn(async (url: string, _init?: RequestInit) => {
+    if (new URL(url).hostname === "169.254.169.254")
       return new Response("trails@trails.iam.gserviceaccount.com", {
         headers: { "Metadata-Flavor": "Google" },
       });
-    if (String(url) === "https://oauth2.googleapis.com/token") return Response.json({});
+    if (url === "https://oauth2.googleapis.com/token") return Response.json({});
     return Response.json({ signedBlob: "test_signed_blob" });
   });
+  vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => requested(String(url), init));
   return requested;
 }
 
@@ -469,7 +468,10 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       filename: new Filename("test.txt"),
       contentType: "text/plain",
     });
-    expect(requested).toContain("https://oauth2.googleapis.com/token");
+    expect(requested).toHaveBeenCalledWith(
+      "https://oauth2.googleapis.com/token",
+      expect.anything(),
+    );
   });
 
   it("overridden IAM client credentials", async () => {
@@ -485,7 +487,10 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       filename: new Filename("test.txt"),
       contentType: "text/plain",
     });
-    expect(requested).not.toContain("https://oauth2.googleapis.com/token");
+    expect(requested).not.toHaveBeenCalledWith(
+      "https://oauth2.googleapis.com/token",
+      expect.anything(),
+    );
   });
 });
 
