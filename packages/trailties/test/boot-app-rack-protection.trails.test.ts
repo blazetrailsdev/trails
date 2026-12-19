@@ -3,7 +3,6 @@ import type { RackEnv } from "@blazetrails/rack";
 import { AuthenticityToken, SessionHijacking } from "@blazetrails/rack-protection";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 const seen: { csrf?: unknown; masked?: string; perForm?: string; foo?: unknown } = {};
@@ -32,7 +31,7 @@ describe("a booted app mounts Rack::Protection over its session store", () => {
     Trails.application!.config.middleware.use(SessionHijacking, { logging: false });
     Trails.application!.config.middleware.use(AuthenticityToken, { logging: false });
     Trails.application!.config.middleware.use(Recorder);
-    await Trails.initialize();
+    await Trails.initializeBang();
   });
 
   beforeEach(() => {
@@ -41,7 +40,7 @@ describe("a booted app mounts Rack::Protection over its session store", () => {
 
   afterAll(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("accepts a POST carrying the stored token", async ({ task }) => {

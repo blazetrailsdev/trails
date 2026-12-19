@@ -35,14 +35,14 @@ describe("ServerTest", () => {
   beforeAll(async () => {
     await import("../fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("../fixtures/boot-app", import.meta.url).pathname);
-    app = await Trails.initialize();
+    app = await Trails.initializeBang();
   });
 
   afterAll(() => {
     vi.restoreAllMocks();
     setEnv("TRAILS_ENV", savedTrailsEnv);
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("restart trails server with custom pid file path", { timeout: 120_000 }, async () => {
@@ -72,7 +72,7 @@ describe("ServerTest", () => {
       output.push("Hello world");
     });
     Trails.logger = new BroadcastLogger(new Logger(null)) as unknown as Logger;
-    vi.spyOn(Trails, "initialize").mockResolvedValue(app);
+    vi.spyOn(Trails, "initializeBang").mockResolvedValue(app);
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(Handler.Node, "run").mockImplementation((async () => {
       output.push("Listening");
@@ -81,7 +81,7 @@ describe("ServerTest", () => {
 
     vi.spyOn(Trails, "root").mockReturnValue(new Pathname(Dir.mktmpdir()));
     vi.spyOn(Builder, "parseFile").mockImplementation((async () => {
-      const app = await Trails.initialize();
+      const app = await Trails.initializeBang();
       await app.loadServer();
       return app;
     }) as never);

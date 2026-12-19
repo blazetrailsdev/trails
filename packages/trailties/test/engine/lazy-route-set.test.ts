@@ -9,7 +9,6 @@ import { Methods } from "@blazetrails/rack-test";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { rbModMethodDefined, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import type { Engine } from "../../lib/engine.js";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -269,7 +268,7 @@ describe("Engine::LazyRouteSetTest", { timeout: 240_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("engine lazily loads routes when invoking url helpers", async () => {

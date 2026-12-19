@@ -110,7 +110,7 @@ beforeEach(() => resetLoadHooks());
 afterEach(() => {
   fsAdapterConfig.adapter = PREV;
   resetLoadHooks();
-  Application.appClass = null;
+  Trails.appClass = null;
 });
 
 describe("Application", () => {
@@ -128,7 +128,7 @@ describe("Application", () => {
     it("sets appClass to the registered subclass", () => {
       class MyApp extends Application {}
       Application.register(MyApp);
-      expect(Application.appClass).toBe(MyApp);
+      expect(Trails.appClass).toBe(MyApp);
     });
 
     it("fires :before_configuration load hooks with the subclass", () => {
@@ -379,7 +379,7 @@ describe("Trails.application integration (PR 2.6 hello-world fixture)", () => {
   it("initializes a registered Application subclass and serves a route through actionpack", async () => {
     Application.register(HelloWorldApp);
     expect(Trails.application).toBeInstanceOf(HelloWorldApp);
-    await Trails.initialize();
+    await Trails.initializeBang();
     expect(Trails.initialized()).toBe(true);
     const [status, , body] = await buildRoutes().call({
       REQUEST_METHOD: "GET",
@@ -398,7 +398,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
 
   afterEach(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it(
@@ -409,7 +409,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
       const app = Trails.application!;
       app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-      await Trails.initialize();
+      await Trails.initializeBang();
 
       expect(app).toBeInstanceOf(BootApp);
       expect(app.routesReloader().loaded).toBe(false);
@@ -440,7 +440,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     expect(ActionController.Base._routes).not.toBe(app.routes());
     expect(class extends ActionController.Base {}._routes).toBe(app.routes());
@@ -461,7 +461,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     const [status, , body] = await (rbFSend(app.app(), "call", {
       REQUEST_METHOD: "GET",
@@ -479,7 +479,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     const [status, , body] = await (rbFSend(app.app(), "call", {
       REQUEST_METHOD: "GET",
@@ -501,7 +501,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     const [status, , body] = await (rbFSend(app.app(), "call", {
       REQUEST_METHOD: "GET",
@@ -525,7 +525,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
     app.config.considerAllRequestsLocal = true;
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     const [status] = await app.call({ REQUEST_METHOD: "GET", PATH_INFO: "/boom" });
     expect(status).toBe(500);
@@ -543,7 +543,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
       write: (s: string) => void lines.push(s),
     } as never);
     Trails.logger = null;
-    await Trails.initialize();
+    await Trails.initializeBang();
     const { PostsController } =
       await import("./fixtures/boot-app/app/controllers/posts-controller.js");
     PostsController.protectFromForgery({ with: "exception" });
@@ -580,7 +580,7 @@ describe("Trails.application integration (boot-app fixture)", () => {
     runLoadHooks("action_controller", ActionController.Base);
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     const { ApplicationController } =
       await import("./fixtures/boot-app/app/controllers/application-controller.js");
@@ -842,7 +842,7 @@ describe("Application key/message/credentials wiring", () => {
   afterEach(() => {
     fsAdapterConfig.adapter = PREV;
     resetLoadHooks();
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   const setSecret = (app: Application, s: string) => {

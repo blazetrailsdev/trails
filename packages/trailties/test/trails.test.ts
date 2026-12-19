@@ -16,14 +16,14 @@ beforeEach(() => {
   Trails.cache = null;
   Trails.logger = null;
   _resetTrailsEnv();
-  Application.appClass = null;
+  Trails.appClass = null;
 });
 afterEach(() => {
   Trails.application = null;
   Trails.cache = null;
   Trails.logger = null;
   _resetTrailsEnv();
-  Application.appClass = null;
+  Trails.appClass = null;
 });
 
 describe("Trails", () => {
@@ -171,7 +171,7 @@ describe("Trails", () => {
     const discovered = await mkdtemp(join(tmpdir(), "trails-seam-"));
     SeamApp.findRoot = () => new Pathname(discovered);
     const app = SeamApp.instance();
-    await Trails.initialize();
+    await Trails.initializeBang();
     app.config.setRoot("/srv/override");
     expect(Trails.root()?.toString()).toBe(trailsRoot());
     expect(trailsRoot()).toBe("/srv/override");
@@ -196,12 +196,12 @@ describe("Trails", () => {
     class InitApp extends Application {}
     Application.register(InitApp);
     expect(Trails.initialized()).toBe(false);
-    await Trails.initialize();
+    await Trails.initializeBang();
     expect(Trails.initialized()).toBe(true);
   });
 
-  it("Trails.initialize() throws when no application is registered", async () => {
-    await expect(Trails.initialize()).rejects.toThrow(/Trails.application is not set/);
+  it("Trails.initializeBang() throws when no application is registered", async () => {
+    await expect(Trails.initializeBang()).rejects.toThrow(/Trails.application is not set/);
   });
 
   it("Trails.initialized() throws when no application is registered (Rails: no allow_nil:)", () => {

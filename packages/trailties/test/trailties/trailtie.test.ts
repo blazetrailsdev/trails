@@ -45,7 +45,7 @@ describe("RailtieTest", { timeout: 240_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
     restoreRegistry();
   });
 

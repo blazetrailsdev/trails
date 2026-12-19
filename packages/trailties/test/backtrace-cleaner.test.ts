@@ -127,7 +127,7 @@ describe("BacktraceCleanerTest", () => {
       expect(result[0]).toBe("app/models/user.rb:10");
     } finally {
       Trails.application = null;
-      Application.appClass = null;
+      Trails.appClass = null;
     }
   });
 });

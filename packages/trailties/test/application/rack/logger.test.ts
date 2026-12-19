@@ -7,7 +7,6 @@ import type { MockLogger } from "@blazetrails/activesupport/log-subscriber/test-
 import { Methods } from "@blazetrails/rack-test";
 import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
-import { Application } from "../../../lib/application.js";
 import { Trails } from "../../../lib/trails.js";
 import type { Generation, Rack } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -48,7 +47,7 @@ describe("LoggerTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("logger logs proper HTTP GET verb and path", async () => {

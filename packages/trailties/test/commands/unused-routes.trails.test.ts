@@ -9,7 +9,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { rbModRemoveConst, constGet } from "@blazetrails/ruby-compat/variable";
-import { Application } from "../../lib/application.js";
 import { Command, invoke } from "../../lib/command.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
 import { RouteInfo } from "../../lib/commands/unused-routes.js";
@@ -159,11 +158,11 @@ describe("UnusedRoutesCommand", () => {
       setEnv("DATABASE_URL", savedUrl);
       _resetTrailsEnv();
       Trails.application = null;
-      Application.appClass = null;
+      Trails.appClass = null;
     });
     await import("../fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("../fixtures/boot-app", import.meta.url).pathname);
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     const output = await capture(":stdout", () => invoke("routes", ["-u", "-c", "legacy"]));
     expect(output).toMatch(/^Found 1 unused route:$/m);

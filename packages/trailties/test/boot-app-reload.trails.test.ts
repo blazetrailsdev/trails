@@ -5,7 +5,6 @@ import { constantize, onLoad, resetLoadHooks } from "@blazetrails/activesupport"
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 describe("a generated app reloads its views in development", () => {
@@ -14,7 +13,7 @@ describe("a generated app reloads its views in development", () => {
     resetLoadHooks();
     FileUtils.rmRf(tmp);
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("picks up an edited .tse template on the next request", async () => {
@@ -26,7 +25,7 @@ describe("a generated app reloads its views in development", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
     expect(app.config.isReloadingEnabled()).toBe(true);
 
     FileUtils.mkdirP(`${tmp}/posts`);

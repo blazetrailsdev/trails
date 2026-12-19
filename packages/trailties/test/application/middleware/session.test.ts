@@ -16,7 +16,6 @@ import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../../../lib/application.js";
 import { Trails } from "../../../lib/trails.js";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -90,7 +89,7 @@ describe("MiddlewareSessionTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   const requireEnvironment = async () => import(`${await t.appPath()}/config/environment.ts`);

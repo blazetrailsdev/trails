@@ -22,7 +22,6 @@ import {
 } from "@blazetrails/ruby-compat/include";
 import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 const previousEnv = env.TRAILS_ENV;
@@ -59,7 +58,7 @@ describe("test_help wires a booted app into the test case classes", () => {
   afterAll(() => {
     setEnv("TRAILS_ENV", previousEnv);
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("includes TestFixtures into ActiveSupport::TestCase with the app's fixture paths", () => {

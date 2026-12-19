@@ -43,6 +43,7 @@ type RegisteredApplication = ApplicationRegistry extends { application: infer A 
   : Application | null;
 
 let _cache: CacheStore | null = null;
+let _logger: Logger | null = null;
 let _env: EnvironmentInquirer | undefined;
 let _backtraceCleaner: BacktraceCleaner | undefined;
 
@@ -104,9 +105,9 @@ export class Trails {
 
   static get application(): RegisteredApplication {
     if (_application) return _application;
-    const klass = Application.appClass;
-    if (!klass) return null as RegisteredApplication;
-    _application = klass.instance();
+    const appClass = Trails.appClass;
+    if (!appClass) return null as RegisteredApplication;
+    _application = appClass.instance();
     return _application;
   }
   static set application(app: Application | null) {
@@ -117,6 +118,8 @@ export class Trails {
     return Trails.application!.autoloaders;
   }
 
+  static appClass: typeof Application | null = null;
+
   static get cache(): CacheStore | null {
     return _cache;
   }
@@ -124,7 +127,12 @@ export class Trails {
     _cache = value;
   }
 
-  static logger: Logger | null = null;
+  static get logger(): Logger | null {
+    return _logger;
+  }
+  static set logger(value: Logger | null) {
+    _logger = value;
+  }
 
   static VERSION = VERSION;
   /** @noRailsEquivalent PERMANENT */
@@ -147,7 +155,7 @@ export class Trails {
     _env = typeof value === "string" ? new EnvironmentInquirer(value) : value;
   }
 
-  static async initialize(group: InitializerGroup = "default"): Promise<Application> {
+  static async initializeBang(group: InitializerGroup = "default"): Promise<Application> {
     const app = Trails.application;
     if (!app)
       throw new Error("Trails.application is not set — register an Application subclass first.");

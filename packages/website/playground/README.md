@@ -116,7 +116,7 @@ Bookshelf exercises:
 - **Seeds**: 29 public domain books by 19 authors, with genres, tags, four readers, their
   shelves and reviews
 
-It boots through `Trails.initialize()`, autoloads through Zeitwerk, migrates through
+It boots through `Trails.initializeBang()`, autoloads through Zeitwerk, migrates through
 `MigrationContext`, and answers requests through `Trails.application.call`, as it would under
 Node. `pnpm playground:smoke` walks the whole thing; `SCREENSHOTS=<dir> pnpm playground:smoke` (and `COLOR_SCHEME=dark` for the dark set)
 saves the images here.

@@ -160,7 +160,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     FileUtils.mv(appRoot, appMovedRoot);
     await runAppUpdate.call(t, appMovedRoot);
 
-    await t.assertFile(`${appMovedRoot}/config/environment.ts`, /Trails\.initialize\(\)/);
+    await t.assertFile(`${appMovedRoot}/config/environment.ts`, /Trails\.initializeBang\(\)/);
   });
 
   it("app update", async () => {
@@ -565,7 +565,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
 
   it("invalid application name is fixed", async () => {
     await t.runGenerator([File.join(t.destinationRoot, "things-43")]);
-    await t.assertFile("things-43/config/environment.ts", /Trails\.initialize\(\)/);
+    await t.assertFile("things-43/config/environment.ts", /Trails\.initializeBang\(\)/);
     await t.assertFile("things-43/config/application.ts", /^export const Things43 = /m);
   });
 
@@ -916,7 +916,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
 
   it("application names are not singularized", async () => {
     await t.runGenerator([File.join(t.destinationRoot, "hats")]);
-    await t.assertFile("hats/config/environment.ts", /Trails\.initialize\(\)/);
+    await t.assertFile("hats/config/environment.ts", /Trails\.initializeBang\(\)/);
   });
 
   it("application name is normalized in config", async () => {
@@ -1825,7 +1825,7 @@ describe("AppGeneratorTest", () => {
     });
     await t.assertFile("my-app/config/environment.ts", (environment: string) => {
       expect(environment).toContain(`import "./application.ts";`);
-      expect(environment).toContain("await Trails.initialize()");
+      expect(environment).toContain("await Trails.initializeBang()");
       expect(environment).not.toContain("loader.importer");
       expect(environment).not.toContain("setLoadImporter");
     });

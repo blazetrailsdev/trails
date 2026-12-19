@@ -134,7 +134,7 @@ Trails.autoloaders.each((loader) => {
 });
 setLoadImporter((url) => import(url));
 
-export default await Trails.initialize();
+export default await Trails.initializeBang();
 `,
     );
 

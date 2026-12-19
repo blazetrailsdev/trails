@@ -47,6 +47,8 @@ export const TEST_TYPES: string[] = [
 
 const HEADERS = { lines: " Lines", codeLines: "   LOC", classes: "Classes", methods: "Methods" };
 
+export const PATTERN = /^(?!\.).*?\.(rb|js|ts|tsx|css|scss|coffee|rake|tse)$/;
+
 type HeaderKey = keyof typeof HEADERS;
 
 const HEADER_KEYS = Object.keys(HEADERS) as HeaderKey[];
@@ -56,10 +58,13 @@ export class CodeStatistics {
   declare static isDirectories: boolean;
   declare static testTypes: string[];
   declare static isTestTypes: boolean;
+  declare static pattern: RegExp;
+  declare static isPattern: boolean;
 
   static {
     classAttribute.call(this, "directories", { default: DIRECTORIES });
     classAttribute.call(this, "testTypes", { default: TEST_TYPES });
+    classAttribute.call(this, "pattern", { default: PATTERN });
   }
 
   static registerDirectory(
@@ -112,7 +117,7 @@ export class CodeStatistics {
   /** @internal */
   private async calculateDirectoryStatistics(
     directory: string,
-    pattern = /^(?!\.).*?\.(rb|js|ts|tsx|css|scss|coffee|rake|tse)$/,
+    pattern = (this.constructor as typeof CodeStatistics).pattern,
   ): Promise<CodeStatisticsCalculator> {
     const stats = new CodeStatisticsCalculator();
 

@@ -1,17 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 describe("a booted app runs the generated cors initializer", () => {
   beforeAll(async () => {
     await import("./fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
-    await Trails.initialize();
+    await Trails.initializeBang();
   });
 
   afterAll(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("answers a preflight request with access-control-allow-origin", async () => {

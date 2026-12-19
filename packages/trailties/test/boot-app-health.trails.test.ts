@@ -2,7 +2,6 @@ import type { RackResponse } from "@blazetrails/rack";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import "../lib/index.js";
-import { Application } from "../lib/application.js";
 import { HealthController } from "../lib/health-controller.js";
 import { Trails } from "../lib/trails.js";
 
@@ -19,7 +18,7 @@ describe("a generated app routes /up to Trails::HealthController", () => {
   beforeAll(async () => {
     await import("./fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
-    await Trails.initialize();
+    await Trails.initializeBang();
   });
 
   afterEach(() => {
@@ -28,7 +27,7 @@ describe("a generated app routes /up to Trails::HealthController", () => {
 
   afterAll(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("answers the green page with no app-side controller registration", async () => {

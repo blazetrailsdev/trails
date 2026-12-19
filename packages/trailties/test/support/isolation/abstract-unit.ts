@@ -121,7 +121,7 @@ export interface Generation extends Paths, EnvHelpers {
 export class Generation {
   static readonly [classModule] = true;
   static readonly Bukkit = Bukkit;
-  declare _prevTrailsAppClass: typeof Application.appClass;
+  declare _prevTrailsAppClass: typeof Trails.appClass;
   declare _prevTrailsApplication: typeof Trails.application;
   declare _prevTrailsEnv: string | undefined;
   declare _prevTrailsCache: typeof Trails.cache;
@@ -131,9 +131,9 @@ export class Generation {
   /** @inventedArm if — PERMANENT */
   async buildApp(options: { initializers?: boolean; multiDb?: boolean } = {}): Promise<void> {
     const fs = getFs();
-    this._prevTrailsAppClass = Application.appClass;
+    this._prevTrailsAppClass = Trails.appClass;
     this._prevTrailsApplication = Trails.application;
-    Application.appClass = null;
+    Trails.appClass = null;
     Trails.application = null;
     this._prevTrailsCache = Trails.cache;
     Trails.cache = null;
@@ -234,7 +234,7 @@ export class Generation {
 
   async teardownApp(): Promise<void> {
     if (this._prevTrailsEnv != null) setEnv("TRAILS_ENV", this._prevTrailsEnv);
-    if (this._prevTrailsAppClass != null) Application.appClass = this._prevTrailsAppClass;
+    if (this._prevTrailsAppClass != null) Trails.appClass = this._prevTrailsAppClass;
     if (this._prevTrailsApplication != null) Trails.application = this._prevTrailsApplication;
     Trails.cache = this._prevTrailsCache;
     TrailtieConfiguration._appMiddleware = this._prevAppMiddleware;

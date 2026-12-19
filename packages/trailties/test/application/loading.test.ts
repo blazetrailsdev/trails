@@ -7,7 +7,6 @@ import { Methods } from "@blazetrails/rack-test";
 import { include } from "@blazetrails/ruby-compat/include";
 import { constGet, NameError, RuntimeError, TopLevel } from "@blazetrails/ruby-compat";
 import { Base, Migration, Schema } from "@blazetrails/activerecord";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
@@ -34,7 +33,7 @@ describe("LoadingTest", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await t.teardownApp();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("reload constants on development", async () => {
@@ -410,7 +409,7 @@ Trails.configuration!.afterRoutesLoaded(() => {
 
     expect(Trails.initialized()).toBeFalsy();
     expect(Trails.application!.initialized()).toBeFalsy();
-    await Trails.initialize();
+    await Trails.initializeBang();
     expect(Trails.initialized()).toBeTruthy();
     expect(Trails.application!.initialized()).toBeTruthy();
   });

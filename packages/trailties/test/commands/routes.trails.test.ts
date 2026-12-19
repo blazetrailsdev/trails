@@ -5,7 +5,6 @@ import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../../lib/application.js";
 import { Command, invoke } from "../../lib/command.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
 
@@ -31,7 +30,7 @@ describe("RoutesCommand", () => {
 
     await import("../fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("../fixtures/boot-app", import.meta.url).pathname);
-    await Trails.initialize();
+    await Trails.initializeBang();
   }
 
   afterEach(async () => {
@@ -41,7 +40,7 @@ describe("RoutesCommand", () => {
     setEnv("DATABASE_URL", savedUrl);
     _resetTrailsEnv();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("lists a booted app's routes before anything has drawn them", async () => {

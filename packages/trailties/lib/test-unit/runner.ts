@@ -46,6 +46,15 @@ export class Runner {
   ];
   static readonly PATH_ARGUMENT_PATTERN = /^(?!\/.+\/$)[.\w]*[/\\]/m;
   static readonly filters: Pattern[] = [];
+  static #loadTestFiles = false;
+
+  static get loadTestFiles(): boolean {
+    return Runner.#loadTestFiles;
+  }
+
+  get loadTestFiles(): boolean {
+    return Runner.loadTestFiles;
+  }
 
   static attachBeforeLoadOptions(opts: { on(...args: unknown[]): unknown }): void {
     opts.on("--warnings", "-w", "Run with Ruby warnings enabled", () => {});
@@ -85,6 +94,7 @@ export class Runner {
    * @inventedArm if — PERMANENT
    */
   static async run(args: string[] = []): Promise<void> {
+    Runner.#loadTestFiles = true;
     this.rejectUnknownOptions(args);
     const testFiles = args.filter(
       (arg, index) => !arg.startsWith("-") && !["-n", "--name", "--seed"].includes(args[index - 1]),

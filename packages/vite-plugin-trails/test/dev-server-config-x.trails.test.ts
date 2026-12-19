@@ -3,7 +3,6 @@ import { Base } from "@blazetrails/activerecord";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "@blazetrails/trailties";
 import { DevServer } from "../lib/dev-server.js";
 import { Trails, _resetTrailsEnv } from "@blazetrails/trailties/trails";
 
@@ -19,7 +18,7 @@ describe("the development server", () => {
     setEnv("DATABASE_URL", savedUrl);
     _resetTrailsEnv();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("answers a request with the config.x value the application class set at boot", async () => {
@@ -34,7 +33,7 @@ describe("the development server", () => {
     await import(new URL("config/application.ts", app).href);
     const root = app.pathname.slice(0, -1);
     Trails.application!.config.setRoot(root);
-    await Trails.initialize();
+    await Trails.initializeBang();
 
     server = new DevServer({ port: 0, host: "127.0.0.1", cwd: root, app: Trails.application! });
     await server.start();

@@ -165,13 +165,13 @@ export class LogSubscriber extends Subscriber {
     return check ? check(l) : false;
   }
 
-  override call(event: Event): void {
-    if (!this.logger) return;
+  override call(event: Event): unknown {
     try {
-      super.call(event);
+      if (this.logger) return super.call(event);
+      return null;
     } catch (e) {
       if (!(e instanceof Error)) throw e;
-      this._logException(event.name, e);
+      return this._logException(event.name, e);
     }
   }
 
@@ -228,15 +228,16 @@ export class LogSubscriber extends Subscriber {
     return `\x1b[${modes.join(";")}m`;
   }
 
-  private _logException(name: string, e: Error): void {
+  private _logException(name: string, e: Error): boolean | null {
     currentErrorReporter.report(e, { source: name });
 
     const l = this.logger;
     if (l) {
-      l.error(
+      return l.error(
         `Could not log ${JSON.stringify(name)} event. ${rbModName(e.constructor)}: ${e.message} ${e.stack}`,
       );
     }
+    return null;
   }
 }
 

@@ -7,7 +7,6 @@ import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { onLoad } from "@blazetrails/activesupport";
-import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import type { Generation, Rack } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
@@ -67,7 +66,7 @@ describe("RoutingTest", { concurrent: true, timeout: 120_000 }, () => {
     async teardown(): Promise<void> {
       await t.teardownApp();
       Trails.application = null;
-      Application.appClass = null;
+      Trails.appClass = null;
     },
   });
 

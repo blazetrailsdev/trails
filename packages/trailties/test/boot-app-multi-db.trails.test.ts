@@ -6,7 +6,6 @@ import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../lib/application.js";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
 describe("a booted multi-database app's pools are warm before user code runs", () => {
@@ -39,7 +38,7 @@ describe("a booted multi-database app's pools are warm before user code runs", (
     Trails.application!.config.setRoot(
       new URL("./fixtures/boot-app-multi-db", import.meta.url).pathname,
     );
-    await Trails.initialize();
+    await Trails.initializeBang();
   }
 
   function post(path: string, params: Record<string, unknown>): Promise<RackResponse> {
@@ -64,7 +63,7 @@ describe("a booted multi-database app's pools are warm before user code runs", (
     for (const key of keys) setEnv(key, saved[key]);
     _resetTrailsEnv();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("answers a first-request new on each database and role", async () => {

@@ -446,7 +446,7 @@ describe("EngineTest", () => {
     Application.register(klass);
     onTestFinished(() => {
       Trails.application = null;
-      Application.appClass = null;
+      Trails.appClass = null;
     });
     expect(klass.instance().hello).toBe("world");
   });

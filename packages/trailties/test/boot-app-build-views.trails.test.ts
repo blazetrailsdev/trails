@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { buildViews } from "@blazetrails/trails-tsc";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 describe("trails-tsc build views inside a booted app", () => {
@@ -12,14 +11,14 @@ describe("trails-tsc build views inside a booted app", () => {
   beforeAll(async () => {
     await import("./fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(root);
-    await Trails.initialize();
+    await Trails.initializeBang();
     outDir = path.join(root, ".trails-build-views-test");
   });
 
   afterAll(() => {
     fs.rmSync(outDir, { recursive: true, force: true });
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("loads the routes through the reloader, drawing them once", async () => {

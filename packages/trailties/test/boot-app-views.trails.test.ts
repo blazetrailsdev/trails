@@ -2,13 +2,12 @@ import { hashAref } from "@blazetrails/ruby-compat/hash";
 import type { RackResponse } from "@blazetrails/rack";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { afterEach, describe, expect, it } from "vitest";
-import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 
 describe("a generated app renders its own views", () => {
   afterEach(() => {
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("renders a .tse template wrapped in the application layout", async () => {
@@ -16,7 +15,7 @@ describe("a generated app renders its own views", () => {
     const app = Trails.application!;
     app.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
 
-    await Trails.initialize();
+    await Trails.initializeBang();
     const order = app.initializers.tsort().map((i) => i.name);
     expect(order.indexOf("setup_main_autoloader")).toBeGreaterThan(
       order.indexOf("action_controller.set_helpers_path"),

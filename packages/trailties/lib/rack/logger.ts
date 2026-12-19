@@ -13,16 +13,18 @@ import { Trails } from "../trails.js";
 
 export type Tagger = string | ((request: Request) => string);
 
-export class Logger {
+export class Logger extends LogSubscriber {
   private app: RackApp | { call: RackApp };
   private taggers: Tagger[];
 
   constructor(app: RackApp | { call: RackApp }, taggers: Tagger[] | null = null) {
+    super();
     this.app = app;
     this.taggers = taggers ?? [];
   }
 
-  async call(env: RackEnv): Promise<RackResponse> {
+  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
+  override async call(env: RackEnv): Promise<RackResponse> {
     const request = new Request(env);
 
     const logger = this.logger;
@@ -76,7 +78,7 @@ export class Logger {
   }
 
   /** @internal */
-  get logger(): ActiveSupportLogger | null {
+  override get logger(): ActiveSupportLogger | null {
     return Trails.logger;
   }
 

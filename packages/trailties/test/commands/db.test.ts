@@ -121,7 +121,7 @@ async function runTask(task: string, taskVars: Record<string, string> = {}): Pro
     _resetTrailsEnv();
     for (const [k, v] of seatsWas) seats[k] = v;
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
     Migrator.migrationsPaths = migratorPathsWas;
     await Base.connectionHandler.clearAllConnectionsBang();
   }
