@@ -18,6 +18,7 @@ export const PACKAGE_NAMES = [
   "@blazetrails/turbo/config/routes",
   "@blazetrails/turbo/engine",
   "@blazetrails/browser-runtime/preview-cable.ts",
+  "@blazetrails/browser-runtime/preview-socket.ts",
 ] as const;
 
 export const CHAT_PACKAGE_NAMES = [

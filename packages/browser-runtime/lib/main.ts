@@ -516,10 +516,17 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
         ([name, value]) => name.toLowerCase() === "content-type" && /^text\/html\b/i.test(value),
       );
       const body = html ? withCable(response.body) : response.body;
-      const headers =
+      const headers: [string, string][] =
         body === response.body
           ? response.headers
-          : response.headers.filter(([name]) => name.toLowerCase() !== "content-length");
+          : response.headers
+              .filter(([name]) => name.toLowerCase() !== "content-length")
+              .map(([name, value]) => [
+                name,
+                name.toLowerCase() === "content-security-policy"
+                  ? value.replace(/(^|;\s*)script-src\b(?![^;]*'self')/, "$1script-src 'self'")
+                  : value,
+              ]);
       respond(port, response.status, headers, body);
       logRequest(response.status);
     } catch (e) {
@@ -537,10 +544,17 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
 
 const CABLE_SCRIPT = `<script type="module" src="${pkgBase}${encodeURIComponent("@blazetrails/browser-runtime/preview-cable.ts")}"></script>`;
 
+const SOCKET_SCRIPT = `<script type="module" src="${pkgBase}${encodeURIComponent("@blazetrails/browser-runtime/preview-socket.ts")}"></script>`;
+
 function withCable(body: Uint8Array | null): Uint8Array | null {
   if (!body) return body;
-  const html = new TextDecoder().decode(body);
-  if (!html.includes("<turbo-cable-stream-source")) return body;
+  let html = new TextDecoder().decode(body);
+  const head = /<head\b[^>]*>/i.exec(html);
+  if (head) {
+    const at = head.index + head[0].length;
+    html = `${html.slice(0, at)}${SOCKET_SCRIPT}${html.slice(at)}`;
+  }
+  if (!html.includes("<turbo-cable-stream-source")) return new TextEncoder().encode(html);
   const at = html.includes("</head>") ? html.indexOf("</head>") : html.length;
   return new TextEncoder().encode(`${html.slice(0, at)}${CABLE_SCRIPT}${html.slice(at)}`);
 }
