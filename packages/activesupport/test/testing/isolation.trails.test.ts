@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { include } from "@blazetrails/ruby-compat/include";
+import { constSet, include } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
@@ -34,6 +35,18 @@ describe("IsolatedStateTest", () => {
 
   it("runs the hooks in the child", { timeout: 120_000 }, () => {
     expect(hooked).toEqual(["before"]);
+  });
+});
+
+class NestedIsolatedStateTest extends TestCase {}
+include(NestedIsolatedStateTest, Isolation);
+constSet(TopLevel, "NestedIsolatedStateTest", NestedIsolatedStateTest);
+
+describe("Outer", () => {
+  describe("NestedIsolatedStateTest", () => {
+    it("runs a nested describe's test in a child process", { timeout: 120_000 }, () => {
+      expect(env["ISOLATION_TEST"]).toBe("NestedIsolatedStateTest");
+    });
   });
 });
 

@@ -4,13 +4,12 @@ import { ActionController, RouteSet } from "@blazetrails/actionpack";
 import { LazyRouteSet } from "../../lib/engine/lazy-route-set.js";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
-import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Methods } from "@blazetrails/rack-test";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { rbModMethodDefined, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import { Trails } from "../../lib/trails.js";
-import type { Engine } from "../../lib/engine.js";
+import { Engine } from "../../lib/engine.js";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
@@ -87,7 +86,7 @@ constGet(TopLevel, "Plugin::Engine").routes().draw(function () {
 }
 include(LazyRouteSetTest, Isolation);
 include(LazyRouteSetTest, Methods);
-registerSpecType(/^Engine::LazyRouteSetTest$/, LazyRouteSetTest);
+constSet(Engine, "LazyRouteSetTest", LazyRouteSetTest);
 
 class StubController extends ActionController.Base {
   static actionEncodingTemplate(): null {
@@ -259,7 +258,7 @@ describe("Engine", () => {
 });
 
 describe("Engine", () => {
-  describe("LazyRouteSetTest", { timeout: 240_000 }, () => {
+  describe("Trails::Engine::LazyRouteSetTest", { timeout: 240_000 }, () => {
     let t: LazyRouteSetTest;
     beforeEach(async () => {
       t = new LazyRouteSetTest("test");
@@ -406,7 +405,6 @@ describe("MountedHelperTest", () => {
     },
   );
 });
-
 `,
       );
 
