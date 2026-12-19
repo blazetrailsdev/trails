@@ -58,6 +58,7 @@ export { ChunkyPNG, VERSION };
 
 export { Canvas } from "./canvas.js";
 export { Adam7Interlacing } from "./canvas/adam7-interlacing.js";
+export { PNGDecoding } from "./canvas/png-decoding.js";
 export { PNGEncoding } from "./canvas/png-encoding.js";
 export type { EncodingConstraints, EncodingPreset } from "./canvas/png-encoding.js";
 export { Resampling } from "./canvas/resampling.js";
@@ -72,6 +73,7 @@ export { Point } from "./point.js";
 import * as ChunkModule from "./chunk.js";
 import { Canvas } from "./canvas.js";
 import { Adam7Interlacing } from "./canvas/adam7-interlacing.js";
+import { PNGDecoding } from "./canvas/png-decoding.js";
 import { PNGEncoding } from "./canvas/png-encoding.js";
 import { Resampling } from "./canvas/resampling.js";
 import { Color } from "./color.js";
@@ -114,6 +116,7 @@ for (const [id, value] of Object.entries({
 }
 constSet(ChunkyPNG, "Canvas", Canvas);
 constSet(Canvas, "PNGEncoding", PNGEncoding);
+constSet(Canvas, "PNGDecoding", PNGDecoding);
 constSet(Canvas, "Adam7Interlacing", Adam7Interlacing);
 constSet(Canvas, "Resampling", Resampling);
 constSet(ChunkyPNG, "Image", Image);

@@ -1,9 +1,49 @@
-import { pack } from "@blazetrails/ruby-compat/array";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { binaryString } from "@blazetrails/ruby-compat/io";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { forceEncoding, isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
+import { Canvas } from "./canvas.js";
+import { Color } from "./color.js";
 import { ChunkyPNG } from "./namespaces.js";
 
 export interface ChunkIO {
   append(str: string | Uint8Array): unknown;
+}
+
+export interface ChunkReadIO {
+  read(length: number): string | Uint8Array | null;
+}
+
+export function read(io: ChunkReadIO): Base {
+  const [length, type] = unpack(readBytes(io, 8), "Na4") as [number, Uint8Array];
+  const content = readBytes(io, length);
+  const crc = unpack(readBytes(io, 4), "N")[0] as number;
+
+  verifyCrcBang(type, content, crc);
+
+  const klass = Object.hasOwn(CHUNK_TYPES, binaryString(type))
+    ? CHUNK_TYPES[binaryString(type)]
+    : Generic;
+  return klass.read(binaryString(type), content);
+}
+
+export function readBytes(io: ChunkReadIO, length: number): string | Uint8Array {
+  const data = io.read(length);
+  if (data == null || data.length !== length) {
+    throw new ChunkyPNG.ExpectationFailed(`Couldn't read ${length} bytes from IO stream.`);
+  }
+  return data;
+}
+
+export function verifyCrcBang(
+  type: string | Uint8Array,
+  content: string | Uint8Array,
+  foundCrc: number,
+): void {
+  const expectedCrc = Zlib.crc32(content, Zlib.crc32(type));
+  if (foundCrc !== expectedCrc) throw new ChunkyPNG.CRCMismatch("Chuck CRC mismatch!");
 }
 
 export abstract class Base {
@@ -33,6 +73,10 @@ export class Generic extends Base {
 
   constructor(type: string, content: string | Uint8Array = "") {
     super(type, { content });
+  }
+
+  static read(type: string, content: string | Uint8Array): Base {
+    return new this(type, content);
   }
 }
 
@@ -64,6 +108,19 @@ export class Header extends Base {
     this.interlace ??= ChunkyPNG.INTERLACING_NONE;
   }
 
+  static read(_type: string, content: string | Uint8Array): Header {
+    const fields = unpack(content, "NNC5") as number[];
+    return new Header({
+      width: fields[0],
+      height: fields[1],
+      depth: fields[2],
+      color: fields[3],
+      compression: fields[4],
+      filtering: fields[5],
+      interlace: fields[6],
+    });
+  }
+
   get content(): Uint8Array {
     return pack(
       [
@@ -85,6 +142,13 @@ export class End extends Base {
     super("IEND");
   }
 
+  static read(_type: string, content: string | Uint8Array): End {
+    if (content.length > 0) {
+      throw new ChunkyPNG.ExpectationFailed("The IEND chunk should be empty!");
+    }
+    return new End();
+  }
+
   get content(): Uint8Array {
     return new Uint8Array(0);
   }
@@ -92,9 +156,43 @@ export class End extends Base {
 
 export class Palette extends Generic {}
 
-export class Transparency extends Generic {}
+export class Transparency extends Generic {
+  paletteAlphaChannel(): number[] {
+    return unpack(this.content, "C*") as number[];
+  }
+
+  truecolorEntry(bitDepth: number): number {
+    const decodeMethodName = `decodePngResample${bitDepth}bitValue` as const;
+    const values = (unpack(this.content, "nnn") as number[]).map((c) =>
+      (Canvas[decodeMethodName as keyof typeof Canvas] as (v: number) => number)(c),
+    );
+    return Color.rgb(...(values as [number, number, number]));
+  }
+
+  grayscaleEntry(bitDepth: number): number {
+    const value = (
+      Canvas[`decodePngResample${bitDepth}bitValue` as keyof typeof Canvas] as (v: number) => number
+    )(unpack(this.content, "n")[0] as number);
+    return Color.grayscale(value);
+  }
+}
 
 export class ImageData extends Generic {
+  static combineChunks(dataChunks: ImageData[]): Uint8Array {
+    const zstream = new Zlib.Inflate();
+    const parts: Uint8Array[] = [];
+    dataChunks.forEach((c) => parts.push(zstream.inflate(c.content)));
+    parts.push(zstream.finish());
+    zstream.close();
+    const inflated = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let offset = 0;
+    for (const p of parts) {
+      inflated.set(p, offset);
+      offset += p.length;
+    }
+    return inflated;
+  }
+
   static splitInChunks(
     data: Uint8Array,
     level: number = Zlib.DEFAULT_COMPRESSION,
@@ -115,6 +213,11 @@ export class Text extends Base {
     this.value = value;
   }
 
+  static read(_type: string, content: string | Uint8Array): Text {
+    const [keyword, value] = unpack(content, "Z*a*") as Uint8Array[];
+    return new Text(binaryString(keyword), binaryString(value));
+  }
+
   get content(): Uint8Array {
     return pack([this.keyword, this.value], "Z*a*");
   }
@@ -130,6 +233,20 @@ export class CompressedText extends Base {
     this.value = value;
   }
 
+  static read(_type: string, content: string | Uint8Array): CompressedText {
+    const [keyword, compression, value] = unpack(content, "Z*Ca*") as [
+      Uint8Array,
+      number,
+      Uint8Array,
+    ];
+    if (compression !== ChunkyPNG.COMPRESSION_DEFAULT) {
+      throw new ChunkyPNG.NotSupported(
+        `Compression method ${rbInspect(compression)} not supported!`,
+      );
+    }
+    return new CompressedText(binaryString(keyword), binaryString(Zlib.Inflate.inflate(value)));
+  }
+
   get content(): Uint8Array {
     return pack(
       [this.keyword, ChunkyPNG.COMPRESSION_DEFAULT, Zlib.Deflate.deflate(this.value)],
@@ -137,3 +254,177 @@ export class CompressedText extends Base {
     );
   }
 }
+
+export class Physical extends Base {
+  declare ppux: number;
+  declare ppuy: number;
+  declare unit: "meters" | "unknown";
+
+  constructor(ppux: number, ppuy: number, unit: "meters" | "unknown" = "unknown") {
+    if (!["meters", "unknown"].includes(unit)) {
+      throw new ArgumentError("unit must be either :meters or :unknown");
+    }
+    super("pHYs");
+    this.ppux = ppux;
+    this.ppuy = ppuy;
+    this.unit = unit;
+  }
+
+  setPpux(value: number): number {
+    return (this.ppux = value);
+  }
+
+  setPpuy(value: number): number {
+    return (this.ppuy = value);
+  }
+
+  setUnit(value: "meters" | "unknown"): "meters" | "unknown" {
+    return (this.unit = value);
+  }
+
+  dpix(): number {
+    if (this.unit !== "meters") {
+      throw new ChunkyPNG.UnitsUnknown(
+        "the PNG specifies its physical aspect ratio, but does not specify the units of its pixels' physical dimensions",
+      );
+    }
+    return this.ppux * Physical.INCHES_PER_METER;
+  }
+
+  dpiy(): number {
+    if (this.unit !== "meters") {
+      throw new ChunkyPNG.UnitsUnknown(
+        "the PNG specifies its physical aspect ratio, but does not specify the units of its pixels' physical dimensions",
+      );
+    }
+    return this.ppuy * Physical.INCHES_PER_METER;
+  }
+
+  static read(_type: string, content: string | Uint8Array): Physical {
+    const [ppux, ppuy, rawUnit] = unpack(content, "NNC") as number[];
+    const unit = rawUnit === 1 ? "meters" : "unknown";
+    return new Physical(ppux, ppuy, unit);
+  }
+
+  get content(): Uint8Array {
+    return pack([this.ppux, this.ppuy, this.unit === "meters" ? 1 : 0], "NNC");
+  }
+
+  static readonly INCHES_PER_METER = 0.0254;
+}
+
+export class InternationalText extends Base {
+  declare keyword: string;
+  declare text: string | Uint8Array;
+  declare languageTag: string;
+  declare translatedKeyword: string | Uint8Array;
+  declare compressed: number;
+  declare compression: number;
+
+  constructor(
+    keyword: string,
+    text: string | Uint8Array,
+    languageTag = "",
+    translatedKeyword: string | Uint8Array = "",
+    compressed: number = ChunkyPNG.UNCOMPRESSED_CONTENT,
+    compression: number = ChunkyPNG.COMPRESSION_DEFAULT,
+  ) {
+    super("iTXt");
+    this.keyword = keyword;
+    this.text = text;
+    this.languageTag = languageTag;
+    this.translatedKeyword = translatedKeyword;
+    this.compressed = compressed;
+    this.compression = compression;
+  }
+
+  setText(value: string | Uint8Array): string | Uint8Array {
+    return (this.text = value);
+  }
+
+  setLanguageTag(value: string): string {
+    return (this.languageTag = value);
+  }
+
+  setTranslatedKeyword(value: string | Uint8Array): string | Uint8Array {
+    return (this.translatedKeyword = value);
+  }
+
+  setCompressed(value: number): number {
+    return (this.compressed = value);
+  }
+
+  static read(_type: string, content: string | Uint8Array): InternationalText {
+    const [keyword, compressed, compression, languageTag, translatedKeyword, rawText] = unpack(
+      content,
+      "Z*CCZ*Z*a*",
+    ) as [Uint8Array, number, number, Uint8Array, Uint8Array, Uint8Array];
+    if (
+      !(
+        compressed === ChunkyPNG.UNCOMPRESSED_CONTENT || compressed === ChunkyPNG.COMPRESSED_CONTENT
+      )
+    ) {
+      throw new ChunkyPNG.NotSupported(`Compression flag ${rbInspect(compressed)} not supported!`);
+    }
+    if (compression !== ChunkyPNG.COMPRESSION_DEFAULT) {
+      throw new ChunkyPNG.NotSupported(
+        `Compression method ${rbInspect(compression)} not supported!`,
+      );
+    }
+
+    let text = rawText;
+    if (compressed === ChunkyPNG.COMPRESSED_CONTENT) text = Zlib.Inflate.inflate(text);
+
+    if (!isValidEncoding(text, "utf-8")) {
+      throw new ChunkyPNG.InvalidUTF8("Invalid unicode encountered in iTXt chunk");
+    }
+    if (!isValidEncoding(translatedKeyword, "utf-8")) {
+      throw new ChunkyPNG.InvalidUTF8("Invalid unicode encountered in iTXt chunk");
+    }
+
+    return new InternationalText(
+      binaryString(keyword),
+      forceEncoding(text, "utf-8"),
+      binaryString(languageTag),
+      forceEncoding(translatedKeyword, "utf-8"),
+      compressed,
+      compression,
+    );
+  }
+
+  get content(): Uint8Array {
+    const utf8 = (str: string | Uint8Array) =>
+      typeof str === "string" ? new TextEncoder().encode(str) : str;
+    let textField = utf8(this.text);
+    textField =
+      this.compressed === ChunkyPNG.COMPRESSED_CONTENT
+        ? Zlib.Deflate.deflate(textField)
+        : textField;
+    return pack(
+      [
+        this.keyword,
+        this.compressed,
+        this.compression,
+        this.languageTag,
+        utf8(this.translatedKeyword),
+        textField,
+      ],
+      "Z*CCZ*Z*a*",
+    );
+  }
+}
+
+export const CHUNK_TYPES: Record<
+  string,
+  { read(type: string, content: string | Uint8Array): Base }
+> = {
+  IHDR: Header,
+  IEND: End,
+  IDAT: ImageData,
+  PLTE: Palette,
+  tRNS: Transparency,
+  tEXt: Text,
+  zTXt: CompressedText,
+  iTXt: InternationalText,
+  pHYs: Physical,
+};

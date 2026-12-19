@@ -880,7 +880,7 @@
     "residue": { "repeaters/repeater-time.ts::Tick": "Chronic::RepeaterTime::Tick" }
   },
   "chunky-png": {
-    "rows": 27,
+    "rows": 29,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -894,7 +894,9 @@
       "chunk.ts::Generic": "ChunkyPNG::Chunk::Generic",
       "chunk.ts::Header": "ChunkyPNG::Chunk::Header",
       "chunk.ts::ImageData": "ChunkyPNG::Chunk::ImageData",
+      "chunk.ts::InternationalText": "ChunkyPNG::Chunk::InternationalText",
       "chunk.ts::Palette": "ChunkyPNG::Chunk::Palette",
+      "chunk.ts::Physical": "ChunkyPNG::Chunk::Physical",
       "chunk.ts::Text": "ChunkyPNG::Chunk::Text",
       "chunk.ts::Transparency": "ChunkyPNG::Chunk::Transparency",
       "chunky-png.ts::CRCMismatch": "ChunkyPNG::CRCMismatch",
