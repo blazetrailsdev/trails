@@ -106,6 +106,12 @@ export const NOT_EXERCISED: {
     reason: "runs in one process GATES, each of which STEPS runs or NOT_EXERCISED names",
   },
   {
+    name: "Trailties parity ratchet",
+    covers: ["pnpm parity:test:ratchet"],
+    reason:
+      "compares trailties' Miss counts to a hand-lowered baseline, which a bump moves and its flip PR re-baselines",
+  },
+  {
     name: "Bump-ledger gate",
     covers: ["packages/parity/lib/api-compare/lint-bump-ledger.ts"],
     reason: "checks the ledger the dry run seeds, against the PR's git history",

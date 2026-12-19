@@ -35,4 +35,25 @@ describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
     FileUtils.touch(fileName);
     await t.assertFile(fileName);
   });
+
+  // BLOCKED: trailties-test-railties-generators-engine-namespacing
+  it.skip("controllers are correctly namespaced when engine is mountable", () => {});
+
+  // BLOCKED: trailties-test-railties-generators-engine-namespacing
+  it.skip("models are correctly namespaced when engine is mountable", () => {});
+
+  // BLOCKED: trailties-test-railties-generators-engine-namespacing
+  it.skip("table name prefix is correctly namespaced when engine is mountable", () => {});
+
+  // BLOCKED: trailties-test-railties-generators-engine-namespacing
+  it.skip("helpers are correctly namespaced when engine is mountable", () => {});
+
+  // BLOCKED: trailties-test-railties-generators-engine-namespacing
+  it.skip("controllers are not namespaced when engine is not mountable", () => {});
+
+  // BLOCKED: trailties-test-railties-generators-engine-namespacing
+  it.skip("models are not namespaced when engine is not mountable", () => {});
+
+  // BLOCKED: trailties-test-railties-generators-engine-namespacing
+  it.skip("helpers are not namespaced when engine is not mountable", () => {});
 });

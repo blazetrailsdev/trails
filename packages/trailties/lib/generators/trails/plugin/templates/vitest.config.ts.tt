@@ -1,0 +1,11 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    root: fileURLToPath(new URL(".", import.meta.url)),
+    fileParallelism: false,
+    include: ["test/**/*.test.ts"],
+    exclude: ["test/{dummy,fixtures}/**/*.test.ts"],
+  },
+});
