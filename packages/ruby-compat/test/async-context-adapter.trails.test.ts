@@ -161,6 +161,20 @@ describe("fallback AsyncContextAdapter", () => {
       pool.shutdown();
     });
 
+    it("a turn waits on a pool task handed to the idle worker an earlier turn started", async () => {
+      const adapter = getAsyncContext();
+      const pool = new ThreadPoolExecutor({ minThreads: 0, maxThreads: 1, idletime: 60 });
+      const queue = new Queue<string>();
+      const request = (name: string) =>
+        adapter.turn!(undefined, async () => {
+          pool.post(() => queue.push(name));
+          return await queue.pop();
+        });
+      expect(await request("first")).toBe("first");
+      expect(await request("second")).toBe("second");
+      pool.shutdown();
+    });
+
     it("a turn that joins a thread waiting on a turn behind it runs that turn nested", async () => {
       const adapter = getAsyncContext();
       const ctx = adapter.create<string>();

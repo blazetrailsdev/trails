@@ -15,6 +15,7 @@ export const PACKAGE_NAMES = [
   "@blazetrails/trailties/trailties/action-view",
   "@blazetrails/trailties/trailties/active-job",
   "@blazetrails/turbo",
+  "@blazetrails/turbo/config/routes",
   "@blazetrails/turbo/engine",
   "@blazetrails/browser-runtime/preview-cable.ts",
 ] as const;

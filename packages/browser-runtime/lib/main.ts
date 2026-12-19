@@ -276,11 +276,20 @@ for (const p of Object.keys(engineHelpers)) {
   const relative = p.slice(p.indexOf("/app/helpers/")).replace(/\.ts$/, ".js");
   vfs.write(`${FRAMEWORK_ROOT}/${pkg}/dist${relative}`, "", false);
 }
+const engineViews = import.meta.glob("../../{turbo,actiontext}/app/views/**/*.tse", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+for (const [p, source] of Object.entries(engineViews)) {
+  vfs.write(`${FRAMEWORK_ROOT}/${p.slice("../../".length)}`, source as string, false);
+}
 const { registerCompiledFiles } = await load(import("@blazetrails/ruby-compat/load"));
-const engineRoutes = PACKAGES["@blazetrails/activestorage/config/routes"];
-if (engineRoutes !== undefined) {
-  vfs.write(`${FRAMEWORK_ROOT}/activestorage/dist/config/routes.js`, "", false);
-  registerCompiledFiles(`${FRAMEWORK_ROOT}/activestorage/dist`, {
+for (const pkg of ["activestorage", "turbo"]) {
+  const engineRoutes = PACKAGES[`@blazetrails/${pkg}/config/routes`];
+  if (engineRoutes === undefined) continue;
+  vfs.write(`${FRAMEWORK_ROOT}/${pkg}/dist/config/routes.js`, "", false);
+  registerCompiledFiles(`${FRAMEWORK_ROOT}/${pkg}/dist`, {
     "config/routes.js": () => import(engineRoutes),
   });
 }

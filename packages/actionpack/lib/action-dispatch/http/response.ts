@@ -6,6 +6,7 @@ import { toEnum } from "@blazetrails/ruby-compat/enumerator";
 import { File } from "@blazetrails/ruby-compat/file";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
+import { getAsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
 import { IO } from "@blazetrails/ruby-compat/io";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -673,13 +674,20 @@ export class Response {
 
   async awaitCommit(): Promise<void> {
     if (this._committed) return;
-    while (!this._committed) await new Promise<void>((broadcast) => this.cv.push(broadcast));
+    while (!this._committed) await this._waitCv();
     /** @inventedArm setTimeout — PERMANENT */
     await new Promise<void>((resume) => setTimeout(resume, 0));
   }
 
   async awaitSent(): Promise<void> {
-    while (!this._sent) await new Promise<void>((broadcast) => this.cv.push(broadcast));
+    while (!this._sent) await this._waitCv();
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE response-await-commit-uses-monitor-cond */
+  private _waitCv(): PromiseLike<void> {
+    const signaled = new Promise<void>((broadcast) => this.cv.push(broadcast));
+    const adapter = getAsyncContext();
+    return adapter.blocking ? adapter.blocking(signaled) : signaled;
   }
 
   get header(): Headers {

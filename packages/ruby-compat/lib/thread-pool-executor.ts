@@ -100,7 +100,7 @@ export class ThreadPoolExecutor {
     const args = argsAndTask.slice(0, -1) as A;
     const block = argsAndTask[argsAndTask.length - 1] as ((...args: A) => unknown) | undefined;
     if (typeof block !== "function") throw new ArgumentError("no block given");
-    const task = () => block(...args);
+    const task = Object.assign(() => block(...args), { seat: getAsyncContext().snapshot?.() });
     if (!this.isRunning()) {
       return this._fallbackAction(task);
     } else if (this._running >= this.minLength && this._ready.length > 0) {
@@ -215,7 +215,10 @@ export class ThreadPoolExecutor {
       let task: (() => unknown) | undefined = first;
       while (task) {
         const run = task;
-        await (adapter.turn ? adapter.turn(seat, run) : (async () => run())()).catch(() => null);
+        const posted = (run === this._shiftTask ? this._handoff[0] : run) as { seat?: unknown };
+        await (
+          adapter.turn ? adapter.turn(posted?.seat ?? seat, run) : (async () => run())()
+        ).catch(() => null);
         this.completedTaskCount += 1;
         task = this._queue.shift() ?? (await this._nextTask());
       }

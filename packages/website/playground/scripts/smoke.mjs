@@ -1380,15 +1380,28 @@ try {
       .locator("body")
       .evaluate(() => /\/rooms\/(\d+)/.exec(globalThis.location.pathname)?.[1] ?? null);
     if (!room) throw new Error("chat did not open a room after sign-in");
+    const backToRoom = async () => {
+      await page.waitForFunction(
+        () =>
+          /\/messages$/.test(document.querySelector("#preview")?.contentWindow?.location.pathname),
+        null,
+        { timeout: 60_000 },
+      );
+      await chat.locator("body").evaluate(() => {
+        globalThis.location.pathname = globalThis.location.pathname.replace(/\/messages$/, "");
+      });
+    };
     await submit(`/rooms/${room}/messages`, { "message[body]": "Hello from the smoke test" });
+    await backToRoom();
     await chat
       .locator(".message", { hasText: "Hello from the smoke test" })
       .waitFor({ timeout: 60_000 });
     console.log("chat saves a message sent through a plain form submission");
 
     await chat.locator("body").evaluate((body, room) => {
+      const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
       const form = Object.assign(document.createElement("form"), {
-        action: `/rooms/${room}/messages`,
+        action: `${root}/rooms/${room}/messages`,
         method: "post",
         enctype: "multipart/form-data",
       });
@@ -1412,6 +1425,7 @@ try {
         new URL("../../../../examples/chat/test/fixtures/files/moon.jpg", import.meta.url).pathname,
       );
     await chat.locator("#smoke-upload").evaluate((form) => form.submit());
+    await backToRoom();
     const shown = () =>
       chat
         .locator(".message img[src*='/rails/active_storage/'], .message img[src*='/blobs/']")
