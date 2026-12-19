@@ -1,9 +1,10 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import {
   isPlainHash,
   rbInspect,
-  rbModName,
+  rbModToS,
   rbProcCall,
   rtest,
 } from "@blazetrails/ruby-compat/object";
@@ -37,11 +38,18 @@ export function strategyClass(): StrategyClass {
       const klass = this.constructor as StrategyClass;
       this.app = app;
       this.env = null!;
-      this.options = rbObjDup(klass.defaultOptions());
+      this.options = klass.defaultOptions().dup();
 
-      if (isPlainHash(args.at(-1))) this.options.deepMergeBang(args.pop());
+      if (isPlainHash(args.at(-1)) || args.at(-1) instanceof Hash)
+        this.options.deepMergeBang(args.pop());
       if (!rtest(this.options.get("name"))) {
-        this.options.set("name", (rbModName(klass) ?? "").split("::").at(-1)!.toLowerCase());
+        this.options.set(
+          "name",
+          rbModToS(klass as never)
+            .split("::")
+            .at(-1)!
+            .toLowerCase(),
+        );
       }
 
       for (const arg of klass.args()!) {
@@ -76,11 +84,18 @@ export class ExampleStrategy {
     const klass = this.constructor as unknown as StrategyClass;
     this.app = app;
     this.env = null!;
-    this.options = rbObjDup(klass.defaultOptions());
+    this.options = klass.defaultOptions().dup();
 
-    if (isPlainHash(args.at(-1))) this.options.deepMergeBang(args.pop());
+    if (isPlainHash(args.at(-1)) || args.at(-1) instanceof Hash)
+      this.options.deepMergeBang(args.pop());
     if (!rtest(this.options.get("name"))) {
-      this.options.set("name", (rbModName(klass) ?? "").split("::").at(-1)!.toLowerCase());
+      this.options.set(
+        "name",
+        rbModToS(klass as never)
+          .split("::")
+          .at(-1)!
+          .toLowerCase(),
+      );
     }
 
     for (const arg of klass.args()!) {

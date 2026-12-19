@@ -6,7 +6,7 @@ import { extend, include, included, rbObjDup } from "@blazetrails/ruby-compat/in
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import {
   TopLevel,
-  rbModName,
+  rbModToS,
   rbObjAsString,
   rbObjInstanceVariables,
   rbObjIvarGet,
@@ -115,7 +115,7 @@ export const Strategy = {
   },
 
   inspect(this: StrategyHost): string {
-    return `#<${rbModName(this.constructor)}>`;
+    return `#<${rbModToS(this.constructor as never)}>`;
   },
 
   log(this: StrategyHost, level: string, message: string): unknown {
@@ -360,7 +360,7 @@ export const Strategy = {
       const e = exception as Error;
       this.log(
         "error",
-        `Authentication failure! ${messageKey}: ${rbModName(e.constructor)}, ${e.message}`,
+        `Authentication failure! ${messageKey}: ${rbModToS(e.constructor as never)}, ${e.message}`,
       );
     } else {
       this.log("error", `Authentication failure! ${messageKey} encountered.`);
@@ -404,7 +404,7 @@ export const Strategy = {
 
   /** @internal */
   normalizeRedirectUri(uri: unknown): string {
-    const string = rbObjAsString(uri);
+    const string = uri instanceof Uint8Array ? new TextDecoder().decode(uri) : rbObjAsString(uri);
     if (!Strategy.NEEDS_NORMALIZING.test(string)) return string;
 
     // eslint-disable-next-line no-control-regex
@@ -424,8 +424,10 @@ export const Strategy = {
 
   /** @internal */
   refererOrigin(this: StrategyHost): string | null {
-    const referer = this.env["HTTP_REFERER"] as string | null | undefined;
-    if (referer == null) return null;
+    const raw = this.env["HTTP_REFERER"] as string | Uint8Array | null | undefined;
+    if (raw == null) return null;
+
+    const referer = raw instanceof Uint8Array ? new TextDecoder().decode(raw) : raw;
 
     return !referer.endsWith(this.requestPath()) && this.isSafeOrigin(referer) ? referer : null;
   },
@@ -452,7 +454,7 @@ export const Strategy = {
 
   /** @internal */
   initializeCopy(this: StrategyHost, _other: StrategyHost): void {
-    this.options = rbObjDup(this.options);
+    this.options = this.options.dup();
   },
 
   /** @internal */
