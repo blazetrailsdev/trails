@@ -52,6 +52,7 @@ export const SignIns = {
       this.session(),
       "omniauth.sign_ins",
       Object.fromEntries(
+        // eslint-disable-next-line blazetrails/ruby-compat-native-required -- slice(-0) keeps every pair where Array#last(0) keeps none
         last(toA(signIns) as [string, SignIn][], TopLevel.OmniAuth!.config().maxRememberedSignIns),
       ),
     );
