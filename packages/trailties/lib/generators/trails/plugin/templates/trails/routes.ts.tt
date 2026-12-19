@@ -1,6 +1,6 @@
 import { Trails } from "@blazetrails/trailties";
-import { <%= this.camelizedModules().split("::")[0] %> } from "../../../lib/<%= this.namespacedName() %>/engine.ts";
+import { constGet, TopLevel } from "@blazetrails/ruby-compat";
 
 Trails.application.routes().draw(function () {
-  this.mount(<%= this.camelizedModules().replaceAll("::", ".") %>.Engine, undefined, { at: "/<%= this.name() %>" });
+  this.mount(constGet(TopLevel, "<%= this.camelizedModules() %>::Engine"), undefined, { at: "/<%= this.name() %>" });
 });

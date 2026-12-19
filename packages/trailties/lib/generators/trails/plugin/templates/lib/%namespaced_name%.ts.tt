@@ -1,8 +1,19 @@
-import "./<%= this.namespacedName().split("/").at(-1) %>/version.ts";
+import { File } from "@blazetrails/ruby-compat/file";
+import { Registry } from "@blazetrails/zeitwerk";
+
+const loader = await Registry.loaderForPackage(
+  File.expandPath("<%= "../".repeat(this.namespacedName().split("/").length) %>package.json", import.meta.dirname),
+  { namespace: Object },
+);
+loader.inflector.inflect({ version: "VERSION" });
+loader.ignore(import.meta.filename, File.expandPath("<%= "../".repeat(this.namespacedName().split("/").length - 1) || "./" %>tasks", import.meta.dirname));
+await loader.setup();
+await loader.eagerLoad();
+await import("./<%= this.namespacedName().split("/").at(-1) %>/version.ts");
 <% if (this.isEngine()) { -%>
-import "./<%= this.namespacedName().split("/").at(-1) %>/engine.ts";
+await import("./<%= this.namespacedName().split("/").at(-1) %>/engine.ts");
 <% } else { -%>
-import "./<%= this.namespacedName().split("/").at(-1) %>/railtie.ts";
+await import("./<%= this.namespacedName().split("/").at(-1) %>/railtie.ts");
 <% } -%>
 
 <%= this.wrapInModules("// Your code goes here...") %>

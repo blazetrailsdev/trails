@@ -91,16 +91,13 @@ describe("PluginGeneratorTest", () => {
     await t.runGenerator([File.join(t.destinationRoot, "hyphenated-name")]);
     t.assertNoFile("hyphenated-name/lib/hyphenated-name.ts");
     t.assertNoFile("hyphenated-name/lib/hyphenated_name.ts");
-    await t.assertFile(
-      "hyphenated-name/lib/hyphenated/name.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}\/\/ Your code goes here\.\.\.\n {2}\}\n\}/,
-    );
+    await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /\/\/ Your code goes here\.\.\./);
   });
 
   it("correct file in lib folder of camelcase plugin name", async () => {
     await t.runGenerator([File.join(t.destinationRoot, "CamelCasedName")]);
     t.assertNoFile("CamelCasedName/lib/CamelCasedName.ts");
-    await t.assertFile("CamelCasedName/lib/camel_cased_name.ts", /export namespace CamelCasedName/);
+    await t.assertFile("CamelCasedName/lib/camel_cased_name.ts", /\/\/ Your code goes here\.\.\./);
   });
 
   it("generating without options", async () => {
@@ -112,15 +109,15 @@ describe("PluginGeneratorTest", () => {
     });
     await t.assertFile(
       "lib/bukkits/railtie.ts",
-      /export namespace Bukkits \{\n {2}export class Railtie extends Trails\.Trailtie \{\}\n\}/,
+      /export class Railtie extends Trails\.Trailtie \{\}/,
     );
     await t.assertFile("lib/bukkits.ts", (content: string) => {
-      expect(content).toMatch(/import "\.\/bukkits\/version\.ts"/);
-      expect(content).toMatch(/import "\.\/bukkits\/railtie\.ts"/);
+      expect(content).toMatch(/await import\("\.\/bukkits\/version\.ts"\)/);
+      expect(content).toMatch(/await import\("\.\/bukkits\/railtie\.ts"\)/);
     });
     await t.assertFile("test/bukkits.test.ts", (content: string) => {
       expect(content).toMatch(/describe\("Bukkits"/);
-      expect(content).toMatch(/expect\(Bukkits\.VERSION\)/);
+      expect(content).toMatch(/expect\(constGet\(TopLevel, "Bukkits::VERSION"\)\)/);
     });
   });
 
@@ -177,11 +174,8 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("app/jobs");
     await t.assertFile("bin/trails", /import "@blazetrails\/activesupport\/node"/);
     await t.assertFile("config/routes.ts", /Trails\.application\.routes\(\)\.draw/);
-    await t.assertFile(
-      "lib/bukkits/engine.ts",
-      /export namespace Bukkits \{\n {2}export class Engine extends Trails\.Engine \{/,
-    );
-    await t.assertFile("lib/bukkits.ts", /import "\.\/bukkits\/engine\.ts"/);
+    await t.assertFile("lib/bukkits/engine.ts", /export class Engine extends Trails\.Engine \{/);
+    await t.assertFile("lib/bukkits.ts", /await import\("\.\/bukkits\/engine\.ts"\)/);
   });
 
   it("creating full engine mode adds keeps", async () => {
@@ -420,9 +414,12 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name/engine.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export class Engine extends Trails\.Engine \{\n {4}\}\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {2}\}\n\}/,
     );
-    await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /import "\.\/name\/engine\.ts"/);
+    await t.assertFile(
+      "hyphenated-name/lib/hyphenated/name.ts",
+      /await import\("\.\/name\/engine\.ts"\)/,
+    );
     await t.assertFile("hyphenated-name/bin/trails", /\.\.\/lib\/hyphenated\/name\/engine/);
   });
 
@@ -444,11 +441,11 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name/engine.ts",
-      /export namespace MyHyphenated \{\n {2}export namespace Name \{\n {4}export class Engine extends Trails\.Engine \{\n {4}\}\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name.ts",
-      /import "\.\/name\/engine\.ts"/,
+      /await import\("\.\/name\/engine\.ts"\)/,
     );
     await t.assertFile("my_hyphenated-name/bin/trails", /\.\.\/lib\/my_hyphenated\/name\/engine/);
   });
@@ -462,31 +459,37 @@ describe("PluginGeneratorTest", () => {
     t.assertNoFile("app/assets/javascripts/bukkits");
     await t.assertFile("app/assets/stylesheets/bukkits");
     await t.assertFile("app/assets/images/bukkits");
-    await t.assertFile("config/routes.ts", /Bukkits\.Engine\.instance\(\)\.routes\(\)\.draw\(/);
-    await t.assertFile("lib/bukkits/engine.ts", /this\.isolateNamespace\(Bukkits\)/);
+    await t.assertFile(
+      "config/routes.ts",
+      /\(constGet\(TopLevel, "Bukkits::Engine"\) as typeof Engine\)\.instance\(\)\.routes\(\)\.draw\(/,
+    );
+    await t.assertFile(
+      "lib/bukkits/engine.ts",
+      /this\.isolateNamespace\(constGet\(TopLevel, "Bukkits"\) as never\)/,
+    );
     await t.assertFile(
       "test/dummy/config/routes.ts",
-      /this\.mount\(Bukkits\.Engine, undefined, \{ at: "\/bukkits" \}\)/,
+      /this\.mount\(constGet\(TopLevel, "Bukkits::Engine"\), undefined, \{ at: "\/bukkits" \}\)/,
     );
     await t.assertFile(
       "app/controllers/bukkits/application_controller.ts",
-      /export namespace Bukkits \{\n {2}export class ApplicationController extends ActionController\.Base \{\}\n\}\n/,
+      /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
       "app/models/bukkits/application_record.ts",
-      /export namespace Bukkits \{\n {2}export class ApplicationRecord extends ActiveRecord\.Base \{\n {4}static \{\n {6}this\.abstractClass = true;\n {4}\}\n {2}\}\n\}/,
+      /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
       "app/jobs/bukkits/application_job.ts",
-      /export namespace Bukkits \{\n {2}export class ApplicationJob extends ActiveJob\.Base/,
+      /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
       "app/mailers/bukkits/application_mailer.ts",
-      /export namespace Bukkits \{\n {2}export class ApplicationMailer extends ActionMailer\.Base \{\n {4}static \{\n {6}this\.default\(\{ from: "from@example\.com" \}\);\n {6}this\.layout\("mailer"\);\n {4}\}\n {2}\}\n\}/,
+      /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "app/helpers/bukkits/application_helper.ts",
-      /export namespace Bukkits \{\n {2}export const ApplicationHelper = \{\};\n\}/,
+      /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile("app/views/layouts/bukkits/application.html.tse", (contents: string) => {
       expect(contents).toMatch("<title>Bukkits</title>");
@@ -514,40 +517,43 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("hyphenated-name/app/assets/images/hyphenated/name");
     await t.assertFile(
       "hyphenated-name/config/routes.ts",
-      /Hyphenated\.Name\.Engine\.instance\(\)\.routes\(\)\.draw\(/,
+      /\(constGet\(TopLevel, "Hyphenated::Name::Engine"\) as typeof Engine\)\.instance\(\)\.routes\(\)\.draw\(/,
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name/version.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export const VERSION = "0\.1\.0";\n {2}\}\n\}/,
+      /export const VERSION = "0\.1\.0";/,
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name/engine.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export class Engine extends Trails\.Engine \{\n {6}static \{ this\.isolateNamespace\(Hyphenated\.Name\); \}\n {4}\}\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Hyphenated::Name"\) as never\);\n {2}\}\n\}/,
     );
-    await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /import "\.\/name\/engine\.ts"/);
+    await t.assertFile(
+      "hyphenated-name/lib/hyphenated/name.ts",
+      /await import\("\.\/name\/engine\.ts"\)/,
+    );
     await t.assertFile(
       "hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(Hyphenated\.Name\.Engine, undefined, \{ at: "\/hyphenated-name" \}\)/,
+      /this\.mount\(constGet\(TopLevel, "Hyphenated::Name::Engine"\), undefined, \{ at: "\/hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "hyphenated-name/app/controllers/hyphenated/name/application_controller.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export class ApplicationController extends ActionController\.Base \{\}\n {2}\}\n\}\n/,
+      /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
       "hyphenated-name/app/models/hyphenated/name/application_record.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export class ApplicationRecord extends ActiveRecord\.Base \{\n {6}static \{\n {8}this\.abstractClass = true;\n {6}\}\n {4}\}\n {2}\}\n\}/,
+      /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
       "hyphenated-name/app/jobs/hyphenated/name/application_job.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export class ApplicationJob extends ActiveJob\.Base/,
+      /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
       "hyphenated-name/app/mailers/hyphenated/name/application_mailer.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export class ApplicationMailer extends ActionMailer\.Base \{\n {6}static \{\n {8}this\.default\(\{ from: "from@example\.com" \}\);\n {8}this\.layout\("mailer"\);\n {6}\}\n {4}\}\n {2}\}\n\}/,
+      /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "hyphenated-name/app/helpers/hyphenated/name/application_helper.ts",
-      /export namespace Hyphenated \{\n {2}export namespace Name \{\n {4}export const ApplicationHelper = \{\};\n {2}\}\n\}/,
+      /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile(
       "hyphenated-name/app/views/layouts/hyphenated/name/application.html.tse",
@@ -566,43 +572,43 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("my_hyphenated-name/app/assets/images/my_hyphenated/name");
     await t.assertFile(
       "my_hyphenated-name/config/routes.ts",
-      /MyHyphenated\.Name\.Engine\.instance\(\)\.routes\(\)\.draw\(/,
+      /\(constGet\(TopLevel, "MyHyphenated::Name::Engine"\) as typeof Engine\)\.instance\(\)\.routes\(\)\.draw\(/,
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name/version.ts",
-      /export namespace MyHyphenated \{\n {2}export namespace Name \{\n {4}export const VERSION = "0\.1\.0";\n {2}\}\n\}/,
+      /export const VERSION = "0\.1\.0";/,
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name/engine.ts",
-      /export namespace MyHyphenated \{\n {2}export namespace Name \{\n {4}export class Engine extends Trails\.Engine \{\n {6}static \{ this\.isolateNamespace\(MyHyphenated\.Name\); \}\n {4}\}\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "MyHyphenated::Name"\) as never\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name.ts",
-      /import "\.\/name\/engine\.ts"/,
+      /await import\("\.\/name\/engine\.ts"\)/,
     );
     await t.assertFile(
       "my_hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(MyHyphenated\.Name\.Engine, undefined, \{ at: "\/my_hyphenated-name" \}\)/,
+      /this\.mount\(constGet\(TopLevel, "MyHyphenated::Name::Engine"\), undefined, \{ at: "\/my_hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "my_hyphenated-name/app/controllers/my_hyphenated/name/application_controller.ts",
-      /export namespace MyHyphenated \{\n {2}export namespace Name \{\n {4}export class ApplicationController extends ActionController\.Base \{\}\n {2}\}\n\}\n/,
+      /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
       "my_hyphenated-name/app/models/my_hyphenated/name/application_record.ts",
-      /export namespace MyHyphenated \{\n {2}export namespace Name \{\n {4}export class ApplicationRecord extends ActiveRecord\.Base \{\n {6}static \{\n {8}this\.abstractClass = true;\n {6}\}\n {4}\}\n {2}\}\n\}/,
+      /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
       "my_hyphenated-name/app/jobs/my_hyphenated/name/application_job.ts",
-      /export namespace MyHyphenated \{\n {2}export namespace Name \{\n {4}export class ApplicationJob extends ActiveJob\.Base/,
+      /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
       "my_hyphenated-name/app/mailers/my_hyphenated/name/application_mailer.ts",
-      /export namespace MyHyphenated \{\n {2}export namespace Name \{\n {4}export class ApplicationMailer extends ActionMailer\.Base \{\n {6}static \{\n {8}this\.default\(\{ from: "from@example\.com" \}\);\n {8}this\.layout\("mailer"\);\n {6}\}\n {4}\}\n {2}\}\n\}/,
+      /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "my_hyphenated-name/app/helpers/my_hyphenated/name/application_helper.ts",
-      /export namespace MyHyphenated \{\n {2}export namespace Name \{\n {4}export const ApplicationHelper = \{\};\n {2}\}\n\}/,
+      /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile(
       "my_hyphenated-name/app/views/layouts/my_hyphenated/name/application.html.tse",
@@ -624,43 +630,43 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("deep-hyphenated-name/app/assets/images/deep/hyphenated/name");
     await t.assertFile(
       "deep-hyphenated-name/config/routes.ts",
-      /Deep\.Hyphenated\.Name\.Engine\.instance\(\)\.routes\(\)\.draw\(/,
+      /\(constGet\(TopLevel, "Deep::Hyphenated::Name::Engine"\) as typeof Engine\)\.instance\(\)\.routes\(\)\.draw\(/,
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name/version.ts",
-      /export namespace Deep \{\n {2}export namespace Hyphenated \{\n {4}export namespace Name \{\n {6}export const VERSION = "0\.1\.0";\n {4}\}\n {2}\}\n\}/,
+      /export const VERSION = "0\.1\.0";/,
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name/engine.ts",
-      /export namespace Deep \{\n {2}export namespace Hyphenated \{\n {4}export namespace Name \{\n {6}export class Engine extends Trails\.Engine \{\n {8}static \{ this\.isolateNamespace\(Deep\.Hyphenated\.Name\); \}\n {6}\}\n {4}\}\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Deep::Hyphenated::Name"\) as never\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name.ts",
-      /import "\.\/name\/engine\.ts"/,
+      /await import\("\.\/name\/engine\.ts"\)/,
     );
     await t.assertFile(
       "deep-hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(Deep\.Hyphenated\.Name\.Engine, undefined, \{ at: "\/deep-hyphenated-name" \}\)/,
+      /this\.mount\(constGet\(TopLevel, "Deep::Hyphenated::Name::Engine"\), undefined, \{ at: "\/deep-hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "deep-hyphenated-name/app/controllers/deep/hyphenated/name/application_controller.ts",
-      /export namespace Deep \{\n {2}export namespace Hyphenated \{\n {4}export namespace Name \{\n {6}export class ApplicationController extends ActionController\.Base \{\}\n {4}\}\n {2}\}\n\}\n/,
+      /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
       "deep-hyphenated-name/app/models/deep/hyphenated/name/application_record.ts",
-      /export namespace Deep \{\n {2}export namespace Hyphenated \{\n {4}export namespace Name \{\n {6}export class ApplicationRecord extends ActiveRecord\.Base \{\n {8}static \{\n {10}this\.abstractClass = true;\n {8}\}\n {6}\}\n {4}\}\n {2}\}\n\}/,
+      /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
       "deep-hyphenated-name/app/jobs/deep/hyphenated/name/application_job.ts",
-      /export namespace Deep \{\n {2}export namespace Hyphenated \{\n {4}export namespace Name \{\n {6}export class ApplicationJob extends ActiveJob\.Base/,
+      /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
       "deep-hyphenated-name/app/mailers/deep/hyphenated/name/application_mailer.ts",
-      /export namespace Deep \{\n {2}export namespace Hyphenated \{\n {4}export namespace Name \{\n {6}export class ApplicationMailer extends ActionMailer\.Base \{\n {8}static \{\n {10}this\.default\(\{ from: "from@example\.com" \}\);\n {10}this\.layout\("mailer"\);\n {8}\}\n {6}\}\n {4}\}\n {2}\}\n\}/,
+      /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "deep-hyphenated-name/app/helpers/deep/hyphenated/name/application_helper.ts",
-      /export namespace Deep \{\n {2}export namespace Hyphenated \{\n {4}export namespace Name \{\n {6}export const ApplicationHelper = \{\};\n {4}\}\n {2}\}\n\}/,
+      /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile(
       "deep-hyphenated-name/app/views/layouts/deep/hyphenated/name/application.html.tse",

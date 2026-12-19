@@ -553,10 +553,13 @@ export abstract class Base extends (Group as unknown as (abstract new (
       .join("");
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall indent — PERMANENT
+   */
   protected wrapWithNamespace(content: string): string {
-    content = this.indent(content).replace(/(\r\n|\n|\r)$/, "");
-    return `export namespace ${this.namespace()!.name} {\n${content}\n}\n`;
+    content = content.replace(/(\r\n|\n|\r)$/, "");
+    return `${content}\n`;
   }
 
   /** @internal */

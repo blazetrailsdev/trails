@@ -10,7 +10,6 @@ import {
   humanize,
   indent,
   isBlank,
-  isPresent,
   underscore,
 } from "@blazetrails/activesupport";
 import { AppGenerator } from "../app/app-generator.js";
@@ -478,6 +477,7 @@ export class PluginGenerator extends AppBase {
       "@blazetrails/activejob",
       "@blazetrails/ruby-compat",
       "@blazetrails/trailties",
+      "@blazetrails/zeitwerk",
     ];
   }
 
@@ -568,20 +568,12 @@ export class PluginGenerator extends AppBase {
 
   /**
    * @internal
-   * @missingRailsArgs join — PERMANENT
+   * @missingRailsCall inject — PERMANENT
+   * @missingRailsCall modules — PERMANENT
    */
   protected wrapInModules(unwrappedCode: string): string {
     unwrappedCode = `${unwrappedCode}`.trim().replace(/\s$\n/gm, "");
-    return [...this.modules()].reverse().reduce((content, mod) => {
-      let str = `export namespace ${mod} {\n`;
-      str += content
-        .split(/(?<=\n)/)
-        .filter((line) => line !== "")
-        .map((line) => `  ${line}`)
-        .join("");
-      str += isPresent(content) ? "\n}" : "}";
-      return str;
-    }, unwrappedCode);
+    return unwrappedCode;
   }
 
   /** @internal */

@@ -507,8 +507,7 @@ describe("NamespacedApplicationRecordGeneratorTest", () => {
     await t.runGenerator();
     await t.assertFile(
       "app/models/test_app/application-record.ts",
-      /namespace TestApp/,
-      / {2}export class ApplicationRecord extends Base/,
+      /^export class ApplicationRecord extends Base/m,
     );
   });
 });

@@ -712,6 +712,24 @@ so. In the initializer the list would not reach `Base.filterAttributes`, and
 inspecting a record would print its password and token columns. Ruled by the
 operator on 2026-12-17.
 
+## A generated Ruby module is its directory (`wrap_in_modules`, `module_namespacing`)
+
+Rails wraps generated code in `module Foo … end`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/generators/rails/plugin/plugin_generator.rb:405-412`,
+`vendor/rails/v8.1.4.1/railties/lib/rails/generators/base.rb:294-310`). A value-bearing
+`export namespace` is not erasable syntax, and a generated app sets
+`erasableSyntaxOnly`. So the module is the file's directory, as Zeitwerk names it:
+`wrapInModules` and `wrapWithNamespace` emit the code unwrapped, and the files sit
+under the namespace's directory (`lib/bukkits/engine.ts` defines `Bukkits::Engine`).
+A reader names the module with `constGet(TopLevel, "Bukkits")`. Ruled by the operator
+on 2026-12-18.
+
+A plugin's `lib/<name>.ts` sets up `Registry.loaderForPackage` for its package and
+eager loads `lib/`, which creates `Bukkits` from `lib/bukkits/` before `engine.ts`
+reads it. `bin/trails` imports `lib/<name>.ts` before `engine/commands` imports
+`ENGINE_PATH`, because a synchronous reference does not yet create a directory's
+module (`sync-reference-autovivifies-implicit-namespace`).
+
 ## Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)
 
 `railties/lib/rails/api/task.rb` and `api/generator.rb` build the Rails
