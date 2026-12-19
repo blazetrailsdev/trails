@@ -156,13 +156,13 @@ console.log(JSON.stringify(rbArgv()));
 
   it("runner detects syntax errors", async () => {
     const output = await t.trails("runner", "console.log('hello world", { allowFailure: true });
-    expect(Process.lastStatus!.isSuccess()).toBe(false);
+    expect(Process.lastStatus!.isSuccess()).toBeFalsy();
     expect(output).toMatch("Invalid or unexpected token");
   });
 
   it("runner detects bad script name", async () => {
     const output = await t.trails("runner", "iuiqwiourowe", { allowFailure: true });
-    expect(Process.lastStatus!.isSuccess()).toBe(false);
+    expect(Process.lastStatus!.isSuccess()).toBeFalsy();
     expect(output).toMatch(/iuiqwiourowe is not defined/);
   });
 
