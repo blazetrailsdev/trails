@@ -41,6 +41,7 @@ export const CHAT_PACKAGE_NAMES = [
   "@blazetrails/activerecord",
   "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js",
   "@blazetrails/activestorage",
+  "@blazetrails/activestorage/config/routes",
   "@blazetrails/activestorage/engine",
   "@blazetrails/activestorage/errors",
   "@blazetrails/activestorage/previewer/video-previewer",

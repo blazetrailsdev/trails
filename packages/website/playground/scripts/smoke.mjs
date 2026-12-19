@@ -1335,7 +1335,11 @@ try {
     const submit = (action, fields, method = "post") =>
       chat.locator("body").evaluate(
         (body, [action, fields, method]) => {
-          const form = Object.assign(document.createElement("form"), { action, method: "post" });
+          const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
+          const form = Object.assign(document.createElement("form"), {
+            action: `${root}${action}`,
+            method: "post",
+          });
           form.dataset.turbo = "false";
           const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
           for (const [name, value] of Object.entries({

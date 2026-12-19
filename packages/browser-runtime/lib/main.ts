@@ -266,14 +266,23 @@ vfs.write(
   (await import("../../vite-assets/default.vite.json?raw")).default,
   false,
 );
-const engineHelpers = import.meta.glob("../../turbo/lib/app/helpers/**/*-helper.ts", {
+const engineHelpers = import.meta.glob("../../{turbo,actiontext}/lib/app/helpers/**/*-helper.ts", {
   query: "?raw",
   import: "default",
   eager: true,
 });
 for (const p of Object.keys(engineHelpers)) {
+  const pkg = p.split("/")[2];
   const relative = p.slice(p.indexOf("/app/helpers/")).replace(/\.ts$/, ".js");
-  vfs.write(`${FRAMEWORK_ROOT}/turbo/dist${relative}`, "", false);
+  vfs.write(`${FRAMEWORK_ROOT}/${pkg}/dist${relative}`, "", false);
+}
+const { registerCompiledFiles } = await load(import("@blazetrails/ruby-compat/load"));
+const engineRoutes = PACKAGES["@blazetrails/activestorage/config/routes"];
+if (engineRoutes !== undefined) {
+  vfs.write(`${FRAMEWORK_ROOT}/activestorage/dist/config/routes.js`, "", false);
+  registerCompiledFiles(`${FRAMEWORK_ROOT}/activestorage/dist`, {
+    "config/routes.js": () => import(engineRoutes),
+  });
 }
 const { rackEnv, rackResult } = await load(import("./rack-bridge.ts"));
 const { generate, generatorModule, generators } = await load(import("./generate.ts"));
