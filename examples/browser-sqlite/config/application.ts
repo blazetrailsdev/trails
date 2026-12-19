@@ -10,7 +10,7 @@ export class BrowserApp extends Application {
     this.config.loadDefaults("8.0");
     this.config.eagerLoad = false;
     this.config.considerAllRequestsLocal = true;
-    this.config.hosts.push(location.hostname);
+    if ("location" in globalThis) this.config.hosts.push(location.hostname);
   }
 }
 

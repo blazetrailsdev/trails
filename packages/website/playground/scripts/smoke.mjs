@@ -1358,21 +1358,49 @@ try {
         },
         [action, fields, method],
       );
-    await chat.locator('input[name="user[name]"]').waitFor({ timeout: 60_000 });
-    await chat.locator('input[name="user[name]"]').fill("Smoke");
-    await chat.locator('input[name="user[email_address]"]').fill("smoke@example.com");
-    await chat.locator('input[name="user[password]"]').fill("password");
-    await chat.locator('form[action$="/first_run"] button[type="submit"]').click();
+    await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
+    await chat.locator('input[name="email_address"]').fill("mara@example.com");
+    await chat.locator('input[name="password"]').fill("secret123456");
+    await chat.locator('button[name="log_in"]').click();
     await chat
       .locator("#composer, [data-controller~=composer]")
       .first()
       .waitFor({ timeout: 60_000 });
-    console.log("chat's first-run setup created the account");
+    console.log("chat's seeded user signs in");
+
+    const assets = await chat.locator("body").evaluate(async () => {
+      const deadline = Date.now() + 30_000;
+      while (!globalThis.Stimulus?.controllers?.length && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')];
+      return {
+        controllers: globalThis.Stimulus?.controllers?.length ?? 0,
+        sheets: sheets.length,
+        unapplied: sheets.filter((l) => !l.sheet).map((l) => l.href),
+      };
+    });
+    if (!assets.controllers) throw new Error("chat's Stimulus controllers did not connect");
+    if (!assets.sheets || assets.unapplied.length) {
+      throw new Error(`chat's stylesheets did not apply: ${assets.unapplied.join(", ")}`);
+    }
+    console.log(
+      `chat connects ${assets.controllers} Stimulus controllers and applies its stylesheets`,
+    );
+
+    const editor = chat.locator("lexxy-editor [contenteditable=true]").first();
+    await editor.click();
+    await editor.pressSequentially("Hello from the Lexxy composer");
+    await chat.locator('button[name="send"]').click();
+    await chat
+      .locator(".message", { hasText: "Hello from the Lexxy composer" })
+      .waitFor({ timeout: 60_000 });
+    console.log("chat's Lexxy composer sends a message that appears by Turbo Stream");
 
     await submit("/session", {}, "delete");
     await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
-    await chat.locator('input[name="email_address"]').fill("smoke@example.com");
-    await chat.locator('input[name="password"]').fill("password");
+    await chat.locator('input[name="email_address"]').fill("mara@example.com");
+    await chat.locator('input[name="password"]').fill("secret123456");
     await chat.locator('button[name="log_in"]').click();
     await chat
       .locator("#composer, [data-controller~=composer]")

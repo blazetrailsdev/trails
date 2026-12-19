@@ -403,6 +403,14 @@ function open(path: string): void {
   store(CURRENT_KEY, path);
   code?.prune(Object.keys(files));
   code?.open(path, files[path] ?? "");
+  const builtAhead = "/config/vite.json" in files && path.startsWith("/app/javascript/");
+  code?.view.updateOptions({
+    readOnly: builtAhead,
+    readOnlyMessage: { value: "Built ahead: edits apply only to a local build." },
+  });
+  $("built-ahead").hidden = !builtAhead;
+  $<HTMLButtonElement>("rename-file").disabled = builtAhead;
+  $<HTMLButtonElement>("delete-file").disabled = builtAhead;
   $("editor-path").textContent = path;
   renderTree();
   renderProblems();
