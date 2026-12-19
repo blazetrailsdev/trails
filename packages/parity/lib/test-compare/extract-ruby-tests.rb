@@ -2925,7 +2925,8 @@ class TestExtractor
   def unescape_string_literal(text, double_quoted = true)
     return text.gsub(/\\([\\'])/, '\\1') unless double_quoted
 
-    text = text.gsub(/(?<!\\)(?:\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,3}))+/) do |run|
+    text = text.gsub(/\\\\|(?:\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,3}))+/) do |run|
+      next run if run == "\\\\"
       escapes = run.scan(/\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,3})/)
       escapes.chunk_while { |a, b| escape_byte(a) > 0x7F && escape_byte(b) > 0x7F }.map do |group|
         bytes = group.map { |escape| escape_byte(escape) }
