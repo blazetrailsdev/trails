@@ -11,8 +11,9 @@
  *     story, read by the extractor's own {@link skipReceipt};
  *   - test Miss or API Miss is above the committed baseline.
  *
- * A count below the baseline fails too, naming the new figure, so the PR that
- * lowers it also lowers the baseline: the baseline only goes down.
+ * A count below the baseline passes and prints the figure to lower the
+ * baseline to: two PRs that each port a test would otherwise both write the
+ * same lowered number and leave `main` red.
  *
  * Reads `convention-comparison.json` (`pnpm parity:test`),
  * `api-comparison.json` (`pnpm parity:api`) and the story markdown of the
@@ -176,8 +177,8 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
     if (measured[key] > baseline[key]) {
       failures.push(`${pkg}: ${key} rose to ${measured[key]} (baseline ${baseline[key]}).`);
     } else if (measured[key] < baseline[key]) {
-      failures.push(
-        `${pkg}: ${key} fell to ${measured[key]}: lower \`${key}\` in ` +
+      console.log(
+        `package-ratchet: ${pkg} ${key} fell to ${measured[key]}: lower \`${key}\` in ` +
           `packages/${pkg}/${BASELINE_PATH} from ${baseline[key]} to ${measured[key]}.`,
       );
     }

@@ -743,8 +743,18 @@ Until `trailties-parity-100-gate` lands, CI's "Trailties parity ratchet" step
 - test Miss or API Miss differs from
   `packages/trailties/parity/parity-ratchet.json`.
 
-The baseline only goes down. A PR that ports a missing test or method sees the
-step fail with the new, lower figure; it lowers `testMissing` or `apiMissing`
-in that file by hand to the number the step names. Never raise either: port the
-test, or park it as a receipted skip. Run the step locally after
-`pnpm parity:api` and `pnpm parity:test`, which write the outputs it reads.
+The baseline only goes down. A count below it passes and prints the lower
+figure; the PR that ports the test lowers `testMissing` or `apiMissing` in that
+file by hand. Never raise either: port the test, or park it as a receipted
+skip. Run the step locally after `pnpm parity:api` and `pnpm parity:test`,
+which write the outputs it reads.
+
+The receipt is read as `parity:test` reads it: upward past blank lines and
+one-line `it.skip(...)` siblings to the nearest comment block. So a one-line
+skip added below a receipted run inherits that run's receipt. Give every new
+skip its own comment line.
+
+A `BLOCKED:` id is resolved against the `tasks` repo's `main`, which CI checks
+out unpinned. Closing a story that a skip still names reds every later PR and
+`main` once the story's markdown says `done` or `closed`. Clear it by un-skipping
+the test, or by pointing the line at the open story that now owns the gap.
