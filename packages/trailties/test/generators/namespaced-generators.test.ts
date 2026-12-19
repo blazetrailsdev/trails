@@ -67,6 +67,7 @@ afterEach(() => {
 });
 
 describe("NamespacedControllerGeneratorTest", () => {
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("namespaced controller skeleton is created", async () => {
     await t.runGenerator();
     await t.assertFile(
@@ -91,6 +92,7 @@ describe("NamespacedControllerGeneratorTest", () => {
     await t.assertFile("app/helpers/account-helper.ts", /AccountHelper/);
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("namespaced controller with additional namespace", async () => {
     await t.runGenerator(["admin/account"]);
     await t.assertFile(
@@ -100,6 +102,7 @@ describe("NamespacedControllerGeneratorTest", () => {
     );
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("helper is also namespaced", async () => {
     await t.runGenerator();
     await t.assertFile(
@@ -152,6 +155,7 @@ describe("NamespacedModelGeneratorTest", () => {
     t.assertNoFile("app/models/test_app.ts");
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("adds namespace to model", async () => {
     await t.runGenerator();
     await t.assertFile(
@@ -161,6 +165,7 @@ describe("NamespacedModelGeneratorTest", () => {
     );
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("model with namespace", async () => {
     await t.runGenerator(["admin/account"]);
     await t.assertFile("app/models/test_app/admin.ts", /namespace TestApp/, /namespace Admin/);
@@ -225,6 +230,7 @@ describe("NamespacedModelGeneratorTest", () => {
     }
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("invokes default test framework", async () => {
     await t.runGenerator();
     await t.assertFile(
@@ -237,6 +243,7 @@ describe("NamespacedModelGeneratorTest", () => {
 });
 
 describe("NamespacedMailerGeneratorTest", () => {
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("mailer skeleton is created", async () => {
     await t.runGenerator();
     await t.assertFile("app/mailers/test_app/notifier-mailer.ts", (mailer: string) => {
@@ -246,6 +253,7 @@ describe("NamespacedMailerGeneratorTest", () => {
     });
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("mailer with i18n helper", async () => {
     await t.runGenerator();
     await t.assertFile("app/mailers/test_app/notifier-mailer.ts", (mailer: string) => {
@@ -254,6 +262,7 @@ describe("NamespacedMailerGeneratorTest", () => {
     });
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("invokes default test framework", async () => {
     await t.runGenerator();
     await t.assertFile("test/mailers/test_app/notifier-mailer.test.ts", (test: string) => {
@@ -264,6 +273,7 @@ describe("NamespacedMailerGeneratorTest", () => {
     });
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("invokes default template engine", async () => {
     await t.runGenerator();
     await t.assertFile("app/views/test-app/notifier-mailer/foo.text.tse", (view: string) => {
@@ -277,6 +287,7 @@ describe("NamespacedMailerGeneratorTest", () => {
     });
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("invokes default template engine even with no action", async () => {
     await t.runGenerator(["notifier"]);
     await t.assertFile("app/views/test-app/notifier-mailer");
@@ -284,6 +295,7 @@ describe("NamespacedMailerGeneratorTest", () => {
 });
 
 describe("NamespacedScaffoldGeneratorTest", () => {
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("scaffold on invoke", async () => {
     await t.runGenerator();
 
@@ -343,6 +355,7 @@ describe("NamespacedScaffoldGeneratorTest", () => {
     t.assertNoFile("app/helpers/test_app/product-lines-helper.ts");
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("scaffold with namespace on invoke", async () => {
     await t.runGenerator(["admin/role", "name:string", "description:string"]);
 
@@ -397,6 +410,7 @@ describe("NamespacedScaffoldGeneratorTest", () => {
     t.assertNoFile("app/helpers/test_app/admin/roles-helper.ts");
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("scaffold with nested namespace on invoke", async () => {
     await t.runGenerator(["admin/user/special/role", "name:string", "description:string"]);
 
@@ -456,6 +470,7 @@ describe("NamespacedScaffoldGeneratorTest", () => {
     t.assertNoFile("app/helpers/test_app/admin/user/special/roles-helper.ts");
   });
 
+  // BLOCKED: trailties-namespaced-generators-module-namespacing
   it.skip("api scaffold with namespace on invoke", async () => {
     await t.runGenerator(["admin/role", "name:string", "description:string", "--api"]);
 

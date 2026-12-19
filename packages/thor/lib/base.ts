@@ -465,15 +465,17 @@ export const ClassMethods = {
   publicCommand(this: BaseClass, ...names: string[]): void {
     names.forEach((name) => {
       const prototype = this.prototype;
-      Object.defineProperty(this.prototype, name, {
-        value: function (this: object, ...args: unknown[]) {
-          return (
-            Object.getPrototypeOf(prototype) as Record<string, (...args: unknown[]) => unknown>
-          )[name].apply(this, args);
-        },
-        writable: true,
-        configurable: true,
-      });
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+      if (descriptor === undefined || ("value" in descriptor && descriptor.value === undefined))
+        Object.defineProperty(this.prototype, name, {
+          value: function (this: object, ...args: unknown[]) {
+            return (
+              Object.getPrototypeOf(prototype) as Record<string, (...args: unknown[]) => unknown>
+            )[name].apply(this, args);
+          },
+          writable: true,
+          configurable: true,
+        });
       rbClearMethodCache();
       this.methodAdded(name);
     });

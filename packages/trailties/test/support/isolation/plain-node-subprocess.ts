@@ -30,7 +30,9 @@ Subprocess.runInIsolation = async function (this: Test) {
 
     const [file] = rbObjMethod(this, this.name).sourceLocation()!;
 
-    await IO.popen([childEnv, ...RUNNER, file, `-t=^${testName}$`], (child) => child.readAsync());
+    await IO.popen([childEnv, ...RUNNER, file, `-t=(?:^|\\s)${testName}$`], (child) =>
+      child.readAsync(),
+    );
     const status = Process.lastStatus;
 
     return [status, unpack1(await File.readAsync(tmpfile.path()!), "m")];

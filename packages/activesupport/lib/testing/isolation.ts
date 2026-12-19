@@ -97,7 +97,7 @@ export const Subprocess = {
         const testName = [className, ...description]
           .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
           .join("[\\s_]+");
-        const testOpts = `-t=^${testName}$`;
+        const testOpts = `-t=(?:^|\\s)${testName}$`;
 
         const [file] = rbObjMethod(this, this.name).sourceLocation()!;
 
