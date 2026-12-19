@@ -394,32 +394,46 @@ To keep using the current cache store, you can turn off cache versioning entirel
     onLoad("active_record", (base: typeof Base) => {
       activeRecord = base;
     });
-    const coldPools = new Set<ConnectionPool>();
-    const warmSchemaCache = async (pools: Iterable<ConnectionPool>): Promise<void> => {
-      for (const pool of [...pools]) {
-        coldPools.delete(pool);
-        try {
-          if (
-            !(await pool.dbConfig.adapterClass().databaseExists(pool.dbConfig.configurationHash))
-          ) {
-            coldPools.add(pool);
-            continue;
-          }
-          await pool.schemaReflection.loadAllBang(pool);
-        } catch (error) {
-          if (!(error instanceof ActiveRecordError)) throw error;
-          coldPools.add(pool);
-          console.warn(
-            `Failed to load the schema cache because of ${error.constructor.name}: ${error.message}`,
-          );
+    const warmPools = new WeakSet<ConnectionPool>();
+    const warming = new WeakMap<ConnectionPool, Promise<void>>();
+    const coldPools = (base: typeof Base): ConnectionPool[] =>
+      base.connectionHandler.connectionPoolList("all").filter((pool) => !warmPools.has(pool));
+    const loadSchemaCache = async (pool: ConnectionPool): Promise<void> => {
+      warmPools.delete(pool);
+      try {
+        if (!(await pool.dbConfig.adapterClass().databaseExists(pool.dbConfig.configurationHash))) {
+          return;
         }
+        await pool.schemaReflection.loadAllBang(pool);
+        warmPools.add(pool);
+      } catch (error) {
+        if (!(error instanceof ActiveRecordError)) throw error;
+        console.warn(
+          `Failed to load the schema cache because of ${error.constructor.name}: ${error.message}`,
+        );
       }
+    };
+    const warmSchemaCache = async (
+      pools: Iterable<ConnectionPool>,
+      reload: boolean,
+    ): Promise<void> => {
+      const loads = [...pools].map((pool) => {
+        let load = reload ? undefined : warming.get(pool);
+        if (load === undefined) {
+          const started: Promise<void> = loadSchemaCache(pool).finally(() => {
+            if (warming.get(pool) === started) warming.delete(pool);
+          });
+          warming.set(pool, (load = started));
+        }
+        return load;
+      });
+      await Promise.all(loads);
     };
     /** @noRailsEquivalent PERMANENT */
     this.config.toPrepare(async () => {
       if (Trails.env.isTest()) return;
       if (activeRecord === undefined) return;
-      await warmSchemaCache(activeRecord.connectionHandler.connectionPoolList("all"));
+      await warmSchemaCache(activeRecord.connectionHandler.connectionPoolList("all"), true);
     });
 
     this.initializer("active_record.set_reloader_hooks", () => {
@@ -439,7 +453,11 @@ To keep using the current cache store, you can turn off cache versioning entirel
       ConnectionPool.installExecutorHooks();
       /** @noRailsEquivalent PERMANENT */
       this.config.afterInitialize((app) => {
-        app.executor.toRun(() => (coldPools.size === 0 ? undefined : warmSchemaCache(coldPools)));
+        app.executor.toRun(() => {
+          if (Trails.env.isTest() || activeRecord === undefined) return undefined;
+          const pools = coldPools(activeRecord);
+          return pools.length === 0 ? undefined : warmSchemaCache(pools, false);
+        });
       });
     });
 

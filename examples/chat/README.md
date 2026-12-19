@@ -2,6 +2,24 @@
 
 A group chat app: a trails port of 37signals' [once-campfire](https://github.com/basecamp/once-campfire).
 
+## Seed data
+
+`bin/trails db:seed` (also run by `bin/trails db:prepare` on a new database) loads
+`db/seeds.ts`: a small team two weeks into using Chat, with about 500 messages
+across open, closed and direct rooms, ending a few minutes before the seed runs.
+It seeds nothing in the `production`, `performance` and `test` environments.
+It is not idempotent: on a database that already has users it raises, so run
+`bin/trails db:reset` to seed again.
+
+Sign in as any of them with the password `secret123456`:
+
+- `mara@example.com`, the administrator, with three unread rooms
+- `theo`, `priya`, `jonas`, `lucia`, `sam`, `hana`, `diego`, `ines` or `kofi`,
+  each `@example.com`
+
+The conversations are in `db/seeds/conversations.txt`, one message a line under
+a `# room day time` heading; avatars and attachments sit beside it.
+
 ## Load test
 
 `test/performance/chatter.js` is a [k6](https://k6.io) script. It opens cable

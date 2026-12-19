@@ -1,0 +1,642 @@
+# all 9 09:05
+mara: Morning all! Please give a warm welcome to @kofi, who joins us today on the engineering team 👋 [boosts theo:👋,priya:🎉,lucia:🎉,sam:👋,hana:❤️]
+kofi: Thanks Mara! Happy to be here. Still figuring out where the coffee is.
+lucia: Second drawer on the left, behind the tea nobody drinks.
+theo: Welcome Kofi! Shout if anything in the setup guide is out of date. It usually is.
+kofi: Will do. The laptop arrived with the wrong keyboard layout, so I am typing very carefully right now.
+sam: Classic. Welcome aboard 🙂
+mara: Kofi, the handbook has the first-week checklist: {link} [link handbook]
+kofi: Perfect, reading it now.
+
+# mara/kofi 9 09:40
+mara: Hey! I put a 30 minute intro on your calendar at 11. Nothing to prepare.
+kofi: Great, see you then. Is there a good first ticket you'd like me to look at?
+mara: Theo tagged a few as <strong>good first issue</strong>. The one about the date picker in the booking form is small and touches most of the stack.
+kofi: Sounds ideal. I'll get the app running locally first.
+mara: If the seeds take forever, that's expected. We'll fix that eventually 😅
+kofi: Ha. Noted.
+
+# eng 9 10:15
+theo: Planning for the 2.0 release: we have eight working days left before launch.
+theo: Remaining big items:<ul><li>waitlist API</li><li>reminder emails moved to the queue</li><li>new booking page</li><li>load test</li></ul>
+jonas: Booking page is mostly done, I am waiting on the final copy from Diego.
+hana: I can take the load test. Do we have a target?
+mara: Friday dinner rush at our biggest customer was about 40 bookings a minute. Let's test at five times that.
+hana: 200 a minute, got it.
+ines: I will write the test plan for the waitlist flows today.
+theo: Thanks all. I'll keep the board up to date.
+kofi: Anything I can help with on the waitlist API once I'm set up?
+theo: Yes! Let's pair on it tomorrow morning.
+
+# design 9 11:30
+priya: First pass at the waitlist flow, from the whiteboard session this morning:
+priya:  [image whiteboard.jpg] [boosts jonas:👀,sam:🔥]
+sam: I like that the waitlist hangs off the confirm step rather than being its own page.
+jonas: Same. Fewer screens for me to build, too 😇
+priya: The open question is what the guest sees when a table frees up. A text, an email, or a push?
+sam: Let's bring that to the launch room, it affects the reminder work.
+priya: Good call.
+
+# water 9 12:20
+diego: Lunch run to the noodle place, anyone?
+hana: Yes please, the usual.
+theo: Count me in.
+kofi: Can the new person come?
+diego: The new person is required to come. Meet at the lifts in five.
+
+# support 9 14:05
+lucia: Three tickets today from restaurants asking whether the waitlist is coming. People really want it.
+sam: That's good to hear. Can you tag them so we can tell them when it ships?
+lucia: Already tagged <code>waitlist-interest</code>, 14 so far this month.
+mara: Nice. That's a good number for the launch post too, @diego.
+diego: Taking notes 📝
+
+# launch 8 09:30
+sam: Opening this room for everything about the Tidepool 2.0 launch. Target date is a week from Tuesday.
+sam: Today's question from design: when a table frees up for someone on the waitlist, how do we tell them?
+priya: Options as I see them:<ul><li>SMS</li><li>email</li><li>push, for guests with the app</li></ul>
+theo: SMS means a new provider, a new contract, and per-message costs. Not impossible, but not in eight days.
+lucia: From support's side: guests do not read email fast enough for a table that is free right now.
+hana: Data from the old reminder emails says median open time is 47 minutes.
+sam: Ouch. That's a long time to hold a table.
+mara: What about push plus a short email, and the host can call if neither works? Hosts call people today anyway.
+priya: I like that. It keeps the host in charge.
+lucia: Restaurants would be fine with that, they're used to calling.
+theo: Push we already have. Email we already have. That fits.
+sam: Let's sleep on it and decide tomorrow at standup.
+
+# eng 8 10:40
+kofi: Got the app running! The seeds took 4 minutes 😄
+theo: Welcome to the club.
+kofi: Question: the waitlist entries table has no index on <code>restaurant_id</code>. Was that on purpose?
+theo: Not at all. Good catch, add it in your branch.
+kofi: Will do.
+hana: While you're there, check the query plan for the host's waitlist view, it was the slowest page in staging.
+kofi: On it.
+kofi: Yep, full scan. With the index it goes from 300ms to 4ms locally. [boosts theo:🔥,hana:🎉,mara:🔥]
+theo: First day and already speeding up the app 🙌
+
+# mara/theo 8 11:50
+mara: How's Kofi settling in?
+theo: Really well. Asks good questions and reads the code before asking them.
+mara: Great. Can you keep pairing with him through the launch? Then he gets a feel for everything at once.
+theo: Happy to. It'll slow me down a bit on the reminder queue though.
+mara: That's fine, I'd rather move the load test a day than have him figure things out alone.
+theo: 👍
+
+# water 8 15:10
+hana: Someone left a whole cake in the kitchen with a note that says "take some". I took some.
+ines: What kind?
+hana: Lemon. Very good.
+diego: That was me, it's my mum's recipe. {link} [link recipe] [boosts hana:❤️,ines:😋,lucia:😋]
+lucia: Diego this is dangerous information.
+diego: Day two is better, so save some for tomorrow.
+theo: Nobody is saving any for tomorrow.
+
+# launch 7 09:20
+sam: Decision time on waitlist notifications. Proposal from yesterday:
+sam: <strong>Push first, a short email at the same time, and the host can always call.</strong> No SMS for 2.0.
+priya: 👍 from design.
+lucia: 👍 from support. I'll write the help article.
+theo: 👍, and SMS goes on the list for after launch.
+mara: Agreed. Decided: push plus email, no SMS in 2.0. Thanks everyone for a quick one. [boosts sam:🎉,priya:🎉,theo:👍,lucia:👍,diego:👍]
+diego: Then I'll write the launch copy around "we'll let your guests know in seconds".
+hana: Push delivery median is 2 seconds, so that's honest.
+diego: Even better, I'll say that.
+
+# eng 7 10:30
+theo: Moving reminder emails onto the job queue today. Heads up that staging might send a few duplicate test emails.
+ines: Thanks for the warning, I'll ignore my inbox.
+bot: Deployed <strong>main</strong> to staging (a1c9e42) in 3m 12s.
+theo: And there it is.
+ines: Got the same reminder three times. Is that the duplicate you meant?
+theo: Yes, that's the old job and the new job both running. Turning the old one off now.
+bot: Deployed <strong>main</strong> to staging (b7d03f1) in 3m 05s.
+ines: Just one now 👍
+
+# priya/jonas 7 11:15
+jonas: Quick one: on the booking page, should the time slots wrap on mobile or scroll sideways?
+priya: Wrap, please. Sideways scrolling hides the later slots and people think they're gone.
+jonas: Makes sense. Three per row?
+priya: Three per row, and the selected one gets the filled style from the button component.
+jonas: Got it. I'll send a screenshot in a bit.
+jonas: Here it is on a small phone:
+jonas:  [image booking-screen.png] [boosts priya:😍]
+priya: That's lovely. Can the Confirm button stick to the bottom when the list is long?
+jonas: Yes, easy.
+
+# support 7 13:45
+lucia: Draft help article for the waitlist is up for review. Mostly screenshots and three short steps.
+ines: Read it. Step 2 says "Offer table" but the button says "Offer a table".
+lucia: Good eye, fixed.
+priya: Also the screenshots are from the old design, I can send fresh ones on Thursday.
+lucia: Perfect, I'll leave placeholders until then.
+
+# all 7 16:30
+mara: Reminder: no meetings tomorrow afternoon, it's the quiet afternoon. Close the chat, close the door, get the deep work done.
+sam: Best afternoon of the week.
+kofi: Is "close the chat" a hint for me? I have been very chatty.
+mara: Not at all 😄 It's for everyone, me included. [boosts kofi:😂,theo:😂]
+
+# eng 6 09:15
+hana: Load test results from last night, staging at 200 bookings a minute:
+hana: <ul><li>p50 120ms</li><li>p95 480ms</li><li>p99 2.1s 😬</li><li>0 errors</li></ul>
+theo: The p99 is the waitlist view again?
+hana: No, it's the confirmation email being sent inside the request.
+kofi: Wasn't that moved to the queue yesterday?
+theo: The reminders were. The confirmation is a separate mailer. I missed it.
+theo: Quick fix:<pre>BookingMailer.with(booking: booking).confirmation.deliver_later</pre>
+kofi: I can do that one, I know where it is now.
+theo: All yours.
+kofi: PR is up.
+theo: Approved 👍
+bot: Deployed <strong>main</strong> to staging (c41ae09) in 3m 18s.
+hana: Running the test again.
+hana: p99 is down to 640ms. Nice one @kofi [boosts kofi:🙌,theo:🔥,mara:🔥,ines:🎉]
+
+# launch 6 11:00
+diego: Launch post draft is ready for comments. Headline: <strong>Tidepool 2.0: never turn a guest away again</strong>
+sam: Strong. Maybe a bit too strong? Sometimes the restaurant really is full.
+diego: Fair. "Fewer empty tables, fewer turned-away guests"?
+lucia: That one I can defend to a customer.
+sam: Go with that.
+diego: Done. I also need a chart of the waitlist pilot, @hana do you have anything?
+hana: Weekly bookings at the three pilot restaurants, last six weeks. Orange is the week with the waitlist on:
+hana:  [image chart.png] [boosts diego:😍,sam:🔥,mara:📈]
+diego: That's perfect, thank you.
+sam: Let's double check the numbers with the restaurants before we publish them.
+lucia: I'll ask them today.
+
+# water 6 12:40
+ines: Book club update: we're on chapter 9, and I still don't know who the narrator is.
+priya: I think that's the point?
+ines: I refuse to accept that.
+sam: No spoilers but you're going to love chapter 12.
+ines: Sam that is a spoiler.
+sam: It's a vibe, not a spoiler.
+
+# design 6 14:20
+priya: Host waitlist view, round two. Changes:<ul><li>the party size is bigger</li><li>wait time is shown as minutes, not a clock time</li><li>"Offer a table" is the only button</li></ul>
+jonas: Minutes instead of a clock time is a really good change.
+lucia: Hosts will love that, they always do the maths in their heads.
+sam: Ship it 🚢
+priya: Jonas, files are in the usual place.
+jonas: Got them.
+
+# mara/kofi 6 16:10
+mara: Saw the confirmation email fix, great work. How's the first week feeling?
+kofi: Busy, but good busy. Everyone has been patient with my questions.
+mara: Keep asking them. Anything that confused you is something we should write down.
+kofi: I've been keeping a list, actually. Want me to turn it into a handbook page?
+mara: Yes, please! That would help the next person a lot.
+
+# all 5 09:10
+sam: Happy Friday! Launch is Tuesday. Where are we?
+theo: Waitlist API done, reminder queue done, confirmation emails on the queue.
+jonas: Booking page done, waitlist view done, just polish left.
+ines: Test plan is 80% through. Two bugs open, neither blocking.
+lucia: Help article waiting for screenshots.
+priya: Screenshots coming this afternoon.
+diego: Launch post ready, numbers confirmed with the pilot restaurants.
+hana: Load test passes at 200 a minute.
+sam: Brilliant. That's the most green I've seen a week before launch. [boosts mara:🎉,theo:🎉,priya:🎉,hana:🎉,ines:🎉]
+
+# eng 5 10:20
+ines: Bug: if two hosts offer the same table at once, both guests get the push.
+theo: Oof. Good find.
+kofi: Could we lock the table row when we make the offer?
+theo: Yes, a lock inside the offer is the simplest fix:<pre>Table.lock.find(table_id)</pre>then check it isn't already offered.
+kofi: I'll try it and write a test with two threads.
+ines: I can reproduce it reliably with two browser windows if that helps.
+kofi: That helps a lot, thank you.
+kofi: Fixed, and the test fails without the lock. PR is up.
+theo: Reviewed, one small comment, otherwise good.
+bot: Deployed <strong>main</strong> to staging (d9f2b10) in 3m 09s.
+ines: Verified, only one guest gets the offer now ✅
+
+# design 5 14:30
+priya: Fresh screenshots for the help article are in the shared folder.
+lucia: Thank you! Swapping them in.
+priya: I also made a dark mode version in case we want it later.
+jonas: Do we support dark mode on the booking page?
+priya: Not yet, but it's on the list for after launch.
+jonas: I'll make sure the colours come from variables so it's easy later.
+
+# water 5 16:20
+hana: Weekend plans? I'm taking Biscuit to the beach.
+hana: Here is Biscuit, for those who have not met him:
+hana:  [image biscuit.jpg] [boosts ines:😍,diego:😍,kofi:🐶,lucia:❤️,priya:😍,theo:🐶]
+ines: Biscuit!! 😍
+kofi: Look at his ears.
+diego: I'm going to a friend's wedding. And then sleeping all of Sunday.
+theo: Building a bookshelf. Or at least opening the box.
+priya: Painting. Real paint, not pixels.
+lucia: Doing absolutely nothing and I can't wait.
+sam: Good weekend all, rest up for Tuesday 🌊
+
+# launch 4 09:15
+sam: Launch is tomorrow. Plan for the day:
+sam: <ul><li>09:00 deploy to production</li><li>10:00 launch post goes out</li><li>10:30 email to all customers</li><li>all day: support on watch</li></ul>
+theo: I'll do the deploy, Kofi will watch the dashboards with me.
+lucia: Support is ready. I've got canned answers for the three questions I expect most.
+mara: If anything goes wrong we roll back first and investigate after. No heroics.
+ines: Final regression pass is today, I'll post the result here.
+diego: Customer email is scheduled for 10:30.
+
+# eng 4 11:30
+ines: Regression pass done: 112 checks, 112 passing ✅ [boosts theo:🎉,kofi:🎉,mara:🎉,hana:🎉,jonas:🎉]
+theo: That's the cleanest run we've had.
+jonas: I'll merge the last polish PR then, and freeze main after that.
+bot: Deployed <strong>main</strong> to staging (e17c6a4) in 3m 11s.
+jonas: Main is frozen. Only launch fixes from here.
+hana: I'll keep the load test running overnight on staging just in case.
+
+# support 4 15:00
+lucia: Canned answers for tomorrow, please read and comment:
+lucia: <ol><li><strong>Where is the waitlist?</strong> It's on the Tables page, top right.</li><li><strong>Can guests get a text?</strong> Not yet, push and email for now.</li><li><strong>Does it cost extra?</strong> No, it's included in every plan.</li></ol>
+sam: Spot on.
+mara: Good. For number 2, maybe add that we're looking at SMS for later.
+lucia: Added.
+
+# launch 3 08:55
+theo: Starting the production deploy.
+bot: Deploying <strong>main</strong> to production (e17c6a4)…
+bot: Deployed <strong>main</strong> to production (e17c6a4) in 4m 02s.
+theo: It's out. Migrations ran fine.
+kofi: Dashboards look normal. Error rate flat.
+ines: Smoke test on production passing.
+sam: 🚀🚀🚀 [boosts mara:🚀,priya:🚀,lucia:🚀,hana:🚀,diego:🚀,jonas:🚀]
+diego: Launch post is live: {link} [link release]
+mara: Congratulations everyone. This was a really well run release. [boosts theo:❤️,sam:❤️,priya:❤️,kofi:❤️,ines:❤️]
+lucia: First ticket: someone asking where the waitlist is. Canned answer 1 is already paying off.
+diego: Customer email sent.
+hana: Bookings per minute are about double a normal Tuesday morning.
+sam: People are trying it 🎉
+jonas: First waitlist entry in production at 10:41!
+priya: Ahh that's so exciting.
+
+# eng 3 12:10
+hana: Heads up: reminder queue is growing. 3,000 jobs waiting and climbing.
+theo: Looking.
+kofi: Workers are all busy with the customer email batch from 10:30.
+theo: Right, the launch email went through the same queue as reminders.
+mara: Can we give reminders their own queue?
+theo: Yes, it's a config change. Kofi, want to do it with me?
+kofi: Yes.
+bot: Deployed <strong>main</strong> to production (f20b8d7) in 3m 58s.
+hana: Reminder queue draining. 1,200… 400… 0.
+theo: All clear. Reminders were up to 40 minutes late for about an hour.
+mara: Support says no tickets about it, for what it's worth.
+mara: Good. Let's write it up anyway, it's cheap to learn from.
+theo: I'll write the review tomorrow.
+
+# support 3 14:30
+lucia: Launch day support so far: 31 tickets, 24 about the waitlist, all answered.
+lucia: Two restaurants asked how to turn the waitlist off on busy nights when they're fully walk-in.
+sam: Interesting. Is there a setting for that?
+theo: There's a feature flag per restaurant, but no button for it.
+sam: Let's add a toggle in settings. Small, but it'll matter to those places.
+priya: I'll mock it up, it's one switch.
+
+# water 3 17:00
+diego: Launch day snacks are in the kitchen 🍕
+ines: Is that the good pizza place?
+diego: Only the best for 2.0.
+kofi: Is it always like this on launch days?
+theo: Only the good ones.
+
+# eng 2 09:30
+theo: Incident review for yesterday's reminder delay is up: {link} [link postmortem]
+theo: Short version: one queue for everything, a big batch blocked the small urgent jobs. Follow-ups:<ul><li>reminders on their own queue (done)</li><li>alert when a queue is older than 5 minutes</li><li>bulk emails on a low-priority queue</li></ul>
+hana: I'll set up the alert.
+kofi: I can take the low-priority queue.
+mara: Thanks Theo, clear and blameless as usual. [boosts hana:👏,ines:👏,kofi:👏]
+
+# mara/theo 2 11:00
+theo: Kofi handled yesterday really well. Calm, checked the right things first.
+mara: I noticed. Two weeks in and he's already running part of an incident.
+theo: I'd like to give him the SMS investigation next month. It's a good-sized project.
+mara: Agreed. Let's tell him at his one-on-one on Friday.
+
+# design 2 13:20
+priya: Waitlist toggle for the settings page: a switch, a one-line explanation, and nothing else.
+sam: Love it. What does the host see when it's off?
+priya: The waitlist button on the Tables page goes grey with "Waitlist is off" under it.
+jonas: Simple enough, I can do it this week.
+lucia: Can the explanation say where to turn it back on? Hosts will forget.
+priya: Yes, good one.
+
+# priya/jonas 2 15:40
+jonas: Do you have the grey for the disabled state, or should I use the existing one?
+priya: Use the existing one, but with the text at full contrast so it stays readable.
+jonas: Will do. Also, the launch went well, huh?
+priya: So well. I keep refreshing the waitlist count.
+jonas: Same 😅
+
+# all 1 09:20
+sam: Launch numbers after two days:<ul><li>412 restaurants turned the waitlist on</li><li>5,830 guests joined a waitlist</li><li>71% of offered tables were accepted</li></ul>
+mara: Those are wonderful numbers. [boosts theo:🎉,priya:🎉,lucia:🎉,hana:🎉,ines:🎉,diego:🎉,jonas:🎉,kofi:🎉]
+hana: And 71% accepted is higher than the pilot.
+diego: Can I put that in the newsletter?
+sam: Yes, round it to 70.
+lucia: And the support queue is already back to normal.
+
+# eng 1 10:45
+hana: Queue age alert is live. It pings this room if any queue is older than 5 minutes.
+kofi: Low-priority queue for bulk emails is in review.
+theo: Reviewing now.
+theo: Looks good. One question: what happens to the bulk jobs already waiting when we deploy?
+kofi: They stay on the default queue and drain as normal, only new ones go to the low queue.
+theo: Perfect.
+bot: Deployed <strong>main</strong> to production (0a71c3e) in 4m 05s.
+jonas: Waitlist toggle is in review too, @priya can you check the copy?
+priya: Checked, all good 👍
+bot: Deployed <strong>main</strong> to production (1bd4e52) in 3m 59s.
+
+# support 1 14:15
+lucia: The waitlist toggle is out, and I've emailed the two restaurants who asked.
+lucia: One of them replied with three exclamation marks.
+sam: The best kind of reply.
+ines: Tested it on production with our demo restaurant, works as expected.
+
+# water 1 15:30
+ines: Finished chapter 12. Sam was right. I'm not okay.
+sam: Told you.
+priya: I'm only on chapter 6, don't say anything.
+ines: My lips are sealed. But wow.
+diego: Should I join the book club for the next one?
+ines: Yes! We pick on Friday.
+
+# launch 0 09:30
+sam: Retro for the launch on Friday at 2. Please add notes beforehand:<ul><li>what went well</li><li>what didn't</li><li>what we'd try next time</li></ul>
+theo: Went well: freezing main the day before. Didn't: one queue for everything.
+lucia: Went well: canned answers ready before launch. Try next time: a short video for the help article.
+hana: Went well: load testing early enough to fix things.
+kofi: Went well: lots of pairing. As the new person it made everything less scary.
+mara: Thanks all. I'll add mine after lunch.
+
+# eng 0 11:10
+theo: Small post-launch cleanup today: removing the old reminder job class.
+ines: Is anything still calling it?
+theo: Nothing in the code. I checked the queue for leftover jobs, there are none.
+bot: Deployed <strong>main</strong> to production (2c58a90) in 4m 01s.
+kofi: Handbook page about local setup is up too, with the fixes from my list.
+mara: Thank you @kofi, that's going to save the next person a whole day. [boosts theo:🙌,hana:🙌,ines:🙌]
+
+# mara/kofi 0 14:00
+mara: Got a minute this afternoon? Nothing bad, I promise 🙂
+kofi: Sure! 3 o'clock?
+mara: 3 works. Theo and I want to talk about the SMS project with you.
+kofi: Oh, exciting. See you then.
+
+# water 0 16:30
+diego: There's leftover launch cake in the kitchen. Last call before I take it home.
+hana: Coming.
+kofi: Coming!
+lucia: Save me a slice, I'm on a call.
+diego: One slice with your name on it, Lucia.
+
+# support 8 10:00
+lucia: Question for engineering: a restaurant says their Saturday bookings vanished from the calendar view. Anyone seen that?
+theo: Which restaurant? I can look at the logs.
+lucia: The bistro by the harbour, account 1182.
+theo: Found it. Their time zone was changed on Friday, so Saturday's bookings now show on Sunday morning.
+lucia: Oh no. So nothing is lost?
+theo: Nothing lost, just displayed in the wrong place. Changing it back fixes the view.
+lucia: I'll ask them to check the setting. Should the settings page warn before you change the time zone?
+sam: Yes. A one-line warning with the number of upcoming bookings it affects.
+priya: I'll add it to the design backlog.
+lucia: Customer confirmed, everything is back. Thanks @theo! [boosts theo:🙌,sam:👍]
+
+# design 8 14:00
+priya: Quick critique session for the new empty states? Three screens, ten minutes.
+jonas: Sure.
+sam: Go for it.
+priya: 1. No bookings yet: a short sentence and one button, "Share your booking page".
+jonas: Love it. Clear next step.
+priya: 2. Waitlist empty: just "Nobody's waiting", no button.
+sam: Could we say something like "Nobody's waiting. Enjoy the calm." Little bit of warmth?
+priya: Ha, yes. Hosts will smile at that on a busy night.
+priya: 3. No reviews: I wasn't sure, so I left it plain.
+lucia: Restaurants ask us how to get reviews all the time. A link to the help article would be useful there.
+priya: Good idea. Updating all three, thanks everyone.
+
+# all 8 16:45
+diego: Friendly reminder that the team photo is on Thursday. Wear whatever you like, but maybe not the hoodie with the hole in it, Theo.
+theo: Rude. Accurate, but rude.
+hana: Can Biscuit be in it?
+diego: Biscuit is the main character of the photo. [boosts hana:🐶,ines:🐶,kofi:🐶,lucia:😂]
+
+# hana/ines 7 09:50
+hana: Do you have the test accounts for the load test? The old ones expired.
+ines: Making new ones now. How many do you need?
+hana: 500 restaurants would be ideal, 50 is the minimum.
+ines: I have a script for it, 500 is no problem.
+ines: Done. The list is in the test data folder as <code>loadtest-restaurants.csv</code>.
+hana: You're a star ⭐
+
+# eng 7 14:30
+jonas: Code review question: do we prefer one big migration for the waitlist tables or one per table?
+theo: One per table. Easier to roll back if something goes wrong.
+mara: Agreed, and each one should be safe to run while the app is up.
+jonas: Meaning no column renames in the same deploy as the code that uses them?
+mara: Exactly. Add the new thing, deploy, switch over, deploy, remove the old thing.
+kofi: Is that written down anywhere? I'd add it to my handbook page.
+mara: Not well enough. Please do!
+kofi: Here's what I have so far:<ol><li>Add the column, with a default if needed</li><li>Deploy code that writes to both</li><li>Backfill</li><li>Deploy code that reads the new one</li><li>Remove the old column</li></ol>
+theo: That's exactly it. [boosts mara:👍,jonas:👍,hana:👍]
+
+# water 7 12:30
+priya: Has anyone tried the new bakery on the corner?
+ines: The cardamom buns are unreal.
+lucia: I went on Saturday and they'd sold out by ten.
+priya: Going now before they sell out today.
+priya: Got the last four. Kitchen, now. [boosts ines:🥐,lucia:🥐,diego:🥐,kofi:🥐]
+kofi: This office is very good for my diet.
+
+# launch 6 15:30
+sam: Pricing question for 2.0: some people want the waitlist only on the top plan. I don't.
+diego: From marketing, "included in every plan" is a much stronger message.
+lucia: And support would spend weeks explaining which plan has what.
+mara: Same view here. Small restaurants need it most.
+sam: Good, then it's in every plan. Not changing that again. [boosts diego:🙌,lucia:🙌,mara:👍]
+
+# mara/theo 6 17:00
+theo: Heads up, I'm off on Monday morning for a dentist appointment. Back by 1.
+mara: No problem, thanks for telling me. Anything Kofi should know about while you're out?
+theo: The queue change is merged. He can watch the staging dashboard, that's all.
+mara: 👍
+
+# support 5 11:30
+ines: Saw a ticket come in about the booking page being slow on an old phone. Do we know which phone?
+lucia: An old Android, the customer says it's about six years old.
+jonas: I can try it on the oldest device we have in the drawer.
+jonas: It takes about four seconds to load. The big image at the top is most of that.
+priya: We can serve a smaller version on small screens, I'll export one.
+jonas: With the smaller image it's down to under two seconds.
+lucia: Amazing. I'll tell the customer it's fixed in the next release.
+
+# all 5 13:00
+sam: Lunch and learn at 1: Hana is talking about how we measure the load test. Snacks provided.
+hana: Slides are mostly charts, I apologise in advance.
+kofi: Charts are the best part.
+ines: Recording it for anyone who can't come?
+hana: Yes, I'll post the link here afterwards.
+hana: Thanks for coming! The main points:<ul><li>measure the slowest 1%, not the average</li><li>test with real data shapes</li><li>run it more than once</li></ul> [boosts mara:👏,theo:👏,kofi:👏,ines:👏,jonas:👏]
+
+# eng 5 15:00
+kofi: Is it ok if I take Friday afternoon to tidy up the test helpers? Some of them are duplicated.
+theo: Please do, I've been meaning to for a year.
+ines: Keep <code>sign_in_as</code> though, I use it everywhere.
+kofi: Will keep it. I'll just make the other three call it.
+
+# design 4 10:30
+jonas: The calendar view feels cramped on tablets. Can we look at it after the launch?
+priya: Yes. I'd like to try a week view that collapses empty hours.
+sam: Hosts mostly look at today and tomorrow, so the default could be a two-day view.
+priya: Ooh, that's a nice idea. I'll sketch both.
+jonas: Thanks. Not urgent, just noting it while I remember.
+
+# priya/jonas 4 16:00
+priya: Are you coming to the team dinner on Wednesday?
+jonas: Wouldn't miss it. Which place?
+priya: The Lebanese one, Diego booked through Tidepool, of course.
+jonas: Of course 😄 Dogfooding at its finest.
+
+# all 3 09:00
+mara: Big day! Launch is this morning. If you're not part of the launch plan, the best help is to keep an eye on support and say hi in the launch room.
+lucia: And if you see a weird ticket, send it my way rather than answering it yourself, so we keep the answers consistent.
+priya: Fingers crossed 🤞 [boosts sam:🤞,ines:🤞,jonas:🤞,hana:🤞,diego:🤞]
+
+# mara/kofi 3 15:30
+mara: How did the incident feel from where you were sitting?
+kofi: A bit scary at first. Then it was mostly reading graphs and waiting.
+mara: That's what most incidents are. You did the important part: you said what you saw, clearly.
+kofi: Thanks. I wasn't sure if I should speak up or let Theo handle it.
+mara: Always speak up. Worst case, someone says "we know".
+
+# design 3 16:30
+priya: Watched two hosts use the waitlist on a video call today. Both found "Offer a table" without help.
+sam: That's the best kind of test result.
+priya: One wanted to see the guest's phone number next to the name. I think that's fair.
+lucia: Hosts always want the phone number. It's how they actually work.
+jonas: Easy to add, it's already in the data.
+
+# eng 2 14:00
+kofi: Low-priority queue PR is ready. I added a test that fills the bulk queue and checks reminders still go out on time.
+theo: That's a great test.
+hana: Can we run it against the load test data too?
+kofi: Yes, it takes the number of jobs as an argument.
+theo: Merging after lunch. [boosts kofi:🙏]
+
+# support 2 10:00
+lucia: Day two: 48 tickets, almost all how-to questions. Help article views are up 10x.
+sam: That's what we want. People reading instead of waiting for us.
+lucia: One feature request came up four times: a waitlist text message.
+mara: We know, and it's next. Good to have the count.
+lucia: Tagged them all <code>sms-request</code>.
+ines: One bug report too: the waitlist page doesn't refresh on its own on one restaurant's old tablet.
+jonas: Which browser?
+ines: A very old one. It doesn't support the live updates.
+jonas: I'll add a fallback that refreshes every 30 seconds when live updates aren't available.
+
+# water 2 12:15
+kofi: What's everyone reading these days, apart from the book club book?
+theo: A history of shipping containers. More interesting than it sounds.
+priya: A book about colour by a painter. Mostly looking at the pictures.
+hana: Dog training books. Biscuit is not impressed.
+diego: Cookbooks. Always cookbooks.
+mara: A sci-fi series about a librarian on a space station. Highly recommend.
+kofi: Adding all of these to my list. Except the shipping containers.
+theo: You'll regret that. [boosts kofi:😂,priya:😂,mara:😂]
+
+# all 2 16:00
+mara: Quick note: Kofi will be leading the investigation into text messages for waitlists, starting next month. Please send him anything you hear from customers.
+lucia: Great! I have a tag full of requests for you, Kofi.
+kofi: Thank you, I'm really excited about it. [boosts theo:🎉,priya:🎉,hana:🎉,ines:🎉,sam:🎉]
+
+# design 1 11:00
+priya: Two-day calendar sketch is in the folder. Empty hours collapse to a thin line.
+jonas: That looks much calmer.
+sam: Can a host expand a collapsed hour if they want to add a walk-in?
+priya: Yes, tap the line and it opens.
+lucia: That'll save a lot of scrolling on Friday nights.
+sam: Let's put it on the plan for next month.
+
+# mara/theo 1 13:30
+mara: Could you run the retro on Friday? I'm going to be in the hiring loop most of that afternoon.
+theo: Sure. Same format as always?
+mara: Yes. And please make sure the quieter folks get space to talk, Kofi and Ines especially.
+theo: Will do. I'll go round the room first before opening it up.
+mara: Perfect, thank you.
+
+# eng 1 15:30
+hana: Queue age alert fired once overnight, for the bulk queue. Expected, it was the weekly digest.
+theo: Can we make the alert ignore the low-priority queue? Waiting is its whole job.
+hana: Good point. Changed it to 30 minutes for the low queue, 5 for everything else.
+kofi: Makes sense. I'd have been woken up for nothing.
+
+# support 0 10:30
+lucia: Weekly support summary:<ul><li>212 tickets, up from 140</li><li>median first reply 9 minutes</li><li>top topic: waitlist how-to</li></ul>
+sam: 9 minutes with that volume is impressive.
+lucia: The canned answers did a lot of the work.
+mara: And the people did the rest. Thank you, Lucia. [boosts sam:❤️,ines:❤️,priya:❤️]
+
+# design 0 13:30
+priya: Final version of the time zone warning:<blockquote>Changing the time zone moves 34 upcoming bookings. Guests are not notified.</blockquote>
+lucia: Clear. Hosts will understand that.
+sam: Maybe add "You can change it back at any time"?
+priya: Added.
+jonas: I can build it today.
+
+# all 0 15:30
+sam: Team photo is up on the wall in the kitchen. Biscuit is, as promised, the main character.
+hana: He's very proud.
+ines: Is that Theo in the new hoodie?
+theo: It was a launch present to myself.
+diego: Growth. [boosts theo:😂,hana:😂,sam:😂,ines:😂]
+
+# eng 6 11:15
+ines: Found something odd: a guest can join the same waitlist twice from two browser tabs.
+theo: Unique index on guest and waitlist should stop that.
+kofi: We have one, but it includes the party size, so a different size counts as a new entry.
+theo: Ah. Then the index is wrong, not the code.
+kofi: I'll change it to guest and waitlist only, and show "You're already on the list" in the form.
+ines: I'll add the two tabs case to the test plan.
+priya: For the message, maybe "You're already on the list. We'll let you know when your table is ready."
+kofi: Even better, using that.
+
+# water 4 12:45
+lucia: Who's in for the quiz night on Thursday?
+diego: Me! I'm useless at sport questions though.
+hana: I'll cover sport.
+ines: Geography is mine.
+theo: I know an alarming amount about the history of bridges.
+lucia: That's a team. We need a name.
+kofi: The Waitlist?
+sam: The Waitlist is perfect.
+lucia: Registered as The Waitlist 🏆 [boosts kofi:😂,sam:🏆,diego:🏆,hana:🏆]
+
+# launch 5 10:00
+diego: Do we want a short demo video in the launch post? I can record one this afternoon.
+sam: Yes, under a minute. Joining the waitlist from the guest side, then offering a table from the host side.
+priya: Use the demo restaurant, it has the nicest photos.
+diego: Will do. Any voiceover?
+sam: Captions only, most people watch without sound.
+diego: Done, the video is in the launch folder. 48 seconds.
+sam: Watched it. It's great, ship it.
+
+# hana/ines 1 11:30
+ines: Thanks for the load test talk recording, I finally watched it.
+hana: Any questions?
+ines: Why did you run each test three times instead of once?
+hana: The first run warms up caches, so it's always faster or slower than real life. The second and third tell you the truth.
+ines: That makes sense. I'll do the same for the performance checks in the test plan.
+hana: 🙌
+
+# water 0 11:45
+kofi: Who won the quiz last night? I had to leave early.
+lucia: Second place! Theo's bridges question won us the tiebreak.
+theo: All those years of reading finally paid off.
+hana: First place was a team of librarians, no shame in that.
+diego: Next month we win.
