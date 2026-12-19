@@ -1399,18 +1399,21 @@ try {
       .locator(".message", { hasText: "Hello from the smoke test" })
       .waitFor({ timeout: 60_000 });
     console.log("chat saves a message sent through a plain form submission");
-    const jobErrors = async () =>
-      (await page.locator("#console").innerText())
-        .split("\n")
-        .filter((line) => line.includes("Error performing"));
-    if ((await jobErrors()).length > 0) {
-      throw new Error(`chat's jobs failed in the tab:\n${(await jobErrors()).join("\n")}`);
+    await page.waitForFunction(
+      () =>
+        /(Performed|Error performing) Room::PushMessageJob/.test(
+          document.querySelector("#console")?.textContent ?? "",
+        ),
+      null,
+      { timeout: 60_000 },
+    );
+    const jobErrors = (await page.locator("#console").innerText())
+      .split("\n")
+      .filter((line) => line.includes("Error performing"));
+    if (jobErrors.length > 0) {
+      throw new Error(`chat's jobs failed in the tab:\n${jobErrors.join("\n")}`);
     }
     console.log("chat's jobs run in the tab");
-
-    if ((await jobErrors()).length > 0) {
-      throw new Error(`chat's jobs failed in the tab:\n${(await jobErrors()).join("\n")}`);
-    }
     await page.reload();
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
     await chat
