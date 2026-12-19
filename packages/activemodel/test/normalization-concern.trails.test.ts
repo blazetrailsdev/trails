@@ -34,6 +34,8 @@ describe("Normalization", () => {
     const ivars = (
       type as unknown as { instanceVariablesToInspect(): string[] }
     ).instanceVariablesToInspect();
-    expect(ivars).toEqual(expect.arrayContaining(["@cast_type", "@normalizer", "@normalize_nil"]));
+    expect(ivars).toEqual(
+      expect.arrayContaining(["@delegate_dc_obj", "@cast_type", "@normalizer", "@normalize_nil"]),
+    );
   });
 });
