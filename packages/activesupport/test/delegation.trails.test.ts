@@ -209,6 +209,28 @@ describe("Delegation.generate", () => {
     expect(Delegation.generate(Order.prototype, ["missing"], { to: "class" })).toEqual(["missing"]);
   });
 
+  it("calls a nested delegate on the first read through a signature delegation", () => {
+    class Leaf {
+      name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", signature: "" });
+
+    const top = new Top();
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+  });
+
   it("takes the parameter list from signature", () => {
     class Customer {
       rename(first: string, last: string) {
