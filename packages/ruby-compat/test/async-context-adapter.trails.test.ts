@@ -163,7 +163,12 @@ describe("fallback AsyncContextAdapter", () => {
 
     it("a turn waits on a pool task handed to the idle worker an earlier turn started", async () => {
       const adapter = getAsyncContext();
-      const pool = new ThreadPoolExecutor({ minThreads: 0, maxThreads: 1, idletime: 60 });
+      const pool = new ThreadPoolExecutor({
+        minThreads: 0,
+        maxThreads: 1,
+        maxQueue: 0,
+        idletime: 60,
+      });
       const queue = new Queue<string>();
       const request = (name: string) =>
         adapter.turn!(undefined, async () => {
