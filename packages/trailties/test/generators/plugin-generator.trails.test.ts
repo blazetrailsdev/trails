@@ -2,7 +2,9 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
+import { capture } from "@blazetrails/activesupport/testing/stream";
 import { PluginGenerator } from "../../lib/generators/trails/plugin/plugin-generator.js";
 import { TestCase } from "../../lib/generators/test-case.js";
 import { Application } from "../../lib/application.js";
@@ -26,6 +28,7 @@ beforeEach((context) => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   Trails.application = null;
 });
 
@@ -34,16 +37,27 @@ afterAll(async () => {
 });
 
 describe("PluginGeneratorTest", () => {
-  it("edge option depends on the gemspec packages through github", () => {
-    const generator = new PluginGenerator([t.destinationRoot], { edge: true });
-    const names = generator.packageEntries().map((entry) => entry.name);
-    expect(names).toContain("@blazetrails/activerecord");
-    expect(names).toContain("@blazetrails/trailties");
-    expect(names).not.toContain("@blazetrails/solid-queue");
-    const github = generator
-      .packageEntries()
-      .filter((entry) => entry.name.startsWith("@blazetrails/"))
-      .map((entry) => entry.options.github);
-    expect(new Set(github)).toEqual(new Set(["blazetrailsdev/trails"]));
-  });
+  it("edge option depends on the gemspec packages through github", async () => {
+    const generator = t.generator([destinationRoot], { edge: true }) as PluginGenerator;
+    const installCommands: string[] = [];
+    generator.installCommand = async (command: string) => {
+      installCommands.push(command);
+      if (command.startsWith("exec trails"))
+        await PluginGenerator.prototype.targetTrailsPrerelease.call(generator);
+    };
+    vi.spyOn(getProcessAdapter(), "exit").mockImplementation((() => undefined) as never);
+    await capture("stdout", () => generator.invokeAll());
+    expect(installCommands[0]).toBe("install");
+    expect(installCommands[1]).toMatch(/^exec trails plugin new /);
+    const { dependencies } = JSON.parse(File.read(File.join(destinationRoot, "package.json"))) as {
+      dependencies: Record<string, string>;
+    };
+    expect(Object.keys(dependencies)).toContain("@blazetrails/activerecord");
+    expect(Object.keys(dependencies)).toContain("@blazetrails/trailties");
+    expect(Object.keys(dependencies)).not.toContain("@blazetrails/solid-queue");
+    const specs = Object.entries(dependencies)
+      .filter(([name]) => name.startsWith("@blazetrails/"))
+      .map(([, spec]) => spec);
+    for (const spec of specs) expect(spec).toMatch(/blazetrailsdev\/trails/);
+  }, 120_000);
 });

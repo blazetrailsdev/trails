@@ -445,6 +445,18 @@ describe("Thor::Base", () => {
       child.publicCommand("nope");
       expect(() => (new child() as Instance & { nope(): void }).nope()).toThrow(TypeError);
     });
+
+    it("keeps a method the class defines itself, as a later Ruby def wins", () => {
+      const parent = baseclass();
+      parent.prototype.build = (name: string) => `built ${name}`;
+      const child = subclass(parent);
+      child.prototype.build = (name: string) => `overridden ${name}`;
+      child.publicCommand("build");
+      expect((new child() as Instance & { build(name: string): string }).build("app")).toBe(
+        "overridden app",
+      );
+      expect(Object.keys(child.commands())).toEqual(["build"]);
+    });
   });
 
   describe(".namespace", () => {
