@@ -128,14 +128,7 @@ export class MissingTranslation extends ArgumentError {
 
   static readonly Base = Base;
 
-  /**
-   * `Exception.new` takes no backtrace in Ruby (`exc_init`,
-   * `vendor/ruby/v3.3.11/error.c:1402`); only `raise` seats one. Translate
-   * builds one of these per missing key and never raises it, so V8's stack
-   * capture is turned off for the construction.
-   *
-   * @perf 30% — PERMANENT
-   */
+  /** @perf 30% — PERMANENT */
   constructor(
     locale: Locale,
     key: TranslationKey,
