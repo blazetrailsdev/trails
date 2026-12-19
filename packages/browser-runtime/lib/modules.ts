@@ -26,7 +26,7 @@ export function transpile(
       inlineSources: true,
     },
   });
-  const { importedFiles } = ts.preProcessFile(outputText, true, true);
+  const { importedFiles } = ts.preProcessFile(outputText, true, false);
   let out = outputText;
   for (const { fileName: spec, pos } of importedFiles.toSorted((a, b) => b.pos - a.pos)) {
     const start = pos + 1;

@@ -284,7 +284,7 @@ export class Config {
 }
 
 Config.DEFAULT_CONFIG = Object.freeze(
-  await Config.loadJson(new URL("../default.vite.json", import.meta.url).pathname),
+  await Config.loadJson(`${import.meta.dirname}/../default.vite.json`),
 );
 Config.CONFIGURABLE_WITH_ENV = Object.freeze(
   [...Object.keys(Config.DEFAULT_CONFIG), "mode", "root"].filter(

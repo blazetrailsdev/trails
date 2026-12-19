@@ -5,7 +5,13 @@ import RubyPlugin from "vite-plugin-ruby";
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 export default defineConfig({
-  plugins: [RubyPlugin()],
+  plugins: [
+    RubyPlugin(),
+    {
+      name: "playground-relative-base",
+      config: (_, { mode }) => (mode === "playground" ? { base: "./" } : null),
+    },
+  ],
   resolve: {
     alias: [
       {

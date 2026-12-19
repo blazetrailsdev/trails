@@ -12,7 +12,7 @@ export class Engine extends TrailsEngine {
   static {
     ViteTrails.Engine = this;
 
-    TrailsEngine.register(this, decodeURIComponent(new URL(".", import.meta.url).pathname));
+    TrailsEngine.register(this, import.meta.dirname);
 
     this.initializer("vite_trails.proxy", async (app: Application) => {
       await ViteAssets.prewarmConfig();
@@ -21,8 +21,8 @@ export class Engine extends TrailsEngine {
     });
 
     this.config.paths().add("lib/tasks", {
-      with: decodeURIComponent(new URL("./tasks", import.meta.url).pathname),
-      glob: `*${File.extname(decodeURIComponent(new URL(import.meta.url).pathname))}`,
+      with: `${import.meta.dirname}/tasks`,
+      glob: `*${File.extname(import.meta.filename)}`,
     });
 
     this.initializer("vite_trails.helper", () => {

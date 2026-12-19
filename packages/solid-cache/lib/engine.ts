@@ -56,7 +56,7 @@ export class Engine extends TrailsEngine {
         }
 
         const options: globalThis.Record<string, unknown> = configPathname
-          ? ((await app.configFor(configPathname)) as OrderedOptions).toH()
+          ? (((await app.configFor(configPathname)) as OrderedOptions | null)?.toH() ?? {})
           : {};
 
         const config = this.config.solidCache;

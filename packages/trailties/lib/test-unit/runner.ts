@@ -106,6 +106,7 @@ export class Runner {
     const lineFiltered = this.filters.some(([, lines]) => lines.length > 0);
     const verbose = args.includes("-v") || args.includes("--verbose");
     const failFast = args.includes("-f") || args.includes("--fail-fast");
+    const reporter = `./vitest-reporter${/\.[jt]s$/.exec(import.meta.url)![0]}`;
     const success = await rbFSystem(
       {
         PATH: [File.expandPath("node_modules/.bin"), env.PATH ?? ""].join(File.PATH_SEPARATOR),
@@ -120,10 +121,7 @@ export class Runner {
       ...(failFast ? ["--bail", "1"] : []),
       ...(args.includes("--seed") ? ["--sequence.seed", args[args.indexOf("--seed") + 1]] : []),
       "--reporter",
-      decodeURIComponent(
-        new URL(`./vitest-reporter${/\.[jt]s$/.exec(import.meta.url)![0]}`, import.meta.url)
-          .pathname,
-      ),
+      decodeURIComponent(new URL(reporter, import.meta.url).pathname),
     );
     if (success == null) throw new LoadError("cannot load such file -- vitest");
     if (!success) exit(false);
