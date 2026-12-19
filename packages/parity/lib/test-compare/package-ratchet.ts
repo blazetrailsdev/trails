@@ -24,7 +24,6 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as ts from "typescript-5";
-import { loadStories } from "../../../../scripts/stale-story-references.js";
 import { outputDir, ROOT_DIR } from "../output-dir.js";
 import { skipReceipt } from "./extract-ts-core.js";
 
@@ -110,6 +109,23 @@ async function testFiles(dir: string): Promise<string[]> {
     .sort();
 }
 
+/** Each story's frontmatter `status:`, keyed by id, from `<tasksDir>/rfcs/*\/stories/*.md`. */
+export async function storyStatuses(tasksDir: string): Promise<Map<string, string>> {
+  const statuses = new Map<string, string>();
+  const rfcsDir = path.join(tasksDir, "rfcs");
+  for (const rfc of await fs.readdir(rfcsDir)) {
+    const dir = path.join(rfcsDir, rfc, "stories");
+    const entries = await fs.readdir(dir).catch(() => [] as string[]);
+    for (const entry of entries.filter((e) => e.endsWith(".md"))) {
+      const text = await fs.readFile(path.join(dir, entry), "utf-8");
+      const status = /^status:\s*"?([a-z-]+)"?\s*$/m.exec(text)?.[1];
+      if (status !== undefined) statuses.set(entry.slice(0, -3), status);
+    }
+  }
+  if (statuses.size === 0) throw new Error(`no stories under ${rfcsDir}`);
+  return statuses;
+}
+
 async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await fs.readFile(file, "utf-8")) as T;
 }
@@ -135,9 +151,7 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
     );
   }
 
-  const statuses = new Map(
-    (await loadStories(path.join(root, "tasks"))).map((s) => [s.id, s.status]),
-  );
+  const statuses = await storyStatuses(path.join(root, "tasks"));
   const isOpen = (id: string) => statuses.has(id) && !CLOSED_STATUSES.has(statuses.get(id)!);
   for (const file of await testFiles(path.join(pkgDir, "test"))) {
     const rel = path.relative(root, file);
