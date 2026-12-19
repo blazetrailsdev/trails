@@ -164,12 +164,28 @@ if [ "${1:-}" = --self-test ]; then
   expect "examples/chat/packages/surfguard/lib/a.ts" comparison_scope "examples/chat examples/chat/packages/surfguard"
   expect "docs/x.md" comparison_scope ""
   expect 'packages/$(id)/x' comparison_scope ""
+  script=$(realpath "$0")
+  repo=$(mktemp -d)
+  trap 'rm -rf "$repo"' EXIT
+  unset $(git rev-parse --local-env-vars)
+  git -C "$repo" init -q
+  mkdir -p "$repo/packages/jwt/lib"
+  echo x >"$repo/packages/jwt/lib/jwt.ts"
+  git -C "$repo" add -A
+  git -C "$repo" -c user.name=t -c user.email=t@t commit -qm a
+  git -C "$repo" mv packages/jwt/lib/jwt.ts moved.ts
+  git -C "$repo" -c user.name=t -c user.email=t@t commit -qm b
+  got=$(cd "$repo" && bash "$script" HEAD~1 HEAD | grep '^comparison_scope=' | cut -d= -f2-)
+  if [ "$got" != "examples/chat jwt web-push" ]; then
+    echo "pr-scope self-test: rename out of packages/jwt got [$got]" >&2
+    exit 1
+  fi
   echo "pr-scope self-test: ok"
   exit 0
 fi
 
 base="$1" head="$2"
-if ! files=$(git diff --name-only "$base"..."$head" 2>/dev/null); then
+if ! files=$(git diff --name-only --no-renames "$base"..."$head" 2>/dev/null); then
   echo "promise_shards=$ALL_PROMISE_SHARDS"
   echo "sat_lanes=$ALL_SAT_LANES"
   echo "comparison_scope="
