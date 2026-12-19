@@ -1111,7 +1111,7 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile(
       `${t.destinationRoot}/app/mailers/bukkits/application-mailer.ts`,
       (mailer: string) => {
-        expect(mailer).toMatch(/namespace Bukkits/);
+        expect(mailer).toMatch(/^export class ApplicationMailer/m);
         expect(mailer).toMatch(/class ApplicationMailer extends ActionMailer\.Base/);
       },
     );
@@ -1146,7 +1146,7 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile(
       `${t.destinationRoot}/app/jobs/bukkits/application-job.ts`,
       (record: string) => {
-        expect(record).toMatch(/namespace Bukkits/);
+        expect(record).toMatch(/^export class ApplicationJob/m);
         expect(record).toMatch(/class ApplicationJob extends ActiveJob\.Base/);
       },
     );
