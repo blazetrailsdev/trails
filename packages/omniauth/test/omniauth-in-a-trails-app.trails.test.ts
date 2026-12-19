@@ -77,6 +77,8 @@ describe("a trails app signs in through Developer", () => {
     await session.get("/token");
     await session.post("/auth/developer");
     expect(session.response.status).toBe(302);
-    expect(session.response.location).toMatch(/^\/auth\/failure\?message=authenticity-error/);
+    expect(session.response.location).toMatch(
+      /^\/auth\/failure\?message=authenticity-error&strategy=developer$/,
+    );
   });
 });

@@ -1,5 +1,5 @@
 import { Utils } from "@blazetrails/rack";
-import { toA } from "@blazetrails/ruby-compat/array";
+import { last, toA } from "@blazetrails/ruby-compat/array";
 import {
   dup,
   eachPair,
@@ -52,7 +52,7 @@ export const SignIns = {
       this.session(),
       "omniauth.sign_ins",
       Object.fromEntries(
-        toA(signIns).slice(-TopLevel.OmniAuth!.config().maxRememberedSignIns) as [string, SignIn][],
+        last(toA(signIns) as [string, SignIn][], TopLevel.OmniAuth!.config().maxRememberedSignIns),
       ),
     );
   },
