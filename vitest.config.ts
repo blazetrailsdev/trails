@@ -337,6 +337,10 @@ const alias = {
     __dirname,
     "packages/activerecord/lib/sqlite-adapter.ts",
   ),
+  "@blazetrails/activerecord/encryption/extended-deterministic-queries": path.resolve(
+    __dirname,
+    "packages/activerecord/lib/encryption/extended-deterministic-queries.ts",
+  ),
   "@blazetrails/activerecord/encryption/message-pack-message-serializer": path.resolve(
     __dirname,
     "packages/activerecord/lib/encryption/message-pack-message-serializer.ts",
