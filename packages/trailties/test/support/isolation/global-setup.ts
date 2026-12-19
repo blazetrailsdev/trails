@@ -76,10 +76,13 @@ export default async function setup(): Promise<void> {
     devDependencies?: object;
   };
   await FileUtils.mkdirPAsync(File.join(appTemplatePath, "node_modules/@blazetrails"));
-  await FileUtils.lnSfAsync(
-    File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/.bin"),
-    File.join(appTemplatePath, "node_modules/.bin"),
-  );
+  await FileUtils.mkdirPAsync(File.join(appTemplatePath, "node_modules/.bin"));
+  for (const bin of Dir.children(File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/.bin"))) {
+    await FileUtils.lnSfAsync(
+      File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/.bin", bin),
+      File.join(appTemplatePath, "node_modules/.bin", bin),
+    );
+  }
   for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
     const target = name.startsWith("@blazetrails/")
       ? File.join(TRAILS_FRAMEWORK_ROOT, "packages", name.slice("@blazetrails/".length))

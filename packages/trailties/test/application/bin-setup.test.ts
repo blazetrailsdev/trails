@@ -34,7 +34,7 @@ describe("ApplicationTests", () => {
           (
             await t.trails(
               "runner",
-              "console.log(JSON.stringify((await (await ActiveRecord.Base.leaseConnection()).tables()).sort()).replaceAll(',', ', '))",
+              "const { rbInspect } = await import('@blazetrails/ruby-compat/object'); console.log(rbInspect((await (await ActiveRecord.Base.leaseConnection()).tables()).sort()))",
             )
           ).trim();
         File.write("log/test.log", "zomg!");

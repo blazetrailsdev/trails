@@ -4573,10 +4573,12 @@ ${POSTS_ROUTES}
       `import { ConnectionAdapters } from "@blazetrails/activerecord";\nConnectionAdapters.register(\n  "potato",\n  "ActiveRecord::ConnectionAdapters::SQLite3Adapter",\n  "active_record/connection_adapters/sqlite3_adapter",\n);\n`,
     );
 
-    await app("development");
+    await envHelpers.switchEnv("DATABASE_URL", undefined, async () => {
+      await app("development");
 
-    expect((await ActiveRecord.Base.leaseConnection()).pool.dbConfig.adapter).toBe("potato");
-    expect((await ActiveRecord.Base.leaseConnection()).adapterName).toBe("SQLite");
+      expect((await ActiveRecord.Base.leaseConnection()).pool.dbConfig.adapter).toBe("potato");
+      expect((await ActiveRecord.Base.leaseConnection()).adapterName).toBe("SQLite");
+    });
   });
 
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
@@ -5237,6 +5239,11 @@ export class Foo extends ApplicationRecord {
 
     expect(Encryption.config.primaryKey).toBe("dummy_key");
     expect(Encryption.config.extendQueries).toBeTruthy();
+
+    const activeRecordLoaded =
+      (ActiveRecord.ActiveRecord as { _autoloads?: Record<string, string> })._autoloads?.["Base"] ==
+      null;
+    expect(activeRecordLoaded).toBeFalsy();
 
     expect(isModuleIncluded(ActiveRecord.Base, CoreQueries)).toBeTruthy();
   });
