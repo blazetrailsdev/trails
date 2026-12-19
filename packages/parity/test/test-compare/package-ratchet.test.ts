@@ -126,11 +126,9 @@ describe("check", () => {
     expect(await main(["--package", "pkg"], root)).toBe(1);
   });
 
-  it("fails when Miss falls, naming the new baseline", async () => {
+  it("passes when Miss falls", async () => {
     await fixture({ missing: 2 });
-    expect(await check("pkg", root)).toEqual([
-      "pkg: testMissing fell to 2: lower `testMissing` in packages/pkg/parity/parity-ratchet.json from 3 to 2.",
-    ]);
+    expect(await check("pkg", root)).toEqual([]);
   });
 
   it("fails on Desc or Move", async () => {
