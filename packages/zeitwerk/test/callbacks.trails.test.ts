@@ -254,7 +254,7 @@ describe("autoloadGet with a load in flight", () => {
     const loader = await newLoader({ setup: false });
     await withSetup(loader, [["admin/x.ts", "export const X = true"]], {}, async () => {
       await loader.eagerLoad();
-      expect((top.Admin as { name: string }).name).toBe("Admin");
+      expect((top.Admin as unknown as { name: string }).name).toBe("Admin");
     });
   });
 });
