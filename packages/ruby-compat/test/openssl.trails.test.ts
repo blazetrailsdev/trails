@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Digest } from "../lib/digest.js";
 import { OpenSSL } from "../lib/openssl.js";
+import { RuntimeError } from "../lib/runtime-error.js";
 
 describe("OpenSSL::Digest", () => {
   it("seats constants distinct from Digest's, each named by its own path", () => {
@@ -13,7 +14,9 @@ describe("OpenSSL::Digest", () => {
   });
 
   it("raises at OpenSSL::Digest.new for an unknown algorithm", () => {
-    expect(() => OpenSSL.Digest.new("nope")).toThrow();
+    expect(() => OpenSSL.Digest.new("nope")).toThrow(
+      new RuntimeError("Unsupported digest algorithm (nope)."),
+    );
   });
 
   it("OpenSSL::Random.random_bytes answers that many bytes, different each call", () => {

@@ -4,6 +4,7 @@ import { env } from "./process-adapter.js";
 import { DigestClass, DigestInstance } from "./digest.js";
 import { SecureRandom } from "./secure-random.js";
 import { ArgumentError } from "./argument-error.js";
+import { RuntimeError } from "./runtime-error.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { NoMethodError, rbNilCheck } from "./no-method-error.js";
 import { IPAddr } from "./ipaddr.js";
@@ -2910,7 +2911,14 @@ export const OpenSSL = {
   Digest: {
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:119 */
     new(type: string, data: string | Uint8Array | null = null): DigestInstance {
-      return new DigestInstance(type).update(data ?? "");
+      const digest = new DigestInstance(type);
+      try {
+        digest.update("");
+      } catch {
+        throw new RuntimeError(`Unsupported digest algorithm (${type}).`);
+      }
+      if (data !== null) return digest.update(data);
+      return digest;
     },
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */
     MD5: new DigestClass("md5", "OpenSSL::Digest::MD5"),
