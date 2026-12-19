@@ -16,7 +16,7 @@ type GoogleAuthClient = Awaited<ReturnType<GoogleAuth["getClient"]>>;
 
 class IAMCredentialsService {
   authorization: unknown = null;
-  transporter: GoogleAuthClient["transporter"] = new (new Storage().authClient
+  client: GoogleAuthClient["transporter"] = new (new Storage().authClient
     .constructor as GoogleAuthClass)({}).fromAPIKey("").transporter;
 
   async signServiceAccountBlob(
@@ -31,7 +31,7 @@ class IAMCredentialsService {
     const authorization = this.authorization as Partial<GoogleAuthClient> | string | null;
     if (typeof authorization === "string") {
       return (
-        await this.transporter.request<{ signedBlob: string }>({
+        await this.client.request<{ signedBlob: string }>({
           ...options,
           headers: { Authorization: `Bearer ${authorization}` },
         })
@@ -39,7 +39,7 @@ class IAMCredentialsService {
     } else if (typeof authorization?.request === "function") {
       return (await authorization.request<{ signedBlob: string }>(options)).data;
     }
-    return (await this.transporter.request<{ signedBlob: string }>(options)).data;
+    return (await this.client.request<{ signedBlob: string }>(options)).data;
   }
 }
 

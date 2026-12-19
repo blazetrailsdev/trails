@@ -485,7 +485,7 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
     const iamClient = await service.iamClient();
     iamClient.authorization = {};
     (
-      iamClient.transporter as { defaults: { fetchImplementation?: typeof fetch } }
+      iamClient.client as { defaults: { fetchImplementation?: typeof fetch } }
     ).defaults.fetchImplementation = (input, init) => globalThis.fetch(input, init);
 
     const requested = stubIamRequests();

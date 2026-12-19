@@ -9,7 +9,7 @@ import { gcsConfiguration } from "../support/service-configurations.js";
 type Transporter = { defaults: { fetchImplementation?: typeof fetch } };
 type Iam = {
   issuer(): Promise<string>;
-  iamClient(): Promise<{ authorization: unknown; transporter: Transporter }>;
+  iamClient(): Promise<{ authorization: unknown; client: Transporter }>;
 };
 
 function iamService(gcs: Record<string, unknown> = {}): Service & Iam {
@@ -31,7 +31,7 @@ function stubMetadataServer(email: string | null, { flavor = "Google" } = {}) {
 
 async function stubSignBlob(service: Iam, response: Response) {
   const request = vi.fn(async (_url: string, _init?: RequestInit) => response);
-  (await service.iamClient()).transporter.defaults.fetchImplementation = (input, init) =>
+  (await service.iamClient()).client.defaults.fetchImplementation = (input, init) =>
     request(String(input), init);
   return request;
 }
