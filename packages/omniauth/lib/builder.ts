@@ -7,7 +7,6 @@ import { rbConstGet } from "@blazetrails/ruby-compat/variable";
 import { OmniAuth, type Configuration } from "./omniauth.js";
 import "./strategies/developer.js";
 
-type Env = Record<string, unknown>;
 type Block = (...args: never[]) => unknown;
 
 export class Builder extends RackBuilder {
@@ -74,7 +73,7 @@ export class Builder extends RackBuilder {
     return this.use(middleware, ...args, { ...this.options(), ...opts }, ...(block ? [block] : []));
   }
 
-  override async call(env: Env): Promise<unknown> {
+  override async call(env: Record<string, unknown>): Promise<unknown> {
     return await rbProcCall((this._builtApp ??= this.toApp()), env);
   }
 }

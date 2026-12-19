@@ -20,14 +20,11 @@ describe("OmniAuth::Strategies::Developer", () => {
         b.use(Developer, ...args);
         b.run((_env: Env) => [200, {}, ["Not Found"]]);
       }).toApp();
-  let app: () => unknown = build(true);
-  const defaultApp = app;
+  let app: () => unknown;
   let lastResponse: { status: number; headers: Record<string, string>; body: string };
   let lastRequestEnv: Env;
 
-  afterEach(() => {
-    app = defaultApp;
-  });
+  beforeEach(() => (app = build(true)));
 
   async function request(method: string, uri: string, params: Record<string, string> = {}) {
     lastRequestEnv = MockRequest.envFor(uri, { ":method": method, ":params": params });
