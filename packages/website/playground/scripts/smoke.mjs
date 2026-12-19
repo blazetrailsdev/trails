@@ -1393,23 +1393,73 @@ try {
     await editor.pressSequentially("Hello from the Lexxy composer");
     await chat.locator('button[name="send"]').click();
     await chat
-      .locator(".message", { hasText: "Hello from the Lexxy composer" })
+      .locator(".message:not([data-pending-message])", { hasText: "Hello from the Lexxy composer" })
       .waitFor({ timeout: 60_000 });
-    console.log("chat's Lexxy composer sends a message that appears by Turbo Stream");
+    console.log("chat's Lexxy composer sends a message");
+    await chat
+      .locator("turbo-cable-stream-source[connected]")
+      .first()
+      .waitFor({ state: "attached", timeout: 60_000 });
+    const before = await chat.locator("body").evaluate(() => {
+      const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
+      const form = new globalThis.FormData();
+      form.append("message[body]", "Hello over Action Cable");
+      form.append("authenticity_token", token);
+      fetch(`${globalThis.location.pathname}/messages`, {
+        method: "POST",
+        body: form,
+        headers: { Accept: "text/vnd.turbo-stream.html" },
+      });
+      return globalThis.location.href;
+    });
+    await chat
+      .locator(".message", { hasText: "Hello over Action Cable" })
+      .waitFor({ timeout: 60_000 });
+    if ((await chat.locator("body").evaluate(() => globalThis.location.href)) !== before) {
+      throw new Error("chat navigated to show a broadcast message");
+    }
+    console.log(
+      "a message chat did not render appears on the page by Turbo Stream over Action Cable",
+    );
     const avatars = await chat.locator("body").evaluate(async () => {
       const images = [...document.querySelectorAll('img[src*="/avatar"]')];
+      const srcs = [...new Set(images.map((img) => img.src))];
       const types = await Promise.all(
-        images.map((img) => fetch(img.src).then((r) => r.headers.get("content-type") ?? "")),
+        srcs.map((src) => fetch(src).then((r) => r.headers.get("content-type") ?? "")),
       );
       return {
-        count: images.length,
+        count: srcs.length,
         loaded: types.filter((type) => type.startsWith("image/") && !type.includes("svg")).length,
       };
     });
     if (!avatars.loaded) {
       throw new Error(`chat's seeded files did not load: ${avatars.loaded}/${avatars.count}`);
     }
-    console.log(`chat shows ${avatars.count} files its seed stored through Active Storage`);
+    console.log(`chat shows ${avatars.loaded} avatars its seed stored through Active Storage`);
+    await page.evaluate(() => {
+      globalThis.location.hash = "app=chat&file=/app/javascript/entrypoints/application.js";
+    });
+    await page.waitForFunction(
+      () => document.querySelector("#built-ahead")?.hidden === false,
+      null,
+      {
+        timeout: 10_000,
+      },
+    );
+    if (
+      !(await page.locator("#delete-file").isDisabled()) ||
+      !(await page.locator("#rename-file").isDisabled())
+    ) {
+      throw new Error("chat's built-ahead files can be renamed or deleted");
+    }
+    await page.waitForFunction(
+      () =>
+        !document.querySelector("#code .monaco-editor") ||
+        document.querySelector('#code [aria-readonly="true"], #code textarea[readonly]') != null,
+      null,
+      { timeout: 10_000 },
+    );
+    console.log("chat's built-ahead files open read-only");
 
     await submit("/session", {}, "delete");
     await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });

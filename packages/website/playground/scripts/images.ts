@@ -72,7 +72,8 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
     const stat = await fs.stat!(root + rel);
     if (stat.isDirectory()) {
       for (const name of (await fs.readdir!(root + rel)).sort()) {
-        if (!/^(node_modules|dist.*|.*\.tsbuildinfo)$/.test(name)) await walk(`${rel}/${name}`);
+        if (!/^(node_modules|dist|dist-test|.*\.tsbuildinfo)$/.test(name))
+          await walk(`${rel}/${name}`);
       }
     } else {
       files[rel] = await fs.readFile(root + rel);
