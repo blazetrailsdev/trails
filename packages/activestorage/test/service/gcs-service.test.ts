@@ -3,7 +3,7 @@ import { Storage } from "@google-cloud/storage";
 import { minutes } from "@blazetrails/activesupport";
 import { base58, isRealBackend } from "../support/service-configurations.js";
 import { Utils } from "@blazetrails/rack";
-import { Digest, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
+import { Digest, File, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
 import { FileNotFoundError } from "../../lib/errors.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
@@ -60,6 +60,10 @@ function stubIamRequests(): string[] {
   const requested: string[] = [];
   vi.stubGlobal("fetch", async (url: string | URL) => {
     requested.push(String(url));
+    if (new URL(String(url)).hostname === "169.254.169.254")
+      return new Response("trails@trails.iam.gserviceaccount.com", {
+        headers: { "Metadata-Flavor": "Google" },
+      });
     if (String(url) === "https://oauth2.googleapis.com/token") return Response.json({});
     return Response.json({ signedBlob: "test_signed_blob" });
   });
@@ -68,6 +72,7 @@ function stubIamRequests(): string[] {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSServiceTest", () => {
@@ -443,8 +448,16 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       );
     },
   );
-  // BLOCKED: gcs-iam-client-authorization-writer
-  it.skip("default IAM client ADC", async () => {
+  it("default IAM client ADC", async () => {
+    const applicationDefault = File.expandPath(
+      "../tmp/application_default.json",
+      import.meta.dirname,
+    );
+    await File.writeAsync(
+      applicationDefault,
+      JSON.stringify(SERVICE_CONFIGURATIONS.gcs.credentials),
+    );
+    vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", applicationDefault);
     const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
     const service = Service.configure("gcs", configWithAdc) as GCSService;
 
@@ -459,11 +472,10 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
     expect(requested).toContain("https://oauth2.googleapis.com/token");
   });
 
-  // BLOCKED: gcs-iam-client-authorization-writer
-  it.skip("overridden IAM client credentials", async () => {
+  it("overridden IAM client credentials", async () => {
     const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
     const service = Service.configure("gcs", configWithAdc) as GCSService;
-    (service.iamClient() as unknown as { authorization: unknown }).authorization = {};
+    service.iamClient().authorization = {};
 
     const requested = stubIamRequests();
     const key = base58(24);

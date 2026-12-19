@@ -12,6 +12,13 @@ import { Service } from "../service.js";
 type UploadableIO = { read(): string | Uint8Array | null };
 type GoogleAuth = Storage["authClient"];
 type GoogleAuthClass = new (options: object) => GoogleAuth;
+interface IAMCredentialsService {
+  authorization: unknown;
+  signServiceAccountBlob(
+    name: string,
+    signBlobRequestObject: { payload: string },
+  ): Promise<{ signedBlob: string }>;
+}
 
 export class MetadataServerError extends ActiveStorageError {}
 export class MetadataServerNotFoundError extends ActiveStorageError {}
@@ -31,7 +38,7 @@ export class GCSService extends Service {
   /** @internal */
   private _iamBucket: Bucket | undefined;
   /** @internal */
-  private _iamClient: GoogleAuth | undefined;
+  private _iamClient: IAMCredentialsService | undefined;
 
   constructor({ public: public_ = false, ...config }: Record<string, unknown>) {
     super();
@@ -291,11 +298,39 @@ export class GCSService extends Service {
     await composed.setMetadata(file);
   }
 
-  /** @missingRailsArgs new — PERMANENT */
-  iamClient(): GoogleAuth {
+  iamClient(): IAMCredentialsService {
     if (this._iamClient === undefined) {
+      const client: IAMCredentialsService = {
+        authorization: null,
+        async signServiceAccountBlob(name, signBlobRequestObject) {
+          const url = `https://iamcredentials.googleapis.com/v1/${name}:signBlob`;
+          const authorization = this.authorization as Partial<GoogleAuth> | null;
+          const headers = new Headers(
+            typeof authorization?.getRequestHeaders === "function"
+              ? await authorization.getRequestHeaders(url)
+              : undefined,
+          );
+          headers.set("Content-Type", "application/json");
+          const response = await globalThis.fetch(url, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(signBlobRequestObject),
+          });
+          if (!response.ok) throw new ActiveStorageError(await response.text());
+          return (await response.json()) as { signedBlob: string };
+        },
+      };
       const GoogleAuth = this.client().authClient.constructor as GoogleAuthClass;
-      this._iamClient = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/iam"] });
+      client.authorization ??= new GoogleAuth({
+        scopes: ["https://www.googleapis.com/auth/iam"],
+        clientOptions: {
+          transporterOptions: {
+            fetchImplementation: (input: string | URL | Request, init?: RequestInit) =>
+              globalThis.fetch(input, init),
+          },
+        },
+      });
+      this._iamClient = client;
     }
     return this._iamClient;
   }
@@ -458,12 +493,8 @@ export class GCSService extends Service {
     return async (stringToSign: string) => {
       const request = { payload: btoa(stringToSign) };
       const resource = `projects/-/serviceAccounts/${await this.issuer()}`;
-      const response = await this.iamClient().request<{ signedBlob: string }>({
-        url: `https://iamcredentials.googleapis.com/v1/${resource}:signBlob`,
-        method: "POST",
-        data: request,
-      });
-      return response.data.signedBlob;
+      const response = await this.iamClient().signServiceAccountBlob(resource, request);
+      return response.signedBlob;
     };
   }
 
