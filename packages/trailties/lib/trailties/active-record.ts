@@ -426,7 +426,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
         }
         return load;
       });
-      for (const load of loads) await load;
+      await Promise.all(loads);
     };
     /** @noRailsEquivalent PERMANENT */
     this.config.toPrepare(async () => {
