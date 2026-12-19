@@ -430,8 +430,8 @@ describe("FrameworksTest", { concurrent: true, timeout: 120_000 }, () => {
     );
   });
 
+  // BLOCKED: base-extends-is-attribute-methods-generated
   it.skip("define attribute methods when schema cache is present and check_schema_cache_dump_version is false", async () => {
-    // BLOCKED: port-active-record-define-attribute-methods-initializer
     await t.trails("generate", "model", "post", "title:string");
     await t.trails("db:migrate", "db:schema:cache:dump");
 
@@ -477,8 +477,24 @@ describe("FrameworksTest", { concurrent: true, timeout: 120_000 }, () => {
     }
   });
 
-  it.skip("active record establish_connection uses DATABASE_URL even if Trails.env is set", () => {
-    // BLOCKED: establish-connection-reads-database-url-set-after-boot
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("active record establish_connection uses DATABASE_URL even if Trails.env is set", async () => {
+    await (t as unknown as Rack).app("development");
+    const origDatabaseUrl = ENV["DATABASE_URL"];
+    setEnv("DATABASE_URL", undefined);
+    const origTrailsEnv = Trails.env;
+    Trails.env = "development";
+    const databaseUrlDbName = "db/database_url_db.sqlite3";
+    setEnv("DATABASE_URL", `sqlite3:${databaseUrlDbName}`);
+    try {
+      await Base.establishConnection();
+      expect(await Base.leaseConnection()).toBeTruthy();
+      expect(Base.connectionDbConfig().database).toMatch(new RegExp(databaseUrlDbName));
+    } finally {
+      await Base.removeConnection();
+      if (origDatabaseUrl != null) setEnv("DATABASE_URL", origDatabaseUrl);
+      if (origTrailsEnv != null) Trails.env = origTrailsEnv;
+    }
   });
 
   it("Current scopes in AR models are reset on reloading", async () => {

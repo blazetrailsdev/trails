@@ -62,6 +62,15 @@ export default async function setup(): Promise<void> {
     File.join(TRAILS_FRAMEWORK_ROOT, "tmp/node_modules"),
   );
 
+  const workspacePath = File.join(appTemplatePath, "pnpm-workspace.yaml");
+  const overrides = Object.entries(
+    new AppGenerator([appTemplatePath], {}, {}).trailsDevPackages(),
+  ).map(([name, path]) => `  ${JSON.stringify(name)}: ${JSON.stringify(`link:${path}`)}\n`);
+  await getFs().writeFile!(
+    workspacePath,
+    `${await File.readAsync(workspacePath)}overrides:\n${overrides.join("")}`,
+  );
+
   const manifest = JSON.parse(await File.readAsync(File.join(appTemplatePath, "package.json"))) as {
     dependencies?: object;
     devDependencies?: object;
