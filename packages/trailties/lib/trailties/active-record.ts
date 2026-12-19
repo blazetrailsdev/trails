@@ -399,6 +399,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
     const coldPools = (base: typeof Base): ConnectionPool[] =>
       base.connectionHandler.connectionPoolList("all").filter((pool) => !warmPools.has(pool));
     const loadSchemaCache = async (pool: ConnectionPool): Promise<void> => {
+      warmPools.delete(pool);
       try {
         if (!(await pool.dbConfig.adapterClass().databaseExists(pool.dbConfig.configurationHash))) {
           return;
