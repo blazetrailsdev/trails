@@ -13,6 +13,7 @@ import {
   onRotation,
   readMessage as readMessageWithRotations,
   rotate,
+  initializeDup,
   type OnRotation,
   type Rotatable,
   type RotatableOptions,
@@ -184,7 +185,7 @@ export class MessageVerifier extends Codec {
   }
 }
 
-Object.assign(MessageVerifier.prototype, { rotate, onRotation, fallBackTo });
+Object.assign(MessageVerifier.prototype, { rotate, onRotation, fallBackTo, initializeDup });
 prepend(MessageVerifier, { readMessage: readMessageWithRotations });
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MessageVerifier } from "../lib/message-verifier.js";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 
 const Latin1Serializer = {
   dump: (value: unknown) => Buffer.from(value as string, "latin1"),
@@ -27,5 +28,16 @@ describe("MessageVerifier separator index", () => {
     const verifier = new MessageVerifier("Hey, I'm a secret!");
     const message = verifier.generate("data");
     expect(verifier.validMessage(`\uD800${message}`)).toBe(false);
+  });
+});
+
+describe("MessageVerifier initialize_dup", () => {
+  it("gives the dup its own rotations", () => {
+    const verifier = new MessageVerifier("new secret");
+    const dup = rbObjDup(verifier);
+    dup.rotate("old secret");
+    const message = new MessageVerifier("old secret").generate("data");
+    expect(dup.verified(message)).toBe("data");
+    expect(verifier.verified(message)).toBeNull();
   });
 });

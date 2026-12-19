@@ -1,3 +1,5 @@
-export function isMultiline(regexp: RegExp): boolean {
-  return regexp.dotAll;
+export class Regexp {
+  static isMultiline(self: RegExp): boolean {
+    return self.dotAll;
+  }
 }

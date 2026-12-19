@@ -90,6 +90,23 @@ describe("Ruby extractor gate detection", () => {
     expect(g["rack 3 arm"]).toBeNull();
   });
 
+  it("decides a RUBY_VERSION gate against the vendored Ruby", () => {
+    const g = rubyGates({
+      "core_ext/range_ext_test.rb": `
+        if RUBY_VERSION < "3.4"
+          test "pre 3.4 arm" do; end
+        else
+          test "3.4 arm" do; end
+        end
+        unless RUBY_VERSION >= "2.7"
+          test "pre 2.7" do; end
+        end
+      `,
+    });
+    expect(Object.keys(g)).toEqual(["pre 3.4 arm"]);
+    expect(g["pre 3.4 arm"]).toBeNull();
+  });
+
   it("derives gates from dir, class wrapping, and in-body skips", () => {
     const g = rubyGates({
       "cases/adapters/postgresql/foo_test.rb": `test "pg dir" do; end`,

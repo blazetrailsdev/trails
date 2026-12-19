@@ -101,7 +101,7 @@ describe("MemCacheStoreTest", () => {
   cacheStoreCompressionBehavior(host);
   cacheStoreSerializerBehavior(host);
   cacheStoreFormatVersionBehavior(host);
-  localCacheBehavior(host);
+  localCacheBehavior({ ...host, overriddenTests: ["clear also clears local cache"] });
   cacheIncrementDecrementBehavior(host);
   cacheInstrumentationBehavior({ ...host, storeName: rbModName(MemCacheStore)! });
   cacheLoggingBehavior({
@@ -220,8 +220,26 @@ describe("MemCacheStoreTest", () => {
     expect(compressed).not.toHaveBeenCalled();
   });
 
-  it.skip("raw values with marshal", () => {
-    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
+  it.skip("raw values with marshal");
+
+  it("clear also clears local cache", async () => {
+    const key = crypto.randomUUID();
+    const cache = lookupStore({ raw: true });
+    let stubCalled = false;
+
+    vi.spyOn(client(cache), "flushAll").mockImplementation(async () => {
+      stubCalled = true;
+      return client(cache).delete(`${namespace}:${key}`) as never;
+    });
+    await cache.withLocalCache(async () => {
+      await cache.write(key, SecureRandom.alphanumeric());
+      await cache.clear();
+      expect(await cache.read(key)).toBeNull();
+    });
+    expect(await cache.read(key)).toBeNull();
+    vi.restoreAllMocks();
+    expect(stubCalled).toBeTruthy();
   });
 
   it("local cache raw values", async () => {
@@ -285,9 +303,8 @@ describe("MemCacheStoreTest", () => {
     expect(await cache.fetch("not_nil_foo", () => "bar")).toBeNull();
   });
 
-  it.skip("local cache raw values with marshal", () => {
-    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
-  });
+  // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either" — a raw read cannot tell Marshal bytes from text.
+  it.skip("local cache raw values with marshal");
   it.skip("read should return a different object id each time it is called", () => {
     // PERMANENT-SKIP: docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)".
   });

@@ -38,7 +38,7 @@ export class Uncountables {
     return this._members.length === 0;
   }
 
-  toS(): string {
+  toString(): string {
     return rbInspect(this._members);
   }
 

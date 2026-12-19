@@ -14,6 +14,7 @@ import {
   onRotation,
   readMessage as readMessageWithRotations,
   rotate,
+  initializeDup,
   type OnRotation,
   type Rotatable,
   type RotatableOptions,
@@ -245,7 +246,7 @@ export class MessageEncryptor extends Codec {
   }
 }
 
-Object.assign(MessageEncryptor.prototype, { rotate, onRotation, fallBackTo });
+Object.assign(MessageEncryptor.prototype, { rotate, onRotation, fallBackTo, initializeDup });
 prepend(MessageEncryptor, { readMessage: readMessageWithRotations });
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
