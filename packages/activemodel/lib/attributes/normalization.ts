@@ -1,6 +1,6 @@
 import { Concern, classAttribute, extend, include, rbHash } from "@blazetrails/activesupport";
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
-import { rbFSend, rbObjInspect } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjInspect, rbObjInstanceVariables } from "@blazetrails/ruby-compat/object";
 import type { AttributeSet } from "../attribute-set.js";
 import type { Attribute } from "../attribute.js";
 import { Dirty } from "../dirty.js";
@@ -72,6 +72,11 @@ export class NormalizedValueType extends DelegateClass(ValueType) {
   }
 
   declare eql: NormalizedValueType["equals"];
+
+  /** @internal */
+  protected instanceVariablesToInspect(): string[] {
+    return rbObjInstanceVariables(this);
+  }
 
   /** @internal */
   private normalize(value: unknown): unknown {
