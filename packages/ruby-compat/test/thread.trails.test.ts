@@ -185,4 +185,24 @@ describe("Thread#kill unwinding (trails)", () => {
     expect(await unwound(() => monitor.synchronize(() => cond.wait()))).toEqual([null, ["ensure"]]);
     expect(await monitor.synchronize(() => "free")).toBe("free");
   });
+
+  it("checkInts passes once a timer has waited out the quantum, and not before", async () => {
+    let fired = 0;
+    const timer = setInterval(() => (fired += 1), 1);
+    const start = performance.now();
+    let passes = 0;
+    while (performance.now() - start < 350) {
+      const ints = Thread.checkInts();
+      if (ints) {
+        passes += 1;
+        await ints;
+      } else {
+        await null;
+      }
+    }
+    clearInterval(timer);
+    expect(passes).toBeGreaterThanOrEqual(2);
+    expect(passes).toBeLessThanOrEqual(4);
+    expect(fired).toBeGreaterThanOrEqual(passes);
+  });
 });

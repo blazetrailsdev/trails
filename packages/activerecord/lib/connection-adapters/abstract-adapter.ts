@@ -1795,7 +1795,9 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
       for (;;) {
         try {
-          return await block(await this.rawConnectionForBlock());
+          const result = await block(await this.rawConnectionForBlock());
+          await Thread.checkInts();
+          return result;
         } catch (originalException) {
           if (
             originalException instanceof Exception &&
