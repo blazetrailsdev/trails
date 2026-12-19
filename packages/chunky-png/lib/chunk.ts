@@ -4,8 +4,6 @@ import { binaryString } from "@blazetrails/ruby-compat/io";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { forceEncoding, isValidEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
-import { Canvas } from "./canvas.js";
-import { Color } from "./color.js";
 import { ChunkyPNG } from "./namespaces.js";
 
 export interface ChunkIO {
@@ -164,16 +162,20 @@ export class Transparency extends Generic {
   truecolorEntry(bitDepth: number): number {
     const decodeMethodName = `decodePngResample${bitDepth}bitValue` as const;
     const values = (unpack(this.content, "nnn") as number[]).map((c) =>
-      (Canvas[decodeMethodName as keyof typeof Canvas] as (v: number) => number)(c),
+      (
+        ChunkyPNG.Canvas[decodeMethodName as keyof typeof ChunkyPNG.Canvas] as (v: number) => number
+      )(c),
     );
-    return Color.rgb(...(values as [number, number, number]));
+    return ChunkyPNG.Color.rgb(...(values as [number, number, number]));
   }
 
   grayscaleEntry(bitDepth: number): number {
     const value = (
-      Canvas[`decodePngResample${bitDepth}bitValue` as keyof typeof Canvas] as (v: number) => number
+      ChunkyPNG.Canvas[`decodePngResample${bitDepth}bitValue` as keyof typeof ChunkyPNG.Canvas] as (
+        v: number,
+      ) => number
     )(unpack(this.content, "n")[0] as number);
-    return Color.grayscale(value);
+    return ChunkyPNG.Color.grayscale(value);
   }
 }
 
