@@ -23,7 +23,7 @@ import { Hash, hasKey, hashAref } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+import { kernelCatchSync, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
@@ -40,6 +40,8 @@ import {
   type ProcTransliterator,
 } from "./transliterator.js";
 import { except, type TranslationData } from "../utils.js";
+
+let reservedOptionKeys: string[] = [];
 
 export type TranslateOptions = { [key: string]: unknown };
 
@@ -289,15 +291,12 @@ export abstract class Base {
 
     const deepInterpolation = options.deepInterpolation;
     const skipInterpolation = options.skipInterpolation;
+    if (reservedOptionKeys.length !== RESERVED_KEYS.length)
+      reservedOptionKeys = RESERVED_KEYS.map((key) =>
+        key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()),
+      );
     const values =
-      Object.keys(options).length > 0
-        ? except(
-            options,
-            ...RESERVED_KEYS.map((key) =>
-              key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()),
-            ),
-          )
-        : undefined;
+      Object.keys(options).length > 0 ? except(options, ...reservedOptionKeys) : undefined;
     if (!truthy(skipInterpolation) && values && Object.keys(values).length > 0) {
       entry = truthy(deepInterpolation)
         ? this.deepInterpolate(locale!, entry, values)
@@ -396,7 +395,7 @@ export abstract class Base {
     options: TranslateOptions = EMPTY_HASH,
   ): unknown {
     if (options.resolve === false) return subject;
-    const result = kernelCatch(":exception", () => {
+    const result = kernelCatchSync(":exception", () => {
       if (isSymbol(subject)) {
         return translate(subject, {
           ...options,
