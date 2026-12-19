@@ -50,7 +50,7 @@ async function loadTasks(): Promise<void> {
 async function loadGenerators(): Promise<void> {
   if (ENGINE_PATH != null) {
     const engine = (await Engine.find(TopLevel.ENGINE_ROOT!))!;
-    Generators.namespace = engine.railtieNamespace() ?? null;
+    Generators.namespace = engine.railtieNamespace();
     await engine.loadGenerators();
   } else {
     await Trails.application!.loadGenerators();
