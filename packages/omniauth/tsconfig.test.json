@@ -7,7 +7,9 @@
   "include": ["test"],
   "references": [
     { "path": "./tsconfig.json" },
+    { "path": "../actionpack" },
     { "path": "../rack-session" },
+    { "path": "../trailties" },
     { "path": "../vitest-matchers" }
   ]
 }

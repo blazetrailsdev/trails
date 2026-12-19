@@ -40,7 +40,9 @@
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {
