@@ -103,7 +103,7 @@ function bodyFor(text: string, users: Map<string, User>, link: string | undefine
   return body;
 }
 
-if (Trails.env.isDevelopment())
+if (!["production", "performance", "test"].includes(String(Trails.env)))
   await ApplicationRecord.logger!.silence(undefined, async () => {
     if (await User.isExists()) throw new Error("the database is already seeded");
 

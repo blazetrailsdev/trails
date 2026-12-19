@@ -398,8 +398,9 @@ To keep using the current cache store, you can turn off cache versioning entirel
     const coldPools = (base: typeof Base): ConnectionPool[] =>
       base.connectionHandler.connectionPoolList("all").filter((pool) => !warmPools.has(pool));
     const warmSchemaCache = async (pools: Iterable<ConnectionPool>): Promise<void> => {
-      for (const pool of [...pools]) {
-        warmPools.add(pool);
+      const cold = [...pools];
+      for (const pool of cold) warmPools.add(pool);
+      for (const pool of cold) {
         try {
           if (
             !(await pool.dbConfig.adapterClass().databaseExists(pool.dbConfig.configurationHash))
@@ -410,7 +411,10 @@ To keep using the current cache store, you can turn off cache versioning entirel
           await pool.schemaReflection.loadAllBang(pool);
         } catch (error) {
           warmPools.delete(pool);
-          if (!(error instanceof ActiveRecordError)) throw error;
+          if (!(error instanceof ActiveRecordError)) {
+            for (const rest of cold.slice(cold.indexOf(pool))) warmPools.delete(rest);
+            throw error;
+          }
           console.warn(
             `Failed to load the schema cache because of ${error.constructor.name}: ${error.message}`,
           );
