@@ -6,7 +6,7 @@ import { ActionText } from "./action-text.js";
 
 type PlainTextNode = Html5Node | Html5DocumentFragment;
 
-class BottomUpReducer {
+export class BottomUpReducer {
   private _node: PlainTextNode;
   private _values: Map<number, string>;
 
