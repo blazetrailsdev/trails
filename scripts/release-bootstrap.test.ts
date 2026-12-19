@@ -99,7 +99,7 @@ describe("bootstrap-packages.sh", () => {
     const { code, stdout } = await bootstrap([], all, { EXPIRES: "1" });
     expect(code).toBe(0);
     expect(stdout).toContain("approval 1 expired; asking again");
-    expect(stdout).toMatch(/^::release-time \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/m);
+    expect(stdout.match(/^::release-time \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/gm)).toHaveLength(3);
     expect(stdout).not.toContain("npm approval expired");
   });
 

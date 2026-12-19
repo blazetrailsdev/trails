@@ -49,7 +49,7 @@ fi
 
 [ -z "$(git status --porcelain)" ] || { echo "Working tree not clean." >&2; exit 1; }
 echo "Checking npm login..."
-npm whoami >/dev/null 2>&1 || npm login --auth-type=web
+npm whoami >/dev/null 2>&1 || { echo "::release-time $(date -u +%Y-%m-%dT%H:%M:%SZ)"; npm login --auth-type=web; }
 
 with_approval() {
   local log="$TMPDIR_PACK/approval.log" attempt issued status
@@ -99,5 +99,4 @@ done
 fi
 
 echo "Checking Trusted Publishers (npm asks for 2FA)..."
-echo "::release-time $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 scripts/release/trust-dist-tags.sh "${unknown[@]}"

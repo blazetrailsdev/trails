@@ -37,6 +37,7 @@ let approvals = 0;
 const request = async (uri, method, body) => {
   for (let attempt = 0; ; attempt++) {
     const issued = new Date();
+    console.log(`::release-time ${issued.toISOString().replace(/\.\d+Z$/, "Z")}`);
     try {
       return await otplease(npm, npm.flatOptions, (opts) =>
         (method === "DELETE" ? npmFetch : npmFetch.json)(uri, {
