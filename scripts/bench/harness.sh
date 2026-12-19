@@ -24,7 +24,7 @@ unit_start() {
     local env=() e
     for e in "$@"; do env+=(-E "$e"); done
     sudo systemd-run --unit "$unit" --uid "$(id -u)" -p AllowedCPUs="$cpus" -p MemoryMax=2G \
-      -p LimitNOFILE=65536 -E HOME="$HOME" -E PATH="$PATH" \
+      -p LimitNOFILE=65536 -p LogRateLimitIntervalSec=0 -E HOME="$HOME" -E PATH="$PATH" \
       ${MALLOC_ARENA_MAX:+-E MALLOC_ARENA_MAX="$MALLOC_ARENA_MAX"} "${env[@]}" bash -c "$cmd"
   else
     (ulimit -n 65536 2>/dev/null || true
