@@ -1,4 +1,4 @@
-import { File } from "@blazetrails/ruby-compat/file";
+import { File, Kernel } from "@blazetrails/ruby-compat";
 import { Registry } from "@blazetrails/zeitwerk";
 
 const loader = await Registry.loaderForPackage(
@@ -6,14 +6,18 @@ const loader = await Registry.loaderForPackage(
   { namespace: Object },
 );
 loader.inflector.inflect({ version: "VERSION" });
-loader.ignore(import.meta.filename, File.expandPath("<%= "../".repeat(this.namespacedName().split("/").length - 1) || "./" %>tasks", import.meta.dirname));
+<% const libRoot = "../".repeat(this.namespacedName().split("/").length - 1) || "./"; -%>
+loader.ignore(
+  import.meta.filename,
+  ...["assets", "generators", "tasks"].map((dir) => File.expandPath(`<%= libRoot %>${dir}`, import.meta.dirname)),
+);
 await loader.setup();
 await loader.eagerLoad();
-await import("./<%= this.namespacedName().split("/").at(-1) %>/version.ts");
+await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/version.ts", import.meta.dirname));
 <% if (this.isEngine()) { -%>
-await import("./<%= this.namespacedName().split("/").at(-1) %>/engine.ts");
+await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/engine.ts", import.meta.dirname));
 <% } else { -%>
-await import("./<%= this.namespacedName().split("/").at(-1) %>/railtie.ts");
+await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/railtie.ts", import.meta.dirname));
 <% } -%>
 
 <%= this.wrapInModules("// Your code goes here...") %>

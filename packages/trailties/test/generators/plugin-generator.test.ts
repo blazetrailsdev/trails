@@ -109,11 +109,15 @@ describe("PluginGeneratorTest", () => {
     });
     await t.assertFile(
       "lib/bukkits/railtie.ts",
-      /export class Railtie extends Trails\.Trailtie \{\}/,
+      /export class Railtie extends Trails\.Trailtie \{\n {2}static \{\n {4}Trails\.Trailtie\.register\(this\);\n {2}\}\n\}/,
     );
     await t.assertFile("lib/bukkits.ts", (content: string) => {
-      expect(content).toMatch(/await import\("\.\/bukkits\/version\.ts"\)/);
-      expect(content).toMatch(/await import\("\.\/bukkits\/railtie\.ts"\)/);
+      expect(content).toMatch(
+        /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/version\.ts", import\.meta\.dirname\)\)/,
+      );
+      expect(content).toMatch(
+        /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/railtie\.ts", import\.meta\.dirname\)\)/,
+      );
     });
     await t.assertFile("test/bukkits.test.ts", (content: string) => {
       expect(content).toMatch(/describe\("Bukkits"/);
@@ -175,7 +179,10 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("bin/trails", /import "@blazetrails\/activesupport\/node"/);
     await t.assertFile("config/routes.ts", /Trails\.application\.routes\(\)\.draw/);
     await t.assertFile("lib/bukkits/engine.ts", /export class Engine extends Trails\.Engine \{/);
-    await t.assertFile("lib/bukkits.ts", /await import\("\.\/bukkits\/engine\.ts"\)/);
+    await t.assertFile(
+      "lib/bukkits.ts",
+      /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/engine\.ts", import\.meta\.dirname\)\)/,
+    );
   });
 
   it("creating full engine mode adds keeps", async () => {
@@ -418,7 +425,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name.ts",
-      /await import\("\.\/name\/engine\.ts"\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
     );
     await t.assertFile("hyphenated-name/bin/trails", /\.\.\/lib\/hyphenated\/name\/engine/);
   });
@@ -445,7 +452,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name.ts",
-      /await import\("\.\/name\/engine\.ts"\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
     );
     await t.assertFile("my_hyphenated-name/bin/trails", /\.\.\/lib\/my_hyphenated\/name\/engine/);
   });
@@ -465,11 +472,11 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "lib/bukkits/engine.ts",
-      /this\.isolateNamespace\(constGet\(TopLevel, "Bukkits"\) as never\)/,
+      /this\.isolateNamespace\(constGet\(TopLevel, "Bukkits"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\)/,
     );
     await t.assertFile(
       "test/dummy/config/routes.ts",
-      /this\.mount\(constGet\(TopLevel, "Bukkits::Engine"\), undefined, \{ at: "\/bukkits" \}\)/,
+      /this\.mount\(constGet\(TopLevel, "Bukkits::Engine"\) as typeof Engine, undefined, \{ at: "\/bukkits" \}\)/,
     );
     await t.assertFile(
       "app/controllers/bukkits/application_controller.ts",
@@ -525,15 +532,15 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name/engine.ts",
-      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Hyphenated::Name"\) as never\);\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Hyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name.ts",
-      /await import\("\.\/name\/engine\.ts"\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
     );
     await t.assertFile(
       "hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(constGet\(TopLevel, "Hyphenated::Name::Engine"\), undefined, \{ at: "\/hyphenated-name" \}\)/,
+      /this\.mount\(constGet\(TopLevel, "Hyphenated::Name::Engine"\) as typeof Engine, undefined, \{ at: "\/hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "hyphenated-name/app/controllers/hyphenated/name/application_controller.ts",
@@ -580,15 +587,15 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name/engine.ts",
-      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "MyHyphenated::Name"\) as never\);\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "MyHyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name.ts",
-      /await import\("\.\/name\/engine\.ts"\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
     );
     await t.assertFile(
       "my_hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(constGet\(TopLevel, "MyHyphenated::Name::Engine"\), undefined, \{ at: "\/my_hyphenated-name" \}\)/,
+      /this\.mount\(constGet\(TopLevel, "MyHyphenated::Name::Engine"\) as typeof Engine, undefined, \{ at: "\/my_hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "my_hyphenated-name/app/controllers/my_hyphenated/name/application_controller.ts",
@@ -638,15 +645,15 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name/engine.ts",
-      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Deep::Hyphenated::Name"\) as never\);\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Deep::Hyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name.ts",
-      /await import\("\.\/name\/engine\.ts"\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
     );
     await t.assertFile(
       "deep-hyphenated-name/test/dummy/config/routes.ts",
-      /this\.mount\(constGet\(TopLevel, "Deep::Hyphenated::Name::Engine"\), undefined, \{ at: "\/deep-hyphenated-name" \}\)/,
+      /this\.mount\(constGet\(TopLevel, "Deep::Hyphenated::Name::Engine"\) as typeof Engine, undefined, \{ at: "\/deep-hyphenated-name" \}\)/,
     );
     await t.assertFile(
       "deep-hyphenated-name/app/controllers/deep/hyphenated/name/application_controller.ts",

@@ -195,7 +195,7 @@ describe("PluginBuilder", () => {
       '"../../../lib/blog/admin.ts"',
     );
     expect(await File.readAsync(`${root}/test/dummy/config/routes.ts`)).toContain(
-      `this.mount(constGet(TopLevel, "Blog::Admin::Engine"),`,
+      `this.mount(constGet(TopLevel, "Blog::Admin::Engine") as typeof Engine,`,
     );
     expect(
       await File.isExistAsync(`${root}/test/dummy/app/assets/stylesheets/application.css`),

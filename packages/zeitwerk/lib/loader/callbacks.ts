@@ -47,8 +47,8 @@ export const Callbacks = {
       delete this.autoloads[dir];
       if (cref != null) {
         const implicitNamespace = cref.set(
-          defineModule({
-            get name(): string | null {
+          Object.defineProperty(defineModule({}), "name", {
+            get(this: object): string | null {
               return rbClassPath(this) ?? null;
             },
           }),

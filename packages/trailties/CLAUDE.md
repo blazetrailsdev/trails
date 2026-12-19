@@ -724,9 +724,11 @@ under the namespace's directory (`lib/bukkits/engine.ts` defines `Bukkits::Engin
 A reader names the module with `constGet(TopLevel, "Bukkits")`. Ruled by the operator
 on 2026-12-18.
 
-A plugin's `lib/<name>.ts` sets up `Registry.loaderForPackage` for its package and
-eager loads `lib/`, which creates `Bukkits` from `lib/bukkits/` before `engine.ts`
-reads it. `bin/trails` imports `lib/<name>.ts` before `engine/commands` imports
+A plugin's `lib/<name>.ts` sets up `Registry.loaderForPackage` for its package,
+ignores `lib/assets`, `lib/generators` and `lib/tasks`, and eager loads the rest of
+`lib/`, which creates `Bukkits` from `lib/bukkits/` before `engine.ts` reads it. Its
+`require`s of `version` and `engine` go through `Kernel.require`, so they reach
+the loader's module instances under any host. `bin/trails` imports `lib/<name>.ts` before `engine/commands` imports
 `ENGINE_PATH`, because a synchronous reference does not yet create a directory's
 module (`sync-reference-autovivifies-implicit-namespace`).
 
