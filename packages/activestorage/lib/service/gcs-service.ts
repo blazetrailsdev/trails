@@ -16,11 +16,8 @@ type GoogleAuthClient = Awaited<ReturnType<GoogleAuth["getClient"]>>;
 
 class IAMCredentialsService {
   authorization: unknown = null;
-  transporter: GoogleAuthClient["transporter"];
-
-  constructor(transporter: GoogleAuthClient["transporter"]) {
-    this.transporter = transporter;
-  }
+  transporter: GoogleAuthClient["transporter"] = new (new Storage().authClient
+    .constructor as GoogleAuthClass)({}).fromAPIKey("").transporter;
 
   async signServiceAccountBlob(
     name: string,
@@ -327,7 +324,7 @@ export class GCSService extends Service {
   async iamClient(): Promise<IAMCredentialsService> {
     return await (this._iamClient ??= (async () => {
       const GoogleAuth = this.client().authClient.constructor as GoogleAuthClass;
-      const client = new IAMCredentialsService(new GoogleAuth({}).fromAPIKey("").transporter);
+      const client = new IAMCredentialsService();
       try {
         client.authorization ??= await new GoogleAuth({
           scopes: ["https://www.googleapis.com/auth/iam"],
