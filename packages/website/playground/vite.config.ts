@@ -156,6 +156,7 @@ export default defineConfig(
         },
       },
     },
+    server: { watch: { ignored: ["**/.trails-image-*/**"] } },
     optimizeDeps: {
       include: [
         "monaco-editor/editor/editor.api",

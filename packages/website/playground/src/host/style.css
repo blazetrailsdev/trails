@@ -545,6 +545,13 @@ body.resizing {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+#built-ahead {
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  flex: none;
+  background: var(--code-bg);
+  border-bottom: 1px solid var(--code-border);
+}
 #problems {
   margin: 0;
   padding: 0.3rem 0.75rem;

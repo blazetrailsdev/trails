@@ -4,6 +4,7 @@ import { compactBlank } from "@blazetrails/activesupport/hash-utils";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import type { Generic } from "@blazetrails/ruby-compat/uri/generic";
+import "@blazetrails/ruby-compat/uri";
 import { RFC2396Parser } from "@blazetrails/ruby-compat/uri/rfc2396-parser";
 import { protocolAdapters } from "../active-record.js";
 
