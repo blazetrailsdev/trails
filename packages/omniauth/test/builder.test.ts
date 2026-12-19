@@ -107,16 +107,10 @@ describe("OmniAuth::Builder", () => {
     });
 
     it("raises a helpful LoadError message if it can't find the class", () => {
-      const err = (() => {
-        try {
-          new Builder(null, {}, (b) => (b as Builder).provider("lorax"));
-        } catch (e) {
-          return e;
-        }
-      })();
-      expect(err).toBeInstanceOf(LoadError);
-      expect((err as Error).message).toBe(
-        'Could not find matching strategy for "lorax". You may need to install an additional gem (such as omniauth-lorax).',
+      expect(() => new Builder(null, {}, (b) => (b as Builder).provider("lorax"))).toThrow(
+        new LoadError(
+          'Could not find matching strategy for "lorax". You may need to install an additional gem (such as omniauth-lorax).',
+        ),
       );
     });
 

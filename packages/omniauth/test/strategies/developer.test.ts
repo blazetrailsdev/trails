@@ -11,13 +11,16 @@ import "../helper.js";
 type Env = Record<string, unknown>;
 
 describe("OmniAuth::Strategies::Developer", () => {
-  let app: () => unknown = () =>
-    new Builder(null, {}, (b) => {
-      b.freezeApp();
-      b.use(Cookie, { secret: SecureRandom.hex(32) });
-      b.use(Developer);
-      b.run((_env: Env) => [200, {}, ["Not Found"]]);
-    }).toApp();
+  const build =
+    (freeze: boolean, ...args: unknown[]) =>
+    () =>
+      new Builder(null, {}, (b) => {
+        if (freeze) b.freezeApp();
+        b.use(Cookie, { secret: SecureRandom.hex(32) });
+        b.use(Developer, ...args);
+        b.run((_env: Env) => [200, {}, ["Not Found"]]);
+      }).toApp();
+  let app: () => unknown = build(true);
   const defaultApp = app;
   let lastResponse: { status: number; headers: Record<string, string>; body: string };
   let lastRequestEnv: Env;
@@ -84,12 +87,7 @@ describe("OmniAuth::Strategies::Developer", () => {
 
     describe("with custom fields", () => {
       beforeEach(() => {
-        app = () =>
-          new Builder(null, {}, (b) => {
-            b.use(Cookie, { secret: SecureRandom.hex(32) });
-            b.use(Developer, { fields: ["first_name", "last_name"] });
-            b.run((_env: Env) => [200, {}, ["Not Found"]]);
-          }).toApp();
+        app = build(false, { fields: ["first_name", "last_name"] });
       });
 
       it("humanizes the labels", async () => {
@@ -144,13 +142,7 @@ describe("OmniAuth::Strategies::Developer", () => {
 
     describe("with custom options", () => {
       beforeEach(async () => {
-        app = () =>
-          new Builder(null, {}, (b) => {
-            b.freezeApp();
-            b.use(Cookie, { secret: SecureRandom.hex(32) });
-            b.use(Developer, { fields: ["firstName", "lastName"], uidField: "lastName" });
-            b.run((_env: Env) => [200, {}, ["Not Found"]]);
-          }).toApp();
+        app = build(true, { fields: ["firstName", "lastName"], uidField: "lastName" });
         await get("/auth/developer/callback", { firstName: "Example", lastName: "User" });
       });
 
