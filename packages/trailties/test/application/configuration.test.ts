@@ -64,6 +64,7 @@ import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import * as ActiveRecord from "@blazetrails/activerecord";
+import { Encryption } from "@blazetrails/activerecord/encryption";
 import { Dependencies } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -2841,6 +2842,17 @@ const ROOT_TO_PAGES = `
   this.routes().prepend(function () { this.root({ to: "pages#index" }); });
 `;
 
+class MyCustomKeyProvider {
+  primaryKey: string;
+  constructor(primaryKey: string) {
+    this.primaryKey = primaryKey;
+  }
+}
+constSet(TopLevel, "MyCustomKeyProvider", MyCustomKeyProvider);
+
+class MyOldKeyProvider {}
+constSet(TopLevel, "MyOldKeyProvider", MyOldKeyProvider);
+
 describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120_000 }, () => {
   useInMemoryDatabaseUrl();
   const activeSupport = { ...ActiveSupportTrailtie.config.activeSupport };
@@ -4012,6 +4024,20 @@ ${POSTS_ROUTES}
     expect(ActionController.Base.raiseOnOpenRedirects).toBe(false);
   });
 
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ActionController::Base.raise_on_open_redirects can be configured in the new framework defaults", async () => {
+    await t.removeFromConfig(".*this\\.config\\.loadDefaults.*\\n");
+
+    await t.appFile(
+      "config/initializers/new_framework_defaults_6_2.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.actionController.raiseOnOpenRedirects = true;\n`,
+    );
+
+    await app("development");
+
+    expect(ActionController.Base.raiseOnOpenRedirects).toBe(true);
+  });
+
   it("ActionController::Base.action_on_open_redirect is :raise by default for new apps", async () => {
     await app("development");
 
@@ -4189,6 +4215,42 @@ ${POSTS_ROUTES}
       }
     ).__callbacks["process_action"].each((c) => filters.push(c.filter));
     expect(filters).toContain(":verifyAuthenticityToken");
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("config.action_controller.permit_all_parameters can be configured in an initializer", async () => {
+    await t.appFile(
+      "config/initializers/permit_all_parameters.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.actionController.permitAllParameters = true;\n`,
+    );
+
+    await app("development");
+
+    expect(ActionController.Parameters.permitAllParameters).toBe(true);
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("config.action_controller.always_permitted_parameters can be configured in an initializer", async () => {
+    await t.appFile(
+      "config/initializers/always_permitted_parameters.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.actionController.alwaysPermittedParameters = [];\n`,
+    );
+
+    await app("development");
+
+    expect(ActionController.Parameters.alwaysPermittedParameters).toEqual([]);
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("config.action_controller.action_on_unpermitted_parameters can be configured in an initializer", async () => {
+    await t.appFile(
+      "config/initializers/action_on_unpermitted_parameters.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.actionController.actionOnUnpermittedParameters = ":raise";\n`,
+    );
+
+    await app("development");
+
+    expect(ActionController.Parameters.actionOnUnpermittedParameters).toBe(":raise");
   });
 
   it("config.action_dispatch.ignore_accept_header", async () => {
@@ -4498,6 +4560,36 @@ ${POSTS_ROUTES}
     expect(ActionController.Base._wrapperOptions.format).toEqual([":json"]);
   });
 
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("new Active Record connection adapters can be registered as aliases in application initializers", async () => {
+    await t.appFile(
+      "config/database.ts",
+      `export default {\n  development: {\n    adapter: "potato",\n    database: "example_db",\n  },\n};\n`,
+    );
+
+    await t.appFile(
+      "config/initializers/active_record_connection_adapters.ts",
+      `import { ConnectionAdapters } from "@blazetrails/activerecord";\nConnectionAdapters.register(\n  "potato",\n  "ActiveRecord::ConnectionAdapters::SQLite3Adapter",\n  "active_record/connection_adapters/sqlite3_adapter",\n);\n`,
+    );
+
+    await app("development");
+
+    expect((await ActiveRecord.Base.leaseConnection()).pool.dbConfig.adapter).toBe("potato");
+    expect((await ActiveRecord.Base.leaseConnection()).adapterName).toBe("SQLite");
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("allows initializer to set active_record_encryption.configuration", async () => {
+    await t.appFile(
+      "config/initializers/active_record_encryption.ts",
+      `import { Trails } from "@blazetrails/trailties";\nimport { OpenSSL } from "@blazetrails/ruby-compat/openssl";\nTrails.application!.config.activeRecord.encryption.hashDigestClass = OpenSSL.Digest.SHA1;\n`,
+    );
+
+    await app("development");
+
+    expect(Encryption.config.hashDigestClass).toBe(OpenSSL.Digest.SHA1);
+  });
+
   it("In development mode, config.active_record.query_log_tags_enabled is true by default", async () => {
     await restoreDefaultConfig();
 
@@ -4545,6 +4637,21 @@ Trails.application!.configure(function () {
     expect(adapter).toBeInstanceOf(ActiveJob.QueueAdapters.TestAdapter);
   });
 
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ParamsWrapper is enabled in an upgrade and uses JSON as the format", async () => {
+    await t.removeFromConfig(".*this\\.config\\.loadDefaults.*\\n");
+    await t.addToConfig(`this.config.loadDefaults("6.1");`);
+
+    await t.appFile(
+      "config/initializers/new_framework_defaults_7_0.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.actionController.wrapParametersByDefault = true;\n`,
+    );
+
+    await app("production");
+
+    expect(ActionController.Base._wrapperOptions.format).toEqual([":json"]);
+  });
+
   it("ParamsWrapper can be changed from the default in the initializer that was created prior to Rails 7", async () => {
     await t.appFile(
       "config/initializers/wrap_parameters.ts",
@@ -4575,6 +4682,20 @@ Trails.application!.configure(function () {
     await app("development");
 
     expect(ActionController.Base.raiseOnMissingCallbackActions).toBe(false);
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ActionController::Base.raise_on_missing_callback_actions can be configured in the new framework defaults", async () => {
+    await t.removeFromConfig(".*this\\.config\\.loadDefaults.*\\n");
+
+    await t.appFile(
+      "config/initializers/new_framework_defaults_6_2.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.actionController.raiseOnMissingCallbackActions = true;\n`,
+    );
+
+    await app("production");
+
+    expect(ActionController.Base.raiseOnMissingCallbackActions).toBe(true);
   });
 
   it("isolation_level is :thread by default", async () => {
@@ -5049,9 +5170,226 @@ export class Foo extends ApplicationRecord {
     },
   );
 
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ActiveRecord::Base.filter_attributes should equal to filter_parameters", async () => {
+    await t.appFile(
+      "config/initializers/filter_parameters_logging.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.filterParameters.push(":password", ":credit_card_number");\n`,
+    );
+    await app("development");
+    expect(Trails.application!.config.filterParameters).toEqual([
+      ":password",
+      ":credit_card_number",
+    ]);
+    expect(ActiveRecord.Base.filterAttributes).toEqual([":password", ":credit_card_number"]);
+  });
+
+  it("encrypted attributes are added to record's filter_attributes by default", async () => {
+    await t.appFile(
+      "app/models/post.ts",
+      `import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {\n  static {\n    this.encrypts("content");\n  }\n}\n`,
+    );
+
+    await t.addToConfig(`
+        this.config.enableReloading = false;
+        this.config.eagerLoad = true;
+`);
+
+    await app("production");
+
+    const Post = constGet(TopLevel, "Post") as typeof ActiveRecord.Base;
+    expect(Post.filterAttributes).toContain("content");
+    expect(ActiveRecord.Base.filterAttributes).not.toContain("content");
+  });
+
+  it("encrypted attributes are not added to record filter_attributes if disabled", async () => {
+    await t.appFile(
+      "app/models/post.ts",
+      `import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {\n  static {\n    this.encrypts("content");\n  }\n}\n`,
+    );
+
+    await t.addToConfig(`
+        this.config.enableReloading = false;
+        this.config.eagerLoad = true;
+
+        this.config.activeRecord.encryption.addToFilterParameters = false;
+`);
+
+    await app("production");
+
+    const Post = constGet(TopLevel, "Post") as typeof ActiveRecord.Base;
+    expect(Post.filterAttributes).not.toContain("content");
+    expect(ActiveRecord.Base.filterAttributes).not.toContain("content");
+  });
+
+  it("ActiveRecord::Encryption.config is ready when accessed before loading ActiveRecord::Base", async () => {
+    await t.addToConfig(`
+        this.config.enableReloading = false;
+        this.config.eagerLoad = false;
+
+        this.config.activeRecord.encryption.primaryKey = "dummy_key";
+        this.config.activeRecord.encryption.extendQueries = true;
+`);
+
+    await app("development");
+
+    expect(Encryption.config.primaryKey).toBe("dummy_key");
+    expect(Encryption.config.extendQueries).toBeTruthy();
+
+    expect(
+      isModuleIncluded(ActiveRecord.Base, Encryption.ExtendedDeterministicQueries.CoreQueries),
+    ).toBeTruthy();
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ActiveRecord::Encryption.config is ready for encrypted attributes when app is lazy loaded", async () => {
+    await t.addToConfig(`
+        this.config.enableReloading = false;
+        this.config.eagerLoad = false;
+`);
+
+    await t.appFile(
+      "config/initializers/active_record.ts",
+      `import { Trails } from "@blazetrails/trailties";\nimport { TopLevel } from "@blazetrails/ruby-compat";\nimport { Base, Migration, Schema } from "@blazetrails/activerecord";\nTrails.application!.config.activeRecord.encryption.primaryKey = "dummy_key";\nTrails.application!.config.activeRecord.encryption.previous = [{ keyProvider: new TopLevel.MyOldKeyProvider() }];\n\nawait Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });\nMigration.verbose = false;\nawait Schema.define({ version: 1 }, async (schema) => {\n  await schema.createTable("posts", (t) => t.string("content"));\n});\n\nawait Base.schemaCache().add("posts");\n`,
+    );
+
+    await t.appFile(
+      "app/models/post.ts",
+      `import { TopLevel } from "@blazetrails/ruby-compat";\nimport { Base } from "@blazetrails/activerecord";\nimport { Encryption } from "@blazetrails/activerecord/encryption";\nexport class Post extends Base {\n  static {\n    this.encrypts("content", { keyProvider: new TopLevel.MyCustomKeyProvider(Encryption.config.primaryKey) });\n  }\n}\n`,
+    );
+
+    await app("development");
+
+    const Post = constGet(TopLevel, "Post") as typeof ActiveRecord.Base;
+    const type = Post.attributeTypes["content"] as unknown as {
+      previousSchemes: { keyProvider: unknown }[];
+      scheme: { keyProvider: { primaryKey: string } };
+    };
+    expect(type.previousSchemes[0]?.keyProvider).toBeInstanceOf(MyOldKeyProvider);
+    expect(type.scheme.keyProvider).toBeInstanceOf(MyCustomKeyProvider);
+    expect(type.scheme.keyProvider.primaryKey).toBe("dummy_key");
+  });
+
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
+  it.skip("ActiveRecord::Encryption.config is ready for encrypted attributes when app is eager loaded", async () => {
+    await t.addToConfig(`
+        this.config.enableReloading = false;
+        this.config.eagerLoad = true;
+`);
+
+    await t.appFile(
+      "config/initializers/active_record.ts",
+      `import { Trails } from "@blazetrails/trailties";\nimport { TopLevel } from "@blazetrails/ruby-compat";\nimport { Base, Migration, Schema } from "@blazetrails/activerecord";\nTrails.application!.config.activeRecord.encryption.primaryKey = "dummy_key";\nTrails.application!.config.activeRecord.encryption.previous = [{ keyProvider: new TopLevel.MyOldKeyProvider() }];\n\nawait Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });\nMigration.verbose = false;\nawait Schema.define({ version: 1 }, async (schema) => {\n  await schema.createTable("posts", (t) => t.string("content"));\n});\n\nawait Base.schemaCache().add("posts");\n`,
+    );
+
+    await t.appFile(
+      "app/models/post.ts",
+      `import { TopLevel } from "@blazetrails/ruby-compat";\nimport { Base } from "@blazetrails/activerecord";\nimport { Encryption } from "@blazetrails/activerecord/encryption";\nexport class Post extends Base {\n  static {\n    this.encrypts("content", { keyProvider: new TopLevel.MyCustomKeyProvider(Encryption.config.primaryKey) });\n  }\n}\n`,
+    );
+
+    await app("production");
+
+    const Post = constGet(TopLevel, "Post") as typeof ActiveRecord.Base;
+    const type = Post.attributeTypes["content"] as unknown as {
+      previousSchemes: { keyProvider: unknown }[];
+      scheme: { keyProvider: { primaryKey: string } };
+    };
+    expect(type.previousSchemes[0]?.keyProvider).toBeInstanceOf(MyOldKeyProvider);
+    expect(type.scheme.keyProvider).toBeInstanceOf(MyCustomKeyProvider);
+    expect(type.scheme.keyProvider.primaryKey).toBe("dummy_key");
+  });
+
+  it("ActiveStorage.routes_prefix can be configured via config.active_storage.routes_prefix", async () => {
+    await t.appFile(
+      "config/environments/development.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.configure(function () {\n  this.config.activeStorage.routesPrefix = "/files";\n});\n`,
+    );
+
+    const output = await t.trails("routes", "-g", "active_storage");
+    expect(output)
+      .toBe(`                          Prefix Verb URI Pattern                                                                        Controller#Action
+             trails_service_blob GET  /files/blobs/redirect/:signed_id/*filename(.:format)                               active_storage/blobs/redirect#show
+       trails_service_blob_proxy GET  /files/blobs/proxy/:signed_id/*filename(.:format)                                  active_storage/blobs/proxy#show
+                                 GET  /files/blobs/:signed_id/*filename(.:format)                                        active_storage/blobs/redirect#show
+      trails_blob_representation GET  /files/representations/redirect/:signed_blob_id/:variation_key/*filename(.:format) active_storage/representations/redirect#show
+trails_blob_representation_proxy GET  /files/representations/proxy/:signed_blob_id/:variation_key/*filename(.:format)    active_storage/representations/proxy#show
+                                 GET  /files/representations/:signed_blob_id/:variation_key/*filename(.:format)          active_storage/representations/redirect#show
+             trails_disk_service GET  /files/disk/:encoded_key/*filename(.:format)                                       active_storage/disk#show
+      update_trails_disk_service PUT  /files/disk/:encoded_token(.:format)                                               active_storage/disk#update
+           trails_direct_uploads POST /files/direct_uploads(.:format)                                                    active_storage/direct_uploads#create
+`);
+  });
+
+  it("ActiveStorage.draw_routes can be configured via config.active_storage.draw_routes", async () => {
+    await t.appFile(
+      "config/environments/development.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.configure(function () {\n  this.config.activeStorage.drawRoutes = false;\n});\n`,
+    );
+
+    const output = await t.trails("routes");
+    expect(output).not.toContain("trails_service_blob");
+    expect(output).not.toContain("trails_blob_representation");
+    expect(output).not.toContain("trails_disk_service");
+    expect(output).not.toContain("update_trails_disk_service");
+    expect(output).not.toContain("trails_direct_uploads");
+  });
+
+  it("app starts with LocalCache middleware", async () => {
+    await app("development");
+
+    const names = map(Trails.application!.config.middleware as MiddlewareStack, (m) => m.name);
+    expect(names.includes("ActiveSupport::Cache::Strategy::LocalCache")).toBe(true);
+
+    const localCacheIndex = names.indexOf("ActiveSupport::Cache::Strategy::LocalCache");
+    const loggerIndex = names.indexOf("Trails::Rack::Logger");
+    expect(localCacheIndex < loggerIndex).toBe(true);
+  });
+
+  it("LocalCache middleware can be moved via app config", async () => {
+    await t.addToConfig(
+      "this.config.middleware.moveAfter(TopLevel.Trails.Rack.Logger, TopLevel.ActiveSupport.Cache.Strategy.LocalCache);",
+    );
+
+    await app("development");
+
+    const names = map(Trails.application!.config.middleware as MiddlewareStack, (m) => m.name);
+    const localCacheIndex = names.indexOf("ActiveSupport::Cache::Strategy::LocalCache");
+    const loggerIndex = names.indexOf("Trails::Rack::Logger");
+    expect(localCacheIndex > loggerIndex).toBe(true);
+  });
+
+  it("LocalCache middleware can be moved via initializer", async () => {
+    await t.appFile(
+      "config/initializers/move_local_cache_middleware.ts",
+      `import { Trails } from "@blazetrails/trailties";\nimport { TopLevel } from "@blazetrails/ruby-compat";\nTrails.application!.config.middleware.moveAfter(TopLevel.Trails.Rack.Logger, Trails.cache.middleware());\n`,
+    );
+
+    await app("development");
+
+    const names = map(Trails.application!.config.middleware as MiddlewareStack, (m) => m.name);
+    const localCacheIndex = names.indexOf("ActiveSupport::Cache::Strategy::LocalCache");
+    const loggerIndex = names.indexOf("Trails::Rack::Logger");
+    expect(localCacheIndex > loggerIndex).toBe(true);
+  });
+
   it("LocalCache middleware can be removed via app config", async () => {
     await t.addToConfig(
       "this.config.middleware.delete(TopLevel.ActiveSupport.Cache.Strategy.LocalCache);",
+    );
+
+    const application = await app("development");
+
+    expect(
+      map(application.config.middleware as MiddlewareStack, (m) => m.name).includes(
+        "ActiveSupport::Cache::Strategy::LocalCache",
+      ),
+    ).toBeFalsy();
+  });
+
+  it("LocalCache middleware can be removed via initializer", async () => {
+    await t.appFile(
+      "config/initializers/remove_local_cache_middleware.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.middleware.delete(Trails.cache.middleware());\n`,
     );
 
     const application = await app("development");

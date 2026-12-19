@@ -258,49 +258,50 @@ describe("Engine", () => {
   });
 });
 
-describe("Engine::LazyRouteSetTest", { timeout: 240_000 }, () => {
-  let t: LazyRouteSetTest;
-  beforeEach(async () => {
-    t = new LazyRouteSetTest("test");
-    await t.buildApp();
-  });
+describe("Engine", () => {
+  describe("LazyRouteSetTest", { timeout: 240_000 }, () => {
+    let t: LazyRouteSetTest;
+    beforeEach(async () => {
+      t = new LazyRouteSetTest("test");
+      await t.buildApp();
+    });
 
-  afterEach(async () => {
-    await t.teardownApp();
-    Trails.application = null;
-    Trails.appClass = null;
-  });
+    afterEach(async () => {
+      await t.teardownApp();
+      Trails.application = null;
+      Trails.appClass = null;
+    });
 
-  it("engine lazily loads routes when invoking url helpers", async () => {
-    await t.bootTrails();
-    assertNotOperator("rootPath", "in", t.engineUrlHelpers());
-    expect(t.engineUrlHelpers().rootPath()).toBe("/plugin/");
-  });
+    it("engine lazily loads routes when invoking url helpers", async () => {
+      await t.bootTrails();
+      assertNotOperator("rootPath", "in", t.engineUrlHelpers());
+      expect(t.engineUrlHelpers().rootPath()).toBe("/plugin/");
+    });
 
-  it("engine lazily loads routes when checking respond_to?", async () => {
-    await t.bootTrails();
-    assertNotOperator("rootPath", "in", t.engineUrlHelpers());
-    assertOperator(t.engineUrlHelpers(), "respond_to?", "rootPath");
-  });
+    it("engine lazily loads routes when checking respond_to?", async () => {
+      await t.bootTrails();
+      assertNotOperator("rootPath", "in", t.engineUrlHelpers());
+      assertOperator(t.engineUrlHelpers(), "respond_to?", "rootPath");
+    });
 
-  it("engine lazily loads routes when making a request", async () => {
-    await t.bootTrails();
-    assertNotOperator("rootPath", "in", t.engineUrlHelpers());
-    expect((await t.get("/plugin/")).status).toBe(200);
-  });
+    it("engine lazily loads routes when making a request", async () => {
+      await t.bootTrails();
+      assertNotOperator("rootPath", "in", t.engineUrlHelpers());
+      expect((await t.get("/plugin/")).status).toBe(200);
+    });
 
-  it("engine lazily loads routes when url_for is used", async () => {
-    await t.bootTrails();
-    assertNotOperator("pluginPostsPath", "in", t.engineUrlHelpers());
-    const options = { controller: "posts", action: "index", onlyPath: true };
-    expect(t.engineUrlHelpers().urlFor(options)).toBe("/plugin/posts");
-    assertNotOperator("pluginPostsPath", "in", t.engineUrlHelpers());
-  });
+    it("engine lazily loads routes when url_for is used", async () => {
+      await t.bootTrails();
+      assertNotOperator("pluginPostsPath", "in", t.engineUrlHelpers());
+      const options = { controller: "posts", action: "index", onlyPath: true };
+      expect(t.engineUrlHelpers().urlFor(options)).toBe("/plugin/posts");
+      assertNotOperator("pluginPostsPath", "in", t.engineUrlHelpers());
+    });
 
-  it("railties can access lazy routes", async () => {
-    await t.appFile(
-      "config/application.ts",
-      `
+    it("railties can access lazy routes", async () => {
+      await t.appFile(
+        "config/application.ts",
+        `
 import { Trailtie } from "@blazetrails/trailties";
 class MyRailtie extends Trailtie {
   static {
@@ -309,83 +310,83 @@ class MyRailtie extends Trailtie {
   }
 }
 `,
-      "a",
-    );
-    await t.bootTrails();
-    expect(Trails.application!.routes() instanceof LazyRouteSet).toBeTruthy();
-  });
+        "a",
+      );
+      await t.bootTrails();
+      expect(Trails.application!.routes() instanceof LazyRouteSet).toBeTruthy();
+    });
 
-  it("mounted helpers lazily load routes", async () => {
-    await t.bootTrails();
+    it("mounted helpers lazily load routes", async () => {
+      await t.bootTrails();
 
-    const helpers = t.mountedHelpers() as {
-      pluginEngine: { postsPath(): string };
-      mainApp: { rootPath(): string };
-    };
+      const helpers = t.mountedHelpers() as {
+        pluginEngine: { postsPath(): string };
+        mainApp: { rootPath(): string };
+      };
 
-    assertNotOperator(
-      "pluginEngine",
-      "in",
-      Trails.application!.routes().mountedHelpers().prototype,
-    );
-    expect(helpers.pluginEngine.postsPath()).toBe("/plugin/posts");
-    expect(helpers.mainApp.rootPath()).toBe("/");
-  });
+      assertNotOperator(
+        "pluginEngine",
+        "in",
+        Trails.application!.routes().mountedHelpers().prototype,
+      );
+      expect(helpers.pluginEngine.postsPath()).toBe("/plugin/posts");
+      expect(helpers.mainApp.rootPath()).toBe("/");
+    });
 
-  it("mounted helpers lazily load routes when checking respond_to?", async () => {
-    await t.bootTrails();
+    it("mounted helpers lazily load routes when checking respond_to?", async () => {
+      await t.bootTrails();
 
-    const helpers = t.mountedHelpers();
+      const helpers = t.mountedHelpers();
 
-    assertNotOperator(
-      "pluginEngine",
-      "in",
-      Trails.application!.routes().mountedHelpers().prototype,
-    );
-    assertOperator(helpers, "respond_to?", "pluginEngine");
-  });
+      assertNotOperator(
+        "pluginEngine",
+        "in",
+        Trails.application!.routes().mountedHelpers().prototype,
+      );
+      assertOperator(helpers, "respond_to?", "pluginEngine");
+    });
 
-  it("unrelated missing methods on mounted helpers still raise NoMethodError", async () => {
-    await t.bootTrails();
+    it("unrelated missing methods on mounted helpers still raise NoMethodError", async () => {
+      await t.bootTrails();
 
-    const helpers = t.mountedHelpers() as { notAMountedHelper(): unknown };
+      const helpers = t.mountedHelpers() as { notAMountedHelper(): unknown };
 
-    expect(() => helpers.notAMountedHelper()).toThrow();
-    expect(rbObjRespondTo(helpers, "toAry")).toBeFalsy();
-  });
+      expect(() => helpers.notAMountedHelper()).toThrow();
+      expect(rbObjRespondTo(helpers, "toAry")).toBeFalsy();
+    });
 
-  it("url helpers still lazily load routes when mounted helpers are included in the same class", async () => {
-    await t.bootTrails();
+    it("url helpers still lazily load routes when mounted helpers are included in the same class", async () => {
+      await t.bootTrails();
 
-    expect((t.urlAndMountedHelpers() as { rootPath(): string }).rootPath()).toBe("/");
-  });
+      expect((t.urlAndMountedHelpers() as { rootPath(): string }).rootPath()).toBe("/");
+    });
 
-  it("url helpers still lazily load routes on respond_to? when mounted helpers are included in the same class", async () => {
-    await t.bootTrails();
+    it("url helpers still lazily load routes on respond_to? when mounted helpers are included in the same class", async () => {
+      await t.bootTrails();
 
-    assertOperator(t.urlAndMountedHelpers(), "respond_to?", "rootPath");
-  });
+      assertOperator(t.urlAndMountedHelpers(), "respond_to?", "rootPath");
+    });
 
-  it("mounted helpers module of the lazy route set exposes helpers defined by mount", async () => {
-    await t.bootTrails();
+    it("mounted helpers module of the lazy route set exposes helpers defined by mount", async () => {
+      await t.bootTrails();
 
-    Trails.application!.reloadRoutesUnlessLoaded();
+      Trails.application!.reloadRoutesUnlessLoaded();
 
-    expect(
-      rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "mainApp"),
-    ).toBeTruthy();
-    expect(
-      rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "pluginEngine"),
-    ).toBeTruthy();
-    expect(
-      rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "urlOptions"),
-    ).toBeFalsy();
-  });
+      expect(
+        rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "mainApp"),
+      ).toBeTruthy();
+      expect(
+        rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "pluginEngine"),
+      ).toBeTruthy();
+      expect(
+        rbModMethodDefined(Trails.application!.routes().mountedHelpers(), "urlOptions"),
+      ).toBeFalsy();
+    });
 
-  it("integration tests can call a mounted helper before any request", async () => {
-    await t.appFile(
-      "test/integration/mounted-helper.test.ts",
-      `import "../test-helper.js";
+    it("integration tests can call a mounted helper before any request", async () => {
+      await t.appFile(
+        "test/integration/mounted-helper.test.ts",
+        `import "../test-helper.js";
 import { describe, it, expect } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
 import { constSet } from "@blazetrails/ruby-compat/include";
@@ -405,33 +406,35 @@ describe("MountedHelperTest", () => {
     },
   );
 });
+
 `,
-    );
+      );
 
-    const output = await t.trails("test", "test/integration/mounted-helper.test.ts");
-    expect(output).toMatch(/0 failures, 0 errors/);
-  });
+      const output = await t.trails("test", "test/integration/mounted-helper.test.ts");
+      expect(output).toMatch(/0 failures, 0 errors/);
+    });
 
-  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes"
-  it.skip("including url_helpers into Object does not load routes on unrelated methods", () => {});
+    // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes"
+    it.skip("including url_helpers into Object does not load routes on unrelated methods", () => {});
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
-  it.skip("concurrent requests during the first route load wait for routes to be fully drawn", () => {});
+    // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+    it.skip("concurrent requests during the first route load wait for routes to be fully drawn", () => {});
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
-  it.skip("url helpers called while another thread draws the routes wait for the draw", () => {});
+    // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+    it.skip("url helpers called while another thread draws the routes wait for the draw", () => {});
 
-  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
-  it.skip("respond_to? on url helpers called while another thread draws the routes waits for the draw", () => {});
+    // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "`method_missing` definers in this package"
+    it.skip("respond_to? on url helpers called while another thread draws the routes waits for the draw", () => {});
 
-  it("plain route sets keep the shared mounted helpers module without lazy hooks", async () => {
-    await t.bootTrails();
+    it("plain route sets keep the shared mounted helpers module without lazy hooks", async () => {
+      await t.bootTrails();
 
-    const shared = RouteSet.MountedHelpers;
+      const shared = RouteSet.MountedHelpers;
 
-    expect(Trails.application!.routes().mountedHelpers()).toEqual(LazyRouteSet.MountedHelpers);
-    expect(new RouteSet().mountedHelpers()).toEqual(shared);
-    expect(Object.getOwnPropertyNames(shared.prototype)).not.toContain("methodMissing");
-    expect(Object.getOwnPropertyNames(shared.prototype)).not.toContain("respondToMissing");
+      expect(Trails.application!.routes().mountedHelpers()).toEqual(LazyRouteSet.MountedHelpers);
+      expect(new RouteSet().mountedHelpers()).toEqual(shared);
+      expect(Object.getOwnPropertyNames(shared.prototype)).not.toContain("methodMissing");
+      expect(Object.getOwnPropertyNames(shared.prototype)).not.toContain("respondToMissing");
+    });
   });
 });
