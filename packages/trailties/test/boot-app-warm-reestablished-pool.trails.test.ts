@@ -3,7 +3,6 @@ import { Base, SchemaReflection } from "@blazetrails/activerecord";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { Application } from "../lib/application.js";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
 describe("a booted app whose connection is re-established", () => {
@@ -17,7 +16,7 @@ describe("a booted app whose connection is re-established", () => {
     setEnv("DATABASE_URL", savedUrl);
     _resetTrailsEnv();
     Trails.application = null;
-    Application.appClass = null;
+    Trails.appClass = null;
   });
 
   it("warms the schema cache of a pool established after boot on the next run", async () => {
@@ -32,7 +31,7 @@ describe("a booted app whose connection is re-established", () => {
 
     await import("./fixtures/boot-app/config/application.js");
     Trails.application!.config.setRoot(new URL("./fixtures/boot-app", import.meta.url).pathname);
-    await Trails.initialize();
+    await Trails.initializeBang();
     expect(loadAll).toHaveBeenCalledTimes(1);
 
     await Base.removeConnection();
