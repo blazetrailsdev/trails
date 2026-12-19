@@ -8,3 +8,8 @@ it("IDNA.toAscii leaves the encoding of the caller's bytes alone", () => {
   IDNA.toAscii(input);
   expect(rbObjEncoding(input)).toBe(Encoding.ASCII_8BIT);
 });
+
+it("IDNA.unicodeNormalizeKc normalizes its argument's string to NFKC", () => {
+  expect(IDNA.unicodeNormalizeKc("\uFF2F\u0301")).toBe("\u00D3");
+  expect(IDNA.unicodeNormalizeKc(null)).toBe("");
+});

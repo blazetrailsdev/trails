@@ -1214,6 +1214,7 @@ class TestExtractor
   def string_literal_node(args)
     return nil unless args.is_a?(Array)
     return args if args[0] == :string_literal
+    return args if args[0] == :string_concat
     return args if args[0] == :binary && args[2] == :+ && string_literal_node(args[1])
 
     args.each do |child|
@@ -1679,8 +1680,14 @@ class TestExtractor
   # variables bound, or nil when a segment doesn't resolve statically.
   def interpolated_name(name_node, bindings)
     if name_node[0] == :binary
+      return nil unless name_node[2] == :+
       left = interpolated_name(name_node[1], bindings)
-      right = interpolated_name(name_node[3], bindings)
+      right = name_node[3][0] == :string_literal ? interpolated_name(name_node[3], bindings) : eval_loop_expr(name_node[3], bindings)
+      return left && right ? left + right : nil
+    end
+    if name_node[0] == :string_concat
+      left = interpolated_name(name_node[1], bindings)
+      right = interpolated_name(name_node[2], bindings)
       return left && right ? left + right : nil
     end
     content = name_node[1]
