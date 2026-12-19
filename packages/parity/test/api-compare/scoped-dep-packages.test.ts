@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildEntitiesByName, depPackageOf } from "../../lib/api-compare/compare.js";
-import { splitDepPackages } from "../../lib/api-compare/extract-ts-api.js";
+import { orderManifestPackages, splitDepPackages } from "../../lib/api-compare/extract-ts-api.js";
 import type { ApiManifest, ClassInfo, PackageInfo } from "../../lib/types.js";
 
 const klass = (name: string, file: string): ClassInfo =>
@@ -42,5 +42,22 @@ describe("scoped manifest depPackages", () => {
     const manifest = { source: "typescript", generatedAt: "", packages: {} } as ApiManifest;
     splitDepPackages(manifest, []);
     expect(manifest.depPackages).toBeUndefined();
+  });
+});
+
+describe("manifest package order", () => {
+  it("follows the extraction list, not cache-hit order", () => {
+    const manifest: ApiManifest = {
+      source: "typescript",
+      generatedAt: "",
+      packages: {
+        actionview: pkgWith(klass("TestCase", "test-case.ts")),
+        actiondispatch: pkgWith(klass("Integration", "testing/integration.ts")),
+      },
+    } as ApiManifest;
+
+    orderManifestPackages(manifest, ["actiondispatch", "actionview"]);
+
+    expect(Object.keys(manifest.packages)).toEqual(["actiondispatch", "actionview"]);
   });
 });
