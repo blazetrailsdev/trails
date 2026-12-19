@@ -39,7 +39,7 @@ export class Trailtie {
   declare static initializer: InitializableClass["initializer"];
 
   protected _config?: Configuration;
-  private _railtieNamespace?: { readonly name: string };
+  private _railtieNamespace?: { readonly name: string } | null;
 
   constructor() {
     const klass = this.constructor as typeof Trailtie;
@@ -151,10 +151,11 @@ export class Trailtie {
     return block.call(this);
   }
 
-  railtieNamespace(): { readonly name: string } | undefined {
-    return (this._railtieNamespace ??= moduleParents(this.constructor).find((n) =>
-      rbObjRespondTo(n, "railtieNamespace"),
-    ) as { readonly name: string } | undefined);
+  railtieNamespace(): { readonly name: string } | null {
+    return (this._railtieNamespace ??=
+      (moduleParents(this.constructor).find((n) => rbObjRespondTo(n, "railtieNamespace")) as
+        | { readonly name: string }
+        | undefined) ?? null);
   }
 
   inspect(): string {

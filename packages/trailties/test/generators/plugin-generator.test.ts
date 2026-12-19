@@ -17,8 +17,8 @@ import { Updater } from "../../lib/engine/updater.js";
 import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { include } from "@blazetrails/ruby-compat/include";
-import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import { PluginHelpers } from "../support/plugin-helpers.js";
+import * as SharedGeneratorTests from "./shared-generator-tests.js";
 
 class PluginGeneratorApp extends Application {}
 const tmpRoot = Dir.mktmpdir();
@@ -1072,7 +1072,7 @@ describe("PluginGeneratorTest", () => {
     await rbFBackquote(`${t.destinationRoot}/bin/trails g scaffold article`);
 
     await t.assertFile("app/models/bukkits/article.ts");
-    await t.assertFile("app/controllers/bukkits/articles_controller.ts", (content: string) => {
+    await t.assertFile("app/controllers/bukkits/articles-controller.ts", (content: string) => {
       expect(content).toMatch(`only: ["show", "update", "destroy"]`);
     });
 
@@ -1096,7 +1096,7 @@ describe("PluginGeneratorTest", () => {
     await rbFBackquote(`${t.destinationRoot}/bin/trails g mailer User`);
 
     await t.assertFile(
-      `${t.destinationRoot}/app/mailers/bukkits/application_mailer.ts`,
+      `${t.destinationRoot}/app/mailers/bukkits/application-mailer.ts`,
       (mailer: string) => {
         expect(mailer).toMatch(/namespace Bukkits/);
         expect(mailer).toMatch(/class ApplicationMailer extends ActionMailer\.Base/);
@@ -1131,7 +1131,7 @@ describe("PluginGeneratorTest", () => {
     await rbFBackquote(`${t.destinationRoot}/bin/trails g job refresh_counters`);
 
     await t.assertFile(
-      `${t.destinationRoot}/app/jobs/bukkits/application_job.ts`,
+      `${t.destinationRoot}/app/jobs/bukkits/application-job.ts`,
       (record: string) => {
         expect(record).toMatch(/namespace Bukkits/);
         expect(record).toMatch(/class ApplicationJob extends ActiveJob\.Base/);
@@ -1159,39 +1159,12 @@ describe("PluginGeneratorTest", () => {
   });
 });
 
-async function runGeneratorInstance(args: string[], bundleCommands: string[] = []): Promise<void> {
-  const proto = PluginGenerator.prototype as unknown as {
-    installCommand(command: string): Promise<void>;
-  };
-  const stub = vi.spyOn(proto, "installCommand").mockImplementation(async (command: string) => {
-    bundleCommands.push(command);
-  });
-  try {
-    await t.runGenerator(args);
-  } finally {
-    stub.mockRestore();
-  }
+function runGeneratorInstance(args: string[], bundleCommands: string[] = []): Promise<string[]> {
+  return SharedGeneratorTests.runGeneratorInstance(t, PluginGenerator, args, bundleCommands);
 }
 
-async function runGeneratorUsingPrerelease(args: string[]): Promise<void> {
-  const projectPath = File.expandPath(
-    args.find((arg) => !arg.startsWith("--"))!,
-    t.destinationRoot,
-  );
-  const exit = vi.spyOn(getProcessAdapter(), "exit").mockImplementation((() => {
-    for (const file of ["package.json", "pnpm-lock.yaml"]) {
-      if (File.isExist(File.join(projectPath, file))) File.delete(File.join(projectPath, file));
-    }
-  }) as never);
-  const install = vi
-    .spyOn(PluginGenerator.prototype as unknown as { isInstall(): boolean }, "isInstall")
-    .mockReturnValue(true);
-  try {
-    await runGeneratorInstance(args);
-  } finally {
-    install.mockRestore();
-    exit.mockRestore();
-  }
+function runGeneratorUsingPrerelease(args: string[]): Promise<void> {
+  return SharedGeneratorTests.runGeneratorUsingPrerelease(t, PluginGenerator, args);
 }
 
 async function withSimulatedApp(block: (gemfilePath: string) => Promise<void>): Promise<void> {

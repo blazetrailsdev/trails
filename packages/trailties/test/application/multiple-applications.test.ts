@@ -159,11 +159,11 @@ describe("MultipleApplicationsTest", { timeout: 120_000 }, () => {
   });
 
   it("isolate namespace on an application", () => {
-    const appTemplate = constGet(TopLevel, "AppTemplate" as never) as object;
+    const appTemplate = constGet(TopLevel, "AppTemplate") as object;
     expect(
       Trails.application!.railtieNamespace(),
       "Before isolating namespace, the railtie namespace should be nil",
-    ).toBeUndefined();
+    ).toBeNull();
     Trails.application!.isolateNamespace(appTemplate);
     expect(
       Trails.application!.railtieNamespace(),

@@ -86,7 +86,7 @@ describe("Trails::RunnerTest", { timeout: 120_000 }, () => {
   });
 
   it("rails runner with name error in ruby code", async () => {
-    expect(() => constGet(TopLevel, "IDoNotExist" as never)).toThrow(NameError);
+    expect(() => constGet(TopLevel, "IDoNotExist")).toThrow(NameError);
 
     const commandOutput = await t.runRunnerCommand("new IDoNotExist()", { allowFailure: true });
 
