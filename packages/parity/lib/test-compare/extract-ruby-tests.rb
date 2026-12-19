@@ -2921,6 +2921,11 @@ class TestExtractor
   def unescape_string_literal(text, double_quoted = true)
     return text.gsub(/\\([\\'])/, '\\1') unless double_quoted
 
+    text = text.gsub(/(?<!\\)(?:\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,3}))+/) do |run|
+      bytes = run.scan(/\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))/).map { |hex, oct| hex ? hex.to_i(16) : oct.to_i(8) }
+      decoded = bytes.pack("C*").force_encoding(Encoding::UTF_8)
+      decoded.valid_encoding? && bytes.all? { |b| b > 0x7F } ? decoded : run
+    end
     text.gsub(/\\(u\{[0-9a-fA-F ]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{1,2}|[0-7]{1,3}|.)/m) do
       seq = Regexp.last_match(1)
       if seq.start_with?("u{")
