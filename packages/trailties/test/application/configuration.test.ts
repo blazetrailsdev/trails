@@ -5338,11 +5338,11 @@ trails_blob_representation_proxy GET  /files/representations/proxy/:signed_blob_
     await app("development");
 
     const names = map(Trails.application!.config.middleware as MiddlewareStack, (m) => m.name);
-    expect(names.includes("ActiveSupport::Cache::Strategy::LocalCache")).toBe(true);
+    expect(names.includes("ActiveSupport::Cache::Strategy::LocalCache")).toBeTruthy();
 
     const localCacheIndex = names.indexOf("ActiveSupport::Cache::Strategy::LocalCache");
     const loggerIndex = names.indexOf("Trails::Rack::Logger");
-    expect(localCacheIndex < loggerIndex).toBe(true);
+    expect(localCacheIndex < loggerIndex).toBeTruthy();
   });
 
   it("LocalCache middleware can be moved via app config", async () => {
@@ -5355,7 +5355,7 @@ trails_blob_representation_proxy GET  /files/representations/proxy/:signed_blob_
     const names = map(Trails.application!.config.middleware as MiddlewareStack, (m) => m.name);
     const localCacheIndex = names.indexOf("ActiveSupport::Cache::Strategy::LocalCache");
     const loggerIndex = names.indexOf("Trails::Rack::Logger");
-    expect(localCacheIndex > loggerIndex).toBe(true);
+    expect(localCacheIndex > loggerIndex).toBeTruthy();
   });
 
   it("LocalCache middleware can be moved via initializer", async () => {
@@ -5369,7 +5369,7 @@ trails_blob_representation_proxy GET  /files/representations/proxy/:signed_blob_
     const names = map(Trails.application!.config.middleware as MiddlewareStack, (m) => m.name);
     const localCacheIndex = names.indexOf("ActiveSupport::Cache::Strategy::LocalCache");
     const loggerIndex = names.indexOf("Trails::Rack::Logger");
-    expect(localCacheIndex > loggerIndex).toBe(true);
+    expect(localCacheIndex > loggerIndex).toBeTruthy();
   });
 
   it("LocalCache middleware can be removed via app config", async () => {

@@ -41,7 +41,7 @@ describe("ApplicationTests", () => {
 
         expect(await listTables()).toBe("[]");
         expect(File.size("log/test.log")).toBe(5);
-        expect(File.isExist("tmp/restart.txt")).toBe(false);
+        expect(File.isExist("tmp/restart.txt")).toBeFalsy();
 
         await rbFBackquote("bin/setup --skip-server 2>&1");
         expect(File.size("log/test.log")).toBe(0);
