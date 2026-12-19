@@ -152,7 +152,7 @@ kofi: PR is up.
 theo: Approved 👍
 bot: Deployed <strong>main</strong> to staging (c41ae09) in 3m 18s.
 hana: Running the test again.
-hana: p99 is down to 640ms. Nice one @kofi [boosts kofi:🙌,theo:🔥,mara:🔥,sam:🎉]
+hana: p99 is down to 640ms. Nice one @kofi [boosts kofi:🙌,theo:🔥,mara:🔥,ines:🎉]
 
 # launch 6 11:00
 diego: Launch post draft is ready for comments. Headline: <strong>Tidepool 2.0: never turn a guest away again</strong>
@@ -286,7 +286,7 @@ kofi: Yes.
 bot: Deployed <strong>main</strong> to production (f20b8d7) in 3m 58s.
 hana: Reminder queue draining. 1,200… 400… 0.
 theo: All clear. Reminders were up to 40 minutes late for about an hour.
-lucia: No tickets about it, for what it's worth.
+mara: Support says no tickets about it, for what it's worth.
 mara: Good. Let's write it up anyway, it's cheap to learn from.
 theo: I'll write the review tomorrow.
 

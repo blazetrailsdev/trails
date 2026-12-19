@@ -30,7 +30,7 @@ const PEOPLE: [string, string, string][] = [
 
 const ROOMS: [string, string, typeof Open | typeof Closed, string[] | null][] = [
   ["water", "Watercooler", Open, null],
-  ["eng", "Engineering", Closed, ["mara", "theo", "jonas", "hana", "ines", "kofi", "bot"]],
+  ["eng", "Engineering", Closed, ["mara", "theo", "jonas", "hana", "ines", "kofi", "priya", "bot"]],
   ["design", "Design Review", Closed, ["priya", "jonas", "sam", "lucia"]],
   [
     "launch",
@@ -38,7 +38,12 @@ const ROOMS: [string, string, typeof Open | typeof Closed, string[] | null][] = 
     Closed,
     ["mara", "theo", "priya", "jonas", "lucia", "sam", "hana", "diego", "ines", "kofi", "bot"],
   ],
-  ["support", "Support", Closed, ["mara", "lucia", "sam", "ines", "theo", "priya", "diego"]],
+  [
+    "support",
+    "Support",
+    Closed,
+    ["mara", "lucia", "sam", "ines", "theo", "priya", "diego", "jonas"],
+  ],
 ];
 
 const LINKS: Record<string, { href: string; title: string; description: string }> = {
@@ -98,72 +103,83 @@ function bodyFor(text: string, users: Map<string, User>, link: string | undefine
   return body;
 }
 
-if (await User.isExists()) throw new Error("the database is already seeded");
+if (Trails.env.isDevelopment())
+  await ApplicationRecord.logger!.silence(undefined, async () => {
+    if (await User.isExists()) throw new Error("the database is already seeded");
 
-await ApplicationRecord.logger!.silence(undefined, async () => {
-  const now = Date.now();
-  const users = new Map<string, User>();
+    const now = Date.now();
+    const users = new Map<string, User>();
 
-  const [mara, ...team] = PEOPLE;
-  users.set(
-    mara[0],
-    await FirstRun.createBang({
-      name: mara[1],
-      bio: mara[2],
-      email_address: `${mara[0]}@example.com`,
-      password: PASSWORD,
-    }),
-  );
-  for (const [key, name, bio] of team) {
+    const [mara, ...team] = PEOPLE;
     users.set(
-      key,
-      await User.createBang({
-        name,
-        bio,
-        email_address: `${key}@example.com`,
-        password_digest: users.get("mara")!.password_digest,
+      mara[0],
+      await FirstRun.createBang({
+        name: mara[1],
+        bio: mara[2],
+        email_address: `${mara[0]}@example.com`,
+        password: PASSWORD,
       }),
     );
-  }
-  for (const [key] of PEOPLE) {
-    await users.get(key)!.avatar.attach({
-      io: new StringIO(await seedFile(`avatars/${key}.png`)),
-      filename: `${key}.png`,
-      content_type: "image/png",
-    });
-  }
-  users.set("bot", await User.createBotBang({ name: "Deploy Bot", bio: "Posts every deploy." }));
-
-  const rooms = new Map<string, Room>();
-  rooms.set("all", (await Open.original())!);
-  for (const [key, name, klass, members] of ROOMS) {
-    const creator = users.get(members?.[0] ?? "mara")!;
-    rooms.set(
-      key,
-      klass === Open
-        ? await Open.createBang({ name, creator })
-        : await klass.createFor({ name, creator }, { users: members!.map((m) => users.get(m)!) }),
-    );
-  }
-  const script = new TextDecoder().decode(await seedFile("conversations.txt"));
-  for (const scene of script.trim().split(/\n\n+/)) {
-    const [heading, ...lines] = scene.split("\n");
-    const [, room, day, at] = heading.split(" ");
-    if (!rooms.has(room)) {
-      const members = room.split("/").map((m) => users.get(m)!);
-      rooms.set(
-        room,
-        await Current.set({ user: members[0] }, () => Direct.findOrCreateFor(members)),
+    for (const [key, name, bio] of team) {
+      users.set(
+        key,
+        await User.createBang({
+          name,
+          bio,
+          email_address: `${key}@example.com`,
+          password_digest: users.get("mara")!.password_digest,
+        }),
       );
     }
-    const [hours, minutes] = at.split(":").map(Number);
-    let minuteOfDay = hours * 60 + minutes;
-    for (const [index, line] of lines.entries()) {
-      const [, author, text, tags] = line.match(/^(\w+): ?(.*?)((?: \[\w+ [^\]]+\])*)$/)!;
+    for (const [key] of PEOPLE) {
+      await users.get(key)!.avatar.attach({
+        io: new StringIO(await seedFile(`avatars/${key}.png`)),
+        filename: `${key}.png`,
+        content_type: "image/png",
+      });
+    }
+    users.set("bot", await User.createBotBang({ name: "Deploy Bot", bio: "Posts every deploy." }));
+
+    const rooms = new Map<string, Room>();
+    rooms.set("all", (await Open.original())!);
+    for (const [key, name, klass, members] of ROOMS) {
+      const creator = users.get(members?.[0] ?? "mara")!;
+      rooms.set(
+        key,
+        klass === Open
+          ? await Open.createBang({ name, creator })
+          : await klass.createFor({ name, creator }, { users: members!.map((m) => users.get(m)!) }),
+      );
+    }
+    const script = new TextDecoder().decode(await seedFile("conversations.txt"));
+    const lines = script
+      .trim()
+      .split(/\n\n+/)
+      .flatMap((scene) => {
+        const [heading, ...sceneLines] = scene.split("\n");
+        const [, room, day, at] = heading.split(" ");
+        const [hours, minutes] = at.split(":").map(Number);
+        let minuteOfDay = hours * 60 + minutes;
+        return sceneLines.map((line, index) => {
+          const [, author, text, tags] = line.match(/^(\w+): ?(.*?)((?: \[\w+ [^\]]+\])*)$/)!;
+          const ago = minutesAgo(Number(day), minuteOfDay);
+          minuteOfDay += 1 + ((index * 7 + text.length) % 4);
+          return { room, author, text, tags, ago };
+        });
+      })
+      .sort((a, b) => b.ago - a.ago);
+    for (const { room, author, text, tags, ago } of lines) {
+      if (!rooms.has(room)) {
+        const members = room.split("/").map((m) => users.get(m)!);
+        rooms.set(
+          room,
+          await Current.set({ user: members[0] }, () => Direct.findOrCreateFor(members)),
+        );
+      }
       const extras: Record<string, string> = Object.fromEntries(
         [...tags.matchAll(/\[(\w+) ([^\]]+)\]/g)].map(([, name, value]) => [name, value]),
       );
-      const createdAt = new Date(now - minutesAgo(Number(day), minuteOfDay) * 60_000);
+      const createdAt = new Date(now - ago * 60_000);
       const attributes: Record<string, unknown> = {
         room: rooms.get(room)!,
         creator: users.get(author)!,
@@ -189,18 +205,16 @@ await ApplicationRecord.logger!.silence(undefined, async () => {
           updated_at: boostedAt,
         });
       }
-      minuteOfDay += 1 + ((index * 7 + text.length) % 4);
     }
-  }
 
-  const unreadRoomIds = UNREAD_FOR_MARA.map((key) => rooms.get(key)!.id);
-  await Membership.where()
-    .not({ user_id: users.get("mara")!.id })
-    .updateAll({ unread_at: null });
-  for (const membership of await Membership.where({ user_id: users.get("mara")!.id })
-    .where()
-    .not({ room_id: unreadRoomIds })
-    .toArray()) {
-    await membership.read();
-  }
-});
+    const unreadRoomIds = UNREAD_FOR_MARA.map((key) => rooms.get(key)!.id);
+    await Membership.where()
+      .not({ user_id: users.get("mara")!.id })
+      .updateAll({ unread_at: null });
+    for (const membership of await Membership.where({ user_id: users.get("mara")!.id })
+      .where()
+      .not({ room_id: unreadRoomIds })
+      .toArray()) {
+      await membership.read();
+    }
+  });

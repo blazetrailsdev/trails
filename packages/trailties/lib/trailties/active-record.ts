@@ -399,15 +399,17 @@ To keep using the current cache store, you can turn off cache versioning entirel
       base.connectionHandler.connectionPoolList("all").filter((pool) => !warmPools.has(pool));
     const warmSchemaCache = async (pools: Iterable<ConnectionPool>): Promise<void> => {
       for (const pool of [...pools]) {
+        warmPools.add(pool);
         try {
           if (
             !(await pool.dbConfig.adapterClass().databaseExists(pool.dbConfig.configurationHash))
           ) {
+            warmPools.delete(pool);
             continue;
           }
           await pool.schemaReflection.loadAllBang(pool);
-          warmPools.add(pool);
         } catch (error) {
+          warmPools.delete(pool);
           if (!(error instanceof ActiveRecordError)) throw error;
           console.warn(
             `Failed to load the schema cache because of ${error.constructor.name}: ${error.message}`,
@@ -419,7 +421,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
     this.config.toPrepare(async () => {
       if (Trails.env.isTest()) return;
       if (activeRecord === undefined) return;
-      await warmSchemaCache(coldPools(activeRecord));
+      await warmSchemaCache(activeRecord.connectionHandler.connectionPoolList("all"));
     });
 
     this.initializer("active_record.set_reloader_hooks", () => {
