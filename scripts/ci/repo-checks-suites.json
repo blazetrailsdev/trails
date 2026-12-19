@@ -70,6 +70,7 @@
     "scripts/package-size/optional-peers-dts.test.ts",
     "scripts/package-size/side-effects.test.ts",
     "scripts/rack-activesupport-free.test.ts",
+    "scripts/release-hooks.test.ts",
     "scripts/require-canonical-rebuild-directives.test.ts",
     "scripts/root-build-templates.test.ts",
     "scripts/ruby-compat-entry-modules.test.ts",
