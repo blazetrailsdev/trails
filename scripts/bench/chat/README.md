@@ -47,9 +47,9 @@ OUT=/tmp/chat-alloc PASS=alloc bash scripts/bench/chat/run.sh      # + bytes per
 OUT=/tmp/chat-rails APP=rails bash scripts/bench/chat/run.sh       # Campfire on the Solid stack, plain pass
 ```
 
-`PASS=cpu` and `PASS=alloc` work as in [conduit's README](../conduit/README.md),
-and so does `cpu-profile.mjs` / `heap-profile.mjs` for a closer look, with
-`APP_DIR=examples/chat`.
+`PASS=cpu` and `PASS=alloc`, and `cpu-profile.mjs` / `heap-profile.mjs` for a
+closer look (with `APP_DIR=examples/chat`), are described in
+[the bench README](../README.md#profiling-passes).
 
 ## The Rails baseline
 
