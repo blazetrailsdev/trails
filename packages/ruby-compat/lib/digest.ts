@@ -85,7 +85,7 @@ export class DigestInstance {
     this.algorithm = algorithm;
   }
 
-  /** @perf 4% — PERMANENT */
+  /** @perf 20% — PERMANENT */
   private get impl(): HashAdapter {
     return (this._impl ??= getCrypto().createHash(this.algorithm));
   }

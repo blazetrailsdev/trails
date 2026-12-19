@@ -12,6 +12,10 @@ describe("OpenSSL::Digest", () => {
     }
   });
 
+  it("raises at OpenSSL::Digest.new for an unknown algorithm", () => {
+    expect(() => OpenSSL.Digest.new("nope")).toThrow();
+  });
+
   it("OpenSSL::Random.random_bytes answers that many bytes, different each call", () => {
     const bytes = OpenSSL.Random.randomBytes(16);
     expect(bytes.length).toBe(16);
