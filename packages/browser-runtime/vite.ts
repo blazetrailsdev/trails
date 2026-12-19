@@ -4,7 +4,12 @@ import { builtinModules } from "node:module";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, UserConfig } from "vite";
-import { FRAMEWORK_ROOT, PACKAGE_NAMES, SEAT_FRAMEWORK_DIR } from "./lib/package-names.ts";
+import {
+  CHAT_PACKAGE_NAMES,
+  FRAMEWORK_ROOT,
+  PACKAGE_NAMES,
+  SEAT_FRAMEWORK_DIR,
+} from "./lib/package-names.ts";
 
 const resolve = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -70,10 +75,38 @@ function tabActionCable(): Plugin {
   };
 }
 
+const TAB_UNAVAILABLE_PREFIX = "\0tab-unavailable:";
+
+const TAB_UNAVAILABLE: Record<string, [message: string, exports: string[]]> = {
+  "wasm-vips": ["wasm-vips needs SharedArrayBuffer, which the playground does not serve", []],
+  "@google-cloud/storage": [
+    "@google-cloud/storage needs Node, and the playground runs in a browser tab",
+    ["ApiError", "Storage"],
+  ],
+};
+
+function tabUnavailable(): Plugin {
+  return {
+    name: "tab-unavailable",
+    enforce: "pre",
+    resolveId: (id) => (Object.hasOwn(TAB_UNAVAILABLE, id) ? TAB_UNAVAILABLE_PREFIX + id : null),
+    load(id) {
+      if (!id.startsWith(TAB_UNAVAILABLE_PREFIX)) return null;
+      const [message, names] = TAB_UNAVAILABLE[id.slice(TAB_UNAVAILABLE_PREFIX.length)];
+      return [
+        `throw Object.assign(new Error(${JSON.stringify(message)}), { code: "ERR_MODULE_NOT_FOUND" });`,
+        "export default undefined;",
+        ...names.map((name) => `export const ${name} = undefined;`),
+      ].join("\n");
+    },
+  };
+}
+
 const PACKAGE_URLS = "\0trails-package-urls";
 
-function trailsPackageUrls(): Plugin {
+function trailsPackageUrls(chatOnly: Set<string>): Plugin {
   let build = false;
+  const chatRefs: string[] = [];
   return {
     name: "trails-package-urls",
     configResolved(config) {
@@ -82,20 +115,59 @@ function trailsPackageUrls(): Plugin {
     resolveId: (id) => (id === "virtual:trails-package-urls" ? PACKAGE_URLS : null),
     async load(id) {
       if (id !== PACKAGE_URLS) return null;
-      const importer = resolve("lib/modules.ts");
+      const runtime = resolve("lib/modules.ts");
+      const chat = resolve("../../examples/chat/config/application.ts");
+      const names: [string, string][] = [
+        ...PACKAGE_NAMES.map((name): [string, string] => [name, runtime]),
+        ...CHAT_PACKAGE_NAMES.filter((name) => !PACKAGE_NAMES.some((n) => n === name)).map(
+          (name): [string, string] => [name, chat],
+        ),
+      ];
       const entries: Record<string, string> = {};
-      for (const name of PACKAGE_NAMES) {
+      for (const [name, importer] of names) {
         const resolved = await this.resolve(name, importer);
-        if (!resolved) continue;
+        if (!resolved) {
+          if (importer === chat)
+            this.error(`examples/chat imports ${name}, which does not resolve`);
+          continue;
+        }
         if (!build) {
           entries[name] = JSON.stringify(`/@fs${resolved.id}`);
           continue;
         }
         const ref = this.emitFile({ type: "chunk", id: resolved.id, preserveSignature: "strict" });
+        if (importer === chat) chatRefs.push(ref);
         entries[name] = `import.meta.ROLLUP_FILE_URL_${ref}`;
       }
       const body = Object.entries(entries).map(([k, v]) => `${JSON.stringify(k)}: ${v}`);
       return `export default {${body.join(", ")}};`;
+    },
+    generateBundle(_options, bundle) {
+      const chatEntries = new Set(chatRefs.map((ref) => this.getFileName(ref)));
+      const reach = (roots: string[], skip: Set<string>) => {
+        const seen = new Set<string>();
+        const queue = [...roots];
+        while (queue.length) {
+          const file = queue.pop()!;
+          if (seen.has(file)) continue;
+          seen.add(file);
+          const output = bundle[file];
+          if (output?.type !== "chunk") continue;
+          for (const next of [...output.imports, ...output.dynamicImports]) queue.push(next);
+          for (const next of output.referencedFiles) if (!skip.has(next)) queue.push(next);
+        }
+        return seen;
+      };
+      const roots = Object.values(bundle).filter(
+        (o) => o.type === "chunk" && o.isEntry && !chatEntries.has(o.fileName),
+      );
+      const shared = reach(
+        roots.map((o) => o.fileName),
+        chatEntries,
+      );
+      for (const file of reach([...chatEntries], new Set())) {
+        if (!shared.has(file)) chatOnly.add(file);
+      }
     },
   };
 }
@@ -109,7 +181,7 @@ function importMetaPaths(): Plugin {
       const filename = `${FRAMEWORK_ROOT}/${match[1]}/${match[2]}`;
       const dirname = filename.slice(0, filename.lastIndexOf("/"));
       return code.replace(
-        /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\$])*`)|\bimport\.meta\.(dirname|filename)\b/g,
+        /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\bimport\.meta\.(dirname|filename)\b/g,
         (whole, literal: string | undefined, prop: string) =>
           literal !== undefined
             ? whole
@@ -121,7 +193,7 @@ function importMetaPaths(): Plugin {
   };
 }
 
-function offlinePrecache(): Plugin {
+function offlinePrecache(chatOnly: Set<string>): Plugin {
   let outDir = "";
   return {
     name: "offline-precache",
@@ -133,7 +205,7 @@ function offlinePrecache(): Plugin {
       const files = (await readdir(outDir, { recursive: true, withFileTypes: true }))
         .filter((entry) => entry.isFile())
         .map((entry) => relative(outDir, join(entry.parentPath, entry.name)).split("\\").join("/"))
-        .filter((file) => file !== "sw.js")
+        .filter((file) => file !== "sw.js" && !chatOnly.has(file))
         .sort();
       const hash = createHash("sha256");
       for (const file of files) hash.update(file).update(await readFile(join(outDir, file)));
@@ -179,14 +251,23 @@ function runtimeAssets(): Plugin {
 }
 
 export function runtimeConfig(from = ""): UserConfig {
+  const chatOnly = new Set<string>();
   return {
     plugins: [
+      {
+        name: "runtime-process-env",
+        config: (_, { command }) =>
+          command === "build"
+            ? { define: { "globalThis.process.env": "globalThis.process.env" } }
+            : null,
+      },
       nodeBuiltinStubs(),
       tabActionCable(),
-      trailsPackageUrls(),
+      tabUnavailable(),
+      trailsPackageUrls(chatOnly),
       runtimeAssets(),
       importMetaPaths(),
-      offlinePrecache(),
+      offlinePrecache(chatOnly),
     ],
     worker: { format: "es" },
     resolve: {
