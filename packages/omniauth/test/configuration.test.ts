@@ -98,25 +98,23 @@ describe("OmniAuth::Configuration", () => {
     });
   });
 
+  const hooks = [
+    "onFailure",
+    "beforeCallbackPhase",
+    "beforeOptionsPhase",
+    "beforeRequestPhase",
+    "afterRequestPhase",
+    "requestValidationPhase",
+  ] as const;
   let oldPathPrefix: string | null;
-  let oldOnFailure: Phase;
-  let oldBeforeCallbackPhase: Phase;
-  let oldBeforeOptionsPhase: Phase;
-  let oldBeforeRequestPhase: Phase;
-  let oldAfterRequestPhase: Phase;
-  let oldRequestValidationPhase: Phase;
+  let oldHooks: Phase[];
   let oldMockAuth: Record<string, AuthHash>;
   let oldCamelizations: Record<string, string>;
 
   beforeEach(() => {
     const config = OmniAuth.config();
     oldPathPrefix = config.pathPrefix;
-    oldOnFailure = config.onFailure();
-    oldBeforeCallbackPhase = config.beforeCallbackPhase();
-    oldBeforeOptionsPhase = config.beforeOptionsPhase();
-    oldBeforeRequestPhase = config.beforeRequestPhase();
-    oldAfterRequestPhase = config.afterRequestPhase();
-    oldRequestValidationPhase = config.requestValidationPhase();
+    oldHooks = hooks.map((hook) => config[hook]());
     oldMockAuth = config.mockAuth;
     oldCamelizations = config.camelizations;
     config.mockAuth = { ...oldMockAuth };
@@ -126,12 +124,10 @@ describe("OmniAuth::Configuration", () => {
   afterEach(() => {
     OmniAuth.configure((config) => {
       config.pathPrefix = oldPathPrefix;
-      config.setOnFailure(oldOnFailure);
-      config.setBeforeCallbackPhase(oldBeforeCallbackPhase);
-      config.setBeforeOptionsPhase(oldBeforeOptionsPhase);
-      config.setBeforeRequestPhase(oldBeforeRequestPhase);
-      config.setAfterRequestPhase(oldAfterRequestPhase);
-      config.setRequestValidationPhase(oldRequestValidationPhase);
+      hooks.forEach((hook, i) => {
+        const writer = `set${hook[0].toUpperCase()}${hook.slice(1)}` as "setOnFailure";
+        config[writer](oldHooks[i]);
+      });
       config.mockAuth = oldMockAuth;
       config.camelizations = oldCamelizations;
     });
