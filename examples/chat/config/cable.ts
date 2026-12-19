@@ -9,5 +9,6 @@ export default {
   development: defaults,
   test: { adapter: "test" },
   performance: defaults,
+  playground: { adapter: "async" },
   production: defaults,
 };
