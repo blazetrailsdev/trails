@@ -152,8 +152,12 @@ export class PluginBuilder {
     if (this.isEngine()) await this.template("config/routes.ts");
   }
 
-  /** @missingRailsArgs template — PERMANENT */
+  /**
+   * @missingRailsArgs template — PERMANENT
+   * @inventedArm template — PERMANENT
+   */
   async test(this: PluginBuilderHost): Promise<void> {
+    await this.template("vitest.config.ts");
     await this.template("test/test_helper.ts");
     await this.template("test/%namespaced_name%.test.ts");
 

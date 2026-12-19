@@ -432,6 +432,13 @@ line arms of `CompositeFilter`, translated to `-t` and `path:line` arguments.
 against this section. There is no story to run tests in the CLI's process.
 Ruled by the operator on 2026-12-17.
 
+Minitest runs a plugin's test files one after another in that process, so the
+plugin generator's `test` step also writes a `vitest.config.ts` with
+`fileParallelism: false`, as the application's `vite.config.ts` does. Without
+it Vitest runs the files in parallel workers against the dummy app's one
+SQLite database. The step carries `@inventedArm template — PERMANENT` against
+this section.
+
 ## `SourceAnnotationExtractor.enumerate` is async (`begin require "prism"`)
 
 `source_annotation_extractor.rb:3-9` requires Prism at load, rescuing
@@ -720,3 +727,23 @@ railties but document the Rails repo, not an application. trails' API docs
 are built by its own TypeDoc pipeline (`packages/website`), which is not a
 mirror of either class. Both files' unported-files rows are permanent, as
 Trilogy's are.
+
+## The parity ratchet holds trailties until its 100% gate (`parity-ratchet.json`)
+
+Until `trailties-parity-100-gate` lands, CI's "Trailties parity ratchet" step
+(`pnpm parity:test:ratchet --package trailties`,
+`packages/parity/lib/test-compare/package-ratchet.ts`) fails a PR when:
+
+- a trailties test is under the wrong describe (Desc) or in the wrong file
+  (Move), as `pnpm parity:test --package trailties --missing` reports;
+- an `it.skip`, `test.skip` or `describe.skip` under `packages/trailties/test`
+  has no `PERMANENT-SKIP:` or `BLOCKED: <story-id>` comment line directly above
+  it, or above the run of one-line skips it belongs to;
+- test Miss or API Miss differs from
+  `packages/trailties/parity/parity-ratchet.json`.
+
+The baseline only goes down. A PR that ports a missing test or method sees the
+step fail with the new, lower figure; it lowers `testMissing` or `apiMissing`
+in that file by hand to the number the step names. Never raise either: port the
+test, or park it as a receipted skip. Run the step locally after
+`pnpm parity:api` and `pnpm parity:test`, which write the outputs it reads.

@@ -110,8 +110,8 @@ export default class VitestReporter implements Reporter {
     STDOUT.puts(
       `Finished in ${totalTime.toFixed(6)}s, ${(codes.length / totalTime).toFixed(4)} runs/s.`,
     );
-    STDOUT.puts();
     for (const error of errors) {
+      STDOUT.puts();
       if (error.message.startsWith("Transform failed with ")) {
         for (const [, location, text] of error.message.matchAll(/^(.+?): ERROR: (.+)$/gm)) {
           STDERR.puts(`${location}: syntax error, ${text}`);
