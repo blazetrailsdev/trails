@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { minutes } from "@blazetrails/activesupport";
 import { OpenSSL } from "@blazetrails/ruby-compat";
 import { Service } from "../../lib/service.js";
@@ -6,7 +6,11 @@ import "../../lib/service/configurator.js";
 import { MetadataServerError, MetadataServerNotFoundError } from "../../lib/service/gcs-service.js";
 import { gcsConfiguration } from "../support/service-configurations.js";
 
-type Iam = { issuer(): Promise<string>; iamClient(): Promise<{ authorization: unknown }> };
+type Transporter = { defaults: { fetchImplementation?: typeof fetch } };
+type Iam = {
+  issuer(): Promise<string>;
+  iamClient(): Promise<{ authorization: unknown; transporter: Transporter }>;
+};
 
 function iamService(gcs: Record<string, unknown> = {}): Service & Iam {
   return Service.configure("gcs", {
@@ -25,12 +29,33 @@ function stubMetadataServer(email: string | null, { flavor = "Google" } = {}) {
   return calls;
 }
 
+async function stubSignBlob(service: Iam, response: Response) {
+  const request = vi.fn(async (_url: string, _init?: RequestInit) => response);
+  (await service.iamClient()).transporter.defaults.fetchImplementation = (input, init) =>
+    request(String(input), init);
+  return request;
+}
+
+function signDirectUpload(service: Service) {
+  return service.urlForDirectUpload("key", {
+    expiresIn: minutes(5),
+    contentType: "text/plain",
+    contentLength: 9,
+    checksum: OpenSSL.Digest.MD5.base64digest("Some text"),
+  });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
 describe("GCSService IAM signing", () => {
+  beforeEach(() => {
+    vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", "/nonexistent/application_default.json");
+  });
+
   it("issuer prefers gsaEmail over the metadata server", async () => {
     const calls = stubMetadataServer("metadata@project.iam.gserviceaccount.com");
     const service = iamService({ gsaEmail: "gsa@project.iam.gserviceaccount.com" });
@@ -66,19 +91,11 @@ describe("GCSService IAM signing", () => {
   });
 
   it("signs a direct upload URL through IAM signBlob for the issuer", async () => {
-    const request = vi.fn(async (_url: string, _init?: RequestInit) =>
-      Response.json({ signedBlob: "c2lnbmVk" }),
-    );
-    vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => request(String(url), init));
     const service = iamService({ gsaEmail: "gsa@project.iam.gserviceaccount.com" });
     (await service.iamClient()).authorization = {};
+    const request = await stubSignBlob(service, Response.json({ signedBlob: "c2lnbmVk" }));
 
-    const url = await service.urlForDirectUpload("key", {
-      expiresIn: minutes(5),
-      contentType: "text/plain",
-      contentLength: 9,
-      checksum: OpenSSL.Digest.MD5.base64digest("Some text"),
-    });
+    const url = await signDirectUpload(service);
 
     expect(request).toHaveBeenCalledWith(
       "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/gsa@project.iam.gserviceaccount.com:signBlob",
@@ -87,5 +104,30 @@ describe("GCSService IAM signing", () => {
     const query = new URL(url).searchParams;
     expect(query.get("GoogleAccessId")).toBe("gsa@project.iam.gserviceaccount.com");
     expect(query.get("Signature")).toBe("c2lnbmVk");
+  });
+
+  it("sends a String authorization as a Bearer token", async () => {
+    const service = iamService({ gsaEmail: "gsa@project.iam.gserviceaccount.com" });
+    (await service.iamClient()).authorization = "token";
+    const request = await stubSignBlob(service, Response.json({ signedBlob: "c2lnbmVk" }));
+
+    await signDirectUpload(service);
+
+    const headers = new Headers(request.mock.calls[0][1]?.headers);
+    expect(headers.get("Authorization")).toBe("Bearer token");
+  });
+
+  it("raises when signBlob answers an error status", async () => {
+    const service = iamService({ gsaEmail: "gsa@project.iam.gserviceaccount.com" });
+    (await service.iamClient()).authorization = {};
+    await stubSignBlob(service, new Response("denied", { status: 403 }));
+
+    await expect(signDirectUpload(service)).rejects.toThrow();
+  });
+
+  it("leaves authorization nil when application default credentials cannot load", async () => {
+    const service = iamService({ gsaEmail: "gsa@project.iam.gserviceaccount.com" });
+
+    expect((await service.iamClient()).authorization).toBeNull();
   });
 });

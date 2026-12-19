@@ -482,7 +482,11 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
   it("overridden IAM client credentials", async () => {
     const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
     const service = Service.configure("gcs", configWithAdc) as GCSService;
-    (await service.iamClient()).authorization = {};
+    const iamClient = await service.iamClient();
+    iamClient.authorization = {};
+    (
+      iamClient.transporter as { defaults: { fetchImplementation?: typeof fetch } }
+    ).defaults.fetchImplementation = (input, init) => globalThis.fetch(input, init);
 
     const requested = stubIamRequests();
     const key = base58(24);
