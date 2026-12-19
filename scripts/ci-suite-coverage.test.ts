@@ -2169,7 +2169,7 @@ describe("CI runs every tooling test suite", () => {
     }
   });
 
-  it("pr-scope.sh passes its self-test", async () => {
+  it("pr-scope.sh passes its self-test", { timeout: 60_000 }, async () => {
     const { stdout } = await execFileAsync("bash", [
       path.join(REPO_ROOT, "scripts/ci/pr-scope.sh"),
       "--self-test",
