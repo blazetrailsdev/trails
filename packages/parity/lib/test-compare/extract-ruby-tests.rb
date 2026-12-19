@@ -2918,13 +2918,20 @@ class TestExtractor
     nil
   end
 
+  def escape_byte(escape)
+    escape.start_with?("\\x") ? escape[2..].to_i(16) : escape[1..].to_i(8)
+  end
+
   def unescape_string_literal(text, double_quoted = true)
     return text.gsub(/\\([\\'])/, '\\1') unless double_quoted
 
     text = text.gsub(/(?<!\\)(?:\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,3}))+/) do |run|
-      bytes = run.scan(/\\(?:x([0-9a-fA-F]{1,2})|([0-7]{1,3}))/).map { |hex, oct| hex ? hex.to_i(16) : oct.to_i(8) }
-      decoded = bytes.pack("C*").force_encoding(Encoding::UTF_8)
-      decoded.valid_encoding? && bytes.all? { |b| b > 0x7F } ? decoded : run
+      escapes = run.scan(/\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,3})/)
+      escapes.chunk_while { |a, b| escape_byte(a) > 0x7F && escape_byte(b) > 0x7F }.map do |group|
+        bytes = group.map { |escape| escape_byte(escape) }
+        decoded = bytes.pack("C*").force_encoding(Encoding::UTF_8)
+        bytes.all? { |b| b > 0x7F } && decoded.valid_encoding? ? decoded : group.join
+      end.join
     end
     text.gsub(/\\(u\{[0-9a-fA-F ]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{1,2}|[0-7]{1,3}|.)/m) do
       seq = Regexp.last_match(1)

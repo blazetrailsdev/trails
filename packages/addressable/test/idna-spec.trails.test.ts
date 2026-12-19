@@ -13,3 +13,9 @@ it("IDNA.unicodeNormalizeKc normalizes its argument's string to NFKC", () => {
   expect(IDNA.unicodeNormalizeKc("\uFF2F\u0301")).toBe("\u00D3");
   expect(IDNA.unicodeNormalizeKc(null)).toBe("");
 });
+
+it("IDNA.toUnicode reads the bytes of a binary string as UTF-8", () => {
+  expect(IDNA.toUnicode(new TextEncoder().encode("xn--bcher-kva.example"))).toBe(
+    "b\u00FCcher.example",
+  );
+});

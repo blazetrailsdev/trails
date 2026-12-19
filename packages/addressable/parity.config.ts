@@ -739,7 +739,6 @@ export default {
         "should encode the longest labels in any order",
         "should decode whatever it encodes",
         "should reject a delimiter as the first Punycode digit",
-        "should return any label with a Punycode digit that isn't alphanumeric",
         "should not blow up inside fibers",
       ],
       reason: NOT_CALLED,

@@ -328,9 +328,8 @@ describe("when using the pure-Ruby implementation", () => {
   });
 
   for (const [description, label] of Object.entries({
-    "a label too long to decode":
-      "xn--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "a label that overflows the decoder": "xn--99999999999999999999",
+    "a label too long to decode": "xn--" + "a".repeat(600),
+    "a label that overflows the decoder": "xn--" + "9".repeat(20),
     "a label that decodes past U+10FFFF": "xn--99999999999a",
   })) {
     it(`should return the identity conversion for ${description}`, () => {
@@ -543,5 +542,40 @@ describe("when using the pure-Ruby implementation", () => {
 
   it("should convert the other labels of a host with a NUL", () => {
     expect(IDNA.toUnicode("xn--bcher-kva.a\0b")).toBe("b\u00FCcher.a\0b");
+  });
+
+  it("should return any label with a Punycode digit that isn't alphanumeric", () => {
+    let seed = 614;
+    const random = {
+      rand(max?: number): number {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        const f = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        return max === undefined ? f : Math.floor(f * max);
+      },
+    };
+    const ascii = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i)).filter(
+      (c) => c !== "." && c !== "-",
+    );
+    const alphanumeric = [..."abcdefghijklmnopqrstuvwxyz0123456789"];
+    const failures: [string, unknown][] = [];
+    for (let n = 0; n < 5000; n++) {
+      const digits = Array.from({ length: 1 + random.rand(12) }, () =>
+        random.rand() < 0.8
+          ? alphanumeric[random.rand(alphanumeric.length)]
+          : ascii[random.rand(ascii.length)],
+      ).join("");
+      if (/^[a-zA-Z0-9]*$/.test(digits)) continue;
+      const label = `xn--${digits}`;
+      let result: unknown;
+      try {
+        result = IDNA.toUnicode(label);
+      } catch (error) {
+        result = (error as object).constructor;
+      }
+      if (result !== label) failures.push([label, result]);
+    }
+    expect(failures.slice(0, 5)).toEqual([]);
   });
 });

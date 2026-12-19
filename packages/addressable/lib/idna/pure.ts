@@ -121,12 +121,16 @@ export const IDNA = {
     }
   },
 
-  toUnicode(input: string | null | undefined): string {
-    if (typeof input !== "string") input = rbObjAsString(input);
+  toUnicode(input: string | Uint8Array | null | undefined): string {
+    if (typeof input !== "string" && !(input instanceof Uint8Array)) input = rbObjAsString(input);
+    if (input instanceof Uint8Array) input = forceEncoding(input.slice(), Encoding.UTF_8);
+    if (input instanceof Uint8Array) throw new ArgumentError("invalid byte sequence in UTF-8");
     const parts = stringSplit(input, ".", -1).map((part) => {
-      if (new RegExp(`^${ACE_PREFIX}(.+)`, "m").test(part)) {
+      if (new RegExp(`(?:^|(?<=\\n))${ACE_PREFIX}([^\\n]+)`).test(part)) {
         try {
-          const decoded = punycodeDecode(new RegExp(`^${ACE_PREFIX}(.+)`, "m").exec(part)![1]);
+          const decoded = punycodeDecode(
+            new RegExp(`(?:^|(?<=\\n))${ACE_PREFIX}([^\\n]+)`).exec(part)![1],
+          );
           if (
             IDNA.toAscii(decoded).toLowerCase() !== part.toLowerCase() ||
             NAMEPREP_PROHIBITED.test(decoded) ||
