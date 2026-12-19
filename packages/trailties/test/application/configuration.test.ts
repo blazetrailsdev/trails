@@ -65,6 +65,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import * as ActiveRecord from "@blazetrails/activerecord";
 import { Encryption } from "@blazetrails/activerecord/encryption";
+import { CoreQueries } from "@blazetrails/activerecord/encryption/extended-deterministic-queries";
 import { Dependencies } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -5236,9 +5237,7 @@ export class Foo extends ApplicationRecord {
     expect(Encryption.config.primaryKey).toBe("dummy_key");
     expect(Encryption.config.extendQueries).toBeTruthy();
 
-    expect(
-      isModuleIncluded(ActiveRecord.Base, Encryption.ExtendedDeterministicQueries.CoreQueries),
-    ).toBeTruthy();
+    expect(isModuleIncluded(ActiveRecord.Base, CoreQueries)).toBeTruthy();
   });
 
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "A framework's load hooks have run by the end of boot (`ActiveSupport.on_load`)"
@@ -5261,7 +5260,7 @@ export class Foo extends ApplicationRecord {
     await app("development");
 
     const Post = constGet(TopLevel, "Post") as typeof ActiveRecord.Base;
-    const type = Post.attributeTypes["content"] as unknown as {
+    const type = (Post.attributeTypes() as Record<string, unknown>)["content"] as {
       previousSchemes: { keyProvider: unknown }[];
       scheme: { keyProvider: { primaryKey: string } };
     };
@@ -5290,7 +5289,7 @@ export class Foo extends ApplicationRecord {
     await app("production");
 
     const Post = constGet(TopLevel, "Post") as typeof ActiveRecord.Base;
-    const type = Post.attributeTypes["content"] as unknown as {
+    const type = (Post.attributeTypes() as Record<string, unknown>)["content"] as {
       previousSchemes: { keyProvider: unknown }[];
       scheme: { keyProvider: { primaryKey: string } };
     };
