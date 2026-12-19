@@ -624,8 +624,7 @@ describe.skipIf(inMemoryDb())("LoadAsyncMixedThreadPoolExecutorTest", () => {
     await self().cleanUpConnectionHandler();
   });
 
-  // BLOCKED: load-async-mixed-pool-scheduled-test-needs-a-synchronous-null-executor-load
-  it.skip("scheduled?", async () => {
+  it("scheduled?", async () => {
     const deferredPosts = Post.where({ author_id: 1 }).loadAsync();
     expect(deferredPosts.isScheduled).toBeTruthy();
     expect(deferredPosts.isLoaded).toBeTruthy();
