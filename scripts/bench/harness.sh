@@ -21,10 +21,13 @@ unit_start() {
   shift 4
   UNIT_LOG[$unit]="$log"
   if [ "$USE_SYSTEMD" = 1 ]; then
-    local env=() e
+    local env=() e out
     for e in "$@"; do env+=(-E "$e"); done
+    touch "$log"
+    out="$(realpath "$log")"
     sudo systemd-run --unit "$unit" --uid "$(id -u)" -p AllowedCPUs="$cpus" -p MemoryMax=2G \
-      -p LimitNOFILE=65536 -p LogRateLimitIntervalSec=0 -E HOME="$HOME" -E PATH="$PATH" \
+      -p LimitNOFILE=65536 -p StandardOutput="append:$out" -p StandardError="append:$out" \
+      -E HOME="$HOME" -E PATH="$PATH" \
       ${MALLOC_ARENA_MAX:+-E MALLOC_ARENA_MAX="$MALLOC_ARENA_MAX"} "${env[@]}" bash -c "$cmd"
   else
     (ulimit -n 65536 2>/dev/null || true
@@ -75,7 +78,6 @@ unit_stop() {
       echo "$unit did not exit within 300 s of SIGINT" >&2
       return 1
     fi
-    sudo journalctl -u "$unit" --no-pager >"${UNIT_LOG[$unit]}" 2>&1 || true
     sudo systemctl reset-failed "$unit" 2>/dev/null || true
   else
     local pid="${UNIT_PID[$unit]}" pids
