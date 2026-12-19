@@ -908,8 +908,13 @@ try {
     });
     await frame.locator("#smoke-home").click();
     await see("h1", "Posts");
-    if ((await page.locator("#url").inputValue()) !== "/")
-      throw new Error('an href="/" link did not land on the app root');
+    await page
+      .waitForFunction(() => document.querySelector("#url")?.value === "/", null, {
+        timeout: 10_000,
+      })
+      .catch(() => {
+        throw new Error('an href="/" link did not land on the app root');
+      });
     if (!(await page.locator("#left-app").isHidden()))
       throw new Error('an href="/" link left the app');
     console.log('an href="/" link in the preview stays in the app');
