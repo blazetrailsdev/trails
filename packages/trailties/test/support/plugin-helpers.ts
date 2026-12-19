@@ -21,10 +21,7 @@ export class PluginHelpers {
     await this.preparePlugin(pluginPath);
   }
 
-  /**
-   * @inventedArm writeAsync — PERMANENT
-   * @missingRailsCall inPluginContext — PERMANENT
-   */
+  /** @missingRailsCall inPluginContext — PERMANENT */
   async preparePlugin(pluginPath: string): Promise<void> {
     const gemspecPath = `${pluginPath}/package.json`;
     const gemspec = (await File.readAsync(gemspecPath)).replace(
@@ -32,8 +29,6 @@ export class PluginHelpers {
       JSON.stringify("http://example.com"),
     );
     await File.writeAsync(gemspecPath, gemspec);
-
-    await File.writeAsync(`${pluginPath}/vitest.config.ts`, "export default {};\n");
   }
 
   async inPluginContext<T>(pluginPath: string, block: () => T | Promise<T>): Promise<T> {

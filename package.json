@@ -106,6 +106,7 @@
     "parity:test:assertions": "parity test:assertions",
     "parity:test:names:tighten": "pnpm tsx scripts/tighten-rails-test-name-parity.ts",
     "parity:test:closure": "parity test:closure",
+    "parity:test:ratchet": "parity test:ratchet",
     "parity:test:stubs": "parity test:stubs",
     "parity:fixtures": "pnpm vendor:fetch >/dev/null && pnpm tsx scripts/fixtures-compare/compare.ts",
     "parity:fixtures:models": "pnpm vendor:fetch >/dev/null && pnpm tsx scripts/fixtures-compare/compare.ts --models",
