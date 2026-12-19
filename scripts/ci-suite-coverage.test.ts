@@ -2410,7 +2410,9 @@ describe("CI runs every tooling test suite", () => {
     const scoped = wf.jobs["rails-comparison-scoped"].steps.find(
       (step: { name?: string }) => step.name === "Scoped comparison",
     ).run as string;
-    expect(scoped).toContain("import { plan } from './packages/parity/lib/changed.ts';");
+    expect(scoped).toContain(
+      "import { plan, scopedPlanFiles } from './packages/parity/lib/changed.ts';",
+    );
     expect(scoped).toContain('bash scripts/ci/scoped-comparison.sh "$unit"');
     expect(full.filter((d) => !dirs.includes(d))).toEqual([]);
   });

@@ -75,6 +75,18 @@ export function changedPackages(files: string[]): string[] {
   return [...pkgs].sort();
 }
 
+/**
+ * The files the PR scoped comparison plans from: `files`, plus a
+ * `package.json` for each `scope` folder that no file lies under most closely.
+ */
+export function scopedPlanFiles(files: string[], scope: string[]): string[] {
+  const dirs = scope.map((d) => (d.startsWith("examples/") ? d : `packages/${d}`) + "/");
+  const owner = (f: string) =>
+    dirs.filter((d) => f.startsWith(d)).sort((a, b) => b.length - a.length)[0];
+  const dependents = dirs.filter((d) => !files.some((f) => owner(f) === d));
+  return [...files, ...dependents.map((d) => `${d}package.json`)];
+}
+
 export function plan(
   files: string[],
   enrolled: Set<string>,

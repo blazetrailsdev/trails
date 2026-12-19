@@ -2728,18 +2728,14 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
-          CHANGED_FILES=$(git diff --name-only HEAD^1 HEAD)
+          CHANGED_FILES=$(git diff --name-only --no-renames HEAD^1 HEAD)
           export CHANGED_FILES
           units=$(pnpm exec tsx --input-type=module -e "
             import parityConfig from './parity.config.ts';
-            import { plan } from './packages/parity/lib/changed.ts';
+            import { plan, scopedPlanFiles } from './packages/parity/lib/changed.ts';
             import { libPathsFromConfig } from './packages/parity/lib/config.ts';
             const enrolled = new Set(Object.keys(libPathsFromConfig(parityConfig, process.cwd())));
-            const files = process.env.CHANGED_FILES.split('\\n').filter(Boolean);
-            const dirs = process.argv.slice(1).map((d) => (d.startsWith('examples/') ? d : 'packages/' + d) + '/');
-            const owner = (f) => dirs.filter((d) => f.startsWith(d)).sort((a, b) => b.length - a.length)[0];
-            const dependents = dirs.filter((d) => !files.some((f) => owner(f) === d)).map((d) => d + 'package.json');
-            const p = plan([...files, ...dependents], enrolled);
+            const p = plan(scopedPlanFiles(process.env.CHANGED_FILES.split('\\n').filter(Boolean), process.argv.slice(1)), enrolled);
             for (const unit of p.skipped) console.error('skip ' + unit + ': no vendored lib path, so nothing compares it');
             console.log(p.run.join(' '));
           " $SCOPED_PACKAGES)

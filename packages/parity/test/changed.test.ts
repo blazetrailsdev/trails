@@ -5,6 +5,7 @@ import {
   objectsAt,
   passedUnits,
   plan,
+  scopedPlanFiles,
   poolSize,
   runSchedule,
   steps,
@@ -62,6 +63,24 @@ describe("changedPackages", () => {
     ["packages/html-sanitizer/lib/loofah/scrubber.ts", ["loofah"]],
   ])("compares %s as %j", (file, units) => {
     expect(changedPackages([file])).toEqual(units);
+  });
+});
+
+describe("scopedPlanFiles", () => {
+  it("adds a package.json only for a scope folder no file lies under most closely", () => {
+    expect(
+      scopedPlanFiles(
+        ["examples/chat/packages/surfguard/lib/a.ts"],
+        ["examples/chat", "examples/chat/packages/surfguard"],
+      ),
+    ).toEqual(["examples/chat/packages/surfguard/lib/a.ts", "examples/chat/package.json"]);
+    expect(
+      scopedPlanFiles(["packages/jwt/lib/jwt.ts"], ["examples/chat", "jwt", "web-push"]),
+    ).toEqual([
+      "packages/jwt/lib/jwt.ts",
+      "examples/chat/package.json",
+      "packages/web-push/package.json",
+    ]);
   });
 });
 
