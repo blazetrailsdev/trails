@@ -4,6 +4,7 @@ import { rbAryInitialize } from "@blazetrails/ruby-compat/array";
 import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Adam7Interlacing } from "./canvas/adam7-interlacing.js";
+import { PNGDecoding } from "./canvas/png-decoding.js";
 import { PNGEncoding } from "./canvas/png-encoding.js";
 import { Resampling } from "./canvas/resampling.js";
 import { Color } from "./color.js";
@@ -233,6 +234,7 @@ export class Canvas {
 }
 
 include(Canvas, PNGEncoding);
+extend(Canvas, PNGDecoding);
 extend(Canvas, Adam7Interlacing);
 include(Canvas, Resampling);
 

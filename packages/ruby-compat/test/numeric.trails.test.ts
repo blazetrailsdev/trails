@@ -406,3 +406,15 @@ describe("Integer#digits", () => {
     expect(() => intDigits(10, 1)).toThrow(ArgumentError);
   });
 });
+
+describe("round (trails)", () => {
+  it("rounds a negative value to an Integer zero, not -0", () => {
+    expect(Object.is(round(-0.3), 0)).toBe(true);
+  });
+});
+
+describe("round with digits (trails)", () => {
+  it("keeps a negative Float zero when rounding to digits", () => {
+    expect(Object.is(Number(round(-0.004, 2)), -0)).toBe(true);
+  });
+});

@@ -1,4 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { unpack } from "@blazetrails/ruby-compat/array";
+import { round } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { ChunkyPNG } from "./namespaces.js";
 
@@ -51,6 +53,14 @@ export namespace Color {
     return ((teint << 24) | (teint << 16) | (teint << 8) | a) >>> 0;
   }
 
+  export function fromRgbStream(stream: string | Uint8Array, pos = 0): number {
+    return rgb(...(unpack(stream, `@${pos}C3`) as [number, number, number]));
+  }
+
+  export function fromRgbaStream(stream: string | Uint8Array, pos = 0): number {
+    return rgba(...(unpack(stream, `@${pos}C4`) as [number, number, number, number]));
+  }
+
   export function fromHex(hexValue: string, opacity: number | null = null): number {
     let baseColor: number;
     let m: RegExpExecArray | null;
@@ -63,6 +73,63 @@ export namespace Color {
     }
     opacity ??= m[2] != null ? parseInt(m[2], 16) : 0xff;
     return (baseColor | opacity) >>> 0;
+  }
+
+  export function fromHsv(hue: number, saturation: number, value: number, alpha = 255): number {
+    if (!(hue >= 0 && hue <= 360)) throw new ArgumentError("Hue must be between 0 and 360");
+    if (!(saturation >= 0 && saturation <= 1)) {
+      throw new ArgumentError("Saturation must be between 0 and 1");
+    }
+    if (!(value >= 0 && value <= 1)) {
+      throw new ArgumentError("Value/brightness must be between 0 and 1");
+    }
+
+    const chroma = value * saturation;
+    const rgb = cylindricalToCubic(hue, saturation, value, chroma)!;
+    for (let i = 0; i < rgb.length; i++) rgb[i] = Math.trunc((rgb[i] + value - chroma) * 255);
+    rgb.push(alpha);
+    return rgba(...(rgb as [number, number, number, number]));
+  }
+
+  export const fromHsb = fromHsv;
+
+  export function fromHsl(hue: number, saturation: number, lightness: number, alpha = 255): number {
+    if (!(hue >= 0 && hue <= 360)) {
+      throw new ArgumentError(`Hue ${hue} was not between 0 and 360`);
+    }
+    if (!(saturation >= 0 && saturation <= 1)) {
+      throw new ArgumentError(`Saturation ${saturation} was not between 0 and 1`);
+    }
+    if (!(lightness >= 0 && lightness <= 1)) {
+      throw new ArgumentError(`Lightness ${lightness} was not between 0 and 1`);
+    }
+
+    const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+    const rgb = cylindricalToCubic(hue, saturation, lightness, chroma)!;
+    for (let i = 0; i < rgb.length; i++) {
+      rgb[i] = Math.trunc((rgb[i] + lightness - 0.5 * chroma) * 255);
+    }
+    rgb.push(alpha);
+    return rgba(...(rgb as [number, number, number, number]));
+  }
+
+  /** @internal */
+  export function cylindricalToCubic(
+    hue: number,
+    saturation: number,
+    yComponent: number,
+    chroma: number,
+  ): number[] | null {
+    const huePrime = hue / 60;
+    const x = chroma * (1 - Math.abs((huePrime % 2) - 1));
+
+    if (huePrime >= 0 && huePrime < 1) return [chroma, x, 0];
+    if (huePrime >= 1 && huePrime < 2) return [x, chroma, 0];
+    if (huePrime >= 2 && huePrime < 3) return [0, chroma, x];
+    if (huePrime >= 3 && huePrime < 4) return [0, x, chroma];
+    if (huePrime >= 4 && huePrime < 5) return [x, 0, chroma];
+    if (huePrime >= 5 && huePrime <= 6) return [chroma, 0, x];
+    return null;
   }
 
   export function r(value: number): number {
@@ -97,10 +164,163 @@ export namespace Color {
     return a(value) === 0x00000000;
   }
 
+  export function int8Mult(a: number, b: number): number {
+    const t = a * b + 0x80;
+    return ((t >> 8) + t) >> 8;
+  }
+
+  export function composeQuick(fg: number, bg: number): number {
+    if (isOpaque(fg) || isFullyTransparent(bg)) return fg;
+    if (isFullyTransparent(fg)) return bg;
+
+    const aCom = int8Mult(0xff - a(fg), a(bg));
+    const newR = int8Mult(a(fg), r(fg)) + int8Mult(aCom, r(bg));
+    const newG = int8Mult(a(fg), g(fg)) + int8Mult(aCom, g(bg));
+    const newB = int8Mult(a(fg), b(fg)) + int8Mult(aCom, b(bg));
+    const newA = a(fg) + aCom;
+    return rgba(newR, newG, newB, newA);
+  }
+
+  export function composePrecise(fg: number, bg: number): number {
+    if (isOpaque(fg) || isFullyTransparent(bg)) return fg;
+    if (isFullyTransparent(fg)) return bg;
+
+    const fgA = a(fg) / MAX;
+    const bgA = a(bg) / MAX;
+    const aCom = (1.0 - fgA) * bgA;
+
+    const newR = Math.round(fgA * r(fg) + aCom * r(bg));
+    const newG = Math.round(fgA * g(fg) + aCom * g(bg));
+    const newB = Math.round(fgA * b(fg) + aCom * b(bg));
+    const newA = Math.round((fgA + aCom) * MAX);
+    return rgba(newR, newG, newB, newA);
+  }
+
+  export const compose = composeQuick;
+
+  export function blend(fg: number, bg: number): number {
+    return Math.floor((fg + bg) / 2);
+  }
+
+  export function interpolateQuick(fg: number, bg: number, alpha: number): number {
+    if (alpha >= 255) return fg;
+    if (alpha <= 0) return bg;
+
+    const alphaCom = 255 - alpha;
+    const newR = int8Mult(alpha, r(fg)) + int8Mult(alphaCom, r(bg));
+    const newG = int8Mult(alpha, g(fg)) + int8Mult(alphaCom, g(bg));
+    const newB = int8Mult(alpha, b(fg)) + int8Mult(alphaCom, b(bg));
+    const newA = int8Mult(alpha, a(fg)) + int8Mult(alphaCom, a(bg));
+
+    return rgba(newR, newG, newB, newA);
+  }
+
+  export function grayscaleTeint(color: number): number {
+    return Math.round(r(color) * 0.3 + g(color) * 0.59 + b(color) * 0.11);
+  }
+
+  export function toGrayscale(color: number): number {
+    return grayscaleAlpha(grayscaleTeint(color), a(color));
+  }
+
+  export function fade(color: number, factor: number): number {
+    const newAlpha = int8Mult(a(color), factor);
+    return ((color & 0xffffff00) | newAlpha) >>> 0;
+  }
+
+  export function decomposeColor(color: number, mask: number, bg: number, tolerance = 1): number {
+    if (isAlphaDecomposable(color, mask, bg, tolerance)) {
+      return ((mask & 0xffffff00) | decomposeAlpha(color, mask, bg)) >>> 0;
+    } else {
+      return (mask & 0xffffff00) >>> 0;
+    }
+  }
+
+  export function isAlphaDecomposable(
+    color: number,
+    mask: number,
+    bg: number,
+    tolerance = 1,
+  ): boolean {
+    const components = decomposeAlphaComponents(color, mask, bg);
+    const sum = components.reduce((a, b) => a + b, 0);
+    const max = Math.max(...components) * 3;
+    return (
+      Math.max(...components) <= 255 && Math.min(...components) >= 0 && sum + tolerance * 3 >= max
+    );
+  }
+
+  export function decomposeAlpha(color: number, mask: number, bg: number): number {
+    const components = decomposeAlphaComponents(color, mask, bg);
+    return Math.round(components.reduce((a, b) => a + b, 0) / 3.0);
+  }
+
+  export function decomposeAlphaComponent(
+    channel: "r" | "g" | "b" | "a",
+    color: number,
+    mask: number,
+    bg: number,
+  ): number {
+    const [cc, mc, bc] = [Color[channel](color), Color[channel](mask), Color[channel](bg)];
+
+    if (bc === cc) return 0x00;
+    if (bc === mc) return 0xff;
+    if (cc === mc) return 0xff;
+
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- the value can be a negative half, which Ruby rounds away from zero
+    return round(((bc - cc) / (bc - mc)) * MAX);
+  }
+
+  export function decomposeAlphaComponents(color: number, mask: number, bg: number): number[] {
+    return [
+      decomposeAlphaComponent("r", color, mask, bg),
+      decomposeAlphaComponent("g", color, mask, bg),
+      decomposeAlphaComponent("b", color, mask, bg),
+    ];
+  }
+
   export function toHex(color: number, includeAlpha = true): string {
     return includeAlpha
       ? `#${(color >>> 0).toString(16).padStart(8, "0")}`
       : `#${(color >>> 8).toString(16).padStart(6, "0")}`;
+  }
+
+  export function toHsv(color: number, includeAlpha = false): number[] {
+    const [hue, chroma, max] = hueAndChroma(color);
+    const value = max;
+    const saturation = chroma === 0 ? 0.0 : chroma / value;
+    return includeAlpha ? [hue, saturation, value, a(color)] : [hue, saturation, value];
+  }
+
+  export const toHsb = toHsv;
+
+  export function toHsl(color: number, includeAlpha = false): number[] {
+    const [hue, chroma, max, min] = hueAndChroma(color);
+    const lightness = 0.5 * (max + min);
+    const saturation = chroma === 0 ? 0.0 : chroma / (1 - Math.abs(2 * lightness - 1));
+    return includeAlpha ? [hue, saturation, lightness, a(color)] : [hue, saturation, lightness];
+  }
+
+  /** @internal */
+  export function hueAndChroma(color: number): [number, number, number, number] {
+    const scaledRgb = toTruecolorBytes(color);
+    for (let i = 0; i < scaledRgb.length; i++) scaledRgb[i] = scaledRgb[i] / 255;
+
+    const [min, max] = [Math.min(...scaledRgb), Math.max(...scaledRgb)];
+    const chroma = max - min;
+
+    const [r, g, b] = scaledRgb;
+    let huePrime: number;
+    if (chroma === 0) huePrime = 0;
+    else if (max === r) huePrime = (g - b) / chroma;
+    else if (max === g) huePrime = (b - r) / chroma + 2;
+    else if (max === b) huePrime = (r - g) / chroma + 4;
+    else huePrime = 0;
+
+    const hue = 60 * huePrime;
+
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- the value can be a negative half, which Ruby rounds away from zero
+    return [round(hue), chroma, max, min];
   }
 
   export function toTruecolorAlphaBytes(color: number): number[] {
@@ -118,6 +338,19 @@ export namespace Color {
   export function toGrayscaleAlphaBytes(color: number): number[] {
     return [b(color), a(color)];
   }
+
+  export function euclideanDistanceRgba(pixelAfter: number, pixelBefore: number): number {
+    if (pixelAfter === pixelBefore) return 0.0;
+
+    return Math.sqrt(
+      (r(pixelAfter) - r(pixelBefore)) ** 2 +
+        (g(pixelAfter) - g(pixelBefore)) ** 2 +
+        (b(pixelAfter) - b(pixelBefore)) ** 2 +
+        (a(pixelAfter) - a(pixelBefore)) ** 2,
+    );
+  }
+
+  export const MAX_EUCLIDEAN_DISTANCE_RGBA = Math.sqrt(MAX ** 2 * 4);
 
   export const PREDEFINED_COLORS: Readonly<Record<string, number>> = {
     aliceblue: 0xf0f8ff00,
