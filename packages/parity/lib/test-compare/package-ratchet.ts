@@ -5,27 +5,36 @@
  *
  *   - a test sits under a describe path the Ruby class does not use (Desc) or
  *     in another file than its Ruby counterpart's (Move);
- *   - an `it.skip` / `test.skip` / `describe.skip` carries no `PERMANENT-SKIP:`
- *     or `BLOCKED: <story-id>` line, in the comment block directly above it or
- *     above the run of one-line skips it belongs to;
+ *   - a skipped or todo test (`it.skip`, `test.skip`, `describe.skip`, their
+ *     `.each` forms, `it.todo`, `xit`, `xtest`, `xdescribe`) carries neither a
+ *     `PERMANENT-SKIP:` line nor a `BLOCKED: <story-id>` line naming an open
+ *     story, read by the extractor's own {@link skipReceipt};
  *   - test Miss or API Miss is above the committed baseline.
  *
  * A count below the baseline fails too, naming the new figure, so the PR that
  * lowers it also lowers the baseline: the baseline only goes down.
  *
- * Reads `convention-comparison.json` (`pnpm parity:test`) and
- * `api-comparison.json` (`pnpm parity:api`); `--no-regen` is implied.
+ * Reads `convention-comparison.json` (`pnpm parity:test`),
+ * `api-comparison.json` (`pnpm parity:api`) and the story markdown of the
+ * tasks checkout at `<root>/tasks`.
  *
  * Hard rules: no node:* imports, no process.*, async fs only.
  */
 
 import * as fs from "fs/promises";
 import * as path from "path";
+import * as ts from "typescript-5";
+import { loadStories } from "../../../../scripts/stale-story-references.js";
 import { outputDir, ROOT_DIR } from "../output-dir.js";
+import { skipReceipt } from "./extract-ts-core.js";
 
 export const description = "per-package parity ratchet: Desc/Move, skip receipts, Miss baselines";
 
 export const BASELINE_PATH = "parity/parity-ratchet.json";
+
+const CLOSED_STATUSES = new Set(["done", "closed"]);
+
+const TEST_ROOTS = new Set(["it", "test", "describe"]);
 
 export interface Baseline {
   testMissing: number;
@@ -38,27 +47,57 @@ interface TestFileRow {
   misplaced: number;
 }
 
-const SKIP_CALL = /\b(?:it|test|describe)\.skip\(\s*["'`]/;
-const ONE_LINE_SKIP = /\b(?:it|test|describe)\.skip\(.*\);\s*$/;
-const RECEIPT = /PERMANENT-SKIP:|BLOCKED:\s*[a-z0-9][a-z0-9-]*/;
-const COMMENT = /^\s*(?:\/\/|\/\*|\*)/;
+export interface UnreceiptedSkip {
+  line: number;
+  blocked?: string;
+}
 
-/** Every skip in `text` with no receipt above it, as 1-based line numbers. */
-export function unreceiptedSkips(text: string): number[] {
-  const lines = text.split("\n");
-  const found: number[] = [];
-  lines.forEach((line, i) => {
-    if (!SKIP_CALL.test(line) || COMMENT.test(line)) return;
-    for (let j = i - 1; j >= 0; j--) {
-      const above = lines[j];
-      if (COMMENT.test(above)) {
-        if (RECEIPT.test(above)) return;
-      } else if (!ONE_LINE_SKIP.test(above)) {
-        break;
+/** The identifiers of a callee chain (`it.skip.each` → `it`, `skip`, `each`), or null. */
+function calleeChain(expression: ts.Expression): string[] | null {
+  if (ts.isIdentifier(expression)) return [expression.text];
+  if (ts.isPropertyAccessExpression(expression)) {
+    const head = calleeChain(expression.expression);
+    return head === null ? null : [...head, expression.name.text];
+  }
+  return null;
+}
+
+function isPendingCall(node: ts.CallExpression): boolean {
+  const chain = calleeChain(node.expression);
+  if (chain === null) return false;
+  const [root, ...rest] = chain;
+  const pending =
+    ["xit", "xtest", "xdescribe"].includes(root) ||
+    (TEST_ROOTS.has(root) && (rest.includes("skip") || rest.includes("todo")));
+  if (!pending) return false;
+  if (rest.includes("each")) return true;
+  const title = node.arguments[0];
+  return title !== undefined && (ts.isStringLiteral(title) || ts.isTemplateLiteral(title));
+}
+
+/**
+ * Every pending test or suite in `text` without a receipt: no receipt at all,
+ * or a `BLOCKED:` naming no story or one `isOpen` rejects.
+ */
+export function unreceiptedSkips(
+  text: string,
+  isOpen: (id: string) => boolean,
+  fileName = "x.test.ts",
+): UnreceiptedSkip[] {
+  const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  const found: UnreceiptedSkip[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && isPendingCall(node)) {
+      const receipt = skipReceipt(sourceFile, node);
+      const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+      if (receipt === null) found.push({ line });
+      else if ("blocked" in receipt && !isOpen(receipt.blocked)) {
+        found.push({ line, blocked: receipt.blocked });
       }
     }
-    found.push(i + 1);
-  });
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
   return found;
 }
 
@@ -96,10 +135,18 @@ export async function check(pkg: string, root = ROOT_DIR): Promise<string[]> {
     );
   }
 
+  const statuses = new Map(
+    (await loadStories(path.join(root, "tasks"))).map((s) => [s.id, s.status]),
+  );
+  const isOpen = (id: string) => statuses.has(id) && !CLOSED_STATUSES.has(statuses.get(id)!);
   for (const file of await testFiles(path.join(pkgDir, "test"))) {
-    for (const line of unreceiptedSkips(await fs.readFile(file, "utf-8"))) {
+    const rel = path.relative(root, file);
+    for (const skip of unreceiptedSkips(await fs.readFile(file, "utf-8"), isOpen, file)) {
       failures.push(
-        `${path.relative(root, file)}:${line}: skip with no \`PERMANENT-SKIP:\` or \`BLOCKED: <story-id>\` line above it`,
+        skip.blocked === undefined
+          ? `${rel}:${skip.line}: skip with no \`PERMANENT-SKIP:\` or \`BLOCKED: <story-id>\` line above it`
+          : `${rel}:${skip.line}: \`BLOCKED: ${skip.blocked}\` names no open story` +
+              (statuses.has(skip.blocked) ? ` (it is ${statuses.get(skip.blocked)})` : ""),
       );
     }
   }

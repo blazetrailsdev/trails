@@ -2255,6 +2255,13 @@ jobs:
         with:
           fetch-depth: 30
           persist-credentials: false
+      # The Trailties parity ratchet resolves each `BLOCKED: <story-id>` against
+      # the story markdown, so the (public) tasks repo is checked out where it reads.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: blazetrailsdev/tasks
+          path: tasks
+          persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
