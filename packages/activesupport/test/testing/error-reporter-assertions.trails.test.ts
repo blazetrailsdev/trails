@@ -3,12 +3,22 @@ import { ActiveSupport } from "../../lib/index.js";
 import {
   assertErrorReported,
   assertNoErrorReported,
+  captureErrorReports,
 } from "../../lib/testing/error-reporter-assertions.js";
 import { _takeAssertions } from "../../lib/testing/assertions.js";
 
 class IOError extends Error {}
 
 describe("ActiveSupport::Testing::ErrorReporterAssertions", () => {
+  it("capture_error_reports returns only the reports matching the error class", async () => {
+    const reports = await captureErrorReports(IOError, () => {
+      ActiveSupport.errorReporter.report(new IOError("Oops"));
+      ActiveSupport.errorReporter.report(new IOError("Oh no"));
+      ActiveSupport.errorReporter.report(new Error("other"));
+    });
+    expect(reports.map((r) => r.error.message)).toEqual(["Oops", "Oh no"]);
+  });
+
   it("returns the matching report", async () => {
     const report = await assertErrorReported(IOError, () => {
       ActiveSupport.errorReporter.report(new IOError("Oops"), { context: { section: "admin" } });

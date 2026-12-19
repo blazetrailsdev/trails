@@ -129,4 +129,16 @@ export async function assertErrorReported(
   return undefined;
 }
 
-export const ErrorReporterAssertions = { assertNoErrorReported, assertErrorReported };
+export async function captureErrorReports(
+  errorClass: abstract new (...args: any[]) => Error = Error,
+  block: () => unknown = () => undefined,
+): Promise<Report[]> {
+  const reports = await ErrorCollector.record(block);
+  return reports.filter((r) => r.error instanceof errorClass);
+}
+
+export const ErrorReporterAssertions = {
+  assertNoErrorReported,
+  assertErrorReported,
+  captureErrorReports,
+};

@@ -1,4 +1,4 @@
-import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Thrown } from "./serializer-with-fallback.js";
 
 export type OnRotation = () => void;
@@ -31,6 +31,11 @@ export function onRotation<T extends RotatorHost>(this: T, callback: OnRotation)
 export function fallBackTo<T extends RotatorHost>(this: T, fallback: Rotatable): T {
   this.rotations.push(fallback);
   return this;
+}
+
+export function initializeDup<T extends RotatorHost>(this: T, ...args: unknown[]): void {
+  rbCallSuper(this, initializeDup, ...args);
+  this.rotations = rbObjDup(this.rotations);
 }
 
 /** @internal */

@@ -2,6 +2,10 @@ import { describe, it, expect } from "vitest";
 import { Uncountables } from "../lib/inflector/inflections.js";
 
 describe("Uncountables (trails)", () => {
+  it("to_s renders the members like Array#to_s", () => {
+    expect(String(new Uncountables().add(["fish", "rice"]))).toBe('["fish", "rice"]');
+  });
+
   it("downcases in add, not at the call site", () => {
     const uncountables = new Uncountables().add(["Equipment", ["Rice", "MONEY"]]);
     expect([...uncountables]).toEqual(["equipment", "rice", "money"]);

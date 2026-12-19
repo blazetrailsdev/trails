@@ -157,7 +157,7 @@ describe("InitializationTest", () => {
   });
 });
 
-function storeTest(): {
+function storeTest(overrides: StoreOptions = {}): {
   cache: () => RedisCacheStore;
   cacheNoTtl: () => RedisCacheStore;
   namespace: () => string;
@@ -174,6 +174,7 @@ function storeTest(): {
       pool: false,
       url: REDIS_URL,
       ...options,
+      ...overrides,
     }) as RedisCacheStore;
     sockets.push(store);
     return store;
@@ -200,11 +201,137 @@ function storeTest(): {
 }
 
 async function redisBackend(cache: RedisCacheStore): Promise<Redis> {
-  return cache.redis as Redis;
+  return await (cache.redis as Redis | ConnectionPool<Redis>).with((r: Redis) => r);
 }
 
 describe.skipIf(!REDIS_UP)("RedisCacheStoreCommonBehaviorTest", () => {
   const t = storeTest();
+  const host = { lookupStore: t.lookupStore };
+
+  cacheStoreBehavior(host);
+  cacheStoreVersionBehavior(host);
+  cacheStoreCoderBehavior(host);
+  cacheStoreCompressionBehavior(host);
+  cacheStoreFormatVersionBehavior(host);
+  cacheStoreSerializerBehavior(host);
+  localCacheBehavior(host);
+  cacheIncrementDecrementBehavior(host);
+  cacheInstrumentationBehavior({ ...host, storeName: rbModName(RedisCacheStore)! });
+  cacheLoggingBehavior({
+    ...host,
+    keyPattern: (key, { namespace = t.namespace() } = {}) =>
+      new RegExp(
+        `${regexpEscape(namespace ?? "")}${namespace != null ? ":" : ""}${regexpEscape(key)}`,
+      ),
+  });
+  encodedKeyCacheBehavior(host);
+
+  it("fetch multi uses redis mget", async () => {
+    const mget = vi.spyOn(await redisBackend(t.cache()), "mget");
+    await t.cache().fetchMulti("a", "b", "c", (key: unknown) => String(key).repeat(2));
+    expect(mget).toHaveBeenCalledOnce();
+  });
+
+  it("fetch multi with namespace", async () => {
+    const mget = vi.spyOn(await redisBackend(t.cache()), "mget");
+    await t
+      .cache()
+      .fetchMulti("a", "b", "c", { namespace: "custom-namespace" }, (key: unknown) =>
+        String(key).repeat(2),
+      );
+    expect(mget).toHaveBeenCalledWith(
+      "custom-namespace:a",
+      "custom-namespace:b",
+      "custom-namespace:c",
+    );
+  });
+
+  it("write expires at", async () => {
+    await t
+      .cache()
+      .write("key_with_expires_at", "bar", { expiresAt: Duration.minutes(30).fromNow() });
+    const r = await redisBackend(t.cache());
+    expect((await r.ttl(`${t.namespace()}:key_with_expires_at`)) > 0).toBeTruthy();
+  });
+
+  it("write with unless exist", async () => {
+    expect(await t.cache().write("foo", 1)).toBe(true);
+    expect(await t.cache().write("foo", 1, { unlessExist: true })).toBe(false);
+  });
+
+  it("increment ttl", async () => {
+    const r = await redisBackend(t.cacheNoTtl());
+    await r.set(`${t.namespace()}:jar`, 10);
+    await t.cacheNoTtl().increment("jar", 1);
+    expect(Number(await r.get(`${t.namespace()}:jar`)) === 11).toBeTruthy();
+    expect((await r.ttl(`${t.namespace()}:jar`)) < 0).toBeTruthy();
+
+    await t.cacheNoTtl().increment("kar", 1);
+    expect(Number(await r.get(`${t.namespace()}:kar`)) === 1).toBeTruthy();
+    expect((await r.ttl(`${t.namespace()}:kar`)) < 0).toBeTruthy();
+  });
+
+  it("increment expires in", async () => {
+    const r = await redisBackend(t.cache());
+    await t.cache().increment("foo", 1, { expiresIn: 60 });
+    expect(await r.exists(`${t.namespace()}:foo`)).toBeTruthy();
+    expect((await r.ttl(`${t.namespace()}:foo`)) > 0).toBeTruthy();
+
+    await r.setex(`${t.namespace()}:bar`, 120, 1);
+    await t.cache().increment("bar", 1, { expiresIn: 60 });
+    expect((await r.ttl(`${t.namespace()}:bar`)) > 60).toBeTruthy();
+
+    const rNoTtl = await redisBackend(t.cacheNoTtl());
+    await rNoTtl.set(`${t.namespace()}:dar`, 10);
+    await t.cacheNoTtl().increment("dar", 1, { expiresIn: 60 });
+    expect((await rNoTtl.ttl(`${t.namespace()}:dar`)) > 0).toBeTruthy();
+  });
+
+  it("decrement ttl", async () => {
+    const r = await redisBackend(t.cacheNoTtl());
+    await r.set(`${t.namespace()}:jar`, 10);
+    await t.cacheNoTtl().decrement("jar", 1);
+    expect(Number(await r.get(`${t.namespace()}:jar`)) === 9).toBeTruthy();
+    expect((await r.ttl(`${t.namespace()}:jar`)) < 0).toBeTruthy();
+
+    await t.cacheNoTtl().decrement("kar", 1);
+    expect(Number(await r.get(`${t.namespace()}:kar`)) === -1).toBeTruthy();
+    expect((await r.ttl(`${t.namespace()}:kar`)) < 0).toBeTruthy();
+  });
+
+  it("decrement expires in", async () => {
+    const r = await redisBackend(t.cache());
+    await t.cache().decrement("foo", 1, { expiresIn: 60 });
+    expect(await r.exists(`${t.namespace()}:foo`)).toBeTruthy();
+    expect((await r.ttl(`${t.namespace()}:foo`)) > 0).toBeTruthy();
+
+    await r.setex(`${t.namespace()}:bar`, 120, 1);
+    await t.cache().decrement("bar", 1, { expiresIn: 60 });
+    expect((await r.ttl(`${t.namespace()}:bar`)) > 60).toBeTruthy();
+
+    const rNoTtl = await redisBackend(t.cacheNoTtl());
+    await rNoTtl.set(`${t.namespace()}:dar`, 10);
+    await t.cacheNoTtl().decrement("dar", 1, { expiresIn: 60 });
+    expect((await rNoTtl.ttl(`${t.namespace()}:dar`)) > 0).toBeTruthy();
+  });
+
+  it("fetch caches nil", async () => {
+    await t.cache().write("foo", null);
+    const write = vi.spyOn(t.cache(), "write");
+    expect(await t.cache().fetch("foo", () => "baz")).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("skip_nil is passed to ActiveSupport::Cache", async () => {
+    const cache = t.lookupStore({ skipNil: true });
+    const write = vi.spyOn(cache, "write");
+    expect(await cache.fetch("foo", () => null)).toBeNull();
+    expect(await cache.isExist("foo")).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+describe.skipIf(!REDIS_UP)("RedisCacheStoreWithDistributedRedisTest", () => {
+  const t = storeTest({ pool: { size: 5 }, url: [REDIS_URL, REDIS_URL] });
   const host = { lookupStore: t.lookupStore };
 
   cacheStoreBehavior(host);
