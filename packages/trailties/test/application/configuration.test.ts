@@ -5240,9 +5240,13 @@ export class Foo extends ApplicationRecord {
     expect(Encryption.config.primaryKey).toBe("dummy_key");
     expect(Encryption.config.extendQueries).toBeTruthy();
 
-    const activeRecordLoaded =
-      (ActiveRecord.ActiveRecord as { _autoloads?: Record<string, string> })._autoloads?.["Base"] ==
-      null;
+    const activeRecordNamespace = ActiveRecord.ActiveRecord as {
+      _autoloads?: Record<string, string>;
+      Base?: unknown;
+    };
+    const activeRecordLoaded = !(
+      activeRecordNamespace._autoloads?.["Base"] != null && activeRecordNamespace.Base === undefined
+    );
     expect(activeRecordLoaded).toBeFalsy();
 
     expect(isModuleIncluded(ActiveRecord.Base, CoreQueries)).toBeTruthy();
