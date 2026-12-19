@@ -2911,6 +2911,7 @@ export const OpenSSL = {
   Digest: {
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:119 */
     new(type: string, data: string | Uint8Array | null = null): DigestInstance {
+      getCrypto();
       const digest = new DigestInstance(type);
       try {
         digest.update("");
