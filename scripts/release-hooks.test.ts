@@ -28,12 +28,20 @@ describe("release hooks", () => {
         const remote = path.join(dir, "remote.git");
         const { stdout: head } = await sh(ROOT, "git", ["rev-parse", "HEAD"]);
         await sh(dir, "git", ["init", "--bare", "-q", remote]);
+        await sh(remote, "git", ["config", "receive.shallowUpdate", "true"]);
+        const { stdout: store } = await sh(ROOT, "pnpm", ["store", "path"]);
         await sh(dir, "git", ["clone", "-q", "--shared", "--no-checkout", ROOT, wt]);
         await sh(wt, "git", ["checkout", "-q", "--detach", head.trim()]);
         await sh(wt, "git", ["update-ref", "refs/remotes/origin/main", "HEAD"]);
         await sh(wt, "git", ["config", "user.name", "release-hooks"]);
         await sh(wt, "git", ["config", "user.email", "release-hooks@example.invalid"]);
-        await sh(wt, "pnpm", ["install", "--offline", "--frozen-lockfile"]);
+        await sh(wt, "pnpm", [
+          "install",
+          "--offline",
+          "--frozen-lockfile",
+          "--store-dir",
+          store.trim(),
+        ]);
         expect((await sh(wt, "git", ["config", "core.hooksPath"])).stdout.trim()).toBe(".husky/_");
         await stat(path.join(wt, ".husky/_/pre-commit"));
         await stat(path.join(wt, ".husky/_/pre-push"));
