@@ -2,7 +2,7 @@ import type {} from "@blazetrails/vitest-matchers";
 import { block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Builder } from "../lib/builder.js";
 import { OmniAuth, Strategies } from "../lib/omniauth.js";
 import "./helper.js";
@@ -26,10 +26,9 @@ describe("OmniAuth::Builder", () => {
     };
   }
 
-  function stubStrategy(name: string, value: unknown): () => void {
-    (Strategies as unknown as Record<string, unknown>)[name] = value;
-    return () => delete (Strategies as unknown as Record<string, unknown>)[name];
-  }
+  const stubStrategy = (value: unknown) =>
+    ((Strategies as unknown as Record<string, unknown>)["MyStrategy"] = value);
+  afterEach(() => delete (Strategies as unknown as Record<string, unknown>)["MyStrategy"]);
 
   function withConfigReset(
     option:
@@ -67,35 +66,27 @@ describe("OmniAuth::Builder", () => {
 
     it("uses the strategy named by a symbol or string", () => {
       const klass = recorder();
-      const restore = stubStrategy("MyStrategy", klass);
-      try {
-        const inner = (_env: Env) => null;
-        const builder = new Builder(inner);
-        builder.provider("my_strategy");
-        builder.provider("my_strategy", { foo: "bar" });
-        const middleware = builder.toApp() as unknown as InstanceType<typeof klass>;
+      stubStrategy(klass);
+      const inner = (_env: Env) => null;
+      const builder = new Builder(inner);
+      builder.provider("my_strategy");
+      builder.provider("my_strategy", { foo: "bar" });
+      const middleware = builder.toApp() as unknown as InstanceType<typeof klass>;
 
-        expect(middleware).toBeInstanceOf(klass);
-        expect(middleware.opts).toEqual({});
-        expect(middleware.app).toBeInstanceOf(klass);
-        expect((middleware.app as InstanceType<typeof klass>).opts).toEqual({ foo: "bar" });
-        expect((middleware.app as InstanceType<typeof klass>).app).toBe(inner);
-      } finally {
-        restore();
-      }
+      expect(middleware).toBeInstanceOf(klass);
+      expect(middleware.opts).toEqual({});
+      expect(middleware.app).toBeInstanceOf(klass);
+      expect((middleware.app as InstanceType<typeof klass>).opts).toEqual({ foo: "bar" });
+      expect((middleware.app as InstanceType<typeof klass>).app).toBe(inner);
     });
 
     it("translates a symbol to a constant", () => {
       const klass = class {};
-      const restore = stubStrategy("MyStrategy", klass);
-      try {
-        const builder = new Builder(null);
-        const use = vi.spyOn(builder, "use");
-        builder.provider("my_strategy");
-        expect(use).toHaveBeenCalledWith(klass, {});
-      } finally {
-        restore();
-      }
+      stubStrategy(klass);
+      const builder = new Builder(null);
+      const use = vi.spyOn(builder, "use");
+      builder.provider("my_strategy");
+      expect(use).toHaveBeenCalledWith(klass, {});
     });
 
     it("accepts a class", () => {

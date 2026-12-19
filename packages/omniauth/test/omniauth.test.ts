@@ -1,6 +1,6 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { include } from "@blazetrails/ruby-compat/include";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OmniAuth } from "../lib/omniauth.js";
 import { Strategy } from "../lib/strategy.js";
 import "./helper.js";
@@ -64,34 +64,27 @@ describe("OmniAuth", () => {
   describe(".mock_auth_for", () => {
     let oldMockAuth: ReturnType<typeof OmniAuth.config>["mockAuth"];
 
-    function withMockAuth(fn: () => void): void {
+    beforeEach(() => {
       oldMockAuth = OmniAuth.config().mockAuth;
       OmniAuth.config().mockAuth = { ...oldMockAuth };
-      try {
-        fn();
-      } finally {
-        OmniAuth.config().mockAuth = oldMockAuth;
-      }
-    }
+    });
+
+    afterEach(() => {
+      OmniAuth.config().mockAuth = oldMockAuth;
+    });
 
     it("returns the mock for the provider", () => {
-      withMockAuth(() => {
-        (OmniAuth.config().mockAuth as Record<string, unknown>)["twitter"] = "invalid_credentials";
-        expect(OmniAuth.mockAuthFor("twitter")).toBe("invalid_credentials");
-      });
+      (OmniAuth.config().mockAuth as Record<string, unknown>)["twitter"] = "invalid_credentials";
+      expect(OmniAuth.mockAuthFor("twitter")).toBe("invalid_credentials");
     });
 
     it("falls back to the default mock", () => {
-      withMockAuth(() => {
-        expect(OmniAuth.mockAuthFor("twitter")).toBe(OmniAuth.config().mockAuth["default"]);
-      });
+      expect(OmniAuth.mockAuthFor("twitter")).toBe(OmniAuth.config().mockAuth["default"]);
     });
 
     it("returns nil without a provider or default mock", () => {
-      withMockAuth(() => {
-        OmniAuth.config().mockAuth = {};
-        expect(OmniAuth.mockAuthFor("twitter")).toBeNull();
-      });
+      OmniAuth.config().mockAuth = {};
+      expect(OmniAuth.mockAuthFor("twitter")).toBeNull();
     });
   });
 });
