@@ -3,7 +3,7 @@ import { Storage } from "@google-cloud/storage";
 import { minutes } from "@blazetrails/activesupport";
 import { base58, isRealBackend } from "../support/service-configurations.js";
 import { Utils } from "@blazetrails/rack";
-import { Digest, File, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
+import { Digest, File, FileUtils, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
 import { FileNotFoundError } from "../../lib/errors.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
@@ -452,6 +452,7 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       "../tmp/application_default.json",
       import.meta.dirname,
     );
+    await FileUtils.mkdirPAsync(File.dirname(applicationDefault));
     await File.writeAsync(
       applicationDefault,
       JSON.stringify(SERVICE_CONFIGURATIONS.gcs.credentials),
@@ -459,6 +460,10 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
     vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", applicationDefault);
     const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
     const service = Service.configure("gcs", configWithAdc) as GCSService;
+    const { transporter } = (await service.iamClient()).authorization as {
+      transporter: { defaults: { fetchImplementation?: typeof fetch } };
+    };
+    transporter.defaults.fetchImplementation = (input, init) => globalThis.fetch(input, init);
 
     const requested = stubIamRequests();
     const key = base58(24);
@@ -477,7 +482,7 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
   it("overridden IAM client credentials", async () => {
     const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
     const service = Service.configure("gcs", configWithAdc) as GCSService;
-    service.iamClient().authorization = {};
+    (await service.iamClient()).authorization = {};
 
     const requested = stubIamRequests();
     const key = base58(24);

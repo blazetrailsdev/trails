@@ -6,7 +6,7 @@ import "../../lib/service/configurator.js";
 import { MetadataServerError, MetadataServerNotFoundError } from "../../lib/service/gcs-service.js";
 import { gcsConfiguration } from "../support/service-configurations.js";
 
-type Iam = { issuer(): Promise<string>; iamClient(): { authorization: unknown } };
+type Iam = { issuer(): Promise<string>; iamClient(): Promise<{ authorization: unknown }> };
 
 function iamService(gcs: Record<string, unknown> = {}): Service & Iam {
   return Service.configure("gcs", {
@@ -71,7 +71,7 @@ describe("GCSService IAM signing", () => {
     );
     vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => request(String(url), init));
     const service = iamService({ gsaEmail: "gsa@project.iam.gserviceaccount.com" });
-    service.iamClient().authorization = {};
+    (await service.iamClient()).authorization = {};
 
     const url = await service.urlForDirectUpload("key", {
       expiresIn: minutes(5),
