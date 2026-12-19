@@ -1,4 +1,4 @@
-/* eslint-disable no-misleading-character-class */
+/* eslint-disable no-misleading-character-class, no-control-regex */
 import { Addressable } from "../namespaces.js";
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -12,6 +12,27 @@ import { UnicodeNormalization } from "../unicode-normalization.js";
 const ACE_PREFIX = "xn--";
 const UTF8_REGEX = /^[\t\n\r\x20-\x7E\u0080-\uD7FF\uE000-\u{10FFFF}]*$/u;
 const UTF8_REGEX_MULTIBYTE = /[\u0080-\uD7FF\uE000-\u{10FFFF}]/u;
+const NAMEPREP_PROHIBITED = new RegExp(
+  "[" +
+    [
+      "\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000",
+      "\u0080-\u009F\u06DD\u070F\u180E\u200C\u200D\u2028\u2029" +
+        "\u2060-\u2063\u206A-\u206F\uFEFF\uFFF9-\uFFFC\u{1D173}-\u{1D17A}",
+      "\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}",
+      "\uFDD0-\uFDEF" +
+        Array.from({ length: 17 }, (_, plane) =>
+          pack([plane * 0x10000 + 0xfffe, 0x2d, plane * 0x10000 + 0xffff], "U*"),
+        ).join(""),
+      "\uFFFD",
+      "\u2FF0-\u2FFB",
+      "\u0340\u0341\u200E\u200F\u202A-\u202E",
+      "\u{E0001}\u{E0020}-\u{E007F}",
+      "\u00AD\u034F\u1806\u180B-\u180D\uFE00-\uFE0F",
+    ].join("") +
+    "]",
+  "u",
+);
+const DISPLAY_CHANGING = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u;
 const LABEL_SEPARATORS = /[.\u3002\uFF0E\uFF61]/;
 // prettier-ignore
 const RAND_AL_CAT = /[\u05BE\u05C0\u05C3\u05D0-\u05EA\u05F0-\u05F4\u061B\u061F\u0621-\u063A\u0640-\u064A\u066D-\u066F\u0671-\u06D5\u06DD\u06E5\u06E6\u06FA-\u06FE\u0700-\u070D\u0710\u0712-\u072C\u0780-\u07A5\u07B1\u200F\uFB1D\uFB1F-\uFB28\uFB2A-\uFB36\uFB38-\uFB3C\uFB3E\uFB40\uFB41\uFB43\uFB44\uFB46-\uFBB1\uFBD3-\uFD3D\uFD50-\uFD8F\uFD92-\uFDC7\uFDF0-\uFDFC\uFE70-\uFE74\uFE76-\uFEFC]/u;
@@ -20,7 +41,9 @@ const L_CAT = /[A-Za-z\u00AA\u00B5\u00BA\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u0220\
 const MAPPED_TO_NOTHING =
   /[\u00AD\u034F\u1806\u180B-\u180D\u200B-\u200D\u2060\uFE00-\uFE0F\uFEFF]/gu;
 
-class InvalidLabel extends StandardError {}
+const NOT_STD3 = /[\x00-\x2C\x2E\x2F\x3A-\x40\x5B-\x60\x7B-\x7F]|^-|-$/;
+
+export class InvalidLabel extends StandardError {}
 
 const UNICODE_DATA_LOWERCASE = 5;
 const UNICODE_DATA: Record<number, { [UNICODE_DATA_LOWERCASE]: number | null }> = {};
@@ -33,6 +56,7 @@ for (const run of "65,90,1,32 192,214,1,32 216,222,1,32 256,302,2,1 304,304,1,-1
   }
 }
 
+const UNICODE_MAX_LENGTH = 256;
 const ACE_MAX_LENGTH = 256;
 const PUNYCODE_BASE = 36;
 const PUNYCODE_TMIN = 1;
@@ -95,6 +119,54 @@ export const IDNA = {
     } else {
       return input;
     }
+  },
+
+  toUnicode(input: string | Uint8Array | null | undefined): string {
+    if (typeof input !== "string" && !(input instanceof Uint8Array)) input = rbObjAsString(input);
+    if (input instanceof Uint8Array) input = forceEncoding(input.slice(), Encoding.UTF_8);
+    if (input instanceof Uint8Array) throw new ArgumentError("invalid byte sequence in UTF-8");
+    const parts = stringSplit(input, ".", -1).map((part) => {
+      if (new RegExp(`(?:^|(?<=\\n))${ACE_PREFIX}([^\\n]+)`).test(part)) {
+        try {
+          const decoded = punycodeDecode(
+            new RegExp(`(?:^|(?<=\\n))${ACE_PREFIX}([^\\n]+)`).exec(part)![1],
+          );
+          if (
+            IDNA.toAscii(decoded).toLowerCase() !== part.toLowerCase() ||
+            NAMEPREP_PROHIBITED.test(decoded) ||
+            DISPLAY_CHANGING.test(decoded) ||
+            LABEL_SEPARATORS.test(decoded) ||
+            NOT_STD3.test(decoded) ||
+            isBidiRuleBroken(decoded)
+          ) {
+            return part;
+          } else {
+            return decoded;
+          }
+        } catch (error) {
+          if (
+            error instanceof PunycodeBadInput ||
+            error instanceof PunycodeBigOutput ||
+            error instanceof PunycodeOverflow ||
+            error instanceof InvalidLabel ||
+            error instanceof RangeError ||
+            error instanceof ArgumentError
+          ) {
+            return part;
+          }
+          throw error;
+        }
+      } else {
+        return part;
+      }
+    });
+    const output = parts.join(".");
+    return output;
+  },
+
+  /** @deprecated */
+  unicodeNormalizeKc(value: unknown): string {
+    return rbObjAsString(value).normalize("NFKC");
   },
 };
 
@@ -214,13 +286,123 @@ function punycodeEncode(unicode: unknown): string {
 }
 
 /** @internal */
+function punycodeDecode(punycode: string): string {
+  const input: number[] = [];
+  const output: number[] = [];
+
+  if (ACE_MAX_LENGTH * 2 < [...punycode].length) {
+    throw new PunycodeBigOutput("Output would exceed the space provided.");
+  }
+  for (const c of new TextEncoder().encode(punycode)) {
+    if (!(c >= 0 && c <= 127)) {
+      throw new PunycodeBadInput("Input is invalid.");
+    }
+    input.push(c);
+  }
+
+  const inputLength = input.length;
+  const outputLength = [UNICODE_MAX_LENGTH];
+
+  let n = PUNYCODE_INITIAL_N;
+
+  let out = 0;
+  let i = 0;
+  const maxOut = outputLength[0];
+  let bias = PUNYCODE_INITIAL_BIAS;
+
+  let b = 0;
+  for (let j = 0; j < inputLength; j++) {
+    if (isPunycodeDelimiter(input[j])) b = j;
+  }
+  if (b > maxOut) {
+    throw new PunycodeBigOutput("Output would exceed the space provided.");
+  }
+
+  for (let j = 0; j < b; j++) {
+    if (!isPunycodeBasic(input[j])) {
+      throw new PunycodeBadInput("Input is invalid.");
+    }
+    output[out] = input[j];
+    out += 1;
+  }
+
+  let in_ = b > 0 ? b + 1 : 0;
+  while (in_ < inputLength) {
+    const oldi = i;
+    let w = 1;
+    let k = PUNYCODE_BASE;
+    while (true) {
+      if (in_ >= inputLength) {
+        throw new PunycodeBadInput("Input is invalid.");
+      }
+      const digit = punycodeDecodeDigit(input[in_]);
+      in_ += 1;
+      if (digit >= PUNYCODE_BASE) {
+        throw new PunycodeBadInput("Input is invalid.");
+      }
+      if (digit > Math.floor((PUNYCODE_MAXINT - i) / w)) {
+        throw new PunycodeOverflow("Input needs wider integers to process.");
+      }
+      i += digit * w;
+      const t = k <= bias ? PUNYCODE_TMIN : k >= bias + PUNYCODE_TMAX ? PUNYCODE_TMAX : k - bias;
+      if (digit < t) break;
+      if (w > Math.floor(PUNYCODE_MAXINT / (PUNYCODE_BASE - t))) {
+        throw new PunycodeOverflow("Input needs wider integers to process.");
+      }
+      w *= PUNYCODE_BASE - t;
+      k += PUNYCODE_BASE;
+    }
+
+    bias = punycodeAdapt(i - oldi, out + 1, oldi === 0);
+
+    if (Math.floor(i / (out + 1)) > PUNYCODE_MAXINT - n) {
+      throw new PunycodeOverflow("Input needs wider integers to process.");
+    }
+    n += Math.floor(i / (out + 1));
+    i %= out + 1;
+
+    if (out >= maxOut) {
+      throw new PunycodeBigOutput("Output would exceed the space provided.");
+    }
+
+    output.splice(i + 1, out - i, ...output.slice(i, out));
+    output[i] = n;
+    i += 1;
+
+    out += 1;
+  }
+
+  outputLength[0] = out;
+
+  return pack(output, "U*");
+}
+
+/** @internal */
 function isPunycodeBasic(codepoint: number): boolean {
   return codepoint < 0x80;
 }
 
 /** @internal */
+function isPunycodeDelimiter(codepoint: number): boolean {
+  return codepoint === PUNYCODE_DELIMITER;
+}
+
+/** @internal */
 function punycodeEncodeDigit(d: number): number {
   return d + 22 + 75 * (d < 26 ? 1 : 0);
+}
+
+/** @internal */
+function punycodeDecodeDigit(codepoint: number): number {
+  if (codepoint >= 48 && codepoint <= 57) {
+    return codepoint - 22;
+  } else if (codepoint >= 65 && codepoint <= 90) {
+    return codepoint - 65;
+  } else if (codepoint >= 97 && codepoint <= 122) {
+    return codepoint - 97;
+  } else {
+    return PUNYCODE_BASE;
+  }
 }
 
 /** @internal */
