@@ -1408,6 +1408,9 @@ try {
     }
     console.log("chat's jobs run in the tab");
 
+    if ((await jobErrors()).length > 0) {
+      throw new Error(`chat's jobs failed in the tab:\n${(await jobErrors()).join("\n")}`);
+    }
     await page.reload();
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
     await chat
