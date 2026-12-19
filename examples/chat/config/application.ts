@@ -61,3 +61,9 @@ declare module "@blazetrails/trailties" {
     application: Application;
   }
 }
+
+declare module "@blazetrails/activesupport" {
+  interface EnvironmentInquirer {
+    isPlayground(): boolean;
+  }
+}
