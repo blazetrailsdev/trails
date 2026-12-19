@@ -10,6 +10,7 @@ import {
 } from "../../../lib/action-dispatch/routing/route-set.js";
 import type { RoutesProxyInstance } from "../../../lib/action-dispatch/routing/routes-proxy.js";
 import { Parameters } from "../../../lib/action-controller/metal/strong-parameters.js";
+import { UrlGenerationError } from "../../../lib/action-controller/metal/exceptions.js";
 import { Constraints } from "../../../lib/action-dispatch/routing/mapper.js";
 import { X_CASCADE } from "../../../lib/action-dispatch/constants.js";
 import type { Request } from "../../../lib/action-dispatch/http/request.js";
@@ -40,7 +41,11 @@ describe("ActionDispatch::Routing::RouteSet generation", () => {
     const options = JSON.parse(
       '{"__proto__":{"controller":"posts","action":"index"},"onlyPath":true}',
     ) as Record<string, unknown>;
-    expect(() => routes.urlFor(options)).toThrow();
+    const generate = vi.spyOn(routes, "generate");
+    expect(() => routes.urlFor(options)).toThrow(UrlGenerationError);
+    const pathOptions = generate.mock.calls[0]![1] as Record<string, unknown>;
+    expect(Object.hasOwn(pathOptions, "__proto__")).toBe(true);
+    expect(Object.getPrototypeOf(pathOptions)).toBe(Object.prototype);
   });
 
   it("keeps a trailing part named only by the enclosing scope", () => {
