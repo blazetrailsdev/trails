@@ -2,7 +2,16 @@ import { Encoding } from "./encoding.js";
 import { EOFError } from "./eof-error.js";
 import { Errno } from "./errno.js";
 import { IOError } from "./io-error.js";
-import { print as ioPrint, puts as ioPuts } from "./io.js";
+import {
+  FMODE_APPEND,
+  FMODE_BINMODE,
+  FMODE_READABLE,
+  FMODE_TRUNC,
+  FMODE_WRITABLE,
+  print as ioPrint,
+  puts as ioPuts,
+  rbIoModestrFmode,
+} from "./io.js";
 import { b } from "./string/b.js";
 import { strNew } from "./string/bytes.js";
 import { num2long } from "./string/support.js";
@@ -31,19 +40,28 @@ export class StringIO<S extends string | Uint8Array = string> {
   #ptr: { string: Uint8Array; binary: boolean; pos: number; enc: Encoding | null };
   #_readable = true;
   #_writable = true;
+  #append = false;
 
+  /**
+   * `strio_init` (`vendor/ruby/v3.3.11/ext/stringio/stringio.c:276`): `mode`
+   * reaches `rb_io_modestr_fmode` (`io.c:6443`); with none the stream is
+   * read-write (`stringio.c:295-297`), and `FMODE_TRUNC` empties the buffer
+   * (`stringio.c:300-302`).
+   */
   constructor(string: S = "" as S, mode: string | null = null) {
+    let flags = mode == null ? FMODE_READABLE : rbIoModestrFmode(mode);
+    if (mode == null) flags |= FMODE_WRITABLE;
     this.#ptr = {
-      string: new Uint8Array(0),
+      string: typeof string === "string" ? b(string) : Uint8Array.from(string),
       binary: string instanceof Uint8Array,
       pos: 0,
       enc: null,
     };
-    this.write(string);
-    this.#ptr.pos = 0;
-    if (mode == null) return;
-    if (mode.startsWith("r") && !mode.includes("+")) this.#_writable = false;
-    if (mode.includes("b")) this.binmode();
+    if (flags & FMODE_TRUNC) this.#ptr.string = new Uint8Array(0);
+    if (flags & FMODE_BINMODE) this.binmode();
+    this.#_readable = (flags & FMODE_READABLE) !== 0;
+    this.#_writable = (flags & FMODE_WRITABLE) !== 0;
+    this.#append = (flags & FMODE_APPEND) !== 0;
   }
 
   /**
@@ -58,6 +76,7 @@ export class StringIO<S extends string | Uint8Array = string> {
     this.#ptr = orig.#ptr;
     this.#_readable = orig.#_readable;
     this.#_writable = orig.#_writable;
+    this.#append = orig.#append;
     return this;
   }
 
@@ -85,6 +104,7 @@ export class StringIO<S extends string | Uint8Array = string> {
   read(): S;
   read(length: number, str?: Uint8Array | null): Uint8Array | null;
   read(length?: number, str?: Uint8Array | null): S | Uint8Array | null {
+    if (!this.#_readable) throw new IOError("not opened for reading");
     if (length == null) {
       const rest = this.#ptr.string.slice(this.#ptr.pos);
       this.#ptr.pos = this.#ptr.string.length;
@@ -101,7 +121,9 @@ export class StringIO<S extends string | Uint8Array = string> {
   }
 
   write(string: string | Uint8Array): number {
+    if (!this.#_writable) throw new IOError("not opened for writing");
     const bytes = typeof string === "string" ? b(string) : string;
+    if (this.#append) this.#ptr.pos = this.#ptr.string.length;
     const end = this.#ptr.pos + bytes.length;
     if (end > this.#ptr.string.length) {
       const grown = new Uint8Array(end);

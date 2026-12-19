@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Encoding } from "../lib/encoding.js";
 import { Errno } from "../lib/errno.js";
+import { ArgumentError } from "../lib/argument-error.js";
 import { IOError } from "../lib/io-error.js";
 import { StringIO } from "../lib/string-io.js";
 import { b } from "../lib/string/b.js";
@@ -165,5 +166,24 @@ describe("StringIO.new with a mode", () => {
     const io = new StringIO<Uint8Array>(new Uint8Array([1, 2]), "rb");
     expect(io.read(2)).toEqual(new Uint8Array([1, 2]));
     expect(io.isClosedWrite()).toBe(true);
+    expect(() => io.write("x")).toThrow(IOError);
+  });
+
+  it("truncates and is write-only for w", () => {
+    const io = new StringIO("abc", "w");
+    expect(io.string()).toBe("");
+    io.write("x");
+    expect(io.string()).toBe("x");
+    expect(() => io.read()).toThrow(IOError);
+  });
+
+  it("writes at the end for a", () => {
+    const io = new StringIO("abc", "a");
+    io.write("d");
+    expect(io.string()).toBe("abcd");
+  });
+
+  it("rejects an invalid mode", () => {
+    expect(() => new StringIO("abc", "q")).toThrow(ArgumentError);
   });
 });

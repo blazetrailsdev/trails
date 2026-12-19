@@ -339,4 +339,18 @@ describe("Zlib::Inflate#<<", () => {
     zstream.append(deflated.subarray(0, 5)).append(deflated.subarray(5));
     expect(new TextDecoder().decode(zstream.finish())).toBe("hello world");
   });
+
+  it("leaves its output for the next inflate", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated.subarray(0, 8));
+    expect(new TextDecoder().decode(zstream.inflate(deflated.subarray(8)))).toBe("hello world");
+  });
+
+  it("finish raises BufError on a truncated stream", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated.subarray(0, 6));
+    expect(() => zstream.finish()).toThrow(Zlib.BufError);
+  });
 });

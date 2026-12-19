@@ -1,4 +1,6 @@
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, expect, it } from "vitest";
 import {
@@ -34,7 +36,7 @@ describe("ChunkyPNG::Datastream", () => {
     it("should read a stream with trailing data without failing", async () => {
       const filename = resourceFile("trailing_bytes_after_iend_chunk.png");
       const image = await Datastream.fromFile(filename);
-      expect(image).toBeInstanceOf(Datastream);
+      expect(image).toBeExactInstanceOf(Datastream);
     });
   });
 
@@ -56,7 +58,7 @@ describe("ChunkyPNG::Datastream", () => {
     it("ignores iTXt chunks", async () => {
       const filename = resourceFile("itxt_chunk.png");
       const ds = await Datastream.fromFile(filename);
-      expect(ds.metadata()).toEqual({});
+      expect(ds.metadata()).toBeEmpty();
     });
   });
 
@@ -172,7 +174,10 @@ describe("ChunkyPNG::Datastream", () => {
       ) as Chunk.InternationalText;
 
       expect(parsed.text).toBe("✨");
+      expect(rbObjEncoding(parsed.text)).toBe(Encoding.UTF_8);
+
       expect(parsed.translatedKeyword).toBe("💩");
+      expect(rbObjEncoding(parsed.translatedKeyword)).toBe(Encoding.UTF_8);
     });
 
     it("should handle UTF-8 in iTXt chunks correctly", () => {
@@ -181,7 +186,10 @@ describe("ChunkyPNG::Datastream", () => {
       ) as Chunk.InternationalText;
 
       expect(parsed.text).toBe("✨");
+      expect(rbObjEncoding(parsed.text)).toBe(Encoding.UTF_8);
+
       expect(parsed.translatedKeyword).toBe("💩");
+      expect(rbObjEncoding(parsed.translatedKeyword)).toBe(Encoding.UTF_8);
     });
 
     it("should transform non UTF-8 iTXt fields to UTF-8 on write", () => {
@@ -190,7 +198,10 @@ describe("ChunkyPNG::Datastream", () => {
       ) as Chunk.InternationalText;
 
       expect(parsed.text).toBe("®");
+      expect(rbObjEncoding(parsed.text)).toBe(Encoding.UTF_8);
+
       expect(parsed.translatedKeyword).toBe("ƒ");
+      expect(rbObjEncoding(parsed.translatedKeyword)).toBe(Encoding.UTF_8);
     });
   });
 });

@@ -690,7 +690,6 @@ class Inflate {
   private readonly z: ZStream;
   private readonly windowBits: number;
   private readonly fed: Uint8Array[] = [];
-  private readonly buffered: Uint8Array[] = [];
 
   constructor(windowBits = 15) {
     this.windowBits = windowBits;
@@ -712,11 +711,16 @@ class Inflate {
 
   /** `rb_inflate_inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2145`). */
   inflate(string: string | Uint8Array): Uint8Array {
-    const bytes = typeof string === "string" ? binaryBytes(string) : string;
+    this.doInflate(string);
+    return this.z.detachBuffer();
+  }
+
+  /** `do_inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2064`). */
+  private doInflate(src: string | Uint8Array): void {
+    const bytes = typeof src === "string" ? binaryBytes(src) : src;
     this.fed.push(bytes);
     try {
       this.z.run(bytes, Zlib.SYNC_FLUSH);
-      return this.z.detachBuffer();
     } catch (error) {
       throw new ZError((error as Error).message);
     }
@@ -762,27 +766,21 @@ class Inflate {
   }
 
   /**
-   * `rb_zstream_finish` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1409`). Every
-   * chunk was inflated to a sync point as it arrived, so what is left is the
-   * output {@link Inflate#append} buffered.
+   * `rb_zstream_finish` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:1409`): its
+   * `Z_FINISH` run raises `Zlib::BufError` on a stream that has not ended,
+   * and otherwise answers the output still held in the buffer.
    */
   finish(): Uint8Array {
-    const buffered = this.buffered.splice(0);
-    const out = new Uint8Array(buffered.reduce((n, b) => n + b.length, 0));
-    let at = 0;
-    for (const b of buffered) {
-      out.set(b, at);
-      at += b.length;
-    }
-    return out;
+    if (!this.isFinished()) throw new BufError("buffer error");
+    return this.z.detachBuffer();
   }
 
   /**
    * `rb_inflate_addstr` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2210`), `Zlib::Inflate#<<`:
-   * inflates the chunk and keeps its output for {@link Inflate#finish}.
+   * inflates the chunk and leaves its output in the buffer.
    */
   append(src: string | Uint8Array): this {
-    this.buffered.push(this.inflate(src));
+    this.doInflate(src);
     return this;
   }
 }
