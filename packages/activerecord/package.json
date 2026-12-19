@@ -303,6 +303,7 @@
     "./dist/constants.testing-query-assertions.generated.js",
     "./dist/core.js",
     "./dist/database-configurations.js",
+    "./dist/database-configurations/connection-url-resolver.js",
     "./dist/database-configurations/database-config.js",
     "./dist/database-configurations/hash-config.js",
     "./dist/database-configurations/url-config.js",

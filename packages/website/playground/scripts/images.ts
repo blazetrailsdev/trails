@@ -82,11 +82,6 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
   return files;
 }
 
-/**
- * Copies the starter into a hidden directory of its root, so its packages
- * resolve as they do from the root, boots it there under Node, migrates and
- * seeds it into the image file, then packs its files into the image.
- */
 async function starterImage(name: string, version: string): Promise<Uint8Array> {
   const fs = getFs();
   const [root, entries, playground] = STARTERS[name];
