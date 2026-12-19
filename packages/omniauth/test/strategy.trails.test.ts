@@ -33,4 +33,14 @@ describe("OmniAuth::Strategy (trails)", () => {
     expect(strategy.isSafeOrigin(uri)).toBe(false);
     expect(strategy.isAllowedRedirectUri(uri)).toBe(false);
   });
+
+  it("redirects to a binary URI on the non-iframe arm", async () => {
+    const strategy = new (strategyClass())(null);
+    const [status, headers] = (await strategy.redirect(new TextEncoder().encode("/next"))) as [
+      number,
+      Record<string, string>,
+    ];
+    expect(status).toBe(302);
+    expect(headers["location"]).toBe("/next");
+  });
 });

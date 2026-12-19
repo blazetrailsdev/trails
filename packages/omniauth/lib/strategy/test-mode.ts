@@ -20,7 +20,7 @@ export interface TestModeHost {
   runHook(name: string): Promise<unknown>;
   omniauthParams(): unknown;
   storeOrigin(): Promise<unknown>;
-  redirect(uri: string): unknown;
+  redirect(uri: unknown): unknown;
   callbackUrl(): string;
   failBang(messageKey: string, exception?: unknown): Promise<unknown>;
 }

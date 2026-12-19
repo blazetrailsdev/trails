@@ -336,6 +336,7 @@ export const Strategy = {
         `<script type='text/javascript' charset='utf-8'>top.location.href = '${this.escapeJavascript(uri)}';</script>`,
       );
     } else {
+      if (uri instanceof Uint8Array) uri = new TextDecoder().decode(uri);
       r.write(`Redirecting to ${CGI.escapeHTML(rbObjAsString(uri))}...`);
       r.redirect(uri as string);
     }
