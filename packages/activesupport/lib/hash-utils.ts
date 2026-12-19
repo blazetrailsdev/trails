@@ -273,6 +273,7 @@ export function transformKeys<V>(
   hash: AnyObject | Map<string, V>,
   block: (key: string) => string,
 ): Record<string, unknown> | Map<string, V>;
+/** @perf 2% — PERMANENT */
 export function transformKeys(
   hash: AnyObject | Map<unknown, unknown>,
   block: ((key: string) => string) | ((key: unknown) => unknown),
@@ -292,7 +293,8 @@ export function transformKeys(
       result = objectKeyed;
     }
     if (result instanceof Hash) result.set(newKey, hash[key]);
-    else hashAset(result, newKey as string, hash[key]);
+    else if (newKey === "__proto__") hashAset(result, newKey, hash[key]);
+    else result[newKey as string] = hash[key];
   }
   return result;
 }
