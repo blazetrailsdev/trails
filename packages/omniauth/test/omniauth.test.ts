@@ -6,6 +6,8 @@ import { Strategy } from "../lib/strategy.js";
 import "./helper.js";
 
 describe("OmniAuth", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   describe(".strategies", () => {
     it("increases when a new strategy is made", async () => {
       class ExampleStrategy {}
@@ -38,9 +40,7 @@ describe("OmniAuth", () => {
   describe(".configure", () => {
     it("yields the configuration", () => {
       let yielded: unknown = null;
-      OmniAuth.configure((config) => {
-        yielded = config;
-      });
+      OmniAuth.configure((config) => (yielded = config));
       expect(yielded).toBe(OmniAuth.config());
     });
 
@@ -51,28 +51,16 @@ describe("OmniAuth", () => {
 
   describe(".logger", () => {
     it("calls through to the configured logger", () => {
-      const config = vi
-        .spyOn(OmniAuth, "config")
-        .mockReturnValue({ logger: "foo" } as unknown as ReturnType<typeof OmniAuth.config>);
-      try {
-        expect(OmniAuth.logger()).toBe("foo");
-      } finally {
-        config.mockRestore();
-      }
+      vi.spyOn(OmniAuth, "config").mockReturnValue({ logger: "foo" } as never);
+      expect(OmniAuth.logger()).toBe("foo");
     });
   });
 
   describe(".mock_auth_for", () => {
-    let oldMockAuth: ReturnType<typeof OmniAuth.config>["mockAuth"];
-
-    beforeEach(() => {
-      oldMockAuth = OmniAuth.config().mockAuth;
-      OmniAuth.config().mockAuth = { ...oldMockAuth };
-    });
-
-    afterEach(() => {
-      OmniAuth.config().mockAuth = oldMockAuth;
-    });
+    const config = OmniAuth.config();
+    let oldMockAuth = config.mockAuth;
+    beforeEach(() => (config.mockAuth = { ...(oldMockAuth = config.mockAuth) }));
+    afterEach(() => (config.mockAuth = oldMockAuth));
 
     it("returns the mock for the provider", () => {
       (OmniAuth.config().mockAuth as Record<string, unknown>)["twitter"] = "invalid_credentials";
