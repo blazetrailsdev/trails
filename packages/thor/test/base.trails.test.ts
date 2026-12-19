@@ -458,6 +458,18 @@ describe("Thor::Base", () => {
       expect(Object.keys(child.commands())).toEqual(["build"]);
     });
 
+    it("keeps an accessor the class defines itself", () => {
+      const parent = baseclass();
+      parent.prototype.build = "parent";
+      const child = subclass(parent);
+      Object.defineProperty(child.prototype, "build", {
+        get: () => "own accessor",
+        configurable: true,
+      });
+      child.publicCommand("build");
+      expect((new child() as Instance & { build: string }).build).toBe("own accessor");
+    });
+
     it("redefines an undefined command so it reaches the parent again", () => {
       const parent = baseclass();
       parent.prototype.build = (name: string) => `built ${name}`;
