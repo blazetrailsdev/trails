@@ -2910,9 +2910,7 @@ export const OpenSSL = {
   Digest: {
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:119 */
     new(type: string, data: string | Uint8Array | null = null): DigestInstance {
-      const digest = new DigestInstance(type);
-      if (data !== null) return digest.update(data);
-      return digest;
+      return new DigestInstance(type).update(data ?? "");
     },
     /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_digest.c:400 */
     MD5: new DigestClass("md5", "OpenSSL::Digest::MD5"),
