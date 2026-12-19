@@ -32,6 +32,17 @@ describe("ActionDispatch::Routing::RouteSet generation", () => {
     expect(routes.generate("posts", { page: "1" }).path(null)).toBe("/posts/1");
   });
 
+  it("keeps a __proto__ option key as data in url_for's path options", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/posts", { to: "posts#index" });
+    });
+    const options = JSON.parse(
+      '{"__proto__":{"controller":"posts","action":"index"},"onlyPath":true}',
+    ) as Record<string, unknown>;
+    expect(() => routes.urlFor(options)).toThrow();
+  });
+
   it("keeps a trailing part named only by the enclosing scope", () => {
     const routes = new RouteSet();
     routes.draw(function () {
