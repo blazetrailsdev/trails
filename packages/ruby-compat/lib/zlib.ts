@@ -648,6 +648,7 @@ function _gzipMember(): ZStream {
       shiftInput(8);
       state = "done";
     }
+    if (flush === Zlib.FINISH && state !== "done") throw new ZError("buffer error");
   };
   z.isFinished = () => state === "done";
   return z;
@@ -720,9 +721,15 @@ class Inflate {
         dst = new Uint8Array();
       }
     } else {
+      const totalIn = this.z.totalIn;
       this.doInflate(src);
-      dst = this.z.detachBuffer();
-      if (this.z.isFinished()) this.zstreamPassthroughInput();
+      if (this.z.isFinished() && this.z.totalIn === totalIn) {
+        this.zstreamPassthroughInput();
+        dst = new Uint8Array();
+      } else {
+        dst = this.z.detachBuffer();
+        if (this.z.isFinished()) this.zstreamPassthroughInput();
+      }
     }
     return dst;
   }

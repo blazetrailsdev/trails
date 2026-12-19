@@ -383,6 +383,21 @@ describe("Zlib::Inflate#<<", () => {
     expect(new TextDecoder().decode(z2.finish())).toBe("hello worldXYXY");
   });
 
+  it("inflate after a stream that ended exactly at its input passes the input through", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated);
+    expect(zstream.inflate(new TextEncoder().encode("XY"))).toEqual(new Uint8Array());
+    expect(new TextDecoder().decode(zstream.finish())).toBe("hello worldXY");
+  });
+
+  it("raises BufError when nil ends a gzip stream with a cut trailer", () => {
+    const gz = new Zlib.Deflate(-1, Zlib.MAX_WBITS + 16).deflate("hello world", Zlib.FINISH);
+    const zstream = new Zlib.Inflate(31);
+    zstream.append(gz.subarray(0, gz.length - 4));
+    expect(() => zstream.append(null)).toThrow(Zlib.BufError);
+  });
+
   it("finish raises BufError on a truncated stream", () => {
     const deflated = Zlib.Deflate.deflate("hello world");
     const zstream = new Zlib.Inflate();
