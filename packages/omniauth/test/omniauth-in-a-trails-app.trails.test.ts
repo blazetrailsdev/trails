@@ -58,6 +58,11 @@ describe("a trails app signs in through Developer", () => {
     await session.post("/auth/developer", { params: { authenticity_token: seen.csrf } });
     expect(session.response.status).toBe(200);
     expect(session.response.body).toContain("User Info");
+    expect(session.response.body).toContain(
+      "<form method='get' action='/auth/developer/callback' ",
+    );
+    expect(session.response.body).toContain("<input type='text' id='name' name='name'/>");
+    expect(session.response.body).toContain("<input type='text' id='email' name='email'/>");
     await session.get("/auth/developer/callback", {
       params: { name: "Ada", email: "ada@example.com" },
     });

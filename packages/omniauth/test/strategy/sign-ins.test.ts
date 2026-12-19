@@ -1,5 +1,6 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { MockRequest, Utils } from "@blazetrails/rack";
+import { fetch, Hash } from "@blazetrails/ruby-compat/hash";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OmniAuth } from "../../lib/omniauth.js";
 import { SignIns } from "../../lib/strategy/sign-ins.js";
@@ -18,8 +19,10 @@ const params = (strategy: StrategyInstance) => strategy.request().params as Reco
 
 const SignInStrategy = class extends strategyClass() {
   async requestPhase(this: SignInHost): Promise<unknown> {
-    await this.rememberSignIn(params(this)["key"] as string);
-    return await this.redirect(`https://provider.example/?key=${params(this)["key"] as string}`);
+    await this.rememberSignIn(fetch(params(this), "key") as string);
+    return await this.redirect(
+      `https://provider.example/?key=${fetch(params(this), "key") as string}`,
+    );
   }
 
   callbackSignInKey(this: SignInHost): unknown {
@@ -34,7 +37,7 @@ SignInStrategy.option("name", "test");
 
 const SignInDataStrategy = class extends SignInStrategy {
   async requestPhase(this: SignInHost): Promise<unknown> {
-    const key = params(this)["key"] as string;
+    const key = fetch(params(this), "key") as string;
     await this.rememberSignIn(key, { verifier: `verifier-${key}` });
     return await this.redirect(`https://provider.example/?key=${key}`);
   }
@@ -245,8 +248,14 @@ describe("sign-ins", () => {
     expect(await finish("a")).toEqual(["/a", {}]);
   });
 
-  async function expectsMaxBytesize(max: number): Promise<void> {
-    const warn = vi.spyOn(OmniAuth.logger(), "warn").mockReturnValue(true);
+  it(`leaves out params larger than ${SignIns.MAX_REMEMBERED_PARAMS_BYTESIZE} bytes, with a warning`, async () => {
+    const max = SignIns.MAX_REMEMBERED_PARAMS_BYTESIZE;
+    expect(max).toBe(512);
+    const notRemembering = vi.fn();
+    const warn = vi.spyOn(OmniAuth.logger(), "warn").mockImplementation((message?: unknown) => {
+      if (/Not remembering/.test(String(message))) notRemembering(message);
+      return true;
+    });
     const request = (key: string, size: number) =>
       strategy.call(
         envFor(`http://app.example/auth/test?key=${key}&origin=/${key}&x=${"x".repeat(size)}`, {
@@ -257,17 +266,13 @@ describe("sign-ins", () => {
     expect(Object.keys(signIns()["a"]["params"] as object)).toEqual(["key", "origin", "x"]);
     await request("b", max - 12);
     expect(signIns()["b"]).toEqual({ origin: "/b" });
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/Not remembering/));
+    expect(notRemembering).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/Not remembering/),
+    );
     expect(warn).toHaveBeenCalledWith(
       `(test) Not remembering ${max + 1} bytes of params for this sign-in, more than ${max}. The callback gets empty omniauth.params.`,
     );
     expect(await finish("b")).toEqual(["/b", {}]);
-  }
-
-  it(`leaves out params larger than ${SignIns.MAX_REMEMBERED_PARAMS_BYTESIZE} bytes, with a warning`, async () => {
-    const max = SignIns.MAX_REMEMBERED_PARAMS_BYTESIZE;
-    expect(max).toBe(512);
-    await expectsMaxBytesize(max);
   });
 
   it("counts the bytes of nested params, in hashes and arrays", async () => {
@@ -281,7 +286,7 @@ describe("sign-ins", () => {
     session["omniauth.params"] = nested(max - 8);
     await strategy.rememberSignIn("b");
     expect(signIns()["b"]).toEqual({});
-    expect(warn).toHaveBeenCalledWith(
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(new RegExp(`Not remembering ${max + 1} bytes`)),
     );
   });
@@ -299,7 +304,29 @@ describe("sign-ins", () => {
     });
 
     it("uses the configured max bytesize", async () => {
-      await expectsMaxBytesize(OmniAuth.config().maxRememberedParamsBytesize);
+      const max = OmniAuth.config().maxRememberedParamsBytesize;
+      const notRemembering = vi.fn();
+      const warn = vi.spyOn(OmniAuth.logger(), "warn").mockImplementation((message?: unknown) => {
+        if (/Not remembering/.test(String(message))) notRemembering(message);
+        return true;
+      });
+      const request = (key: string, size: number) =>
+        strategy.call(
+          envFor(`http://app.example/auth/test?key=${key}&origin=/${key}&x=${"x".repeat(size)}`, {
+            ":method": "POST",
+          }),
+        );
+      await request("a", max - 13);
+      expect(Object.keys(signIns()["a"]["params"] as object)).toEqual(["key", "origin", "x"]);
+      await request("b", max - 12);
+      expect(signIns()["b"]).toEqual({ origin: "/b" });
+      expect(notRemembering).toHaveBeenCalledExactlyOnceWith(
+        expect.stringMatching(/Not remembering/),
+      );
+      expect(warn).toHaveBeenCalledWith(
+        `(test) Not remembering ${max + 1} bytes of params for this sign-in, more than ${max}. The callback gets empty omniauth.params.`,
+      );
+      expect(await finish("b")).toEqual(["/b", {}]);
     });
   });
 
@@ -347,7 +374,9 @@ describe("sign-ins", () => {
 
   it("accepts remembered sign-ins in a Hash subclass, like HashWithIndifferentAccess", async () => {
     await start("a");
-    session["omniauth.sign_ins"] = Object.assign(Object.create({}), signIns());
+    session["omniauth.sign_ins"] = new (class extends Hash<string, unknown> {})().mergeBang(
+      signIns(),
+    );
     delete session["omniauth.origin"];
     expect(((await finish("a")) as unknown[])[0]).toBe("/a");
   });

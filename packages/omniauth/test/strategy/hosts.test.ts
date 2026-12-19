@@ -123,33 +123,34 @@ describe("hosts", () => {
   });
 
   describe("without allowed hosts", () => {
-    const log = () => vi.spyOn(strategy(), "log").mockReturnValue(null);
+    let log: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      log = vi.spyOn(ExampleStrategy.prototype, "log").mockReturnValue(null);
+    });
 
     it("runs the request phase for any host, warning that the host can be forged", async () => {
-      const spy = log();
       await requestPhase({ HTTP_HOST: "evil.example" });
       expect(strategy().lastEnv).not.toBeNull();
-      expect(spy).toHaveBeenCalledWith(
+      expect(log).toHaveBeenCalledWith(
         "warn",
         expect.stringMatching(
-          /X-Forwarded-Host[\s\S]*OmniAuth\.config\.allowed_hosts = \['example\.com'\]/,
+          /^(?=[\s\S]*X-Forwarded-Host)(?=[\s\S]*OmniAuth\.config\.allowed_hosts = \['example\.com'\])/,
         ),
       );
     });
 
     it("doesn't warn in the callback phase", async () => {
-      const spy = log();
       await callbackPhase();
       expect(strategy().lastEnv).not.toBeNull();
-      expect(spy).not.toHaveBeenCalledWith("warn", expect.anything());
+      expect(log).not.toHaveBeenCalledWith("warn", expect.anything());
     });
 
     it("doesn't warn when OmniAuth.config.allowed_hosts is set", async () => {
-      const spy = log();
       OmniAuth.config().allowedHosts = ["app.example"];
       await requestPhase();
       expect(strategy().lastEnv).not.toBeNull();
-      expect(spy).not.toHaveBeenCalledWith("warn", expect.anything());
+      expect(log).not.toHaveBeenCalledWith("warn", expect.anything());
     });
 
     describe("with a full_host option", () => {
@@ -158,10 +159,9 @@ describe("hosts", () => {
       });
 
       it("doesn't warn", async () => {
-        const spy = log();
         await requestPhase();
         expect(strategy().lastEnv).not.toBeNull();
-        expect(spy).not.toHaveBeenCalledWith("warn", expect.anything());
+        expect(log).not.toHaveBeenCalledWith("warn", expect.anything());
       });
     });
   });

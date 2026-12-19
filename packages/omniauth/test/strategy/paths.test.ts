@@ -1,5 +1,6 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { Request } from "@blazetrails/rack";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OmniAuth } from "../../lib/omniauth.js";
 import { ExampleStrategy } from "../helper.js";
@@ -23,7 +24,7 @@ describe("paths", () => {
       REQUEST_METHOD: "GET",
       PATH_INFO: path,
       "rack.session": {},
-      "rack.input": "",
+      "rack.input": new StringIO(""),
       ...props,
     };
   }

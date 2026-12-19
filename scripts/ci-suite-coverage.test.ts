@@ -2017,8 +2017,12 @@ describe("CI runs every tooling test suite", () => {
     { timeout: 60_000 },
     async () => {
       const runGate = await gateRunner();
-      expect((await runGate("packages/zeitwerk/lib/a.ts")).unit_packages).toBe("packages/zeitwerk");
-      expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe("none");
+      expect((await runGate("packages/zeitwerk/lib/a.ts")).unit_packages).toBe(
+        "packages/omniauth packages/zeitwerk",
+      );
+      expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe(
+        "packages/omniauth",
+      );
       expect((await runGate("scripts/tasks/a.ts")).unit_packages).toBe("none");
       expect((await runGate("packages/activemodel/lib/a.ts")).unit_packages.split(" ")).toEqual(
         expect.arrayContaining(["packages/activemodel", "packages/arel", "packages/globalid"]),
