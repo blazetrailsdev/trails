@@ -103,6 +103,12 @@ export class Inflections {
   acronymRegex!: RegExp;
   acronymsCamelizeRegex!: RegExp;
   acronymsUnderscoreRegex!: RegExp;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   * @perf 1% — PERMANENT
+   */
+  camelizeCache!: Map<string, string>;
 
   private static instances: Map<string, Inflections> = new Map();
   private static _enInstance: Inflections | null = null;
@@ -203,6 +209,7 @@ export class Inflections {
   }
 
   private defineAcronymRegexPatterns(): void {
+    this.camelizeCache = new Map();
     const sortedAcronyms = isEmpty(this.acronyms)
       ? []
       : [...this.acronyms.values()].sort((a, b) => b.length - a.length);

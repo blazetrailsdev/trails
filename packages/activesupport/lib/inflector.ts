@@ -48,6 +48,23 @@ export function camelize(
   term: string,
   uppercaseFirstLetter: boolean | "upper" | "lower" = true,
 ): string {
+  const lower =
+    uppercaseFirstLetter == null ||
+    uppercaseFirstLetter === false ||
+    uppercaseFirstLetter === "lower";
+  const cache = inflections().camelizeCache;
+  const key = (lower ? "l" : "u") + String(term);
+  let camelized = cache.get(key);
+  if (camelized === undefined) {
+    camelized = _camelize(term, uppercaseFirstLetter);
+    if (cache.size >= 4096) cache.clear();
+    cache.set(key, camelized);
+  }
+  return camelized;
+}
+
+/** @perf 1% — PERMANENT */
+function _camelize(term: string, uppercaseFirstLetter: boolean | "upper" | "lower"): string {
   let string = String(term);
   if (
     uppercaseFirstLetter == null ||
