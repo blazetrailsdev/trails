@@ -1326,7 +1326,9 @@ try {
     }
     console.log("a browser without working service workers is told so");
   }
-  {
+  if ((await page.evaluate(() => document.body.dataset.storage)) !== "opfs") {
+    console.log("chat needs FTS5, which the in-memory sql.js fallback lacks; skipped without OPFS");
+  } else {
     const chatUrl = `${url.split("#")[0]}#app=chat`;
     await page.goto("about:blank");
     await page.goto(chatUrl);

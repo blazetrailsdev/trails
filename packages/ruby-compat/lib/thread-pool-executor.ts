@@ -105,13 +105,11 @@ export class ThreadPoolExecutor {
       return this._fallbackAction(task);
     } else if (this._running >= this.minLength && this._ready.length > 0) {
       this.scheduledTaskCount += 1;
-      this._handoff.push(task);
-      this._ready.pop()!(this._shiftTask);
+      this._ready.pop()!(this._handOff(task));
     } else if (this._running < this.maxLength) {
       this._running += 1;
       this.scheduledTaskCount += 1;
-      this._handoff.push(task);
-      this._runWorker(this._shiftTask);
+      this._runWorker(this._handOff(task));
     } else if (this.maxQueue === 0 || this._queue.length < this.maxQueue) {
       this._queue.push(task);
       this.scheduledTaskCount += 1;
@@ -208,19 +206,28 @@ export class ThreadPoolExecutor {
 
   private _shiftTask = (): unknown => this._handoff.shift()!();
 
+  private _handOff(task: () => unknown): () => unknown {
+    if (getAsyncContext().turn) return task;
+    this._handoff.push(task);
+    return this._shiftTask;
+  }
+
   private _runWorker(first: () => unknown): void {
     const worker: Thread = new Thread(async () => {
       const adapter = getAsyncContext();
       const seat = adapter.snapshot?.();
-      let task: (() => unknown) | undefined = first;
-      while (task) {
-        const run = task;
-        const posted = (run === this._shiftTask ? this._handoff[0] : run) as { seat?: unknown };
-        await (
-          adapter.turn ? adapter.turn(seat, run, posted?.seat ?? seat) : (async () => run())()
+      const start = (run: () => unknown): Promise<unknown> =>
+        (adapter.turn
+          ? adapter.turn(seat, run, (run as { seat?: unknown }).seat ?? seat)
+          : (async () => run())()
         ).catch(() => null);
+      let turn: Promise<unknown> | undefined = start(first);
+      while (turn) {
+        await turn;
         this.completedTaskCount += 1;
-        task = this._queue.shift() ?? (await this._nextTask());
+        const next = this._queue.shift();
+        const handed = next ? undefined : await this._nextTask(adapter.turn ? start : null);
+        turn = next ? start(next) : handed && ("turn" in handed ? handed.turn : start(handed.task));
       }
       if (!this._workers.delete(worker)) return;
       this._running -= 1;
@@ -229,12 +236,14 @@ export class ThreadPoolExecutor {
     this._workers.add(worker);
   }
 
-  private _nextTask(): Promise<(() => unknown) | undefined> {
+  private _nextTask(
+    start: ((run: () => unknown) => Promise<unknown>) | null,
+  ): Promise<{ turn: Promise<unknown> } | { task: () => unknown } | undefined> {
     if (this._stopped) return Promise.resolve(undefined);
     return new Promise((resolve) => {
       const ready = (task: (() => unknown) | undefined) => {
         clearTimeout(timer as ReturnType<typeof setTimeout>);
-        resolve(task);
+        resolve(task ? (start ? { turn: start(task) } : { task }) : undefined);
       };
       const timer: unknown = setTimeout(() => {
         if (this._running - this.minLength > 0) {
