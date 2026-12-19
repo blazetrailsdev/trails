@@ -49,17 +49,18 @@ fi
 
 [ -z "$(git status --porcelain)" ] || { echo "Working tree not clean." >&2; exit 1; }
 echo "Checking npm login..."
-npm whoami >/dev/null 2>&1 || npm login --auth-type=web
+npm whoami >/dev/null 2>&1 || { echo "::release-time $(date -u +%Y-%m-%dT%H:%M:%SZ)"; npm login --auth-type=web; }
 
 with_approval() {
   local log="$TMPDIR_PACK/approval.log" attempt issued status
   for attempt in 1 2; do
-    issued=$(date -u +%H:%M)
+    issued=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    echo "::release-time $issued"
     status=0
     { "$@" 2>&1 1>&3 | tee "$log" >&2; } 3>&1 || status=$?
     [ "$status" = 0 ] && return 0
     grep -q '404 Not Found - GET .*/-/v1/done' "$log" || return 1
-    [ "$attempt" = 2 ] && { echo "npm approval expired (link issued $issued UTC, ~5 min lifetime)" >&2; return 1; }
+    [ "$attempt" = 2 ] && { echo "npm approval expired (link issued ${issued:11:5} UTC, ~5 min lifetime)" >&2; return 1; }
     echo "approval $attempt expired; asking again"
   done
 }

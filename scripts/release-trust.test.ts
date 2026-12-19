@@ -82,7 +82,7 @@ describe("trust-dist-tags.mjs", () => {
     });
     expect(code).toBe(1);
     expect(out).toMatch(
-      /^approval 1 expired; asking again\n@blazetrails\/a: npm approval expired \(link issued \d\d:\d\d UTC, ~5 min lifetime\)\n$/,
+      /^::release-time \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\napproval 1 expired; asking again\n::release-time \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\n@blazetrails\/a: npm approval expired \(link issued \d\d:\d\d UTC, ~5 min lifetime\)\n$/,
     );
     expect(out).not.toContain("secret");
     expect(out).not.toContain("Every package");
@@ -93,7 +93,9 @@ describe("trust-dist-tags.mjs", () => {
       GET: ['Object.assign(new Error("401 Unauthorized\\nmore"), { code: "E401" })'],
     });
     expect(code).toBe(1);
-    expect(out).toBe("@blazetrails/a: 401 Unauthorized\n");
+    expect(out).toMatch(
+      /^::release-time \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\n@blazetrails\/a: 401 Unauthorized\n$/,
+    );
   });
 
   it("restores the old configuration when the replacement's approval expires", async () => {
