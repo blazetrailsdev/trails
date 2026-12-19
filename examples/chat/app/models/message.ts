@@ -132,6 +132,7 @@ export class Message extends ApplicationRecord {
   async plainTextBody(): Promise<string> {
     await this.richTextBody;
     await this.attachment.load();
+    await (this.attachment.attachment as { blob: unknown } | null)?.blob;
     return (
       presence(await this.body.toPlainText()) ??
       (this.attachment.isAttached() ? String(this.attachment.filename) : null) ??
