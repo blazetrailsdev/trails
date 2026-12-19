@@ -1,4 +1,6 @@
+<% if (this.isMountable()) { -%>
 import { constGet, TopLevel } from "@blazetrails/ruby-compat";
+<% } -%>
 import { Trails } from "@blazetrails/trailties";
 
 <%= this.wrapInModules(`export class Engine extends Trails.Engine {

@@ -13,11 +13,11 @@ loader.ignore(
 );
 await loader.setup();
 await loader.eagerLoad();
-await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/version.ts", import.meta.dirname));
+await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/version", import.meta.dirname));
 <% if (this.isEngine()) { -%>
-await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/engine.ts", import.meta.dirname));
+await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/engine", import.meta.dirname));
 <% } else { -%>
-await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/railtie.ts", import.meta.dirname));
+await Kernel.require(File.expandPath("./<%= this.namespacedName().split("/").at(-1) %>/railtie", import.meta.dirname));
 <% } -%>
 
 <%= this.wrapInModules("// Your code goes here...") %>

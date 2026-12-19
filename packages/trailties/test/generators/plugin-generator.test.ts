@@ -113,10 +113,10 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile("lib/bukkits.ts", (content: string) => {
       expect(content).toMatch(
-        /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/version\.ts", import\.meta\.dirname\)\)/,
+        /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/version", import\.meta\.dirname\)\)/,
       );
       expect(content).toMatch(
-        /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/railtie\.ts", import\.meta\.dirname\)\)/,
+        /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/railtie", import\.meta\.dirname\)\)/,
       );
     });
     await t.assertFile("test/bukkits.test.ts", (content: string) => {
@@ -181,7 +181,7 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("lib/bukkits/engine.ts", /export class Engine extends Trails\.Engine \{/);
     await t.assertFile(
       "lib/bukkits.ts",
-      /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/engine\.ts", import\.meta\.dirname\)\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/bukkits\/engine", import\.meta\.dirname\)\)/,
     );
   });
 
@@ -425,7 +425,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name.ts",
-      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine", import\.meta\.dirname\)\)/,
     );
     await t.assertFile("hyphenated-name/bin/trails", /\.\.\/lib\/hyphenated\/name\/engine/);
   });
@@ -452,7 +452,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name.ts",
-      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine", import\.meta\.dirname\)\)/,
     );
     await t.assertFile("my_hyphenated-name/bin/trails", /\.\.\/lib\/my_hyphenated\/name\/engine/);
   });
@@ -536,7 +536,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name.ts",
-      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine", import\.meta\.dirname\)\)/,
     );
     await t.assertFile(
       "hyphenated-name/test/dummy/config/routes.ts",
@@ -591,7 +591,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my_hyphenated/name.ts",
-      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine", import\.meta\.dirname\)\)/,
     );
     await t.assertFile(
       "my_hyphenated-name/test/dummy/config/routes.ts",
@@ -649,7 +649,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name.ts",
-      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine\.ts", import\.meta\.dirname\)\)/,
+      /await Kernel\.require\(File\.expandPath\("\.\/name\/engine", import\.meta\.dirname\)\)/,
     );
     await t.assertFile(
       "deep-hyphenated-name/test/dummy/config/routes.ts",

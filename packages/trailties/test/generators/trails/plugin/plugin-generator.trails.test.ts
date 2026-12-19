@@ -145,7 +145,7 @@ describe("PluginBuilder", () => {
     const g = generator("full");
     await g["build"]("lib");
     await g["build"]("test");
-    expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"./admin/version.ts"');
+    expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"./admin/version"');
     const test = await File.readAsync(`${root}/test/blog/admin.test.ts`);
     expect(test).toContain('"./../test_helper.js"');
     expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"../../package.json"');
@@ -177,6 +177,11 @@ describe("PluginBuilder", () => {
     for (const path of [".node-version", "db", "package.json", "lib"]) {
       expect(await File.isExistAsync(`${dummy}/${path}`)).toBe(false);
     }
+  });
+
+  it("imports constGet only into a mountable engine", async () => {
+    await generator("full")["build"]("lib");
+    expect(await File.readAsync(`${root}/lib/blog/admin/engine.ts`)).not.toContain("constGet");
   });
 
   it("configures the dummy application for an engine", async () => {
