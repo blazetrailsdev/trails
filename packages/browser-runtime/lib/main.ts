@@ -227,7 +227,12 @@ Object.assign(globalThis, {
   },
 });
 const host = await load(import("./host.ts"));
-host.installHost(vfs, moduleBase, (level, text) => post({ type: "console", level, text }));
+host.installHost(
+  vfs,
+  moduleBase,
+  (level, text) => post({ type: "console", level, text }),
+  previewPath,
+);
 (await load(import("./crypto.ts"))).installCrypto();
 
 status("Loading trails…");

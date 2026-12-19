@@ -1,13 +1,9 @@
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
 import { b } from "@blazetrails/ruby-compat/string/b";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { Metadata } from "./metadata.js";
 import { classAttribute } from "../class-attribute.js";
-import {
-  ArgumentError,
-  SerializerWithFallback,
-  Thrown,
-  type Format,
-} from "./serializer-with-fallback.js";
+import { SerializerWithFallback, Thrown, type Format } from "./serializer-with-fallback.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface MessageSerializer {
@@ -50,8 +46,8 @@ export class Codec extends Metadata {
     data: string | Bytes,
     { urlSafe = this.urlSafe }: { urlSafe?: boolean } = {},
   ): string {
-    const buf = Buffer.from(typeof data === "string" ? b(data) : data);
-    return urlSafe ? buf.toString("base64url") : buf.toString("base64");
+    if (typeof data === "string") data = b(data);
+    return urlSafe ? Base64.urlsafeEncode64(data, { padding: false }) : Base64.strictEncode64(data);
   }
 
   protected override decode(
@@ -59,16 +55,10 @@ export class Codec extends Metadata {
     { urlSafe = this.urlSafe }: { urlSafe?: boolean } = {},
   ): Buffer {
     try {
-      let str = typeof encoded === "string" ? encoded : new TextDecoder().decode(encoded);
-      if (urlSafe && !str.endsWith("=") && str.length % 4 !== 0) {
-        str = str.padEnd((str.length + 3) & ~3, "=");
-      }
-
-      const alphabet = urlSafe ? /^[A-Za-z0-9\-_]*={0,2}$/ : /^[A-Za-z0-9+/]*={0,2}$/;
-      if (!alphabet.test(str) || str.length % 4 !== 0) {
-        throw new ArgumentError("invalid base64");
-      }
-      return Buffer.from(str, urlSafe ? "base64url" : "base64");
+      if (typeof encoded !== "string") encoded = new TextDecoder().decode(encoded);
+      return Buffer.from(
+        urlSafe ? Base64.urlsafeDecode64(encoded) : Base64.strictDecode64(encoded),
+      );
     } catch (error) {
       throw new Thrown("invalid_message_format", error);
     }
