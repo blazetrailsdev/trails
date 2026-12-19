@@ -607,18 +607,18 @@ describe("ScaffoldGeneratorTest", () => {
     });
   });
 
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("scaffold tests pass by default inside mountable engine", () => {});
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("scaffold tests pass by default inside namespaced mountable engine", () => {});
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("scaffold tests pass by default inside full engine", () => {});
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("scaffold tests pass by default inside api mountable engine", () => {});
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("scaffold tests pass by default inside api full engine", () => {});
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("scaffold on invoke inside mountable engine", () => {});
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("scaffold on revoke inside mountable engine", () => {});
 });

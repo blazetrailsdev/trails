@@ -50,5 +50,8 @@ describe("ApplicationTests", () => {
         );
       });
     });
+
+    // BLOCKED: trailties-test-application-uploads-and-bin-setup
+    it.skip("bin setup output", () => {});
   });
 });
