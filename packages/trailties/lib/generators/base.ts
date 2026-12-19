@@ -556,6 +556,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   /**
    * @internal
    * @missingRailsCall indent — PERMANENT
+   * @missingRailsCall namespace — PERMANENT
    */
   protected wrapWithNamespace(content: string): string {
     content = content.replace(/(\r\n|\n|\r)$/, "");

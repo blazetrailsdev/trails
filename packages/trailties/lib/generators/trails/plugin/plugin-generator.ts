@@ -566,11 +566,7 @@ export class PluginGenerator extends AppBase {
     return (this._modules ??= camelize(this.namespacedName()).split("::"));
   }
 
-  /**
-   * @internal
-   * @missingRailsCall inject — PERMANENT
-   * @missingRailsCall modules — PERMANENT
-   */
+  /** @internal */
   protected wrapInModules(unwrappedCode: string): string {
     unwrappedCode = `${unwrappedCode}`.trim().replace(/\s$\n/gm, "");
     return unwrappedCode;

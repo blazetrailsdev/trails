@@ -148,7 +148,7 @@ describe("PluginBuilder", () => {
     expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"./admin/version.ts"');
     const test = await File.readAsync(`${root}/test/blog/admin.test.ts`);
     expect(test).toContain('"./../test_helper.js"');
-    expect(test).toContain('"../../lib/blog/admin/version.js"');
+    expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"../../package.json"');
   });
 
   it("loads every fixture set from the test helper", async () => {
@@ -195,7 +195,7 @@ describe("PluginBuilder", () => {
       '"../../../lib/blog/admin.ts"',
     );
     expect(await File.readAsync(`${root}/test/dummy/config/routes.ts`)).toContain(
-      "this.mount(Blog.Admin.Engine,",
+      `this.mount(constGet(TopLevel, "Blog::Admin::Engine"),`,
     );
     expect(
       await File.isExistAsync(`${root}/test/dummy/app/assets/stylesheets/application.css`),
@@ -245,7 +245,7 @@ describe("PluginBuilder", () => {
     ).toContain('stylesheetLinkTag("blog/admin/application"');
     expect(await File.isExistAsync(`${root}/app/models/concerns/.keep`)).toBe(true);
     expect(await File.readAsync(`${root}/config/routes.ts`)).toContain(
-      "Blog.Admin.Engine.instance().routes().draw(",
+      `(constGet(TopLevel, "Blog::Admin::Engine") as typeof Engine).instance().routes().draw(`,
     );
   });
 });
