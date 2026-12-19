@@ -130,7 +130,7 @@ export async function assertErrorReported(
 }
 
 export async function captureErrorReports(
-  errorClass: abstract new (...args: any[]) => Error = Error,
+  errorClass: abstract new (...args: never[]) => Error = Error,
   block: () => unknown = () => undefined,
 ): Promise<Report[]> {
   const reports = await ErrorCollector.record(block);

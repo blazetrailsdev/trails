@@ -1905,6 +1905,7 @@ class TestExtractor
     # Body runs when COND is true for if/elsif, false for unless.
     positive = kind != :unless && kind != :unless_mod
     release = rack_release_condition(cond)
+    release = ruby_version_condition(cond) if release.nil?
     unless release.nil?
       taken = release == positive ? body : els
       walk(taken) if taken.is_a?(Array)

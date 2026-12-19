@@ -344,9 +344,6 @@ describe("RangeTest", () => {
     expect(() => new Range(twz.minus(hours(1)), twz).step(1, () => {})).toThrow(TypeError);
   });
 
-  // PERMANENT-SKIP: the `RUBY_VERSION >= "3.4"` arm; Range#step ports vendor/ruby/v3.3.11/range.c:439 `range_step`, whose arm is the test above.
-  it.skip("step on time with zone");
-
   it("cover on time with zone", () => {
     const twz = new TimeWithZone(
       instantFromDate(new Date(Date.UTC(2006, 10, 28, 10, 30))),

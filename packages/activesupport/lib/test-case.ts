@@ -61,6 +61,7 @@ export class TestCase extends Minitest.Test {
   declare assertNoChanges: typeof Assertions.assertNoChanges;
   declare assertNoErrorReported: typeof ErrorReporterAssertions.assertNoErrorReported;
   declare assertErrorReported: typeof ErrorReporterAssertions.assertErrorReported;
+  declare captureErrorReports: typeof ErrorReporterAssertions.captureErrorReports;
   declare assertNoEventReported: typeof EventReporterAssertions.assertNoEventReported;
   declare assertEventReported: typeof EventReporterAssertions.assertEventReported;
   declare assertEventsReported: typeof EventReporterAssertions.assertEventsReported;
