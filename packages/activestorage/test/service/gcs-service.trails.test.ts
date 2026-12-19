@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Storage } from "@google-cloud/storage";
 import { minutes } from "@blazetrails/activesupport";
 import { OpenSSL } from "@blazetrails/ruby-compat";
 import { Service } from "../../lib/service.js";
@@ -7,7 +6,7 @@ import "../../lib/service/configurator.js";
 import { MetadataServerError, MetadataServerNotFoundError } from "../../lib/service/gcs-service.js";
 import { gcsConfiguration } from "../support/service-configurations.js";
 
-type Iam = { issuer(): Promise<string> };
+type Iam = { issuer(): Promise<string>; iamClient(): { authorization: unknown } };
 
 function iamService(gcs: Record<string, unknown> = {}): Service & Iam {
   return Service.configure("gcs", {
@@ -67,11 +66,12 @@ describe("GCSService IAM signing", () => {
   });
 
   it("signs a direct upload URL through IAM signBlob for the issuer", async () => {
-    const GoogleAuth = new Storage().authClient.constructor as { prototype: object };
-    const request = vi
-      .spyOn(GoogleAuth.prototype as { request: (o: unknown) => unknown }, "request")
-      .mockResolvedValue({ data: { signedBlob: "c2lnbmVk" } });
+    const request = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({ signedBlob: "c2lnbmVk" }),
+    );
+    vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => request(String(url), init));
     const service = iamService({ gsaEmail: "gsa@project.iam.gserviceaccount.com" });
+    service.iamClient().authorization = {};
 
     const url = await service.urlForDirectUpload("key", {
       expiresIn: minutes(5),
@@ -81,10 +81,8 @@ describe("GCSService IAM signing", () => {
     });
 
     expect(request).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/gsa@project.iam.gserviceaccount.com:signBlob",
-        method: "POST",
-      }),
+      "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/gsa@project.iam.gserviceaccount.com:signBlob",
+      expect.objectContaining({ method: "POST" }),
     );
     const query = new URL(url).searchParams;
     expect(query.get("GoogleAccessId")).toBe("gsa@project.iam.gserviceaccount.com");
