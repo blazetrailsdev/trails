@@ -1399,6 +1399,14 @@ try {
       .locator(".message", { hasText: "Hello from the smoke test" })
       .waitFor({ timeout: 60_000 });
     console.log("chat saves a message sent through a plain form submission");
+    const jobErrors = async () =>
+      (await page.locator("#console").innerText())
+        .split("\n")
+        .filter((line) => line.includes("Error performing"));
+    if ((await jobErrors()).length > 0) {
+      throw new Error(`chat's jobs failed in the tab:\n${(await jobErrors()).join("\n")}`);
+    }
+    console.log("chat's jobs run in the tab");
 
     await chat.locator("body").evaluate((body, room) => {
       const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
@@ -1434,8 +1442,8 @@ try {
         .last()
         .evaluate(
           (img) =>
-            img.complete && img.naturalWidth > 0
-              ? true
+            img.complete
+              ? img.naturalWidth > 0 || (console.error(`broken image: ${img.src}`), false)
               : new Promise((resolve) => {
                   img.onload = () => resolve(img.naturalWidth > 0);
                   img.onerror = () => resolve(false);
