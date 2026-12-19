@@ -1378,7 +1378,7 @@
     }
   },
   "omniauth": {
-    "rows": 19,
+    "rows": 20,
     "excluded": [],
     "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
     "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }

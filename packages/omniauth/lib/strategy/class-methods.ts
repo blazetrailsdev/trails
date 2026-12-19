@@ -22,6 +22,8 @@ export interface ClassMethodsHost {
   extraProc?: Fetcher | null;
   credentialsProc?: Fetcher | null;
   defaultOptions(): Options;
+  option(name: string, value?: unknown): unknown;
+  isDefaultDispatch(): boolean;
   args(args?: unknown): unknown[] | undefined;
   uid(block?: Fetcher): Fetcher | null;
   info(block?: Fetcher): Fetcher | null;
