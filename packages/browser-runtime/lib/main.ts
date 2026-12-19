@@ -524,7 +524,10 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
               .map(([name, value]) => [
                 name,
                 name.toLowerCase() === "content-security-policy"
-                  ? value.replace(/(^|;\s*)script-src\b(?![^;]*'self')/, "$1script-src 'self'")
+                  ? value.replace(
+                      /(^|;\s*)script-src(?=\s|;|$)(?![^;]*'self')/,
+                      "$1script-src 'self'",
+                    )
                   : value,
               ]);
       respond(port, response.status, headers, body);
@@ -554,7 +557,8 @@ function withCable(body: Uint8Array | null): Uint8Array | null {
     const at = head.index + head[0].length;
     html = `${html.slice(0, at)}${SOCKET_SCRIPT}${html.slice(at)}`;
   }
-  if (!html.includes("<turbo-cable-stream-source")) return new TextEncoder().encode(html);
+  if (!html.includes("<turbo-cable-stream-source"))
+    return head ? new TextEncoder().encode(html) : body;
   const at = html.includes("</head>") ? html.indexOf("</head>") : html.length;
   return new TextEncoder().encode(`${html.slice(0, at)}${CABLE_SCRIPT}${html.slice(at)}`);
 }
