@@ -436,8 +436,7 @@ Minitest runs a plugin's test files one after another in that process, so the
 plugin generator's `test` step also writes a `vitest.config.ts` with
 `fileParallelism: false`, as the application's `vite.config.ts` does. Without
 it Vitest runs the files in parallel workers against the dummy app's one
-SQLite database. The step carries `@inventedArm template — PERMANENT` against
-this section.
+SQLite database.
 
 ## `SourceAnnotationExtractor.enumerate` is async (`begin require "prism"`)
 
