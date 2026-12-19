@@ -32,8 +32,6 @@ describe("OmniAuth::Strategies::Developer", () => {
     )) as [number, Record<string, string>, Iterable<string>];
     lastResponse = { status, headers, body: [...body].join("") };
   }
-  const post = (uri: string) => request("POST", uri);
-  const get = (uri: string, params: Record<string, string>) => request("GET", uri, params);
 
   const formHead = [
     "      <!DOCTYPE html>",
@@ -69,7 +67,7 @@ describe("OmniAuth::Strategies::Developer", () => {
     });
 
     it("displays a form with a text field for each of the fields", async () => {
-      await post("/auth/developer");
+      await request("POST", "/auth/developer");
 
       expect(lastResponse.status).toBe(200);
       expect(lastResponse.headers["content-type"]).toBe("text/html");
@@ -87,7 +85,7 @@ describe("OmniAuth::Strategies::Developer", () => {
       });
 
       it("humanizes the labels", async () => {
-        await post("/auth/developer");
+        await request("POST", "/auth/developer");
 
         expect(lastResponse.body).toBe(
           formPage([
@@ -100,11 +98,9 @@ describe("OmniAuth::Strategies::Developer", () => {
 
     it("uses OmniAuth::Form even if a strategy is named Form", async () => {
       (Strategies as unknown as Env)["Form"] = class {};
-      try {
-        await post("/auth/developer");
-      } finally {
-        delete (Strategies as unknown as Env)["Form"];
-      }
+      await request("POST", "/auth/developer").finally(
+        () => delete (Strategies as unknown as Env)["Form"],
+      );
 
       expect(lastResponse.body).toBe(
         formPage([
@@ -120,7 +116,8 @@ describe("OmniAuth::Strategies::Developer", () => {
 
     describe("with default options", () => {
       beforeEach(async () => {
-        await get("/auth/developer/callback", { name: "Example User", email: "user@example.com" });
+        const params = { name: "Example User", email: "user@example.com" };
+        await request("GET", "/auth/developer/callback", params);
       });
 
       it("sets the name in the auth hash", () => {
@@ -139,7 +136,10 @@ describe("OmniAuth::Strategies::Developer", () => {
     describe("with custom options", () => {
       beforeEach(async () => {
         app = build(true, { fields: ["firstName", "lastName"], uidField: "lastName" });
-        await get("/auth/developer/callback", { firstName: "Example", lastName: "User" });
+        await request("GET", "/auth/developer/callback", {
+          firstName: "Example",
+          lastName: "User",
+        });
       });
 
       it("sets info fields properly", () => {

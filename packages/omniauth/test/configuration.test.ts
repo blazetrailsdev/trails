@@ -7,16 +7,8 @@ import { AuthHash } from "../lib/auth-hash.js";
 import { Configuration, OmniAuth } from "../lib/omniauth.js";
 import "./helper.js";
 
-type Phase = ReturnType<Configuration["onFailure"]>;
-type AnyAuth = AuthHash & { uid: unknown; info: { name: unknown; email: unknown } };
-
-function plain(value: unknown): unknown {
-  const hash =
-    typeof (value as { toHash?: unknown } | null)?.toHash === "function"
-      ? (value as { toHash(): unknown }).toHash()
-      : value;
-  return hash instanceof Map ? Object.fromEntries([...hash].map(([k, v]) => [k, plain(v)])) : hash;
-}
+const plain = (v: unknown): unknown =>
+  v instanceof Map ? Object.fromEntries([...v].map(([k, x]) => [k, plain(x)])) : v;
 
 describe("OmniAuth::Configuration", () => {
   const describedClass = Configuration;
@@ -94,7 +86,7 @@ describe("OmniAuth::Configuration", () => {
     "requestValidationPhase",
   ] as const;
   let oldPathPrefix: string | null;
-  let oldHooks: Phase[];
+  let oldHooks: ReturnType<Configuration["onFailure"]>[];
   let oldMockAuth: Record<string, AuthHash>;
   let oldCamelizations: Record<string, string>;
 
@@ -182,7 +174,9 @@ describe("OmniAuth::Configuration", () => {
 
     it("sets facebook attributes", () => {
       OmniAuth.configure((config) => {
-        const facebook = config.mockAuth["facebook"] as AnyAuth;
+        const facebook = config.mockAuth["facebook"] as AuthHash & {
+          info: { name: unknown; email: unknown };
+        };
         expect(facebook.uid).toBe("12345");
         expect(facebook.info.name).toBe("Joe");
         expect(facebook.info.email).toBe("joe@example.com");
@@ -221,10 +215,9 @@ describe("OmniAuth::Configuration", () => {
     });
 
     it("stringifies keys when the default mock is a plain Hash", () => {
-      const defaultMock = new Hash<string, unknown>();
-      defaultMock.set("provider", "default");
-      defaultMock.set("uid", "1234");
-      (OmniAuth.config().mockAuth as Record<string, unknown>)["default"] = defaultMock;
+      const mockAuth = OmniAuth.config().mockAuth as Record<string, unknown>;
+      mockAuth["default"] = new Hash<string, unknown>([["provider", "default"]]);
+      (mockAuth["default"] as Hash<string, unknown>).set("uid", "1234");
       const info = new (class extends Hash<string, unknown> {})();
       info.set("name", "Joe");
       const mock = OmniAuth.config().addMock("facebook", {

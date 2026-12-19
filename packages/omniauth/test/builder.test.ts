@@ -11,17 +11,19 @@ type Env = Record<string, unknown>;
 describe("OmniAuth::Builder", () => {
   function recorder() {
     return class {
-      app: unknown;
-      args: unknown[];
-      opts: Record<string, unknown>;
-      block: unknown;
+      block = null as unknown;
+      opts: Record<string, unknown> = {};
 
-      constructor(app: unknown, ...args: unknown[]) {
-        this.block = rbBlockGivenP(args.at(-1)) ? args.pop() : null;
-        this.opts = isPlainHash(args.at(-1)) ? (args.pop() as Record<string, unknown>) : {};
-        this.app = app;
+      constructor(
+        public app: unknown,
+        ...args: unknown[]
+      ) {
+        if (rbBlockGivenP(args.at(-1))) this.block = args.pop();
+        if (isPlainHash(args.at(-1))) this.opts = args.pop() as Record<string, unknown>;
         this.args = args;
       }
+
+      args: unknown[];
     };
   }
 
@@ -29,15 +31,11 @@ describe("OmniAuth::Builder", () => {
     ((Strategies as unknown as Record<string, unknown>)["MyStrategy"] = value);
   afterEach(() => delete (Strategies as unknown as Record<string, unknown>)["MyStrategy"]);
 
+  type Hook = "onFailure" | "beforeOptionsPhase" | "beforeRequestPhase";
   function withConfigReset(
-    option:
-      | "onFailure"
-      | "beforeOptionsPhase"
-      | "beforeRequestPhase"
-      | "afterRequestPhase"
-      | "beforeCallbackPhase",
+    option: Hook | "afterRequestPhase" | "beforeCallbackPhase",
     fn: () => void,
-  ): void {
+  ) {
     const oldConfig = OmniAuth.config()[option]();
     fn();
     const writer = `set${option[0].toUpperCase()}${option.slice(1)}` as "setOnFailure";
