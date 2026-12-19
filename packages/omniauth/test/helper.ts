@@ -43,13 +43,7 @@ export function strategyClass(): StrategyClass {
       if (isPlainHash(args.at(-1)) || args.at(-1) instanceof Hash)
         this.options.deepMergeBang(args.pop());
       if (!rtest(this.options.get("name"))) {
-        this.options.set(
-          "name",
-          rbModToS(klass as never)
-            .split("::")
-            .at(-1)!
-            .toLowerCase(),
-        );
+        this.options.set("name", rbModToS(klass).split("::").at(-1)!.toLowerCase());
       }
 
       for (const arg of klass.args()!) {
@@ -89,13 +83,7 @@ export class ExampleStrategy {
     if (isPlainHash(args.at(-1)) || args.at(-1) instanceof Hash)
       this.options.deepMergeBang(args.pop());
     if (!rtest(this.options.get("name"))) {
-      this.options.set(
-        "name",
-        rbModToS(klass as never)
-          .split("::")
-          .at(-1)!
-          .toLowerCase(),
-      );
+      this.options.set("name", rbModToS(klass).split("::").at(-1)!.toLowerCase());
     }
 
     for (const arg of klass.args()!) {

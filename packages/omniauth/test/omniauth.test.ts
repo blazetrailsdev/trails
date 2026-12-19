@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { include } from "@blazetrails/ruby-compat/include";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OmniAuth } from "../lib/omniauth.js";
@@ -6,11 +7,12 @@ import "./helper.js";
 
 describe("OmniAuth", () => {
   describe(".strategies", () => {
-    it("increases when a new strategy is made", () => {
-      const before = OmniAuth.strategies().length;
+    it("increases when a new strategy is made", async () => {
       class ExampleStrategy {}
-      include(ExampleStrategy, Strategy);
-      expect(OmniAuth.strategies().length - before).toBe(1);
+      await expect(() => include(ExampleStrategy, Strategy)).toChange(
+        () => OmniAuth.strategies().length,
+        { by: 1 },
+      );
       expect(OmniAuth.strategies().at(-1)).toBe(ExampleStrategy);
     });
 

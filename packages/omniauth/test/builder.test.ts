@@ -152,25 +152,65 @@ describe("OmniAuth::Builder", () => {
     });
   });
 
-  for (const [rubyName, option] of [
-    ["#on_failure", "onFailure"],
-    ["#before_options_phase", "beforeOptionsPhase"],
-    ["#before_request_phase", "beforeRequestPhase"],
-    ["#after_request_phase", "afterRequestPhase"],
-    ["#before_callback_phase", "beforeCallbackPhase"],
-  ] as const) {
-    describe(rubyName, () => {
-      it("passes the block to the config", () => {
-        const prok = () => null;
+  describe("#on_failure", () => {
+    it("passes the block to the config", () => {
+      const prok = () => null;
 
-        withConfigReset(option, () => {
-          new Builder(null)[option](prok);
+      withConfigReset("onFailure", () => {
+        new Builder(null).onFailure(prok);
 
-          expect(OmniAuth.config()[option]()).toBe(prok);
-        });
+        expect(OmniAuth.config().onFailure()).toBe(prok);
       });
     });
-  }
+  });
+
+  describe("#before_options_phase", () => {
+    it("passes the block to the config", () => {
+      const prok = () => null;
+
+      withConfigReset("beforeOptionsPhase", () => {
+        new Builder(null).beforeOptionsPhase(prok);
+
+        expect(OmniAuth.config().beforeOptionsPhase()).toBe(prok);
+      });
+    });
+  });
+
+  describe("#before_request_phase", () => {
+    it("passes the block to the config", () => {
+      const prok = () => null;
+
+      withConfigReset("beforeRequestPhase", () => {
+        new Builder(null).beforeRequestPhase(prok);
+
+        expect(OmniAuth.config().beforeRequestPhase()).toBe(prok);
+      });
+    });
+  });
+
+  describe("#after_request_phase", () => {
+    it("passes the block to the config", () => {
+      const prok = () => null;
+
+      withConfigReset("afterRequestPhase", () => {
+        new Builder(null).afterRequestPhase(prok);
+
+        expect(OmniAuth.config().afterRequestPhase()).toBe(prok);
+      });
+    });
+  });
+
+  describe("#before_callback_phase", () => {
+    it("passes the block to the config", () => {
+      const prok = () => null;
+
+      withConfigReset("beforeCallbackPhase", () => {
+        new Builder(null).beforeCallbackPhase(prok);
+
+        expect(OmniAuth.config().beforeCallbackPhase()).toBe(prok);
+      });
+    });
+  });
 
   describe("#configure", () => {
     it("passes the block to the config", () => {
@@ -179,7 +219,8 @@ describe("OmniAuth::Builder", () => {
 
       new Builder(null).configure(prok);
 
-      expect(configure).toHaveBeenCalledWith(prok);
+      expect(configure).toHaveBeenCalled();
+      expect(configure.mock.calls[0][0]).toBe(prok);
       configure.mockRestore();
     });
   });

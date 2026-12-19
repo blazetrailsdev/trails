@@ -1,8 +1,8 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Logger } from "@blazetrails/ruby-compat/logger";
-import { stdout } from "@blazetrails/ruby-compat/process-adapter";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AuthHash } from "../lib/auth-hash.js";
 import { Configuration, OmniAuth } from "../lib/omniauth.js";
 import "./helper.js";
@@ -34,10 +34,9 @@ describe("OmniAuth::Configuration", () => {
 
     it("is a hash of default configuration", () => {
       const defaults = describedClass.defaults();
-      const { logger, mockAuth, ...rest } = defaults as Record<string, unknown> & {
-        mockAuth: Record<string, unknown>;
-      };
-      expect(rest).toEqual({
+      const { logger, ...rest } = defaults as Record<string, unknown> & { logger: Logger };
+      const mockAuth = rest["mockAuth"] as Record<string, unknown>;
+      expect({ ...rest, mockAuth: { default: plain(mockAuth["default"]) } }).toEqual({
         camelizations: {},
         pathPrefix: "/auth",
         onFailure: OmniAuth.FailureEndpoint,
@@ -51,19 +50,14 @@ describe("OmniAuth::Configuration", () => {
         formCss: OmniAuth.Form.DEFAULT_CSS,
         testMode: false,
         allowedRequestMethods: ["post"],
+        mockAuth: { default: { provider: "default", uid: "1234", info: { name: "Example User" } } },
         silenceGetWarning: false,
         maxRememberedSignIns: 3,
         maxRememberedParamsBytesize: 512,
       });
-      expect(Object.keys(mockAuth)).toEqual(["default"]);
-      expect(plain(mockAuth["default"])).toEqual({
-        provider: "default",
-        uid: "1234",
-        info: { name: "Example User" },
-      });
-      expect(mockAuth["default"]?.constructor).toBe(OmniAuth.AuthHash);
-      expect((logger as Logger).constructor).toBe(Logger);
-      expect((logger as Logger).progname).toBe("omniauth");
+      expect(mockAuth["default"]).toBeInstanceOf(OmniAuth.AuthHash);
+      expect(logger).toBeInstanceOf(Logger);
+      expect(logger.progname).toBe("omniauth");
     });
 
     it("is memoized", () => {
@@ -72,16 +66,10 @@ describe("OmniAuth::Configuration", () => {
   });
 
   describe(".default_logger", () => {
-    it("logs to stdout as omniauth", () => {
-      const log = vi.spyOn(stdout, "write").mockImplementation(() => 0 as never);
-      try {
-        describedClass.defaultLogger().info("hello");
-        expect(log.mock.calls.map((c) => String(c[0])).join("")).toMatch(
-          /INFO -- omniauth: hello$/m,
-        );
-      } finally {
-        log.mockRestore();
-      }
+    it("logs to stdout as omniauth", async () => {
+      await expect(() => describedClass.defaultLogger().info("hello")).toOutput(
+        /INFO -- omniauth: hello$/m,
+      );
     });
   });
 
@@ -140,19 +128,35 @@ describe("OmniAuth::Configuration", () => {
     expect(OmniAuth.config().pathPrefix).toBe("/awesome");
   });
 
-  for (const [name, hook, value] of [
-    ["is able to set the on_failure rack app", "onFailure", "yoyo"],
-    ["is able to set hook on option_call", "beforeOptionsPhase", "yoyo"],
-    ["is able to set hook on request_call", "beforeRequestPhase", "heyhey"],
-    ["is able to set hook on callback_call", "beforeCallbackPhase", "heyhey"],
-    ["is able to set hook on after_request_phase", "afterRequestPhase", "byebye"],
-    ["is able to set request_validation_phase", "requestValidationPhase", "validated"],
-  ] as const) {
-    it(name, () => {
-      OmniAuth.configure((config) => config[hook](() => value));
-      expect((OmniAuth.config()[hook]() as () => unknown)()).toBe(value);
-    });
-  }
+  it("is able to set the on_failure rack app", () => {
+    OmniAuth.configure((config) => config.onFailure(() => "yoyo"));
+    expect((OmniAuth.config().onFailure() as () => unknown)()).toBe("yoyo");
+  });
+
+  it("is able to set hook on option_call", () => {
+    OmniAuth.configure((config) => config.beforeOptionsPhase(() => "yoyo"));
+    expect((OmniAuth.config().beforeOptionsPhase() as () => unknown)()).toBe("yoyo");
+  });
+
+  it("is able to set hook on request_call", () => {
+    OmniAuth.configure((config) => config.beforeRequestPhase(() => "heyhey"));
+    expect((OmniAuth.config().beforeRequestPhase() as () => unknown)()).toBe("heyhey");
+  });
+
+  it("is able to set hook on callback_call", () => {
+    OmniAuth.configure((config) => config.beforeCallbackPhase(() => "heyhey"));
+    expect((OmniAuth.config().beforeCallbackPhase() as () => unknown)()).toBe("heyhey");
+  });
+
+  it("is able to set hook on after_request_phase", () => {
+    OmniAuth.configure((config) => config.afterRequestPhase(() => "byebye"));
+    expect((OmniAuth.config().afterRequestPhase() as () => unknown)()).toBe("byebye");
+  });
+
+  it("is able to set request_validation_phase", () => {
+    OmniAuth.configure((config) => config.requestValidationPhase(() => "validated"));
+    expect((OmniAuth.config().requestValidationPhase() as () => unknown)()).toBe("validated");
+  });
 
   describe("mock auth", () => {
     let authHash: Record<string, unknown>;
@@ -200,7 +204,7 @@ describe("OmniAuth::Configuration", () => {
         uid: "42",
         info: { name: "Example User" },
       });
-      expect(mock.constructor).toBe(OmniAuth.AuthHash);
+      expect(mock).toBeInstanceOf(OmniAuth.AuthHash);
       expect(OmniAuth.config().mockAuth["twitter"]).toBe(mock);
     });
 
@@ -228,48 +232,62 @@ describe("OmniAuth::Configuration", () => {
         info,
         extra: { raw: "data" },
       });
-      expect(Object.fromEntries((mock as unknown as Hash<string, unknown>).entries())).toEqual({
+      expect(plain(mock)).toEqual({
         provider: "facebook",
         uid: "5",
-        info: expect.anything(),
+        info: { name: "Joe" },
         extra: { raw: "data" },
-      });
-      expect(Object.fromEntries((mock.get("info") as Hash<string, unknown>).entries())).toEqual({
-        name: "Joe",
       });
     });
   });
 
-  for (const [option, rubyName, min, low, nonIntegers] of [
-    ["maxRememberedSignIns", "max_remembered_sign_ins", 1, 0, [null, 2.5, "5"]],
-    ["maxRememberedParamsBytesize", "max_remembered_params_bytesize", 0, -1, [null, 1.5, "5"]],
-  ] as const) {
-    describe(`#${rubyName}`, () => {
-      const error = new ArgumentError(`${rubyName} must be an Integer of at least ${min}`);
-      let originalValue: number;
-      beforeEach(() => {
-        originalValue = OmniAuth.config()[option];
-      });
-      afterEach(() => {
-        OmniAuth.config()[option] = originalValue;
-      });
+  describe("#max_remembered_sign_ins", () => {
+    const error = new ArgumentError("max_remembered_sign_ins must be an Integer of at least 1");
+    let originalValue: number;
+    beforeEach(() => (originalValue = OmniAuth.config().maxRememberedSignIns));
+    afterEach(() => (OmniAuth.config().maxRememberedSignIns = originalValue));
 
-      it(`raises an error if set to less than ${min}`, () => {
-        expect(() => (OmniAuth.config()[option] = low)).toThrow(error);
-      });
-
-      it("raises an error if set to something other than an Integer", () => {
-        for (const value of nonIntegers) {
-          expect(() => (OmniAuth.config()[option] = value as number)).toThrow(error);
-        }
-      });
-
-      it(`accepts values greater than or equal to ${min}`, () => {
-        OmniAuth.config()[option] = min;
-        expect(OmniAuth.config()[option]).toBe(min);
-      });
+    it("raises an error if set to less than 1", () => {
+      expect(() => (OmniAuth.config().maxRememberedSignIns = 0)).toThrow(error);
     });
-  }
+
+    it("raises an error if set to something other than an Integer", () => {
+      for (const value of [null, 2.5, "5"]) {
+        expect(() => (OmniAuth.config().maxRememberedSignIns = value as number)).toThrow(error);
+      }
+    });
+
+    it("accepts values greater than or equal to 1", () => {
+      OmniAuth.config().maxRememberedSignIns = 1;
+      expect(OmniAuth.config().maxRememberedSignIns).toBe(1);
+    });
+  });
+
+  describe("#max_remembered_params_bytesize", () => {
+    const error = new ArgumentError(
+      "max_remembered_params_bytesize must be an Integer of at least 0",
+    );
+    let originalValue: number;
+    beforeEach(() => (originalValue = OmniAuth.config().maxRememberedParamsBytesize));
+    afterEach(() => (OmniAuth.config().maxRememberedParamsBytesize = originalValue));
+
+    it("raises an error if set to less than 0", () => {
+      expect(() => (OmniAuth.config().maxRememberedParamsBytesize = -1)).toThrow(error);
+    });
+
+    it("raises an error if set to something other than an Integer", () => {
+      for (const value of [null, 1.5, "5"]) {
+        expect(() => (OmniAuth.config().maxRememberedParamsBytesize = value as number)).toThrow(
+          error,
+        );
+      }
+    });
+
+    it("accepts values greater than or equal to 0", () => {
+      OmniAuth.config().maxRememberedParamsBytesize = 0;
+      expect(OmniAuth.config().maxRememberedParamsBytesize).toBe(0);
+    });
+  });
 
   describe("#add_camelization", () => {
     it("stores the camelization with string keys and values", () => {

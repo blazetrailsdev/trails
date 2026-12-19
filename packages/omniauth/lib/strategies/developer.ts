@@ -14,10 +14,6 @@ type DeveloperClass = ClassMethodsHost & typeof ClassMethods;
 export interface Developer extends StrategyHost {}
 
 export class Developer {
-  declare static option: (name: string, value?: unknown) => unknown;
-  declare static uid: DeveloperClass["uid"];
-  declare static info: DeveloperClass["info"];
-
   /** @inlinedFrom OmniAuth::Strategy#initialize omniauth/v2.4.2/lib/omniauth/strategy.rb:50-68 */
   constructor(app: unknown, ...args: unknown[]) {
     const block =
@@ -63,16 +59,17 @@ export class Developer {
 }
 
 include(Developer, Strategy);
+const klass = Developer as unknown as DeveloperClass;
 
-Developer.option("fields", ["name", "email"]);
-Developer.option("uidField", "email");
+klass.option("fields", ["name", "email"]);
+klass.option("uidField", "email");
 
-Developer.uid(function (this: object) {
+klass.uid(function (this: object) {
   const self = this as Developer;
   return self.request().params[String(self.options.get("uidField"))];
 });
 
-Developer.info(function (this: object) {
+klass.info(function (this: object) {
   const self = this as Developer;
   return Object.fromEntries(
     (self.options.get("fields") as string[]).map((field) => [
