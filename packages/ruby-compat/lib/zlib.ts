@@ -710,15 +710,39 @@ class Inflate {
   }
 
   /** `rb_inflate_inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2145`). */
-  inflate(string: string | Uint8Array): Uint8Array {
-    this.doInflate(string);
-    return this.z.detachBuffer();
+  inflate(src: string | Uint8Array | null): Uint8Array {
+    let dst: Uint8Array;
+    if (this.z.isFinished()) {
+      if (src == null) {
+        dst = this.z.detachBuffer();
+      } else {
+        this.z.appendBuffer(typeof src === "string" ? binaryBytes(src) : src);
+        dst = new Uint8Array();
+      }
+    } else {
+      this.doInflate(src);
+      dst = this.z.detachBuffer();
+      if (this.z.isFinished()) this.zstreamPassthroughInput();
+    }
+    return dst;
+  }
+
+  /** `zstream_passthrough_input` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:942`). */
+  private zstreamPassthroughInput(): void {
+    if (this.z.input.length > 0) {
+      this.z.appendBuffer(this.z.input);
+      this.z.input = new Uint8Array();
+    }
   }
 
   /** `do_inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2064`). */
   private doInflate(src: string | Uint8Array | null): void {
     if (src == null) {
-      this.z.run(new Uint8Array(), Zlib.FINISH);
+      try {
+        this.z.run(new Uint8Array(), Zlib.FINISH);
+      } catch {
+        throw new BufError("buffer error");
+      }
       return;
     }
     const bytes = typeof src === "string" ? binaryBytes(src) : src;
@@ -782,18 +806,14 @@ class Inflate {
   /**
    * `rb_inflate_addstr` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2210`), `Zlib::Inflate#<<`:
    * inflates the chunk and leaves its output in the buffer; once the stream
-   * has ended, input is passed through to the buffer as it is
-   * (`zstream_passthrough_input`, `zlib.c:942`).
+   * has ended, input is passed through to the buffer as it is.
    */
   append(src: string | Uint8Array | null): this {
     if (this.z.isFinished()) {
       if (src != null) this.z.appendBuffer(typeof src === "string" ? binaryBytes(src) : src);
     } else {
       this.doInflate(src);
-      if (this.z.isFinished() && this.z.input.length > 0) {
-        this.z.appendBuffer(this.z.input);
-        this.z.input = new Uint8Array();
-      }
+      if (this.z.isFinished()) this.zstreamPassthroughInput();
     }
     return this;
   }

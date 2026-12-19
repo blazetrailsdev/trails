@@ -361,6 +361,28 @@ describe("Zlib::Inflate#<<", () => {
     expect(new TextDecoder().decode(z2.finish())).toBe("hello worldXY");
   });
 
+  it("raises BufError when nil ends a truncated stream", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const zstream = new Zlib.Inflate();
+    zstream.append(deflated.subarray(0, 6));
+    expect(() => zstream.append(null)).toThrow(Zlib.BufError);
+  });
+
+  it("inflate passes input after the end of the stream through", () => {
+    const deflated = Zlib.Deflate.deflate("hello world");
+    const xy = new TextEncoder().encode("XY");
+    const joined = new Uint8Array(deflated.length + 2);
+    joined.set(deflated);
+    joined.set(xy, deflated.length);
+    const z1 = new Zlib.Inflate();
+    expect(new TextDecoder().decode(z1.inflate(joined))).toBe("hello world");
+    expect(new TextDecoder().decode(z1.finish())).toBe("XY");
+    const z2 = new Zlib.Inflate();
+    z2.append(joined);
+    expect(z2.inflate(xy)).toEqual(new Uint8Array());
+    expect(new TextDecoder().decode(z2.finish())).toBe("hello worldXYXY");
+  });
+
   it("finish raises BufError on a truncated stream", () => {
     const deflated = Zlib.Deflate.deflate("hello world");
     const zstream = new Zlib.Inflate();
