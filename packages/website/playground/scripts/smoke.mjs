@@ -148,7 +148,11 @@ const infoRequests = [];
 const starterRequests = [];
 context.on("request", (r) => {
   if (r.serviceWorker()) return;
-  if (/\/templates\/(bookshelf|new)\/|\/starter-(bookshelf|new)-/.test(r.url()))
+  if (
+    /\/templates\/(bookshelf|new)\/|\/starter-(bookshelf|new|chat)-|\/examples\/chat\//.test(
+      r.url(),
+    )
+  )
     starterRequests.push(r.url());
   if (/mailers-controller|\/actionmailer\//.test(r.url())) mailerRequests.push(r.url());
   if (/info-controller/.test(r.url())) infoRequests.push(r.url());
@@ -1235,7 +1239,10 @@ try {
           const cache = await caches.open(`trails-playground-${version}`);
           const keys = (await cache.keys()).map((r) => new URL(r.url).pathname);
           const assets = files.filter(
-            (f) => f.startsWith("assets/") && !f.startsWith("assets/editor"),
+            (f) =>
+              f.startsWith("assets/") &&
+              !f.startsWith("assets/editor") &&
+              !f.startsWith("assets/starter-chat-"),
           );
           return keys.filter((k) => k.includes("/assets/")).length >= assets.length ? keys : null;
         });
@@ -1244,6 +1251,10 @@ try {
       if (!keys) throw new Error("a phone did not precache the app within 120s");
       const editorFiles = keys.filter((k) => k.includes("/assets/editor"));
       if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
+      const chatFiles = keys.filter((k) =>
+        /\/assets\/starter-chat-|\/images\/chat\.sqlite/.test(k),
+      );
+      if (chatFiles.length) throw new Error(`the blog precached chat: ${chatFiles[0]}`);
       const checkerFiles = keys.filter((k) => k.includes("declarations"));
       if (checkerFiles.length) {
         throw new Error(`a phone precached the type checker: ${checkerFiles[0]}`);
@@ -1314,6 +1325,138 @@ try {
       await bare.close();
     }
     console.log("a browser without working service workers is told so");
+  }
+  {
+    const chatUrl = `${url.split("#")[0]}#app=chat`;
+    await page.goto("about:blank");
+    await page.goto(chatUrl);
+    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+    const chat = page.frameLocator("#preview");
+    const submit = (action, fields, method = "post") =>
+      chat.locator("body").evaluate(
+        (body, [action, fields, method]) => {
+          const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
+          const form = Object.assign(document.createElement("form"), {
+            action: `${root}${action}`,
+            method: "post",
+          });
+          form.dataset.turbo = "false";
+          const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
+          for (const [name, value] of Object.entries({
+            ...fields,
+            authenticity_token: token,
+            ...(method === "post" ? {} : { _method: method }),
+          })) {
+            form.append(Object.assign(document.createElement("input"), { name, value }));
+          }
+          body.append(form);
+          form.submit();
+        },
+        [action, fields, method],
+      );
+    await chat.locator('input[name="user[name]"]').waitFor({ timeout: 60_000 });
+    await chat.locator('input[name="user[name]"]').fill("Smoke");
+    await chat.locator('input[name="user[email_address]"]').fill("smoke@example.com");
+    await chat.locator('input[name="user[password]"]').fill("password");
+    await chat.locator('form[action$="/first_run"] button[type="submit"]').click();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    console.log("chat's first-run setup created the account");
+
+    await submit("/session", {}, "delete");
+    await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
+    await chat.locator('input[name="email_address"]').fill("smoke@example.com");
+    await chat.locator('input[name="password"]').fill("password");
+    await chat.locator('button[name="log_in"]').click();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    console.log("chat signs out and signs back in with CSRF");
+
+    const room = await chat
+      .locator("body")
+      .evaluate(() => /\/rooms\/(\d+)/.exec(globalThis.location.pathname)?.[1] ?? null);
+    if (!room) throw new Error("chat did not open a room after sign-in");
+    const backToRoom = async () => {
+      await page.waitForFunction(
+        () =>
+          /\/messages$/.test(document.querySelector("#preview")?.contentWindow?.location.pathname),
+        null,
+        { timeout: 60_000 },
+      );
+      await chat.locator("body").evaluate(() => {
+        globalThis.location.pathname = globalThis.location.pathname.replace(/\/messages$/, "");
+      });
+    };
+    await submit(`/rooms/${room}/messages`, { "message[body]": "Hello from the smoke test" });
+    await backToRoom();
+    await chat
+      .locator(".message", { hasText: "Hello from the smoke test" })
+      .waitFor({ timeout: 60_000 });
+    console.log("chat saves a message sent through a plain form submission");
+
+    await chat.locator("body").evaluate((body, room) => {
+      const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
+      const form = Object.assign(document.createElement("form"), {
+        action: `${root}/rooms/${room}/messages`,
+        method: "post",
+        enctype: "multipart/form-data",
+      });
+      form.dataset.turbo = "false";
+      form.id = "smoke-upload";
+      form.append(
+        Object.assign(document.createElement("input"), {
+          name: "authenticity_token",
+          value: document.querySelector('meta[name="csrf-token"]')?.content ?? "",
+        }),
+        Object.assign(document.createElement("input"), {
+          type: "file",
+          name: "message[attachment]",
+        }),
+      );
+      body.append(form);
+    }, room);
+    await chat
+      .locator('#smoke-upload input[type="file"]')
+      .setInputFiles(
+        new URL("../../../../examples/chat/test/fixtures/files/moon.jpg", import.meta.url).pathname,
+      );
+    await chat.locator("#smoke-upload").evaluate((form) => form.submit());
+    await backToRoom();
+    const shown = () =>
+      chat
+        .locator(".message img[src*='/rails/active_storage/'], .message img[src*='/blobs/']")
+        .last()
+        .evaluate(
+          (img) =>
+            img.complete && img.naturalWidth > 0
+              ? true
+              : new Promise((resolve) => {
+                  img.onload = () => resolve(img.naturalWidth > 0);
+                  img.onerror = () => resolve(false);
+                }),
+          null,
+          { timeout: 60_000 },
+        );
+    if (!(await shown())) throw new Error("chat did not show the uploaded image");
+    await page.reload();
+    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+    await chat
+      .locator(".message", { hasText: "Hello from the smoke test" })
+      .waitFor({ timeout: 60_000 });
+    if (!(await shown())) throw new Error("chat lost the uploaded image after a restart");
+    console.log("chat shows an uploaded image after the app restarts in the tab");
+    await menu("#reset-files");
+    await confirmAndReboot();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    if (!(await shown())) throw new Error("Reset files broke chat's layout or attachments");
+    console.log("Reset files keeps chat booting with its built assets");
   }
   if (overlaps.length) throw new Error(`async context scopes overlapped: ${overlaps[0]}`);
   console.log("no boot, request or socket overlapped another's async context scopes");
