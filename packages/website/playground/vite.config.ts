@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 import { runtimeConfig } from "@blazetrails/browser-runtime/vite";
 import { declarationFiles } from "./scripts/declarations.ts";
-import { starterImages } from "./scripts/images.ts";
+import { starterAssets, starterImages } from "./scripts/images.ts";
 
 const resolve = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -56,6 +56,7 @@ const STARTER_SOURCES: [string, string][] = [
   ["/examples/browser-sqlite/", "blog"],
   ["/playground/templates/bookshelf/", "bookshelf"],
   ["/playground/templates/new/", "new"],
+  ["/examples/chat/", "chat"],
 ];
 
 function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
@@ -86,21 +87,25 @@ function trailsDeclarations(): Plugin {
 function trailsStarterImages(): Plugin {
   return {
     name: "trails-starter-images",
+    async buildStart() {
+      if (this.meta.watchMode) return;
+      await starterAssets();
+    },
     async generateBundle() {
       for (const [fileName, source] of Object.entries(await starterImages())) {
         this.emitFile({ type: "asset", fileName, source });
       }
     },
     configureServer(server) {
-      let images: Promise<Record<string, Uint8Array>> | null = null;
-      server.watcher.on("change", () => {
-        images = null;
-      });
+      const images = new Map<string, Promise<Record<string, Uint8Array>>>();
+      server.watcher.on("change", () => images.clear());
       server.middlewares.use((request, response, next) => {
         const path = new URL(request.url ?? "/", "http://localhost").pathname;
         const fileName = path.slice(server.config.base.length);
         if (!/^images\/\w+\.sqlite$/.test(fileName)) return next();
-        (images ??= starterImages()).then(
+        const name = fileName.slice("images/".length, -".sqlite".length);
+        if (!images.has(name)) images.set(name, starterImages([name]));
+        images.get(name)!.then(
           (built) => {
             const bytes = built[fileName];
             if (!bytes) return next();
@@ -108,7 +113,7 @@ function trailsStarterImages(): Plugin {
             response.end(bytes);
           },
           (e: unknown) => {
-            images = null;
+            images.delete(name);
             next(e);
           },
         );

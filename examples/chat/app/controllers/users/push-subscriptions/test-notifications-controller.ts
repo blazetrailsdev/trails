@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { SecureRandom } from "@blazetrails/ruby-compat";
 import { ApplicationController } from "../../application-controller.ts";
 import { Current } from "../../../models/current.ts";
 import type { Subscription } from "../../../models/push/subscription.ts";
@@ -15,7 +15,7 @@ export class TestNotificationsController extends ApplicationController {
     await (
       await this.pushSubscription.notification({
         title: "Chat Test",
-        body: randomUUID(),
+        body: SecureRandom.uuid(),
         path: this.userPushSubscriptionsUrl(),
       })
     ).deliver();

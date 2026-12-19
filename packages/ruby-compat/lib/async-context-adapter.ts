@@ -10,7 +10,7 @@ export interface AsyncContextAdapter {
   /** @noRailsEquivalent PERMANENT */
   snapshot?(): unknown;
   /** @noRailsEquivalent PERMANENT */
-  turn?<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R>;
+  turn?<R>(seat: unknown, fn: () => R | Promise<R>, parentSeat?: unknown): Promise<R>;
   /** @noRailsEquivalent PERMANENT */
   fork?<R>(fn: () => R): R;
   /** @noRailsEquivalent PERMANENT */
@@ -67,9 +67,9 @@ function createFallbackAdapter(): AsyncContextAdapter {
     snapshot(): unknown {
       return tc39AsyncContext() ? undefined : snapshot();
     },
-    turn<R>(seat: unknown, fn: () => R | Promise<R>): Promise<R> {
+    turn<R>(seat: unknown, fn: () => R | Promise<R>, parentSeat: unknown = seat): Promise<R> {
       if (tc39AsyncContext()) return (async () => fn())();
-      const parent = (seat as Map<Cell, unknown> | undefined)?.get(turnCell);
+      const parent = (parentSeat as Map<Cell, unknown> | undefined)?.get(turnCell);
       const token = {};
       const run = async () => {
         const before = snapshot();

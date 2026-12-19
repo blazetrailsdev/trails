@@ -148,7 +148,11 @@ const infoRequests = [];
 const starterRequests = [];
 context.on("request", (r) => {
   if (r.serviceWorker()) return;
-  if (/\/templates\/(bookshelf|new)\/|\/starter-(bookshelf|new)-/.test(r.url()))
+  if (
+    /\/templates\/(bookshelf|new)\/|\/starter-(bookshelf|new|chat)-|\/examples\/chat\//.test(
+      r.url(),
+    )
+  )
     starterRequests.push(r.url());
   if (/mailers-controller|\/actionmailer\//.test(r.url())) mailerRequests.push(r.url());
   if (/info-controller/.test(r.url())) infoRequests.push(r.url());
@@ -1235,7 +1239,10 @@ try {
           const cache = await caches.open(`trails-playground-${version}`);
           const keys = (await cache.keys()).map((r) => new URL(r.url).pathname);
           const assets = files.filter(
-            (f) => f.startsWith("assets/") && !f.startsWith("assets/editor"),
+            (f) =>
+              f.startsWith("assets/") &&
+              !f.startsWith("assets/editor") &&
+              !f.startsWith("assets/starter-chat-"),
           );
           return keys.filter((k) => k.includes("/assets/")).length >= assets.length ? keys : null;
         });
@@ -1244,6 +1251,10 @@ try {
       if (!keys) throw new Error("a phone did not precache the app within 120s");
       const editorFiles = keys.filter((k) => k.includes("/assets/editor"));
       if (editorFiles.length) throw new Error(`a phone precached Monaco: ${editorFiles[0]}`);
+      const chatFiles = keys.filter((k) =>
+        /\/assets\/starter-chat-|\/images\/chat\.sqlite/.test(k),
+      );
+      if (chatFiles.length) throw new Error(`the blog precached chat: ${chatFiles[0]}`);
       const checkerFiles = keys.filter((k) => k.includes("declarations"));
       if (checkerFiles.length) {
         throw new Error(`a phone precached the type checker: ${checkerFiles[0]}`);
@@ -1314,6 +1325,110 @@ try {
       await bare.close();
     }
     console.log("a browser without working service workers is told so");
+  }
+  if (engine === "firefox") {
+    console.log("chat's section skips Firefox; see chat-playground-firefox-csp-blocks-assets");
+  } else if ((await page.evaluate(() => document.body.dataset.storage)) !== "opfs") {
+    console.log("chat needs FTS5, which the in-memory sql.js fallback lacks; skipped without OPFS");
+  } else {
+    const chatUrl = `${url.split("#")[0]}#app=chat`;
+    await page.goto("about:blank");
+    await page.goto(chatUrl);
+    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+    const chat = page.frameLocator("#preview");
+    const submit = (action, fields, method = "post") =>
+      chat.locator("body").evaluate(
+        (body, [action, fields, method]) => {
+          const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
+          const form = Object.assign(document.createElement("form"), {
+            action: `${root}${action}`,
+            method: "post",
+          });
+          form.dataset.turbo = "false";
+          const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
+          for (const [name, value] of Object.entries({
+            ...fields,
+            authenticity_token: token,
+            ...(method === "post" ? {} : { _method: method }),
+          })) {
+            form.append(Object.assign(document.createElement("input"), { name, value }));
+          }
+          body.append(form);
+          form.submit();
+        },
+        [action, fields, method],
+      );
+    await chat.locator('input[name="user[name]"]').waitFor({ timeout: 60_000 });
+    await chat.locator('input[name="user[name]"]').fill("Smoke");
+    await chat.locator('input[name="user[email_address]"]').fill("smoke@example.com");
+    await chat.locator('input[name="user[password]"]').fill("password");
+    await chat.locator('form[action$="/first_run"] button[type="submit"]').click();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    console.log("chat's first-run setup created the account");
+
+    await submit("/session", {}, "delete");
+    await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
+    await chat.locator('input[name="email_address"]').fill("smoke@example.com");
+    await chat.locator('input[name="password"]').fill("password");
+    await chat.locator('button[name="log_in"]').click();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    console.log("chat signs out and signs back in with CSRF");
+
+    const room = await chat
+      .locator("body")
+      .evaluate(() => /\/rooms\/(\d+)/.exec(globalThis.location.pathname)?.[1] ?? null);
+    if (!room) throw new Error("chat did not open a room after sign-in");
+    const backToRoom = async () => {
+      await page.waitForFunction(
+        () =>
+          /\/messages$/.test(document.querySelector("#preview")?.contentWindow?.location.pathname),
+        null,
+        { timeout: 60_000 },
+      );
+      await chat.locator("body").evaluate(() => {
+        globalThis.location.pathname = globalThis.location.pathname.replace(/\/messages$/, "");
+      });
+    };
+    await submit(`/rooms/${room}/messages`, { "message[body]": "Hello from the smoke test" });
+    await backToRoom();
+    await chat
+      .locator(".message", { hasText: "Hello from the smoke test" })
+      .waitFor({ timeout: 60_000 });
+    console.log("chat saves a message sent through a plain form submission");
+    await page.waitForFunction(
+      () =>
+        /(Performed|Error performing) Room::PushMessageJob/.test(
+          document.querySelector("#console")?.textContent ?? "",
+        ),
+      null,
+      { timeout: 60_000 },
+    );
+    const jobErrors = (await page.locator("#console").innerText())
+      .split("\n")
+      .filter((line) => line.includes("Error performing"));
+    if (jobErrors.length > 0) {
+      throw new Error(`chat's jobs failed in the tab:\n${jobErrors.join("\n")}`);
+    }
+    console.log("chat's jobs run in the tab");
+    await page.reload();
+    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+    await chat
+      .locator(".message", { hasText: "Hello from the smoke test" })
+      .waitFor({ timeout: 60_000 });
+    console.log("chat keeps its messages after the app restarts in the tab");
+    await menu("#reset-files");
+    await confirmAndReboot();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    console.log("Reset files keeps chat booting with its built assets");
   }
   if (overlaps.length) throw new Error(`async context scopes overlapped: ${overlaps[0]}`);
   console.log("no boot, request or socket overlapped another's async context scopes");
