@@ -1,4 +1,3 @@
-import type {} from "@blazetrails/vitest-matchers";
 import { block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";

@@ -1,4 +1,3 @@
-import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Logger } from "@blazetrails/ruby-compat/logger";

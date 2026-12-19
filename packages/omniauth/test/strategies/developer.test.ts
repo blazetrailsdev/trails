@@ -1,4 +1,3 @@
-import type {} from "@blazetrails/vitest-matchers";
 import { Builder, MockRequest } from "@blazetrails/rack";
 import { Cookie } from "@blazetrails/rack-session";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";

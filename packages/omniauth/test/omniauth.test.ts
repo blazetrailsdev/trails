@@ -1,4 +1,3 @@
-import type {} from "@blazetrails/vitest-matchers";
 import { include } from "@blazetrails/ruby-compat/include";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OmniAuth } from "../lib/omniauth.js";
