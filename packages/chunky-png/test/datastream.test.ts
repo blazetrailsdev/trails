@@ -1,6 +1,6 @@
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
-import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
+import { forceEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, expect, it } from "vitest";
 import {
@@ -194,7 +194,12 @@ describe("ChunkyPNG::Datastream", () => {
 
     it("should transform non UTF-8 iTXt fields to UTF-8 on write", () => {
       const parsed = serializedChunk(
-        new Chunk.InternationalText("Comment", "®", "", "ƒ"),
+        new Chunk.InternationalText(
+          "Comment",
+          forceEncoding(new Uint8Array([0xae]), "Windows-1252"),
+          "",
+          forceEncoding(new Uint8Array([0x83]), "Windows-1252"),
+        ),
       ) as Chunk.InternationalText;
 
       expect(parsed.text).toBe("®");

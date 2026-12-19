@@ -1,3 +1,4 @@
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { pack } from "@blazetrails/ruby-compat/array";
@@ -47,8 +48,8 @@ export class Datastream {
     return ds!;
   }
 
-  static fromIo(io: ChunkReadIO & { setEncoding(enc: string): unknown }): Datastream {
-    io.setEncoding("BINARY");
+  static fromIo(io: ChunkReadIO & { setEncoding(enc: Encoding): unknown }): Datastream {
+    io.setEncoding(Encoding.BINARY);
     this.verifySignatureBang(io);
 
     const ds = new this();

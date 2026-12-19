@@ -275,6 +275,7 @@ export class StringIO<S extends string | Uint8Array = string> {
    * @noRailsEquivalent PERMANENT
    */
   gets(): S | null {
+    if (!this.#_readable) throw new IOError("not opened for reading");
     if (this.isEof()) return null;
     const newline = this.#ptr.string.indexOf(0x0a, this.#ptr.pos);
     const end = newline === -1 ? this.#ptr.string.length : newline + 1;
@@ -290,11 +291,13 @@ export class StringIO<S extends string | Uint8Array = string> {
    * @noRailsEquivalent PERMANENT
    */
   each(block: (line: S) => void): this {
+    if (!this.#_readable) throw new IOError("not opened for reading");
     while (!this.isEof()) block(this.gets()!);
     return this;
   }
 
   isEof(): boolean {
+    if (!this.#_readable) throw new IOError("not opened for reading");
     return this.#ptr.pos >= this.#ptr.string.length;
   }
 

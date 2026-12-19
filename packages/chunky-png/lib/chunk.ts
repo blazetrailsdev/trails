@@ -1,3 +1,4 @@
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { pack, unpack } from "@blazetrails/ruby-compat/array";
 import { fetch } from "@blazetrails/ruby-compat/hash";
@@ -390,7 +391,7 @@ export class InternationalText extends Base {
   }
 
   get content(): Uint8Array {
-    let textField = this.text;
+    let textField = encode(this.text, "utf-8");
     textField =
       this.compressed === ChunkyPNG.COMPRESSED_CONTENT
         ? Zlib.Deflate.deflate(textField)
@@ -401,7 +402,7 @@ export class InternationalText extends Base {
         this.compressed,
         this.compression,
         this.languageTag,
-        this.translatedKeyword,
+        encode(this.translatedKeyword, "utf-8"),
         textField,
       ],
       "Z*CCZ*Z*a*",

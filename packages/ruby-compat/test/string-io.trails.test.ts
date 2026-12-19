@@ -175,6 +175,9 @@ describe("StringIO.new with a mode", () => {
     io.write("x");
     expect(io.string()).toBe("x");
     expect(() => io.read()).toThrow(IOError);
+    expect(() => io.gets()).toThrow(IOError);
+    expect(() => io.isEof()).toThrow(IOError);
+    expect(() => io.each(() => {})).toThrow(IOError);
   });
 
   it("writes at the end for a", () => {

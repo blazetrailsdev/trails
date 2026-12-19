@@ -716,7 +716,11 @@ class Inflate {
   }
 
   /** `do_inflate` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2064`). */
-  private doInflate(src: string | Uint8Array): void {
+  private doInflate(src: string | Uint8Array | null): void {
+    if (src == null) {
+      this.z.run(new Uint8Array(), Zlib.FINISH);
+      return;
+    }
     const bytes = typeof src === "string" ? binaryBytes(src) : src;
     this.fed.push(bytes);
     try {
@@ -771,16 +775,26 @@ class Inflate {
    * and otherwise answers the output still held in the buffer.
    */
   finish(): Uint8Array {
-    if (!this.isFinished()) throw new BufError("buffer error");
+    if (!this.z.isFinished(true)) throw new BufError("buffer error");
     return this.z.detachBuffer();
   }
 
   /**
    * `rb_inflate_addstr` (`vendor/ruby/v3.3.11/ext/zlib/zlib.c:2210`), `Zlib::Inflate#<<`:
-   * inflates the chunk and leaves its output in the buffer.
+   * inflates the chunk and leaves its output in the buffer; once the stream
+   * has ended, input is passed through to the buffer as it is
+   * (`zstream_passthrough_input`, `zlib.c:942`).
    */
-  append(src: string | Uint8Array): this {
-    this.doInflate(src);
+  append(src: string | Uint8Array | null): this {
+    if (this.z.isFinished()) {
+      if (src != null) this.z.appendBuffer(typeof src === "string" ? binaryBytes(src) : src);
+    } else {
+      this.doInflate(src);
+      if (this.z.isFinished() && this.z.input.length > 0) {
+        this.z.appendBuffer(this.z.input);
+        this.z.input = new Uint8Array();
+      }
+    }
     return this;
   }
 }
