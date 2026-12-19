@@ -1,5 +1,5 @@
 import { block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import { isPlainHash } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, TopLevel } from "@blazetrails/ruby-compat/object";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Builder } from "../lib/builder.js";
@@ -13,29 +13,22 @@ describe("OmniAuth::Builder", () => {
     return class {
       block = null as unknown;
       opts: Record<string, unknown> = {};
-
-      constructor(
-        public app: unknown,
-        ...args: unknown[]
-      ) {
+      args: unknown[];
+      app: unknown;
+      constructor(app: unknown, ...args: unknown[]) {
         if (rbBlockGivenP(args.at(-1))) this.block = args.pop();
         if (isPlainHash(args.at(-1))) this.opts = args.pop() as Record<string, unknown>;
-        this.args = args;
+        [this.app, this.args] = [app, args];
       }
-
-      args: unknown[];
     };
   }
 
-  const stubStrategy = (value: unknown) =>
-    ((Strategies as unknown as Record<string, unknown>)["MyStrategy"] = value);
-  afterEach(() => delete (Strategies as unknown as Record<string, unknown>)["MyStrategy"]);
+  const stubStrategy = (v: unknown) => ((Strategies as unknown as Env)["MyStrategy"] = v);
+  afterEach(() => delete (Strategies as unknown as Env)["MyStrategy"]);
+  afterEach(() => delete (TopLevel as Env)["MyStrategy"]);
 
-  type Hook = "onFailure" | "beforeOptionsPhase" | "beforeRequestPhase";
-  function withConfigReset(
-    option: Hook | "afterRequestPhase" | "beforeCallbackPhase",
-    fn: () => void,
-  ) {
+  type Hook = "onFailure" | "beforeOptionsPhase" | "beforeRequestPhase" | "afterRequestPhase";
+  function withConfigReset(option: Hook | "beforeCallbackPhase", fn: () => void) {
     const oldConfig = OmniAuth.config()[option]();
     fn();
     const writer = `set${option[0].toUpperCase()}${option.slice(1)}` as "setOnFailure";
@@ -83,7 +76,7 @@ describe("OmniAuth::Builder", () => {
       const builder = new Builder(null);
       const use = vi.spyOn(builder, "use");
       builder.provider("my_strategy");
-      expect(use).toHaveBeenCalledWith(klass, {});
+      expect(use).toHaveBeenCalledWith(klass);
     });
 
     it("accepts a class", () => {
@@ -104,16 +97,13 @@ describe("OmniAuth::Builder", () => {
 
     it("doesn't translate a symbol to a top-level constant", () => {
       class MyStrategy {}
-      (globalThis as Record<string, unknown>)["MyStrategy"] = MyStrategy;
-      try {
-        expect(() => new Builder(null, {}, (b) => (b as Builder).provider("my_strategy"))).toThrow(
-          new LoadError(
-            'Could not find matching strategy for "my_strategy". You may need to install an additional gem (such as omniauth-my_strategy).',
-          ),
-        );
-      } finally {
-        delete (globalThis as Record<string, unknown>)["MyStrategy"];
-      }
+      (TopLevel as Record<string, unknown>)["MyStrategy"] = MyStrategy;
+
+      expect(() => new Builder(null, {}, (b) => (b as Builder).provider("my_strategy"))).toThrow(
+        new LoadError(
+          'Could not find matching strategy for "my_strategy". You may need to install an additional gem (such as omniauth-my_strategy).',
+        ),
+      );
     });
   });
 

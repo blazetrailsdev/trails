@@ -97,7 +97,7 @@ export class OmniAuth {
     return this.config().logger;
   }
 
-  static mockAuthFor(provider: string): AuthHash {
+  static mockAuthFor(provider: string): AuthHash | null {
     const mockAuth = this.config().mockAuth;
     const mock = Object.hasOwn(mockAuth, String(provider)) ? mockAuth[String(provider)] : null;
     return rtest(mock) ? mock : (mockAuth["default"] ?? null);

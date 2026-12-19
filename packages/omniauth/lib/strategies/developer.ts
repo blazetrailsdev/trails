@@ -1,7 +1,13 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include } from "@blazetrails/ruby-compat/include";
-import { isPlainHash, rbInspect, rbModToS, rtest } from "@blazetrails/ruby-compat/object";
+import {
+  camelized,
+  isPlainHash,
+  rbInspect,
+  rbModToS,
+  rtest,
+} from "@blazetrails/ruby-compat/object";
 import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
 import { Form } from "../form.js";
 import { Strategies } from "../omniauth.js";
@@ -73,10 +79,13 @@ klass.info(function (this: object) {
   const self = this as Developer;
   return Object.fromEntries(
     (self.options.get("fields") as string[]).map((field) => [
-      field,
+      camelized(field),
       self.request().params[String(field)],
     ]),
   );
 });
 
 Strategies.Developer = Developer;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Developer, null, "OmniAuth::Strategies::Developer"]]);

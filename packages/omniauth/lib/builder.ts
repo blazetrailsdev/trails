@@ -2,7 +2,7 @@ import { Builder as RackBuilder } from "@blazetrails/rack";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { isPlainHash, rbInspect, rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbInspect, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbConstGet } from "@blazetrails/ruby-compat/variable";
 import { OmniAuth, type Configuration } from "./omniauth.js";
 import "./strategies/developer.js";
@@ -14,37 +14,39 @@ export class Builder extends RackBuilder {
   _builtApp?: ReturnType<RackBuilder["toApp"]>;
 
   onFailure(block: Block): void {
-    TopLevel.OmniAuth!.config().setOnFailure(block);
+    OmniAuth.config().setOnFailure(block);
   }
 
   beforeOptionsPhase(block: Block): void {
-    TopLevel.OmniAuth!.config().setBeforeOptionsPhase(block);
+    OmniAuth.config().setBeforeOptionsPhase(block);
   }
 
   beforeRequestPhase(block: Block): void {
-    TopLevel.OmniAuth!.config().setBeforeRequestPhase(block);
+    OmniAuth.config().setBeforeRequestPhase(block);
   }
 
   afterRequestPhase(block: Block): void {
-    TopLevel.OmniAuth!.config().setAfterRequestPhase(block);
+    OmniAuth.config().setAfterRequestPhase(block);
   }
 
   beforeCallbackPhase(block: Block): void {
-    TopLevel.OmniAuth!.config().setBeforeCallbackPhase(block);
+    OmniAuth.config().setBeforeCallbackPhase(block);
   }
 
   configure<T>(block: (config: Configuration) => T): T {
-    return TopLevel.OmniAuth!.configure(block);
+    return OmniAuth.configure(block);
   }
 
+  override options(): Record<string, unknown>;
+  override options(options: Record<string, unknown> | null): Record<string, unknown> | null;
   override options(
     options: Record<string, unknown> | null | false = false,
-  ): Record<string, unknown> {
+  ): Record<string, unknown> | null {
     switch (options) {
       case false:
         return (this._options ??= {});
       default:
-        return (this._options = options!);
+        return (this._options = options!) as Record<string, unknown> | null;
     }
   }
 
@@ -52,13 +54,13 @@ export class Builder extends RackBuilder {
     const block = rbBlockGivenP(args.at(-1)) ? (args.pop() as Block) : null;
     const opts = isPlainHash(args.at(-1)) ? (args.pop() as Record<string, unknown>) : {};
     let middleware: unknown;
-    if (typeof klass === "function") {
+    if (typeof klass === "function" && klass.prototype !== undefined) {
       middleware = klass;
     } else {
       try {
         middleware = rbConstGet(
-          TopLevel.OmniAuth!.Strategies,
-          TopLevel.OmniAuth!.Utils.camelize(klass as string),
+          OmniAuth.Strategies,
+          OmniAuth.Utils.camelize(klass as string),
           true,
           false,
         );
@@ -70,7 +72,9 @@ export class Builder extends RackBuilder {
       }
     }
 
-    return this.use(middleware, ...args, { ...this.options(), ...opts }, ...(block ? [block] : []));
+    const kwargs = { ...this.options(), ...opts };
+    const splat = Object.keys(kwargs).length > 0 ? [kwargs] : [];
+    return this.use(middleware, ...args, ...splat, ...(block ? [block] : []));
   }
 
   override async call(env: Record<string, unknown>): Promise<unknown> {
@@ -79,3 +83,6 @@ export class Builder extends RackBuilder {
 }
 
 OmniAuth.Builder = Builder;
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => Builder, null, "OmniAuth::Builder"]]);

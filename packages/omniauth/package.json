@@ -9,12 +9,12 @@
   },
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth#readme",
   "type": "module",
-  "main": "dist/omniauth.js",
-  "types": "dist/omniauth.d.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/omniauth.d.ts",
-      "default": "./dist/omniauth.js"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./*.js": {
       "types": "./dist/*.d.ts",

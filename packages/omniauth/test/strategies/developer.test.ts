@@ -135,10 +135,10 @@ describe("OmniAuth::Strategies::Developer", () => {
 
     describe("with custom options", () => {
       beforeEach(async () => {
-        app = build(true, { fields: ["firstName", "lastName"], uidField: "lastName" });
+        app = build(true, { fields: ["first_name", "last_name"], uidField: "last_name" });
         await request("GET", "/auth/developer/callback", {
-          firstName: "Example",
-          lastName: "User",
+          first_name: "Example",
+          last_name: "User",
         });
       });
 
