@@ -167,6 +167,7 @@ if [ "${1:-}" = --self-test ]; then
   script=$(realpath "$0")
   repo=$(mktemp -d)
   trap 'rm -rf "$repo"' EXIT
+  unset $(git rev-parse --local-env-vars)
   git -C "$repo" init -q
   mkdir -p "$repo/packages/jwt/lib"
   echo x >"$repo/packages/jwt/lib/jwt.ts"
