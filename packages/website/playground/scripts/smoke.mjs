@@ -1326,10 +1326,8 @@ try {
     }
     console.log("a browser without working service workers is told so");
   }
-  if (engine !== "chromium") {
-    console.log(
-      "chat's section runs in Chromium only; see chat-playground-firefox-csp-blocks-assets",
-    );
+  if (engine === "firefox") {
+    console.log("chat's section skips Firefox; see chat-playground-firefox-csp-blocks-assets");
   } else if ((await page.evaluate(() => document.body.dataset.storage)) !== "opfs") {
     console.log("chat needs FTS5, which the in-memory sql.js fallback lacks; skipped without OPFS");
   } else {
