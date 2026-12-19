@@ -797,6 +797,7 @@ jobs:
           scripts/typescript-prerelease-pin.test.ts
           scripts/release-bootstrap.test.ts
           scripts/release-trust.test.ts
+          scripts/release-hooks.test.ts
           scripts/package-size/side-effects.test.ts
           scripts/package-size/optional-peers-dts.test.ts
           scripts/require-canonical-rebuild-directives.test.ts
