@@ -1,8 +1,6 @@
 import { BinaryType } from "@blazetrails/activemodel";
 import { Base, QueryAttribute, SchemaDumper } from "@blazetrails/activerecord";
-import { constSet, Dir, getFs, rbFLoad, StringIO, TopLevel } from "@blazetrails/ruby-compat";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { Dir, getFs, Open3, StringIO } from "@blazetrails/ruby-compat";
 import { EXAMPLES } from "../src/host/examples.ts";
 
 const APPLICATION_ID = 0x54524c53;
@@ -11,8 +9,8 @@ const IMAGE_TABLES = ["sqlar", "trails_meta"];
 
 /**
  * Each starter's root and the entries its image holds. One marked `true`
- * needs its application to migrate, so its image holds only its files and
- * the tab migrates it at first boot.
+ * boots in its `playground` environment, keeps its own `db/schema.ts`, and
+ * packs the files its seed stores under `storage/`.
  */
 const STARTERS: Record<string, [string, string[], true?]> = {
   blog: [
@@ -29,7 +27,17 @@ const STARTERS: Record<string, [string, string[], true?]> = {
   ],
   chat: [
     new URL("../../../../examples/chat/", import.meta.url).pathname,
-    ["app", "config", "db", "lib", "public", "config.ts", "tsconfig.json", "package.json"],
+    [
+      "app",
+      "config",
+      "db",
+      "lib",
+      "packages",
+      "public",
+      "config.ts",
+      "tsconfig.json",
+      "package.json",
+    ],
     true,
   ],
 };
@@ -41,14 +49,20 @@ let assets: Promise<unknown> | null = null;
  * image and its template files hold `public/vite-playground`.
  */
 export function starterAssets(): Promise<unknown> {
-  return (assets ??= promisify(execFile)(
-    "pnpm",
-    ["exec", "vite", "build", "--mode", "playground"],
-    { cwd: STARTERS.chat[0] },
+  return (assets ??= run(
+    {},
+    `cd ${shell(STARTERS.chat[0])} && pnpm exec vite build --mode playground`,
   ).catch((e: unknown) => {
     assets = null;
     throw e;
   }));
+}
+
+const shell = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+
+async function run(env: Record<string, string>, command: string): Promise<void> {
+  const [output, status] = await Open3.capture2e(env, command);
+  if (!status.isSuccess()) throw new Error(`${command} failed:\n${output}`);
 }
 
 async function appFiles(root: string, entries: string[]): Promise<Record<string, Uint8Array>> {
@@ -57,7 +71,10 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
   const walk = async (rel: string): Promise<void> => {
     const stat = await fs.stat!(root + rel);
     if (stat.isDirectory()) {
-      for (const name of (await fs.readdir!(root + rel)).sort()) await walk(`${rel}/${name}`);
+      for (const name of (await fs.readdir!(root + rel)).sort()) {
+        if (!/^(node_modules|dist|dist-test|.*\.tsbuildinfo)$/.test(name))
+          await walk(`${rel}/${name}`);
+      }
     } else {
       files[rel] = await fs.readFile(root + rel);
     }
@@ -68,34 +85,37 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
 
 async function starterImage(name: string, version: string): Promise<Uint8Array> {
   const fs = getFs();
-  const [root, entries, migratesAtBoot] = STARTERS[name];
+  const [root, entries, playground] = STARTERS[name];
   const open = EXAMPLES[name].open.slice(1);
-  if (migratesAtBoot) await starterAssets();
+  if (playground) await starterAssets();
   const dir = await fs.mkdtemp!(`${Dir.tmpdir()}/trails-image-`);
+  const app = await fs.mkdtemp!(`${root}.trails-image-`);
   const database = `${dir}/${name}.sqlite`;
   try {
-    await Base.establishConnection({
-      adapter: "sqlite3",
-      database,
-      migrationsPaths: `${root}db/migrate`,
-    });
-    const pool = Base.connectionPool();
-    if (!migratesAtBoot) await pool.migrationContext.migrate();
-    pool.schemaReflection.clearBang();
-    await pool.schemaReflection.loadAllBang(pool);
-    for (const file of migratesAtBoot ? [] : (await fs.readdir!(`${root}app/models`)).sort()) {
-      const exports = await import(`${root}app/models/${file}`);
-      for (const [id, klass] of Object.entries(exports)) constSet(TopLevel, id, klass);
-    }
-    if (!migratesAtBoot) await rbFLoad(`${root}db/seeds.ts`);
-
     const files = await appFiles(root, entries);
+    for (const [path, data] of Object.entries(files)) {
+      await fs.mkdir!(`${app}/${path.slice(0, path.lastIndexOf("/"))}`, { recursive: true });
+      await fs.writeFile!(`${app}/${path}`, data);
+    }
+    const script = new URL("./seed-image.ts", import.meta.url).pathname;
+    await run(
+      {
+        TRAILS_ENV: playground ? "playground" : "development",
+        SECRET_KEY_BASE_DUMMY: "1",
+        DATABASE_URL: `sqlite3:${database}`,
+      },
+      `node ${shell(script)} ${shell(`${app}/`)}`,
+    );
+    if (playground) Object.assign(files, await appFiles(`${app}/`, ["storage/files"]));
+
+    await Base.establishConnection({ adapter: "sqlite3", database });
+    const pool = Base.connectionPool();
     await pool.withConnection(async (conn) => {
       await conn.execute(
         "CREATE TABLE sqlar(name TEXT PRIMARY KEY, mode INT, mtime INT, sz INT, data BLOB)",
       );
       await conn.execute("CREATE TABLE trails_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-      if (!migratesAtBoot) {
+      if (!playground) {
         const io = await SchemaDumper.dump(pool, new StringIO(), { schemaFormat: "ts" });
         files["db/schema.ts"] = new TextEncoder().encode(io.string());
       }
@@ -117,6 +137,7 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
     });
   } finally {
     await Base.removeConnection();
+    await fs.rm!(app, { recursive: true, force: true });
   }
   try {
     return new Uint8Array(await fs.readFile(database));
