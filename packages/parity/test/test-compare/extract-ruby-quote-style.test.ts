@@ -9,10 +9,12 @@ const HERE = __dirname;
 describe("Ruby extractor literal quote style", () => {
   const RUBY_SCRIPT = path.join(HERE, "../../lib/test-compare/extract-ruby-tests.rb");
 
-  function rubyAssertionValues(source: string): Record<string, string[]> {
+  function rubyAssertionValues(
+    source: string,
+    rel = "cases/foo_test.rb",
+  ): Record<string, string[]> {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quote-rb-"));
     try {
-      const rel = "cases/foo_test.rb";
       const p = path.join(dir, rel);
       fs.mkdirSync(path.dirname(p), { recursive: true });
       fs.writeFileSync(p, source);
@@ -54,6 +56,29 @@ describe("Ruby extractor literal quote style", () => {
       'class FooTest < ActiveSupport::TestCase\n  test "a grandchild, and the " \\\n    "parent" do\n    assert true\n  end\nend\n',
     );
     expect(Object.keys(v)).toEqual(["a grandchild, and the parent"]);
+  });
+
+  it("joins a backslash-continued name and a bound variable added to a name in a loop", () => {
+    const v = rubyAssertionValues(
+      'shared_examples_for "y" do\n  { "a" => 1, "b" => 2 }.each do |input, n|\n    it "rejects #{input.inspect}, " \\\n       "fully" do\n      expect(1).to eq(1)\n    end\n    it "keeps " + input do\n      expect(1).to eq(1)\n    end\n  end\nend\n\ndescribe "x" do\n  it_should_behave_like "y"\nend\n',
+      "cases/foo_spec.rb",
+    );
+    expect(Object.keys(v).sort()).toEqual([
+      "keeps a",
+      "keeps b",
+      'rejects "a", fully',
+      'rejects "b", fully',
+    ]);
+  });
+
+  it("reads a run of octal or hex byte escapes as the UTF-8 it spells", () => {
+    const v = rubyAssertionValues(
+      'class FooTest < ActiveSupport::TestCase\n  test "a" do\n    assert_equal "M\\303\\274nchen", x\n  end\n  test "b" do\n    assert_equal "\\xE3\\x83\\xAA", x\n  end\n  test "c" do\n    assert_equal "\\0\\303\\274", x\n  end\n  test "d" do\n    assert_equal "\\\\\\303\\274", x\n  end\nend\n',
+    );
+    expect(v["a"]).toEqual(["s:M\u00FCnchen"]);
+    expect(v["b"]).toEqual(["s:\u30EA"]);
+    expect(v["c"]).toEqual(["s:\u0000\u00FC"]);
+    expect(v["d"]).toEqual(["s:\\\u00FC"]);
   });
 
   it("keeps a dynamic symbol from unbalancing the enclosing literal's stack", () => {

@@ -3,7 +3,7 @@ import { OmniAuth } from "./omniauth.js";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 
-type ErrorStrategy = { pathPrefix: string; name: string };
+type ErrorStrategy = { pathPrefix(): string; name(): string };
 
 export class FailureEndpoint {
   readonly env: RackEnv;
@@ -39,7 +39,7 @@ export class FailureEndpoint {
 
   strategyPathPrefix(): string | null {
     if (this.env["omniauth.error.strategy"] != null) {
-      return fetch<ErrorStrategy>(this.env, "omniauth.error.strategy").pathPrefix;
+      return fetch<ErrorStrategy>(this.env, "omniauth.error.strategy").pathPrefix();
     } else {
       return OmniAuth.config().pathPrefix;
     }
@@ -48,7 +48,7 @@ export class FailureEndpoint {
   strategyNameQueryParam(): string {
     if (this.env["omniauth.error.strategy"] == null) return "";
 
-    return `&strategy=${fetch<ErrorStrategy>(this.env, "omniauth.error.strategy").name}`;
+    return `&strategy=${fetch<ErrorStrategy>(this.env, "omniauth.error.strategy").name()}`;
   }
 
   originQueryParam(): string {

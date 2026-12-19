@@ -12,21 +12,31 @@ import { PluginGenerator } from "../../lib/generators/trails/plugin/plugin-gener
 import { TestCase } from "../../lib/generators/test-case.js";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
-import { setAppPath } from "../../lib/app-path.js";
+import { setAppPath, setEngineRoot } from "../../lib/app-path.js";
+import { Updater } from "../../lib/engine/updater.js";
+import { quietly } from "@blazetrails/activesupport/testing/stream";
+import { Process } from "@blazetrails/ruby-compat/process";
+import { include } from "@blazetrails/ruby-compat/include";
+import { PluginHelpers } from "../support/plugin-helpers.js";
+import * as SharedGeneratorTests from "./shared-generator-tests.js";
 
 class PluginGeneratorApp extends Application {}
 const tmpRoot = Dir.mktmpdir();
 const destinationRoot = File.join(tmpRoot, "bukkits");
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+interface PluginGeneratorTest extends PluginHelpers {}
 class PluginGeneratorTest extends TestCase {}
+include(PluginGeneratorTest, PluginHelpers);
 PluginGeneratorTest.destination(destinationRoot);
 PluginGeneratorTest.tests(PluginGenerator);
 PluginGeneratorTest.arguments([destinationRoot]);
 registerSpecType(/^PluginGenerator(Test)?$/, PluginGeneratorTest);
-let t: TestCase;
+let t: PluginGeneratorTest;
+const fixturesRoot = File.expandPath("../fixtures", import.meta.dirname);
 
 beforeEach((context) => {
-  t = context.testCase as TestCase;
+  t = context.testCase as PluginGeneratorTest;
   t.prepareDestination();
   Trails.application = PluginGeneratorApp.instance();
 });
@@ -870,7 +880,292 @@ describe("PluginGeneratorTest", () => {
       expect(contents).toMatch(name);
     });
   });
+
+  it("initializes git repo with main branch without user default", async () => {
+    const currentDefaultBranch = await rbFBackquote("git config --global init.defaultBranch");
+    await rbFBackquote("git config --global --unset init.defaultBranch");
+    try {
+      await t.runGenerator();
+      await t.assertFile(".git/HEAD", /main/);
+      await t.assertFile(".github/workflows/ci.yml", /branches: \[ main \]/);
+    } finally {
+      if (currentDefaultBranch.trim() !== "") {
+        await rbFBackquote(`git config --global init.defaultBranch ${currentDefaultBranch}`);
+      }
+    }
+  });
+
+  it("version control initializes git repo with user default branch", async () => {
+    const gitVersion = (await rbFBackquote("git --version")).match(/\d+.\d+.\d+/)![0];
+    // eslint-disable-next-line vitest/no-conditional-in-test
+    if (new Gem.Version(gitVersion).compare(new Gem.Version("2.28.0"))! < 0) return;
+
+    const currentDefaultBranch = await rbFBackquote("git config --global init.defaultBranch");
+    await rbFBackquote("git config --global init.defaultBranch master");
+    try {
+      await t.runGenerator();
+      await t.assertFile(".git/HEAD", /master/);
+      await t.assertFile(".github/workflows/ci.yml", /branches: \[ master \]/);
+    } finally {
+      if (currentDefaultBranch.trim() === "") {
+        await rbFBackquote("git config --global --unset init.defaultBranch");
+      } else {
+        await rbFBackquote(`git config --global init.defaultBranch ${currentDefaultBranch}`);
+      }
+    }
+  });
+
+  it("generating in full mode with almost of all skip options", async () => {
+    await t.runGenerator([
+      t.destinationRoot,
+      "--full",
+      "-M",
+      "-O",
+      "-C",
+      "-T",
+      "--skip-active-storage",
+      "--skip-active-job",
+    ]);
+    await t.assertFile("bin/trails", (content: string) => {
+      assertNoMatch(/\s+import\s+["']@blazetrails\/trailties\/all["']/, content);
+    });
+    await t.assertFile(
+      "bin/trails",
+      /\/\/\s+import\s+["']@blazetrails\/trailties\/trailties\/active-job["']/,
+    );
+    await t.assertFile(
+      "bin/trails",
+      /\/\/\s+import\s+["']@blazetrails\/trailties\/trailties\/active-record["']/,
+    );
+    await t.assertFile("bin/trails", /\/\/\s+import\s+["']@blazetrails\/activestorage\/engine["']/);
+    await t.assertFile(
+      "bin/trails",
+      /\/\/\s+import\s+["']@blazetrails\/trailties\/trailties\/action-mailer["']/,
+    );
+    await t.assertFile("bin/trails", /\/\/\s+import\s+["']@blazetrails\/actioncable\/engine["']/);
+    await t.assertFile(
+      "bin/trails",
+      /\/\/\s+import\s+["']@blazetrails\/trailties\/test-unit\/trailtie["']/,
+    );
+  });
+
+  it("ensure that plugin options are not passed to app generator", async () => {
+    await FileUtils.cd(fixturesRoot, async () => {
+      assertNoMatch(
+        /It works from file!.*It works_from_file/,
+        (await t.runGenerator([t.destinationRoot, "-m", "lib/template.mjs"])) as string,
+      );
+    });
+  });
+
+  it("ensure that test dummy can be generated from a template", async () => {
+    await FileUtils.cd(fixturesRoot, () =>
+      t.runGenerator([
+        t.destinationRoot,
+        "-m",
+        "lib/create-test-dummy-template.mjs",
+        "--skip-test",
+      ]),
+    );
+    await t.assertDirectory("spec/dummy");
+    t.assertNoDirectory("test");
+  });
+
+  it("default database dependency is sqlite", async () => {
+    await t.runGenerator();
+    await t.assertFile("test/dummy/config/database.ts", /sqlite/);
+    await t.assertFile("package.json", /"better-sqlite3": /);
+  });
+
+  it("no duplicate gemfile entries when using prerelease", async () => {
+    await runGeneratorUsingPrerelease([t.destinationRoot, "--dev"]);
+
+    await t.assertFile("package.json", (content: string) => {
+      expect(content.match(/"better-sqlite3"/g)!.length).toBe(1);
+    });
+  });
+
+  it("generation does not run bundle install", async () => {
+    const bundleCommands: string[] = [];
+    await runGeneratorInstance([t.destinationRoot], bundleCommands);
+
+    expect(bundleCommands).toBeEmpty();
+  });
+
+  it("generation does not run bundle install with full and mountable", async () => {
+    const bundleCommands: string[] = [];
+    await runGeneratorInstance([t.destinationRoot, "--mountable", "--full"], bundleCommands);
+
+    expect(bundleCommands).toBeEmpty();
+    t.assertNoFile(`${t.destinationRoot}/pnpm-lock.yaml`);
+  });
+
+  // BLOCKED: generated-plugin-bin-trails-cannot-boot
+  it.skip("ensure that migration tasks work with mountable option", async () => {
+    await t.runGenerator([t.destinationRoot, "--mountable"]);
+    await t.preparePlugin(t.destinationRoot);
+
+    await t.inPluginContext(t.destinationRoot, async () => {
+      const output = await rbFBackquote("bin/trails db:migrate 2>&1");
+      expect(Process.lastStatus!.isSuccess(), `Command failed: ${output}`).toBe(true);
+    });
+  });
+
+  // BLOCKED: generated-plugin-bin-trails-cannot-boot
+  it.skip("plugin passes generated test", async () => {
+    await t.runGenerator();
+    await t.preparePlugin(t.destinationRoot);
+
+    await t.inPluginContext(t.destinationRoot, async () => {
+      const output = await rbFBackquote("bin/test 2>&1");
+      expect(Process.lastStatus!.isSuccess(), `Command failed: ${output}`).toBe(true);
+    });
+  });
+
+  it("dummy application uses dynamic rails version number", async () => {
+    await t.runGenerator();
+
+    await t.assertFile("test/dummy/config/application.ts", (contents: string) => {
+      expect(contents).toMatch(
+        /^\s*this\.config\.loadDefaults\(parseFloat\(Trails\.RAILS_VERSION\.STRING\)\)/m,
+      );
+    });
+  });
+
+  it("creating plugin only specify plugin name in app directory adds gemfile entry", async () => {
+    await withSimulatedApp(async (gemfilePath) => {
+      await File.writeAsync(gemfilePath, "{}");
+      await FileUtils.cd(t.destinationRoot, () => t.runGenerator(["bukkits"]));
+
+      await t.assertFile(gemfilePath, /"bukkits": "file:bukkits"/);
+    });
+  });
+
+  it("creating plugin in application skips license", async () => {
+    await withSimulatedApp(async (gemfilePath) => {
+      await File.writeAsync(gemfilePath, "{}");
+      await FileUtils.cd(t.destinationRoot, () => t.runGenerator(["bukkits"]));
+
+      await t.assertFile("bukkits/package.json", (contents: string) => {
+        assertNoMatch(/"license"/, contents);
+      });
+      t.assertNoFile("bukkits/MIT-LICENSE");
+    });
+  });
+
+  // BLOCKED: generated-plugin-bin-trails-cannot-boot
+  it.skip("generating controller inside mountable engine", async () => {
+    await t.runGenerator([t.destinationRoot, "--mountable"]);
+
+    await rbFBackquote(`${t.destinationRoot}/bin/trails g controller admin/dashboard foo`);
+
+    await t.assertFile("config/routes.ts", (contents: string) => {
+      expect(contents).toMatch(/namespace\("admin"/);
+      assertNoMatch(/namespace\("bukkit"/, contents);
+    });
+  });
+
+  // BLOCKED: generated-plugin-bin-trails-cannot-boot
+  it.skip("scaffold generator for mountable api plugins", async () => {
+    await t.runGenerator([t.destinationRoot, "--mountable", "--api"]);
+
+    await rbFBackquote(`${t.destinationRoot}/bin/trails g scaffold article`);
+
+    await t.assertFile("app/models/bukkits/article.ts");
+    await t.assertFile("app/controllers/bukkits/articles-controller.ts", (content: string) => {
+      expect(content).toMatch(`only: ["show", "update", "destroy"]`);
+    });
+
+    t.assertNoDirectory("app/assets");
+    t.assertNoDirectory("app/helpers");
+    t.assertNoDirectory("app/views");
+  });
+
+  // BLOCKED: generated-plugin-bin-trails-cannot-boot
+  it.skip("model with existent application record in mountable engine", async () => {
+    await t.runGenerator([t.destinationRoot, "--mountable"]);
+    await rbFBackquote(`${t.destinationRoot}/bin/trails g model article`);
+
+    await t.assertFile("app/models/bukkits/article.ts", /class Article extends ApplicationRecord/);
+  });
+
+  // BLOCKED: generated-plugin-bin-trails-cannot-boot
+  it.skip("generate application mailer when does not exist in mountable engine", async () => {
+    await t.runGenerator([t.destinationRoot, "--mountable"]);
+    await FileUtils.rmAsync(`${t.destinationRoot}/app/mailers/bukkits/application_mailer.ts`);
+    await rbFBackquote(`${t.destinationRoot}/bin/trails g mailer User`);
+
+    await t.assertFile(
+      `${t.destinationRoot}/app/mailers/bukkits/application-mailer.ts`,
+      (mailer: string) => {
+        expect(mailer).toMatch(/namespace Bukkits/);
+        expect(mailer).toMatch(/class ApplicationMailer extends ActionMailer\.Base/);
+      },
+    );
+  });
+
+  // BLOCKED: generated-plugin-bin-trails-cannot-boot
+  it.skip("generate mailer layouts when does not exist in mountable engine", async () => {
+    await t.runGenerator([t.destinationRoot, "--mountable"]);
+    await rbFBackquote(`${t.destinationRoot}/bin/trails g mailer User`);
+
+    await t.assertFile(
+      `${t.destinationRoot}/app/views/layouts/bukkits/mailer.text.tse`,
+      (view: string) => {
+        expect(view).toMatch(/<%= yield %>/);
+      },
+    );
+
+    await t.assertFile(
+      `${t.destinationRoot}/app/views/layouts/bukkits/mailer.html.tse`,
+      (view: string) => {
+        expect(view).toMatch(/<body>\n {4}<%= yield %>\n {2}<\/body>/);
+      },
+    );
+  });
+
+  // BLOCKED: generated-plugin-bin-trails-cannot-boot
+  it.skip("generate application job when does not exist in mountable engine", async () => {
+    await t.runGenerator([t.destinationRoot, "--mountable"]);
+    await FileUtils.rmAsync(`${t.destinationRoot}/app/jobs/bukkits/application_job.ts`);
+    await rbFBackquote(`${t.destinationRoot}/bin/trails g job refresh_counters`);
+
+    await t.assertFile(
+      `${t.destinationRoot}/app/jobs/bukkits/application-job.ts`,
+      (record: string) => {
+        expect(record).toMatch(/namespace Bukkits/);
+        expect(record).toMatch(/class ApplicationJob extends ActiveJob\.Base/);
+      },
+    );
+  });
+
+  it("app update generates bin file", async () => {
+    await t.runGenerator([t.destinationRoot, "--mountable"]);
+
+    setEngineRoot(t.destinationRoot);
+    try {
+      await FileUtils.rmAsync(`${t.destinationRoot}/bin/trails`);
+
+      await quietly(() => Updater.run("createBinFiles"));
+
+      await t.assertFile(`${t.destinationRoot}/bin/trails`, (content: string) => {
+        expect(content).toMatch(
+          /File\.expandPath\("\.\.\/test\/dummy\/config\/application\.ts", __dir__\)/,
+        );
+      });
+    } finally {
+      setEngineRoot(undefined);
+    }
+  });
 });
+
+function runGeneratorInstance(args: string[], bundleCommands: string[] = []): Promise<string[]> {
+  return SharedGeneratorTests.runGeneratorInstance(t, PluginGenerator, args, bundleCommands);
+}
+
+function runGeneratorUsingPrerelease(args: string[]): Promise<void> {
+  return SharedGeneratorTests.runGeneratorUsingPrerelease(t, PluginGenerator, args);
+}
 
 async function withSimulatedApp(block: (gemfilePath: string) => Promise<void>): Promise<void> {
   const gemfilePath = `${tmpRoot}/package.json`;

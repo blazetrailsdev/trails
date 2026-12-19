@@ -42,15 +42,15 @@ export interface DelegateOptions {
   signature?: string | null;
 }
 
+/** @perf 5x — PERMANENT */
 function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
+  const read = (value as Record<string, unknown>)[name];
+  if (typeof read !== "function") return read;
   let descriptor: PropertyDescriptor | undefined;
   for (let o: object | null = Object(value); o && !descriptor; o = Object.getPrototypeOf(o)) {
     descriptor = Object.getOwnPropertyDescriptor(o, name);
   }
-  const member = (value as Record<string, unknown>)[name];
-  return descriptor && "value" in descriptor && typeof member === "function"
-    ? member.apply(value, args)
-    : member;
+  return descriptor && "value" in descriptor ? read.apply(value, args) : read;
 }
 
 function receiverValue(owner: object, self: Record<string, unknown>, receiver: string): unknown {

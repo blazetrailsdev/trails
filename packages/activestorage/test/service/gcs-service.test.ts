@@ -3,7 +3,7 @@ import { Storage } from "@google-cloud/storage";
 import { minutes } from "@blazetrails/activesupport";
 import { base58, isRealBackend } from "../support/service-configurations.js";
 import { Utils } from "@blazetrails/rack";
-import { Digest, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
+import { Digest, File, FileUtils, OpenSSL, StringIO } from "@blazetrails/ruby-compat";
 import "../support/database/setup.js";
 import { FileNotFoundError } from "../../lib/errors.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
@@ -56,18 +56,22 @@ async function v4UrlForDirectUpload(
   return v4Url;
 }
 
-function stubIamRequests(): string[] {
-  const requested: string[] = [];
-  vi.stubGlobal("fetch", async (url: string | URL) => {
-    requested.push(String(url));
-    if (String(url) === "https://oauth2.googleapis.com/token") return Response.json({});
+function stubIamRequests() {
+  const requested = vi.fn(async (url: string, _init?: RequestInit) => {
+    if (new URL(url).hostname === "169.254.169.254")
+      return new Response("trails@trails.iam.gserviceaccount.com", {
+        headers: { "Metadata-Flavor": "Google" },
+      });
+    if (url === "https://oauth2.googleapis.com/token") return Response.json({});
     return Response.json({ signedBlob: "test_signed_blob" });
   });
+  vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => requested(String(url), init));
   return requested;
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSServiceTest", () => {
@@ -443,10 +447,23 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       );
     },
   );
-  // BLOCKED: gcs-iam-client-authorization-writer
-  it.skip("default IAM client ADC", async () => {
+  it("default IAM client ADC", async () => {
+    const applicationDefault = File.expandPath(
+      "../tmp/application_default.json",
+      import.meta.dirname,
+    );
+    await FileUtils.mkdirPAsync(File.dirname(applicationDefault));
+    await File.writeAsync(
+      applicationDefault,
+      JSON.stringify(SERVICE_CONFIGURATIONS.gcs.credentials),
+    );
+    vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", applicationDefault);
     const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
     const service = Service.configure("gcs", configWithAdc) as GCSService;
+    const { transporter } = (await service.iamClient()).authorization as {
+      transporter: { defaults: { fetchImplementation?: typeof fetch } };
+    };
+    transporter.defaults.fetchImplementation = (input, init) => globalThis.fetch(input, init);
 
     const requested = stubIamRequests();
     const key = base58(24);
@@ -456,14 +473,20 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       filename: new Filename("test.txt"),
       contentType: "text/plain",
     });
-    expect(requested).toContain("https://oauth2.googleapis.com/token");
+    expect(requested).toHaveBeenCalledWith(
+      "https://oauth2.googleapis.com/token",
+      expect.anything(),
+    );
   });
 
-  // BLOCKED: gcs-iam-client-authorization-writer
-  it.skip("overridden IAM client credentials", async () => {
+  it("overridden IAM client credentials", async () => {
     const configWithAdc = { gcs: { ...SERVICE_CONFIGURATIONS.gcs, iam: true } };
     const service = Service.configure("gcs", configWithAdc) as GCSService;
-    (service.iamClient() as unknown as { authorization: unknown }).authorization = {};
+    const iamClient = await service.iamClient();
+    iamClient.authorization = {};
+    (
+      iamClient.client as { defaults: { fetchImplementation?: typeof fetch } }
+    ).defaults.fetchImplementation = (input, init) => globalThis.fetch(input, init);
 
     const requested = stubIamRequests();
     const key = base58(24);
@@ -473,7 +496,10 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)("ActiveStorage::Service::GCSService
       filename: new Filename("test.txt"),
       contentType: "text/plain",
     });
-    expect(requested).not.toContain("https://oauth2.googleapis.com/token");
+    expect(requested).not.toHaveBeenCalledWith(
+      "https://oauth2.googleapis.com/token",
+      expect.anything(),
+    );
   });
 });
 

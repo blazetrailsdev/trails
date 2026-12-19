@@ -4,6 +4,8 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { include, rbObjClone } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Application } from "../../lib/application.js";
 import { Configuration } from "../../lib/application/configuration.js";
 import { Trails } from "../../lib/trails.js";
@@ -154,6 +156,19 @@ describe("MultipleApplicationsTest", { timeout: 120_000 }, () => {
     expect(runCount).toBe(0);
     Trails.application!.loadRunner();
     expect(runCount).toBe(2);
+  });
+
+  it("isolate namespace on an application", () => {
+    const appTemplate = constGet(TopLevel, "AppTemplate") as object;
+    expect(
+      Trails.application!.railtieNamespace(),
+      "Before isolating namespace, the railtie namespace should be nil",
+    ).toBeNull();
+    Trails.application!.isolateNamespace(appTemplate);
+    expect(
+      Trails.application!.railtieNamespace(),
+      "After isolating namespace, we should have a namespace",
+    ).toBe(appTemplate);
   });
 
   it("inserting configuration into application", () => {

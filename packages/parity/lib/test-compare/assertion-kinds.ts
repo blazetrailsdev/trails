@@ -371,7 +371,11 @@ const AREL_HELPER_ALIAS: Record<string, string> = {
  * which only records a `Minitest::Mock#expect`; the `assert_mock` beside it is
  * the assertion, and the Ruby side does not count the setup call either.
  */
-export const NON_ASSERTION_TRAILS_HELPERS = new Set(["mustBeLike", "expectCalledWith"]);
+export const NON_ASSERTION_TRAILS_HELPERS = new Set([
+  "mustBeLike",
+  "expectCalledWith",
+  "expectInvalidHost",
+]);
 
 // Minitest spec-form expectations whose builtin twin is NOT the bare
 // `assert_<suffix>`/`refute_<suffix>` the prefix rewrite in normalizeRailsKind

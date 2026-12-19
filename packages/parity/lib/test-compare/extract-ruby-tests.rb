@@ -1214,6 +1214,7 @@ class TestExtractor
   def string_literal_node(args)
     return nil unless args.is_a?(Array)
     return args if args[0] == :string_literal
+    return args if args[0] == :string_concat
     return args if args[0] == :binary && args[2] == :+ && string_literal_node(args[1])
 
     args.each do |child|
@@ -1679,8 +1680,14 @@ class TestExtractor
   # variables bound, or nil when a segment doesn't resolve statically.
   def interpolated_name(name_node, bindings)
     if name_node[0] == :binary
+      return nil unless name_node[2] == :+
       left = interpolated_name(name_node[1], bindings)
-      right = interpolated_name(name_node[3], bindings)
+      right = name_node[3][0] == :string_literal ? interpolated_name(name_node[3], bindings) : eval_loop_expr(name_node[3], bindings)
+      return left && right ? left + right : nil
+    end
+    if name_node[0] == :string_concat
+      left = interpolated_name(name_node[1], bindings)
+      right = interpolated_name(name_node[2], bindings)
       return left && right ? left + right : nil
     end
     content = name_node[1]
@@ -2911,9 +2918,22 @@ class TestExtractor
     nil
   end
 
+  def escape_byte(escape)
+    escape.start_with?("\\x") ? escape[2..].to_i(16) : escape[1..].to_i(8)
+  end
+
   def unescape_string_literal(text, double_quoted = true)
     return text.gsub(/\\([\\'])/, '\\1') unless double_quoted
 
+    text = text.gsub(/\\\\|(?:\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,3}))+/) do |run|
+      next run if run == "\\\\"
+      escapes = run.scan(/\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,3})/)
+      escapes.chunk_while { |a, b| escape_byte(a) > 0x7F && escape_byte(b) > 0x7F }.map do |group|
+        bytes = group.map { |escape| escape_byte(escape) }
+        decoded = bytes.pack("C*").force_encoding(Encoding::UTF_8)
+        bytes.all? { |b| b > 0x7F } && decoded.valid_encoding? ? decoded : group.join
+      end.join
+    end
     text.gsub(/\\(u\{[0-9a-fA-F ]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{1,2}|[0-7]{1,3}|.)/m) do
       seq = Regexp.last_match(1)
       if seq.start_with?("u{")

@@ -839,10 +839,11 @@
     }
   },
   "addressable": {
-    "rows": 6,
+    "rows": 7,
     "excluded": [],
     "unwalked": [],
     "residue": {
+      "idna/pure.ts::InvalidLabel": "Addressable::IDNA::InvalidLabel",
       "unicode-normalization.ts::UnicodeNormalization": "Addressable::UnicodeNormalization",
       "uri.ts::URI": "Addressable::URI",
       "uri.ts::URI.CharacterClasses": "Addressable::URI::CharacterClasses",
