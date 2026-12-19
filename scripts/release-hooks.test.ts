@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const run = promisify(execFile);
 
 async function sh(cwd: string, cmd: string, args: string[]) {
-  const env = { ...process.env, CI: "", HUSKY: "" };
+  const env: Record<string, string | undefined> = { ...process.env, CI: "", HUSKY: "" };
   delete env.GIT_DIR;
   delete env.GIT_INDEX_FILE;
   delete env.GIT_WORK_TREE;
