@@ -412,3 +412,9 @@ describe("round (trails)", () => {
     expect(Object.is(round(-0.3), 0)).toBe(true);
   });
 });
+
+describe("round with digits (trails)", () => {
+  it("keeps a negative Float zero when rounding to digits", () => {
+    expect(Object.is(Number(round(-0.004, 2)), -0)).toBe(true);
+  });
+});
