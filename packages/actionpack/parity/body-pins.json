@@ -1804,7 +1804,7 @@
 {"package":"actiondispatch","rubyFile":"routing/url_for.rb","rubyName":"edit_polymorphic_path","digest":"6e64a90b4b36efec","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/url_for.rb","rubyName":"edit_polymorphic_url","digest":"cda5b0dc98f83a0c","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/url_for.rb","rubyName":"full_url_for","digest":"d0f3b19c52f20371","ref":"v8.0.2"},
-{"package":"actiondispatch","rubyFile":"routing/url_for.rb","rubyName":"initialize","digest":"6900adb13c3c1549","ref":"v8.0.2","tsFiles":["testing/integration.ts"]},
+{"package":"actiondispatch","rubyFile":"routing/url_for.rb","rubyName":"initialize","digest":"6900adb13c3c1549","ref":"v8.0.2","tsFiles":["test-case.ts"]},
 {"package":"actiondispatch","rubyFile":"routing/url_for.rb","rubyName":"new_polymorphic_path","digest":"bfd1e065d54db0e9","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/url_for.rb","rubyName":"new_polymorphic_url","digest":"7412b38b5196aa02","ref":"v8.0.2"},
 {"package":"actiondispatch","rubyFile":"routing/url_for.rb","rubyName":"optimize_routes_generation?","digest":"ead26b319d204468","ref":"v8.0.2"},
