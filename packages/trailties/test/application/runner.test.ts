@@ -35,15 +35,15 @@ describe("RunnerTest", { timeout: 120_000 }, () => {
   afterEach(() => t.teardownApp());
 
   it("should include runner in shebang line in help without option", async () => {
-    expect(await t.trails("runner", { allowFailure: true })).toContain("/trails runner");
+    expect(await t.trails("runner", { allowFailure: true })).toMatch("/trails runner");
   });
 
   it("should include runner in shebang line in help", async () => {
-    expect(await t.trails("runner", "--help")).toContain("/trails runner");
+    expect(await t.trails("runner", "--help")).toMatch("/trails runner");
   });
 
   it("should run ruby statement", async () => {
-    expect(await t.trails("runner", "console.log(User.count())")).toContain("42");
+    expect(await t.trails("runner", "console.log(User.count())")).toMatch("42");
   });
 
   it("should set argv when running code", async () => {
@@ -68,7 +68,7 @@ console.log(User.count());
 `,
     );
 
-    expect(await t.trails("runner", "bin/count-users.ts")).toContain("42");
+    expect(await t.trails("runner", "bin/count-users.ts")).toMatch("42");
   });
 
   it("no minitest loaded in production mode", async () => {
@@ -82,7 +82,7 @@ console.log(JSON.stringify(LOADED_FEATURES.filter((f) => /minitest/.test(f))));
       await rbFBackquote(
         `cd ${await t.appPath()}; TRAILS_ENV=production bin/trails runner "bin/print-features.ts"`,
       ),
-    ).toContain("[]");
+    ).toMatch("[]");
   });
 
   it("should set dollar 0 to file", async () => {
@@ -93,7 +93,7 @@ console.log(argv[1]);
 `,
     );
 
-    expect(await t.trails("runner", "bin/dollar0.ts")).toContain("bin/dollar0.ts");
+    expect(await t.trails("runner", "bin/dollar0.ts")).toMatch("bin/dollar0.ts");
   });
 
   it("should set dollar program name to file", async () => {
@@ -104,7 +104,7 @@ console.log(argv[1]);
 `,
     );
 
-    expect(await t.trails("runner", "bin/program-name.ts")).toContain("bin/program-name.ts");
+    expect(await t.trails("runner", "bin/program-name.ts")).toMatch("bin/program-name.ts");
   });
 
   it("passes extra args to file", async () => {
@@ -115,7 +115,7 @@ console.log(JSON.stringify(rbArgv()));
 `,
     );
 
-    expect(await t.trails("runner", "bin/program-name.ts", "a", "b")).toContain(
+    expect(await t.trails("runner", "bin/program-name.ts", "a", "b")).toMatch(
       JSON.stringify(["a", "b"]),
     );
   });
@@ -125,7 +125,7 @@ console.log(JSON.stringify(rbArgv()));
 
     expect(
       await rbFBackquote(`cd ${await t.appPath()}; cat bin/count-users.ts | bin/trails runner -`),
-    ).toContain("42");
+    ).toMatch("42");
   });
 
   it("with hook", async () => {
@@ -135,23 +135,21 @@ console.log(JSON.stringify(rbArgv()));
     });
 `);
 
-    expect(await t.trails("runner", "console.log(Trails.application.config.ran)")).toContain(
-      "true",
-    );
+    expect(await t.trails("runner", "console.log(Trails.application.config.ran)")).toMatch("true");
   });
 
   it("default environment", async () => {
-    expect(await t.trails("runner", "console.log(Trails.env.toString())")).toContain("development");
+    expect(await t.trails("runner", "console.log(Trails.env.toString())")).toMatch("development");
   });
 
   it("environment option", async () => {
     expect(
       await t.trails("runner", "-e", "production", "console.log(Trails.env.toString())"),
-    ).toContain("production");
+    ).toMatch("production");
   });
 
   it("environment option is properly expanded", async () => {
-    expect(await t.trails("runner", "-e", "prod", "console.log(Trails.env.toString())")).toContain(
+    expect(await t.trails("runner", "-e", "prod", "console.log(Trails.env.toString())")).toMatch(
       "production",
     );
   });
@@ -159,7 +157,7 @@ console.log(JSON.stringify(rbArgv()));
   it("runner detects syntax errors", async () => {
     const output = await t.trails("runner", "console.log('hello world", { allowFailure: true });
     expect(Process.lastStatus!.isSuccess()).toBe(false);
-    expect(output).toContain("Invalid or unexpected token");
+    expect(output).toMatch("Invalid or unexpected token");
   });
 
   it("runner detects bad script name", async () => {
@@ -170,17 +168,13 @@ console.log(JSON.stringify(rbArgv()));
 
   it("environment with rails env", async () => {
     await t.withTrailsEnv("production", async () => {
-      expect(await t.trails("runner", "console.log(Trails.env.toString())")).toContain(
-        "production",
-      );
+      expect(await t.trails("runner", "console.log(Trails.env.toString())")).toMatch("production");
     });
   });
 
   it("environment with rack env", async () => {
     await t.withRackEnv("production", async () => {
-      expect(await t.trails("runner", "console.log(Trails.env.toString())")).toContain(
-        "production",
-      );
+      expect(await t.trails("runner", "console.log(Trails.env.toString())")).toMatch("production");
     });
   });
 
@@ -195,7 +189,7 @@ console.log(JSON.stringify(rbArgv()));
 `,
     );
 
-    expect(await t.trails("runner", "console.log(Task.count())")).toContain("42");
+    expect(await t.trails("runner", "console.log(Task.count())")).toMatch("42");
   });
 
   it.skipIf(ENV.ARCONN !== "postgresql")("works with database url", async () => {

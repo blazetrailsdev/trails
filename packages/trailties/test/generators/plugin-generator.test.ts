@@ -989,14 +989,14 @@ describe("PluginGeneratorTest", () => {
     const bundleCommands: string[] = [];
     await runGeneratorInstance([t.destinationRoot], bundleCommands);
 
-    expect(bundleCommands).toEqual([]);
+    expect(bundleCommands).toBeEmpty();
   });
 
   it("generation does not run bundle install with full and mountable", async () => {
     const bundleCommands: string[] = [];
     await runGeneratorInstance([t.destinationRoot, "--mountable", "--full"], bundleCommands);
 
-    expect(bundleCommands).toEqual([]);
+    expect(bundleCommands).toBeEmpty();
     t.assertNoFile(`${t.destinationRoot}/pnpm-lock.yaml`);
   });
 
