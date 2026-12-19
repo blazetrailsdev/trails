@@ -10,6 +10,7 @@ import {
 } from "../../../lib/action-dispatch/routing/route-set.js";
 import type { RoutesProxyInstance } from "../../../lib/action-dispatch/routing/routes-proxy.js";
 import { Parameters } from "../../../lib/action-controller/metal/strong-parameters.js";
+import { UrlGenerationError } from "../../../lib/action-controller/metal/exceptions.js";
 import { Constraints } from "../../../lib/action-dispatch/routing/mapper.js";
 import { X_CASCADE } from "../../../lib/action-dispatch/constants.js";
 import type { Request } from "../../../lib/action-dispatch/http/request.js";
@@ -30,6 +31,21 @@ describe("ActionDispatch::Routing::RouteSet generation", () => {
       this.get("/posts/:page", { to: "posts#index", as: "posts", defaults: { page: "1" } });
     });
     expect(routes.generate("posts", { page: "1" }).path(null)).toBe("/posts/1");
+  });
+
+  it("keeps a __proto__ option key as data in url_for's path options", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/posts", { to: "posts#index" });
+    });
+    const options = JSON.parse(
+      '{"__proto__":{"controller":"posts","action":"index"},"onlyPath":true}',
+    ) as Record<string, unknown>;
+    const generate = vi.spyOn(routes, "generate");
+    expect(() => routes.urlFor(options)).toThrow(UrlGenerationError);
+    const pathOptions = generate.mock.calls[0]![1] as Record<string, unknown>;
+    expect(Object.hasOwn(pathOptions, "__proto__")).toBe(true);
+    expect(Object.getPrototypeOf(pathOptions)).toBe(Object.prototype);
   });
 
   it("keeps a trailing part named only by the enclosing scope", () => {

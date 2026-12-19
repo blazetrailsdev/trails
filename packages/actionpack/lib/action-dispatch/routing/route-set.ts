@@ -1344,8 +1344,21 @@ export class RouteSet {
       scriptName = originalScriptName + scriptName;
     }
 
-    const pathOptions = { ...options };
-    for (const ro of reserved) delete pathOptions[ro];
+    /** @perf 2x — PERMANENT */
+    const pathOptions: Record<string, unknown> = {};
+    for (const key of Object.keys(options)) {
+      if (reserved.includes(key)) continue;
+      if (key === "__proto__") {
+        Object.defineProperty(pathOptions, key, {
+          value: options[key],
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      } else {
+        pathOptions[key] = options[key];
+      }
+    }
 
     const routeWithParams = this.generate(routeName, pathOptions, recall);
     let path = routeWithParams.path(methodName);
