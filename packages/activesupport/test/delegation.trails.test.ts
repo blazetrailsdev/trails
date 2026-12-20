@@ -48,6 +48,49 @@ describe("Delegation.generate", () => {
     expect(top.name()).toBe("leaf");
   });
 
+  it("returns the leaf's value on every call through a nested delegation with as", () => {
+    class Leaf {
+      name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", as: Mid });
+    const top = new Top();
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+  });
+
+  it("returns the leaf's value through a nested delegation to a method_missing leaf", () => {
+    const leaf = new Proxy({} as Record<string, unknown>, {
+      has: (_, key) => key === "name",
+      get: (_, key) => (key === "name" ? () => "leaf" : undefined),
+    });
+    class Mid {
+      leaf = leaf;
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid" });
+    const top = new Top();
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+    expect(new Mid().name()).toBe("leaf");
+  });
+
   it("reads a nested delegation's leaf getter once per read", () => {
     let reads = 0;
     class Leaf {

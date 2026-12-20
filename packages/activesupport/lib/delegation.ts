@@ -50,7 +50,9 @@ function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
   for (let o: object | null = Object(value); o && !descriptor; o = Object.getPrototypeOf(o)) {
     descriptor = Object.getOwnPropertyDescriptor(o, name);
   }
-  return descriptor && "value" in descriptor ? read.apply(value, args) : read;
+  return !descriptor || "value" in descriptor || undecided.has(descriptor.get!)
+    ? read.apply(value, args)
+    : read;
 }
 
 function receiverValue(owner: object, self: Record<string, unknown>, receiver: string): unknown {
@@ -75,9 +77,6 @@ export namespace Delegation {
     "args",
     "block",
   ]);
-
-  /** @noRailsEquivalent PERMANENT */
-  const undecided = new WeakSet<object>();
 
   /**
    * @inventedArm if — PERMANENT
@@ -232,7 +231,7 @@ export namespace Delegation {
         }
         return (_ as Record<string, unknown>)[method];
       };
-      if (descriptor?.get) {
+      if (descriptor?.get && !undecided.has(descriptor.get)) {
         const get = _compileAtCallSite(
           function (this: Record<string, unknown>) {
             return read.call(this, resolve(this));
@@ -284,9 +283,11 @@ export namespace Delegation {
               target = Object.getOwnPropertyDescriptor(o, method);
               if (target?.get === innerGet) {
                 const innerValue = inner.value;
-                return typeof innerValue === "function"
-                  ? (...args: unknown[]) => innerValue.apply(_, args)
-                  : innerValue;
+                if (typeof innerValue !== "function") return innerValue;
+                if (Object.getOwnPropertyDescriptor(owner, methodName)?.set) {
+                  return innerValue.apply(_, []);
+                }
+                return (...args: unknown[]) => innerValue.apply(_, args);
               }
             }
             o = Object.getPrototypeOf(o);
@@ -502,3 +503,6 @@ defineConstants([
   [() => Delegation, null, "ActiveSupport::Delegation"],
   [() => DelegationError, null, "ActiveSupport::DelegationError"],
 ]);
+
+/** @noRailsEquivalent PERMANENT */
+const undecided = new WeakSet<object>();
