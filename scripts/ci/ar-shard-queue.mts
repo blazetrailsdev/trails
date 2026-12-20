@@ -101,7 +101,7 @@ async function create(ref: string): Promise<boolean> {
     return true;
   }
   if (response.status === 422) return false;
-  if ((response.status === 403 || response.status === 404) && !wroteRef) {
+  if ((response.status === 403 || response.status === 404) && !wroteRef && !ambiguous) {
     console.log(`::warning title=AR shard queue::ref writes refused; static split`);
     shared = false;
     return false;

@@ -1361,6 +1361,7 @@ jobs:
         env:
           AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
           AR_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          VITEST_SHARD_DURATIONS: sqlite3
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
 
   # `ARCONN=sqlite3_mem` is the only lane where `in_memory_db?` is true, so
@@ -1713,6 +1714,7 @@ jobs:
         env:
           AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
           AR_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          VITEST_SHARD_DURATIONS: postgresql
           ARCONN: postgresql
           PGHOST: localhost
           PGPORT: "5432"
@@ -2118,6 +2120,7 @@ jobs:
         env:
           AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
           AR_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          VITEST_SHARD_DURATIONS: mysql2
           ARCONN: mysql2
           MYSQL_HOST: localhost
           MYSQL_PORT: "3306"
