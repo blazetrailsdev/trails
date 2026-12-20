@@ -605,7 +605,7 @@ describe("OmniAuth::Strategy", () => {
                   return sup[methodName].apply(this, args);
                 },
               });
-              return new sub(inner) as StrategyInstance;
+              return new sub(inner);
             }),
           );
         });
@@ -767,8 +767,11 @@ describe("OmniAuth::Strategy", () => {
       it("escapes a binary-encoded URI", async () => {
         expect(await iframeRedirectBody(binary("a'\u2028"))).toContain("'a\\u0027\\u2028'");
       });
-      // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
-      it.skip("replaces invalid UTF-8 instead of failing the request", () => {});
+      it("replaces invalid UTF-8 instead of failing the request", async () => {
+        expect(await iframeRedirectBody(new Uint8Array([0x61, 0xff, 0x27]))).toContain(
+          "'a\u{fffd}\\u0027'",
+        );
+      });
       it("keeps valid multibyte characters in a binary string and replaces only the invalid byte", async () => {
         const body = await iframeRedirectBody(
           new Uint8Array([...binary("https://x.test/?q="), 0xc3, 0xa9, 0xff]),
@@ -879,8 +882,9 @@ describe("OmniAuth::Strategy", () => {
     it("reads the scheme through to_s without requiring a String", () => {
       expect(isAllowed(new Double("javascript:alert(1)"))).toBe(false);
     });
-    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
-    it.skip("does not raise on an invalid UTF-8 byte sequence", () => {});
+    it("does not raise on an invalid UTF-8 byte sequence", () => {
+      expect(isAllowed(new Uint8Array([0x61, 0xff]))).toBe(true);
+    });
   });
 
   describe("#normalize_redirect_uri", () => {
@@ -893,8 +897,9 @@ describe("OmniAuth::Strategy", () => {
     it("strips tabs, newlines, and leading control bytes and spaces", () => {
       expect(normalize(" \x01ja\tva\r\nscript:alert(1)")).toBe("javascript:alert(1)");
     });
-    // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
-    it.skip("scrubs an invalid byte sequence instead of raising", () => {});
+    it("scrubs an invalid byte sequence instead of raising", () => {
+      expect(normalize(new Uint8Array([0x61, 0xff]))).toBe("a\u{fffd}");
+    });
     it("reads a URI through to_s without requiring a String", () => {
       expect(normalize(new Double("https://abc.com"))).toBe("https://abc.com");
     });

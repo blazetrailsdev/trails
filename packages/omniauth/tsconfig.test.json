@@ -9,6 +9,7 @@
     { "path": "./tsconfig.json" },
     { "path": "../actionpack" },
     { "path": "../rack-session" },
+    { "path": "../rack-test" },
     { "path": "../trailties" },
     { "path": "../vitest-matchers" }
   ]
