@@ -114,7 +114,7 @@ async function claim(i: number): Promise<boolean> {
   if (!shared) return i % count === index - 1;
   if (runAll) return true;
   if (!(await create(`${queue}/claim/${i}`))) return shared ? false : claim(i);
-  await create(`${queue}/owner/${index}/${i}`);
+  if (!runAll) await create(`${queue}/owner/${index}/${i}`);
   return true;
 }
 
