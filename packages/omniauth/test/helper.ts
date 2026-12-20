@@ -21,11 +21,14 @@ type Env = Record<string, unknown>;
 type StrategyClass = ClassMethodsHost &
   typeof ClassMethods & { new (app: unknown, ...args: unknown[]): StrategyInstance };
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface StrategyInstance extends StrategyHost {}
+export interface StrategyInstance extends StrategyHost {
+  call(env: Env): Promise<unknown>;
+  inspect(): string;
+  initializeCopy(other: StrategyHost): void;
+}
 
-export function strategyClass(): StrategyClass {
-  class C {
+export function strategyClass(superclass: new () => object = Object): StrategyClass {
+  class C extends superclass {
     declare app: unknown;
     declare env: Env;
     declare options: Options;
@@ -33,6 +36,7 @@ export function strategyClass(): StrategyClass {
 
     /** @inlinedFrom OmniAuth::Strategy#initialize omniauth/v2.4.2/lib/omniauth/strategy.rb:50-68 */
     constructor(app: unknown, ...args: unknown[]) {
+      super();
       const block =
         typeof args.at(-1) === "function" ? (args.pop() as (o: Options) => unknown) : null;
       const klass = this.constructor as StrategyClass;
@@ -43,13 +47,7 @@ export function strategyClass(): StrategyClass {
       if (isPlainHash(args.at(-1)) || args.at(-1) instanceof Hash)
         this.options.deepMergeBang(args.pop());
       if (!rtest(this.options.get("name"))) {
-        this.options.set(
-          "name",
-          rbModToS(klass as never)
-            .split("::")
-            .at(-1)!
-            .toLowerCase(),
-        );
+        this.options.set("name", rbModToS(klass).split("::").at(-1)!.toLowerCase());
       }
 
       for (const arg of klass.args()!) {
@@ -89,13 +87,7 @@ export class ExampleStrategy {
     if (isPlainHash(args.at(-1)) || args.at(-1) instanceof Hash)
       this.options.deepMergeBang(args.pop());
     if (!rtest(this.options.get("name"))) {
-      this.options.set(
-        "name",
-        rbModToS(klass as never)
-          .split("::")
-          .at(-1)!
-          .toLowerCase(),
-      );
+      this.options.set("name", rbModToS(klass).split("::").at(-1)!.toLowerCase());
     }
 
     for (const arg of klass.args()!) {
