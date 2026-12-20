@@ -22,6 +22,16 @@ export const trailties: Record<string, AssertionReceipt[]> = {
           "bin_ci_test.rb:20 matches the brakeman step; brakeman is permanently not ported (packages/trailties/CLAUDE.md, the app generator option table)",
       },
     ],
+  "trailties:application/bin_setup_test.rb › BinSetupTest › bin setup output": [
+    {
+      kind: "assert_equal",
+      value:
+        "s:== Installing dependencies ==\nThe Gemfile's dependencies are satisfied\n\n== Preparing database ==\nCreated database 'app_development'\nCreated database 'app_test'\n\n== Removing old logs and tempfiles ==\n",
+      as: "assert_equal",
+      reason:
+        "bin_setup_test.rb:51 expects Bundler's `bundle install` report; bin/setup runs `pnpm install`, whose report has no such line; the port asserts pnpm's report with its progress, store paths, counts, versions and timing normalized, as `:40-49` normalizes yarn's (packages/trailties/CLAUDE.md, \"A Gemfile is a package.json\")",
+    },
+  ],
   "trailties:application/configuration_test.rb › ConfigurationTest › SQLite3Adapter.strict_strings_by_default is false by default for upgraded apps":
     [
       {

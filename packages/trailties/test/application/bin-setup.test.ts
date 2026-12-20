@@ -6,6 +6,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
@@ -51,7 +52,57 @@ describe("ApplicationTests", () => {
       });
     });
 
-    // BLOCKED: trailties-test-application-uploads-and-bin-setup
-    it.skip("bin setup output", () => {});
+    it.skipIf(ENV.ARCONN !== "postgresql")("bin setup output", async () => {
+      await Dir.chdir(await t.appPath(), async () => {
+        try {
+          await t.trails("db:system:change", "--to=postgresql");
+          await t.trails("db:drop", { allowFailure: true });
+
+          await t.appFile("db/schema.ts", "");
+
+          let output = await rbFBackquote("bin/setup --skip-server 2>&1");
+
+          output = output.replaceAll(/^Progress: resolved .*\n/gm, "");
+          output = output.replace(
+            /^Packages are .* from the content-addressable store .*$/m,
+            "Packages are hard linked from the content-addressable store to the virtual store.",
+          );
+          output = output.replaceAll(/^ {2}(Content-addressable|Virtual) store is at: .*\n/gm, "");
+          output = output.replace(/^Packages: \+\d+\n\++\n/m, "");
+          output = output.replaceAll(/^(\+ \S+) \S+$/gm, "$1");
+          output = output.replace(/^Done in .*\n/m, "");
+          output = output.replaceAll(/^.*warning:\s.*\n/gm, "");
+
+          expect(output).toBe(`== Installing dependencies ==
+Packages are hard linked from the content-addressable store to the virtual store.
+
+dependencies:
++ pg
+
+devDependencies:
++ @eslint/js
++ @parcel/watcher
++ @types/node
++ eslint
++ eslint-config-prettier
++ playwright
++ prettier
++ typescript
++ typescript-eslint
++ vite
++ vitest
+
+
+== Preparing database ==
+Created database 'app_development'
+Created database 'app_test'
+
+== Removing old logs and tempfiles ==
+`);
+        } finally {
+          await t.trails("db:drop", { allowFailure: true });
+        }
+      });
+    });
   });
 });
