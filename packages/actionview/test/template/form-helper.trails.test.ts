@@ -76,6 +76,15 @@ describe("FormHelper attr_internal :default_form_builder (form_helper.rb:122)", 
   });
 });
 
+describe("formWith model kwarg", () => {
+  it("raises ArgumentError for an explicitly passed undefined model, as for nil", async () => {
+    const view = new (Base.withEmptyTemplateCache())(new LookupContext(null, {}, []), {}, null);
+    await expect(view.formWith({ model: undefined }, () => "")).rejects.toThrow(
+      "Passed nil to the :model argument, expect an object or false",
+    );
+  });
+});
+
 describe("FormHelper records the modules it includes (form_helper.rb:117-120)", () => {
   it("reports ModelNaming and RecordIdentifier as included by its includer", () => {
     class Host {}

@@ -189,11 +189,13 @@ export function applyFormForOptionsBang(
 
 export async function formWith(
   this: FormHelperHost,
-  { scope = null, url = null, format = null, ...rest }: FormWithOptions = {},
+  kwargs: FormWithOptions = {},
   block?: (builder: FormBuilder) => unknown,
 ): Promise<SafeBuffer> {
-  let model = "model" in rest ? rest.model : false;
-  delete rest.model;
+  const { model: _model, scope: _scope, url: _url, format = null, ...rest } = kwargs;
+  let scope = kwargs.scope ?? null;
+  let url = kwargs.url ?? null;
+  let model = "model" in kwargs ? kwargs.model : false;
   if (model == null) {
     throw new ArgumentError("Passed nil to the :model argument, expect an object or false");
   }
