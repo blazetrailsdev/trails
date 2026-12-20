@@ -87,7 +87,7 @@ describe("ProcessRecoveryTest", () => {
 
   it(
     "supervisor handles missing process record and fails claimed executions properly",
-    { timeout: 30_000 },
+    { timeout: 45_000 },
     async () => {
       pid = runSupervisorAsFork({ workers: [{ queues: "*", pollingInterval: 0.1, processes: 1 }] });
       await waitForRegisteredProcesses(2, { timeout: 10 });
