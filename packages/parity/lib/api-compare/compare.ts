@@ -3261,6 +3261,7 @@ const RUBY_UNEXTENDABLE_BUILTINS = new Set([
   "Delegator",
   "SimpleDelegator",
   "Module",
+  "BasicObject",
 ]);
 
 // Ruby builtin exception classes → TS `Error` is the accepted equivalent.

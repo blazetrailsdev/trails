@@ -1284,7 +1284,7 @@ class ApiExtractor
         apply_visibility_to_named(names, cmd_name.to_sym) unless names.empty?
       end
     when "include"
-      process_include(args)
+      @in_sclass ? process_extend(args) : process_include(args)
     when "prepend"
       process_prepend(extract_const_args(args, keep_absolute: true))
     when "extend"

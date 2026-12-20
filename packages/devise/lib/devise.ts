@@ -475,7 +475,7 @@ export function warden(block: (config: WardenConfig) => unknown): void {
 
 export function omniauth(provider: unknown, ...args: unknown[]): void {
   const config = new Devise.OmniAuth!.Config(provider, args);
-  Devise.omniauthConfigs[config.strategyName] = config;
+  Devise.omniauthConfigs[config.strategyName as string] = config;
 }
 
 export function includeHelpers(scope: object): void {
