@@ -964,7 +964,7 @@
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
   "devise": {
-    "rows": 64,
+    "rows": 65,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -972,6 +972,7 @@
       "controllers/helpers.ts::MissingWarden": "Devise::MissingWarden",
       "controllers/scoped-views.ts::ClassMethods": "Devise::Controllers::ScopedViews::ClassMethods",
       "generators/active-record/devise-generator.ts::DeviseGenerator": "ActiveRecord::Generators::DeviseGenerator",
+      "generators/mongoid/devise-generator.ts::DeviseGenerator": "Mongoid::Generators::DeviseGenerator",
       "models.ts::MissingAttribute": "Devise::Models::MissingAttribute",
       "models/authenticatable.ts::ClassMethods": "Devise::Models::Authenticatable::ClassMethods",
       "models/confirmable.ts::ClassMethods": "Devise::Models::Confirmable::ClassMethods",
