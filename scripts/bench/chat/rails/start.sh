@@ -21,6 +21,7 @@ case "${1:-web}" in
     ;;
   web) exec bundle exec puma -C config/puma.rb -b "tcp://${HOST:-127.0.0.1}:${PORT:-3000}" ;;
   jobs) exec bundle exec rake solid_queue:start ;;
+  runner) shift; exec bundle exec rails runner "$@" ;;
   ruby-version) ruby -e 'print RUBY_VERSION' ;;
-  *) echo "usage: $0 web|jobs|reset|ruby-version" >&2; exit 64 ;;
+  *) echo "usage: $0 web|jobs|reset|runner|ruby-version" >&2; exit 64 ;;
 esac
