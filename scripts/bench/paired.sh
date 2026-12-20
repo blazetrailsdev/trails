@@ -21,7 +21,7 @@ with_siblings() {
   (IFS=,; echo "${out[*]}")
 }
 
-cpu_list() { tr ',' '\n' <<<"$1" | while IFS=- read -r a b; do seq "$a" "${b:-$a}"; done | sort -n; }
+cpu_list() { tr ',' '\n' <<<"$1" | while IFS=- read -r a b; do seq "$a" "${b:-$a}"; done | sort; }
 
 for i in 0 1; do
   mine="$(cpu_list "$(with_siblings "${K6_CORES[$i]} ${WORKER_CORES[$i]:-}")")"
