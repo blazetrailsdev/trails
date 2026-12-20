@@ -47,6 +47,7 @@ describe("Listen::MonotonicTime", () => {
           const { MonotonicTime: reloaded } = await load({ clockGettime: vi.fn() });
           expect(reloaded.now()).toBe(tickCount);
           expect(now).toHaveBeenCalled();
+          expect(now).toHaveReturnedWith(tickCount * 1000);
         });
       });
     });
