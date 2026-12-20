@@ -942,9 +942,14 @@
     }
   },
   "dalli": {
-    "rows": 30,
+    "rows": 35,
     "excluded": [],
-    "unwalked": ["flags.ts::Flags", "json-serializer.ts::JSONSerializer", "options.ts::Threadsafe"],
+    "unwalked": [
+      "flags.ts::Flags",
+      "json-serializer.ts::JSONSerializer",
+      "key-grouping.ts::KeyGrouping",
+      "options.ts::Threadsafe"
+    ],
     "residue": {
       "protocol/key-regularizer.ts::KeyRegularizer": "Dalli::Protocol::Meta::KeyRegularizer"
     }

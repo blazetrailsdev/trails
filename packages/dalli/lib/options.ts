@@ -18,11 +18,45 @@ async function close(this: ThreadsafeHost): Promise<unknown> {
   return await this._lock.synchronize(() => rbCallSuper(this, close));
 }
 
+async function pipelineResponseSetup(this: ThreadsafeHost): Promise<unknown> {
+  return await this._lock.synchronize(() => rbCallSuper(this, pipelineResponseSetup));
+}
+
+async function pipelineNextResponses(this: ThreadsafeHost): Promise<unknown> {
+  return await this._lock.synchronize(() => rbCallSuper(this, pipelineNextResponses));
+}
+
+async function pipelineAbort(this: ThreadsafeHost, ...args: unknown[]): Promise<unknown> {
+  return await this._lock.synchronize(() => rbCallSuper(this, pipelineAbort, ...args));
+}
+
+function lockBang(this: ThreadsafeHost): Promise<void> | void {
+  return this._lock.monEnter();
+}
+
+function unlockBang(this: ThreadsafeHost): void {
+  this._lock.monExit();
+}
+
 function initThreadsafe(this: ThreadsafeHost): void {
   this._lock = new Monitor();
 }
 
-export const Threadsafe = defineModule({ request, isAlive, close, initThreadsafe }, {}, {});
+export const Threadsafe = defineModule(
+  {
+    request,
+    isAlive,
+    close,
+    pipelineResponseSetup,
+    pipelineNextResponses,
+    pipelineAbort,
+    lockBang,
+    unlockBang,
+    initThreadsafe,
+  },
+  {},
+  {},
+);
 
 Object.defineProperty(Threadsafe, extended, {
   value(obj: ThreadsafeHost & { initThreadsafe(): void }) {

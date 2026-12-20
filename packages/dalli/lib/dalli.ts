@@ -1,7 +1,12 @@
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import type { CacheResult } from "./cache-result.js";
 import type { Client } from "./client.js";
+import type { Deadline } from "./deadline.js";
+import type { Instrumentation } from "./instrumentation.js";
+import type { KeyGrouping } from "./key-grouping.js";
+import type { HeldReplies } from "./protocol/held-replies.js";
 import type { Base } from "./protocol/base.js";
 import type { JSONSerializer } from "./json-serializer.js";
 import type { Threadsafe } from "./options.js";
@@ -75,11 +80,17 @@ export const Dalli = {
   NilObject,
   NOT_FOUND,
   QUIET,
+  CacheResult: undefined as unknown as typeof CacheResult,
   Client: undefined as unknown as typeof Client,
+  Deadline: undefined as unknown as typeof Deadline,
+  Instrumentation: undefined as unknown as typeof Instrumentation,
+  KeyGrouping: undefined as unknown as typeof KeyGrouping,
   JSONSerializer: undefined as unknown as typeof JSONSerializer,
   Threadsafe: undefined as unknown as typeof Threadsafe,
   Protocol: {
     NOT_FOUND,
+    COMPACT_THRESHOLD: 4096,
+    HeldReplies: undefined as unknown as typeof HeldReplies,
     Base: undefined as unknown as typeof Base,
     Meta: {
       KeyRegularizer: undefined as unknown as typeof KeyRegularizer,

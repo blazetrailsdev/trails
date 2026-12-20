@@ -1,0 +1,215 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { DalliError } from "../lib/dalli.js";
+import { Instrumentation, type Tracer } from "../lib/instrumentation.js";
+
+class MockSpan {
+  name: string;
+  attributes: { [key: string]: unknown };
+  kind: string;
+
+  constructor(name: string, { attributes, kind }: { attributes: object; kind: string }) {
+    this.name = name;
+    this.attributes = { ...attributes };
+    this.kind = kind;
+  }
+
+  setAttribute(key: string, value: unknown) {
+    this.attributes[key] = value;
+  }
+}
+
+class MockTracer implements Tracer {
+  spans: MockSpan[] = [];
+
+  inSpan<T>(
+    name: string,
+    { attributes, kind }: { attributes: object; kind: string },
+    block: (span: MockSpan) => T,
+  ): T {
+    const span = new MockSpan(name, { attributes, kind });
+    this.spans.push(span);
+    return block(span);
+  }
+}
+
+const topLevel = TopLevel as { OpenTelemetry?: unknown };
+
+function clearTracerCache() {
+  Instrumentation._tracer = undefined;
+}
+
+function defineMockOpenTelemetry(): MockTracer {
+  clearTracerCache();
+  const mockTracer = new MockTracer();
+  topLevel.OpenTelemetry = { tracerProvider: () => ({ tracer: () => mockTracer }) };
+  return mockTracer;
+}
+
+function removeMockOpenTelemetry() {
+  clearTracerCache();
+  delete topLevel.OpenTelemetry;
+}
+
+describe("Dalli::Instrumentation", () => {
+  describe(".tracer", () => {
+    it("returns nil when OpenTelemetry is not defined", () => {
+      clearTracerCache();
+
+      expect(topLevel.OpenTelemetry).toBeUndefined();
+      expect(Instrumentation.tracer()).toBeNull();
+    });
+  });
+
+  describe(".enabled?", () => {
+    it("returns false when OpenTelemetry is not available", () => {
+      clearTracerCache();
+
+      expect(Instrumentation.isEnabled()).toBe(false);
+    });
+  });
+
+  describe(".disable!", () => {
+    it("causes .enabled? to return false", () => {
+      Instrumentation.setTracer(new MockTracer());
+
+      expect(Instrumentation.isEnabled()).toBe(true);
+
+      Instrumentation.disableBang();
+
+      expect(Instrumentation.isEnabled()).toBe(false);
+    });
+  });
+
+  describe(".trace without OpenTelemetry", () => {
+    it("yields the block and returns its result when tracing is disabled", () => {
+      clearTracerCache();
+
+      const result = Instrumentation.trace("test_operation", { "test.key": "value" }, () => {
+        return "block result";
+      });
+
+      expect(result).toBe("block result");
+    });
+
+    it("propagates exceptions from the block", () => {
+      clearTracerCache();
+
+      expect(() =>
+        Instrumentation.trace("test_operation", {}, () => {
+          throw new RuntimeError("test error");
+        }),
+      ).toThrow(RuntimeError);
+    });
+  });
+
+  describe("DEFAULT_ATTRIBUTES", () => {
+    it("includes db.system.name set to memcached", () => {
+      expect(Instrumentation.DEFAULT_ATTRIBUTES).toEqual({ "db.system.name": "memcached" });
+    });
+
+    it("is frozen", () => {
+      expect(Object.isFrozen(Instrumentation.DEFAULT_ATTRIBUTES)).toBe(true);
+    });
+  });
+
+  describe(".trace with mock OpenTelemetry", () => {
+    let mockTracer: MockTracer;
+
+    beforeEach(() => {
+      mockTracer = defineMockOpenTelemetry();
+    });
+
+    afterEach(() => {
+      removeMockOpenTelemetry();
+    });
+
+    it("returns true for enabled? when OpenTelemetry is available", () => {
+      expect(Instrumentation.isEnabled()).toBe(true);
+    });
+
+    it("creates a span with correct name and attributes", () => {
+      Instrumentation.trace("get", { "db.operation.name": "get" }, () => "result");
+
+      expect(mockTracer.spans.length).toBe(1);
+      const span = mockTracer.spans[0];
+
+      expect(span.name).toBe("get");
+      expect(span.attributes["db.system.name"]).toBe("memcached");
+      expect(span.attributes["db.operation.name"]).toBe("get");
+      expect(span.kind).toBe("client");
+    });
+
+    it("returns the block result", () => {
+      const result = Instrumentation.trace("set", {}, () => "cached_value");
+
+      expect(result).toBe("cached_value");
+    });
+
+    it("re-raises exceptions", () => {
+      expect(() =>
+        Instrumentation.trace("get", {}, () => {
+          throw new DalliError("memcached error");
+        }),
+      ).toThrow(DalliError);
+    });
+
+    it("merges default attributes with provided attributes", () => {
+      Instrumentation.trace("get_multi", { "custom.attr": "value" }, () => "result");
+
+      const span = mockTracer.spans[0];
+
+      expect(span.attributes["db.system.name"]).toBe("memcached");
+      expect(span.attributes["custom.attr"]).toBe("value");
+    });
+  });
+
+  describe(".trace_with_result with mock OpenTelemetry", () => {
+    let mockTracer: MockTracer;
+
+    beforeEach(() => {
+      mockTracer = defineMockOpenTelemetry();
+    });
+
+    afterEach(() => {
+      removeMockOpenTelemetry();
+    });
+
+    it("yields the span to the block", () => {
+      let yieldedSpan: unknown = null;
+      Instrumentation.traceWithResult("get_multi", {}, (span) => {
+        yieldedSpan = span;
+        return "result";
+      });
+
+      expect(yieldedSpan).toBe(mockTracer.spans[0]);
+    });
+
+    it("allows setting attributes on the span after execution", () => {
+      Instrumentation.traceWithResult("get_multi", { "db.operation.name": "get_multi" }, (span) => {
+        span!.setAttribute("db.memcached.hit_count", 5);
+        span!.setAttribute("db.memcached.miss_count", 2);
+        return "result";
+      });
+
+      const span = mockTracer.spans[0];
+
+      expect(span.attributes["db.memcached.hit_count"]).toBe(5);
+      expect(span.attributes["db.memcached.miss_count"]).toBe(2);
+    });
+
+    it("yields nil when tracing is disabled", () => {
+      removeMockOpenTelemetry();
+
+      let yieldedValue: unknown = ":not_set";
+      const result = Instrumentation.traceWithResult("get_multi", {}, (span) => {
+        yieldedValue = span;
+        return "result";
+      });
+
+      expect(yieldedValue).toBeNull();
+      expect(result).toBe("result");
+    });
+  });
+});

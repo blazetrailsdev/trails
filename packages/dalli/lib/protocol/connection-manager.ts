@@ -50,6 +50,8 @@ export class ConnectionManager {
     enforceReadTimeout: false,
   };
 
+  static readonly MAX_LINE_BYTES = 8 * 1024;
+
   hostname: string;
   port: number | null;
   socketType: SocketType;
