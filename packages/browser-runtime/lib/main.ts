@@ -423,7 +423,7 @@ type RackResponse = Parameters<typeof rackResult>[0];
 let app: { call(env: unknown): Promise<unknown> } | null = null;
 let bootError: unknown = null;
 
-async function signInAs([email_address, password]: [string, string]): Promise<void> {
+async function signInAs([email_address, password]: [string, string]): Promise<boolean> {
   const call = async (method: string, path: string, body: string | null) => {
     const headers: [string, string][] = body
       ? [["content-type", "application/x-www-form-urlencoded"]]
@@ -441,16 +441,28 @@ async function signInAs([email_address, password]: [string, string]): Promise<vo
     const response = await rackResult((await app!.call(env)) as RackResponse);
     for (const [name, line] of response.headers)
       if (name.toLowerCase() === "set-cookie") cookies.store(line);
-    return new TextDecoder().decode(response.body ?? new Uint8Array());
+    return {
+      status: response.status,
+      text: new TextDecoder().decode(response.body ?? new Uint8Array()),
+    };
   };
   const form = await call("GET", "/session/new", null);
-  const token = /name="authenticity_token" value="([^"]*)"/.exec(form)?.[1] ?? "";
-  await call(
+  const token = /name="authenticity_token" value="([^"]*)"/.exec(form.text)?.[1];
+  if (form.status !== 200 || token === undefined) {
+    console.error(`Could not sign in as ${email_address}: GET /session/new → ${form.status}`);
+    return false;
+  }
+  const { status } = await call(
     "POST",
     "/session",
     new URLSearchParams({ authenticity_token: token, email_address, password }).toString(),
   );
   post({ type: "cookies", cookies: cookies.entries() });
+  if (status !== 302 && status !== 303) {
+    console.error(`Could not sign in as ${email_address}: POST /session → ${status}`);
+    return false;
+  }
+  return true;
 }
 
 async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port: MessagePort) {
@@ -705,11 +717,11 @@ await serially(async () => {
     const application = trailties.Trails.application!;
     application.reloadRoutesUnlessLoaded();
     app = application;
-    const signIn = await image.pendingSignIn(imageDb);
-    if (signIn) {
-      await signInAs(signIn);
-      await image.signedIn(imageDb);
-    }
+    const signIn = await image.pendingSignIn(
+      imageDb,
+      Object.keys(files.cookies ?? {}).length === 0,
+    );
+    if (signIn && (await signInAs(signIn))) await image.signedIn(imageDb);
     status("Running");
     post({ type: "booted", helperNames: application.routes().namedRoutes.helperNames() });
   } catch (e) {
