@@ -1760,7 +1760,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return this._transactionManager.isRestorable() && !this._rawConnectionDirty;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm checkInts — PERMANENT
+   */
   async withRawConnection<T>(
     options: { allowRetry?: boolean; materializeTransactions?: boolean } = {},
     block: (raw: unknown) => Promise<T> | T,
@@ -1796,7 +1799,8 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
       for (;;) {
         try {
           const result = await block(await this.rawConnectionForBlock());
-          await Thread.checkInts();
+          const ints = Thread.checkInts();
+          if (ints) await ints;
           return result;
         } catch (originalException) {
           if (

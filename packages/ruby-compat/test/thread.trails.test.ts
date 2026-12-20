@@ -187,22 +187,54 @@ describe("Thread#kill unwinding (trails)", () => {
   });
 
   it("checkInts passes once a timer has waited out the quantum, and not before", async () => {
-    let fired = 0;
-    const timer = setInterval(() => (fired += 1), 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(Thread.checkInts()).toBeNull();
     const start = performance.now();
-    let passes = 0;
-    while (performance.now() - start < 350) {
-      const ints = Thread.checkInts();
-      if (ints) {
-        passes += 1;
-        await ints;
-      } else {
-        await null;
-      }
+    while (performance.now() - start < 90) {
+      await null;
+      expect(Thread.checkInts()).toBeNull();
     }
-    clearInterval(timer);
-    expect(passes).toBeGreaterThanOrEqual(2);
-    expect(passes).toBeLessThanOrEqual(4);
-    expect(fired).toBeGreaterThanOrEqual(passes);
+    while (performance.now() - start < 110) await null;
+    const ints = Thread.checkInts();
+    expect(ints).toBeInstanceOf(Promise);
+    await ints;
+    expect(Thread.checkInts()).toBeNull();
+  });
+
+  it("checkInts never passes while the event loop turns on its own", async () => {
+    const start = performance.now();
+    while (performance.now() - start < 250) {
+      expect(Thread.checkInts()).toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  });
+
+  it("checkInts restarts the quantum after a fake clock discards its timer", async () => {
+    vi.useFakeTimers();
+    try {
+      Thread.checkInts();
+    } finally {
+      vi.useRealTimers();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(Thread.checkInts()).toBeNull();
+  });
+
+  it("checkInts delivers a pending Thread#raise", async () => {
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => (started = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const th = new Thread(async () => {
+      started();
+      await gate;
+      const ints = Thread.checkInts();
+      await ints;
+      return "unreached";
+    });
+    await ready;
+    th.raise("interrupted");
+    release();
+    await expect(th.value()).rejects.toThrow("interrupted");
   });
 });

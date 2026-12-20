@@ -13,6 +13,8 @@ import {
 
 const TIME_QUANTUM_MSEC = 100;
 let _quantumArmedAt: number | null = null;
+const _realSetTimeout = globalThis.setTimeout;
+const _realNow = performance.now.bind(performance);
 
 class IterBreak {
   constructor(readonly value: unknown) {}
@@ -145,20 +147,32 @@ export class Thread<R = unknown> {
    * `vendor/ruby/v3.3.11/thread_pthread.c:322`) is spent, and the next check
    * switches threads. Here the quantum is spent when a timer armed by an
    * earlier check has waited 100 ms without the event loop turning, and the
-   * switch is `Thread.pass`. Answers `null` while the quantum lasts.
+   * switch yields to the event loop on the timers captured when this module
+   * loaded, so a test's fake clock neither starts nor stalls it. A pending
+   * `Thread#raise` / `#kill` is delivered on every check, as
+   * `RUBY_VM_CHECK_INTS_BLOCKING` does (`vendor/ruby/v3.3.11/thread.c:2448-2475`),
+   * as a rejected promise. Answers `null` while the quantum lasts and nothing is
+   * pending.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `rb_thread_check_ints`
    * (`vendor/ruby/v3.3.11/thread.c:1419`).
    */
   static checkInts(): Promise<null> | null {
-    const now = performance.now();
+    const th = Thread.current();
+    const pending = _pendingInterrupts.get(th);
+    if (pending) {
+      _pendingInterrupts.delete(th);
+      return Promise.reject(pending.raised);
+    }
+    const now = _realNow();
     if (_quantumArmedAt === null) {
       _quantumArmedAt = now;
-      (setTimeout(() => (_quantumArmedAt = null), 0) as { unref?(): unknown }).unref?.();
+      (_realSetTimeout(() => (_quantumArmedAt = null), 0) as { unref?(): unknown }).unref?.();
       return null;
     }
     if (now - _quantumArmedAt < TIME_QUANTUM_MSEC) return null;
-    return Thread.pass();
+    _quantumArmedAt = null;
+    return new Promise((resolve) => _realSetTimeout(() => resolve(null), 0));
   }
 
   /**
