@@ -10,6 +10,7 @@ import {
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { kernelURI, URI } from "@blazetrails/ruby-compat/uri";
 
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -510,7 +511,7 @@ describe("OmniAuth::Strategy", () => {
           expect(await instance.call(env)).toEqual([200, {}, ["app"]]);
           expect(initializeCopy).not.toHaveBeenCalled();
           expect(seen).toEqual([env]);
-          expect(env).not.toHaveProperty("omniauth.strategy");
+          expect(env).not.toHaveKey("omniauth.strategy");
         });
       }
 
@@ -523,10 +524,7 @@ describe("OmniAuth::Strategy", () => {
       it("leaves nothing memoized on the shared instance", async () => {
         const instance = new klass(inner);
         await instance.call(makeEnv("/trips/1", { REQUEST_METHOD: "GET" }));
-        expect(rbObjInstanceVariables(instance)).toEqual(
-          expect.arrayContaining(["@app", "@env", "@options"]),
-        );
-        expect(rbObjInstanceVariables(instance)).toHaveLength(3);
+        expect(rbObjInstanceVariables(instance)).toContainExactly("@app", "@env", "@options");
         expect(rbObjIvarGet(instance, "@env")).toBeNull();
       });
 
@@ -565,12 +563,12 @@ describe("OmniAuth::Strategy", () => {
       });
 
       function duplicatingTheStrategy(instance: () => StrategyInstance, path = "/trips/1") {
-        it("runs them through a copy of the strategy", async () => {
+        return async () => {
           const subject = instance();
           const initializeCopy = vi.spyOn(subject, "initializeCopy");
           await subject.call(makeEnv(path, { REQUEST_METHOD: "GET" }));
           expect(initializeCopy).toHaveBeenCalled();
-        });
+        };
       }
 
       describe("when the strategy matches paths itself", () => {
@@ -597,34 +595,46 @@ describe("OmniAuth::Strategy", () => {
         "isOnAuthPath",
       ] as const) {
         describe(`when the strategy overrides #${methodName}`, () => {
-          duplicatingTheStrategy(() => {
-            const sub = class extends (klass as unknown as Subclassable) {};
-            const sup = klass.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
-            Object.assign(sub.prototype, {
-              [methodName](...args: unknown[]) {
-                return sup[methodName].apply(this, args);
-              },
-            });
-            return new sub(inner) as StrategyInstance;
-          });
+          it(
+            "runs them through a copy of the strategy",
+            duplicatingTheStrategy(() => {
+              const sub = class extends (klass as unknown as Subclassable) {};
+              const sup = klass.prototype as unknown as Record<
+                string,
+                (...a: unknown[]) => unknown
+              >;
+              Object.assign(sub.prototype, {
+                [methodName](...args: unknown[]) {
+                  return sup[methodName].apply(this, args);
+                },
+              });
+              return new sub(inner) as StrategyInstance;
+            }),
+          );
         });
       }
 
       describe("when the strategy has an other_phase", () => {
-        duplicatingTheStrategy(() => {
-          const sub = class extends (klass as unknown as Subclassable) {
-            otherPhase(): Promise<unknown> {
-              return this.callAppBang();
-            }
-          };
-          return new sub(inner);
-        });
+        it(
+          "runs them through a copy of the strategy",
+          duplicatingTheStrategy(() => {
+            const sub = class extends (klass as unknown as Subclassable) {
+              otherPhase(): Promise<unknown> {
+                return this.callAppBang();
+              }
+            };
+            return new sub(inner);
+          }),
+        );
       });
 
       for (const option of ["requestPath", "callbackPath"] as const) {
         describe(`when :${option} is a lambda`, () => {
-          duplicatingTheStrategy(
-            () => new klass(inner, { [option]: (env: Env) => env["PATH_INFO"] === "/x" }),
+          it(
+            "runs them through a copy of the strategy",
+            duplicatingTheStrategy(
+              () => new klass(inner, { [option]: (env: Env) => env["PATH_INFO"] === "/x" }),
+            ),
           );
         });
       }
@@ -637,7 +647,10 @@ describe("OmniAuth::Strategy", () => {
           OmniAuth.config().testMode = false;
         });
 
-        duplicatingTheStrategy(() => new klass(inner));
+        it(
+          "runs them through a copy of the strategy",
+          duplicatingTheStrategy(() => new klass(inner)),
+        );
       });
     });
 
@@ -754,7 +767,7 @@ describe("OmniAuth::Strategy", () => {
 
       it("escapes CR/LF so they cannot split the script content", async () => {
         const body = await iframeRedirectBody("a\r\nb");
-        expect(body.split("\n")).toHaveLength(1);
+        expect(body.split("\n").length).toBe(1);
         expect(body).toContain("a\\u000d\\u000ab");
       });
 
@@ -781,7 +794,7 @@ describe("OmniAuth::Strategy", () => {
       it("does not relabel the caller's binary string", async () => {
         const uri = new Uint8Array([...binary("https://x.test/?q="), 0xc3, 0xa9]);
         await iframeRedirectBody(uri);
-        expect(uri).toBeInstanceOf(Uint8Array);
+        expect(rbObjEncoding(uri)).toBe(Encoding.BINARY);
       });
       // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
       it.skip("replaces a byte that is undefined in the URI's encoding instead of failing the request", () => {});
@@ -2136,9 +2149,7 @@ describe("OmniAuth::Strategy", () => {
 
           it("logs warning message", async () => {
             await strategy().call(getEnv());
-            expect(
-              log.mock.calls.filter(([l, m]) => getWarning.asymmetricMatch(m) && l === "warn"),
-            ).toHaveLength(1);
+            expect(log).toHaveBeenCalledWith("warn", getWarning);
           });
 
           describe("when not login path is requested", () => {
