@@ -66,7 +66,7 @@ The bar under the header shows whether the app is running and restarts it.
 
 ![The app menu](docs/screenshots/app-menu-light.png)
 
-Two example apps ship, each with its own saved files and database: `templates/bookshelf/` is Bookshelf, a book-review app over a catalogue of public domain
+Three example apps ship, each with its own saved files and database: `examples/chat` is Chat, a group chat app (a port of Campfire), `templates/bookshelf/` is Bookshelf, a book-review app over a catalogue of public domain
 books (each linking to its Project Gutenberg page), and `examples/browser-sqlite` is a small blog, laid out the way `trails generate scaffold` lays one out
 and styled with the trails website's brand (orange and mango, Bricolage Grotesque, Instrument
 Sans and Fira Code), light or dark by the browser's color scheme. The layout loads its fonts from Google Fonts on purpose: it is ordinary app code that renders the same
@@ -115,6 +115,25 @@ Bookshelf exercises:
   `select`, `searchField`, `buttonTo` with `params`, and partials shared across pages
 - **Seeds**: 29 public domain books by 19 authors, with genres, tags, four readers, their
   shelves and reviews
+
+Chat exercises:
+
+- **Action Cable and Turbo Streams**: a message sent in a room appears on the page without a
+  reload, broadcast over the tab's in-process cable; a Share app guest sees the host's messages
+  the same way
+- **Authentication**: a signed `session_token` cookie, `rateLimit` on sign-in and CSRF. The
+  preview opens signed in as Mara (`mara@example.com`); sign out and sign in as any other seeded
+  user (`theo@example.com`, `priya@example.com`, …) with the password `secret123456`
+- **Active Storage**: avatars and image uploads stored in the tab, served through blob routes
+- **Action Text and Lexxy**: rich-text messages with mentions and link previews
+- **Active Job**: `Room::PushMessageJob` and others on the async adapter, in the tab
+- **Assets**: chat's Stimulus controllers and stylesheets, built ahead by Vite into
+  `public/vite-playground` (read-only in the editor)
+- **Seeds**: ten people, five rooms, direct messages, boosts and attachments, built into the
+  example's image. When the app is first opened, and after **Reset database**, the tab shifts
+  every seeded timestamp by one amount so the newest message is from now. Chat needs OPFS for
+  SQLite's FTS5, and is fetched only when it is opened; `pnpm playground:smoke` fails if opening
+  it transfers more than 15 MB
 
 It boots through `Trails.initializeBang()`, autoloads through Zeitwerk, migrates through
 `MigrationContext`, and answers requests through `Trails.application.call`, as it would under

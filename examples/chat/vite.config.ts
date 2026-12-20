@@ -9,7 +9,10 @@ export default defineConfig({
     RubyPlugin(),
     {
       name: "playground-relative-base",
-      config: (_, { mode }) => (mode === "playground" ? { base: "./" } : null),
+      config: (_, { mode }) =>
+        mode === "playground"
+          ? { base: "./", build: { sourcemap: false, emptyOutDir: true } }
+          : null,
     },
   ],
   resolve: {

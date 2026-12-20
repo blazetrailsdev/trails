@@ -13,6 +13,8 @@ import {
   readImage,
   seedDone,
   setSeedPending,
+  shiftDates,
+  freshen,
   writeBack,
 } from "@blazetrails/browser-runtime/app-image.ts";
 import { ImageDatabaseTasks } from "@blazetrails/browser-runtime/image-database-tasks.ts";
@@ -60,6 +62,53 @@ describe("app image", () => {
   afterEach(async () => {
     db.close();
     await getFs().rm!(dir, { recursive: true, force: true });
+  });
+
+  it("shifts every seeded timestamp by one amount so the newest message is now, once per seeding", async () => {
+    const image = expoShim(db);
+    await db.executeBatch(`
+      CREATE TABLE messages(id INTEGER PRIMARY KEY, created_at datetime(6), updated_at datetime(6));
+      CREATE TABLE boosts(id INTEGER PRIMARY KEY, created_at datetime(6), note TEXT);
+      INSERT INTO messages VALUES (1, '2026-01-01 10:00:00.000000', '2026-01-01 10:00:00.000000');
+      INSERT INTO messages VALUES (2, '2026-01-02 12:30:00.123456', '2026-01-02 12:31:00');
+      INSERT INTO boosts VALUES (1, '2026-01-02 12:32:00.000000', 'x');
+    `);
+    const now = new Date("2026-12-19T08:00:00Z");
+    expect(await shiftDates(image, now)).toBe(false);
+    await db.execute("INSERT INTO trails_meta VALUES ('newest', 'messages.created_at')");
+    expect(await shiftDates(image, now)).toBe(true);
+    const rows = (await image.getAllAsync(
+      "SELECT created_at, updated_at FROM messages ORDER BY id",
+    )) as { created_at: string; updated_at: string }[];
+    expect(rows.map((r) => [r.created_at, r.updated_at])).toEqual([
+      ["2026-12-18 05:30:00.000000", "2026-12-18 05:30:00.000000"],
+      ["2026-12-19 08:00:00.123456", "2026-12-19 08:01:00"],
+    ]);
+    expect(
+      await image.getAllAsync("SELECT id FROM messages WHERE created_at < ?", [
+        "2026-12-19 08:00:00.123456",
+      ]),
+    ).toEqual([{ id: 1 }]);
+    expect(await image.getFirstAsync("SELECT created_at, note FROM boosts")).toEqual({
+      created_at: "2026-12-19 08:02:00.000000",
+      note: "x",
+    });
+    expect(await shiftDates(image, new Date("2027-01-01T00:00:00Z"))).toBe(false);
+    await freshen(image);
+    expect(await shiftDates(image, new Date("2026-12-20T08:00:00Z"))).toBe(true);
+    expect(await image.getFirstAsync("SELECT MAX(created_at) AS at FROM messages")).toEqual({
+      at: "2026-12-20 08:00:00.123456",
+    });
+    await freshen(image);
+    await db.execute("DELETE FROM messages");
+    expect(await shiftDates(image, now)).toBe(true);
+    expect(await shiftDates(image, now)).toBe(false);
+    await freshen(image);
+    await db.execute("UPDATE trails_meta SET value = 'chats.created_at' WHERE key = 'newest'");
+    expect(await shiftDates(image, now)).toBe(true);
+    expect(await image.getFirstAsync("SELECT created_at FROM boosts")).toEqual({
+      created_at: "2026-12-20 08:02:00.000000",
+    });
   });
 
   it("refuses a file that is not a trails image or has an unknown version", async () => {

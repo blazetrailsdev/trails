@@ -171,3 +171,73 @@ export async function clearForSeed(db: Database): Promise<void> {
 export async function seedDone(db: Database): Promise<void> {
   await db.runAsync("DELETE FROM trails_meta WHERE key = 'seed_pending'");
 }
+
+const DATETIME = /^(datetime|timestamp)/i;
+
+export async function shiftDates(db: Database, now: Date): Promise<boolean> {
+  const newest = (await db.getFirstAsync(
+    "SELECT value FROM trails_meta WHERE key = 'newest' AND NOT EXISTS (SELECT 1 FROM trails_meta WHERE key = 'dates_shifted')",
+  )) as { value: string } | null;
+  if (newest === null) return false;
+  const [table, column] = newest.value.split(".");
+  const present = (await db.getFirstAsync(`SELECT 1 FROM pragma_table_info(?) WHERE name = ?`, [
+    table,
+    column,
+  ])) as unknown;
+  const row = present
+    ? ((await db.getFirstAsync(`SELECT MAX(${quoted(column)}) AS at FROM ${quoted(table)}`)) as {
+        at: string | null;
+      } | null)
+    : null;
+  const seconds =
+    row?.at != null
+      ? Math.round((now.getTime() - Date.parse(`${row.at.slice(0, 19).replace(" ", "T")}Z`)) / 1000)
+      : NaN;
+  await db.execAsync("BEGIN");
+  try {
+    if (Number.isFinite(seconds)) {
+      const tables = (await db.getAllAsync(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+      )) as { name: string }[];
+      for (const { name } of tables) {
+        if (KEPT_BY_SEED.includes(name)) continue;
+        const columns = (await db.getAllAsync(`PRAGMA table_info(${quoted(name)})`)) as {
+          name: string;
+          type: string;
+        }[];
+        const shifted = columns
+          .filter((c) => DATETIME.test(c.type))
+          .map((c) => {
+            const col = quoted(c.name);
+            return `${col} = CASE WHEN ${col} IS NULL THEN NULL ELSE strftime('%Y-%m-%d %H:%M:%S', ${col}, '${seconds >= 0 ? "+" : ""}${seconds} seconds') || substr(${col}, 20) END`;
+          });
+        if (shifted.length) await db.execAsync(`UPDATE ${quoted(name)} SET ${shifted.join(", ")}`);
+      }
+    }
+    await db.execAsync("INSERT OR REPLACE INTO trails_meta VALUES ('dates_shifted', '1')");
+    await db.execAsync("COMMIT");
+  } catch (e) {
+    await db.execAsync("ROLLBACK").catch(() => null);
+    throw e;
+  }
+  return true;
+}
+
+export async function pendingSignIn(
+  db: Database,
+  noCookies: boolean,
+): Promise<[string, string] | null> {
+  const row = (await db.getFirstAsync(
+    "SELECT value FROM trails_meta WHERE key = 'sign_in' AND (? OR NOT EXISTS (SELECT 1 FROM trails_meta WHERE key = 'signed_in'))",
+    [noCookies ? 1 : 0],
+  )) as { value: string } | null;
+  return row === null ? null : (JSON.parse(row.value) as [string, string]);
+}
+
+export async function signedIn(db: Database): Promise<void> {
+  await db.runAsync("INSERT OR REPLACE INTO trails_meta VALUES ('signed_in', '1')");
+}
+
+export async function freshen(db: Database): Promise<void> {
+  await db.runAsync("DELETE FROM trails_meta WHERE key IN ('dates_shifted', 'signed_in')");
+}

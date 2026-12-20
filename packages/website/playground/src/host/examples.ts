@@ -2,11 +2,25 @@
  * The playground's starters: the title it shows, what it holds, the file it
  * opens first, and the page it previews first. The New app dialog lists them
  * in this order, except one marked `starter: false`. An unlisted example opens
- * only by deep link (`#app=<id>`).
+ * only by deep link (`#app=<id>`). One marked `precache: false` is fetched only
+ * when it is opened. `newest` names the column whose newest value every seeded
+ * timestamp is shifted to the current time by, and `signIn` the email address
+ * and password the preview signs in with, when the app is first opened and
+ * after Reset database.
  */
 export const EXAMPLES: Record<
   string,
-  { title: string; blurb: string; open: string; path: string; listed?: false; starter?: false }
+  {
+    title: string;
+    blurb: string;
+    open: string;
+    path: string;
+    listed?: false;
+    starter?: false;
+    precache?: false;
+    newest?: string;
+    signIn?: [string, string];
+  }
 > = {
   new: {
     title: "New",
@@ -29,10 +43,12 @@ export const EXAMPLES: Record<
   },
   chat: {
     title: "Chat",
-    blurb: "examples/chat, booted in its playground environment.",
-    open: "/app/models/message.ts",
+    blurb:
+      "Rooms, direct messages, mentions, boosts and uploads, live over Action Cable. Opens signed in as Mara; sign out, then sign in as theo@example.com or any other seeded user with the password secret123456.",
+    open: "/app/controllers/messages-controller.ts",
     path: "/",
-    listed: false,
-    starter: false,
+    precache: false,
+    newest: "messages.created_at",
+    signIn: ["mara@example.com", "secret123456"],
   },
 };

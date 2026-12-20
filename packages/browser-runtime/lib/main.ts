@@ -175,6 +175,7 @@ const appPaths = new Set(Object.keys(vfs.files()));
 if (files.reset) {
   await load(image.dropAppTables(imageDb));
   await load(image.setSeedPending(imageDb));
+  await load(image.freshen(imageDb));
 }
 const seedPending = await load(image.isSeedPending(imageDb));
 if (seedPending) await load(image.clearForSeed(imageDb));
@@ -422,6 +423,48 @@ type RackResponse = Parameters<typeof rackResult>[0];
 let app: { call(env: unknown): Promise<unknown> } | null = null;
 let bootError: unknown = null;
 
+async function signInAs([email_address, password]: [string, string]): Promise<boolean> {
+  const call = async (method: string, path: string, body: string | null) => {
+    const headers: [string, string][] = body
+      ? [["content-type", "application/x-www-form-urlencoded"]]
+      : [];
+    const data = body === null ? null : new TextEncoder().encode(body).buffer;
+    const env = rackEnv(
+      method,
+      `${location.origin}${previewPath}${path}`,
+      headers,
+      data,
+      previewPath,
+    );
+    const cookie = cookies.header();
+    if (cookie) env.HTTP_COOKIE = cookie;
+    const response = await rackResult((await app!.call(env)) as RackResponse);
+    for (const [name, line] of response.headers)
+      if (name.toLowerCase() === "set-cookie") cookies.store(line);
+    return {
+      status: response.status,
+      text: new TextDecoder().decode(response.body ?? new Uint8Array()),
+    };
+  };
+  const form = await call("GET", "/session/new", null);
+  const token = /name="authenticity_token" value="([^"]*)"/.exec(form.text)?.[1];
+  if (form.status !== 200 || token === undefined) {
+    console.error(`Could not sign in as ${email_address}: GET /session/new → ${form.status}`);
+    return false;
+  }
+  const { status } = await call(
+    "POST",
+    "/session",
+    new URLSearchParams({ authenticity_token: token, email_address, password }).toString(),
+  );
+  post({ type: "cookies", cookies: cookies.entries() });
+  if (status !== 302 && status !== 303) {
+    console.error(`Could not sign in as ${email_address}: POST /session → ${status}`);
+    return false;
+  }
+  return true;
+}
+
 async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port: MessagePort) {
   const refuse = () => port.postMessage({ type: "close", code: 1006, reason: "" });
   if (!app) return refuse();
@@ -662,6 +705,7 @@ await serially(async () => {
       await tasks.DatabaseTasks.loadSeed();
       await image.seedDone(imageDb);
     }
+    await image.shiftDates(imageDb, new Date());
     if (storage === "memory") {
       try {
         const bytes = await sqlite.exportDatabase("browser.db");
@@ -673,6 +717,11 @@ await serially(async () => {
     const application = trailties.Trails.application!;
     application.reloadRoutesUnlessLoaded();
     app = application;
+    const signIn = await image.pendingSignIn(
+      imageDb,
+      Object.keys(files.cookies ?? {}).length === 0,
+    );
+    if (signIn && (await signInAs(signIn))) await image.signedIn(imageDb);
     status("Running");
     post({ type: "booted", helperNames: application.routes().namedRoutes.helperNames() });
   } catch (e) {
