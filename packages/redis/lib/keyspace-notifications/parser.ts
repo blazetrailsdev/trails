@@ -1,8 +1,9 @@
+import * as Parser from "./parser.js";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
-import { ParseError } from "../keyspace-notifications.js";
+import { KeyspaceNotifications, ParseError } from "../keyspace-notifications.js";
 import { Notification } from "./notification.js";
 
 export const HEADER =
@@ -172,3 +173,5 @@ export function error(message: string, channel: Uint8Array, payload: Uint8Array)
     payload: strNew(payload),
   });
 }
+
+KeyspaceNotifications.Parser = Parser;

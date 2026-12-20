@@ -1,3 +1,5 @@
+import * as Channels from "./channels.js";
+import { KeyspaceNotifications } from "../keyspace-notifications.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
@@ -76,3 +78,5 @@ export function validateDbBang(db: unknown): void {
 
   throw new ArgumentError(`db must be a non-negative Integer or "*", got ${rbInspect(db)}`);
 }
+
+KeyspaceNotifications.Channels = Channels;

@@ -12,7 +12,7 @@ import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Client, RedisClientConnectionError, RedisClientError } from "../client.js";
 import { BaseConnectionError, CommandError, SubscriptionError } from "../errors.js";
-import { ParseError } from "../keyspace-notifications.js";
+import { KeyspaceNotifications, ParseError } from "../keyspace-notifications.js";
 import type { Redis } from "../redis.js";
 import * as Channels from "./channels.js";
 import type { Notification } from "./notification.js";
@@ -1048,3 +1048,5 @@ export interface Manager {
   stop: Manager["close"];
 }
 Manager.prototype.stop = Manager.prototype.close;
+
+KeyspaceNotifications.Manager = Manager;

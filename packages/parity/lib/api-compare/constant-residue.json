@@ -1656,7 +1656,7 @@
     "residue": { "private-reader.ts::ClassMethods": "Rake::PrivateReader::ClassMethods" }
   },
   "redis": {
-    "rows": 49,
+    "rows": 52,
     "excluded": [
       "client.ts::Config",
       "client.ts::Pipeline",
@@ -1665,7 +1665,11 @@
       "client.ts::RedisClientError",
       "redis.ts::Redis"
     ],
-    "unwalked": [],
+    "unwalked": [
+      "keyspace-notifications.ts::KeyspaceNotifications",
+      "keyspace-notifications/channels.ts::Channels",
+      "keyspace-notifications/parser.ts::Parser"
+    ],
     "residue": {
       "errors.ts::BaseConnectionError": "Redis::BaseConnectionError",
       "errors.ts::BaseError": "Redis::BaseError",
