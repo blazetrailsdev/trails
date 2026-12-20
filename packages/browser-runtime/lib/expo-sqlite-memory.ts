@@ -1,16 +1,42 @@
-import initSqlJs, { type Database, type SqlValue, type Statement } from "sql.js";
-import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
+import sqlite3InitModule, {
+  type Database,
+  type PreparedStatement,
+  type SqlValue,
+} from "@sqlite.org/sqlite-wasm";
+import wasmUrl from "@sqlite.org/sqlite-wasm/sqlite3.wasm?url";
 
-const SQL = await initSqlJs({ locateFile: () => wasmUrl } as unknown as Parameters<
-  typeof initSqlJs
->[0]);
+const sqlite3 = await (
+  sqlite3InitModule as (options: {
+    locateFile: () => string;
+  }) => ReturnType<typeof sqlite3InitModule>
+)({ locateFile: () => wasmUrl });
 
 const databases = new Map<string, Database>();
 
 const key = (name: string) => name.replace(/^.*\//, "");
 
+function deserialized(bytes: Uint8Array): Database {
+  const db = new sqlite3.oo1.DB(":memory:");
+  const { capi, wasm } = sqlite3;
+  const image = bytes.slice();
+  if (image[18] === 2 && image[19] === 2) image[18] = image[19] = 1;
+  const data = wasm.allocFromTypedArray(image);
+  db.checkRc(
+    capi.sqlite3_deserialize(
+      db.pointer!,
+      "main",
+      data,
+      image.byteLength,
+      image.byteLength,
+      capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE,
+    ),
+  );
+  return db;
+}
+
 export function seedDatabase(name: string, bytes: Uint8Array | null): void {
-  databases.set(key(name), bytes ? new SQL.Database(bytes) : new SQL.Database());
+  databases.get(key(name))?.close();
+  databases.set(key(name), bytes ? deserialized(bytes) : new sqlite3.oo1.DB(":memory:"));
 }
 
 const quoted = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
@@ -18,12 +44,12 @@ const quoted = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
 export function tables(name: string): { name: string; count: number }[] {
   const db = databases.get(key(name));
   if (!db) return [];
-  const found = db.exec(
+  const names = db.selectValues(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
-  )[0];
-  return (found?.values ?? []).map(([table]) => ({
-    name: String(table),
-    count: Number(db.exec(`SELECT COUNT(*) FROM ${quoted(String(table))}`)[0].values[0][0]),
+  ) as string[];
+  return names.map((table) => ({
+    name: table,
+    count: Number(db.selectValue(`SELECT COUNT(*) FROM ${quoted(table)}`)),
   }));
 }
 
@@ -33,18 +59,25 @@ export function rows(
   limit: number,
 ): { columns: string[]; values: unknown[][] } {
   const db = databases.get(key(name));
-  const found = db?.exec(`SELECT * FROM ${quoted(table)} LIMIT ${Math.trunc(limit)}`)[0];
-  return { columns: found?.columns ?? [], values: found?.values ?? [] };
+  if (!db) return { columns: [], values: [] };
+  const columns: string[] = [];
+  const values = db.exec({
+    sql: `SELECT * FROM ${quoted(table)} LIMIT ${Math.trunc(limit)}`,
+    rowMode: "array",
+    returnValue: "resultRows",
+    columnNames: columns,
+  });
+  return { columns, values };
 }
 
 export function exportDatabase(name: string): Uint8Array | null {
-  return databases.get(key(name))?.export() ?? null;
+  const db = databases.get(key(name));
+  return db ? sqlite3.capi.sqlite3_js_db_export(db.pointer!) : null;
 }
 
 type Params = unknown[] | Record<string, unknown>;
 
 function toSql(value: unknown): SqlValue {
-  if (typeof value === "bigint") return Number(value);
   if (typeof value === "boolean") return value ? 1 : 0;
   if (value === undefined) return null;
   return value as SqlValue;
@@ -77,31 +110,33 @@ function result<T>(rows: T[], changes: number, lastInsertRowId: number) {
 
 export async function openDatabaseAsync(name: string) {
   let db = databases.get(key(name));
-  if (!db) databases.set(key(name), (db = new SQL.Database()));
+  if (!db) databases.set(key(name), (db = new sqlite3.oo1.DB(":memory:")));
   const database = db;
-  const lastInsertRowId = () => Number(database.exec("SELECT last_insert_rowid()")[0].values[0][0]);
 
   function run<T>(sql: string, params: Params | undefined, shape: "raw" | "object") {
     const stmt = database.prepare(sql);
     try {
       return execute<T>(stmt, params, shape);
     } finally {
-      stmt.free();
+      stmt.finalize();
     }
   }
 
-  const totalChanges = () => Number(database.exec("SELECT total_changes()")[0].values[0][0]);
-
-  function execute<T>(stmt: Statement, params: Params | undefined, shape: "raw" | "object") {
-    const before = totalChanges();
-    stmt.reset();
+  function execute<T>(
+    stmt: PreparedStatement,
+    params: Params | undefined,
+    shape: "raw" | "object",
+  ) {
+    const before = database.changes(true);
+    stmt.reset(true);
     const bound = convert(params ?? []);
     if (hasParams(bound)) stmt.bind(bound);
     const rows: T[] = [];
-    while (stmt.step()) rows.push((shape === "raw" ? stmt.get() : stmt.getAsObject()) as T);
-    const changes = totalChanges() === before ? 0 : database.getRowsModified();
+    while (stmt.step()) rows.push((shape === "raw" ? stmt.get([]) : stmt.get({})) as T);
     stmt.reset();
-    return result(rows, changes, lastInsertRowId());
+    const changes = database.changes(true) === before ? 0 : Number(database.changes());
+    const lastInsertRowId = Number(database.selectValue("SELECT last_insert_rowid()"));
+    return result(rows, changes, lastInsertRowId);
   }
 
   return {
@@ -115,10 +150,10 @@ export async function openDatabaseAsync(name: string) {
           return execute(stmt, params, "raw");
         },
         async getColumnNamesAsync() {
-          return stmt.getColumnNames();
+          return stmt.columnCount ? stmt.getColumnNames() : [];
         },
         async finalizeAsync() {
-          stmt.free();
+          stmt.finalize();
         },
       };
     },
