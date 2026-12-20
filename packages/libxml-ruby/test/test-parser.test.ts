@@ -115,7 +115,7 @@ describe("TestParser", () => {
       "r",
     );
     const parser = LibXML.XML.Parser.io(file);
-    // eslint-disable-next-line no-useless-assignment -- the Ruby test drops its reference before GC.start
+    // eslint-disable-next-line no-useless-assignment
     file = null;
     expect(parser.parse()).toBeTruthy();
   });

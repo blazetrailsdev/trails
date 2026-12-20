@@ -21,7 +21,9 @@ export class Attr {
 
   get child(): Node | null {
     const libxml = Nokogiri.LibXml2!;
-    const xchild = libxml.XmlTreeCommonStruct.children(this._nodePtr);
+    const xchild = libxml.XmlTreeCommonStruct.children(
+      (this._xattr as unknown as { _nodePtr: number })._nodePtr,
+    );
     if (xchild === 0) return null;
     else return new Node(libxml.createNode(xchild));
   }
@@ -34,7 +36,9 @@ export class Attr {
 
   get last(): Node | null {
     const libxml = Nokogiri.LibXml2!;
-    const xlast = libxml.XmlTreeCommonStruct.last(this._nodePtr);
+    const xlast = libxml.XmlTreeCommonStruct.last(
+      (this._xattr as unknown as { _nodePtr: number })._nodePtr,
+    );
     if (xlast === 0) return null;
     else return new Node(libxml.createNode(xlast));
   }
@@ -48,29 +52,27 @@ export class Attr {
   }
 
   get nodeType(): number {
-    return Nokogiri.LibXml2!.XmlTreeCommonStruct.type(this._nodePtr);
+    return Nokogiri.LibXml2!.XmlTreeCommonStruct.type(
+      (this._xattr as unknown as { _nodePtr: number })._nodePtr,
+    );
   }
 
   get parent(): Node | null {
     const libxml = Nokogiri.LibXml2!;
-    const xparent = libxml.XmlTreeCommonStruct.parent(this._nodePtr);
+    const xparent = libxml.XmlTreeCommonStruct.parent(
+      (this._xattr as unknown as { _nodePtr: number })._nodePtr,
+    );
     if (xparent === 0) return null;
     else return new Node(libxml.createNode(xparent));
   }
 
   get prev(): Attr | null {
     const libxml = Nokogiri.LibXml2!;
-    const xprev = libxml.XmlTreeCommonStruct.prev(this._nodePtr);
+    const xprev = libxml.XmlTreeCommonStruct.prev(
+      (this._xattr as unknown as { _nodePtr: number })._nodePtr,
+    );
     if (xprev === 0) return null;
     else return new Attr(libxml.createNode(xprev) as XmlAttribute);
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  get _nodePtr(): number {
-    return (this._xattr as unknown as { _nodePtr: number })._nodePtr;
   }
 
   isChild(): boolean {
@@ -91,7 +93,9 @@ export class Attr {
 
   get next(): Attr | null {
     const libxml = Nokogiri.LibXml2!;
-    const xnext = libxml.XmlTreeCommonStruct.next(this._nodePtr);
+    const xnext = libxml.XmlTreeCommonStruct.next(
+      (this._xattr as unknown as { _nodePtr: number })._nodePtr,
+    );
     if (xnext === 0) return null;
     else return new Attr(libxml.createNode(xnext) as XmlAttribute);
   }
