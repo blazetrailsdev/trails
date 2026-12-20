@@ -1639,7 +1639,13 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
   }
 }
 
-const BUILTIN_ALLOCATED: readonly (new () => object)[] = [Array, Map, Set, Date, RegExp];
+const BUILTIN_ALLOCATED: readonly (abstract new (...args: never) => object)[] = [
+  Array,
+  Map,
+  Set,
+  Date,
+  RegExp,
+];
 
 /**
  * `rb_class_alloc_m` (`vendor/ruby/v3.3.11/object.c:2066`), `Class#allocate`:
@@ -1666,7 +1672,7 @@ export function rbClassAllocM<K extends abstract new (...args: never) => object>
   const obj = allocator
     ? allocator(klass as never)
     : builtin
-      ? Reflect.construct(builtin, [], klass)
+      ? Reflect.construct(builtin as unknown as new () => object, [], klass)
       : Object.create(klass.prototype as object);
   if (Object.getPrototypeOf(obj) !== klass.prototype) {
     throw new TypeError("wrong instance allocation");
