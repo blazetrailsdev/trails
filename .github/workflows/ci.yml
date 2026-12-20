@@ -1848,7 +1848,7 @@ jobs:
     timeout-minutes: 10
     services:
       redis:
-        image: mirror.gcr.io/library/redis:7
+        image: mirror.gcr.io/library/redis:8.12
         ports:
           - 6379:6379
           # redis-rb's test helper hard-codes port 6381 (test/helper.rb), and

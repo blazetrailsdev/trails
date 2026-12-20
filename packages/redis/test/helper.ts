@@ -1,10 +1,28 @@
-import { Distributed, Redis, type RedisOptions } from "@blazetrails/redis";
+import {
+  CannotConnectError,
+  Distributed as RedisDistributed,
+  Redis,
+  type RedisOptions,
+} from "@blazetrails/redis";
+import {
+  equals,
+  greaterThan,
+  greaterThanOrEqual,
+  lessThan,
+  lessThanOrEqual,
+  type Comparable,
+} from "@blazetrails/ruby-compat/comparable";
+import { expect } from "vitest";
+import { RedisMock, type Commands, type Session } from "./support/redis-mock.js";
 
 const url = new URL(process.env.REDIS_URL ?? "redis://127.0.0.1:6381");
 
 export const PORT = Number(url.port || 6379);
+export const MODULES_PORT = Number(process.env.REDIS_MODULES_PORT ?? PORT);
 export const DB = 15;
-export const TIMEOUT = 1.0;
+export const TIMEOUT = Number(process.env.TIMEOUT ?? 1.0);
+export const LOW_TIMEOUT = Number(process.env.LOW_TIMEOUT ?? 0.01);
+export const PROTOCOL = Number(process.env.PROTOCOL ?? 3);
 export const OPTIONS: RedisOptions = Object.freeze({ port: PORT, db: DB, timeout: TIMEOUT });
 export const NODES = Object.freeze([`redis://127.0.0.1:${PORT}/${DB}`]);
 
@@ -12,6 +30,225 @@ export function newClient(options: RedisOptions = {}): Redis {
   return new Redis({ ...OPTIONS, host: "127.0.0.1", ...options });
 }
 
-export function newDistributed(options: RedisOptions = {}): Distributed {
-  return new Distributed([...NODES], { ...OPTIONS, ...options });
+export function newDistributed(options: RedisOptions = {}): RedisDistributed {
+  return new RedisDistributed([...NODES], { ...OPTIONS, ...options });
+}
+
+export class Version implements Comparable {
+  parts: string[];
+
+  constructor(version: unknown) {
+    this.parts = version instanceof Version ? version.parts : String(version).split(".");
+  }
+
+  compareTo(other: unknown): number {
+    const o = new Version(other);
+    const length = Math.max(this.parts.length, o.parts.length);
+    for (let i = 0; i < length; i++) {
+      const a = this.parts[i];
+      const b = o.parts[i];
+
+      if (a == null) return -1;
+      if (b == null) return +1;
+      if (a !== b) return Math.sign(parseInt(a, 10) - parseInt(b, 10));
+    }
+
+    return 0;
+  }
+
+  declare lessThan: typeof lessThan;
+  declare lessThanOrEqual: typeof lessThanOrEqual;
+  declare greaterThan: typeof greaterThan;
+  declare greaterThanOrEqual: typeof greaterThanOrEqual;
+  declare equals: typeof equals;
+}
+Object.assign(Version.prototype, {
+  lessThan,
+  lessThanOrEqual,
+  greaterThan,
+  greaterThanOrEqual,
+  equals,
+});
+
+type AnyClient = Redis | RedisDistributed;
+
+export abstract class Generic<R extends AnyClient = AnyClient> {
+  redis!: R;
+  skip: ((note?: string) => never) | null = null;
+
+  get r(): R {
+    return this.redis;
+  }
+
+  async setup(context: { skip: (note?: string) => never }): Promise<void> {
+    this.skip = context.skip;
+    this.redis = await this.init(this._newClient());
+  }
+
+  async teardown(): Promise<void> {
+    await this.redis?.close();
+  }
+
+  async init(redis: R): Promise<R> {
+    try {
+      await redis.select(14);
+      await redis.flushdb();
+      await redis.select(15);
+      await redis.flushdb();
+      return redis;
+    } catch (error) {
+      if (!(error instanceof CannotConnectError)) throw error;
+
+      throw new Error(
+        `Cannot connect to Redis.\n\nMake sure Redis is running on localhost, port ${PORT}.\nThis testing suite connects to the database 15.`,
+        { cause: error },
+      );
+    }
+  }
+
+  redisMock(
+    commands: Commands,
+    options: RedisOptions & { concurrent?: boolean },
+    block: (redis: R) => unknown,
+  ): Promise<unknown> {
+    return RedisMock.start(commands, options, (port) => this.yieldClient(options, port, block));
+  }
+
+  redisMockWithHandler(
+    handler: (session: Session) => unknown,
+    options: RedisOptions & { concurrent?: boolean },
+    block: (redis: R) => unknown,
+  ): Promise<unknown> {
+    return RedisMock.startWithHandler(handler, options, (port) =>
+      this.yieldClient(options, port, block),
+    );
+  }
+
+  assertInRange(range: [number, number], value: number): void {
+    expect(
+      value >= range[0] && value <= range[1],
+      `expected ${value} to be in ${range[0]}..${range[1]}`,
+    ).toBe(true);
+  }
+
+  async targetVersion(target: string, block: () => unknown): Promise<void> {
+    if ((await this.version()).lessThan(target)) {
+      if (this.skip) this.skip(`Requires Redis > ${target}`);
+    } else {
+      await block();
+    }
+  }
+
+  async withDb(index: number, block: () => unknown): Promise<void> {
+    await this.r.select(index);
+    await block();
+  }
+
+  async omitVersion(minVer: string): Promise<void> {
+    if ((await this.version()).lessThan(minVer)) this.skip?.(`Requires Redis > ${minVer}`);
+  }
+
+  async requireModule(name: string): Promise<void> {
+    const client = "call" in this.redis ? this.redis : this.redis.nodes[0];
+    const loaded = ((await client.call("MODULE", "LIST")) as unknown[]).map((mod) =>
+      Array.isArray(mod)
+        ? Object.fromEntries(mod.flatMap((v, i) => (i % 2 ? [] : [[v, mod[i + 1]]])))["name"]
+        : (mod as Record<string, unknown>)["name"],
+    );
+    if (loaded.includes(name)) return;
+
+    throw new Error(
+      `Redis module ${JSON.stringify(name)} is not loaded but the module test suite requires it. ` +
+        `Bring up a module-capable server (Redis >= 8, or \`make start_modules\` for a Redis ` +
+        `Stack instance). Modules loaded: ${JSON.stringify(loaded)}.`,
+    );
+  }
+
+  async version(): Promise<Version> {
+    return new Version(((await this.redis.info()) as Record<string, unknown>)["redis_version"]);
+  }
+
+  async withAcl(block: (username: string, password: string) => unknown): Promise<void> {
+    const admin = this._newClient() as Redis;
+    try {
+      await admin.call(
+        "acl",
+        "SETUSER",
+        "johndoe",
+        "on",
+        "+ping",
+        "+select",
+        "+command",
+        "+cluster|slots",
+        "+cluster|nodes",
+        "+cluster|shards",
+        "+readonly",
+        ">mysecret",
+      );
+      await block("johndoe", "mysecret");
+    } finally {
+      await admin.call("acl", "DELUSER", "johndoe");
+      admin.close();
+    }
+  }
+
+  async withDefaultUserPassword(
+    block: (username: string, password: string) => unknown,
+  ): Promise<void> {
+    const admin = this._newClient() as Redis;
+    try {
+      await admin.call("acl", "SETUSER", "default", ">mysecret");
+      await block("default", "mysecret");
+    } finally {
+      await admin.call("acl", "SETUSER", "default", "nopass");
+      admin.close();
+    }
+  }
+
+  private async yieldClient(
+    options: RedisOptions & { concurrent?: boolean },
+    port: number,
+    block: (redis: R) => unknown,
+  ): Promise<unknown> {
+    const { concurrent: _, ...rest } = options;
+    const redis = this._newClient({ ...rest, port });
+    try {
+      return await block(redis);
+    } finally {
+      await redis.close();
+    }
+  }
+
+  protected abstract _newClient(options?: RedisOptions): R;
+}
+
+export class Client extends Generic<Redis> {
+  protected _formatOptions(options: RedisOptions): RedisOptions {
+    return { ...OPTIONS, ...options };
+  }
+
+  protected _newClient(options: RedisOptions = {}): Redis {
+    return new Redis({ host: "127.0.0.1", ...this._formatOptions(options), protocol: PROTOCOL });
+  }
+}
+
+export class Distributed extends Generic<RedisDistributed> {
+  static NODES = NODES;
+
+  override async version(): Promise<Version> {
+    return new Version(
+      ((await this.redis.info()) as Record<string, unknown>[])[0]["redis_version"],
+    );
+  }
+
+  protected _formatOptions(options: RedisOptions): RedisOptions {
+    return { timeout: OPTIONS.timeout, ...options };
+  }
+
+  protected _newClient(options: RedisOptions = {}): RedisDistributed {
+    return new RedisDistributed([...Distributed.NODES], {
+      ...this._formatOptions(options),
+      protocol: PROTOCOL,
+    });
+  }
 }
