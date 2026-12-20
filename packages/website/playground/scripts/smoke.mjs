@@ -153,7 +153,7 @@ context.on("requestfinished", async (r) => {
   const response = await r.response().catch(() => null);
   if (!response || response.fromServiceWorker()) return;
   const encoded = (await response.allHeaders())["content-encoding"];
-  if (encoded)
+  if (encoded && engine === "chromium")
     chatBytes += (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize;
   else chatBytes += gzipSync((await response.body().catch(() => null)) ?? Buffer.alloc(0)).length;
 });
