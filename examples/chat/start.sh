@@ -13,5 +13,6 @@ case "${1:-web}" in
     ;;
   web) exec bin/trails server -p "${PORT:-3000}" -b "${HOST:-127.0.0.1}" ;;
   jobs) exec bin/jobs ;;
-  *) echo "usage: $0 web|jobs|reset" >&2; exit 64 ;;
+  runner) shift; exec bin/trails runner "$@" ;;
+  *) echo "usage: $0 web|jobs|reset|runner" >&2; exit 64 ;;
 esac
