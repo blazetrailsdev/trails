@@ -48,21 +48,20 @@ export class Config {
   }
 
   findStrategy(): unknown {
-    const OmniAuth = TopLevel.OmniAuth!;
     return (
-      (OmniAuth.strategies() as StrategyClass[]).find(
+      (TopLevel.OmniAuth!.strategies() as StrategyClass[]).find(
         (strategyClass) =>
-          new RegExp(`${OmniAuth.Utils.camelize(this.strategyName)}$`).test(strategyClass.name) ||
-          strategyClass.defaultOptions().get("name") === this.strategyName,
+          new RegExp(`${TopLevel.OmniAuth!.Utils.camelize(this.strategyName)}$`).test(
+            strategyClass.name,
+          ) || strategyClass.defaultOptions().get("name") === this.strategyName,
       ) ?? null
     );
   }
 
   autoloadStrategy(): unknown {
-    const OmniAuth = TopLevel.OmniAuth!;
-    const name = OmniAuth.Utils.camelize(String(this.provider));
-    if (constDefined(OmniAuth.Strategies, name)) {
-      return constGet(OmniAuth.Strategies, name);
+    const name = TopLevel.OmniAuth!.Utils.camelize(String(this.provider));
+    if (constDefined(TopLevel.OmniAuth!.Strategies, name)) {
+      return constGet(TopLevel.OmniAuth!.Strategies, name);
     } else {
       throw new StrategyNotFound(name);
     }
