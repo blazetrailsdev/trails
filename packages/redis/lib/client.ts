@@ -301,7 +301,12 @@ export class PubSub {
       if (this._raw.status === "wait") await this._raw.connect();
       await this._raw.call(type, ...channels);
     } catch (error) {
-      throw _redisClientError(error, command) ?? error;
+      const redisError = _redisClientError(error, command);
+      if (redisError && !(redisError instanceof RedisClientConnectionError)) {
+        this._events.push(redisError);
+        return;
+      }
+      throw redisError ?? error;
     }
     const count = () =>
       set === this._channels.ssubscribe
