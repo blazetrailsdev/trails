@@ -7,6 +7,9 @@ import {
   locale,
   newDoubleNestedCache,
   normalizeKeys,
+  RESERVED_KEYS,
+  reserveKey,
+  t,
   translateBang,
   withLocale,
 } from "../lib/i18n.js";
@@ -106,5 +109,31 @@ describe("I18n.normalizeKeys on a Symbol key", () => {
 
   it("drops the leading colon of each Symbol in an Array key", () => {
     expect(normalizeKeys(null, [":errors", "format"], null)).toEqual(["errors", "format"]);
+  });
+});
+
+describe("I18n.reserveKey after a translate", () => {
+  beforeEach(() => {
+    config().backend = new Simple();
+    config().enforceAvailableLocales = false;
+  });
+
+  it("interpolates a key reserved and then released, and stops interpolating a newly reserved one", () => {
+    const originalKeys = [...RESERVED_KEYS];
+    (config().backend as Simple).storeTranslations("en", { greet: "%{a} %{b}" });
+    try {
+      reserveKey("a");
+      expect(() => t("greet", { a: "x", b: "y" })).toThrow();
+      RESERVED_KEYS.splice(0, RESERVED_KEYS.length, ...originalKeys);
+      reserveKey("b");
+      expect(() => t("greet", { a: "x", b: "y" })).toThrow();
+      RESERVED_KEYS.splice(0, RESERVED_KEYS.length, ...originalKeys);
+      reserveKey("c");
+      expect(t("greet", { a: "x", b: "y" })).toBe("x y");
+    } finally {
+      RESERVED_KEYS.splice(0, RESERVED_KEYS.length, ...originalKeys);
+      reserveKey("c");
+      RESERVED_KEYS.splice(0, RESERVED_KEYS.length, ...originalKeys);
+    }
   });
 });

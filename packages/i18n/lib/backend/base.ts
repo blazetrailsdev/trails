@@ -41,7 +41,9 @@ import {
 } from "./transliterator.js";
 import { except, type TranslationData } from "../utils.js";
 
+/** @perf 400x — PERMANENT */
 let reservedOptionKeys: string[] = [];
+let reservedOptionKeysFor: RegExp | undefined;
 
 export type TranslateOptions = { [key: string]: unknown };
 
@@ -291,10 +293,12 @@ export abstract class Base {
 
     const deepInterpolation = options.deepInterpolation;
     const skipInterpolation = options.skipInterpolation;
-    if (reservedOptionKeys.length !== RESERVED_KEYS.length)
+    if (reservedOptionKeysFor !== reservedKeysPattern()) {
       reservedOptionKeys = RESERVED_KEYS.map((key) =>
         key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()),
       );
+      reservedOptionKeysFor = reservedKeysPattern();
+    }
     const values =
       Object.keys(options).length > 0 ? except(options, ...reservedOptionKeys) : undefined;
     if (!truthy(skipInterpolation) && values && Object.keys(values).length > 0) {

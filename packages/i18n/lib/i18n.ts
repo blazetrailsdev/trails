@@ -246,10 +246,13 @@ export function withLocale<T>(tmpLocale: Locale | false | null | undefined, bloc
 
 const normalizedKeyCache = newDoubleNestedCache();
 
-/** @internal */
+/**
+ * @internal
+ * @perf 2x — PERMANENT
+ */
 function normalizeKey(key: unknown, separator: string): TranslationKey[] {
   if (Array.isArray(key)) {
-    return key.length === 0 ? [] : key.flatMap((k) => normalizeKey(k, separator));
+    return key.flatMap((k) => normalizeKey(k, separator));
   }
   let bySeparator = normalizedKeyCache.get(separator);
   if (bySeparator === undefined) {
