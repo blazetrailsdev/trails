@@ -1,7 +1,7 @@
 # conduit bench
 
 The request-path benchmark of [`examples/conduit`](../../../examples/conduit) (set `APP_DIR` to
-point elsewhere, and pass the same `APP_DIR` to `cpu-profile.mjs` / `heap-profile.mjs` so
+point elsewhere, and pass the same `APP_DIR` to `../cpu-profile.mjs` / `../heap-profile.mjs` so
 the app's frames fold into `app/`) and of the challenge's Rails submission (`APP=rails`).
 
 `run.sh` is the slim profile harness (RFC 0241). It first runs the challenge's `test/test.sh` on a
@@ -30,37 +30,8 @@ A warm-up that crosses the challenge's k6 thresholds is ignored. If the measured
 record says `"thresholds_ok": false` and the report says so, and `run.sh` still writes both, then exits
 with k6's status (99), so the daily `perf.yml` job goes red on a breach.
 
-`PASS=cpu` profiles with `--cpu-prof`. `PASS=alloc` loads `alloc-hook.mjs`, which samples
-allocations from just before the measured run to just after it (`SIGUSR2` / `SIGWINCH`). The report is
-`$OUT/report.md`. For a closer look at one profile:
-
-```bash
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof pkg                    # self time by package
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof incl 40                # inclusive time by function
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof under 30 sql            # what runs below a function
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof callers 20 rbObjClone   # who calls a function
-node scripts/bench/conduit/cpu-profile.mjs /tmp/cpu/prof attribute 30 ruby-compat
-node scripts/bench/conduit/heap-profile.mjs /tmp/alloc/prof "$(jq .http_reqs /tmp/alloc/record.json)" incl 40
-```
-
-Given a directory, `cpu-profile.mjs` picks the server's profile. `--cpu-prof` also writes one for the
-`trails server` launcher, which is almost all `node:internal`.
-
-`prof-hooks.mjs` also runs `v8.GCProfiler` in every process `NODE_OPTIONS` reaches, restarting it on
-`SIGUSR2` at the start of the measured run. `record.json` reports two fields from it:
-`heap_growth_per_scavenge_bytes`, the mean old-space promotion per scavenge, and
-`promoted_bytes_per_req`, the old-space growth summed over the run's scavenges divided by its
-requests. `--trace-gc` and `--trace-gc-nvp` cannot stand in for them: `trails.js` re-executes
-`bin/trails` through `AppLoader.execApp` (`trailties/lib/app-loader.ts`) without node's own flags,
-so they log only the launcher's boot. On 2026-12-07 (c7i.4xlarge, main) it was 1.37 MB per
-scavenge and 12.3 KB per request at 4,000 users.
-
-The same `SIGUSR2` empties the GC log, so `gc_count`, `gc_busy_pct`, `major_gc_max_ms` and
-`major_gc_p50_ms` start at the measured run (in `PASS=alloc` they also take any GC from the
-`SIGWINCH` heap-profile write after it). Records in `perf/history.jsonl` and
-`perf/release-history.jsonl` whose `trails_sha` predates trails#11260 also count boot and the k6
-warm-up: their `gc_count` and `gc_busy_pct` are higher, and their major-GC figures include boot's
-collections. Do not read that break in either series as a GC change.
+`PASS=cpu` and `PASS=alloc`, the profile readers and the GC fields of `record.json` are described
+in [the bench README](../README.md#profiling-passes).
 
 ## Worker memory and the cluster master (2026-12-04)
 

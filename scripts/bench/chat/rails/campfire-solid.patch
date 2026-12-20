@@ -1,0 +1,797 @@
+diff --git a/Gemfile b/Gemfile
+index ec3e598..6954790 100644
+--- a/Gemfile
++++ b/Gemfile
+@@ -3,7 +3,7 @@ source "https://rubygems.org"
+ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
+ 
+ # Rails
+-gem "rails", github: "rails/rails", branch: "main"
++gem "rails", "8.1.4.1"
+ gem "ostruct"
+ gem "benchmark"
+ 
+@@ -17,13 +17,16 @@ gem "puma", "~> 7.2", ">= 7.2.1"
+ # Jobs
+ gem "resque", "~> 2.7.0"
+ gem "resque-pool", "~> 0.7.1"
++gem "solid_queue", "1.7.2"
++gem "solid_cache", "1.0.10"
++gem "solid_cable", "3.0.12"
+ 
+ # Assets
+-gem "propshaft", github: "rails/propshaft"
+-gem "importmap-rails", github: "rails/importmap-rails"
++gem "propshaft", github: "rails/propshaft", ref: "dc979db89cd07c72ee4d11d415ae1cb4fd072623"
++gem "importmap-rails", github: "rails/importmap-rails", ref: "51c1a531327fc04ed4552bb0fd523eb43561b817"
+ 
+ # Hotwire
+-gem "turbo-rails", github: "hotwired/turbo-rails"
++gem "turbo-rails", github: "hotwired/turbo-rails", ref: "30cd8fcc6f82c1ad4edd1ed6069ba878f21f02b3"
+ gem "stimulus-rails"
+ 
+ # Rich text
+@@ -43,7 +46,7 @@ gem "rqrcode"
+ gem "rails_autolink"
+ gem "geared_pagination"
+ gem "jbuilder"
+-gem "surfguard", github: "basecamp/surfguard" # The SSRF address policy behind RestrictedHTTP
++gem "surfguard", github: "basecamp/surfguard", ref: "59e278c01a537755f22791429051891949231ead" # The SSRF address policy behind RestrictedHTTP
+ gem "kredis"
+ gem "platform_agent"
+ gem "thruster"
+diff --git a/Gemfile.lock b/Gemfile.lock
+index 5bbc636..b34566c 100644
+--- a/Gemfile.lock
++++ b/Gemfile.lock
+@@ -1,12 +1,14 @@
+ GIT
+   remote: https://github.com/basecamp/surfguard.git
+   revision: 59e278c01a537755f22791429051891949231ead
++  ref: 59e278c01a537755f22791429051891949231ead
+   specs:
+     surfguard (0.2.0)
+ 
+ GIT
+   remote: https://github.com/hotwired/turbo-rails.git
+   revision: 30cd8fcc6f82c1ad4edd1ed6069ba878f21f02b3
++  ref: 30cd8fcc6f82c1ad4edd1ed6069ba878f21f02b3
+   specs:
+     turbo-rails (2.0.16)
+       actionpack (>= 7.1.0)
+@@ -15,6 +17,7 @@ GIT
+ GIT
+   remote: https://github.com/rails/importmap-rails.git
+   revision: 51c1a531327fc04ed4552bb0fd523eb43561b817
++  ref: 51c1a531327fc04ed4552bb0fd523eb43561b817
+   specs:
+     importmap-rails (2.2.2)
+       actionpack (>= 6.0.0)
+@@ -24,78 +27,78 @@ GIT
+ GIT
+   remote: https://github.com/rails/propshaft.git
+   revision: dc979db89cd07c72ee4d11d415ae1cb4fd072623
++  ref: dc979db89cd07c72ee4d11d415ae1cb4fd072623
+   specs:
+     propshaft (1.3.2)
+       actionpack (>= 7.0.0)
+       activesupport (>= 7.0.0)
+       rack
+ 
+-GIT
+-  remote: https://github.com/rails/rails.git
+-  revision: 8b06b0eb98315cbbd6d7f526112cd8d909ff787c
+-  branch: main
++GEM
++  remote: https://rubygems.org/
+   specs:
+-    actioncable (8.2.0.alpha)
+-      actionpack (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
++    action_text-trix (2.1.19)
++      railties
++    actioncable (8.1.4.1)
++      actionpack (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
+       nio4r (~> 2.0)
+       websocket-driver (>= 0.6.1)
+       zeitwerk (~> 2.6)
+-    actionmailbox (8.2.0.alpha)
+-      actionpack (= 8.2.0.alpha)
+-      activejob (= 8.2.0.alpha)
+-      activerecord (= 8.2.0.alpha)
+-      activestorage (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
++    actionmailbox (8.1.4.1)
++      actionpack (= 8.1.4.1)
++      activejob (= 8.1.4.1)
++      activerecord (= 8.1.4.1)
++      activestorage (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
+       mail (>= 2.8.0)
+-    actionmailer (8.2.0.alpha)
+-      actionpack (= 8.2.0.alpha)
+-      actionview (= 8.2.0.alpha)
+-      activejob (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
++    actionmailer (8.1.4.1)
++      actionpack (= 8.1.4.1)
++      actionview (= 8.1.4.1)
++      activejob (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
+       mail (>= 2.8.0)
+       rails-dom-testing (~> 2.2)
+-    actionpack (8.2.0.alpha)
+-      actionview (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
++    actionpack (8.1.4.1)
++      actionview (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
+       nokogiri (>= 1.8.5)
+       rack (>= 2.2.4)
+       rack-session (>= 1.0.1)
+       rack-test (>= 0.6.3)
+       rails-dom-testing (~> 2.2)
+-      rails-html-sanitizer (~> 1.7)
++      rails-html-sanitizer (~> 1.6)
+       useragent (~> 0.16)
+-    actiontext (8.2.0.alpha)
+-      action_text-trix (~> 2.1.16)
+-      actionpack (= 8.2.0.alpha)
+-      activerecord (= 8.2.0.alpha)
+-      activestorage (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
++    actiontext (8.1.4.1)
++      action_text-trix (~> 2.1.15)
++      actionpack (= 8.1.4.1)
++      activerecord (= 8.1.4.1)
++      activestorage (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
+       globalid (>= 0.6.0)
+       nokogiri (>= 1.8.5)
+-    actionview (8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
++    actionview (8.1.4.1)
++      activesupport (= 8.1.4.1)
+       builder (~> 3.1)
+       erubi (~> 1.11)
+-      herb (>= 0.10)
+       rails-dom-testing (~> 2.2)
+-      rails-html-sanitizer (~> 1.7, >= 1.7.2)
+-    activejob (8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
+-      globalid (>= 1.4.0)
+-    activemodel (8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
+-    activerecord (8.2.0.alpha)
+-      activemodel (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
++      rails-html-sanitizer (~> 1.6, >= 1.7.2)
++    activejob (8.1.4.1)
++      activesupport (= 8.1.4.1)
++      globalid (>= 0.3.6)
++    activemodel (8.1.4.1)
++      activesupport (= 8.1.4.1)
++    activerecord (8.1.4.1)
++      activemodel (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
+       timeout (>= 0.4.0)
+-    activestorage (8.2.0.alpha)
+-      actionpack (= 8.2.0.alpha)
+-      activejob (= 8.2.0.alpha)
+-      activerecord (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
+-      marcel (~> 2.0)
+-    activesupport (8.2.0.alpha)
++    activestorage (8.1.4.1)
++      actionpack (= 8.1.4.1)
++      activejob (= 8.1.4.1)
++      activerecord (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
++      marcel (~> 1.0)
++    activesupport (8.1.4.1)
+       base64
+       bigdecimal
+       concurrent-ruby (~> 1.0, >= 1.3.1)
+@@ -105,40 +108,9 @@ GIT
+       json
+       logger (>= 1.4.2)
+       minitest (>= 5.1)
+-      psych (>= 4)
+-      ractor-dispatch (>= 0.3.0)
+       securerandom (>= 0.3)
+       tzinfo (~> 2.0, >= 2.0.5)
+       uri (>= 0.13.1)
+-    rails (8.2.0.alpha)
+-      actioncable (= 8.2.0.alpha)
+-      actionmailbox (= 8.2.0.alpha)
+-      actionmailer (= 8.2.0.alpha)
+-      actionpack (= 8.2.0.alpha)
+-      actiontext (= 8.2.0.alpha)
+-      actionview (= 8.2.0.alpha)
+-      activejob (= 8.2.0.alpha)
+-      activemodel (= 8.2.0.alpha)
+-      activerecord (= 8.2.0.alpha)
+-      activestorage (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
+-      bundler (>= 1.15.0)
+-      railties (= 8.2.0.alpha)
+-    railties (8.2.0.alpha)
+-      actionpack (= 8.2.0.alpha)
+-      activesupport (= 8.2.0.alpha)
+-      irb (~> 1.13)
+-      rackup (>= 1.0.0)
+-      rake (>= 12.2)
+-      thor (~> 1.0, >= 1.2.2)
+-      tsort (>= 0.2)
+-      zeitwerk (~> 2.6)
+-
+-GEM
+-  remote: https://rubygems.org/
+-  specs:
+-    action_text-trix (2.1.19)
+-      railties
+     addressable (2.9.2)
+       public_suffix (>= 2.0.2, < 8.0)
+     ast (2.4.3)
+@@ -175,6 +147,8 @@ GEM
+     drb (2.2.3)
+     erb (6.0.7)
+     erubi (1.13.1)
++    et-orbi (1.4.2)
++      tzinfo
+     faker (3.8.0)
+       i18n (>= 1.8.11, < 2)
+     ffi (1.17.2)
+@@ -182,16 +156,15 @@ GEM
+     ffi (1.17.2-arm64-darwin)
+     ffi (1.17.2-x86_64-darwin)
+     ffi (1.17.2-x86_64-linux-gnu)
++    fugit (1.14.0)
++      et-orbi (~> 1.4)
++      raabro (~> 1.4)
+     geared_pagination (1.2.0)
+       activesupport (>= 5.0)
+       addressable (>= 2.5.0)
+     globalid (1.4.0)
+       activesupport (>= 6.1)
+     hashdiff (1.2.0)
+-    herb (0.11.0-aarch64-linux-gnu)
+-    herb (0.11.0-arm64-darwin)
+-    herb (0.11.0-x86_64-darwin)
+-    herb (0.11.0-x86_64-linux-gnu)
+     i18n (1.15.2)
+       concurrent-ruby (~> 1.0)
+     image_processing (1.14.0)
+@@ -227,7 +200,7 @@ GEM
+       net-imap
+       net-pop
+       net-smtp
+-    marcel (2.1.0)
++    marcel (1.2.1)
+     matrix (0.4.3)
+     mini_magick (5.3.1)
+       logger
+@@ -272,12 +245,10 @@ GEM
+       prettyprint
+     prettyprint (0.2.0)
+     prism (1.9.0)
+-    psych (5.5.0)
+-      date
+-      stringio
+     public_suffix (6.0.2)
+     puma (7.2.2)
+       nio4r (~> 2.0)
++    raabro (1.5.0)
+     racc (1.8.1)
+     rack (3.2.8)
+     rack-protection (4.2.1)
+@@ -291,7 +262,20 @@ GEM
+       rack (>= 1.3)
+     rackup (2.3.1)
+       rack (>= 3)
+-    ractor-dispatch (0.3.0)
++    rails (8.1.4.1)
++      actioncable (= 8.1.4.1)
++      actionmailbox (= 8.1.4.1)
++      actionmailer (= 8.1.4.1)
++      actionpack (= 8.1.4.1)
++      actiontext (= 8.1.4.1)
++      actionview (= 8.1.4.1)
++      activejob (= 8.1.4.1)
++      activemodel (= 8.1.4.1)
++      activerecord (= 8.1.4.1)
++      activestorage (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
++      bundler (>= 1.15.0)
++      railties (= 8.1.4.1)
+     rails-dom-testing (2.3.0)
+       activesupport (>= 5.0.0)
+       minitest
+@@ -303,6 +287,15 @@ GEM
+       actionview (> 3.1)
+       activesupport (> 3.1)
+       railties (> 3.1)
++    railties (8.1.4.1)
++      actionpack (= 8.1.4.1)
++      activesupport (= 8.1.4.1)
++      irb (~> 1.13)
++      rackup (>= 1.0.0)
++      rake (>= 12.2)
++      thor (~> 1.0, >= 1.2.2)
++      tsort (>= 0.2)
++      zeitwerk (~> 2.6)
+     rainbow (3.1.1)
+     rake (13.4.2)
+     rbs (4.2.0)
+@@ -390,13 +383,28 @@ GEM
+       rack-protection (= 4.2.1)
+       rack-session (>= 2.0.0, < 3)
+       tilt (~> 2.0)
++    solid_cable (3.0.12)
++      actioncable (>= 7.2)
++      activejob (>= 7.2)
++      activerecord (>= 7.2)
++      railties (>= 7.2)
++    solid_cache (1.0.10)
++      activejob (>= 7.2)
++      activerecord (>= 7.2)
++      railties (>= 7.2)
++    solid_queue (1.7.2)
++      activejob (>= 7.1)
++      activerecord (>= 7.1)
++      concurrent-ruby (>= 1.3.1)
++      fugit (~> 1.11)
++      railties (>= 7.1)
++      thor (>= 1.3.1)
+     sqlite3 (2.10.2-aarch64-linux-gnu)
+     sqlite3 (2.10.2-arm64-darwin)
+     sqlite3 (2.10.2-x86_64-darwin)
+     sqlite3 (2.10.2-x86_64-linux-gnu)
+     stimulus-rails (1.3.4)
+       railties (>= 6.0.0)
+-    stringio (3.2.0)
+     thor (1.5.0)
+     thruster (0.1.27-aarch64-linux)
+     thruster (0.1.27-arm64-darwin)
+@@ -453,7 +461,7 @@ DEPENDENCIES
+   platform_agent
+   propshaft!
+   puma (~> 7.2, >= 7.2.1)
+-  rails!
++  rails (= 8.1.4.1)
+   rails_autolink
+   redis (~> 5.4)
+   resque (~> 2.7.0)
+@@ -463,6 +471,9 @@ DEPENDENCIES
+   selenium-webdriver
+   sentry-rails
+   sentry-ruby
++  solid_cable (= 3.0.12)
++  solid_cache (= 1.0.10)
++  solid_queue (= 1.7.2)
+   sqlite3
+   stimulus-rails
+   surfguard!
+diff --git a/app/controllers/rooms_controller.rb b/app/controllers/rooms_controller.rb
+index 237d35a..f43c501 100644
+--- a/app/controllers/rooms_controller.rb
++++ b/app/controllers/rooms_controller.rb
+@@ -38,7 +38,7 @@ class RoomsController < ApplicationController
+     end
+ 
+     def ensure_permission_to_create_rooms
+-      if Current.account.settings.restrict_room_creation_to_administrators? && !Current.user.administrator?
++      if Current.account.restrict_room_creation_to_administrators? && !Current.user.administrator?
+         head :forbidden
+       end
+     end
+diff --git a/app/models/account.rb b/app/models/account.rb
+index dfa9bea..b13b9a4 100644
+--- a/app/models/account.rb
++++ b/app/models/account.rb
+@@ -6,7 +6,11 @@ class Account < ApplicationRecord
+     attachable.variant :small, resize_to_limit: [ 192, 192 ], format: :png
+   end
+ 
+-  has_json :settings, restrict_room_creation_to_administrators: false
++  store_accessor :settings, :restrict_room_creation_to_administrators
++
++  def restrict_room_creation_to_administrators?
++    ActiveModel::Type::Boolean.new.cast(restrict_room_creation_to_administrators) || false
++  end
+ 
+   def logo_variant(size)
+     logo.variant(size).processed if logo.variable?
+diff --git a/app/views/accounts/edit.html.erb b/app/views/accounts/edit.html.erb
+index 9fc6bf2..f23f330 100644
+--- a/app/views/accounts/edit.html.erb
++++ b/app/views/accounts/edit.html.erb
+@@ -72,12 +72,12 @@
+         </div>
+         <%= form.fields_for :settings, @account.settings do |settings_form| %>
+           <%= settings_form.hidden_field :restrict_room_creation_to_administrators,
+-              value: !Current.account.settings.restrict_room_creation_to_administrators? %>
++              value: !Current.account.restrict_room_creation_to_administrators? %>
+         <% end %>
+ 
+         <label class="switch">
+           <%= tag.input type: "checkbox", class: "switch__input",
+-                checked: Current.account.settings.restrict_room_creation_to_administrators?,
++                checked: Current.account.restrict_room_creation_to_administrators?,
+                 data: { action: "change->form#submit" } %>
+           <span class="switch__btn round"></span>
+           <span class="for-screen-reader">
+diff --git a/app/views/users/sidebars/show.html.erb b/app/views/users/sidebars/show.html.erb
+index 709c310..9b9b140 100644
+--- a/app/views/users/sidebars/show.html.erb
++++ b/app/views/users/sidebars/show.html.erb
+@@ -36,7 +36,7 @@
+         <% end %>
+       </div>
+ 
+-      <% if Current.user.administrator? || !Current.account.settings.restrict_room_creation_to_administrators? %>
++      <% if Current.user.administrator? || !Current.account.restrict_room_creation_to_administrators? %>
+         <%= link_to new_rooms_open_path, class: "rooms__new-btn btn room align-center gap txt-reversed", aria: { label: "New Chat Room" } do %>
+           <%= image_tag "add.svg", size: 20, aria: { hidden: "true" }, style: "view-transition-name: new-room" %>
+         <% end %>
+diff --git a/config/application.rb b/config/application.rb
+index 54f019e..285bcf8 100644
+--- a/config/application.rb
++++ b/config/application.rb
+@@ -7,7 +7,7 @@ Bundler.require(*Rails.groups)
+ module Campfire
+   class Application < Rails::Application
+     # Initialize configuration defaults for originally generated Rails version.
+-    config.load_defaults 8.2
++    config.load_defaults 8.0
+ 
+     # Please, add to the `ignore` list any other `lib` subdirectories that do
+     # not contain `.rb` files, or that should not be reloaded or eager loaded.
+diff --git a/config/cable.yml b/config/cable.yml
+index 95e54f7..dd8a97c 100644
+--- a/config/cable.yml
++++ b/config/cable.yml
+@@ -1,18 +1,19 @@
+ default: &default
+-  adapter: redis
+-  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379" } %>
++  adapter: solid_cable
++  connects_to:
++    database:
++      writing: cable
++  polling_interval: 0.1.seconds
++  message_retention: 1.day
+ 
+ development:
+   <<: *default
+-  channel_prefix: campfire_development
+ 
+ test:
+   adapter: test
+ 
+ performance:
+   <<: *default
+-  channel_prefix: campfire_performance
+ 
+ production:
+   <<: *default
+-  channel_prefix: campfire_production
+diff --git a/config/cache.yml b/config/cache.yml
+new file mode 100644
+index 0000000..a59c0df
+--- /dev/null
++++ b/config/cache.yml
+@@ -0,0 +1,18 @@
++default: &default
++  store_options:
++    max_size: <%= 256.megabytes %>
++    namespace: <%= Rails.env %>
++
++development:
++  <<: *default
++
++test:
++  <<: *default
++
++performance:
++  <<: *default
++  database: cache
++
++production:
++  <<: *default
++  database: cache
+diff --git a/config/database.yml b/config/database.yml
+index ec220a4..fd7c8ba 100644
+--- a/config/database.yml
++++ b/config/database.yml
+@@ -27,8 +27,32 @@ performance:
+   primary:
+     <<: *default
+     database: storage/db/performance.sqlite3
++  cable:
++    <<: *default
++    database: storage/db/performance_cable.sqlite3
++    migrations_paths: db/cable_migrate
++  cache:
++    <<: *default
++    database: storage/db/performance_cache.sqlite3
++    migrations_paths: db/cache_migrate
++  queue:
++    <<: *default
++    database: storage/db/performance_queue.sqlite3
++    migrations_paths: db/queue_migrate
+ 
+ production:
+   primary:
+     <<: *default
+     database: storage/db/production.sqlite3
++  cable:
++    <<: *default
++    database: storage/db/production_cable.sqlite3
++    migrations_paths: db/cable_migrate
++  cache:
++    <<: *default
++    database: storage/db/production_cache.sqlite3
++    migrations_paths: db/cache_migrate
++  queue:
++    <<: *default
++    database: storage/db/production_queue.sqlite3
++    migrations_paths: db/queue_migrate
+diff --git a/config/environments/production.rb b/config/environments/production.rb
+index 369bb5b..7217467 100644
+--- a/config/environments/production.rb
++++ b/config/environments/production.rb
+@@ -69,7 +69,7 @@ Rails.application.configure do
+   config.active_support.report_deprecations = false
+ 
+   # Cache in memory for now
+-  config.cache_store = :redis_cache_store
++  config.cache_store = :solid_cache_store
+ 
+   # Assets are cacheable
+   config.public_file_server.headers = {
+@@ -93,5 +93,6 @@ Rails.application.configure do
+   # Only use :id for inspections in production.
+   config.active_record.attributes_for_inspect = [ :id ]
+ 
+-  config.active_job.queue_adapter = :resque
++  config.active_job.queue_adapter = :solid_queue
++  config.solid_queue.connects_to = { database: { writing: :queue } }
+ end
+diff --git a/config/initializers/time_formats.rb b/config/initializers/time_formats.rb
+index 9360926..07e300e 100644
+--- a/config/initializers/time_formats.rb
++++ b/config/initializers/time_formats.rb
+@@ -1,2 +1,2 @@
+ # Used to match JavaScripts (new Date).getTime() for sorting
+-ActiveSupport::TimeFormats.register(:epoch, ->(time) { (time.to_f * 1000).to_i })
++Time::DATE_FORMATS[:epoch] = ->(time) { (time.to_f * 1000).to_i }
+diff --git a/config/queue.yml b/config/queue.yml
+new file mode 100644
+index 0000000..29d3017
+--- /dev/null
++++ b/config/queue.yml
+@@ -0,0 +1,21 @@
++default: &default
++  dispatchers:
++    - polling_interval: 1
++      batch_size: 500
++  workers:
++    - queues: "*"
++      threads: 3
++      processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
++      polling_interval: 1
++
++development:
++  <<: *default
++
++test:
++  <<: *default
++
++performance:
++  <<: *default
++
++production:
++  <<: *default
+diff --git a/db/cable_schema.rb b/db/cable_schema.rb
+new file mode 100644
+index 0000000..2366660
+--- /dev/null
++++ b/db/cable_schema.rb
+@@ -0,0 +1,11 @@
++ActiveRecord::Schema[7.1].define(version: 1) do
++  create_table "solid_cable_messages", force: :cascade do |t|
++    t.binary "channel", limit: 1024, null: false
++    t.binary "payload", limit: 536870912, null: false
++    t.datetime "created_at", null: false
++    t.integer "channel_hash", limit: 8, null: false
++    t.index ["channel"], name: "index_solid_cable_messages_on_channel"
++    t.index ["channel_hash"], name: "index_solid_cable_messages_on_channel_hash"
++    t.index ["created_at"], name: "index_solid_cable_messages_on_created_at"
++  end
++end
+diff --git a/db/cache_schema.rb b/db/cache_schema.rb
+new file mode 100644
+index 0000000..81a410d
+--- /dev/null
++++ b/db/cache_schema.rb
+@@ -0,0 +1,12 @@
++ActiveRecord::Schema[7.2].define(version: 1) do
++  create_table "solid_cache_entries", force: :cascade do |t|
++    t.binary "key", limit: 1024, null: false
++    t.binary "value", limit: 536870912, null: false
++    t.datetime "created_at", null: false
++    t.integer "key_hash", limit: 8, null: false
++    t.integer "byte_size", limit: 4, null: false
++    t.index ["byte_size"], name: "index_solid_cache_entries_on_byte_size"
++    t.index ["key_hash", "byte_size"], name: "index_solid_cache_entries_on_key_hash_and_byte_size"
++    t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
++  end
++end
+diff --git a/db/queue_schema.rb b/db/queue_schema.rb
+new file mode 100644
+index 0000000..f9a71da
+--- /dev/null
++++ b/db/queue_schema.rb
+@@ -0,0 +1,160 @@
++ActiveRecord::Schema[7.1].define(version: 1) do
++  create_table "solid_queue_blocked_executions", force: :cascade do |t|
++    t.bigint "job_id", null: false
++    t.string "queue_name", null: false
++    t.integer "priority", default: 0, null: false
++    t.string "concurrency_key", null: false
++    t.datetime "expires_at", null: false
++    t.datetime "created_at", null: false
++    t.index [ "concurrency_key", "priority", "job_id" ], name: "index_solid_queue_blocked_executions_for_release"
++    t.index [ "expires_at", "concurrency_key" ], name: "index_solid_queue_blocked_executions_for_maintenance"
++    t.index [ "job_id" ], name: "index_solid_queue_blocked_executions_on_job_id", unique: true
++  end
++
++  create_table "solid_queue_claimed_executions", force: :cascade do |t|
++    t.bigint "job_id", null: false
++    t.bigint "process_id"
++    t.datetime "created_at", null: false
++    t.index [ "job_id" ], name: "index_solid_queue_claimed_executions_on_job_id", unique: true
++    t.index [ "process_id", "job_id" ], name: "index_solid_queue_claimed_executions_on_process_id_and_job_id"
++  end
++
++  create_table "solid_queue_failed_executions", force: :cascade do |t|
++    t.bigint "job_id", null: false
++    t.text "error"
++    t.datetime "created_at", null: false
++    t.index [ "job_id" ], name: "index_solid_queue_failed_executions_on_job_id", unique: true
++  end
++
++  create_table "solid_queue_jobs", force: :cascade do |t|
++    t.string "queue_name", null: false
++    t.string "class_name", null: false
++    t.text "arguments"
++    t.integer "priority", default: 0, null: false
++    t.string "active_job_id"
++    t.datetime "scheduled_at"
++    t.datetime "finished_at"
++    t.string "concurrency_key"
++    t.datetime "created_at", null: false
++    t.datetime "updated_at", null: false
++    t.bigint "batch_id"
++    t.index [ "active_job_id" ], name: "index_solid_queue_jobs_on_active_job_id"
++    t.index [ "batch_id" ], name: "index_solid_queue_jobs_on_batch_id"
++    t.index [ "class_name" ], name: "index_solid_queue_jobs_on_class_name"
++    t.index [ "finished_at" ], name: "index_solid_queue_jobs_on_finished_at"
++    t.index [ "queue_name", "finished_at" ], name: "index_solid_queue_jobs_for_filtering"
++    t.index [ "scheduled_at", "finished_at" ], name: "index_solid_queue_jobs_for_alerting"
++  end
++
++  create_table "solid_queue_pauses", force: :cascade do |t|
++    t.string "queue_name", null: false
++    t.datetime "created_at", null: false
++    t.index [ "queue_name" ], name: "index_solid_queue_pauses_on_queue_name", unique: true
++  end
++
++  create_table "solid_queue_processes", force: :cascade do |t|
++    t.string "kind", null: false
++    t.datetime "last_heartbeat_at", null: false
++    t.bigint "supervisor_id"
++    t.integer "pid", null: false
++    t.string "hostname"
++    t.text "metadata"
++    t.datetime "created_at", null: false
++    t.string "name", null: false
++    t.index [ "last_heartbeat_at" ], name: "index_solid_queue_processes_on_last_heartbeat_at"
++    t.index [ "name", "supervisor_id" ], name: "index_solid_queue_processes_on_name_and_supervisor_id", unique: true
++    t.index [ "supervisor_id" ], name: "index_solid_queue_processes_on_supervisor_id"
++  end
++
++  create_table "solid_queue_ready_executions", force: :cascade do |t|
++    t.bigint "job_id", null: false
++    t.string "queue_name", null: false
++    t.integer "priority", default: 0, null: false
++    t.datetime "created_at", null: false
++    t.index [ "job_id" ], name: "index_solid_queue_ready_executions_on_job_id", unique: true
++    t.index [ "priority", "job_id" ], name: "index_solid_queue_poll_all"
++    t.index [ "queue_name", "priority", "job_id" ], name: "index_solid_queue_poll_by_queue"
++  end
++
++  create_table "solid_queue_recurring_executions", force: :cascade do |t|
++    t.bigint "job_id", null: false
++    t.string "task_key", null: false
++    t.datetime "run_at", null: false
++    t.datetime "created_at", null: false
++    t.index [ "job_id" ], name: "index_solid_queue_recurring_executions_on_job_id", unique: true
++    t.index [ "task_key", "run_at" ], name: "index_solid_queue_recurring_executions_on_task_key_and_run_at", unique: true
++  end
++
++  create_table "solid_queue_recurring_tasks", force: :cascade do |t|
++    t.string "key", null: false
++    t.string "schedule", null: false
++    t.string "command", limit: 2048
++    t.string "class_name"
++    t.text "arguments"
++    t.string "queue_name"
++    t.integer "priority", default: 0
++    t.boolean "static", default: true, null: false
++    t.text "description"
++    t.datetime "created_at", null: false
++    t.datetime "updated_at", null: false
++    t.index [ "key" ], name: "index_solid_queue_recurring_tasks_on_key", unique: true
++    t.index [ "static" ], name: "index_solid_queue_recurring_tasks_on_static"
++  end
++
++  create_table "solid_queue_scheduled_executions", force: :cascade do |t|
++    t.bigint "job_id", null: false
++    t.string "queue_name", null: false
++    t.integer "priority", default: 0, null: false
++    t.datetime "scheduled_at", null: false
++    t.datetime "created_at", null: false
++    t.index [ "job_id" ], name: "index_solid_queue_scheduled_executions_on_job_id", unique: true
++    t.index [ "scheduled_at", "priority", "job_id" ], name: "index_solid_queue_dispatch_all"
++  end
++
++  create_table "solid_queue_semaphores", force: :cascade do |t|
++    t.string "key", null: false
++    t.integer "value", default: 1, null: false
++    t.datetime "expires_at", null: false
++    t.datetime "created_at", null: false
++    t.datetime "updated_at", null: false
++    t.index [ "expires_at" ], name: "index_solid_queue_semaphores_on_expires_at"
++    t.index [ "key", "value" ], name: "index_solid_queue_semaphores_on_key_and_value"
++    t.index [ "key" ], name: "index_solid_queue_semaphores_on_key", unique: true
++  end
++
++  create_table "solid_queue_batches", force: :cascade do |t|
++    t.string "active_job_batch_id"
++    t.string "description"
++    t.text "on_finish"
++    t.text "on_success"
++    t.text "on_failure"
++    t.text "metadata"
++    t.integer "total_jobs", default: 0, null: false
++    t.integer "completed_jobs", default: 0, null: false
++    t.integer "failed_jobs", default: 0, null: false
++    t.datetime "enqueued_at"
++    t.datetime "finished_at"
++    t.datetime "failed_at"
++    t.datetime "created_at", null: false
++    t.datetime "updated_at", null: false
++    t.index [ "active_job_batch_id" ], name: "index_solid_queue_batches_on_active_job_batch_id", unique: true
++    t.index [ "finished_at" ], name: "index_solid_queue_batches_on_finished_at"
++  end
++
++  create_table "solid_queue_batch_executions", force: :cascade do |t|
++    t.bigint "job_id", null: false
++    t.bigint "batch_id", null: false
++    t.datetime "created_at", null: false
++    t.index [ "job_id" ], name: "index_solid_queue_batch_executions_on_job_id", unique: true
++    t.index [ "batch_id" ], name: "index_solid_queue_batch_executions_on_batch_id"
++  end
++
++  add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
++  add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
++  add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
++  add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
++  add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
++  add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
++  add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
++  add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
++end
