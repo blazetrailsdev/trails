@@ -30,6 +30,7 @@ import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import * as prettier from "prettier";
 import ts from "typescript-5";
+import { isGuardedExport } from "./guarded-assignment.js";
 import { isExportedAsCallableClass } from "./callable-class.js";
 import { TOKEN_RENAMES, TS_CLASS_RENAMES, isRubyOnlyClass, rubyFileToTs } from "../conventions.js";
 import { isSourceUnported } from "@blazetrails/parity/unported-files";
@@ -877,10 +878,15 @@ async function checkSeatedPaths(
   const errors: string[] = [];
   const cwd = packageDirPath(dir);
   const distDir = path.dirname(await entryFile(cwd));
-  const rows = paths.map((p) =>
-    typeof p === "string"
-      ? [p, null, null]
-      : [p[0], `${distDir}/${p[1].replace(/\.ts$/, ".js")}`, p[2].split(".")[0]],
+  const rows = await Promise.all(
+    paths.map(async (p) => {
+      if (typeof p === "string") return [p, null, null];
+      const binding = p[2].split(".")[0];
+      const source = await fs.readFile(path.join(cwd, "lib", p[1]), "utf8");
+      return isGuardedExport(source, binding)
+        ? [p[0], `${distDir}/${p[1].replace(/\.ts$/, ".js")}`, binding]
+        : [p[0], null, null];
+    }),
   );
   const script = [
     `await import(${JSON.stringify(await entryFile(cwd))});`,

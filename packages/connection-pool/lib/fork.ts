@@ -4,7 +4,7 @@ import { rbObjRespondTo, rbObjSingletonClass } from "@blazetrails/ruby-compat/ob
 import { Process } from "@blazetrails/ruby-compat/process";
 import { ConnectionPool } from "./connection-pool.js";
 
-export let ForkTracker: { _fork(this: object): Promise<number> };
+export let ForkTracker: { _fork(this: object): Promise<number> } | undefined;
 
 if (rbObjRespondTo(Process, "fork")) {
   ConnectionPool.INSTANCES = new ObjectSpace.WeakMap();
@@ -23,7 +23,7 @@ if (rbObjRespondTo(Process, "fork")) {
 
   ForkTracker = {
     async _fork(this: object): Promise<number> {
-      const pid = (await rbCallSuper(this, ForkTracker._fork)) as number;
+      const pid = (await rbCallSuper(this, ForkTracker!._fork)) as number;
       if (pid === 0) {
         await ConnectionPool.afterFork();
       }
@@ -43,7 +43,7 @@ if (rbObjRespondTo(Process, "fork")) {
 declare module "./connection-pool.js" {
   namespace ConnectionPool {
     let afterFork: () => null | Promise<null>;
-    let ForkTracker: typeof import("./fork.js").ForkTracker;
+    let ForkTracker: typeof import("./fork.js").ForkTracker | undefined;
     /** @internal */
     let INSTANCES: InstanceType<typeof ObjectSpace.WeakMap<ConnectionPool, ConnectionPool>> | null;
   }

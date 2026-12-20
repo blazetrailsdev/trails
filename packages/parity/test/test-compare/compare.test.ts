@@ -13,6 +13,7 @@ import {
   main,
   matchesInterpolatedPath,
   patternMatchOrder,
+  tsTestPath,
   PKG_SRC_DIRS,
   misplacedLocation,
   sharingPackages,
@@ -871,6 +872,18 @@ describe("matchesInterpolatedPath", () => {
   it("reads regex metacharacters in a name literally", () => {
     expect(matchesInterpolatedPath(["a.b (<expr>)"], "a.b (1)")).toBe(true);
     expect(matchesInterpolatedPath(["a.b (<expr>)"], "axb (1)")).toBe(false);
+  });
+});
+
+describe("tsTestPath", () => {
+  it("drops a suite titled by an expression alone", () => {
+    expect(tsTestPath(["Listen::Thread", ".new", "<expr>"], "does not rescue")).toBe(
+      "listen::thread > .new > does not rescue",
+    );
+  });
+
+  it("keeps a suite with literal text around an expression", () => {
+    expect(tsTestPath(["T", "with <expr>"], "works")).toBe("t > with <expr> > works");
   });
 });
 

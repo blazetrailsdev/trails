@@ -6152,9 +6152,14 @@ describe(
       expect(out.CreateFoo.superclass).toBe("ActiveRecord::Migration");
     });
 
-    it("reads a version ternary superclass as its else arm", () => {
+    it("reads an `Object`-or-parent ternary superclass as its else arm", () => {
       const out = extract("class Adapter < (V::MAJOR == 7 ? Object : AbstractAdapter)\nend\n");
       expect(out.Adapter.superclass).toBe("AbstractAdapter");
+    });
+
+    it("does not read a ternary superclass whose then arm is not Object", () => {
+      const out = extract("class Adapter < (flag ? Base : AbstractAdapter)\nend\n");
+      expect(out.Adapter.superclass).not.toBe("AbstractAdapter");
     });
 
     it("marks a `.constantize` superclass as having no static superclass", () => {

@@ -5200,6 +5200,20 @@ describe("importsForeignClass", () => {
     expect(importsForeignClass(source, "RouteSet", namespaceOnly)).toBe(true);
   });
 
+  it("requires the prepend a Ruby reopen makes", () => {
+    const source =
+      'import { RouteSet as RoutingRouteSet } from "@blazetrails/actionpack";\nprepend(RoutingRouteSet, RouteSet);';
+    const reopen = {
+      instanceMethods: [],
+      classMethods: [],
+      includes: [],
+      extends: [],
+      prepends: ["Devise::RouteSet"],
+    };
+    expect(importsForeignClass(source, "RouteSet", reopen)).toBe(true);
+    expect(importsForeignClass(source.split("\n")[0], "RouteSet", reopen)).toBe(false);
+  });
+
   it("does not answer an imported class the Ruby file defines members on", () => {
     const uses = 'import { GlobalID } from "@blazetrails/globalid";';
     const defines = {

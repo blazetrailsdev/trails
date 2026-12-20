@@ -3302,7 +3302,8 @@ export function augmentsForeignClass(source: string, short: string): boolean {
 export function importsForeignClass(
   source: string,
   short: string,
-  info: Pick<ClassInfo, "instanceMethods" | "classMethods" | "includes" | "extends">,
+  info: Pick<ClassInfo, "instanceMethods" | "classMethods" | "includes" | "extends"> &
+    Partial<Pick<ClassInfo, "prepends">>,
 ): boolean {
   if (
     info.instanceMethods.length > 0 ||
@@ -3311,9 +3312,13 @@ export function importsForeignClass(
     info.extends.length > 0
   )
     return false;
-  const specifier = new RegExp(`(?:^|,)\\s*${short}(?:\\s+as\\s+\\w+)?\\s*(?:,|$)`);
+  const specifier = new RegExp(`(?:^|,)\\s*${short}(?:\\s+as\\s+(\\w+))?\\s*(?:,|$)`);
   for (const imported of source.matchAll(/^import \{([^}]*)\} from "@blazetrails\/[^"]*";/gm)) {
-    if (specifier.test(imported[1])) return true;
+    const m = specifier.exec(imported[1]);
+    if (!m) continue;
+    if ((info.prepends ?? []).length === 0) return true;
+    const local = m[1] ?? short;
+    return new RegExp(`^prepend\\(${local},`, "m").test(source);
   }
   return false;
 }
@@ -7168,7 +7173,6 @@ function compareUnder(
         if (inheritanceClassPerFile.get(info.file) !== fqn) continue;
         // `allRuby` mixes classes and modules; modules don't carry superclass.
         if (!(fqn in rubyPkg.classes)) continue;
-        if (info.constantizedSuperclass) continue;
 
         const expectedTs = rubyFileToTs(info.file, pkg, true, conventions);
         const short = shortName(fqn)!;
@@ -7213,7 +7217,11 @@ function compareUnder(
         // Pass the resolved TS class name (not the Ruby short name) so
         // the `TS_ROOT_INTERMEDIATE` whitelist keys on what the TS file
         // actually declares (e.g. "ValueType", not Ruby's "Value").
-        if (superclassesMatch(rubySuper, chain, tsCls.name, conventions)) {
+        if (
+          info.constantizedSuperclass
+            ? chain.length > 0
+            : superclassesMatch(rubySuper, chain, tsCls.name, conventions)
+        ) {
           inheritance.matched++;
         } else {
           inheritance.mismatches.push({

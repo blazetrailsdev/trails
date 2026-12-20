@@ -869,7 +869,8 @@ class ApiExtractor
     delegated = delegate_class_target(node[2])
     super_node = node[2].is_a?(Array) && node[2][0] == :aref ? node[2][1] : node[2]
     if super_node.is_a?(Array) && super_node[0] == :paren && super_node[1].is_a?(Array) &&
-       super_node[1].length == 1 && super_node[1][0].is_a?(Array) && super_node[1][0][0] == :ifop
+       super_node[1].length == 1 && super_node[1][0].is_a?(Array) && super_node[1][0][0] == :ifop &&
+       const_name(super_node[1][0][2]) == "Object"
       super_node = super_node[1][0][3]
     end
     constantized = super_node.is_a?(Array) && super_node[0] == :call &&

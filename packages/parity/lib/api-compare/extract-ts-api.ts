@@ -26,6 +26,7 @@
  * extract-ts-api.test.ts; extend that fixture when you add a field.
  */
 
+import { guardedAssignment } from "./guarded-assignment.js";
 import * as ts from "typescript-5";
 import * as path from "path";
 import * as fs from "fs";
@@ -10446,28 +10447,4 @@ function collectMixedInPaths(sourceFile: ts.SourceFile): Set<string> {
   };
   visit(sourceFile);
   return paths;
-}
-
-/**
- * The object literal an uninitialized `export let X` is assigned under a
- * runtime guard (`if (rbObjRespondTo(Process, "fork")) { X = { … }; }`), the
- * port of a Ruby module defined inside an `if`
- * (`connection_pool/fork.rb:2-35`). Only a lone such assignment counts.
- */
-function guardedAssignment(sourceFile: ts.SourceFile, name: string): ts.Expression | undefined {
-  const found: ts.Expression[] = [];
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isIdentifier(node.left) &&
-      node.left.text === name &&
-      ts.isObjectLiteralExpression(node.right)
-    ) {
-      found.push(node.right);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return found.length === 1 ? found[0] : undefined;
 }
