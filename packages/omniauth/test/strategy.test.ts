@@ -514,20 +514,17 @@ describe("OmniAuth::Strategy", () => {
           expect(env).not.toHaveKey("omniauth.strategy");
         });
       }
-
       it("still raises NoSessionError when rack.session is nil", async () => {
         await expect(
           new klass(inner).call(makeEnv("/trips/1", { "rack.session": null })),
         ).rejects.toThrow(NoSessionError);
       });
-
       it("leaves nothing memoized on the shared instance", async () => {
         const instance = new klass(inner);
         await instance.call(makeEnv("/trips/1", { REQUEST_METHOD: "GET" }));
         expect(rbObjInstanceVariables(instance)).toContainExactly("@app", "@env", "@options");
         expect(rbObjIvarGet(instance, "@env")).toBeNull();
       });
-
       it("answers every request the way dup.call! does", async () => {
         const configs: Env[] = [
           {},
@@ -646,27 +643,23 @@ describe("OmniAuth::Strategy", () => {
         afterEach(() => {
           OmniAuth.config().testMode = false;
         });
-
         it(
           "runs them through a copy of the strategy",
           duplicatingTheStrategy(() => new klass(inner)),
         );
       });
     });
-
     it("raises NoSessionError if rack.session isn't set", async () => {
       const klass = strategyClass();
       const instance = new klass(app);
       await expect(instance.call({})).rejects.toThrow(NoSessionError);
     });
-
     it("raises NoSessionError with a helpful message if rack.session is nil", async () => {
       const instance = new ExampleStrategy(app);
       await expect(instance.call({ "rack.session": null })).rejects.toThrow(
         new NoSessionError("You must provide a session to use OmniAuth."),
       );
     });
-
     it("runs initialize_copy defined further up the ancestor chain when duplicating", () => {
       class Parent {
         copied?: boolean;
@@ -695,7 +688,6 @@ describe("OmniAuth::Strategy", () => {
       instance.env = { "rack.session": session };
       expect(instance.session()).toBe(session);
     });
-
     it("returns nil when the env has no session", () => {
       const instance = new (freshStrategy())(app);
       instance.env = {};
@@ -716,7 +708,6 @@ describe("OmniAuth::Strategy", () => {
         "<script type='text/javascript' charset='utf-8'>top.location.href = 'http://abc.com';</script>";
       expect(join(response.at(-1) as Iterable<string>)).toContain(expectedBody);
     });
-
     it("renders the javascript redirect with a 200 status and no Location header", async () => {
       const [status, headers, body] = await redirect({ iframe: true }, "http://abc.com");
       expect(status).toBe(200);
@@ -738,7 +729,6 @@ describe("OmniAuth::Strategy", () => {
         expect(rendered).not.toContain("top.location.href");
         expect(status).toBe(302);
       });
-
       it("routes a data: URI through the inert 302 instead of the script", async () => {
         const [status] = await redirect(
           { iframe: true },
@@ -757,28 +747,23 @@ describe("OmniAuth::Strategy", () => {
         expect(body).not.toContain("top.location.href = 'x';");
         expect(body).toContain("x\\u0027;alert(document.cookie)//");
       });
-
       it("escapes angle brackets so the value cannot terminate the inline script element", async () => {
         const body = await iframeRedirectBody("</script><img src=x onerror=alert(1)>");
         expect(body).not.toContain("<img");
         expect(body.split("</script>").length - 1).toBe(1);
         expect(body).toContain("\\u003c/script\\u003e");
       });
-
       it("escapes CR/LF so they cannot split the script content", async () => {
         const body = await iframeRedirectBody("a\r\nb");
         expect(body.split("\n").length).toBe(1);
         expect(body).toContain("a\\u000d\\u000ab");
       });
-
       it("escapes every ASCII control character but leaves a space alone", async () => {
         expect(await iframeRedirectBody("a\x1f b")).toContain("'a\\u001f b'");
       });
-
       it("escapes U+2028 and U+2029 line separators", async () => {
         expect(await iframeRedirectBody("a\u2028b\u2029c")).toContain("'a\\u2028b\\u2029c'");
       });
-
       it("escapes a binary-encoded URI", async () => {
         expect(await iframeRedirectBody(binary("a'\u2028"))).toContain("'a\\u0027\\u2028'");
       });
@@ -790,7 +775,6 @@ describe("OmniAuth::Strategy", () => {
         );
         expect(body).toContain("top.location.href = 'https://x.test/?q=\u00e9\ufffd';");
       });
-
       it("does not relabel the caller's binary string", async () => {
         const uri = new Uint8Array([...binary("https://x.test/?q="), 0xc3, 0xa9]);
         await iframeRedirectBody(uri);
@@ -808,14 +792,12 @@ describe("OmniAuth::Strategy", () => {
         const body = await iframeRedirectBody(kernelURI("http://abc.com"));
         expect(body).toContain("top.location.href = 'http://abc.com'");
       });
-
       it("escapes a valid UTF-8 string without copying or re-encoding it first", () => {
         const uri = "x'";
         const decode = vi.spyOn(TextDecoder.prototype, "decode");
         expect(new ExampleStrategy(app).escapeJavascript(uri)).toBe("x\\u0027");
         expect(decode).not.toHaveBeenCalled();
       });
-
       it("escapes a value that is only coercible through to_s", () => {
         const escaped = new ExampleStrategy(app).escapeJavascript(new Double("x'"));
         expect(escaped).toBe("x\\u0027");
@@ -842,7 +824,6 @@ describe("OmniAuth::Strategy", () => {
         expect(rendered).not.toContain("<script>");
         expect(rendered).toContain("&lt;script&gt;");
       });
-
       it("HTML-escapes a value that is only coercible through to_s", async () => {
         const [, , body] = await redirect({}, new Double("http://abc.com/?a=<b>"));
         expect(join(body)).toBe("Redirecting to http://abc.com/?a=&lt;b&gt;...");
@@ -874,34 +855,27 @@ describe("OmniAuth::Strategy", () => {
     it("allows a relative path, which has no scheme", () => {
       expect(isAllowed("/foo/bar")).toBe(true);
     });
-
     it("allows http and https, case-insensitively", () => {
       expect(isAllowed("http://abc.com")).toBe(true);
       expect(isAllowed("https://abc.com")).toBe(true);
       expect(isAllowed("HTTP://abc.com")).toBe(true);
     });
-
     it("rejects a javascript: scheme", () => {
       expect(isAllowed("javascript:alert(1)")).toBe(false);
     });
-
     it("rejects a scheme regardless of case", () => {
       expect(isAllowed("JAVASCRIPT:alert(1)")).toBe(false);
     });
-
     it("rejects any single-character scheme that is not http(s)", () => {
       expect(isAllowed("a:payload")).toBe(false);
     });
-
     it("rejects a scheme hidden behind leading whitespace", () => {
       expect(isAllowed(" javascript:alert(1)")).toBe(false);
       expect(isAllowed("  javascript:alert(1)")).toBe(false);
     });
-
     it("rejects a scheme split by tabs, newlines, or carriage returns", () => {
       expect(isAllowed("ja\nva\rscript:alert(1)")).toBe(false);
     });
-
     it("reads the scheme through to_s without requiring a String", () => {
       expect(isAllowed(new Double("javascript:alert(1)"))).toBe(false);
     });
@@ -916,7 +890,6 @@ describe("OmniAuth::Strategy", () => {
       const uri = "https://abc.com/callback?state=xyz";
       expect(normalize(uri)).toBe(uri);
     });
-
     it("strips tabs, newlines, and leading control bytes and spaces", () => {
       expect(normalize(" \x01ja\tva\r\nscript:alert(1)")).toBe("javascript:alert(1)");
     });
@@ -935,18 +908,15 @@ describe("OmniAuth::Strategy", () => {
       expect(isSafe("http://abc.com")).toBe(true);
       expect(isSafe("https://abc.com")).toBe(true);
     });
-
     it("allows a non-web deep-link scheme used by mobile sign-in", () => {
       expect(isSafe("myapp://oauth/done")).toBe(true);
     });
-
     it("rejects javascript, data, and vbscript schemes, case-insensitively", () => {
       expect(isSafe("javascript:alert(1)")).toBe(false);
       expect(isSafe("JavaScript:alert(1)")).toBe(false);
       expect(isSafe("data:text/html,<script>alert(1)</script>")).toBe(false);
       expect(isSafe("vbscript:msgbox(1)")).toBe(false);
     });
-
     it("rejects a dangerous scheme hidden behind whitespace or split by control characters", () => {
       expect(isSafe(" javascript:alert(1)")).toBe(false);
       expect(isSafe("ja\nva\rscript:alert(1)")).toBe(false);
@@ -958,7 +928,6 @@ describe("OmniAuth::Strategy", () => {
     beforeEach(() => {
       subject = new (strategyClass())(app);
     });
-
     it("sets the auth hash", async () => {
       const env = makeEnv();
       subject.env = env;
@@ -966,7 +935,6 @@ describe("OmniAuth::Strategy", () => {
       await subject.callbackPhase();
       expect(env["omniauth.auth"]).toBe("AUTH HASH");
     });
-
     it("returns the app's response", async () => {
       subject.env = makeEnv();
       vi.spyOn(subject, "authHash").mockResolvedValue("AUTH HASH" as never);
@@ -996,7 +964,6 @@ describe("OmniAuth::Strategy", () => {
       subject.uid(() => "Hi");
       expect(await new subject(app).uid()).toBe("Hi");
     });
-
     it("inherits if it can", async () => {
       const subject = freshStrategy();
       subject.uid(() => "Hi");
@@ -1011,7 +978,6 @@ describe("OmniAuth::Strategy", () => {
       subject[fetcher](() => ({ abc: 123 }));
       expect(await new subject(app)[fetcher]()).toEqual({ abc: 123 });
     });
-
     it("inherits by merging with preference for the latest class", async () => {
       const subject = freshStrategy();
       subject[fetcher](() => ({ abc: 123, def: 456 }));
@@ -1964,24 +1930,20 @@ describe("OmniAuth::Strategy", () => {
       beforeEach(() => {
         OmniAuth.config().testMode = true;
       });
-
       it("is the string when a string is there", () => {
         OmniAuth.config().fullHost = "my.host.com";
         expect(strategy().fullHost()).toBe("my.host.com");
       });
-
       it("runs the proc with the env when it is a proc", async () => {
         OmniAuth.config().fullHost = (env: Env) => env["HOST"];
         await strategy().call(makeEnv("/auth/test", { HOST: "my.host.net" }));
         expect(strategy().fullHost()).toBe("my.host.net");
       });
-
       it("prefers the full_host option to the config", () => {
         OmniAuth.config().fullHost = "https://global.example.com";
         const strategy = new ExampleStrategy(app, { fullHost: "https://strategy.example.com" });
         expect(strategy.fullHost()).toBe("https://strategy.example.com");
       });
-
       it("runs a full_host option proc with the env", async () => {
         OmniAuth.config().fullHost = "https://global.example.com";
         const strategy = new ExampleStrategy(app, {
@@ -1990,13 +1952,11 @@ describe("OmniAuth::Strategy", () => {
         await strategy.call(makeEnv("/auth/test", { HOST: "strategy.example.com" }));
         expect(strategy.fullHost()).toBe("https://strategy.example.com");
       });
-
       it("uses the full_host option in the callback_url", async () => {
         const strategy = new ExampleStrategy(app, { fullHost: "https://strategy.example.com" });
         await strategy.call(makeEnv("/auth/test"));
         expect(strategy.callbackUrl()).toBe("https://strategy.example.com/auth/test/callback");
       });
-
       it("is based on the request if it's not a string nor a proc", async () => {
         OmniAuth.config().fullHost = null;
         await strategy().call(
@@ -2008,7 +1968,6 @@ describe("OmniAuth::Strategy", () => {
         );
         expect(strategy().fullHost()).toBe("http://my.host.net");
       });
-
       it("honors HTTP_X_FORWARDED_PROTO if present", async () => {
         OmniAuth.config().fullHost = null;
         await strategy().call(
@@ -2039,16 +1998,13 @@ describe("OmniAuth::Strategy", () => {
             expect(await sslFor({ [header]: value })).toBe(true);
           });
         }
-
         it("is true when rack.url_scheme is https", async () => {
           expect(await sslFor({ "rack.url_scheme": "https" })).toBe(true);
         });
-
         it("uses the first value of a comma-separated HTTP_X_FORWARDED_PROTO", async () => {
           expect(await sslFor({ HTTP_X_FORWARDED_PROTO: "https,http" })).toBe(true);
           expect(await sslFor({ HTTP_X_FORWARDED_PROTO: "http,https" })).toBe(false);
         });
-
         it("is false for a plain HTTP request", async () => {
           expect(await sslFor({})).toBe(false);
         });
@@ -2074,7 +2030,6 @@ describe("OmniAuth::Strategy", () => {
         beforeEach(() => {
           csrfToken = btoa(String.fromCharCode(...SecureRandom.randomBytes(32)));
         });
-
         it("allows a request with matching authenticity_token", async () => {
           const failBang = receiveFail();
           const postEnv = makeEnv("/auth/test", {
@@ -2084,7 +2039,6 @@ describe("OmniAuth::Strategy", () => {
           await strategy().call(postEnv);
           expectFail(failBang, "Request Phase");
         });
-
         it("does not allow a request without a matching authenticity token", async () => {
           const postEnv = makeEnv("/auth/test", {
             "rack.input": new StringIO(`authenticity_token=${escapedToken()}`),
@@ -2092,7 +2046,6 @@ describe("OmniAuth::Strategy", () => {
           expect(((await strategy().call(postEnv)) as unknown[])[0]).toBe(302);
           expect(((await strategy().call(postEnv)) as unknown[])[2]).toEqual(["302 Moved"]);
         });
-
         it("does not overwrite omniauth.params when the authenticity token is invalid", async () => {
           const session = { "omniauth.params": { legit: "1" } };
           const postEnv = makeEnv("/auth/test", {
@@ -2102,7 +2055,6 @@ describe("OmniAuth::Strategy", () => {
           expect(((await strategy().call(postEnv)) as unknown[])[0]).toBe(302);
           expect(session["omniauth.params"]).toEqual({ legit: "1" });
         });
-
         it("does not overwrite omniauth.params in test mode when the authenticity token is invalid", async () => {
           OmniAuth.config().testMode = true;
           try {
@@ -2132,7 +2084,6 @@ describe("OmniAuth::Strategy", () => {
         beforeEach(() => {
           path = "/auth/test";
         });
-
         it("allows a request without authenticity token", async () => {
           const failBang = receiveFail();
           await strategy().call(getEnv());
@@ -2148,7 +2099,6 @@ describe("OmniAuth::Strategy", () => {
           beforeEach(() => {
             log = vi.spyOn(strategy(), "log").mockReturnValue(null);
           });
-
           it("logs warning message", async () => {
             await strategy().call(getEnv());
             expect(log).toHaveBeenCalledWith("warn", getWarning);
@@ -2158,7 +2108,6 @@ describe("OmniAuth::Strategy", () => {
             beforeEach(() => {
               path = "/example/path";
             });
-
             it("does not log warning message", async () => {
               await strategy().call(getEnv());
               expect(log).not.toHaveBeenCalledWith("warn", getWarning);
@@ -2172,7 +2121,6 @@ describe("OmniAuth::Strategy", () => {
             afterEach(() => {
               OmniAuth.config().silenceGetWarning = false;
             });
-
             it("does not log warning message", async () => {
               await strategy().call(getEnv());
               expect(log).not.toHaveBeenCalledWith("warn", getWarning);
@@ -2191,7 +2139,6 @@ describe("OmniAuth::Strategy", () => {
             new AuthenticityTokenProtection({ allowIf: (_env: Env) => true }),
           );
         });
-
         it("allows a valid request", async () => {
           const failBang = receiveFail();
           const postEnv = makeEnv("/auth/test");
@@ -2204,7 +2151,6 @@ describe("OmniAuth::Strategy", () => {
         OmniAuth.config().setRequestValidationPhase(null);
       });
     });
-
     it("calls fail! when encountering an unhandled exception", async () => {
       const error = new Errno.ECONNREFUSED();
       vi.spyOn(strategy(), "requestPhase").mockRejectedValue(error);
@@ -2212,7 +2158,6 @@ describe("OmniAuth::Strategy", () => {
       await strategy().call(makeEnv());
       expect(failBang).toHaveBeenCalledWith(error.message, error);
     });
-
     it("redirects to the fail! result when encountering an unhandled exception", async () => {
       OmniAuth.config().testMode = false;
       expect(((await strategy().call(makeEnv())) as unknown[])[0]).toBe(302);
@@ -2226,7 +2171,6 @@ describe("OmniAuth::Strategy", () => {
         OmniAuth.config().setRequestValidationPhase(AuthenticityTokenProtection);
         vi.spyOn(AuthenticityTokenProtection, "call").mockRejectedValue(new AuthenticityError());
       });
-
       it("does not verify token", async () => {
         const failBang = receiveFail();
         await strategy().call(makeEnv(path));
@@ -2255,12 +2199,10 @@ describe("OmniAuth::Strategy", () => {
       beforeEach(() => {
         strategy = new ExampleStrategy(app, { setup: true });
       });
-
       it("calls through to /auth/:provider/setup", async () => {
         await strategy.call(makeEnv("/auth/test"));
         expect(strategy.options.get("awesome")).toBe("sauce");
       });
-
       it("does not call through on a non-omniauth endpoint", async () => {
         await strategy.call(makeEnv("/somewhere/else"));
         expect(strategy.options.get("awesome")).not.toBe("sauce");
@@ -2281,7 +2223,6 @@ describe("OmniAuth::Strategy", () => {
         OmniAuth.config().testMode = false;
         debug = vi.spyOn(OmniAuth.logger(), "debug").mockReturnValue(true);
       });
-
       it("calls the app with a GET to the setup path when options[:setup] is true", async () => {
         const env = makeEnv("/auth/test");
         await new ExampleStrategy(app, { setup: true }).call(env);
@@ -2292,7 +2233,6 @@ describe("OmniAuth::Strategy", () => {
           "(test) Calling through to underlying application for setup.",
         );
       });
-
       it("calls a setup endpoint with the env", async () => {
         const setup = (env: Env) => {
           env["setup_ran"] = true;
@@ -2302,7 +2242,6 @@ describe("OmniAuth::Strategy", () => {
         expect(env["setup_ran"]).toBe(true);
         expect(debug).toHaveBeenCalledWith("(test) Setup endpoint detected, running now.");
       });
-
       it("fails with the error raised by the setup route", async () => {
         const app = (env: Env) => {
           if (env["PATH_INFO"] === "/auth/test/setup") throw new ArgumentError("no such tenant");
@@ -2313,7 +2252,6 @@ describe("OmniAuth::Strategy", () => {
         await strategy.call(makeEnv("/auth/test"));
         expect(failBang).toHaveBeenCalledWith("no such tenant", expect.any(ArgumentError));
       });
-
       it("fails with the error raised by a setup endpoint", async () => {
         const setup = (_env: Env) => {
           throw new ArgumentError("no such tenant");
@@ -2323,7 +2261,6 @@ describe("OmniAuth::Strategy", () => {
         await strategy.call(makeEnv("/auth/test"));
         expect(failBang).toHaveBeenCalledWith("no such tenant", expect.any(ArgumentError));
       });
-
       it("skips setup when the :setup option is missing", async () => {
         const strategy = new ExampleStrategy(app);
         strategy.options.delete("setup");
@@ -2342,12 +2279,10 @@ describe("OmniAuth::Strategy", () => {
       beforeEach(() => {
         strategy = new ExampleStrategy(app, { setup: setupProc });
       });
-
       it("does not call the app on a non-omniauth endpoint", async () => {
         await strategy.call(makeEnv("/somehwere/else"));
         expect(strategy.options.get("awesome")).not.toBe("sauce");
       });
-
       it("calls the rack app", async () => {
         await strategy.call(makeEnv("/auth/test"));
         expect(strategy.options.get("awesome")).toBe("sauce");
