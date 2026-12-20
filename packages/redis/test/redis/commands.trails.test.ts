@@ -48,6 +48,89 @@ describe("command modules", () => {
     ["spexpiretime k MEMBERS 1 a", (r) => r.spexpiretime("k", "a")],
     ["spersist k MEMBERS 1 a", (r) => r.spersist("k", "a")],
     ["saddex k MNX PX 7 MEMBERS 2 a b", (r) => r.saddex("k", ["a", "b"], { mnx: true, px: 7 })],
+    ["setbit k 7 1", (r) => r.setbit("k", 7, 1)],
+    ["getbit k 7", (r) => r.getbit("k", 7)],
+    ["bitcount k 0 -1", (r) => r.bitcount("k")],
+    ["bitcount k 1 5 BIT", (r) => r.bitcount("k", 1, 5, { scale: "BIT" })],
+    ["bitop and d a b", (r) => r.bitop("and", "d", ["a", "b"])],
+    ["bitpos k 1 2 BYTE", (r) => r.bitpos("k", 1, 2, null, { scale: "BYTE" })],
+    [
+      "bitrangeintarray k 24 31 bit LIMIT 2 ZEROS",
+      (r) => r.bitrangeintarray("k", 24, 31, { scale: "bit", limit: 2, zeros: true }),
+    ],
+    ["bless GET k", (r) => r.blessGet("k")],
+    ["bless SCAN 17 NO-EVICT COUNT 100", (r) => r.blessScan(17, "NO-EVICT", { count: 100 })],
+    ["cluster slots", (r) => r.cluster("slots")],
+    ["asking", (r) => r.asking()],
+    ["geoadd k NX CH 13 38 p", (r) => r.geoadd("k", 13, 38, "p", { nx: true, ch: true })],
+    ["geohash k p", (r) => r.geohash("k", "p")],
+    ["geopos k p", (r) => r.geopos("k", "p")],
+    ["geodist k a b m", (r) => r.geodist("k", "a", "b")],
+    [
+      "georadius k 15 37 200 km asc COUNT 3 ANY WITHDIST",
+      (r) =>
+        r.georadius("k", 15, 37, 200, "km", {
+          sort: "asc",
+          count: 3,
+          countAny: true,
+          options: "WITHDIST",
+        }),
+    ],
+    ["georadiusbymember k p 100 km", (r) => r.georadiusbymember("k", "p", 100, "km")],
+    [
+      "geosearch k FROMLONLAT 15 37 BYRADIUS 200 km asc WITHCOORD WITHDIST",
+      (r) =>
+        r.geosearch("k", {
+          fromlonlat: [15, 37],
+          byradius: [200, "km"],
+          sort: "asc",
+          withcoord: true,
+          withdist: true,
+        }),
+    ],
+    [
+      "geosearchstore d s FROMMEMBER p BYBOX 400 400 km COUNT 3 STOREDIST",
+      (r) =>
+        r.geosearchstore("d", "s", {
+          frommember: "p",
+          bybox: [400, 400, "km"],
+          count: 3,
+          storedist: true,
+        }),
+    ],
+    ["pfadd k a", (r) => r.pfadd("k", "a")],
+    ["pfcount a b", (r) => r.pfcount(["a", "b"])],
+    ["pfmerge d a b", (r) => r.pfmerge("d", "a", "b")],
+    ["arset k 3 a b", (r) => r.arset("k", "3", "a", "b")],
+    ["arget k 3", (r) => r.arget("k", 3)],
+    ["armset k 1 a 2 b", (r) => r.armset("k", { 1: "a", 2: "b" })],
+    ["armset k 1 a", (r) => r.armset("k", [1, "a"])],
+    ["armget k 1 2", (r) => r.armget("k", [1, "2"])],
+    ["argetrange k 0 9", (r) => r.argetrange("k", 0, 9)],
+    ["arlen k", (r) => r.arlen("k")],
+    ["arcount k", (r) => r.arcount("k")],
+    ["ardel k 1 2", (r) => r.ardel("k", 1, 2)],
+    ["ardelrange k 0 3", (r) => r.ardelrange("k", [0, 3])],
+    ["arinsert k a b", (r) => r.arinsert("k", "a", "b")],
+    ["arseek k 4", (r) => r.arseek("k", 4)],
+    ["arnext k", (r) => r.arnext("k")],
+    ["arlastitems k 2 REV", (r) => r.arlastitems("k", 2, { rev: true })],
+    ["arring k 5 a", (r) => r.arring("k", 5, "a")],
+    ["arscan k 0 9 LIMIT 2", (r) => r.arscan("k", 0, 9, { limit: 2 })],
+    [
+      "argrep k - + EXACT a EXACT b GLOB c* OR LIMIT 1 WITHVALUES NOCASE",
+      (r) =>
+        r.argrep("k", "-", "+", {
+          exact: ["a", "b"],
+          glob: "c*",
+          logic: "or",
+          limit: 1,
+          withValues: true,
+          nocase: true,
+        }),
+    ],
+    ["arop k 0 9 MATCH a", (r) => r.arop("k", 0, 9, "match", { value: "a" })],
+    ["arinfo k FULL", (r) => r.arinfo("k", { full: true })],
   ])("sends %s", (expected, block) => {
     expect(command(block)).toBe(expected);
   });
@@ -90,6 +173,57 @@ describe("command modules", () => {
 
     zscan.mockResolvedValueOnce(["0", [["c", 3]]]);
     expect(await (r.zscanEach("k") as Enumerator).toA()).toEqual([["c", 3]]);
+  });
+
+  it("coerces the replies of bitmaps, bless, cluster and arrays", () => {
+    expect(record((r) => r.blessSet("k", "NO-EVICT"))[1](1)).toBe(true);
+    expect(record((r) => r.blessClear("k", "NO-EVICT"))[1](0)).toBe(false);
+    expect(record((r) => r.pfmerge("d", "a"))[1]("OK")).toBe(true);
+    expect(
+      record((r) => r.cluster("SLOT-STATS", "SLOTSRANGE", 0, 1))[1]([[0, ["key-count", 1]]]),
+    ).toEqual([[0, { "key-count": 1 }]]);
+    expect(record((r) => r.arop("k", 0, 9, "sum"))[1]("1.5")).toBe(1.5);
+    expect(record((r) => r.arinfo("k"))[1](["avg-size", "2.5", "len", 3])).toEqual({
+      "avg-size": 2.5,
+      len: 3,
+    });
+  });
+
+  it("raises for invalid geo, bitmap and array arguments", () => {
+    const r = new PipelinedConnection({} as Pipeline);
+    expect(() => r.bitpos("k", 1, null, 3)).toThrow(
+      "stop parameter specified without start parameter",
+    );
+    expect(() => r.geoadd("k", 1, 2, "p", { nx: true, xx: true })).toThrow(
+      "can't supply both nx and xx",
+    );
+    expect(() => r.armset("k", 1)).toThrow("wrong number of arguments");
+    expect(() => r.ardelrange("k", 1)).toThrow("ranges must be given as start/stop pairs");
+    expect(() => r.argrep("k", 0, 1, { logic: "xor" })).toThrow("logic must be :and or :or");
+    expect(() => r.arop("k", 0, 1, "match")).toThrow("value is required for the MATCH operation");
+  });
+
+  it("yields each key bless_scan_each pages through", async () => {
+    const blessScan = vi
+      .fn()
+      .mockResolvedValueOnce(["7", ["a"]])
+      .mockResolvedValueOnce(["0", ["b"]]);
+    const r = new Redis();
+    r.blessScan = blessScan;
+    const keys: unknown[] = [];
+    await r.blessScanEach("NO-EVICT", {}, (key) => keys.push(key));
+    expect(keys).toEqual(["a", "b"]);
+    expect(blessScan.mock.calls.map(([cursor]) => cursor)).toEqual([0, "7"]);
+
+    blessScan.mockResolvedValueOnce(["0", ["c"]]);
+    expect(await (r.blessScanEach("NO-EVICT") as Enumerator).toA()).toEqual(["c"]);
+  });
+
+  it("builds a keyspace notification manager on a duplicated client", () => {
+    const r = new Redis();
+    const manager = r.keyspaceNotifications({ reconnectAttempts: 2 });
+    expect(manager._redis).not.toBe(r);
+    expect(manager._reconnectAttempts).toEqual([0, 0]);
   });
 
   it("sends an undefined method as its Ruby name", () => {

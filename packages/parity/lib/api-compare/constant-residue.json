@@ -1656,7 +1656,7 @@
     "residue": { "private-reader.ts::ClassMethods": "Rake::PrivateReader::ClassMethods" }
   },
   "redis": {
-    "rows": 39,
+    "rows": 49,
     "excluded": [
       "client.ts::Config",
       "client.ts::Pipeline",
