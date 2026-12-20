@@ -155,7 +155,8 @@ export const Commands = {
   Noop,
 
   call(this: CommandHost, ...command: unknown[]): Promise<unknown> {
-    return this.sendCommand(command);
+    const block = typeof command.at(-1) === "function" ? (command.pop() as Block) : undefined;
+    return this.sendCommand(command, block);
   },
 
   sentinel(this: CommandHost, subcommand: string, ...args: unknown[]): Promise<unknown> {

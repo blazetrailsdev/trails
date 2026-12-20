@@ -178,12 +178,12 @@ export class Config {
         path = uri.pathname;
       } else if (uri.protocol === "redis:" || uri.protocol === "rediss:") {
         ssl = uri.protocol === "rediss:";
-        if (uri.hostname) host = uri.hostname.replace(/^\[|\]$/g, "");
-        if (uri.port) port = Number(uri.port);
-        if (uri.username) username = decodeURIComponent(uri.username);
-        if (uri.password) password = decodeURIComponent(uri.password);
+        if (uri.hostname && options.host == null) host = uri.hostname.replace(/^\[|\]$/g, "");
+        if (uri.port && options.port == null) port = Number(uri.port);
+        if (uri.username && options.username == null) username = decodeURIComponent(uri.username);
+        if (uri.password && options.password == null) password = decodeURIComponent(uri.password);
         const dbPath = uri.pathname.replace(/^\//, "");
-        if (dbPath) db = Number(dbPath);
+        if (dbPath && options.db == null) db = Number(dbPath);
       } else {
         throw new ArgumentError(`Invalid URL: ${JSON.stringify(url)}`);
       }

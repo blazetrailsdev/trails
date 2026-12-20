@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import type { Client } from "../helper.js";
+import type { Generic } from "../helper.js";
 
-export function Bless(t: Client): void {
+export function Bless(t: Generic): void {
   it("bless set and get", () =>
     t.targetVersion("8.12", async () => {
       await t.r.set("foo", "bar");

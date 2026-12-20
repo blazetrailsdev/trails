@@ -30,7 +30,7 @@ export function newClient(options: RedisOptions = {}): Redis {
 }
 
 export function newDistributed(options: RedisOptions = {}): RedisDistributed {
-  return new RedisDistributed([...NODES], { ...OPTIONS, ...options });
+  return new RedisDistributed([...NODES], { timeout: OPTIONS.timeout, ...options });
 }
 
 export class Version implements Comparable {
