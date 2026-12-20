@@ -1,9 +1,9 @@
 import { CommandError } from "@blazetrails/redis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { expect, it } from "vitest";
-import type { Client } from "../helper.js";
+import type { Generic } from "../helper.js";
 
-export function Arrays(t: Client): void {
+export function Arrays(t: Generic): void {
   const r = () => t.r;
   it("arset", () =>
     t.targetVersion("8.8", async () => {

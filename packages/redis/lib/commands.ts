@@ -1,3 +1,4 @@
+import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
@@ -155,7 +156,7 @@ export const Commands = {
   Noop,
 
   call(this: CommandHost, ...command: unknown[]): Promise<unknown> {
-    const block = typeof command.at(-1) === "function" ? (command.pop() as Block) : undefined;
+    const block = rbBlockGivenP(command.at(-1)) ? (command.pop() as Block) : undefined;
     return this.sendCommand(command, block);
   },
 

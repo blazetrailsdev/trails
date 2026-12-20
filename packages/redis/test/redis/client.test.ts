@@ -1,3 +1,4 @@
+import { block } from "@blazetrails/ruby-compat/hash";
 import { CommandError } from "@blazetrails/redis";
 import { bytes } from "@blazetrails/ruby-compat/string/bytes";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -23,7 +24,7 @@ describe.runIf(process.env.REDIS_URL)("TestClient", () => {
   it("with block", async () => {
     const result = await r().call(
       "INFO",
-      (l: string) => l.split(/\r?\n/).filter((line) => /uptime_in_days/.test(line))[0],
+      block((l: string) => l.split(/\r?\n/).filter((line) => /uptime_in_days/.test(line))[0]),
     );
     expect(result).toBe("uptime_in_days:0");
   });

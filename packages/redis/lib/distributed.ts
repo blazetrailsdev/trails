@@ -1146,7 +1146,7 @@ export class Distributed {
   blessScanEach(
     flag: string,
     options: BlessScanOptions = {},
-    block: ((key: string) => unknown) | null = null,
+    block: Parameters<Redis["blessScanEach"]>[2] = null,
   ): Promise<void> | Enumerator {
     if (!block) return toEnum(this, "blessScanEach", flag, options);
 
