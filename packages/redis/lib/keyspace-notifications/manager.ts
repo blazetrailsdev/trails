@@ -2,8 +2,10 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { Monitor, newCond, type MonitorConditionVariable } from "@blazetrails/ruby-compat/monitor";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -131,7 +133,7 @@ export class Manager {
     } else {
       throw new ArgumentError(
         "reconnect_attempts must be an Integer or an Array of sleep durations, " +
-          `got ${reconnectAttempts == null ? "NilClass" : typeof reconnectAttempts === "number" ? "Float" : (reconnectAttempts as object).constructor.name}`,
+          `got ${rbModName(rbObjClass(reconnectAttempts)) as string}`,
       );
     }
   }
@@ -207,6 +209,11 @@ export class Manager {
     try {
       await this.waitForConfirmation(patterns, installed, issueSeq, staleConfirmations, errorEpoch);
     } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        (error instanceof Exception && !(error instanceof StandardError))
+      )
+        throw error;
       await this.rollbackRegistration(previous, installed);
       throw error;
     } finally {
@@ -373,8 +380,14 @@ export class Manager {
     });
     if (thread === undefined) return null;
 
-    if (thread?.isAlive() && this._redis.isSubscribed()) {
-      await this._redis.punsubscribe().catch(() => null);
+    try {
+      if (thread?.isAlive() && this._redis.isSubscribed()) await this._redis.punsubscribe();
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        (error instanceof Exception && !(error instanceof StandardError))
+      )
+        throw error;
     }
 
     try {
@@ -460,9 +473,14 @@ export class Manager {
           attempts = 0;
           continue;
         } catch (rescued) {
+          if (
+            !(rescued instanceof Error) ||
+            (rescued instanceof Exception && !(rescued instanceof StandardError))
+          )
+            throw rescued;
           if (this._closing) break;
 
-          let error = rescued;
+          let error: unknown = rescued;
           error = this.translateError(error);
           await this._lock.synchronize(() => {
             if (error instanceof CommandError) {
@@ -690,6 +708,11 @@ export class Manager {
       });
       await handler?.call(null, notification);
     } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        (error instanceof Exception && !(error instanceof StandardError))
+      )
+        throw error;
       await this.reportError(error);
     }
   }
@@ -961,6 +984,11 @@ export class Manager {
       const handler = await this._lock.synchronize(() => this._reconnectHandler);
       await handler?.();
     } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        (error instanceof Exception && !(error instanceof StandardError))
+      )
+        throw error;
       await this.reportError(error);
     }
   }
@@ -975,8 +1003,12 @@ export class Manager {
         const e = error as Error;
         warn(`Redis keyspace notifications error: ${e.constructor.name}: ${e.message}`);
       }
-    } catch {
-      return;
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        (error instanceof Exception && !(error instanceof StandardError))
+      )
+        throw error;
     }
   }
 
@@ -984,8 +1016,12 @@ export class Manager {
   forceCloseRedis(): void {
     try {
       this._redis.close();
-    } catch {
-      return;
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        (error instanceof Exception && !(error instanceof StandardError))
+      )
+        throw error;
     }
   }
 
@@ -996,6 +1032,11 @@ export class Manager {
     try {
       Client.translateErrorBang(error);
     } catch (translated) {
+      if (
+        !(translated instanceof Error) ||
+        (translated instanceof Exception && !(translated instanceof StandardError))
+      )
+        throw translated;
       return translated;
     }
   }
