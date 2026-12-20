@@ -2,7 +2,13 @@ import { Request, Response } from "@blazetrails/rack";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { extend, include, included, rbObjDup } from "@blazetrails/ruby-compat/include";
+import {
+  extend,
+  include,
+  included,
+  rbClassAllocM,
+  rbObjDup,
+} from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import {
   TopLevel,
@@ -479,7 +485,7 @@ export const Strategy = {
 
   /** @internal */
   pathProbe(this: StrategyHost, env: Env): StrategyHost {
-    const probe = Object.create(this.constructor.prototype) as StrategyHost;
+    const probe = rbClassAllocM(this.constructor as new () => StrategyHost);
     rbObjInstanceVariables(this).forEach((ivar) => {
       rbObjIvarSet(probe, ivar, rbObjIvarGet(this, ivar));
     });

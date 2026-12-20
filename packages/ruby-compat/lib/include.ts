@@ -1640,6 +1640,26 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
 }
 
 /**
+ * `rb_class_alloc_m` (`vendor/ruby/v3.3.11/object.c:2066`), `Class#allocate`:
+ * the class's allocator (`rb_get_alloc_func`), never `initialize`.
+ * `rb_class_allocate_instance` (`vendor/ruby/v3.3.11/gc.c:3120`), the allocator
+ * of `Object`, is `Object.create`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbClassAllocM<K extends abstract new (...args: never) => object>(
+  klass: K,
+): InstanceType<K> {
+  const allocator = rbGetAllocFunc(klass);
+  const obj = allocator ? allocator(klass as never) : Object.create(klass.prototype as object);
+  if (Object.getPrototypeOf(obj) !== klass.prototype) {
+    throw new TypeError("wrong instance allocation");
+  }
+  return obj as InstanceType<K>;
+}
+
+/**
  * `rb_class_new_instance` (`vendor/ruby/v3.3.11/object.c:2158`), `Class#new`:
  * allocate, then `initialize` with `args`. A JS constructor is both halves, so
  * a class is built with `new`, reached past a `protected` constructor; that is

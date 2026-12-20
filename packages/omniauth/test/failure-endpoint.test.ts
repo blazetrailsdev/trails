@@ -4,6 +4,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FailureEndpoint } from "../lib/failure-endpoint.js";
 import { OmniAuth } from "../lib/omniauth.js";
+import { ExampleStrategy } from "./helper.js";
 
 describe("OmniAuth::FailureEndpoint", () => {
   const subject = FailureEndpoint;
@@ -107,11 +108,67 @@ describe("OmniAuth::FailureEndpoint", () => {
       expect(location(subject.call({}))).toBe("/auth/failure?message=");
     });
 
+    it("redirects with the strategy, origin and SCRIPT_NAME", () => {
+      const response = subject.call({
+        ...env(),
+        SCRIPT_NAME: "/app",
+        "omniauth.origin": "/origin-example",
+      });
+
+      expect(location(response)).toBe(
+        "/app/auth/failure?message=invalid_request&origin=%2Forigin-example&strategy=test",
+      );
+    });
+
     it("returns empty query params without a strategy or origin", () => {
       const endpoint = new subject({});
 
       expect(endpoint.strategyNameQueryParam()).toBe("");
       expect(endpoint.originQueryParam()).toBe("");
+    });
+
+    function env(): Record<string, unknown> {
+      return {
+        "omniauth.error.type": "invalid_request",
+        "omniauth.error.strategy": new ExampleStrategy({}),
+      };
+    }
+
+    it("is a redirect", () => {
+      const [status] = subject.call(env());
+      expect(status).toBe(302);
+    });
+
+    it("includes the SCRIPT_NAME", () => {
+      const [, head] = subject.call({ ...env(), SCRIPT_NAME: "/random" });
+      expect(head["location"]).toBe("/random/auth/failure?message=invalid_request&strategy=test");
+    });
+
+    it("respects the globally configured path prefix", () => {
+      vi.spyOn(OmniAuth.config(), "pathPrefix", "get").mockReturnValue("/boo");
+      const [, head] = subject.call(env());
+      expect(head["location"]).toBe("/boo/failure?message=invalid_request&strategy=test");
+    });
+
+    it("respects the custom path prefix configured on the strategy", () => {
+      const e = env();
+      e["omniauth.error.strategy"] = new ExampleStrategy({}, { pathPrefix: "/some/custom/path" });
+      const [, head] = subject.call(e);
+      expect(head["location"]).toBe(
+        "/some/custom/path/failure?message=invalid_request&strategy=test",
+      );
+    });
+
+    it("includes the origin (escaped) if one is provided", () => {
+      const e = env();
+      e["omniauth.origin"] = "/origin-example";
+      const [, head] = subject.call(e);
+      expect(head["location"]).toContain("&origin=%2Forigin-example");
+    });
+
+    it("escapes the message key", () => {
+      const [, head] = subject.call({ ...env(), "omniauth.error.type": "Connection refused!" });
+      expect(head["location"]).toContain("message=Connection+refused%21");
     });
   });
 });
