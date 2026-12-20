@@ -18,6 +18,7 @@ import * as Parser from "./parser.js";
 type Handler = (notification: Notification) => unknown;
 type Db = number | bigint | string;
 
+/** @internal */
 export class Registration extends Struct.new("handler", "failed") {
   declare handler: Handler | null;
   declare failed: boolean | null;
@@ -372,10 +373,8 @@ export class Manager {
     });
     if (thread === undefined) return null;
 
-    try {
-      if (thread?.isAlive() && this._redis.isSubscribed()) await this._redis.punsubscribe();
-    } catch {
-      // boundary: the listener may be mid-teardown; the force-close below covers it
+    if (thread?.isAlive() && this._redis.isSubscribed()) {
+      await this._redis.punsubscribe().catch(() => null);
     }
 
     try {
@@ -977,7 +976,7 @@ export class Manager {
         warn(`Redis keyspace notifications error: ${e.constructor.name}: ${e.message}`);
       }
     } catch {
-      // boundary: a broken error handler must never kill the listener
+      return;
     }
   }
 
@@ -986,7 +985,7 @@ export class Manager {
     try {
       this._redis.close();
     } catch {
-      // boundary: closing is best effort
+      return;
     }
   }
 

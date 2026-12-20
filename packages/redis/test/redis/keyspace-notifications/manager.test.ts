@@ -57,11 +57,7 @@ describe("TestKeyspaceNotificationsManager", () => {
 
   afterEach(async () => {
     for (const manager of managers) {
-      try {
-        await manager.close();
-      } catch {
-        // boundary: teardown is best effort
-      }
+      await manager.close().catch(() => null);
     }
     await r.sendCommand(["config", "set", "notify-keyspace-events", originalFlags]);
     r.close();
