@@ -1,3 +1,4 @@
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 
@@ -94,6 +95,6 @@ export class Notification {
 
   /** @internal */
   private frozenCopy<T>(value: T): T {
-    return value == null || Object.isFrozen(value) ? value : Object.freeze(value);
+    return value == null || Object.isFrozen(value) ? value : Object.freeze(rbObjDup(value));
   }
 }
