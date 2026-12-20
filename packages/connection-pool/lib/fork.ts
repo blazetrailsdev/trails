@@ -38,8 +38,6 @@ if (rbObjRespondTo(Process, "fork")) {
   };
 }
 
-export const afterFork = ConnectionPool.afterFork;
-
 declare module "./connection-pool.js" {
   namespace ConnectionPool {
     /** @internal */

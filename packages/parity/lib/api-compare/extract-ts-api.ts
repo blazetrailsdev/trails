@@ -1528,6 +1528,53 @@ export function extractFromProgram(
     };
     visitHookClasses(sourceFile);
 
+    // `ConnectionPool.afterFork = function () {}` in a file that reopens a
+    // class declared in another file under the `if` Ruby guards the reopen
+    // with (connection_pool/fork.rb's `if Process.respond_to?(:fork)` arms of
+    // `def self.after_fork`).
+    const visitReopened = (statements: readonly ts.Statement[], guarded: boolean): void => {
+      for (const stmt of statements) {
+        if (ts.isIfStatement(stmt)) {
+          for (const arm of [stmt.thenStatement, stmt.elseStatement]) {
+            if (arm) visitReopened(ts.isBlock(arm) ? arm.statements : [arm], true);
+          }
+          continue;
+        }
+        if (!guarded) continue;
+        if (!ts.isExpressionStatement(stmt) || !ts.isBinaryExpression(stmt.expression)) continue;
+        const { left, right, operatorToken } = stmt.expression;
+        if (operatorToken.kind !== ts.SyntaxKind.EqualsToken) continue;
+        if (!ts.isPropertyAccessExpression(left) || !ts.isIdentifier(left.expression)) continue;
+        if (!ts.isFunctionExpression(right) && !ts.isArrowFunction(right)) continue;
+        const sym0 = checker.getSymbolAtLocation(left.expression);
+        const sym =
+          sym0 && sym0.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym0) : sym0;
+        const decl = sym?.valueDeclaration;
+        if (!decl || !ts.isClassDeclaration(decl) || decl.getSourceFile() === sourceFile) continue;
+        if (path.relative(srcDir, decl.getSourceFile().fileName).startsWith("..")) continue;
+        const name = left.expression.text;
+        const cls = (info.classes[`${relPath}:${name}`] ??= {
+          name,
+          file: relPath,
+          includes: [],
+          extends: [],
+          instanceMethods: [],
+          classMethods: [],
+        } as ClassInfo);
+        if (cls.classMethods.some((m) => m.name === left.name.text)) continue;
+        cls.classMethods.push({
+          name: left.name.text,
+          visibility: "public",
+          params: extractParameters(right.parameters),
+          line: sourceFile.getLineAndCharacterOfPosition(stmt.getStart()).line + 1,
+          file: relPath,
+          isStatic: true,
+        } as MethodInfo);
+        fileHasClassOrModule = true;
+      }
+    };
+    visitReopened(sourceFile.statements, false);
+
     const staticBlockStatements = sourceFile.statements
       .filter(ts.isClassDeclaration)
       .flatMap((klass) => klass.members.filter(ts.isClassStaticBlockDeclaration))
