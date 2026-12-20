@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { OmniAuth } from "@blazetrails/omniauth";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 
@@ -16,8 +15,7 @@ describe("Devise.omniauth", () => {
     delete Devise.omniauthConfigs["wired_test_strategy"];
   });
 
-  it("builds a Devise::OmniAuth::Config once devise/omniauth is loaded", async () => {
-    await rbFRequire(Devise.loadPath, "devise/omniauth");
+  it("builds a Devise::OmniAuth::Config once devise/omniauth is loaded", () => {
     const Config = Devise.OmniAuth!.Config!;
     expect(OmniAuth.config().pathPrefix).toBeNull();
 

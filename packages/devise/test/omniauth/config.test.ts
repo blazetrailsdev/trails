@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import { OmniAuth } from "@blazetrails/omniauth";
 import "../test-helper.js";
-import { Devise } from "../../lib/index.js";
-
-await rbFRequire(Devise.loadPath, "devise/omniauth");
-const { Config, StrategyNotFound } = Devise.OmniAuth! as Required<typeof Devise.OmniAuth & object>;
+import { Config, StrategyNotFound } from "../../lib/index.js";
 
 type StrategyClass = { option(name: string, value?: unknown): unknown };
 

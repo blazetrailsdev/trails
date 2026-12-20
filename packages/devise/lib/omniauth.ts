@@ -1,10 +1,10 @@
 import "@blazetrails/omniauth";
 import { Autoload, camelize, constantize, extend } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Mapping } from "./mapping.js";
 import { Devise } from "./namespaces.js";
+import { Config, StrategyNotFound } from "./omniauth/config.js";
 
 type Env = Record<string, unknown>;
 type ActionHost = { action(name: string): { call(env: Env): unknown } };
@@ -29,4 +29,5 @@ Devise.OmniAuth.autoload("Config", "devise/omniauth/config");
 Devise.OmniAuth.loadPath["devise/omniauth/config"] = () => import("./omniauth/config.js");
 Devise.OmniAuth.autoload("UrlHelpers", "devise/omniauth/url_helpers");
 
-await rbFRequire(Devise.OmniAuth.loadPath, "devise/omniauth/config");
+Devise.OmniAuth.StrategyNotFound = StrategyNotFound;
+Devise.OmniAuth.Config = Config;
