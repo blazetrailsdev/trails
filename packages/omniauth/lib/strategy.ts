@@ -121,6 +121,11 @@ export const Strategy = {
     base.option("originParam", "origin");
   },
 
+  app: undefined as unknown,
+  env: undefined as Env | undefined,
+  options: undefined as Options | undefined,
+  response: undefined as unknown,
+
   inspect(this: StrategyHost): string {
     return `#<${rbModToS(this.constructor as never)}>`;
   },

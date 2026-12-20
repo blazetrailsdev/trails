@@ -24,6 +24,8 @@ export class AuthenticityTokenProtection extends AuthenticityToken {
     return this.react(env);
   }
 
+  declare call: AuthenticityToken["call"];
+
   /** @internal */
   override deny(_env: RackEnv): never {
     OmniAuth.logger().warn(`Attack prevented by ${rbModName(this.constructor)}`);
