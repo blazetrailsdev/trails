@@ -2,6 +2,7 @@ import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { aryDelete, arySlice, rbCheckArrayType } from "./array.js";
 import { take } from "./enumerable.js";
+import { checkArity } from "./string/support.js";
 import { Enumerator } from "./enumerator.js";
 import { FrozenError } from "./frozen-error.js";
 import { KeyError } from "./key-error.js";
@@ -2170,6 +2171,56 @@ export class Hash<K, V> extends Map<K, V> {
    */
   toA(): [K, V][] {
     return [...this];
+  }
+
+  /**
+   * `Enumerable#cycle` (`vendor/ruby/v3.3.11/enum.c:3726` `enum_cycle`, over
+   * `cycle_i` `:3668`, sized by `enum_cycle_size` `:3678`). A trailing
+   * function is the block.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  cycle(...argv: unknown[]): Enumerator<[K, V]> | null {
+    const block =
+      typeof argv.at(-1) === "function" ? (argv.pop() as (pair: [K, V]) => unknown) : null;
+    let nv: unknown;
+    let n: number;
+
+    checkArity(argv.length, 0, 1);
+
+    if (block === null) {
+      return new Enumerator<[K, V]>(this, "cycle", argv, (...args: unknown[]) => {
+        let mul = 0;
+        const n = args.length > 0 ? args[0] : null;
+        if (n != null) mul = rbNum2Int(n);
+
+        const size = this.size;
+        if (size === 0) return size;
+
+        if (n == null) return Infinity;
+        if (mul <= 0) return 0;
+        return size * mul;
+      });
+    }
+    if (argv.length === 0 || (nv = argv[0]) == null) {
+      n = -1;
+    } else {
+      n = rbNum2Int(nv);
+      if (n <= 0) return null;
+    }
+    const ary: [K, V][] = [];
+    for (const pair of this) {
+      ary.push(pair);
+      block(pair);
+    }
+    const len = ary.length;
+    if (len === 0) return null;
+    while (n < 0 || 0 < --n) {
+      for (let i = 0; i < len; i++) {
+        block(ary[i]);
+      }
+    }
+    return null;
   }
 
   /**

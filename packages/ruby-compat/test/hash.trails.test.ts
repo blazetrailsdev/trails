@@ -1685,3 +1685,32 @@ describe("Hash#zip", () => {
     expect(() => new Hash().zip(1)).toThrow("wrong argument type Integer (must respond to :each)");
   });
 });
+
+describe("Hash#cycle", () => {
+  it("yields each pair n times and returns nil", () => {
+    const a: unknown[] = [];
+    const h = new Hash<string, number>().set("foo", 0).set("bar", 1);
+    expect(h.cycle(2, (pair: unknown) => a.push(pair))).toBeNull();
+    expect(a).toEqual([
+      ["foo", 0],
+      ["bar", 1],
+      ["foo", 0],
+      ["bar", 1],
+    ]);
+  });
+
+  it("does not call the block for a count of zero or less", () => {
+    const a: unknown[] = [];
+    expect(
+      new Hash<string, number>().set("a", 1).cycle(0, (pair: unknown) => a.push(pair)),
+    ).toBeNull();
+    expect(a).toEqual([]);
+  });
+
+  it("returns an Enumerator sized by enum_cycle_size without a block", () => {
+    const h = new Hash<string, number>().set("a", 1).set("b", 2);
+    expect(h.cycle()).toBeInstanceOf(Enumerator);
+    expect(h.cycle(3)!.size()).toBe(6);
+    expect(h.cycle()!.size()).toBe(Infinity);
+  });
+});

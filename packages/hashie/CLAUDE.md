@@ -37,8 +37,9 @@ section. Ruled by the operator on 2026-12-16.
 key names a method the Mash answers. Ruby's `Kernel#object_id` is one, so
 `mash_spec.rb:141` expects a warning for an `object_id` key. The ruby-compat
 `Hash` does not answer `objectId`, so that example is parked under a
-`PERMANENT-SKIP:` line citing this section. `Enumerable#zip` is ported as
-`Hash#zip`, so `mash_spec.rb:198` runs. Ruled by the operator on 2026-12-20.
+`PERMANENT-SKIP:` line citing this section. `Enumerable#zip` and
+`Enumerable#cycle` are ported as `Hash#zip` and `Hash#cycle`, so a `zip` or
+`cycle` key warns as in Ruby and `mash_spec.rb:198` runs. Ruled by the operator on 2026-12-20.
 
 ## A Symbol key keeps its colon (`stringify_keys`, `to_hash`)
 
