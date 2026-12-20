@@ -185,4 +185,56 @@ describe("Thread#kill unwinding (trails)", () => {
     expect(await unwound(() => monitor.synchronize(() => cond.wait()))).toEqual([null, ["ensure"]]);
     expect(await monitor.synchronize(() => "free")).toBe("free");
   });
+
+  it("checkInts passes once a timer has waited out the quantum, and not before", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(Thread.checkInts()).toBeNull();
+    const start = performance.now();
+    while (performance.now() - start < 90) {
+      await null;
+      expect(Thread.checkInts()).toBeNull();
+    }
+    while (performance.now() - start < 110) await null;
+    const ints = Thread.checkInts();
+    expect(ints).toBeInstanceOf(Promise);
+    await ints;
+    expect(Thread.checkInts()).toBeNull();
+  });
+
+  it("checkInts never passes while the event loop turns on its own", async () => {
+    const start = performance.now();
+    while (performance.now() - start < 250) {
+      expect(Thread.checkInts()).toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  });
+
+  it("checkInts restarts the quantum after a fake clock discards its timer", async () => {
+    vi.useFakeTimers();
+    try {
+      Thread.checkInts();
+    } finally {
+      vi.useRealTimers();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(Thread.checkInts()).toBeNull();
+  });
+
+  it("checkInts delivers a pending Thread#raise", async () => {
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => (started = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const th = new Thread(async () => {
+      started();
+      await gate;
+      const ints = Thread.checkInts();
+      await ints;
+      return "unreached";
+    });
+    await ready;
+    th.raise("interrupted");
+    release();
+    await expect(th.value()).rejects.toThrow("interrupted");
+  });
 });
