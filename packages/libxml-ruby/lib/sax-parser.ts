@@ -51,7 +51,7 @@ export class SaxParser {
       xdoc =
         typeof context._source === "string"
           ? LibXml2.XmlDocument.fromString(context._source, xoptions)
-          : LibXml2.XmlDocument.fromBuffer(context._source, xoptions);
+          : LibXml2.XmlDocument.fromBuffer(context._source!, xoptions);
     } catch (e) {
       if (e instanceof LibXml2.XmlParseError) {
         const errors = e.details.map((detail) => {

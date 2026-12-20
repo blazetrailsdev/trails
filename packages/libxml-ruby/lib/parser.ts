@@ -1,4 +1,5 @@
 import { Nokogiri } from "@blazetrails/nokogiri";
+import type { XmlDocument } from "libxml2-wasm";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Context, type IO } from "./parser/context.js";
 import { Document } from "./document.js";
@@ -73,22 +74,39 @@ export class Parser {
       encoding: context.encoding ?? undefined,
       option: context.options ?? undefined,
     };
+    let xdoc: XmlDocument;
     try {
-      return new Document(
+      if (context._source == null) {
+        const error = new Error();
+        error.domain = Error.NO_ERROR;
+        error.code = 0;
+        error.level = Error.NONE;
+        error.int1 = 0;
+        error.int2 = 0;
+        throw error;
+      }
+      xdoc =
         typeof context._source === "string"
           ? LibXml2.XmlDocument.fromString(context._source, xoptions)
-          : LibXml2.XmlDocument.fromBuffer(context._source, xoptions),
-      );
+          : LibXml2.XmlDocument.fromBuffer(context._source, xoptions);
     } catch (e) {
       if (e instanceof LibXml2.XmlParseError) {
-        const xerror = e.details.at(-1);
-        const error = new Error(xerror?.message.trim() ?? e.message);
-        error.level = xerror?.level ?? Error.FATAL;
-        error.file = xerror?.file ?? null;
-        error.line = xerror?.line ?? null;
+        let error = new Error(e.message);
+        error.level = Error.FATAL;
+        for (const xerror of e.details) {
+          error = new Error(xerror.message.trim());
+          error.level = xerror.level;
+          error.file = xerror.file ?? null;
+          error.line = xerror.line ?? null;
+          Error.getHandler()?.(error);
+        }
         throw error;
       }
       throw e;
     }
+
+    context.close();
+
+    return new Document(xdoc);
   }
 }

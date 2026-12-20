@@ -21,7 +21,7 @@ export class Context {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  readonly _source: string | Uint8Array;
+  _source: string | Uint8Array | null;
 
   constructor(_source: string | Uint8Array) {
     this._source = _source;
@@ -38,6 +38,11 @@ export class Context {
     if (this._baseUri == null) {
       this._baseUri = url;
     }
+  }
+
+  close(): null {
+    this._source = null;
+    return null;
   }
 
   static document(document: Document | null, options: number | null = null): Context {
