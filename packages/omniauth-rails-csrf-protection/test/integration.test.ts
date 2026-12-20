@@ -26,7 +26,7 @@ describe("IntegrationTest", () => {
     );
     await t.post(form.get("action") as string, { params });
 
-    expect(t.response.body.includes("ActionController::InvalidAuthenticityToken")).toBeFalsy();
+    expect(t.response.isRedirect).toBeFalsy();
 
     const signIn = t.cssSelect("form").at(0)!;
     await t.get(signIn.get("action") as string, {

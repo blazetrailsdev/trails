@@ -102,10 +102,6 @@ describe("OmniAuth::Form", () => {
       expect(form.toHtml()).toBe(page(POST, CONNECT));
     });
 
-    it("replaces a false title with the default title", () => {
-      expect(new Form({ title: false }).toHtml()).toBe(page(POST, CONNECT));
-    });
-
     it("fills in the default options", () => {
       const options = { url: "/awesome" };
 

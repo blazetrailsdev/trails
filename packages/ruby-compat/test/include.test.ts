@@ -58,7 +58,12 @@ import {
   rbDefineAllocFunc,
   rbClassAllocM,
 } from "../lib/include.js";
-import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
+import {
+  rbClassInstanceMethods,
+  rbModRemoveMethod,
+  rbModUndefMethod,
+  rbObjSingletonClass,
+} from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
 type DynProps = Record<string, unknown>;
@@ -3409,6 +3414,20 @@ describe("rbClassAllocM", () => {
     const obj = rbClassAllocM(Sub);
     expect(obj).toBeInstanceOf(Sub);
     expect(allocated).toEqual([obj]);
+  });
+
+  it("allocates an empty builtin instance for a builtin subclass", () => {
+    class List extends Array<unknown> {}
+    const obj = rbClassAllocM(List);
+    expect(Array.isArray(obj)).toBe(true);
+    expect(obj).toBeInstanceOf(List);
+    expect(rbClassAllocM(Map).size).toBe(0);
+  });
+
+  it("raises TypeError for a singleton class", () => {
+    expect(() => rbClassAllocM(rbObjSingletonClass({}))).toThrow(
+      "can't create instance of singleton class",
+    );
   });
 
   it("raises TypeError for an allocator that returns another class", () => {

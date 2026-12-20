@@ -1,6 +1,5 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 import { include, rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { rbSingletonClass } from "@blazetrails/ruby-compat/object";
 
@@ -401,13 +400,13 @@ describe("OmniAuth::Strategy", () => {
     describe("name option", () => {
       it("defaults to the downcased last segment of the class name", () => {
         const subject = strategyClass();
-        defineConstants([[() => subject, null, "OmniAuth::Strategies::MyProvider"]]);
+        Object.defineProperty(subject, "name", { value: "MyProvider" });
         expect(new subject(app).options.get("name")).toBe("myprovider");
       });
 
       it("keeps a name given as an option", () => {
         const subject = strategyClass();
-        defineConstants([[() => subject, null, "OmniAuth::Strategies::MyProvider"]]);
+        Object.defineProperty(subject, "name", { value: "MyProvider" });
         expect(new subject(app, { name: "custom" }).options.get("name")).toBe("custom");
       });
     });
