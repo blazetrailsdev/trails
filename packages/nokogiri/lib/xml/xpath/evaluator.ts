@@ -1120,10 +1120,24 @@ const CORE_FUNCTIONS: Record<string, CoreFunction<unknown>> = {
   },
 };
 
+/** @perf 2% — PERMANENT */
+const compiled = new Map<string, Ast>();
+
+/** @perf 2% — PERMANENT */
+function compile(expression: string): Ast {
+  let ast = compiled.get(expression);
+  if (ast === undefined) {
+    ast = new Parser(tokenize(expression)).parse();
+    if (compiled.size >= 1024) compiled.clear();
+    compiled.set(expression, ast);
+  }
+  return ast;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function evaluate<N>(expression: string, context: EvaluationContext<N>): Value<N> {
   try {
-    const ast = new Parser(tokenize(expression)).parse();
+    const ast = compile(expression);
     const evaluator = new Evaluator(context);
     const value = evaluator.evaluate(ast, context.node, 1, 1);
     return Array.isArray(value) ? evaluator.sorted(value) : value;
