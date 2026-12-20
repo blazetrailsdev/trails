@@ -3,6 +3,7 @@ import { constDefined } from "@blazetrails/ruby-compat/include";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { isPlainHash, rbModToS, TopLevel } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
+import { Devise } from "../namespaces.js";
 
 type StrategyClass = (abstract new (...args: never) => unknown) & {
   defaultOptions(): { get(key: string): unknown };
@@ -69,3 +70,6 @@ export class Config {
     }
   }
 }
+
+Devise.OmniAuth!.StrategyNotFound = StrategyNotFound;
+Devise.OmniAuth!.Config = Config;

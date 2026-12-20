@@ -86,4 +86,9 @@ Devise.Strategies = constSet(
   "Strategies",
   extend({ name: "Devise::Strategies", loadPath: {} }, Autoload),
 );
+Devise.OmniAuth = constSet(
+  Devise,
+  "OmniAuth",
+  extend({ name: "Devise::OmniAuth", loadPath: {} }, Autoload),
+);
 Devise.Test = constSet(Devise, "Test", extend({ name: "Devise::Test", loadPath: {} }, Autoload));
