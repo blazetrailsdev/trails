@@ -64,6 +64,9 @@ function receiverValue(owner: object, self: Record<string, unknown>, receiver: s
 }
 
 export namespace Delegation {
+  /** @noRailsEquivalent PERMANENT */
+  const undecided = new WeakSet<object>();
+
   // prettier-ignore
   export const RUBY_RESERVED_KEYWORDS = ["__ENCODING__", "__LINE__", "__FILE__", "alias", "and", "BEGIN", "begin", "break",
     "case", "class", "def", "defined?", "do", "else", "elsif", "END", "end", "ensure", "false", "for", "if", "in", "module", "next", "nil",
@@ -274,6 +277,14 @@ export namespace Delegation {
           let target: PropertyDescriptor | undefined;
           for (let o: object | null = _ == null ? null : Object(_); o && !target; ) {
             target = Object.getOwnPropertyDescriptor(o, method);
+            if (target?.get && undecided.has(target.get)) {
+              target.get.call(_);
+              const decided = Object.getOwnPropertyDescriptor(o, method);
+              if (decided?.get !== target.get) {
+                target = undefined;
+                continue;
+              }
+            }
             o = Object.getPrototypeOf(o);
           }
           const set = Object.getOwnPropertyDescriptor(owner, methodName)?.set;
@@ -310,6 +321,7 @@ export namespace Delegation {
         };
         const decideAtCallSite = _compileAtCallSite(decide, file, line);
         iseqLocationSetup(decideAtCallSite, file, line);
+        undecided.add(decideAtCallSite);
         Object.defineProperty(owner, methodName, {
           configurable: true,
           enumerable,

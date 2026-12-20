@@ -8,6 +8,28 @@ import { Delegation, DelegationError } from "../lib/delegation.js";
 import { delegate, delegateMissingTo } from "../lib/module-ext.js";
 
 describe("Delegation.generate", () => {
+  it("returns the leaf's value on every call through a nested delegation", () => {
+    class Leaf {
+      name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid" });
+    const top = new Top();
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+    expect(new Top().name()).toBe("leaf");
+  });
+
   it("delegates where code generation from strings raises EvalError", () => {
     vi.stubGlobal("Function", function () {
       throw new EvalError("Code generation from strings disallowed for this context");

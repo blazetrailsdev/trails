@@ -51,6 +51,46 @@ OUT=/tmp/chat-rails APP=rails bash scripts/bench/chat/run.sh       # Campfire on
 closer look (with `APP_DIR=examples/chat`), are described in
 [the bench README](../README.md#profiling-passes).
 
+## The cable pass
+
+`PASS=cable` measures Action Cable fan-out, the work Campfire's
+`examples/chat/test/performance/chatter.js` exercises (that script stays as
+ported; it logs lines and measures nothing). `cable.mjs`, pinned to `K6_CPUS`:
+
+1. opens `SOCKETS` sockets (default 100), socket _n_ signed in as user _n_, each
+   subscribing to `PresenceChannel`, `UnreadRoomsChannel`, `HeartbeatChannel`,
+   room 1's `RoomMessagesChannel` stream and the `rooms` and `[user, :rooms]` Turbo
+   streams;
+2. waits until all `6 × SOCKETS` subscriptions are confirmed;
+3. posts `MESSAGES` messages (default 100) to room 1 at `RATE` per second (default 5);
+4. times every socket's `append` of every message from the moment its post was sent.
+
+The run fails if a subscription is rejected or unconfirmed within
+`CONFIRM_TIMEOUT_MS`, a post does not answer 200, or a delivery is missing
+`DELIVERY_TIMEOUT_MS` after the last post. `record.json` (`pass: "cable"`) has
+`delivery_p50_ms` / `p95` / `p99`, `deliveries_expected` / `deliveries_received`,
+`cpu_us_per_delivery` (the web unit's CPU over the post phase),
+`memory_bytes_per_socket` (the web unit's `memory.current` growth from before the
+sockets open to after they are confirmed, divided by `SOCKETS`) and
+`cable_polling_interval_ms`, read from `config/cable.ts` (or Campfire's
+`config/cable.yml`). Solid Cable delivers on its next poll, so every latency
+includes a 0 to `cable_polling_interval_ms` wait, half of it on average;
+`report.md` states it.
+
+The signed stream names are generated for the run's `SECRET_KEY_BASE` by
+`examples/chat/test/performance/create-signed-stream-names.ts` (trails) and
+`rails/create-signed-stream-names.rb` (Campfire, whose GlobalIDs name app
+`campfire`), not copied from upstream's script.
+
+**Saturation.** At `RATE=5` on one pinned core (Xeon E5-2690 v3, no systemd
+units), trails' p50 delivery latency was 115 ms at 100 sockets, 378 ms at 200
+and 2.2 s at 400, rising through the run: the core saturates between 200 and
+400 sockets (1,000 to 2,000 deliveries a second). The default, 100, stays below it.
+
+```bash
+OUT=/tmp/chat-cable PASS=cable SOCKETS=100 bash scripts/bench/chat/run.sh
+```
+
 ## The Rails baseline
 
 `rails/campfire-solid.patch` moves upstream Campfire v1.5.13
