@@ -11,7 +11,9 @@ export interface ParserOptions {
 }
 
 export class Parser {
-  static Context = Context;
+  static get Context(): typeof Context {
+    return Context;
+  }
 
   readonly context: Context;
 
