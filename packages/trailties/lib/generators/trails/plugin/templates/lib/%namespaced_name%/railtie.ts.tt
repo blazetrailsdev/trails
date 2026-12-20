@@ -1,3 +1,7 @@
 import { Trails } from "@blazetrails/trailties";
 
-<%= this.wrapInModules(`export class Railtie extends Trails.Trailtie {}`) %>
+<%= this.wrapInModules(`export class Railtie extends Trails.Trailtie {
+  static {
+    Trails.Trailtie.register(this);
+  }
+}`) %>

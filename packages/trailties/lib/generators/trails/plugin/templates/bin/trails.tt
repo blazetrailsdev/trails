@@ -19,4 +19,5 @@ setAppPath(APP_PATH);
 <% } -%>
 
 <%= this.trailsRequireStatement() %>
+await import(resolveTsThenJs(File.expandPath("../lib/<%= this.namespacedName() %>.ts", __dir__)));
 await import("@blazetrails/trailties/engine/commands");

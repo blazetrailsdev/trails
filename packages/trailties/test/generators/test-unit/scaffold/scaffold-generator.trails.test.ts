@@ -27,9 +27,7 @@ describe("TestUnit::Generators::ScaffoldGenerator", () => {
     const test = File.read(
       File.join(out, "test/controllers/bukkits/product-lines-controller.test.ts"),
     );
-    expect(test).toMatch(
-      /^export namespace Bukkits \{\n {2}export class ProductLinesControllerTest extends IntegrationTest/m,
-    );
+    expect(test).toMatch(/^export class ProductLinesControllerTest extends IntegrationTest/m);
     expect(test).toContain(
       'import { ProductLine } from "../../../app/models/bukkits/product-line.js";',
     );
@@ -38,7 +36,7 @@ describe("TestUnit::Generators::ScaffoldGenerator", () => {
     );
     expect(test).toContain('include(this, (constGet(Object, "Bukkits::Engine") as');
     expect(test).toContain('await this.bukkits_product_lines("one")');
-    expect(test).toMatch(/^ {2}describe\("Bukkits::ProductLinesControllerTest"/m);
+    expect(test).toMatch(/^describe\("Bukkits::ProductLinesControllerTest"/m);
     expect(test).toMatch(/^\}\n$/m);
   });
 
@@ -48,13 +46,13 @@ describe("TestUnit::Generators::ScaffoldGenerator", () => {
     const api = await generate("product_line", "--api");
     expect(
       File.read(File.join(api, "test/controllers/bukkits/product-lines-controller.test.ts")),
-    ).toMatch(/^export namespace Bukkits \{\n {2}export class ProductLinesControllerTest/m);
+    ).toMatch(/^export class ProductLinesControllerTest/m);
 
     const out = await generate("product_line", "--system-tests=true");
     const test = File.read(File.join(out, "test/system/bukkits/product-lines.test.ts"));
-    expect(test).toMatch(/^export namespace Bukkits \{\n {2}export class ProductLinesTest/m);
+    expect(test).toMatch(/^export class ProductLinesTest/m);
     expect(test).toContain('from "../../application-system-test-case.ts";');
-    expect(test).toMatch(/^ {2}describe\("Bukkits::ProductLinesTest"/m);
+    expect(test).toMatch(/^describe\("Bukkits::ProductLinesTest"/m);
   });
 
   it("names the fixture after the table outside an engine", async () => {

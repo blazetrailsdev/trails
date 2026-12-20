@@ -420,4 +420,5 @@ file. Read the one a task or a citation names.
 - [importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)](docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails)
 - [A boot-time file load is an awaited step (`nokogiri/extension`, mail's `unicode_tables`)](docs/porting/runtime-facts.md#a-boot-time-file-load-is-an-awaited-step-nokogiriextension-mails-unicode_tables)
 - [racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)](packages/ruby-compat/CLAUDE.md#raccs-grammar-compiler-is-not-ported-binracc-raccgrammar)
+- [A generated Ruby module is its directory (`wrap_in_modules`, `module_namespacing`)](packages/trailties/CLAUDE.md#a-generated-ruby-module-is-its-directory-wrap_in_modules-module_namespacing)
 - [Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)](packages/trailties/CLAUDE.md#rails-api-doc-tooling-is-not-ported-railsapitask-rdocgeneratorapi)

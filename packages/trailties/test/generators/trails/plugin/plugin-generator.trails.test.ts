@@ -145,10 +145,10 @@ describe("PluginBuilder", () => {
     const g = generator("full");
     await g["build"]("lib");
     await g["build"]("test");
-    expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"./admin/version.ts"');
+    expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"./admin/version"');
     const test = await File.readAsync(`${root}/test/blog/admin.test.ts`);
     expect(test).toContain('"./../test_helper.js"');
-    expect(test).toContain('"../../lib/blog/admin/version.js"');
+    expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"../../package.json"');
   });
 
   it("loads every fixture set from the test helper", async () => {
@@ -179,6 +179,11 @@ describe("PluginBuilder", () => {
     }
   });
 
+  it("imports constGet only into a mountable engine", async () => {
+    await generator("full")["build"]("lib");
+    expect(await File.readAsync(`${root}/lib/blog/admin/engine.ts`)).not.toContain("constGet");
+  });
+
   it("configures the dummy application for an engine", async () => {
     const g = generator("mountable");
     await FileUtils.mkdirP(`${root}/test/dummy/config`);
@@ -195,7 +200,7 @@ describe("PluginBuilder", () => {
       '"../../../lib/blog/admin.ts"',
     );
     expect(await File.readAsync(`${root}/test/dummy/config/routes.ts`)).toContain(
-      "this.mount(Blog.Admin.Engine,",
+      `this.mount(constGet(TopLevel, "Blog::Admin::Engine") as typeof Engine,`,
     );
     expect(
       await File.isExistAsync(`${root}/test/dummy/app/assets/stylesheets/application.css`),
@@ -245,7 +250,7 @@ describe("PluginBuilder", () => {
     ).toContain('stylesheetLinkTag("blog/admin/application"');
     expect(await File.isExistAsync(`${root}/app/models/concerns/.keep`)).toBe(true);
     expect(await File.readAsync(`${root}/config/routes.ts`)).toContain(
-      "Blog.Admin.Engine.instance().routes().draw(",
+      `(constGet(TopLevel, "Blog::Admin::Engine") as typeof Engine).instance().routes().draw(`,
     );
   });
 });

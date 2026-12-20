@@ -1,4 +1,5 @@
-import { extend, type Extended } from "@blazetrails/ruby-compat/include";
+import { rbClassPath } from "@blazetrails/ruby-compat/classpath";
+import { defineModule, extend, type Extended } from "@blazetrails/ruby-compat/include";
 import { loadedFileExports } from "@blazetrails/ruby-compat/load";
 import { Internal } from "../internal.js";
 import { constAdded } from "../core-ext/module.js";
@@ -45,7 +46,13 @@ export const Callbacks = {
       const cref = this.autoloads[dir];
       delete this.autoloads[dir];
       if (cref != null) {
-        const implicitNamespace = cref.set({});
+        const implicitNamespace = cref.set(
+          Object.defineProperty(defineModule({}), "name", {
+            get(this: object): string | null {
+              return rbClassPath(this) ?? null;
+            },
+          }),
+        );
         this.log(() => `module ${cref} autovivified from directory ${dir}`);
 
         if (this.isReloadingEnabled()) this.toUnload[dir] = cref;

@@ -1,7 +1,8 @@
 <% if (this.isMountable()) { -%>
-import { <%= this.camelizedModules().split("::")[0] %> } from "../lib/<%= this.namespacedName() %>/engine.ts";
+import { constGet, TopLevel } from "@blazetrails/ruby-compat";
+import type { Engine } from "../lib/<%= this.namespacedName() %>/engine.ts";
 
-<%= this.camelizedModules().replaceAll("::", ".") %>.Engine.instance().routes().draw(function () {
+(constGet(TopLevel, "<%= this.camelizedModules() %>::Engine") as typeof Engine).instance().routes().draw(function () {
 <% } else { -%>
 import { Trails } from "@blazetrails/trailties";
 
