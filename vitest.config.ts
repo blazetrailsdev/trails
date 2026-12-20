@@ -857,7 +857,9 @@ export default defineConfig({
     // silent no-op and the cap falls back to `numCpus - 1`, which on a
     // many-core host forks every file at once and exhausts the AR_DB
     // advisory-slot pool: "all N GET_LOCK slots are held").
-    poolOptions: { forks: { maxForks: TEST_FORKS, isolate: AR_SPLIT !== "cases" } },
+    poolOptions: {
+      forks: { maxForks: TEST_FORKS, isolate: AR_SPLIT !== "cases", execArgv: ["--expose-gc"] },
+    },
     // In the isolated trails-tsc coverage run, the build-views/watch tests are
     // CPU-pegged in tsc under v8 instrumentation long enough to starve vitest's
     // reporter heartbeat, surfacing a `Timeout calling "onTaskUpdate"` worker
