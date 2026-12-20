@@ -33,8 +33,10 @@ export const Arrays = {
 
   armset(this: CommandHost, key: Key, ...pairs: unknown[]): Promise<number> {
     pairs =
-      pairs.length === 1 && rbObjIsKindOf(pairs[0], Hash)
-        ? Object.entries(pairs[0] as object).flat()
+      pairs.length === 1 && (pairs[0] instanceof Map || rbObjIsKindOf(pairs[0], Hash))
+        ? pairs[0] instanceof Map
+          ? [...pairs[0]].flat()
+          : Object.entries(pairs[0] as object).flat()
         : pairs.flat(1);
     if (pairs.length === 0 || pairs.length % 2 === 1)
       throw new ArgumentError("wrong number of arguments");

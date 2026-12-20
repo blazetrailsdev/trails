@@ -1,5 +1,6 @@
 import { Commands, Distributed, PipelinedConnection, Redis } from "@blazetrails/redis";
 import type { Enumerator } from "@blazetrails/ruby-compat/enumerator";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { expect, it, describe, vi } from "vitest";
 
 type Pipeline = ConstructorParameters<typeof PipelinedConnection>[0];
@@ -105,6 +106,18 @@ describe("command modules", () => {
     ["arget k 3", (r) => r.arget("k", 3)],
     ["armset k 1 a 2 b", (r) => r.armset("k", { 1: "a", 2: "b" })],
     ["armset k 1 a", (r) => r.armset("k", [1, "a"])],
+    [
+      "armset k 1 a 2 b",
+      (r) =>
+        r.armset(
+          "k",
+          new Map<unknown, unknown>([
+            [1, "a"],
+            [2, "b"],
+          ]),
+        ),
+    ],
+    ["armset k 3 c", (r) => r.armset("k", new Hash<unknown, unknown>().set(3, "c"))],
     ["armget k 1 2", (r) => r.armget("k", [1, "2"])],
     ["argetrange k 0 9", (r) => r.argetrange("k", 0, 9)],
     ["arlen k", (r) => r.arlen("k")],
