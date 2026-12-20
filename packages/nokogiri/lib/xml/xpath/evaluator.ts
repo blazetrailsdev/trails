@@ -1120,6 +1120,7 @@ const CORE_FUNCTIONS: Record<string, CoreFunction<unknown>> = {
   },
 };
 
+/** @perf 2% — PERMANENT */
 const compiled = new Map<string, Ast>();
 
 /** @perf 2% — PERMANENT */
