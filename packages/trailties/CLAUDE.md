@@ -432,6 +432,12 @@ line arms of `CompositeFilter`, translated to `-t` and `path:line` arguments.
 against this section. There is no story to run tests in the CLI's process.
 Ruled by the operator on 2026-12-17.
 
+Minitest runs a plugin's test files one after another in that process, so the
+plugin generator's `test` step also writes a `vitest.config.ts` with
+`fileParallelism: false`, as the application's `vite.config.ts` does. Without
+it Vitest runs the files in parallel workers against the dummy app's one
+SQLite database.
+
 ## `SourceAnnotationExtractor.enumerate` is async (`begin require "prism"`)
 
 `source_annotation_extractor.rb:3-9` requires Prism at load, rescuing
@@ -720,3 +726,41 @@ railties but document the Rails repo, not an application. trails' API docs
 are built by its own TypeDoc pipeline (`packages/website`), which is not a
 mirror of either class. Both files' unported-files rows are permanent, as
 Trilogy's are.
+
+## The parity ratchet holds trailties until its 100% gate (`parity-ratchet.json`)
+
+Until `trailties-parity-100-gate` lands, CI's "Trailties parity ratchet" step
+(`pnpm parity:test:ratchet --package trailties`,
+`packages/parity/lib/test-compare/package-ratchet.ts`) fails a PR when:
+
+- a trailties test is under the wrong describe (Desc) or in the wrong file
+  (Move), as `pnpm parity:test --package trailties --missing` reports;
+- a skipped or todo test or suite under `packages/trailties/test` (`it.skip`,
+  `test.skip`, `describe.skip`, their `.each` forms, `it.todo`, `xit`) has
+  neither a `PERMANENT-SKIP:` line nor a `BLOCKED: <story-id>` line naming a
+  story that is not done or closed, read as `parity:test`'s extractor reads it
+  (`skipReceipt`, `extract-ts-core.ts`);
+- test Miss or API Miss is above
+  `packages/trailties/parity/parity-ratchet.json`.
+
+The baseline only goes down. A count below it passes and prints the lower
+figure; the PR that ports the test lowers `testMissing` or `apiMissing` in that
+file by hand. Never raise either: port the test, or park it as a receipted
+skip. Run the step locally after `pnpm parity:api` and `pnpm parity:test`,
+which write the outputs it reads.
+
+Nothing forces that hand edit: a porting PR that leaves the baseline above the
+measured count leaves slack a later PR can spend by raising Miss back up to it.
+That is the price of not failing on a fall, which would red `main` whenever two
+PRs each port a test and both write the same lowered figure. Lower the baseline
+in the PR that lowers the count.
+
+The receipt is read as `parity:test` reads it: upward past blank lines and
+one-line `it.skip(...)` siblings to the nearest comment block. So a one-line
+skip added below a receipted run inherits that run's receipt. Give every new
+skip its own comment line.
+
+A `BLOCKED:` id is resolved against the `tasks` repo's `main`, which CI checks
+out unpinned. Closing a story that a skip still names reds every later PR and
+`main` once the story's markdown says `done` or `closed`. Clear it by un-skipping
+the test, or by pointing the line at the open story that now owns the gap.

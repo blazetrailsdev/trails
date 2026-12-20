@@ -1700,11 +1700,16 @@ export function pkgFromPath(relPath: string): string {
 }
 
 /**
- * Whether the comment block directly above `node`'s line, read upward past
- * blank lines and one-line `it.skip(...)` siblings, carries `PERMANENT-SKIP:`.
- * A `BLOCKED:` line anywhere in the block parks the test as an open gap instead.
+ * The receipt in the comment block directly above `node`'s line, read upward
+ * past blank lines and one-line `it.skip(...)` siblings: `{ permanent: true }`
+ * for `PERMANENT-SKIP:`, `{ blocked: id }` for `BLOCKED: <id>` (an empty `id`
+ * when the line names none), or `null`. A `BLOCKED:` line anywhere in the
+ * block parks the test as an open gap, even beside `PERMANENT-SKIP:`.
  */
-export function underPermanentSkip(sourceFile: ts.SourceFile, node: ts.Node): boolean {
+export function skipReceipt(
+  sourceFile: ts.SourceFile,
+  node: ts.Node,
+): { permanent: true } | { blocked: string } | null {
   const starts = sourceFile.getLineStarts();
   const lineAt = (n: number) => sourceFile.text.slice(starts[n], starts[n + 1] ?? undefined).trim();
   let permanent = false;
@@ -1716,8 +1721,16 @@ export function underPermanentSkip(sourceFile: ts.SourceFile, node: ts.Node): bo
       continue;
     }
     if (!/^(\/\/|\*|\/\*)/.test(line)) break;
-    if (line.includes("BLOCKED:")) return false;
+    if (line.includes("BLOCKED:")) {
+      return { blocked: /BLOCKED:\s*([a-z0-9][a-z0-9-]*)/.exec(line)?.[1] ?? "" };
+    }
     if (line.includes("PERMANENT-SKIP:")) permanent = true;
   }
-  return permanent;
+  return permanent ? { permanent: true } : null;
+}
+
+/** Whether {@link skipReceipt} finds `PERMANENT-SKIP:` and no `BLOCKED:` above `node`. */
+export function underPermanentSkip(sourceFile: ts.SourceFile, node: ts.Node): boolean {
+  const receipt = skipReceipt(sourceFile, node);
+  return receipt !== null && "permanent" in receipt;
 }

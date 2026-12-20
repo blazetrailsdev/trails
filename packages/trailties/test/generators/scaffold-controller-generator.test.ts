@@ -328,10 +328,10 @@ describe("ScaffoldControllerGeneratorTest", () => {
     t.assertNoFile("test/system/users.test.ts");
   });
 
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("controller tests pass by default inside mountable engine", () => {});
 
-  // BLOCKED: trailties-unskip-non-permanent-skips
+  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
   it.skip("controller tests pass by default inside full engine", () => {});
 
   it("api only generates a proper api controller", async () => {

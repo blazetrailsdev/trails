@@ -148,6 +148,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   "parity:test": { module: "test-compare/orchestrate.ts" },
   "parity:test:assertions": { module: "test-compare/lint-assertion-mismatches.ts" },
   "parity:test:closure": { module: "test-compare/closure-cli.ts" },
+  "parity:test:ratchet": { module: "test-compare/package-ratchet.ts" },
   "parity:test:stubs:generate": { module: "test-compare/generate-stubs.ts" },
   "parity:test:stubs": {
     chain: [["parity:test", "--missing", "--json"], ["parity:test:stubs:generate"]],
