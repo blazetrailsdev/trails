@@ -210,9 +210,10 @@ describe("Thread#kill unwinding (trails)", () => {
   });
 
   it("checkInts restarts the quantum after a fake clock discards its timer", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
     vi.useFakeTimers();
     try {
-      Thread.checkInts();
+      expect(Thread.checkInts()).toBeNull();
     } finally {
       vi.useRealTimers();
     }
