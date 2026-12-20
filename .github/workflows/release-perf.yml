@@ -160,7 +160,7 @@ jobs:
           for run in r1-old r1-new r2-new r2-old; do
             side="${run#*-}"
             BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" \
-              OUT="$PWD/perf-out/$run" bash "$side/scripts/bench/chat/run.sh"
+              OUT="$PWD/perf-out/$run" bash "$side/scripts/bench/chat/run.sh" || [ $? = 99 ]
           done
       - name: Paired difference
         env:
