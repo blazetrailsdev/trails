@@ -342,25 +342,51 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     expect(doc.root!.baseUri).toBe("http://x.org/d/");
   });
 
-  it.runIf(typeof (globalThis as { gc?: () => void }).gc === "function")(
-    "a moved docless subtree survives collection of its old root",
-    async () => {
-      const gc = (globalThis as unknown as { gc: () => void }).gc;
-      let g: InstanceType<typeof LibXML.XML.Node> | null = null;
-      (() => {
-        const p = LibXML.XML.Node.new("p");
-        const c = LibXML.XML.Node.new("c");
-        c.append(LibXML.XML.Node.new("g", "x"));
-        p.append(c);
-        g = p.first!.first!;
-        LibXML.XML.Node.new("q").append(p.first!);
-      })();
-      for (let i = 0; i < 5; i++) {
-        gc();
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      expect(g!.name).toBe("g");
-      expect(g!.content).toBe("x");
-    },
-  );
+  async function collect() {
+    const gc = (globalThis as unknown as { gc: () => void }).gc;
+    for (let i = 0; i < 5; i++) {
+      gc();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
+
+  it("a moved docless subtree survives collection of its old root", async () => {
+    let g: InstanceType<typeof LibXML.XML.Node> | null = null;
+    (() => {
+      const p = LibXML.XML.Node.new("p");
+      const c = LibXML.XML.Node.new("c");
+      c.append(LibXML.XML.Node.new("g", "x"));
+      p.append(c);
+      g = p.first!.first!;
+      LibXML.XML.Node.new("q").append(p.first!);
+    })();
+    await collect();
+    expect(g!.name).toBe("g");
+    expect(g!.content).toBe("x");
+  });
+
+  it("a text node merged by append survives collection of the appended wrapper", async () => {
+    let t1: InstanceType<typeof LibXML.XML.Node> | null = null;
+    (() => {
+      const p = LibXML.XML.Node.new("p", "a");
+      t1 = p.first!;
+      const h = LibXML.XML.Node.new("h", "b");
+      p.append(h.first!);
+    })();
+    await collect();
+    expect(t1!.content).toBe("ab");
+  });
+
+  it("attributes keep a docless node alive", async () => {
+    let attributes: InstanceType<typeof LibXML.XML.Node>["attributes"] | null = null;
+    (() => {
+      const a = LibXML.XML.Node.new("a");
+      (a._xnode as unknown as { setAttr(name: string, value: string): void }).setAttr("x", "1");
+      attributes = a.attributes;
+    })();
+    await collect();
+    const reuse = Array.from({ length: 50 }, (_, i) => LibXML.XML.Node.new(`r${i}`, "zz"));
+    expect(attributes!.toH()).toEqual({ x: "1" });
+    expect(reuse).toHaveLength(50);
+  });
 });

@@ -15,14 +15,15 @@ import type { Object as XPathObject } from "./xpath/object.js";
 export const libxml2Globals = { xmlSaveNoEmptyTags: false };
 
 /** @noRailsEquivalent PERMANENT */
-const managed: Map<number, WeakRef<Node>> = new Map();
+const managed: Map<number, Set<WeakRef<Node>>> = new Map();
 
 /** @noRailsEquivalent PERMANENT */
 const managedFinalizer = new FinalizationRegistry(
   ({ xnode, ref }: { xnode: number; ref: WeakRef<Node> }) => {
     const LibXml2 = Nokogiri.LibXml2!;
-    if (managed.get(xnode) !== ref) return;
-    managed.delete(xnode);
+    const refs = managed.get(xnode);
+    if (refs == null || !refs.delete(ref)) return;
+    if (refs.size === 0) managed.delete(xnode);
     if (LibXml2.XmlTreeCommonStruct.doc(xnode) !== 0) return;
     let xroot = xnode;
     while (LibXml2.XmlTreeCommonStruct.parent(xroot) !== 0) {
@@ -38,7 +39,7 @@ const managedFinalizer = new FinalizationRegistry(
         x = LibXml2.XmlTreeCommonStruct.next(x);
       }
     }
-    if (xnodes.some((x) => managed.get(x)?.deref() != null)) return;
+    if (xnodes.some((x) => [...(managed.get(x) ?? [])].some((r) => r.deref() != null))) return;
     for (const x of xnodes) managed.delete(x);
     LibXml2.xmlFreeNode(xroot);
   },
@@ -80,8 +81,10 @@ export class Node {
   constructor(xnode: XmlNode) {
     const LibXml2 = Nokogiri.LibXml2!;
     const ptr = (xnode as unknown as { _nodePtr: number })._nodePtr;
-    const node = managed.get(ptr)?.deref();
-    if (node != null) return node;
+    for (const ref of managed.get(ptr) ?? []) {
+      const node = ref.deref();
+      if (node != null) return node;
+    }
     this._xnode = xnode;
     if (LibXml2.XmlTreeCommonStruct.doc(ptr) === 0) rxmlNodeManage(ptr, this);
   }
@@ -143,7 +146,9 @@ export class Node {
         );
       }
       LibXml2.xmlUnlinkNode(xtarget);
-      if (managed.get(xtarget)?.deref() === obj) managed.delete(xtarget);
+      for (const ref of managed.get(xtarget) ?? []) {
+        if (ref.deref() === obj) managed.get(xtarget)!.delete(ref);
+      }
       managedFinalizer.unregister(obj);
       const xresult = LibXml2.xmlAddChild(xnode, xtarget);
       if (!xresult) throw new Error("xmlAddChild failed");
@@ -318,7 +323,9 @@ export class Node {
 
   get attributes(): Attributes {
     const xnode = this._xnode;
-    return new Attributes(xnode instanceof Nokogiri.LibXml2!.XmlElement ? xnode : null);
+    const attributes = new Attributes(xnode instanceof Nokogiri.LibXml2!.XmlElement ? xnode : null);
+    attributes._owner = this;
+    return attributes;
   }
 
   each(block: (node: Node) => void): null {
@@ -427,7 +434,8 @@ include(Node, Enumerable);
 /** @noRailsEquivalent PERMANENT */
 function rxmlNodeManage(xnode: number, node: Node): void {
   const ref = new WeakRef(node);
-  managed.set(xnode, ref);
+  if (!managed.has(xnode)) managed.set(xnode, new Set());
+  managed.get(xnode)!.add(ref);
   managedFinalizer.register(node, { xnode, ref }, node);
 }
 
