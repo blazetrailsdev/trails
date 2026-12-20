@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/globalid",
-  "version": "0.1.0-alpha0.15",
+  "version": "0.1.0-alpha0.16",
   "description": "GlobalID support for Trails, mirroring the globalid gem",
   "license": "MIT",
   "repository": {
