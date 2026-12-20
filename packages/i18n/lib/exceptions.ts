@@ -128,7 +128,7 @@ export class MissingTranslation extends ArgumentError {
 
   static readonly Base = Base;
 
-  /** @perf 30% — PERMANENT */
+  /** @perf 2.5x — PERMANENT */
   constructor(
     locale: Locale,
     key: TranslationKey,
