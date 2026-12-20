@@ -34,13 +34,8 @@ export { Trackable } from "./models/trackable.js";
 export { Omniauthable } from "./models/omniauthable.js";
 export { VERSION } from "./version.js";
 
-/** @noRailsEquivalent PERMANENT */
-async function requireOmniAuth(): Promise<void> {
-  try {
-    await rbFRequire(DeviseModule.loadPath, "devise/omniauth");
-  } catch (e) {
-    if (!String(e).includes("@blazetrails/omniauth")) throw e;
-  }
+try {
+  await rbFRequire(DeviseModule.loadPath, "devise/omniauth");
+} catch (e) {
+  if (!String(e).includes("@blazetrails/omniauth")) throw e;
 }
-
-await requireOmniAuth();
