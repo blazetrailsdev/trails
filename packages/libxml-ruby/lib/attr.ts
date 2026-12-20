@@ -2,9 +2,10 @@ import { Nokogiri } from "@blazetrails/nokogiri";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Enumerable, reduce } from "@blazetrails/ruby-compat/enumerable";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
 import type { XmlAttribute } from "libxml2-wasm";
-import { Document } from "./document.js";
+import { type Document, registry } from "./document.js";
 import { Node } from "./node.js";
 
 export interface Attr extends Omit<Enumerable<Attr>, "each" | "toA" | "toH"> {
@@ -31,7 +32,7 @@ export class Attr {
   get doc(): Document | null {
     const xdoc = this._xattr.doc;
     if (xdoc == null) return null;
-    else return new Document(xdoc);
+    else return registry.get(xdoc) ?? null;
   }
 
   get last(): Node | null {
@@ -76,7 +77,7 @@ export class Attr {
   }
 
   isChild(): boolean {
-    return !(this.child == null);
+    throw new NoMethodError("undefined method 'children' for an instance of LibXML::XML::Attr");
   }
 
   isDoc(): boolean {

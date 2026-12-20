@@ -5,11 +5,15 @@ import { Node } from "./node.js";
 import { Parser, type ParserOptions } from "./parser.js";
 import type { IO } from "./parser/context.js";
 
+/** @noRailsEquivalent PERMANENT */
+export const registry: WeakMap<XmlDocument, Document> = new WeakMap();
+
 export class Document {
   private readonly _xdoc: XmlDocument;
 
   constructor(xdoc: XmlDocument) {
     this._xdoc = xdoc;
+    registry.set(xdoc, this);
   }
 
   static document(value: Document | null): Document {
@@ -57,8 +61,14 @@ export class Document {
     return xroot == null ? null : new Node(xroot);
   }
 
-  toString(): string {
-    return this._xdoc.toString({ format: true });
+  toString(options: { indent?: boolean } | null = null): string {
+    let indent = true;
+
+    if (options != null) {
+      if (options.indent === false) indent = false;
+    }
+
+    return this._xdoc.toString({ format: indent });
   }
 
   nodeTypeName(): string {

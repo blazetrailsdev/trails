@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { File, StringIO } from "@blazetrails/ruby-compat";
+import { File, NoMethodError, StringIO } from "@blazetrails/ruby-compat";
 import { LibXML, type SaxCallbacks } from "../lib/libxml-ruby.js";
 
 describe("LibXML::XML (trails)", () => {
@@ -130,7 +130,8 @@ describe("LibXML::XML::Attr predicates (trails)", () => {
     const attrs: InstanceType<typeof LibXML.XML.Attr>[] = [];
     doc.root!.eachAttr((attr) => attrs.push(attr));
     const [x, y] = attrs;
-    expect(x.isChild()).toBe(true);
+    expect(() => x.isChild()).toThrow(NoMethodError);
+    expect(x.doc).toBe(doc);
     expect(x.isDoc()).toBe(true);
     expect(x.isLast()).toBe(false);
     expect(x.isParent()).toBe(true);

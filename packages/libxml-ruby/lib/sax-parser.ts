@@ -42,11 +42,16 @@ export class SaxParser {
     handler?.onStartDocument();
     let xdoc: XmlDocument;
     try {
-      const source = this.context._source;
+      const context = this.context;
+      const xoptions = {
+        url: context.baseUri ?? undefined,
+        encoding: context.encoding ?? undefined,
+        option: context.options ?? undefined,
+      };
       xdoc =
-        typeof source === "string"
-          ? LibXml2.XmlDocument.fromString(source)
-          : LibXml2.XmlDocument.fromBuffer(source);
+        typeof context._source === "string"
+          ? LibXml2.XmlDocument.fromString(context._source, xoptions)
+          : LibXml2.XmlDocument.fromBuffer(context._source, xoptions);
     } catch (e) {
       if (e instanceof LibXml2.XmlParseError) {
         const errors = e.details.map((detail) => {

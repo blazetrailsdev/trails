@@ -110,13 +110,8 @@ describe("TestParser", () => {
   });
 
   it("io gc", async () => {
-    let file: File | null = await File.openAsync(
-      File.join(import.meta.dirname, "model/rubynet.xml"),
-      "r",
-    );
+    const file = await File.openAsync(File.join(import.meta.dirname, "model/rubynet.xml"), "r");
     const parser = LibXML.XML.Parser.io(file);
-    // eslint-disable-next-line no-useless-assignment
-    file = null;
     expect(parser.parse()).toBeTruthy();
   });
 

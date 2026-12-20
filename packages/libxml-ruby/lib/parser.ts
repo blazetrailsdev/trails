@@ -64,6 +64,7 @@ export class Parser {
     return new this(context);
   }
 
+  /** @missingRailsCall recovery — CONVERGEABLE libxml-ruby-parse-recover */
   parse(): Document {
     const LibXml2 = Nokogiri.LibXml2!;
     const context = this.context;
