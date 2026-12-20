@@ -278,6 +278,11 @@ describe("Hash#update", () => {
     expect(defaults).toEqual({ controller: "photos", action: "show" });
   });
 
+  it("raises FrozenError on a frozen receiver before reading any argument", () => {
+    expect(() => update(Object.freeze({}))).toThrow(FrozenError);
+    expect(() => update(Object.freeze({ a: 1 }), {})).toThrow("can't modify frozen Hash");
+  });
+
   it("is the same body as merge!", () => {
     expect(mergeBang).toBe(update);
   });
