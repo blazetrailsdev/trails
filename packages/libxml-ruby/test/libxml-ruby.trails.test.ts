@@ -309,4 +309,32 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     expect(() => LibXML.XML.Node.new("a", 5 as unknown as string)).toThrow(TypeError);
     expect(LibXML.XML.Node.new("a", " ").first!.isBlank()).toBe(true);
   });
+
+  it("a descendant of a docless node keeps its root alive", () => {
+    const parent = LibXML.XML.Node.new("parent");
+    parent.append(LibXML.XML.Node.new("child", "body"));
+    const kept = parent.first!;
+    expect(kept._root).toBe(parent);
+    expect(kept.first!._root).toBe(parent);
+  });
+
+  it("registers ancestor namespaces from a text node", () => {
+    const doc = LibXML.XML.Parser.string("<p:a xmlns:p='urn:x'><p:c>t</p:c></p:a>").parse();
+    const text = doc.root!.first!.first!;
+    expect((text.find("../../p:c") as InstanceType<typeof LibXML.XML.XPath.Object>).length).toBe(1);
+  });
+
+  it("space preserve is not inherited by a non-element", () => {
+    const doc = LibXML.XML.Parser.string("<a xml:space='preserve'>t</a>").parse();
+    expect(doc.root!.spacePreserve).toBe(LibXML.XML.Node.SPACE_PRESERVE);
+    expect(doc.root!.first!.spacePreserve).toBe(LibXML.XML.Node.SPACE_NOT_INHERIT);
+  });
+
+  it("base uri resolves xml:base on ancestors", () => {
+    const doc = LibXML.XML.Parser.string(
+      "<a xml:base='http://x.org/d/'><b xml:base='e/'><c/></b></a>",
+    ).parse();
+    expect(doc.root!.first!.first!.baseUri).toBe("http://x.org/d/e/");
+    expect(doc.root!.baseUri).toBe("http://x.org/d/");
+  });
 });

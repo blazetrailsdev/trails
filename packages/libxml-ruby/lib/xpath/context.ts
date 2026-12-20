@@ -58,8 +58,12 @@ export class Context {
       throw new TypeError("The first argument must be a document or node.");
     }
 
-    if (xnode instanceof Nokogiri.LibXml2!.XmlElement) {
-      for (const [prefix, uri] of globalThis.Object.entries(xnode.namespaces)) {
+    let xelement = xnode;
+    while (xelement != null && !(xelement instanceof Nokogiri.LibXml2!.XmlElement)) {
+      xelement = xelement.parent;
+    }
+    if (xelement instanceof Nokogiri.LibXml2!.XmlElement) {
+      for (const [prefix, uri] of globalThis.Object.entries(xelement.namespaces)) {
         if (prefix) this.registerNamespace(prefix, uri);
       }
     }
