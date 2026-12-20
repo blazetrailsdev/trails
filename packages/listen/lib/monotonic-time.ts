@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import { Process } from "@blazetrails/ruby-compat/process";
 
 let now: () => number;
@@ -12,7 +13,7 @@ if ("CLOCK_MONOTONIC" in Process) {
   };
 } else {
   now = function now(): number {
-    return Date.now() / 1000;
+    return Time.now().toF();
   };
 }
 

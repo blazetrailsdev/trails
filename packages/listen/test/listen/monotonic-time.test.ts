@@ -43,11 +43,13 @@ describe("Listen::MonotonicTime", () => {
 
       describe("when neither CLOCK_MONOTONIC nor CLOCK_MONOTONIC_RAW defined", () => {
         it("returns the floating point Time.now", async () => {
-          const now = vi.spyOn(Date, "now").mockReturnValue(tickCount * 1000);
+          const now = { toF: vi.fn().mockReturnValue(tickCount) };
           const { MonotonicTime: reloaded } = await load({ clockGettime: vi.fn() });
+          const { Time } = await import("@blazetrails/date");
+          const timeNow = vi.spyOn(Time, "now").mockReturnValue(now as never);
           expect(reloaded.now()).toBe(tickCount);
-          expect(now).toHaveBeenCalled();
-          expect(now).toHaveReturnedWith(tickCount * 1000);
+          expect(timeNow).toHaveBeenCalled();
+          expect(now.toF).toHaveBeenCalled();
         });
       });
     });
