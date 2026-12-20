@@ -185,6 +185,7 @@ function importMetaUses(node: unknown, uses: AstNode[]): AstNode[] {
       n.type === "MemberExpression" &&
       !n.computed &&
       object?.type === "MetaProperty" &&
+      (object.meta as { name?: string } | undefined)?.name === "import" &&
       (property?.name === "dirname" || property?.name === "filename")
     ) {
       uses.push(n);
