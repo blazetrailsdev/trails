@@ -36,7 +36,10 @@ export class Node {
   static readonly SPACE_PRESERVE = 1;
   static readonly SPACE_NOT_INHERIT = -1;
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   readonly _xnode!: XmlNode;
 
   constructor(xnode: XmlNode) {
