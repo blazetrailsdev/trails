@@ -3,6 +3,7 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Assertions } from "@blazetrails/actionview/rails-dom-testing/assertions";
+import { Constants } from "@blazetrails/actionpack";
 import { Base } from "@blazetrails/activerecord";
 import { HTML5 } from "@blazetrails/nokogiri";
 import { Methods, UploadedFile } from "@blazetrails/rack-test";
@@ -80,7 +81,7 @@ export class UsersController extends ApplicationController {
     if (await this.user.save()) {
       await this.redirectTo(this.userUrl(this.user), { notice: "User was successfully created." });
     } else {
-      await this.render("new", { status: ":unprocessable_content" });
+      await this.render("new", { status: ${JSON.stringify(Constants.UNPROCESSABLE_CONTENT)} });
     }
   }
 
