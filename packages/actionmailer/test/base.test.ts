@@ -45,7 +45,6 @@ import { ProcMailer as ProcMailerClass } from "./support/mailers/proc-mailer.js"
 
 I18n.setEnforceAvailableLocales(false);
 
-type ActionCallbacks = Record<"beforeAction" | "afterAction", (name: string) => void>;
 type Mailer<T> = T & Record<string, (...args: unknown[]) => MessageDelivery>;
 const BaseMailer = BaseMailerClass as Mailer<typeof BaseMailerClass>;
 const ProcMailer = ProcMailerClass as Mailer<typeof ProcMailerClass>;
@@ -1092,7 +1091,7 @@ describe("BaseTest", () => {
   it("modifying the mail message with a before_action", async () => {
     class BeforeActionMailer extends Base {
       static {
-        (this as unknown as ActionCallbacks).beforeAction(":addSpecialHeaderBang");
+        this.beforeAction(":addSpecialHeaderBang");
         this.prependViewPath(new FixtureResolver({ "before-action-mailer/welcome.html.tse": "" }));
       }
 
@@ -1115,7 +1114,7 @@ describe("BaseTest", () => {
   it("modifying the mail message with an after_action", async () => {
     class AfterActionMailer extends Base {
       static {
-        (this as unknown as ActionCallbacks).afterAction(":addSpecialHeaderBang");
+        this.afterAction(":addSpecialHeaderBang");
         this.prependViewPath(new FixtureResolver({ "after-action-mailer/welcome.html.tse": "" }));
       }
 
@@ -1136,7 +1135,7 @@ describe("BaseTest", () => {
   it("adding an inline attachment using a before_action", async () => {
     class DefaultInlineAttachmentMailer extends Base {
       static {
-        (this as unknown as ActionCallbacks).beforeAction(":addInlineAttachmentBang");
+        this.beforeAction(":addInlineAttachmentBang");
         this.prependViewPath(
           new FixtureResolver({
             "default-inline-attachment-mailer/welcome.html.tse": "",
@@ -1169,7 +1168,7 @@ describe("BaseTest", () => {
       static {
         rbObjRespondTo(this, "foo");
 
-        (this as unknown as { afterDeliver(filter: string): void }).afterDeliver(":foo");
+        this.afterDeliver(":foo");
       }
 
       notify() {}
@@ -1224,7 +1223,7 @@ describe("BaseTest", () => {
   it("mail() without arguments serves as getter for the current mail message", async () => {
     class MailerWithCallback extends Base {
       static {
-        (this as unknown as ActionCallbacks).afterAction(":aCallback");
+        this.afterAction(":aCallback");
       }
 
       welcome() {

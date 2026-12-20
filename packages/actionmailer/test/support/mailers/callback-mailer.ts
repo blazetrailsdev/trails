@@ -5,11 +5,7 @@ import { Base } from "../../../lib/base.js";
 export class CallbackMailerError extends StandardError {}
 constSet(TopLevel, "CallbackMailerError", CallbackMailerError);
 
-type Callable = (...args: unknown[]) => unknown;
-type CallbackHost = Record<
-  "beforeAction" | "beforeDeliver" | "afterDeliver" | "aroundDeliver",
-  (f: Callable) => void
-> & {
+type CallbackHost = {
   rescueFrom(...args: unknown[]): void;
 };
 
@@ -41,19 +37,19 @@ export class CallbackMailer extends Base {
       }),
     );
 
-    host.beforeAction(function (this: Base) {
+    this.beforeAction(function (this: Base) {
       if (CallbackMailer.abortBeforeAction) this.setResponseBody("abort");
     });
 
-    host.beforeDeliver(() => {
+    this.beforeDeliver(() => {
       if (CallbackMailer.abortBeforeDeliver) kernelThrow(":abort");
     });
 
-    host.afterDeliver(function (this: unknown) {
+    this.afterDeliver(function (this: unknown) {
       CallbackMailer.afterDeliverInstance = this;
     });
 
-    host.aroundDeliver(async function (this: unknown, _mailer: unknown, block: unknown) {
+    this.aroundDeliver(async function (this: unknown, _mailer: unknown, block: unknown) {
       CallbackMailer.aroundDeliverInstance = this;
       try {
         await (block as () => unknown)();

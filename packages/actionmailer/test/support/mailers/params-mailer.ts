@@ -1,4 +1,4 @@
-import { TopLevel, block, constSet } from "@blazetrails/ruby-compat";
+import { TopLevel, constSet } from "@blazetrails/ruby-compat";
 import { Base } from "../../../lib/base.js";
 import type { Collector } from "../../../lib/collector.js";
 
@@ -7,11 +7,9 @@ export class ParamsMailer extends Base {
   declare invitee: unknown;
 
   static {
-    (this as unknown as { beforeAction(b: unknown): void }).beforeAction(
-      block(function (this: ParamsMailer) {
-        [this.inviter, this.invitee] = [this.params.inviter, this.params.invitee];
-      }),
-    );
+    this.beforeAction(function (this: ParamsMailer) {
+      [this.inviter, this.invitee] = [this.params.inviter, this.params.invitee];
+    });
 
     this.default({
       to: function (this: ParamsMailer) {
