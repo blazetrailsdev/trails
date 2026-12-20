@@ -668,10 +668,7 @@ export class Manager {
     );
   }
 
-  /**
-   * @internal
-   * @missingRailsName entry — PERMANENT
-   */
+  /** @internal */
   async dispatch(pattern: string, channel: string, payload: string): Promise<void> {
     try {
       const notification = Parser.parse(channel, payload, { pattern });
@@ -692,7 +689,7 @@ export class Manager {
         const entry = this._handlers.get(key);
         return entry ? (entry.handler ?? this._defaultHandler) : null;
       });
-      await handler?.(notification);
+      await handler?.call(null, notification);
     } catch (error) {
       await this.reportError(error);
     }
