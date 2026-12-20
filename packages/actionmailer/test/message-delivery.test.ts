@@ -36,7 +36,7 @@ class DelayedMailer extends Base {
   static {
     this.deliverLaterQueueName = "delayed_mailers";
 
-    (this as unknown as { rescueFrom(...args: unknown[]): void }).rescueFrom(
+    this.rescueFrom(
       DelayedMailerError,
       block(function (this: unknown, error: unknown) {
         DelayedMailer.lastError = error;
@@ -44,7 +44,7 @@ class DelayedMailer extends Base {
       }),
     );
 
-    (this as unknown as { rescueFrom(...args: unknown[]): void }).rescueFrom(
+    this.rescueFrom(
       DeserializationError,
       block(function (this: unknown, error: unknown) {
         DelayedMailer.lastError = error;

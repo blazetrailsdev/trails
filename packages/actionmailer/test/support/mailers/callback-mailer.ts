@@ -5,10 +5,6 @@ import { Base } from "../../../lib/base.js";
 export class CallbackMailerError extends StandardError {}
 constSet(TopLevel, "CallbackMailerError", CallbackMailerError);
 
-type CallbackHost = {
-  rescueFrom(...args: unknown[]): void;
-};
-
 export class CallbackMailer extends Base {
   declare static rescueFromError: unknown;
   declare static afterDeliverInstance: unknown;
@@ -28,9 +24,7 @@ export class CallbackMailer extends Base {
       "aroundHandlesError",
     );
 
-    const host = this as unknown as CallbackHost;
-
-    host.rescueFrom(
+    this.rescueFrom(
       CallbackMailerError,
       block(function (error: unknown) {
         CallbackMailer.rescueFromError = error;

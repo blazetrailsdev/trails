@@ -16,6 +16,7 @@ import {
   presence,
   underscore,
   type Callbacks as ActiveSupportCallbacks,
+  type Rescuable as ActiveSupportRescuable,
   type Configuration,
   type BenchmarkLogger,
   type EventPayload,
@@ -81,6 +82,8 @@ export class Base extends AbstractController.Base {
   declare static beforeDeliver: (typeof CallbacksClassMethods)["beforeDeliver"];
   declare static afterDeliver: (typeof CallbacksClassMethods)["afterDeliver"];
   declare static aroundDeliver: (typeof CallbacksClassMethods)["aroundDeliver"];
+  declare static rescueHandlers: unknown[][];
+  declare static rescueFrom: (typeof ActiveSupportRescuable.ClassMethods)["rescueFrom"];
   declare static helper: (...args: unknown[]) => void;
   declare static defaultUrlOptions: Record<string, unknown>;
   declare static layout: OmitThisParameter<typeof ActionView.Layouts.ClassMethods.layout>;
