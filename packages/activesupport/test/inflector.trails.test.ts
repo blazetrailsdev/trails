@@ -2,7 +2,7 @@ import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { StopIteration } from "@blazetrails/ruby-compat/stop-iteration";
-import { constantize, safeConstantize } from "../lib/inflector.js";
+import { camelize, constantize, safeConstantize } from "../lib/inflector.js";
 import { Inflections } from "../lib/inflector/inflections.js";
 import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -117,5 +117,29 @@ describe("acronym regexes group the joined acronyms as Ruby's interpolated Regex
     expect("APIary".replace(inflect.acronymsCamelizeRegex, (m) => m.toLowerCase())).toBe("aPIary");
     expect("HTMLParser".replace(inflect.acronymsUnderscoreRegex, "$2_")).toBe("HTML_Parser");
     expect("APIary".replace(inflect.acronymsUnderscoreRegex, "$2_")).toBe("APIary");
+  });
+});
+
+describe("camelize after the inflections change", () => {
+  it("answers the new acronym once one is defined", () => {
+    const inflect = Inflections.instance("en");
+    const savedAcronyms = new Map(inflect.acronyms);
+    const savedAcronymRegex = inflect.acronymRegex;
+    const savedAcronymsCamelizeRegex = inflect.acronymsCamelizeRegex;
+    const savedAcronymsUnderscoreRegex = inflect.acronymsUnderscoreRegex;
+    try {
+      expect(camelize("zork_api")).toBe("ZorkApi");
+      expect(camelize("zork_api", false)).toBe("zorkApi");
+      inflect.acronym("API");
+      expect(camelize("zork_api")).toBe("ZorkAPI");
+      expect(camelize("api_zork", false)).toBe("apiZork");
+      expect(camelize("zork_api", false)).toBe("zorkAPI");
+    } finally {
+      inflect.acronyms = savedAcronyms;
+      inflect.acronymRegex = savedAcronymRegex;
+      inflect.acronymsCamelizeRegex = savedAcronymsCamelizeRegex;
+      inflect.acronymsUnderscoreRegex = savedAcronymsUnderscoreRegex;
+    }
+    expect(camelize("zork_api")).toBe("ZorkApi");
   });
 });

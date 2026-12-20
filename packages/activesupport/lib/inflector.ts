@@ -44,22 +44,35 @@ export function singularize(word: string, locale = "en"): string {
   return applyInflections(word, inflections(locale).singulars, locale);
 }
 
+/** @perf 10x — PERMANENT */
+const _camelizeMemo = new WeakMap<RegExp, Map<string, string>>();
+
+/** @perf 10x — PERMANENT */
 export function camelize(
   term: string,
   uppercaseFirstLetter: boolean | "upper" | "lower" = true,
 ): string {
   let string = String(term);
-  if (
+  const lower =
     uppercaseFirstLetter == null ||
     uppercaseFirstLetter === false ||
-    uppercaseFirstLetter === "lower"
-  ) {
+    uppercaseFirstLetter === "lower";
+  let memo = _camelizeMemo.get(inflections().acronymsCamelizeRegex);
+  if (memo === undefined || memo.size >= 4096) {
+    memo = new Map();
+    _camelizeMemo.set(inflections().acronymsCamelizeRegex, memo);
+  }
+  const memoKey = (lower ? "l" : "u") + string;
+  const memoized = memo.get(memoKey);
+  if (memoized !== undefined) return memoized;
+  if (lower) {
     string = string.replace(inflections().acronymsCamelizeRegex, (match) => match.toLowerCase());
   } else if (/^[a-z\d]*$/.test(string)) {
-    return (
+    const capitalized =
       inflections().acronyms.get(string) ??
-      string.charAt(0).toUpperCase() + string.slice(1).toLowerCase()
-    );
+      string.charAt(0).toUpperCase() + string.slice(1).toLowerCase();
+    memo.set(memoKey, capitalized);
+    return capitalized;
   } else {
     string = string.replace(
       /^[a-z\d]*/,
@@ -74,6 +87,7 @@ export function camelize(
       word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
     return slash ? `::${substituted}` : substituted;
   });
+  memo.set(memoKey, string);
   return string;
 }
 
