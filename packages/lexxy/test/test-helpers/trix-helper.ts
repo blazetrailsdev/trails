@@ -24,4 +24,14 @@ export async function uploadTrixFile(page: Page, path: string): Promise<void> {
   await attachFile(page, path, () =>
     page.locator("button[data-trix-action='attachFiles']").click(),
   );
+  await page.waitForFunction(() =>
+    (
+      document.querySelector("trix-editor") as unknown as {
+        editor: { getDocument(): { getAttachments(): { isPending(): boolean }[] } };
+      }
+    ).editor
+      .getDocument()
+      .getAttachments()
+      .every((attachment) => !attachment.isPending()),
+  );
 }
