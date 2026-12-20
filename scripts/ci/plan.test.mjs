@@ -196,7 +196,7 @@ describe("plan composed with sqlLanes on the workspace graph", () => {
     [["packages/activerecord/lib/relation.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/ruby-compat/lib/a.ts"], ["sqlite-tests[1,2,3]"]],
     [["packages/devise/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
-    [["packages/actionpack/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
+    [["packages/actionpack/lib/a.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/website/lib/a.ts"], []],
   ])("%j", (files, expected) => {
     expect(lanesFor(files)).toEqual(expected);
@@ -521,6 +521,16 @@ describe("plan: ci-plan-remaining-lanes", () => {
     expect(shards("").matrix.shard).toEqual([1, 2]);
     expect(shards("packages/a packages/b").matrix.shard).toEqual([1]);
     expect(shards("none").run).toBe(false);
+  });
+
+  it("shards a scoped SQL lane once its scope holds more than one suite", () => {
+    const shards = (scope) =>
+      plan({ ...READY_PR, changes: { ...ALL_ON, ar_scope: scope, db_adapter_affected: "true" } })
+        .lanes;
+    const wide = shards("packages/actiontext packages/activestorage packages/turbo");
+    for (const lane of ["sqlite-tests", "postgres-tests", "maria-tests"])
+      expect(wide[lane].matrix.shard).toEqual([1, 2, 3]);
+    expect(shards("packages/devise")["postgres-tests"].matrix.shard).toEqual([1]);
   });
 
   it("keeps the activestorage lanes to their scope and the S3 lane off a fork", () => {

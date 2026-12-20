@@ -528,7 +528,7 @@ export const LANES = {
   "sqlite-tests": {
     gate: "activerecord_affected",
     run: (c) => !c.docs && c.ar && dbAdaptersOptIn(c),
-    shards: (c) => (c.arScope ? [1] : FULL),
+    shards: (c) => (c.arScope && !c.arScope.includes(" ") ? [1] : FULL),
   },
   "sqlite-mem-tests": {
     gate: "activerecord_affected",
@@ -545,7 +545,7 @@ export const LANES = {
   "postgres-tests": {
     gate: "activerecord_affected",
     run: (c) => !c.docs && c.ar && c.out.sqlite_only !== "true" && dbAdaptersOptIn(c),
-    shards: (c) => (c.arScope ? [1] : FULL),
+    shards: (c) => (c.arScope && !c.arScope.includes(" ") ? [1] : FULL),
   },
   "maria-tests": {
     gate: "activerecord_affected",
@@ -560,7 +560,7 @@ export const LANES = {
           c.label("run-db-adapters") ||
           c.label("run-full-ci") ||
           c.release)),
-    shards: (c) => (c.arScope ? [1] : FULL),
+    shards: (c) => (c.arScope && !c.arScope.includes(" ") ? [1] : FULL),
   },
   "maria-prepared-tests": {
     gate: "activerecord_affected",
