@@ -76,14 +76,14 @@ export class Base extends AbstractController.Base {
   declare static NullMail: typeof NullMail;
   declare static setCallback: Extended<typeof ActiveSupportCallbacks.ClassMethods>["setCallback"];
   declare static skipCallback: Extended<typeof ActiveSupportCallbacks.ClassMethods>["skipCallback"];
-  declare static beforeAction: typeof AbstractController.Callbacks.ClassMethods.beforeAction;
-  declare static afterAction: typeof AbstractController.Callbacks.ClassMethods.afterAction;
-  declare static aroundAction: typeof AbstractController.Callbacks.ClassMethods.aroundAction;
   declare static beforeDeliver: (typeof CallbacksClassMethods)["beforeDeliver"];
   declare static afterDeliver: (typeof CallbacksClassMethods)["afterDeliver"];
   declare static aroundDeliver: (typeof CallbacksClassMethods)["aroundDeliver"];
   declare static rescueHandlers: unknown[][];
   declare static rescueFrom: (typeof ActiveSupportRescuable.ClassMethods)["rescueFrom"];
+  declare static beforeAction: typeof AbstractController.Callbacks.ClassMethods.beforeAction;
+  declare static afterAction: typeof AbstractController.Callbacks.ClassMethods.afterAction;
+  declare static aroundAction: typeof AbstractController.Callbacks.ClassMethods.aroundAction;
   declare static helper: (...args: unknown[]) => void;
   declare static defaultUrlOptions: Record<string, unknown>;
   declare static layout: OmitThisParameter<typeof ActionView.Layouts.ClassMethods.layout>;
