@@ -16,6 +16,12 @@ export interface Attr extends Omit<Enumerable<Attr>, "each" | "toA" | "toH"> {
 export class Attr {
   private readonly _xattr: XmlAttribute;
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _owner: Node | null = null;
+
   constructor(xattr: XmlAttribute) {
     this._xattr = xattr;
   }

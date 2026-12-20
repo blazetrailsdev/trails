@@ -4,6 +4,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Context, type IO } from "./parser/context.js";
 import { Document } from "./document.js";
 import { rxmlRaise, structuredErrorFunc } from "./error.js";
+import { Options } from "./parser/options.js";
 
 export interface ParserOptions {
   baseUri?: string | null;
@@ -14,6 +15,10 @@ export interface ParserOptions {
 export class Parser {
   static get Context(): typeof Context {
     return Context;
+  }
+
+  static get Options(): typeof Options {
+    return Options;
   }
 
   readonly context: Context;
