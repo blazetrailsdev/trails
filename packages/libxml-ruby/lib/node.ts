@@ -23,7 +23,24 @@ const managedFinalizer = new FinalizationRegistry(
     const LibXml2 = Nokogiri.LibXml2!;
     if (managed.get(xnode) !== ref) return;
     managed.delete(xnode);
-    if (LibXml2.XmlTreeCommonStruct.parent(xnode) === 0) LibXml2.xmlFreeNode(xnode);
+    if (LibXml2.XmlTreeCommonStruct.doc(xnode) !== 0) return;
+    let xroot = xnode;
+    while (LibXml2.XmlTreeCommonStruct.parent(xroot) !== 0) {
+      xroot = LibXml2.XmlTreeCommonStruct.parent(xroot);
+    }
+    const xnodes: number[] = [];
+    const stack = [xroot];
+    while (stack.length > 0) {
+      const xcurrent = stack.pop()!;
+      xnodes.push(xcurrent);
+      for (let x = LibXml2.XmlTreeCommonStruct.children(xcurrent); x !== 0; ) {
+        stack.push(x);
+        x = LibXml2.XmlTreeCommonStruct.next(x);
+      }
+    }
+    if (xnodes.some((x) => managed.get(x)?.deref() != null)) return;
+    for (const x of xnodes) managed.delete(x);
+    LibXml2.xmlFreeNode(xroot);
   },
 );
 
@@ -60,27 +77,13 @@ export class Node {
    */
   _xnode!: XmlNode;
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  _root: Node | null = null;
-
   constructor(xnode: XmlNode) {
     const LibXml2 = Nokogiri.LibXml2!;
     const ptr = (xnode as unknown as { _nodePtr: number })._nodePtr;
     const node = managed.get(ptr)?.deref();
     if (node != null) return node;
     this._xnode = xnode;
-    if (LibXml2.XmlTreeCommonStruct.doc(ptr) === 0) {
-      if (LibXml2.XmlTreeCommonStruct.parent(ptr) === 0) {
-        const ref = new WeakRef(this);
-        managed.set(ptr, ref);
-        managedFinalizer.register(this, { xnode: ptr, ref }, this);
-      } else {
-        this._root = rxmlNodeMark(ptr);
-      }
-    }
+    if (LibXml2.XmlTreeCommonStruct.doc(ptr) === 0) rxmlNodeManage(ptr, this);
   }
 
   /** @missingRailsArgs new — CONVERGEABLE libxml-ruby-node-new-namespace-arg */
@@ -140,12 +143,12 @@ export class Node {
         );
       }
       LibXml2.xmlUnlinkNode(xtarget);
-      managed.delete(xtarget);
+      if (managed.get(xtarget)?.deref() === obj) managed.delete(xtarget);
       managedFinalizer.unregister(obj);
       const xresult = LibXml2.xmlAddChild(xnode, xtarget);
       if (!xresult) throw new Error("xmlAddChild failed");
       obj._xnode = LibXml2.createNode(xresult);
-      if (LibXml2.XmlTreeCommonStruct.doc(xresult) === 0) obj._root = rxmlNodeMark(xresult);
+      if (LibXml2.XmlTreeCommonStruct.doc(xresult) === 0) rxmlNodeManage(xresult, obj);
     } else {
       const str = rbObjAsString(obj);
       if (this.isText() || this.isCdata() || this.isComment()) {
@@ -175,7 +178,13 @@ export class Node {
         if (base != null) {
           if (oldbase != null) base = xmlBuildURI(oldbase, base);
           oldbase = base;
-          if (/^(http:\/\/|ftp:\/\/|urn:)/.test(oldbase)) return oldbase;
+          if (
+            oldbase.startsWith("http://") ||
+            oldbase.startsWith("ftp://") ||
+            oldbase.startsWith("urn:")
+          ) {
+            return oldbase;
+          }
         }
       }
       cur = cur.parent;
@@ -416,13 +425,10 @@ Node.prototype.eachChild = Node.prototype.each;
 include(Node, Enumerable);
 
 /** @noRailsEquivalent PERMANENT */
-function rxmlNodeMark(xnode: number): Node {
-  const LibXml2 = Nokogiri.LibXml2!;
-  let xroot = xnode;
-  while (LibXml2.XmlTreeCommonStruct.parent(xroot) !== 0) {
-    xroot = LibXml2.XmlTreeCommonStruct.parent(xroot);
-  }
-  return new Node(LibXml2.createNode(xroot));
+function rxmlNodeManage(xnode: number, node: Node): void {
+  const ref = new WeakRef(node);
+  managed.set(xnode, ref);
+  managedFinalizer.register(node, { xnode, ref }, node);
 }
 
 /** @noRailsEquivalent CONVERGEABLE libxml-ruby-libxml2-wasm-node-c-functions */

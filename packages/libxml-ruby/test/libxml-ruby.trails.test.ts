@@ -310,12 +310,16 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     expect(LibXML.XML.Node.new("a", " ").first!.isBlank()).toBe(true);
   });
 
-  it("a descendant of a docless node keeps its root alive", () => {
-    const parent = LibXML.XML.Node.new("parent");
-    parent.append(LibXML.XML.Node.new("child", "body"));
-    const kept = parent.first!;
-    expect(kept._root).toBe(parent);
-    expect(kept.first!._root).toBe(parent);
+  it("a docless subtree keeps one wrapper per node across a move", () => {
+    const p = LibXML.XML.Node.new("p");
+    p.append(LibXML.XML.Node.new("c", "g"));
+    const c1 = p.first!;
+    const c2 = p.first!;
+    expect(c1).toBe(c2);
+    const q = LibXML.XML.Node.new("q");
+    q.append(c2);
+    expect(c1.parent).toBe(q);
+    expect(c1.first!.content).toBe("g");
   });
 
   it("registers ancestor namespaces from a text node", () => {
@@ -337,4 +341,26 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     expect(doc.root!.first!.first!.baseUri).toBe("http://x.org/d/e/");
     expect(doc.root!.baseUri).toBe("http://x.org/d/");
   });
+
+  it.runIf(typeof (globalThis as { gc?: () => void }).gc === "function")(
+    "a moved docless subtree survives collection of its old root",
+    async () => {
+      const gc = (globalThis as unknown as { gc: () => void }).gc;
+      let g: InstanceType<typeof LibXML.XML.Node> | null = null;
+      (() => {
+        const p = LibXML.XML.Node.new("p");
+        const c = LibXML.XML.Node.new("c");
+        c.append(LibXML.XML.Node.new("g", "x"));
+        p.append(c);
+        g = p.first!.first!;
+        LibXML.XML.Node.new("q").append(p.first!);
+      })();
+      for (let i = 0; i < 5; i++) {
+        gc();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(g!.name).toBe("g");
+      expect(g!.content).toBe("x");
+    },
+  );
 });
