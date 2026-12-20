@@ -41,9 +41,11 @@ describe("OmniAuth::Test::StrategyTestCase", () => {
     it("must be defined by the including spec", () => {
       const testCase = { ...StrategyTestCase };
       expect(() => testCase.strategy.call(testCase as never)).toThrow(
-        new NotImplementedError("Including specs must define #strategy"),
+        expect.objectContaining({
+          constructor: NotImplementedError,
+          message: "Including specs must define #strategy",
+        }),
       );
-      expect(() => testCase.strategy.call(testCase as never)).toThrow(NotImplementedError);
     });
   });
 

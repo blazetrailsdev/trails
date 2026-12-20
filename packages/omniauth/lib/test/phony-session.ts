@@ -3,7 +3,9 @@ import { rbProcCall } from "@blazetrails/ruby-compat/object";
 type Env = Record<string, unknown>;
 
 export class PhonySession {
+  /** @internal */
   declare app: unknown;
+  /** @internal */
   declare session: unknown;
 
   constructor(app: unknown) {
