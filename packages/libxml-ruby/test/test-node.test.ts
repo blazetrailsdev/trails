@@ -3,6 +3,7 @@ import { Encoding, File, TypeError, rbCTrueClass, rbObjEncoding } from "@blazetr
 import { LibXML } from "../lib/libxml-ruby.js";
 import type { Document } from "../lib/document.js";
 import type { Node } from "../lib/node.js";
+import type { Object as XPathObject } from "../lib/xpath/object.js";
 
 describe("TestNode", () => {
   let fileName: string;
@@ -22,7 +23,7 @@ describe("TestNode", () => {
   });
 
   function nodes() {
-    return doc!.find("*[@country]");
+    return doc!.find("*[@country]") as XPathObject;
   }
 
   function createDocumentChild(): Node {
@@ -73,7 +74,7 @@ describe("TestNode", () => {
   it("node doc", () => {
     nodes().each((n) => {
       // eslint-disable-next-line vitest/no-conditional-expect
-      if (n.isDocument()) expect(n.doc).toBeInstanceOf(LibXML.XML.Document);
+      if ((n as Node).isDocument()) expect(n.doc).toBeInstanceOf(LibXML.XML.Document);
     });
   });
 
@@ -83,14 +84,14 @@ describe("TestNode", () => {
   });
 
   it("node find", () => {
-    const nodes = doc!.root!.find("./fixnum");
+    const nodes = doc!.root!.find("./fixnum") as XPathObject;
     nodes.each((node) => {
       expect(node).toBeInstanceOf(LibXML.XML.Node);
     });
   });
 
   it("equality", async () => {
-    const nodeA = doc!.findFirst("*[@country]")!;
+    const nodeA = doc!.findFirst("*[@country]") as Node;
     const nodeB = doc!.root!.child!;
 
     expect(nodeA === nodeB).toBeFalsy();
@@ -101,7 +102,7 @@ describe("TestNode", () => {
     const file = File.join(import.meta.dirname, fileName);
     const doc2 = await LibXML.XML.Document.file(file);
 
-    const nodeA2 = doc2.findFirst("*[@country]")!;
+    const nodeA2 = doc2.findFirst("*[@country]") as Node;
 
     expect(nodeA.equals(nodeA2)).toBeFalsy();
     expect(nodeA.eql(nodeA2)).toBeFalsy();
@@ -114,8 +115,8 @@ describe("TestNode", () => {
     const child = LibXML.XML.Node.new("child");
     parent.append(child);
 
-    const nodeA = child.parent;
-    const nodeB = child.parent;
+    const nodeA = child.parent as Node;
+    const nodeB = child.parent as Node;
     expect(nodeA === nodeB).toBeTruthy();
     expect(nodeA!.equals(nodeB)).toBeTruthy();
     expect(nodeA!.eql(nodeB)).toBeTruthy();
