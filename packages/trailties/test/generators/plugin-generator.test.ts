@@ -1025,7 +1025,7 @@ describe("PluginGeneratorTest", () => {
 
     await t.inPluginContext(t.destinationRoot, async () => {
       const output = await rbFBackquote("bin/trails db:migrate 2>&1");
-      expect(Process.lastStatus!.isSuccess(), `Command failed: ${output}`).toBe(true);
+      expect(Process.lastStatus!.isSuccess(), `Command failed: ${output}`).toBeTruthy();
     });
   });
 
@@ -1035,7 +1035,7 @@ describe("PluginGeneratorTest", () => {
 
     await t.inPluginContext(t.destinationRoot, async () => {
       const output = await rbFBackquote("bin/test 2>&1");
-      expect(Process.lastStatus!.isSuccess(), `Command failed: ${output}`).toBe(true);
+      expect(Process.lastStatus!.isSuccess(), `Command failed: ${output}`).toBeTruthy();
     });
   });
 
