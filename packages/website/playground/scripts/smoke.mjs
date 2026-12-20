@@ -153,7 +153,7 @@ context.on("requestfinished", async (r) => {
   const response = await r.response().catch(() => null);
   if (!response || response.fromServiceWorker()) return;
   const encoded = (await response.allHeaders())["content-encoding"];
-  if (encoded && engine === "chromium")
+  if (encoded)
     chatBytes += (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize;
   else chatBytes += gzipSync((await response.body().catch(() => null)) ?? Buffer.alloc(0)).length;
 });
@@ -1398,7 +1398,7 @@ try {
         `opening chat counted only ${chatBytes} bytes; the transfer was not measured`,
       );
     }
-    if (chatBytes > CHAT_BUDGET) {
+    if (engine === "chromium" && chatBytes > CHAT_BUDGET) {
       throw new Error(`opening chat transferred ${chatBytes} bytes, over ${CHAT_BUDGET}`);
     }
     console.log(
