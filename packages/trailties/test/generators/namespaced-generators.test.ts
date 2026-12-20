@@ -74,11 +74,13 @@ describe("NamespacedControllerGeneratorTest", () => {
     await t.runGenerator();
     await t.assertFile(
       "app/controllers/test_app/account-controller.ts",
+      /^import \{ ApplicationController \} from "\.\/application-controller\.ts";/m,
       /^export class AccountController extends ApplicationController/m,
     );
 
     await t.assertFile(
       "test/controllers/test_app/account-controller.test.ts",
+      /^import "\.\.\/\.\.\/test-helper\.js";/m,
       /^export class AccountControllerTest extends IntegrationTest/m,
     );
   });
@@ -96,6 +98,7 @@ describe("NamespacedControllerGeneratorTest", () => {
     await t.runGenerator(["admin/account"]);
     await t.assertFile(
       "app/controllers/test_app/admin/account-controller.ts",
+      /^import \{ ApplicationController \} from "\.\.\/application-controller\.ts";/m,
       /^export class AccountController extends ApplicationController/m,
     );
   });
@@ -155,17 +158,23 @@ describe("NamespacedModelGeneratorTest", () => {
     await t.runGenerator();
     await t.assertFile(
       "app/models/test_app/account.ts",
+      /^import \{ ApplicationRecord \} from "\.\/application-record\.ts";/m,
       /^export class Account extends ApplicationRecord/m,
     );
   });
 
   it("model with namespace", async () => {
     await t.runGenerator(["admin/account"]);
-    await t.assertFile("app/models/test_app/admin.ts", /^export const Admin = \{/m);
+    await t.assertFile(
+      "app/models/test_app/admin.ts",
+      /"test_app_admin_"/,
+      /^export const Admin = \{/m,
+    );
     await t.assertFile("app/models/test_app/admin.ts", /tableNamePrefix/);
     await t.assertFile("app/models/test_app/admin.ts", /"test_app_admin_"/);
     await t.assertFile(
       "app/models/test_app/admin/account.ts",
+      /^import \{ ApplicationRecord \} from "\.\.\/application-record\.ts";/m,
       /^export class Account extends ApplicationRecord/m,
     );
   });
@@ -224,7 +233,11 @@ describe("NamespacedModelGeneratorTest", () => {
 
   it("invokes default test framework", async () => {
     await t.runGenerator();
-    await t.assertFile("test/models/test_app/account.test.ts", /describe\("AccountTest"/);
+    await t.assertFile(
+      "test/models/test_app/account.test.ts",
+      /^import "\.\.\/\.\.\/test-helper\.js";/m,
+      /describe\("AccountTest"/,
+    );
     await t.assertFile("test/fixtures/test_app/accounts.yml", /name: MyString/, /age: 1/);
   });
 });
@@ -294,6 +307,7 @@ describe("NamespacedScaffoldGeneratorTest", () => {
 
     await t.assertFile(
       "app/controllers/test_app/product-lines-controller.ts",
+      /^import \{ ProductLine \} from "\.\.\/\.\.\/models\/test_app\/product-line\.ts";/m,
       /class ProductLinesController extends ApplicationController/,
     );
 
