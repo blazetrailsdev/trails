@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 import type { Base as ActiveJobBase } from "@blazetrails/activejob";
 import { skipActiveRecordQueryCache, waitWhileWithTimeout } from "./processes-test-helper.js";
+import { ClaimedExecution } from "../../lib/claimed-execution.js";
 import { Job } from "../../lib/job.js";
 import { Batch } from "../../lib/batch.js";
 
@@ -20,9 +21,30 @@ export async function waitForJobsToFinishFor(
   );
 }
 
+export async function waitForJobsToBeReleasedFor(timeout = 1) {
+  await waitWhileWithTimeout(
+    timeout,
+    async () => await skipActiveRecordQueryCache(async () => (await ClaimedExecution.count()) > 0),
+  );
+}
+
+export async function assertUnfinishedJobs(...jobs: ActiveJobBase[]) {
+  await skipActiveRecordQueryCache(async () => {
+    expect(
+      (await Job.where({ finished_at: null }).toArray()).map((job) => job.active_job_id).sort(),
+    ).toEqual(jobs.map((job) => job.jobId).sort());
+  });
+}
+
 export async function assertNoUnfinishedJobs() {
   await skipActiveRecordQueryCache(async () => {
     expect(await Job.where({ finished_at: null }).isNone()).toBeTruthy();
+  });
+}
+
+export async function assertNoClaimedJobs() {
+  await skipActiveRecordQueryCache(async () => {
+    expect(await ClaimedExecution.isNone()).toBeTruthy();
   });
 }
 

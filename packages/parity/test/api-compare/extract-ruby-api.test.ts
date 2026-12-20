@@ -6044,6 +6044,44 @@ describe("Ruby extractor C extension scan", { timeout: RUBY_SUBPROCESS_TIMEOUT_M
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+  it("gives a reopened class its C superclass and adds nothing else under superclasses_only", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "c-ext-"));
+    try {
+      fs.writeFileSync(
+        path.join(dir, "error.rb"),
+        "module LibXML\n  module XML\n    class Error\n      def to_s; end\n    end\n  end\nend\n",
+      );
+      fs.writeFileSync(
+        path.join(dir, "ruby_xml_error.c"),
+        [
+          "void init(void) {",
+          '\tmLibXML = rb_define_module("LibXML");',
+          '\tmXML = rb_define_module_under(mLibXML, "XML");',
+          '\teXMLError = rb_define_class_under(mXML, "Error", rb_eStandardError);',
+          '\tcXMLNode = rb_define_class_under(mXML, "Node", rb_cObject);',
+          '\trb_define_method(eXMLError, "code", rxml_error_code, 0);',
+          "}",
+        ].join("\n"),
+      );
+      const driver = `
+        require_relative ${JSON.stringify(RUBY_SCRIPT)}
+        require "json"
+        ex = ApiExtractor.new
+        ex.process_file(${JSON.stringify(path.join(dir, "error.rb"))}, ${JSON.stringify(dir)})
+        ex.process_c_ext_dir(${JSON.stringify(dir)}, {}, superclasses_only: true)
+        out = ex.classes.transform_values do |i|
+          { superclass: i[:superclass], instance: i[:instanceMethods].map { |m| m[:name] } }
+        end
+        puts JSON.generate(out)
+      `;
+      const out = JSON.parse(execFileSync("ruby", ["-e", driver], { encoding: "utf-8" }));
+      expect(out).toEqual({
+        "LibXML::XML::Error": { superclass: "StandardError", instance: ["to_s"] },
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it("reads rb_define_const, pg_define_coder and errorcodes.def", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "c-ext-"));
     try {

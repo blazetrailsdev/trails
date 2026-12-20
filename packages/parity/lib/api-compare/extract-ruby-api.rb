@@ -2801,7 +2801,9 @@ class ApiExtractor
     "rb_mComparable" => "Comparable",
   }.freeze
 
-  public def process_c_ext_dir(ext_dir, file_overrides = {})
+  # superclasses_only: the gem's C surface is not compared, so its C pass only
+  # gives a reopened Ruby class the superclass `rb_define_class_under` declares.
+  public def process_c_ext_dir(ext_dir, file_overrides = {}, superclasses_only: false)
     files = Dir.glob(File.join(ext_dir, "*.c")).sort.map { |f| [f, File.read(f)] }
     vars = C_BUILTIN_CONSTANTS.dup
     decl = /(?:(\w+)\s*=\s*)?rb_define_(class|module)(_under)?\(\s*(?:(\w+)\s*,\s*)?"(\w+)"\s*(?:,\s*(\w+)\s*)?\)/
@@ -2823,6 +2825,7 @@ class ApiExtractor
               known[:superclass] ||= superclass if kind == "class"
               next
             end
+            next if superclasses_only
             owner = under && @classes[vars[owner_var]]
             @current_file = file_overrides[File.basename(filepath)] || owner&.dig(:file) || c_conventional_file(fqn)
             info = new_class_info(name, fqn)
@@ -2838,6 +2841,7 @@ class ApiExtractor
       end
       break unless changed
     end
+    return if superclasses_only
 
     params_by_func = {}
     files.each do |_, source|
@@ -6121,6 +6125,7 @@ end
 
 C_EXT_DIRS = {
   "pg" => { dir: "ext", files: { "pg_errors.c" => "exceptions.rb" } },
+  "libxml-ruby" => { dir: "ext/libxml", files: {}, superclasses_only: true },
 }.freeze
 
 def run
@@ -6187,7 +6192,8 @@ def run
 
     C_EXT_DIRS.fetch(pkg_name, nil)&.then do |ext|
       gem_root = pkg_dir.sub(%r{/lib(?:/.*)?/?\z}, "")
-      extractor.process_c_ext_dir(File.join(gem_root, ext[:dir]), ext[:files])
+      extractor.process_c_ext_dir(File.join(gem_root, ext[:dir]), ext[:files],
+                                superclasses_only: ext.fetch(:superclasses_only, false))
     end
 
     # Replay `CONST.each` codegen loops whose constant lives in a file that

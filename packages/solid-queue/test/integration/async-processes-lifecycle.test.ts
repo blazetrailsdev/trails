@@ -13,7 +13,6 @@ import {
   SolidQueue,
   SolidQueueAdapter,
 } from "../../lib/index.js";
-import { Process as RbProcess } from "@blazetrails/ruby-compat";
 import { Record } from "../../lib/record.js";
 import { ExpectedTestError } from "../support/expected-test-error.js";
 import { waitForJobsToFinishFor } from "../support/jobs-test-helper.js";
@@ -23,9 +22,10 @@ import { loadAppSchema } from "../support/queue-schema.js";
 import {
   assertNoRegisteredProcesses,
   findProcessesRegisteredAs,
-  runSupervisor,
+  isProcessExists,
+  runSupervisorAsFork,
   signalProcess,
-  stubExit,
+  terminateProcess,
   waitFor,
   waitForProcessTerminationWithTimeout,
   waitForRegisteredProcesses,
@@ -103,19 +103,19 @@ constSet(TopLevel, "AsyncProcessesLifecycleTest", AsyncProcessesLifecycleTest);
 
 describe("AsyncProcessesLifecycleTest", () => {
   let oldPermanentConnectionCheckout: ReturnType<typeof permanentConnectionCheckout>;
-  let pid: ReturnType<typeof runSupervisor>;
+  let pid: number;
 
   async function assertCleanTermination() {
     await waitForRegisteredProcesses(0, { timeout: 0.2 });
     await assertNoRegisteredProcesses();
     expect(await ClaimedExecution.isNone()).toBeTruthy();
-    expect(pid.isExists).toBeFalsy();
+    expect(isProcessExists(pid)).toBeFalsy();
   }
 
   async function assertRegisteredSupervisor() {
     const processes = await findProcessesRegisteredAs("Supervisor(async)").toArray();
     expect(processes.length).toEqual(1);
-    expect(processes[0].pid).toEqual(RbProcess.pid);
+    expect(processes[0].pid).toEqual(pid);
   }
 
   async function assertClaimedJobs() {
@@ -130,19 +130,17 @@ describe("AsyncProcessesLifecycleTest", () => {
   });
 
   beforeEach(async () => {
-    pid = runSupervisor({
+    pid = runSupervisorAsFork({
       mode: "async",
       workers: [{ queues: "background" }, { queues: "default", threads: 5 }],
     });
 
     await waitForRegisteredProcesses(3, { timeout: 3 });
-    await assertRegisteredWorkersFor("background", "default", { supervisorPid: RbProcess.pid });
+    await assertRegisteredWorkersFor("background", "default", { supervisorPid: pid });
   });
 
   afterEach(async () => {
-    if (pid.isExists) await pid.terminate();
-    vi.restoreAllMocks();
-    stubExit();
+    if (isProcessExists(pid)) await terminateProcess(pid);
   });
 
   afterAll(() => {
@@ -160,12 +158,11 @@ describe("AsyncProcessesLifecycleTest", () => {
     for (let i = 0; i < 6; i++) await assertCompletedJobResults(`job_${i}`, "background");
     for (let i = 0; i < 6; i++) await assertCompletedJobResults(`job_${i}`, "default");
 
-    await pid.terminate();
+    await terminateProcess(pid);
     await assertCleanTermination();
   });
 
-  // BLOCKED: solid-queue-fork-mode-unported-register
-  it.skip("kill supervisor while there are jobs in-flight", async () => {
+  it("kill supervisor while there are jobs in-flight", async () => {
     const noPause = await enqueueStoreResultJob("no pause");
     const pause = await enqueueStoreResultJob("pause", "background", { pause: 3 });
 
@@ -178,13 +175,13 @@ describe("AsyncProcessesLifecycleTest", () => {
     await signalProcess(pid, "KILL", { wait: 0.1 });
     await waitForRegisteredProcesses(1, { timeout: 2 });
 
-    expect(pid.isExists).toBeFalsy();
+    expect(isProcessExists(pid)).toBeFalsy();
 
     await assertCompletedJobResults("no pause");
     await assertJobStatus(noPause, "finished");
 
     await assertRegisteredSupervisor();
-    await assertRegisteredWorkersFor("background", "default", { supervisorPid: RbProcess.pid });
+    await assertRegisteredWorkersFor("background", "default", { supervisorPid: pid });
     await assertStartedJobResult("pause");
     await assertClaimedJobs();
   });
@@ -192,12 +189,13 @@ describe("AsyncProcessesLifecycleTest", () => {
   it("term supervisor multiple times", async () => {
     for (let i = 0; i < 5; i++) await signalProcess(pid, "TERM", { wait: 0.1 });
 
-    await waitWhileWithTimeout(Number(SolidQueue.shutdownTimeout) + 1, async () => pid.isExists);
+    await waitWhileWithTimeout(Number(SolidQueue.shutdownTimeout) + 1, async () =>
+      isProcessExists(pid),
+    );
     await assertCleanTermination();
   });
 
-  // BLOCKED: solid-queue-fork-mode-unported-register
-  it.skip("quit supervisor while there are jobs in-flight", async () => {
+  it("quit supervisor while there are jobs in-flight", async () => {
     const noPause = await enqueueStoreResultJob("no pause");
     const pause = await enqueueStoreResultJob("pause", "background", { pause: 60 });
 
@@ -209,8 +207,8 @@ describe("AsyncProcessesLifecycleTest", () => {
 
     await signalProcess(pid, "QUIT", { wait: 0.1 });
 
-    await waitWhileWithTimeout(2, async () => pid.isExists);
-    expect(pid.isExists).toBeFalsy();
+    await waitWhileWithTimeout(2, async () => isProcessExists(pid));
+    expect(isProcessExists(pid)).toBeFalsy();
 
     await assertCompletedJobResults("no pause");
     await assertJobStatus(noPause, "finished");
@@ -218,7 +216,7 @@ describe("AsyncProcessesLifecycleTest", () => {
     await assertJobStatus(pause, "claimed");
 
     await assertRegisteredSupervisor();
-    await assertRegisteredWorkersFor("background", "default", { supervisorPid: RbProcess.pid });
+    await assertRegisteredWorkersFor("background", "default", { supervisorPid: pid });
     await assertClaimedJobs();
   });
 
@@ -289,7 +287,7 @@ describe("AsyncProcessesLifecycleTest", () => {
         timeout: shutdownTimeout + 5,
         exitstatus: null,
       });
-      expect(pid.isExists).toBeFalsy();
+      expect(isProcessExists(pid)).toBeFalsy();
 
       await assertCompletedJobResults("no pause");
       await assertJobStatus(noPause, "finished");
@@ -345,7 +343,7 @@ describe("AsyncProcessesLifecycleTest", () => {
     await waitWhileWithTimeout(1, async () => (await FailedExecution.count()) < 3);
     for (const job of [error1, error2, error3]) await assertJobStatus(job, "failed");
 
-    await pid.terminate();
+    await terminateProcess(pid);
     await assertCleanTermination();
   });
 });

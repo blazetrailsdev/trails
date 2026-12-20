@@ -10,19 +10,28 @@ import {
   rbForkedPipe,
 } from "@blazetrails/ruby-compat";
 
-const { boot, root, supervisorPidfile, forkBootTimeout, configuration, options, capturedIo } =
-  rbForkPayload() as {
-    boot: string;
-    root: string;
-    supervisorPidfile: string | null;
-    forkBootTimeout: number;
-    configuration: {
-      configuredProcesses: { processClass: string; attributes: object }[];
-      mode: string;
-    } | null;
-    options: { [key: string]: unknown };
-    capturedIo: boolean;
-  };
+const {
+  boot,
+  root,
+  supervisorPidfile,
+  forkBootTimeout,
+  processHeartbeatInterval,
+  configuration,
+  options,
+  capturedIo,
+} = rbForkPayload() as {
+  boot: string;
+  root: string;
+  supervisorPidfile: string | null;
+  forkBootTimeout: number;
+  processHeartbeatInterval: number;
+  configuration: {
+    configuredProcesses: { processClass: string; attributes: object }[];
+    mode: string;
+  } | null;
+  options: { [key: string]: unknown };
+  capturedIo: boolean;
+};
 
 const pipes: ReturnType<typeof rbForkedPipe>[1][] = [];
 if (capturedIo) {
@@ -45,6 +54,7 @@ TopLevel.Trails!.root = () => new Pathname(root);
 const { ForkSupervisor, SolidQueue, Supervisor } = await import("../../lib/index.js");
 SolidQueue.supervisorPidfile = supervisorPidfile;
 SolidQueue.forkBootTimeout = seconds(forkBootTimeout);
+SolidQueue.processHeartbeatInterval = seconds(processHeartbeatInterval);
 
 let status = 0;
 try {

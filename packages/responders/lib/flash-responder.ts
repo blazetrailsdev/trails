@@ -36,7 +36,26 @@ interface FlashResponderHost {
   flashDefaultsByNamespace(status: string): string[];
 }
 
+let flashKeys: string[] = ["notice", "alert"];
+let namespaceLookup = false;
+
 export const FlashResponder = {
+  get flashKeys(): string[] {
+    return flashKeys;
+  },
+
+  set flashKeys(value: string[]) {
+    flashKeys = value;
+  },
+
+  get namespaceLookup(): boolean {
+    return namespaceLookup;
+  },
+
+  set namespaceLookup(value: boolean) {
+    namespaceLookup = value;
+  },
+
   async toHtml(this: FlashResponderHost): Promise<unknown> {
     if (this.isSetFlashMessage()) await this.setFlashMessageBang();
     return rbCallSuper(this, FlashResponder.toHtml);
@@ -51,10 +70,10 @@ export const FlashResponder = {
   async setFlashMessageBang(this: FlashResponderHost): Promise<void> {
     let status: string;
     if (this.hasErrors()) {
-      status = (FlashResponder as unknown as { flashKeys: string[] }).flashKeys.at(-1)!;
+      status = FlashResponder.flashKeys.at(-1)!;
       await this.setFlash(status, this._alert);
     } else {
-      status = (FlashResponder as unknown as { flashKeys: string[] }).flashKeys[0];
+      status = FlashResponder.flashKeys[0];
       await this.setFlash(status, this._notice);
     }
 
@@ -128,7 +147,7 @@ export const FlashResponder = {
   flashDefaultsByNamespace(this: FlashResponderHost, status: string): string[] {
     const defaults: string[] = [];
     const slices = this.controller.controllerPath().split("/");
-    const lookup = (FlashResponder as unknown as { namespaceLookup: boolean }).namespaceLookup;
+    const lookup = FlashResponder.namespaceLookup;
     const actionName = dasherize(underscore(this.controller.actionName));
 
     do {
@@ -159,8 +178,8 @@ export const FlashResponder = {
 };
 
 Object.defineProperties(FlashResponder, {
-  flashKeys: { value: ["notice", "alert"], writable: true, enumerable: false },
-  namespaceLookup: { value: false, writable: true, enumerable: false },
+  flashKeys: { enumerable: false },
+  namespaceLookup: { enumerable: false },
 });
 
 Responders.FlashResponder = FlashResponder;
