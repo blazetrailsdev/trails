@@ -1760,7 +1760,11 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return this._transactionManager.isRestorable() && !this._rawConnectionDirty;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm checkInts — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   async withRawConnection<T>(
     options: { allowRetry?: boolean; materializeTransactions?: boolean } = {},
     block: (raw: unknown) => Promise<T> | T,
@@ -1798,8 +1802,9 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
           return await block(await this.rawConnectionForBlock());
         } catch (originalException) {
           if (
-            originalException instanceof Exception &&
-            !(originalException instanceof StandardError)
+            (originalException instanceof Exception &&
+              !(originalException instanceof StandardError)) ||
+            !(originalException instanceof Error)
           ) {
             this._lastActivity = null;
             this._verified = false;
@@ -1836,7 +1841,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
       }
     };
 
-    return this.lock.synchronize(run);
+    const result = await this.lock.synchronize(run);
+    const ints = Thread.checkInts();
+    if (ints) await ints;
+    return result;
   }
 
   /** @internal */

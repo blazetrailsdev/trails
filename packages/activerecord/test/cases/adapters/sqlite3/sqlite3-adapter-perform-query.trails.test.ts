@@ -5,6 +5,7 @@ import { ReadOnlyError } from "../../../../lib/errors.js";
 import { Result } from "../../../../lib/result.js";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
+import { Thread } from "@blazetrails/ruby-compat";
 
 let adapter: SQLite3Adapter;
 
@@ -22,6 +23,50 @@ afterEach(async () => {
 });
 
 describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterPerformQueryTest (trails)", () => {
+  it("withRawConnection delivers a pending Thread#raise once the block returns", async () => {
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => (started = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let ran = false;
+    const th = new Thread(async () => {
+      started();
+      await gate;
+      return adapter.withRawConnection({}, () => {
+        ran = true;
+        return "unreached";
+      });
+    });
+    await ready;
+    th.raise("interrupted");
+    release();
+    await expect(th.value()).rejects.toThrow("interrupted");
+    expect(ran).toBe(true);
+  });
+
+  it("a Thread#kill delivered by a nested withRawConnection passes the outer rescue", async () => {
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => (started = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let after = false;
+    const th = new Thread(async () => {
+      started();
+      await gate;
+      return adapter.withRawConnection({}, async () => {
+        await adapter.withRawConnection({}, () => "inner");
+        after = true;
+        return "outer";
+      });
+    });
+    await ready;
+    th.kill();
+    release();
+    await expect(th.value()).resolves.toBeNull();
+    expect(after).toBe(false);
+    expect(th.status).toBe("dead");
+  });
+
   it("execute runs a non-row-returning statement and returns no rows", async () => {
     await expect(adapter.execute(`CREATE TABLE "pq_ddl" ("id" INTEGER)`)).resolves.toEqual([]);
     await expect(adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('a')`)).resolves.toEqual([]);
