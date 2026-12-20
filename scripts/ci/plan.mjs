@@ -780,7 +780,7 @@ function lastNightlyBase(head, cwd) {
 function gatesFromGit({ base, head, event, schedule, labels, cwd, paths = null }) {
   if (event === "schedule" && schedule === NIGHTLY) base = lastNightlyBase(head, cwd);
   const zero = !base || /^0+$/.test(base);
-  const files = paths ?? (zero ? null : diffNames(base, head, [], cwd));
+  const files = paths ?? (zero ? null : diffNames(base, head, ["--no-renames"], cwd));
   if (files === null && !zero) {
     console.error("git diff failed (base may be unreachable after force-push): running everything");
   }

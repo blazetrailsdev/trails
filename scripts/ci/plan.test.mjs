@@ -810,3 +810,46 @@ describe("pickNightlyBase", () => {
     expect(pickNightlyBase([], () => true)).toBe("");
   });
 });
+
+describe("gates from git", () => {
+  it("keeps a renamed file's old path, so a move to docs is not docs-only", async () => {
+    const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+    const os = await import("node:os");
+    const dir = await mkdtemp(path.join(os.tmpdir(), "plan-rename-"));
+    try {
+      const env = { ...process.env };
+      delete env.GIT_DIR;
+      delete env.GIT_INDEX_FILE;
+      delete env.GIT_WORK_TREE;
+      const sh = (...args) => {
+        const r = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+          cwd: dir,
+          encoding: "utf8",
+          env,
+        });
+        if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+        return r.stdout.trim();
+      };
+      sh("init", "-q");
+      sh("config", "user.email", "t@t");
+      sh("config", "user.name", "t");
+      await mkdir(path.join(dir, "packages/x/src"), { recursive: true });
+      await writeFile(path.join(dir, "packages/x/src/a.ts"), "export const a = 1;\n".repeat(20));
+      sh("add", "-A");
+      sh("commit", "-qm", "base");
+      const base = sh("rev-parse", "HEAD");
+      await mkdir(path.join(dir, "docs"));
+      sh("mv", "packages/x/src/a.ts", "docs/a.md");
+      sh("commit", "-qm", "move");
+      const head = sh("rev-parse", "HEAD");
+      const { stdout } = spawnSync(process.execPath, [SCRIPT, "gates"], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...env, BASE: base, HEAD: head, EVENT_NAME: "pull_request" },
+      });
+      expect(stdout).toContain("docs_only=false");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
