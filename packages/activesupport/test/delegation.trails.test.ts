@@ -195,6 +195,22 @@ describe("Delegation.generate", () => {
     }
   });
 
+  it("calls a method_missing-style target's method instead of returning it", () => {
+    const leaf = new Proxy(
+      {},
+      {
+        has: (_t, key) => key === "name",
+        get: (_t, key) => (key === "name" ? () => "leaf" : undefined),
+      },
+    );
+    class Mid {
+      leaf = leaf;
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    expect(new Mid().name()).toBe("leaf");
+  });
+
   it("answers nil.to_s for a toString delegated to a nil target with allowNil", () => {
     class Message {
       content: string | null = null;
