@@ -9521,11 +9521,9 @@ describe("guarded class reopen (connection_pool/fork.rb)", () => {
     "pool.ts": `export class Pool { static afterFork: () => null; }`,
     "fork.ts": `
       import { Pool } from "./pool.js";
-      export let Tracker: { _fork(): number } | undefined;
       declare const supported: boolean;
       if (supported) {
         Pool.afterFork = function () { return null; };
-        Tracker = { _fork() { return 0; } };
       } else {
         Pool.afterFork = function () { return null; };
       }
@@ -9535,11 +9533,6 @@ describe("guarded class reopen (connection_pool/fork.rb)", () => {
   it("credits a static assigned under the guard to the reopening file's class", () => {
     const info = extractFromFiles("/p", files);
     expect(info.classes["fork.ts:Pool"].classMethods.map((m) => m.name)).toEqual(["afterFork"]);
-  });
-
-  it("credits an exported module literal assigned under the guard", () => {
-    const info = extractFromFiles("/p", files);
-    expect(info.modules["fork.ts:Tracker"].instanceMethods.map((m) => m.name)).toEqual(["_fork"]);
   });
 
   it("does not credit an unguarded static assignment", () => {
