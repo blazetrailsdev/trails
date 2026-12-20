@@ -10,13 +10,14 @@ describe("Message::AttachmentTest", () => {
   it("creating a message without an attachment inside a transaction", async () => {
     const room = await fixture<Room>("rooms", "hq");
     const creator = await fixture<User>("users", "david");
-    const message = await Message.transaction(async () =>
-      room.messages.createWithAttachmentBang({
+    let message: Message | undefined;
+    await Message.transaction(async () => {
+      message = await room.messages.createWithAttachmentBang({
         creator,
         body: "Hello",
         client_message_id: "transaction",
-      }),
-    );
-    expect(message.isPersisted()).toBe(true);
+      });
+    });
+    expect(message!.isPersisted()).toBe(true);
   });
 });
