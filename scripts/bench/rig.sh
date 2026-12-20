@@ -63,10 +63,11 @@ done
 
 status=0
 ssh_rig bash -s -- "$REPO" "$OLD_REF" "$NEW_REF" "${ROUNDS:-3}" "${VUS:-$([ "$BENCH" = chat ] && echo 200 || echo 4000)}" "${DURATION:-$([ "$BENCH" = chat ] && echo 2m || echo 3m)}" \
-  "${BENCH_RELEASE:-}" "$BENCH" "$PASSES" "$PAIRS" <<'REMOTE' || status=$?
+  "${BENCH_RELEASE:-}" "$BENCH" "$PASSES" "$PAIRS" "${BENCH_ENV:-}" <<'REMOTE' || status=$?
 set -euo pipefail
 export PATH="/opt/node/bin:/opt/ruby/bin:$PATH"
 repo=$1 bench=$8
+for e in ${11}; do export "$e"; done
 for side in old new; do
   ref=$([ $side = old ] && echo "$2" || echo "$3")
   git -C ~/trails-$side fetch -q "$repo" "$ref"
