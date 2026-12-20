@@ -581,7 +581,7 @@ export class Wrapper {
       }
       if (/[A-Z]/.test(key)) throw new LintError(`uppercase character in header name: ${key}`);
 
-      if (typeof value === "string") {
+      if (typeof value === "string" || value instanceof Uint8Array) {
         this.checkHeaderValue(key, value);
       } else if (Array.isArray(value)) {
         value.forEach((value) => this.checkHeaderValue(key, value));
@@ -593,7 +593,8 @@ export class Wrapper {
     });
   }
 
-  checkHeaderValue(key: string, value: string): void {
+  checkHeaderValue(key: string, value: string | Uint8Array): void {
+    if (value instanceof Uint8Array) value = String.fromCharCode(...value);
     // eslint-disable-next-line no-control-regex -- lint.rb:745 `/[\x00\x0A\x0D]/`
     if (/[\x00\x0A\x0D]/.test(value)) {
       throw new LintError(`invalid header value ${key}: ${stringInspect(value)}`);

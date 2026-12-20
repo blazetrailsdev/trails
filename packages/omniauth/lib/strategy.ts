@@ -5,6 +5,7 @@ import { hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import {
   extend,
   include,
+  rbCallSuper,
   included,
   rbClassAllocM,
   rbObjDup,
@@ -342,8 +343,9 @@ export const Strategy = {
         `<script type='text/javascript' charset='utf-8'>top.location.href = '${this.escapeJavascript(uri)}';</script>`,
       );
     } else {
-      if (uri instanceof Uint8Array) uri = new TextDecoder().decode(uri);
-      r.write(`Redirecting to ${CGI.escapeHTML(rbObjAsString(uri))}...`);
+      r.write(
+        `Redirecting to ${CGI.escapeHTML(uri instanceof Uint8Array ? new TextDecoder().decode(uri) : rbObjAsString(uri))}...`,
+      );
       r.redirect(uri as string);
     }
 
@@ -460,7 +462,8 @@ export const Strategy = {
   },
 
   /** @internal */
-  initializeCopy(this: StrategyHost, _other: StrategyHost): void {
+  initializeCopy(this: StrategyHost, ...args: unknown[]): void {
+    rbCallSuper(this, Strategy.initializeCopy, ...args);
     this.options = this.options.dup();
   },
 
