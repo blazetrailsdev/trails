@@ -70,6 +70,43 @@ describe("Delegation.generate", () => {
     expect(top.name()).toBe("leaf");
   });
 
+  it("reads a getter leaf through a nested delegation with as", () => {
+    class Leaf {
+      get name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", as: Mid });
+    const top = new Top();
+    expect(top.name).toBe("leaf");
+    expect(top.name).toBe("leaf");
+  });
+
+  it("reads a data leaf through a nested delegation with as", () => {
+    class Mid {
+      leaf = { name: "leaf" };
+      declare name: string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", as: Mid });
+    const top = new Top();
+    expect(top.name).toBe("leaf");
+    expect(top.name).toBe("leaf");
+  });
+
   it("returns the leaf's value through a nested delegation to a method_missing leaf", () => {
     const leaf = new Proxy({} as Record<string, unknown>, {
       has: (_, key) => key === "name",

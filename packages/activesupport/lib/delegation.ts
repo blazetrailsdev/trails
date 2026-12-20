@@ -234,7 +234,27 @@ export namespace Delegation {
         }
         return (_ as Record<string, unknown>)[method];
       };
-      if (descriptor?.get && !undecided.has(descriptor.get)) {
+      if (descriptor?.get && undecided.has(descriptor.get)) {
+        const get = _compileAtCallSite(
+          function (this: Record<string, unknown>) {
+            const _ = resolve(this);
+            const r = read.call(this, _);
+            let target: PropertyDescriptor | undefined;
+            for (let o: object | null = _ == null ? null : Object(_); o && !target; ) {
+              target = Object.getOwnPropertyDescriptor(o, method);
+              o = Object.getPrototypeOf(o);
+            }
+            if (typeof r !== "function" || (target?.get && !undecided.has(target.get))) return r;
+            return (...args: unknown[]) => r.apply(_, args);
+          },
+          file,
+          line,
+        );
+        iseqLocationSetup(get, file, line);
+        Object.defineProperty(owner, methodName, { configurable: true, enumerable, get });
+        continue;
+      }
+      if (descriptor?.get) {
         const get = _compileAtCallSite(
           function (this: Record<string, unknown>) {
             return read.call(this, resolve(this));
