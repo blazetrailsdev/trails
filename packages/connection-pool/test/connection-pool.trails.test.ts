@@ -92,3 +92,10 @@ describe("ConnectionPool::ForkTracker (trails)", () => {
     }
   });
 });
+
+describe("ConnectionPool.after_fork (trails)", () => {
+  it("is a no-op where Process cannot fork", () => {
+    expect(ConnectionPool.INSTANCES).toBeNull();
+    expect(ConnectionPool.afterFork()).toBeNull();
+  });
+});
