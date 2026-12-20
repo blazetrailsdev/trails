@@ -122,12 +122,12 @@ shutdown behaviour is `terminate`, and user data arms `shutdown -h +120` at boot
 deletes itself if every other cleanup path fails. The region (`PERF_RIG_REGION` in CI) needs a
 default VPC with a subnet that assigns public IPs: `rig.sh` passes no VPC or subnet.
 
-First boot runs `rig/user-data.sh`: it installs k6, builds Ruby and the challenge's Rails
+First boot runs `../rig/user-data.sh`: it installs k6, builds Ruby and the challenge's Rails
 submission, makes the seed, and clones trails as `~/trails-old` and `~/trails-new`, about 20
 minutes per run. No AMI is baked, since an AMI and its snapshot would outlive the run.
 
 ```bash
-OLD_REF=<last release> NEW_REF=main OUT=/tmp/rig bash scripts/bench/conduit/rig.sh
+BENCH=conduit OLD_REF=<last release> NEW_REF=main OUT=/tmp/rig bash scripts/bench/rig.sh
 ```
 
 `rig-teardown.sh <run tag>` cancels the spot request, terminates and waits for the instance,
@@ -139,7 +139,7 @@ step both run it. To clean up by hand, find the tags and run it for each:
 aws ec2 describe-instances --filters Name=tag-key,Values=trails-bench-run \
   --query 'Reservations[].Instances[].[InstanceId,State.Name,Tags[?Key==`trails-bench-run`].Value|[0]]' --output text
 aws ec2 describe-security-groups --filters Name=tag-key,Values=trails-bench-run --query 'SecurityGroups[].[GroupId,GroupName]' --output text
-bash scripts/bench/conduit/rig-teardown.sh <run tag>
+bash scripts/bench/rig-teardown.sh <run tag>
 ```
 
 Spot is about a third of the on-demand price. Paired runs are only compared within one boot, so an
@@ -154,7 +154,7 @@ each round removes most of that: `paired.sh` runs `ROUNDS` such rounds and
 
 ```sh
 OLD_DIR=~/trails-old NEW_DIR=~/trails-new CHALLENGE_DIR=~/tdsc ROUNDS=3 \
-  bash scripts/bench/conduit/paired.sh
+  bash scripts/bench/paired.sh
 ```
 
 Calibration, 2026-12-04, on the rig (c7i.4xlarge, 4,000 VUs, 3 min):

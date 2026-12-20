@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Runs two builds at once, old and new, swapping their cores each round, then
-# reports (new - old) / old per metric. BENCH is conduit or chat; OLD_APP and
-# NEW_APP are trails or rails.
-#
-#   BENCH=chat OLD_DIR=~/trails-old NEW_DIR=~/trails-new ROUNDS=3 bash scripts/bench/paired.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BENCH="${BENCH:-conduit}"
