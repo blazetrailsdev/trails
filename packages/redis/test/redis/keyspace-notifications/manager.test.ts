@@ -430,8 +430,8 @@ describe("TestKeyspaceNotificationsManager", () => {
     await r.set("trigger", "v");
 
     expect((await assertPop(queue)).key).toBe("trigger");
-    await waitUntil(() => manager.unvalidated.size === 0);
-    expect([...manager.handlers.keys()]).not.toContain(transient);
+    await waitUntil(() => manager._unvalidated.size === 0);
+    expect([...manager._handlers.keys()]).not.toContain(transient);
   });
 
   it("subscribe from within handler takes effect", async () => {
@@ -460,7 +460,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     const manager = newManager();
     const channel = CHANNELS.keyspace("dead", { db: DB });
     await manager.subscribe(channel, { handler: () => {} });
-    const entry = manager.handlers.get(channel)!;
+    const entry = manager._handlers.get(channel)!;
 
     await manager.unsubscribe(channel);
 
