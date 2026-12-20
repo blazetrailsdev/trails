@@ -6,6 +6,7 @@ import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import { Delegation, DelegationError } from "../lib/delegation.js";
 import { delegate, delegateMissingTo } from "../lib/module-ext.js";
+import { InheritableOptions } from "../lib/ordered-options.js";
 
 describe("Delegation.generate", () => {
   it("returns the leaf's value on every call through a nested delegation", () => {
@@ -698,5 +699,38 @@ describe("Delegation.generateMethodMissing", () => {
     expect(holder.size).toBeNull();
     expect(holder.grow()).toBeNull();
     expect(holder.other()).toBeNull();
+  });
+});
+
+describe("Delegation.generate to a method_missing target", () => {
+  it("dispatches a name the target answers only through respond_to_missing?", () => {
+    class Real {
+      shout(): string {
+        return "HI";
+      }
+    }
+    class Wrapper {
+      real = new Real();
+    }
+    Delegation.generateMethodMissing(Wrapper, "real");
+    class Mid {
+      leaf = new Wrapper();
+    }
+    Delegation.generate(Mid.prototype, ["shout"], { to: "leaf" });
+    expect((new Mid() as unknown as { shout(): string }).shout()).toBe("HI");
+  });
+
+  it("returns a class and a lambda stored in an InheritableOptions target without calling them", () => {
+    class Strategy {}
+    const lambda = vi.fn(() => "called");
+    const options = new InheritableOptions({ strategy: Strategy, callback: lambda });
+    class Holder {
+      config = options;
+    }
+    Delegation.generate(Holder.prototype, ["strategy", "callback"], { to: "config" });
+    const holder = new Holder() as unknown as { strategy(): unknown; callback(): unknown };
+    expect(holder.strategy()).toBe(Strategy);
+    expect(holder.callback()).toBe(lambda);
+    expect(lambda).not.toHaveBeenCalled();
   });
 });
