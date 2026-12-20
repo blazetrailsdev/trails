@@ -1,6 +1,5 @@
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { describe, expect, it } from "vitest";
-import { prepend } from "@blazetrails/ruby-compat/include";
+import { describe, expect, it, vi } from "vitest";
 import { ConnectionPool, ForkTracker } from "@blazetrails/connection-pool";
 
 describe("ConnectionPool (trails)", () => {
@@ -70,26 +69,40 @@ describe("ConnectionPool (trails)", () => {
 });
 
 describe("ConnectionPool::ForkTracker (trails)", () => {
+  it("is not defined where Process cannot fork", () => {
+    expect(ForkTracker).toBeUndefined();
+    expect(ConnectionPool.ForkTracker).toBeUndefined();
+  });
+
   it("_fork calls ConnectionPool.after_fork only in the child", async () => {
     let pid = 0;
-    class FakeProcess {
-      async _fork(): Promise<number> {
-        return pid;
-      }
+    const Process = Object.assign(
+      Object.create({
+        async _fork(): Promise<number> {
+          return pid;
+        },
+      }) as { _fork(): Promise<number> },
+      { fork: () => null },
+    );
+    vi.resetModules();
+    vi.doMock("@blazetrails/ruby-compat/process", () => ({ Process }));
+    let ForkTracker: typeof import("../lib/fork.js").ForkTracker;
+    let ConnectionPool: typeof import("../lib/connection-pool.js").ConnectionPool;
+    try {
+      ({ ForkTracker } = await import("../lib/fork.js"));
+      ({ ConnectionPool } = await import("../lib/connection-pool.js"));
+    } finally {
+      vi.doUnmock("@blazetrails/ruby-compat/process");
+      vi.resetModules();
     }
-    prepend(FakeProcess, ForkTracker);
-    const original = ConnectionPool.afterFork;
+    expect(ConnectionPool.ForkTracker).toBe(ForkTracker);
     let calls = 0;
     ConnectionPool.afterFork = () => (calls++, null);
-    try {
-      expect(await new FakeProcess()._fork()).toBe(0);
-      expect(calls).toBe(1);
-      pid = 1234;
-      expect(await new FakeProcess()._fork()).toBe(1234);
-      expect(calls).toBe(1);
-    } finally {
-      ConnectionPool.afterFork = original;
-    }
+    expect(await Process._fork()).toBe(0);
+    expect(calls).toBe(1);
+    pid = 1234;
+    expect(await Process._fork()).toBe(1234);
+    expect(calls).toBe(1);
   });
 });
 

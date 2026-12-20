@@ -5179,6 +5179,18 @@ describe("augmentsForeignClass", () => {
   });
 });
 
+describe("superclassesMatch with a constantized Ruby superclass", () => {
+  it("accepts any TS superclass", () => {
+    expect(superclassesMatch(null, ["ParentController"], "DeviseController", undefined, true)).toBe(
+      true,
+    );
+  });
+
+  it("reports a class with no extends as a mismatch", () => {
+    expect(superclassesMatch(null, [], "DeviseController", undefined, true)).toBe(false);
+  });
+});
+
 describe("importsForeignClass", () => {
   it("answers a class imported as a value from another package", () => {
     const reopen = [
@@ -5192,6 +5204,26 @@ describe("importsForeignClass", () => {
     expect(importsForeignClass(reopen, "GlobalID", namespaceOnly)).toBe(true);
     expect(importsForeignClass(reopen, "FixtureSetHost", namespaceOnly)).toBe(false);
     expect(augmentsForeignClass(reopen, "GlobalID")).toBe(false);
+  });
+
+  it("answers a class imported under an alias", () => {
+    const source = 'import { Mapper, RouteSet as RoutingRouteSet } from "@blazetrails/actionpack";';
+    const namespaceOnly = { instanceMethods: [], classMethods: [], includes: [], extends: [] };
+    expect(importsForeignClass(source, "RouteSet", namespaceOnly)).toBe(true);
+  });
+
+  it("requires the prepend a Ruby reopen makes", () => {
+    const source =
+      'import { RouteSet as RoutingRouteSet } from "@blazetrails/actionpack";\nprepend(RoutingRouteSet, RouteSet);';
+    const reopen = {
+      instanceMethods: [],
+      classMethods: [],
+      includes: [],
+      extends: [],
+      prepends: ["Devise::RouteSet"],
+    };
+    expect(importsForeignClass(source, "RouteSet", reopen)).toBe(true);
+    expect(importsForeignClass(source.split("\n")[0], "RouteSet", reopen)).toBe(false);
   });
 
   it("does not answer an imported class the Ruby file defines members on", () => {

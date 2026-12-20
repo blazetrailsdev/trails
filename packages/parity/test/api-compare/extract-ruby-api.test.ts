@@ -6124,7 +6124,9 @@ describe(
     timeout: RUBY_SUBPROCESS_TIMEOUT_MS,
   },
   () => {
-    function extract(src: string): Record<string, { superclass?: string; params: unknown[] }> {
+    function extract(
+      src: string,
+    ): Record<string, { superclass?: string; constantized?: boolean; params: unknown[] }> {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aref-rb-"));
       try {
         fs.writeFileSync(path.join(dir, "m.rb"), src);
@@ -6135,7 +6137,7 @@ describe(
         ex.process_file(File.join(${JSON.stringify(dir)}, "m.rb"), ${JSON.stringify(dir)})
         out = {}
         ex.classes.each do |fqn, info|
-          out[fqn] = { superclass: info[:superclass], params: info[:classMethods].map { |m| [m[:name], m[:params].size] } }
+          out[fqn] = { superclass: info[:superclass], constantized: !!info[:constantizedSuperclass], params: info[:classMethods].map { |m| [m[:name], m[:params].size] } }
         end
         puts JSON.generate(out)
       `;
@@ -6148,6 +6150,22 @@ describe(
     it("reads `Migration[7.2]` as the Migration superclass", () => {
       const out = extract("class CreateFoo < ActiveRecord::Migration[7.2]\nend\n");
       expect(out.CreateFoo.superclass).toBe("ActiveRecord::Migration");
+    });
+
+    it("reads an `Object`-or-parent ternary superclass as its else arm", () => {
+      const out = extract("class Adapter < (V::MAJOR == 7 ? Object : AbstractAdapter)\nend\n");
+      expect(out.Adapter.superclass).toBe("AbstractAdapter");
+    });
+
+    it("does not read a ternary superclass whose then arm is not Object", () => {
+      const out = extract("class Adapter < (flag ? Base : AbstractAdapter)\nend\n");
+      expect(out.Adapter.superclass).not.toBe("AbstractAdapter");
+    });
+
+    it("marks a `.constantize` superclass as having no static superclass", () => {
+      const out = extract("class Ctl < Devise.parent_controller.constantize\nend\n");
+      expect(out.Ctl.superclass).toBeNull();
+      expect(out.Ctl.constantized).toBe(true);
     });
 
     it("reads a `lambda { |a, b| }` scope's block params", () => {

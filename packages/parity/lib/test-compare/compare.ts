@@ -644,6 +644,18 @@ export function patternMatchOrder(testCases: readonly { pattern?: readonly strin
     .sort((a, b) => literalLength(testCases[b].pattern) - literalLength(testCases[a].pattern));
 }
 
+/**
+ * A TS test's path as the Ruby extractor records the same test: a suite whose
+ * title is nothing but an expression (`describe(exception.name, …)`) is
+ * dropped, as Ruby drops `context exception.name` (listen `thread_spec.rb:70`).
+ */
+export function tsTestPath(ancestors: string[], description: string): string {
+  return normPath(
+    ancestors.filter((ancestor) => ancestor !== DYNAMIC_TITLE_PLACEHOLDER),
+    description,
+  );
+}
+
 function normPath(ancestors: string[], description: string): string {
   return [...ancestors, description].map(normalizeErb).join(" > ");
 }
@@ -1108,7 +1120,7 @@ export function main(
       for (let i = 0; i < testCases.length; i++) {
         const tc = testCases[i];
         const description = tc.dynamic ? collapseDynamicTitle(tc.description) : tc.description;
-        const np = normPath(tc.ancestors, description);
+        const np = tsTestPath(tc.ancestors, description);
         const nd = normalizeErb(description);
         tests.push({
           path: np,

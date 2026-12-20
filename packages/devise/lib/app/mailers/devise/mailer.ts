@@ -7,12 +7,10 @@ import { Devise } from "../../../namespaces.js";
 
 type Options = Record<string, unknown>;
 
-const ParentMailer = constantize(Devise.parentMailer) as typeof ActionMailer.Base;
-
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Mailer extends Helpers {}
 
-export class Mailer extends ParentMailer {
+export class Mailer extends (constantize(Devise.parentMailer) as typeof ActionMailer.Base) {
   static {
     include(this, Helpers);
   }

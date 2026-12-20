@@ -514,6 +514,7 @@
     "@blazetrails/listen": {
       "license": "MIT",
       "dependencies": [
+        "@blazetrails/date",
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [

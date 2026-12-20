@@ -52,36 +52,51 @@ describe("logger.rb", () => {
         expect(Listen.logger()).toBeInstanceOf(Logger);
       });
 
-      const cases: [string, number, string[]][] = [
-        ["DEBUG", Logger.DEBUG, ["debug", "DEBUG", "2", "level2", "2 "]],
-        [
-          "INFO",
-          Logger.INFO,
-          [
-            "info",
-            "INFO",
-            "true",
-            " true",
-            "TRUE",
-            "TRUE ",
-            "yes",
-            "YES",
-            " yesss!",
-            "1",
-            "level1",
-          ],
-        ],
-        ["WARN", Logger.WARN, ["warn", "WARN", " warn", "warning"]],
-        ["ERROR", Logger.ERROR, ["error", "ERROR", "OTHER"]],
-        ["FATAL", Logger.FATAL, ["fatal", "FATAL", " fatal"]],
-      ];
-      for (const [name, level, envValues] of cases) {
-        for (const envValue of envValues) {
-          it(`infers ${name} level from ${ENV_VARIABLE_NAME}=${JSON.stringify(envValue)}`, () => {
-            setEnv(ENV_VARIABLE_NAME, envValue);
-            expect(Listen.logger().level).toBe(level);
-          });
-        }
+      for (const envValue of ["debug", "DEBUG", "2", "level2", "2 "]) {
+        it(`infers DEBUG level from ${ENV_VARIABLE_NAME}=${JSON.stringify(envValue)}`, () => {
+          setEnv(ENV_VARIABLE_NAME, envValue);
+          expect(Listen.logger().level).toBe(Logger.DEBUG);
+        });
+      }
+
+      for (const envValue of [
+        "info",
+        "INFO",
+        "true",
+        " true",
+        "TRUE",
+        "TRUE ",
+        "yes",
+        "YES",
+        " yesss!",
+        "1",
+        "level1",
+      ]) {
+        it(`infers INFO level from ${ENV_VARIABLE_NAME}=${JSON.stringify(envValue)}`, () => {
+          setEnv(ENV_VARIABLE_NAME, envValue);
+          expect(Listen.logger().level).toBe(Logger.INFO);
+        });
+      }
+
+      for (const envValue of ["warn", "WARN", " warn", "warning"]) {
+        it(`infers WARN level from ${ENV_VARIABLE_NAME}=${JSON.stringify(envValue)}`, () => {
+          setEnv(ENV_VARIABLE_NAME, envValue);
+          expect(Listen.logger().level).toBe(Logger.WARN);
+        });
+      }
+
+      for (const envValue of ["error", "ERROR", "OTHER"]) {
+        it(`infers ERROR level from ${ENV_VARIABLE_NAME}=${JSON.stringify(envValue)}`, () => {
+          setEnv(ENV_VARIABLE_NAME, envValue);
+          expect(Listen.logger().level).toBe(Logger.ERROR);
+        });
+      }
+
+      for (const envValue of ["fatal", "FATAL", " fatal"]) {
+        it(`infers FATAL level from ${ENV_VARIABLE_NAME}=${JSON.stringify(envValue)}`, () => {
+          setEnv(ENV_VARIABLE_NAME, envValue);
+          expect(Listen.logger().level).toBe(Logger.FATAL);
+        });
       }
     });
   });

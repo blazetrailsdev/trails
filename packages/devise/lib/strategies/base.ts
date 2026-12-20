@@ -1,11 +1,11 @@
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { StrategiesBase } from "@blazetrails/warden";
+import { Strategies } from "@blazetrails/warden";
 import type { Mapping } from "../mapping.js";
 import { Devise } from "../namespaces.js";
 import "../trails/warden-compat.js";
 
-export class Base extends StrategiesBase {
+export class Base extends Strategies.Base {
   /** @internal */
   private _mapping?: Mapping;
 

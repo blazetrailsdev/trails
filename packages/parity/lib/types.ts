@@ -594,6 +594,12 @@ export interface ClassInfo {
    * (`vendor/ruby/v3.3.11/lib/delegate.rb:394-436`).
    */
   delegateClass?: boolean;
+  /**
+   * Ruby-side only: `superclass` was written `X.y.constantize`
+   * (`devise/app/controllers/devise_controller.rb:4`), a class named by
+   * configuration at load time, so there is no static superclass to compare.
+   */
+  constantizedSuperclass?: boolean;
   instanceMethods: MethodInfo[];
   classMethods: MethodInfo[];
   /**

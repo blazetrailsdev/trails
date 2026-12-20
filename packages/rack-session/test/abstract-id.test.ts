@@ -26,9 +26,8 @@ describe("Rack::Session::Abstract::ID", () => {
     expect(id.generateSid()).toBe("fake_hex");
   });
 
-  it.skip("should warn when subclassing", () => {
-    // PERMANENT-SKIP: `ID.inherited` (abstract/id.rb:500-507) warns when `Class.new(@id)` is defined; docs/porting/class-model.md § "`inherited` is deferred to own-property memo guards"
-  });
+  // PERMANENT-SKIP: docs/porting/class-model.md, "`inherited` is deferred to own-property memo guards (`ModelSchema.inherited`)" — `ID.inherited` warns when `Class.new(@id)` is evaluated, and JS runs nothing when a class is defined.
+  it.skip("should warn when subclassing", () => {});
 
   it("#find_session should find session in request", async () => {
     const id = new ID(undefined);

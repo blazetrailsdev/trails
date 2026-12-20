@@ -6,7 +6,15 @@ import { MonotonicTime } from "../../lib/monotonic-time.js";
 describe("Listen::MonotonicTime", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.doUnmock("@blazetrails/ruby-compat/process");
+    vi.resetModules();
   });
+
+  const load = async (process: object) => {
+    vi.resetModules();
+    vi.doMock("@blazetrails/ruby-compat/process", () => ({ Process: process }));
+    return import("../../lib/monotonic-time.js");
+  };
 
   describe("module methods", () => {
     describe(".now", () => {
@@ -22,13 +30,27 @@ describe("Listen::MonotonicTime", () => {
       });
 
       describe("when CLOCK_MONOTONIC not defined but CLOCK_MONOTONIC_RAW defined", () => {
-        // BLOCKED: listen-monotonic-time-port-clock-fallback-arms
-        it.skip("returns the floating point Time.now", () => {});
+        it("returns the floating point Time.now", async () => {
+          const clockGettime = vi.fn().mockReturnValue(tickCount);
+          const { MonotonicTime: reloaded } = await load({
+            CLOCK_MONOTONIC_RAW: ":CLOCK_MONOTONIC_RAW",
+            clockGettime,
+          });
+          expect(reloaded.now()).toBe(tickCount);
+          expect(clockGettime).toHaveBeenCalledWith(":CLOCK_MONOTONIC_RAW");
+        });
       });
 
       describe("when neither CLOCK_MONOTONIC nor CLOCK_MONOTONIC_RAW defined", () => {
-        // BLOCKED: listen-monotonic-time-port-clock-fallback-arms
-        it.skip("returns the floating point Time.now", () => {});
+        it("returns the floating point Time.now", async () => {
+          const now = { toF: vi.fn().mockReturnValue(tickCount) };
+          const { MonotonicTime: reloaded } = await load({ clockGettime: vi.fn() });
+          const { Time } = await import("@blazetrails/date");
+          const timeNow = vi.spyOn(Time, "now").mockReturnValue(now as never);
+          expect(reloaded.now()).toBe(tickCount);
+          expect(timeNow).toHaveBeenCalled();
+          expect(now.toF).toHaveBeenCalled();
+        });
       });
     });
   });
