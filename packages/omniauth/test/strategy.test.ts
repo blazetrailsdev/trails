@@ -496,7 +496,9 @@ describe("OmniAuth::Strategy", () => {
         it("does not set omniauth.origin", async () => {
           options = { originParam: false };
           await callExpectingFail("Request Phase", "/auth/test", { QUERY_STRING: "return=/foo" });
-          expect((strategy().lastEnv!["rack.session"] as Env)["omniauth.origin"]).toBeUndefined();
+          expect((strategy().lastEnv!["rack.session"] as Env)["omniauth.origin"] ?? null).toEqual(
+            null,
+          );
         });
       });
 
@@ -537,7 +539,7 @@ describe("OmniAuth::Strategy", () => {
           await callExpectingFail("Request Phase", "/auth/test", {
             QUERY_STRING: "origin=javascript:alert(document.cookie)",
           });
-          expect(session()).not.toHaveProperty(["omniauth.origin"]);
+          expect(session()).not.toHaveKey("omniauth.origin");
         });
         it("stores an origin param with a non-web deep-link scheme", async () => {
           await callExpectingFail("Request Phase", "/auth/test", {
@@ -550,7 +552,7 @@ describe("OmniAuth::Strategy", () => {
             QUERY_STRING: "origin=javascript:alert(1)",
             HTTP_REFERER: "http://example.com/origin",
           });
-          expect(session()).not.toHaveProperty(["omniauth.origin"]);
+          expect(session()).not.toHaveKey("omniauth.origin");
         });
         it("stores an origin param that is a String subclass", async () => {
           const origin = "/foo";
@@ -565,7 +567,7 @@ describe("OmniAuth::Strategy", () => {
           await callExpectingFail("Request Phase", "/auth/test", {
             QUERY_STRING: "origin[]=javascript:alert(1)",
           });
-          expect(session()).not.toHaveProperty(["omniauth.origin"]);
+          expect(session()).not.toHaveKey("omniauth.origin");
         });
         it("is set on the failure env", async () => {
           const onFailure = vi
@@ -796,8 +798,8 @@ describe("OmniAuth::Strategy", () => {
           const env = { ...makeEnv(), "omniauth.error.app": true };
           s.env = env;
           const error = new AppError("Some error in the app!");
-          await expect(s.handlePhaseError(error)).rejects.toBe(error);
-          expect(env).not.toHaveProperty(["omniauth.error.app"]);
+          await expect(s.handlePhaseError(error)).rejects.toThrow(error);
+          expect(env).not.toHaveKey("omniauth.error.app");
         });
       });
 
@@ -875,7 +877,7 @@ describe("OmniAuth::Strategy", () => {
         const app = (env: Env) => [200, {}, [env["PATH_INFO"]]];
         const env = makeEnv("/elsewhere");
         expect(await new ExampleStrategy(app).call(env)).toEqual([200, {}, ["/elsewhere"]]);
-        expect(env).not.toHaveProperty(["omniauth.strategy"]);
+        expect(env).not.toHaveKey("omniauth.strategy");
       });
       it("sets omniauth.strategy on its own paths", async () => {
         const env = makeEnv("/auth/test");
@@ -984,12 +986,12 @@ describe("OmniAuth::Strategy", () => {
           options = { originParam: false };
           const env = makeEnv("/auth/test", { HTTP_REFERER: "http://example.com/origin" });
           await strategy().call(env);
-          expect(env["rack.session"]).not.toHaveProperty(["omniauth.origin"]);
+          expect(env["rack.session"]).not.toHaveKey("omniauth.origin");
         });
         it("does not store the referer as the origin when it is the request path", async () => {
           const env = makeEnv("/auth/test", { HTTP_REFERER: "http://example.com/auth/test" });
           await strategy().call(env);
-          expect(env["rack.session"]).not.toHaveProperty(["omniauth.origin"]);
+          expect(env["rack.session"]).not.toHaveKey("omniauth.origin");
         });
         it("stores the referer as the origin when the origin param has no value", async () => {
           const env = makeEnv("/auth/test", {
@@ -1002,7 +1004,7 @@ describe("OmniAuth::Strategy", () => {
         it("does not store a referer whose scheme could execute as script", async () => {
           const env = makeEnv("/auth/test", { HTTP_REFERER: "javascript:alert(document.cookie)" });
           await strategy().call(env);
-          expect(env["rack.session"]).not.toHaveProperty(["omniauth.origin"]);
+          expect(env["rack.session"]).not.toHaveKey("omniauth.origin");
         });
         it("stores the referer unchanged when it is valid", async () => {
           const referer = "http://example.com/origin";
@@ -1046,7 +1048,7 @@ describe("OmniAuth::Strategy", () => {
           });
           await strategy().call(env);
           expect(env["omniauth.params"]).toEqual({ foo: "bar" });
-          expect(env["rack.session"]).not.toHaveProperty(["omniauth.params"]);
+          expect(env["rack.session"]).not.toHaveKey("omniauth.params");
         });
         it("sets omniauth.params to an empty hash when none are stored", async () => {
           const env = makeEnv("/auth/test/callback");
@@ -1059,7 +1061,7 @@ describe("OmniAuth::Strategy", () => {
           });
           await strategy().call(env);
           expect(env["omniauth.origin"]).toBe("/origin");
-          expect(env["rack.session"]).not.toHaveProperty(["omniauth.origin"]);
+          expect(env["rack.session"]).not.toHaveKey("omniauth.origin");
         });
       });
 
@@ -1080,23 +1082,24 @@ describe("OmniAuth::Strategy", () => {
     });
 
     describe("receiving an OPTIONS request", () => {
-      function itBehavesLikeAnOptionsRequest(response: () => Promise<unknown>) {
+      describe("to the request path", () => {
+        const response = () => call("/auth/test", { REQUEST_METHOD: "OPTIONS" });
         it("responds with 200", async () => {
-          expect(((await response()) as unknown[])[0]).toBe(200);
+          expect((await response())[0]).toBe(200);
         });
         it("sets the Allow header properly", async () => {
-          expect(((await response()) as [unknown, Env])[1]["Allow"]).toBe("POST");
+          expect((await response())[1]["Allow"]).toBe("POST");
         });
-      }
-
-      describe("to the request path", () => {
-        itBehavesLikeAnOptionsRequest(() => call("/auth/test", { REQUEST_METHOD: "OPTIONS" }));
       });
 
       describe("to the request path", () => {
-        itBehavesLikeAnOptionsRequest(() =>
-          call("/auth/test/callback", { REQUEST_METHOD: "OPTIONS" }),
-        );
+        const response = () => call("/auth/test/callback", { REQUEST_METHOD: "OPTIONS" });
+        it("responds with 200", async () => {
+          expect((await response())[0]).toBe(200);
+        });
+        it("sets the Allow header properly", async () => {
+          expect((await response())[1]["Allow"]).toBe("POST");
+        });
       });
 
       describe("to some other path", () => {
@@ -1128,14 +1131,14 @@ describe("OmniAuth::Strategy", () => {
           options!["testOption"] = true;
           options!["mutateOnRequest"] = (options: Options) => options.delete("testOption");
           await call();
-          expect(strategy().options.isKey("testOption")).toBe(true);
+          expect(strategy().options).toHaveKey("testOption");
         });
         it("does not affect deep options", async () => {
           options!["deepOption"] = { testOption: true };
           options!["mutateOnRequest"] = (options: Options) =>
             (options.get("deepOption") as Options).delete("testOption");
           await call();
-          expect((strategy().options.get("deepOption") as Options).isKey("testOption")).toBe(true);
+          expect(strategy().options.get("deepOption")).toHaveKey("testOption");
         });
       });
 
@@ -1144,14 +1147,14 @@ describe("OmniAuth::Strategy", () => {
           options!["testOption"] = true;
           options!["mutateOnCallback"] = (options: Options) => options.delete("testOption");
           await call("/auth/test/callback", { REQUEST_METHOD: "POST" });
-          expect(strategy().options.isKey("testOption")).toBe(true);
+          expect(strategy().options).toHaveKey("testOption");
         });
         it("does not affect deep options", async () => {
           options!["deepOption"] = { testOption: true };
           options!["mutateOnCallback"] = (options: Options) =>
             (options.get("deepOption") as Options).delete("testOption");
           await call("/auth/test/callback", { REQUEST_METHOD: "POST" });
-          expect((strategy().options.get("deepOption") as Options).isKey("testOption")).toBe(true);
+          expect(strategy().options.get("deepOption")).toHaveKey("testOption");
         });
       });
     });
