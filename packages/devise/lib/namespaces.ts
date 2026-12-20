@@ -20,12 +20,13 @@ export interface DeviseNamespace extends AutoloadModule {
   OmniAuth?: AutoloadModule & {
     Config?: typeof import("./omniauth/config.js").Config;
     StrategyNotFound?: typeof import("./omniauth/config.js").StrategyNotFound;
-    UrlHelpers?: object;
+    UrlHelpers?: typeof import("./omniauth/url-helpers.js").UrlHelpers;
   };
   Mapping?: typeof import("./mapping.js").Mapping;
   SessionsController?: typeof import("./app/controllers/devise/sessions-controller.js").SessionsController;
   PasswordsController?: typeof import("./app/controllers/devise/passwords-controller.js").PasswordsController;
   ConfirmationsController?: typeof import("./app/controllers/devise/confirmations-controller.js").ConfirmationsController;
+  OmniauthCallbacksController?: typeof import("./app/controllers/devise/omniauth-callbacks-controller.js").OmniauthCallbacksController;
   UnlocksController?: typeof import("./app/controllers/devise/unlocks-controller.js").UnlocksController;
   RegistrationsController?: typeof import("./app/controllers/devise/registrations-controller.js").RegistrationsController;
   Models?: typeof import("./models.js").Models &

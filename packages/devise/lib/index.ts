@@ -3,6 +3,7 @@ import "./constants.generated.js";
 export { Devise, Getter } from "./devise.js";
 export { Delegator } from "./delegator.js";
 export { Config, StrategyNotFound } from "./omniauth/config.js";
+import "./omniauth/url-helpers.js";
 export { Mapping } from "./mapping.js";
 export { Models, MissingAttribute } from "./models.js";
 export { Encryptor } from "./encryptor.js";

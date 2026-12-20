@@ -969,7 +969,7 @@
     "residue": { "date.ts::DateInfinity": "Date::Infinity" }
   },
   "devise": {
-    "rows": 66,
+    "rows": 67,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -990,6 +990,7 @@
       "models/validatable.ts::ClassMethods": "Devise::Models::Validatable::ClassMethods",
       "omniauth/config.ts::Config": "Devise::OmniAuth::Config",
       "omniauth/config.ts::StrategyNotFound": "Devise::OmniAuth::StrategyNotFound",
+      "omniauth/url-helpers.ts::UrlHelpers": "Devise::OmniAuth::UrlHelpers",
       "orm.ts::DirtyTrackingActiveRecordMethods": "Devise::Orm::DirtyTrackingActiveRecordMethods",
       "orm.ts::DirtyTrackingMongoidMethods": "Devise::Orm::DirtyTrackingMongoidMethods",
       "trails/routes.ts::RouteSet": "Devise::RouteSet"
