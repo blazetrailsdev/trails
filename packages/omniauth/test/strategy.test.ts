@@ -811,7 +811,9 @@ describe("OmniAuth::Strategy", () => {
 
       it("escapes a valid UTF-8 string without copying or re-encoding it first", () => {
         const uri = "x'";
+        const decode = vi.spyOn(TextDecoder.prototype, "decode");
         expect(new ExampleStrategy(app).escapeJavascript(uri)).toBe("x\\u0027");
+        expect(decode).not.toHaveBeenCalled();
       });
 
       it("escapes a value that is only coercible through to_s", () => {
