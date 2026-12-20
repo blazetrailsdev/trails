@@ -29,6 +29,7 @@ if (rbObjRespondTo(Process, "fork")) {
     return null;
   };
 
+  ConnectionPool.ForkTracker = ForkTracker;
   prepend(rbObjSingletonClass(Process), ForkTracker);
 } else {
   ConnectionPool.INSTANCES = null;
@@ -40,8 +41,8 @@ if (rbObjRespondTo(Process, "fork")) {
 
 declare module "./connection-pool.js" {
   namespace ConnectionPool {
-    /** @internal */
     let afterFork: () => null | Promise<null>;
+    let ForkTracker: typeof import("./fork.js").ForkTracker | undefined;
     /** @internal */
     let INSTANCES: InstanceType<typeof ObjectSpace.WeakMap<ConnectionPool, ConnectionPool>> | null;
   }
