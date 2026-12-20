@@ -79,7 +79,7 @@ describe("TestKeyspaceNotificationsManager", () => {
 
   async function assertPop<T>(queue: Queue<T>, { timeout = 2 } = {}): Promise<T> {
     const value = await queue.pop(timeout);
-    if (value == null) expect.fail("timed out waiting for a queue item");
+    if (value == null) expect.unreachable("timed out waiting for a queue item");
     return value;
   }
 
@@ -88,7 +88,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     for (;;) {
       if (await block()) return;
 
-      if (Date.now() > deadline) expect.fail(`condition not met within ${timeout}s`);
+      if (Date.now() > deadline) expect.unreachable(`condition not met within ${timeout}s`);
       await sleep(0.01);
     }
   }
@@ -216,7 +216,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     await r.set("a", "v");
 
     expect((await assertPop(queue)).key).toBe("a");
-    expect(queue.isEmpty()).toBe(true);
+    expect(queue.isEmpty()).toBeTruthy();
     expect(await manager.patterns()).toEqual([channelA]);
   });
 
@@ -231,7 +231,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     await r.set("k", "v");
 
     expect((await assertPop(second)).event).toBe("set");
-    expect(first.isEmpty()).toBe(true);
+    expect(first.isEmpty()).toBeTruthy();
   });
 
   it("unsubscribe of unknown pattern is a noop", async () => {
@@ -254,18 +254,18 @@ describe("TestKeyspaceNotificationsManager", () => {
     await manager.subscribe(channel, { handler: queue.push });
     await manager.unsubscribe();
 
-    expect(await manager.patterns()).toEqual([]);
+    expect(await manager.patterns()).toHaveLength(0);
     await waitUntil(async () => !(await manager.isSubscribed()));
 
     await r.set("k", "v");
 
     await manager.subscribe(channel, { handler: queue.push });
 
-    expect(await manager.isSubscribed()).toBe(true);
+    expect(await manager.isSubscribed()).toBeTruthy();
     await r.del("k");
 
     expect((await assertPop(queue)).event).toBe("del");
-    expect(queue.isEmpty()).toBe(true);
+    expect(queue.isEmpty()).toBeTruthy();
   });
 
   it("close is idempotent and stops delivery", async () => {
@@ -275,14 +275,14 @@ describe("TestKeyspaceNotificationsManager", () => {
     await manager.close();
     await manager.close();
 
-    expect(await manager.isClosed()).toBe(true);
-    expect(await manager.isSubscribed()).toBe(false);
+    expect(await manager.isClosed()).toBeTruthy();
+    expect(await manager.isSubscribed()).toBeFalsy();
     await waitUntil(async () => Number(await r.pubsub("numpat")) === 0);
 
     await r.set("k", "v");
     await sleep(0.1);
 
-    expect(queue.isEmpty()).toBe(true);
+    expect(queue.isEmpty()).toBeTruthy();
     await expect(manager.subscribe(CHANNELS.keyspace("k", { db: DB }))).rejects.toThrow(
       SubscriptionError,
     );
@@ -309,7 +309,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     const manager = newManager();
     await manager.subscribe(CHANNELS.keyspace("k", { db: DB }));
 
-    expect(r.isSubscribed()).toBe(false);
+    expect(r.isSubscribed()).toBeFalsy();
     expect(await r.ping()).toBe("PONG");
   });
 
@@ -344,7 +344,8 @@ describe("TestKeyspaceNotificationsManager", () => {
     await r.set("old", "v");
     await r.set("new", "v");
 
-    const keys = [(await assertPop(queue)).key, (await assertPop(queue)).key];
+    const keys: string[] = [];
+    for (let i = 0; i < 2; i++) keys.push((await assertPop(queue)).key);
     expect(keys.sort()).toEqual(["new", "old"]);
   });
 
@@ -354,7 +355,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     await manager.onReconnect(() => reconnects.push(true));
     await manager.subscribe(CHANNELS.keyspace("old", { db: DB }), { handler: () => {} });
 
-    expect(reconnects.isEmpty()).toBe(true);
+    expect(reconnects.isEmpty()).toBeTruthy();
 
     await r.sendCommand(["client", "kill", "TYPE", "pubsub"]);
     await waitUntil(async () => !(await manager.isSubscribed()));
@@ -368,7 +369,14 @@ describe("TestKeyspaceNotificationsManager", () => {
     const build = (reconnectAttempts: unknown) =>
       new Manager({ redis: newClient(), reconnectAttempts: reconnectAttempts as number });
 
-    expect(() => build(1.5)).toThrow(/reconnect_attempts/);
+    expect(() => build(1.5)).toThrow(ArgumentError);
+    let message = "";
+    try {
+      build(1.5);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/reconnect_attempts/);
     expect(() => build(["fast"])).toThrow(ArgumentError);
     for (const delays of [[NaN], [Infinity], [-1], [0.5, NaN]]) {
       expect(() => build(delays)).toThrow(ArgumentError);
@@ -404,7 +412,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     await r.set("other", "v");
 
     expect((await assertPop(queue)).key).toBe("other");
-    expect(queue.isEmpty()).toBe(true);
+    expect(queue.isEmpty()).toBeTruthy();
   });
 
   it("transient in handler subscription leaves no residue", async () => {
@@ -456,7 +464,7 @@ describe("TestKeyspaceNotificationsManager", () => {
 
     await manager.unsubscribe(channel);
 
-    expect(entry.failed).toBe(true);
+    expect(entry.failed).toBeTruthy();
   });
 
   it("close interrupts a reconnect backoff", async () => {
@@ -471,7 +479,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     await manager.close();
     const elapsed = (Date.now() - started) / 1000;
 
-    expect(await manager.isClosed()).toBe(true);
+    expect(await manager.isClosed()).toBeTruthy();
     expect(elapsed).toBeLessThan(3);
   });
 
@@ -488,12 +496,12 @@ describe("TestKeyspaceNotificationsManager", () => {
     await waitUntil(async () => Number(await r.pubsub("numpat")) === 0);
     await sleep(0.2);
 
-    expect(await manager.isSubscribed()).toBe(false);
-    expect(await manager.patterns()).toEqual([]);
+    expect(await manager.isSubscribed()).toBeFalsy();
+    expect(await manager.patterns()).toHaveLength(0);
     expect(await manager.registeredPatterns()).toEqual([CHANNELS.keyspace("k", { db: DB })]);
     await r.set("k", "v");
     await sleep(0.1);
 
-    expect(queue.isEmpty()).toBe(true);
+    expect(queue.isEmpty()).toBeTruthy();
   });
 });
