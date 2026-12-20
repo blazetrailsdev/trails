@@ -195,3 +195,42 @@ describe("LibXML::XML::Parser::Context (trails)", () => {
     expect((await LibXML.XML.Parser.Context.file(file, 2)).options).toBe(2);
   });
 });
+
+describe("LibXML::XML::Parser error handler (trails)", () => {
+  it("passes a successful parse's warnings to the handler", () => {
+    const seen: string[] = [];
+    LibXML.XML.Error.setHandler((error) => seen.push(error.toString()));
+    LibXML.XML.Parser.string('<a xmlns="foo"/>').parse();
+    expect(seen).toEqual(["Warning: xmlns: URI foo is not absolute at :1."]);
+    LibXML.XML.Error.setHandler(LibXML.XML.Error.VERBOSE_HANDLER);
+  });
+
+  it("raises the context's last diagnostic when the context is parsed again", () => {
+    LibXML.XML.Error.setHandler(LibXML.XML.Error.QUIET_HANDLER);
+    const parser = LibXML.XML.Parser.string('<a xmlns="foo"/>');
+    parser.parse();
+    expect(() => parser.parse()).toThrow("Warning: xmlns: URI foo is not absolute at :1.");
+    expect(() => new LibXML.XML.SaxParser(parser.context).parse()).toThrow(
+      "Warning: xmlns: URI foo is not absolute at :1.",
+    );
+    LibXML.XML.Error.setHandler(LibXML.XML.Error.VERBOSE_HANDLER);
+  });
+});
+
+describe("LibXML::XML::SaxParser errors (trails)", () => {
+  it("passes warnings to on_error and fires no event on a closed context", () => {
+    const events: string[] = [];
+    const parser = LibXML.XML.SaxParser.string('<a xmlns="foo"/>');
+    parser.callbacks = {
+      ...LibXML.XML.SaxParser.Callbacks,
+      onStartDocument: () => events.push("start"),
+      onError: (error) => events.push(error.toString()),
+    };
+    parser.parse();
+    expect(events).toEqual(["start", "Warning: xmlns: URI foo is not absolute at :1."]);
+    parser.context.close();
+    events.length = 0;
+    expect(() => parser.parse()).toThrow("Warning: xmlns: URI foo is not absolute at :1.");
+    expect(events).toEqual([]);
+  });
+});
