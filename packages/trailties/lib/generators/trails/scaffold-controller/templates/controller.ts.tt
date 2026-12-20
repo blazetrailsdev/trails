@@ -1,9 +1,10 @@
+<% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
 <% const modelClassName = this.className().split("::").pop(); -%>
 <% const singular = ActiveSupport.Inflector.camelize(this.singularTableName(), false); -%>
 <% const plural = ActiveSupport.Inflector.camelize(this.pluralTableName(), false); -%>
 <% const params = `this._${ActiveSupport.Inflector.camelize(singular, false)}Params()`; -%>
 <% const ts = this.isTypeScript(); -%>
-import { <%= modelClassName %> } from "<%= "../".repeat(this.controllerClassPath().length + 1) %>models/<%= [...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %><%= this.ext() %>";
+import { <%= modelClassName %> } from "<%= "../".repeat(namespaceDirs.length + this.controllerClassPath().length + 1) %>models/<%= [...namespaceDirs, ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %><%= this.ext() %>";
 import { ApplicationController } from "<%= "../".repeat(this.controllerClassPath().length) || "./" %>application-controller<%= this.ext() %>";
 
 export class <%= this.controllerClassName().split("::").pop() %>Controller extends ApplicationController {

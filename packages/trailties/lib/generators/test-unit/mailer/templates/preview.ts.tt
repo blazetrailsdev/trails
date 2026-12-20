@@ -1,5 +1,6 @@
+<% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
 import { ActionMailer } from "@blazetrails/actionmailer";
-import { <%= this.className().split("::").pop() %>Mailer } from "<%= "../".repeat(this.classPathParts.length + 3) %>app/mailers/<%= this.classPathParts.map((p) => p + "/").join("") %><%= ActiveSupport.Inflector.dasherize(this.fileName) %>-mailer<%= this.ext() %>";
+import { <%= this.className().split("::").pop() %>Mailer } from "<%= "../".repeat(namespaceDirs.length + this.classPathParts.length + 3) %>app/mailers/<%= [...namespaceDirs, ...this.classPathParts].map((p) => p + "/").join("") %><%= ActiveSupport.Inflector.dasherize(this.fileName) %>-mailer<%= this.ext() %>";
 
 // Preview all emails at http://localhost:3000/trails/mailers/<%= this.filePath() %>_mailer
 export class <%= this.className().split("::").pop() %>MailerPreview extends ActionMailer.Preview {

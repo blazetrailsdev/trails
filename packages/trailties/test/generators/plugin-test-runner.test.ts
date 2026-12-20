@@ -65,7 +65,7 @@ describe("PluginTestRunnerTest", () => {
     await t.createTestFile("account");
     await t.pluginFile(
       "test/post.test.ts",
-      `import "./test_helper.js";
+      `import "./test-helper.js";
 import { describe, expect, it } from "vitest";
 
 describe("PostTest", () => {

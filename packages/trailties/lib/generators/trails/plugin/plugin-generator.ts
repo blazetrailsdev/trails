@@ -93,6 +93,7 @@ export class PluginBuilder {
 
   async gemfile(this: PluginBuilderHost): Promise<void> {
     await this.template("pnpm-workspace.yaml");
+    await this.template("tsconfig.json");
   }
 
   async license(this: PluginBuilderHost): Promise<void> {
@@ -154,7 +155,8 @@ export class PluginBuilder {
   /** @missingRailsArgs template — PERMANENT */
   async test(this: PluginBuilderHost): Promise<void> {
     await this.template("vitest.config.ts");
-    await this.template("test/test_helper.ts");
+    await this.template("test/test-helper.ts");
+    await this.template("test/global-setup.ts");
     await this.template("test/%namespaced_name%.test.ts");
 
     if (this.isEngine()) {
@@ -474,9 +476,11 @@ export class PluginGenerator extends AppBase {
     return [
       "@blazetrails/activerecord",
       "@blazetrails/activesupport",
+      "@blazetrails/actionmailer",
       "@blazetrails/actionpack",
       "@blazetrails/activejob",
       "@blazetrails/ruby-compat",
+      "@blazetrails/trails-tsc",
       "@blazetrails/trailties",
       "@blazetrails/zeitwerk",
     ];

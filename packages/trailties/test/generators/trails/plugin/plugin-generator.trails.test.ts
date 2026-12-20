@@ -147,14 +147,14 @@ describe("PluginBuilder", () => {
     await g["build"]("test");
     expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"./admin/version"');
     const test = await File.readAsync(`${root}/test/blog/admin.test.ts`);
-    expect(test).toContain('"./../test_helper.js"');
+    expect(test).toContain('"./../test-helper.js"');
     expect(await File.readAsync(`${root}/lib/blog/admin.ts`)).toContain('"../../package.json"');
   });
 
   it("loads every fixture set from the test helper", async () => {
     const g = generator("full");
     await g["build"]("test");
-    expect(await File.readAsync(`${root}/test/test_helper.ts`)).toContain('fixtures(":all")');
+    expect(await File.readAsync(`${root}/test/test-helper.ts`)).toContain('fixtures(":all")');
   });
 
   it("renders the root files", async () => {

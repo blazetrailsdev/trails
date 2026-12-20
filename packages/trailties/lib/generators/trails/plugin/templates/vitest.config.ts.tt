@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
     fileParallelism: false,
+    globalSetup: ["test/global-setup.ts"],
     include: ["test/**/*.test.ts"],
     exclude: ["test/{dummy,fixtures}/**/*.test.ts"],
   },

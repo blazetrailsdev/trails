@@ -1,5 +1,6 @@
+<% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
 import { describe, it } from "vitest";
-import "<%= "../".repeat(this.classPathParts.length + 1) %>test-helper.js";
+import "<%= "../".repeat(namespaceDirs.length + this.classPathParts.length + 1) %>test-helper.js";
 
 describe("<%= this.className() %>Test", () => {
   it.todo("the truth");
