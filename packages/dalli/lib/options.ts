@@ -22,8 +22,11 @@ export async function pipelineResponseSetup(this: ThreadsafeHost): Promise<unkno
   return await this._lock.synchronize(() => rbCallSuper(this, pipelineResponseSetup));
 }
 
-export async function pipelineNextResponses(this: ThreadsafeHost): Promise<unknown> {
-  return await this._lock.synchronize(() => rbCallSuper(this, pipelineNextResponses));
+export async function pipelineNextResponses(
+  this: ThreadsafeHost,
+  ...args: unknown[]
+): Promise<unknown> {
+  return await this._lock.synchronize(() => rbCallSuper(this, pipelineNextResponses, ...args));
 }
 
 export async function pipelineAbort(this: ThreadsafeHost, ...args: unknown[]): Promise<unknown> {

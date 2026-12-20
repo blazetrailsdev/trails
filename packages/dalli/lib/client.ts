@@ -342,6 +342,20 @@ export class Client {
   }
 
   /** @internal */
+  recordHitMissMetrics(
+    span: { addAttributes(attrs: { [key: string]: unknown }): unknown } | null,
+    keyCount: number,
+    hitCount: number,
+  ): void {
+    if (!span) return;
+
+    span.addAttributes({
+      "db.memcached.hit_count": hitCount,
+      "db.memcached.miss_count": keyCount - hitCount,
+    });
+  }
+
+  /** @internal */
   private async getMultiHash(
     keys: string[],
     reqOptions: RequestOptions = null,
@@ -381,20 +395,6 @@ export class Client {
         return hash;
       },
     );
-  }
-
-  /** @internal */
-  recordHitMissMetrics(
-    span: { addAttributes(attrs: { [key: string]: unknown }): unknown } | null,
-    keyCount: number,
-    hitCount: number,
-  ): void {
-    if (!span) return;
-
-    span.addAttributes({
-      "db.memcached.hit_count": hitCount,
-      "db.memcached.miss_count": keyCount - hitCount,
-    });
   }
 
   /** @internal */
@@ -460,6 +460,53 @@ export class Client {
       if (callerKey !== undefined) hash.set(callerKey, value);
     }
     return hash;
+  }
+
+  /** @internal */
+  getMultiAttributes(keys: string[]): { [key: string]: unknown } {
+    return Instrumentation.isEnabled()
+      ? this.multiTraceAttrs("get_multi", keys.length, keys)
+      : Client.EMPTY_ATTRIBUTES;
+  }
+
+  /** @internal */
+  traceAttrs(operation: string, key: string, server: Base): { [key: string]: unknown } {
+    const attrs: { [key: string]: unknown } = {
+      "db.operation.name": operation,
+      "server.address": server.hostname,
+    };
+    if (server.socketType === "tcp") attrs["server.port"] = server.port;
+    if (this._options.otelPeerService != null && this._options.otelPeerService !== false)
+      attrs["peer.service"] = this._options.otelPeerService;
+    return this.addQueryText(attrs, operation, key);
+  }
+
+  /** @internal */
+  multiTraceAttrs(operation: string, keyCount: number, keys: string[]): { [key: string]: unknown } {
+    const attrs: { [key: string]: unknown } = {
+      "db.operation.name": operation,
+      "db.memcached.key_count": keyCount,
+    };
+    if (this._options.otelPeerService != null && this._options.otelPeerService !== false)
+      attrs["peer.service"] = this._options.otelPeerService;
+    return this.addQueryText(attrs, operation, keys);
+  }
+
+  /** @internal */
+  addQueryText(
+    attrs: { [key: string]: unknown },
+    operation: string,
+    keyOrKeys: string | string[],
+  ): { [key: string]: unknown } {
+    switch (this._options.otelDbStatement) {
+      case "include":
+        attrs["db.query.text"] = `${operation} ${[keyOrKeys].flat().join(" ")}`;
+        break;
+      case "obfuscate":
+        attrs["db.query.text"] = `${operation} ?`;
+        break;
+    }
+    return attrs;
   }
 
   /** @internal */
@@ -579,51 +626,6 @@ export class Client {
       ...this._options,
       deadlineKey: this._deadlineKey,
     }));
-  }
-
-  /** @internal */
-  getMultiAttributes(keys: string[]): { [key: string]: unknown } {
-    return Instrumentation.isEnabled()
-      ? this.multiTraceAttrs("get_multi", keys.length, keys)
-      : Client.EMPTY_ATTRIBUTES;
-  }
-
-  /** @internal */
-  traceAttrs(operation: string, key: string, server: Base): { [key: string]: unknown } {
-    const attrs: { [key: string]: unknown } = {
-      "db.operation.name": operation,
-      "server.address": server.hostname,
-    };
-    if (server.socketType === "tcp") attrs["server.port"] = server.port;
-    if (this._options.otelPeerService) attrs["peer.service"] = this._options.otelPeerService;
-    return this.addQueryText(attrs, operation, key);
-  }
-
-  /** @internal */
-  multiTraceAttrs(operation: string, keyCount: number, keys: string[]): { [key: string]: unknown } {
-    const attrs: { [key: string]: unknown } = {
-      "db.operation.name": operation,
-      "db.memcached.key_count": keyCount,
-    };
-    if (this._options.otelPeerService) attrs["peer.service"] = this._options.otelPeerService;
-    return this.addQueryText(attrs, operation, keys);
-  }
-
-  /** @internal */
-  addQueryText(
-    attrs: { [key: string]: unknown },
-    operation: string,
-    keyOrKeys: string | string[],
-  ): { [key: string]: unknown } {
-    switch (this._options.otelDbStatement) {
-      case "include":
-        attrs["db.query.text"] = `${operation} ${[keyOrKeys].flat().join(" ")}`;
-        break;
-      case "obfuscate":
-        attrs["db.query.text"] = `${operation} ?`;
-        break;
-    }
-    return attrs;
   }
 
   /**

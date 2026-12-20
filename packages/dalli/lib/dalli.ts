@@ -89,7 +89,7 @@ export const Dalli = {
   Threadsafe: undefined as unknown as typeof Threadsafe,
   Protocol: {
     NOT_FOUND,
-    COMPACT_THRESHOLD: 4096,
+    COMPACT_THRESHOLD: undefined as unknown as number,
     HeldReplies: undefined as unknown as typeof HeldReplies,
     Base: undefined as unknown as typeof Base,
     Meta: {

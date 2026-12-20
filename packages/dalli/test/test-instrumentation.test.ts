@@ -3,6 +3,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { DalliError } from "../lib/dalli.js";
 import { Instrumentation } from "../lib/instrumentation.js";
+import { memcachedPersistent } from "./helper.js";
 
 class MockSpan {
   name: string;
@@ -214,6 +215,104 @@ describe("Dalli::Instrumentation", () => {
 
       expect(yieldedValue).toBeNull();
       expect(result).toBe("result");
+    });
+  });
+
+  describe("client integration with mock OpenTelemetry", () => {
+    let mockTracer: MockTracer;
+
+    beforeEach(() => {
+      mockTracer = defineMockOpenTelemetry();
+    });
+
+    afterEach(() => {
+      removeMockOpenTelemetry();
+    });
+
+    describe("server.address and server.port attributes", () => {
+      it("splits server.address and server.port for TCP servers", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.set("otel_test", "value");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.attributes["server.address"]).toBeTypeOf("string");
+          expect(span.attributes["server.port"]).not.toBeNull();
+          expect(span.attributes["server.port"]).toBeTypeOf("number");
+          expect(span.attributes["server.address"]).not.toContain(":");
+        });
+      });
+    });
+
+    describe("db.query.text attribute", () => {
+      it("includes full key text when otel_db_statement is :include", async () => {
+        await memcachedPersistent({ otelDbStatement: "include" }, async (dc) => {
+          await dc.set("mykey", "value");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.attributes["db.query.text"]).toBe("set mykey");
+        });
+      });
+
+      it("obfuscates key when otel_db_statement is :obfuscate", async () => {
+        await memcachedPersistent({ otelDbStatement: "obfuscate" }, async (dc) => {
+          await dc.set("mykey", "value");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.attributes["db.query.text"]).toBe("set ?");
+        });
+      });
+
+      it("omits db.query.text by default", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.set("mykey", "value");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.attributes["db.query.text"]).toBeUndefined();
+        });
+      });
+
+      it("includes keys for get_multi with :include", async () => {
+        await memcachedPersistent({ otelDbStatement: "include" }, async (dc) => {
+          await dc.set("gm1", "v1");
+          await dc.set("gm2", "v2");
+          mockTracer.spans.length = 0;
+
+          await dc.getMulti("gm1", "gm2");
+
+          const span = mockTracer.spans[0];
+          const text = span.attributes["db.query.text"];
+
+          expect(text).toContain("get_multi");
+          expect(text).toContain("gm1");
+          expect(text).toContain("gm2");
+        });
+      });
+    });
+
+    describe("peer.service attribute", () => {
+      it("includes peer.service when otel_peer_service is configured", async () => {
+        await memcachedPersistent({ otelPeerService: "my-cache" }, async (dc) => {
+          await dc.set("ps_test", "value");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.attributes["peer.service"]).toBe("my-cache");
+        });
+      });
+
+      it("omits peer.service by default", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.set("ps_test", "value");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.attributes["peer.service"]).toBeUndefined();
+        });
+      });
     });
   });
 });
