@@ -53,7 +53,7 @@ function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
   for (let o: object | null = Object(value); o && !descriptor; o = Object.getPrototypeOf(o)) {
     descriptor = Object.getOwnPropertyDescriptor(o, name);
   }
-  return !descriptor || "value" in descriptor || undecided.has(descriptor.get!)
+  return descriptor && ("value" in descriptor || undecided.has(descriptor.get!))
     ? read.apply(value, args)
     : read;
 }
