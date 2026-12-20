@@ -1,8 +1,4 @@
 import "./constants.generated.js";
-import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { rbFRequire } from "@blazetrails/ruby-compat/load";
-import { LoadError } from "@blazetrails/ruby-compat/load-error";
-import { Devise as DeviseModule } from "./namespaces.js";
 
 export { Devise, Getter } from "./devise.js";
 export { Delegator } from "./delegator.js";
@@ -35,18 +31,3 @@ export { Timeoutable } from "./models/timeoutable.js";
 export { Trackable } from "./models/trackable.js";
 export { Omniauthable } from "./models/omniauthable.js";
 export { VERSION } from "./version.js";
-
-try {
-  await rbFRequire(DeviseModule.loadPath, "devise/omniauth");
-} catch (e) {
-  if (!String(e).includes("Cannot find package '@blazetrails/omniauth'")) throw e;
-  Object.defineProperty(DeviseModule, "OmniAuth", {
-    configurable: true,
-    get() {
-      warn(
-        "Could not load 'omniauth'. Please ensure you have the omniauth gem >= 1.0.0 installed and listed in your Gemfile.",
-      );
-      throw new LoadError(String(e));
-    },
-  });
-}

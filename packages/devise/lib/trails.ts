@@ -5,7 +5,9 @@ import { TopLevel } from "@blazetrails/activesupport";
 import { CachingKeyGenerator, KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined } from "@blazetrails/ruby-compat/include";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Trails, type Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
@@ -42,6 +44,27 @@ export class Engine extends TrailsEngine {
     this.initializer("devise.deprecator", (app: Application) => {
       if (rbObjRespondTo(app, "deprecators")) app.deprecators.set("devise", Devise.deprecator());
     });
+
+    this.initializer(
+      "devise.require_omniauth",
+      { before: "load_config_initializers" },
+      async () => {
+        try {
+          await rbFRequire(Devise.loadPath, "devise/omniauth");
+        } catch (e) {
+          if (!String(e).includes("Cannot find package '@blazetrails/omniauth'")) throw e;
+          Object.defineProperty(Devise, "OmniAuth", {
+            configurable: true,
+            get() {
+              warn(
+                "Could not load 'omniauth'. Please ensure you have the omniauth gem >= 1.0.0 installed and listed in your Gemfile.",
+              );
+              throw new LoadError(String(e));
+            },
+          });
+        }
+      },
+    );
 
     this.initializer("devise.url_helpers", () => {
       Devise.includeHelpers(Devise.Controllers);
