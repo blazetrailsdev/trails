@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbAryInitialize } from "@blazetrails/ruby-compat/array";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { Monitor, newCond, type MonitorConditionVariable } from "@blazetrails/ruby-compat/monitor";
@@ -117,7 +118,7 @@ export class Manager {
     this._redis = redis;
     this._errorHandler = errorHandler;
     if (typeof reconnectAttempts === "number" && Number.isInteger(reconnectAttempts)) {
-      this._reconnectAttempts = Object.freeze(new Array<number>(reconnectAttempts).fill(0));
+      this._reconnectAttempts = Object.freeze(rbAryInitialize(reconnectAttempts, 0));
     } else if (Array.isArray(reconnectAttempts)) {
       if (
         !reconnectAttempts.every(
@@ -146,7 +147,7 @@ export class Manager {
       typeof patterns.at(-1) === "function" ? (patterns.pop() as unknown as Handler) : null;
     const last = patterns.at(-1);
     let { handler = null } =
-      last != null && typeof last === "object"
+      last != null && Object.getPrototypeOf(last) === Object.prototype
         ? (patterns.pop() as unknown as { handler?: Handler | null })
         : {};
     if (patterns.length === 0) throw new ArgumentError("no patterns given");
@@ -813,9 +814,9 @@ export class Manager {
     let reissuedSession: number | null = null;
     await this._lock.synchronize(async () => {
       while (
-        !patterns.every(
+        patterns.some(
           (pattern) =>
-            !(this._confirmed.has(pattern) && this._handlers.get(pattern) === owned.get(pattern)),
+            this._confirmed.has(pattern) && this._handlers.get(pattern) === owned.get(pattern),
         )
       ) {
         const remaining = deadline - Process.clockGettime(Process.CLOCK_MONOTONIC);
@@ -1000,8 +1001,9 @@ export class Manager {
       if (handler) {
         await handler(error);
       } else {
-        const e = error as Error;
-        warn(`Redis keyspace notifications error: ${e.constructor.name}: ${e.message}`);
+        warn(
+          `Redis keyspace notifications error: ${rbModName(rbObjClass(error)) as string}: ${(error as Error).message}`,
+        );
       }
     } catch (error) {
       if (
