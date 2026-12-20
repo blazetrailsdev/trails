@@ -1662,3 +1662,55 @@ describe("a Hash subclass that converts its keys", () => {
     expect(rbObjAsString(hash())).toBe("downcased");
   });
 });
+
+describe("Hash#zip", () => {
+  it("pairs each entry with the other enums, filling with nil", () => {
+    const h = new Hash<string, number>().set("foo", 0).set("bar", 1);
+    expect(h.zip([7], new Set([8, 9]))).toEqual([
+      [["foo", 0], 7, 8],
+      [["bar", 1], null, 9],
+    ]);
+  });
+
+  it("yields each sub-array to a block and returns nil", () => {
+    const seen: unknown[] = [];
+    expect(
+      new Hash<string, number>().set("a", 1).zip([2], (tmp: unknown[]) => seen.push(tmp)),
+    ).toBeNull();
+    expect(seen).toEqual([[["a", 1], 2]]);
+  });
+
+  it("raises TypeError for an argument without each, even on an empty receiver", () => {
+    expect(() => new Hash().zip(1)).toThrow(TypeError);
+    expect(() => new Hash().zip(1)).toThrow("wrong argument type Integer (must respond to :each)");
+  });
+});
+
+describe("Hash#cycle", () => {
+  it("yields each pair n times and returns nil", () => {
+    const a: unknown[] = [];
+    const h = new Hash<string, number>().set("foo", 0).set("bar", 1);
+    expect(h.cycle(2, (pair: unknown) => a.push(pair))).toBeNull();
+    expect(a).toEqual([
+      ["foo", 0],
+      ["bar", 1],
+      ["foo", 0],
+      ["bar", 1],
+    ]);
+  });
+
+  it("does not call the block for a count of zero or less", () => {
+    const a: unknown[] = [];
+    expect(
+      new Hash<string, number>().set("a", 1).cycle(0, (pair: unknown) => a.push(pair)),
+    ).toBeNull();
+    expect(a).toEqual([]);
+  });
+
+  it("returns an Enumerator sized by enum_cycle_size without a block", () => {
+    const h = new Hash<string, number>().set("a", 1).set("b", 2);
+    expect(h.cycle()).toBeInstanceOf(Enumerator);
+    expect(h.cycle(3)!.size()).toBe(6);
+    expect(h.cycle()!.size()).toBe(Infinity);
+  });
+});

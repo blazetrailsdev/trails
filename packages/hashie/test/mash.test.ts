@@ -162,7 +162,7 @@ describe("Hashie::Mash", () => {
     expect(subject.type).toBe("Steve");
   });
 
-  // BLOCKED: ruby-compat-hash-answers-enumerable-zip-cycle-and-object-id
+  // PERMANENT-SKIP: packages/hashie/CLAUDE.md, "`Kernel#object_id` is not a `Mash` method".
   it.skip("logs a warning when overriding built-in methods", () => {
     new Hashie.Mash({ objectId: { two: 2 } });
 
@@ -229,8 +229,7 @@ describe("Hashie::Mash", () => {
     expect(loggerOutput()).toBeEmpty();
   });
 
-  // BLOCKED: ruby-compat-hash-answers-enumerable-zip-cycle-and-object-id
-  it.skip("writes to logger when a key is overridden that is not ignored", () => {
+  it("writes to logger when a key is overridden that is not ignored", () => {
     const mashClass = class extends Hashie.Mash {
       static {
         this.disableWarnings("merge");

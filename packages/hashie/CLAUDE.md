@@ -31,6 +31,16 @@ skips for `mash.rb` in `parity.config.ts`, and `load`'s examples in
 `mash_spec.rb` are parked as `it.skip` under a `PERMANENT-SKIP:` line citing this
 section. Ruled by the operator on 2026-12-16.
 
+## `Kernel#object_id` is not a `Mash` method
+
+`Mash#log_collision?` (`vendor/hashie/v5.2.0/lib/hashie/mash.rb`) warns when a
+key names a method the Mash answers. Ruby's `Kernel#object_id` is one, so
+`mash_spec.rb:141` expects a warning for an `object_id` key. The ruby-compat
+`Hash` does not answer `objectId`, so that example is parked under a
+`PERMANENT-SKIP:` line citing this section. `Enumerable#zip` and
+`Enumerable#cycle` are ported as `Hash#zip` and `Hash#cycle`, so a `zip` or
+`cycle` key warns as in Ruby and `mash_spec.rb:198` runs. Ruled by the operator on 2026-12-20.
+
 ## A Symbol key keeps its colon (`stringify_keys`, `to_hash`)
 
 `stringify_keys` and `to_hash(symbolize_keys: true)` turn on whether a key is a

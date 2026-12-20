@@ -1,6 +1,8 @@
 import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
-import { aryDelete, arySlice } from "./array.js";
+import { aryDelete, arySlice, rbCheckArrayType } from "./array.js";
+import { take } from "./enumerable.js";
+import { checkArity, num2long } from "./string/support.js";
 import { Enumerator } from "./enumerator.js";
 import { FrozenError } from "./frozen-error.js";
 import { KeyError } from "./key-error.js";
@@ -12,6 +14,7 @@ import {
   rbInspect,
   rbObjClass,
   rbObjClassname,
+  rbObjRespondTo,
 } from "./object.js";
 import { rbEql, rbEqual, rbHashEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
@@ -2168,6 +2171,108 @@ export class Hash<K, V> extends Map<K, V> {
    */
   toA(): [K, V][] {
     return [...this];
+  }
+
+  /**
+   * `Enumerable#cycle` (`vendor/ruby/v3.3.11/enum.c:3726` `enum_cycle`, over
+   * `cycle_i` `:3668`, sized by `enum_cycle_size` `:3678`). A trailing
+   * function is the block.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  cycle(...argv: unknown[]): Enumerator<[K, V]> | null {
+    const block =
+      typeof argv.at(-1) === "function" ? (argv.pop() as (pair: [K, V]) => unknown) : null;
+    let nv: unknown;
+    let n: number;
+
+    checkArity(argv.length, 0, 1);
+
+    if (block === null) {
+      return new Enumerator<[K, V]>(this, "cycle", argv, (...args: unknown[]) => {
+        let mul = 0;
+        const n = args.length > 0 ? args[0] : null;
+        if (n != null) mul = num2long(n);
+
+        const size = this.size;
+        if (size === 0) return size;
+
+        if (n == null) return Infinity;
+        if (mul <= 0) return 0;
+        return size * mul;
+      });
+    }
+    if (argv.length === 0 || (nv = argv[0]) == null) {
+      n = -1;
+    } else {
+      n = num2long(nv);
+      if (n <= 0) return null;
+    }
+    const ary: [K, V][] = [];
+    for (const pair of this) {
+      ary.push(pair);
+      block(pair);
+    }
+    const len = ary.length;
+    if (len === 0) return null;
+    while (n < 0 || 0 < --n) {
+      for (let i = 0; i < len; i++) {
+        block(ary[i]);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * `Enumerable#zip` (`vendor/ruby/v3.3.11/enum.c:3449` `enum_zip`, over
+   * `zip_ary` `:3295` and `zip_i` `:3343`). A trailing function is the block.
+   * A non-Array argument is read through `take` in place of `to_enum(:each)`'s
+   * `next`, which is async here.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  zip(...argv: unknown[]): [[K, V], ...unknown[]][] | null {
+    const block =
+      typeof argv.at(-1) === "function" ? (argv.pop() as (tmp: unknown[]) => unknown) : null;
+    let result: [[K, V], ...unknown[]][] | null = null;
+    const args = [...argv];
+    let allary = true;
+
+    for (let i = 0; i < args.length; i++) {
+      const ary = rbCheckArrayType(args[i]);
+      if (ary === null) {
+        allary = false;
+        break;
+      }
+      args[i] = ary;
+    }
+    if (!allary) {
+      for (let i = 0; i < args.length; i++) {
+        if (!rbObjRespondTo(args[i], "each")) {
+          throw new TypeError(
+            `wrong argument type ${rbObjClassname(args[i])} (must respond to :each)`,
+          );
+        }
+        args[i] = take(args[i] as Iterable<unknown>, this.size);
+      }
+    }
+    if (block === null) {
+      result = [];
+    }
+
+    let n = 0;
+    for (const pair of this) {
+      const tmp: [[K, V], ...unknown[]] = [pair];
+      for (const e of args as unknown[][]) tmp.push(e.length <= n ? null : e[n]);
+      n++;
+      if (result === null) {
+        block!(tmp);
+      } else {
+        result.push(tmp);
+      }
+    }
+
+    return result;
   }
 
   /**
