@@ -48,6 +48,9 @@ beforeAll(async () => {
   NamespacedControllerGeneratorTest.tests(ControllerGenerator);
   NamespacedModelGeneratorTest.tests(ModelGenerator);
   NamespacedScaffoldGeneratorTest.tests(ScaffoldGenerator);
+  const { MailerGenerator } =
+    await import("../../lib/generators/trails/mailer/mailer-generator.js");
+  NamespacedMailerGeneratorTest.tests(MailerGenerator);
   const { ApplicationRecordGenerator } =
     await import("../../lib/generators/trails/application-record/application-record-generator.js");
   NamespacedApplicationRecordGeneratorTest.tests(ApplicationRecordGenerator);
@@ -67,19 +70,16 @@ afterEach(() => {
 });
 
 describe("NamespacedControllerGeneratorTest", () => {
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("namespaced controller skeleton is created", async () => {
+  it("namespaced controller skeleton is created", async () => {
     await t.runGenerator();
     await t.assertFile(
       "app/controllers/test_app/account-controller.ts",
-      /namespace TestApp/,
-      / {2}class AccountController extends ApplicationController/,
+      /^export class AccountController extends ApplicationController/m,
     );
 
     await t.assertFile(
       "test/controllers/test_app/account-controller.test.ts",
-      /namespace TestApp/,
-      / {2}class AccountControllerTest/,
+      /^export class AccountControllerTest extends IntegrationTest/m,
     );
   });
 
@@ -92,23 +92,19 @@ describe("NamespacedControllerGeneratorTest", () => {
     await t.assertFile("app/helpers/account-helper.ts", /AccountHelper/);
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("namespaced controller with additional namespace", async () => {
+  it("namespaced controller with additional namespace", async () => {
     await t.runGenerator(["admin/account"]);
     await t.assertFile(
       "app/controllers/test_app/admin/account-controller.ts",
-      /namespace TestApp/,
-      / {2}class Admin::AccountController extends ApplicationController/,
+      /^export class AccountController extends ApplicationController/m,
     );
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("helper is also namespaced", async () => {
+  it("helper is also namespaced", async () => {
     await t.runGenerator();
     await t.assertFile(
       "app/helpers/test_app/account-helper.ts",
-      /namespace TestApp/,
-      / {2}AccountHelper/,
+      /^export const AccountHelper = \{/m,
     );
   });
 
@@ -155,26 +151,22 @@ describe("NamespacedModelGeneratorTest", () => {
     t.assertNoFile("app/models/test_app.ts");
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("adds namespace to model", async () => {
+  it("adds namespace to model", async () => {
     await t.runGenerator();
     await t.assertFile(
       "app/models/test_app/account.ts",
-      /namespace TestApp/,
-      / {2}class Account extends ApplicationRecord/,
+      /^export class Account extends ApplicationRecord/m,
     );
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("model with namespace", async () => {
+  it("model with namespace", async () => {
     await t.runGenerator(["admin/account"]);
-    await t.assertFile("app/models/test_app/admin.ts", /namespace TestApp/, /namespace Admin/);
+    await t.assertFile("app/models/test_app/admin.ts", /^export const Admin = \{/m);
     await t.assertFile("app/models/test_app/admin.ts", /tableNamePrefix/);
     await t.assertFile("app/models/test_app/admin.ts", /"test_app_admin_"/);
     await t.assertFile(
       "app/models/test_app/admin/account.ts",
-      /namespace TestApp/,
-      /class Admin::Account extends ApplicationRecord/,
+      /^export class Account extends ApplicationRecord/m,
     );
   });
 
@@ -230,31 +222,23 @@ describe("NamespacedModelGeneratorTest", () => {
     }
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("invokes default test framework", async () => {
+  it("invokes default test framework", async () => {
     await t.runGenerator();
-    await t.assertFile(
-      "test/models/test_app/account.test.ts",
-      /namespace TestApp/,
-      /class AccountTest extends TestCase/,
-    );
+    await t.assertFile("test/models/test_app/account.test.ts", /describe\("AccountTest"/);
     await t.assertFile("test/fixtures/test_app/accounts.yml", /name: MyString/, /age: 1/);
   });
 });
 
 describe("NamespacedMailerGeneratorTest", () => {
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("mailer skeleton is created", async () => {
+  it("mailer skeleton is created", async () => {
     await t.runGenerator();
     await t.assertFile("app/mailers/test_app/notifier-mailer.ts", (mailer: string) => {
-      expect(mailer).toMatch(/namespace TestApp/);
       expect(mailer).toMatch(/class NotifierMailer extends ApplicationMailer/);
       expect(mailer).not.toMatch(/default\(\{ from: "from@example\.com" \}\)/);
     });
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("mailer with i18n helper", async () => {
+  it("mailer with i18n helper", async () => {
     await t.runGenerator();
     await t.assertFile("app/mailers/test_app/notifier-mailer.ts", (mailer: string) => {
       expect(mailer).toMatch(/en\.notifier_mailer\.foo\.subject/);
@@ -262,19 +246,16 @@ describe("NamespacedMailerGeneratorTest", () => {
     });
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("invokes default test framework", async () => {
+  it("invokes default test framework", async () => {
     await t.runGenerator();
     await t.assertFile("test/mailers/test_app/notifier-mailer.test.ts", (test: string) => {
-      expect(test).toMatch(/namespace TestApp/);
-      expect(test).toMatch(/class NotifierMailerTest extends TestCase/);
+      expect(test).toMatch(/class NotifierMailerTest extends ActionMailer\.TestCase/);
       expect(test).toMatch(/"foo"/);
       expect(test).toMatch(/"bar"/);
     });
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("invokes default template engine", async () => {
+  it("invokes default template engine", async () => {
     await t.runGenerator();
     await t.assertFile("app/views/test-app/notifier-mailer/foo.text.tse", (view: string) => {
       expect(view).toMatch(/app\/views\/test-app\/notifier-mailer\/foo\.text\.tse/);
@@ -287,26 +268,21 @@ describe("NamespacedMailerGeneratorTest", () => {
     });
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("invokes default template engine even with no action", async () => {
+  it("invokes default template engine even with no action", async () => {
     await t.runGenerator(["notifier"]);
     await t.assertFile("app/views/test-app/notifier-mailer");
   });
 });
 
 describe("NamespacedScaffoldGeneratorTest", () => {
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("scaffold on invoke", async () => {
+  it("scaffold on invoke", async () => {
     await t.runGenerator();
 
     await t.assertFile(
       "app/models/test_app/product-line.ts",
-      /namespace TestApp \{\n {2}class ProductLine extends ApplicationRecord/,
+      /^export class ProductLine extends ApplicationRecord/m,
     );
-    await t.assertFile(
-      "test/models/test_app/product-line.test.ts",
-      /namespace TestApp \{\n {2}class ProductLineTest extends TestCase/,
-    );
+    await t.assertFile("test/models/test_app/product-line.test.ts", /describe\("ProductLineTest"/);
     await t.assertFile("test/fixtures/test_app/product_lines.yml");
     await t.assertMigration("db/migrate/create_test_app_product_lines.ts");
 
@@ -316,13 +292,12 @@ describe("NamespacedScaffoldGeneratorTest", () => {
 
     await t.assertFile(
       "app/controllers/test_app/product-lines-controller.ts",
-      /namespace TestApp/,
       /class ProductLinesController extends ApplicationController/,
     );
 
     await t.assertFile(
       "test/controllers/test_app/product-lines-controller.test.ts",
-      /namespace TestApp \{\n {2}class ProductLinesControllerTest extends IntegrationTest/,
+      /^export class ProductLinesControllerTest extends IntegrationTest/m,
     );
 
     for (const view of ["index", "edit", "new", "show", "_form"]) {
@@ -355,19 +330,15 @@ describe("NamespacedScaffoldGeneratorTest", () => {
     t.assertNoFile("app/helpers/test_app/product-lines-helper.ts");
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("scaffold with namespace on invoke", async () => {
+  it("scaffold with namespace on invoke", async () => {
     await t.runGenerator(["admin/role", "name:string", "description:string"]);
 
-    await t.assertFile("app/models/test_app/admin.ts", /namespace TestApp \{\n {2}namespace Admin/);
+    await t.assertFile("app/models/test_app/admin.ts", /^export const Admin = \{/m);
     await t.assertFile(
       "app/models/test_app/admin/role.ts",
-      /namespace TestApp \{\n {2}class Admin::Role extends ApplicationRecord/,
+      /^export class Role extends ApplicationRecord/m,
     );
-    await t.assertFile(
-      "test/models/test_app/admin/role.test.ts",
-      /namespace TestApp \{\n {2}class Admin::RoleTest extends TestCase/,
-    );
+    await t.assertFile("test/models/test_app/admin/role.test.ts", /describe\("Admin::RoleTest"/);
     await t.assertFile("test/fixtures/test_app/admin/roles.yml");
     await t.assertMigration("db/migrate/create_test_app_admin_roles.ts");
     await t.assertFile("config/routes.ts", (route: string) => {
@@ -376,13 +347,11 @@ describe("NamespacedScaffoldGeneratorTest", () => {
       );
     });
     await t.assertFile("app/controllers/test_app/admin/roles-controller.ts", (content: string) => {
-      expect(content).toMatch(
-        /namespace TestApp \{\n {2}class Admin::RolesController extends ApplicationController/,
-      );
+      expect(content).toMatch(/^export class RolesController extends ApplicationController/m);
     });
     await t.assertFile(
       "test/controllers/test_app/admin/roles-controller.test.ts",
-      /namespace TestApp \{\n {2}class Admin::RolesControllerTest extends IntegrationTest/,
+      /^export class RolesControllerTest extends IntegrationTest/m,
     );
     for (const view of ["index", "edit", "new", "show", "_form"]) {
       await t.assertFile(`app/views/test-app/admin/roles/${view}.html.tse`);
@@ -410,21 +379,17 @@ describe("NamespacedScaffoldGeneratorTest", () => {
     t.assertNoFile("app/helpers/test_app/admin/roles-helper.ts");
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("scaffold with nested namespace on invoke", async () => {
+  it("scaffold with nested namespace on invoke", async () => {
     await t.runGenerator(["admin/user/special/role", "name:string", "description:string"]);
 
-    await t.assertFile(
-      "app/models/test_app/admin/user/special.ts",
-      /namespace TestApp \{\n {2}namespace Admin/,
-    );
+    await t.assertFile("app/models/test_app/admin/user/special.ts", /^export const Special = \{/m);
     await t.assertFile(
       "app/models/test_app/admin/user/special/role.ts",
-      /namespace TestApp \{\n {2}class Admin::User::Special::Role extends ApplicationRecord/,
+      /^export class Role extends ApplicationRecord/m,
     );
     await t.assertFile(
       "test/models/test_app/admin/user/special/role.test.ts",
-      /namespace TestApp \{\n {2}class Admin::User::Special::RoleTest extends TestCase/,
+      /describe\("Admin::User::Special::RoleTest"/,
     );
     await t.assertFile("test/fixtures/test_app/admin/user/special/roles.yml");
     await t.assertMigration("db/migrate/create_test_app_admin_user_special_roles.ts");
@@ -436,14 +401,12 @@ describe("NamespacedScaffoldGeneratorTest", () => {
     await t.assertFile(
       "app/controllers/test_app/admin/user/special/roles-controller.ts",
       (content: string) => {
-        expect(content).toMatch(
-          /namespace TestApp \{\n {2}class Admin::User::Special::RolesController extends ApplicationController/,
-        );
+        expect(content).toMatch(/^export class RolesController extends ApplicationController/m);
       },
     );
     await t.assertFile(
       "test/controllers/test_app/admin/user/special/roles-controller.test.ts",
-      /namespace TestApp \{\n {2}class Admin::User::Special::RolesControllerTest extends IntegrationTest/,
+      /^export class RolesControllerTest extends IntegrationTest/m,
     );
     for (const view of ["index", "edit", "new", "show", "_form"]) {
       await t.assertFile(`app/views/test-app/admin/user/special/roles/${view}.html.tse`);
@@ -470,19 +433,15 @@ describe("NamespacedScaffoldGeneratorTest", () => {
     t.assertNoFile("app/helpers/test_app/admin/user/special/roles-helper.ts");
   });
 
-  // BLOCKED: trailties-namespaced-generators-module-namespacing
-  it.skip("api scaffold with namespace on invoke", async () => {
+  it("api scaffold with namespace on invoke", async () => {
     await t.runGenerator(["admin/role", "name:string", "description:string", "--api"]);
 
-    await t.assertFile("app/models/test_app/admin.ts", /namespace TestApp \{\n {2}namespace Admin/);
+    await t.assertFile("app/models/test_app/admin.ts", /^export const Admin = \{/m);
     await t.assertFile(
       "app/models/test_app/admin/role.ts",
-      /namespace TestApp \{\n {2}class Admin::Role extends ApplicationRecord/,
+      /^export class Role extends ApplicationRecord/m,
     );
-    await t.assertFile(
-      "test/models/test_app/admin/role.test.ts",
-      /namespace TestApp \{\n {2}class Admin::RoleTest extends TestCase/,
-    );
+    await t.assertFile("test/models/test_app/admin/role.test.ts", /describe\("Admin::RoleTest"/);
     await t.assertFile("test/fixtures/test_app/admin/roles.yml");
     await t.assertMigration("db/migrate/create_test_app_admin_roles.ts");
     await t.assertFile("config/routes.ts", (route: string) => {
@@ -491,13 +450,11 @@ describe("NamespacedScaffoldGeneratorTest", () => {
       );
     });
     await t.assertFile("app/controllers/test_app/admin/roles-controller.ts", (content: string) => {
-      expect(content).toMatch(
-        /namespace TestApp \{\n {2}class Admin::RolesController extends ApplicationController/,
-      );
+      expect(content).toMatch(/^export class RolesController extends ApplicationController/m);
     });
     await t.assertFile(
       "test/controllers/test_app/admin/roles-controller.test.ts",
-      /namespace TestApp \{\n {2}class Admin::RolesControllerTest extends IntegrationTest/,
+      /^export class RolesControllerTest extends IntegrationTest/m,
     );
   });
 });

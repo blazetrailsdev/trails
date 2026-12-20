@@ -476,6 +476,7 @@ export class PluginGenerator extends AppBase {
     return [
       "@blazetrails/activerecord",
       "@blazetrails/activesupport",
+      "@blazetrails/actionmailer",
       "@blazetrails/actionpack",
       "@blazetrails/activejob",
       "@blazetrails/ruby-compat",
