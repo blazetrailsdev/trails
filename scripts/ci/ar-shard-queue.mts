@@ -75,7 +75,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
           response instanceof Response &&
           response.headers.get("x-ratelimit-remaining") === "0"
         ? Math.max(0, Number(reset) * 1000 - Date.now())
-        : limited
+        : limited || refused
           ? 60_000
           : 2000 * attempt;
     await new Promise((resolve) => setTimeout(resolve, wait));
