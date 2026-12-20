@@ -1,4 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Errno } from "@blazetrails/ruby-compat/errno";
+import type { Exception } from "@blazetrails/ruby-compat/exception";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbBuiltinClassName } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
@@ -38,10 +40,12 @@ export class Context {
     }
   }
 
-  static document(document: Document | null): Context {
+  static document(document: Document | null, options: number | null = null): Context {
     if (!(document instanceof Document))
       throw new TypeError("Must pass an LibXML::XML::Document object");
-    return new Context(document.toString({ indent: false }));
+    const result = new Context(document.toString({ indent: false }));
+    result.options = options;
+    return result;
   }
 
   static async file(file: string | null, options: number | null = null): Promise<Context> {
@@ -51,7 +55,10 @@ export class Context {
     try {
       bytes = await File.binreadAsync(file);
     } catch (e) {
-      const error = new Error(`failed to load "${file}": ${(e as { message: string }).message}`);
+      const errno = (Errno as Record<string, new () => Exception>)[(e as { code: string }).code];
+      const error = new Error(
+        `failed to load "${file}": ${errno != null ? new errno().message : (e as Exception).message}`,
+      );
       error.level = Error.WARNING;
       throw error;
     }
@@ -61,18 +68,21 @@ export class Context {
     return result;
   }
 
-  static io(io: IO | null): Context {
+  static io(io: IO | null, options: number | null = null): Context {
     if (io == null) throw new TypeError("Must pass in an IO object");
     const result = new Context(io.read() ?? "");
     result.io = io;
+    result.options = options;
     return result;
   }
 
-  static string(string: string | null): Context {
+  static string(string: string | null, options: number | null = null): Context {
     if (typeof string !== "string")
       throw new TypeError(`wrong argument type ${rbBuiltinClassName(string)} (expected String)`);
     if (string.length === 0)
       throw new ArgumentError("Must specify a string with one or more characters");
-    return new Context(string);
+    const result = new Context(string);
+    result.options = options;
+    return result;
   }
 }

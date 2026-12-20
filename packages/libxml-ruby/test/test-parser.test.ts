@@ -207,7 +207,7 @@ describe("TestParser", () => {
     expect(doc.root!.content).toContain("m\u00f6tley_cr\u00fce");
   });
 
-  // PERMANENT-SKIP: libxml2-wasm ErrorDetail carries only message, file, level, line and col (libxml2-wasm/lib/libxml2.d.mts ErrorDetail), so XML::Error#domain, #code, #str1-3 and #int1-2 cannot be read (test_parser.rb:223-268).
+  // BLOCKED: libxml-ruby-error-domain-code-fields — XML::Error#domain, #code, #str1-3 and #int1-2 are not read from libxml2-wasm.
   it.skip("error", () => {
     let error: unknown;
     try {
@@ -228,7 +228,7 @@ describe("TestParser", () => {
     expect(xerror.node).toBeNull();
   });
 
-  // PERMANENT-SKIP: libxml2-wasm ErrorDetail carries only message, file, level, line and col (libxml2-wasm/lib/libxml2.d.mts ErrorDetail), so XML::Error#domain, #code, #str1-3 and #int1-2 cannot be read (test_parser.rb:223-268).
+  // BLOCKED: libxml-ruby-error-domain-code-fields — XML::Error#domain, #code, #str1-3 and #int1-2 are not read from libxml2-wasm.
   it.skip("bad xml", () => {
     const parser = LibXML.XML.Parser.string(
       '<ruby_array uga="booga" foo="bar"<fixnum>one</fixnum><fixnum>two</fixnum></ruby_array>',
