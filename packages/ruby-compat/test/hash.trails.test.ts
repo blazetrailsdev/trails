@@ -1662,3 +1662,26 @@ describe("a Hash subclass that converts its keys", () => {
     expect(rbObjAsString(hash())).toBe("downcased");
   });
 });
+
+describe("Hash#zip", () => {
+  it("pairs each entry with the other enums, filling with nil", () => {
+    const h = new Hash<string, number>().set("foo", 0).set("bar", 1);
+    expect(h.zip([7], new Set([8, 9]))).toEqual([
+      [["foo", 0], 7, 8],
+      [["bar", 1], null, 9],
+    ]);
+  });
+
+  it("yields each sub-array to a block and returns nil", () => {
+    const seen: unknown[] = [];
+    expect(
+      new Hash<string, number>().set("a", 1).zip([2], (tmp: unknown[]) => seen.push(tmp)),
+    ).toBeNull();
+    expect(seen).toEqual([[["a", 1], 2]]);
+  });
+
+  it("raises TypeError for an argument without each, even on an empty receiver", () => {
+    expect(() => new Hash().zip(1)).toThrow(TypeError);
+    expect(() => new Hash().zip(1)).toThrow("wrong argument type Integer (must respond to :each)");
+  });
+});

@@ -12,7 +12,7 @@ import { Hashie } from "@blazetrails/hashie";
 const mash = new Hashie.Mash({ name: "Ada", info: { email: "ada@example.com" } });
 mash.name; // "Ada"
 mash.info.email; // "ada@example.com"
-mash.isName; // "Ada" (Ruby's `name?`)
+mash.isName; // true (Ruby's `name?`)
 ```
 
 `isName` is Ruby's `name?`, `nameBang` is `name!`, and an assignment

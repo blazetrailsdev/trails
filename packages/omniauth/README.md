@@ -12,9 +12,7 @@ Mount the builder as middleware and name each provider, as
 `config/initializers/omniauth.rb` does in a Rails app:
 
 ```ts
-import { Builder, OmniAuth } from "@blazetrails/omniauth";
-
-OmniAuth.config().setRequestValidationPhase(OmniAuth.AuthenticityTokenProtection);
+import { Builder } from "@blazetrails/omniauth";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("developer");
@@ -23,7 +21,9 @@ Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
 
 A `POST /auth/:provider` starts the request phase; the callback phase sets
 `env["omniauth.auth"]` to an `OmniAuth::AuthHash` and calls your app at
-`/auth/:provider/callback`. A failure redirects to `/auth/failure`.
+`/auth/:provider/callback`. A failure redirects to `/auth/failure`, except in the
+environments `failureRaiseOutEnvironments` names (`["development"]` by default),
+where `FailureEndpoint` raises the error instead.
 
 To check the authenticity token with Rails' own `RequestForgeryProtection`
 in place of rack-protection's, load
@@ -31,9 +31,11 @@ in place of rack-protection's, load
 
 ## Writing a strategy
 
-A strategy is a class that includes `Strategy` with `include()` from
-`@blazetrails/activesupport`, and declares its options with `option` and
-`args`, as `lib/strategies/developer.ts` does. `uid`, `info`, `credentials`
+A strategy is a class that includes `OmniAuth.Strategy` with `include()` from
+`@blazetrails/activesupport` and declares its options with `option` and
+`args`. `include()` does not run `Strategy#initialize` (`strategy.rb:50-68`):
+the class's constructor carries that body itself, setting `app`, `env` and
+`options`, as `lib/strategies/developer.ts` does. `uid`, `info`, `credentials`
 and `extra` are class-level calls taking a function, as Ruby's take a block:
 `klass.uid(function () { ... })`.
 
