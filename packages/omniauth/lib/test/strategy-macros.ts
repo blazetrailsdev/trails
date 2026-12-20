@@ -1,5 +1,6 @@
 import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { isPlainHash, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { expect } from "vitest";
 
 /** @noRailsEquivalent PERMANENT */
@@ -18,23 +19,31 @@ export const StrategyMacros = {
 
   setsProviderTo(this: StrategyMacrosHost, provider: unknown): void {
     this.it(`sets the provider to ${rbObjAsString(provider)}`, () => {
-      expect(hashAref(this.lastRequest().env["omniauth.auth"] ?? {}, "provider") ?? null).toEqual(
-        provider,
-      );
+      expect(
+        rbEqual(
+          hashAref(this.lastRequest().env["omniauth.auth"] ?? {}, "provider") ?? null,
+          provider,
+        ),
+      ).toBe(true);
     });
   },
 
   setsUidTo(this: StrategyMacrosHost, uid: unknown): void {
     this.it(`sets the UID to ${rbObjAsString(uid)}`, () => {
-      expect(hashAref(this.lastRequest().env["omniauth.auth"] ?? {}, "uid") ?? null).toEqual(uid);
+      expect(
+        rbEqual(hashAref(this.lastRequest().env["omniauth.auth"] ?? {}, "uid") ?? null, uid),
+      ).toBe(true);
     });
   },
 
   setsUserInfoTo(this: StrategyMacrosHost, userInfo: unknown): void {
     this.it(`sets the user_info to ${rbObjAsString(userInfo)}`, () => {
-      expect(hashAref(this.lastRequest().env["omniauth.auth"] ?? {}, "user_info") ?? null).toEqual(
-        userInfo,
-      );
+      expect(
+        rbEqual(
+          hashAref(this.lastRequest().env["omniauth.auth"] ?? {}, "user_info") ?? null,
+          userInfo,
+        ),
+      ).toBe(true);
     });
   },
 };

@@ -2,7 +2,7 @@ import { MockRequest } from "@blazetrails/rack";
 import { Session } from "@blazetrails/rack-test";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Developer } from "../../lib/strategies/developer.js";
 import { StrategyTestCase } from "../../lib/test/strategy-test-case.js";
 import "../helper.js";
@@ -73,9 +73,19 @@ describe("OmniAuth::Test::StrategyTestCase", () => {
     });
 
     it("builds the app with Rack alone", async () => {
-      expect(await rbProcCall(testCase().app(), MockRequest.envFor("/"))).toEqual(
-        textResponse("false"),
-      );
+      vi.resetModules();
+      vi.doMock("../../lib/builder.js", () => {
+        throw new Error("OmniAuth::Builder is hidden");
+      });
+      try {
+        const hidden = await import("../../lib/test/strategy-test-case.js");
+        const host = testCase({ app: hidden.StrategyTestCase.app });
+        expect(await rbProcCall(host.app(), MockRequest.envFor("/"))).toEqual(
+          textResponse("false"),
+        );
+      } finally {
+        vi.doUnmock("../../lib/builder.js");
+      }
     });
 
     describe("with an app_response", () => {
@@ -117,7 +127,7 @@ describe("OmniAuth::Test::StrategyTestCase", () => {
       it("returns nil", async () => {
         const host = testCase({ app: () => (_env: Env) => [200, {}, []] });
         await host.get("/");
-        expect(host.session()).toBeUndefined();
+        expect(host.session()).toBeNull();
       });
     });
   });

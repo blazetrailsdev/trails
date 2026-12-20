@@ -30,7 +30,7 @@ export const StrategyTestCase = {
   },
 
   session(this: StrategyTestCaseHost): unknown {
-    return this.lastRequest().env["rack.session"];
+    return this.lastRequest().env["rack.session"] ?? null;
   },
 
   strategy(this: StrategyTestCaseHost): unknown[] {
