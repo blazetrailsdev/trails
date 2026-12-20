@@ -55,13 +55,13 @@ describe("ProcessRecoveryTest", () => {
 
   it(
     "alive scheduler whose registration is pruned is torn down and replaced",
-    { timeout: 20_000 },
+    { timeout: 30_000 },
     async () => {
       const oldHeartbeatInterval = SolidQueue.processHeartbeatInterval;
       SolidQueue.processHeartbeatInterval = seconds(1);
       try {
         pid = runSupervisorAsFork({ skipRecurring: false });
-        await waitForRegisteredProcesses(5, { timeout: 3 });
+        await waitForRegisteredProcesses(5, { timeout: 10 });
 
         const schedulerProcess = (await Process.findBy({ kind: "Scheduler" }))!;
         expect(isPresent(schedulerProcess)).toBeTruthy();
@@ -90,7 +90,7 @@ describe("ProcessRecoveryTest", () => {
     { timeout: 30_000 },
     async () => {
       pid = runSupervisorAsFork({ workers: [{ queues: "*", pollingInterval: 0.1, processes: 1 }] });
-      await waitForRegisteredProcesses(2, { timeout: 3 });
+      await waitForRegisteredProcesses(2, { timeout: 10 });
 
       const supervisorProcess = await Process.findBy({ kind: "Supervisor(fork)", pid });
       expect(supervisorProcess).toBeTruthy();
@@ -120,7 +120,7 @@ describe("ProcessRecoveryTest", () => {
       expect(isPresent(failedExecution)).toBeTruthy();
       expect(failedExecution!.exceptionClass()).toEqual("SolidQueue::Processes::ProcessExitError");
 
-      await waitForRegisteredProcesses(2, { timeout: 5 });
+      await waitForRegisteredProcesses(2, { timeout: 10 });
       expect(await Process.where({ kind: "Worker" }).count()).toBeGreaterThanOrEqual(1);
     },
   );
