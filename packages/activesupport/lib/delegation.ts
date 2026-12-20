@@ -42,6 +42,9 @@ export interface DelegateOptions {
   signature?: string | null;
 }
 
+/** @noRailsEquivalent PERMANENT */
+const undecided = new WeakSet<object>();
+
 /** @perf 5x — PERMANENT */
 function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
   const read = (value as Record<string, unknown>)[name];
@@ -50,7 +53,9 @@ function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
   for (let o: object | null = Object(value); o && !descriptor; o = Object.getPrototypeOf(o)) {
     descriptor = Object.getOwnPropertyDescriptor(o, name);
   }
-  return descriptor && "value" in descriptor ? read.apply(value, args) : read;
+  return !descriptor || "value" in descriptor || undecided.has(descriptor.get!)
+    ? read.apply(value, args)
+    : read;
 }
 
 function receiverValue(owner: object, self: Record<string, unknown>, receiver: string): unknown {
@@ -229,6 +234,26 @@ export namespace Delegation {
         }
         return (_ as Record<string, unknown>)[method];
       };
+      if (descriptor?.get && undecided.has(descriptor.get)) {
+        const get = _compileAtCallSite(
+          function (this: Record<string, unknown>) {
+            const _ = resolve(this);
+            const r = read.call(this, _);
+            let target: PropertyDescriptor | undefined;
+            for (let o: object | null = _ == null ? null : Object(_); o && !target; ) {
+              target = Object.getOwnPropertyDescriptor(o, method);
+              o = Object.getPrototypeOf(o);
+            }
+            if (typeof r !== "function" || (target?.get && !undecided.has(target.get))) return r;
+            return (...args: unknown[]) => r.apply(_, args);
+          },
+          file,
+          line,
+        );
+        iseqLocationSetup(get, file, line);
+        Object.defineProperty(owner, methodName, { configurable: true, enumerable, get });
+        continue;
+      }
       if (descriptor?.get) {
         const get = _compileAtCallSite(
           function (this: Record<string, unknown>) {
@@ -272,14 +297,28 @@ export namespace Delegation {
           if (this === owner) return value;
           const _ = resolve(this);
           let target: PropertyDescriptor | undefined;
+          let inner: { value: unknown } | undefined;
           for (let o: object | null = _ == null ? null : Object(_); o && !target; ) {
             target = Object.getOwnPropertyDescriptor(o, method);
+            if (target?.get && undecided.has(target.get)) {
+              const innerGet = target.get;
+              inner = { value: innerGet.call(_) };
+              target = Object.getOwnPropertyDescriptor(o, method);
+              if (target?.get === innerGet) {
+                const innerValue = inner.value;
+                if (typeof innerValue !== "function") return innerValue;
+                if (Object.getOwnPropertyDescriptor(owner, methodName)?.set) {
+                  return innerValue.apply(_, []);
+                }
+                return (...args: unknown[]) => innerValue.apply(_, args);
+              }
+            }
             o = Object.getPrototypeOf(o);
           }
           const set = Object.getOwnPropertyDescriptor(owner, methodName)?.set;
           if (target && typeof target.value !== "function") {
             Object.defineProperty(owner, methodName, { configurable: true, enumerable, get, set });
-            return read.call(this, _);
+            return inner ? inner.value : read.call(this, _);
           }
           if (target) {
             Object.defineProperty(
@@ -303,6 +342,11 @@ export namespace Delegation {
             !set
           )
             return value;
+          if (inner) {
+            const innerValue = inner.value as (...args: unknown[]) => unknown;
+            if (set) return innerValue.apply(_, []);
+            return (...args: unknown[]) => innerValue.apply(_, args);
+          }
           if (set || !target) return send(_, []);
           const first = _compileAtCallSite((...args: unknown[]) => send(_, args), file, line);
           iseqLocationSetup(first, file, line);
@@ -310,6 +354,7 @@ export namespace Delegation {
         };
         const decideAtCallSite = _compileAtCallSite(decide, file, line);
         iseqLocationSetup(decideAtCallSite, file, line);
+        undecided.add(decideAtCallSite);
         Object.defineProperty(owner, methodName, {
           configurable: true,
           enumerable,
