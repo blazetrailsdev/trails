@@ -1100,14 +1100,31 @@ describe("main shared example credit", () => {
         pattern: ["alg: <expr>", description],
       })),
     );
-    const tsCases = ["HS", "RS", "ES", "PS"].flatMap(() =>
-      names.map((description) => ({
+    const tsCases = ["HS", "RS", "ES", "PS"].flatMap((_, loop) =>
+      names.map((description, i) => ({
         ancestors: ["JWT", "alg: <expr>"],
         description,
         dynamic: true,
+        line: 10 * loop + i,
       })),
     );
     const f = await compareOne("jwt", "jwt_spec.rb", rubyCases, tsCases);
     expect([f.matched, f.missing, f.extra]).toEqual([8, 0, 0]);
+  });
+
+  it("credits only the iteration whose looped context is ported", async () => {
+    const description = "should generate a valid token";
+    const rubyCases = ["HS", "RS", "ES", "PS"].map(() => ({
+      ancestors: ["alg: "],
+      description,
+      pattern: ["alg: <expr>", description],
+    }));
+    const tsCases = ["HS256", "HS384", "HS512"].map((alg) => ({
+      ancestors: ["JWT", `alg: ${alg}`],
+      description,
+      line: 7,
+    }));
+    const f = await compareOne("jwt", "jwt_spec.rb", rubyCases, tsCases);
+    expect([f.matched, f.missing, f.extra]).toEqual([1, 3, 0]);
   });
 });

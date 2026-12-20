@@ -885,6 +885,7 @@ interface TsTestInfo {
   assertionCount?: number; // raw assertion-call count from the TS extractor
   assertionKinds?: string[]; // raw assertion-kind tokens from the TS extractor
   assertionValues?: (string | null)[]; // literal expected-value tokens (lockstep with kinds)
+  line?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -1121,6 +1122,7 @@ export function main(
           assertionCount: tc.assertionCount,
           assertionKinds: tc.assertionKinds,
           assertionValues: tc.assertionValues,
+          line: tc.line,
         });
         if (tc.dynamic) {
           dynamicTests++;
@@ -1465,11 +1467,15 @@ export function main(
           (other, oi) =>
             !matchedRuby.has(oi) &&
             other.pattern !== undefined &&
-            other.pattern.join(" > ") === key,
+            other.pattern.join(" > ") === key &&
+            !isTestCaseUnported(file.file, other.description, other.ancestors[0]),
         ).length;
+        const site = tsTests[allExpansions[0]].line;
         const expansions = tc.shared
           ? allExpansions.slice(0, 1)
-          : allExpansions.slice(0, Math.ceil(allExpansions.length / siblings));
+          : siblings > 1
+            ? allExpansions.filter((idx) => tsTests[idx].line === site)
+            : allExpansions;
         for (const idx of expansions) consumedTs.add(idx);
         const first = tsTests[expansions.find((idx) => !tsTests[idx].pending) ?? expansions[0]];
         matchedRuby.add(ri);
