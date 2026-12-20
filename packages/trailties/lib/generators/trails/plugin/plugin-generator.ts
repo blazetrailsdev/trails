@@ -479,6 +479,7 @@ export class PluginGenerator extends AppBase {
       "@blazetrails/actionpack",
       "@blazetrails/activejob",
       "@blazetrails/ruby-compat",
+      "@blazetrails/trails-tsc",
       "@blazetrails/trailties",
       "@blazetrails/zeitwerk",
     ];
