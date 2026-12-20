@@ -273,7 +273,7 @@ export function transformKeys<V>(
   hash: AnyObject | Map<string, V>,
   block: (key: string) => string,
 ): Record<string, unknown> | Map<string, V>;
-/** @perf 2% — PERMANENT */
+/** @perf 1.5x — PERMANENT */
 export function transformKeys(
   hash: AnyObject | Map<unknown, unknown>,
   block: ((key: string) => string) | ((key: unknown) => unknown),
