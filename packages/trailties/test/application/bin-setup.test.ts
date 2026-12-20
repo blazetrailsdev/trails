@@ -62,13 +62,36 @@ describe("ApplicationTests", () => {
 
           let output = await rbFBackquote("bin/setup --skip-server 2>&1");
 
+          output = output.replaceAll(/^Progress: resolved .*\n/gm, "");
           output = output.replace(
-            /(?<=^== Installing dependencies ==\n)[\s\S]*?(?=^\n== Preparing database ==$)/m,
-            "",
+            /^Packages are .* from the content-addressable store .*$/m,
+            "Packages are hard linked from the content-addressable store to the virtual store.",
           );
+          output = output.replaceAll(/^ {2}(Content-addressable|Virtual) store is at: .*\n/gm, "");
+          output = output.replace(/^Packages: \+\d+\n\++\n/m, "");
+          output = output.replaceAll(/^(\+ \S+) \S+$/gm, "$1");
+          output = output.replace(/^Done in .*\n/m, "");
           output = output.replaceAll(/^.*warning:\s.*\n/gm, "");
 
           expect(output).toBe(`== Installing dependencies ==
+Packages are hard linked from the content-addressable store to the virtual store.
+
+dependencies:
++ pg
+
+devDependencies:
++ @eslint/js
++ @parcel/watcher
++ @types/node
++ eslint
++ eslint-config-prettier
++ playwright
++ prettier
++ typescript
++ typescript-eslint
++ vite
++ vitest
+
 
 == Preparing database ==
 Created database 'app_development'
