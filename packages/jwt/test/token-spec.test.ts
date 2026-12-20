@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { EncodeError, MissingRequiredClaim } from "../lib/error.js";
 import { EncodedToken } from "../lib/encoded-token.js";
 import { EC } from "../lib/jwk/ec.js";
+import { RSA } from "../lib/jwk/rsa.js";
 import { Token } from "../lib/token.js";
 import { JWT } from "../lib/jwt.js";
 
@@ -37,17 +38,44 @@ describe("JWT::Token", () => {
     });
 
     describe("when RSA JWK is given as key", () => {
-      // BLOCKED: jwt-jwk-rsa-set-port
-      it.skip("signs the token", () => {});
+      const jwk = () => new RSA(new OpenSSL.PKey.RSA(2048), { alg: "RS256" });
+
+      it("signs the token", () => {
+        const key = jwk();
+        const subject = token();
+        subject.signBang({ key, algorithm: [] });
+
+        expect(
+          new EncodedToken(subject.jwt()).isValidSignature({
+            algorithm: "RS256",
+            key: key.verifyKey(),
+          }),
+        ).toBe(true);
+      });
 
       describe("with algorithm provided in sign call", () => {
-        // BLOCKED: jwt-jwk-rsa-set-port
-        it.skip("signs the token", () => {});
+        it("signs the token", () => {
+          const key = jwk();
+          const subject = token();
+          subject.signBang({ algorithm: ["RS256", "RS512"], key });
+
+          expect(
+            new EncodedToken(subject.jwt()).isValidSignature({
+              algorithm: "RS256",
+              key: key.verifyKey(),
+            }),
+          ).toBe(true);
+        });
       });
 
       describe("with mismatching algorithm provided in sign call", () => {
-        // BLOCKED: jwt-jwk-rsa-set-port
-        it.skip("signs the token", () => {});
+        it("signs the token", () => {
+          expect(() => token().signBang({ algorithm: ["RS384", "RS512"], key: jwk() })).toThrow(
+            new EncodeError(
+              "Provided JWKs do not support one of the specified algorithms: RS384, RS512",
+            ),
+          );
+        });
       });
     });
 
