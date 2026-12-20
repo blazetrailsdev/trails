@@ -3,11 +3,12 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Dalli } from "./dalli.js";
 import { VERSION } from "./version.js";
 
-export interface Span {
+interface Span {
   setAttribute(key: string, value: unknown): unknown;
+  addAttributes(attrs: { [key: string]: unknown }): unknown;
 }
 
-export interface Tracer {
+interface Tracer {
   inSpan<T>(
     name: string,
     options: { attributes: { [key: string]: unknown }; kind: string },

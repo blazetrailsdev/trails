@@ -43,6 +43,7 @@ defineConstants([
   [() => m11, "Base", "Dalli::Protocol::Base"],
   [() => m12, "ConnectionManager", "Dalli::Protocol::ConnectionManager"],
   [() => m13, "HeldReplies", "Dalli::Protocol::HeldReplies"],
+  [() => m13, "HeldReplies.Invalid", "Dalli::Protocol::HeldReplies::Invalid"],
   [() => m14, "KeyRegularizer", "Dalli::Protocol::Meta::KeyRegularizer"],
   [() => m15, "ServerConfigParser", "Dalli::Protocol::ServerConfigParser"],
   [() => m16, "StringMarshaller", "Dalli::Protocol::StringMarshaller"],

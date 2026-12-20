@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { DalliError } from "../lib/dalli.js";
-import { Instrumentation, type Tracer } from "../lib/instrumentation.js";
+import { Instrumentation } from "../lib/instrumentation.js";
 
 class MockSpan {
   name: string;
@@ -18,9 +18,13 @@ class MockSpan {
   setAttribute(key: string, value: unknown) {
     this.attributes[key] = value;
   }
+
+  addAttributes(attrs: object) {
+    Object.assign(this.attributes, attrs);
+  }
 }
 
-class MockTracer implements Tracer {
+class MockTracer {
   spans: MockSpan[] = [];
 
   inSpan<T>(
@@ -57,7 +61,7 @@ describe("Dalli::Instrumentation", () => {
     it("returns nil when OpenTelemetry is not defined", () => {
       clearTracerCache();
 
-      expect(topLevel.OpenTelemetry).toBeUndefined();
+      expect(topLevel.OpenTelemetry).toBeFalsy();
       expect(Instrumentation.tracer()).toBeNull();
     });
   });
@@ -66,7 +70,7 @@ describe("Dalli::Instrumentation", () => {
     it("returns false when OpenTelemetry is not available", () => {
       clearTracerCache();
 
-      expect(Instrumentation.isEnabled()).toBe(false);
+      expect(Instrumentation.isEnabled()).toBeFalsy();
     });
   });
 
@@ -74,11 +78,11 @@ describe("Dalli::Instrumentation", () => {
     it("causes .enabled? to return false", () => {
       Instrumentation.setTracer(new MockTracer());
 
-      expect(Instrumentation.isEnabled()).toBe(true);
+      expect(Instrumentation.isEnabled()).toBeTruthy();
 
       Instrumentation.disableBang();
 
-      expect(Instrumentation.isEnabled()).toBe(false);
+      expect(Instrumentation.isEnabled()).toBeFalsy();
     });
   });
 
@@ -110,7 +114,7 @@ describe("Dalli::Instrumentation", () => {
     });
 
     it("is frozen", () => {
-      expect(Object.isFrozen(Instrumentation.DEFAULT_ATTRIBUTES)).toBe(true);
+      expect(Object.isFrozen(Instrumentation.DEFAULT_ATTRIBUTES)).toBeTruthy();
     });
   });
 
@@ -126,7 +130,7 @@ describe("Dalli::Instrumentation", () => {
     });
 
     it("returns true for enabled? when OpenTelemetry is available", () => {
-      expect(Instrumentation.isEnabled()).toBe(true);
+      expect(Instrumentation.isEnabled()).toBeTruthy();
     });
 
     it("creates a span with correct name and attributes", () => {

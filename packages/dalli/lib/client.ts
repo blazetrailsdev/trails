@@ -11,6 +11,7 @@ import {
   RetryableNetworkError,
   UnexpectedReplyKeyError,
 } from "./dalli.js";
+import { Instrumentation } from "./instrumentation.js";
 import { KeyManager } from "./key-manager.js";
 import type { Base } from "./protocol/base.js";
 import { TtlSanitizer } from "./protocol/ttl-sanitizer.js";
@@ -345,30 +346,55 @@ export class Client {
     keys: string[],
     reqOptions: RequestOptions = null,
   ): Promise<Map<string, unknown>> {
-    if (this.ring().servers.length === 1) return await this.singleServerGetMulti(keys, reqOptions);
-
-    for (;;) {
-      try {
-        const callerKeys = this._keyManager.callerKeysByWireKey(keys);
-        const hash = new Map<string, unknown>();
-        const grouped = await this.ring().keysGroupedByServer([...callerKeys.keys()]);
-        for (const [server, wireKeys] of grouped) {
-          if (server === null) continue;
-          const results = (await server.request("readMultiReq", wireKeys, reqOptions)) as Map<
-            string,
-            unknown
-          >;
-          for (const [key, value] of this.resultsForCallerKeys(results, callerKeys)) {
-            hash.set(key, value);
+    return await Instrumentation.traceWithResult(
+      "get_multi",
+      this.getMultiAttributes(keys),
+      async (span) => {
+        let hash: Map<string, unknown>;
+        if (this.ring().servers.length === 1) {
+          hash = await this.singleServerGetMulti(keys, reqOptions);
+        } else {
+          for (;;) {
+            try {
+              const callerKeys = this._keyManager.callerKeysByWireKey(keys);
+              hash = new Map<string, unknown>();
+              const grouped = await this.ring().keysGroupedByServer([...callerKeys.keys()]);
+              for (const [server, wireKeys] of grouped) {
+                if (server === null) continue;
+                const results = (await server.request("readMultiReq", wireKeys, reqOptions)) as Map<
+                  string,
+                  unknown
+                >;
+                for (const [key, value] of this.resultsForCallerKeys(results, callerKeys)) {
+                  hash.set(key, value);
+                }
+              }
+              break;
+            } catch (e) {
+              if (!(e instanceof RetryableNetworkError)) throw e;
+              Dalli.logger().debug(rbInspect(e));
+              Dalli.logger().debug("retrying pipelined gets because of timeout");
+            }
           }
         }
+        this.recordHitMissMetrics(span, keys.length, hash.size);
         return hash;
-      } catch (e) {
-        if (!(e instanceof RetryableNetworkError)) throw e;
-        Dalli.logger().debug(rbInspect(e));
-        Dalli.logger().debug("retrying pipelined gets because of timeout");
-      }
-    }
+      },
+    );
+  }
+
+  /** @internal */
+  recordHitMissMetrics(
+    span: { addAttributes(attrs: { [key: string]: unknown }): unknown } | null,
+    keyCount: number,
+    hitCount: number,
+  ): void {
+    if (!span) return;
+
+    span.addAttributes({
+      "db.memcached.hit_count": hitCount,
+      "db.memcached.miss_count": keyCount - hitCount,
+    });
   }
 
   /** @internal */
@@ -555,6 +581,51 @@ export class Client {
     }));
   }
 
+  /** @internal */
+  getMultiAttributes(keys: string[]): { [key: string]: unknown } {
+    return Instrumentation.isEnabled()
+      ? this.multiTraceAttrs("get_multi", keys.length, keys)
+      : Client.EMPTY_ATTRIBUTES;
+  }
+
+  /** @internal */
+  traceAttrs(operation: string, key: string, server: Base): { [key: string]: unknown } {
+    const attrs: { [key: string]: unknown } = {
+      "db.operation.name": operation,
+      "server.address": server.hostname,
+    };
+    if (server.socketType === "tcp") attrs["server.port"] = server.port;
+    if (this._options.otelPeerService) attrs["peer.service"] = this._options.otelPeerService;
+    return this.addQueryText(attrs, operation, key);
+  }
+
+  /** @internal */
+  multiTraceAttrs(operation: string, keyCount: number, keys: string[]): { [key: string]: unknown } {
+    const attrs: { [key: string]: unknown } = {
+      "db.operation.name": operation,
+      "db.memcached.key_count": keyCount,
+    };
+    if (this._options.otelPeerService) attrs["peer.service"] = this._options.otelPeerService;
+    return this.addQueryText(attrs, operation, keys);
+  }
+
+  /** @internal */
+  addQueryText(
+    attrs: { [key: string]: unknown },
+    operation: string,
+    keyOrKeys: string | string[],
+  ): { [key: string]: unknown } {
+    switch (this._options.otelDbStatement) {
+      case "include":
+        attrs["db.query.text"] = `${operation} ${[keyOrKeys].flat().join(" ")}`;
+        break;
+      case "obfuscate":
+        attrs["db.query.text"] = `${operation} ?`;
+        break;
+    }
+    return attrs;
+  }
+
   /**
    * @internal
    * @missingRailsArgs debug — PERMANENT
@@ -565,7 +636,17 @@ export class Client {
 
       try {
         const server = await this.ring().serverForKey(validatedKey);
-        return await server.request(op, validatedKey, ...args);
+
+        if (Instrumentation.isEnabled()) {
+          const opName = op;
+          return await Instrumentation.trace(
+            opName,
+            this.traceAttrs(opName, validatedKey, server),
+            () => server.request(op, validatedKey, ...args),
+          );
+        } else {
+          return await server.request(op, validatedKey, ...args);
+        }
       } catch (e) {
         if (!(e instanceof RetryableNetworkError)) throw e;
         Dalli.logger().debug(rbInspect(e));

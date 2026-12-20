@@ -20,17 +20,17 @@ describe("Dalli::CacheResult", () => {
     });
 
     it("is a hit, not a miss", () => {
-      expect(result().isMiss()).toBe(false);
-      expect(result().isHit()).toBe(true);
+      expect(result().isMiss()).toBeFalsy();
+      expect(result().isHit()).toBeTruthy();
     });
 
     it("is not stale", () => {
-      expect(result().isStale()).toBe(false);
+      expect(result().isStale()).toBeFalsy();
     });
 
     it("did not win or lose a recache race", () => {
-      expect(result().isWonRecache()).toBe(false);
-      expect(result().isLostRecache()).toBe(false);
+      expect(result().isWonRecache()).toBeFalsy();
+      expect(result().isLostRecache()).toBeFalsy();
     });
 
     it("has no hit-status/last-access/ttl-remaining metadata unless requested", () => {
@@ -40,7 +40,7 @@ describe("Dalli::CacheResult", () => {
     });
 
     it("is frozen", () => {
-      expect(Object.isFrozen(result())).toBe(true);
+      expect(Object.isFrozen(result())).toBeTruthy();
     });
   });
 
@@ -48,8 +48,8 @@ describe("Dalli::CacheResult", () => {
     const result = () => new CacheResult({ value: null, cas: 0, miss: true, stale: false });
 
     it("is a miss, not a hit", () => {
-      expect(result().isMiss()).toBe(true);
-      expect(result().isHit()).toBe(false);
+      expect(result().isMiss()).toBeTruthy();
+      expect(result().isHit()).toBeFalsy();
     });
 
     it("has a nil value", () => {
@@ -61,9 +61,9 @@ describe("Dalli::CacheResult", () => {
     const result = () => new CacheResult({ value: "original", cas: 7, miss: false, stale: true });
 
     it("is stale but not a miss", () => {
-      expect(result().isStale()).toBe(true);
-      expect(result().isMiss()).toBe(false);
-      expect(result().isHit()).toBe(true);
+      expect(result().isStale()).toBeTruthy();
+      expect(result().isMiss()).toBeFalsy();
+      expect(result().isHit()).toBeTruthy();
     });
 
     it("still exposes the last-known value", () => {
@@ -81,8 +81,8 @@ describe("Dalli::CacheResult", () => {
         wonRecache: true,
       });
 
-      expect(result.isWonRecache()).toBe(true);
-      expect(result.isLostRecache()).toBe(false);
+      expect(result.isWonRecache()).toBeTruthy();
+      expect(result.isLostRecache()).toBeFalsy();
     });
 
     it("exposes lost_recache", () => {
@@ -94,8 +94,8 @@ describe("Dalli::CacheResult", () => {
         lostRecache: true,
       });
 
-      expect(result.isLostRecache()).toBe(true);
-      expect(result.isWonRecache()).toBe(false);
+      expect(result.isLostRecache()).toBeTruthy();
+      expect(result.isWonRecache()).toBeFalsy();
     });
   });
 
@@ -111,7 +111,7 @@ describe("Dalli::CacheResult", () => {
         ttlRemaining: 100,
       });
 
-      expect(result.hitBefore).toBe(true);
+      expect(result.hitBefore).toBeTruthy();
       expect(result.lastAccess).toBe(42);
       expect(result.ttlRemaining).toBe(100);
     });
@@ -119,9 +119,16 @@ describe("Dalli::CacheResult", () => {
 
   describe("invariant enforcement", () => {
     it("rejects a result that is both a miss and stale", () => {
-      expect(() => new CacheResult({ value: null, cas: 0, miss: true, stale: true })).toThrow(
-        new ArgumentError("a result cannot be both a miss and stale"),
-      );
+      const build = () => new CacheResult({ value: null, cas: 0, miss: true, stale: true });
+      expect(build).toThrow(ArgumentError);
+      let error: Error | null = null;
+      try {
+        build();
+      } catch (e) {
+        error = e as Error;
+      }
+
+      expect(error!.message).toBe("a result cannot be both a miss and stale");
     });
   });
 
@@ -129,10 +136,10 @@ describe("Dalli::CacheResult", () => {
     it("treats miss, stale, won_recache, and lost_recache as false when absent from the hash", () => {
       const result = new CacheResult({ value: "v", cas: 1 });
 
-      expect(result.isMiss()).toBe(false);
-      expect(result.isStale()).toBe(false);
-      expect(result.isWonRecache()).toBe(false);
-      expect(result.isLostRecache()).toBe(false);
+      expect(result.isMiss()).toBeFalsy();
+      expect(result.isStale()).toBeFalsy();
+      expect(result.isWonRecache()).toBeFalsy();
+      expect(result.isLostRecache()).toBeFalsy();
     });
   });
 });

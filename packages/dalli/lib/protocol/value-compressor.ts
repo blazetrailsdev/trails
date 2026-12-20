@@ -12,6 +12,8 @@ type CompressorLike = {
   decompress(data: Bytes, options?: { maxBytes?: number | null }): Bytes;
 };
 
+const KEYWORD_PARAMETER_TYPES = Object.freeze([":key", ":keyreq"]);
+
 export class ValueCompressor {
   static readonly DEFAULTS = Object.freeze({
     compress: true,
@@ -21,9 +23,6 @@ export class ValueCompressor {
   });
 
   static readonly OPTIONS = Object.freeze(Object.keys(ValueCompressor.DEFAULTS));
-
-  /** @internal */
-  static readonly KEYWORD_PARAMETER_TYPES = Object.freeze([":key", ":keyreq"]);
 
   /** @internal */
   private _compressorAcceptsMaxBytes: boolean | undefined;
@@ -69,10 +68,7 @@ export class ValueCompressor {
     try {
       return (this._compressorAcceptsMaxBytes = rbObjMethod(this.compressor(), "decompress")
         .parameters()
-        .some(
-          ([type, name]) =>
-            name === ":maxBytes" && ValueCompressor.KEYWORD_PARAMETER_TYPES.includes(type),
-        ));
+        .some(([type, name]) => name === ":maxBytes" && KEYWORD_PARAMETER_TYPES.includes(type)));
     } catch (error) {
       if (!(error instanceof NameError)) throw error;
       return (this._compressorAcceptsMaxBytes = false);

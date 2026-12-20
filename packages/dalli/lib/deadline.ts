@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { isFinite } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Dalli, DeadlineExceededError } from "./dalli.js";
 
@@ -6,7 +7,7 @@ export class Deadline {
   readonly expiresAt: number;
 
   constructor(seconds: unknown) {
-    if (!(typeof seconds === "number" && Number.isFinite(seconds))) {
+    if (!(typeof seconds === "number" && isFinite(seconds))) {
       throw new ArgumentError(
         `deadline must be a finite number of seconds, got ${rbInspect(seconds)}`,
       );

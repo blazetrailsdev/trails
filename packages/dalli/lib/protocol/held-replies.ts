@@ -10,20 +10,8 @@ export interface HeldRepliesSocket {
   readNonblock(maxlen: number, outbuf: Bytes, options: { exception: false }): Bytes | string | null;
 }
 
-class Invalid extends StandardError {}
-
-const CR = 0x0d;
-const LF = 0x0a;
-
-function concat(a: Bytes, b: Bytes): Bytes {
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a);
-  out.set(b, a.length);
-  return out;
-}
-
 export class HeldReplies {
-  static readonly Invalid = Invalid;
+  static readonly Invalid = class Invalid extends StandardError {};
 
   static readonly READ_BYTES = 256 * 1024;
 
@@ -65,7 +53,7 @@ export class HeldReplies {
     this._counting = true;
     this._countedBytes += rbStrBytesize(data);
     for (const c of typeof data === "string" ? new TextEncoder().encode(data) : data) {
-      if (c === LF) this._lines += 1;
+      if (c === 0x0a) this._lines += 1;
     }
     return true;
   }
@@ -93,7 +81,7 @@ export class HeldReplies {
       result = sock.readNonblock(HeldReplies.READ_BYTES, (this._chunk ??= new Uint8Array(0)), {
         exception: false,
       });
-      if (result instanceof Uint8Array) this._buffer = concat(this._buffer, result);
+      if (result instanceof Uint8Array) this._buffer = new Uint8Array([...this._buffer, ...result]);
     }
     if (result == null) throw new EOFError("EOF while sending");
     if (!(result instanceof Uint8Array)) return result;
@@ -111,8 +99,8 @@ export class HeldReplies {
   }
 
   nextLineLength(): [number, boolean] {
-    let eol = this._buffer.indexOf(CR, this._offset);
-    while (eol !== -1 && this._buffer[eol + 1] !== LF) eol = this._buffer.indexOf(CR, eol + 1);
+    let eol = this._buffer.indexOf(0x0d, this._offset);
+    while (eol !== -1 && this._buffer[eol + 1] !== 0x0a) eol = this._buffer.indexOf(0x0d, eol + 1);
     return eol !== -1 ? [eol + 2 - this._offset, true] : [this.bytesize(), false];
   }
 
@@ -155,9 +143,12 @@ export class HeldReplies {
         continue;
       }
 
-      const found = this._buffer.indexOf(LF, pos);
+      const found = this._buffer.indexOf(0x0a, pos);
       const eol = found === -1 ? null : found;
-      this._line = concat(this._line, this._buffer.subarray(pos, eol != null ? eol + 1 : size));
+      this._line = new Uint8Array([
+        ...this._line,
+        ...this._buffer.subarray(pos, eol != null ? eol + 1 : size),
+      ]);
       if (this._line.length > ConnectionManager.MAX_LINE_BYTES) this.lineTooLongBang();
       if (eol == null) return;
 
@@ -169,11 +160,11 @@ export class HeldReplies {
 
   /** @internal */
   checkReply(line: Bytes, unansweredBytes: number): void {
-    if (!(line.at(-2) === CR && line.at(-1) === LF)) this.lineTooLongBang();
+    if (!(line.at(-2) === 0x0d && line.at(-1) === 0x0a)) this.lineTooLongBang();
 
     this._replies += 1;
     if (this._replies > unansweredBytes - this._countedBytes + this._lines) {
-      throw new Invalid("more replies than requests while they were being sent");
+      throw new HeldReplies.Invalid("more replies than requests while they were being sent");
     }
     const text = String.fromCharCode(...line.subarray(0, 32));
     if (!text.startsWith("VA ")) return;
@@ -181,7 +172,9 @@ export class HeldReplies {
     const match = /^VA (\d+)[ \r]/.exec(text);
     const size = match ? parseInt(match[1], 10) : null;
     if (!(size != null && size <= this._maxValueBytes)) {
-      throw new Invalid("a value larger than max_response_bytes while a request was being sent");
+      throw new HeldReplies.Invalid(
+        "a value larger than max_response_bytes while a request was being sent",
+      );
     }
 
     this._valueLeft = size + 2;
@@ -189,7 +182,7 @@ export class HeldReplies {
 
   /** @internal */
   lineTooLongBang(): never {
-    throw new Invalid(
+    throw new HeldReplies.Invalid(
       `a reply line without CRLF in the first ${ConnectionManager.MAX_LINE_BYTES} bytes`,
     );
   }
