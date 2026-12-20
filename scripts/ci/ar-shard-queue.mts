@@ -10,7 +10,10 @@
  * a fraction of what is left (guided self-scheduling), so the last batches
  * are small. A leg claims batch i by creating the ref
  * refs/ci-queue/<run>/<job>/claim/<i> (ref creation is atomic, so exactly one
- * leg gets each batch) and records itself in .../owner/<leg>/<i>. A re-run
+ * leg gets each batch) and records itself in .../owner/<leg>/<i>. Once
+ * GitHub keeps refusing ref writes it had accepted earlier in the run, the leg
+ * runs every remaining batch itself with no ref recorded, so a batch may run
+ * twice but never not at all. A re-run
  * leg (attempt > 1) runs the batches it owned, the ones claimed with no owner
  * recorded, and any nobody claimed. About six batches a lane keep a run near
  * 45 calls on GITHUB_TOKEN's 1000-an-hour repository budget. One
@@ -63,6 +66,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
       wroteRef &&
       /resource not accessible by integration/i.test(await response.clone().text());
     if (response instanceof Response && !limited && !refused && status < 500) return response;
+    if (attempt === 5 && refused) return response;
     if (attempt === 5)
       throw new Error(
         `${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
@@ -87,22 +91,30 @@ async function create(ref: string): Promise<boolean> {
   if (response.status === 201 || response.status === 422) wroteRef = true;
   if (response.status === 201) return true;
   if (response.status === 422) return false;
-  if ((response.status === 403 || response.status === 404) && !claimedAny) {
+  if ((response.status === 403 || response.status === 404) && !wroteRef) {
     console.log(`::warning title=AR shard queue::ref writes refused; static split`);
     shared = false;
     return false;
   }
-  throw new Error(`creating ${ref} failed with ${response.status}: ${await response.text()}`);
+  const body = await response.text();
+  if (response.status === 403 && /resource not accessible by integration/i.test(body)) {
+    console.log(
+      `::warning title=AR shard queue::${ref} write refused after retries (${body}); running every remaining batch here`,
+    );
+    runAll = true;
+    return true;
+  }
+  throw new Error(`creating ${ref} failed with ${response.status}: ${body}`);
 }
 
-let claimedAny = false;
 let wroteRef = false;
+let runAll = false;
 
 async function claim(i: number): Promise<boolean> {
   if (!shared) return i % count === index - 1;
+  if (runAll) return true;
   if (!(await create(`${queue}/claim/${i}`))) return shared ? false : claim(i);
-  claimedAny = true;
-  await create(`${queue}/owner/${index}/${i}`);
+  if (!runAll) await create(`${queue}/owner/${index}/${i}`);
   return true;
 }
 
