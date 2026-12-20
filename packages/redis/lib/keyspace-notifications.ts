@@ -22,7 +22,7 @@ declare module "./redis.js" {
   }
 }
 
-function keyspaceNotifications(
+export function keyspaceNotifications(
   this: Redis,
   {
     errorHandler = null,
