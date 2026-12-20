@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import * as CHANNELS from "@blazetrails/redis/keyspace-notifications/channels.js";
 
 describe("TestKeyspaceNotificationsChannels", () => {
@@ -66,6 +67,10 @@ describe("TestKeyspaceNotificationsChannels", () => {
     expect(CHANNELS.globEscape("invoice:*")).toBe("invoice:\\*");
     expect(CHANNELS.globEscape("a?b[c]d\\e")).toBe("a\\?b\\[c\\]d\\\\e");
     expect(CHANNELS.globEscape("plain")).toBe("plain");
+    expect(typeof CHANNELS.globEscape("x")).toBe("string");
+    expect(CHANNELS.globEscape(strNew([0x6b, 0xff, 0x2a, 0xff]))).toBe(
+      strNew([0x6b, 0xff, 0x5c, 0x2a, 0xff]),
+    );
     expect(CHANNELS.globEscape("café?")).toBe("café\\?");
   });
 });

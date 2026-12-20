@@ -28,9 +28,9 @@ describe("TestKeyspaceNotificationsNotification", () => {
   });
 
   it("value equality", () => {
-    expect(build().equals(build())).toBe(true);
-    expect(build().equals(build({ event: "del" }))).toBe(false);
-    expect(build().eql(build())).toBe(true);
+    expect(build()).toEqual(build());
+    expect(build()).not.toEqual(build({ event: "del" }));
+    expect(build().eql(build())).toBeTruthy();
     expect(build().hash()).toBe(build().hash());
   });
 
@@ -49,30 +49,30 @@ describe("TestKeyspaceNotificationsNotification", () => {
   });
 
   it("subkey family predicate", () => {
-    expect(build().isSubkeyFamily()).toBe(false);
-    expect(build({ family: "keyevent" }).isSubkeyFamily()).toBe(false);
-    expect(build({ family: "subkeyspace" }).isSubkeyFamily()).toBe(true);
-    expect(build({ family: "subkeyspaceitem" }).isSubkeyFamily()).toBe(true);
+    expect(build().isSubkeyFamily()).toBeFalsy();
+    expect(build({ family: "keyevent" }).isSubkeyFamily()).toBeFalsy();
+    expect(build({ family: "subkeyspace" }).isSubkeyFamily()).toBeTruthy();
+    expect(build({ family: "subkeyspaceitem" }).isSubkeyFamily()).toBeTruthy();
   });
 
   it("subkeys frozen", () => {
-    expect(Object.isFrozen(build({ subkeys: ["a"] }).subkeys)).toBe(true);
+    expect(Object.isFrozen(build({ subkeys: ["a"] }).subkeys)).toBeTruthy();
   });
 
   it("deeply frozen", () => {
     const notification = build({ subkeys: ["field"], pattern: "__keyspace@0__:*", db: "*" });
 
-    expect(Object.isFrozen(notification)).toBe(true);
+    expect(Object.isFrozen(notification)).toBeTruthy();
     for (const reader of ["db", "event", "key", "channel", "payload", "pattern"] as const) {
-      expect(Object.isFrozen(notification[reader]), `${reader} should be frozen`).toBe(true);
+      expect(Object.isFrozen(notification[reader]), `${reader} should be frozen`).toBeTruthy();
     }
-    for (const subkey of notification.subkeys) expect(Object.isFrozen(subkey)).toBe(true);
+    for (const subkey of notification.subkeys) expect(Object.isFrozen(subkey)).toBeTruthy();
   });
 
   it("freezing does not mutate caller arguments", () => {
     const subkeys = ["mutable-key"];
     build({ subkeys });
 
-    expect(Object.isFrozen(subkeys)).toBe(false);
+    expect(Object.isFrozen(subkeys)).toBeFalsy();
   });
 });

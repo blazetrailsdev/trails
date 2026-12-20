@@ -52,14 +52,12 @@ export function globEscape(value: string): string {
   return value.replace(/[*?[\]\\]/g, (char) => "\\" + char);
 }
 
-/** @internal */
 export function build(family: Family, db: number | string, suffix: string): string {
   validateDbBang(db);
   const prefix = `${FAMILIES[family]}${db}__:`;
   return prefix + suffix;
 }
 
-/** @internal */
 export function validateDbBang(db: unknown): void {
   if (db === "*" || (Number.isInteger(db) && (db as number) >= 0)) return;
 
