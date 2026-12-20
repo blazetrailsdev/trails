@@ -42,6 +42,9 @@ export interface DelegateOptions {
   signature?: string | null;
 }
 
+/** @noRailsEquivalent PERMANENT */
+const undecided = new WeakSet<object>();
+
 /** @perf 5x — PERMANENT */
 function sendOrRead(value: unknown, name: string, args: unknown[]): unknown {
   const read = (value as Record<string, unknown>)[name];
@@ -503,6 +506,3 @@ defineConstants([
   [() => Delegation, null, "ActiveSupport::Delegation"],
   [() => DelegationError, null, "ActiveSupport::DelegationError"],
 ]);
-
-/** @noRailsEquivalent PERMANENT */
-const undecided = new WeakSet<object>();
