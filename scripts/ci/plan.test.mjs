@@ -817,7 +817,19 @@ describe("gates from git", () => {
     const os = await import("node:os");
     const dir = await mkdtemp(path.join(os.tmpdir(), "plan-rename-"));
     try {
-      const sh = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" }).stdout.trim();
+      const env = { ...process.env };
+      delete env.GIT_DIR;
+      delete env.GIT_INDEX_FILE;
+      delete env.GIT_WORK_TREE;
+      const sh = (...args) => {
+        const r = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], {
+          cwd: dir,
+          encoding: "utf8",
+          env,
+        });
+        if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+        return r.stdout.trim();
+      };
       sh("init", "-q");
       sh("config", "user.email", "t@t");
       sh("config", "user.name", "t");
@@ -833,7 +845,7 @@ describe("gates from git", () => {
       const { stdout } = spawnSync(process.execPath, [SCRIPT, "gates"], {
         cwd: dir,
         encoding: "utf8",
-        env: { ...process.env, BASE: base, HEAD: head, EVENT_NAME: "pull_request" },
+        env: { ...env, BASE: base, HEAD: head, EVENT_NAME: "pull_request" },
       });
       expect(stdout).toContain("docs_only=false");
     } finally {
