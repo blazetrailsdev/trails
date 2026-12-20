@@ -307,7 +307,6 @@ export function runtimeConfig(from = ""): UserConfig {
     build: { target: "esnext", rollupOptions: { preserveEntrySignatures: "strict" } },
     optimizeDeps: {
       include: [
-        "sql.js",
         "path-browserify",
         "@js-temporal/polyfill",
         "yaml",

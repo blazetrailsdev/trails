@@ -113,9 +113,9 @@ export async function openSqlite(
   legacy?: Legacy,
 ) {
   const memory = async (bytes: Uint8Array | null, storage: Storage) => {
-    const sqljs = await import("./expo-sqlite-sqljs.ts");
-    sqljs.seedDatabase("browser.db", bytes);
-    return { sqlite: sqljs, storage };
+    const memoryDb = await import("./expo-sqlite-memory.ts");
+    memoryDb.seedDatabase("browser.db", bytes);
+    return { sqlite: memoryDb, storage };
   };
   const fallback = async () => {
     const held = await askHolder(app);
