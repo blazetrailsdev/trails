@@ -3,7 +3,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { DalliError } from "../lib/dalli.js";
 import { Instrumentation } from "../lib/instrumentation.js";
-import { memcachedPersistent } from "./helper.js";
+import { isMemcachedConfigured, memcachedPersistent } from "./helper.js";
 
 class MockSpan {
   name: string;
@@ -218,7 +218,7 @@ describe("Dalli::Instrumentation", () => {
     });
   });
 
-  describe("client integration with mock OpenTelemetry", () => {
+  describe.skipIf(!isMemcachedConfigured)("client integration with mock OpenTelemetry", () => {
     let mockTracer: MockTracer;
 
     beforeEach(() => {
