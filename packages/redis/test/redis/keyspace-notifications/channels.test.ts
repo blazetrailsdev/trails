@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
+import { b } from "@blazetrails/ruby-compat/string/b";
 import * as CHANNELS from "@blazetrails/redis/keyspace-notifications/channels.js";
 
 describe("TestKeyspaceNotificationsChannels", () => {
@@ -53,8 +54,12 @@ describe("TestKeyspaceNotificationsChannels", () => {
     expect(() => CHANNELS.keyevent("e", { db: 1.5 })).toThrow(ArgumentError);
   });
 
-  // PERMANENT-SKIP: docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)" — a channel is a JS string with no BINARY encoding tag to assert.
-  it.skip("builders return binary strings", () => {});
+  it("builders return binary strings", () => {
+    const key = Uint8Array.from([0x6b, 0xff, 0x00]);
+    const channel = CHANNELS.keyspace(key);
+
+    expect(channel).toBe(strNew(b("__keyspace@0__:")) + strNew(key));
+  });
 
   it("builders do not mutate arguments", () => {
     const key = "mykey";
@@ -67,8 +72,7 @@ describe("TestKeyspaceNotificationsChannels", () => {
     expect(CHANNELS.globEscape("invoice:*")).toBe("invoice:\\*");
     expect(CHANNELS.globEscape("a?b[c]d\\e")).toBe("a\\?b\\[c\\]d\\\\e");
     expect(CHANNELS.globEscape("plain")).toBe("plain");
-    expect(typeof CHANNELS.globEscape("x")).toBe("string");
-    expect(CHANNELS.globEscape(strNew([0x6b, 0xff, 0x2a, 0xff]))).toBe(
+    expect(CHANNELS.globEscape(Uint8Array.from([0x6b, 0xff, 0x2a, 0xff]))).toBe(
       strNew([0x6b, 0xff, 0x5c, 0x2a, 0xff]),
     );
     expect(CHANNELS.globEscape("café?")).toBe("café\\?");

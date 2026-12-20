@@ -1,5 +1,9 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { b } from "@blazetrails/ruby-compat/string/b";
+import { strNew } from "@blazetrails/ruby-compat/string/bytes";
+import type { Key } from "../commands.js";
 
 export const FAMILIES = Object.freeze({
   keyspace: "__keyspace@",
@@ -12,54 +16,63 @@ export const FAMILIES = Object.freeze({
 
 export type Family = keyof typeof FAMILIES;
 
-export function keyspace(key: string, { db = 0 }: { db?: number | string } = {}): string {
+export function keyspace(key: Key, { db = 0 }: { db?: number | bigint | string } = {}): string {
   return build("keyspace", db, key);
 }
 
-export function keyevent(event: string, { db = 0 }: { db?: number | string } = {}): string {
+export function keyevent(event: Key, { db = 0 }: { db?: number | bigint | string } = {}): string {
   return build("keyevent", db, event);
 }
 
-export function subkeyspace(key: string, { db = 0 }: { db?: number | string } = {}): string {
+export function subkeyspace(key: Key, { db = 0 }: { db?: number | bigint | string } = {}): string {
   return build("subkeyspace", db, key);
 }
 
-export function subkeyevent(event: string, { db = 0 }: { db?: number | string } = {}): string {
+export function subkeyevent(
+  event: Key,
+  { db = 0 }: { db?: number | bigint | string } = {},
+): string {
   return build("subkeyevent", db, event);
 }
 
 export function subkeyspaceitem(
-  key: string,
-  subkey: string,
-  { db = 0 }: { db?: number | string } = {},
+  key: Key,
+  subkey: Key,
+  { db = 0 }: { db?: number | bigint | string } = {},
 ): string {
-  if (key.includes("\n")) throw new ArgumentError('subkeyspaceitem keys must not contain "\\n"');
+  if (typeof key === "string" ? key.includes("\n") : key.includes(0x0a))
+    throw new ArgumentError('subkeyspaceitem keys must not contain "\\n"');
 
   const channel = build("subkeyspaceitem", db, key);
-  return channel + "\n" + subkey;
+  return channel + "\n" + strNew(b(subkey));
 }
 
 export function subkeyspaceevent(
-  event: string,
-  key: string,
-  { db = 0 }: { db?: number | string } = {},
+  event: Key,
+  key: Key,
+  { db = 0 }: { db?: number | bigint | string } = {},
 ): string {
   const channel = build("subkeyspaceevent", db, event);
-  return channel + "|" + key;
+  return channel + "|" + strNew(b(key));
 }
 
-export function globEscape(value: string): string {
-  return value.replace(/[*?[\]\\]/g, (char) => "\\" + char);
+export function globEscape(value: Key): string {
+  return strNew(b(value)).replace(/[*?[\]\\]/g, (char) => "\\" + char);
 }
 
-export function build(family: Family, db: number | string, suffix: string): string {
+export function build(family: Family, db: number | bigint | string, suffix: Key): string {
   validateDbBang(db);
-  const prefix = `${FAMILIES[family]}${db}__:`;
-  return prefix + suffix;
+  const prefix = `${fetch<string>(FAMILIES, family)}${db}__:`;
+  return strNew(b(prefix)) + strNew(b(suffix));
 }
 
 export function validateDbBang(db: unknown): void {
-  if (db === "*" || (Number.isInteger(db) && (db as number) >= 0)) return;
+  if (
+    db === "*" ||
+    (Number.isInteger(db) && (db as number) >= 0) ||
+    (typeof db === "bigint" && db >= 0n)
+  )
+    return;
 
   throw new ArgumentError(`db must be a non-negative Integer or "*", got ${rbInspect(db)}`);
 }
