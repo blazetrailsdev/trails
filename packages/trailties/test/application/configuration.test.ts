@@ -56,8 +56,9 @@ import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { rbInspect, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbIvarGet, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
@@ -3261,6 +3262,24 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     expect(t.lastResponse().isOk).toBeTruthy();
   });
 
+  it("Use key_generator when secret_key_base is set", async () => {
+    await makeBasicApp((application) => {
+      application.config.secretKeyBase = "b3c631c314c0bbca50c1b2843150fe33";
+      application.config.sessionStore(":disabled");
+    });
+
+    omgController(async function () {
+      this.cookies().signed.set("some_key", "some_value");
+      await this.render({ plain: this.cookies().get("some_key") });
+    });
+
+    await t.get("/");
+
+    const secret = (await app()).keyGenerator().generateKey("signed cookie");
+    const verifier = new MessageVerifier(secret);
+    expect(verifier.verify(t.lastResponse().body)).toBe("some_value");
+  });
+
   it("application verifier can be used in the entire application", async () => {
     await makeBasicApp((application) => {
       application.config.secretKeyBase = "b3c631c314c0bbca50c1b2843150fe33";
@@ -4744,6 +4763,22 @@ Trails.application!.configure(function () {
     await app("development");
 
     expect(ActiveSupport.Cache.formatVersion).toBe(7.0);
+  });
+
+  it("config.active_support.cache_format_version affects Rails.cache when set in an environment file (or earlier)", async () => {
+    await t.removeFromConfig(".*this\\.config\\.loadDefaults.*\\n");
+
+    await t.appFile(
+      "config/environments/development.ts",
+      `import { Trails } from "@blazetrails/trailties";\nTrails.application!.config.activeSupport.cacheFormatVersion = 7.0;\n`,
+    );
+
+    await app("development");
+
+    expect(rbIvarGet(Trails.cache!, "@coder")).not.toBeNull();
+    expect(Marshal.dump(rbIvarGet(Trails.cache!, "@coder"))).toEqual(
+      Marshal.dump(rbIvarGet(new ActiveSupport.Cache.NullStore!(), "@coder")),
+    );
   });
 
   it("raise_on_invalid_cache_expiration_time is false with 7.0 defaults", async () => {
