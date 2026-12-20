@@ -3,7 +3,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Plugin, UserConfig } from "vite";
+import { parseAst, type Plugin, type UserConfig } from "vite";
 import {
   CHAT_PACKAGE_NAMES,
   FRAMEWORK_ROOT,
@@ -172,7 +172,30 @@ function trailsPackageUrls(chatOnly: Set<string>): Plugin {
   };
 }
 
-function importMetaPaths(): Plugin {
+type AstNode = { type: string; start: number; end: number; [key: string]: unknown };
+
+function importMetaUses(node: unknown, uses: AstNode[]): AstNode[] {
+  if (Array.isArray(node)) {
+    for (const child of node) importMetaUses(child, uses);
+  } else if (node && typeof node === "object" && typeof (node as AstNode).type === "string") {
+    const n = node as AstNode;
+    const object = n.object as AstNode | undefined;
+    const property = n.property as { name?: string } | undefined;
+    if (
+      n.type === "MemberExpression" &&
+      !n.computed &&
+      object?.type === "MetaProperty" &&
+      (property?.name === "dirname" || property?.name === "filename")
+    ) {
+      uses.push(n);
+    } else {
+      for (const key in n) if (key !== "type") importMetaUses(n[key], uses);
+    }
+  }
+  return uses;
+}
+
+export function importMetaPaths(): Plugin {
   return {
     name: "import-meta-paths",
     transform(code, id) {
@@ -180,15 +203,15 @@ function importMetaPaths(): Plugin {
       if (!match || !/\bimport\.meta\.(dirname|filename)\b/.test(code)) return null;
       const filename = `${FRAMEWORK_ROOT}/${match[1]}/${match[2]}`;
       const dirname = filename.slice(0, filename.lastIndexOf("/"));
-      return code.replace(
-        /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\bimport\.meta\.(dirname|filename)\b/g,
-        (whole, literal: string | undefined, prop: string) =>
-          literal !== undefined
-            ? whole
-            : prop === "dirname"
-              ? `${SEAT_FRAMEWORK_DIR}(${JSON.stringify(dirname)})`
-              : JSON.stringify(filename),
-      );
+      let out = code;
+      for (const use of importMetaUses(parseAst(code), []).sort((a, b) => b.start - a.start)) {
+        const replacement =
+          (use.property as { name: string }).name === "dirname"
+            ? `${SEAT_FRAMEWORK_DIR}(${JSON.stringify(dirname)})`
+            : JSON.stringify(filename);
+        out = out.slice(0, use.start) + replacement + out.slice(use.end);
+      }
+      return out;
     },
   };
 }
