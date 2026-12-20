@@ -5,7 +5,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { rbBuiltinClassName } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Document } from "../document.js";
-import { Error } from "../error.js";
+import { Error, type XmlError } from "../error.js";
 
 export interface IO {
   read(): string | Uint8Array | null;
@@ -23,6 +23,9 @@ export class Context {
    */
   _source: string | Uint8Array | null;
 
+  /** @internal */
+  lastError: XmlError = { level: Error.NONE };
+
   constructor(_source: string | Uint8Array) {
     this._source = _source;
   }
@@ -38,11 +41,6 @@ export class Context {
     if (this._baseUri == null) {
       this._baseUri = url;
     }
-  }
-
-  close(): null {
-    this._source = null;
-    return null;
   }
 
   static document(document: Document | null, options: number | null = null): Context {
@@ -89,5 +87,10 @@ export class Context {
     const result = new Context(string);
     result.options = options;
     return result;
+  }
+
+  close(): null {
+    this._source = null;
+    return null;
   }
 }

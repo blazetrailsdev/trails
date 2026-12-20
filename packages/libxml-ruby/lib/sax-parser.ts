@@ -2,7 +2,7 @@ import { Nokogiri } from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import type { XmlDocument, XmlTreeNode } from "libxml2-wasm";
 import { Context, type IO } from "./parser/context.js";
-import { Error } from "./error.js";
+import { rxmlErrorWrap, rxmlRaise } from "./error.js";
 import { Callbacks, type SaxCallbacks } from "./sax-callbacks.js";
 
 export class SaxParser {
@@ -40,33 +40,33 @@ export class SaxParser {
     const LibXml2 = Nokogiri.LibXml2!;
     const handler = this.callbacks;
     handler?.onStartDocument();
-    let xdoc: XmlDocument;
-    try {
-      const context = this.context;
+    const context = this.context;
+    let xdoc: XmlDocument | null = null;
+    if (context._source != null) {
       const xoptions = {
         url: context.baseUri ?? undefined,
         encoding: context.encoding ?? undefined,
         option: context.options ?? undefined,
       };
-      xdoc =
-        typeof context._source === "string"
-          ? LibXml2.XmlDocument.fromString(context._source, xoptions)
-          : LibXml2.XmlDocument.fromBuffer(context._source!, xoptions);
-    } catch (e) {
-      if (e instanceof LibXml2.XmlParseError) {
-        const errors = e.details.map((detail) => {
-          const error = new Error(detail.message.trim());
-          error.level = detail.level;
-          error.file = detail.file ?? null;
-          error.line = detail.line ?? null;
-          return error;
-        });
-        for (const error of errors) handler?.onError(error);
+      try {
+        xdoc =
+          typeof context._source === "string"
+            ? LibXml2.XmlDocument.fromString(context._source, xoptions)
+            : LibXml2.XmlDocument.fromBuffer(context._source, xoptions);
+      } catch (e) {
+        if (!(e instanceof LibXml2.XmlParseError)) throw e;
+        for (const xerror of e.details) {
+          context.lastError = xerror;
+          if (handler != null) handler.onError(rxmlErrorWrap(xerror));
+        }
         handler?.onEndDocument();
-        throw errors.at(-1) ?? new Error(e.message);
       }
-      throw e;
     }
+
+    if (xdoc == null) {
+      rxmlRaise(context.lastError);
+    }
+
     try {
       if (handler != null) {
         this._walk(handler, xdoc.root);

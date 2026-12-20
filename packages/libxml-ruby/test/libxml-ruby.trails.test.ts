@@ -204,4 +204,15 @@ describe("LibXML::XML::Parser error handler (trails)", () => {
     expect(seen).toEqual(["Warning: xmlns: URI foo is not absolute at :1."]);
     LibXML.XML.Error.setHandler(LibXML.XML.Error.VERBOSE_HANDLER);
   });
+
+  it("raises the context's last diagnostic when the context is parsed again", () => {
+    LibXML.XML.Error.setHandler(LibXML.XML.Error.QUIET_HANDLER);
+    const parser = LibXML.XML.Parser.string('<a xmlns="foo"/>');
+    parser.parse();
+    expect(() => parser.parse()).toThrow("Warning: xmlns: URI foo is not absolute at :1.");
+    expect(() => new LibXML.XML.SaxParser(parser.context).parse()).toThrow(
+      "Warning: xmlns: URI foo is not absolute at :1.",
+    );
+    LibXML.XML.Error.setHandler(LibXML.XML.Error.VERBOSE_HANDLER);
+  });
 });

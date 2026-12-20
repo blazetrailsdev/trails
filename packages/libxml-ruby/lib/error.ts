@@ -182,4 +182,43 @@ export class Error extends StandardError {
   }
 }
 
+/** @internal */
+export interface XmlError {
+  message?: string | null;
+  level: number;
+  file?: string | null;
+  line?: number | null;
+}
+
+/** @internal */
+export function rxmlErrorWrap(xerror: XmlError): Error {
+  let result: Error;
+
+  if (xerror.message != null) result = new Error(xerror.message);
+  else result = new Error();
+
+  result.level = xerror.level;
+
+  if (xerror.file != null) result.file = xerror.file;
+  if (xerror.line != null && xerror.line !== 0) result.line = xerror.line;
+
+  return result;
+}
+
+/** @internal */
+export function structuredErrorFunc(xerror: XmlError): void {
+  const error = rxmlErrorWrap(xerror);
+  const block = Error.getHandler();
+
+  if (block != null) {
+    block(error);
+  }
+}
+
+/** @internal */
+export function rxmlRaise(xerror: XmlError): never {
+  const error = rxmlErrorWrap(xerror);
+  throw error;
+}
+
 Error.setHandler(Error.VERBOSE_HANDLER);
