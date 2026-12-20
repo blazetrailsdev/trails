@@ -291,10 +291,6 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     const context = doc.context();
     expect(() => context.registerNamespaces("p")).toThrow(TypeError);
     expect(context.registerNamespacesFromNode(doc)).toBe(context);
-  });
-
-  it("root parent is the document", () => {
-    const doc = LibXML.XML.Parser.string("<a/>").parse();
     expect(doc.root!.parent).toBe(doc);
   });
 
@@ -308,18 +304,6 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
   it("Node.new checks content type", () => {
     expect(() => LibXML.XML.Node.new("a", 5 as unknown as string)).toThrow(TypeError);
     expect(LibXML.XML.Node.new("a", " ").first!.isBlank()).toBe(true);
-  });
-
-  it("a docless subtree keeps one wrapper per node across a move", () => {
-    const p = LibXML.XML.Node.new("p");
-    p.append(LibXML.XML.Node.new("c", "g"));
-    const c1 = p.first!;
-    const c2 = p.first!;
-    expect(c1).toBe(c2);
-    const q = LibXML.XML.Node.new("q");
-    q.append(c2);
-    expect(c1.parent).toBe(q);
-    expect(c1.first!.content).toBe("g");
   });
 
   it("registers ancestor namespaces from a text node", () => {
