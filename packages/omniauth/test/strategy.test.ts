@@ -1,7 +1,8 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { include, rbModAncestors } from "@blazetrails/ruby-compat/include";
+import { rbSingletonClass } from "@blazetrails/ruby-compat/object";
 
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -40,7 +41,7 @@ describe("OmniAuth::Strategy", () => {
       const klass = strategyClass();
       try {
         expect(OmniAuth.strategies().at(-1)).toBe(klass);
-        expect(rbObjIsKindOf(klass, ClassMethods)).toBe(true);
+        expect(rbModAncestors(rbSingletonClass(klass))).toContain(ClassMethods);
         expect(Object.fromEntries(klass.defaultOptions().toHash())).toEqual({
           setup: false,
           skipInfo: false,
@@ -153,7 +154,7 @@ describe("OmniAuth::Strategy", () => {
       it("does not require an exception", async () => {
         const { env, strategy } = setup();
         expect(await strategy.failBang("timeout")).toEqual([401, {}, [":timeout"]]);
-        expect(env).toMatchObject({ "omniauth.error": null, "omniauth.error.type": "timeout" });
+        expect(env).toInclude({ "omniauth.error": null, "omniauth.error.type": "timeout" });
       });
 
       it("logs the exception's message", async () => {
@@ -237,14 +238,18 @@ describe("OmniAuth::Strategy", () => {
       expect(new subject(null).options.get("a")).toBe("1");
       expect(new subject(null).options.get("b")).toBe("2");
       expect(new subject(null, "3", "4").options.get("b")).toBe("4");
-      expect(new subject(null, null, "4").options.get("a")).toBeNull();
+      expect(new subject(null, null, "4").options.get("a")).toBe(null);
     });
 
     it("raises an ArgumentError when given more arguments than declared", () => {
       const subject = strategyClass();
       subject.args(["a"]);
-      expect(() => new subject(null, "1", "2")).toThrow(ArgumentError);
-      expect(() => new subject(null, "1", "2")).toThrow(/wrong number of arguments/);
+      expect(() => new subject(null, "1", "2")).toThrow(
+        expect.objectContaining({
+          constructor: ArgumentError,
+          message: expect.stringMatching(/wrong number of arguments/),
+        }),
+      );
     });
   });
 
@@ -336,7 +341,7 @@ describe("OmniAuth::Strategy", () => {
       vi.spyOn(instance, "credentials").mockResolvedValue(null as never);
       vi.spyOn(instance, "extra").mockResolvedValue(null as never);
       const hash = await instance.authHash();
-      expect([...hash.keys()].sort()).toEqual(["provider", "uid"]);
+      expect([...hash.keys()]).toContainExactly("provider", "uid");
     });
   });
 
@@ -383,9 +388,9 @@ describe("OmniAuth::Strategy", () => {
     it("does not change the default options of the class", () => {
       const klass = class extends ExampleStrategy {};
       new klass(app, { abc: 123 });
-      expect(
-        (klass as unknown as ReturnType<typeof strategyClass>).defaultOptions().isKey("abc"),
-      ).toBe(false);
+      expect((klass as unknown as ReturnType<typeof strategyClass>).defaultOptions()).not.toHaveKey(
+        "abc",
+      );
     });
 
     it("merges a Hash subclass given as the last argument", () => {

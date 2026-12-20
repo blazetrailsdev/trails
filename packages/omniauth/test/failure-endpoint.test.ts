@@ -163,12 +163,12 @@ describe("OmniAuth::FailureEndpoint", () => {
       const e = env();
       e["omniauth.origin"] = "/origin-example";
       const [, head] = subject.call(e);
-      expect(head["location"]).toContain("&origin=%2Forigin-example");
+      expect(head["location"].includes("&origin=%2Forigin-example")).toBeTruthy();
     });
 
     it("escapes the message key", () => {
       const [, head] = subject.call({ ...env(), "omniauth.error.type": "Connection refused!" });
-      expect(head["location"]).toContain("message=Connection+refused%21");
+      expect(head["location"].includes("message=Connection+refused%21")).toBeTruthy();
     });
   });
 });
