@@ -208,6 +208,20 @@ describe("Rack::Handler::Node", () => {
     );
   });
 
+  it("writes the bytes of each binary element of an array header value", async () => {
+    const cookie = new TextEncoder().encode("a=é");
+
+    await serving(
+      async () => [200, { "set-cookie": [cookie], vary: [new TextEncoder().encode("é")] }, [""]],
+      async (url) => {
+        const response = await fetch(url);
+
+        expect(response.headers.getSetCookie()).toEqual([String.fromCharCode(...cookie)]);
+        expect(response.headers.get("vary")).toBe("Ã©");
+      },
+    );
+  });
+
   it("leaves out a response header whose value is nil", async () => {
     const headers = { "x-rev": undefined, "x-version": "0" } as unknown as Record<string, string>;
 
@@ -931,6 +945,30 @@ describe("Rack::Handler::Node", () => {
       );
 
       expect(text).toContain(`location: ${String.fromCharCode(...location)}\r\n`);
+    });
+
+    it("refuses a header value that would split a hijacked response head", async () => {
+      let text = "";
+      await serving(
+        async () => [
+          200,
+          {
+            "x-v": "v\u010d\u010aset-cookie: a=b",
+            "rack.hijack": (stream: TCPSocket) => stream.close(),
+          },
+          [],
+        ],
+        async (url) => {
+          const socket = await rawSocket(url, "/");
+          text = await new Promise<string>((resolve) => {
+            let received = "";
+            socket.on("data", (chunk) => (received += chunk.toString("latin1")));
+            socket.on("close", () => resolve(received));
+          });
+        },
+      );
+
+      expect(text).not.toContain("set-cookie: a=b");
     });
 
     it("reports an error raised after a hijack and leaves the socket to the app", async () => {

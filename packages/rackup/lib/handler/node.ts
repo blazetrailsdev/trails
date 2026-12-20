@@ -354,8 +354,9 @@ export class Node {
           if (hijacked) return;
           const partial = hashAref(headers, RACK_HIJACK);
           if (env[RACK_IS_HIJACK] && typeof partial === "function") {
+            const head = responseHead(status, sentHeaders(headers));
             const stream = release();
-            stream.write(responseHead(status, sentHeaders(headers)));
+            stream.write(head);
             await partial(stream);
             return;
           }
@@ -623,9 +624,11 @@ function _chunks(ary: unknown): (string | Uint8Array)[] | null {
 
 function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]> {
   const sent: Record<string, string | string[]> = {};
+  const latin1 = (v: unknown) =>
+    v instanceof Uint8Array ? String.fromCharCode(...v) : (v as string);
   const setCookie = hashAref(headers, SET_COOKIE) as string | string[] | null;
   if (setCookie && typeof setCookie !== "function") {
-    sent[SET_COOKIE] = Array.isArray(setCookie) ? setCookie : [setCookie];
+    sent[SET_COOKIE] = (Array.isArray(setCookie) ? setCookie : [setCookie]).map(latin1);
   }
 
   for (const key of keys(headers)) {
@@ -634,11 +637,7 @@ function sentHeaders(headers: RackResponse[1]): Record<string, string | string[]
     if (key === SET_COOKIE) continue;
     if (typeof value === "function") continue;
     if (value == null) continue;
-    sent[key] = Array.isArray(value)
-      ? value.join(", ")
-      : value instanceof Uint8Array
-        ? String.fromCharCode(...value)
-        : (value as string);
+    sent[key] = Array.isArray(value) ? value.map(latin1).join(", ") : latin1(value);
   }
   return sent;
 }
@@ -657,7 +656,12 @@ function responseHead(status: number, headers: Record<string, string | string[]>
   let connection = false;
   for (const [key, value] of Object.entries(headers)) {
     if (key.toLowerCase() === "connection") connection = true;
-    for (const each of Array.isArray(value) ? value : [value]) lines.push(`${key}: ${each}`);
+    for (const each of Array.isArray(value) ? value : [value]) {
+      if (/[^\t\x20-\x7e\x80-\xff]/.test(each)) {
+        throw new TypeError(`Invalid character in header content ["${key}"]`);
+      }
+      lines.push(`${key}: ${each}`);
+    }
   }
   if (!connection) lines.push("connection: close");
   return Uint8Array.from(`${lines.join("\r\n")}\r\n\r\n`, (c) => c.charCodeAt(0));
