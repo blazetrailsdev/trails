@@ -132,6 +132,7 @@ export class Node {
     else return null;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   append(obj: unknown): this {
     const LibXml2 = Nokogiri.LibXml2!;
     const xnode = (this._xnode as unknown as { _nodePtr: number })._nodePtr;
@@ -156,6 +157,7 @@ export class Node {
     return this;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   get baseUri(): string | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const xdoc = LibXml2.XmlTreeCommonStruct.doc(
@@ -174,6 +176,7 @@ export class Node {
     return registry.get(LibXml2.XmlDocument.getInstance(xdoc)) ?? null;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   isEmpty(): boolean {
     if (!this.isText() && !this.isCdata()) return false;
     return /^[ \t\n\r]*$/.test(this.content ?? "");
@@ -201,6 +204,7 @@ export class Node {
     return this.eql(other);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   get spacePreserve(): number {
     let xnode: XmlNode | null = this._xnode;
     while (xnode != null) {
@@ -240,6 +244,7 @@ export class Node {
     return this._xnode.content ?? null;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   set content(content: string) {
     const encodedContent = content
       .replace(/&/g, "&amp;")
