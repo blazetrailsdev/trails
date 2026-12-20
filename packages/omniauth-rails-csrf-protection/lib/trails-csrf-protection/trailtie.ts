@@ -1,10 +1,10 @@
 import { OmniAuth } from "@blazetrails/omniauth";
-import { Trailtie } from "@blazetrails/trailties/trailtie";
+import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
 import { TokenVerifier } from "./token-verifier.js";
 
-export class Railtie extends Trailtie {
+export class Trailtie extends BaseTrailtie {
   static {
-    Trailtie.register(this);
+    BaseTrailtie.register(this);
 
     this.initializer("omniauth-rails_csrf_protection.initialize", () => {
       OmniAuth.config().setRequestValidationPhase(new TokenVerifier());
@@ -13,4 +13,4 @@ export class Railtie extends Trailtie {
 }
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => Railtie, null, "OmniAuth::TrailsCsrfProtection::Trailtie"]]);
+defineConstants([[() => Trailtie, null, "OmniAuth::TrailsCsrfProtection::Trailtie"]]);

@@ -1,7 +1,7 @@
 import { OmniAuth } from "@blazetrails/omniauth";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { VERSION } from "./trails-csrf-protection/version.js";
-import { Railtie } from "./trails-csrf-protection/trailtie.js";
+import { Trailtie } from "./trails-csrf-protection/trailtie.js";
 import { TokenVerifier } from "./trails-csrf-protection/token-verifier.js";
 
 class TrailsCsrfProtection {
@@ -10,8 +10,8 @@ class TrailsCsrfProtection {
 
   static readonly VERSION = VERSION;
 
-  static get Railtie(): typeof Railtie {
-    return Railtie;
+  static get Trailtie(): typeof Trailtie {
+    return Trailtie;
   }
 
   static get TokenVerifier(): typeof TokenVerifier {
@@ -25,10 +25,10 @@ declare module "@blazetrails/omniauth" {
   namespace OmniAuth {
     let TrailsCsrfProtection: {
       readonly VERSION: string;
-      readonly Railtie: typeof import("./trails-csrf-protection/trailtie.js").Railtie;
+      readonly Trailtie: typeof import("./trails-csrf-protection/trailtie.js").Trailtie;
       readonly TokenVerifier: typeof import("./trails-csrf-protection/token-verifier.js").TokenVerifier;
     };
   }
 }
 
-export { OmniAuth, Railtie, TokenVerifier, VERSION };
+export { OmniAuth, TokenVerifier, Trailtie, VERSION };
