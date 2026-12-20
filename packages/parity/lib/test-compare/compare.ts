@@ -1460,7 +1460,16 @@ export function main(
               !consumedTs.has(idx) && matchesInterpolatedPath(tc.pattern!, tsTests[idx].path),
           );
         if (allExpansions.length === 0) continue;
-        const expansions = tc.shared ? allExpansions.slice(0, 1) : allExpansions;
+        const key = tc.pattern.join(" > ");
+        const siblings = file.testCases.filter(
+          (other, oi) =>
+            !matchedRuby.has(oi) &&
+            other.pattern !== undefined &&
+            other.pattern.join(" > ") === key,
+        ).length;
+        const expansions = tc.shared
+          ? allExpansions.slice(0, 1)
+          : allExpansions.slice(0, Math.ceil(allExpansions.length / siblings));
         for (const idx of expansions) consumedTs.add(idx);
         const first = tsTests[expansions.find((idx) => !tsTests[idx].pending) ?? expansions[0]];
         matchedRuby.add(ri);

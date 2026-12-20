@@ -1090,4 +1090,24 @@ describe("main shared example credit", () => {
     );
     expect([f.matched, f.missing, f.extra]).toEqual([3, 0, 0]);
   });
+
+  it("splits a looped context's expansions among its iterations' same-named cases", async () => {
+    const names = ["should generate a valid token", "should decode a valid token"];
+    const rubyCases = ["HS", "RS", "ES", "PS"].flatMap(() =>
+      names.map((description) => ({
+        ancestors: ["alg: "],
+        description,
+        pattern: ["alg: <expr>", description],
+      })),
+    );
+    const tsCases = ["HS", "RS", "ES", "PS"].flatMap(() =>
+      names.map((description) => ({
+        ancestors: ["JWT", "alg: <expr>"],
+        description,
+        dynamic: true,
+      })),
+    );
+    const f = await compareOne("jwt", "jwt_spec.rb", rubyCases, tsCases);
+    expect([f.matched, f.missing, f.extra]).toEqual([8, 0, 0]);
+  });
 });
