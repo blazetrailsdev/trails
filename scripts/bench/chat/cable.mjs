@@ -1,8 +1,4 @@
 /* global WebSocket, fetch, URLSearchParams */
-// The Action Cable fan-out pass (RFC 0381): SOCKETS sockets each subscribe to the six
-// channels Campfire's test/performance/chatter.js subscribes to; once every subscription
-// is confirmed, MESSAGES posts go to room 1 at RATE per second, and every socket's
-// RoomMessagesChannel append is timed from the moment its post was sent.
 import { readFile, writeFile } from "node:fs/promises";
 
 const env = process.env;
