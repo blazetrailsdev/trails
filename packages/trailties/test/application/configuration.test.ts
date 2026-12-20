@@ -4776,8 +4776,8 @@ Trails.application!.configure(function () {
     await app("development");
 
     expect(rbIvarGet(Trails.cache!, "@coder")).not.toBeNull();
-    expect(Marshal.dump(rbIvarGet(new ActiveSupport.Cache.NullStore!(), "@coder"))).toEqual(
-      Marshal.dump(rbIvarGet(Trails.cache!, "@coder")),
+    expect(Marshal.dump(rbIvarGet(Trails.cache!, "@coder"))).toEqual(
+      Marshal.dump(rbIvarGet(new ActiveSupport.Cache.NullStore!(), "@coder")),
     );
   });
 
