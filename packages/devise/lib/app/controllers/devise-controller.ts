@@ -22,9 +22,9 @@ import { Devise } from "../../namespaces.js";
 type Options = Record<string, unknown>;
 type Format = { any(...args: unknown[]): unknown; all(block: () => unknown): unknown };
 
-const ParentController = constantize(Devise.parentController) as typeof ActionController.Base;
-
-export class DeviseController extends ParentController {
+export class DeviseController extends (constantize(
+  Devise.parentController,
+) as typeof ActionController.Base) {
   static {
     include(this, ScopedViews);
 

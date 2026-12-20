@@ -3311,7 +3311,7 @@ export function importsForeignClass(
     info.extends.length > 0
   )
     return false;
-  const specifier = new RegExp(`(?:^|,)\\s*${short}\\s*(?:,|$)`);
+  const specifier = new RegExp(`(?:^|,)\\s*${short}(?:\\s+as\\s+\\w+)?\\s*(?:,|$)`);
   for (const imported of source.matchAll(/^import \{([^}]*)\} from "@blazetrails\/[^"]*";/gm)) {
     if (specifier.test(imported[1])) return true;
   }
@@ -7168,6 +7168,7 @@ function compareUnder(
         if (inheritanceClassPerFile.get(info.file) !== fqn) continue;
         // `allRuby` mixes classes and modules; modules don't carry superclass.
         if (!(fqn in rubyPkg.classes)) continue;
+        if (info.constantizedSuperclass) continue;
 
         const expectedTs = rubyFileToTs(info.file, pkg, true, conventions);
         const short = shortName(fqn)!;

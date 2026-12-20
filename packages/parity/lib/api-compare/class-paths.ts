@@ -426,7 +426,7 @@ function isExported(source: string, name: string): boolean {
     new RegExp(`^export\\s+(?:default\\s+)?(?:abstract\\s+)?class\\s+${name}\\b`, "m").test(
       source,
     ) ||
-    new RegExp(`^export\\s+(?:const|namespace)\\s+${name}\\b`, "m").test(source) ||
+    new RegExp(`^export\\s+(?:const|let|namespace)\\s+${name}\\b`, "m").test(source) ||
     new RegExp(
       `^export\\s*\\{[^}]*(?<!\\bas\\s+)\\b${name}\\b(?!\\s+as\\b)[^}]*\\}\\s*;`,
       "m",
@@ -871,17 +871,26 @@ async function entryFile(cwd: string): Promise<string> {
 
 async function checkSeatedPaths(
   dir: string,
-  paths: readonly string[],
+  paths: readonly (string | readonly [string, string, string])[],
   requires: readonly string[] = [],
 ): Promise<string[]> {
   const errors: string[] = [];
   const cwd = packageDirPath(dir);
+  const distDir = path.dirname(await entryFile(cwd));
+  const rows = paths.map((p) =>
+    typeof p === "string"
+      ? [p, null, null]
+      : [p[0], `${distDir}/${p[1].replace(/\.ts$/, ".js")}`, p[2].split(".")[0]],
+  );
   const script = [
     `await import(${JSON.stringify(await entryFile(cwd))});`,
     ...requires.map((file) => `await import(${JSON.stringify(file)});`),
     'const { classPathMismatches, constGet } = await import("@blazetrails/ruby-compat");',
-    `for (const p of ${JSON.stringify(paths)}) {`,
-    "  try { constGet(Object, p); } catch (e) { console.error(`${p}: constGet raised ${e}`); process.exitCode = 1; }",
+    `for (const [p, file, binding] of ${JSON.stringify(rows)}) {`,
+    "  try { constGet(Object, p); } catch (e) {",
+    "    if (file !== null && binding !== null && (await import(file))[binding] === undefined) continue;",
+    "    console.error(`${p}: constGet raised ${e}`); process.exitCode = 1;",
+    "  }",
     "}",
     "console.log(JSON.stringify(classPathMismatches()));",
   ].join("\n");
@@ -1909,8 +1918,8 @@ export async function main(argv: string[]): Promise<void> {
             dir,
             entries
               .filter((e) => !e.excluded && !e.table)
-              .map((e) => e.fqn)
-              .filter((fqn) => !lazyOwners.some((owner) => fqn.startsWith(owner))),
+              .filter((e) => !lazyOwners.some((owner) => e.fqn.startsWith(owner)))
+              .map((e) => [e.fqn, e.file, e.tsName] as const),
           )),
         );
       }

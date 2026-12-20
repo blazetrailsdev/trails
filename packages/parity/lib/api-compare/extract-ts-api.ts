@@ -1231,19 +1231,19 @@ export function extractFromProgram(
         for (const decl of node.declarationList.declarations) {
           if (!decl.name || !ts.isIdentifier(decl.name)) continue;
           if (isConstantCaseName(decl.name.text)) continue;
-          if (!decl.initializer) continue;
+          const initializer = decl.initializer ?? guardedAssignment(sourceFile, decl.name.text);
+          if (!initializer) continue;
           attributeReceivers ??= new Set(
             collectClassAttributeCalls(sourceFile).map((call) => call.receiver),
           );
-          const extendLiteral = extendModuleLiteral(decl.initializer) !== undefined;
+          const extendLiteral = extendModuleLiteral(initializer) !== undefined;
           const moduleLiteral =
-            extendModuleLiteral(decl.initializer) ??
-            sameFileLiteralAlias(decl.initializer, checker);
+            extendModuleLiteral(initializer) ?? sameFileLiteralAlias(initializer, checker);
           const literal =
             moduleLiteral ??
-            (attributeReceivers.has(decl.name.text) || moduleLiteralCast(decl.initializer)
-              ? unwrapAssertions(decl.initializer)
-              : decl.initializer);
+            (attributeReceivers.has(decl.name.text) || moduleLiteralCast(initializer)
+              ? unwrapAssertions(initializer)
+              : initializer);
           const objectLiteral = ts.isObjectLiteralExpression(literal);
           const methods = ts.isObjectLiteralExpression(literal)
             ? harvestObjectLiteralMethods(
@@ -1253,8 +1253,8 @@ export function extractFromProgram(
                 moduleLiteral !== undefined,
                 conventions,
               )
-            : isDefineModuleCall(unwrapAssertions(decl.initializer))
-              ? (unwrapAssertions(decl.initializer) as ts.CallExpression).arguments
+            : isDefineModuleCall(unwrapAssertions(initializer))
+              ? (unwrapAssertions(initializer) as ts.CallExpression).arguments
                   .map(unwrapAssertions)
                   .filter(ts.isObjectLiteralExpression)
                   .map((o) =>
@@ -1309,8 +1309,7 @@ export function extractFromProgram(
               fileHasClassOrModule = true;
             }
           }
-          if (methods.length === 0 && !isDefineModuleCall(unwrapAssertions(decl.initializer)))
-            continue;
+          if (methods.length === 0 && !isDefineModuleCall(unwrapAssertions(initializer))) continue;
           const modKey = `${relPath}:${decl.name.text}`;
           if (info.classes[modKey]) continue;
           const prior = info.modules[modKey];
@@ -1569,7 +1568,7 @@ export function extractFromProgram(
           line: sourceFile.getLineAndCharacterOfPosition(stmt.getStart()).line + 1,
           file: relPath,
           isStatic: true,
-        } as MethodInfo);
+        });
         fileHasClassOrModule = true;
       }
     };
@@ -10447,4 +10446,28 @@ function collectMixedInPaths(sourceFile: ts.SourceFile): Set<string> {
   };
   visit(sourceFile);
   return paths;
+}
+
+/**
+ * The object literal an uninitialized `export let X` is assigned under a
+ * runtime guard (`if (rbObjRespondTo(Process, "fork")) { X = { … }; }`), the
+ * port of a Ruby module defined inside an `if`
+ * (`connection_pool/fork.rb:2-35`). Only a lone such assignment counts.
+ */
+function guardedAssignment(sourceFile: ts.SourceFile, name: string): ts.Expression | undefined {
+  const found: ts.Expression[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left) &&
+      node.left.text === name &&
+      ts.isObjectLiteralExpression(node.right)
+    ) {
+      found.push(node.right);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return found.length === 1 ? found[0] : undefined;
 }

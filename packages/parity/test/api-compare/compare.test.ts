@@ -5194,6 +5194,12 @@ describe("importsForeignClass", () => {
     expect(augmentsForeignClass(reopen, "GlobalID")).toBe(false);
   });
 
+  it("answers a class imported under an alias", () => {
+    const source = 'import { Mapper, RouteSet as RoutingRouteSet } from "@blazetrails/actionpack";';
+    const namespaceOnly = { instanceMethods: [], classMethods: [], includes: [], extends: [] };
+    expect(importsForeignClass(source, "RouteSet", namespaceOnly)).toBe(true);
+  });
+
   it("does not answer an imported class the Ruby file defines members on", () => {
     const uses = 'import { GlobalID } from "@blazetrails/globalid";';
     const defines = {

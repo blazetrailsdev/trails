@@ -868,7 +868,13 @@ class ApiExtractor
 
     delegated = delegate_class_target(node[2])
     super_node = node[2].is_a?(Array) && node[2][0] == :aref ? node[2][1] : node[2]
-    superclass = qualified_const_name(delegated || super_node) if node[2]
+    if super_node.is_a?(Array) && super_node[0] == :paren && super_node[1].is_a?(Array) &&
+       super_node[1].length == 1 && super_node[1][0].is_a?(Array) && super_node[1][0][0] == :ifop
+      super_node = super_node[1][0][3]
+    end
+    constantized = super_node.is_a?(Array) && super_node[0] == :call &&
+                   super_node[3].is_a?(Array) && super_node[3][1] == "constantize"
+    superclass = qualified_const_name(delegated || super_node) if node[2] && !constantized
 
     @namespace_stack.push(name)
     @visibility_stack.push(:public)
@@ -878,6 +884,7 @@ class ApiExtractor
     @classes[fqn] ||= new_class_info(name, fqn)
     @classes[fqn][:superclass] = superclass if superclass
     @classes[fqn][:delegateClass] = true if delegated && superclass
+    @classes[fqn][:constantizedSuperclass] = true if constantized
     synthesize_struct_members(fqn, node[2]) if superclass == "Struct"
 
     body = node[3] || node[2]
@@ -6270,6 +6277,7 @@ def normalize_class_info(info)
     classMethods: tag_internal(info[:classMethods]),
   }.tap do |out|
     out[:delegateClass] = true if info[:delegateClass]
+    out[:constantizedSuperclass] = true if info[:constantizedSuperclass]
     out[:forwardedMethods] = info[:forwardedMethods] if info[:forwardedMethods]
     out[:prepends] = info[:prepends].uniq if info[:prepends]&.any?
     out[:mixinOrder] = info[:mixinOrder] if info[:mixinOrder]&.any?

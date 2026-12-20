@@ -1108,7 +1108,10 @@ export function main(
       for (let i = 0; i < testCases.length; i++) {
         const tc = testCases[i];
         const description = tc.dynamic ? collapseDynamicTitle(tc.description) : tc.description;
-        const np = normPath(tc.ancestors, description);
+        const np = normPath(
+          tc.ancestors.filter((ancestor) => ancestor !== DYNAMIC_TITLE_PLACEHOLDER),
+          description,
+        );
         const nd = normalizeErb(description);
         tests.push({
           path: np,

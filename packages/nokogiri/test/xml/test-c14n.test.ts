@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import "../../lib/index.js";
 import { XML } from "../../lib/namespaces.js";
 import { Document } from "../../lib/xml/document.js";
@@ -8,6 +9,33 @@ import type { Node } from "../../lib/xml/node.js";
 import type { Namespace } from "../../lib/xml/namespace.js";
 
 describe("TestC14N", () => {
+  it("3 1", () => {
+    const doc = Document.parse(`<?xml version="1.0"?>
+
+<?xml-stylesheet   href="doc.xsl"
+   type="text/xsl"   ?>
+
+<!DOCTYPE doc SYSTEM "doc.dtd">
+
+<doc>Hello, world!<!-- Comment 1 --></doc>
+
+<?pi-without-data     ?>
+
+<!-- Comment 2 -->
+
+<!-- Comment 3 -->
+`);
+
+    let c14n = doc.canonicalize();
+    expect(c14n).not.toMatch(/version=/);
+    expect(c14n).toMatch(/Hello, world/);
+    expect(c14n).not.toMatch(/Comment/);
+    c14n = doc.canonicalize(null, null, true);
+    expect(c14n).toMatch(/Comment/);
+    c14n = doc.canonicalize(null, null, false);
+    expect(c14n).not.toMatch(/Comment/);
+  });
+
   it("exclude block params", () => {
     const xml = "<a><b></b></a>";
     const doc = Document.parse(xml);
@@ -155,5 +183,41 @@ describe("TestC14N", () => {
     c14n = node2.canonicalize(XML.XML_C14N_1_1);
     expect(c14n).toBe(expected);
     expect(() => node2.canonicalize(XML.XML_C14N_1_1, ["n2"])).toThrow(RuntimeError);
+  });
+
+  it("raise on canonicalization failure", () => {
+    const doc = Document.parse('<root xmlns:a="1"></root>');
+    expect(() => doc.canonicalize()).toThrow(RuntimeError);
+  });
+
+  it("wrong params", () => {
+    const xml = "<a><b></b></a>";
+    const doc = Document.parse(xml);
+
+    expect(() => doc.canonicalize(":wrong_type" as never)).toThrow(TypeError);
+    expect(() => doc.canonicalize(null, ":wrong_type" as never)).toThrow(TypeError);
+    doc.canonicalize(null, null, ":wrong_type" as never);
+  });
+
+  it("inclusive namespaces converted with to str", () => {
+    const toStrClass = class {
+      private str: string;
+      constructor(str: string) {
+        this.str = str;
+      }
+
+      toStr(): string {
+        return "" + this.str;
+      }
+    };
+
+    const prefixes = Array.from({ length: 20 }, (_, i) => `p${i}` + "p".repeat(2000));
+    const doc = Document.parse(
+      `<root ${prefixes.map((p) => `xmlns:${p}="urn:${p.slice(0, 4)}"`).join(" ")}><a/></root>`,
+    );
+    const expected = doc.root!.canonicalize(XML.XML_C14N_EXCLUSIVE_1_0, prefixes);
+    const params = prefixes.map((p) => new toStrClass(p));
+
+    expect(doc.root!.canonicalize(XML.XML_C14N_EXCLUSIVE_1_0, params as never)).toBe(expected);
   });
 });
