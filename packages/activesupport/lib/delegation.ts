@@ -245,6 +245,7 @@ export namespace Delegation {
               o = Object.getPrototypeOf(o);
             }
             if (typeof r !== "function" || (target?.get && !undecided.has(target.get))) return r;
+            if (Object.getOwnPropertyDescriptor(owner, methodName)?.set) return r.apply(_, []);
             return (...args: unknown[]) => r.apply(_, args);
           },
           file,
