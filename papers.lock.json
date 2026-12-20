@@ -621,7 +621,8 @@
         "@blazetrails/activesupport",
         "@blazetrails/omniauth",
         "@blazetrails/rack",
-        "@blazetrails/ruby-compat"
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
       ],
       "upstreams": [
         "omniauth-rails_csrf_protection@v2.0.1"

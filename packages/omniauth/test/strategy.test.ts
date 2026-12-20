@@ -66,7 +66,10 @@ describe("OmniAuth::Strategy", () => {
 
   describe("user_info", () => {
     it("should default to an empty hash", () => {
-      expect(new (freshStrategy())(app, { skipInfo: true }).userInfo()).toEqual({});
+      const strategy = new (freshStrategy())(app, { skipInfo: true }) as StrategyInstance & {
+        userInfo(): unknown;
+      };
+      expect(strategy.userInfo()).toEqual({});
     });
   });
 

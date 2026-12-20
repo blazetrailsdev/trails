@@ -485,7 +485,7 @@ export const Strategy = {
 
   /** @internal */
   pathProbe(this: StrategyHost, env: Env): StrategyHost {
-    const probe = rbClassAllocM(this.constructor as new () => StrategyHost);
+    const probe = rbClassAllocM(this.constructor as unknown as new () => StrategyHost);
     rbObjInstanceVariables(this).forEach((ivar) => {
       rbObjIvarSet(probe, ivar, rbObjIvarGet(this, ivar));
     });

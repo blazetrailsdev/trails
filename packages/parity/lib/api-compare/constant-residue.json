@@ -1386,7 +1386,14 @@
     "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
     "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
   },
-  "omniauth-rails-csrf-protection": { "rows": 1, "excluded": [], "unwalked": [], "residue": {} },
+  "omniauth-rails-csrf-protection": {
+    "rows": 2,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "trails-csrf-protection/trailtie.ts::Railtie": "OmniAuth::TrailsCsrfProtection::Trailtie"
+    }
+  },
   "orm-adapter": {
     "rows": 4,
     "excluded": [],
