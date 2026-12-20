@@ -79,9 +79,7 @@ export class Formatter {
     const originalOptions = { ...options };
     let pathParams: Record<string, unknown> | null = null;
     const rawPathParams = options["pathParams"];
-    const withoutPathParams: Record<string, unknown> = {};
-    for (const key of Object.keys(options))
-      if (key !== "pathParams") withoutPathParams[key] = options[key];
+    const { pathParams: _pathParams, ...withoutPathParams } = options;
     options = withoutPathParams;
     if (isPlainObject(rawPathParams)) {
       pathParams = rawPathParams;
@@ -109,7 +107,14 @@ export class Formatter {
               !Object.hasOwn(originalOptions, key))
           )
         ) {
-          params[key] = options[key];
+          if (key === "__proto__")
+            Object.defineProperty(params, key, {
+              value: options[key],
+              enumerable: true,
+              writable: true,
+              configurable: true,
+            });
+          else params[key] = options[key];
         }
       }
 
