@@ -100,8 +100,8 @@ export class Thread<R = unknown> {
   /**
    * `rb_thread_s_handle_interrupt` (`vendor/ruby/v3.3.11/thread.c:2230`), which
    * masks asynchronous interrupts (`Thread#raise`, `Thread#kill`) around the
-   * block. Nothing can interrupt a JS body from outside, so every mask is
-   * already in force and the block runs as it is.
+   * block. The block runs as it is: no mask is applied, so `Thread.checkInts`
+   * and `Thread.blockingRegion` deliver a pending interrupt inside it.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Thread.handle_interrupt` (`vendor/ruby/v3.3.11/thread.c:2230`).
    */

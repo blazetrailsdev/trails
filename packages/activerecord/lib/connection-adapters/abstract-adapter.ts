@@ -1763,6 +1763,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   /**
    * @internal
    * @inventedArm checkInts — PERMANENT
+   * @inventedArm if — PERMANENT
    */
   async withRawConnection<T>(
     options: { allowRetry?: boolean; materializeTransactions?: boolean } = {},
@@ -1801,8 +1802,9 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
           return await block(await this.rawConnectionForBlock());
         } catch (originalException) {
           if (
-            originalException instanceof Exception &&
-            !(originalException instanceof StandardError)
+            (originalException instanceof Exception &&
+              !(originalException instanceof StandardError)) ||
+            !(originalException instanceof Error)
           ) {
             this._lastActivity = null;
             this._verified = false;

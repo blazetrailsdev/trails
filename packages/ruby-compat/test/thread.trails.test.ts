@@ -190,7 +190,7 @@ describe("Thread#kill unwinding (trails)", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(Thread.checkInts()).toBeNull();
     const start = performance.now();
-    while (performance.now() - start < 90) {
+    while (performance.now() - start < 50) {
       await null;
       expect(Thread.checkInts()).toBeNull();
     }

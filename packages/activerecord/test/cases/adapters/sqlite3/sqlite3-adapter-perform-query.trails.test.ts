@@ -44,6 +44,29 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterPerformQueryTest
     expect(ran).toBe(true);
   });
 
+  it("a Thread#kill delivered by a nested withRawConnection passes the outer rescue", async () => {
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => (started = resolve));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let after = false;
+    const th = new Thread(async () => {
+      started();
+      await gate;
+      return adapter.withRawConnection({}, async () => {
+        await adapter.withRawConnection({}, () => "inner");
+        after = true;
+        return "outer";
+      });
+    });
+    await ready;
+    th.kill();
+    release();
+    await expect(th.value()).resolves.toBeNull();
+    expect(after).toBe(false);
+    expect(th.status).toBe("dead");
+  });
+
   it("execute runs a non-row-returning statement and returns no rows", async () => {
     await expect(adapter.execute(`CREATE TABLE "pq_ddl" ("id" INTEGER)`)).resolves.toEqual([]);
     await expect(adapter.execute(`INSERT INTO "pq" ("nick") VALUES ('a')`)).resolves.toEqual([]);
