@@ -497,14 +497,16 @@ export class Node {
           if (hijacked) return;
           const partial = hashAref(headers, RACK_HIJACK);
           if (typeof partial === "function") {
+            const head = responseHead(status, sentHeaders(headers));
             started = true;
-            socket.write(responseHead(status, sentHeaders(headers)));
+            socket.write(head);
             release();
             await (partial as (stream: TCPSocket) => unknown)(io!);
             return;
           }
+          const head = responseHead(status, sentHeaders(headers));
           started = true;
-          socket.write(responseHead(status, sentHeaders(headers)));
+          socket.write(head);
           for await (const chunk of body) {
             if (hijacked) return;
             socket.write(rbObjAsString(chunk));
@@ -655,6 +657,9 @@ function responseHead(status: number, headers: Record<string, string | string[]>
   const lines = [`HTTP/1.1 ${status} ${HTTP_STATUS_CODES[status] ?? ""}`.trimEnd()];
   let connection = false;
   for (const [key, value] of Object.entries(headers)) {
+    if (!/^[\^_`a-zA-Z\-0-9!#$%&'*+.|~]+$/.test(key)) {
+      throw new TypeError(`Header name must be a valid HTTP token ["${key}"]`);
+    }
     if (key.toLowerCase() === "connection") connection = true;
     for (const each of Array.isArray(value) ? value : [value]) {
       if (/[^\t\x20-\x7e\x80-\xff]/.test(each)) {

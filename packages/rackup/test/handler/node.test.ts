@@ -947,29 +947,31 @@ describe("Rack::Handler::Node", () => {
       expect(text).toContain(`location: ${String.fromCharCode(...location)}\r\n`);
     });
 
-    it("refuses a header value that would split a hijacked response head", async () => {
-      let text = "";
-      await serving(
-        async () => [
-          200,
-          {
-            "x-v": "v\u010d\u010aset-cookie: a=b",
-            "rack.hijack": (stream: TCPSocket) => stream.close(),
+    for (const [label, header] of [
+      ["value", { "x-v": "v\u010d\u010aset-cookie: a=b" }],
+      ["name", { "x\u010d\u010aset-cookie: a=b": "v" }],
+    ] as const) {
+      it(`refuses a header ${label} that would split a hijacked response head`, async () => {
+        let text = "";
+        await serving(
+          async () => [
+            200,
+            { ...header, "rack.hijack": (stream: TCPSocket) => stream.close() },
+            [],
+          ],
+          async (url) => {
+            const socket = await rawSocket(url, "/");
+            text = await new Promise<string>((resolve) => {
+              let received = "";
+              socket.on("data", (chunk) => (received += chunk.toString("latin1")));
+              socket.on("close", () => resolve(received));
+            });
           },
-          [],
-        ],
-        async (url) => {
-          const socket = await rawSocket(url, "/");
-          text = await new Promise<string>((resolve) => {
-            let received = "";
-            socket.on("data", (chunk) => (received += chunk.toString("latin1")));
-            socket.on("close", () => resolve(received));
-          });
-        },
-      );
+        );
 
-      expect(text).not.toContain("set-cookie: a=b");
-    });
+        expect(text).not.toContain("set-cookie: a=b");
+      });
+    }
 
     it("reports an error raised after a hijack and leaves the socket to the app", async () => {
       const rejections: unknown[] = [];
