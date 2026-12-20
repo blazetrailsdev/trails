@@ -2,7 +2,7 @@ import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { aryDelete, arySlice, rbCheckArrayType } from "./array.js";
 import { take } from "./enumerable.js";
-import { checkArity } from "./string/support.js";
+import { checkArity, num2long } from "./string/support.js";
 import { Enumerator } from "./enumerator.js";
 import { FrozenError } from "./frozen-error.js";
 import { KeyError } from "./key-error.js";
@@ -2192,7 +2192,7 @@ export class Hash<K, V> extends Map<K, V> {
       return new Enumerator<[K, V]>(this, "cycle", argv, (...args: unknown[]) => {
         let mul = 0;
         const n = args.length > 0 ? args[0] : null;
-        if (n != null) mul = rbNum2Int(n);
+        if (n != null) mul = num2long(n);
 
         const size = this.size;
         if (size === 0) return size;
@@ -2205,7 +2205,7 @@ export class Hash<K, V> extends Map<K, V> {
     if (argv.length === 0 || (nv = argv[0]) == null) {
       n = -1;
     } else {
-      n = rbNum2Int(nv);
+      n = num2long(nv);
       if (n <= 0) return null;
     }
     const ary: [K, V][] = [];
