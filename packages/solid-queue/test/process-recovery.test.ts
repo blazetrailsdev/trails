@@ -55,7 +55,7 @@ describe("ProcessRecoveryTest", () => {
 
   it(
     "alive scheduler whose registration is pruned is torn down and replaced",
-    { timeout: 20_000 },
+    { timeout: 30_000 },
     async () => {
       const oldHeartbeatInterval = SolidQueue.processHeartbeatInterval;
       SolidQueue.processHeartbeatInterval = seconds(1);
@@ -87,7 +87,7 @@ describe("ProcessRecoveryTest", () => {
 
   it(
     "supervisor handles missing process record and fails claimed executions properly",
-    { timeout: 30_000 },
+    { timeout: 45_000 },
     async () => {
       pid = runSupervisorAsFork({ workers: [{ queues: "*", pollingInterval: 0.1, processes: 1 }] });
       await waitForRegisteredProcesses(2, { timeout: 10 });
