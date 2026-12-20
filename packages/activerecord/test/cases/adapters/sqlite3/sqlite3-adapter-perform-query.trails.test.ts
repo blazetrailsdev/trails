@@ -49,22 +49,33 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterPerformQueryTest
     const ready = new Promise<void>((resolve) => (started = resolve));
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
+    let finished!: () => void;
+    const done = new Promise<void>((resolve) => (finished = resolve));
     let after = false;
+    let caught: unknown = undefined;
     const th = new Thread(async () => {
       started();
       await gate;
-      return adapter.withRawConnection({}, async () => {
-        await adapter.withRawConnection({}, () => "inner");
-        after = true;
-        return "outer";
-      });
+      try {
+        await adapter.withRawConnection({}, async () => {
+          await adapter.withRawConnection({}, () => "inner");
+          after = true;
+          return "outer";
+        });
+      } catch (error) {
+        caught = error;
+        throw error;
+      } finally {
+        finished();
+      }
     });
     await ready;
     th.kill();
     release();
-    await expect(th.value()).resolves.toBeNull();
+    await done;
     expect(after).toBe(false);
-    expect(th.status).toBe("dead");
+    expect(caught).toBeDefined();
+    expect(caught).not.toBeInstanceOf(Error);
   });
 
   it("execute runs a non-row-returning statement and returns no rows", async () => {
