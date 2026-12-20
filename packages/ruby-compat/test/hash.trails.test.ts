@@ -281,6 +281,9 @@ describe("Hash#update", () => {
   it("raises FrozenError on a frozen receiver before reading any argument", () => {
     expect(() => update(Object.freeze({}))).toThrow(FrozenError);
     expect(() => update(Object.freeze({ a: 1 }), {})).toThrow("can't modify frozen Hash");
+    const frozen = new Hash<string, number>().set("a", 1).freeze();
+    expect(() => update(frozen)).toThrow(FrozenError);
+    expect(() => update(frozen, 5 as never)).toThrow(FrozenError);
   });
 
   it("is the same body as merge!", () => {

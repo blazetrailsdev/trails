@@ -390,6 +390,11 @@ export function update<T>(
   const block = rbBlockGivenP(others[others.length - 1])
     ? (others.pop() as ConflictBlock<T>)
     : undefined;
+  if (hash instanceof Hash && hash.isFrozen()) {
+    throw new FrozenError(`can't modify frozen ${hash.constructor.name}: ${rbInspect(hash)}`, {
+      receiver: hash,
+    });
+  }
   if (Object.isFrozen(hash)) {
     throw new FrozenError(`can't modify frozen Hash: ${rbInspect(hash)}`, { receiver: hash });
   }
