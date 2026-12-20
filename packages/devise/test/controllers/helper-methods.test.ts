@@ -1,8 +1,8 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ActionController } from "@blazetrails/actionpack";
 import { include } from "@blazetrails/activesupport";
 import { rbModAncestors } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
 import { teardown } from "../support/helpers.js";
@@ -39,11 +39,11 @@ describe("HelperMethodsTest", () => {
   });
 
   it("does not respond_to helper or helper_method", () => {
-    expect(rbObjRespondTo(tc.controller.constructor, "helper")).toBe(false);
-    expect(rbObjRespondTo(tc.controller.constructor, "helperMethod")).toBe(false);
+    expect(tc.controller.constructor).not.toRespondTo("helper");
+    expect(tc.controller.constructor).not.toRespondTo("helperMethod");
   });
 
   it("defines methods like current_user", () => {
-    expect(rbObjRespondTo(tc.controller, "currentUser")).toBe(true);
+    expect(tc.controller).toRespondTo("currentUser");
   });
 });

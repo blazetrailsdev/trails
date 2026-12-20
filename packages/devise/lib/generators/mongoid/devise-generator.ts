@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
+import "../../constants.mongoid-devise-generator.generated.js";
 import { include, type Included } from "@blazetrails/activesupport";
 import { NamedBase } from "@blazetrails/trailties/generators";
 import { OrmHelpers } from "../devise/orm-helpers.js";
