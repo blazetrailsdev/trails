@@ -87,6 +87,7 @@ if [ "$PASS" = cable ]; then
     trails) bash "$START" reset; bash "$START" runner test/performance/create-signed-stream-names.ts >"$OUT/streams.json" ;;
     rails) bash "$START" reset; bash "$START" runner "$HERE/rails/create-signed-stream-names.rb" >"$OUT/streams.json" ;;
   esac
+  rm -f "$OUT/record.json" "$OUT/report.md"
   start_server
   CGROUP_DIR=""
   [ "$USE_SYSTEMD" = 1 ] && CGROUP_DIR="/sys/fs/cgroup/system.slice/$WEB.service"

@@ -64,9 +64,6 @@ function receiverValue(owner: object, self: Record<string, unknown>, receiver: s
 }
 
 export namespace Delegation {
-  /** @noRailsEquivalent PERMANENT */
-  const undecided = new WeakSet<object>();
-
   // prettier-ignore
   export const RUBY_RESERVED_KEYWORDS = ["__ENCODING__", "__LINE__", "__FILE__", "alias", "and", "BEGIN", "begin", "break",
     "case", "class", "def", "defined?", "do", "else", "elsif", "END", "end", "ensure", "false", "for", "if", "in", "module", "next", "nil",
@@ -78,6 +75,9 @@ export namespace Delegation {
     "args",
     "block",
   ]);
+
+  /** @noRailsEquivalent PERMANENT */
+  const undecided = new WeakSet<object>();
 
   /**
    * @inventedArm if — PERMANENT
@@ -275,14 +275,18 @@ export namespace Delegation {
           if (this === owner) return value;
           const _ = resolve(this);
           let target: PropertyDescriptor | undefined;
+          let inner: { value: unknown } | undefined;
           for (let o: object | null = _ == null ? null : Object(_); o && !target; ) {
             target = Object.getOwnPropertyDescriptor(o, method);
             if (target?.get && undecided.has(target.get)) {
-              target.get.call(_);
-              const decided = Object.getOwnPropertyDescriptor(o, method);
-              if (decided?.get !== target.get) {
-                target = undefined;
-                continue;
+              const innerGet = target.get;
+              inner = { value: innerGet.call(_) };
+              target = Object.getOwnPropertyDescriptor(o, method);
+              if (target?.get === innerGet) {
+                const innerValue = inner.value;
+                return typeof innerValue === "function"
+                  ? (...args: unknown[]) => innerValue.apply(_, args)
+                  : innerValue;
               }
             }
             o = Object.getPrototypeOf(o);
@@ -290,7 +294,7 @@ export namespace Delegation {
           const set = Object.getOwnPropertyDescriptor(owner, methodName)?.set;
           if (target && typeof target.value !== "function") {
             Object.defineProperty(owner, methodName, { configurable: true, enumerable, get, set });
-            return read.call(this, _);
+            return inner ? inner.value : read.call(this, _);
           }
           if (target) {
             Object.defineProperty(
@@ -314,6 +318,11 @@ export namespace Delegation {
             !set
           )
             return value;
+          if (inner) {
+            const innerValue = inner.value as (...args: unknown[]) => unknown;
+            if (set) return innerValue.apply(_, []);
+            return (...args: unknown[]) => innerValue.apply(_, args);
+          }
           if (set || !target) return send(_, []);
           const first = _compileAtCallSite((...args: unknown[]) => send(_, args), file, line);
           iseqLocationSetup(first, file, line);

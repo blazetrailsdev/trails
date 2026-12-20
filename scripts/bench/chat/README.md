@@ -84,8 +84,12 @@ The signed stream names are generated for the run's `SECRET_KEY_BASE` by
 
 **Saturation.** At `RATE=5` on one pinned core (Xeon E5-2690 v3, no systemd
 units), trails' p50 delivery latency was 115 ms at 100 sockets, 378 ms at 200
-and 2.2 s at 400, rising through the run: the core saturates between 200 and
-400 sockets (1,000 to 2,000 deliveries a second). The default, 100, stays below it.
+and 1.9 to 2.2 s at 400, rising through the run. During the 400-socket post
+phase the web process used 14 s of CPU in 16 s of wall time (about 0.9 of its
+pinned core, read from `ps -o cputime`), and `cable.mjs` used 4 s (about a
+quarter of a core), so the web core, not the client, is the bottleneck. The core
+saturates between 200 and 400 sockets (1,000 to 2,000 deliveries a second). The
+default, 100, stays below it.
 
 ```bash
 OUT=/tmp/chat-cable PASS=cable SOCKETS=100 bash scripts/bench/chat/run.sh

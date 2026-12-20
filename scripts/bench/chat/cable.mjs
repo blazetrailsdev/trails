@@ -8,7 +8,7 @@ const MESSAGES = Number(env.MESSAGES ?? 100);
 const RATE = Number(env.RATE ?? 5);
 const CONFIRM_TIMEOUT_MS = Number(env.CONFIRM_TIMEOUT_MS ?? 60000);
 const DELIVERY_TIMEOUT_MS = Number(env.DELIVERY_TIMEOUT_MS ?? 15000);
-const POLL_INTERVAL_S = Number(env.POLL_INTERVAL_S);
+const POLL_INTERVAL_S = env.POLL_INTERVAL_S ? Number(env.POLL_INTERVAL_S) : null;
 const [out, streamsFile, cookiesFile] = process.argv.slice(2);
 
 const streams = JSON.parse(await readFile(streamsFile, "utf8"));
@@ -159,6 +159,7 @@ const pct = (p) =>
         Math.min(latencies.length - 1, Math.ceil((p / 100) * latencies.length) - 1)
       ].toFixed(2);
 const pollMs = Number.isFinite(POLL_INTERVAL_S) ? POLL_INTERVAL_S * 1000 : null;
+if (pollMs === null) failures.push("Solid Cable's polling interval was not found");
 const record = {
   date: new Date().toISOString(),
   bench: "chat",
