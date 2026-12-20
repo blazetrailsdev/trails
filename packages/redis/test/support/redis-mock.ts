@@ -1,3 +1,4 @@
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { createServer, type Server as NetServer, type Socket } from "node:net";
 
 export type Reply = string | unknown[] | Record<string, unknown> | null | "exit" | "close";
@@ -11,6 +12,10 @@ export class Session {
   constructor(readonly socket: Socket) {
     socket.on("data", (chunk: Buffer) => {
       this.buffer = Buffer.concat([this.buffer, chunk]);
+      this.wake();
+    });
+    socket.on("close", () => {
+      this.ended = true;
       this.wake();
     });
     socket.on("end", () => {
@@ -67,8 +72,11 @@ export class Server {
   private server: NetServer;
   private concurrent: boolean;
   private host: string;
+  private sessions = new Set<Session>();
+  private threads = new Set<Promise<unknown>>();
 
-  constructor(options: { host?: string; concurrent?: boolean } = {}) {
+  constructor(options: { host?: string; concurrent?: boolean; ssl?: boolean } = {}) {
+    if (options.ssl) throw new NotImplementedError("RedisMock::Server ssl: is not ported");
     this.server = createServer();
     this.host = options.host ?? "127.0.0.1";
     this.concurrent = options.concurrent ?? false;
@@ -83,31 +91,36 @@ export class Server {
     this.run(block);
   }
 
-  shutdown(): void {
+  async shutdown(): Promise<void> {
     this.server.close();
+    for (const session of this.sessions) session.close();
+    await Promise.all(this.threads);
   }
 
   run(block: (session: Session) => unknown): void {
     let queue = Promise.resolve();
     this.server.on("connection", (socket) => {
       const session = new Session(socket);
+      this.sessions.add(session);
       const serve = async () => {
         try {
           return await block(session);
         } catch (ex) {
-          console.warn(`Error running mock server: ${String(ex)}`);
+          const error = ex as Error;
+          console.warn(`Error running mock server: ${error.constructor.name}: ${error.message}`);
+          console.warn(error.stack);
         } finally {
           session.close();
+          this.sessions.delete(session);
         }
       };
-      if (this.concurrent) {
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-        void serve();
-      } else {
-        queue = queue.then(async () => {
-          if ((await serve()) === "exit") this.shutdown();
-        });
-      }
+      const thread = this.concurrent
+        ? serve()
+        : (queue = queue.then(async () => {
+            if ((await serve()) === "exit") this.server.close();
+          }));
+      const owned: Promise<unknown> = thread.finally(() => this.threads.delete(owned));
+      this.threads.add(owned);
     });
   }
 }
@@ -123,7 +136,7 @@ export const RedisMock = {
       await server.start(blk);
       return await block(server.port());
     } finally {
-      server.shutdown();
+      await server.shutdown();
     }
   },
 

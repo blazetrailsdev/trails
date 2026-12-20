@@ -18,7 +18,6 @@ import { RedisMock, type Commands, type Session } from "./support/redis-mock.js"
 const url = new URL(process.env.REDIS_URL ?? "redis://127.0.0.1:6381");
 
 export const PORT = Number(url.port || 6379);
-export const MODULES_PORT = Number(process.env.REDIS_MODULES_PORT ?? PORT);
 export const DB = 15;
 export const TIMEOUT = Number(process.env.TIMEOUT ?? 1.0);
 export const LOW_TIMEOUT = Number(process.env.LOW_TIMEOUT ?? 0.01);
@@ -50,7 +49,7 @@ export class Version implements Comparable {
 
       if (a == null) return -1;
       if (b == null) return +1;
-      if (a !== b) return Math.sign(parseInt(a, 10) - parseInt(b, 10));
+      if (a !== b) return Math.sign((parseInt(a, 10) || 0) - (parseInt(b, 10) || 0));
     }
 
     return 0;
@@ -100,7 +99,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
       if (!(error instanceof CannotConnectError)) throw error;
 
       throw new Error(
-        `Cannot connect to Redis.\n\nMake sure Redis is running on localhost, port ${PORT}.\nThis testing suite connects to the database 15.`,
+        `Cannot connect to Redis.\n\nMake sure Redis is running on localhost, port ${PORT}.\nThis testing suite connects to the database 15.\n\nTry this once:\n\n  $ make clean\n\nThen run the build again:\n\n  $ make`,
         { cause: error },
       );
     }
@@ -108,14 +107,19 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
 
   redisMock(
     commands: Commands,
-    options: RedisOptions & { concurrent?: boolean },
-    block: (redis: R) => unknown,
+    options: (RedisOptions & { concurrent?: boolean }) | ((redis: R) => unknown) = {},
+    block?: (redis: R) => unknown,
   ): Promise<unknown> {
-    return RedisMock.start(commands, options, async (port) => {
-      const { concurrent: _, ...rest } = options;
+    if (typeof options === "function") {
+      block = options;
+      options = {};
+    }
+    const opts = options;
+    return RedisMock.start(commands, opts, async (port) => {
+      const { concurrent: _, ...rest } = opts;
       const redis = this._newClient({ ...rest, port });
       try {
-        return await block(redis);
+        return await block!(redis);
       } finally {
         await redis.close();
       }
@@ -124,14 +128,19 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
 
   redisMockWithHandler(
     handler: (session: Session) => unknown,
-    options: RedisOptions & { concurrent?: boolean },
-    block: (redis: R) => unknown,
+    options: (RedisOptions & { concurrent?: boolean }) | ((redis: R) => unknown) = {},
+    block?: (redis: R) => unknown,
   ): Promise<unknown> {
-    return RedisMock.startWithHandler(handler, options, async (port) => {
-      const { concurrent: _, ...rest } = options;
+    if (typeof options === "function") {
+      block = options;
+      options = {};
+    }
+    const opts = options;
+    return RedisMock.startWithHandler(handler, opts, async (port) => {
+      const { concurrent: _, ...rest } = opts;
       const redis = this._newClient({ ...rest, port });
       try {
-        return await block(redis);
+        return await block!(redis);
       } finally {
         await redis.close();
       }
@@ -183,10 +192,11 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
   }
 
   async withAcl(block: (username: string, password: string) => unknown): Promise<void> {
-    const admin = this._newClient() as Redis;
+    const admin = this._newClient() as unknown as Redis & {
+      acl(...args: unknown[]): Promise<unknown>;
+    };
     try {
-      await admin.call(
-        "acl",
+      await admin.acl(
         "SETUSER",
         "johndoe",
         "on",
@@ -201,21 +211,23 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
       );
       await block("johndoe", "mysecret");
     } finally {
-      await admin.call("acl", "DELUSER", "johndoe");
-      admin.close();
+      await admin.acl("DELUSER", "johndoe");
+      await admin.close();
     }
   }
 
   async withDefaultUserPassword(
     block: (username: string, password: string) => unknown,
   ): Promise<void> {
-    const admin = this._newClient() as Redis;
+    const admin = this._newClient() as unknown as Redis & {
+      acl(...args: unknown[]): Promise<unknown>;
+    };
     try {
-      await admin.call("acl", "SETUSER", "default", ">mysecret");
+      await admin.acl("SETUSER", "default", ">mysecret");
       await block("default", "mysecret");
     } finally {
-      await admin.call("acl", "SETUSER", "default", "nopass");
-      admin.close();
+      await admin.acl("SETUSER", "default", "nopass");
+      await admin.close();
     }
   }
 
