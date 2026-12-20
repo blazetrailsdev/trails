@@ -62,8 +62,8 @@ until ssh_rig test -f setup.done; do
 done
 
 status=0
-ssh_rig bash -s -- "$REPO" "$OLD_REF" "$NEW_REF" "${ROUNDS:-3}" "${VUS:-$([ "$BENCH" = chat ] && echo 200 || echo 4000)}" "${DURATION:-$([ "$BENCH" = chat ] && echo 2m || echo 3m)}" \
-  "${BENCH_RELEASE:-}" "$BENCH" "$PASSES" "$PAIRS" "${BENCH_ENV:-}" <<'REMOTE' || status=$?
+ssh_rig bash -s -- "$(printf '%q ' "$REPO" "$OLD_REF" "$NEW_REF" "${ROUNDS:-3}" "${VUS:-$([ "$BENCH" = chat ] && echo 200 || echo 4000)}" "${DURATION:-$([ "$BENCH" = chat ] && echo 2m || echo 3m)}" \
+  "${BENCH_RELEASE:-}" "$BENCH" "$PASSES" "$PAIRS" "${BENCH_ENV:-}")" <<'REMOTE' || status=$?
 set -euo pipefail
 export PATH="/opt/node/bin:/opt/ruby/bin:$PATH"
 repo=$1 bench=$8
