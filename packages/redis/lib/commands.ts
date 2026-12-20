@@ -2,8 +2,14 @@ import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import type { Block } from "./client.js";
+import { Arrays } from "./commands/arrays.js";
+import { Bitmaps } from "./commands/bitmaps.js";
+import { Bless } from "./commands/bless.js";
+import { Cluster } from "./commands/cluster.js";
 import { Connection } from "./commands/connection.js";
+import { Geo } from "./commands/geo.js";
 import { Hashes } from "./commands/hashes.js";
+import { HyperLogLog } from "./commands/hyper-log-log.js";
 import { Keys } from "./commands/keys.js";
 import { Lists } from "./commands/lists.js";
 import { Pubsub } from "./commands/pubsub.js";
@@ -26,8 +32,14 @@ export interface CommandHost {
 
 /** @noRailsEquivalent PERMANENT */
 export type AllCommands = Included<typeof Commands> &
+  Included<typeof Arrays> &
+  Included<typeof Bitmaps> &
+  Included<typeof Bless> &
+  Included<typeof Cluster> &
   Included<typeof Connection> &
+  Included<typeof Geo> &
   Included<typeof Hashes> &
+  Included<typeof HyperLogLog> &
   Included<typeof Keys> &
   Included<typeof Lists> &
   Included<typeof Pubsub> &
@@ -94,6 +106,16 @@ export const FloatifyPairs = (value: unknown): unknown => {
   }
 };
 
+export const HashifyArrayInfo = (value: unknown): unknown => {
+  const reply = Hashify(value);
+  if (!(reply !== null && typeof reply === "object" && !Array.isArray(reply))) return reply;
+
+  for (const [field, fieldValue] of Object.entries(reply)) {
+    if (field.startsWith("avg-")) (reply as Record<string, unknown>)[field] = Floatify(fieldValue);
+  }
+  return reply;
+};
+
 export const HashifyInfo = (reply: string): Record<string, string> => {
   const lines = reply.split("\r\n").filter((line) => !/^(#|$)/.test(line));
   return Object.fromEntries(
@@ -106,6 +128,17 @@ export const HashifyInfo = (reply: string): Record<string, string> => {
   );
 };
 
+export const HashifyClusterSlotStats = (reply: unknown): unknown[] =>
+  (reply as unknown[]).map((pair) => {
+    const [slot, metrics] = pair as [unknown, unknown];
+    return [
+      slot,
+      metrics !== null && typeof metrics === "object" && !Array.isArray(metrics)
+        ? metrics
+        : Object.fromEntries(eachSlice(metrics as unknown[], 2)),
+    ];
+  });
+
 export const Noop = (reply: unknown): unknown => reply;
 
 export const Commands = {
@@ -116,7 +149,9 @@ export const Commands = {
   Floatify,
   FloatifyPair,
   FloatifyPairs,
+  HashifyArrayInfo,
   HashifyInfo,
+  HashifyClusterSlotStats,
   Noop,
 
   call(this: CommandHost, ...command: unknown[]): Promise<unknown> {
@@ -151,8 +186,14 @@ export const Commands = {
   },
 };
 
+include(Commands, Arrays);
+include(Commands, Bitmaps);
+include(Commands, Bless);
+include(Commands, Cluster);
 include(Commands, Connection);
+include(Commands, Geo);
 include(Commands, Hashes);
+include(Commands, HyperLogLog);
 include(Commands, Keys);
 include(Commands, Lists);
 include(Commands, Pubsub);

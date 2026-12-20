@@ -33,6 +33,11 @@ export { VERSION } from "./version.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Redis } from "./redis.js";
 import "./constants.generated.js";
+import "./keyspace-notifications.js";
+import "./keyspace-notifications/channels.js";
+import "./keyspace-notifications/notification.js";
+import "./keyspace-notifications/parser.js";
+import "./keyspace-notifications/manager.js";
 
 TopLevel.Redis = Redis;
 
