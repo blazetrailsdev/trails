@@ -5179,6 +5179,18 @@ describe("augmentsForeignClass", () => {
   });
 });
 
+describe("superclassesMatch with a constantized Ruby superclass", () => {
+  it("accepts any TS superclass", () => {
+    expect(superclassesMatch(null, ["ParentController"], "DeviseController", undefined, true)).toBe(
+      true,
+    );
+  });
+
+  it("reports a class with no extends as a mismatch", () => {
+    expect(superclassesMatch(null, [], "DeviseController", undefined, true)).toBe(false);
+  });
+});
+
 describe("importsForeignClass", () => {
   it("answers a class imported as a value from another package", () => {
     const reopen = [

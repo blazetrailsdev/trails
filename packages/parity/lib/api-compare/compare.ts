@@ -3492,7 +3492,9 @@ export function superclassesMatch(
   tsChain: string[],
   tsName: string,
   conventions: Conventions = TRAILS_CONVENTIONS,
+  constantized = false,
 ): boolean {
+  if (constantized) return tsChain.length > 0;
   // `class X < ::Foo` records the absolute marker; TS names never carry it.
   rubySuper = rubySuper?.replace(/^::/, "") ?? null;
   if (!rubySuper && tsChain.length === 0) return true;
@@ -7218,9 +7220,7 @@ function compareUnder(
         // the `TS_ROOT_INTERMEDIATE` whitelist keys on what the TS file
         // actually declares (e.g. "ValueType", not Ruby's "Value").
         if (
-          info.constantizedSuperclass
-            ? chain.length > 0
-            : superclassesMatch(rubySuper, chain, tsCls.name, conventions)
+          superclassesMatch(rubySuper, chain, tsCls.name, conventions, info.constantizedSuperclass)
         ) {
           inheritance.matched++;
         } else {

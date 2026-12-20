@@ -113,6 +113,7 @@ export const EXTRACTOR_OUTPUT_FIELDS = [
 export const EXTRACTOR_SOURCES = [
   "extract-ts-api.ts",
   "extract-ts-api-worker.mjs",
+  "guarded-assignment.ts",
   "invented-arm-tags.ts",
   "missing-rails-name-tags.ts",
 ];
