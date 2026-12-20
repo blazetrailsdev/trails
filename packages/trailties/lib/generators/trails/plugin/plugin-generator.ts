@@ -108,6 +108,7 @@ export class PluginBuilder {
     await this.author();
     await this.email();
     await this.template("package.json");
+    await this.template("tsconfig.json");
   }
 
   async gitignore(this: PluginBuilderHost): Promise<void> {

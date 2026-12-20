@@ -1,5 +1,6 @@
 <% const signature = this.isTypeScript() ? "(): void" : "()"; -%>
-import * as ApplicationCable from "<%= "../".repeat(this.classPathParts.length) || "./" %>application-cable/channel<%= this.ext() %>";
+<% this.moduleNamespacing(() => { -%>
+import * as ApplicationCable from "<%= "../".repeat((this.isNamespaced() ? this.namespacedClassPath() : this.classPathParts).length) || "./" %>application-cable/channel<%= this.ext() %>";
 
 export class <%= this.className().split("::").pop() %>Channel extends ApplicationCable.Channel {
   subscribed<%= signature %> {
@@ -15,3 +16,4 @@ export class <%= this.className().split("::").pop() %>Channel extends Applicatio
   }
 <% } -%>
 }
+<% }); -%>

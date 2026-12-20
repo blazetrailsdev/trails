@@ -1,8 +1,10 @@
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { linkFrameworkPackages } from "../generators/generators-test-helper.js";
 import { TRAILS_FRAMEWORK_ROOT } from "./isolation/paths.js";
 
 export class PluginHelpers {
@@ -29,6 +31,12 @@ export class PluginHelpers {
       JSON.stringify("http://example.com"),
     );
     await File.writeAsync(gemspecPath, gemspec);
+
+    await linkFrameworkPackages(pluginPath);
+    await FileUtils.lnSfAsync(
+      File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/vitest"),
+      `${pluginPath}/node_modules/vitest`,
+    );
   }
 
   async inPluginContext<T>(pluginPath: string, block: () => T | Promise<T>): Promise<T> {

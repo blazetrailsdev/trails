@@ -7,7 +7,7 @@ import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { assertNoMatch } from "@blazetrails/activesupport/testing/assertions";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PluginGenerator } from "../../lib/generators/trails/plugin/plugin-generator.js";
 import { TestCase } from "../../lib/generators/test-case.js";
 import { Application } from "../../lib/application.js";
@@ -18,6 +18,7 @@ import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { include } from "@blazetrails/ruby-compat/include";
 import { PluginHelpers } from "../support/plugin-helpers.js";
+import { linkFrameworkPackages } from "./generators-test-helper.js";
 import * as SharedGeneratorTests from "./shared-generator-tests.js";
 
 class PluginGeneratorApp extends Application {}
@@ -43,6 +44,11 @@ beforeEach((context) => {
 
 afterEach(() => {
   Trails.application = null;
+});
+
+beforeAll(async () => {
+  await File.writeAsync(File.join(tmpRoot, "package.json"), "{}");
+  await linkFrameworkPackages(tmpRoot);
 });
 
 afterAll(async () => {
@@ -384,7 +390,7 @@ describe("PluginGeneratorTest", () => {
     await t.runGenerator([t.destinationRoot, "--full", "--api"]);
 
     await t.assertFile("lib/bukkits/engine.ts", (content: string) => {
-      expect(content).toMatch("this.config.generators.apiOnly = true");
+      expect(content).toMatch("this.config.generators().apiOnly = true");
     });
   });
 
@@ -1013,8 +1019,7 @@ describe("PluginGeneratorTest", () => {
     t.assertNoFile(`${t.destinationRoot}/pnpm-lock.yaml`);
   });
 
-  // BLOCKED: generated-plugin-bin-trails-cannot-boot
-  it.skip("ensure that migration tasks work with mountable option", async () => {
+  it("ensure that migration tasks work with mountable option", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
     await t.preparePlugin(t.destinationRoot);
 
@@ -1024,8 +1029,7 @@ describe("PluginGeneratorTest", () => {
     });
   });
 
-  // BLOCKED: generated-plugin-bin-trails-cannot-boot
-  it.skip("plugin passes generated test", async () => {
+  it("plugin passes generated test", async () => {
     await t.runGenerator();
     await t.preparePlugin(t.destinationRoot);
 
@@ -1066,8 +1070,7 @@ describe("PluginGeneratorTest", () => {
     });
   });
 
-  // BLOCKED: generated-plugin-bin-trails-cannot-boot
-  it.skip("generating controller inside mountable engine", async () => {
+  it("generating controller inside mountable engine", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
 
     await rbFBackquote(`${t.destinationRoot}/bin/trails g controller admin/dashboard foo`);
@@ -1078,8 +1081,7 @@ describe("PluginGeneratorTest", () => {
     });
   });
 
-  // BLOCKED: generated-plugin-bin-trails-cannot-boot
-  it.skip("scaffold generator for mountable api plugins", async () => {
+  it("scaffold generator for mountable api plugins", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable", "--api"]);
 
     await rbFBackquote(`${t.destinationRoot}/bin/trails g scaffold article`);
@@ -1094,16 +1096,14 @@ describe("PluginGeneratorTest", () => {
     t.assertNoDirectory("app/views");
   });
 
-  // BLOCKED: generated-plugin-bin-trails-cannot-boot
-  it.skip("model with existent application record in mountable engine", async () => {
+  it("model with existent application record in mountable engine", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
     await rbFBackquote(`${t.destinationRoot}/bin/trails g model article`);
 
     await t.assertFile("app/models/bukkits/article.ts", /class Article extends ApplicationRecord/);
   });
 
-  // BLOCKED: generated-plugin-bin-trails-cannot-boot
-  it.skip("generate application mailer when does not exist in mountable engine", async () => {
+  it("generate application mailer when does not exist in mountable engine", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
     await FileUtils.rmAsync(`${t.destinationRoot}/app/mailers/bukkits/application_mailer.ts`);
     await rbFBackquote(`${t.destinationRoot}/bin/trails g mailer User`);
@@ -1117,8 +1117,7 @@ describe("PluginGeneratorTest", () => {
     );
   });
 
-  // BLOCKED: generated-plugin-bin-trails-cannot-boot
-  it.skip("generate mailer layouts when does not exist in mountable engine", async () => {
+  it("generate mailer layouts when does not exist in mountable engine", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
     await rbFBackquote(`${t.destinationRoot}/bin/trails g mailer User`);
 
@@ -1137,8 +1136,7 @@ describe("PluginGeneratorTest", () => {
     );
   });
 
-  // BLOCKED: generated-plugin-bin-trails-cannot-boot
-  it.skip("generate application job when does not exist in mountable engine", async () => {
+  it("generate application job when does not exist in mountable engine", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
     await FileUtils.rmAsync(`${t.destinationRoot}/app/jobs/bukkits/application_job.ts`);
     await rbFBackquote(`${t.destinationRoot}/bin/trails g job refresh_counters`);
