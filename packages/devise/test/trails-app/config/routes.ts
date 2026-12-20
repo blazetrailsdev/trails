@@ -18,7 +18,7 @@ Trails.application!.routes().draw(function () {
 
   this.resources("streaming", { only: ["index"] });
 
-  // BLOCKED: devise-omniauth
+  // BLOCKED: devise-test-app-initializer-omniauth-providers
   this.deviseFor("users", {
     controllers: { omniauthCallbacks: "users/omniauth_callbacks" },
     skip: "omniauthCallbacks",

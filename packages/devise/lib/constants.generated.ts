@@ -24,17 +24,18 @@ import * as m21 from "./models/timeoutable.js";
 import * as m22 from "./models/trackable.js";
 import * as m23 from "./models/validatable.js";
 import * as m24 from "./omniauth/config.js";
-import * as m25 from "./orm.js";
-import * as m26 from "./parameter-filter.js";
-import * as m27 from "./parameter-sanitizer.js";
-import * as m28 from "./strategies/authenticatable.js";
-import * as m29 from "./strategies/base.js";
-import * as m30 from "./strategies/database-authenticatable.js";
-import * as m31 from "./strategies/rememberable.js";
-import * as m32 from "./time-inflector.js";
-import * as m33 from "./token-generator.js";
-import * as m34 from "./trails.js";
-import * as m35 from "./trails/routes.js";
+import * as m25 from "./omniauth/url-helpers.js";
+import * as m26 from "./orm.js";
+import * as m27 from "./parameter-filter.js";
+import * as m28 from "./parameter-sanitizer.js";
+import * as m29 from "./strategies/authenticatable.js";
+import * as m30 from "./strategies/base.js";
+import * as m31 from "./strategies/database-authenticatable.js";
+import * as m32 from "./strategies/rememberable.js";
+import * as m33 from "./time-inflector.js";
+import * as m34 from "./token-generator.js";
+import * as m35 from "./trails.js";
+import * as m36 from "./trails/routes.js";
 
 defineConstants([
   [() => m0, "Helpers", "Devise::Controllers::Helpers"],
@@ -48,7 +49,7 @@ defineConstants([
   [() => m6, "UrlHelpers", "Devise::Controllers::UrlHelpers"],
   [() => m7, "Delegator", "Devise::Delegator"],
   [() => m9, "Encryptor", "Devise::Encryptor"],
-  [() => m34, "Engine", "Devise::Engine"],
+  [() => m35, "Engine", "Devise::Engine"],
   [() => m8, "Getter", "Devise::Getter"],
   [() => m10, "Proxy", "Devise::Hooks::Proxy"],
   [() => m11, "Mapping", "Devise::Mapping"],
@@ -78,16 +79,17 @@ defineConstants([
   [() => m23, "ClassMethods", "Devise::Models::Validatable::ClassMethods"],
   [() => m24, "Config", "Devise::OmniAuth::Config"],
   [() => m24, "StrategyNotFound", "Devise::OmniAuth::StrategyNotFound"],
-  [() => m25, "Orm", "Devise::Orm"],
-  [() => m25, "DirtyTrackingActiveRecordMethods", "Devise::Orm::DirtyTrackingActiveRecordMethods"],
-  [() => m25, "DirtyTrackingMongoidMethods", "Devise::Orm::DirtyTrackingMongoidMethods"],
-  [() => m26, "ParameterFilter", "Devise::ParameterFilter"],
-  [() => m27, "ParameterSanitizer", "Devise::ParameterSanitizer"],
-  [() => m35, "RouteSet", "Devise::RouteSet"],
-  [() => m28, "Authenticatable", "Devise::Strategies::Authenticatable"],
-  [() => m29, "Base", "Devise::Strategies::Base"],
-  [() => m30, "DatabaseAuthenticatable", "Devise::Strategies::DatabaseAuthenticatable"],
-  [() => m31, "Rememberable", "Devise::Strategies::Rememberable"],
-  [() => m32, "TimeInflector", "Devise::TimeInflector"],
-  [() => m33, "TokenGenerator", "Devise::TokenGenerator"],
+  [() => m25, "UrlHelpers", "Devise::OmniAuth::UrlHelpers"],
+  [() => m26, "Orm", "Devise::Orm"],
+  [() => m26, "DirtyTrackingActiveRecordMethods", "Devise::Orm::DirtyTrackingActiveRecordMethods"],
+  [() => m26, "DirtyTrackingMongoidMethods", "Devise::Orm::DirtyTrackingMongoidMethods"],
+  [() => m27, "ParameterFilter", "Devise::ParameterFilter"],
+  [() => m28, "ParameterSanitizer", "Devise::ParameterSanitizer"],
+  [() => m36, "RouteSet", "Devise::RouteSet"],
+  [() => m29, "Authenticatable", "Devise::Strategies::Authenticatable"],
+  [() => m30, "Base", "Devise::Strategies::Base"],
+  [() => m31, "DatabaseAuthenticatable", "Devise::Strategies::DatabaseAuthenticatable"],
+  [() => m32, "Rememberable", "Devise::Strategies::Rememberable"],
+  [() => m33, "TimeInflector", "Devise::TimeInflector"],
+  [() => m34, "TokenGenerator", "Devise::TokenGenerator"],
 ]);

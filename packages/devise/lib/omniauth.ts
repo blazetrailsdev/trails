@@ -21,3 +21,5 @@ TopLevel.OmniAuth!.config().onFailure((env: Env) => {
 Devise.OmniAuth!.autoload("Config", "devise/omniauth/config");
 Devise.OmniAuth!.loadPath["devise/omniauth/config"] = () => import("./omniauth/config.js");
 Devise.OmniAuth!.autoload("UrlHelpers", "devise/omniauth/url_helpers");
+Devise.OmniAuth!.loadPath["devise/omniauth/url_helpers"] = () =>
+  import("./omniauth/url-helpers.js");
