@@ -113,15 +113,25 @@ describe("TestSaxParser", () => {
   });
 
   it("noexistent file", async () => {
-    const error = await LibXML.XML.SaxParser.file("i_dont_exist.xml").catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(LibXML.XML.Error);
+    let error: unknown;
+    await expect(
+      LibXML.XML.SaxParser.file("i_dont_exist.xml").catch((e: unknown) => {
+        error = e;
+        throw e;
+      }),
+    ).rejects.toThrow(LibXML.XML.Error);
 
     expect(String(error)).toMatch(/Warning: failed to load.*i_dont_exist\.xml/);
   });
 
   it("nil file", async () => {
-    const error = await LibXML.XML.SaxParser.file(null).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(TypeError);
+    let error: unknown;
+    await expect(
+      LibXML.XML.SaxParser.file(null).catch((e: unknown) => {
+        error = e;
+        throw e;
+      }),
+    ).rejects.toThrow(TypeError);
 
     expect(String(error)).toMatch(/nil into String/);
   });
@@ -215,12 +225,14 @@ describe("TestSaxParser", () => {
     parser.callbacks = new TestCaseCallbacks();
 
     let error: unknown;
-    try {
-      parser.parse();
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(LibXML.XML.Error);
-    expect(String(error)).toContain("Fatal error: xmlParseEntityRef: no name at");
+    expect(() => {
+      try {
+        parser.parse();
+      } catch (e) {
+        error = e;
+        throw e;
+      }
+    }).toThrow(LibXML.XML.Error);
+    expect(String(error)).toMatch("Fatal error: xmlParseEntityRef: no name at");
   });
 });

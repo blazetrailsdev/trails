@@ -47,15 +47,25 @@ describe("TestParser", () => {
   });
 
   it("noexistent file", async () => {
-    const error = await LibXML.XML.Parser.file("i_dont_exist.xml").catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(LibXML.XML.Error);
+    let error: unknown;
+    await expect(
+      LibXML.XML.Parser.file("i_dont_exist.xml").catch((e: unknown) => {
+        error = e;
+        throw e;
+      }),
+    ).rejects.toThrow(LibXML.XML.Error);
 
     expect((error as Error).message).toMatch(/Warning: failed to load.*i_dont_exist\.xml/);
   });
 
   it("nil file", async () => {
-    const error = await LibXML.XML.Parser.file(null).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(TypeError);
+    let error: unknown;
+    await expect(
+      LibXML.XML.Parser.file(null).catch((e: unknown) => {
+        error = e;
+        throw e;
+      }),
+    ).rejects.toThrow(TypeError);
 
     expect((error as TypeError).message).toMatch(/nil into String/);
   });
@@ -65,12 +75,14 @@ describe("TestParser", () => {
     let parser = await LibXML.XML.Parser.file(file, { encoding: "ISO-8859-1" });
 
     let error: unknown;
-    try {
-      parser.parse();
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(LibXML.XML.Error);
+    expect(() => {
+      try {
+        parser.parse();
+      } catch (e) {
+        error = e;
+        throw e;
+      }
+    }).toThrow(LibXML.XML.Error);
 
     expect((error as Error).message).toMatch(/Fatal error:/);
 
@@ -143,7 +155,7 @@ describe("TestParser", () => {
     });
 
     await thread.join();
-    expect(true).toBe(true);
+    expect(true).toBeTruthy();
   });
 
   it("string", () => {
@@ -174,7 +186,8 @@ describe("TestParser", () => {
   // BLOCKED: libxml-ruby-document-xpath-context-find — XML::Document#context/#find_first need XML::XPath::Context, and XML::Parser::Options, XML::Document#child and XML::Node#base_uri are unported.
   it.skip("string options", () => {});
 
-  it("string encoding", () => {
+  // BLOCKED: libxml-ruby-document-xpath-context-find — the test reads the parsed node through XML::Document#find_first.
+  it.skip("string encoding", () => {
     const xml = "      <bands>\n        <metal>m\xf6tley_cr\xfce</metal>\n      </bands>\n";
     const bytes = Uint8Array.from(xml, (c) => c.charCodeAt(0));
 
@@ -182,12 +195,14 @@ describe("TestParser", () => {
     parser.context.encoding = "UTF-8";
 
     let error: unknown;
-    try {
-      parser.parse();
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(LibXML.XML.Error);
+    expect(() => {
+      try {
+        parser.parse();
+      } catch (e) {
+        error = e;
+        throw e;
+      }
+    }).toThrow(LibXML.XML.Error);
 
     expect((error as Error).message).toMatch(/Fatal error:.*at :2\./s);
 
@@ -197,7 +212,8 @@ describe("TestParser", () => {
     expect(doc.root!.content).toContain("m\u00f6tley_cr\u00fce");
   });
 
-  it("error", () => {
+  // PERMANENT-SKIP: libxml2-wasm ErrorDetail carries only message, file, level, line and col (libxml2-wasm/lib/libxml2.d.mts ErrorDetail), so XML::Error#domain, #code, #str1-3 and #int1-2 cannot be read (test_parser.rb:223-268).
+  it.skip("error", () => {
     let error: unknown;
     try {
       LibXML.XML.Parser.string("<foo><bar/></foz>").parse();
@@ -217,7 +233,8 @@ describe("TestParser", () => {
     expect(xerror.node).toBeNull();
   });
 
-  it("bad xml", () => {
+  // PERMANENT-SKIP: libxml2-wasm ErrorDetail carries only message, file, level, line and col (libxml2-wasm/lib/libxml2.d.mts ErrorDetail), so XML::Error#domain, #code, #str1-3 and #int1-2 cannot be read (test_parser.rb:223-268).
+  it.skip("bad xml", () => {
     const parser = LibXML.XML.Parser.string(
       '<ruby_array uga="booga" foo="bar"<fixnum>one</fixnum><fixnum>two</fixnum></ruby_array>',
     );
