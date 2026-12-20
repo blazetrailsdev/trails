@@ -109,7 +109,7 @@ describe("PluginGeneratorTest", () => {
   it("generating without options", async () => {
     await t.runGenerator();
     await t.assertFile("README.md", /Bukkits/);
-    await t.assertFile("test/test_helper.ts", (content: string) => {
+    await t.assertFile("test/test-helper.ts", (content: string) => {
       expect(content).toMatch(/await import\(.+test\/dummy\/config\/environment/);
       expect(content).toMatch(/ActiveRecord\.Migrator\.migrationsPaths.+test\/dummy\/db\/migrate/);
     });
@@ -277,7 +277,7 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("spec/dummy");
     await t.assertFile("spec/dummy/config/application.ts");
     t.assertNoFile("test/dummy");
-    await t.assertFile("test/test_helper.ts", (content: string) => {
+    await t.assertFile("test/test-helper.ts", (content: string) => {
       expect(content).toMatch(/await import\(.+spec\/dummy\/config\/environment/);
       expect(content).toMatch(/ActiveRecord\.Migrator\.migrationsPaths.+spec\/dummy\/db\/migrate/);
     });
@@ -288,7 +288,7 @@ describe("PluginGeneratorTest", () => {
     await t.assertFile("spec/fake");
     await t.assertFile("spec/fake/config/application.ts");
     t.assertNoFile("test/dummy");
-    await t.assertFile("test/test_helper.ts", (content: string) => {
+    await t.assertFile("test/test-helper.ts", (content: string) => {
       expect(content).toMatch(/await import\(.+spec\/fake\/config\/environment/);
       expect(content).toMatch(/ActiveRecord\.Migrator\.migrationsPaths.+spec\/fake\/db\/migrate/);
     });
@@ -381,7 +381,7 @@ describe("PluginGeneratorTest", () => {
   it("application controller parent for mountable api plugins", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable", "--api"]);
 
-    await t.assertFile("app/controllers/bukkits/application_controller.ts", (content: string) => {
+    await t.assertFile("app/controllers/bukkits/application-controller.ts", (content: string) => {
       expect(content).toMatch("ApplicationController extends ActionController.API");
     });
   });
@@ -485,23 +485,23 @@ describe("PluginGeneratorTest", () => {
       /this\.mount\(constGet\(TopLevel, "Bukkits::Engine"\) as typeof Engine, undefined, \{ at: "\/bukkits" \}\)/,
     );
     await t.assertFile(
-      "app/controllers/bukkits/application_controller.ts",
+      "app/controllers/bukkits/application-controller.ts",
       /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
-      "app/models/bukkits/application_record.ts",
+      "app/models/bukkits/application-record.ts",
       /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "app/jobs/bukkits/application_job.ts",
+      "app/jobs/bukkits/application-job.ts",
       /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
-      "app/mailers/bukkits/application_mailer.ts",
+      "app/mailers/bukkits/application-mailer.ts",
       /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "app/helpers/bukkits/application_helper.ts",
+      "app/helpers/bukkits/application-helper.ts",
       /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile("app/views/layouts/bukkits/application.html.tse", (contents: string) => {
@@ -512,7 +512,7 @@ describe("PluginGeneratorTest", () => {
       assertNoMatch(/javascriptIncludeTag\(\s*['"]bukkits\/application['"]/, contents);
       expect(contents).toMatch("<%= yield %>");
     });
-    await t.assertFile("test/test_helper.ts", (content: string) => {
+    await t.assertFile("test/test-helper.ts", (content: string) => {
       expect(content).toMatch(/ActiveRecord\.Migrator\.migrationsPaths.+test\/dummy\/db\/migrate/);
       expect(content).toMatch(/ActiveRecord\.Migrator\.migrationsPaths.+\.\.\/db\/migrate/);
       expect(content).toMatch(
@@ -549,23 +549,23 @@ describe("PluginGeneratorTest", () => {
       /this\.mount\(constGet\(TopLevel, "Hyphenated::Name::Engine"\) as typeof Engine, undefined, \{ at: "\/hyphenated-name" \}\)/,
     );
     await t.assertFile(
-      "hyphenated-name/app/controllers/hyphenated/name/application_controller.ts",
+      "hyphenated-name/app/controllers/hyphenated/name/application-controller.ts",
       /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
-      "hyphenated-name/app/models/hyphenated/name/application_record.ts",
+      "hyphenated-name/app/models/hyphenated/name/application-record.ts",
       /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "hyphenated-name/app/jobs/hyphenated/name/application_job.ts",
+      "hyphenated-name/app/jobs/hyphenated/name/application-job.ts",
       /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
-      "hyphenated-name/app/mailers/hyphenated/name/application_mailer.ts",
+      "hyphenated-name/app/mailers/hyphenated/name/application-mailer.ts",
       /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "hyphenated-name/app/helpers/hyphenated/name/application_helper.ts",
+      "hyphenated-name/app/helpers/hyphenated/name/application-helper.ts",
       /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile(
@@ -604,23 +604,23 @@ describe("PluginGeneratorTest", () => {
       /this\.mount\(constGet\(TopLevel, "MyHyphenated::Name::Engine"\) as typeof Engine, undefined, \{ at: "\/my_hyphenated-name" \}\)/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/controllers/my_hyphenated/name/application_controller.ts",
+      "my_hyphenated-name/app/controllers/my_hyphenated/name/application-controller.ts",
       /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/models/my_hyphenated/name/application_record.ts",
+      "my_hyphenated-name/app/models/my_hyphenated/name/application-record.ts",
       /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/jobs/my_hyphenated/name/application_job.ts",
+      "my_hyphenated-name/app/jobs/my_hyphenated/name/application-job.ts",
       /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/mailers/my_hyphenated/name/application_mailer.ts",
+      "my_hyphenated-name/app/mailers/my_hyphenated/name/application-mailer.ts",
       /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/helpers/my_hyphenated/name/application_helper.ts",
+      "my_hyphenated-name/app/helpers/my_hyphenated/name/application-helper.ts",
       /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile(
@@ -662,23 +662,23 @@ describe("PluginGeneratorTest", () => {
       /this\.mount\(constGet\(TopLevel, "Deep::Hyphenated::Name::Engine"\) as typeof Engine, undefined, \{ at: "\/deep-hyphenated-name" \}\)/,
     );
     await t.assertFile(
-      "deep-hyphenated-name/app/controllers/deep/hyphenated/name/application_controller.ts",
+      "deep-hyphenated-name/app/controllers/deep/hyphenated/name/application-controller.ts",
       /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
-      "deep-hyphenated-name/app/models/deep/hyphenated/name/application_record.ts",
+      "deep-hyphenated-name/app/models/deep/hyphenated/name/application-record.ts",
       /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "deep-hyphenated-name/app/jobs/deep/hyphenated/name/application_job.ts",
+      "deep-hyphenated-name/app/jobs/deep/hyphenated/name/application-job.ts",
       /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
-      "deep-hyphenated-name/app/mailers/deep/hyphenated/name/application_mailer.ts",
+      "deep-hyphenated-name/app/mailers/deep/hyphenated/name/application-mailer.ts",
       /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "deep-hyphenated-name/app/helpers/deep/hyphenated/name/application_helper.ts",
+      "deep-hyphenated-name/app/helpers/deep/hyphenated/name/application-helper.ts",
       /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile(
@@ -751,7 +751,7 @@ describe("PluginGeneratorTest", () => {
 
   it("ensure that skip active record option is passed to app generator", async () => {
     await t.runGenerator([t.destinationRoot, "--skip_active_record"]);
-    await t.assertFile("test/test_helper.ts", (contents: string) => {
+    await t.assertFile("test/test-helper.ts", (contents: string) => {
       assertNoMatch(/ActiveRecord/, contents);
     });
   });
@@ -1105,7 +1105,7 @@ describe("PluginGeneratorTest", () => {
 
   it("generate application mailer when does not exist in mountable engine", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
-    await FileUtils.rmAsync(`${t.destinationRoot}/app/mailers/bukkits/application_mailer.ts`);
+    await FileUtils.rmAsync(`${t.destinationRoot}/app/mailers/bukkits/application-mailer.ts`);
     await rbFBackquote(`${t.destinationRoot}/bin/trails g mailer User`);
 
     await t.assertFile(
@@ -1138,7 +1138,7 @@ describe("PluginGeneratorTest", () => {
 
   it("generate application job when does not exist in mountable engine", async () => {
     await t.runGenerator([t.destinationRoot, "--mountable"]);
-    await FileUtils.rmAsync(`${t.destinationRoot}/app/jobs/bukkits/application_job.ts`);
+    await FileUtils.rmAsync(`${t.destinationRoot}/app/jobs/bukkits/application-job.ts`);
     await rbFBackquote(`${t.destinationRoot}/bin/trails g job refresh_counters`);
 
     await t.assertFile(

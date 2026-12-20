@@ -11,13 +11,7 @@
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
     "types": ["node"],
-    "outDir": "dist",
-    "plugins": [
-      {
-        "name": "@blazetrails/trails-tsc/ts-plugin",
-        "viewsDir": "app/views"
-      }
-    ]
+    "outDir": "dist"
   },
-  "include": ["Rakefile.ts", "app", "config", "lib", "test"]
+  "include": ["Rakefile.ts", "app", "config", "db", "lib", "test"]
 }

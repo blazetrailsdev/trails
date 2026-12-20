@@ -1,0 +1,12 @@
+import { buildViews } from "@blazetrails/trails-tsc";
+import { File } from "@blazetrails/ruby-compat/file";
+import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+
+export async function setup(): Promise<void> {
+  if (env.TRAILS_ENV == null) setEnv("TRAILS_ENV", "test");
+  await import("<%= `../${this.options.dummyPath}/config/environment.ts` %>");
+  await buildViews({ cwd: File.expandPath("<%= `../${this.options.dummyPath}` %>", import.meta.dirname) });
+<% if (this.isEngine()) { -%>
+  await buildViews({ cwd: File.expandPath("..", import.meta.dirname) });
+<% } -%>
+}

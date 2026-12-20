@@ -37,6 +37,11 @@ export class PluginHelpers {
       File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/vitest"),
       `${pluginPath}/node_modules/vitest`,
     );
+    await FileUtils.mkdirPAsync(`${pluginPath}/node_modules/.bin`);
+    await FileUtils.lnSfAsync(
+      File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/.bin/vitest"),
+      `${pluginPath}/node_modules/.bin/vitest`,
+    );
   }
 
   async inPluginContext<T>(pluginPath: string, block: () => T | Promise<T>): Promise<T> {

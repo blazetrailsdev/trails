@@ -1,6 +1,6 @@
-import { describe } from "vitest";
-import "../test_helper.js";
+import { describe, it } from "vitest";
+import "../test-helper.js";
 
 describe("Navigation", () => {
-  // it("the truth", () => {});
+  it.todo("the truth");
 });

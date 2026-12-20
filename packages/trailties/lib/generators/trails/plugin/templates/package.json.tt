@@ -22,11 +22,13 @@
 <%= dependencies.map((entry) => `    ${entry}`).join(",\n") %>
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
 <% if (!this.skipEslint()) { -%>
     "@eslint/js": "^10.0.1",
     "eslint": "^10.0.3",
     "typescript-eslint": "^8.57.0",
 <% } -%>
+    "typescript": "^5.8.0",
     "vitest": "^3.0.0"
   }
 }

@@ -1,5 +1,5 @@
 import { ActionDispatch } from "@blazetrails/actionpack";
-import "./test_helper.js";
+import "./test-helper.js";
 
 export class ApplicationSystemTestCase extends ActionDispatch.SystemTestCase {
   static {

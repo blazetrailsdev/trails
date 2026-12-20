@@ -19,7 +19,7 @@ export const PluginTestHelper = {
   ): Promise<void> {
     return this.pluginFile(
       `test/${name}.test.ts`,
-      `import "./test_helper.js";
+      `import "./test-helper.js";
 import { describe, expect, it } from "vitest";
 
 describe("${camelize(name)}Test", () => {

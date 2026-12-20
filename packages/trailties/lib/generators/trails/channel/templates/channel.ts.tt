@@ -1,6 +1,7 @@
+<% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
 <% const signature = this.isTypeScript() ? "(): void" : "()"; -%>
 <% this.moduleNamespacing(() => { -%>
-import * as ApplicationCable from "<%= "../".repeat((this.isNamespaced() ? this.namespacedClassPath() : this.classPathParts).length) || "./" %>application-cable/channel<%= this.ext() %>";
+import * as ApplicationCable from "<%= "../".repeat(namespaceDirs.length + this.classPathParts.length) || "./" %>application-cable/channel<%= this.ext() %>";
 
 export class <%= this.className().split("::").pop() %>Channel extends ApplicationCable.Channel {
   subscribed<%= signature %> {
