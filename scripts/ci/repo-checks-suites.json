@@ -161,6 +161,7 @@
     "packages/parity/test/api-compare/extractor-skew.test.ts",
     "packages/parity/test/api-compare/fold-skeleton-tokens.test.ts",
     "packages/parity/test/api-compare/gem-list.test.ts",
+    "packages/parity/test/api-compare/guarded-assignment.test.ts",
     "packages/parity/test/api-compare/include-graph.test.ts",
     "packages/parity/test/api-compare/inlined-bodies.test.ts",
     "packages/parity/test/api-compare/inlined-from-tags.test.ts",
