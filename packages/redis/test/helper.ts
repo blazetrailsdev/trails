@@ -111,7 +111,15 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     options: RedisOptions & { concurrent?: boolean },
     block: (redis: R) => unknown,
   ): Promise<unknown> {
-    return RedisMock.start(commands, options, (port) => this.yieldClient(options, port, block));
+    return RedisMock.start(commands, options, async (port) => {
+      const { concurrent: _, ...rest } = options;
+      const redis = this._newClient({ ...rest, port });
+      try {
+        return await block(redis);
+      } finally {
+        await redis.close();
+      }
+    });
   }
 
   redisMockWithHandler(
@@ -119,9 +127,15 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     options: RedisOptions & { concurrent?: boolean },
     block: (redis: R) => unknown,
   ): Promise<unknown> {
-    return RedisMock.startWithHandler(handler, options, (port) =>
-      this.yieldClient(options, port, block),
-    );
+    return RedisMock.startWithHandler(handler, options, async (port) => {
+      const { concurrent: _, ...rest } = options;
+      const redis = this._newClient({ ...rest, port });
+      try {
+        return await block(redis);
+      } finally {
+        await redis.close();
+      }
+    });
   }
 
   assertInRange(range: [number, number], value: number): void {
@@ -202,20 +216,6 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     } finally {
       await admin.call("acl", "SETUSER", "default", "nopass");
       admin.close();
-    }
-  }
-
-  private async yieldClient(
-    options: RedisOptions & { concurrent?: boolean },
-    port: number,
-    block: (redis: R) => unknown,
-  ): Promise<unknown> {
-    const { concurrent: _, ...rest } = options;
-    const redis = this._newClient({ ...rest, port });
-    try {
-      return await block(redis);
-    } finally {
-      await redis.close();
     }
   }
 
