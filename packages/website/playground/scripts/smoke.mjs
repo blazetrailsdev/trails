@@ -1349,6 +1349,7 @@ try {
   } else {
     const chatUrl = `${url.split("#")[0]}#app=chat`;
     await page.goto("about:blank");
+    const openedAt = Date.now();
     await page.goto(chatUrl);
     await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
     const chat = page.frameLocator("#preview");
@@ -1387,7 +1388,7 @@ try {
       const row = await db.getFirstAsync("SELECT MAX(created_at) AS at FROM messages");
       return Date.parse(`${row.at.replace(" ", "T")}Z`);
     });
-    if (!(Math.abs(Date.now() - newest) < 15 * 60_000)) {
+    if (!(newest >= openedAt - 2000 && newest <= Date.now() + 2000)) {
       throw new Error(
         `chat's newest seeded message is not from now: ${new Date(newest).toISOString()}`,
       );
