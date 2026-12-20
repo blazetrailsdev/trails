@@ -11,17 +11,12 @@ import { Trails, type Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { Manager, type Config } from "@blazetrails/warden";
 import { Devise } from "./namespaces.js";
+import type { Config as OmniAuthConfig } from "./omniauth/config.js";
 
 declare module "@blazetrails/trailties/trailtie/configuration" {
   interface Configuration {
     devise: typeof Devise;
   }
-}
-
-interface OmniAuthConfig {
-  strategyClass: Parameters<Application["middleware"]["use"]>[0];
-  args: unknown[];
-  strategy: unknown;
 }
 
 export class Engine extends TrailsEngine {
@@ -57,9 +52,13 @@ export class Engine extends TrailsEngine {
       { after: "load_config_initializers", before: "build_middleware_stack" },
       (app: Application) => {
         for (const config of Object.values(Devise.omniauthConfigs) as OmniAuthConfig[]) {
-          app.middleware.use(config.strategyClass, ...config.args, (strategy: unknown) => {
-            config.strategy = strategy;
-          });
+          app.middleware.use(
+            config.strategyClass() as Parameters<Application["middleware"]["use"]>[0],
+            ...config.args,
+            (strategy: unknown) => {
+              config.strategy = strategy;
+            },
+          );
         }
 
         if (Object.keys(Devise.omniauthConfigs).length > 0) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ActionDispatch, Mime } from "@blazetrails/actionpack";
+import { Responder } from "@blazetrails/responders";
 import { TopLevel, humanize, include } from "@blazetrails/activesupport";
 import "./test-helper.js";
 import { Devise } from "../lib/index.js";
@@ -478,8 +479,45 @@ describe("FailureTest", () => {
       expect(response[2].body).toContain("Email ou senha inválidos.");
     });
 
-    it("respects the configured responder `error_status` for the status code", async () => {
-      await swap(Devise.responder as object, { errorStatus: ":unprocessable_entity" }, async () => {
+    it.runIf("errorStatus" in Responder)(
+      "respects the configured responder `error_status` for the status code",
+      async () => {
+        await swap(Devise.responder, { errorStatus: ":unprocessable_entity" }, async () => {
+          const env = {
+            "warden.options": { recall: "devise/sessions#new", attemptedPath: "/users/sign-in" },
+            "devise.mapping": Devise.mappings["user"],
+            warden: stubEverything(),
+          };
+          await callFailure(env);
+
+          expect(response[0]).toBe(422);
+          expect(response[2].body).toContain("Invalid email or password.");
+        });
+      },
+    );
+
+    it.runIf("errorStatus" in Responder)(
+      "respects the configured responder `redirect_status` if the recall app returns a redirect status code",
+      async () => {
+        await swap(Devise.responder, { redirectStatus: ":see_other" }, async () => {
+          const env = {
+            "warden.options": {
+              recall: "devise/registrations#cancel",
+              attemptedPath: "/users/cancel",
+            },
+            "devise.mapping": Devise.mappings["user"],
+            warden: stubEverything(),
+          };
+          await callFailure(env);
+
+          expect(response[0]).toBe(303);
+        });
+      },
+    );
+
+    it.skipIf("errorStatus" in Responder)(
+      "uses default hardcoded responder `error_status` for the status code since responders version does not support configuring it",
+      async () => {
         const env = {
           "warden.options": { recall: "devise/sessions#new", attemptedPath: "/users/sign-in" },
           "devise.mapping": Devise.mappings["user"],
@@ -487,13 +525,14 @@ describe("FailureTest", () => {
         };
         await callFailure(env);
 
-        expect(response[0]).toBe(422);
+        expect(response[0]).toBe(200);
         expect(response[2].body).toContain("Invalid email or password.");
-      });
-    });
+      },
+    );
 
-    it("respects the configured responder `redirect_status` if the recall app returns a redirect status code", async () => {
-      await swap(Devise.responder as object, { redirectStatus: ":see_other" }, async () => {
+    it.skipIf("errorStatus" in Responder)(
+      "users default hardcoded responder `redirect_status` for the status code since responders version does not support configuring it",
+      async () => {
         const env = {
           "warden.options": {
             recall: "devise/registrations#cancel",
@@ -504,9 +543,9 @@ describe("FailureTest", () => {
         };
         await callFailure(env);
 
-        expect(response[0]).toBe(303);
-      });
-    });
+        expect(response[0]).toBe(302);
+      },
+    );
   });
 
   describe("Lazy loading", () => {

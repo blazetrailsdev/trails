@@ -1,10 +1,13 @@
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { constDefined } from "@blazetrails/ruby-compat/include";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { isPlainHash, TopLevel } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbModToS, TopLevel } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
+import { Devise } from "../namespaces.js";
 
-type StrategyClass = { name: string; defaultOptions(): { get(key: string): unknown } };
+type StrategyClass = (abstract new (...args: never) => unknown) & {
+  defaultOptions(): { get(key: string): unknown };
+};
 
 export class StrategyNotFound extends NameError {
   /** @internal */
@@ -52,7 +55,7 @@ export class Config {
       (TopLevel.OmniAuth!.strategies() as StrategyClass[]).find(
         (strategyClass) =>
           new RegExp(`${TopLevel.OmniAuth!.Utils.camelize(this.strategyName)}$`).test(
-            strategyClass.name,
+            rbModToS(strategyClass),
           ) || strategyClass.defaultOptions().get("name") === this.strategyName,
       ) ?? null
     );
@@ -67,3 +70,6 @@ export class Config {
     }
   }
 }
+
+Devise.OmniAuth!.StrategyNotFound = StrategyNotFound;
+Devise.OmniAuth!.Config = Config;

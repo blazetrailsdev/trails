@@ -168,7 +168,7 @@ describe("DefaultRoutingTest", () => {
     assertNamedRoute("/users/cancel", "cancelUserRegistrationPath");
   });
 
-  // BLOCKED: devise-omniauth
+  // BLOCKED: devise-test-app-initializer-omniauth-providers
   it.skip("map omniauth callbacks", () => {
     tc.assertRecognizes(
       { controller: "users/omniauth_callbacks", action: "facebook" },
