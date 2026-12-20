@@ -10,6 +10,9 @@ export class Node {
   static readonly CDATA_SECTION_NODE = 4;
   static readonly ENTITY_REF_NODE = 5;
   static readonly COMMENT_NODE = 8;
+  static readonly DOCUMENT_NODE = 9;
+  static readonly HTML_DOCUMENT_NODE = 13;
+  static readonly DOCB_DOCUMENT_NODE: number | null = null;
 
   private readonly _xnode: XmlNode;
 

@@ -1,8 +1,11 @@
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Enumerable, reduce } from "@blazetrails/ruby-compat/enumerable";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
 import type { XmlAttribute } from "libxml2-wasm";
+import { Document } from "./document.js";
+import { Node } from "./node.js";
 
 export interface Attr extends Omit<Enumerable<Attr>, "each" | "toA" | "toH"> {
   eachAttr(blk: (attr: Attr) => void): null;
@@ -16,6 +19,26 @@ export class Attr {
     this._xattr = xattr;
   }
 
+  get child(): Node | null {
+    const libxml = Nokogiri.LibXml2!;
+    const xchild = libxml.XmlTreeCommonStruct.children(this._nodePtr);
+    if (xchild === 0) return null;
+    else return new Node(libxml.createNode(xchild));
+  }
+
+  get doc(): Document | null {
+    const xdoc = this._xattr.doc;
+    if (xdoc == null) return null;
+    else return new Document(xdoc);
+  }
+
+  get last(): Node | null {
+    const libxml = Nokogiri.LibXml2!;
+    const xlast = libxml.XmlTreeCommonStruct.last(this._nodePtr);
+    if (xlast === 0) return null;
+    else return new Node(libxml.createNode(xlast));
+  }
+
   get name(): string {
     return this._xattr.name;
   }
@@ -24,16 +47,69 @@ export class Attr {
     return this._xattr.value;
   }
 
+  get nodeType(): number {
+    return Nokogiri.LibXml2!.XmlTreeCommonStruct.type(this._nodePtr);
+  }
+
+  get parent(): Node | null {
+    const libxml = Nokogiri.LibXml2!;
+    const xparent = libxml.XmlTreeCommonStruct.parent(this._nodePtr);
+    if (xparent === 0) return null;
+    else return new Node(libxml.createNode(xparent));
+  }
+
+  get prev(): Attr | null {
+    const libxml = Nokogiri.LibXml2!;
+    const xprev = libxml.XmlTreeCommonStruct.prev(this._nodePtr);
+    if (xprev === 0) return null;
+    else return new Attr(libxml.createNode(xprev) as XmlAttribute);
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  get _nodePtr(): number {
+    return (this._xattr as unknown as { _nodePtr: number })._nodePtr;
+  }
+
+  isChild(): boolean {
+    return !(this.child == null);
+  }
+
+  isDoc(): boolean {
+    return !(this.doc == null);
+  }
+
+  isLast(): boolean {
+    return this.last == null;
+  }
+
   isNext(): boolean {
     return !(this.next == null);
   }
 
   get next(): Attr | null {
     const libxml = Nokogiri.LibXml2!;
-    const xattr = this._xattr as unknown as { _nodePtr: number };
-    const xnext = libxml.XmlTreeCommonStruct.next(xattr._nodePtr);
+    const xnext = libxml.XmlTreeCommonStruct.next(this._nodePtr);
     if (xnext === 0) return null;
     else return new Attr(libxml.createNode(xnext) as XmlAttribute);
+  }
+
+  isParent(): boolean {
+    return !(this.parent == null);
+  }
+
+  isPrev(): boolean {
+    return !(this.prev == null);
+  }
+
+  nodeTypeName(): string {
+    if (this.nodeType === Node.ATTRIBUTE_NODE) {
+      return "attribute";
+    } else {
+      throw new NameError("uninitialized constant LibXML::XML::Attr::UnknownType");
+    }
   }
 
   siblings(node: Attr | null, blk: (attr: Attr) => void): null {
@@ -63,6 +139,10 @@ export class Attr {
       ary.push([a.name, a.value]);
       return ary;
     }) as [string, string][];
+  }
+
+  toString(): string {
+    return `${this.name} = ${this.value}`;
   }
 }
 

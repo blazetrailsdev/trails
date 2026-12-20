@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TypeError } from "@blazetrails/ruby-compat";
+import { File, StringIO, TypeError } from "@blazetrails/ruby-compat";
 import { LibXML } from "../lib/libxml-ruby.js";
 
 const XML =
@@ -65,6 +65,10 @@ const ATOM = `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom"><entry/></feed>
 `;
 
+function saxtestFile(): string {
+  return File.join(import.meta.dirname, "model/atom.xml");
+}
+
 describe("TestSaxParser", () => {
   // PERMANENT-SKIP: libxml2-wasm 0.7.1 exposes no SAX handler (libxml2-wasm/lib/index.d.mts exports no xmlSAXHandler or processing-instruction node), so SaxParser replays a parsed tree: no on_processing_instruction, and no element events before a fatal error (test_sax_parser.rb:140-145, :191-197, :231-300).
   it.skip("string", () => {
@@ -96,9 +100,57 @@ describe("TestSaxParser", () => {
     expect(result[1]).toBe("start_element: Results, attr: {}");
   });
 
+  // PERMANENT-SKIP: libxml2-wasm 0.7.1 exposes no SAX handler (libxml2-wasm/lib/index.d.mts exports no xmlSAXHandler or processing-instruction node), so SaxParser replays a parsed tree: no on_processing_instruction, and no element events before a fatal error (test_sax_parser.rb:140-145, :191-197, :231-300).
+  it.skip("file", async () => {
+    const parser = await LibXML.XML.SaxParser.file(saxtestFile());
+    parser.callbacks = new TestCaseCallbacks();
+    parser.parse();
+  });
+
+  it("file no callbacks", async () => {
+    const parser = await LibXML.XML.SaxParser.file(saxtestFile());
+    expect(parser.parse()).toBe(true);
+  });
+
+  it("noexistent file", async () => {
+    const error = await LibXML.XML.SaxParser.file("i_dont_exist.xml").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(LibXML.XML.Error);
+
+    expect(String(error)).toMatch(/Warning: failed to load.*i_dont_exist\.xml/);
+  });
+
+  it("nil file", async () => {
+    const error = await LibXML.XML.SaxParser.file(null).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TypeError);
+
+    expect(String(error)).toMatch(/nil into String/);
+  });
+
+  // PERMANENT-SKIP: libxml2-wasm 0.7.1 exposes no SAX handler (libxml2-wasm/lib/index.d.mts exports no xmlSAXHandler or processing-instruction node), so SaxParser replays a parsed tree: no on_processing_instruction, and no element events before a fatal error (test_sax_parser.rb:140-145, :191-197, :231-300).
+  it.skip("io", async () => {
+    await File.openAsync(saxtestFile(), "r", async (file: File) => {
+      const parser = LibXML.XML.SaxParser.io(file);
+      parser.callbacks = new TestCaseCallbacks();
+      parser.parse();
+    });
+  });
+
+  // BLOCKED: libxml-ruby-html-parser — the test calls LibXML::XML::HTMLParser.io, and html_parser.rb is unported.
+  it.skip("nil io", () => {});
+
   it("string no callbacks", () => {
     const parser = LibXML.XML.SaxParser.string(XML);
     expect(parser.parse()).toBe(true);
+  });
+
+  // PERMANENT-SKIP: libxml2-wasm 0.7.1 exposes no SAX handler (libxml2-wasm/lib/index.d.mts exports no xmlSAXHandler or processing-instruction node), so SaxParser replays a parsed tree: no on_processing_instruction, and no element events before a fatal error (test_sax_parser.rb:140-145, :191-197, :231-300).
+  it.skip("string io", async () => {
+    const xml = await File.readAsync(saxtestFile());
+    const io = new StringIO(xml);
+    const parser = LibXML.XML.SaxParser.io(io);
+
+    parser.callbacks = new TestCaseCallbacks();
+    parser.parse();
   });
 
   it("nil string", () => {
@@ -126,5 +178,49 @@ describe("TestSaxParser", () => {
     parser.callbacks = DocTypeCallback;
     const doc = parser.parse();
     expect(doc).not.toBeNull();
+  });
+
+  it("parse seg fail", () => {
+    const xml = `      <?xml version="1.0" encoding="ISO-8859-1" ?>
+      <Products>
+        <Product>
+          <ProductDescription>
+            AQUALIA THERMAL Lichte cr├иme - Versterkende & kalmerende 24 u hydraterende verzorging<br />
+            Huid wordt continu gehydrateerd, intens versterkt en gekalmeerd.<br />
+            Hypoallergeen. Geschikt voor de gevoelige huid.<br />
+            <br />
+            01.EFFECTIVITEIT<br />
+            Intensief gehydrateerd, de huid voelt gekalmeerd. Ze voelt de hele dag soepel en fluweelzacht aan, zonder een trekkerig gevoel. De huid is elastischer, soepeler en stralender. Doeltreffendheid getest onder dermatologisch toezicht. <br />
+            <br />
+            02.GEBRUIK<br />
+            's Morgens en/ of 's avonds aanbrengen. <br />
+            <br />
+            03.ACTIEVE INGREDIENTEN<br />
+            Technologische innovatie: 24 u continue cellulaire vochtnevel. Voor de 1ste keer worden Thermaal Bronwater van Vichy, rijk aan zeldzame mineralen en Actief HyaluronineтДв verwerkt in microcapsules, die deze vervolgens verspreiden in de cellen. <br />
+            <br />
+            04.TEXTUUR<br />
+            De lichte cr├иme is verfrissend en trekt makkelijk in. Niet vet en niet kleverig. Zonder 'maskereffect'. <br />
+            <br />
+            05.GEUR<br />
+            Geparfumeerd <br />
+            <br />
+            06.INHOUD<br />
+            40 ml tube <br />
+          </ProductDescription>
+        </Product>
+      </Products>
+`;
+
+    const parser = LibXML.XML.SaxParser.string(xml);
+    parser.callbacks = new TestCaseCallbacks();
+
+    let error: unknown;
+    try {
+      parser.parse();
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(LibXML.XML.Error);
+    expect(String(error)).toContain("Fatal error: xmlParseEntityRef: no name at");
   });
 });

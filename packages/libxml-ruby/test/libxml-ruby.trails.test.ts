@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { StringIO } from "@blazetrails/ruby-compat";
+import { File, StringIO } from "@blazetrails/ruby-compat";
 import { LibXML, type SaxCallbacks } from "../lib/libxml-ruby.js";
 
 describe("LibXML::XML (trails)", () => {
@@ -121,5 +121,60 @@ describe("LibXML::XML::Attr __proto__ (trails)", () => {
     });
     expect(Object.hasOwn(first!.toH(), "__proto__")).toBe(true);
     expect(first!.map((a) => a.name)).toEqual(["__proto__"]);
+  });
+});
+
+describe("LibXML::XML::Attr predicates (trails)", () => {
+  it("answers child?, doc?, last?, parent?, prev?, node_type_name and to_s", () => {
+    const doc = LibXML.XML.Document.string('<a x="1" y="2"/>');
+    const attrs: InstanceType<typeof LibXML.XML.Attr>[] = [];
+    doc.root!.eachAttr((attr) => attrs.push(attr));
+    const [x, y] = attrs;
+    expect(x.isChild()).toBe(true);
+    expect(x.isDoc()).toBe(true);
+    expect(x.isLast()).toBe(false);
+    expect(x.isParent()).toBe(true);
+    expect(x.parent!.name).toBe("a");
+    expect(x.isPrev()).toBe(false);
+    expect(y.isPrev()).toBe(true);
+    expect(y.prev!.name).toBe("x");
+    expect(x.nodeTypeName()).toBe("attribute");
+    expect(x.toString()).toBe("x = 1");
+  });
+});
+
+describe("LibXML::XML::Document (trails)", () => {
+  it("node_type_name and the document kind predicates", () => {
+    const doc = LibXML.XML.Document.string("<a/>");
+    expect(doc.nodeTypeName()).toBe("document_xml");
+    expect(doc.isDocument()).toBe(true);
+    expect(doc.isDocbookDoc()).toBe(false);
+    expect(doc.isHtmlDoc()).toBe(false);
+  });
+
+  it("document, io and file parse through Parser", async () => {
+    const doc = LibXML.XML.Document.io(new StringIO("<a><b/></a>"));
+    expect(LibXML.XML.Document.document(doc).root!.name).toBe("a");
+    const file = File.join(import.meta.dirname, "model/rubynet.xml");
+    expect((await LibXML.XML.Document.file(file)).root!.name).toBe("rubynet");
+  });
+});
+
+describe("LibXML::XML::Error formatting (trails)", () => {
+  it("level_to_s, domain_to_s, code_to_s, to_s and eql?", () => {
+    const error = new LibXML.XML.Error("boom ");
+    error.level = LibXML.XML.Error.ERROR;
+    error.domain = LibXML.XML.Error.PARSER;
+    expect(error.levelToS()).toBe("Error:");
+    expect(error.domainToS()).toBe("PARSER");
+    expect(error.codeToS()).toBe("");
+    expect(error.toString()).toBe("Error: boom.");
+    error.file = "f.xml";
+    error.line = 3;
+    expect(error.message).toBe("Error: boom at f.xml:3.");
+    const other = new LibXML.XML.Error("boom ");
+    expect(error.isEql(other)).toBe(false);
+    Object.assign(other, { level: error.level, domain: error.domain, file: "f.xml", line: 3 });
+    expect(error.isEql(other)).toBe(true);
   });
 });
