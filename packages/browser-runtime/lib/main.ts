@@ -289,7 +289,14 @@ const { registerCompiledFiles } = await load(import("@blazetrails/ruby-compat/lo
 for (const pkg of ["activestorage", "turbo"]) {
   const engineRoutes = PACKAGES[`@blazetrails/${pkg}/config/routes`];
   if (engineRoutes === undefined) continue;
-  vfs.write(`${FRAMEWORK_ROOT}/${pkg}/dist/config/routes.js`, "", false);
+  vfs.write(
+    `${FRAMEWORK_ROOT}/${pkg}/dist/config/routes.js`,
+    `const url = new URL(${JSON.stringify(engineRoutes)}, location.href);
+url.searchParams.set("load", new URL(import.meta.url).searchParams.toString());
+await import(url.href);
+`,
+    false,
+  );
   registerCompiledFiles(`${FRAMEWORK_ROOT}/${pkg}/dist`, {
     "config/routes.js": () => import(engineRoutes),
   });
