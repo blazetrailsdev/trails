@@ -40,11 +40,12 @@ export function pluralize(word: string, count?: number | string | null, locale =
   }
 }
 
-const camelizeMemo = new WeakMap<RegExp, Map<string, string>>();
-
 export function singularize(word: string, locale = "en"): string {
   return applyInflections(word, inflections(locale).singulars, locale);
 }
+
+/** @perf 10x — PERMANENT */
+const _camelizeMemo = new WeakMap<RegExp, Map<string, string>>();
 
 /** @perf 10x — PERMANENT */
 export function camelize(
@@ -56,10 +57,10 @@ export function camelize(
     uppercaseFirstLetter == null ||
     uppercaseFirstLetter === false ||
     uppercaseFirstLetter === "lower";
-  let memo = camelizeMemo.get(inflections().acronymsCamelizeRegex);
+  let memo = _camelizeMemo.get(inflections().acronymsCamelizeRegex);
   if (memo === undefined || memo.size >= 4096) {
     memo = new Map();
-    camelizeMemo.set(inflections().acronymsCamelizeRegex, memo);
+    _camelizeMemo.set(inflections().acronymsCamelizeRegex, memo);
   }
   const memoKey = (lower ? "l" : "u") + string;
   const memoized = memo.get(memoKey);
