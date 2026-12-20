@@ -6,7 +6,7 @@ import { Document } from "../document.js";
 import { Error } from "../error.js";
 
 export interface IO {
-  read(): string | null;
+  read(): string | Uint8Array | null;
 }
 
 export class Context {
