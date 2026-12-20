@@ -341,14 +341,20 @@ function treeRow(path: string, tag: "div" | "button"): HTMLElement {
   return el;
 }
 
+function isBuiltAhead(path: string): boolean {
+  return "/config/vite.json" in files && path.startsWith("/app/javascript/");
+}
+
 function renderTree(): void {
   renderConsoleHint();
   const rows: [string, HTMLElement][] = [];
   const deleteFile = $<HTMLButtonElement>("delete-file");
-  deleteFile.disabled = Object.keys(files).length === 1;
-  deleteFile.title = deleteFile.disabled
-    ? "This is the app's only file. Reset files brings the example back."
-    : "";
+  deleteFile.disabled = Object.keys(files).length === 1 || isBuiltAhead(current);
+  deleteFile.title = isBuiltAhead(current)
+    ? "This file is built ahead, so the preview runs the playground build."
+    : deleteFile.disabled
+      ? "This is the app's only file. Reset files brings the example back."
+      : "";
   const broken = new Set(problems.map((p) => p.path));
   let lastDirs: string[] = [];
   for (const path of Object.keys(files).sort()) {
@@ -403,6 +409,13 @@ function open(path: string): void {
   store(CURRENT_KEY, path);
   code?.prune(Object.keys(files));
   code?.open(path, files[path] ?? "");
+  const builtAhead = isBuiltAhead(path);
+  code?.view.updateOptions({
+    readOnly: builtAhead,
+    readOnlyMessage: { value: "Built ahead: edits apply only to a local build." },
+  });
+  $("built-ahead").hidden = !builtAhead;
+  $<HTMLButtonElement>("rename-file").disabled = builtAhead;
   $("editor-path").textContent = path;
   renderTree();
   renderProblems();

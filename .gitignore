@@ -85,3 +85,5 @@ packages/solid-cable/lib/generators/solid-cable/update/templates/db/migrate/*.ts
 USAGE.js
 packages/thor/test/fixtures/doc/*.rb.js
 .wrangler/
+
+.trails-image-*/

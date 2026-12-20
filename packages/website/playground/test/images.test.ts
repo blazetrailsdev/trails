@@ -31,11 +31,27 @@ describe("starterImages", () => {
           (await db.execute("SELECT key, value FROM trails_meta")) as [string, string][],
         );
         expect(meta).toEqual({ trails: expect.any(String), name, open });
+        const versions = (await db.execute("SELECT version FROM schema_migrations")) as unknown[][];
+        if (name !== "new") expect(versions.length).toBeGreaterThan(1);
         const names = ((await db.execute("SELECT name FROM sqlar")) as unknown[][]).map(
           (r) => r[0],
         );
         expect(names).toContain(open);
-        if (name === "chat") expect(names).toContain("public/vite-playground/.vite/manifest.json");
+        if (name === "chat") {
+          expect(names).toContain("public/vite-playground/.vite/manifest.json");
+          expect(names).toContain("lib/restricted-http/private-network-guard.ts");
+          expect(names).toContain("packages/surfguard/package.json");
+          expect(names.some((n) => String(n).startsWith("packages/surfguard/node_modules/"))).toBe(
+            false,
+          );
+          const [[blobs]] = (await db.execute(
+            "SELECT COUNT(*) FROM active_storage_blobs",
+          )) as number[][];
+          const stored = names.filter((n) => String(n).startsWith("storage/files/"));
+          expect(blobs).toBeGreaterThan(0);
+          expect(stored).toHaveLength(blobs);
+          expect(await db.execute("SELECT COUNT(*) FROM messages")).not.toEqual([[0]]);
+        }
         const [[schema]] = (await db.execute(
           "SELECT data FROM sqlar WHERE name = 'db/schema.ts'",
         )) as unknown[][];

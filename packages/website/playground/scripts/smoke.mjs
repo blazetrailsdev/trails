@@ -908,8 +908,13 @@ try {
     });
     await frame.locator("#smoke-home").click();
     await see("h1", "Posts");
-    if ((await page.locator("#url").inputValue()) !== "/")
-      throw new Error('an href="/" link did not land on the app root');
+    await page
+      .waitForFunction(() => document.querySelector("#url")?.value === "/", null, {
+        timeout: 10_000,
+      })
+      .catch(() => {
+        throw new Error('an href="/" link did not land on the app root');
+      });
     if (!(await page.locator("#left-app").isHidden()))
       throw new Error('an href="/" link left the app');
     console.log('an href="/" link in the preview stays in the app');
@@ -1358,21 +1363,113 @@ try {
         },
         [action, fields, method],
       );
-    await chat.locator('input[name="user[name]"]').waitFor({ timeout: 60_000 });
-    await chat.locator('input[name="user[name]"]').fill("Smoke");
-    await chat.locator('input[name="user[email_address]"]').fill("smoke@example.com");
-    await chat.locator('input[name="user[password]"]').fill("password");
-    await chat.locator('form[action$="/first_run"] button[type="submit"]').click();
+    await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
+    await chat.locator('input[name="email_address"]').fill("mara@example.com");
+    await chat.locator('input[name="password"]').fill("secret123456");
+    await chat.locator('button[name="log_in"]').click();
     await chat
       .locator("#composer, [data-controller~=composer]")
       .first()
       .waitFor({ timeout: 60_000 });
-    console.log("chat's first-run setup created the account");
+    console.log("chat's seeded user signs in");
+
+    const assets = await chat.locator("body").evaluate(async () => {
+      const deadline = Date.now() + 30_000;
+      while (!globalThis.Stimulus?.controllers?.length && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')];
+      return {
+        controllers: globalThis.Stimulus?.controllers?.length ?? 0,
+        sheets: sheets.length,
+        unapplied: sheets.filter((l) => !l.sheet).map((l) => l.href),
+      };
+    });
+    if (!assets.controllers) throw new Error("chat's Stimulus controllers did not connect");
+    if (!assets.sheets || assets.unapplied.length) {
+      throw new Error(`chat's stylesheets did not apply: ${assets.unapplied.join(", ")}`);
+    }
+    console.log(
+      `chat connects ${assets.controllers} Stimulus controllers and applies its stylesheets`,
+    );
+
+    const editor = chat.locator("lexxy-editor [contenteditable=true]").first();
+    await editor.click();
+    await editor.pressSequentially("Hello from the Lexxy composer");
+    await chat.locator('button[name="send"]').click();
+    await chat
+      .locator(".message:not([data-pending-message])", { hasText: "Hello from the Lexxy composer" })
+      .waitFor({ timeout: 60_000 });
+    console.log("chat's Lexxy composer sends a message");
+    await chat
+      .locator("turbo-cable-stream-source[connected]")
+      .first()
+      .waitFor({ state: "attached", timeout: 60_000 });
+    const before = await chat.locator("body").evaluate(() => {
+      const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
+      const form = new globalThis.FormData();
+      form.append("message[body]", "Hello over Action Cable");
+      form.append("authenticity_token", token);
+      fetch(`${globalThis.location.pathname}/messages`, {
+        method: "POST",
+        body: form,
+        headers: { Accept: "text/vnd.turbo-stream.html" },
+      });
+      return globalThis.location.href;
+    });
+    await chat
+      .locator(".message", { hasText: "Hello over Action Cable" })
+      .waitFor({ timeout: 60_000 });
+    if ((await chat.locator("body").evaluate(() => globalThis.location.href)) !== before) {
+      throw new Error("chat navigated to show a broadcast message");
+    }
+    console.log(
+      "a message chat did not render appears on the page by Turbo Stream over Action Cable",
+    );
+    const avatars = await chat.locator("body").evaluate(async () => {
+      const images = [...document.querySelectorAll('img[src*="/avatar"]')];
+      const srcs = [...new Set(images.map((img) => img.src))];
+      const types = await Promise.all(
+        srcs.map((src) => fetch(src).then((r) => r.headers.get("content-type") ?? "")),
+      );
+      return {
+        count: srcs.length,
+        loaded: types.filter((type) => type.startsWith("image/") && !type.includes("svg")).length,
+      };
+    });
+    if (!avatars.loaded) {
+      throw new Error(`chat's seeded files did not load: ${avatars.loaded}/${avatars.count}`);
+    }
+    console.log(`chat shows ${avatars.loaded} avatars its seed stored through Active Storage`);
+    await page.evaluate(() => {
+      globalThis.location.hash = "app=chat&file=/app/javascript/entrypoints/application.js";
+    });
+    await page.waitForFunction(
+      () => document.querySelector("#built-ahead")?.hidden === false,
+      null,
+      {
+        timeout: 10_000,
+      },
+    );
+    if (
+      !(await page.locator("#delete-file").isDisabled()) ||
+      !(await page.locator("#rename-file").isDisabled())
+    ) {
+      throw new Error("chat's built-ahead files can be renamed or deleted");
+    }
+    await page.waitForFunction(
+      () =>
+        !document.querySelector("#code .monaco-editor") ||
+        document.querySelector('#code [aria-readonly="true"], #code textarea[readonly]') != null,
+      null,
+      { timeout: 10_000 },
+    );
+    console.log("chat's built-ahead files open read-only");
 
     await submit("/session", {}, "delete");
     await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
-    await chat.locator('input[name="email_address"]').fill("smoke@example.com");
-    await chat.locator('input[name="password"]').fill("password");
+    await chat.locator('input[name="email_address"]').fill("mara@example.com");
+    await chat.locator('input[name="password"]').fill("secret123456");
     await chat.locator('button[name="log_in"]').click();
     await chat
       .locator("#composer, [data-controller~=composer]")
