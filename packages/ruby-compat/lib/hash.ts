@@ -1,6 +1,6 @@
 import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
-import { aryDelete, arySlice } from "./array.js";
+import { aryDelete, arySlice, zip } from "./array.js";
 import { Enumerator } from "./enumerator.js";
 import { FrozenError } from "./frozen-error.js";
 import { KeyError } from "./key-error.js";
@@ -2168,6 +2168,16 @@ export class Hash<K, V> extends Map<K, V> {
    */
   toA(): [K, V][] {
     return [...this];
+  }
+
+  /**
+   * `Enumerable#zip` (`vendor/ruby/v3.3.11/enum.c:3449` `enum_zip`), its
+   * blockless arm, over the receiver's pairs.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  zip(...args: unknown[]): [[K, V], ...unknown[]][] {
+    return zip(this.toA(), ...args);
   }
 
   /**
