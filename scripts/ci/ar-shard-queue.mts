@@ -63,6 +63,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
       wroteRef &&
       /resource not accessible by integration/i.test(await response.clone().text());
     if (response instanceof Response && !limited && !refused && status < 500) return response;
+    if (attempt === 5 && refused) return response;
     if (attempt === 5)
       throw new Error(
         `${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
@@ -91,6 +92,12 @@ async function create(ref: string): Promise<boolean> {
     console.log(`::warning title=AR shard queue::ref writes refused; static split`);
     shared = false;
     return false;
+  }
+  if (response.status === 403 && wroteRef) {
+    console.log(
+      `::warning title=AR shard queue::${ref} write refused after retries; running it here`,
+    );
+    return true;
   }
   throw new Error(`creating ${ref} failed with ${response.status}: ${await response.text()}`);
 }
