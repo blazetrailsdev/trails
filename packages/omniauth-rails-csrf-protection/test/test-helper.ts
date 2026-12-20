@@ -8,8 +8,9 @@ import { Application, Trails } from "@blazetrails/trailties";
 import "../lib/trails-csrf-protection.js";
 
 class TestApp extends Application {}
-Application.register(TestApp, import.meta.dirname);
+Application.register(TestApp);
 const config = Trails.application!.config;
+config.setRoot(import.meta.dirname);
 config.sessionStore(":cookie_store", { key: "cookie_store_key" });
 config.secretKeyBase = "secret_key_base";
 config.eagerLoad = false;

@@ -400,13 +400,13 @@ describe("OmniAuth::Strategy", () => {
     describe("name option", () => {
       it("defaults to the downcased last segment of the class name", () => {
         const subject = strategyClass();
-        Object.defineProperty(subject, "name", { value: "MyProvider" });
+        Object.defineProperty(subject, "name", { value: "OmniAuth::Strategies::MyProvider" });
         expect(new subject(app).options.get("name")).toBe("myprovider");
       });
 
       it("keeps a name given as an option", () => {
         const subject = strategyClass();
-        Object.defineProperty(subject, "name", { value: "MyProvider" });
+        Object.defineProperty(subject, "name", { value: "OmniAuth::Strategies::MyProvider" });
         expect(new subject(app, { name: "custom" }).options.get("name")).toBe("custom");
       });
     });
