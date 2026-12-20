@@ -564,7 +564,7 @@ describe("OmniAuth::Strategy", () => {
           const subject = instance();
           const initializeCopy = vi.spyOn(subject, "initializeCopy");
           await subject.call(makeEnv(path, { REQUEST_METHOD: "GET" }));
-          expect(initializeCopy).toHaveBeenCalled();
+          expect(initializeCopy).toHaveBeenCalledOnce();
         };
       }
 
@@ -2028,7 +2028,7 @@ describe("OmniAuth::Strategy", () => {
         const escapedToken = () => URI.encodeWwwFormComponent(csrfToken, Encoding.UTF_8);
 
         beforeEach(() => {
-          csrfToken = btoa(String.fromCharCode(...SecureRandom.randomBytes(32)));
+          csrfToken = SecureRandom.base64(32);
         });
         it("allows a request with matching authenticity_token", async () => {
           const failBang = receiveFail();
@@ -2101,7 +2101,11 @@ describe("OmniAuth::Strategy", () => {
           });
           it("logs warning message", async () => {
             await strategy().call(getEnv());
-            expect(log).toHaveBeenCalledWith("warn", getWarning);
+            expect(log.mock.calls).toSatisfy(
+              (calls: unknown[][]) =>
+                calls.filter(([l, m]) => l === "warn" && getWarning.asymmetricMatch(m)).length ===
+                1,
+            );
           });
 
           describe("when not login path is requested", () => {
@@ -2156,7 +2160,7 @@ describe("OmniAuth::Strategy", () => {
       vi.spyOn(strategy(), "requestPhase").mockRejectedValue(error);
       const failBang = receiveFail();
       await strategy().call(makeEnv());
-      expect(failBang).toHaveBeenCalledWith(error.message, error);
+      expect(failBang).toHaveBeenCalledExactlyOnceWith(error.message, error);
     });
     it("redirects to the fail! result when encountering an unhandled exception", async () => {
       OmniAuth.config().testMode = false;
@@ -2250,7 +2254,10 @@ describe("OmniAuth::Strategy", () => {
         const strategy = new ExampleStrategy(app, { setup: true });
         const failBang = vi.spyOn(strategy, "failBang").mockResolvedValue(null);
         await strategy.call(makeEnv("/auth/test"));
-        expect(failBang).toHaveBeenCalledWith("no such tenant", expect.any(ArgumentError));
+        expect(failBang).toHaveBeenCalledExactlyOnceWith(
+          "no such tenant",
+          expect.any(ArgumentError),
+        );
       });
       it("fails with the error raised by a setup endpoint", async () => {
         const setup = (_env: Env) => {
@@ -2259,14 +2266,20 @@ describe("OmniAuth::Strategy", () => {
         const strategy = new ExampleStrategy(app, { setup });
         const failBang = vi.spyOn(strategy, "failBang").mockResolvedValue(null);
         await strategy.call(makeEnv("/auth/test"));
-        expect(failBang).toHaveBeenCalledWith("no such tenant", expect.any(ArgumentError));
+        expect(failBang).toHaveBeenCalledExactlyOnceWith(
+          "no such tenant",
+          expect.any(ArgumentError),
+        );
       });
       it("skips setup when the :setup option is missing", async () => {
         const strategy = new ExampleStrategy(app);
         strategy.options.delete("setup");
         const failBang = vi.spyOn(strategy, "failBang").mockResolvedValue(null);
         await strategy.call(makeEnv("/auth/test"));
-        expect(failBang).toHaveBeenCalledWith("Request Phase", expect.any(StandardError));
+        expect(failBang).toHaveBeenCalledExactlyOnceWith(
+          "Request Phase",
+          expect.any(StandardError),
+        );
         expect(setupRequests).toHaveLength(0);
       });
     });

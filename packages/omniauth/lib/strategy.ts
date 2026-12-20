@@ -462,8 +462,8 @@ export const Strategy = {
   },
 
   /** @internal */
-  initializeCopy(this: StrategyHost, other: StrategyHost): void {
-    rbCallSuper(this, Strategy.initializeCopy, other);
+  initializeCopy(this: StrategyHost, ...args: unknown[]): void {
+    rbCallSuper(this, Strategy.initializeCopy, ...args);
     this.options = this.options.dup();
   },
 

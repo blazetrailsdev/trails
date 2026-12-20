@@ -64,6 +64,11 @@ export const SecureRandom = {
     return SecureRandom.randomBytes(n).toString("hex");
   },
 
+  /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/lib/random/formatter.rb:115 */
+  base64(n: number | null = null): string {
+    return SecureRandom.randomBytes(n).toString("base64");
+  },
+
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/lib/random/formatter.rb:146 */
   urlsafeBase64(n: number | null = null, padding = false): string {
     let s = SecureRandom.randomBytes(n).toString("base64");

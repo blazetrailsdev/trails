@@ -195,6 +195,19 @@ describe("Rack::Handler::Node", () => {
     );
   });
 
+  it("writes the bytes of a binary header value", async () => {
+    const location = new TextEncoder().encode("/café");
+
+    await serving(
+      async () => [302, { location }, [""]],
+      async (url) => {
+        const response = await fetch(url, { redirect: "manual" });
+
+        expect(response.headers.get("location")).toBe(String.fromCharCode(...location));
+      },
+    );
+  });
+
   it("leaves out a response header whose value is nil", async () => {
     const headers = { "x-rev": undefined, "x-version": "0" } as unknown as Record<string, string>;
 
