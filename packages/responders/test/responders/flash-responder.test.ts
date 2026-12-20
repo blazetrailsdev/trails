@@ -6,11 +6,6 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { FlashResponder as FlashResponderModule, Responder } from "../../lib/index.js";
 import { Address, ApplicationController, Routes, User } from "../test-helper.js";
 
-const flashResponder = FlashResponderModule as unknown as {
-  flashKeys: string[];
-  namespaceLookup: boolean;
-};
-
 class FlashResponder extends Responder {
   static {
     include(this, FlashResponderModule);
@@ -140,7 +135,7 @@ describe("FlashResponderTest", () => {
     tc = new FlashResponderTest(task.name);
     await tc.beforeSetup();
     tc.routes = Routes;
-    flashResponder.flashKeys = ["success", "failure"];
+    FlashResponderModule.flashKeys = ["success", "failure"];
     stubPolymorphicUrl(tc.controller);
   });
 
@@ -239,13 +234,13 @@ describe("FlashResponderTest", () => {
   });
 
   it("sets message based on notice key", async () => {
-    flashResponder.flashKeys = ["notice", "alert"];
+    FlashResponderModule.flashKeys = ["notice", "alert"];
     await tc.post("another");
     expect((await tc.flash()).get("notice")).toBe("Yes, notice this!");
   });
 
   it("sets message based on alert key", async () => {
-    flashResponder.flashKeys = ["notice", "alert"];
+    FlashResponderModule.flashKeys = ["notice", "alert"];
     await tc.post("another", { params: { fail: true } });
     expect((await tc.flash()).get("alert")).toBe("Warning, warning!");
   });
@@ -263,7 +258,7 @@ describe("FlashResponderTest", () => {
   });
 
   it("escapes html interpolations", async () => {
-    flashResponder.flashKeys = ["xss", "xss"];
+    FlashResponderModule.flashKeys = ["xss", "xss"];
     await tc.post("withHtml");
     expect(String((await tc.flash()).get("xss"))).toBe(
       "<strong>Yay!</strong> &lt;script&gt;alert(1)&lt;/script&gt;",
@@ -304,7 +299,7 @@ describe("NamespacedFlashResponderTest", () => {
     tc = new NamespacedFlashResponderTest(task.name);
     await tc.beforeSetup();
     tc.routes = Routes;
-    flashResponder.flashKeys = ["notice", "alert"];
+    FlashResponderModule.flashKeys = ["notice", "alert"];
     stubPolymorphicUrl(tc.controller);
   });
 
@@ -314,24 +309,24 @@ describe("NamespacedFlashResponderTest", () => {
   });
 
   it("sets the flash message based on namespace actions", async () => {
-    flashResponder.namespaceLookup = true;
+    FlashResponderModule.namespaceLookup = true;
     try {
       await tc.post("create");
       expect((await tc.flash()).get("notice")).toBe("Admin created address with success");
     } finally {
-      flashResponder.namespaceLookup = false;
+      FlashResponderModule.namespaceLookup = false;
     }
   });
 
   it("fallbacks to non namespaced controller flash message", async () => {
-    flashResponder.namespaceLookup = true;
+    FlashResponderModule.namespaceLookup = true;
     try {
       await tc.delete("destroy");
       expect((await tc.flash()).get("notice")).toBe(
         "Successfully deleted the chosen address at Ocean Avenue",
       );
     } finally {
-      flashResponder.namespaceLookup = false;
+      FlashResponderModule.namespaceLookup = false;
     }
   });
 
@@ -359,7 +354,7 @@ describe("PolymorhicFlashResponderTest", () => {
     tc = new PolymorhicFlashResponderTest(task.name);
     await tc.beforeSetup();
     tc.routes = Routes;
-    flashResponder.flashKeys = ["notice", "alert"];
+    FlashResponderModule.flashKeys = ["notice", "alert"];
     stubPolymorphicUrl(tc.controller);
   });
 

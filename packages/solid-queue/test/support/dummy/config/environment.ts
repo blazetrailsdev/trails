@@ -33,6 +33,7 @@ if (rbForkPayload() != null) {
 await import("../../job-result.js");
 await import("../../add-to-buffer-job.js");
 await import("../../batch-completion-job.js");
+await import("../../continuable-job.js");
 await import("../../discardable-update-result-job.js");
 await import("../../large-error-message-job.js");
 await import("../../non-overlapping-update-result-job.js");

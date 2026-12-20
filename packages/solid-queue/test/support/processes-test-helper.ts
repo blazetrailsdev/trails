@@ -36,6 +36,7 @@ function forkSupervisor(
       root: dummyRoot,
       supervisorPidfile: SolidQueue.supervisorPidfile,
       forkBootTimeout: SolidQueue.forkBootTimeout.toF(),
+      processHeartbeatInterval: SolidQueue.processHeartbeatInterval.toF(),
       configuration,
       options: { skipRecurring: true, ...options },
       capturedIo,
@@ -91,9 +92,8 @@ export function isProcessExists(pid: number): boolean {
 }
 
 async function waitpid2(pid: number): Promise<[number, Status]> {
-  let waited: [number, Status] | null;
-  while ((waited = RbProcess.waitpid2(-1, RbProcess.WNOHANG))?.[0] !== pid) await sleep(0.01);
-  return waited!;
+  while (RbProcess.waitpid(pid, RbProcess.WNOHANG) === null) await sleep(0.01);
+  return [pid, RbProcess.lastStatus!];
 }
 
 export function stubExit(): void {

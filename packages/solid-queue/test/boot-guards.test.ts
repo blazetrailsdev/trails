@@ -31,7 +31,7 @@ describe("BootGuardsTest", () => {
     expect(guard.isTimedOut()).toBeTruthy();
   });
 
-  // BLOCKED: solid-queue-fork-mode-unported-register
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (`fork`).
   it.skip("a fork guard completed from the forked process doesn't time out", async () => {
     const forkGuard = new ForkGuard();
     guard = forkGuard;
@@ -47,8 +47,7 @@ describe("BootGuardsTest", () => {
     expect(forkGuard.isTimedOut()).toBeFalsy();
   });
 
-  // BLOCKED: solid-queue-fork-mode-unported-register
-  it.skip("a fork guard reads as completed when the forked process exits before finishing its boot", () => {
+  it("a fork guard reads as completed when the forked process exits before finishing its boot", () => {
     const forkGuard = new ForkGuard();
     guard = forkGuard;
 

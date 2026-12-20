@@ -47,6 +47,7 @@ describe("LifecycleHooksTest", () => {
     setPermanentConnectionCheckout(oldPermanentConnectionCheckout);
   });
 
+  // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose" (`fork`).
   it.skip("run lifecycle hooks", async () => {
     try {
       SolidQueue.onStart(() => JobResult.createBang({ status: "hook_called", value: "start" }));

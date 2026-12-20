@@ -59,9 +59,8 @@ export class Trailtie extends BaseTrailtie {
 
     this.initializer("responders.flash_responder", (app) => {
       const responders = (app as { config: { responders: RespondersConfig } }).config.responders;
-      (FlashResponder as unknown as { flashKeys: string[] }).flashKeys = responders.flashKeys;
-      (FlashResponder as unknown as { namespaceLookup: boolean }).namespaceLookup =
-        responders.namespaceLookup;
+      FlashResponder.flashKeys = responders.flashKeys;
+      FlashResponder.namespaceLookup = responders.namespaceLookup;
       Responder.errorStatus = responders.errorStatus;
       Responder.redirectStatus = responders.redirectStatus;
     });
