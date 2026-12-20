@@ -2801,8 +2801,6 @@ class ApiExtractor
     "rb_mComparable" => "Comparable",
   }.freeze
 
-  # superclasses_only: the gem's C surface is not compared, so its C pass only
-  # gives a reopened Ruby class the superclass `rb_define_class_under` declares.
   public def process_c_ext_dir(ext_dir, file_overrides = {}, superclasses_only: false)
     files = Dir.glob(File.join(ext_dir, "*.c")).sort.map { |f| [f, File.read(f)] }
     vars = C_BUILTIN_CONSTANTS.dup
