@@ -79,7 +79,9 @@ export class Attr {
       (this._xattr as unknown as { _nodePtr: number })._nodePtr,
     );
     if (xprev === 0) return null;
-    else return new Attr(libxml.createNode(xprev) as XmlAttribute);
+    const prev = new Attr(libxml.createNode(xprev) as XmlAttribute);
+    prev._owner = this._owner;
+    return prev;
   }
 
   isChild(): boolean {
@@ -104,7 +106,9 @@ export class Attr {
       (this._xattr as unknown as { _nodePtr: number })._nodePtr,
     );
     if (xnext === 0) return null;
-    else return new Attr(libxml.createNode(xnext) as XmlAttribute);
+    const next = new Attr(libxml.createNode(xnext) as XmlAttribute);
+    next._owner = this._owner;
+    return next;
   }
 
   isParent(): boolean {

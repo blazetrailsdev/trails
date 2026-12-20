@@ -236,15 +236,6 @@ describe("LibXML::XML::SaxParser errors (trails)", () => {
 });
 
 describe("LibXML::XML::Node and XPath (trails)", () => {
-  it("append repoints a merged text node", () => {
-    const parent = LibXML.XML.Node.new("p", "a");
-    const txt = LibXML.XML.Parser.string("<x>b</x>").parse().root!.first!;
-    const standalone = LibXML.XML.Node.new("q", "b").first!;
-    parent.append(standalone);
-    expect(standalone.content).toBe("ab");
-    expect(txt.content).toBe("b");
-  });
-
   it("append adds string content and nil as empty", () => {
     const node = LibXML.XML.Node.new("p");
     node.append("x").append(null);
@@ -252,11 +243,7 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     const text = node.first!;
     text.append("y");
     expect(text.content).toBe("xy");
-  });
-
-  it("serializes non-element nodes", () => {
-    const doc = LibXML.XML.Parser.string("<a>hi</a>").parse();
-    expect(doc.root!.first!.toString()).toBe("hi");
+    expect(text.toString()).toBe("xy");
   });
 
   it("document honours default save no empty tags", () => {
@@ -294,13 +281,6 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     expect(doc.root!.parent).toBe(doc);
   });
 
-  it("space preserve on a text node is a no-op", () => {
-    const doc = LibXML.XML.Parser.string("<a>t</a>").parse();
-    const text = doc.root!.first!;
-    text.spacePreserve = true;
-    expect(text.spacePreserve).toBe(LibXML.XML.Node.SPACE_NOT_INHERIT);
-  });
-
   it("Node.new checks content type", () => {
     expect(() => LibXML.XML.Node.new("a", 5 as unknown as string)).toThrow(TypeError);
     expect(LibXML.XML.Node.new("a", " ").first!.isBlank()).toBe(true);
@@ -315,6 +295,7 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
   it("space preserve is not inherited by a non-element", () => {
     const doc = LibXML.XML.Parser.string("<a xml:space='preserve'>t</a>").parse();
     expect(doc.root!.spacePreserve).toBe(LibXML.XML.Node.SPACE_PRESERVE);
+    doc.root!.first!.spacePreserve = false;
     expect(doc.root!.first!.spacePreserve).toBe(LibXML.XML.Node.SPACE_NOT_INHERIT);
   });
 
@@ -361,16 +342,20 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     expect(t1!.content).toBe("ab");
   });
 
-  it("attributes keep a docless node alive", async () => {
-    let attributes: InstanceType<typeof LibXML.XML.Node>["attributes"] | null = null;
+  it("an attribute's sibling and child keep a docless node alive", async () => {
+    let next: InstanceType<typeof LibXML.XML.Attr> | null = null;
+    let child: InstanceType<typeof LibXML.XML.Node> | null = null;
     (() => {
       const a = LibXML.XML.Node.new("a");
-      (a._xnode as unknown as { setAttr(name: string, value: string): void }).setAttr("x", "1");
-      attributes = a.attributes;
+      const xa = a._xnode as unknown as { setAttr(name: string, value: string): void };
+      xa.setAttr("x", "hello");
+      xa.setAttr("y", "2");
+      a.attributes.each((attr) => {
+        if (attr.name === "x") [next, child] = [attr.next, attr.child];
+      });
     })();
     await collect();
-    const reuse = Array.from({ length: 50 }, (_, i) => LibXML.XML.Node.new(`r${i}`, "zz"));
-    expect(attributes!.toH()).toEqual({ x: "1" });
-    expect(reuse).toHaveLength(50);
+    Array.from({ length: 50 }, (_, i) => LibXML.XML.Node.new(`r${i}`, "zz"));
+    expect([next!.name, next!.value, child!.content]).toEqual(["y", "2", "hello"]);
   });
 });

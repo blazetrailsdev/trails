@@ -34,6 +34,11 @@ const managedFinalizer = new FinalizationRegistry(
     while (stack.length > 0) {
       const xcurrent = stack.pop()!;
       xnodes.push(xcurrent);
+      const xprops =
+        LibXml2.XmlTreeCommonStruct.type(xcurrent) === Node.ELEMENT_NODE
+          ? LibXml2.XmlNodeStruct.properties(xcurrent)
+          : 0;
+      for (let x = xprops; x !== 0; x = LibXml2.XmlTreeCommonStruct.next(x)) stack.push(x);
       for (let x = LibXml2.XmlTreeCommonStruct.children(xcurrent); x !== 0; ) {
         stack.push(x);
         x = LibXml2.XmlTreeCommonStruct.next(x);
@@ -149,6 +154,7 @@ export class Node {
       for (const ref of managed.get(xtarget) ?? []) {
         if (ref.deref() === obj) managed.get(xtarget)!.delete(ref);
       }
+      if (managed.get(xtarget)?.size === 0) managed.delete(xtarget);
       managedFinalizer.unregister(obj);
       const xresult = LibXml2.xmlAddChild(xnode, xtarget);
       if (!xresult) throw new Error("xmlAddChild failed");
