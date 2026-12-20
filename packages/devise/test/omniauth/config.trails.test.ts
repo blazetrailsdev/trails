@@ -23,5 +23,9 @@ describe("Devise.omniauth", () => {
     const config = Devise.omniauthConfigs["wired_test_strategy"] as InstanceType<typeof Config>;
     expect(config).toBeInstanceOf(Config);
     expect(config.strategyClass()).toBe(WiredTestStrategy);
+    expect(config.strategy).toBeNull();
+    const strategy = {};
+    config.setStrategy(strategy);
+    expect(config.strategy).toBe(strategy);
   });
 });
