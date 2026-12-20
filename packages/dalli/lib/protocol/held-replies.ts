@@ -166,7 +166,7 @@ export class HeldReplies {
     if (this._replies > unansweredBytes - this._countedBytes + this._lines) {
       throw new HeldReplies.Invalid("more replies than requests while they were being sent");
     }
-    const text = String.fromCharCode(...line.subarray(0, 32));
+    const text = new TextDecoder("latin1").decode(line);
     if (!text.startsWith("VA ")) return;
 
     const match = /^VA (\d+)[ \r]/.exec(text);
