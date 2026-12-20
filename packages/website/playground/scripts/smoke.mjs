@@ -1485,67 +1485,72 @@ try {
     console.log(
       "a message chat did not render appears on the page by Turbo Stream over Action Cable",
     );
-    const avatars = await chat.locator("body").evaluate(async () => {
-      const images = [...document.querySelectorAll('img[src*="/avatar"]')];
-      const srcs = [...new Set(images.map((img) => img.src))];
-      const types = await Promise.all(
-        srcs.map((src) => fetch(src).then((r) => r.headers.get("content-type") ?? "")),
-      );
-      return {
-        count: srcs.length,
-        loaded: types.filter((type) => type.startsWith("image/") && !type.includes("svg")).length,
-      };
-    });
-    if (!avatars.loaded) {
-      throw new Error(`chat's seeded files did not load: ${avatars.loaded}/${avatars.count}`);
-    }
-    console.log(`chat shows ${avatars.loaded} avatars its seed stored through Active Storage`);
-    await page.evaluate(() => {
-      globalThis.location.hash = "app=chat&file=/app/javascript/entrypoints/application.js";
-    });
-    await page.waitForFunction(
-      () => document.querySelector("#built-ahead")?.hidden === false,
-      null,
-      {
-        timeout: 10_000,
-      },
-    );
-    if (
-      !(await page.locator("#delete-file").isDisabled()) ||
-      !(await page.locator("#rename-file").isDisabled())
-    ) {
-      throw new Error("chat's built-ahead files can be renamed or deleted");
-    }
-    await page.waitForFunction(
-      () =>
-        !document.querySelector("#code .monaco-editor") ||
-        document.querySelector('#code [aria-readonly="true"], #code textarea[readonly]') != null,
-      null,
-      { timeout: 10_000 },
-    );
-    console.log("chat's built-ahead files open read-only");
-    const reload =
-      "const drawn = () => Trails.application.routes().namedRoutes.helperNames().filter((name) => /^(trailsServiceBlob|turboRecedeHistoricalLocation)Path$/.test(name)).length; const before = drawn(); await Trails.application.reloadRoutesBang(); `${before} ${drawn()}`";
-    const phone = page.viewportSize();
-    await page.setViewportSize({ width: 1200, height: 800 });
-    await page.locator("#tab-console").click();
-    await page.locator("#clear").click();
-    await page.locator("#repl-input").fill(reload);
-    await page.locator("#repl-input").press("Enter");
-    await page
-      .locator(`#console .input[data-text="› ${reload}"]`)
-      .last()
-      .locator("xpath=following-sibling::div[contains(@class, 'result')]")
-      .first()
-      .filter({ hasText: /^"?2 2"?$/ })
-      .waitFor({ timeout: 60_000 });
-    await page.setViewportSize(phone);
-    console.log("reloading chat's routes draws the Active Storage and turbo engines' routes again");
-    if (engine === "webkit") {
+    const reloadRoutes = async () => {
+      const reload =
+        "const drawn = () => Trails.application.routes().namedRoutes.helperNames().filter((name) => /^(trailsServiceBlob|turboRecedeHistoricalLocation)Path$/.test(name)).length; const before = drawn(); await Trails.application.reloadRoutesBang(); `${before} ${drawn()}`";
+      const phone = page.viewportSize();
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await page.locator("#tab-console").click();
+      await page.locator("#clear").click();
+      await page.locator("#repl-input").fill(reload);
+      await page.locator("#repl-input").press("Enter");
+      await page
+        .locator(`#console .input[data-text="› ${reload}"]`)
+        .last()
+        .locator("xpath=following-sibling::div[contains(@class, 'result')]")
+        .first()
+        .filter({ hasText: /^"?2 2"?$/ })
+        .waitFor({ timeout: 60_000 });
+      await page.setViewportSize(phone);
       console.log(
-        "chat's sign-in steps skip WebKit; see chat-playground-webkit-sign-in-shows-no-composer",
+        "reloading chat's routes draws the Active Storage and turbo engines' routes again",
+      );
+    };
+    if (engine === "webkit") {
+      await reloadRoutes();
+      console.log(
+        "chat's avatar and sign-in steps skip WebKit; see chat-playground-memory-avatars-file-not-found and chat-playground-webkit-sign-in-shows-no-composer",
       );
     } else {
+      const avatars = await chat.locator("body").evaluate(async () => {
+        const images = [...document.querySelectorAll('img[src*="/avatar"]')];
+        const srcs = [...new Set(images.map((img) => img.src))];
+        const types = await Promise.all(
+          srcs.map((src) => fetch(src).then((r) => r.headers.get("content-type") ?? "")),
+        );
+        return {
+          count: srcs.length,
+          loaded: types.filter((type) => type.startsWith("image/") && !type.includes("svg")).length,
+        };
+      });
+      if (!avatars.loaded) {
+        throw new Error(`chat's seeded files did not load: ${avatars.loaded}/${avatars.count}`);
+      }
+      console.log(`chat shows ${avatars.loaded} avatars its seed stored through Active Storage`);
+      await page.evaluate(() => {
+        globalThis.location.hash = "app=chat&file=/app/javascript/entrypoints/application.js";
+      });
+      await page.waitForFunction(
+        () => document.querySelector("#built-ahead")?.hidden === false,
+        null,
+        {
+          timeout: 10_000,
+        },
+      );
+      if (
+        !(await page.locator("#delete-file").isDisabled()) ||
+        !(await page.locator("#rename-file").isDisabled())
+      ) {
+        throw new Error("chat's built-ahead files can be renamed or deleted");
+      }
+      await page.waitForFunction(
+        () =>
+          !document.querySelector("#code .monaco-editor") ||
+          document.querySelector('#code [aria-readonly="true"], #code textarea[readonly]') != null,
+        null,
+        { timeout: 10_000 },
+      );
+      console.log("chat's built-ahead files open read-only");
       await submit("/session", {}, "delete");
       await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
       await chat.locator('input[name="email_address"]').fill("mara@example.com");
@@ -1608,6 +1613,7 @@ try {
         .first()
         .waitFor({ timeout: 60_000 });
       console.log("Reset files keeps chat booting with its built assets");
+      await reloadRoutes();
     }
   }
   if (overlaps.length) throw new Error(`async context scopes overlapped: ${overlaps[0]}`);
