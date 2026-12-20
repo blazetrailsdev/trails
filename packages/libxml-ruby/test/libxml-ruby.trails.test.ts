@@ -244,16 +244,16 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     text.append("y");
     expect(text.content).toBe("xy");
     expect(text.toString()).toBe("xy");
+    expect(() => LibXML.XML.Node.new("a", 5 as unknown as string)).toThrow(TypeError);
+    expect(LibXML.XML.Node.new("a", " ").first!.isBlank()).toBe(true);
   });
 
   it("document honours default save no empty tags", () => {
     const doc = LibXML.XML.Parser.string("<r/>").parse();
     LibXML.XML.defaultSaveNoEmptyTags = true;
-    try {
-      expect(doc.toString()).toContain("<r></r>");
-    } finally {
-      LibXML.XML.defaultSaveNoEmptyTags = false;
-    }
+    const xml = doc.toString();
+    LibXML.XML.defaultSaveNoEmptyTags = false;
+    expect(xml).toContain("<r></r>");
   });
 
   it("find returns scalar XPath results and raises XML::Error", () => {
@@ -279,24 +279,9 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     expect(() => context.registerNamespaces("p")).toThrow(TypeError);
     expect(context.registerNamespacesFromNode(doc)).toBe(context);
     expect(doc.root!.parent).toBe(doc);
-  });
-
-  it("Node.new checks content type", () => {
-    expect(() => LibXML.XML.Node.new("a", 5 as unknown as string)).toThrow(TypeError);
-    expect(LibXML.XML.Node.new("a", " ").first!.isBlank()).toBe(true);
-  });
-
-  it("registers ancestor namespaces from a text node", () => {
-    const doc = LibXML.XML.Parser.string("<p:a xmlns:p='urn:x'><p:c>t</p:c></p:a>").parse();
-    const text = doc.root!.first!.first!;
+    const nsDoc = LibXML.XML.Parser.string("<p:a xmlns:p='urn:x'><p:c>t</p:c></p:a>").parse();
+    const text = nsDoc.root!.first!.first!;
     expect((text.find("../../p:c") as InstanceType<typeof LibXML.XML.XPath.Object>).length).toBe(1);
-  });
-
-  it("space preserve is not inherited by a non-element", () => {
-    const doc = LibXML.XML.Parser.string("<a xml:space='preserve'>t</a>").parse();
-    expect(doc.root!.spacePreserve).toBe(LibXML.XML.Node.SPACE_PRESERVE);
-    doc.root!.first!.spacePreserve = false;
-    expect(doc.root!.first!.spacePreserve).toBe(LibXML.XML.Node.SPACE_NOT_INHERIT);
   });
 
   it("base uri resolves xml:base on ancestors", () => {
@@ -305,6 +290,10 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
     ).parse();
     expect(doc.root!.first!.first!.baseUri).toBe("http://x.org/d/e/");
     expect(doc.root!.baseUri).toBe("http://x.org/d/");
+    const spDoc = LibXML.XML.Parser.string("<a xml:space='preserve'>t</a>").parse();
+    expect(spDoc.root!.spacePreserve).toBe(LibXML.XML.Node.SPACE_PRESERVE);
+    spDoc.root!.first!.spacePreserve = false;
+    expect(spDoc.root!.first!.spacePreserve).toBe(LibXML.XML.Node.SPACE_NOT_INHERIT);
   });
 
   async function collect() {
@@ -336,26 +325,36 @@ describe("LibXML::XML::Node and XPath (trails)", () => {
       const p = LibXML.XML.Node.new("p", "a");
       t1 = p.first!;
       const h = LibXML.XML.Node.new("h", "b");
-      p.append(h.first!);
+      const merged = h.first!;
+      p.append(merged);
+      expect(merged.content).toBe("ab");
     })();
     await collect();
     expect(t1!.content).toBe("ab");
   });
 
-  it("an attribute's sibling and child keep a docless node alive", async () => {
-    let next: InstanceType<typeof LibXML.XML.Attr> | null = null;
-    let child: InstanceType<typeof LibXML.XML.Node> | null = null;
-    (() => {
-      const a = LibXML.XML.Node.new("a");
-      const xa = a._xnode as unknown as { setAttr(name: string, value: string): void };
-      xa.setAttr("x", "hello");
-      xa.setAttr("y", "2");
-      a.attributes.each((attr) => {
-        if (attr.name === "x") [next, child] = [attr.next, attr.child];
-      });
-    })();
-    await collect();
-    Array.from({ length: 50 }, (_, i) => LibXML.XML.Node.new(`r${i}`, "zz"));
-    expect([next!.name, next!.value, child!.content]).toEqual(["y", "2", "hello"]);
-  });
+  it.each(["next", "child", "attributes"] as const)(
+    "an attribute %s keeps a docless node alive",
+    async (path) => {
+      let kept: unknown = null;
+      (() => {
+        const a = LibXML.XML.Node.new("a");
+        const xa = a._xnode as unknown as { setAttr(name: string, value: string): void };
+        xa.setAttr("x", "hello");
+        xa.setAttr("y", "2");
+        a.attributes.each((attr) => {
+          if (attr.name === "x" && path !== "attributes") kept = attr[path];
+        });
+        if (path === "attributes") kept = a.attributes;
+      })();
+      await collect();
+      Array.from({ length: 50 }, (_, i) => LibXML.XML.Node.new(`r${i}`, "zz"));
+      const read = {
+        next: () => (kept as { value: string }).value,
+        child: () => (kept as { content: string }).content,
+        attributes: () => (kept as { toH(): Record<string, string> }).toH().y,
+      };
+      expect(read[path]()).toBe(path === "child" ? "hello" : "2");
+    },
+  );
 });
