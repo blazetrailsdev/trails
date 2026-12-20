@@ -5,13 +5,11 @@ import { Attr } from "./attr.js";
 import { Attributes } from "./attributes.js";
 import { Document } from "./document.js";
 import { Error } from "./error.js";
-import { Node } from "./node.js";
+import { Node, libxml2Globals } from "./node.js";
 import { Parser } from "./parser.js";
 import { SaxParser } from "./sax-parser.js";
 import { Context } from "./xpath/context.js";
 import { Object as XPathObject } from "./xpath/object.js";
-
-let xmlSaveNoEmptyTags = false;
 
 export const XML = {
   Attr,
@@ -23,14 +21,14 @@ export const XML = {
   SaxParser,
   XPath: { Context, Object: XPathObject },
   get defaultSaveNoEmptyTags(): boolean {
-    if (xmlSaveNoEmptyTags) return true;
+    if (libxml2Globals.xmlSaveNoEmptyTags) return true;
     else return false;
   },
   set defaultSaveNoEmptyTags(value: unknown) {
     if (value === false) {
-      xmlSaveNoEmptyTags = false;
+      libxml2Globals.xmlSaveNoEmptyTags = false;
     } else if (value === true) {
-      xmlSaveNoEmptyTags = true;
+      libxml2Globals.xmlSaveNoEmptyTags = true;
     } else {
       throw new ArgumentError("Invalid argument, must be a boolean");
     }

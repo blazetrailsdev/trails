@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { File, TypeError } from "@blazetrails/ruby-compat";
+import { Encoding, File, TypeError, rbCTrueClass, rbObjEncoding } from "@blazetrails/ruby-compat";
 import { LibXML } from "../lib/libxml-ruby.js";
 import type { Document } from "../lib/document.js";
 import type { Node } from "../lib/node.js";
@@ -63,9 +63,10 @@ describe("TestNode", () => {
   });
 
   it("node child get", () => {
-    expect(doc!.root!.isChild()).toBe(true);
+    expect(doc!.root!.isChild()).toBeExactInstanceOf(rbCTrueClass);
     expect(doc!.root!.child).toBeInstanceOf(LibXML.XML.Node);
 
+    expect(rbObjEncoding(doc!.root!.child!.name!)).toBe(Encoding.UTF_8);
     expect(doc!.root!.child!.name).toBe("m\u00F6tley_cr\u00FCe");
   });
 
@@ -92,20 +93,20 @@ describe("TestNode", () => {
     const nodeA = doc!.findFirst("*[@country]")!;
     const nodeB = doc!.root!.child!;
 
-    expect(nodeA).not.toBe(nodeB);
+    expect(nodeA === nodeB).toBeFalsy();
 
-    expect(nodeA.equals(nodeB)).toBe(true);
-    expect(nodeA.eql(nodeB)).toBe(true);
+    expect(nodeA.equals(nodeB)).toBeTruthy();
+    expect(nodeA.eql(nodeB)).toBeTruthy();
 
     const file = File.join(import.meta.dirname, fileName);
     const doc2 = await LibXML.XML.Document.file(file);
 
     const nodeA2 = doc2.findFirst("*[@country]")!;
 
-    expect(nodeA.equals(nodeA2)).toBe(false);
-    expect(nodeA.eql(nodeA2)).toBe(false);
+    expect(nodeA.equals(nodeA2)).toBeFalsy();
+    expect(nodeA.eql(nodeA2)).toBeFalsy();
     expect(nodeA2.toString()).toBe(nodeA.toString());
-    expect(nodeA).not.toBe(nodeA2);
+    expect(nodeA === nodeA2).toBeFalsy();
   });
 
   it("equality 2", () => {
@@ -115,21 +116,21 @@ describe("TestNode", () => {
 
     const nodeA = child.parent;
     const nodeB = child.parent;
-    expect(nodeA).toBe(nodeB);
-    expect(nodeA!.equals(nodeB)).toBe(true);
-    expect(nodeA!.eql(nodeB)).toBe(true);
+    expect(nodeA === nodeB).toBeTruthy();
+    expect(nodeA!.equals(nodeB)).toBeTruthy();
+    expect(nodeA!.eql(nodeB)).toBeTruthy();
   });
 
   it("equality nil", () => {
     const node = doc!.root!;
-    expect(!node.equals(null)).toBe(true);
+    expect(!node.equals(null)).toBeTruthy();
   });
 
   it("equality wrong type", () => {
     const node = doc!.root!;
 
     expect(() => {
-      expect(!node.equals("abc")).toBe(true);
+      expect(!node.equals("abc")).toBeTruthy();
     }).toThrow(TypeError);
   });
 
@@ -164,10 +165,10 @@ describe("TestNode", () => {
     const doc = LibXML.XML.Parser.string(text).parse();
 
     const node = doc.root!;
-    expect(!node.isEmpty()).toBe(true);
+    expect(!node.isEmpty()).toBeTruthy();
 
     const textNode = node.first!;
-    expect(textNode.isEmpty()).toBe(true);
+    expect(textNode.isEmpty()).toBeTruthy();
   });
 
   it("save no empty tags", () => {

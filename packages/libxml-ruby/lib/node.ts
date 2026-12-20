@@ -8,9 +8,11 @@ import { Attributes } from "./attributes.js";
 import type { Attr } from "./attr.js";
 import { type Document, registry } from "./document.js";
 import { Error } from "./error.js";
-import { XML } from "./libxml-ruby.js";
 import { Context } from "./xpath/context.js";
 import type { Object as XPathObject } from "./xpath/object.js";
+
+/** @noRailsEquivalent PERMANENT */
+export const libxml2Globals = { xmlSaveNoEmptyTags: false };
 
 /** @noRailsEquivalent PERMANENT */
 const managed: Map<number, Node> = new Map();
@@ -225,7 +227,7 @@ export class Node {
 
     return Nokogiri.LibXml2!.XmlElement.prototype.toString.call(this._xnode, {
       format: indent,
-      noEmptyTags: XML.defaultSaveNoEmptyTags,
+      noEmptyTags: libxml2Globals.xmlSaveNoEmptyTags,
     });
   }
 
