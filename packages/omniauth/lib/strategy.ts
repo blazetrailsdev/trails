@@ -262,7 +262,7 @@ export const Strategy = {
     ];
     let referer: string | null;
     if (rtest(origin)) {
-      if (typeof origin === "string" && this.isSafeOrigin(origin)) {
+      if ((typeof origin === "string" || origin instanceof String) && this.isSafeOrigin(origin)) {
         return await hashAset(this.session(), "omniauth.origin", origin);
       }
     } else if (rtest((referer = this.refererOrigin()))) {

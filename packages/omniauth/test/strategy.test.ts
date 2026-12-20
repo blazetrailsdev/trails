@@ -474,7 +474,7 @@ describe("OmniAuth::Strategy", () => {
       message: string,
       kind = StandardError,
     ) {
-      expect(failBang).toHaveBeenCalledWith(message, expect.any(kind));
+      expect(failBang).toHaveBeenCalledExactlyOnceWith(message, expect.any(kind));
     }
 
     async function callExpectingFail(message: string, path?: string, props?: Env) {
@@ -555,7 +555,7 @@ describe("OmniAuth::Strategy", () => {
           expect(session()).not.toHaveKey("omniauth.origin");
         });
         it("stores an origin param that is a String subclass", async () => {
-          const origin = "/foo";
+          const origin = new (class extends String {})("/foo");
           await callExpectingFail("Request Phase", "/auth/test", {
             QUERY_STRING: "origin=/foo",
             "rack.request.query_string": "origin=/foo",
@@ -575,7 +575,7 @@ describe("OmniAuth::Strategy", () => {
             .mockReturnValue((env: Env) => env);
           options = { failure: "forced_fail" };
           await call("/auth/test/callback", { "rack.session": { "omniauth.origin": "/awesome" } });
-          expect(onFailure).toHaveBeenCalled();
+          expect(onFailure).toHaveBeenCalledOnce();
         });
 
         describe("with script_name", () => {
@@ -634,7 +634,7 @@ describe("OmniAuth::Strategy", () => {
           const fullHost = vi.spyOn(strategy(), "fullHost").mockReturnValue("http://example.com");
           await callExpectingFail("Request Phase");
           expect(strategy().callbackUrl()).toBe("http://example.com/auth/test/callback");
-          expect(fullHost).toHaveBeenCalled();
+          expect(fullHost).toHaveBeenCalledOnce();
         });
         it("preserves the query parameters", async () => {
           vi.spyOn(strategy(), "fullHost").mockReturnValue("http://example.com");
@@ -706,7 +706,7 @@ describe("OmniAuth::Strategy", () => {
           const fullHost = vi.spyOn(strategy(), "fullHost").mockReturnValue("http://example.com");
           await callExpectingFail("Callback Phase", "/radical");
           expect(strategy().callbackUrl()).toBe("http://example.com/radical");
-          expect(fullHost).toHaveBeenCalled();
+          expect(fullHost).toHaveBeenCalledOnce();
         });
         it("preserves the query parameters", async () => {
           options = { callbackPath: "/radical" };
@@ -733,7 +733,7 @@ describe("OmniAuth::Strategy", () => {
           const fullHost = vi.spyOn(strategy(), "fullHost").mockReturnValue("http://example.com");
           await callExpectingFail("Request Phase", "/wowzers/test");
           expect(strategy().callbackUrl()).toBe("http://example.com/wowzers/test/callback");
-          expect(fullHost).toHaveBeenCalled();
+          expect(fullHost).toHaveBeenCalledOnce();
         });
         it("preserves the query parameters", async () => {
           vi.spyOn(strategy(), "fullHost").mockReturnValue("http://example.com");
@@ -759,7 +759,7 @@ describe("OmniAuth::Strategy", () => {
           const fullHost = vi.spyOn(strategy(), "fullHost").mockReturnValue("http://example.com");
           await callExpectingFail("Request Phase", "/auth/test", props);
           expect(strategy().callbackUrl()).toBe("http://example.com/myapp/auth/test/callback");
-          expect(fullHost).toHaveBeenCalled();
+          expect(fullHost).toHaveBeenCalledOnce();
         });
       });
 
@@ -772,7 +772,7 @@ describe("OmniAuth::Strategy", () => {
           expect(strategy().requestPath()).toBe("/myapp/override");
           await callExpectingFail("Request Phase", "/override", props);
           expect(strategy().callbackUrl()).toBe("http://example.com/myapp/override/callback");
-          expect(fullHost).toHaveBeenCalled();
+          expect(fullHost).toHaveBeenCalledOnce();
         });
       });
 
@@ -871,7 +871,7 @@ describe("OmniAuth::Strategy", () => {
 
       beforeEach(() => {
         vi.spyOn(OmniAuth.config(), "onFailure").mockReturnValue(onFailure);
-        debug = vi.spyOn(OmniAuth.logger(), "debug");
+        debug = vi.spyOn(OmniAuth.logger(), "debug").mockReturnValue(true);
       });
       it("passes requests outside of its paths to the app with the env", async () => {
         const app = (env: Env) => [200, {}, [env["PATH_INFO"]]];
@@ -902,7 +902,7 @@ describe("OmniAuth::Strategy", () => {
           const env = makeEnv("/elsewhere");
           const mockCallBang = vi.spyOn(strategy(), "mockCallBang").mockResolvedValue("mocked");
           expect(await strategy().call(env)).toBe("mocked");
-          expect(mockCallBang).toHaveBeenCalledWith(env);
+          expect(mockCallBang).toHaveBeenCalledExactlyOnceWith(env);
         } finally {
           OmniAuth.config().testMode = false;
         }
@@ -1012,9 +1012,16 @@ describe("OmniAuth::Strategy", () => {
           await strategy().call(env);
           expect(sessionOf(env)["omniauth.origin"]).toBe(referer);
         });
-
-        // PERMANENT-SKIP: docs/porting/strings.md, "A String has no encoding tag either"
-        it.skip("scrubs a referer with invalid bytes instead of raising", () => {});
+        it("scrubs a referer with invalid bytes instead of raising", async () => {
+          const env = makeEnv("/auth/test", {
+            HTTP_REFERER: new Uint8Array([
+              ...new TextEncoder().encode("http://example.com/"),
+              0xff,
+            ]),
+          });
+          await strategy().call(env);
+          expect(sessionOf(env)["omniauth.origin"]).toEqual("http://example.com/\u{fffd}");
+        });
 
         it("treats the request path literally rather than as a regexp", async () => {
           options = { requestPath: "/auth/te.t" };
@@ -1245,7 +1252,7 @@ describe("OmniAuth::Strategy", () => {
           it("does not set omniauth.origin", async () => {
             options = { originParam: false };
             await call("/auth/test", { HTTP_REFERER: "http://example.com/origin" });
-            expect(session()["omniauth.origin"]).toBeUndefined();
+            expect(session()["omniauth.origin"] ?? null).toBeNull();
           });
         });
 
@@ -1281,7 +1288,7 @@ describe("OmniAuth::Strategy", () => {
           "omniauth.origin": "/foo",
         });
         expect(strategy().env["omniauth.origin"]).toBe("/foo");
-        expect(session()["omniauth.origin"]).toBeUndefined();
+        expect(session()["omniauth.origin"] ?? null).toBeNull();
       });
       it("executes callback hook when a failure is mocked", async () => {
         mockAuth()["test"] = "invalid_credentials";
