@@ -113,10 +113,12 @@ describe("I18n.normalizeKeys on a Symbol key", () => {
 });
 
 describe("I18n.reserveKey after a translate", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     config().backend = new Simple();
     config().enforceAvailableLocales = false;
   });
+  beforeEach(TestCase.setup);
+  afterEach(TestCase.teardown);
 
   it("interpolates a key reserved and then released, and stops interpolating a newly reserved one", () => {
     const originalKeys = [...RESERVED_KEYS];
