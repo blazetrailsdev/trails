@@ -251,6 +251,7 @@ export namespace Delegation {
           line,
         );
         iseqLocationSetup(get, file, line);
+        undecided.add(get);
         Object.defineProperty(owner, methodName, { configurable: true, enumerable, get });
         continue;
       }

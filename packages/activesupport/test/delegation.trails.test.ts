@@ -107,6 +107,32 @@ describe("Delegation.generate", () => {
     expect(top.name).toBe("leaf");
   });
 
+  it("calls through a nested as delegation from a delegation with a signature", () => {
+    class Leaf {
+      name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    class Upper {
+      top = new Top();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", as: Mid });
+    Delegation.generate(Upper.prototype, ["name"], { to: "top", signature: "" });
+    const upper = new Upper();
+    expect(upper.name()).toBe("leaf");
+    expect(upper.name()).toBe("leaf");
+  });
+
   it("returns the leaf's value through a nested delegation to a method_missing leaf", () => {
     const leaf = new Proxy({} as Record<string, unknown>, {
       has: (_, key) => key === "name",
