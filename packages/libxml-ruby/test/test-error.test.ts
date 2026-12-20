@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ArgumentError, RuntimeError, STDERR, StringIO, TypeError } from "@blazetrails/ruby-compat";
+import type {} from "@blazetrails/vitest-matchers";
 import { LibXML } from "../lib/libxml-ruby.js";
 
 describe("TestError", () => {
@@ -19,7 +20,7 @@ describe("TestError", () => {
   it.skip("reset handler", () => {});
 
   it("get handler", () => {
-    expect(typeof LibXML.XML.Error.getHandler).toBe("function");
+    expect(LibXML.XML.Error).toRespondTo("getHandler");
     expect(LibXML.XML.Error.getHandler.length).toBe(0);
 
     const savedHandler = LibXML.XML.Error.getHandler();
@@ -28,8 +29,18 @@ describe("TestError", () => {
     });
     expect(LibXML.XML.Error.getHandler()).not.toBe(savedHandler);
 
-    LibXML.XML.Error.setHandler(savedHandler!);
-    expect(LibXML.XML.Error.getHandler()).toBe(savedHandler);
+    /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect */
+    if (savedHandler != null) {
+      LibXML.XML.Error.setHandler(savedHandler);
+    } else {
+      LibXML.XML.Error.resetHandler();
+    }
+    if (savedHandler == null) {
+      expect(LibXML.XML.Error.getHandler()).toBeNull();
+    } else {
+      expect(LibXML.XML.Error.getHandler()).toBe(savedHandler);
+    }
+    /* eslint-enable vitest/no-conditional-in-test, vitest/no-conditional-expect */
   });
 
   it("verbose handler", () => {
@@ -71,13 +82,15 @@ describe("TestError", () => {
     const parser = LibXML.XML.Parser.string("<test>something</test>");
     parser.parse();
 
-    let error: unknown = null;
-    try {
-      parser.parse();
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(LibXML.XML.Error);
+    let error: unknown;
+    expect(() => {
+      try {
+        parser.parse();
+      } catch (e) {
+        error = e;
+        throw e;
+      }
+    }).toThrow(LibXML.XML.Error);
 
     expect(String(error)).toBe(" LibXML::XML::Error.");
   });
@@ -87,27 +100,40 @@ describe("TestError", () => {
     const parser = LibXML.XML.Parser.string("<test>something</test>");
     parser.parse();
 
-    let error: unknown = null;
-    try {
-      parser.parse();
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(LibXML.XML.Error);
+    let error: unknown;
+    expect(() => {
+      try {
+        parser.parse();
+      } catch (e) {
+        error = e;
+        throw e;
+      }
+    }).toThrow(LibXML.XML.Error);
 
     expect(String(error)).toBe(" LibXML::XML::Error.");
   });
 
   it("libxml parser empty string", () => {
-    expect(() => LibXML.XML.Parser.string(null)).toThrow(TypeError);
-    expect(() => LibXML.XML.Parser.string(null)).toThrow(
-      "wrong argument type nil (expected String)",
-    );
+    let error: unknown;
+    expect(() => {
+      try {
+        LibXML.XML.Parser.string(null);
+      } catch (e) {
+        error = e;
+        throw e;
+      }
+    }).toThrow(TypeError);
+    expect(String(error)).toBe("wrong argument type nil (expected String)");
 
-    expect(() => LibXML.XML.Parser.string("")).toThrow(ArgumentError);
-    expect(() => LibXML.XML.Parser.string("")).toThrow(
-      "Must specify a string with one or more characters",
-    );
+    expect(() => {
+      try {
+        LibXML.XML.Parser.string("");
+      } catch (e) {
+        error = e;
+        throw e;
+      }
+    }).toThrow(ArgumentError);
+    expect(String(error)).toBe("Must specify a string with one or more characters");
   });
 
   // BLOCKED: libxml-ruby-error-domain-code-fields
