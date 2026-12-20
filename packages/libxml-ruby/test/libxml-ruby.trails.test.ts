@@ -195,3 +195,13 @@ describe("LibXML::XML::Parser::Context (trails)", () => {
     expect((await LibXML.XML.Parser.Context.file(file, 2)).options).toBe(2);
   });
 });
+
+describe("LibXML::XML::Parser error handler (trails)", () => {
+  it("passes a successful parse's warnings to the handler", () => {
+    const seen: string[] = [];
+    LibXML.XML.Error.setHandler((error) => seen.push(error.toString()));
+    LibXML.XML.Parser.string('<a xmlns="foo"/>').parse();
+    expect(seen).toEqual(["Warning: xmlns: URI foo is not absolute at :1."]);
+    LibXML.XML.Error.setHandler(LibXML.XML.Error.VERBOSE_HANDLER);
+  });
+});

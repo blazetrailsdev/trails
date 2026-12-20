@@ -105,6 +105,14 @@ export class Parser {
       throw e;
     }
 
+    for (const xerror of xdoc.warnings) {
+      const error = new Error(xerror.message.trim());
+      error.level = xerror.level;
+      error.file = xerror.file ?? null;
+      error.line = xerror.line ?? null;
+      Error.getHandler()?.(error);
+    }
+
     context.close();
 
     return new Document(xdoc);
