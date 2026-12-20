@@ -290,6 +290,25 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
     expect(moduleIvars["Mail"]).toEqual(["delivery_interceptors"]);
   });
 
+  it("records an include inside class << self as an extend", () => {
+    const fixtures = {
+      "stringify_keys.rb": `
+        module StringifyKeys
+          module ClassMethods
+            def recurse(object); end
+          end
+          module Other; end
+          class << self
+            include ClassMethods
+            include(Other)
+          end
+        end
+      `,
+    };
+    expect(rubyIncludes(fixtures, "includes")["StringifyKeys"]).toEqual([]);
+    expect(rubyIncludes(fixtures, "extends")["StringifyKeys"]).toEqual(["ClassMethods", "Other"]);
+  });
+
   it("does not file a def on a constant's object as a class method", () => {
     const fixtures = {
       "execution_wrapper.rb": `

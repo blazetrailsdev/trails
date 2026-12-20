@@ -63,6 +63,7 @@
 {"package":"listen","rubyFile":"queue_optimizer.rb","rubyName":"_logical_action_for","digest":"f0f1a1e00f09df8e","ref":"v3.9.0"},
 {"package":"listen","rubyFile":"queue_optimizer.rb","rubyName":"_reinterpret_related_changes","digest":"b6f955116cd28121","ref":"v3.9.0"},
 {"package":"listen","rubyFile":"queue_optimizer.rb","rubyName":"_squash_changes","digest":"b67cbe025870d363","ref":"v3.9.0"},
+{"package":"listen","rubyFile":"queue_optimizer.rb","rubyName":"debug","digest":"61c670c2c87e2f0d","ref":"v3.10.0"},
 {"package":"listen","rubyFile":"queue_optimizer.rb","rubyName":"editor_modified?","digest":"977ec1c1b73f0f94","ref":"v3.9.0"},
 {"package":"listen","rubyFile":"queue_optimizer.rb","rubyName":"exist?","digest":"bcffec5343a53e3e","ref":"v3.9.0"},
 {"package":"listen","rubyFile":"queue_optimizer.rb","rubyName":"initialize","digest":"fa72e9287f9dbbea","ref":"v3.9.0"},

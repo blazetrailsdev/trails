@@ -1,6 +1,7 @@
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it } from "vitest";
-import { ConnectionPool } from "@blazetrails/connection-pool";
+import { prepend } from "@blazetrails/ruby-compat/include";
+import { ConnectionPool, ForkTracker } from "@blazetrails/connection-pool";
 
 describe("ConnectionPool (trails)", () => {
   it("gives sibling blocks on one thread their own connections", async () => {
@@ -65,5 +66,36 @@ describe("ConnectionPool (trails)", () => {
     });
 
     expect(conn.closed).toBe(true);
+  });
+});
+
+describe("ConnectionPool::ForkTracker (trails)", () => {
+  it("_fork calls ConnectionPool.after_fork only in the child", async () => {
+    let pid = 0;
+    class FakeProcess {
+      async _fork(): Promise<number> {
+        return pid;
+      }
+    }
+    prepend(FakeProcess, ForkTracker);
+    const original = ConnectionPool.afterFork;
+    let calls = 0;
+    ConnectionPool.afterFork = () => (calls++, null);
+    try {
+      expect(await new FakeProcess()._fork()).toBe(0);
+      expect(calls).toBe(1);
+      pid = 1234;
+      expect(await new FakeProcess()._fork()).toBe(1234);
+      expect(calls).toBe(1);
+    } finally {
+      ConnectionPool.afterFork = original;
+    }
+  });
+});
+
+describe("ConnectionPool.after_fork (trails)", () => {
+  it("is a no-op where Process cannot fork", () => {
+    expect(ConnectionPool.INSTANCES).toBeNull();
+    expect(ConnectionPool.afterFork()).toBeNull();
   });
 });

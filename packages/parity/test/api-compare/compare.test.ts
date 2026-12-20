@@ -1479,6 +1479,11 @@ describe("superclassesMatch", () => {
     expect(superclassesMatch("::Binary", ["Binary"], "Cte")).toBe(true);
   });
 
+  it("matches a `< ::BasicObject` root class only against an empty ts chain", () => {
+    expect(superclassesMatch("::BasicObject", [], "Wrapper")).toBe(true);
+    expect(superclassesMatch("::BasicObject", ["Base"], "Wrapper")).toBe(false);
+  });
+
   it("flags ruby super with empty ts chain", () => {
     expect(superclassesMatch("Foo", [], "Anything")).toBe(false);
   });

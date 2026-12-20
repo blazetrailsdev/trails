@@ -3491,6 +3491,9 @@ export function superclassesMatch(
   // `class X < ::Foo` records the absolute marker; TS names never carry it.
   rubySuper = rubySuper?.replace(/^::/, "") ?? null;
   if (!rubySuper && tsChain.length === 0) return true;
+  // `class X < ::BasicObject` (connection_pool/wrapper.rb:2) is a root class,
+  // which in TS is a class with no `extends`.
+  if (rubySuper === "BasicObject") return tsChain.length === 0;
   // Ruby builtins have no faithful TS superclass; accept whatever TS uses.
   if (rubySuper && RUBY_UNEXTENDABLE_BUILTINS.has(rubySuper)) return true;
   // Rails-idiomatic "plain object" classes extend Arel.Node in TS.

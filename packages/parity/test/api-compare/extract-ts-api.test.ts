@@ -9515,3 +9515,34 @@ describe("native spelling receiver type", () => {
     expect(sites.f.find((site) => site.name === "forEach")?.recv).toBe("call:filter");
   });
 });
+
+describe("guarded class reopen (connection_pool/fork.rb)", () => {
+  const files = {
+    "pool.ts": `export class Pool { static afterFork: () => null; }`,
+    "fork.ts": `
+      import { Pool } from "./pool.js";
+      declare const supported: boolean;
+      if (supported) {
+        Pool.afterFork = function () { return null; };
+      } else {
+        Pool.afterFork = function () { return null; };
+      }
+    `,
+  };
+
+  it("credits a static assigned under the guard to the reopening file's class", () => {
+    const info = extractFromFiles("/p", files);
+    expect(info.classes["fork.ts:Pool"].classMethods.map((m) => m.name)).toEqual(["afterFork"]);
+  });
+
+  it("does not credit an unguarded static assignment", () => {
+    const info = extractFromFiles("/p", {
+      "pool.ts": files["pool.ts"],
+      "fork.ts": `
+        import { Pool } from "./pool.js";
+        Pool.afterFork = function () { return null; };
+      `,
+    });
+    expect(info.classes["fork.ts:Pool"]).toBeUndefined();
+  });
+});

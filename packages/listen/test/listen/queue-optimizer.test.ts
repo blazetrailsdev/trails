@@ -16,6 +16,7 @@ const example = (
     const config = {
       isExist: async (path: string) => exist[path] ?? true,
       isSilenced: (path: string, type: string) => type === "file" && path === "ignored",
+      debug: () => true,
     } as unknown as InstanceType<typeof QueueOptimizer.Config>;
     const events = changes.map(
       ([change, path, options]): QueueEvent => ["file", change, dir, path, options],

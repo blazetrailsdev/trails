@@ -1284,7 +1284,7 @@ class ApiExtractor
         apply_visibility_to_named(names, cmd_name.to_sym) unless names.empty?
       end
     when "include"
-      process_include(args)
+      @in_sclass ? process_extend(args) : process_include(args)
     when "prepend"
       process_prepend(extract_const_args(args, keep_absolute: true))
     when "extend"
@@ -1552,7 +1552,7 @@ class ApiExtractor
            "attr_internal_writer", "attr_internal_accessor"
         process_attr_from_arg_paren(node[2], cmd_name)
       when "include"
-        process_include_from_arg_paren(node[2])
+        @in_sclass ? process_extend_from_arg_paren(node[2]) : process_include_from_arg_paren(node[2])
       when "prepend"
         process_prepend(extract_const_args_from_paren(node[2], keep_absolute: true))
       when "extend"

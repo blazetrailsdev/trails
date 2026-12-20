@@ -1,7 +1,10 @@
 import { Dir, File, FileUtils, Pathname, block } from "@blazetrails/ruby-compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { Logger } from "@blazetrails/ruby-compat/logger";
+
 import { Listen } from "../lib/listen.js";
+import { QueueOptimizer } from "../lib/queue-optimizer.js";
 
 describe("Listen against a real directory", () => {
   let dir: string;
@@ -76,5 +79,38 @@ describe("Listen against a real directory", () => {
       "a.rb",
     );
     expect(calls).toEqual([[[], [expected], []]]);
+  });
+});
+
+describe("Listen::QueueOptimizer::Config", () => {
+  afterEach(() => {
+    Listen.setLogger(null);
+  });
+
+  it("debug writes to Listen.logger", () => {
+    const messages: unknown[] = [];
+    const logger = new Logger(null, { level: Logger.DEBUG });
+    logger.debug = (progname: unknown = null) => (messages.push(progname), true);
+    Listen.setLogger(logger);
+
+    new QueueOptimizer.Config(null, null as never).debug("listen: raw changes: []");
+
+    expect(messages).toEqual(["listen: raw changes: []"]);
+  });
+
+  it("_squash_changes debugs the raw and final changes with Symbol types", async () => {
+    const messages: unknown[] = [];
+    const config = {
+      isExist: async () => true,
+      isSilenced: () => false,
+      debug: (progname: unknown) => (messages.push(progname), true),
+    } as unknown as InstanceType<typeof QueueOptimizer.Config>;
+
+    await new QueueOptimizer(config).smooshChanges([["file", "added", ".", "foo", null]]);
+
+    expect(messages).toEqual([
+      'listen: raw changes: [[:added, "foo"]]',
+      'listen: final changes: {:modified=>[], :added=>["foo"], :removed=>[]}',
+    ]);
   });
 });
