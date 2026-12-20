@@ -78,12 +78,16 @@ export class DigestInstance {
   /** @noRailsEquivalent PERMANENT */
   readonly algorithm: string;
 
-  private readonly impl: HashAdapter;
+  private _impl: HashAdapter | null = null;
 
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/digest/digest.c:339 */
   constructor(algorithm: string) {
     this.algorithm = algorithm;
-    this.impl = getCrypto().createHash(algorithm);
+  }
+
+  /** @perf 20% — PERMANENT */
+  private get impl(): HashAdapter {
+    return (this._impl ??= getCrypto().createHash(this.algorithm));
   }
 
   /**
