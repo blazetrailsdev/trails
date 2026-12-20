@@ -16,9 +16,11 @@ import {
   presence,
   underscore,
   type Callbacks as ActiveSupportCallbacks,
+  type Rescuable as ActiveSupportRescuable,
   type Configuration,
   type BenchmarkLogger,
   type EventPayload,
+  type Extended,
   type Included,
   runLoadHooks,
 } from "@blazetrails/activesupport";
@@ -45,7 +47,7 @@ import {
   type ClassMethods as DeliveryMethodsClassMethods,
   type DeliveryMethodsClass,
 } from "./delivery-methods.js";
-import { Callbacks } from "./callbacks.js";
+import { Callbacks, type ClassMethods as CallbacksClassMethods } from "./callbacks.js";
 import { FormBuilder, type ClassMethods as FormBuilderClassMethods } from "./form-builder.js";
 import { ActionMailer } from "./namespaces.js";
 import {
@@ -72,6 +74,16 @@ export class Base extends AbstractController.Base {
   ];
 
   declare static NullMail: typeof NullMail;
+  declare static setCallback: Extended<typeof ActiveSupportCallbacks.ClassMethods>["setCallback"];
+  declare static skipCallback: Extended<typeof ActiveSupportCallbacks.ClassMethods>["skipCallback"];
+  declare static beforeDeliver: (typeof CallbacksClassMethods)["beforeDeliver"];
+  declare static afterDeliver: (typeof CallbacksClassMethods)["afterDeliver"];
+  declare static aroundDeliver: (typeof CallbacksClassMethods)["aroundDeliver"];
+  declare static rescueHandlers: unknown[][];
+  declare static rescueFrom: (typeof ActiveSupportRescuable.ClassMethods)["rescueFrom"];
+  declare static beforeAction: typeof AbstractController.Callbacks.ClassMethods.beforeAction;
+  declare static afterAction: typeof AbstractController.Callbacks.ClassMethods.afterAction;
+  declare static aroundAction: typeof AbstractController.Callbacks.ClassMethods.aroundAction;
   declare static helper: (...args: unknown[]) => void;
   declare static defaultUrlOptions: Record<string, unknown>;
   declare static layout: OmitThisParameter<typeof ActionView.Layouts.ClassMethods.layout>;

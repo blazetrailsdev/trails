@@ -213,11 +213,9 @@ controllers, and can read `this.params`. `beforeDeliver`, `afterDeliver` and
 ```ts
 import { ActionMailer } from "@blazetrails/actionmailer";
 
-type DeliverCallbacks = { afterDeliver(callback: () => void): void };
-
 export class AuditedMailer extends ActionMailer.Base {
   static {
-    (this as unknown as DeliverCallbacks).afterDeliver(() => {
+    this.afterDeliver(() => {
       console.log("delivered");
     });
   }
