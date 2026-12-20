@@ -47,6 +47,25 @@ describe("Ruby extractor controller actions named test_*", () => {
     ).toEqual(["LiveHeadRenderTest > live head ok"]);
   });
 
+  it("skips def test_* in a class whose superclass is named *Controller", () => {
+    // devise/test/controllers/inherited_controller_i18n_messages_test.rb:5-9
+    expect(
+      extract(`
+        class SessionsInheritedController < Devise::SessionsController
+          def test_i18n_scope
+            set_flash_message(:notice, :signed_in)
+          end
+        end
+
+        class InheritedControllerTest < Devise::ControllerTestCase
+          test 'I18n scope is inherited from Devise::Sessions' do
+            pass
+          end
+        end
+      `),
+    ).toEqual(["InheritedControllerTest > I18n scope is inherited from Devise::Sessions"]);
+  });
+
   it("skips a nested controller and a subclass of a same-file controller", () => {
     // actionpack/test/controller/integration_test.rb:1275-1280
     expect(

@@ -135,6 +135,7 @@ Devise.autoload("Encryptor", "devise/encryptor");
 Devise.autoload("FailureApp", "devise/failure_app");
 Devise.loadPath["devise/failure_app"] = () => import("./failure-app.js");
 Devise.autoload("OmniAuth", "devise/omniauth");
+Devise.loadPath["devise/omniauth"] = () => import("./omniauth.js");
 Devise.autoload("Orm", "devise/orm");
 Devise.autoload("ParameterFilter", "devise/parameter_filter");
 Devise.autoload("ParameterSanitizer", "devise/parameter_sanitizer");
@@ -474,7 +475,7 @@ export function warden(block: (config: WardenConfig) => unknown): void {
 }
 
 export function omniauth(provider: unknown, ...args: unknown[]): void {
-  const config = new Devise.OmniAuth!.Config(provider, args);
+  const config = new Devise.OmniAuth!.Config!(provider as string, args);
   Devise.omniauthConfigs[config.strategyName] = config;
 }
 

@@ -2,6 +2,14 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 
 export default {
   sources: [{ name: "devise", version: "v5.0.4" }],
+  unportedFiles: [
+    {
+      pattern: "generators/mongoid/devise_generator.rb",
+      testFile: "generators/mongoid_generator_test.rb",
+      package: "devise",
+      reason: "PERMANENT: trails has no Mongoid ORM port (operator ruling); only the Active Record ORM is supported.",
+    },
+  ],
   units: [{ name: "devise", tsRoot: "packages/devise/lib", testRoot: "packages/devise/test/" }],
   conventions: {
     rubyFileTsOverrideGroups: [

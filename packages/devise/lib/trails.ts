@@ -5,23 +5,20 @@ import { TopLevel } from "@blazetrails/activesupport";
 import { CachingKeyGenerator, KeyGenerator } from "@blazetrails/activesupport/key-generator";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined } from "@blazetrails/ruby-compat/include";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Trails, type Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { Manager, type Config } from "@blazetrails/warden";
 import { Devise } from "./namespaces.js";
+import type { Config as OmniAuthConfig } from "./omniauth/config.js";
 
 declare module "@blazetrails/trailties/trailtie/configuration" {
   interface Configuration {
     devise: typeof Devise;
   }
-}
-
-interface OmniAuthConfig {
-  strategyClass: Parameters<Application["middleware"]["use"]>[0];
-  args: unknown[];
-  strategy: unknown;
 }
 
 export class Engine extends TrailsEngine {
@@ -48,6 +45,27 @@ export class Engine extends TrailsEngine {
       if (rbObjRespondTo(app, "deprecators")) app.deprecators.set("devise", Devise.deprecator());
     });
 
+    this.initializer(
+      "devise.require_omniauth",
+      { before: "load_config_initializers" },
+      async () => {
+        try {
+          await rbFRequire(Devise.loadPath, "devise/omniauth");
+        } catch (e) {
+          if (!String(e).includes("Cannot find package '@blazetrails/omniauth'")) throw e;
+          Object.defineProperty(Devise, "OmniAuth", {
+            configurable: true,
+            get() {
+              warn(
+                "Could not load 'omniauth'. Please ensure you have the omniauth gem >= 1.0.0 installed and listed in your Gemfile.",
+              );
+              throw new LoadError(String(e));
+            },
+          });
+        }
+      },
+    );
+
     this.initializer("devise.url_helpers", () => {
       Devise.includeHelpers(Devise.Controllers);
     });
@@ -57,9 +75,13 @@ export class Engine extends TrailsEngine {
       { after: "load_config_initializers", before: "build_middleware_stack" },
       (app: Application) => {
         for (const config of Object.values(Devise.omniauthConfigs) as OmniAuthConfig[]) {
-          app.middleware.use(config.strategyClass, ...config.args, (strategy: unknown) => {
-            config.strategy = strategy;
-          });
+          app.middleware.use(
+            config.strategyClass() as Parameters<Application["middleware"]["use"]>[0],
+            ...config.args,
+            (strategy: unknown) => {
+              config.strategy = strategy;
+            },
+          );
         }
 
         if (Object.keys(Devise.omniauthConfigs).length > 0) {

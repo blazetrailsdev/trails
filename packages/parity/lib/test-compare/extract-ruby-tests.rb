@@ -483,14 +483,18 @@ class TestExtractor
     # `def test_*`, which are actions (`LiveTestController#test_action`,
     # actionpack/test/controller/render_test.rb:980; `TestHelperMailer#test_parameter_args`,
     # actionmailer/test/test_helper_test.rb:27). Decided by the superclass
-    # the file shows, never by the class name: `TestErrorsInController <
+    # the file shows, never by the class name; a superclass named `*Controller`
+    # is a controller too (`SessionsInheritedController <
+    # Devise::SessionsController`, devise/test/controllers/inherited_controller_i18n_messages_test.rb:5).
+    # `TestErrorsInController <
     # ActionDispatch::IntegrationTest` (dispatch/routing_test.rb) is a test case.
     superclass = const_name(node[2])
     prev_non_test = @in_non_test_class
     prev_private = @in_private
     @in_private = false
     @in_non_test_class = !superclass.nil? &&
-      (NON_TEST_SUPERCLASSES.include?(superclass) || @non_test_classes.include?(superclass))
+      (NON_TEST_SUPERCLASSES.include?(superclass) || @non_test_classes.include?(superclass) ||
+        superclass.end_with?("Controller"))
     @non_test_classes << name << name.split("::").last if @in_non_test_class
     # A class body always emits its `def test_*` directly (even a class nested
     # inside a module is a real test case), so suspend any module collection.

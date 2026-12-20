@@ -17,7 +17,11 @@ export interface DeviseNamespace extends AutoloadModule {
   MissingWarden?: typeof import("./controllers/helpers.js").MissingWarden;
   RouteSet?: typeof import("./trails/routes.js").RouteSet;
   Engine?: typeof import("./trails.js").Engine;
-  OmniAuth?: { Config: new (provider: unknown, args: unknown[]) => { strategyName: string } };
+  OmniAuth?: AutoloadModule & {
+    Config?: typeof import("./omniauth/config.js").Config;
+    StrategyNotFound?: typeof import("./omniauth/config.js").StrategyNotFound;
+    UrlHelpers?: object;
+  };
   Mapping?: typeof import("./mapping.js").Mapping;
   SessionsController?: typeof import("./app/controllers/devise/sessions-controller.js").SessionsController;
   PasswordsController?: typeof import("./app/controllers/devise/passwords-controller.js").PasswordsController;
@@ -81,5 +85,10 @@ Devise.Strategies = constSet(
   Devise,
   "Strategies",
   extend({ name: "Devise::Strategies", loadPath: {} }, Autoload),
+);
+Devise.OmniAuth = constSet(
+  Devise,
+  "OmniAuth",
+  extend({ name: "Devise::OmniAuth", loadPath: {} }, Autoload),
 );
 Devise.Test = constSet(Devise, "Test", extend({ name: "Devise::Test", loadPath: {} }, Autoload));

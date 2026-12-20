@@ -12,6 +12,7 @@ describe("Devise::Engine", () => {
     expect(Trails.application!.config.devise).toBe(Devise);
     expect([...Engine.initializers].map((i) => i.name)).toEqual([
       "devise.deprecator",
+      "devise.require_omniauth",
       "devise.url_helpers",
       "devise.omniauth",
       "devise.failure_app",
