@@ -1,6 +1,6 @@
 import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
-import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+import { kernelCatchSync, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { MissingTranslation } from "../exceptions.js";
 import { EMPTY_HASH, type Locale, type TranslationKey } from "../i18n.js";
 import { deepMergeBang, except, type TranslationData } from "../utils.js";
@@ -69,7 +69,7 @@ export class Chain {
 
     for (const backend of this.backends) {
       let returned: { value: unknown } | undefined;
-      kernelCatch(":exception", () => {
+      kernelCatchSync(":exception", () => {
         if (backend === this.backends[this.backends.length - 1]) options = defaultOptions;
         const translation = backend.translate(locale, key, options);
         if (this.namespaceLookup(translation, options)) {
@@ -100,7 +100,7 @@ export class Chain {
   ): unknown {
     for (const backend of this.backends) {
       let returned: { value: unknown } | undefined;
-      kernelCatch(":exception", () => {
+      kernelCatchSync(":exception", () => {
         const result = backend.localize(locale, object, format, options);
         if (truthy(result)) returned = { value: result };
       });

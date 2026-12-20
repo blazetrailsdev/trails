@@ -1,5 +1,5 @@
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
-import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+import { kernelCatchSync, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 
@@ -70,7 +70,7 @@ export function translate(
   };
   for (const fallback of fallbacks().get(locale as Locale)) {
     try {
-      const result = kernelCatch(":exception", () => {
+      const result = kernelCatchSync(":exception", () => {
         const result = rbCallSuper(this, translate, fallback, key, fallbackOptions);
         if (result != null) {
           if (String(locale) !== String(fallback)) {
@@ -105,7 +105,7 @@ export function resolveEntry(
   options: TranslateOptions = I18n.EMPTY_HASH,
 ): unknown {
   if (options.resolve === false) return subject;
-  const result = kernelCatch(":exception", () => {
+  const result = kernelCatchSync(":exception", () => {
     if ("fallbackInProgress" in options) delete options.fallbackInProgress;
 
     if (isSymbol(subject)) {

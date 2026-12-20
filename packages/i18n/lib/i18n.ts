@@ -1,4 +1,4 @@
-import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+import { kernelCatchSync, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import * as I18n from "./i18n.js";
@@ -246,8 +246,14 @@ export function withLocale<T>(tmpLocale: Locale | false | null | undefined, bloc
 
 const normalizedKeyCache = newDoubleNestedCache();
 
-/** @internal */
+/**
+ * @internal
+ * @perf 2x — PERMANENT
+ */
 function normalizeKey(key: unknown, separator: string): TranslationKey[] {
+  if (Array.isArray(key)) {
+    return key.flatMap((k) => normalizeKey(k, separator));
+  }
   let bySeparator = normalizedKeyCache.get(separator);
   if (bySeparator === undefined) {
     bySeparator = new Map();
@@ -255,9 +261,7 @@ function normalizeKey(key: unknown, separator: string): TranslationKey[] {
   }
   let normalized = bySeparator.get(key);
   if (normalized === undefined) {
-    if (Array.isArray(key)) {
-      normalized = key.flatMap((k) => normalizeKey(k, separator));
-    } else if (key === null || key === undefined) {
+    if (key === null || key === undefined) {
       normalized = [];
     } else {
       const keys = (typeof key === "string" && key.startsWith(":") ? key.slice(1) : String(key))
@@ -282,11 +286,10 @@ export function normalizeKeys(
   separator?: string | false | null,
 ): TranslationKey[] {
   if (separator == null || separator === false) separator = defaultSeparator();
-  return [
-    ...normalizeKey(locale, separator),
-    ...normalizeKey(scope, separator),
-    ...normalizeKey(key, separator),
-  ];
+  return normalizeKey(locale, separator).concat(
+    normalizeKey(scope, separator),
+    normalizeKey(key, separator),
+  );
 }
 
 export function localeAvailable(locale: Locale | null | undefined): boolean {
@@ -316,7 +319,7 @@ function translateKey(
   backend: Base,
   options: TranslateOptions,
 ): unknown {
-  const result = kernelCatch(":exception", () => backend.translate(locale, key, options));
+  const result = kernelCatchSync(":exception", () => backend.translate(locale, key, options));
 
   if (result instanceof MissingTranslation) {
     return handleException(
