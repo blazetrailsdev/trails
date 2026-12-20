@@ -6,6 +6,7 @@ export default {
     {
       name: "omniauth-rails-csrf-protection",
       tsRoot: "packages/omniauth-rails-csrf-protection/lib",
+      testRoot: "packages/omniauth-rails-csrf-protection/test/",
       privates: true,
     },
   ],

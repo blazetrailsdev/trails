@@ -1,11 +1,12 @@
 import { Response } from "@blazetrails/rack";
 import { fetch } from "@blazetrails/ruby-compat/hash";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import { OmniAuth } from "./omniauth.js";
 
 type Options = {
-  title?: string | null;
-  headerInfo?: string | null;
-  method?: string | null;
+  title?: string | false | null;
+  headerInfo?: string | false | null;
+  method?: string | false | null;
   url?: string | null;
   [k: string]: unknown;
 };
@@ -105,9 +106,9 @@ fieldset input {
   _footer: boolean | null;
 
   constructor(options: Options = {}) {
-    options.title ??= "Authentication Info Required";
-    options.headerInfo ??= "";
-    options.method ??= "post";
+    if (!rtest(options.title)) options.title = "Authentication Info Required";
+    if (!rtest(options.headerInfo)) options.headerInfo = "";
+    if (!rtest(options.method)) options.method = "post";
     this.options = options;
 
     this._html = "";

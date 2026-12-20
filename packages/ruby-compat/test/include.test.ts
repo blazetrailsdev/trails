@@ -56,6 +56,7 @@ import {
   type Extended,
   rbModInstanceMethod,
   rbDefineAllocFunc,
+  rbClassAllocM,
 } from "../lib/include.js";
 import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
@@ -3380,5 +3381,53 @@ describe("prepend() into a reopenable class module", () => {
     const h = new H();
     h.t = "y";
     expect(h.t).toBe("prepended y");
+  });
+});
+
+describe("rbClassAllocM", () => {
+  it("allocates an instance without running the constructor", () => {
+    let calls = 0;
+    class Host {
+      constructor() {
+        calls++;
+      }
+    }
+    const obj = rbClassAllocM(Host);
+    expect(calls).toBe(0);
+    expect(obj).toBeInstanceOf(Host);
+  });
+
+  it("allocates through the allocator a superclass defines", () => {
+    const allocated: unknown[] = [];
+    class Base {}
+    class Sub extends Base {}
+    rbDefineAllocFunc(Base, (klass) => {
+      const obj = Object.create(klass.prototype) as Base;
+      allocated.push(obj);
+      return obj;
+    });
+    const obj = rbClassAllocM(Sub);
+    expect(obj).toBeInstanceOf(Sub);
+    expect(allocated).toEqual([obj]);
+  });
+
+  it("allocates an empty builtin instance for a builtin subclass", () => {
+    class List extends Array<unknown> {}
+    const obj = rbClassAllocM(List);
+    expect(Array.isArray(obj)).toBe(true);
+    expect(obj).toBeInstanceOf(List);
+    expect(rbClassAllocM(Map).size).toBe(0);
+  });
+
+  it("raises TypeError for a singleton class", () => {
+    expect(() => rbClassAllocM(rbObjSingletonClass({}))).toThrow(
+      "can't create instance of singleton class",
+    );
+  });
+
+  it("raises TypeError for an allocator that returns another class", () => {
+    class Host {}
+    rbDefineAllocFunc(Host, () => ({}) as Host);
+    expect(() => rbClassAllocM(Host)).toThrow("wrong instance allocation");
   });
 });

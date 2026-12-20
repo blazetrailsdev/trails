@@ -38,7 +38,8 @@
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/omniauth": "workspace:*",
     "@blazetrails/rack": "workspace:*",
-    "@blazetrails/ruby-compat": "workspace:*"
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*"

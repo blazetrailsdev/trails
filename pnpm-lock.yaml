@@ -2213,6 +2213,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
     devDependencies:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*

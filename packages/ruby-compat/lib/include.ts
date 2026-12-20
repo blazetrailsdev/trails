@@ -1639,6 +1639,47 @@ export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | und
   }
 }
 
+const BUILTIN_ALLOCATED: readonly (abstract new (...args: never) => object)[] = [
+  Array,
+  Map,
+  Set,
+  Date,
+  RegExp,
+];
+
+/**
+ * `rb_class_alloc_m` (`vendor/ruby/v3.3.11/object.c:2066`), `Class#allocate`:
+ * the class's allocator (`rb_get_alloc_func`), never `initialize`.
+ * `rb_class_allocate_instance` (`vendor/ruby/v3.3.11/gc.c:3120`), the allocator
+ * of `Object`, is `Object.create`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbClassAllocM<K extends abstract new (...args: never) => object>(
+  klass: K,
+): InstanceType<K> {
+  if (
+    Object.hasOwn(klass, FL_SINGLETON) ||
+    Object.hasOwn(klass.prototype as object, FL_SINGLETON)
+  ) {
+    throw new TypeError("can't create instance of singleton class");
+  }
+  const allocator = rbGetAllocFunc(klass);
+  const builtin = BUILTIN_ALLOCATED.find(
+    (base) => klass.prototype instanceof base || klass === base,
+  );
+  const obj = allocator
+    ? allocator(klass as never)
+    : builtin
+      ? Reflect.construct(builtin as unknown as new () => object, [], klass)
+      : Object.create(klass.prototype as object);
+  if (Object.getPrototypeOf(obj) !== klass.prototype) {
+    throw new TypeError("wrong instance allocation");
+  }
+  return obj as InstanceType<K>;
+}
+
 /**
  * `rb_class_new_instance` (`vendor/ruby/v3.3.11/object.c:2158`), `Class#new`:
  * allocate, then `initialize` with `args`. A JS constructor is both halves, so
