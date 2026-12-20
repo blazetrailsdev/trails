@@ -20,6 +20,11 @@ export class SaxParser {
     this.context = context;
   }
 
+  static async file(path: string | null): Promise<SaxParser> {
+    const context = await Context.file(path);
+    return new this(context);
+  }
+
   static io(io: IO, options: { encoding?: string } = {}): SaxParser {
     const context = Context.io(io);
     if (options.encoding != null) context.encoding = options.encoding;
@@ -37,11 +42,21 @@ export class SaxParser {
     handler?.onStartDocument();
     let xdoc: XmlDocument;
     try {
-      xdoc = LibXml2.XmlDocument.fromString(this.context._source);
+      const context = this.context;
+      const xoptions = {
+        url: context.baseUri ?? undefined,
+        encoding: context.encoding ?? undefined,
+        option: context.options ?? undefined,
+      };
+      xdoc =
+        typeof context._source === "string"
+          ? LibXml2.XmlDocument.fromString(context._source, xoptions)
+          : LibXml2.XmlDocument.fromBuffer(context._source, xoptions);
     } catch (e) {
       if (e instanceof LibXml2.XmlParseError) {
         const errors = e.details.map((detail) => {
           const error = new Error(detail.message.trim());
+          error.level = detail.level;
           error.file = detail.file ?? null;
           error.line = detail.line ?? null;
           return error;

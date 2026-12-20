@@ -1,23 +1,64 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
 import { rbBuiltinClassName } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import { Document } from "../document.js";
+import { Error } from "../error.js";
 
 export interface IO {
-  read(): string | null;
+  read(): string | Uint8Array | null;
 }
 
 export class Context {
   io: IO | null = null;
+  private _baseUri: string | null = null;
   encoding: string | null = null;
+  options: number | null = null;
 
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  readonly _source: string;
+  readonly _source: string | Uint8Array;
 
-  constructor(_source: string) {
+  constructor(_source: string | Uint8Array) {
     this._source = _source;
+  }
+
+  get baseUri(): string | null {
+    return this._baseUri;
+  }
+
+  set baseUri(url: string) {
+    if (typeof url !== "string")
+      throw new TypeError(`wrong argument type ${rbBuiltinClassName(url)} (expected String)`);
+
+    if (this._baseUri == null) {
+      this._baseUri = url;
+    }
+  }
+
+  static document(document: Document | null): Context {
+    if (!(document instanceof Document))
+      throw new TypeError("Must pass an LibXML::XML::Document object");
+    return new Context(document.toString({ indent: false }));
+  }
+
+  static async file(file: string | null, options: number | null = null): Promise<Context> {
+    if (typeof file !== "string")
+      throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(file)} into String`);
+    let bytes: Uint8Array;
+    try {
+      bytes = await File.binreadAsync(file);
+    } catch (e) {
+      const error = new Error(`failed to load "${file}": ${(e as { message: string }).message}`);
+      error.level = Error.WARNING;
+      throw error;
+    }
+    const result = new Context(bytes);
+    result.baseUri = file;
+    result.options = options;
+    return result;
   }
 
   static io(io: IO | null): Context {
