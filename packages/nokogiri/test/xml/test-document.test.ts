@@ -376,14 +376,13 @@ describe("TestDocument", () => {
       expect(doc.root).toBeTruthy();
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-    it.skip("strict parsing empty doc should raise exception", () => {
+    it("strict parsing empty doc should raise exception", () => {
       for (const emptyString of ["", " "]) {
         expect(() => Document.parse(emptyString, null, null, ParseOptions.STRICT)).toThrow(
           XmlSyntaxError,
         );
         expect(() =>
-          Document.parse({ read: () => emptyString }, null, null, ParseOptions.STRICT),
+          Document.parse(new StringIO(emptyString), null, null, ParseOptions.STRICT),
         ).toThrow(XmlSyntaxError);
       }
     });
