@@ -8,6 +8,177 @@ import { Delegation, DelegationError } from "../lib/delegation.js";
 import { delegate, delegateMissingTo } from "../lib/module-ext.js";
 
 describe("Delegation.generate", () => {
+  it("returns the leaf's value on every call through a nested delegation", () => {
+    class Leaf {
+      name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid" });
+    const top = new Top();
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+    expect(new Top().name()).toBe("leaf");
+  });
+
+  it("returns the leaf's value through a nested delegation whose leaf is set after a nil read", () => {
+    class Mid {
+      leaf: { name(): string } | null = null;
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf", allowNil: true });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid" });
+    const top = new Top();
+    expect(typeof top.name).not.toBe("string");
+    top.mid.leaf = { name: () => "leaf" };
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+  });
+
+  it("returns the leaf's value on every call through a nested delegation with as", () => {
+    class Leaf {
+      name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", as: Mid });
+    const top = new Top();
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+    expect(top.name()).toBe("leaf");
+  });
+
+  it("reads a getter leaf through a nested delegation with as", () => {
+    class Leaf {
+      get name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", as: Mid });
+    const top = new Top();
+    expect(top.name).toBe("leaf");
+    expect(top.name).toBe("leaf");
+  });
+
+  it("reads a data leaf through a nested delegation with as", () => {
+    class Mid {
+      leaf = { name: "leaf" };
+      declare name: string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", as: Mid });
+    const top = new Top();
+    expect(top.name).toBe("leaf");
+    expect(top.name).toBe("leaf");
+  });
+
+  it("calls through a nested as delegation from a delegation with a signature", () => {
+    class Leaf {
+      name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: () => string;
+    }
+    class Upper {
+      top = new Top();
+      declare name: () => string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid", as: Mid });
+    Delegation.generate(Upper.prototype, ["name"], { to: "top", signature: "" });
+    const upper = new Upper();
+    expect(upper.name()).toBe("leaf");
+    expect(upper.name()).toBe("leaf");
+  });
+
+  it("reads a nested as delegation that also delegates its writer", () => {
+    class Leaf {
+      name() {
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: () => string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name", "name="], { to: "mid", as: Mid });
+    const top = new Top();
+    expect(top.name).toBe("leaf");
+    expect(top.name).toBe("leaf");
+  });
+
+  it("reads a nested delegation's leaf getter once per read", () => {
+    let reads = 0;
+    class Leaf {
+      get name() {
+        reads++;
+        return "leaf";
+      }
+    }
+    class Mid {
+      leaf = new Leaf();
+      declare name: string;
+    }
+    class Top {
+      mid = new Mid();
+      declare name: string;
+    }
+    Delegation.generate(Mid.prototype, ["name"], { to: "leaf" });
+    Delegation.generate(Top.prototype, ["name"], { to: "mid" });
+    const top = new Top();
+    expect(top.name).toBe("leaf");
+    expect(reads).toBe(1);
+    expect(top.name).toBe("leaf");
+    expect(reads).toBe(2);
+  });
+
   it("delegates where code generation from strings raises EvalError", () => {
     vi.stubGlobal("Function", function () {
       throw new EvalError("Code generation from strings disallowed for this context");

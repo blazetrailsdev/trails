@@ -25,8 +25,8 @@ case "$APP_NAME" in
     ;;
   *) echo "APP must be trails or rails" >&2; exit 2 ;;
 esac
-NODE_HOOKS="$(node_hooks "$PASS")" || exit 2
-if [ "$APP_NAME" = rails ] && [ "$PASS" != plain ]; then
+if [ "$PASS" = cable ]; then NODE_HOOKS="$(node_hooks plain)"; else NODE_HOOKS="$(node_hooks "$PASS")" || exit 2; fi
+if [ "$APP_NAME" = rails ] && [ "$PASS" != plain ] && [ "$PASS" != cable ]; then
   echo "the cpu and alloc passes profile Node; run APP=rails with PASS=plain" >&2
   exit 2
 fi
@@ -77,6 +77,30 @@ drain_queue() {
 }
 
 cd "$CHAT/test/performance"
+
+if [ "$PASS" = cable ]; then
+  case "$APP_NAME" in
+    trails) POLL="$(sed -n 's/.*pollingInterval: "\([0-9.]*\)\.seconds".*/\1/p' "$CHAT/config/cable.ts" | head -1)" ;;
+    rails) POLL="$(sed -n 's/.*polling_interval: \([0-9.]*\)\.seconds.*/\1/p' "${CAMPFIRE_DIR:-$TRAILS/tmp/campfire-solid}/config/cable.yml" | head -1)" ;;
+  esac
+  case "$APP_NAME" in
+    trails) bash "$START" reset; bash "$START" runner test/performance/create-signed-stream-names.ts >"$OUT/streams.json" ;;
+    rails) bash "$START" reset; bash "$START" runner "$HERE/rails/create-signed-stream-names.rb" >"$OUT/streams.json" ;;
+  esac
+  rm -f "$OUT/record.json" "$OUT/report.md"
+  start_server
+  CGROUP_DIR=""
+  [ "$USE_SYSTEMD" = 1 ] && CGROUP_DIR="/sys/fs/cgroup/system.slice/$WEB.service"
+  cable_status=0
+  CGROUP_DIR="$CGROUP_DIR" BASE_URL="$BASE_URL" POLL_INTERVAL_S="$POLL" BENCH_APP="$APP_NAME" \
+    BENCH_BASELINE="$BASELINE" TRAILS_SHA="$(git -C "$TRAILS" rev-parse HEAD)" \
+    taskset -c "$K6_CPUS" node "$HERE/cable.mjs" "$OUT" "$OUT/streams.json" cookies.txt || cable_status=$?
+  drain_queue || cable_status=1
+  stop_server
+  cat "$OUT/report.md"
+  exit "$cable_status"
+fi
+
 start_server "$(node_hooks plain)"
 taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" smoke.js 2>&1 | tee "$OUT/smoke.log"
 drain_queue
