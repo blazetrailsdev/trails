@@ -1,7 +1,8 @@
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import type { XmlDocument } from "libxml2-wasm";
-import { Node } from "./node.js";
+import type { Attr } from "./attr.js";
+import { Node, libxml2Globals } from "./node.js";
 import { Parser, type ParserOptions } from "./parser.js";
 import type { IO } from "./parser/context.js";
 import { Context as XPathContext } from "./xpath/context.js";
@@ -70,7 +71,7 @@ export class Document {
       if (options.indent === false) indent = false;
     }
 
-    return this._xdoc.toString({ format: indent });
+    return this._xdoc.toString({ format: indent, noEmptyTags: libxml2Globals.xmlSaveNoEmptyTags });
   }
 
   context(nslist: string | unknown[] | Record<string, string> | null = null): XPathContext {
@@ -84,15 +85,15 @@ export class Document {
   find(
     xpath: string,
     nslist: string | unknown[] | Record<string, string> | null = null,
-  ): XPathObject {
+  ): XPathObject | boolean | number | string {
     return this.context(nslist).find(xpath);
   }
 
   findFirst(
     xpath: string,
     nslist: string | unknown[] | Record<string, string> | null = null,
-  ): Node | null {
-    return this.find(xpath, nslist).first;
+  ): Node | Attr | null {
+    return (this.find(xpath, nslist) as XPathObject).first;
   }
 
   nodeTypeName(): string {

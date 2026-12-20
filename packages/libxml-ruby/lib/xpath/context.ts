@@ -1,7 +1,9 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Nokogiri } from "@blazetrails/nokogiri";
+import type { XmlNode } from "libxml2-wasm";
 import { Document } from "../document.js";
+import { Error, rxmlRaise } from "../error.js";
 import { Node } from "../node.js";
 import { Object } from "./object.js";
 
@@ -19,7 +21,8 @@ export class Context {
   }
 
   registerNamespace(prefix: string, uri: string | null): boolean {
-    this._namespaces[String(prefix)] = uri ?? "";
+    if (uri == null) throw new TypeError("no implicit conversion of nil into String");
+    this._namespaces[String(prefix)] = uri;
     return true;
   }
 
@@ -45,7 +48,7 @@ export class Context {
     return this;
   }
 
-  registerNamespacesFromNode(node: Document | Node | null): void {
+  registerNamespacesFromNode(node: Document | Node | null): this {
     let xnode;
     if (node instanceof Document) {
       xnode = node.root?._xnode ?? null;
@@ -60,14 +63,32 @@ export class Context {
         if (prefix) this.registerNamespace(prefix, uri);
       }
     }
+    return this;
   }
 
   set node(node: Node) {
     this._node = node;
   }
 
-  find(xpathExpr: string): Object {
+  find(xpathExpr: string): Object | boolean | number | string {
+    const LibXml2 = Nokogiri.LibXml2!;
     const xnode = this._node?._xnode ?? this.doc.root?._xnode;
-    return new Object(xnode == null ? [] : xnode.find(xpathExpr, this._namespaces), this);
+    let xobject;
+    try {
+      xobject = xnode == null ? [] : xnode.eval(xpathExpr, this._namespaces);
+    } catch (e) {
+      if (e instanceof LibXml2.XmlXPathError) rxmlRaise({ message: e.message, level: Error.ERROR });
+      throw e;
+    }
+    return rxmlXpathToValue(this, xobject);
   }
+}
+
+/** @internal */
+export function rxmlXpathToValue(
+  xctxt: Context,
+  xobject: XmlNode[] | boolean | number | string,
+): Object | boolean | number | string {
+  if (Array.isArray(xobject)) return new Object(xobject, xctxt);
+  return xobject;
 }

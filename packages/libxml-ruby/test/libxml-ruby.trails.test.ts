@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { File, NoMethodError, StringIO } from "@blazetrails/ruby-compat";
+import { File, NoMethodError, StringIO, TypeError } from "@blazetrails/ruby-compat";
 import { LibXML, type SaxCallbacks } from "../lib/libxml-ruby.js";
 
 describe("LibXML::XML (trails)", () => {
@@ -232,5 +232,81 @@ describe("LibXML::XML::SaxParser errors (trails)", () => {
     events.length = 0;
     expect(() => parser.parse()).toThrow("Warning: xmlns: URI foo is not absolute at :1.");
     expect(events).toEqual([]);
+  });
+});
+
+describe("LibXML::XML::Node and XPath (trails)", () => {
+  it("append repoints a merged text node", () => {
+    const parent = LibXML.XML.Node.new("p", "a");
+    const txt = LibXML.XML.Parser.string("<x>b</x>").parse().root!.first!;
+    const standalone = LibXML.XML.Node.new("q", "b").first!;
+    parent.append(standalone);
+    expect(standalone.content).toBe("ab");
+    expect(txt.content).toBe("b");
+  });
+
+  it("append adds string content and nil as empty", () => {
+    const node = LibXML.XML.Node.new("p");
+    node.append("x").append(null);
+    expect(node.toString()).toBe("<p>x</p>");
+    const text = node.first!;
+    text.append("y");
+    expect(text.content).toBe("xy");
+  });
+
+  it("serializes non-element nodes", () => {
+    const doc = LibXML.XML.Parser.string("<a>hi</a>").parse();
+    expect(doc.root!.first!.toString()).toBe("hi");
+  });
+
+  it("document honours default save no empty tags", () => {
+    const doc = LibXML.XML.Parser.string("<r/>").parse();
+    LibXML.XML.defaultSaveNoEmptyTags = true;
+    try {
+      expect(doc.toString()).toContain("<r></r>");
+    } finally {
+      LibXML.XML.defaultSaveNoEmptyTags = false;
+    }
+  });
+
+  it("find returns scalar XPath results and raises XML::Error", () => {
+    const doc = LibXML.XML.Parser.string("<a><c/><c q='1'/></a>").parse();
+    expect(doc.find("count(//c)")).toBe(2);
+    expect(doc.find("string(//c/@q)")).toBe("1");
+    expect(doc.find("boolean(//c)")).toBe(true);
+    expect(() => doc.find("//[")).toThrow(LibXML.XML.Error);
+  });
+
+  it("find wraps attribute results as Attr and is Enumerable", () => {
+    const doc = LibXML.XML.Parser.string("<a><c q='1'/><c q='2'/></a>").parse();
+    const set = doc.find("//@q") as InstanceType<typeof LibXML.XML.XPath.Object>;
+    expect(set.first).toBeInstanceOf(LibXML.XML.Attr);
+    expect(set.map((a) => a.name)).toEqual(["q", "q"]);
+    const empty = doc.find("//z") as InstanceType<typeof LibXML.XML.XPath.Object>;
+    expect(empty.each(() => {})).toBeNull();
+  });
+
+  it("register namespaces without a uri raises TypeError", () => {
+    const doc = LibXML.XML.Parser.string("<a/>").parse();
+    const context = doc.context();
+    expect(() => context.registerNamespaces("p")).toThrow(TypeError);
+    expect(context.registerNamespacesFromNode(doc)).toBe(context);
+  });
+
+  it("root parent is the document", () => {
+    const doc = LibXML.XML.Parser.string("<a/>").parse();
+    expect(doc.root!.parent).toBe(doc);
+  });
+
+  it("space preserve on a text node is a no-op", () => {
+    const doc = LibXML.XML.Parser.string("<a>t</a>").parse();
+    const text = doc.root!.first!;
+    text.spacePreserve = true;
+    expect(text.spacePreserve).toBe(LibXML.XML.Node.SPACE_NOT_INHERIT);
+  });
+
+  it("Node.new checks content type", () => {
+    expect(() => LibXML.XML.Node.new("a", 5 as unknown as string)).toThrow(TypeError);
+    expect(LibXML.XML.Node.new("a", " ").first!.isBlank()).toBe(true);
   });
 });

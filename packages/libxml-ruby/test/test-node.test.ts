@@ -144,10 +144,10 @@ describe("TestNode", () => {
     expect(doc.root!.baseUri).toBeNull();
   });
 
-  // PERMANENT-SKIP: libxml2-wasm 0.7.2 exports no xmlStringTextNoenc (libxml2-wasm/lib/libxml2raw.d.mts), the name rxml_node_output_escaping_set (ruby_xml_node.c) swaps a text node to, so output_escaping= has no port (test_node.rb:139-163).
+  // BLOCKED: libxml-ruby-node-output-escaping
   it.skip("output escaping", () => {});
 
-  // PERMANENT-SKIP: libxml2-wasm 0.7.2 exports no xmlStringTextNoenc (libxml2-wasm/lib/libxml2raw.d.mts), the name rxml_node_output_escaping_set (ruby_xml_node.c) swaps a text node to, so output_escaping= has no port (test_node.rb:166-196).
+  // BLOCKED: libxml-ruby-node-output-escaping
   it.skip("output escaping sanity", () => {});
 
   it("space preserve", () => {

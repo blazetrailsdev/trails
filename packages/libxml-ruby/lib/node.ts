@@ -3,7 +3,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import type { XmlElement, XmlNode } from "libxml2-wasm";
+import type { XmlNode } from "libxml2-wasm";
 import { Attributes } from "./attributes.js";
 import type { Attr } from "./attr.js";
 import { type Document, registry } from "./document.js";
@@ -15,7 +15,20 @@ import type { Object as XPathObject } from "./xpath/object.js";
 export const libxml2Globals = { xmlSaveNoEmptyTags: false };
 
 /** @noRailsEquivalent PERMANENT */
-const managed: Map<number, Node> = new Map();
+const managed: Map<number, WeakRef<Node>> = new Map();
+
+/** @noRailsEquivalent PERMANENT */
+const managedFinalizer = new FinalizationRegistry((xnode: number) => {
+  const LibXml2 = Nokogiri.LibXml2!;
+  managed.delete(xnode);
+  if (LibXml2.XmlTreeCommonStruct.parent(xnode) === 0) LibXml2.xmlFreeNode(xnode);
+});
+
+/** @noRailsEquivalent PERMANENT */
+const XML_SAVE_FORMAT = 1;
+
+/** @noRailsEquivalent PERMANENT */
+const XML_SAVE_NO_EMPTY = 4;
 
 export interface Node extends Omit<Enumerable<Node>, "each" | "first" | "find"> {
   child: Node | null;
@@ -42,67 +55,31 @@ export class Node {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  readonly _xnode!: XmlNode;
+  _xnode!: XmlNode;
 
   constructor(xnode: XmlNode) {
-    const node = managed.get((xnode as unknown as { _nodePtr: number })._nodePtr);
+    const LibXml2 = Nokogiri.LibXml2!;
+    const ptr = (xnode as unknown as { _nodePtr: number })._nodePtr;
+    const node = managed.get(ptr)?.deref();
     if (node != null) return node;
     this._xnode = xnode;
+    if (
+      LibXml2.XmlTreeCommonStruct.doc(ptr) === 0 &&
+      LibXml2.XmlTreeCommonStruct.parent(ptr) === 0
+    ) {
+      managed.set(ptr, new WeakRef(this));
+      managedFinalizer.register(this, ptr, this);
+    }
   }
 
+  /** @missingRailsArgs new — CONVERGEABLE libxml-ruby-attr-ns-and-namespaces */
   static new(name: unknown, content: string | null = null): Node {
     const LibXml2 = Nokogiri.LibXml2!;
-    const xnode = LibXml2.xmlNewDocNode(0, 0, String(name));
+    const xnode = LibXml2.xmlNewDocNode(0, 0, name == null ? "" : String(name));
+    if (xnode === 0) throw new Error("xmlNewNode failed");
     const node = new Node(LibXml2.createNode(xnode));
-    managed.set(xnode, node);
     if (content != null) node.content = content;
     return node;
-  }
-
-  context(nslist: string | unknown[] | Record<string, string> | null = null): Context {
-    if (!this.doc) {
-      throw new TypeError("A node must belong to a document before a xpath context can be created");
-    }
-    const context = new Context(this.doc);
-    context.node = this;
-    context.registerNamespacesFromNode(this);
-    context.registerNamespacesFromNode(this.doc.root);
-    if (nslist != null) context.registerNamespaces(nslist);
-    return context;
-  }
-
-  find(
-    xpath: string,
-    nslist: string | unknown[] | Record<string, string> | null = null,
-  ): XPathObject {
-    return this.context(nslist).find(xpath);
-  }
-
-  findFirst(
-    xpath: string,
-    nslist: string | unknown[] | Record<string, string> | null = null,
-  ): Node | null {
-    return this.find(xpath, nslist).first;
-  }
-
-  isParent(): boolean {
-    return !(this.parent == null);
-  }
-
-  isFirst(): boolean {
-    return !(this.first == null);
-  }
-
-  children(): Node[] {
-    return this.toA();
-  }
-
-  isLast(): boolean {
-    return !(this.last == null);
-  }
-
-  isDocument(): boolean {
-    return this.nodeType === Node.DOCUMENT_NODE;
   }
 
   get first(): Node | null {
@@ -123,13 +100,19 @@ export class Node {
     else return null;
   }
 
-  get parent(): Node | null {
+  get parent(): Node | Document | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const xparent = LibXml2.XmlTreeCommonStruct.parent(
       (this._xnode as unknown as { _nodePtr: number })._nodePtr,
     );
-    if (xparent) return new Node(LibXml2.createNode(xparent));
-    else return null;
+    if (!xparent) return null;
+    if (
+      LibXml2.XmlTreeCommonStruct.type(xparent) === Node.DOCUMENT_NODE ||
+      LibXml2.XmlTreeCommonStruct.type(xparent) === Node.HTML_DOCUMENT_NODE
+    ) {
+      return registry.get(LibXml2.XmlDocument.getInstance(xparent)) ?? null;
+    }
+    return new Node(LibXml2.createNode(xparent));
   }
 
   /** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
@@ -147,17 +130,25 @@ export class Node {
       }
       LibXml2.xmlUnlinkNode(xtarget);
       managed.delete(xtarget);
-      LibXml2.xmlAddChild(xnode, xtarget);
+      managedFinalizer.unregister(obj);
+      const xresult = LibXml2.xmlAddChild(xnode, xtarget);
+      if (!xresult) throw new Error("xmlAddChild failed");
+      obj._xnode = LibXml2.createNode(xresult);
     } else {
-      LibXml2.xmlAddChild(
-        xnode,
-        LibXml2.xmlNewDocText(LibXml2.XmlTreeCommonStruct.doc(xnode), String(obj)),
-      );
+      const str = obj == null ? "" : String(obj);
+      if (this.isText() || this.isCdata() || this.isComment()) {
+        LibXml2.xmlNodeSetContent(xnode, (this.content ?? "") + str);
+      } else {
+        LibXml2.xmlAddChild(
+          xnode,
+          LibXml2.xmlNewDocText(LibXml2.XmlTreeCommonStruct.doc(xnode), str),
+        );
+      }
     }
     return this;
   }
 
-  /** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+  /** @noRailsEquivalent CONVERGEABLE libxml-ruby-node-base-uri-xml-base */
   get baseUri(): string | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const xdoc = LibXml2.XmlTreeCommonStruct.doc(
@@ -180,6 +171,10 @@ export class Node {
   isEmpty(): boolean {
     if (!this.isText() && !this.isCdata()) return false;
     return /^[ \t\n\r]*$/.test(this.content ?? "");
+  }
+
+  isBlank(): boolean {
+    return this.isEmpty();
   }
 
   eql(other: unknown): boolean {
@@ -219,9 +214,11 @@ export class Node {
   }
 
   set spacePreserve(value: unknown) {
-    (this._xnode as XmlElement).setAttr("space", value === false ? "default" : "preserve", "xml");
+    if (!(this._xnode instanceof Nokogiri.LibXml2!.XmlElement)) return;
+    this._xnode.setAttr("space", value === false ? "default" : "preserve", "xml");
   }
 
+  /** @missingRailsArgs toS — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   toString(options: { indent?: boolean } | null = null): string {
     let indent = true;
 
@@ -229,10 +226,16 @@ export class Node {
       if (options.indent === false) indent = false;
     }
 
-    return Nokogiri.LibXml2!.XmlElement.prototype.toString.call(this._xnode, {
-      format: indent,
-      noEmptyTags: libxml2Globals.xmlSaveNoEmptyTags,
-    });
+    const LibXml2 = Nokogiri.LibXml2!;
+    const handler = new LibXml2.XmlStringOutputBufferHandler();
+    const output = LibXml2.xmlSaveToIO(
+      handler,
+      "UTF-8",
+      (indent ? XML_SAVE_FORMAT : 0) | (libxml2Globals.xmlSaveNoEmptyTags ? XML_SAVE_NO_EMPTY : 0),
+    );
+    LibXml2.xmlSaveTree(output, (this._xnode as unknown as { _nodePtr: number })._nodePtr);
+    LibXml2.xmlSaveClose(output);
+    return handler.result;
   }
 
   get name(): string | null {
@@ -246,6 +249,9 @@ export class Node {
 
   /** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   set content(content: string) {
+    if (typeof content !== "string") {
+      throw new TypeError(`wrong argument type ${rbObjClassname(content)} (expected String)`);
+    }
     const encodedContent = content
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -270,10 +276,6 @@ export class Node {
     return null;
   }
 
-  isAttributes(): boolean {
-    return this.attributes.length > 0;
-  }
-
   get attributes(): Attributes {
     const xnode = this._xnode;
     return new Attributes(xnode instanceof Nokogiri.LibXml2!.XmlElement ? xnode : null);
@@ -290,10 +292,56 @@ export class Node {
     return null;
   }
 
+  isAttributes(): boolean {
+    return this.attributes.length > 0;
+  }
+
+  context(nslist: string | unknown[] | Record<string, string> | null = null): Context {
+    if (!this.doc) {
+      throw new TypeError("A node must belong to a document before a xpath context can be created");
+    }
+    const context = new Context(this.doc);
+    context.node = this;
+    context.registerNamespacesFromNode(this);
+    context.registerNamespacesFromNode(this.doc.root);
+    if (nslist != null) context.registerNamespaces(nslist);
+    return context;
+  }
+
+  find(
+    xpath: string,
+    nslist: string | unknown[] | Record<string, string> | null = null,
+  ): XPathObject | boolean | number | string {
+    return this.context(nslist).find(xpath);
+  }
+
+  findFirst(
+    xpath: string,
+    nslist: string | unknown[] | Record<string, string> | null = null,
+  ): Node | Attr | null {
+    return (this.find(xpath, nslist) as XPathObject).first;
+  }
+
   eachAttr(block: (attr: Attr) => void): void {
     this.attributes.each((attr) => {
       block(attr);
     });
+  }
+
+  isParent(): boolean {
+    return !(this.parent == null);
+  }
+
+  isFirst(): boolean {
+    return !(this.first == null);
+  }
+
+  children(): Node[] {
+    return this.toA();
+  }
+
+  isLast(): boolean {
+    return !(this.last == null);
   }
 
   isAttribute(): boolean {
@@ -306,6 +354,10 @@ export class Node {
 
   isComment(): boolean {
     return this.nodeType === Node.COMMENT_NODE;
+  }
+
+  isDocument(): boolean {
+    return this.nodeType === Node.DOCUMENT_NODE;
   }
 
   isElement(): boolean {
