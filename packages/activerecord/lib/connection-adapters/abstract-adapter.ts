@@ -1798,10 +1798,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
 
       for (;;) {
         try {
-          const result = await block(await this.rawConnectionForBlock());
-          const ints = Thread.checkInts();
-          if (ints) await ints;
-          return result;
+          return await block(await this.rawConnectionForBlock());
         } catch (originalException) {
           if (
             originalException instanceof Exception &&
@@ -1842,7 +1839,10 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
       }
     };
 
-    return this.lock.synchronize(run);
+    const result = await this.lock.synchronize(run);
+    const ints = Thread.checkInts();
+    if (ints) await ints;
+    return result;
   }
 
   /** @internal */
