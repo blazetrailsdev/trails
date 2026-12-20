@@ -58,12 +58,7 @@ import {
   rbDefineAllocFunc,
   rbClassAllocM,
 } from "../lib/include.js";
-import {
-  rbClassInstanceMethods,
-  rbModRemoveMethod,
-  rbModUndefMethod,
-  rbObjSingletonClass,
-} from "../lib/object.js";
+import { rbClassInstanceMethods, rbModRemoveMethod, rbModUndefMethod } from "../lib/object.js";
 
 type DynMethods = Record<string, (...args: unknown[]) => unknown>;
 type DynProps = Record<string, unknown>;
