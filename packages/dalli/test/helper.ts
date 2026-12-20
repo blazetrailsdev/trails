@@ -6,6 +6,8 @@ Dalli.setLogger({ debug() {}, info() {}, warn() {}, error() {} } as never);
 
 export const MEMCACHE_SERVERS = process.env.MEMCACHE_SERVERS ?? "127.0.0.1:11211";
 
+export const isMemcachedConfigured = process.env.MEMCACHE_SERVERS != null;
+
 const decoder = new TextDecoder();
 
 export function bytes(value: unknown): unknown {

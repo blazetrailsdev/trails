@@ -1865,7 +1865,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
-      - run: pnpm vitest run --no-file-parallelism packages/dalli/test/integration
+      - run: pnpm vitest run --no-file-parallelism packages/dalli/test/integration packages/dalli/test/test-instrumentation.test.ts
         env:
           MEMCACHE_SERVERS: localhost:11211
       - run: pnpm vitest run packages/activesupport/test/cache/stores/mem-cache-store.test.ts packages/activesupport/test/cache/stores/mem-cache-store.trails.test.ts

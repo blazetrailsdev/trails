@@ -1,3 +1,5 @@
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
+import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { Compressor } from "../compressor.js";
 import { UnmarshalError, Dalli } from "../dalli.js";
@@ -10,6 +12,8 @@ type CompressorLike = {
   decompress(data: Bytes, options?: { maxBytes?: number | null }): Bytes;
 };
 
+const KEYWORD_PARAMETER_TYPES = Object.freeze([":key", ":keyreq"]);
+
 export class ValueCompressor {
   static readonly DEFAULTS = Object.freeze({
     compress: true,
@@ -19,6 +23,9 @@ export class ValueCompressor {
   });
 
   static readonly OPTIONS = Object.freeze(Object.keys(ValueCompressor.DEFAULTS));
+
+  /** @internal */
+  private _compressorAcceptsMaxBytes: boolean | undefined;
 
   /** @internal */
   private _compressionOptions: typeof ValueCompressor.DEFAULTS;
@@ -44,7 +51,7 @@ export class ValueCompressor {
 
     try {
       const maxBytes = this._compressionOptions.decompressedMaxBytes;
-      if (maxBytes != null) {
+      if (maxBytes != null && this.isCompressorAcceptsMaxBytes()) {
         return this.compressor().decompress(value, { maxBytes });
       } else {
         return this.compressor().decompress(value);
@@ -52,6 +59,19 @@ export class ValueCompressor {
     } catch (error) {
       if (!(error instanceof Zlib.Error)) throw error;
       throw new UnmarshalError(`Unable to uncompress value: ${error.message}`);
+    }
+  }
+
+  isCompressorAcceptsMaxBytes(): boolean {
+    if (this._compressorAcceptsMaxBytes !== undefined) return this._compressorAcceptsMaxBytes;
+
+    try {
+      return (this._compressorAcceptsMaxBytes = rbObjMethod(this.compressor(), "decompress")
+        .parameters()
+        .some(([type, name]) => name === ":maxBytes" && KEYWORD_PARAMETER_TYPES.includes(type)));
+    } catch (error) {
+      if (!(error instanceof NameError)) throw error;
+      return (this._compressorAcceptsMaxBytes = false);
     }
   }
 
