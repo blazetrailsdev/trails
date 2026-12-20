@@ -135,17 +135,21 @@ export class Manager {
     }
   }
 
-  async subscribe(...patterns: unknown[]): Promise<void> {
-    const block = typeof patterns.at(-1) === "function" ? (patterns.pop() as Handler) : null;
+  subscribe(
+    ...patterns: [...unknown[], { handler?: Handler | null } | Handler] | unknown[]
+  ): Promise<void>;
+  async subscribe(...patterns: string[]): Promise<void> {
+    const block =
+      typeof patterns.at(-1) === "function" ? (patterns.pop() as unknown as Handler) : null;
     const last = patterns.at(-1);
     let { handler = null } =
       last != null && typeof last === "object"
-        ? (patterns.pop() as { handler?: Handler | null })
+        ? (patterns.pop() as unknown as { handler?: Handler | null })
         : {};
     if (patterns.length === 0) throw new ArgumentError("no patterns given");
 
     handler ??= block;
-    const keys = patterns.map((pattern) => String(pattern));
+    patterns = patterns.map((pattern) => String(pattern));
     const previous = new Map<string, { entry: Registration } | null>();
     const installed = new Map<string, Registration>();
     const staleConfirmations = new Map<string, number | undefined>();
@@ -156,7 +160,7 @@ export class Manager {
         throw new SubscriptionError("keyspace notifications manager is closed");
       }
 
-      for (const pattern of keys) {
+      for (const pattern of patterns) {
         if (!previous.has(pattern)) {
           previous.set(
             pattern,
@@ -170,10 +174,10 @@ export class Manager {
       }
       issueSeq = this._issueSeq += 1;
       errorEpoch = this._listenerErrorEpoch;
-      if (!this.isListenerThread()) this._inflightWaits.set(issueSeq, [...new Set(keys)]);
+      if (!this.isListenerThread()) this._inflightWaits.set(issueSeq, [...new Set(patterns)]);
       if (this.isListening()) {
-        if (await this.writeToSession("psubscribe", keys)) {
-          await this.trackPendingAcks(keys, issueSeq);
+        if (await this.writeToSession("psubscribe", patterns)) {
+          await this.trackPendingAcks(patterns, issueSeq);
         } else {
           this._reconnectNow = true;
           this._cond.broadcast();
@@ -186,7 +190,7 @@ export class Manager {
     if (this.isListenerThread()) {
       await this._lock.synchronize(() => {
         const seq = issueSeq;
-        for (const pattern of keys) {
+        for (const pattern of patterns) {
           if (this._handlers.get(pattern) === installed.get(pattern)) {
             this._unvalidated.set(pattern, {
               entry: installed.get(pattern)!,
@@ -200,7 +204,7 @@ export class Manager {
     }
 
     try {
-      await this.waitForConfirmation(keys, installed, issueSeq, staleConfirmations, errorEpoch);
+      await this.waitForConfirmation(patterns, installed, issueSeq, staleConfirmations, errorEpoch);
     } catch (error) {
       await this.rollbackRegistration(previous, installed);
       throw error;
@@ -209,15 +213,15 @@ export class Manager {
     }
   }
 
-  async unsubscribe(...patterns: unknown[]): Promise<null> {
-    const keys = patterns.map((pattern) => String(pattern));
+  async unsubscribe(...patterns: string[]): Promise<null> {
+    patterns = patterns.map((pattern) => String(pattern));
     let targets: string[] = [];
     const owned = new Map<string, Registration>();
     const done = await this._lock.synchronize(async () => {
       targets =
-        keys.length === 0
+        patterns.length === 0
           ? [...this._handlers.keys()]
-          : keys.filter((pattern) => this._handlers.has(pattern));
+          : patterns.filter((pattern) => this._handlers.has(pattern));
       if (targets.length === 0) return true;
 
       for (const pattern of targets) {
@@ -444,11 +448,13 @@ export class Manager {
         this._sessionConfirmed = false;
         try {
           await this.listen(patterns, reconnecting);
-          patterns = await this._lock.synchronize(() =>
-            [...this._handlers]
-              .filter(([pattern, entry]) => entry !== this._removing.get(pattern))
-              .map(([pattern]) => pattern),
-          );
+          patterns = await this._lock.synchronize(() => [
+            ...new Map(
+              [...this._handlers].filter(
+                ([pattern, entry]) => entry !== this._removing.get(pattern),
+              ),
+            ).keys(),
+          ]);
           if (patterns.length === 0 || this._closing) break;
 
           reconnecting = false;
@@ -457,7 +463,8 @@ export class Manager {
         } catch (rescued) {
           if (this._closing) break;
 
-          const error = this.translateError(rescued);
+          let error = rescued;
+          error = this.translateError(error);
           await this._lock.synchronize(() => {
             if (error instanceof CommandError) {
               this._rejectedWait = null;
@@ -591,8 +598,9 @@ export class Manager {
     await this._redis.psubscribe(
       ...opening,
       block((on: import("../subscribe.js").Subscription) => {
-        on.psubscribe(async (...[pattern]: unknown[]) => {
-          const key = String(pattern);
+        on.psubscribe(async (...args: unknown[]) => {
+          const pattern = String(args[0]);
+          const key = pattern;
           let registered = false;
           let pending = false;
           let announce = false;
@@ -638,18 +646,19 @@ export class Manager {
             probeQueue = null;
             await this.issueProbes(deferred);
           }
-          if (!(registered || pending)) await this.revertSubscription(key);
+          if (!(registered || pending)) await this.revertSubscription(pattern);
           if (announce) await this.fireReconnect();
         });
-        on.punsubscribe(async (...[pattern]: unknown[]) => {
-          const key = String(pattern);
+        on.punsubscribe(async (...args: unknown[]) => {
+          const pattern = String(args[0]);
+          const key = pattern;
           await this._lock.synchronize(async () => {
             this._confirmed.delete(key);
             this._cond.broadcast();
             const entry = this._handlers.get(key);
             const stillWanted =
               !this._closing && entry != null && entry !== this._removing.get(key);
-            if (stillWanted) await this.psubscribeQuietly([key]);
+            if (stillWanted) await this.psubscribeQuietly([pattern]);
           });
         });
         on.pmessage(async (...[pattern, channel, payload]: unknown[]) => {
@@ -659,7 +668,10 @@ export class Manager {
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsName entry — PERMANENT
+   */
   async dispatch(pattern: string, channel: string, payload: string): Promise<void> {
     try {
       const notification = Parser.parse(channel, payload, { pattern });
@@ -842,9 +854,11 @@ export class Manager {
       this._openingSeq = this._issueSeq += 1;
       for (const pattern of patterns) {
         this._openingPending.set(pattern, true);
-        const tokens = [...this._inflightWaits]
-          .filter(([, awaiting]) => awaiting.includes(pattern))
-          .map(([seq]) => seq);
+        const tokens = [
+          ...new Map(
+            [...this._inflightWaits].filter(([, awaiting]) => awaiting.includes(pattern)),
+          ).keys(),
+        ];
         const token = tokens.length === 0 ? null : Math.min(...tokens);
         await this.trackPendingAcks([pattern], token);
       }
