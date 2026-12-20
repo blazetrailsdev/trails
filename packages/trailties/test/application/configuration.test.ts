@@ -56,7 +56,7 @@ import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
-import { Marshal } from "@blazetrails/ruby-compat";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbInspect, rbIvarGet, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
