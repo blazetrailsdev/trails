@@ -16,9 +16,13 @@ export {
   UnmarshalError,
   ValueOverMaxSize,
 } from "./dalli.js";
+export { CacheResult } from "./cache-result.js";
 export { Client, type ClientOptions } from "./client.js";
 export { Compressor, GzipCompressor } from "./compressor.js";
+export { Deadline } from "./deadline.js";
 export { Flags } from "./flags.js";
+export { Instrumentation } from "./instrumentation.js";
+export { KeyGrouping } from "./key-grouping.js";
 export { JSONSerializer } from "./json-serializer.js";
 export { KeyManager } from "./key-manager.js";
 export { Ring } from "./ring.js";
@@ -26,6 +30,7 @@ export { Threadsafe } from "./options.js";
 export { ServersArgNormalizer } from "./servers-arg-normalizer.js";
 export { Base } from "./protocol/base.js";
 export { ConnectionManager, type MemjsServer } from "./protocol/connection-manager.js";
+export { HeldReplies } from "./protocol/held-replies.js";
 export { ServerConfigParser } from "./protocol/server-config-parser.js";
 export { StringMarshaller } from "./protocol/string-marshaller.js";
 export { TtlSanitizer } from "./protocol/ttl-sanitizer.js";

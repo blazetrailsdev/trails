@@ -6,23 +6,60 @@ interface ThreadsafeHost {
   _lock: Monitor;
 }
 
-async function request(this: ThreadsafeHost, ...args: unknown[]): Promise<unknown> {
+export async function request(this: ThreadsafeHost, ...args: unknown[]): Promise<unknown> {
   return await this._lock.synchronize(() => rbCallSuper(this, request, ...args));
 }
 
-async function isAlive(this: ThreadsafeHost): Promise<unknown> {
+export async function isAlive(this: ThreadsafeHost): Promise<unknown> {
   return await this._lock.synchronize(() => rbCallSuper(this, isAlive));
 }
 
-async function close(this: ThreadsafeHost): Promise<unknown> {
+export async function close(this: ThreadsafeHost): Promise<unknown> {
   return await this._lock.synchronize(() => rbCallSuper(this, close));
 }
 
-function initThreadsafe(this: ThreadsafeHost): void {
+export async function pipelineResponseSetup(this: ThreadsafeHost): Promise<unknown> {
+  return await this._lock.synchronize(() => rbCallSuper(this, pipelineResponseSetup));
+}
+
+export async function pipelineNextResponses(
+  this: ThreadsafeHost,
+  ...args: unknown[]
+): Promise<unknown> {
+  return await this._lock.synchronize(() => rbCallSuper(this, pipelineNextResponses, ...args));
+}
+
+export async function pipelineAbort(this: ThreadsafeHost, ...args: unknown[]): Promise<unknown> {
+  return await this._lock.synchronize(() => rbCallSuper(this, pipelineAbort, ...args));
+}
+
+export function lockBang(this: ThreadsafeHost): Promise<void> | void {
+  return this._lock.monEnter();
+}
+
+export function unlockBang(this: ThreadsafeHost): void {
+  this._lock.monExit();
+}
+
+export function initThreadsafe(this: ThreadsafeHost): void {
   this._lock = new Monitor();
 }
 
-export const Threadsafe = defineModule({ request, isAlive, close, initThreadsafe }, {}, {});
+export const Threadsafe = defineModule(
+  {
+    request,
+    isAlive,
+    close,
+    pipelineResponseSetup,
+    pipelineNextResponses,
+    pipelineAbort,
+    lockBang,
+    unlockBang,
+    initThreadsafe,
+  },
+  {},
+  {},
+);
 
 Object.defineProperty(Threadsafe, extended, {
   value(obj: ThreadsafeHost & { initThreadsafe(): void }) {
