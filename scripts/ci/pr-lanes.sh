@@ -38,7 +38,7 @@ if [ "${1:-}" = --self-test ]; then
 fi
 
 base="$1" head="$2"
-if ! files=$(git diff --name-only "$base"..."$head" 2>/dev/null); then
+if ! files=$(git diff --name-only --no-renames "$base"..."$head" 2>/dev/null); then
   echo "parity_inputs=true"
   echo "sqlite_mem=true"
   exit 0
