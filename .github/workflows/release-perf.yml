@@ -11,6 +11,10 @@ on:
       new_ref:
         description: candidate ref
         default: main
+      rig:
+        description: run the AWS rig job
+        type: boolean
+        default: true
 
 concurrency:
   group: release-perf
@@ -109,16 +113,71 @@ jobs:
         env:
           GATE: alloc_bytes_per_req
           ROUNDS: "2"
-        run: node new/scripts/bench/conduit/paired.mjs perf-out | tee perf-out/paired.json
+        run: node new/scripts/bench/paired.mjs perf-out | tee perf-out/paired.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: release-perf-alloc-${{ github.run_id }}
           path: perf-out
 
+  chat-alloc:
+    needs: refs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      VUS: "200"
+      DURATION: 1m
+      PASS: alloc
+      RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.refs.outputs.new }}
+          path: new
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.refs.outputs.old }}
+          path: old
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+          package-manager-cache: false
+      - run: sudo apt-get update && sudo apt-get install -y sqlite3 jq
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
+      - name: Build both
+        run: |
+          corepack enable
+          for side in old new; do
+            if [ -f "$side/examples/chat/build.sh" ]; then bash "$side/examples/chat/build.sh"; fi
+          done
+      - name: Alloc pass, old and new
+        run: |
+          [ -f old/scripts/bench/chat/run.sh ] || { echo "the old ref has no chat bench"; exit 0; }
+          for run in r1-old r1-new r2-new r2-old; do
+            side="${run#*-}"
+            BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" \
+              OUT="$PWD/perf-out/$run" bash "$side/scripts/bench/chat/run.sh"
+          done
+      - name: Paired difference
+        env:
+          GATE: alloc_bytes_per_req
+          ROUNDS: "2"
+        run: |
+          [ -d perf-out ] || exit 0
+          node new/scripts/bench/paired.mjs perf-out | tee perf-out/paired.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: release-perf-chat-alloc-${{ github.run_id }}
+          path: perf-out
+
   rig:
     needs: refs
-    if: vars.PERF_RIG_REGION != ''
+    if: vars.PERF_RIG_REGION != '' && inputs.rig != false
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: perf-rig
@@ -139,13 +198,13 @@ jobs:
           OLD_REF: ${{ needs.refs.outputs.old }}
           NEW_REF: ${{ needs.refs.outputs.new }}
           BENCH_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: OUT="$PWD/perf-out" bash scripts/bench/conduit/rig.sh
+        run: OUT="$PWD/perf-out" bash scripts/bench/rig.sh
       - name: Delete the rig
         if: always()
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.PERF_RIG_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.PERF_RIG_AWS_SECRET_ACCESS_KEY }}
-        run: bash scripts/bench/conduit/rig-teardown.sh "$RUN_TAG"
+        run: bash scripts/bench/rig-teardown.sh "$RUN_TAG"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -153,7 +212,7 @@ jobs:
           path: perf-out
 
   record:
-    needs: [alloc, rig]
+    needs: [alloc, chat-alloc, rig]
     if: always() && github.ref_type == 'tag' && needs.alloc.result != 'skipped'
     runs-on: ubuntu-24.04
     permissions:
@@ -164,6 +223,11 @@ jobs:
         with:
           name: release-perf-alloc-${{ github.run_id }}
           path: perf-out/release-perf-alloc-${{ github.run_id }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: ${{ needs.chat-alloc.result != 'success' }}
+        with:
+          name: release-perf-chat-alloc-${{ github.run_id }}
+          path: perf-out/release-perf-chat-alloc-${{ github.run_id }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: always() && needs.rig.result != 'skipped'
         continue-on-error: ${{ needs.rig.result != 'success' }}
@@ -190,8 +254,9 @@ jobs:
           mkdir -p perf "$GITHUB_WORKSPACE/perf-out"
           find "$GITHUB_WORKSPACE/perf-out" -path '*-new/record.json' -exec sh -c 'cat "$1"; echo' _ {} \; |
             jq -c . >> perf/release-history.jsonl
-          for f in "$GITHUB_WORKSPACE"/perf-out/*/paired.json; do
-            [ -f "$f" ] && jq -c --arg release "$RELEASE" --arg job "$(basename "$(dirname "$f")")" \
+          find "$GITHUB_WORKSPACE/perf-out" -name paired.json | sort | while read -r f; do
+            job="$(dirname "${f#"$GITHUB_WORKSPACE/perf-out/"}")"
+            jq -c --arg release "$RELEASE" --arg job "$job" \
               '{release: $release, job: $job} + .' "$f" >> perf/release-paired.jsonl
           done
           git add perf
