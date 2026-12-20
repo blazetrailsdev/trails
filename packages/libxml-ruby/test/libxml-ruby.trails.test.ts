@@ -216,3 +216,21 @@ describe("LibXML::XML::Parser error handler (trails)", () => {
     LibXML.XML.Error.setHandler(LibXML.XML.Error.VERBOSE_HANDLER);
   });
 });
+
+describe("LibXML::XML::SaxParser errors (trails)", () => {
+  it("passes warnings to on_error and fires no event on a closed context", () => {
+    const events: string[] = [];
+    const parser = LibXML.XML.SaxParser.string('<a xmlns="foo"/>');
+    parser.callbacks = {
+      ...LibXML.XML.SaxParser.Callbacks,
+      onStartDocument: () => events.push("start"),
+      onError: (error) => events.push(error.toString()),
+    };
+    parser.parse();
+    expect(events).toEqual(["start", "Warning: xmlns: URI foo is not absolute at :1."]);
+    parser.context.close();
+    events.length = 0;
+    expect(() => parser.parse()).toThrow("Warning: xmlns: URI foo is not absolute at :1.");
+    expect(events).toEqual([]);
+  });
+});

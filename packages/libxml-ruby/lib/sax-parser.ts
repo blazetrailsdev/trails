@@ -39,10 +39,10 @@ export class SaxParser {
   parse(): boolean {
     const LibXml2 = Nokogiri.LibXml2!;
     const handler = this.callbacks;
-    handler?.onStartDocument();
     const context = this.context;
     let xdoc: XmlDocument | null = null;
     if (context._source != null) {
+      handler?.onStartDocument();
       const xoptions = {
         url: context.baseUri ?? undefined,
         encoding: context.encoding ?? undefined,
@@ -53,6 +53,10 @@ export class SaxParser {
           typeof context._source === "string"
             ? LibXml2.XmlDocument.fromString(context._source, xoptions)
             : LibXml2.XmlDocument.fromBuffer(context._source, xoptions);
+        for (const xerror of xdoc.warnings) {
+          context.lastError = xerror;
+          if (handler != null) handler.onError(rxmlErrorWrap(xerror));
+        }
       } catch (e) {
         if (!(e instanceof LibXml2.XmlParseError)) throw e;
         for (const xerror of e.details) {
