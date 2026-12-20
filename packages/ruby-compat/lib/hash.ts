@@ -379,7 +379,10 @@ export function update<T, H extends Map<string, T>>(
   hash: H,
   ...others: (Record<string, T> | Map<string, T> | ToHash | ConflictBlock<T>)[]
 ): H;
-/** @noRailsEquivalent PERMANENT — Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`). */
+/**
+ * @noRailsEquivalent PERMANENT — Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`).
+ * @perf 2.5x — PERMANENT
+ */
 export function update<T>(
   hash: Record<string, T> | Map<string, T>,
   ...others: (Record<string, T> | Map<string, T> | ToHash | ConflictBlock<T>)[]
@@ -387,10 +390,22 @@ export function update<T>(
   const block = rbBlockGivenP(others[others.length - 1])
     ? (others.pop() as ConflictBlock<T>)
     : undefined;
+  if (hash instanceof Hash && hash.isFrozen()) {
+    throw new FrozenError(`can't modify frozen ${hash.constructor.name}: ${rbInspect(hash)}`, {
+      receiver: hash,
+    });
+  }
+  if (Object.isFrozen(hash)) {
+    throw new FrozenError(`can't modify frozen Hash: ${rbInspect(hash)}`, { receiver: hash });
+  }
+  const plain =
+    block === undefined && !(hash instanceof Map) && ownMethod(hash, "set") === undefined;
   for (const arg of others as (Record<string, T> | Map<string, T> | ToHash)[]) {
     const other = rbToHashType(arg);
     for (const [key, value] of other instanceof Map ? other : Object.entries(other)) {
-      if (hash instanceof Map) {
+      if (plain && key !== "__proto__") {
+        (hash as Record<string, T>)[key] = value;
+      } else if (hash instanceof Map) {
         hash.set(
           key,
           block !== undefined && hash.has(key) ? block(key, hash.get(key)!, value) : value,
@@ -1061,6 +1076,7 @@ export function except(
   const own = ownMethod(receiver, "except");
   if (own) return own.call(receiver, ...keys) as Record<string, unknown>;
   const hash = receiver as Record<string, unknown> | Map<unknown, unknown>;
+  if (!(hash instanceof Map)) return _plainExcept(hash, keys);
   const result = hashDupWithCompareById(hash);
   for (const key of keys) {
     hashDelete(result, key);
@@ -1197,18 +1213,25 @@ export function rbHashSRuby2KeywordsHash<H extends object>(hash: H): H {
   return tmp as H;
 }
 
+/** @perf 2x — PERMANENT */
+function _plainExcept(hash: Record<string, unknown>, keys: unknown[]): Record<string, unknown> {
+  const result = Object.create(null) as Record<string, unknown>;
+  const excluded = keys.map((key) => (typeof key === "symbol" ? key : String(key)));
+  for (const key of Object.keys(hash)) {
+    if (!excluded.includes(key)) result[key] = hash[key];
+  }
+  for (const sym of Object.getOwnPropertySymbols(hash)) {
+    if (Object.prototype.propertyIsEnumerable.call(hash, sym) && !excluded.includes(sym))
+      (result as Record<symbol, unknown>)[sym] = (hash as Record<symbol, unknown>)[sym];
+  }
+  return result;
+}
+
 /**
  * `hash_dup_with_compare_by_id` (`vendor/ruby/v3.3.11/hash.c:1563`): an
- * `rb_cHash` allocation holding a `hash_copy` of the table with its type. A
- * plain-object Hash copies into an ancestor-less object, in which `__proto__`
- * stays an ordinary key.
+ * `rb_cHash` allocation holding a `hash_copy` of the table with its type.
  */
-function hashDupWithCompareById(
-  hash: Record<string, unknown> | Map<unknown, unknown>,
-): Record<string, unknown> | Hash<unknown, unknown> {
-  if (!(hash instanceof Map)) {
-    return Object.assign(Object.create(null) as Record<string, unknown>, hash);
-  }
+function hashDupWithCompareById(hash: Map<unknown, unknown>): Hash<unknown, unknown> {
   const dup = new Hash<unknown, unknown>();
   if (hash instanceof Hash && hash.isCompareByIdentity()) dup.compareByIdentity();
   for (const [key, value] of hash) {
