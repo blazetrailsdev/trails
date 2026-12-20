@@ -3,6 +3,8 @@ import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
 
+type RouteContextHost = { _deviseRouteContext(): unknown };
+
 export class UrlHelpers {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -10,7 +12,7 @@ export class UrlHelpers {
   omniauthAuthorizePath(resourceOrScope: unknown, provider: string, ...args: unknown[]): unknown {
     const scope = Devise.Mapping!.findScopeBang(resourceOrScope);
     return rbFSend(
-      this._deviseRouteContext(),
+      (this as unknown as RouteContextHost)._deviseRouteContext(),
       camelize(`${scope}_${provider}_omniauth_authorize_path`, "lower"),
       ...args,
     );
@@ -19,7 +21,7 @@ export class UrlHelpers {
   omniauthAuthorizeUrl(resourceOrScope: unknown, provider: string, ...args: unknown[]): unknown {
     const scope = Devise.Mapping!.findScopeBang(resourceOrScope);
     return rbFSend(
-      this._deviseRouteContext(),
+      (this as unknown as RouteContextHost)._deviseRouteContext(),
       camelize(`${scope}_${provider}_omniauth_authorize_url`, "lower"),
       ...args,
     );
@@ -28,7 +30,7 @@ export class UrlHelpers {
   omniauthCallbackPath(resourceOrScope: unknown, provider: string, ...args: unknown[]): unknown {
     const scope = Devise.Mapping!.findScopeBang(resourceOrScope);
     return rbFSend(
-      this._deviseRouteContext(),
+      (this as unknown as RouteContextHost)._deviseRouteContext(),
       camelize(`${scope}_${provider}_omniauth_callback_path`, "lower"),
       ...args,
     );
@@ -37,15 +39,11 @@ export class UrlHelpers {
   omniauthCallbackUrl(resourceOrScope: unknown, provider: string, ...args: unknown[]): unknown {
     const scope = Devise.Mapping!.findScopeBang(resourceOrScope);
     return rbFSend(
-      this._deviseRouteContext(),
+      (this as unknown as RouteContextHost)._deviseRouteContext(),
       camelize(`${scope}_${provider}_omniauth_callback_url`, "lower"),
       ...args,
     );
   }
-}
-
-export interface UrlHelpers {
-  _deviseRouteContext(): unknown;
 }
 
 Devise.OmniAuth!.UrlHelpers = UrlHelpers;
