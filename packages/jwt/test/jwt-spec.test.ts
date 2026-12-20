@@ -168,7 +168,7 @@ describe("JWT", () => {
 
         expect(header).toBe(Base64.urlEncode(JSON.stringify({ alg })));
         expect(body).toBe(Base64.urlEncode(JSON.stringify(payload)));
-        expect(signature).not.toBe("");
+        expect(signature).not.toHaveLength(0);
       });
 
       it("should decode a valid token", () => {
