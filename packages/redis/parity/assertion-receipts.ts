@@ -28,4 +28,14 @@ export const redis: Record<string, AssertionReceipt[]> = {
           'channels_test.rb:73 `assert_equal Encoding::BINARY, CHANNELS.glob_escape("x").encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)")',
       },
     ],
+  "redis:redis/keyspace_notifications/parser_test.rb › TestKeyspaceNotificationsParser › does not mutate input strings":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          'parser_test.rb:229 `assert_equal Encoding::UTF_8, channel.encoding` — a JS string carries no encoding tag (docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)")',
+      },
+    ],
 };
