@@ -29,10 +29,6 @@ export function newClient(options: RedisOptions = {}): Redis {
   return new Redis({ ...OPTIONS, host: "127.0.0.1", ...options });
 }
 
-export function newDistributed(options: RedisOptions = {}): RedisDistributed {
-  return new RedisDistributed([...NODES], { timeout: OPTIONS.timeout, ...options });
-}
-
 export class Version implements Comparable {
   parts: string[];
 

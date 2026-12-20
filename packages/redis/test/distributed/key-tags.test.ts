@@ -1,6 +1,6 @@
 import { Distributed } from "@blazetrails/redis";
 import { afterEach, describe, expect, it } from "vitest";
-import { NODES, PORT, newDistributed } from "../helper.js";
+import { Distributed as Helper, NODES, PORT } from "../helper.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedKeyTags", () => {
   const opened: Distributed[] = [];
@@ -37,8 +37,10 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedKeyTags", () => {
     ]);
   });
 
-  it("distributes keys if no clustering is used", async () => {
-    const r = newDistributed();
+  it("distributes keys if no clustering is used", async (context) => {
+    const t = new Helper();
+    await t.setup(context);
+    const r = t.r;
     opened.push(r);
     await r.addNode(`redis://127.0.0.1:${PORT}/13`);
     await r.flushdb();
