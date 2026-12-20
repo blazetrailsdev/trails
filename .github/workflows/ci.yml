@@ -1360,6 +1360,8 @@ jobs:
       - if: needs.plan.outputs.ar_scope != ''
         env:
           AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
+          AR_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          VITEST_SHARD_DURATIONS: sqlite3
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
 
   # `ARCONN=sqlite3_mem` is the only lane where `in_memory_db?` is true, so
@@ -1711,6 +1713,8 @@ jobs:
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
         env:
           AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
+          AR_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          VITEST_SHARD_DURATIONS: postgresql
           ARCONN: postgresql
           PGHOST: localhost
           PGPORT: "5432"
@@ -1776,10 +1780,10 @@ jobs:
         run: |
           docker run -d --name seaweedfs -p 8333:8333 -e WEED_S3_SSE_KEY=trails-ci-not-a-secret \
             -v "$PWD/packages/activestorage/test/support/emulators/s3.json:/etc/seaweedfs/s3.json:ro" \
-            chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15 \
+            ghcr.io/chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15 \
             server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0
           docker run -d --name fake-gcs-server -p 4443:4443 \
-            fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef \
+            mirror.gcr.io/fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef \
             -scheme http -port 4443 -public-host 127.0.0.1:4443
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
@@ -2115,6 +2119,8 @@ jobs:
         run: bash scripts/ci/ar-scope.sh $AR_SCOPE
         env:
           AR_SCOPE: ${{ needs.plan.outputs.ar_scope }}
+          AR_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          VITEST_SHARD_DURATIONS: mysql2
           ARCONN: mysql2
           MYSQL_HOST: localhost
           MYSQL_PORT: "3306"

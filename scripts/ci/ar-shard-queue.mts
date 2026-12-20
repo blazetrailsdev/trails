@@ -10,7 +10,9 @@
  * a fraction of what is left (guided self-scheduling), so the last batches
  * are small. A leg claims batch i by creating the ref
  * refs/ci-queue/<run>/<job>/claim/<i> (ref creation is atomic, so exactly one
- * leg gets each batch) and records itself in .../owner/<leg>/<i>. Once
+ * leg gets each batch) and records itself in .../owner/<leg>/<i>. A claim
+ * POST that got a 5xx or no answer and then 422 on retry may have been this
+ * leg's own, so the leg runs that batch: it may run twice, never not at all. Once
  * GitHub keeps refusing ref writes it had accepted earlier in the run, the leg
  * runs every remaining batch itself with no ref recorded, so a batch may run
  * twice but never not at all. A re-run
@@ -42,6 +44,7 @@ const api = `https://api.github.com/repos/${GITHUB_REPOSITORY}/git`;
 let shared = Boolean(GITHUB_TOKEN && GITHUB_REPOSITORY && GITHUB_SHA && GITHUB_RUN_ID);
 
 async function request(method: string, path: string, body?: unknown): Promise<Response> {
+  ambiguous = false;
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(`${api}/${path}`, {
       method,
@@ -67,6 +70,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
       /resource not accessible by integration/i.test(await response.clone().text());
     if (response instanceof Response && !limited && !refused && status < 500) return response;
     if (attempt === 5 && refused) return response;
+    if (method === "POST" && !limited && !refused) ambiguous = true;
     if (attempt === 5)
       throw new Error(
         `${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
@@ -90,8 +94,14 @@ async function create(ref: string): Promise<boolean> {
   const response = await request("POST", "refs", { ref: `refs/${ref}`, sha: GITHUB_SHA });
   if (response.status === 201 || response.status === 422) wroteRef = true;
   if (response.status === 201) return true;
+  if (response.status === 422 && ambiguous) {
+    console.log(
+      `::warning title=AR shard queue::${ref} existed on retry after an unanswered POST; running it here`,
+    );
+    return true;
+  }
   if (response.status === 422) return false;
-  if ((response.status === 403 || response.status === 404) && !wroteRef) {
+  if ((response.status === 403 || response.status === 404) && !wroteRef && !ambiguous) {
     console.log(`::warning title=AR shard queue::ref writes refused; static split`);
     shared = false;
     return false;
@@ -108,6 +118,7 @@ async function create(ref: string): Promise<boolean> {
 }
 
 let wroteRef = false;
+let ambiguous = false;
 let runAll = false;
 
 async function claim(i: number): Promise<boolean> {

@@ -500,8 +500,8 @@ function gateRegex(name: string): RegExp {
  *  them further closes the graph into one cycle (actionpack -dev-> trails-tsc
  *  -> activerecord-cli -> trailties -> activestorage). If activerecord is
  *  affected ar_scope is empty and every lane runs in full; otherwise it lists
- *  the affected suites, which each database lane runs on one shard with no DX
- *  type step. No affected suite makes activerecord_affected false. An infra
+ *  the affected suites, which each database lane runs on one shard (three when
+ *  it lists more than one suite) with no DX type step. No affected suite makes activerecord_affected false. An infra
  *  file, or a change to the gate scripts, eslint or vendor/, leaves it empty.
  *  It is empty on every non-PR event, so main, the sweeps and
  *  workflow_dispatch are full.
