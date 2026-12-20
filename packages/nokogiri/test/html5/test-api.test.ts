@@ -249,8 +249,7 @@ describe("TestHtml5API", () => {
     expect(frag.children).toBeEmpty();
   });
 
-  // BLOCKED: nokogiri-gumbo-fragment-context-form-walk-and-encoding
-  it.skip("fragment with annotation xml context", () => {
+  it("fragment with annotation xml context", () => {
     let doc = HTML5.parse(
       "<!DOCTYPE html><math><annotation-xml encoding='MathML-Presentation' /></math>",
     );

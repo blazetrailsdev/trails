@@ -376,14 +376,13 @@ describe("TestDocument", () => {
       expect(doc.root).toBeTruthy();
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-    it.skip("strict parsing empty doc should raise exception", () => {
+    it("strict parsing empty doc should raise exception", () => {
       for (const emptyString of ["", " "]) {
         expect(() => Document.parse(emptyString, null, null, ParseOptions.STRICT)).toThrow(
           XmlSyntaxError,
         );
         expect(() =>
-          Document.parse({ read: () => emptyString }, null, null, ParseOptions.STRICT),
+          Document.parse(new StringIO(emptyString), null, null, ParseOptions.STRICT),
         ).toThrow(XmlSyntaxError);
       }
     });
@@ -398,8 +397,7 @@ describe("TestDocument", () => {
       expect(doc.content).toBe("");
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-    it.skip("document with initial space", () => {
+    it("document with initial space", () => {
       const doc = Document.parse(" <?xml version='1.0' encoding='utf-8' ?><first >");
       expect(doc.children.size).toBe(2);
     });
@@ -414,8 +412,7 @@ describe("TestDocument", () => {
       expect(doc).not.toBeNull();
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-    it.skip("create element with attributes", () => {
+    it("create element with attributes", () => {
       const elm = xml().createElement("foo", { a: "1" });
       expect(elm).toBeExactInstanceOf(Element);
       expect(elm.attributes["a"]).toBeExactInstanceOf(Attr);
@@ -443,8 +440,7 @@ describe("TestDocument", () => {
       expect(elm.content).toBe("needs more xml/violence");
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-    it.skip("empty node converted to html is not self closing", () => {
+    it("empty node converted to html is not self closing", () => {
       const doc = Document.parse("<a></a>");
       expect(doc.innerHtml()).toBe("<a></a>");
     });
@@ -454,8 +450,7 @@ describe("TestDocument", () => {
       expect(fragment.children.length).toBe(0);
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-    it.skip("add child fragment with single node", () => {
+    it("add child fragment with single node", () => {
       const doc = new Document();
       const fragment = doc.fragment("<hello />");
       doc.addChild(fragment);
@@ -497,8 +492,7 @@ describe("TestDocument", () => {
       expect(branch.children.map((n) => n.name)).toEqual([...leaves].reverse());
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-    it.skip("prepend child fragment with single node", () => {
+    it("prepend child fragment with single node", () => {
       const doc = new Document();
       const fragment = doc.fragment("<hello />");
       doc.prependChild(fragment);
