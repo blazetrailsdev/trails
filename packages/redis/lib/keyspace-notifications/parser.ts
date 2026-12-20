@@ -32,7 +32,7 @@ export function parse(
   const db = match[2] === "*" ? "*" : parseInt(match[2], 10);
   const rest = rbStrByteslice(channel, rbStrBytesize(match[0]), rbStrBytesize(channel))!;
 
-  let parsed: Parsed;
+  let parsed!: Parsed;
   switch (family) {
     case "keyspace":
       parsed = parseKeyspace(rest, payload, channel);
@@ -49,7 +49,7 @@ export function parse(
     case "subkeyspaceitem":
       parsed = parseSubkeyspaceitem(rest, payload, channel);
       break;
-    default:
+    case "subkeyspaceevent":
       parsed = parseSubkeyspaceevent(rest, payload, channel);
   }
   const [event, key, subkeys] = parsed;
