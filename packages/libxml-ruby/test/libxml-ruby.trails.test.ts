@@ -179,3 +179,19 @@ describe("LibXML::XML::Error formatting (trails)", () => {
     expect(error.isEql(other)).toBe(true);
   });
 });
+
+describe("LibXML::XML::Parser::Context (trails)", () => {
+  it("reports a missing file with libxml's strerror text", async () => {
+    const error = await LibXML.XML.Parser.Context.file("nope.xml").catch((e: unknown) => e);
+    expect(String(error)).toBe('Warning: failed to load "nope.xml": No such file or directory.');
+  });
+
+  it("keeps the options argument on every constructor", async () => {
+    const doc = LibXML.XML.Document.string("<a/>");
+    expect(LibXML.XML.Parser.Context.document(doc, 2).options).toBe(2);
+    expect(LibXML.XML.Parser.Context.string("<a/>", 2).options).toBe(2);
+    expect(LibXML.XML.Parser.Context.io(new StringIO("<a/>"), 2).options).toBe(2);
+    const file = File.join(import.meta.dirname, "model/rubynet.xml");
+    expect((await LibXML.XML.Parser.Context.file(file, 2)).options).toBe(2);
+  });
+});
