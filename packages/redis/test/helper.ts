@@ -149,7 +149,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
   }
 
   async requireModule(name: string): Promise<void> {
-    const client = "call" in this.redis ? this.redis : this.redis.nodes[0];
+    const client: Redis = this.redis instanceof Redis ? this.redis : this.redis.nodes[0];
     const loaded = ((await client.call("MODULE", "LIST")) as unknown[]).map((mod) =>
       Array.isArray(mod)
         ? Object.fromEntries(mod.flatMap((v, i) => (i % 2 ? [] : [[v, mod[i + 1]]])))["name"]
