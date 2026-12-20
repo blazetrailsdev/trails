@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Attr } from "./attr.js";
@@ -7,8 +8,34 @@ import { Error } from "./error.js";
 import { Node } from "./node.js";
 import { Parser } from "./parser.js";
 import { SaxParser } from "./sax-parser.js";
+import { Context } from "./xpath/context.js";
+import { Object as XPathObject } from "./xpath/object.js";
 
-export const XML = { Attr, Attributes, Document, Error, Node, Parser, SaxParser };
+let xmlSaveNoEmptyTags = false;
+
+export const XML = {
+  Attr,
+  Attributes,
+  Document,
+  Error,
+  Node,
+  Parser,
+  SaxParser,
+  XPath: { Context, Object: XPathObject },
+  get defaultSaveNoEmptyTags(): boolean {
+    if (xmlSaveNoEmptyTags) return true;
+    else return false;
+  },
+  set defaultSaveNoEmptyTags(value: unknown) {
+    if (value === false) {
+      xmlSaveNoEmptyTags = false;
+    } else if (value === true) {
+      xmlSaveNoEmptyTags = true;
+    } else {
+      throw new ArgumentError("Invalid argument, must be a boolean");
+    }
+  },
+};
 
 export const LibXML = { XML };
 constSet(TopLevel, "LibXML", LibXML);

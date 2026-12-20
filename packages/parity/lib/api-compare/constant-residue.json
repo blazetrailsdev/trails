@@ -1218,7 +1218,7 @@
   },
   "libxml-ruby": {
     "rows": 9,
-    "excluded": [],
+    "excluded": ["xpath/context.ts::Context", "xpath/object.ts::Object"],
     "unwalked": [],
     "residue": {
       "attr.ts::Attr": "LibXML::XML::Attr",

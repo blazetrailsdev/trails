@@ -4,6 +4,8 @@ import type { XmlDocument } from "libxml2-wasm";
 import { Node } from "./node.js";
 import { Parser, type ParserOptions } from "./parser.js";
 import type { IO } from "./parser/context.js";
+import { Context as XPathContext } from "./xpath/context.js";
+import type { Object as XPathObject } from "./xpath/object.js";
 
 /** @noRailsEquivalent PERMANENT */
 export const registry: WeakMap<XmlDocument, Document> = new WeakMap();
@@ -69,6 +71,28 @@ export class Document {
     }
 
     return this._xdoc.toString({ format: indent });
+  }
+
+  context(nslist: string | unknown[] | Record<string, string> | null = null): XPathContext {
+    const context = new XPathContext(this);
+    context.node = this.root!;
+    context.registerNamespacesFromNode(this.root);
+    if (nslist != null) context.registerNamespaces(nslist);
+    return context;
+  }
+
+  find(
+    xpath: string,
+    nslist: string | unknown[] | Record<string, string> | null = null,
+  ): XPathObject {
+    return this.context(nslist).find(xpath);
+  }
+
+  findFirst(
+    xpath: string,
+    nslist: string | unknown[] | Record<string, string> | null = null,
+  ): Node | null {
+    return this.find(xpath, nslist).first;
   }
 
   nodeTypeName(): string {
