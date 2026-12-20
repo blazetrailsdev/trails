@@ -1,5 +1,6 @@
 import * as playwright from "playwright";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 import { createServer, preview } from "vite";
 
 let server;
@@ -146,6 +147,16 @@ page.on("pageerror", (e) => {
 const mailerRequests = [];
 const infoRequests = [];
 const starterRequests = [];
+let chatBytes = 0;
+context.on("requestfinished", async (r) => {
+  if (!/\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//.test(r.url())) return;
+  const response = await r.response().catch(() => null);
+  if (!response || response.fromServiceWorker()) return;
+  const encoded = (await response.allHeaders())["content-encoding"];
+  if (encoded)
+    chatBytes += (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize;
+  else chatBytes += gzipSync((await response.body().catch(() => null)) ?? Buffer.alloc(0)).length;
+});
 context.on("request", (r) => {
   if (r.serviceWorker()) return;
   if (
@@ -1363,15 +1374,32 @@ try {
         },
         [action, fields, method],
       );
-    await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
-    await chat.locator('input[name="email_address"]').fill("mara@example.com");
-    await chat.locator('input[name="password"]').fill("secret123456");
-    await chat.locator('button[name="log_in"]').click();
     await chat
       .locator("#composer, [data-controller~=composer]")
       .first()
       .waitFor({ timeout: 60_000 });
-    console.log("chat's seeded user signs in");
+    console.log("chat opens signed in as its first seeded user");
+    await chat.locator("#shared_rooms a").first().waitFor({ timeout: 60_000 });
+    console.log("chat's first page lists the rooms");
+    const runtimeFrame = page.frames().find((f) => /\/runtime\.html/.test(f.url()));
+    const newest = await runtimeFrame.evaluate(async () => {
+      const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
+      const row = await db.getFirstAsync("SELECT MAX(created_at) AS at FROM messages");
+      return Date.parse(`${row.at.replace(" ", "T")}Z`);
+    });
+    if (!(Math.abs(Date.now() - newest) < 15 * 60_000)) {
+      throw new Error(
+        `chat's newest seeded message is not from now: ${new Date(newest).toISOString()}`,
+      );
+    }
+    console.log("chat's seeded messages are shifted so the newest is from now");
+    const CHAT_BUDGET = 15 * 1024 * 1024;
+    if (chatBytes > CHAT_BUDGET) {
+      throw new Error(`opening chat transferred ${chatBytes} bytes, over ${CHAT_BUDGET}`);
+    }
+    console.log(
+      `opening chat transferred ${(chatBytes / 1024 / 1024).toFixed(1)} MB of its chunks, assets and image`,
+    );
 
     const assets = await chat.locator("body").evaluate(async () => {
       const deadline = Date.now() + 30_000;
@@ -1401,6 +1429,33 @@ try {
       .locator(".message:not([data-pending-message])", { hasText: "Hello from the Lexxy composer" })
       .waitFor({ timeout: 60_000 });
     console.log("chat's Lexxy composer sends a message");
+    const attachments = () =>
+      chat.locator(".message:not([data-pending-message]) img.message__attachment").count();
+    const attached = await attachments();
+    await chat
+      .locator('[data-controller~=composer] input[type="file"]')
+      .first()
+      .setInputFiles({
+        name: "smoke.png",
+        mimeType: "image/png",
+        buffer: await readFile(
+          new URL("../../../../examples/chat/db/seeds/attachments/chart.png", import.meta.url),
+        ),
+      });
+    await page.waitForFunction(
+      async ([count]) => {
+        const doc = document.querySelector("#preview")?.contentDocument;
+        const images = [
+          ...(doc?.querySelectorAll(
+            ".message:not([data-pending-message]) img.message__attachment",
+          ) ?? []),
+        ];
+        return images.length > count && images.at(-1).complete && images.at(-1).naturalWidth > 0;
+      },
+      [attached],
+      { timeout: 60_000 },
+    );
+    console.log("chat uploads an image and shows it");
     await chat
       .locator("turbo-cable-stream-source[connected]")
       .first()

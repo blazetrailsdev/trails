@@ -72,7 +72,10 @@ async function appFiles(root: string, entries: string[]): Promise<Record<string,
     const stat = await fs.stat!(root + rel);
     if (stat.isDirectory()) {
       for (const name of (await fs.readdir!(root + rel)).sort()) {
-        if (!/^(node_modules|dist|dist-test|.*\.tsbuildinfo)$/.test(name))
+        if (
+          !/^(node_modules|dist|dist-test|.*\.tsbuildinfo)$/.test(name) &&
+          !/^app\/javascript\/.*\.(mp3|gif|webp|png|jpe?g)$/.test(`${rel}/${name}`)
+        )
           await walk(`${rel}/${name}`);
       }
     } else {
@@ -129,7 +132,15 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
           new QueryAttribute("data", data, new BinaryType()),
         ]);
       }
-      for (const [key, value] of Object.entries({ trails: version, name, open })) {
+      const { newest, signIn } = EXAMPLES[name];
+      const meta = {
+        trails: version,
+        name,
+        open,
+        ...(newest ? { newest } : {}),
+        ...(signIn ? { sign_in: JSON.stringify(signIn) } : {}),
+      };
+      for (const [key, value] of Object.entries(meta)) {
         await conn.execQuery("INSERT INTO trails_meta VALUES (?, ?)", "SQL", [key, value]);
       }
       await conn.execute(`PRAGMA application_id = ${APPLICATION_ID}`);

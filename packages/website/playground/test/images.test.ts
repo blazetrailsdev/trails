@@ -20,7 +20,7 @@ describe("starterImages", () => {
         ["blog", "app/controllers/posts-controller.ts"],
         ["bookshelf", "app/models/book.ts"],
         ["new", "config/routes.ts"],
-        ["chat", "app/models/message.ts"],
+        ["chat", "app/controllers/messages-controller.ts"],
       ]) {
         const path = `${dir}/${name}.sqlite`;
         await fs.writeFile!(path, images[`images/${name}.sqlite`]);
@@ -30,7 +30,17 @@ describe("starterImages", () => {
         const meta = Object.fromEntries(
           (await db.execute("SELECT key, value FROM trails_meta")) as [string, string][],
         );
-        expect(meta).toEqual({ trails: expect.any(String), name, open });
+        expect(meta).toEqual({
+          trails: expect.any(String),
+          name,
+          open,
+          ...(name === "chat"
+            ? {
+                newest: "messages.created_at",
+                sign_in: JSON.stringify(["mara@example.com", "secret123456"]),
+              }
+            : {}),
+        });
         const versions = (await db.execute("SELECT version FROM schema_migrations")) as unknown[][];
         if (name !== "new") expect(versions.length).toBeGreaterThan(1);
         const names = ((await db.execute("SELECT name FROM sqlar")) as unknown[][]).map(

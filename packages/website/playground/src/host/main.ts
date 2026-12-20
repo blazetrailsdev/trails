@@ -296,7 +296,7 @@ let precacheExcept: string[] | null = null;
 let booted = false;
 function precache(except: string[]): void {
   const unlisted = Object.entries(EXAMPLES)
-    .filter(([id, e]) => e.starter === false && id !== example)
+    .filter(([id, e]) => (e.starter === false || e.precache === false) && id !== example)
     .flatMap(([id]) => [`images/${id}.sqlite`, `assets/starter-${id}-`]);
   precacheExcept = [...except, ...unlisted];
   if (booted) flushPrecache();
