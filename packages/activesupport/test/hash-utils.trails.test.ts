@@ -22,6 +22,12 @@ describe("transformKeys on a plain object", () => {
   it("answers a plain object when the block yields strings", () => {
     expect(transformKeys({ x: 1 }, (k) => k.toUpperCase())).toEqual({ X: 1 });
   });
+
+  it("stores a __proto__ key as an own property, leaving the prototype alone", () => {
+    const result = transformKeys({ x: 1 }, () => "__proto__");
+    expect(Object.hasOwn(result, "__proto__")).toBe(true);
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+  });
 });
 
 describe("reverseMerge on a Hash receiver", () => {
