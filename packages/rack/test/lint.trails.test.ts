@@ -113,3 +113,11 @@ it("rack.input#read accepts a binary (Uint8Array) buffer", async () => {
   await expect(p).rejects.toThrow(LintError);
   await expect(p).rejects.toThrow(/read called with non-String buffer/);
 });
+
+it("accepts a binary header value and checks its bytes", async () => {
+  const location = new TextEncoder().encode("/café");
+  const [, headers] = await new Lint(async () => [302, { location }, []]).call(env());
+  expect(headers["location"]).toBe(location);
+  const split = new Lint(async () => [302, { location: new TextEncoder().encode("/a\nb") }, []]);
+  await expect(split.call(env())).rejects.toThrow(LintError);
+});

@@ -915,6 +915,24 @@ describe("Rack::Handler::Node", () => {
       expect(text).not.toContain("never written");
     });
 
+    it("writes the bytes of a binary header value in a hijacked response head", async () => {
+      const location = new TextEncoder().encode("/café");
+      let text = "";
+      await serving(
+        async () => [302, { location, "rack.hijack": (stream: TCPSocket) => stream.close() }, []],
+        async (url) => {
+          const socket = await rawSocket(url, "/");
+          text = await new Promise<string>((resolve) => {
+            let received = "";
+            socket.on("data", (chunk) => (received += chunk.toString("latin1")));
+            socket.on("close", () => resolve(received));
+          });
+        },
+      );
+
+      expect(text).toContain(`location: ${String.fromCharCode(...location)}\r\n`);
+    });
+
     it("reports an error raised after a hijack and leaves the socket to the app", async () => {
       const rejections: unknown[] = [];
       const onRejection = (reason: unknown): void => void rejections.push(reason);

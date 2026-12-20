@@ -2233,8 +2233,11 @@ describe("OmniAuth::Strategy", () => {
         expect(setupRequests).toEqual([["/auth/test/setup", "GET"]]);
         expect(env["PATH_INFO"]).toBe("/auth/test");
         expect(env["REQUEST_METHOD"]).toBe("POST");
-        expect(debug).toHaveBeenCalledWith(
-          "(test) Calling through to underlying application for setup.",
+        expect(debug.mock.calls).toSatisfy(
+          (calls: unknown[][]) =>
+            calls.filter(
+              ([m]) => m === "(test) Calling through to underlying application for setup.",
+            ).length === 1,
         );
       });
       it("calls a setup endpoint with the env", async () => {
@@ -2244,7 +2247,11 @@ describe("OmniAuth::Strategy", () => {
         const env = makeEnv("/auth/test");
         await new ExampleStrategy(app, { setup }).call(env);
         expect(env["setup_ran"]).toBe(true);
-        expect(debug).toHaveBeenCalledWith("(test) Setup endpoint detected, running now.");
+        expect(debug.mock.calls).toSatisfy(
+          (calls: unknown[][]) =>
+            calls.filter(([m]) => m === "(test) Setup endpoint detected, running now.").length ===
+            1,
+        );
       });
       it("fails with the error raised by the setup route", async () => {
         const app = (env: Env) => {

@@ -652,7 +652,7 @@ async function closeBody(body: RackResponse[2]): Promise<void> {
   else if (finish) await finish.call(body);
 }
 
-function responseHead(status: number, headers: Record<string, string | string[]>): string {
+function responseHead(status: number, headers: Record<string, string | string[]>): Uint8Array {
   const lines = [`HTTP/1.1 ${status} ${HTTP_STATUS_CODES[status] ?? ""}`.trimEnd()];
   let connection = false;
   for (const [key, value] of Object.entries(headers)) {
@@ -660,7 +660,7 @@ function responseHead(status: number, headers: Record<string, string | string[]>
     for (const each of Array.isArray(value) ? value : [value]) lines.push(`${key}: ${each}`);
   }
   if (!connection) lines.push("connection: close");
-  return `${lines.join("\r\n")}\r\n\r\n`;
+  return Uint8Array.from(`${lines.join("\r\n")}\r\n\r\n`, (c) => c.charCodeAt(0));
 }
 
 function parseUri(str: string, scheme: string, host: string): URL {
