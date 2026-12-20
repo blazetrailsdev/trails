@@ -233,6 +233,7 @@ describe("NamespacedMailerGeneratorTest", () => {
   it("mailer skeleton is created", async () => {
     await t.runGenerator();
     await t.assertFile("app/mailers/test_app/notifier-mailer.ts", (mailer: string) => {
+      expect(mailer).toMatch(/^import \{ ApplicationMailer \} from "\.\/application-mailer\.ts";/m);
       expect(mailer).toMatch(/class NotifierMailer extends ApplicationMailer/);
       expect(mailer).not.toMatch(/default\(\{ from: "from@example\.com" \}\)/);
     });
@@ -249,6 +250,7 @@ describe("NamespacedMailerGeneratorTest", () => {
   it("invokes default test framework", async () => {
     await t.runGenerator();
     await t.assertFile("test/mailers/test_app/notifier-mailer.test.ts", (test: string) => {
+      expect(test).toMatch(/^import "\.\.\/\.\.\/test-helper\.ts";/m);
       expect(test).toMatch(/class NotifierMailerTest extends ActionMailer\.TestCase/);
       expect(test).toMatch(/"foo"/);
       expect(test).toMatch(/"bar"/);
