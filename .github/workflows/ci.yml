@@ -1966,7 +1966,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -d activerecord_unittest \
             -v ON_ERROR_STOP=1 -f scripts/db-init/postgres/01-rails-role.sql
-      - run: pnpm vitest run packages/trailties/test/application/rake/multi-dbs.test.ts
+      - run: pnpm vitest run packages/trailties/test/application/rake/multi-dbs.test.ts packages/trailties/test/application/bin-setup.test.ts
         env:
           ARCONN: postgresql
           PGHOST: localhost

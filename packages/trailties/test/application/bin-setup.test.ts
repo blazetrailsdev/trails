@@ -6,6 +6,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
 
@@ -51,7 +52,34 @@ describe("ApplicationTests", () => {
       });
     });
 
-    // BLOCKED: trailties-test-application-uploads-and-bin-setup
-    it.skip("bin setup output", () => {});
+    it.skipIf(ENV.ARCONN !== "postgresql")("bin setup output", async () => {
+      await Dir.chdir(await t.appPath(), async () => {
+        try {
+          await t.trails("db:system:change", "--to=postgresql");
+          await t.trails("db:drop", { allowFailure: true });
+
+          await t.appFile("db/schema.ts", "");
+
+          let output = await rbFBackquote("bin/setup --skip-server 2>&1");
+
+          output = output.replace(
+            /(?<=^== Installing dependencies ==\n)[\s\S]*?(?=^\n== Preparing database ==$)/m,
+            "",
+          );
+          output = output.replaceAll(/^.*warning:\s.*\n/gm, "");
+
+          expect(output).toBe(`== Installing dependencies ==
+
+== Preparing database ==
+Created database 'app_development'
+Created database 'app_test'
+
+== Removing old logs and tempfiles ==
+`);
+        } finally {
+          await t.trails("db:drop", { allowFailure: true });
+        }
+      });
+    });
   });
 });
