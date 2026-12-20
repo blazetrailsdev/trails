@@ -5,6 +5,7 @@ import { rbBuiltinClassName } from "../object.js";
 import { Range } from "../range.js";
 import { TypeError } from "../type-error.js";
 import { bytes, isCharBoundary, strNew } from "./bytes.js";
+import { b } from "./b.js";
 import { rbEncAssociate, rbObjEncoding } from "./force-encoding.js";
 import {
   checkArity,
@@ -29,7 +30,7 @@ function strEnsureBytePos(b: number[], pos: number): void {
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrBytesize(str: string | Uint8Array): number {
-  return typeof str === "string" ? bytes(str).length : str.length;
+  return typeof str === "string" ? b(str).length : str.length;
 }
 
 /**
