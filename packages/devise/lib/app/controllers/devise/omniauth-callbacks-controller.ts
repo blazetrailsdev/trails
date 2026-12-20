@@ -3,7 +3,8 @@ import { TopLevel, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
 
-type Request = { env: Record<string, unknown>; getHeader(name: string): unknown };
+type OmniAuthRequest = { env: Record<string, unknown>; getHeader(name: string): unknown };
+type Strategy = { name: string };
 type OmniAuthError = { errorReason?: unknown; error?: unknown };
 
 export class OmniauthCallbacksController extends DeviseController {
@@ -19,23 +20,25 @@ export class OmniauthCallbacksController extends DeviseController {
 
   async failure(): Promise<void> {
     await this.setFlashMessageBang("alert", "failure", {
-      kind: TopLevel.OmniAuth!.Utils.camelize((this.failedStrategy() as { name: string }).name),
+      kind: TopLevel.OmniAuth!.Utils.camelize(this.failedStrategy().name),
       reason: this.failureMessage(),
     });
-    await this.redirectTo(this.afterOmniauthFailurePathFor(this.resourceName()) as string);
+    await this.redirectTo(this.afterOmniauthFailurePathFor(this.resourceName()));
   }
 
   /** @internal */
-  protected failedStrategy(): unknown {
-    const request = this.request as unknown as Request;
-    return rbObjRespondTo(request, "getHeader")
-      ? request.getHeader("omniauth.error.strategy")
-      : request.env["omniauth.error.strategy"];
+  protected failedStrategy(): Strategy {
+    const request = this.request as unknown as OmniAuthRequest;
+    return (
+      rbObjRespondTo(request, "getHeader")
+        ? request.getHeader("omniauth.error.strategy")
+        : request.env["omniauth.error.strategy"]
+    ) as Strategy;
   }
 
   /** @internal */
   protected failureMessage(): string | null {
-    const request = this.request as unknown as Request;
+    const request = this.request as unknown as OmniAuthRequest;
     const exception = (
       rbObjRespondTo(request, "getHeader")
         ? request.getHeader("omniauth.error")
@@ -54,7 +57,7 @@ export class OmniauthCallbacksController extends DeviseController {
   }
 
   /** @internal */
-  protected afterOmniauthFailurePathFor(scope: string): unknown {
+  protected afterOmniauthFailurePathFor(scope: string): string {
     return this.newSessionPath(scope);
   }
 

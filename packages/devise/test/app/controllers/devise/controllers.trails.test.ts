@@ -7,6 +7,7 @@ import { Devise } from "../../../../lib/index.js";
 import { ConfirmationsController } from "../../../../lib/app/controllers/devise/confirmations-controller.js";
 import { PasswordsController } from "../../../../lib/app/controllers/devise/passwords-controller.js";
 import { RegistrationsController } from "../../../../lib/app/controllers/devise/registrations-controller.js";
+import { OmniauthCallbacksController } from "../../../../lib/app/controllers/devise/omniauth-callbacks-controller.js";
 import { UnlocksController } from "../../../../lib/app/controllers/devise/unlocks-controller.js";
 import { useDeviseSchema } from "../../../orm/active-record.js";
 import { teardown, swap } from "../../../support/helpers.js";
@@ -144,5 +145,36 @@ describe("Devise controllers", () => {
     expect(t.response.status).toBe(204);
     await t.delete(t.destroyUserSessionPath({ format: "json" }));
     expect(t.response.status).toBe(401);
+  });
+  it("OmniauthCallbacksController humanizes the omniauth error into the failure flash", async ({
+    task,
+  }) => {
+    const controller = await build(OmniauthCallbacksController, task.name);
+    const env = controller.request.env;
+    env["omniauth.error.strategy"] = { name: "facebook" };
+    env["omniauth.error.type"] = "invalid_credentials";
+    env["omniauth.error"] = null;
+    const flash = stub(controller, "setFlashMessageBang", async () => undefined);
+    const redirect = stub(controller, "redirectTo", async () => undefined);
+
+    await controller.failure();
+
+    expect(flash).toHaveBeenCalledWith("alert", "failure", {
+      kind: "Facebook",
+      reason: "Invalid credentials",
+    });
+    expect(redirect).toHaveBeenCalledWith("/users/sign-in");
+
+    env["omniauth.error"] = { errorReason: "access_denied", error: "ignored" };
+    await controller.failure();
+    expect(flash.mock.calls[1][2]).toEqual({ kind: "Facebook", reason: "Access denied" });
+
+    env["omniauth.error"] = { error: "bad_token" };
+    await controller.failure();
+    expect(flash.mock.calls[2][2]).toEqual({ kind: "Facebook", reason: "Bad token" });
+  });
+
+  it("OmniauthCallbacksController is autoloaded under Devise", () => {
+    expect(Devise.OmniauthCallbacksController).toBe(OmniauthCallbacksController);
   });
 });
