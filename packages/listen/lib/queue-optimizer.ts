@@ -4,6 +4,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { fetch, type Hash } from "@blazetrails/ruby-compat/hash";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 
 import type { QueueEvent } from "./event/queue.js";
 import { logger } from "./logger.js";
@@ -68,13 +69,17 @@ export class QueueOptimizer {
       ]);
     }
 
-    this._config.debug(`listen: raw changes: ${rbInspect(actions)}`);
+    this._config.debug(
+      `listen: raw changes: ${rbInspect(actions.map(([type, path]) => [type == null ? null : stringToSym(type), path]))}`,
+    );
 
     const squashed: SquashedChanges = { modified: [], added: [], removed: [] };
     for (const [type, path] of actions) {
       if (type != null) squashed[type as keyof SquashedChanges].push(path);
     }
-    this._config.debug(`listen: final changes: ${rbInspect(squashed)}`);
+    this._config.debug(
+      `listen: final changes: ${rbInspect(Object.fromEntries(Object.entries(squashed).map(([type, paths]) => [stringToSym(type), paths])))}`,
+    );
     return squashed;
   }
 

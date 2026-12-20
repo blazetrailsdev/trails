@@ -97,4 +97,20 @@ describe("Listen::QueueOptimizer::Config", () => {
 
     expect(messages).toEqual(["listen: raw changes: []"]);
   });
+
+  it("_squash_changes debugs the raw and final changes with Symbol types", async () => {
+    const messages: unknown[] = [];
+    const config = {
+      isExist: async () => true,
+      isSilenced: () => false,
+      debug: (progname: unknown) => (messages.push(progname), true),
+    } as unknown as InstanceType<typeof QueueOptimizer.Config>;
+
+    await new QueueOptimizer(config).smooshChanges([["file", "added", ".", "foo", null]]);
+
+    expect(messages).toEqual([
+      'listen: raw changes: [[:added, "foo"]]',
+      'listen: final changes: {:modified=>[], :added=>["foo"], :removed=>[]}',
+    ]);
+  });
 });

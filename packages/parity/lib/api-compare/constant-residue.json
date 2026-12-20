@@ -917,7 +917,7 @@
     }
   },
   "connection-pool": {
-    "rows": 6,
+    "rows": 5,
     "excluded": ["connection-pool.ts::ConnectionPool"],
     "unwalked": [
       "connection-pool.ts::ConnectionPool.Error",
@@ -925,7 +925,6 @@
       "connection-pool.ts::ConnectionPool.TimeoutError"
     ],
     "residue": {
-      "fork.ts::ForkTracker": "ConnectionPool::ForkTracker",
       "timed-stack.ts::TimedStack": "ConnectionPool::TimedStack",
       "wrapper.ts::Wrapper": "ConnectionPool::Wrapper"
     }

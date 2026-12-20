@@ -1544,6 +1544,40 @@ export function extractFromProgram(
         if (!ts.isExpressionStatement(stmt) || !ts.isBinaryExpression(stmt.expression)) continue;
         const { left, right, operatorToken } = stmt.expression;
         if (operatorToken.kind !== ts.SyntaxKind.EqualsToken) continue;
+        if (
+          ts.isIdentifier(left) &&
+          ts.isObjectLiteralExpression(right) &&
+          /^[A-Z]/.test(left.text)
+        ) {
+          const decl = checker.getSymbolAtLocation(left)?.valueDeclaration;
+          const exported =
+            decl !== undefined &&
+            ts.isVariableDeclaration(decl) &&
+            decl.getSourceFile() === sourceFile &&
+            ts.isVariableStatement(decl.parent.parent) &&
+            (decl.parent.parent.modifiers ?? []).some(
+              (m) => m.kind === ts.SyntaxKind.ExportKeyword,
+            );
+          if (!exported || info.modules[`${relPath}:${left.text}`]) continue;
+          const instanceMethods = harvestObjectLiteralMethods(
+            right,
+            checker,
+            relPath,
+            undefined,
+            conventions,
+          );
+          if (instanceMethods.length === 0) continue;
+          info.modules[`${relPath}:${left.text}`] = {
+            name: left.text,
+            file: relPath,
+            includes: [],
+            extends: [],
+            instanceMethods,
+            classMethods: [],
+          };
+          fileHasClassOrModule = true;
+          continue;
+        }
         if (!ts.isPropertyAccessExpression(left) || !ts.isIdentifier(left.expression)) continue;
         if (!ts.isFunctionExpression(right) && !ts.isArrowFunction(right)) continue;
         const sym0 = checker.getSymbolAtLocation(left.expression);
