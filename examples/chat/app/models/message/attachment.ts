@@ -56,7 +56,8 @@ export const Attachment = defineModule(
   undefined,
   {
     async ensureAttachmentAnalyzed(this: Message): Promise<void> {
-      if (this.attachment.isAttached()) await this.attachment.analyze();
+      await this.attachment.load();
+      await this.attachment.analyze();
     },
 
     async processAttachmentThumbnail(this: Message): Promise<void> {
