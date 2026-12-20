@@ -314,5 +314,29 @@ describe("Dalli::Instrumentation", () => {
         });
       });
     });
+
+    describe("stable semantic convention attribute names", () => {
+      it("uses db.operation.name instead of db.operation", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.get("nonexistent");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.attributes["db.operation.name"]).toBe("get");
+          expect(span.attributes["db.operation"]).toBeUndefined();
+        });
+      });
+
+      it("uses db.system.name instead of db.system", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.get("nonexistent");
+
+          const span = mockTracer.spans.at(-1)!;
+
+          expect(span.attributes["db.system.name"]).toBe("memcached");
+          expect(span.attributes["db.system"]).toBeUndefined();
+        });
+      });
+    });
   });
 });
