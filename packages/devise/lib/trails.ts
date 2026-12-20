@@ -19,15 +19,6 @@ declare module "@blazetrails/trailties/trailtie/configuration" {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
-async function requireOmniAuth(): Promise<void> {
-  try {
-    await rbFRequire(Devise.loadPath, "devise/omniauth");
-  } catch (e) {
-    if (!String(e).includes("@blazetrails/omniauth")) throw e;
-  }
-}
-
 export class Engine extends TrailsEngine {
   static {
     TrailsEngine.register(this, import.meta.dirname);
@@ -51,14 +42,6 @@ export class Engine extends TrailsEngine {
     this.initializer("devise.deprecator", (app: Application) => {
       if (rbObjRespondTo(app, "deprecators")) app.deprecators.set("devise", Devise.deprecator());
     });
-
-    this.initializer(
-      "devise.omniauth_autoload",
-      { before: "load_config_initializers" },
-      async () => {
-        await requireOmniAuth();
-      },
-    );
 
     this.initializer("devise.url_helpers", () => {
       Devise.includeHelpers(Devise.Controllers);

@@ -1,4 +1,6 @@
 import "./constants.generated.js";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import { Devise as DeviseModule } from "./namespaces.js";
 
 export { Devise, Getter } from "./devise.js";
 export { Delegator } from "./delegator.js";
@@ -31,3 +33,14 @@ export { Timeoutable } from "./models/timeoutable.js";
 export { Trackable } from "./models/trackable.js";
 export { Omniauthable } from "./models/omniauthable.js";
 export { VERSION } from "./version.js";
+
+/** @noRailsEquivalent PERMANENT */
+async function requireOmniAuth(): Promise<void> {
+  try {
+    await rbFRequire(DeviseModule.loadPath, "devise/omniauth");
+  } catch (e) {
+    if (!String(e).includes("@blazetrails/omniauth")) throw e;
+  }
+}
+
+await requireOmniAuth();
