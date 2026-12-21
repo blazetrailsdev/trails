@@ -94,8 +94,9 @@ export class BuildCommand extends Base {
     for (const engine of Trails.application?.railties() ?? []) {
       if (!(engine instanceof Engine)) continue;
       const klass = engine.constructor as typeof Engine;
-      if (!klass.isolated()) continue;
-      tableNamePrefixes[String(engine.config.defaultScope!.module)] = `${klass.engineName()}_`;
+      const module = engine.config.defaultScope?.module;
+      if (!klass.isolated() || typeof module !== "string") continue;
+      tableNamePrefixes[module] = `${klass.engineName()}_`;
     }
     const { exitStatus, output } = await typecheck({
       configPath: File.join(cwd, "tsconfig.json"),

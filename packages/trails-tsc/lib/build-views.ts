@@ -272,9 +272,12 @@ async function compileViews(
     emitRoutesAugmentation(
       Trails == null || application == null
         ? []
-        : [application, ...application.railties()].flatMap((engine) =>
-            engine instanceof Trails.Engine ? engine.routes().namedRoutes.helperNames() : [],
-          ),
+        : [
+            ...application.routes().namedRoutes.helperNames(),
+            ...[...application.railties()].flatMap((engine) =>
+              engine instanceof Trails.Engine ? engine.routes().namedRoutes.helperNames() : [],
+            ),
+          ],
     ),
   );
   return { count: files.length, files, skipped };

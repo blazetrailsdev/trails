@@ -83,18 +83,20 @@ describe("Trails::Engine::CommandsTest", { timeout: 300_000 }, () => {
   });
 
   it("console command work inside engine", async () => {
+    const replica = File.join(t._destinationRoot, "replica");
+    await rbFBackquote(`mkfifo ${replica}`);
     await IO.popen(
       [
         { TERM: "dumb" },
         "sh",
         "-c",
-        `cd ${t.pluginPath()}; (sleep 30; echo quit) | script -qec 'bin/trails console' /dev/null 2>&1`,
+        `cd ${t.pluginPath()}; exec script -qec 'bin/trails console' /dev/null <> ${replica} 2>&1`,
       ],
       async (primary: PipeIO) => {
         try {
           await assertOutput(">", primary, 100);
         } finally {
-          t.kill(primary.pid()!);
+          await File.writeAsync(replica, ".exit\n");
         }
       },
     );
