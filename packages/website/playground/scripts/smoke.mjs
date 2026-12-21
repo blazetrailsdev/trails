@@ -151,10 +151,13 @@ let chatBytes = 0;
 const chatRequests = new Map();
 context.on("requestfinished", async (r) => {
   if (!/\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//.test(r.url())) return;
-  try {
-    r.frame();
-  } catch {
-    return;
+  if (r.serviceWorker()) return;
+  if (engine === "webkit") {
+    try {
+      r.frame();
+    } catch {
+      return;
+    }
   }
   const response = await r.response().catch(() => null);
   if (!response || response.fromServiceWorker()) return;
