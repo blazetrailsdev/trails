@@ -1,8 +1,28 @@
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import type { Client } from "../client.js";
 import type { CommandHost } from "../commands.js";
+import { ConnectionError } from "../errors.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
+type ServerHost = CommandHost & {
+  synchronize<T>(block: (client: Client) => T | Promise<T>): Promise<T>;
+};
+
 export const Server = {
+  bgrewriteaof(this: CommandHost): Promise<string> {
+    return this.sendCommand(["bgrewriteaof"]);
+  },
+
+  config(this: CommandHost, action: string, ...args: unknown[]): Promise<unknown> {
+    return this.sendCommand(["config", action, ...args], (reply) => {
+      if (Array.isArray(reply) && action === "get") {
+        return TopLevel.Redis!.Commands.Hashify(reply);
+      } else {
+        return reply;
+      }
+    });
+  },
+
   dbsize(this: CommandHost): Promise<number> {
     return this.sendCommand(["dbsize"]);
   },
@@ -69,6 +89,37 @@ export const Server = {
 
   save(this: CommandHost): Promise<string> {
     return this.sendCommand(["save"]);
+  },
+
+  shutdown(
+    this: ServerHost,
+    {
+      save = null,
+      now = false,
+      force = false,
+      abort = false,
+    }: { save?: boolean | null; now?: boolean; force?: boolean; abort?: boolean } = {},
+  ): Promise<unknown> {
+    const args: unknown[] = ["shutdown"];
+    if (save != null) args.push(save ? "SAVE" : "NOSAVE");
+    if (now) args.push("NOW");
+    if (force) args.push("FORCE");
+    if (abort) args.push("ABORT");
+
+    return this.synchronize((client) =>
+      client.disableReconnection(async () => {
+        try {
+          return await client.callV(args);
+        } catch (error) {
+          if (!(error instanceof ConnectionError)) throw error;
+          return null;
+        }
+      }),
+    );
+  },
+
+  slaveof(this: CommandHost, host: unknown, port: unknown): Promise<string> {
+    return this.sendCommand(["slaveof", host, port]);
   },
 
   time(this: CommandHost): Promise<[number, number]> {
