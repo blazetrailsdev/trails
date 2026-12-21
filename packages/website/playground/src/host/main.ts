@@ -1146,6 +1146,9 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "db":
       memoryDb = data.bytes!;
+      if (document.body.dataset.storage === "memory" && owner) {
+        saveDatabase(example, memoryDb).catch((e: unknown) => log("warn", String(e)));
+      }
       break;
     case "storage":
       document.body.dataset.storage = data.storage;
