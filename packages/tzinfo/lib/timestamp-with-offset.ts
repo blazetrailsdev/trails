@@ -11,6 +11,8 @@ import { WithOffset } from "./with-offset.js";
 export interface TimestampWithOffset extends WithOffset {}
 
 export class TimestampWithOffset extends Timestamp {
+  timezoneOffset: TimezoneOffset | null = null;
+
   static setTimezoneOffset(
     timestamp: Timestamp | null,
     timezoneOffset: TimezoneOffset | null,
@@ -25,8 +27,6 @@ export class TimestampWithOffset extends Timestamp {
       ) as TimestampWithOffset
     ).setTimezoneOffset(timezoneOffset);
   }
-
-  timezoneOffset: TimezoneOffset | null = null;
 
   setTimezoneOffset(timezoneOffset: TimezoneOffset | null): this {
     if (!timezoneOffset) throw new ArgumentError("timezone_offset must be specified");

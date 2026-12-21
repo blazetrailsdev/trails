@@ -81,7 +81,7 @@ export class TimeWithOffset extends Time {
     return this.ifTimezoneOffset(super.toDatetime(), (o, dt) => {
       const offset = dt.offset;
       let result: DateTime = DateTimeWithOffset.jd(
-        new Rational(dt.jd, 1).add(dt.dayFraction).add(offset.mul(-1)),
+        new Rational(dt.jd, 1).add(dt.dayFraction).minus(offset),
       );
       if (!offset.isZero()) result = result.newOffset(offset);
       return (result as DateTimeWithOffset).setTimezoneOffset(o);
