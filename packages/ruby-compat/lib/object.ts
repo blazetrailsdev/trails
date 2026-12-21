@@ -968,7 +968,15 @@ const CORE_METHOD_TABLES: Map<unknown, MethodTable> = new Map<unknown, MethodTab
 function _hashClassMethod(recv: unknown, mid: string): MethodEntry {
   const proto = (rbObjClass(recv) as { prototype?: object }).prototype;
   if (proto === undefined || !DEFINED_METHODS.get(proto)?.has(mid)) return null;
-  const value: unknown = Object.getOwnPropertyDescriptor(proto, mid)?.value;
+  const entry = Object.getOwnPropertyDescriptor(proto, mid)!;
+  if (!("value" in entry)) {
+    const get = entry.get;
+    return (self, ...args) => {
+      if (args.length > 0) rbErrorArity(args.length, 0, 0);
+      return get?.call(self);
+    };
+  }
+  const value: unknown = entry.value;
   return typeof value === "function"
     ? (self: unknown, ...args: unknown[]) => (value as AnyFunction).apply(self, args)
     : null;
