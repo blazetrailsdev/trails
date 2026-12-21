@@ -114,6 +114,14 @@ describe("File", () => {
     );
   });
 
+  it("reading a directory raises Errno::EISDIR with MRI's message", () => {
+    const root = fixture();
+    expect(() => File.open(root, "r", (f) => f.read())).toThrow(new Errno.EISDIR(root, "io_fread"));
+    expect(() => File.open(root, "rb:bom|utf-8", (f) => f.read())).toThrow(
+      /^Is a directory @ io_fillbuf - fd:\d+ \//,
+    );
+  });
+
   it("expand_path expands a leading ~ in the name and the base", () => {
     const { HOME, USER } = env;
     try {
