@@ -2,12 +2,15 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { LoadError } from "../lib/load-error.js";
 import {
   LOAD_PATH,
   isCompiledFile,
   loadIseqEval,
   rbFLoad,
   rbFRequire,
+  rbProvide,
+  rbRequireLoaded,
   rbFRequireFile,
   registerCompiledFiles,
   resolveTsThenJs,
@@ -282,5 +285,19 @@ describe("rbFRequire", () => {
     await expect(first).rejects.toThrow("boom");
     expect(await second).toBe(true);
     expect(calls).toBe(2);
+  });
+});
+
+describe("rbProvide", () => {
+  it("marks a feature loaded without loading it", async () => {
+    const load = vi.fn(async () => ({}));
+    rbProvide("trails-test/provided");
+    expect(rbRequireLoaded("trails-test/provided")).toEqual({});
+    expect(await rbFRequire({ "trails-test/provided": load }, "trails-test/provided")).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("leaves a feature it never provided unloaded", () => {
+    expect(() => rbRequireLoaded("trails-test/never-provided")).toThrow(LoadError);
   });
 });
