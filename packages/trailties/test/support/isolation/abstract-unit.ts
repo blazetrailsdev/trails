@@ -4,7 +4,6 @@ import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { extend, include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
@@ -41,16 +40,19 @@ async function puts(
   string: string | Uint8Array,
   mode: "w" | "a" | "wb" = "w",
 ): Promise<void> {
-  const fs = getFs();
   if (string instanceof Uint8Array) {
-    if (string.at(-1) === 0x0a) return await fs.writeFile!(file, string);
+    if (string.at(-1) === 0x0a) {
+      await File.writeAsync(file, string);
+      return;
+    }
     const bytes = new Uint8Array(string.length + 1);
     bytes.set(string);
     bytes[string.length] = 0x0a;
-    return await fs.writeFile!(file, bytes);
+    await File.writeAsync(file, bytes);
+    return;
   }
-  const prior = mode === "a" && (await fs.exists(file)) ? await fs.readFile(file, "utf-8") : "";
-  await fs.writeFile!(file, prior + (string.endsWith("\n") ? string : `${string}\n`));
+  const prior = mode === "a" && (await File.isExistAsync(file)) ? await File.readAsync(file) : "";
+  await File.writeAsync(file, prior + (string.endsWith("\n") ? string : `${string}\n`));
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -111,7 +113,7 @@ export class Bukkit {
   }
 
   async delete(file: string): Promise<void> {
-    await getFs().unlink!(`${this.path}/${file}`);
+    await File.deleteAsync(`${this.path}/${file}`);
   }
 }
 
@@ -130,7 +132,6 @@ export class Generation {
 
   /** @inventedArm if — PERMANENT */
   async buildApp(options: { initializers?: boolean; multiDb?: boolean } = {}): Promise<void> {
-    const fs = getFs();
     this._prevTrailsAppClass = Trails.appClass;
     this._prevTrailsApplication = Trails.application;
     Trails.appClass = null;
@@ -158,7 +159,7 @@ export class Generation {
       for (const initializer of await Dir.globAsync(
         File.join(appPath, "config/initializers/**/*.ts"),
       )) {
-        await fs.unlink!(initializer);
+        await File.deleteAsync(initializer);
       }
     }
 
@@ -305,17 +306,14 @@ export default { development: env("development"), test: env("test"), production:
 
   /** @missingRailsCall unshift — PERMANENT */
   async engine(name: string, block?: (bukkit: Bukkit) => unknown): Promise<Bukkit> {
-    const fs = getFs();
     const appPath = await this.appPath();
     const dir = `${appPath}/random/${name}`;
     await FileUtils.mkdirPAsync(dir);
 
-    const app = (await fs.readFile(File.join(appPath, "config/application.ts"), "utf-8")).split(
-      "\n",
-    );
+    const app = (await File.readAsync(File.join(appPath, "config/application.ts"))).split("\n");
     app.splice(4, 0, `await import(${rbInspect(File.join(dir, "lib", `${name}.ts`))});`);
 
-    await fs.writeFile!(File.join(appPath, "config/application.ts"), app.join("\n"));
+    await File.writeAsync(File.join(appPath, "config/application.ts"), app.join("\n"));
 
     const bukkit = new Bukkit(dir);
     if (block != null) await block(bukkit);
@@ -359,10 +357,7 @@ export default { development: env("development"), test: env("test"), production:
 
   async addToTopOfConfig(str: string): Promise<void> {
     const appPath = await this.appPath();
-    const environment = await getFs().readFile(
-      File.join(appPath, "config/application.ts"),
-      "utf-8",
-    );
+    const environment = await File.readAsync(File.join(appPath, "config/application.ts"));
     const match = /(extends Trails\.Application \{\s*static \{\s*)/.exec(environment);
     if (match) {
       await puts(
@@ -377,10 +372,7 @@ export default { development: env("development"), test: env("test"), production:
 
   async addToConfig(str: string): Promise<void> {
     const appPath = await this.appPath();
-    const environment = await getFs().readFile(
-      File.join(appPath, "config/application.ts"),
-      "utf-8",
-    );
+    const environment = await File.readAsync(File.join(appPath, "config/application.ts"));
     if (/^\s*(?:const .*=\s*)?await\b/m.test(str)) {
       const declaration = environment.search(/\ndeclare module /);
       const at = declaration === -1 ? environment.length : declaration;
@@ -401,7 +393,7 @@ export default { development: env("development"), test: env("test"), production:
 
   async addToEnvConfig(env: string, str: string): Promise<void> {
     const file = File.join(await this.appPath(), "config/environments", `${env}.ts`);
-    let environment = await getFs().readFile(file, "utf-8");
+    let environment = await File.readAsync(file);
     if (/^\s*await\b/m.test(str)) {
       environment = environment.replace(
         /^Trails\.application\.configure\(function \(\)/m,
@@ -426,8 +418,8 @@ export default { development: env("development"), test: env("test"), production:
   }
 
   async removeFromFile(file: string, str: string): Promise<void> {
-    const contents = await getFs().readFile(file, "utf-8");
-    await getFs().writeFile!(file, contents.replace(new RegExp(str, "g"), ""));
+    const contents = await File.readAsync(file);
+    await File.writeAsync(file, contents.replace(new RegExp(str, "g"), ""));
   }
 
   async appFile(

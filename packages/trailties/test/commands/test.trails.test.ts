@@ -1,7 +1,7 @@
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { buildTemplates } from "@blazetrails/trails-tsc";
 import { TestUnitReporter } from "../../lib/test-unit/reporter.js";
@@ -63,6 +63,7 @@ describe("TestCommand", () => {
       const [env, ...args] = vi.mocked(rbFSystem).mock.lastCall!;
       expect(env).toEqual({
         PATH: expect.stringMatching(/node_modules\/\.bin/),
+        TRAILS_TEST_EXECUTABLE: "bin/trails test",
         TRAILS_TEST_VERBOSE: "1",
       });
       expect(args.slice(0, 3)).toEqual(["vitest", "run", "test/a.test.ts"]);
@@ -79,7 +80,7 @@ describe("TestCommand", () => {
     const usagePath = vi.spyOn(TestCommand, "usagePath").mockResolvedValue(usage);
     try {
       expect(source).toMatch(/commands\/test\/USAGE$/);
-      await getFs().writeFile!(usage, await getFs().readFile(source!, "utf8"));
+      await File.writeAsync(usage, await File.readAsync(source!));
       await buildTemplates([usage]);
       const command = new TestCommand();
       const say = vi.spyOn(command, "say").mockImplementation(() => {});
@@ -89,7 +90,7 @@ describe("TestCommand", () => {
       );
     } finally {
       usagePath.mockRestore();
-      await getFs().rm!(dir, { recursive: true, force: true });
+      await FileUtils.rmRfAsync(dir);
     }
   });
 });

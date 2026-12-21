@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { HealthController } from "../lib/health-controller.js";
 import { Trails } from "../lib/trails.js";
@@ -12,9 +11,9 @@ async function reachesTrails(entry: string): Promise<boolean> {
   const queue = [File.join(SRC, entry)];
   while (queue.length > 0) {
     const file = queue.pop()!;
-    if (seen.has(file) || !file.endsWith(".ts") || !(await getFs().exists(file))) continue;
+    if (seen.has(file) || !file.endsWith(".ts") || !(await File.isExistAsync(file))) continue;
     seen.add(file);
-    const source = await getFs().readFile(file, "utf-8");
+    const source = await File.readAsync(file);
     for (const [, spec] of source.matchAll(
       /^(?:(?:import|export) (?!type)[^;]*?|.*?\bawait import\()"(\.[^"]+)"/gm,
     )) {
@@ -34,7 +33,7 @@ describe("Trails::HealthController", () => {
   });
 
   it("is reached from the commands export", async () => {
-    const manifest = JSON.parse(await getFs().readFile(File.join(SRC, "../package.json"), "utf-8"));
+    const manifest = JSON.parse(await File.readAsync(File.join(SRC, "../package.json")));
     const entry = File.basename(manifest.exports["./commands"].default, ".js");
     expect(await reachesTrails(`${entry}.ts`)).toBe(true);
   });

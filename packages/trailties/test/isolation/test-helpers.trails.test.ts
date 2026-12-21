@@ -1,6 +1,7 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
 import { afterEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails } from "../../lib/trails.js";
 import type { Generation } from "../support/isolation/abstract-unit.js";
@@ -20,16 +21,13 @@ describe("TestHelpers::Generation#build_app", () => {
     await t.buildApp();
     const appPath = await t.appPath();
 
-    const development = await getFs().readFile(
-      `${appPath}/config/environments/development.ts`,
-      "utf-8",
-    );
+    const development = await File.readAsync(`${appPath}/config/environments/development.ts`);
     expect(development).not.toContain("applyEslintAutocorrectAfterGenerateBang");
     expect(development).toContain("annotateRenderedViewWithFilenames = false;");
-    expect(await getFs().readFile(`${appPath}/config/routes.ts`, "utf-8")).not.toContain(
+    expect(await File.readAsync(`${appPath}/config/routes.ts`)).not.toContain(
       ":controller(/:action(/:id))",
     );
-    expect(await getFs().readdir!(`${appPath}/config/initializers`)).toEqual([]);
+    expect(await Dir.childrenAsync(`${appPath}/config/initializers`)).toEqual([]);
   });
 
   it("boots the copied app in the test's own process", async () => {
@@ -69,7 +67,7 @@ describe("TestHelpers::Generation#add_to_config", () => {
     await t.addToConfig(`await Promise.resolve("second");`);
     await t.addToConfig(`this.config.second = "second";`);
 
-    const config = await getFs().readFile(configFile, "utf-8");
+    const config = await File.readAsync(configFile);
     const classEnd = config.search(/\n\}\n/);
     const declaration = config.search(/\ndeclare module /);
 

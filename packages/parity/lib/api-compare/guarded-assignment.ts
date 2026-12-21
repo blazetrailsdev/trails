@@ -40,6 +40,7 @@ export function guardedAssignment(
  * which is unset wherever the guard is false (`connection_pool/fork.rb:2`).
  */
 export function isGuardedExport(source: string, name: string): boolean {
+  if (!/\bexport\s+(?:declare\s+)?let\b/.test(source)) return false;
   const sourceFile = ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest);
   const declared = sourceFile.statements.some(
     (stmt) =>

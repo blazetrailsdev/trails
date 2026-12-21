@@ -5,6 +5,11 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import type { Base } from "./base.js";
 import type { FileSystemResolver } from "./template/resolver.js";
 import type { Template } from "./template.js";
+import type { Helpers } from "./helpers.js";
+import type { LookupContext } from "./lookup-context.js";
+import type { PathRegistry } from "./path-registry.js";
+import type { Digestor } from "./digestor.js";
+import type { ViewPaths } from "./view-paths.js";
 import type {
   ActionViewError,
   EncodingError,
@@ -66,6 +71,11 @@ export const ActionView = { name: "ActionView", loadPath } as AutoloadModule & {
   Base: typeof Base;
   FileSystemResolver: typeof FileSystemResolver;
   Template: typeof Template;
+  Helpers: typeof Helpers;
+  LookupContext: typeof LookupContext;
+  PathRegistry: typeof PathRegistry;
+  Digestor: typeof Digestor;
+  ViewPaths: typeof ViewPaths;
   ActionViewError: typeof ActionViewError;
   EncodingError: typeof EncodingError;
   WrongEncodingError: typeof WrongEncodingError;

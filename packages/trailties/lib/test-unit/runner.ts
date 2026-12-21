@@ -13,8 +13,10 @@ import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { setVerbose } from "@blazetrails/ruby-compat/verbose";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { TestParser } from "./test-parser.js";
+import { TestUnitReporter } from "./reporter.js";
 
 interface Runnable {
   isMethodDefined(method: string): boolean;
@@ -106,13 +108,17 @@ export class Runner {
     const lineFiltered = this.filters.some(([, lines]) => lines.length > 0);
     const verbose = args.includes("-v") || args.includes("--verbose");
     const failFast = args.includes("-f") || args.includes("--fail-fast");
+    const appRoot = new TestUnitReporter()["appRoot"]();
     const reporter = `./vitest-reporter${/\.[jt]s$/.exec(import.meta.url)![0]}`;
     const success = await rbFSystem(
       {
         PATH: [File.expandPath("node_modules/.bin"), env.PATH ?? ""].join(File.PATH_SEPARATOR),
+        TRAILS_TEST_EXECUTABLE: TestUnitReporter.executable,
+        ...(appRoot != null ? { TRAILS_TEST_PWD: appRoot } : {}),
         ...(verbose ? { TRAILS_TEST_VERBOSE: "1" } : {}),
         ...(failFast ? { TRAILS_TEST_FAIL_FAST: "1" } : {}),
         ...(lineFiltered || name != null ? { TRAILS_TEST_FILTERED: "1" } : {}),
+        ...(TopLevel.ENGINE_ROOT != null ? { ENGINE_ROOT: TopLevel.ENGINE_ROOT } : {}),
       },
       "vitest",
       "run",

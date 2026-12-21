@@ -131,7 +131,7 @@ export class Timestamp implements Comparable {
   }
 
   /** @internal */
-  private static newBang(
+  protected static newBang(
     value: number,
     subSecond: SubSecond = 0,
     utcOffset: UtcOffset = null,

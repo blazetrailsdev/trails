@@ -1,3 +1,5 @@
+import { toF } from "@blazetrails/ruby-compat/numeric";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Bundler } from "@blazetrails/ruby-compat/bundler";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -848,13 +850,19 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
       const content = await File.readAsync(config);
       await File.writeAsync(
         config,
-        content.replace(/config\.loadDefaults\("[^"]*"\)/g, 'config.loadDefaults("5.1")'),
+        content.replace(
+          new RegExp(
+            `config\\.loadDefaults\\(${rbObjAsString(toF(Trails.RAILS_VERSION.STRING))}\\)`,
+            "g",
+          ),
+          "config.loadDefaults(5.1)",
+        ),
       );
     });
 
     await runAppUpdate.call(t);
 
-    await t.assertFile("config/application.ts", /\s+this\.config\.loadDefaults\("5\.1"\)/);
+    await t.assertFile("config/application.ts", /\s+this\.config\.loadDefaults\(5\.1\)/);
   });
 
   it("app update does not change app name when app name is hyphenated name", async () => {
@@ -1448,7 +1456,7 @@ describe("AppGeneratorTest", () => {
       "config/initializers/filter-parameter-logging.ts",
       "config/initializers/inflections.ts",
       "config/initializers/permissions-policy.ts",
-      "config/locales/en.json",
+      "config/locales/en.yml",
       "app/controllers/application-controller.ts",
       "app/controllers/concerns/.keep",
       "app/models/application-record.ts",
@@ -1573,7 +1581,7 @@ describe("AppGeneratorTest", () => {
       expect(pkg.scripts["db:setup"]).toBeDefined();
       expect(pkg.devDependencies.vite).toBeDefined();
       expect(pkg.devDependencies.tsx).toBeUndefined();
-      expect(pkg.devDependencies.typescript).toBe("^5.8.0");
+      expect(pkg.devDependencies.typescript).toBe("6.0.3");
       expect(pkg.scripts["db:seed"]).toBe("trails db:seed");
       expect(pkg.scripts.dev).toBe("trails server");
       expect(pkg.scripts.trails).toBe("trails");

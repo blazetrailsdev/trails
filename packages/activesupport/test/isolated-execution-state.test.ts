@@ -1,3 +1,4 @@
+import { asyncContextAdapterConfig } from "@blazetrails/ruby-compat/async-context-adapter";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
@@ -126,6 +127,28 @@ describe("IsolatedExecutionStateTest", () => {
     expect(IsolatedExecutionState.isKey("k")).toBe(true);
     IsolatedExecutionState.delete("k");
     expect(IsolatedExecutionState.isKey("k")).toBe(false);
+  });
+
+  it("fork runs on the shared state under the fallback adapter", async () => {
+    const previous = asyncContextAdapterConfig.adapter;
+    asyncContextAdapterConfig.adapter = "fallback";
+    try {
+      IsolatedExecutionState.set("forked", ["outer"]);
+      const thenable = { then: (resolve: (v: string) => void) => resolve("relation") };
+      const first = IsolatedExecutionState.fork("forked", async () => {
+        IsolatedExecutionState.get<string[]>("forked")!.push("first");
+        await Promise.resolve();
+      });
+      const second = IsolatedExecutionState.fork("forked", async () => {
+        IsolatedExecutionState.get<string[]>("forked")!.push("second");
+      });
+      await Promise.all([first, second]);
+      expect(IsolatedExecutionState.get("forked")).toEqual(["outer", "first", "second"]);
+      expect(IsolatedExecutionState.fork("forked", () => thenable)).toBe(thenable);
+    } finally {
+      IsolatedExecutionState.delete("forked");
+      asyncContextAdapterConfig.adapter = previous;
+    }
   });
 
   it("delete returns the deleted value", () => {

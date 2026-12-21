@@ -4,7 +4,6 @@ export default async function setup(): Promise<void> {
   const { Dir } = await import("@blazetrails/ruby-compat/dir");
   const { File } = await import("@blazetrails/ruby-compat/file");
   const { FileUtils } = await import("@blazetrails/ruby-compat/file-utils");
-  const { getFs } = await import("@blazetrails/ruby-compat/fs-adapter");
   const { AppGenerator } = await import("../../../lib/generators/trails/app/app-generator.js");
   const { Paths, TRAILS_FRAMEWORK_ROOT } = await import("./paths.js");
 
@@ -25,22 +24,25 @@ export default async function setup(): Promise<void> {
   } finally {
     Dir.chdir(pwd);
   }
-  await getFs().writeFile!(
+  await File.writeAsync(
     File.join(appTemplatePath, "config/boot.ts"),
-    `import "@blazetrails/trailties/all";\n`,
+    `import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import "@blazetrails/trailties/all";\n`,
   );
 
-  await getFs().writeFile!(
+  await File.writeAsync(
     File.join(appTemplatePath, "config/storage.ts"),
     `export default {\n  local: {\n    service: "Disk",\n    root: "storage",\n  },\n  test: {\n    service: "Disk",\n    root: "tmp/storage",\n  },\n};\n`,
   );
 
   await FileUtils.mkdirPAsync(File.join(appTemplatePath, "app/javascript"));
-  await getFs().writeFile!(File.join(appTemplatePath, "app/javascript/application.js"), "\n");
+  await File.writeAsync(File.join(appTemplatePath, "app/javascript/application.js"), "\n");
 
   const applicationPath = File.join(appTemplatePath, "config/application.ts");
   const contents = await File.readAsync(applicationPath);
-  await getFs().writeFile!(
+  await File.writeAsync(
     applicationPath,
     contents.replace(
       /^await Bundler\.require.*\n/m,
@@ -55,7 +57,7 @@ export default async function setup(): Promise<void> {
     "$&    server: { deps: { external: [/\\/packages\\/[^/]+\\/dist\\//] } },\n",
   );
   if (externalized === viteConfig) throw new Error(`${viteConfigPath} has no \`test\` block`);
-  await getFs().writeFile!(viteConfigPath, externalized);
+  await File.writeAsync(viteConfigPath, externalized);
 
   await FileUtils.lnSfAsync(
     File.join(TRAILS_FRAMEWORK_ROOT, "packages/trailties/node_modules"),
@@ -66,7 +68,7 @@ export default async function setup(): Promise<void> {
   const overrides = Object.entries(
     new AppGenerator([appTemplatePath], {}, {}).trailsDevPackages(),
   ).map(([name, path]) => `  ${JSON.stringify(name)}: ${JSON.stringify(`link:${path}`)}\n`);
-  await getFs().writeFile!(
+  await File.writeAsync(
     workspacePath,
     `${await File.readAsync(workspacePath)}overrides:\n${overrides.join("")}`,
   );

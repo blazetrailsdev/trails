@@ -5,9 +5,11 @@
  * For each audited package it measures `npm pack --dry-run --json`'s tarball
  * `size`, `unpackedSize` and `entryCount`; for activerecord it also bundles
  * `import { Base } from "@blazetrails/activerecord"` with esbuild
- * (`--bundle --minify`, no `external`, so a driver that becomes statically
- * reachable again fails the build with `Could not resolve "pg"`) and records the
- * minified and gzipped bytes.
+ * (`--bundle --minify`, so a driver that becomes statically reachable again
+ * fails the build with `Could not resolve "pg"`) and records the minified and
+ * gzipped bytes. The one `external` is `@blazetrails/tzinfo/data`, the
+ * generated tzinfo-data tree, whose size tracks the tz database rather than
+ * the code this budget guards.
  *
  * Each number is compared against `baseline.json`. The gate is only-shrink
  * within `TOLERANCE`: a number above `baseline * (1 + TOLERANCE)` fails. Growth
@@ -55,6 +57,7 @@ export async function bundleBase(minify = true): Promise<{ code: Uint8Array; met
       loader: "js",
     },
     bundle: true,
+    external: ["@blazetrails/tzinfo/data"],
     minify,
     platform: "node",
     format: "esm",

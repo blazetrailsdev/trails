@@ -1,4 +1,4 @@
-import { RouteSet, type MiddlewareStack } from "@blazetrails/actionpack";
+import { RouteSet, type MiddlewareStack } from "@blazetrails/actionpack/action-dispatch";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Configuration as RailtieConfiguration } from "../trailtie/configuration.js";
@@ -58,7 +58,7 @@ export class Configuration extends RailtieConfiguration {
     paths.add("config");
     paths.add("config/environments", { glob: () => `${TopLevel.Trails!.env}.{ts,js}` });
     paths.add("config/initializers", { glob: "**/*.{ts,js}" });
-    paths.add("config/locales", { glob: "**/*.{ts,js,json}" });
+    paths.add("config/locales", { glob: "**/*.{ts,js,yml,json}" });
     paths.add("config/routes.ts");
     paths.add("config/routes", { glob: "**/*.{ts,js}" });
     paths.add("db");

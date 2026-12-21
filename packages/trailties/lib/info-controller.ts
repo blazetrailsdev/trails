@@ -1,7 +1,8 @@
 import "./constants.info-controller.generated.js";
 import { isBlank, presence } from "@blazetrails/activesupport";
-import { DebugView, RoutesInspector, RouteWrapper } from "@blazetrails/actionpack";
+import { ActionDispatch, RoutesInspector, RouteWrapper } from "@blazetrails/actionpack";
 import { File } from "@blazetrails/ruby-compat/file";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
 import { ApplicationController } from "./application-controller.js";
 import { Trails } from "./trails.js";
@@ -106,7 +107,9 @@ export class InfoController extends ApplicationController {
   }
 }
 
-InfoController.prependViewPath(DebugView.RESCUES_TEMPLATE_PATHS);
+/** @inventedArm rbFRequire — PERMANENT */
+await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_view");
+InfoController.prependViewPath(ActionDispatch.DebugView.RESCUES_TEMPLATE_PATHS);
 InfoController.beforeAction(":requireLocalBang");
 
 Trails.InfoController = InfoController;

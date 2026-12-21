@@ -1,4 +1,4 @@
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { File } from "@blazetrails/ruby-compat/file";
 import { describe, expect, it } from "vitest";
 import "../lib/index.js";
 
@@ -11,23 +11,24 @@ const FORBIDDEN_PACKAGES = new Set([
   "typescript",
   "typescript-5",
 ]);
+const GENERATED_EXPORTS = new Set(["@blazetrails/tzinfo/data"]);
 const FORBIDDEN_MODULES = /\/action-dispatch\/system-t|\/vite-plugin-trails\//;
 const SPECIFIER =
   /^\s*(?:import|export)\b(?!\s+type\b)[^;]*?from\s+"([^"]+)"|^\s*import\s+"([^"]+)"|\bimport\(\s*"([^"]+)"\s*\)/gm;
 
-const packagesRoot = getPath().resolve(import.meta.dirname, "../..");
+const packagesRoot = File.expandPath("../..", import.meta.dirname);
 
 async function workspaceModule(specifier: string): Promise<string | null> {
   const [, name, subpath] = /^@blazetrails\/([^/]+)(?:\/(.+))?$/.exec(specifier) ?? [];
   if (name === undefined) return null;
-  const root = getPath().join(packagesRoot, name);
-  const pkg = JSON.parse(await getFs().readFile(getPath().join(root, "package.json"), "utf8")) as {
+  const root = File.join(packagesRoot, name);
+  const pkg = JSON.parse(await File.readAsync(File.join(root, "package.json"))) as {
     main?: string;
     exports?: Record<string, string | { default: string }>;
   };
   const target = pkg.exports?.[subpath ? `./${subpath}` : "."] ?? pkg.main!;
   const built = typeof target === "string" ? target : target.default;
-  return getPath().join(root, built.replace(/^(\.\/)?dist\//, "lib/").replace(/\.js$/, ".ts"));
+  return File.join(root, built.replace(/^(\.\/)?dist\//, "lib/").replace(/\.js$/, ".ts"));
 }
 
 const fromRoot = (file: string): string =>
@@ -48,14 +49,15 @@ async function reachableFrom(
     const file = queue.shift()!;
     if (files.has(file)) continue;
     files.add(file);
-    const source = await getFs().readFile(file, "utf8");
+    const source = await File.readAsync(file);
     for (const [, from, sideEffect, dynamic] of source.matchAll(SPECIFIER)) {
       const specifier = from ?? sideEffect ?? dynamic;
       if (specifier.startsWith(".")) {
-        const relative = getPath().resolve(getPath().dirname(file), specifier);
+        const relative = File.expandPath(specifier, File.dirname(file));
         visit(relative.replace(/\.js$/, ".ts"), file);
         continue;
       }
+      if (GENERATED_EXPORTS.has(specifier)) continue;
       const workspace = await workspaceModule(specifier);
       if (workspace !== null) visit(workspace, file);
       else {
@@ -75,11 +77,11 @@ async function reachableFrom(
 
 describe("production boot", () => {
   it("reaches neither playwright nor vite", async () => {
-    const trailties = getPath().join(packagesRoot, "trailties/lib");
+    const trailties = File.join(packagesRoot, "trailties/lib");
     const { files, bare, chain } = await reachableFrom([
-      getPath().join(trailties, "index.ts"),
-      getPath().join(trailties, "all.ts"),
-      getPath().join(trailties, "server/index.ts"),
+      File.join(trailties, "index.ts"),
+      File.join(trailties, "all.ts"),
+      File.join(trailties, "server/index.ts"),
     ]);
 
     expect(files.size).toBeGreaterThan(100);

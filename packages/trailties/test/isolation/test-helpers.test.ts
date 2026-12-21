@@ -1,9 +1,9 @@
+import { File } from "@blazetrails/ruby-compat/file";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { include } from "@blazetrails/ruby-compat/include";
 import type { Generation } from "../support/isolation/abstract-unit.js";
 import "../support/isolation/abstract-unit.js";
@@ -15,7 +15,6 @@ include(GenerationTest, Isolation);
 registerSpecType(/^GenerationTest$/, GenerationTest);
 
 describe("GenerationTest", () => {
-  const fs = getFs();
   let t: GenerationTest;
 
   beforeEach(() => {
@@ -28,16 +27,16 @@ describe("GenerationTest", () => {
     await t.buildApp();
 
     const appPath = await t.appPath();
-    expect(await fs.exists(`${appPath}/config/database.ts`)).toBeTruthy();
-    expect(await fs.exists(`${appPath}/config/routes.ts`)).toBeTruthy();
-    expect(await fs.exists(`${appPath}/config/initializers`)).toBeTruthy();
+    expect(await File.isExistAsync(`${appPath}/config/database.ts`)).toBeTruthy();
+    expect(await File.isExistAsync(`${appPath}/config/routes.ts`)).toBeTruthy();
+    expect(await File.isExistAsync(`${appPath}/config/initializers`)).toBeTruthy();
   });
 
   it("teardown app", { timeout: 120_000 }, async () => {
     await t.buildApp();
     await t.teardownApp();
 
-    expect(await fs.exists(await t.appPath())).toBeFalsy();
+    expect(await File.isExistAsync(await t.appPath())).toBeFalsy();
   });
 
   it("build app after teardown app", { timeout: 120_000 }, async () => {
@@ -48,7 +47,7 @@ describe("GenerationTest", () => {
     await t.buildApp();
 
     expect(await t.appPath()).not.toBe(previousAppPath);
-    expect(await fs.exists(`${await t.appPath()}/config/database.ts`)).toBeTruthy();
+    expect(await File.isExistAsync(`${await t.appPath()}/config/database.ts`)).toBeTruthy();
   });
 
   it("build app after tmp path is removed", { timeout: 120_000 }, async () => {
@@ -59,7 +58,7 @@ describe("GenerationTest", () => {
     await t.buildApp();
 
     expect(await t.appPath()).not.toBe(previousAppPath);
-    expect(await fs.exists(`${await t.appPath()}/config/database.ts`)).toBeTruthy();
+    expect(await File.isExistAsync(`${await t.appPath()}/config/database.ts`)).toBeTruthy();
   });
 
   it("add to config", { timeout: 120_000 }, async () => {
@@ -67,13 +66,13 @@ describe("GenerationTest", () => {
 
     const configFile = `${await t.appPath()}/config/application.ts`;
 
-    expect(await fs.readFile(configFile, "utf-8")).not.toBeEmpty();
+    expect(await File.readAsync(configFile)).not.toBeEmpty();
 
     await t.addToConfig(`
         this.config.zomg = "zomg";
 `);
 
-    const config = await fs.readFile(configFile, "utf-8");
+    const config = await File.readAsync(configFile);
 
     expect(
       config,
@@ -86,7 +85,7 @@ describe("GenerationTest", () => {
 
     const configFile = `${await t.appPath()}/config/application.ts`;
 
-    expect(await fs.readFile(configFile, "utf-8")).not.toBeEmpty();
+    expect(await File.readAsync(configFile)).not.toBeEmpty();
 
     await t.addToConfig(`
         this.config.zomg = "zomg";
@@ -94,7 +93,7 @@ describe("GenerationTest", () => {
 
     await t.removeFromConfig(`this.config.zomg = "zomg";`);
 
-    let config = await fs.readFile(configFile, "utf-8");
+    let config = await File.readAsync(configFile);
 
     expect(
       config,
@@ -108,7 +107,7 @@ describe("GenerationTest", () => {
 
     await t.removeFromConfig(`this.config.duplicates = "none";`);
 
-    config = await fs.readFile(configFile, "utf-8");
+    config = await File.readAsync(configFile);
 
     expect(
       config,

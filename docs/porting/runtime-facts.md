@@ -8,6 +8,11 @@ ratified here so no port re-derives them.
 - **`fork`.** Ruby's `fork` copies the parent's heap; `child_process.fork`
   starts a fresh process. A Rails test that asserts on per-pid state after a
   fork is permanently unportable.
+- **Ractors.** Ruby's `Ractor` runs Ruby code in parallel with an isolated
+  heap and gates what it may read on `Ractor.shareable?`. A JS realm has no
+  shareability predicate and a Worker shares no module state with its
+  parent, so a Rails test that asserts on `Ractor.shareable?` or runs a
+  client inside a `Ractor.new` block is permanently unportable.
 - **Allocated-object count.** `Event#now_allocations`
   (`activesupport/lib/active_support/notifications/instrumenter.rb:229-236`)
   reads `GC.stat(:total_allocated_objects)`, which only grows. V8's heap

@@ -81,7 +81,7 @@ export class Application extends Trails.Application {
     Trails.Application.register(this, import.meta.dirname);
 
     // Initialize configuration defaults for originally generated trails version.
-    this.config.loadDefaults("8.1");
+    this.config.loadDefaults(8.1);
 
     // Please, add to the \`ignore\` list any other \`lib\` subdirectories that do
     // not contain \`.ts\` files, or that should not be reloaded or eager loaded.
@@ -202,11 +202,11 @@ exports[`AppGeneratorTest > snapshots emitted TypeScript sources > config/storag
 `;
 
 exports[`AppGeneratorTest > snapshots emitted TypeScript sources > environments/development.ts 1`] = `
-"import { days } from "@blazetrails/activesupport";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+"import { File } from "@blazetrails/ruby-compat/file";
+import { days } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 
-const cachingDev = await getFs().exists(Trails.root()!.join("tmp/caching-dev.txt").toString());
+const cachingDev = await File.isExistAsync(Trails.root()!.join("tmp/caching-dev.txt").toString());
 
 Trails.application.configure(function () {
   // Settings specified here will take precedence over those in config/application.ts.

@@ -7,7 +7,8 @@ import {
   include,
   type InheritableOptions,
 } from "@blazetrails/activesupport";
-import { Base as ActionViewBase } from "@blazetrails/actionview";
+import type { Base as ActionViewBase } from "@blazetrails/actionview";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { rbObjIvarGet, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import {
@@ -66,7 +67,7 @@ export const ClassMethods = {
         this,
         "@helper_proxy",
         (() => {
-          const proxy = ActionViewBase.empty();
+          const proxy = ActionView.Base.empty();
           proxy.config = this.config().inheritableCopy();
           return extend(proxy, this._helpers);
         })(),

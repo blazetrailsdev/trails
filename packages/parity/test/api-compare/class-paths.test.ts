@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ledgeredClassEntries,
   constantResidue,
@@ -112,6 +112,48 @@ describe("walkedClassPaths placement", () => {
       await walkedClassPaths("actionview", { ...empty, residue: { "test-helpers/x.ts::X": "X" } }),
     );
     expect(byKey.has("test-helpers/x.ts::X")).toBe(false);
+  });
+});
+
+describe("collectClassPaths on an excluded Ruby file", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  const collect = async (fqn: string) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "class-paths-"));
+    try {
+      const manifest = (key: string, name: string, file: string) =>
+        JSON.stringify({
+          packages: { dalli: { classes: { [key]: { name, file } }, modules: {} } },
+        });
+      await fs.mkdir(path.join(dir, "api-compare"));
+      await fs.writeFile(
+        path.join(dir, "api-compare/rails-api.json"),
+        manifest(fqn, fqn.split("::").at(-1)!, "protocol/connection_manager.rb"),
+      );
+      await fs.writeFile(
+        path.join(dir, "api-compare/ts-api.json"),
+        manifest("ConnectionManager", "ConnectionManager", "protocol/connection-manager.ts"),
+      );
+      vi.stubEnv("PARITY_OUTPUT_DIR", dir);
+      vi.resetModules();
+      const { collectClassPaths } = await import("../../lib/api-compare/class-paths.js");
+      return keyed((await collectClassPaths("dalli")).get("dalli")!);
+    } finally {
+      await fs.rm(dir, { recursive: true });
+    }
+  };
+  const key = "protocol/connection-manager.ts::ConnectionManager";
+
+  it("pairs a class trails ports at its mirrored path", async () => {
+    const byKey = await collect("Dalli::Protocol::ConnectionManager");
+    expect(byKey.get(key)).toBe("Dalli::Protocol::ConnectionManager");
+  });
+
+  it("skips a class trails does not port there", async () => {
+    expect((await collect("Dalli::Connection::Manager")).has(key)).toBe(false);
   });
 });
 

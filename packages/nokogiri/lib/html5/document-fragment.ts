@@ -1,14 +1,11 @@
-import type { StringIO } from "@blazetrails/ruby-compat/string-io";
-import { defaultTreeAdapter, type DefaultTreeAdapterMap } from "parse5";
+import type { DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 
 import { Gumbo } from "../gumbo.js";
 
 import { Document } from "./document.js";
-import { Node } from "./node.js";
-import { childNodes } from "../xml/node/parse5.js";
-import { NodeSet } from "../xml/node-set.js";
+import type { Node } from "./node.js";
 import { Node as XmlNode } from "../xml/node.js";
 import { isHash } from "../xml/searchable.js";
 import type { SyntaxError } from "../xml/syntax-error.js";
@@ -118,29 +115,8 @@ export class DocumentFragment extends XmlDocumentFragment {
     return newFragment;
   }
 
-  addChild(nodeOrTags: Node): Node {
-    defaultTreeAdapter.detachNode(nodeOrTags._node);
-    defaultTreeAdapter.appendChild(this._node, nodeOrTags._node);
-    return nodeOrTags;
-  }
-
-  get children(): NodeSet {
-    return new NodeSet(this.document, childNodes(this._node, this.document));
-  }
-
-  get elements(): NodeSet {
-    return new NodeSet(
-      this.document,
-      this.children.toA().filter((child) => child.isElement()),
-    );
-  }
-
   serialize(...args: unknown[]): string {
     return XmlNode.prototype.serialize.call(this, ...args);
-  }
-
-  override writeTo(io: StringIO, ...options: unknown[]): void {
-    Node.prototype.writeTo.call(this, io, ...options);
   }
 
   /** @internal */

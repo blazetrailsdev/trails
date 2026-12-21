@@ -16,7 +16,9 @@ import { rbBuiltinClassName, rbObjRespondTo } from "@blazetrails/ruby-compat/obj
 import { HTML5, Nokogiri, XML } from "./namespaces.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 
-import { type Document, nokoXmlDocumentWrap } from "./html5/document.js";
+import type { Document } from "./html5/document.js";
+import { nokoXmlDocumentWrap } from "./xml/document.js";
+import { nokoXmlNodeWrap } from "./xml/node.js";
 import type { DocumentFragment } from "./html5/document-fragment.js";
 import type { Node } from "./html5/node.js";
 import type { Namespace } from "./xml/namespace.js";
@@ -49,7 +51,7 @@ function lookupOrAddNs(
   const ns =
     prefix === "xml"
       ? new XML.Namespace({ prefix, href }, doc)
-      : new HTML5.Node(root, doc).namespaceScopes.find((n) => n.prefix === prefix);
+      : nokoXmlNodeWrap(null, root, doc).namespaceScopes.find((n) => n.prefix === prefix);
   if (ns) {
     return ns;
   }
@@ -666,8 +668,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
   private watchCharacterTokens(): void {
     const tokenizer = this.tokenizer as unknown as {
       _startCharacterReference(): void;
-      _appendCharToCurrentCharacterToken(type: Token.TokenType, ch: string): void;
-      _emitChars(ch: string): void;
+      _extendRun(cp: number): void;
+      _extendRunWith(text: string, cpOffset: number): void;
+      _emitChars(ch: string, cpOffset?: number): void;
       _stateMarkupDeclarationOpen(cp: number): void;
       _stateCdataSectionEnd(cp: number): void;
     };
@@ -681,9 +684,9 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     }
     let reconsumed = false;
     const emitChars = tokenizer._emitChars;
-    tokenizer._emitChars = (ch) => {
+    tokenizer._emitChars = (ch, cpOffset) => {
       reconsumed = ch.startsWith("<");
-      emitChars.call(tokenizer, ch);
+      emitChars.call(tokenizer, ch, cpOffset);
       reconsumed = false;
     };
     const startCharacterReference = tokenizer._startCharacterReference;
@@ -692,16 +695,25 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
       this.entity = [pending, pending === null ? 0 : this.charOffsets.get(pending)!.length];
       startCharacterReference.call(tokenizer);
     };
-    const append = tokenizer._appendCharToCurrentCharacterToken;
-    tokenizer._appendCharToCurrentCharacterToken = (type, ch) => {
-      append.call(tokenizer, type, ch);
-      const token = this.tokenizer["currentCharacterToken"]!;
+    const append = (ch: string): void => {
+      const token = this.tokenizer["currentCharacterToken"];
+      if (token === null || this.tokenizer["currentToken"] !== null) return;
       let offsets = this.charOffsets.get(token);
       if (offsets === undefined) this.charOffsets.set(token, (offsets = []));
       for (const _ of ch) offsets.push(this.lexStart++);
       const offset = this.tokenizer.preprocessor.offset;
       if (reconsumed) this.lexStart = offset;
       else this.lexStart = offset + (this.input.startsWith("\r\n", offset) ? 2 : 1);
+    };
+    const extendRun = tokenizer._extendRun;
+    tokenizer._extendRun = (cp) => {
+      extendRun.call(tokenizer, cp);
+      append(String.fromCodePoint(cp));
+    };
+    const extendRunWith = tokenizer._extendRunWith;
+    tokenizer._extendRunWith = (text, cpOffset) => {
+      extendRunWith.call(tokenizer, text, cpOffset);
+      append(text);
     };
   }
 
@@ -1165,7 +1177,10 @@ export function fragment(
   }
   parser.input = tags;
   parser.tokenizer.write(tags, true);
-  (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
+  for (const child of [...parser.getFragment().childNodes]) {
+    defaultTreeAdapter.detachNode(child);
+    defaultTreeAdapter.appendChild(docFragment._node, child);
+  }
 
   buildTree(doc, docFragment._node);
   docFragment.quirksMode = quirksMode;

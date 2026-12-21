@@ -13,7 +13,7 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { rbFLoad, loadIseqEval, rbFRequireFile, LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
@@ -131,8 +131,7 @@ export class Application extends Engine {
   }
 
   static override findRoot(from: string | undefined): Pathname {
-    const fs = getFs();
-    return this.findRootWithFlag("config.ts", from, fs.cwd());
+    return this.findRootWithFlag("config.ts", from, Dir.pwd());
   }
 
   override get config(): Configuration {
@@ -507,7 +506,7 @@ export class Application extends Engine {
     const yaml = name instanceof Pathname ? name : new Pathname(`${configDir}/${name}`);
     let ext: string | undefined;
     for (const e of name instanceof Pathname ? [""] : [".ts", ".js"]) {
-      ext ??= (await getFs().exists(`${yaml}${e}`)) ? e : undefined;
+      ext ??= (await File.isExistAsync(`${yaml}${e}`)) ? e : undefined;
     }
     if (ext !== undefined) {
       const mod: { default?: unknown } = await loadIseqEval(`${yaml}${ext}`);

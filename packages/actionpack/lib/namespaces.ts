@@ -13,7 +13,7 @@ import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
-import { Base, DetailsKey, Template } from "@blazetrails/actionview";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import { Base as AbstractBase } from "./abstract-controller/base.js";
 import { Caching as AbstractCaching } from "./abstract-controller/caching.js";
 import { Mime, MimeType } from "./action-dispatch/http/mime-type.js";
@@ -86,6 +86,12 @@ import type { Cookies } from "./action-controller/metal/cookies.js";
 import type { Streaming } from "./action-controller/metal/streaming.js";
 import type { MimeResponds } from "./action-controller/metal/mime-responds.js";
 import type { Renderers } from "./action-controller/metal/renderers.js";
+import type { DebugExceptions } from "./action-dispatch/middleware/debug-exceptions.js";
+import type { DebugView } from "./action-dispatch/middleware/debug-view.js";
+import type { Trailties as AbstractTrailties } from "./abstract-controller/trailties/routes-helpers.js";
+import type { Metal } from "./action-controller/metal.js";
+import type { API } from "./action-controller/api.js";
+import type * as TrailtiesHelpers from "./action-controller/trailties/helpers.js";
 import type { MemCacheStore } from "./action-dispatch/middleware/session/mem-cache-store.js";
 import * as Constants from "./action-dispatch/constants.js";
 
@@ -93,8 +99,13 @@ type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
 
 const loadPath: Record<string, () => Promise<unknown>> = {
   "action_controller/base": () => import("./action-controller/base.js"),
+  "action_controller/metal": () => import("./action-controller/metal.js"),
   "action_controller/metal/testing": () => import("./action-controller/metal/testing.js"),
   "action_dispatch/http/request": () => import("./action-dispatch/http/request.js"),
+  "action_dispatch/middleware/debug_exceptions": () =>
+    import("./action-dispatch/middleware/debug-exceptions.js"),
+  "action_dispatch/middleware/debug_view": () =>
+    import("./action-dispatch/middleware/debug-view.js"),
   "action_dispatch/routing/polymorphic_routes": () =>
     import("./action-dispatch/routing/polymorphic-routes.js"),
   "action_dispatch/routing/routes_proxy": () => import("./action-dispatch/routing/routes-proxy.js"),
@@ -118,6 +129,8 @@ export const ActionDispatch = {
   Railtie?: unknown;
   Request: typeof Request;
   ActionableExceptions: typeof ActionableExceptions;
+  DebugExceptions: typeof DebugExceptions;
+  DebugView: typeof DebugView;
   RemoteIp: typeof RemoteIp;
   MissingController: typeof MissingController;
   Routing: typeof Routing;
@@ -144,6 +157,10 @@ ActionDispatch.eagerAutoload(() => {
   });
 });
 
+ActionDispatch.autoloadUnder("middleware", () => {
+  ActionDispatch.autoload("DebugExceptions");
+  ActionDispatch.autoload("DebugView");
+});
 ActionDispatch.autoloadUnder("testing", () => {
   ActionDispatch.autoload("Assertions");
   ActionDispatch.autoload("Integration");
@@ -220,7 +237,9 @@ Session.resolveStore = function (sessionStore: string): unknown {
 };
 ActionDispatch.Session = Session;
 
-export const AbstractController = { name: "AbstractController" } as AutoloadModule;
+export const AbstractController = { name: "AbstractController" } as AutoloadModule & {
+  Trailties: typeof AbstractTrailties;
+};
 extend(AbstractController, Autoload);
 Object.defineProperty(AbstractController, "eagerLoadBang", {
   value: async function (this: AutoloadModule) {
@@ -239,6 +258,9 @@ constSet(TopLevel, "AbstractController", AbstractController);
 
 export const ActionController = { name: "ActionController", loadPath } as AutoloadModule & {
   Base: typeof ControllerBase;
+  Metal: typeof Metal;
+  API: typeof API;
+  Trailties: { Helpers: typeof TrailtiesHelpers };
   Parameters: typeof Parameters;
   TestCase: typeof TestCase;
   TestRequest: typeof TestRequest;
@@ -278,6 +300,7 @@ export const ActionController = { name: "ActionController", loadPath } as Autolo
 };
 extend(ActionController, Autoload);
 ActionController.autoload("Base");
+ActionController.autoload("Metal");
 ActionController.autoloadUnder("metal", () => {
   ActionController.autoload("Testing");
 });
@@ -293,9 +316,9 @@ TopLevel.Mime = Mime;
 constSet(TopLevel, "ActionController", ActionController);
 
 onLoad("action_view", () => {
-  Base.defaultFormats ??= MimeType.SET.symbols;
-  Template.mimeTypesImplementation = Mime;
-  DetailsKey.clear();
+  ActionView.Base.defaultFormats ??= MimeType.SET.symbols;
+  ActionView.Template.mimeTypesImplementation = Mime;
+  ActionView.LookupContext.DetailsKey.clear();
 });
 
 declare module "@blazetrails/ruby-compat/object" {

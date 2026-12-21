@@ -12,7 +12,6 @@ import type {} from "@blazetrails/vitest-matchers";
 import { Time } from "@blazetrails/date";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Generation } from "../support/isolation/abstract-unit.js";
 import type { Rack } from "../support/isolation/abstract-unit.js";
@@ -26,8 +25,8 @@ class MailerPreviewsTest extends TestCase {
     );
     await this.appDir("test/mailers/previews");
     const application = File.join(await this.appPath(), "config/application.ts");
-    const source = await getFs().readFile(application, "utf-8");
-    await getFs().writeFile!(
+    const source = await File.readAsync(application);
+    await File.writeAsync(
       application,
       source.replace(
         '// import "@blazetrails/trailties/trailties/action-mailer";',

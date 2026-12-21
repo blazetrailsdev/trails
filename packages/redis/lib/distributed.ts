@@ -10,10 +10,9 @@ import type { SortOptions } from "./commands/keys.js";
 import type { BlessScanOptions } from "./commands/bless.js";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { BaseConnectionError, ConnectionError, SubscriptionError } from "./errors.js";
+import { BaseConnectionError, CommandError, ConnectionError, SubscriptionError } from "./errors.js";
 import { HashRing } from "./hash-ring.js";
 import { Redis, type RedisOptions } from "./redis.js";
-import type { Subscription } from "./subscribe.js";
 import { VERSION } from "./version.js";
 
 type DistributedOptions = RedisOptions & { tag?: RegExp; ring?: HashRing<Redis> };
@@ -441,6 +440,22 @@ export class Distributed {
     ) as ReturnType<Redis["lmove"]>;
   }
 
+  lmovem(
+    source: Key,
+    destination: Key,
+    whereSource: Parameters<Redis["lmovem"]>[2],
+    whereDestination: Parameters<Redis["lmovem"]>[3],
+    {
+      count = null,
+      exactly = null,
+      order = null,
+    }: { count?: number | null; exactly?: number | null; order?: string | null } = {},
+  ): Promise<string[] | null> {
+    return this.ensureSameNode("lmovem", [source, destination], (node) =>
+      node.lmovem(source, destination, whereSource, whereDestination, { count, exactly, order }),
+    );
+  }
+
   blmove(
     source: Key,
     destination: Key,
@@ -821,9 +836,12 @@ export class Distributed {
     return this.nodeFor(args[0]).zcount(...args) as ReturnType<Redis["zcount"]>;
   }
 
-  zinter(...args: Parameters<Redis["zinter"]>): ReturnType<Redis["zinter"]> {
-    const keys = args[0].flat(1);
-    return this.ensureSameNode("zinter", keys, (node) => node.zinter(keys, args[1])) as ReturnType<
+  zinter(...keys: unknown[]): ReturnType<Redis["zinter"]> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Parameters<
+      Redis["zinter"]
+    >[1];
+    keys = keys.flat(1);
+    return this.ensureSameNode("zinter", keys, (node) => node.zinter(keys, options)) as ReturnType<
       Redis["zinter"]
     >;
   }
@@ -843,9 +861,12 @@ export class Distributed {
     ) as ReturnType<Redis["zinterstore"]>;
   }
 
-  zunion(...args: Parameters<Redis["zunion"]>): ReturnType<Redis["zunion"]> {
-    const keys = args[0].flat(1);
-    return this.ensureSameNode("zunion", keys, (node) => node.zunion(keys, args[1])) as ReturnType<
+  zunion(...keys: unknown[]): ReturnType<Redis["zunion"]> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Parameters<
+      Redis["zunion"]
+    >[1];
+    keys = keys.flat(1);
+    return this.ensureSameNode("zunion", keys, (node) => node.zunion(keys, options)) as ReturnType<
       Redis["zunion"]
     >;
   }
@@ -857,9 +878,12 @@ export class Distributed {
     ) as ReturnType<Redis["zunionstore"]>;
   }
 
-  zdiff(...args: Parameters<Redis["zdiff"]>): ReturnType<Redis["zdiff"]> {
-    const keys = args[0].flat(1);
-    return this.ensureSameNode("zdiff", keys, (node) => node.zdiff(keys, args[1])) as ReturnType<
+  zdiff(...keys: unknown[]): ReturnType<Redis["zdiff"]> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      withScores?: boolean;
+    };
+    keys = keys.flat(1);
+    return this.ensureSameNode("zdiff", keys, (node) => node.zdiff(keys, options)) as ReturnType<
       Redis["zdiff"]
     >;
   }
@@ -1178,17 +1202,14 @@ export class Distributed {
   }
 
   async subscribe(channel: string, ...channelsAndBlock: unknown[]): Promise<unknown> {
-    const block = (rbBlockGivenP(channelsAndBlock.at(-1)) ? channelsAndBlock.pop() : undefined) as (
-      on: Subscription,
-    ) => unknown;
-    const channels = channelsAndBlock as string[];
+    const channels = channelsAndBlock.filter((c) => !rbBlockGivenP(c)) as string[];
     if (channels.length === 0) {
       this._subscribedNode = this.nodeFor(channel);
-      return await this._subscribedNode.subscribe(channel, block);
+      return await this._subscribedNode.subscribe(channel, ...channelsAndBlock);
     } else {
       return await this.ensureSameNode("subscribe", [channel, ...channels], (node) => {
         this._subscribedNode = node;
-        return node.subscribe(channel, ...channels, block);
+        return node.subscribe(channel, ...channelsAndBlock);
       });
     }
   }
@@ -1284,6 +1305,36 @@ export class Distributed {
 
   script(subcommand: string, ...args: unknown[]): Promise<unknown[]> {
     return this.onEachNode("script", subcommand, ...args);
+  }
+
+  async function(subcommand: string, ...args: unknown[]): Promise<unknown> {
+    const functionNodes = uniq(this.nodes, (node) => {
+      const config = node._client.config;
+      return [config.path, config.host, config.port];
+    });
+
+    if (String(subcommand).toLowerCase() === "kill") {
+      let notBusy: CommandError | null = null;
+      const killed: unknown[] = [];
+      for (const node of functionNodes) {
+        try {
+          const reply = await node.function("kill");
+          if (reply != null && reply !== false) killed.push(reply);
+        } catch (e) {
+          if (!(e instanceof CommandError && e.message.startsWith("NOTBUSY"))) throw e;
+
+          notBusy = e;
+        }
+      }
+
+      if (killed.length === 0 && notBusy) throw notBusy;
+
+      return killed[0] ?? null;
+    } else {
+      const replies: unknown[] = [];
+      for (const node of functionNodes) replies.push(await node.function(subcommand, ...args));
+      return replies;
+    }
   }
 
   /** @internal */

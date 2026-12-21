@@ -13,7 +13,8 @@ import {
   TopLevel,
   type BacktraceCleaner,
 } from "@blazetrails/activesupport";
-import { PathRegistry, type Spot, type Template } from "@blazetrails/actionview";
+import type { Spot, Template } from "@blazetrails/actionview";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import { RoutingError } from "../../action-controller/metal/exceptions.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -323,7 +324,7 @@ export class ExceptionWrapper {
   buildBacktrace(): BacktraceLine[] {
     const builtMethods = new Map<string, Template>();
 
-    for (const resolver of PathRegistry.allResolvers()) {
+    for (const resolver of ActionView.PathRegistry.allResolvers()) {
       for (const template of resolver.builtTemplates?.() ?? []) {
         builtMethods.set(template.methodName(), template);
       }

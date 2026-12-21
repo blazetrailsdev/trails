@@ -35,8 +35,6 @@ import { HTML5 } from "../../lib/html5.js";
 interface PendingDocument extends Document {
   createInternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
   createExternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
-  dup(level?: number): PendingDocument;
-  clone(level?: number): PendingDocument;
 }
 const pending = (doc: unknown) => doc as PendingDocument;
 
@@ -605,8 +603,6 @@ describe("TestDocument", () => {
     });
 
     type Unported = {
-      dup(): Document;
-      clone(): Document;
       removeNamespacesBang(): void;
       createInternalSubset(name: string, externalId: null, systemId: null): Node;
     } & Document;
@@ -667,14 +663,13 @@ describe("TestDocument", () => {
       expect(doc.errors).not.toBeEmpty();
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-    it.skip("document errors", () => {
-      const doc = Document.parse("<foo><bar></foo>") as Unported;
+    it("document errors", () => {
+      const doc = Document.parse("<foo><bar></foo>");
 
-      expect(doc.errors).not.toHaveLength(0);
+      expect(doc.errors).not.toBeEmpty();
       for (const error of doc.errors) {
-        expect(rbInspect(error)).toContain(error.message);
-        expect(error.toString()).toContain(error.message);
+        expect(rbInspect(error)).toMatch(error.message);
+        expect(error.toString()).toMatch(error.message);
       }
 
       expect(doc.dup().errors).toEqual(doc.errors);
@@ -1246,11 +1241,10 @@ describe("TestDocument", () => {
     });
 
     for (const method of ["dup", "clone"] as const) {
-      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-      it.skip(`document ${method}`, () => {
-        const copy = pending(xml())[method]();
+      it(`document ${method}`, () => {
+        const copy = xml()[method]();
         expect(copy).toBeInstanceOf(Document);
-        expect(copy.isXml()).toBe(true);
+        expect(copy.isXml()).toBeTruthy();
         expect(copy.xpath("//employee")).not.toBeEmpty();
       });
 
@@ -1264,9 +1258,8 @@ describe("TestDocument", () => {
         (copy.atCss("div") as Node & { parse(tags: string): unknown }).parse("<div>replaced</div>");
       });
 
-      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-      it.skip(`document ${method} shallow copy`, () => {
-        const doc = pending(Document.parse("<root><child/></root>"));
+      it(`document ${method} shallow copy`, () => {
+        const doc = Document.parse("<root><child/></root>");
         const copy = doc[method](0);
 
         expect(doc.atCss("child")).not.toBeNull();
@@ -1384,15 +1377,13 @@ describe("TestDocument", () => {
         });
       });
 
-      // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-      it.skip("#dup returns the expected class", () => {
-        const doc = (new klass() as unknown as Unported).dup();
+      it("#dup returns the expected class", () => {
+        const doc = new klass().dup();
         expect(doc).toBeExactInstanceOf(klass);
       });
 
-      // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-      it.skip("#clone returns the expected class", () => {
-        const doc = (new klass() as unknown as Unported).clone();
+      it("#clone returns the expected class", () => {
+        const doc = new klass().clone();
         expect(doc).toBeExactInstanceOf(klass);
       });
 
@@ -1432,8 +1423,7 @@ describe("TestDocument", () => {
         expect(doc.root).toBeNull();
       });
 
-      // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-      it.skip("supports moving nodes across documents", () => {
+      it("supports moving nodes across documents", () => {
         const source = Document.parse("<root>foo</root>");
         const target = new Document();
         expect(target.root).toBeNull();

@@ -36,25 +36,10 @@ interface FlashResponderHost {
   flashDefaultsByNamespace(status: string): string[];
 }
 
-let flashKeys: string[] = ["notice", "alert"];
-let namespaceLookup = false;
-
 export const FlashResponder = {
-  get flashKeys(): string[] {
-    return flashKeys;
-  },
+  flashKeys: ["notice", "alert"] as string[],
 
-  set flashKeys(value: string[]) {
-    flashKeys = value;
-  },
-
-  get namespaceLookup(): boolean {
-    return namespaceLookup;
-  },
-
-  set namespaceLookup(value: boolean) {
-    namespaceLookup = value;
-  },
+  namespaceLookup: false as boolean,
 
   async toHtml(this: FlashResponderHost): Promise<unknown> {
     if (this.isSetFlashMessage()) await this.setFlashMessageBang();

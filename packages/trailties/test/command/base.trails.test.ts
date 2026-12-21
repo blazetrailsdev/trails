@@ -1,8 +1,8 @@
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { buildTemplates } from "@blazetrails/trails-tsc";
 import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../../lib/command/base.js";
@@ -52,7 +52,7 @@ describe("Trails::Command::Base class surface", () => {
     const dir = Dir.mktmpdir();
     try {
       const usage = File.join(dir, "USAGE");
-      await getFs().writeFile!(usage, "<%= executable() %> x\n");
+      await File.writeAsync(usage, "<%= executable() %> x\n");
       await buildTemplates([usage]);
       class RenderedUsageCommand extends Base {
         static override async usagePath(): Promise<string | null> {
@@ -61,7 +61,7 @@ describe("Trails::Command::Base class surface", () => {
       }
       expect(await RenderedUsageCommand.classUsage()).toBe("bin/trails rendered-usage x\n");
     } finally {
-      await getFs().rm!(dir, { recursive: true, force: true });
+      await FileUtils.rmRfAsync(dir);
     }
   });
 
@@ -81,13 +81,13 @@ describe("Trails::Command::Base class surface", () => {
     beforeEach(async () => {
       appPath = Dir.mktmpdir();
       originalCwd = Dir.pwd();
-      await getFs().writeFile!(File.join(appPath, "Rakefile.ts"), "");
+      await File.writeAsync(File.join(appPath, "Rakefile.ts"), "");
       Dir.chdir(appPath);
     });
 
     afterEach(async () => {
       Dir.chdir(originalCwd);
-      await getFs().rm!(appPath, { recursive: true, force: true });
+      await FileUtils.rmRfAsync(appPath);
     });
 
     it("Trails::Command.printing_commands skips hidden_commands", async () => {

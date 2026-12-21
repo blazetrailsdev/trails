@@ -1,16 +1,13 @@
-import { defaultTreeAdapter, html, type DefaultTreeAdapterMap } from "parse5";
+import { defaultTreeAdapter, type DefaultTreeAdapterMap } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import type { Readable } from "../readable.js";
-import { Node } from "./node.js";
-import { childNodes } from "../xml/node/parse5.js";
+import type { Node } from "./node.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
-import { Document as XmlDocument } from "../xml/document.js";
-import type { SyntaxError } from "../xml/syntax-error.js";
+import { Document as XmlDocument, wrappedCDocument } from "../xml/document.js";
 import { Gumbo } from "../gumbo.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
@@ -21,34 +18,17 @@ export const QuirksMode = {
   LIMITED_QUIRKS: 2,
 } as const;
 
-export class Document extends Node {
+/** @ts-expect-error TS2417: docs/porting/override-arity.md, "Override signature on the static side". */
+export class Document extends XmlDocument {
   declare document: Document;
-  declare decorators: XmlDocument["decorators"];
-  declare decorate: XmlDocument["decorate"];
-  declare collectNamespaces: XmlDocument["collectNamespaces"];
 
-  static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = ["//"];
-  static readonly NCNAME_START_CHAR = "A-Za-z_";
-  static readonly NCNAME_CHAR = `${Document.NCNAME_START_CHAR}\\-\\.0-9`;
-  static readonly NCNAME_RE = new RegExp(
-    `^xmlns(?::([${Document.NCNAME_START_CHAR}][${Document.NCNAME_CHAR}]*))?$`,
-  );
-
-  errors: SyntaxError[] = [];
-  url: string | null = null;
-  encoding: string | null = null;
   quirksMode: number | null = null;
   /** @internal */
   parseNoscriptContentAsText: boolean | null = null;
 
   constructor(uri: string | null = null, externalId: string | null = null) {
-    let doc = _wrappedCDocument;
-    _wrappedCDocument = null;
-    if (doc === null) {
-      doc = htmlNewDoc(uri ?? null, externalId ?? null);
-    }
-    super(doc as never);
-    this.document = this;
+    wrappedCDocument.current ??= htmlNewDoc(uri, externalId);
+    super();
   }
 
   static parse(
@@ -136,68 +116,8 @@ export class Document extends Node {
     return doc;
   }
 
-  get root(): Node | null {
-    const root = childNodes(this._node as unknown as Parse5Document, this).find((node) =>
-      node.isElement(),
-    );
-    return root ?? null;
-  }
-
-  dup(level = 1): Document {
-    const copy = nokoXmlDocumentWrap(
-      this.constructor as typeof Document,
-      super.dup(level)._node as unknown as Parse5Document,
-    );
-    copy.url = this.url;
-    copy.encoding = this.encoding;
-    return copy;
-  }
-
-  createElement(name: string, ...contentsOrAttrs: unknown[]): Node {
-    const block = rbBlockGivenP(contentsOrAttrs.at(-1))
-      ? (contentsOrAttrs.pop() as (node: Node) => void)
-      : undefined;
-    const elm = new Node(defaultTreeAdapter.createElement(name, html.NS.HTML, []), this);
-    if (block) block(elm);
-    for (const arg of contentsOrAttrs) {
-      if (arg !== null && typeof arg === "object") {
-        for (const [k, v] of Object.entries(arg)) {
-          const key = String(k);
-          const match = Document.NCNAME_RE.exec(key);
-          if (match !== null) {
-            const nsName = match[1] ?? null;
-            elm.addNamespaceDefinition(nsName, v as string);
-          } else {
-            elm.set(String(k), String(v));
-          }
-        }
-      } else {
-        elm.content = arg;
-      }
-    }
-    const ns = elm.namespaceDefinitions.find((n) => n.prefix == null || n.prefix === "");
-    if (ns !== undefined) {
-      elm.namespace = ns;
-    }
-    return elm;
-  }
-
   fragment(markup: string | null = null): DocumentFragment {
     return new DocumentFragment(this, markup);
-  }
-
-  createTextNode(string: string): Node {
-    return new Node(
-      { nodeName: "#text", value: string, parentNode: null } as unknown as Node["_node"],
-      this,
-    );
-  }
-
-  createCdata(string: string): Node {
-    return new Node(
-      { nodeName: "#cdata-section", value: string, parentNode: null } as unknown as Node["_node"],
-      this,
-    );
   }
 
   xpathDoctype(): XPathVisitor["doctype"] {
@@ -223,22 +143,6 @@ export class Document extends Node {
   }
 }
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-let _wrappedCDocument: Parse5Document | null = null;
-
-/** @internal */
-export function nokoXmlDocumentWrap(klass: typeof Document, cDocument: Parse5Document): Document {
-  _wrappedCDocument = cDocument;
-  try {
-    return new klass();
-  } finally {
-    _wrappedCDocument = null;
-  }
-}
-
 /** @internal */
 function htmlNewDoc(uri: string | null, externalId: string | null): Parse5Document {
   if (uri === null && externalId === null) {
@@ -258,10 +162,6 @@ function htmlNewDocNoDtD(uri: string | null, externalId: string | null): Parse5D
   }
   return cur;
 }
-
-Document.prototype.decorators = XmlDocument.prototype.decorators;
-Document.prototype.decorate = XmlDocument.prototype.decorate;
-Document.prototype.collectNamespaces = XmlDocument.prototype.collectNamespaces;
 
 HTML5.Document = Document;
 HTML5.QuirksMode = QuirksMode;

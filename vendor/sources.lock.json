@@ -164,6 +164,10 @@
       "ref": "v2.4.2",
       "sha": "2045f32693592360488c833b1505658dceddcd03"
     },
+    "omniauth-openid": {
+      "ref": "v2.0.2",
+      "sha": "717d4e82ab4462b69799184b205dce29c95d2bd3"
+    },
     "omniauth-rails_csrf_protection": {
       "ref": "v2.0.1",
       "sha": "c4f53d72e6a278c02f1a6d294c4f8004354ee0b7"
@@ -207,6 +211,10 @@
     "rack-cors": {
       "ref": "v3.0.0",
       "sha": "f73bcd39b91c19ffa3d059dccc5d6ae62f24340a"
+    },
+    "rack-openid": {
+      "ref": "v1.4.2",
+      "sha": "c8a982270594ad14214ab32b92430a8dd8a48d61"
     },
     "rack-protection": {
       "ref": "v4.2.2",
@@ -275,6 +283,10 @@
     "ruby-jwt": {
       "ref": "v3.3.1",
       "sha": "e8622566efecc6115fd20dedfa599e08d7b96171"
+    },
+    "ruby-openid": {
+      "ref": "v2.9.2",
+      "sha": "13a88ad6442133a613d2b7d6601991a84b34630d"
     },
     "solid_cable": {
       "ref": "v3.0.12",

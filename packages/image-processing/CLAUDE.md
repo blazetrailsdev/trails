@@ -10,7 +10,7 @@ ruby-vips registers
 libvips' tracked memory with Ruby's GC, so an unreferenced `Vips::Image` is
 collected under memory pressure
 (`vendor/image_processing/v1.14.0/lib/image_processing/processor.rb:11-35`).
-wasm-vips 0.0.19 binds `Image` by raw pointer, and its embind glue registers
+wasm-vips 0.0.20 binds `Image` by raw pointer, and its embind glue registers
 a handle with its `FinalizationRegistry` only when the handle holds a smart
 pointer, so no `Image` is ever finalized; V8 cannot see the wasm heap either,
 so a decode would not prompt a collection. Measured on trails#9710: each

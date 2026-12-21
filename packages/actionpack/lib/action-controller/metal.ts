@@ -33,6 +33,7 @@ import {
 } from "../action-dispatch/middleware/stack.js";
 import type { RackEnv } from "@blazetrails/rack";
 import type { EncodingTemplate } from "../action-dispatch/http/param-builder.js";
+import { ActionController } from "../namespaces.js";
 
 export class MiddlewareStack extends AbstractMiddlewareStack {
   override build(app: RackApp | RackAppObject): RackApp | RackAppObject;
@@ -344,3 +345,4 @@ export class Metal extends AbstractControllerBase {
     return (Array.isArray(response) ? response : response.toA()) as RackResponse;
   }
 }
+ActionController.Metal = Metal;

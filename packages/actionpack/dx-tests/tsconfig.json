@@ -9,6 +9,7 @@
         "../../actionview/lib/rails-dom-testing/*.ts"
       ],
       "@blazetrails/actionview": ["../../actionview/lib/index.ts"],
+      "@blazetrails/actionview/namespaces": ["../../actionview/lib/namespaces.ts"],
       "@blazetrails/rack-session": ["../../rack-session/lib/index.ts"],
       "@blazetrails/useragent": ["../../useragent/lib/user-agent.ts"],
       "@blazetrails/useragent/*": ["../../useragent/lib/*"],

@@ -51,9 +51,8 @@ describe("UnreadRoomsTest", () => {
       await t.joinRoom(kevin, designersRoom);
 
       await t.performEnqueuedJobs({ only: BroadcastUnreadRoomJob }, async () => {
-        await t.sendMessage(kevin, "Hello!!");
-        await t.sendMessage(kevin, "Talking to myself?");
         for (const text of ["Hello!!", "Talking to myself?"]) {
+          await t.sendMessage(kevin, text);
           await kevin
             .locator(".message:not([data-pending-message]) .message__body", { hasText: text })
             .waitFor();

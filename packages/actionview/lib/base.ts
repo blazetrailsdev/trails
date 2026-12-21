@@ -414,6 +414,5 @@ include(Base, Context);
 include(Base, TseUtil);
 include(Base, Helpers);
 
-runLoadHooks("action_view", Base);
-
 ActionView.Base = Base;
+runLoadHooks("action_view", Base);

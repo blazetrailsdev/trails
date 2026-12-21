@@ -6,6 +6,7 @@ import { Nokogiri, XML } from "../namespaces.js";
 import { CharacterData } from "./character-data.js";
 import type { Document } from "./document.js";
 import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
+import { isParse5Node, newDocText } from "./node/parse5.js";
 
 export class Text extends CharacterData {
   constructor(
@@ -27,19 +28,23 @@ export class Text extends CharacterData {
       );
     }
 
-    const libxml = Nokogiri.LibXml2!;
-    let cDocument: number;
     if (!(rbDocument instanceof XML.Document)) {
       warn(
         "Passing a Node as the second parameter to Text.new is deprecated. Please pass a Document instead. This will become an error in Nokogiri v1.17.0.",
         { category: ":deprecated" },
       );
-      cDocument = libxml.XmlTreeCommonStruct.doc(rbDocument.pointerId);
     } else {
       nokoXmlDocumentUnwrap(rbDocument);
-      cDocument = rbDocument.pointerId;
     }
 
+    if (isParse5Node(rbDocument._node)) {
+      super(newDocText(stringValueCStr(string)), rbDocument.document);
+      if (block) block(this);
+      return;
+    }
+
+    const libxml = Nokogiri.LibXml2!;
+    const cDocument = libxml.XmlTreeCommonStruct.doc(rbDocument.pointerId);
     const cNode = libxml.xmlNewDocText(cDocument, stringValueCStr(string));
     nokoXmlDocumentPinNode(cNode, rbDocument.document);
     super(libxml.createNode(cNode), rbDocument.document);

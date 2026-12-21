@@ -42,6 +42,18 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     typeof import("libxml2-wasm/lib/libxml2.mjs"),
     | "allocCStringArray"
     | "free"
+    | "getValue"
+    | "setValue"
+    | "UTF8ToString"
+    | "htmlTagLookup"
+    | "xmlCopyDoc"
+    | "xmlCopyNode"
+    | "xmlDocCopyNode"
+    | "xmlNewDocFragment"
+    | "xmlParseInNodeContext"
+    | "xmlReadIO"
+    | "xmlXIncludeProcessTreeFlags"
+    | "xmlXIncludeSetFlags"
     | "xmlC14NExecute"
     | "xmlOutputBufferClose"
     | "xmlAddChild"
@@ -56,7 +68,6 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlFreeParserCtxt"
     | "xmlGetIntSubset"
     | "error"
-    | "XmlTreeCommonStruct"
     | "xmlSaveToIO"
     | "xmlSaveSetIndentString"
     | "xmlSaveTree"
@@ -79,11 +90,37 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlSetNs"
   > & {
     xmlNewDoc(version: string): number;
-    XmlAttributeStruct: { defaultValue(ptr: number): string | null };
+    xmlNewDocPI(doc: number, name: string, content: string): number;
+    xmlAddDocEntity(
+      doc: number,
+      name: string | null,
+      type: number,
+      externalId: string | null,
+      systemId: string | null,
+      content: string | null,
+    ): number;
+    XmlTreeCommonStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlTreeCommonStruct & {
+      setNext(ptr: number, next: number): void;
+      setPrev(ptr: number, prev: number): void;
+    };
+    XmlAttributeStruct: {
+      atype(ptr: number): number;
+      defaultValue(ptr: number): number;
+      tree(ptr: number): number;
+    };
+    XmlEnumerationStruct: { next(ptr: number): number; name(ptr: number): number };
+    XmlEntityStruct: {
+      orig(ptr: number): number;
+      content(ptr: number): number;
+      length(ptr: number): number;
+      etype(ptr: number): number;
+      ExternalID(ptr: number): number;
+      SystemID(ptr: number): number;
+    };
     XmlDocStruct: { version(ptr: number): string; extSubset(ptr: number): number };
     XmlDtdStruct: {
-      ExternalID(ptr: number): string | null;
-      SystemID(ptr: number): string | null;
+      ExternalID(ptr: number): number;
+      SystemID(ptr: number): number;
     };
     addFunction(func: (...args: number[]) => number, sig: string): number;
     xmlOutputBufferCreateIO(handler: import("libxml2-wasm").XmlOutputBufferHandler): number;

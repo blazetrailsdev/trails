@@ -155,8 +155,7 @@ describe("TestConnectionPool", () => {
     expect(pool.then).toBe(pool.with);
   });
 
-  // BLOCKED: timeout-interrupts-blocked-body
-  it.skip("with timeout", async () => {
+  it("with timeout", async () => {
     const pool = new ConnectionPool({ timeout: 0, size: 1 }, () => new Object());
 
     await expect(

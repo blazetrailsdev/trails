@@ -25,6 +25,26 @@ export const Lists = {
     return this.sendCommand(["lmove", source, destination, whereSource, whereDestination]);
   },
 
+  lmovem(
+    this: CommandHost,
+    source: Key,
+    destination: Key,
+    whereSource: Where,
+    whereDestination: Where,
+    {
+      count = null,
+      exactly = null,
+      order = null,
+    }: { count?: number | null; exactly?: number | null; order?: string | null } = {},
+  ): Promise<string[] | null> {
+    [whereSource, whereDestination] = Lists._normalizeMoveWheres(whereSource, whereDestination);
+
+    const args: unknown[] = ["lmovem", source, destination, whereSource, whereDestination];
+    args.push(...Lists._movemAmountArgs(count, exactly, order));
+
+    return this.sendCommand(args);
+  },
+
   blmove(
     this: CommandHost,
     source: Key,
@@ -169,6 +189,26 @@ export const Lists = {
     const command = [cmd, ...args];
     command.push(timeout);
     return this.sendBlockingCommand(command, timeout, blk);
+  },
+
+  /** @internal */
+  _movemAmountArgs(count: unknown, exactly: unknown, order: unknown): unknown[] {
+    if (count != null && exactly != null) {
+      throw new ArgumentError("Pick either count or exactly, not both");
+    }
+
+    if (count != null || exactly != null) {
+      order = toS(order).toUpperCase();
+      if (order !== "OBO" && order !== "BULK") {
+        throw new ArgumentError("order must be 'OBO' or 'BULK'");
+      }
+
+      return [count != null ? "COUNT" : "EXACTLY", kernelInteger(count ?? exactly), order];
+    } else if (order != null) {
+      throw new ArgumentError("order requires count or exactly");
+    } else {
+      return [];
+    }
   },
 
   /** @internal */

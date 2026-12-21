@@ -20,12 +20,12 @@ export const PluginTestHelper = {
     return this.pluginFile(
       `test/${name}.test.ts`,
       `import "./test-helper.js";
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest"; import { assert } from "@blazetrails/activesupport/testing/assertions";
 
 describe("${camelize(name)}Test", () => {
   it("truth", () => {
     console.log("${camelize(name)}Test");
-    expect(${pass}, "wups!").toBe(true);
+    assert(${pass}, "wups!");
   });
 });`,
     );

@@ -33,6 +33,18 @@ describe("eslint-cache", () => {
     expect(await cacheKey([...BASE_INPUTS, "packages/date/lib"])).not.toBe(base);
   });
 
+  it("keys parity lib code but not its JSON ledgers", async () => {
+    const { execFile } = await import("child_process");
+    const { promisify } = await import("util");
+    const { stdout } = await promisify(execFile)("git", ["ls-files", "--", ...BASE_INPUTS], {
+      cwd: ROOT_DIR,
+      maxBuffer: 1 << 28,
+    });
+    const files = stdout.split("\n");
+    expect(files).toContain("packages/parity/lib/eslint-cache.ts");
+    expect(files).not.toContain("packages/parity/lib/api-compare/constant-residue.json");
+  });
+
   it("names a different cache when a vendored Ruby version is fetched", async () => {
     const dir = path.join(ROOT_DIR, "vendor/ruby", "v0.0.0-eslint-cache-test");
     const before = await cacheKey(BASE_INPUTS);

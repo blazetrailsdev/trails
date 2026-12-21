@@ -72,7 +72,11 @@ describe("API reference frameworks", () => {
       }
     };
     walk(apiSidebar());
-    expect(links).toEqual([...metas, ...listed].map((dir) => `/api/@blazetrails/${dir}/README`));
+    expect(links).toEqual(
+      API_FRAMEWORKS.flatMap((f) => [...apiMetaDirs([f]), ...apiPackageDirs([f])]).map(
+        (dir) => `/api/@blazetrails/${dir}/README`,
+      ),
+    );
   });
 
   it("indexes a package's included dependencies beneath it", () => {

@@ -96,15 +96,20 @@ export class Node {
           { category: ":deprecated" },
         );
       }
-      const libxml = Nokogiri.LibXml2!;
-      const cDocumentNode = rbDocumentNode.pointerId;
+      let cNode: number | DefaultTreeAdapterMap["childNode"];
+      if (isParse5Node(rbDocumentNode._node)) {
+        cNode = Parse5.newDocNode(stringValueCStr(name));
+      } else {
+        const libxml = Nokogiri.LibXml2!;
+        const cDocumentNode = rbDocumentNode.pointerId;
 
-      const cNode = libxml.xmlNewDocNode(
-        libxml.XmlTreeCommonStruct.doc(cDocumentNode),
-        0,
-        stringValueCStr(name),
-      );
-      nokoXmlDocumentPinNode(cNode, rbDocumentNode.document);
+        cNode = libxml.xmlNewDocNode(
+          libxml.XmlTreeCommonStruct.doc(cDocumentNode),
+          0,
+          stringValueCStr(name),
+        );
+        nokoXmlDocumentPinNode(cNode, rbDocumentNode.document);
+      }
 
       const rbNode = nokoXmlNodeWrap(
         new.target === Node ? null : new.target,
@@ -546,10 +551,6 @@ export class Node {
   }
 
   set content(string: unknown) {
-    if (isParse5Node(this._node) && (this.isText() || this.isCdata())) {
-      this.nativeContent = String(string);
-      return;
-    }
     this.nativeContent = this.encodeSpecialChars(String(string));
   }
 
@@ -595,7 +596,7 @@ export class Node {
     return new NodeSet(this.document, result as Html5Node[]);
   }
 
-  /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+  /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-xml-node-dup-over-xml-doc-copy-node */
   dup(level = 1, newParentDoc: unknown = this.document): Node {
     if (isParse5Node(this._node)) return Parse5.dup.call(this, level, newParentDoc);
     throw new NotImplementedError("xmlDocCopyNode");
@@ -818,7 +819,7 @@ export class Node {
   }
 
   /** @internal */
-  protected nativeWriteTo(
+  nativeWriteTo(
     io: StringIO,
     encoding: string | null,
     indentString: string,
@@ -846,7 +847,7 @@ export class Node {
   }
 
   /** @internal */
-  protected htmlStandardSerialize(
+  htmlStandardSerialize(
     preserveNewline: boolean,
     parseNoscriptContentAsText: boolean | null,
   ): string {
@@ -854,7 +855,7 @@ export class Node {
   }
 
   /** @internal */
-  protected isPrependNewline(): boolean {
+  isPrependNewline(): boolean {
     if (!["pre", "textarea", "listing"].includes(this.name!)) return false;
     const first = this.children.first();
     return first != null && first.isText() && first.content.startsWith("\n");
@@ -963,7 +964,7 @@ export class Node {
   }
 
   /** @internal */
-  protected addChildNode(node: Node): void {
+  addChildNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.addChildNode.call(this, node);
     Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
     Nokogiri.LibXml2!.xmlAddChild(this.pointerId, node.pointerId);
@@ -971,7 +972,7 @@ export class Node {
   }
 
   /** @internal */
-  protected addChildNodeAndReparentAttrs(node: Node): void {
+  addChildNodeAndReparentAttrs(node: Node): void {
     this.addChildNode(node);
     if (!(node._node instanceof Nokogiri.LibXml2!.XmlElement)) return;
     for (const attrNode of node._node.attrs.filter((a) => a.name.includes(":"))) {
@@ -1041,18 +1042,23 @@ export const nodeCaches = new WeakMap<object, Map<number, Node>>();
 /** @internal */
 export function nokoXmlNodeWrap(
   rbClass: { prototype: object } | null,
-  cNode: number,
+  cNode: number | DefaultTreeAdapterMap["node"],
   rbDocument: unknown,
 ): Node {
-  const libxml = Nokogiri.LibXml2!;
-  const type = libxml.XmlTreeCommonStruct.type(cNode);
+  const isParse5 = typeof cNode !== "number";
+  const pointerId = isParse5 ? Parse5.parse5PointerId(cNode) : cNode;
+  const type = isParse5
+    ? Parse5.type.call({ _node: cNode })
+    : Nokogiri.LibXml2!.XmlTreeCommonStruct.type(cNode);
   if (type === Node.DOCUMENT_NODE || type === Node.HTML_DOCUMENT_NODE) {
     return rbDocument as Node;
   }
 
   const nodeHasADocument = rbDocument !== null;
 
-  const rbNode = nodeHasADocument ? nodeCaches.get(rbDocument as object)?.get(cNode) : undefined;
+  const rbNode = nodeHasADocument
+    ? nodeCaches.get(rbDocument as object)?.get(pointerId)
+    : undefined;
   if (rbNode !== undefined) return rbNode;
 
   if (rbClass == null) {
@@ -1099,12 +1105,15 @@ export function nokoXmlNodeWrap(
   }
 
   const rbNewNode: Node = Object.create(rbClass.prototype) as Node;
-  Object.assign(rbNewNode, { _node: libxml.createNode(cNode), document: rbDocument });
+  Object.assign(rbNewNode, {
+    _node: isParse5 ? cNode : Nokogiri.LibXml2!.createNode(cNode),
+    document: rbDocument,
+  });
 
   if (nodeHasADocument) {
     let rbNodeCache = nodeCaches.get(rbDocument as object);
     if (rbNodeCache === undefined) nodeCaches.set(rbDocument as object, (rbNodeCache = new Map()));
-    rbNodeCache.set(cNode, rbNewNode);
+    rbNodeCache.set(pointerId, rbNewNode);
     (rbDocument as Document).decorate(rbNewNode);
   }
 

@@ -9,6 +9,7 @@
     { "path": "../controller-testing" },
     { "path": "./tsconfig.json" },
     { "path": "../actionmailer" },
+    { "path": "../omniauth-openid" },
     { "path": "../vitest-matchers" },
     { "path": "../activerecord/tsconfig.test.json" }
   ]

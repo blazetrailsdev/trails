@@ -1,9 +1,17 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { FloatDomainError } from "@blazetrails/ruby-compat/float-domain-error";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { isPlainHash, rbInspect, rbObjClassname, rbObjId } from "@blazetrails/ruby-compat/object";
+import {
+  isPlainHash,
+  rbInspect,
+  rbObjClassname,
+  rbObjId,
+  toS,
+} from "@blazetrails/ruby-compat/object";
 import {
   Dalli,
   NOT_FOUND,
@@ -11,6 +19,7 @@ import {
   RetryableNetworkError,
   UnexpectedReplyKeyError,
 } from "./dalli.js";
+import { Deadline } from "./deadline.js";
 import { Instrumentation } from "./instrumentation.js";
 import { KeyManager } from "./key-manager.js";
 import type { Base } from "./protocol/base.js";
@@ -139,8 +148,24 @@ export class Client {
     return await this.casCore(key, true, ttl, reqOptions as RequestOptions, block!);
   }
 
+  // BLOCKED: thread-aref-is-fiber-local
+  async withDeadline<T>(seconds: unknown, block: (client: this) => T | Promise<T>): Promise<T> {
+    if (seconds === Infinity) return await block(this);
+
+    const deadline = new Deadline(seconds);
+    const outer = Thread.current().get(this._deadlineKey) as Deadline | null;
+    if (outer == null || deadline.expiresAt < outer.expiresAt) {
+      Thread.current().set(this._deadlineKey, deadline);
+    }
+    try {
+      return await block(this);
+    } finally {
+      Thread.current().set(this._deadlineKey, outer);
+    }
+  }
+
   async set(
-    key: string,
+    key: unknown,
     value: unknown,
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
@@ -323,8 +348,10 @@ export class Client {
     return !!this._options.cacheNils;
   }
 
-  async with<T>(block: (client: this) => T | Promise<T>): Promise<T> {
-    return await block(this);
+  async with<T>(...args: [...unknown[], (client: this) => T | Promise<T>]): Promise<T> {
+    const block = args.at(-1);
+    if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
+    return await (block as (client: this) => T | Promise<T>)(this);
   }
 
   /** @internal */
@@ -632,9 +659,9 @@ export class Client {
    * @internal
    * @missingRailsArgs debug — PERMANENT
    */
-  private async perform(op: string, key: string, ...args: unknown[]): Promise<unknown> {
+  private async perform(op: string, key: unknown, ...args: unknown[]): Promise<unknown> {
     for (;;) {
-      const validatedKey = this._keyManager.validateKey(String(key));
+      const validatedKey = this._keyManager.validateKey(toS(key));
 
       try {
         const server = await this.ring().serverForKey(validatedKey);

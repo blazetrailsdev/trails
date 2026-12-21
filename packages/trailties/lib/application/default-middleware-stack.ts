@@ -2,12 +2,12 @@ import { fetch } from "@blazetrails/ruby-compat/hash";
 import { Trails } from "../trails.js";
 import {
   ActionableExceptions,
+  ActionDispatch,
   AssumeSSL,
   Callbacks,
   ContentSecurityPolicyMiddleware,
   PermissionsPolicyMiddleware,
   Cookies,
-  DebugExceptions,
   Executor,
   Flash,
   HostAuthorization,
@@ -20,8 +20,8 @@ import {
   ShowExceptions,
   SSL,
   Static,
-} from "@blazetrails/actionpack";
-import type { ExecutorLike, MiddlewareFactory } from "@blazetrails/actionpack";
+} from "@blazetrails/actionpack/action-dispatch";
+import type { ExecutorLike, MiddlewareFactory } from "@blazetrails/actionpack/action-dispatch";
 import {
   ConditionalGet,
   ETag,
@@ -117,7 +117,7 @@ export class DefaultMiddlewareStack {
 
     stack.use(Logger, config.logTags);
     stack.use(ShowExceptions, this._showExceptionsApp());
-    stack.use(DebugExceptions, this.app, config.debugExceptionResponseFormat);
+    stack.use(ActionDispatch.DebugExceptions, this.app, config.debugExceptionResponseFormat);
 
     if (config.considerAllRequestsLocal) {
       stack.use(ActionableExceptions);

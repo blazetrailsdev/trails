@@ -13,7 +13,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Runtime } from "@blazetrails/rack";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import { STDERR } from "@blazetrails/ruby-compat/io";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
@@ -61,7 +61,7 @@ Bootstrap.initializer<BootstrapHost>("load_compiled_entry", { group: "all" }, as
     (await File.isExistAsync(entry)) &&
     (await File.mtimeAsync(entry)) >= (await File.mtimeAsync(`${root}/config.js`))
   ) {
-    await import(getPath().pathToFileURL!(entry).href);
+    await loadIseqEval(entry);
   }
 });
 

@@ -1,9 +1,11 @@
 import { assertMatch, assertNoMatch } from "@blazetrails/activesupport/testing/assertions";
-import { capture } from "@blazetrails/activesupport/testing/stream";
+import { capture, quietly } from "@blazetrails/activesupport/testing/stream";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
+import { constSet, constDefined, include } from "@blazetrails/ruby-compat/include";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { PluginHelpers } from "../support/plugin-helpers.js";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constGet, rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import { beforeAll, beforeEach, describe, it } from "vitest";
@@ -14,11 +16,13 @@ import { copyRoutes } from "./generators-test-helper.js";
 import { TestCase } from "../../lib/generators/test-case.js";
 
 class ScaffoldControllerGeneratorApp extends Application {}
+interface ScaffoldControllerGeneratorTest extends TestCase, PluginHelpers {}
 class ScaffoldControllerGeneratorTest extends TestCase {}
+include(ScaffoldControllerGeneratorTest, PluginHelpers);
 ScaffoldControllerGeneratorTest.destination(Dir.mktmpdir());
 ScaffoldControllerGeneratorTest.arguments(["User", "name:string", "age:integer"]);
 registerSpecType(/^ScaffoldControllerGeneratorTest$/, ScaffoldControllerGeneratorTest);
-let t: TestCase;
+let t: ScaffoldControllerGeneratorTest;
 
 beforeAll(async () => {
   await ScaffoldControllerGeneratorApp.instance().loadGenerators();
@@ -28,7 +32,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async (context) => {
-  t = context.testCase as TestCase;
+  t = context.testCase as ScaffoldControllerGeneratorTest;
   t.prepareDestination();
   File.write(File.join(t.destinationRoot, "tsconfig.json"), "{}");
   await copyRoutes.call(t);
@@ -328,11 +332,31 @@ describe("ScaffoldControllerGeneratorTest", () => {
     t.assertNoFile("test/system/users.test.ts");
   });
 
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("controller tests pass by default inside mountable engine", () => {});
+  it("controller tests pass by default inside mountable engine", async () => {
+    const enginePath = File.join(t.destinationRoot, "bukkits");
 
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("controller tests pass by default inside full engine", () => {});
+    await t.withNewPlugin(enginePath, "--mountable", async () => {
+      await quietly(() => rbFBackquote("bin/trails g controller dashboard foo"));
+      await quietly(() => rbFBackquote("bin/trails db:migrate TRAILS_ENV=test"));
+      assertMatch(
+        /2 runs, 2 assertions, 0 failures, 0 errors/,
+        await rbFBackquote("bin/trails test 2>&1"),
+      );
+    });
+  }, 600_000);
+
+  it("controller tests pass by default inside full engine", async () => {
+    const enginePath = File.join(t.destinationRoot, "bukkits");
+
+    await t.withNewPlugin(enginePath, "--full", async () => {
+      await quietly(() => rbFBackquote("bin/trails g controller dashboard foo"));
+      await quietly(() => rbFBackquote("bin/trails db:migrate TRAILS_ENV=test"));
+      assertMatch(
+        /2 runs, 2 assertions, 0 failures, 0 errors/,
+        await rbFBackquote("bin/trails test 2>&1"),
+      );
+    });
+  }, 600_000);
 
   it("api only generates a proper api controller", async () => {
     await t.runGenerator(["User", "--api"]);

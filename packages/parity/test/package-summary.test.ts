@@ -292,6 +292,7 @@ describe("package-summary", () => {
     const tooling = [
       "activerecord-cli",
       "browser-runtime",
+      "libxml2-wasm",
       "parity",
       "trails",
       "trails-tsc",

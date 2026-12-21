@@ -1,7 +1,7 @@
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { afterAll, beforeAll, describe, it, expect, onTestFinished, vi } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { buildTemplates } from "@blazetrails/trails-tsc";
 import { GemHelpCommand } from "../lib/commands/gem-help.js";
 
@@ -40,13 +40,13 @@ describe("CLI", () => {
   beforeAll(async () => {
     const usage = File.join(dir, "USAGE");
     const source = await GemHelpCommand.usagePath();
-    await getFs().writeFile!(usage, await getFs().readFile(source!, "utf8"));
+    await File.writeAsync(usage, await File.readAsync(source!));
     await buildTemplates([usage]);
   }, 60_000);
 
   afterAll(async () => {
     vi.restoreAllMocks();
-    await getFs().rm!(dir, { recursive: true, force: true });
+    await FileUtils.rmRfAsync(dir);
   });
 
   it("prints the gem help with no command", async () => {

@@ -1,10 +1,11 @@
 import "./constants.mailers-controller.generated.js";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { I18n, indexBy, toQuery } from "@blazetrails/activesupport";
-import { AbstractController, DebugView, Mime, MimeType } from "@blazetrails/actionpack";
+import { AbstractController, ActionDispatch, Mime, MimeType } from "@blazetrails/actionpack";
 import { ActionMailer, Preview } from "@blazetrails/actionmailer";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { File } from "@blazetrails/ruby-compat/file";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { ApplicationController } from "./application-controller.js";
 import { Trails } from "./trails.js";
@@ -187,7 +188,9 @@ export class MailersController extends ApplicationController {
   }
 }
 
-MailersController.prependViewPath(DebugView.RESCUES_TEMPLATE_PATHS);
+/** @inventedArm rbFRequire — PERMANENT */
+await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_view");
+MailersController.prependViewPath(ActionDispatch.DebugView.RESCUES_TEMPLATE_PATHS);
 
 MailersController.aroundAction(":setLocale", { only: ["preview", "download"] });
 MailersController.beforeAction(":findPreview", { only: ["preview", "download"] });

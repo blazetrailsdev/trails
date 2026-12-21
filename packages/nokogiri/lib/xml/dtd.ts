@@ -5,7 +5,7 @@ import type { AttributeDecl } from "./attribute-decl.js";
 import { Node, nokoXmlNodeWrap } from "./node.js";
 
 export class DTD extends Node {
-  /** @missingRailsCall xmlHashScan — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+  /** @missingRailsCall xmlHashScan — CONVERGEABLE nokogiri-libxml2-wasm-export-free-and-hash-scan */
   /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override get attributes(): Record<string, AttributeDecl> {
     const libxml = Nokogiri.LibXml2!;
@@ -52,11 +52,21 @@ export class DTD extends Node {
   }
 
   get systemId(): string | null {
-    return Nokogiri.LibXml2!.XmlDtdStruct.SystemID(this.pointerId);
+    const libxml = Nokogiri.LibXml2!;
+    const dtd = this.pointerId;
+
+    if (!libxml.XmlDtdStruct.SystemID(dtd)) return null;
+
+    return libxml.UTF8ToString(libxml.XmlDtdStruct.SystemID(dtd));
   }
 
   get externalId(): string | null {
-    return Nokogiri.LibXml2!.XmlDtdStruct.ExternalID(this.pointerId);
+    const libxml = Nokogiri.LibXml2!;
+    const dtd = this.pointerId;
+
+    if (!libxml.XmlDtdStruct.ExternalID(dtd)) return null;
+
+    return libxml.UTF8ToString(libxml.XmlDtdStruct.ExternalID(dtd));
   }
 }
 

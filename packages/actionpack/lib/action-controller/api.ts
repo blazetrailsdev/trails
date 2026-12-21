@@ -160,7 +160,7 @@ export class API extends Metal {
     (this as Record<symbol, unknown>)[_routesIvar] = null;
     this._urlOptions = null;
     this.viewRuntime = null;
-    if (isModuleIncluded(new.target, TopLevel.ActiveRecord?.Railties.ControllerRuntime as never)) {
+    if (isModuleIncluded(new.target, TopLevel.ActiveRecord?.Railties.ControllerRuntime)) {
       (this as this & { dbRuntime: number | null }).dbRuntime = null;
     }
   }
@@ -172,3 +172,4 @@ for (const mod of API.MODULES) {
 
 runLoadHooks("action_controller_api", API);
 runLoadHooks("action_controller", API);
+ActionController.API = API;

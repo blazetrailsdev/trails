@@ -7,7 +7,10 @@ import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 it("the LIBXML_* seats were verified against the installed libxml2-wasm", async () => {
   const pkg = JSON.parse(
     await getFs().readFile(
-      getPath().resolve(import.meta.dirname, "../node_modules/libxml2-wasm/package.json"),
+      getPath().resolve(
+        import.meta.dirname,
+        "../node_modules/libxml2-wasm/node_modules/libxml2-wasm/package.json",
+      ),
       "utf8",
     ),
   ) as { version: string };

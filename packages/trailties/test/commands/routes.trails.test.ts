@@ -1,9 +1,8 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Base } from "@blazetrails/activerecord";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
-import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Command, invoke } from "../../lib/command.js";
 import { Trails, _resetTrailsEnv } from "../../lib/trails.js";
@@ -15,8 +14,7 @@ describe("RoutesCommand", () => {
   let savedUrl: string | undefined;
 
   async function boot(): Promise<void> {
-    const fs = getFs();
-    const dir = await fs.mkdtemp!(`${(await getOsAsync()).tmpdir()}${getPath().sep}boot-app-`);
+    const dir = Dir.mktmpdir("boot-app-");
     const database = `${dir}/development.sqlite3`;
     await Base.establishConnection({ adapter: "sqlite3", database });
     await rbFLoad(new URL("../fixtures/boot-app/db/schema.ts", import.meta.url).pathname);

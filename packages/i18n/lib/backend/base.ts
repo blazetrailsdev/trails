@@ -28,7 +28,7 @@ import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { include } from "@blazetrails/ruby-compat/include";
-import { File } from "@blazetrails/ruby-compat/file";
+import { File, rbGetPath } from "@blazetrails/ruby-compat/file";
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { compiledFileEvaluation } from "@blazetrails/ruby-compat/load";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
@@ -106,7 +106,7 @@ async function readTranslationFile(filename: string): Promise<string> {
       "I18n cannot read translation files: register a reader with registerFileReader().",
     );
   }
-  return fileReader(filename);
+  return fileReader(rbGetPath(filename));
 }
 
 /**
@@ -139,7 +139,8 @@ export function _readMtime(filename: string): Date {
 }
 
 function extname(filename: string): string {
-  const base = filename.slice(filename.lastIndexOf("/") + 1);
+  const path = rbGetPath(filename);
+  const base = path.slice(path.lastIndexOf("/") + 1);
   const dot = base.lastIndexOf(".");
   return dot <= 0 ? "" : base.slice(dot);
 }

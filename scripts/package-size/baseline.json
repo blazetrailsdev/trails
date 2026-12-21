@@ -109,8 +109,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1153505,
-      "reason": "Drift already on main (1153246 at 12d1453f53); SimpleDelegator dispatch and the owner of a caller_runs task's promise in ThreadPoolExecutor add 259 bytes (trails#11533)"
+      "value": 1165042,
+      "reason": "Drift already on main within tolerance (ENV.update/replace, ScriptError, trails#11655); File.mtime/mtimeAsync/extname accepting a Pathname through rbGetPath tips it 2 bytes over (trails#11653)"
     },
     "unpacked": {
       "value": 5719700,
@@ -123,12 +123,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4826600,
-      "reason": "Drift already on main (4824354 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 2.2KB"
+      "value": 4984000,
+      "reason": "Vendored libxml2-wasm build links libxml2's HTML module and the extra exports nokogiri seats (nokogiri-libxml2-wasm-export-missing-c-functions)"
     },
     "gzip": {
-      "value": 1383400,
-      "reason": "Drift already on main (1382556 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 780 bytes"
+      "value": 1434100,
+      "reason": "Vendored libxml2-wasm build links libxml2's HTML module and the extra exports nokogiri seats (nokogiri-libxml2-wasm-export-missing-c-functions)"
     }
   }
 }

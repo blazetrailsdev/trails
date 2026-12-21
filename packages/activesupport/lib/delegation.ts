@@ -207,7 +207,11 @@ export namespace Delegation {
         if (_ == null && nilable !== false)
           return Object.hasOwn(NilClass, method) ? NilClass[method].apply(null, args) : undefined;
         if (!(method in Object(_))) {
-          throw new NoMethodError(`undefined method '${method}' for ${nameErrMesgReceiver(_)}`);
+          if (!rbObjRespondTo(_, method)) {
+            throw new NoMethodError(`undefined method '${method}' for ${nameErrMesgReceiver(_)}`);
+          }
+          const missing = (_ as Record<string, unknown>)[method];
+          return typeof missing === "function" ? missing.apply(_, args) : missing;
         }
         return sendOrRead(_, method, args);
       };
@@ -229,7 +233,7 @@ export namespace Delegation {
       }
       const read = function (this: Record<string, unknown>, _: unknown) {
         if (_ == null && nilable !== false) return undefined;
-        if (!(method in Object(_))) {
+        if (!(method in Object(_)) && !rbObjRespondTo(_, method)) {
           throw new NoMethodError(`undefined method '${method}' for ${nameErrMesgReceiver(_)}`);
         }
         return (_ as Record<string, unknown>)[method];

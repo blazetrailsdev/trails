@@ -1550,6 +1550,10 @@
       "module": "kernel-system.js",
       "scc": null
     },
+    "rbFBackquoteSync": {
+      "module": "kernel-system.js",
+      "scc": null
+    },
     "rbFBinding": {
       "module": "variable.js",
       "scc": 2
@@ -1821,6 +1825,10 @@
     "rbProgname": {
       "module": "process-adapter.js",
       "scc": 0
+    },
+    "rbProvide": {
+      "module": "load.js",
+      "scc": null
     },
     "rbRegInitStr": {
       "module": "regexp.js",

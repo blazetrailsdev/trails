@@ -160,6 +160,7 @@ export default defineConfig(
   {
     ignores: [
       "vendor/**",
+      "packages/libxml2-wasm/**",
       "**/.svelte-kit/**",
       "examples/homepage/hero/**",
       "**/dist/**",
@@ -1617,6 +1618,7 @@ export default defineConfig(
       "packages/hashie/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-rails-csrf-protection/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
       "packages/i18n/**/*.{ts,tsx,mts,cts}",
       "packages/image-processing/**/*.{ts,tsx,mts,cts}",
       "packages/jbuilder/**/*.{ts,tsx,mts,cts}",

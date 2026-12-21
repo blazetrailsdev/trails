@@ -86,6 +86,28 @@ the TDZ, so a green suite proves nothing here. Deferring the subclass edges
 instead (a slot per `extends` site) does not work: nothing then loads the
 subclass modules at all, so their self-registration never runs.
 
+### A heavy autoload a boot-time body reads is loaded by an awaited step (`DebugExceptions`)
+
+Rails autoloads some constants whose file requires a heavier framework, and
+reads them in a synchronous body at boot: `build_stack` names
+`ActionDispatch::DebugExceptions`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/application/default_middleware_stack.rb`),
+whose file and `DebugView`'s `require "action_view"`
+(`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/middleware/debug_exceptions.rb:8`,
+`debug_view.rb:7-8`). `ActiveSupport::Autoload` in trails seats such a constant
+when its file is evaluated, and cannot evaluate it synchronously.
+
+The constant is an `autoload` on its namespace, under Rails' `autoload_under`
+(`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch.rb:68-88`), with its
+file in the namespace's `loadPath`, and it is not a static export of the
+package root. The file seats it (`ActionDispatch.DebugExceptions =
+DebugExceptions`). The boot step that runs the synchronous body awaits
+`rbFRequire(<namespace>.loadPath, "<feature>")` first, as the
+`build_middleware_stack` initializer does for `rack/cache`, and the body reads
+`ActionDispatch.DebugExceptions`. The awaited `rbFRequire` carries
+`@inventedArm rbFRequire — PERMANENT` against this section. A test that builds
+the stack itself awaits the same `rbFRequire` at module top level.
+
 ### Constant lookup is an import or a registry (`constantize`, `const_get`)
 
 Ruby finds a class by name at run time: `constantize`, `const_get`,

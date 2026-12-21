@@ -1,4 +1,4 @@
-import { HTML5, type Html5Node } from "@blazetrails/nokogiri";
+import { XML, type Html5Node } from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { rbModName } from "@blazetrails/ruby-compat/object";
@@ -60,14 +60,14 @@ export class Scrubber {
   /** @internal */
   protected html5libSanitize(node: Html5Node): unknown {
     switch (node.type) {
-      case HTML5.Node.ELEMENT_NODE:
+      case XML.Node.ELEMENT_NODE:
         if (Scrub.isAllowedElement(node.name)) {
           Scrub.scrubAttributes(node);
           return Scrubber.CONTINUE;
         }
         break;
-      case HTML5.Node.TEXT_NODE:
-      case HTML5.Node.CDATA_SECTION_NODE:
+      case XML.Node.TEXT_NODE:
+      case XML.Node.CDATA_SECTION_NODE:
         if (Scrub.isCdataNeedsEscaping(node)) {
           node.before(Scrub.cdataEscape(node));
           return Scrubber.STOP;

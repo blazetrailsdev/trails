@@ -1,0 +1,21 @@
+# @blazetrails/libxml2-wasm
+
+[libxml2-wasm](https://github.com/jameslan/libxml2-wasm) 0.7.2, rebuilt with
+the libxml2 exports that `@blazetrails/nokogiri` and `@blazetrails/libxml-ruby`
+call and upstream does not export:
+
+- `htmlTagLookup`
+- `xmlAddDocEntity`
+- `xmlCopyDoc`, `xmlCopyNode`, `xmlDocCopyNode`
+- `xmlNewDocFragment`, `xmlNewDocPI`
+- `xmlParseInNodeContext`
+- `xmlReadIO`
+- `xmlXIncludeProcessTreeFlags`, `xmlXIncludeSetFlags`
+- `getValue`, `setValue`, `UTF8ToString`
+
+Those packages depend on it under the name `libxml2-wasm`, so
+`libxml2-wasm/lib/*` imports resolve here. Apart from the added exports it is
+upstream's JavaScript API.
+
+`wasm/build.sh` rebuilds `wasm/libxml2raw.mjs` from pinned sources in Docker:
+the libxml2-wasm and libxml2 commits, and the emsdk image digest.
