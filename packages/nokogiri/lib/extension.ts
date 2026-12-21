@@ -96,7 +96,7 @@ const XmlAttributeStruct = {
     XmlNodeStruct.nsDef(ptr) ? XmlNsStruct.href(ptr + 40) : null,
 };
 
-/** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+/** @noRailsEquivalent CONVERGEABLE nokogiri-attribute-decl-struct-reader */
 const XmlDtdStruct = {
   ExternalID: (ptr: number): string | null =>
     XmlNsStruct.next(ptr + 52) ? XmlNsStruct.href(ptr + 44) : null,
@@ -104,7 +104,7 @@ const XmlDtdStruct = {
     XmlNsStruct.next(ptr + 56) ? XmlNsStruct.href(ptr + 48) : null,
 };
 
-/** @noRailsEquivalent CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+/** @noRailsEquivalent CONVERGEABLE nokogiri-attribute-decl-struct-reader */
 const XmlDocStruct = {
   version: _XmlDocStruct.version,
   extSubset: (ptr: number): number => XmlNsStruct.next(ptr + 48),
