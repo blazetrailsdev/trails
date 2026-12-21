@@ -17,6 +17,7 @@ import { include, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include"
 import { XML, Nokogiri } from "../namespaces.js";
 
 import type { DocumentFragment } from "./document-fragment.js";
+import type { EntityDecl } from "./entity-decl.js";
 import type { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
@@ -426,6 +427,39 @@ export class Document extends Node {
     return elm;
   }
 
+  createEntity(
+    rbName: string | null,
+    rbType: number | null = null,
+    rbExtId: string | null = null,
+    rbSysId: string | null = null,
+    rbContent: string | null = null,
+  ): EntityDecl {
+    nokoXmlDocumentUnwrap(this);
+    if (isParse5Node(this._node)) return Parse5.addDocEntity();
+
+    const rbErrors: SyntaxError[] = [];
+
+    const cEntity = Nokogiri.LibXml2!.xmlAddDocEntity(
+      this.pointerId,
+      rbName == null ? null : stringValueCStr(rbName),
+      rbType ?? XML.EntityDecl.INTERNAL_GENERAL,
+      rbExtId == null ? null : stringValueCStr(rbExtId),
+      rbSysId == null ? null : stringValueCStr(rbSysId),
+      rbContent == null ? null : stringValueCStr(rbContent),
+    );
+
+    if (!cEntity) {
+      const exception = SyntaxError.aggregate(rbErrors);
+      if (exception !== null) {
+        throw exception;
+      } else {
+        throw new RuntimeError("Could not create entity");
+      }
+    }
+
+    return nokoXmlNodeWrap(XML.EntityDecl, cEntity, this) as EntityDecl;
+  }
+
   createTextNode(string: unknown, block?: (node: Node) => void): Node {
     return new Text(String(string ?? ""), this, block);
   }
@@ -575,7 +609,8 @@ function deallocNodeI2(key: number, node: number, doc: number): void {
       break;
     default:
       if (!libxml.XmlTreeCommonStruct.parent(node)) {
-        libxml.xmlUnlinkNode(node);
+        libxml.XmlTreeCommonStruct.setNext(node, 0);
+        libxml.XmlTreeCommonStruct.setPrev(node, 0);
         libxml.xmlAddChild(doc, node);
       }
   }

@@ -1,6 +1,7 @@
 
 export declare const getValue: (ptr: Pointer, type: string) => number;
 export declare const setValue: (ptr: Pointer, value: number, type: string) => void;
+export declare const UTF8ToString: (ptr: Pointer) => string;
 export declare const htmlTagLookup: (tag: Pointer) => Pointer;
 export declare const xmlAddDocEntity: (
   doc: XmlDocPtr,
