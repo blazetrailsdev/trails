@@ -203,7 +203,6 @@ interface CacheEntry {
    * treated as a miss.
    */
   inputs?: ReadSet;
-  /** {@link ResolutionShape.shapeFor} of `inputs`; absent on an older entry, a miss. */
   shape?: ReadSet;
   package: PackageInfo;
 }

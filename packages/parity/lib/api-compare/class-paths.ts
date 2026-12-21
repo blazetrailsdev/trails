@@ -69,7 +69,6 @@ const nodeSlots = { free: os.availableParallelism(), waiting: [] as (() => void)
 
 const distKeys = new Map<string, Promise<string>>();
 
-/** Content key of one package's `package.json` and built `dist`. */
 function distKey(dir: string): Promise<string> {
   let key = distKeys.get(dir);
   if (key === undefined) {
@@ -101,11 +100,6 @@ const nodeCache = (async () => {
   };
 })();
 
-/**
- * The cache key of a `node` run in `cwd`: its arguments, the node version, the
- * lockfile, and the built output of every workspace package `cwd` can import.
- * A second `--check` on an unchanged tree replays every child's output.
- */
 async function nodeRunKey(args: string[], cwd: string): Promise<string | null> {
   const cache = await nodeCache;
   const rel = path.relative(path.join(ROOT_DIR, "packages"), cwd);
@@ -117,8 +111,8 @@ async function nodeRunKey(args: string[], cwd: string): Promise<string | null> {
 
 /**
  * A `node` child, at most `os.availableParallelism()` of them across every
- * concurrent check, replayed from the shared cache when {@link nodeRunKey}
- * has seen succeed. A failed run is not recorded.
+ * concurrent check, replayed from the shared cache after a successful run
+ * with the same arguments and the same built closure.
  */
 export async function runNode(
   args: string[],
