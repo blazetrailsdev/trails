@@ -17,7 +17,6 @@ export class Parser {
 
   static QUOTED_STRING = /^(['"])(.*)\1$/s;
 
-  /** @noRailsEquivalent PERMANENT */
   static call(string: string, kwargs: { overwrite?: boolean } = {}): Env {
     return new this(string, kwargs).call();
   }
