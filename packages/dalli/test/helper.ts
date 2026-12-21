@@ -34,13 +34,8 @@ export async function memcachedPersistent(
   }
 }
 
-export async function singleServerClient(block: (dc: Client) => Promise<void>): Promise<void> {
-  const dc = new Client(MEMCACHE_SERVERS.split(",")[0]);
-  try {
-    await block(dc);
-  } finally {
-    await dc.close();
-  }
+export function singleServerClient(clientOptions: ClientOptions = {}): Client {
+  return new Client(MEMCACHE_SERVERS.split(",")[0], clientOptions);
 }
 
 export async function assertError(

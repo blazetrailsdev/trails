@@ -3,12 +3,7 @@ import { JSON } from "@blazetrails/ruby-compat/json";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { Client } from "../../lib/client.js";
 import { MarshalError } from "../../lib/dalli.js";
-import type { Ring } from "../../lib/ring.js";
 import { MEMCACHE_SERVERS, bytes, memcachedPersistent } from "../helper.js";
-
-function firstServer(dc: Client) {
-  return (dc as unknown as { ring(): Ring }).ring().servers[0];
-}
 
 describe("Serializer configuration", () => {
   describe("using the meta protocol", () => {
@@ -16,7 +11,7 @@ describe("Serializer configuration", () => {
       await memcachedPersistent({}, async (dc) => {
         await dc.set("1", 2);
 
-        expect(firstServer(dc).serializer()?.dump(2)).toEqual(Marshal.dump(2, -1, true));
+        expect(dc["ring"]().servers[0].serializer()?.dump(2)).toEqual(Marshal.dump(2, -1, true));
       });
     });
 
@@ -128,7 +123,7 @@ describe("Serializer configuration", () => {
       await memcachedPersistent({ serializer: JSON }, async (memcache) => {
         await memcache.set("1", 2);
 
-        expect(firstServer(memcache).serializer()).toBe(JSON);
+        expect(memcache["ring"]().servers[0].serializer()).toBe(JSON);
 
         await memcachedPersistent({ serializer: JSON }, async (newdc) => {
           expect(await newdc.set("json_test", { foo: "bar" })).toBeTruthy();
