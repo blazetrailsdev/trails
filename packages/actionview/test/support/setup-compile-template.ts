@@ -5,9 +5,10 @@ import type { setTemplateCompiler } from "../../lib/template.js";
 type TemplateCompiler = Parameters<typeof setTemplateCompiler>[0];
 
 export let shippedTemplateCompiler: TemplateCompiler;
+export let templateCompilerSet: Promise<void> | undefined;
 
 onLoad("action_view", () => {
-  void import("../../lib/template.js").then(({ setTemplateCompiler: set }) => {
+  templateCompilerSet = import("../../lib/template.js").then(({ setTemplateCompiler: set }) => {
     shippedTemplateCompiler = set(async (template, methodName, source, file) => {
       if (file) {
         try {

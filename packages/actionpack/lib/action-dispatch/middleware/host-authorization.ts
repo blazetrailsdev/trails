@@ -6,6 +6,7 @@ import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { rtest, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import type { DebugView } from "./debug-view.js";
 import { ActionDispatch } from "../../namespaces.js";
 
@@ -177,8 +178,11 @@ export class DefaultResponseApp {
   }
 
   /** @internal */
-  private responseBody(request: Request): ReturnType<DebugView["render"]> {
+  private async responseBody(request: Request): Promise<Awaited<ReturnType<DebugView["render"]>>> {
     if (!rtest(request.getHeader("action_dispatch.show_detailed_exceptions"))) return "";
+
+    /** @inventedArm rbFRequire — PERMANENT */
+    await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_view");
 
     const template = new ActionDispatch.DebugView({
       hosts: request.env["action_dispatch.blocked_hosts"],

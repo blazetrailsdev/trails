@@ -7,6 +7,8 @@ import {
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
 import { File } from "@blazetrails/ruby-compat/file";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { toDot, type DotHost, type DotTransition } from "../nfa/dot.js";
 import { Symbol as SymbolNode, Terminal, type Node } from "../nodes/node.js";
@@ -244,12 +246,18 @@ export class TransitionTable implements TransitionTableLike, DotHost {
     const svg = this.toSvg();
     const javascripts = [states, fsmJs];
 
-    const { Base, Template, TseHandler } = await import("@blazetrails/actionview");
-    const template = new Template(tse, File.join(vizDir, "index.html.tse"), new TseHandler(), {
-      format: "html",
-      locals: ["title", "funRoutes", "stylesheets", "svg", "javascripts", "paths"],
-    });
-    return (await template.render(Base.withEmptyTemplateCache().empty(), {
+    /** @inventedArm rbFRequire — PERMANENT */
+    await rbFRequire(ActionView.loadPath, "action_view/base");
+    const template = new ActionView.Template(
+      tse,
+      File.join(vizDir, "index.html.tse"),
+      ActionView.Template.handlerForExtension("tse")!,
+      {
+        format: "html",
+        locals: ["title", "funRoutes", "stylesheets", "svg", "javascripts", "paths"],
+      },
+    );
+    return (await template.render(ActionView.Base.withEmptyTemplateCache().empty(), {
       title,
       funRoutes,
       stylesheets,
