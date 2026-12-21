@@ -129,6 +129,18 @@ export type ReadSet = Record<string, string>;
 
 export interface ResolutionShape {
   keyFor(dirName: string): string;
+  /**
+   * The declaration-name hash of each package an extraction depends on for
+   * resolution: every package whose `dist` its read-set reads, and every
+   * package of its closure with nothing built (a build there could resolve an
+   * import that resolved to nothing). Narrower than {@link keyFor}, which
+   * folds in the whole closure, dev dependencies included: run 50672447778
+   * re-extracted `thor`, `rack-test`, `crass` and `actionpackversion` because
+   * a `redis` port added declarations none of them reads.
+   */
+  shapeFor(dirName: string, readSet: ReadSet): ReadSet;
+  /** Whether every package of a recorded {@link shapeFor} still declares the same names. */
+  shapeMatches(recorded: ReadSet): boolean;
 }
 
 export async function resolutionShape(packagesDir: string): Promise<ResolutionShape> {
@@ -156,7 +168,37 @@ export async function resolutionShape(packagesDir: string): Promise<ResolutionSh
     const closure = transitiveDeps(graph, dir);
     keys.set(dir, hashParts(closure.flatMap((dep) => names.get(dep) ?? []).sort()));
   }
-  return { keyFor: (dirName) => keys.get(dirName) ?? globalKey };
+  const namesKey = (dir: string) => hashParts(names.get(dir) ?? []);
+  return {
+    keyFor: (dirName) => keys.get(dirName) ?? globalKey,
+    shapeFor(dirName, readSet) {
+      const closure = graph.has(dirName) ? transitiveDeps(graph, dirName) : [...names.keys()];
+      const dirs = new Set(closure.filter((dir) => (names.get(dir) ?? []).length === 0));
+      for (const rel of Object.keys(readSet)) {
+        const match = /^packages\/([^/]+)\/dist\//.exec(rel);
+        if (match) dirs.add(match[1]);
+      }
+      return Object.fromEntries([...dirs].sort().map((dir) => [dir, namesKey(dir)]));
+    },
+    shapeMatches: (recorded) =>
+      Object.entries(recorded).every(([dir, key]) => namesKey(dir) === key),
+  };
+}
+
+/**
+ * Each workspace package dir's transitive dependency dirs, itself first: what
+ * a `node` started in `packages/<dir>` can import through its links. An
+ * unknown dir closes over itself alone.
+ */
+export async function workspaceClosures(packagesDir: string): Promise<(dir: string) => string[]> {
+  let dirs: string[];
+  try {
+    dirs = await fs.readdir(packagesDir);
+  } catch {
+    dirs = [];
+  }
+  const graph = await readWorkspaceGraph(packagesDir, dirs);
+  return (dir) => transitiveDeps(graph, dir);
 }
 
 async function readWorkspaceGraph(

@@ -203,6 +203,8 @@ interface CacheEntry {
    * treated as a miss.
    */
   inputs?: ReadSet;
+  /** {@link ResolutionShape.shapeFor} of `inputs`; absent on an older entry, a miss. */
+  shape?: ReadSet;
   package: PackageInfo;
 }
 
@@ -546,6 +548,7 @@ export async function main(
   interface PendingExtract {
     pkg: string;
     srcDir: string;
+    dirName: string;
     fingerprint: string;
     cachePath: string;
     ownRel: Set<string>;
@@ -561,15 +564,10 @@ export async function main(
     const tsConfigPath = path.join(pkgRoot, "tsconfig.json");
     const fingerprintInputs = [...files];
     if (fs.existsSync(tsConfigPath)) fingerprintInputs.push(tsConfigPath);
-    const shapeKey = shape.keyFor(dirName);
     // Anchor relative paths at the package root so tsconfig.json
     // doesn't show up as `../tsconfig.json` (which it would if we
     // anchored at the src dir).
-    const fingerprint = hashParts([
-      packageFingerprint(fingerprintInputs, pkgRoot),
-      shapeKey,
-      depKey,
-    ]);
+    const fingerprint = hashParts([packageFingerprint(fingerprintInputs, pkgRoot), depKey]);
     const ownRel = new Set(
       fingerprintInputs.map((file) => path.relative(ROOT_DIR, file).replace(/\\/g, "/")),
     );
@@ -582,6 +580,8 @@ export async function main(
           cached.schemaVersion === SCHEMA_VERSION &&
           cached.fingerprint === fingerprint &&
           cached.inputs &&
+          cached.shape &&
+          shape.shapeMatches(cached.shape) &&
           (await readSetMatches(cached.inputs, ROOT_DIR, inputHashes))
         ) {
           manifest.packages[pkg] = cached.package;
@@ -600,12 +600,17 @@ export async function main(
     let sharedKey: string | null = null;
     if (sharedDir) {
       const ownContent = await contentFingerprint(fingerprintInputs, pkgRoot);
-      const contentKey = `${SCHEMA_VERSION}-${hashParts([ownContent, shapeKey, depKey])}`;
+      const contentKey = `${SCHEMA_VERSION}-${hashParts([ownContent, depKey])}`;
       const body = await readSharedFor(sharedDir, `ts-${pkg}`, contentKey, ROOT_DIR);
       if (body) {
         try {
           const cached = JSON.parse(body) as CacheEntry;
-          if (cached.inputs && (await readSetMatches(cached.inputs, ROOT_DIR, inputHashes))) {
+          if (
+            cached.inputs &&
+            cached.shape &&
+            shape.shapeMatches(cached.shape) &&
+            (await readSetMatches(cached.inputs, ROOT_DIR, inputHashes))
+          ) {
             manifest.packages[pkg] = cached.package;
             fs.writeFileSync(
               cachePath,
@@ -613,6 +618,7 @@ export async function main(
                 schemaVersion: SCHEMA_VERSION,
                 fingerprint,
                 inputs: cached.inputs,
+                shape: cached.shape,
                 package: cached.package,
               } satisfies CacheEntry),
             );
@@ -627,7 +633,7 @@ export async function main(
       sharedKey = contentKey;
     }
 
-    pending.push({ pkg, srcDir: pkgDir, fingerprint, cachePath, ownRel, sharedKey });
+    pending.push({ pkg, srcDir: pkgDir, dirName, fingerprint, cachePath, ownRel, sharedKey });
   }
 
   // Pass 2: extract cache misses in parallel via worker threads.
@@ -640,10 +646,12 @@ export async function main(
         ROOT_DIR,
         inputHashes,
       );
+      const readShape = shape.shapeFor(p.dirName, readSet);
       const entry: CacheEntry = {
         schemaVersion: SCHEMA_VERSION,
         fingerprint: p.fingerprint,
         inputs: readSet,
+        shape: readShape,
         package: data,
       };
       fs.writeFileSync(p.cachePath, JSON.stringify(entry));
@@ -657,6 +665,7 @@ export async function main(
           schemaVersion: SCHEMA_VERSION,
           fingerprint: p.sharedKey,
           inputs: readSet,
+          shape: readShape,
           package: data,
         };
         await publishShared(

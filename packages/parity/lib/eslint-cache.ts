@@ -10,7 +10,10 @@
  *
  * The cache sits under the shared cache root, so worktrees share it and CI's
  * `actions/cache` of `PARITY_CACHE_DIR` carries it between runs. A changed
- * input names a new directory.
+ * input names a new directory. Of `packages/parity/lib` only the code is an
+ * input: its JSON ledgers (`constant-residue.json`, rewritten by most port
+ * commits) are read by no rule, and keying on them threw away every per-file
+ * result on each `main` push.
  */
 import * as fs from "fs/promises";
 import * as path from "path";
@@ -33,7 +36,8 @@ export const BASE_INPUTS = [
   "parity.config.ts",
   "packages/*/parity.config.ts",
   "packages/parity/eslint",
-  "packages/parity/lib",
+  ":(glob)packages/parity/lib/**/*.ts",
+  ":(glob)packages/parity/lib/**/*.mjs",
   "parity",
   "pnpm-lock.yaml",
   "vendor/sources.lock.json",

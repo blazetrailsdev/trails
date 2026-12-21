@@ -50,6 +50,15 @@ import { packageParityConfigFiles } from "../config.js";
 import type { ClassInfo } from "@blazetrails/parity/types";
 import { libEntryFilesManifest } from "../../../../vendor/sources.js";
 import { outputDir } from "../output-dir.js";
+import {
+  contentFingerprint,
+  dependencyKey,
+  hashParts,
+  readShared,
+  sharedCacheDir,
+  workspaceClosures,
+  writeShared,
+} from "../shared-cache.js";
 
 export const description =
   "write the per-package framework constant tables (--check verifies them)";
@@ -58,20 +67,100 @@ const run = promisify(execFile);
 
 const nodeSlots = { free: os.availableParallelism(), waiting: [] as (() => void)[] };
 
-/** A `node` child, at most `os.availableParallelism()` of them across every concurrent check. */
+const distKeys = new Map<string, Promise<string>>();
+
+/** Content key of one package's `package.json` and built `dist`. */
+function distKey(dir: string): Promise<string> {
+  let key = distKeys.get(dir);
+  if (key === undefined) {
+    key = (async () => {
+      const root = path.join(ROOT_DIR, "packages", dir);
+      const dist = await fs
+        .readdir(path.join(root, "dist"), { recursive: true, withFileTypes: true })
+        .catch(() => []);
+      const files = dist.filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
+      const manifest = path.join(root, "package.json");
+      const present = await fs.access(manifest).then(
+        () => [manifest],
+        () => [],
+      );
+      return contentFingerprint([...present, ...files], root);
+    })();
+    distKeys.set(dir, key);
+  }
+  return key;
+}
+
+const nodeCache = (async () => {
+  const dir = await sharedCacheDir(ROOT_DIR, process.env.PARITY_CACHE_DIR);
+  if (dir === null || process.env.API_COMPARE_FORCE === "1") return null;
+  return {
+    dir: path.join(dir, "class-paths"),
+    closureOf: await workspaceClosures(path.join(ROOT_DIR, "packages")),
+    base: hashParts([process.version, await dependencyKey(ROOT_DIR)]),
+  };
+})();
+
+/**
+ * The cache key of a `node` run in `cwd`: its arguments, the node version, the
+ * lockfile, and the built output of every workspace package `cwd` can import.
+ * A second `--check` on an unchanged tree replays every child's output.
+ */
+async function nodeRunKey(args: string[], cwd: string): Promise<string | null> {
+  const cache = await nodeCache;
+  const rel = path.relative(path.join(ROOT_DIR, "packages"), cwd);
+  if (cache === null || rel.startsWith("..") || rel.includes(path.sep)) return null;
+  const closure = cache.closureOf(rel);
+  const keys = await Promise.all(closure.map(distKey));
+  return hashParts([cache.base, rel, ...args, ...closure.map((dir, i) => `${dir}\t${keys[i]}`)]);
+}
+
+/**
+ * A `node` child, at most `os.availableParallelism()` of them across every
+ * concurrent check, replayed from the shared cache when {@link nodeRunKey}
+ * has seen succeed. A failed run is not recorded.
+ */
 export async function runNode(
   args: string[],
   options: { cwd: string },
 ): Promise<{ stdout: string; stderr: string }> {
+  const key = await nodeRunKey(args, options.cwd);
+  const cache = await nodeCache;
+  if (key !== null && cache !== null) {
+    const body = await readShared(cache.dir, "node", key);
+    if (body !== null) {
+      return JSON.parse(body) as { stdout: string; stderr: string };
+    }
+  }
   if (nodeSlots.free === 0) await new Promise<void>((resolve) => nodeSlots.waiting.push(resolve));
   else nodeSlots.free--;
+  let result: { ok: boolean; stdout: string; stderr: string };
   try {
-    return await run("node", args, options);
+    result = await run("node", args, options).then(
+      ({ stdout, stderr }) => ({ ok: true, stdout, stderr }),
+      (e: { stdout?: string; stderr?: string }) => ({
+        ok: false,
+        stdout: e.stdout ?? "",
+        stderr: e.stderr ?? String(e),
+      }),
+    );
   } finally {
     const next = nodeSlots.waiting.shift();
     if (next === undefined) nodeSlots.free++;
     else next();
   }
+  if (!result.ok) {
+    throw Object.assign(new globalThis.Error(result.stderr), {
+      stdout: result.stdout,
+      stderr: result.stderr,
+    });
+  }
+  const output = { stdout: result.stdout, stderr: result.stderr };
+  if (key !== null && cache !== null) {
+    await fs.mkdir(cache.dir, { recursive: true });
+    await writeShared(cache.dir, "node", key, JSON.stringify(output), path.basename(ROOT_DIR));
+  }
+  return output;
 }
 const OUTPUT_DIR = outputDir("api-compare");
 const GENERATED = "constants.generated.ts";

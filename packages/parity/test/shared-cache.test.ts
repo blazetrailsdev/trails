@@ -425,6 +425,36 @@ describe("resolutionShape", () => {
     expect(after.keyFor("activesupport")).not.toBe(before.keyFor("activesupport"));
   });
 
+  it("shapes an entry by the packages its read-set reads, not its whole closure", async () => {
+    const packagesDir = mkTmp();
+    writeManifest(packagesDir, "redis", []);
+    writeManifest(packagesDir, "activesupport", ["redis"]);
+    writeManifest(packagesDir, "thor", ["activesupport"]);
+    for (const dir of ["redis", "activesupport", "thor"]) {
+      writeDist(packagesDir, dir, { "index.d.ts": "" });
+    }
+    const readSet = { "packages/activesupport/dist/index.d.ts": "x" };
+    const before = await resolutionShape(packagesDir);
+    const recorded = before.shapeFor("thor", readSet);
+    expect(Object.keys(recorded)).toEqual(["activesupport"]);
+
+    writeDist(packagesDir, "redis", { "commands.d.ts": "" });
+    expect((await resolutionShape(packagesDir)).shapeMatches(recorded)).toBe(true);
+
+    writeDist(packagesDir, "activesupport", { "extra.d.ts": "" });
+    expect((await resolutionShape(packagesDir)).shapeMatches(recorded)).toBe(false);
+  });
+
+  it("shapes an entry by an unbuilt closure package", async () => {
+    const packagesDir = mkTmp();
+    writeManifest(packagesDir, "redis", []);
+    writeManifest(packagesDir, "thor", ["redis"]);
+    const recorded = (await resolutionShape(packagesDir)).shapeFor("thor", {});
+    expect(Object.keys(recorded)).toEqual(["redis", "thor"]);
+    writeDist(packagesDir, "redis", { "index.d.ts": "" });
+    expect((await resolutionShape(packagesDir)).shapeMatches(recorded)).toBe(false);
+  });
+
   it("terminates on a dependency cycle", async () => {
     const packagesDir = mkTmp();
     writeManifest(packagesDir, "arel", ["activesupport"]);
