@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Time } from "@blazetrails/date";
 import { Rational } from "@blazetrails/ruby-compat";
 import { InvalidTimezoneIdentifier, Timezone } from "../lib/index.js";
+import { assertSubProcessReturns } from "./support/test-utils.js";
 
 describe("Timezone offsets and abbreviations from the cached transition interval", () => {
   afterEach(() => {
@@ -69,4 +70,19 @@ describe("Timezone abbreviations answer tzdata's, as TZInfo does", () => {
   it("rejects an identifier that differs from a tzdata zone only in case", () => {
     expect(() => Timezone.get("america/new_york")).toThrow(InvalidTimezoneIdentifier);
   });
+});
+
+describe("tzinfo/data reached through a static import", () => {
+  it("default data source is the Ruby data source without an awaited load", async () => {
+    await assertSubProcessReturns(
+      ["TZInfo::DataSources::RubyDataSource", "Europe/London"],
+      async (puts) => {
+        const { rbModName } = await import("@blazetrails/ruby-compat");
+        const { TZInfo } = await import("../lib/index.js");
+        const dataSource = TZInfo.DataSource.get();
+        puts(rbModName(dataSource.constructor));
+        puts(dataSource.getTimezoneInfo("Europe/London").identifier);
+      },
+    );
+  }, 60_000);
 });

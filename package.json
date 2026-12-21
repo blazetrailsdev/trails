@@ -26,7 +26,7 @@
     "prelint:shard": "pnpm prelint",
     "lint:shard": "NODE_OPTIONS=--max-old-space-size=10240 eslint --concurrency 1 --no-error-on-unmatched-pattern",
     "lint:files": "NODE_OPTIONS=--max-old-space-size=10240 eslint --concurrency 2 --no-error-on-unmatched-pattern",
-    "test": "vitest run",
+    "test": "pnpm -C packages/tzinfo build:data && vitest run",
     "test:watch": "vitest",
     "test:types": "vitest run --config vitest.dx-tests.config.ts",
     "test:types:virtualized": "tsc -b packages/activerecord-cli && node packages/activerecord-cli/bin/trails-tsc.js -p packages/activerecord/virtualized-dx-tests/tsconfig.json && cd packages/trailties/virtualized-dx-tests && node ../../activerecord-cli/bin/trails-tsc.js --schema db/schema.ts",
