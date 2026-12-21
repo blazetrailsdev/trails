@@ -5,6 +5,7 @@ import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
 import { isParse5Node, newDocPI } from "./node/parse5.js";
 
 export class ProcessingInstruction extends Node {
+  /** @inventedArm isParse5Node — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   constructor(
     document: Document,
     name: string,

@@ -427,6 +427,10 @@ export class Document extends Node {
     return elm;
   }
 
+  /**
+   * @missingRailsCall noko__structured_error_func_save_and_set — CONVERGEABLE nokogiri-create-entity-structured-error-func
+   * @missingRailsCall noko__structured_error_func_restore — CONVERGEABLE nokogiri-create-entity-structured-error-func
+   */
   createEntity(
     rbName: string | null,
     rbType: number | null = null,
