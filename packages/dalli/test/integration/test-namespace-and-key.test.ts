@@ -77,7 +77,7 @@ describe("Namespace and key behavior", () => {
     it("does not allow blanks for keys", async () => {
       await memcachedPersistent({}, async (dc) => {
         await expect(dc.set("", 1)).rejects.toThrow(ArgumentError);
-        await expect(dc.set(null as never, 1)).rejects.toThrow(ArgumentError);
+        await expect(dc.set(null, 1)).rejects.toThrow(ArgumentError);
       });
     });
 

@@ -39,12 +39,15 @@ describe("Retrying a request with a namespace", () => {
         await plain.set("app:app:x", "wrong", 0, { raw: true });
         const dc = namespacedClient();
 
-        await withOneTransientFailure(dc, async (seen) => {
-          expect(bytes(await dc.get("x", { raw: true }))).toBe("right");
-          expect(seen.length).toBe(2);
-          expect(seen[1][1]).toBe(seen[0][1]);
-        });
-        await dc.close();
+        try {
+          await withOneTransientFailure(dc, async (seen) => {
+            expect(bytes(await dc.get("x", { raw: true }))).toBe("right");
+            expect(seen.length).toBe(2);
+            expect(seen[1][1]).toBe(seen[0][1]);
+          });
+        } finally {
+          await dc.close();
+        }
       });
     });
 
@@ -53,13 +56,16 @@ describe("Retrying a request with a namespace", () => {
         await plain.flush();
         const dc = namespacedClient();
 
-        await withOneTransientFailure(dc, async () => {
-          await dc.set("x", "value", 0, { raw: true });
-        });
+        try {
+          await withOneTransientFailure(dc, async () => {
+            await dc.set("x", "value", 0, { raw: true });
+          });
 
-        expect(bytes(await plain.get("app:x", { raw: true }))).toBe("value");
-        expect(await plain.get("app:app:x", { raw: true })).toBeNull();
-        await dc.close();
+          expect(bytes(await plain.get("app:x", { raw: true }))).toBe("value");
+          expect(await plain.get("app:app:x", { raw: true })).toBeNull();
+        } finally {
+          await dc.close();
+        }
       });
     });
 
@@ -71,15 +77,18 @@ describe("Retrying a request with a namespace", () => {
         await plain.set("app:app:x", "wrong", 0, { raw: true });
         const dc = namespacedClient();
 
-        await withOneTransientFailure(dc, async (seen) => {
-          const result = (await dc.getMulti("x", "y", { reqOptions: { raw: true } }))!;
-          expect(Object.fromEntries([...result].map(([k, v]) => [k, bytes(v)]))).toEqual({
-            x: "right-x",
-            y: "right-y",
+        try {
+          await withOneTransientFailure(dc, async (seen) => {
+            const result = (await dc.getMulti("x", "y", { reqOptions: { raw: true } }))!;
+            expect(Object.fromEntries([...result].map(([k, v]) => [k, bytes(v)]))).toEqual({
+              x: "right-x",
+              y: "right-y",
+            });
+            expect(seen[1][1]).toEqual(seen[0][1]);
           });
-          expect(seen[1][1]).toEqual(seen[0][1]);
-        });
-        await dc.close();
+        } finally {
+          await dc.close();
+        }
       });
     });
 

@@ -148,6 +148,7 @@ export class Client {
     return await this.casCore(key, true, ttl, reqOptions as RequestOptions, block!);
   }
 
+  // BLOCKED: thread-aref-is-fiber-local
   async withDeadline<T>(seconds: unknown, block: (client: this) => T | Promise<T>): Promise<T> {
     if (seconds === Infinity) return await block(this);
 
@@ -164,7 +165,7 @@ export class Client {
   }
 
   async set(
-    key: string,
+    key: unknown,
     value: unknown,
     ttl: unknown = null,
     reqOptions: RequestOptions = null,
@@ -658,7 +659,7 @@ export class Client {
    * @internal
    * @missingRailsArgs debug — PERMANENT
    */
-  private async perform(op: string, key: string, ...args: unknown[]): Promise<unknown> {
+  private async perform(op: string, key: unknown, ...args: unknown[]): Promise<unknown> {
     for (;;) {
       const validatedKey = this._keyManager.validateKey(toS(key));
 
