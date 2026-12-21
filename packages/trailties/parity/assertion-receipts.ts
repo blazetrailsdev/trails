@@ -101,16 +101,6 @@ export const trailties: Record<string, AssertionReceipt[]> = {
           'lazy_route_set_test.rb asserts `:respond_to_missing?` is not a private instance method; its TS spelling is `respondToMissing` (docs/porting/dispatch.md, "Ruby protocol methods with a different JS mechanism")',
       },
     ],
-  "trailties:engine/test_test.rb › Rails::Engine::TestTest › automatically synchronize test schema":
-    [
-      {
-        kind: "assert_includes",
-        value: "s:0 runs, 0 assertions, 0 failures, 0 errors, 0 skips",
-        as: "assert_includes",
-        reason:
-          'test_test.rb:25 reads Minitest\'s summary line; `bin/trails test` runs Vitest, which reports no assertion count, so the summary has no `assertions` field (packages/trailties/CLAUDE.md, "`TestUnitReporter` has no `Minitest::StatisticsReporter` superclass")',
-      },
-    ],
   "trailties:generators/api_app_generator_test.rb › ApiAppGeneratorTest › api modified files": [
     {
       kind: "assert_match",

@@ -38,7 +38,7 @@ describe("Trails::Engine::TestTest", { timeout: 600_000 }, () => {
        TRAILS_ENV=development bin/trails db:migrate`);
 
       const output = await rbFBackquote("bin/trails test test/models/bukkits/user.test.ts");
-      expect(output).toContain("0 runs, 0 failures, 0 errors, 0 skips");
+      expect(output).toContain("0 runs, 0 assertions, 0 failures, 0 errors, 0 skips");
     });
   });
 });

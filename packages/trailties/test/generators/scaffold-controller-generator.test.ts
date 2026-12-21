@@ -338,7 +338,10 @@ describe("ScaffoldControllerGeneratorTest", () => {
     await t.withNewPlugin(enginePath, "--mountable", async () => {
       await quietly(() => rbFBackquote("bin/trails g controller dashboard foo"));
       await quietly(() => rbFBackquote("bin/trails db:migrate TRAILS_ENV=test"));
-      assertMatch(/2 runs, 0 failures, 0 errors/, await rbFBackquote("bin/trails test 2>&1"));
+      assertMatch(
+        /2 runs, 2 assertions, 0 failures, 0 errors/,
+        await rbFBackquote("bin/trails test 2>&1"),
+      );
     });
   }, 600_000);
 
@@ -348,7 +351,10 @@ describe("ScaffoldControllerGeneratorTest", () => {
     await t.withNewPlugin(enginePath, "--full", async () => {
       await quietly(() => rbFBackquote("bin/trails g controller dashboard foo"));
       await quietly(() => rbFBackquote("bin/trails db:migrate TRAILS_ENV=test"));
-      assertMatch(/2 runs, 0 failures, 0 errors/, await rbFBackquote("bin/trails test 2>&1"));
+      assertMatch(
+        /2 runs, 2 assertions, 0 failures, 0 errors/,
+        await rbFBackquote("bin/trails test 2>&1"),
+      );
     });
   }, 600_000);
 

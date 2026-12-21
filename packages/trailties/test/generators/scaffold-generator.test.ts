@@ -623,7 +623,9 @@ describe("ScaffoldGeneratorTest", () => {
         rbFBackquote(`bin/trails g scaffold User name:string age:integer;
         bin/trails db:migrate`),
       );
-      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(/8 runs, 0 failures, 0 errors/);
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /8 runs, 12 assertions, 0 failures, 0 errors/,
+      );
     });
   }, 600_000);
 
@@ -644,7 +646,9 @@ describe("ScaffoldGeneratorTest", () => {
         },
       );
 
-      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(/8 runs, 0 failures, 0 errors/);
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /8 runs, 12 assertions, 0 failures, 0 errors/,
+      );
     });
   }, 600_000);
 
@@ -656,7 +660,9 @@ describe("ScaffoldGeneratorTest", () => {
         rbFBackquote(`bin/trails g scaffold User name:string age:integer;
         bin/trails db:migrate`),
       );
-      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(/8 runs, 0 failures, 0 errors/);
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /8 runs, 12 assertions, 0 failures, 0 errors/,
+      );
     });
   }, 600_000);
 
@@ -668,7 +674,9 @@ describe("ScaffoldGeneratorTest", () => {
         rbFBackquote(`bin/trails g scaffold User name:string age:integer;
         bin/trails db:migrate`),
       );
-      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(/6 runs, 0 failures, 0 errors/);
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /6 runs, 10 assertions, 0 failures, 0 errors/,
+      );
     });
   }, 600_000);
 
@@ -680,7 +688,9 @@ describe("ScaffoldGeneratorTest", () => {
         rbFBackquote(`bin/trails g scaffold User name:string age:integer;
         bin/trails db:migrate`),
       );
-      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(/6 runs, 0 failures, 0 errors/);
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /6 runs, 10 assertions, 0 failures, 0 errors/,
+      );
     });
   }, 600_000);
 
