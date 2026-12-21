@@ -1,3 +1,4 @@
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -146,19 +147,23 @@ export const Sets = {
     return Keys._scan.call(this, "sscan", cursor, [key], options);
   },
 
-  async sscanEach(
+  sscanEach(
     this: SetsHost,
     key: Key,
-    options: ScanOptions,
-    block: (member: string) => unknown,
-  ): Promise<void> {
-    let cursor: unknown = 0;
-    for (;;) {
-      let keys: string[];
-      [cursor, keys] = await this.sscan(key, cursor, options);
-      for (const member of keys) await block(member);
-      if (cursor === "0") break;
-    }
+    options: ScanOptions = {},
+    block: ((member: string) => unknown) | null = null,
+  ): Promise<void> | Enumerator {
+    if (!block) return toEnum(this, "sscanEach", key, options);
+
+    return (async () => {
+      let cursor: unknown = 0;
+      for (;;) {
+        let keys: string[];
+        [cursor, keys] = await this.sscan(key, cursor, options);
+        for (const member of keys) await block(member);
+        if (cursor === "0") break;
+      }
+    })();
   },
 
   sexpire(this: CommandHost, key: Key, ttl: unknown, ...members: unknown[]): Promise<number[]> {
