@@ -71,4 +71,32 @@ describe("Suppressor.registry", () => {
     });
     expect(Suppressor.registry().Notification).toBeFalsy();
   });
+
+  it("sibling async blocks each read their own registry until they settle", async () => {
+    const release: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => release.push(resolve));
+    const seen: unknown[][] = [[], []];
+
+    const first = Notification.suppress(async () => {
+      await gate();
+      seen[0].push(Suppressor.registry().Notification, Suppressor.registry().User);
+    });
+    const second = User.suppress(async () => {
+      seen[1].push(Suppressor.registry().User);
+      await gate();
+      seen[1].push(Suppressor.registry().Notification, Suppressor.registry().User);
+    });
+
+    release[0]();
+    await first;
+    release[1]();
+    await Promise.all([first, second]);
+
+    expect(seen).toEqual([
+      [true, undefined],
+      [true, undefined, true],
+    ]);
+    expect(Suppressor.registry().Notification).toBeFalsy();
+    expect(Suppressor.registry().User).toBeFalsy();
+  });
 });

@@ -12,7 +12,8 @@ import { ArgumentError } from "@blazetrails/activemodel";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Exception } from "@blazetrails/ruby-compat/exception";
-import { Thread } from "@blazetrails/ruby-compat/thread";
+import { Thread, rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import { AbstractAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import { AdapterError, ConnectionFailed } from "../../lib/errors.js";
@@ -599,6 +600,7 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     "does not reconnect and retry queries that exceed retry deadline",
     "#execute is retryable",
     "disconnect and recover on #configure_connection failure",
+    "disconnect and recover on #configure_connection timeout",
   ];
   fixtures(["posts", "authors", "authorAddresses"], {
     usesTransaction: nonTransactional,
@@ -1005,6 +1007,31 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
 
       expect((await fresh.execQuery("SELECT 1")).rows).toEqual([[1]]);
       assertEmpty(failures);
+    } finally {
+      await fresh.disconnectBang();
+    }
+  });
+
+  // PERMANENT-SKIP: Timeout.timeout cannot interrupt a pending JS body, so attempt_configure_connection never sees the interrupt (operator ruling 2026-12-20, trails#11644).
+  it.skip("disconnect and recover on #configure_connection timeout", async () => {
+    const pool = (connection as unknown as { pool: { newConnection(): DatabaseAdapter } }).pool;
+    const fresh = pool.newConnection();
+    try {
+      const slow = [5];
+      const original = fresh.configureConnection.bind(fresh);
+      (fresh as unknown as { configureConnection: () => Promise<void> }).configureConnection =
+        async () => {
+          const duration = slow.pop();
+          if (duration != null) await rbFSleep(duration);
+          return original();
+        };
+
+      await assertRaises([Timeout.Error], {}, () =>
+        Timeout.timeout(0.2, null, null, () => fresh.execQuery("SELECT 1")),
+      );
+
+      expect((await fresh.execQuery("SELECT 1")).rows).toEqual([[1]]);
+      assertEmpty(slow);
     } finally {
       await fresh.disconnectBang();
     }
