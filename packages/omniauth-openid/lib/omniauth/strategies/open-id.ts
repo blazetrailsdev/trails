@@ -184,7 +184,6 @@ export class OpenID {
   async axUserInfo(): Promise<Record<string, unknown>> {
     const ax = FetchResponse.fromSuccessResponse((await this.openidResponse()) as SuccessResponse);
     if (ax == null) return {};
-    const AX = OpenID.AX;
     return Object.fromEntries(
       Object.entries({
         email: ax.getSingle(AX.email),
@@ -210,9 +209,10 @@ export class OpenID {
   }
 }
 
+const { AX } = OpenID;
+
 include(OpenID, Strategy);
 const klass = OpenID as unknown as OpenIDClass;
-const { AX } = OpenID;
 
 klass.option("name", "open_id");
 klass.option("required", [AX.email, AX.name, AX.firstName, AX.lastName, "email", "fullname"]);

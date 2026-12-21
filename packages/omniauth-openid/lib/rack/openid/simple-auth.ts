@@ -26,28 +26,28 @@ export class SimpleAuth {
   }
 
   /** @internal */
-  private session(env: RackEnv): object {
+  session(env: RackEnv): object {
     const session = env["rack.session"];
     return rtest(session) ? (session as object) : this.raiseSessionError();
   }
 
   /** @internal */
-  private raiseSessionError(): never {
+  raiseSessionError(): never {
     throw new RuntimeError("Rack::OpenID::SimpleAuth requires a session");
   }
 
   /** @internal */
-  private async isSessionAuthenticated(env: RackEnv): Promise<boolean> {
+  async isSessionAuthenticated(env: RackEnv): Promise<boolean> {
     return (await hashAref(this.session(env), "authenticated")) === true;
   }
 
   /** @internal */
-  private async authenticateSession(env: RackEnv): Promise<void> {
+  async authenticateSession(env: RackEnv): Promise<void> {
     await hashAset(this.session(env), "authenticated", true);
   }
 
   /** @internal */
-  private isSuccessfulResponse(env: RackEnv): boolean | null {
+  isSuccessfulResponse(env: RackEnv): boolean | null {
     const resp = env[OpenID.RESPONSE] as Response | null | undefined;
     if (resp != null) {
       return resp.status === "success" && resp.displayIdentifier === this.identifier;
@@ -56,23 +56,23 @@ export class SimpleAuth {
   }
 
   /** @internal */
-  private requestedUrl(env: RackEnv): string {
+  requestedUrl(env: RackEnv): string {
     const req = new Request(env);
     return req.url;
   }
 
   /** @internal */
-  private redirectTo(url: string): RackResponse {
+  redirectTo(url: string): RackResponse {
     return [303, { "Content-Type": "text/html", Location: url }, []];
   }
 
   /** @internal */
-  private authenticationRequest(): RackResponse {
+  authenticationRequest(): RackResponse {
     return [401, { [OpenID.AUTHENTICATE_HEADER]: this.wwwAuthenticateHeader() }, []];
   }
 
   /** @internal */
-  private wwwAuthenticateHeader(): string {
+  wwwAuthenticateHeader(): string {
     return OpenID.buildHeader({ identifier: this.identifier });
   }
 }
