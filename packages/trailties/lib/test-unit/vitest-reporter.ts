@@ -33,7 +33,7 @@ export class VitestResult implements Result {
       this.resultCode = "S";
       this.failure = result.note ?? "";
     } else if (error) {
-      this.resultCode = error.name === "AssertionError" ? "F" : "E";
+      this.resultCode = error.name === "AssertionError" || error.name === "Assertion" ? "F" : "E";
       this.failure = error.message;
     } else {
       this.resultCode = ".";

@@ -20,7 +20,7 @@ export const PluginTestHelper = {
     return this.pluginFile(
       `test/${name}.test.ts`,
       `import "./test-helper.js";
-import { assert, describe, it } from "vitest";
+import { describe, it } from "vitest"; import { assert } from "@blazetrails/activesupport/testing/assertions";
 
 describe("${camelize(name)}Test", () => {
   it("truth", () => {
