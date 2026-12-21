@@ -13,6 +13,7 @@ import { AppBuilder, AppGenerator } from "../../lib/generators/trails/app/app-ge
 import { TopLevel } from "@blazetrails/activesupport";
 import { Generators } from "../../lib/generators.js";
 import { VERSION } from "../../lib/gem-version.js";
+import { runAppUpdate } from "./generators-test-helper.js";
 import { expectWorkspaceRanges } from "../support/workspace-ranges.js";
 
 describe("AppGenerator (trails-only)", () => {
@@ -671,6 +672,25 @@ describe("AppGenerator (trails-only)", () => {
       delete TopLevel.AppBuilder;
     }
     expect(calls).toEqual(["rakefile", "versionControl"]);
+  });
+
+  it("app update keeps the decimal point of a whole-valued Float config target version", async () => {
+    await new AppGenerator(
+      ["my-app"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    const appRoot = File.join(tmpDir, "my-app");
+    const config = File.join(appRoot, "config/application.ts");
+    const content = await File.readAsync(config);
+    await File.writeAsync(
+      config,
+      content.replace(/config\.loadDefaults\("[^"]*"\)/, "config.loadDefaults(8.0)"),
+    );
+
+    await runAppUpdate.call(undefined as never, appRoot);
+
+    expect(await File.readAsync(config)).toContain('this.config.loadDefaults("8.0")');
   });
 
   it("runs the unit project in the test script unless system tests are skipped", async () => {

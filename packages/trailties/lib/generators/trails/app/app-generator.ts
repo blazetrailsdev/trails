@@ -7,7 +7,6 @@ import { env, rbArgv } from "@blazetrails/ruby-compat/process-adapter";
 import { rbRegSUnion } from "@blazetrails/ruby-compat/regexp";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
-import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { presence } from "@blazetrails/activesupport";
 import { TopLevel } from "@blazetrails/activesupport";
 import { AppBase, CSS_OPTIONS, JAVASCRIPT_OPTIONS, type AppBaseOptions } from "../../app-base.js";
@@ -204,7 +203,7 @@ export class AppBuilder {
   /** @internal */
   declare private readonly appPath: string;
   /** @internal */
-  private _configTargetVersion: string | null = null;
+  private _configTargetVersion: string | number | null = null;
 
   /** @inventedArm if — PERMANENT */
   async readme(): Promise<void> {
@@ -364,9 +363,7 @@ export class AppBuilder {
       File.join(root, "config/initializers/content-security-policy.ts"),
     );
 
-    this._configTargetVersion = rbObjAsString(
-      Trails.application!.config.loadedConfigVersion ?? "5.0",
-    );
+    this._configTargetVersion = Trails.application!.config.loadedConfigVersion ?? "5.0";
 
     await this.config();
 
@@ -508,7 +505,7 @@ export class AppBuilder {
     await new DevcontainerGenerator([], devcontainerOptions).invokeAll();
   }
 
-  configTargetVersion(): string {
+  configTargetVersion(): string | number {
     return this._configTargetVersion ?? LOAD_DEFAULTS_VERSION;
   }
 }
