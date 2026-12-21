@@ -1882,6 +1882,12 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "ruby-openid",
         libPath: "lib",
         testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: npm openid stands in for it (RFC 0399-omniauth-openid-via-npm § 3), so no TS tree maps onto it.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: npm openid's own test suite covers it (RFC 0399-omniauth-openid-via-npm § 3).",
       },
     ],
   },

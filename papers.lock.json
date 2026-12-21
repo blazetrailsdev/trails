@@ -632,7 +632,7 @@
       ]
     },
     "@blazetrails/omniauth-openid": {
-      "license": "MIT AND Apache-2.0",
+      "license": "MIT",
       "dependencies": [
         "@blazetrails/omniauth",
         "@blazetrails/rack",
@@ -641,8 +641,7 @@
       ],
       "upstreams": [
         "omniauth-openid@v2.0.2",
-        "rack-openid@v1.4.2",
-        "ruby-openid@v2.9.2"
+        "rack-openid@v1.4.2"
       ]
     },
     "@blazetrails/omniauth-rails-csrf-protection": {
