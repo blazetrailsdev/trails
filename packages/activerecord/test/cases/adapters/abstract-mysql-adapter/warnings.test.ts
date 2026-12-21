@@ -45,7 +45,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     it("db_warnings_action :log on warning", async () => {
       await self().withDbWarningsAction("log", undefined, async () => {
         const mysqlWarning = `[ActiveRecord::SQLWarning] Truncated incorrect DOUBLE value: 'foo' (1292)`;
-        await assertCalledWith(Base.logger, "warn", [mysqlWarning], {}, async () => {
+        await assertCalledWith(Base.logger!, "warn", [mysqlWarning], {}, async () => {
           await adapter.execute(`SELECT 1 + 'foo'`);
         });
       });

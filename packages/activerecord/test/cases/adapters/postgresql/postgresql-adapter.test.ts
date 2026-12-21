@@ -839,7 +839,7 @@ describeIfPg("PostgreSQLAdapter", () => {
     it("logs warnings when behavior log", async () => {
       await self().withDbWarningsAction("log", undefined, async () => {
         const sqlWarning = "[ActiveRecord::SQLWarning] PostgreSQL SQL warning (01000)";
-        await assertCalledWith(Base.logger, "warn", [sqlWarning], {}, async () => {
+        await assertCalledWith(Base.logger!, "warn", [sqlWarning], {}, async () => {
           await adapter.execute("do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$");
         });
       });

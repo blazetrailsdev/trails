@@ -5021,6 +5021,21 @@ function isDefineModuleCall(expr: ts.Expression): expr is ts.CallExpression {
 }
 
 /** An object-literal value that holds no value yet: `undefined` / `null`, through `as` casts. */
+/**
+ * `flashKeys: ["notice", "alert"] as string[]` — the default a module's
+ * `class << self; attr_accessor :flash_keys; end` is assigned
+ * (responders/flash_responder.rb:88-93): an array, boolean or numeric literal.
+ */
+function isAccessorDefault(expr: ts.Expression): boolean {
+  const e = unwrapAssertions(expr);
+  return (
+    ts.isArrayLiteralExpression(e) ||
+    ts.isNumericLiteral(e) ||
+    e.kind === ts.SyntaxKind.TrueKeyword ||
+    e.kind === ts.SyntaxKind.FalseKeyword
+  );
+}
+
 function isUnsetSlot(expr: ts.Expression): boolean {
   const e = unwrapAssertions(expr);
   return (ts.isIdentifier(e) && e.text === "undefined") || e.kind === ts.SyntaxKind.NullKeyword;
@@ -5461,7 +5476,7 @@ export function harvestObjectLiteralMethods(
         mname = prop.name.text;
         slots.add(mname);
       } else if (
-        dataSlots &&
+        (dataSlots || isAccessorDefault(init)) &&
         !/^[A-Z]/.test(prop.name.text) &&
         !ts.isStringLiteralLike(unwrapAssertions(init)) &&
         checker.getNonNullableType(checker.getTypeAtLocation(prop.name)).getCallSignatures()
