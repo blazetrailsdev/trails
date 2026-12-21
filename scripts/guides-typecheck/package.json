@@ -93,6 +93,7 @@
     "@blazetrails/vite-assets": "workspace:*",
     "@blazetrails/vite-plugin-trails": "workspace:*",
     "@blazetrails/vite-trails": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@blazetrails/libxml2-wasm": "workspace:*"
   }
 }
