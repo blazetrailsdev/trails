@@ -23,6 +23,7 @@
     "@blazetrails/chronic": "workspace:*",
     "@blazetrails/dalli": "workspace:*",
     "@blazetrails/date": "workspace:*",
+    "@blazetrails/dotenv": "workspace:*",
     "@blazetrails/libxml-ruby": "workspace:*",
     "@blazetrails/listen": "workspace:*",
     "@blazetrails/et-orbi": "workspace:*",
