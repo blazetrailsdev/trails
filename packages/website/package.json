@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite dev --host",
     "build": "pnpm run playground:build && vite build && pnpm run docs:build",
-    "playground:build": "pnpm -w exec tsc --build tsconfig.json && pnpm run playground:templates && cd playground && vite build --base \"${SITE_BASE:-}/playground/\" --outDir \"$PWD/../static/playground\" --emptyOutDir",
+    "playground:build": "pnpm -C ../tzinfo build:data && pnpm -w exec tsc --build tsconfig.json && pnpm run playground:templates && cd playground && vite build --base \"${SITE_BASE:-}/playground/\" --outDir \"$PWD/../static/playground\" --emptyOutDir",
     "preview": "vite preview",
     "prepare": "svelte-kit sync",
     "pretest": "svelte-kit sync",
