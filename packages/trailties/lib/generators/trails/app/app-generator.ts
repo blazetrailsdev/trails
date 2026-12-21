@@ -3,6 +3,7 @@ import type { ThorClass } from "@blazetrails/thor";
 import { File } from "@blazetrails/ruby-compat/file";
 import { included } from "@blazetrails/ruby-compat/include";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
+import { toF } from "@blazetrails/ruby-compat/numeric";
 import { env, rbArgv } from "@blazetrails/ruby-compat/process-adapter";
 import { rbRegSUnion } from "@blazetrails/ruby-compat/regexp";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
@@ -14,7 +15,6 @@ import type { GeneratorConfig } from "../../base.js";
 import { Trails } from "../../../trails.js";
 import { Error } from "../../base.js";
 import { type DatabaseName } from "../../database.js";
-import { LOAD_DEFAULTS_VERSION } from "../../../application/configuration.js";
 import { VERSION } from "../../../gem-version.js";
 import { CredentialsGenerator } from "../credentials/credentials-generator.js";
 import { DevcontainerGenerator } from "../devcontainer/devcontainer-generator.js";
@@ -506,7 +506,7 @@ export class AppBuilder {
   }
 
   configTargetVersion(): string | number {
-    return this._configTargetVersion ?? LOAD_DEFAULTS_VERSION;
+    return this._configTargetVersion ?? toF(Trails.RAILS_VERSION.STRING);
   }
 }
 

@@ -685,12 +685,12 @@ describe("AppGenerator (trails-only)", () => {
     const content = await File.readAsync(config);
     await File.writeAsync(
       config,
-      content.replace(/config\.loadDefaults\("[^"]*"\)/, "config.loadDefaults(8.0)"),
+      content.replace(/config\.loadDefaults\(8\.1\)/, "config.loadDefaults(8.0)"),
     );
 
     await runAppUpdate.call(undefined as never, appRoot);
 
-    expect(await File.readAsync(config)).toContain('this.config.loadDefaults("8.0")');
+    expect(await File.readAsync(config)).toContain("this.config.loadDefaults(8.0)");
   });
 
   it("runs the unit project in the test script unless system tests are skipped", async () => {

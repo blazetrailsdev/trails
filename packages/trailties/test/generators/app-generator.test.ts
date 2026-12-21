@@ -848,13 +848,13 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
       const content = await File.readAsync(config);
       await File.writeAsync(
         config,
-        content.replace(/config\.loadDefaults\("[^"]*"\)/g, 'config.loadDefaults("5.1")'),
+        content.replace(/config\.loadDefaults\(8\.1\)/g, "config.loadDefaults(5.1)"),
       );
     });
 
     await runAppUpdate.call(t);
 
-    await t.assertFile("config/application.ts", /\s+this\.config\.loadDefaults\("5\.1"\)/);
+    await t.assertFile("config/application.ts", /\s+this\.config\.loadDefaults\(5\.1\)/);
   });
 
   it("app update does not change app name when app name is hyphenated name", async () => {
