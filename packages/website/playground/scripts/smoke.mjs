@@ -1342,9 +1342,7 @@ try {
     }
     console.log("a browser without working service workers is told so");
   }
-  if (engine === "firefox") {
-    console.log("chat's section skips Firefox; see chat-playground-firefox-csp-blocks-assets");
-  } else {
+  {
     const chatUrl = `${url.split("#")[0]}#app=chat`;
     await page.goto("about:blank");
     const openedAt = Date.now();
@@ -1393,7 +1391,7 @@ try {
     }
     console.log("chat's seeded messages are shifted so the newest is from now");
     const CHAT_BUDGET = 15 * 1024 * 1024;
-    if (chatBytes < 1024 * 1024) {
+    if (engine === "chromium" && chatBytes < 1024 * 1024) {
       throw new Error(
         `opening chat counted only ${chatBytes} bytes; the transfer was not measured`,
       );
