@@ -41,7 +41,11 @@ export class EntityDecl extends Node {
 
     if (!libxml.XmlEntityStruct.content(node)) return null;
 
-    return libxml.UTF8ToString(libxml.XmlEntityStruct.content(node));
+    return libxml.UTF8ToString(
+      libxml.XmlEntityStruct.content(node),
+      libxml.XmlEntityStruct.length(node),
+      true,
+    );
   }
 
   /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */

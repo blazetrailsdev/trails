@@ -112,6 +112,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     XmlEntityStruct: {
       orig(ptr: number): number;
       content(ptr: number): number;
+      length(ptr: number): number;
       etype(ptr: number): number;
       ExternalID(ptr: number): number;
       SystemID(ptr: number): number;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RuntimeError } from "@blazetrails/ruby-compat";
 import { HTML5, Nokogiri } from "../../lib/index.js";
 import { Document } from "../../lib/xml/document.js";
@@ -6,7 +6,7 @@ import { EntityDecl } from "../../lib/xml/entity-decl.js";
 import { ProcessingInstruction } from "../../lib/xml/processing-instruction.js";
 
 describe("Nokogiri::XML::Document#create_entity (trails)", () => {
-  it("passes each identifier through, and keeps an empty content apart from a nil one", () => {
+  it("passes each identifier through, and bounds content by its length, and keeps an empty one apart from nil", () => {
     const doc = Document.parse("<!DOCTYPE a []><a/>");
     const external = doc.createEntity("e", EntityDecl.EXTERNAL_GENERAL_PARSED, "pub", "sys");
     expect([external.externalId, external.systemId, external.content]).toEqual([
@@ -14,6 +14,10 @@ describe("Nokogiri::XML::Document#create_entity (trails)", () => {
       "sys",
       null,
     ]);
+    const bounded = doc.createEntity("bounded", null, null, null, "abc\u00e9def");
+    expect(bounded.content).toBe("abc\u00e9def");
+    Nokogiri.LibXml2!.setValue(bounded.pointerId + 44, 5, "i32");
+    expect(bounded.content).toBe("abc\u00e9");
     expect(doc.createEntity("empty", null, null, null, "").content).toBe("");
     doc.dispose();
   });
@@ -50,8 +54,21 @@ describe("dealloc_node_i2 (trails)", () => {
     const [first, second] = ["b", "c"].map((name) => new ProcessingInstruction(doc, name, ""));
     libxml.XmlTreeCommonStruct.setNext(first.pointerId, second.pointerId);
     libxml.XmlTreeCommonStruct.setPrev(second.pointerId, first.pointerId);
-    expect(libxml.XmlTreeCommonStruct.next(first.pointerId)).toBe(second.pointerId);
-    expect(libxml.XmlTreeCommonStruct.prev(second.pointerId)).toBe(first.pointerId);
-    expect(() => doc.dispose()).not.toThrow();
+    const { xmlAddChild } = libxml;
+    const added: number[][] = [];
+    const spy = vi.spyOn(libxml, "xmlAddChild").mockImplementation((parent, node) => {
+      const { next, prev } = libxml.XmlTreeCommonStruct;
+      added.push([node, next(node), prev(node)]);
+      return xmlAddChild(parent, node);
+    });
+    try {
+      doc.dispose();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(added).toEqual([
+      [first.pointerId, 0, 0],
+      [second.pointerId, 0, 0],
+    ]);
   });
 });

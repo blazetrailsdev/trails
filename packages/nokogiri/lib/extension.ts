@@ -131,6 +131,7 @@ const XmlEnumerationStruct = {
 const XmlEntityStruct = {
   orig: (ptr: number): number => getValue(ptr + 36, "*"),
   content: (ptr: number): number => getValue(ptr + 40, "*"),
+  length: (ptr: number): number => getValue(ptr + 44, "i32"),
   etype: (ptr: number): number => getValue(ptr + 48, "i32"),
   ExternalID: (ptr: number): number => getValue(ptr + 52, "*"),
   SystemID: (ptr: number): number => getValue(ptr + 56, "*"),
