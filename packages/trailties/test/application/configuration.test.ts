@@ -4760,6 +4760,8 @@ Trails.application!.configure(function () {
   it("ActiveSupport::Cache.format_version can be configured via config.active_support.cache_format_version", async () => {
     await t.removeFromConfig(".*this\\.config\\.loadDefaults.*\\n");
 
+    await t.addToConfig("this.config.activeSupport.cacheFormatVersion = 7.0;");
+
     await app("development");
 
     expect(ActiveSupport.Cache.formatVersion).toBe(7.0);

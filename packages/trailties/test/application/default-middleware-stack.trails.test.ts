@@ -1,13 +1,14 @@
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import type { RackResponse } from "@blazetrails/rack";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect } from "vitest";
 import {
+  ActionDispatch,
   Callbacks,
   ContentSecurityPolicyMiddleware,
   Cookies,
-  DebugExceptions,
   Executor,
   Flash,
   PermissionsPolicyMiddleware,
@@ -36,6 +37,9 @@ import { Configuration } from "../../lib/application/configuration.js";
 import { DefaultMiddlewareStack } from "../../lib/application/default-middleware-stack.js";
 import { Trails } from "../../lib/trails.js";
 import { Logger as ActiveSupportLogger } from "@blazetrails/activesupport";
+
+await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_exceptions");
+const { DebugExceptions } = ActionDispatch;
 
 function defaultStack(mutate: (c: Configuration) => void = () => {}) {
   const paths = new Root(new Pathname("/app"));

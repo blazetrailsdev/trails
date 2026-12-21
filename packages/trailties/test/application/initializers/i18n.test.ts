@@ -67,8 +67,7 @@ describe("I18nTest", { timeout: 120_000 }, () => {
     expect(Trails.application!.config.i18n.loadPath).toEqual([]);
   });
 
-  // BLOCKED: trailties-i18n-initializer-load-path-and-reload
-  it.skip("locale files should be added to the load path", async () => {
+  it("locale files should be added to the load path", async () => {
     await t.appFile("config/another_locale.yml", "en:\nfoo: ~");
 
     await t.addToConfig(`
@@ -78,16 +77,15 @@ describe("I18nTest", { timeout: 120_000 }, () => {
     await t.loadApp();
     const appPath = await t.appPath();
     expect(Trails.application!.config.i18n.loadPath).toEqual([
-      `${appPath}/config/locales/en.yml`,
+      `${appPath}/config/locales/en.json`,
       `${appPath}/config/another_locale.yml`,
     ]);
 
-    expect(I18n.loadPath()).toContain(`${appPath}/config/locales/en.yml`);
+    expect(I18n.loadPath()).toContain(`${appPath}/config/locales/en.json`);
     expect(I18n.loadPath()).toContain(`${appPath}/config/another_locale.yml`);
   });
 
-  // BLOCKED: trailties-i18n-initializer-load-path-and-reload
-  it.skip("load_path handles Pathname argument correctly", async () => {
+  it("load_path handles Pathname argument correctly", async () => {
     await t.appFile("config/another_locale.yml", "en:\nfoo: ~");
 
     await t.addToConfig(`
@@ -97,15 +95,15 @@ describe("I18nTest", { timeout: 120_000 }, () => {
     await t.loadApp();
     const appPath = await t.appPath();
     expect(Trails.application!.config.i18n.loadPath).toEqual([
-      `${appPath}/config/locales/en.yml`,
+      `${appPath}/config/locales/en.json`,
       new Pathname(`${appPath}/config/another_locale.yml`),
     ]);
 
-    expect(I18n.loadPath()).toContain(`${appPath}/config/locales/en.yml`);
+    expect(I18n.loadPath()).toContain(`${appPath}/config/locales/en.json`);
     expect(I18n.loadPath()).toContainEqual(new Pathname(`${appPath}/config/another_locale.yml`));
   });
 
-  // BLOCKED: trailties-i18n-initializer-load-path-and-reload
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "The application loader is Zeitwerk (`Rails.autoloaders`)"
   it.skip("load_path is populated before eager loaded models", async () => {
     await t.addToConfig(`
         this.config.enableReloading = false;
@@ -126,7 +124,7 @@ export class Foo extends ActiveRecord.Base {
     await t.appFile(
       "config/routes.ts",
       `import { Trails } from "@blazetrails/trailties";
-Trails.application.routes.draw(function () {
+Trails.application!.routes().draw(function () {
   this.get("/i18n", { to: async () => [200, {}, [(await import("../app/models/foo.ts")).Foo._foo]] });
 });
 `,
@@ -139,8 +137,7 @@ Trails.application.routes.draw(function () {
     expect(await t.extractBody(response)).toBe("1");
   });
 
-  // BLOCKED: trailties-i18n-initializer-load-path-and-reload
-  it.skip("locales are reloaded if they change between requests", async () => {
+  it("locales are reloaded if they change between requests", async () => {
     await t.addToConfig(`
         this.config.enableReloading = true;
 `);
@@ -151,7 +148,7 @@ Trails.application.routes.draw(function () {
       "config/routes.ts",
       `import { I18n } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
-Trails.application.routes.draw(function () {
+Trails.application!.routes().draw(function () {
   this.get("/i18n", { to: () => [200, {}, [I18n.t("foo")]] });
 });
 `,
@@ -169,8 +166,7 @@ Trails.application.routes.draw(function () {
     expect(await t.extractBody(await t.get("/i18n"))).toBe("2");
   });
 
-  // BLOCKED: trailties-i18n-initializer-load-path-and-reload
-  it.skip("new locale files are loaded", async () => {
+  it("new locale files are loaded", async () => {
     await t.addToConfig(`
         this.config.enableReloading = true;
 `);
@@ -181,7 +177,7 @@ Trails.application.routes.draw(function () {
       "config/routes.ts",
       `import { I18n } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
-Trails.application.routes.draw(function () {
+Trails.application!.routes().draw(function () {
   this.get("/i18n", { to: () => [200, {}, [I18n.t("foo")]] });
 });
 `,
@@ -200,8 +196,7 @@ Trails.application.routes.draw(function () {
     expect(await t.extractBody(await t.get("/i18n"))).toBe("2");
   });
 
-  // BLOCKED: trailties-i18n-initializer-load-path-and-reload
-  it.skip("I18n.load_path is reloaded", async () => {
+  it("I18n.load_path is reloaded", async () => {
     await t.addToConfig(`
         this.config.enableReloading = true;
 `);
@@ -212,7 +207,7 @@ Trails.application.routes.draw(function () {
       "config/routes.ts",
       `import { I18n } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
-Trails.application.routes.draw(function () {
+Trails.application!.routes().draw(function () {
   this.get("/i18n", { to: () => [200, {}, [JSON.stringify(I18n.loadPath())]] });
 });
 `,

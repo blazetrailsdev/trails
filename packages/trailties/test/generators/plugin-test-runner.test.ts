@@ -95,8 +95,15 @@ describe("PostTest", () => {
     expect(output).toMatch("PostTest");
   }, 120_000);
 
-  // BLOCKED: plugin-bin-test-inline-failure-output-matches-minitest
-  it.skip("output inline by default", () => {});
+  it("output inline by default", async () => {
+    await t.createTestFile("post", { pass: false });
+
+    const output = await t.runTestCommand("test/post.test.ts");
+    const expect_ = new RegExp(
+      `Running:\n\nPostTest\nF\n\nFailure:\nPostTest#truth \\[.*?test/post\\.test\\.ts:7\\]:\nwups!\n\nbin/test (/private)?${t._destinationRoot}/bukkits/test/post\\.test\\.ts:5`,
+    );
+    expect(output).toMatch(expect_);
+  }, 120_000);
 
   it("only inline failure output", async () => {
     await t.createTestFile("post", { pass: false });

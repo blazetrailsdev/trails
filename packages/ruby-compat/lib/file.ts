@@ -1025,8 +1025,8 @@ export class File extends IO {
    * @noRailsEquivalent PERMANENT — Ruby core `File.mtime`
    * (`vendor/ruby/v3.3.11/file.c:2427`).
    */
-  static mtime(fileName: string): Date {
-    return getFs().statSync(fileName).mtime;
+  static mtime(fileName: string | PathLike): Date {
+    return getFs().statSync(rbGetPath(fileName)).mtime;
   }
 
   /**
@@ -1035,9 +1035,10 @@ export class File extends IO {
    * @noRailsEquivalent PERMANENT — Ruby core `File.mtime`
    * (`vendor/ruby/v3.3.11/file.c:2427`).
    */
-  static async mtimeAsync(fileName: string): Promise<Date> {
+  static async mtimeAsync(fileName: string | PathLike): Promise<Date> {
     const fs = getFs();
-    return (fs.stat ? await fs.stat(fileName) : fs.statSync(fileName)).mtime;
+    const path = rbGetPath(fileName);
+    return (fs.stat ? await fs.stat(path) : fs.statSync(path)).mtime;
   }
 
   /**
@@ -1175,8 +1176,8 @@ export class File extends IO {
    * @noRailsEquivalent PERMANENT — Ruby core `File.extname`
    * (`vendor/ruby/v3.3.11/file.c:4954`).
    */
-  static extname(fileName: string): string {
-    return getPath().extname(fileName);
+  static extname(fileName: string | PathLike): string {
+    return getPath().extname(rbGetPath(fileName));
   }
 
   /**

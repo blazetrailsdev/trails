@@ -15,6 +15,9 @@ import { setVerbose } from "@blazetrails/ruby-compat/verbose";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { TestParser } from "./test-parser.js";
+import { TestUnitReporter } from "./reporter.js";
+import { Trails } from "../trails.js";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 interface Runnable {
   isMethodDefined(method: string): boolean;
@@ -106,10 +109,13 @@ export class Runner {
     const lineFiltered = this.filters.some(([, lines]) => lines.length > 0);
     const verbose = args.includes("-v") || args.includes("--verbose");
     const failFast = args.includes("-f") || args.includes("--fail-fast");
+    const appRoot = TestUnitReporter.appRoot ?? TopLevel.ENGINE_ROOT ?? Trails.root()?.toString();
     const reporter = `./vitest-reporter${/\.[jt]s$/.exec(import.meta.url)![0]}`;
     const success = await rbFSystem(
       {
         PATH: [File.expandPath("node_modules/.bin"), env.PATH ?? ""].join(File.PATH_SEPARATOR),
+        TRAILS_TEST_EXECUTABLE: TestUnitReporter.executable,
+        ...(appRoot != null ? { TRAILS_TEST_PWD: appRoot } : {}),
         ...(verbose ? { TRAILS_TEST_VERBOSE: "1" } : {}),
         ...(failFast ? { TRAILS_TEST_FAIL_FAST: "1" } : {}),
         ...(lineFiltered || name != null ? { TRAILS_TEST_FILTERED: "1" } : {}),

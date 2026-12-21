@@ -18,7 +18,7 @@ import { Trails } from "../trails.js";
 import { LazyRouteSet } from "../engine/lazy-route-set.js";
 import type { ConfigurationBlock } from "../trailtie/configuration.js";
 import type { DrawCallback } from "@blazetrails/actionpack";
-import { AbstractController, ActionController } from "@blazetrails/actionpack";
+import { AbstractController, ActionController, ActionDispatch } from "@blazetrails/actionpack";
 
 export interface FinisherRoutes {
   prepend(block: DrawCallback): void;
@@ -141,6 +141,8 @@ Finisher.initializer("build_middleware_stack", async function (this: FinisherHos
       });
     }
   }
+  /** @inventedArm rbFRequire — PERMANENT */
+  await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_exceptions");
   this.buildMiddlewareStack();
 });
 

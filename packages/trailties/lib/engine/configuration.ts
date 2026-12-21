@@ -58,7 +58,7 @@ export class Configuration extends RailtieConfiguration {
     paths.add("config");
     paths.add("config/environments", { glob: () => `${TopLevel.Trails!.env}.{ts,js}` });
     paths.add("config/initializers", { glob: "**/*.{ts,js}" });
-    paths.add("config/locales", { glob: "**/*.{ts,js,json}" });
+    paths.add("config/locales", { glob: "**/*.{ts,js,yml,json}" });
     paths.add("config/routes.ts");
     paths.add("config/routes", { glob: "**/*.{ts,js}" });
     paths.add("db");
