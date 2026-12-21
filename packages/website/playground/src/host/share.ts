@@ -295,6 +295,10 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     url.search = new URLSearchParams({ share: current }).toString();
     link.value = url.href;
     poll = setInterval(() => {
+      const frame = runtime();
+      for (const held of [...runtimes.values()]) {
+        if (held.frame !== frame) held.end();
+      }
       check().catch((e: unknown) => console.warn("share signaling:", e));
     }, 1500);
   };

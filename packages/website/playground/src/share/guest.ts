@@ -67,6 +67,7 @@ navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
     const open = channel;
     const lost = () => {
       sockets.delete(id);
+      port.onmessage = null;
       port.postMessage({ type: "close", code: 1006, reason: "The host stopped sharing." });
       port.close();
     };
@@ -102,8 +103,13 @@ navigator.serviceWorker.startMessages();
 
 function answered(exchange: Exchange): void {
   if (exchange.t === "wsf") {
-    sockets.get(exchange.id)?.postMessage(exchange.frame);
-    if (exchange.frame.type === "close") sockets.delete(exchange.id);
+    const port = sockets.get(exchange.id);
+    port?.postMessage(exchange.frame);
+    if (port && exchange.frame.type === "close") {
+      sockets.delete(exchange.id);
+      port.onmessage = null;
+      port.close();
+    }
     return;
   }
   if (exchange.t !== "res") return;
