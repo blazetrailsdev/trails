@@ -7,12 +7,14 @@ import { fileURLToPath } from "node:url";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { toF } from "@blazetrails/ruby-compat/numeric";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { env, getProcessAdapter, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { AppBuilder, AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
 import { TopLevel } from "@blazetrails/activesupport";
 import { Generators } from "../../lib/generators.js";
-import { VERSION } from "../../lib/gem-version.js";
+import { RAILS_VERSION, VERSION } from "../../lib/gem-version.js";
 import { runAppUpdate } from "./generators-test-helper.js";
 import { expectWorkspaceRanges } from "../support/workspace-ranges.js";
 
@@ -685,7 +687,10 @@ describe("AppGenerator (trails-only)", () => {
     const content = await File.readAsync(config);
     await File.writeAsync(
       config,
-      content.replace(/config\.loadDefaults\(8\.1\)/, "config.loadDefaults(8.0)"),
+      content.replace(
+        new RegExp(`config\\.loadDefaults\\(${rbObjAsString(toF(RAILS_VERSION.STRING))}\\)`),
+        "config.loadDefaults(8.0)",
+      ),
     );
 
     await runAppUpdate.call(undefined as never, appRoot);

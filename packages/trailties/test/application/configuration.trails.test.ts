@@ -48,7 +48,9 @@ describe("Configuration#loadDefaults with a Float", () => {
 
     c.loadDefaults(parseFloat(RAILS_VERSION.STRING));
 
-    expect(c.loadedConfigVersion).toBe(8.1);
+    expect(rbObjAsString(c.loadedConfigVersion)).toBe(
+      `${RAILS_VERSION.MAJOR}.${RAILS_VERSION.MINOR}`,
+    );
   });
 
   it("raises with the Float's string for an unknown version", () => {
