@@ -64,4 +64,4 @@ for r in $(seq 1 "$ROUNDS"); do
   fi
 done
 
-ROUNDS="$ROUNDS" node "$HERE/paired.mjs" "$OUT" | tee "$OUT/paired.json"
+BENCH="$BENCH" ROUNDS="$ROUNDS" node "$HERE/paired.mjs" "$OUT" | tee "$OUT/paired.json"

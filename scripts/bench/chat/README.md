@@ -82,14 +82,30 @@ The signed stream names are generated for the run's `SECRET_KEY_BASE` by
 `rails/create-signed-stream-names.rb` (Campfire, whose GlobalIDs name app
 `campfire`), not copied from upstream's script.
 
-**Saturation.** At `RATE=5` on one pinned core (Xeon E5-2690 v3, no systemd
-units), trails' p50 delivery latency was 115 ms at 100 sockets, 378 ms at 200
-and 1.9 to 2.2 s at 400, rising through the run. During the 400-socket post
-phase the web process used 14 s of CPU in 16 s of wall time (about 0.9 of its
-pinned core, read from `ps -o cputime`), and `cable.mjs` used 4 s (about a
-quarter of a core), so the web core, not the client, is the bottleneck. The core
-saturates between 200 and 400 sockets (1,000 to 2,000 deliveries a second). The
-default, 100, stays below it.
+**Results on the rig** (c7i.4xlarge, Xeon Platinum 8488C, systemd units, `RATE=5`,
+one paired round per row, trails and Campfire running at once on separate cores,
+2026-12-20):
+
+| sockets | app    | p50      | p95      | p99      | web CPU per delivery | web memory per socket |
+| ------- | ------ | -------- | -------- | -------- | -------------------- | --------------------- |
+| 100     | trails | 93 ms    | 127 ms   | 156 ms   | 831 µs               | 150 KB                |
+| 100     | rails  | 105 ms   | 166 ms   | 218 ms   | 650 µs               | 445 KB                |
+| 300     | trails | 119 ms   | 215 ms   | 350 ms   | 389 µs               | 104 KB                |
+| 300     | rails  | 170 ms   | 291 ms   | 343 ms   | 405 µs               | 242 KB                |
+| 600     | trails | 248 ms   | 626 ms   | 1,188 ms | 298 µs               | 136 KB                |
+| 600     | rails  | 1,733 ms | 2,702 ms | 2,896 ms | 365 µs               | 206 KB                |
+| 900     | trails | 888 ms   | 1,777 ms | 2,231 ms | 228 µs               | 115 KB                |
+
+Every run received every delivery, and `cable_polling_interval_ms` was 100 for both
+apps. CPU per delivery falls as sockets rise because each post's fixed cost is
+shared by more recipients, so compare it between apps at one socket count only.
+
+**Saturation.** On one web core of the rig, Campfire saturates between 300 and 600
+sockets (1,500 to 3,000 deliveries a second): its p50 goes from 170 ms to 1.7 s.
+Trails saturates between 600 and 900 sockets (3,000 to 4,500 deliveries a second):
+its p50 goes from 248 ms to 0.9 to 1.0 s (two trails runs at 900). On the slower
+Xeon E5-2690 v3 without systemd, trails saturated between 200 and 400 sockets.
+The default, 100, stays below both.
 
 ```bash
 OUT=/tmp/chat-cable PASS=cable SOCKETS=100 bash scripts/bench/chat/run.sh
@@ -138,3 +154,55 @@ the app; each is replaced with the code the trails port uses:
 | `config.load_defaults 8.2`                                            | `config.load_defaults 8.0`                                               | `config/application.ts`               |
 | `ActiveSupport::TimeFormats.register(:epoch, …)`                      | `Time::DATE_FORMATS[:epoch] = …`                                         | `config/initializers/time-formats.ts` |
 | `has_json :settings, restrict_room_creation_to_administrators: false` | `store_accessor` and `Account#restrict_room_creation_to_administrators?` | `app/models/account.ts`               |
+
+## Paired runs and the rig
+
+`scripts/bench/paired.sh` and `scripts/bench/rig.sh` run chat with `BENCH=chat`,
+as they run conduit (see [the conduit README](../conduit/README.md#the-bench-rig-rigsh-rig-teardownsh)).
+`OLD_APP` / `NEW_APP` pick each side's app, so `OLD_APP=rails` runs trails against
+the Campfire baseline. Each side has its own web core, worker core and two k6
+cores (defaults: web 0 and 4, worker 1 and 5, k6 2-3 and 6-7, with their
+hyperthread siblings); `paired.sh` exits 2 if one side's k6 or worker cores touch
+the other side's web core.
+
+```bash
+BENCH=chat OLD_REF=main NEW_REF=<branch> PASSES="plain cable" \
+  PAIRS="rails:trails trails:trails" MARKET=on-demand RIG_MINUTES=300 \
+  OUT=/tmp/rig bash scripts/bench/rig.sh
+```
+
+`PASSES` and `PAIRS` (old app:new app) are looped on one rig, each into
+`$OUT/<pass>-<old>-<new>`; `BENCH_ENV` (for example `SOCKETS=600`) is exported on
+the rig. A cable round takes about 15 minutes and a plain round about 10, plus
+about 35 minutes of setup, so set `RIG_MINUTES` above that total: the rig's
+self-shutdown loses every result of a run it cuts short.
+
+**Calibration**, 2026-12-21, A/A on the rig, 10 rounds per pass (`VUS=25` for
+plain, `SOCKETS=100` for cable):
+
+| pass  | metric                    | mean   | worst single round |
+| ----- | ------------------------- | ------ | ------------------ |
+| plain | `cpu_us_per_req`          | +1.38% | −5.5 to +9.5%      |
+| plain | `p95_ms`                  | +0.91% | ±10%               |
+| plain | `rss_anon_bytes`          | +1.04% | −4.0 to +6.6%      |
+| plain | `worker_cpu_us_per_req`   | +8.85% | −21 to +63%        |
+| cable | `cpu_us_per_delivery`     | +0.50% | −2.9 to +4.9%      |
+| cable | `memory_bytes_per_socket` | +2.91% | −15 to +19%        |
+| cable | `delivery_p95_ms`         | −4.47% | −20 to +7.9%       |
+
+Even at 25 VUs the plain pass is saturated (about 5 requests a second, p95 7 s),
+and a round swings about ten times as much as conduit's. The chat gates
+(`BENCH=chat` in `paired.mjs`) are therefore: CPU per request fails above +4%,
+web CPU per delivery above +3%; worker CPU per request warns above 20%, delivery
+p95 above 15%, memory per socket above 10%, p95 and RSS as conduit.
+
+**Hosted runner.** `release-perf.yml`'s `chat-alloc` job runs four alternating
+`PASS=alloc` runs at 200 VUs on a GitHub runner. An A/A of it (2 rounds) gave
+allocated bytes per request −0.33% on the mean and ±6% in a single round, about
+four times conduit's ±1.4%, so its gate is +8% (`MAX_ALLOC_PCT`); p95 swung up to
++67% and is not gated. A 4-vCPU runner has no core left for k6 after the web and
+worker cores, so `run.sh` gives k6 every CPU off the web core.
+
+**Trails against Rails, plain pass** (one round, 200 VUs, both saturated): trails
+used 121 ms of web CPU per request and served 6.8 requests a second; Campfire used
+60 ms and served 12.6. Its cause is tracked as `chat-plain-pass-web-cpu-twice-rails`.

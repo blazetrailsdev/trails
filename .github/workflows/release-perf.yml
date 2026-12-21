@@ -164,6 +164,7 @@ jobs:
           done
       - name: Paired difference
         env:
+          BENCH: chat
           GATE: alloc_bytes_per_req
           ROUNDS: "2"
         run: |
