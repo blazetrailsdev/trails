@@ -33,7 +33,6 @@ export default {
       testRoot: "packages/omniauth-openid/test/rack/",
       privates: true,
     },
-    { name: "ruby-openid", tsRoot: "packages/omniauth-openid/lib/openid" },
   ],
   unportedFiles: [
     ...rubyOpenid(CONSUMER, "openid/consumer.rb", "openid/consumer/"),

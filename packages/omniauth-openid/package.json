@@ -2,7 +2,7 @@
   "name": "@blazetrails/omniauth-openid",
   "version": "0.1.0-alpha0.16",
   "description": "OpenID strategy for OmniAuth and the Rack::OpenID middleware, mirroring Ruby's omniauth-openid and rack-openid over the npm openid package",
-  "license": "MIT AND Apache-2.0",
+  "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
     "directory": "packages/omniauth-openid"
