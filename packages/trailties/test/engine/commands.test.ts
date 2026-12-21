@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -47,8 +48,8 @@ class CommandsTest {
   kill(pid: number): void {
     try {
       Process.kill("TERM", pid);
-    } catch {
-      return;
+    } catch (e) {
+      if (!(e instanceof Errno.ESRCH)) throw e;
     }
   }
 }
