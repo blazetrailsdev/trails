@@ -135,7 +135,7 @@ describe("TestNodeSet", () => {
         }
       });
 
-      // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
+      // BLOCKED: nokogiri-xml-node-dup-over-xml-doc-copy-node
       it.skip("wraps each node within a dup of the Node argument", () => {
         const { xml } = setup();
         const employees = xml.css("employee");
