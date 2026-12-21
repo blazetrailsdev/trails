@@ -466,7 +466,10 @@ export class PluginGenerator extends AppBase {
    * @missingRailsArgs simplify_gemfile_entries — PERMANENT
    */
   override packageEntries(): PackageEntry[] {
-    return [this.trailsPackageEntry(), this.simplifyPackageEntries(this.databasePackageEntry())]
+    return [
+      this.trailsPackageEntry(),
+      this.simplifyPackageEntries(this.databasePackageEntry(), this.assetPipelinePackageEntry()),
+    ]
       .flat()
       .filter((entry) => entry != null);
   }

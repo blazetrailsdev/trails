@@ -267,7 +267,20 @@ async function compileViews(
   );
   await fs.writeFile(
     path.join(outDir, "routes-augmentation.d.ts"),
-    emitRoutesAugmentation(TopLevel.Trails?.application?.routes().namedRoutes.helperNames() ?? []),
+    emitRoutesAugmentation(
+      [
+        TopLevel.Trails?.application,
+        ...((
+          TopLevel.Trails?.application as { railties?(): Iterable<object> } | undefined
+        )?.railties?.() ?? []),
+      ].flatMap((engine) =>
+        engine != null && "routes" in engine && typeof engine.routes === "function"
+          ? (
+              engine.routes() as { namedRoutes: { helperNames(): string[] } }
+            ).namedRoutes.helperNames()
+          : [],
+      ),
+    ),
   );
   return { count: files.length, files, skipped };
 }

@@ -6,8 +6,8 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { pluralize, underscore } from "@blazetrails/activesupport";
-import { synthesizeDeclares } from "./synthesize.js";
+import { camelize, pluralize, underscore } from "@blazetrails/activesupport";
+import { synthesizeDeclares, tableNameFor } from "./synthesize.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
 const INCLUDED_ALIAS = "__TrailsIncluded";
@@ -43,6 +43,7 @@ export interface VirtualizeOptions extends WalkOptions {
   isKnownTarget?: (name: string, host: import("./walker.js").ClassInfo) => boolean;
   onModel?: (model: ModelTable) => void;
   timeZoneAwareAttributes?: boolean;
+  tableNamePrefixes?: Readonly<Record<string, string>>;
 }
 
 export interface ModelTable {
@@ -138,6 +139,18 @@ export function virtualize(
   using retained = ts.tsParser().createSourceFile(fileName, originalText);
   const sf = retained.sourceFile;
   const classes = walk(sf, options);
+  const namespace = /\/models\/(.+)\/[^/]+$/.exec(fileName)?.[1];
+  const prefix =
+    namespace === undefined
+      ? undefined
+      : options.tableNamePrefixes?.[camelize(namespace.replaceAll("-", "_"))];
+  if (prefix !== undefined) {
+    for (const info of classes) {
+      if (info.tableName === undefined && !info.dynamicTableName) {
+        info.tableName = `${prefix}${tableNameFor(info)}`;
+      }
+    }
+  }
   const { superNameOf: inFileSuperNameOf, ancestorsOf } = buildInheritance(classes);
   const superNameOf: ReadonlyMap<string, string> = (() => {
     if (!options.globalSuperNameOf) return inFileSuperNameOf;
