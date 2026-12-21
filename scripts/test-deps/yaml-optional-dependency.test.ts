@@ -52,6 +52,13 @@ const YAML_PACKAGE = "yaml";
 
 const TOP_LEVEL_AWAITS = ["vite-assets/lib/config.ts"];
 
+/**
+ * Exports generated into `dist/` with no `lib/` source to follow. Each module
+ * imports only `@blazetrails/ruby-compat`: `@blazetrails/tzinfo/data` is the
+ * tzinfo-data tree `scripts/generate-tzinfo-data.ts` writes.
+ */
+const GENERATED_EXPORTS = ["@blazetrails/tzinfo/data"];
+
 const CROSS_PACKAGE_RE = /^@blazetrails\/([^/]+)(?:\/(.+))?$/;
 
 /**
@@ -163,6 +170,7 @@ async function offendersReachableFromIndex(pkg: string): Promise<string[]> {
         offenders.push(key(node));
         continue;
       }
+      if (GENERATED_EXPORTS.includes(specifier)) continue;
       const crossPackage = CROSS_PACKAGE_RE.exec(specifier);
       if (crossPackage) {
         const [, name, sub] = crossPackage;
