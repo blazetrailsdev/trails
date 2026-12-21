@@ -98,6 +98,8 @@ const SEATED_PACKAGES = new Set([
   "hashie",
   "omniauth",
   "omniauth-rails-csrf-protection",
+  "omniauth-openid",
+  "rack-openid",
   "responders",
   "web-push",
   "zeitwerk",
