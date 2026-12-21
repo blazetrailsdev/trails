@@ -20,10 +20,20 @@ const wildcardPackages = readdirSync(PACKAGES).filter((dir) => {
   return exports != null && typeof exports === "object" && "./*" in exports;
 });
 
-function firstModule(dist: string): string | undefined {
-  return readdirSync(dist)
-    .filter((f) => f.endsWith(".js") && f !== "index.js" && existsSync(path.join(dist, f)))
+function firstModule(dist: string, dir = ""): string | undefined {
+  const here = path.join(dist, dir);
+  const top = readdirSync(here)
+    .filter((f) => f.endsWith(".js") && f !== "index.js" && existsSync(path.join(here, f)))
     .sort()[0];
+  if (top !== undefined) return path.posix.join(dir, top);
+  for (const sub of readdirSync(here, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort()) {
+    const found = firstModule(dist, path.posix.join(dir, sub));
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }
 
 function resolveTypes(specifier: string): string | undefined {
