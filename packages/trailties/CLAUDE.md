@@ -406,9 +406,11 @@ superclass here, and its `super` calls have nothing to reach.
 `VitestReporter` stands in for Minitest's reporter calls, and carries the
 `@noRailsEquivalent PERMANENT` receipt against this section.
 
-Vitest reports no assertion count or Minitest timing, so the adapter's closing
-`N runs, N failures, N errors, N skips` line is `Minitest::SummaryReporter`'s
-summary as far as Vitest allows, built from the results it recorded. The
+Vitest reports no assertion count, so `autorun`'s `afterEach` records each
+test's `assertions` in the task's `meta`, and the adapter's closing lines are
+`Minitest::SummaryReporter`'s `statistics` and `summary`
+(`vendor/minitest/v6.0.6/lib/minitest.rb:939-966`), built from the results it
+recorded. The
 `executable` default is `bin/trails test`, where `reporter.rb:10` says
 `bin/trails test`, because generated applications ship `bin/trails`.
 

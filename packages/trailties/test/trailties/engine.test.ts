@@ -33,7 +33,7 @@ import { MockRequest } from "@blazetrails/rack";
 import { MiddlewareStackProxy } from "../../lib/configuration.js";
 import { loaded } from "../fixtures/loaded.js";
 
-describe("EngineTest", () => {
+describe("RailtiesTest::EngineTest", () => {
   it("adds its fixtures path to fixture_paths", async () => {
     resetLoadHooks();
     class Bukkits extends Engine {}
@@ -62,7 +62,7 @@ interface RailtiesEngineTest extends Generation {
 class RailtiesEngineTest extends TestCase {}
 include(RailtiesEngineTest, Isolation);
 include(RailtiesEngineTest, Methods);
-registerSpecType(/^EngineTest$/, RailtiesEngineTest);
+registerSpecType(/^RailtiesTest::EngineTest$/, RailtiesEngineTest);
 
 const globals = TopLevel as Record<string, unknown>;
 
@@ -94,7 +94,7 @@ import { Migration } from "@blazetrails/activerecord";
 export class ${klass} extends Migration.Current {${body}}
 `;
 
-describe("EngineTest", () => {
+describe("RailtiesTest::EngineTest", () => {
   let t: RailtiesEngineTest;
   let plugin: Bukkit;
 
@@ -1809,7 +1809,7 @@ export class BarController extends ActionController.Base {
 
 const fixtureRoot = new URL("../fixtures/initializer-engine", import.meta.url).pathname;
 
-describe("EngineTest", () => {
+describe("RailtiesTest::EngineTest", () => {
   let previousEnv: string | undefined;
 
   beforeEach(() => {

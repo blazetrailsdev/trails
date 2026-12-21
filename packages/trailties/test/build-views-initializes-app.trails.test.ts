@@ -42,7 +42,7 @@ describe("trails-tsc build views with an uninitialized app", () => {
       const { files } = await buildViews({ cwd: root, outDir: File.join(root, ".trails") });
 
       expect(files).toEqual(["audits/show.html.tse"]);
-      expect(Trails.application!.initialized()).toBe(true);
+      expect(Trails.application!.isInitialized()).toBe(true);
       expect(seats.trailsBuildViewsRan).toEqual([
         "active_storage.attached",
         "load_config_initializers",

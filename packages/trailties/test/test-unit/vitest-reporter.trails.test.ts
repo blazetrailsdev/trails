@@ -10,6 +10,7 @@ const testCase = (state: string, errors?: { name: string; message: string }[]) =
     location: { line: 9 },
     diagnostic: () => ({ duration: 1500 }),
     result: () => ({ state, errors }),
+    meta: () => ({ assertions: 2 }),
   }) as unknown as TestCase;
 
 describe("VitestResult", () => {
@@ -19,6 +20,7 @@ describe("VitestResult", () => {
     expect(result.isPassed()).toBe(true);
     expect(result.failure).toBeNull();
     expect(result.time).toBe(1.5);
+    expect(result.assertions).toBe(2);
     expect(result.sourceLocation).toEqual(["/app/test/a.test.ts", 9]);
   });
 

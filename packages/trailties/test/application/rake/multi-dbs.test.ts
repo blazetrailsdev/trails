@@ -1603,6 +1603,6 @@ describe("BookTest", () => {
     await t.trails("db:migrate");
     await t.trails("db:schema:dump");
     const output = await t.trails("test");
-    expect(output).toMatch(/1 runs, 0 failures, 0 errors, 0 skips/);
+    expect(output).toMatch(/1 runs, 1 assertions, 0 failures, 0 errors, 0 skips/);
   });
 });

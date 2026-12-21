@@ -660,4 +660,21 @@ describe("AppGenerator (trails-only)", () => {
     }
     expect(calls).toEqual(["rakefile", "versionControl"]);
   });
+
+  it("runs the unit project in the test script unless system tests are skipped", async () => {
+    const testScript = async (name: string, options: object) => {
+      await new AppGenerator(
+        [name],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      return (
+        JSON.parse(await File.readAsync(File.join(tmpDir, name, "package.json"))) as {
+          scripts: Record<string, string>;
+        }
+      ).scripts.test;
+    };
+    expect(await testScript("with-system", {})).toBe("vitest run --project unit");
+    expect(await testScript("without-system", { skipSystemTest: true })).toBe("vitest run");
+  });
 });

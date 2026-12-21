@@ -232,6 +232,7 @@ afterEach(async (context: TestContext) => {
     result?: { state?: string; errors?: unknown[] };
   };
   testCase.assertions = (expect.getState().assertionCalls ?? 0) + _takeAssertions();
+  (context.task.meta as { assertions?: number }).assertions = testCase.assertions;
   const { from, at, count } = captured.get(testCase) ?? { from: 0, at: -1, count: 0 };
   (task.result?.errors ?? []).forEach((e, i) => {
     if (i < from || (i >= at && i < at + count)) return;

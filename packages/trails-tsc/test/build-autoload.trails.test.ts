@@ -557,7 +557,7 @@ describe("buildAutoload", () => {
           }),
           initializers: { tsort: () => ((tsorted += 1), []) },
           autoloaders: { main },
-          initialized: () => true,
+          isInitialized: () => true,
           reloadRoutesUnlessLoaded: async () => true,
           routes: () => ({ namedRoutes: { helperNames: () => [] } }),
         },
