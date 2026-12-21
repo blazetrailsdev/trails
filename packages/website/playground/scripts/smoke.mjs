@@ -1599,6 +1599,54 @@ try {
     throw new Error(`chat's jobs failed in the tab:\n${jobErrors.join("\n")}`);
   }
   console.log("chat's jobs run in the tab");
+  if (signaling) {
+    await page.locator("#share-app").click();
+    await page.waitForFunction(() => document.querySelector("#share-link").value !== "");
+    const link = await page.locator("#share-link").inputValue();
+    await page.locator("#share-dialog button[value=close]").click();
+    const guests = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const guest = await guests.newPage();
+    await guest.goto(link);
+    const shared = guest.frameLocator("#share-view");
+    await shared.locator('input[name="password"]').waitFor({ timeout: 60_000 });
+    await shared.locator('input[name="email_address"]').fill("mara@example.com");
+    await shared.locator('input[name="password"]').fill("secret123456");
+    await shared.locator('button[name="log_in"]').click();
+    await shared.locator("#composer, [data-controller~=composer]").first().waitFor();
+    await shared.locator("body").evaluate((_, path) => {
+      const at = /^.*?\/preview\/[^/]+/.exec(globalThis.location.pathname)[0];
+      globalThis.location.pathname = `${at}${path}`;
+    }, `/rooms/${room}`);
+    await guest.waitForFunction(
+      (path) => {
+        const view = document.querySelector("#share-view");
+        return (
+          view.contentWindow.location.pathname.endsWith(path) &&
+          view.contentDocument.readyState === "complete"
+        );
+      },
+      `/rooms/${room}`,
+      { timeout: 60_000 },
+    );
+    await shared.locator(".message", { hasText: "Hello from the smoke test" }).waitFor();
+    await shared.locator("body").evaluate(() => {
+      globalThis.__smokeNotReloaded = true;
+    });
+    await guest.waitForTimeout(2000);
+    const hostEditor = chat.locator("lexxy-editor [contenteditable=true]").first();
+    await hostEditor.click();
+    await hostEditor.pressSequentially("Hello to the share guest");
+    await chat.locator('button[name="send"]').click();
+    await shared
+      .locator(".message:not([data-pending-message])", { hasText: "Hello to the share guest" })
+      .waitFor({ timeout: 60_000 });
+    if (!(await shared.locator("body").evaluate(() => globalThis.__smokeNotReloaded === true)))
+      throw new Error("the share guest reloaded to see the host's message");
+    console.log("a share guest sees the host's chat message by Action Cable, without a reload");
+    await guests.close();
+    await page.locator("#share-app").click();
+    await page.locator("#share-dialog button[value=end]").click();
+  }
   await page.reload();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
   await chat

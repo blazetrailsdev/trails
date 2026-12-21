@@ -2,7 +2,22 @@
 export type Head =
   | { t: "req"; id: number; method: string; url: string; headers: [string, string][]; size: number }
   | { t: "res"; id: number; status: number; headers: [string, string][]; size: number }
+  | { t: "ws"; id: number; url: string; protocols: string[]; size: -1 }
+  | { t: "wsf"; id: number; frame: SocketFrame; size: -1 }
   | { t: "end" };
+
+/** A WebSocket frame on a guest's Action Cable socket, carried over the share's channel. */
+export type SocketFrame =
+  | { type: "open"; protocol: string | undefined }
+  | { type: "message"; data: string }
+  | { type: "close"; code: number; reason: string };
+
+export function sendSocket(
+  channel: RTCDataChannel,
+  head: Omit<Extract<Head, { t: "ws" }>, "size"> | Omit<Extract<Head, { t: "wsf" }>, "size">,
+): void {
+  channel.send(JSON.stringify({ ...head, size: -1 }));
+}
 
 export type Exchange = Extract<Head, { id: number }> & { body: Uint8Array | null };
 

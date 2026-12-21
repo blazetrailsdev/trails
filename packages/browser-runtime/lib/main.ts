@@ -23,7 +23,7 @@ type SwRequest =
       body: ArrayBuffer | null;
       guest?: string;
     }
-  | { type: "sw:socket"; url: string; protocols: string[] };
+  | { type: "sw:socket"; url: string; protocols: string[]; guest?: string };
 
 const waiting: [SwRequest, MessagePort][] = [];
 let answer: ((request: SwRequest, port: MessagePort) => void) | null = null;
@@ -35,8 +35,11 @@ navigator.serviceWorker.addEventListener("message", (event) => {
 navigator.serviceWorker.startMessages();
 addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== parent) return;
-  if (event.data?.type !== "host:request") return;
-  const request = { ...event.data, type: "sw:request" } as SwRequest;
+  if (event.data?.type !== "host:request" && event.data?.type !== "host:socket") return;
+  const request = {
+    ...event.data,
+    type: event.data.type === "host:socket" ? "sw:socket" : "sw:request",
+  } as SwRequest;
   if (answer) answer(request, event.ports[0]);
   else waiting.push([request, event.ports[0]]);
 });
@@ -497,7 +500,7 @@ async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port:
     null,
     previewPath,
   );
-  const cookie = cookies.header();
+  const cookie = (request.guest ? guestJar(request.guest) : cookies).header();
   if (cookie) env.HTTP_COOKIE = cookie;
   try {
     const [status] = (await serially(() => app!.call(env), false)) as RackResponse;

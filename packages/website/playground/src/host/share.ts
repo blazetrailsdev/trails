@@ -1,9 +1,11 @@
 import {
   type Exchange,
+  type SocketFrame,
   gathered,
   iceServers,
   receive,
   send,
+  sendSocket,
   shareOrigin,
   signaling,
 } from "../share/frames.ts";
@@ -35,6 +37,7 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
   let origin = "";
   let poll: ReturnType<typeof setInterval> | null = null;
   const guests = new Map<string, Guest>();
+  const sockets = new Map<string, MessagePort>();
   const hostHeaders = () => ({ "x-share-host": token });
 
   const render = () => {
@@ -49,6 +52,11 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     const guest = guests.get(id);
     if (!guest) return;
     guests.delete(id);
+    for (const [socket, port] of sockets) {
+      if (!socket.startsWith(`${id}:`)) continue;
+      port.postMessage({ type: "close", code: 1000, reason: "" });
+      sockets.delete(socket);
+    }
     if (guest.channel?.readyState === "open") guest.channel.send(JSON.stringify({ t: "end" }));
     guest.pc.close();
     render();
@@ -108,7 +116,36 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     });
   };
 
+  const connect = (guest: string, channel: RTCDataChannel, request: Exchange) => {
+    const socket = `${guest}:${request.id}`;
+    if (request.t === "wsf") {
+      sockets.get(socket)?.postMessage(request.frame);
+      if (request.frame.type === "close") sockets.delete(socket);
+      return;
+    }
+    if (request.t !== "ws") return;
+    const key = `s-${guest}`;
+    const reply = (frame: SocketFrame) => {
+      if (channel.readyState === "open") sendSocket(channel, { t: "wsf", id: request.id, frame });
+    };
+    const url = local(new URL(request.url.replace(/^ws/, "http")), key);
+    const frame = runtime();
+    if (!url || !allowed(url) || !frame) return reply({ type: "close", code: 1006, reason: "" });
+    const port = new MessageChannel();
+    sockets.set(socket, port.port1);
+    port.port1.onmessage = (event: MessageEvent<SocketFrame>) => {
+      if (event.data.type === "close") sockets.delete(socket);
+      reply(event.data);
+    };
+    frame.postMessage(
+      { type: "host:socket", url, protocols: request.protocols, guest },
+      location.origin,
+      [port.port2],
+    );
+  };
+
   const forward = async (guest: string, channel: RTCDataChannel, request: Exchange) => {
+    if (request.t === "ws" || request.t === "wsf") return connect(guest, channel, request);
     if (request.t !== "req") return;
     const key = `s-${guest}`;
     const reply = (status: number, headers: [string, string][], body: Uint8Array | null) =>

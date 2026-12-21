@@ -103,7 +103,7 @@ async function retried<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (e) {
-      if (attempt >= 11) throw e;
+      if (attempt >= 59) throw e;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
