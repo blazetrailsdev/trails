@@ -14,6 +14,7 @@ export class VitestResult implements Result {
   resultCode: string;
   sourceLocation: [string, number];
   assertions: number;
+  location: string;
 
   constructor(testCase: TestCase) {
     const result = testCase.result();
@@ -23,6 +24,12 @@ export class VitestResult implements Result {
     this.time = (testCase.diagnostic()?.duration ?? 0) / 1000;
     this.sourceLocation = [testCase.module.moduleId, testCase.location?.line ?? 0];
     this.assertions = (testCase.meta() as { assertions?: number }).assertions ?? 0;
+    const frame = error?.stack
+      ?.split("\n")
+      .find((line) => line.includes(`${testCase.module.moduleId}:`));
+    const line = frame?.slice(frame.indexOf(testCase.module.moduleId)).split(":")[1];
+    this.location =
+      line != null ? `${testCase.module.moduleId}:${line}` : this.sourceLocation.join(":");
     if (result.state === "skipped") {
       this.resultCode = "S";
       this.failure = result.note ?? "";
@@ -46,7 +53,7 @@ export class VitestResult implements Result {
   toString(): string {
     const heading = this.klass === "" ? this.name : `${this.klass}#${this.name}`;
     const label = { F: "Failure", E: "Error", S: "Skipped" }[this.resultCode];
-    return `${label}:\n${heading} [${this.sourceLocation.join(":")}]:\n${this.failure}\n`;
+    return `${label}:\n${heading} [${this.location}]:\n${this.failure}\n`;
   }
 }
 
@@ -79,11 +86,12 @@ export default class VitestReporter implements Reporter {
 
   onInit(vitest: Vitest): void {
     vitest.config.includeTaskLocation = true;
-    TestUnitReporter.appRoot ??= vitest.config.root;
   }
 
   onTestRunStart(): void {
     this.startTime = performance.now();
+    STDOUT.puts("# Running:");
+    STDOUT.puts();
   }
 
   onUserConsoleLog(log: UserConsoleLog): void {
