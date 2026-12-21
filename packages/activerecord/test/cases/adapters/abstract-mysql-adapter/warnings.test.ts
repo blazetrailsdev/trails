@@ -1,4 +1,3 @@
-import { Logger } from "@blazetrails/activesupport";
 import { assertCalledWith } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
@@ -46,15 +45,9 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter", () => {
     it("db_warnings_action :log on warning", async () => {
       await self().withDbWarningsAction("log", undefined, async () => {
         const mysqlWarning = `[ActiveRecord::SQLWarning] Truncated incorrect DOUBLE value: 'foo' (1292)`;
-        const previousLogger = Base.logger;
-        Base.logger = new Logger(null);
-        try {
-          await assertCalledWith(Base.logger, "warn", [mysqlWarning], {}, async () => {
-            await adapter.execute(`SELECT 1 + 'foo'`);
-          });
-        } finally {
-          Base.logger = previousLogger;
-        }
+        await assertCalledWith(Base.logger!, "warn", [mysqlWarning], {}, async () => {
+          await adapter.execute(`SELECT 1 + 'foo'`);
+        });
       });
     });
 

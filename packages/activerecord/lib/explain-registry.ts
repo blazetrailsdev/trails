@@ -82,14 +82,15 @@ export class ExplainRegistry {
   }
 
   collect!: boolean;
-  #queries!: [string, unknown[]][];
+  queries!: [string, unknown[]][];
 
   constructor() {
     this.reset();
   }
 
-  get queries(): [string, unknown[]][] {
-    return this.#queries;
+  /** @noRailsEquivalent PERMANENT */
+  initializeCopy(other: ExplainRegistry): void {
+    this.queries = [...other.queries];
   }
 
   start(): void {
@@ -103,7 +104,7 @@ export class ExplainRegistry {
 
   reset(): void {
     this.collect = false;
-    this.#queries = [];
+    this.queries = [];
   }
 }
 

@@ -1,4 +1,3 @@
-import { Logger } from "@blazetrails/activesupport";
 import { Mysql2 } from "@blazetrails/mysql2";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
@@ -258,16 +257,14 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter (trails extension
   });
 
   it("warnings handler actually fires on exec update", async () => {
-    const previousLogger = Base.logger;
     const oldSqlMode = await adapter.queryValue("SELECT @@SESSION.sql_mode");
+    const warn = vi.spyOn(Base.logger!, "warn");
     await adapter.execute(`DROP TABLE IF EXISTS warn_posts`);
     await adapter.beginTransaction({ _lazy: false });
     try {
       await adapter.execute(
         `CREATE TABLE warn_posts (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(20))`,
       );
-      Base.logger = new Logger(null);
-      const warn = vi.spyOn(Base.logger, "warn");
       await self().withDbWarningsAction("log", undefined, async () => {
         await adapter.execute(`SET SESSION sql_mode=''`);
         await adapter.execute(`INSERT INTO warn_posts (title) VALUES ('Title')`);
@@ -280,7 +277,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter (trails extension
       await adapter.execute(`SET SESSION sql_mode='${oldSqlMode}'`).catch(() => {});
       await adapter.rollbackTransaction().catch(() => {});
       await adapter.execute(`DROP TABLE IF EXISTS warn_posts`).catch(() => {});
-      Base.logger = previousLogger;
+      warn.mockRestore();
     }
   });
 });

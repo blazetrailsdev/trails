@@ -147,6 +147,7 @@ export const IsolatedExecutionState = {
   },
   /** @noRailsEquivalent PERMANENT */
   fork<T>(key: IsolatedKey, block: () => T): T {
+    if (getAsyncContext().snapshot?.() !== undefined) return block();
     const forked: Store = new Map();
     if (IsolatedExecutionState.isKey(key)) {
       const value = IsolatedExecutionState.get(key);
