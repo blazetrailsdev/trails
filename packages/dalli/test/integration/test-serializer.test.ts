@@ -4,7 +4,7 @@ import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { Client } from "../../lib/client.js";
 import { MarshalError } from "../../lib/dalli.js";
 import type { Ring } from "../../lib/ring.js";
-import { MEMCACHE_SERVERS, memcachedPersistent } from "../helper.js";
+import { MEMCACHE_SERVERS, bytes, memcachedPersistent } from "../helper.js";
 
 function firstServer(dc: Client) {
   return (dc as unknown as { ring(): Ring }).ring().servers[0];
@@ -16,7 +16,7 @@ describe("Serializer configuration", () => {
       await memcachedPersistent({}, async (dc) => {
         await dc.set("1", 2);
 
-        expect(firstServer(dc).serializer().dump(2)).toEqual(Marshal.dump(2, -1, true));
+        expect(firstServer(dc).serializer()?.dump(2)).toEqual(Marshal.dump(2, -1, true));
       });
     });
 
@@ -37,11 +37,13 @@ describe("Serializer configuration", () => {
           await memcache.set("utf-8", string);
 
           expect(await memcache.get("utf-8")).toBe(string);
+          expect(typeof (await memcache.get("utf-8"))).toBe("string");
 
           const binary = new Uint8Array([0, 0xff]);
           await memcache.set("binary", binary);
 
           expect(await memcache.get("binary")).toEqual(binary);
+          expect((await memcache.get("binary")) instanceof Uint8Array).toBe(true);
 
           expect(dumpCalls).toBe(0);
 
@@ -49,7 +51,9 @@ describe("Serializer configuration", () => {
             { stringFastpath: false, serializer: spy, silenceMarshalWarning: true },
             async (plain) => {
               expect(await plain.get("utf-8")).toBe(string);
+              expect(typeof (await plain.get("utf-8"))).toBe("string");
               expect(await plain.get("binary")).toEqual(binary);
+              expect((await plain.get("binary")) instanceof Uint8Array).toBe(true);
             },
           );
         },
@@ -94,22 +98,28 @@ describe("Serializer configuration", () => {
         await memcache.set("short_utf8", shortUtf8, 60, { stringFastpath: true });
 
         expect(await memcache.get("short_utf8")).toBe(shortUtf8);
+        expect(typeof (await memcache.get("short_utf8"))).toBe("string");
 
         const longUtf8 = "héllo-вселенная-🌍 ".repeat(600);
         await memcache.set("long_utf8", longUtf8, 60, { stringFastpath: true });
 
         expect(await memcache.get("long_utf8")).toBe(longUtf8);
+        expect(typeof (await memcache.get("long_utf8"))).toBe("string");
 
         const chunk = [0xff, ...new TextEncoder().encode("payload")];
         const longBinary = new Uint8Array(Array.from({ length: 2000 }, () => chunk).flat());
         await memcache.set("long_binary", longBinary, 60, { stringFastpath: true });
 
         expect(await memcache.get("long_binary")).toEqual(longBinary);
+        expect((await memcache.get("long_binary")) instanceof Uint8Array).toBe(true);
 
         await memcachedPersistent({ compress: true, compressionMinSize: 1024 }, async (plain) => {
           expect(await plain.get("short_utf8")).toBe(shortUtf8);
+          expect(typeof (await plain.get("short_utf8"))).toBe("string");
           expect(await plain.get("long_utf8")).toBe(longUtf8);
+          expect(typeof (await plain.get("long_utf8"))).toBe("string");
           expect(await plain.get("long_binary")).toEqual(longBinary);
+          expect((await plain.get("long_binary")) instanceof Uint8Array).toBe(true);
         });
       });
     });
@@ -130,9 +140,9 @@ describe("Serializer configuration", () => {
     it("supports no serialization", async () => {
       const memcache = new Client(MEMCACHE_SERVERS, { raw: true });
       try {
+        await expect(memcache.set("1", 2)).rejects.toThrow(MarshalError);
         const error = (await memcache.set("1", 2).catch((e: unknown) => e)) as Error;
 
-        expect(error).toBeInstanceOf(MarshalError);
         expect(error.message).toMatch("Integer");
 
         await memcache.set("1", "2");
@@ -142,8 +152,8 @@ describe("Serializer configuration", () => {
 
           const value = await newdc.get("json_test");
 
-          expect(value).toBeInstanceOf(Uint8Array);
-          expect(new TextDecoder().decode(value as Uint8Array)).toBe("json_test_value");
+          expect(bytes(value)).toBe("json_test_value");
+          expect(value instanceof Uint8Array).toBe(true);
         });
       } finally {
         await memcache.close();

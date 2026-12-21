@@ -1,4 +1,6 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
+import { rbEqual } from "@blazetrails/ruby-compat";
 import { Client } from "../../lib/client.js";
 import { MarshalError, NetworkError, RetryableNetworkError } from "../../lib/dalli.js";
 import type { Ring } from "../../lib/ring.js";
@@ -23,7 +25,7 @@ describe("Pipelined Get", () => {
 
         let resp = await dc.getMulti(keysToQuery);
 
-        expect(resp?.size).toBe(0);
+        expect(resp).toBeEmpty();
 
         await dc.set("a", "foo");
         await dc.set("contains space", 123);
@@ -39,12 +41,11 @@ describe("Pipelined Get", () => {
         expect(toObject(resp)).toEqual(expectedResp);
 
         await dc.getMulti(keysToQuery, (k, v) => {
-          expect(Object.hasOwn(expectedResp, k)).toBe(true);
-          expect(expectedResp[k]).toEqual(v);
+          expect(Object.hasOwn(expectedResp, k) && rbEqual(expectedResp[k], v)).toBeTruthy();
           delete expectedResp[k];
         });
 
-        expect(expectedResp).toEqual({});
+        expect(expectedResp).toBeEmpty();
       });
     });
 
@@ -111,7 +112,7 @@ describe("Pipelined Get", () => {
 
           const resp = await dc.getMulti(["miss1", "miss2", "miss3"]);
 
-          expect(resp?.size).toBe(0);
+          expect(resp).toBeEmpty();
         });
       });
 
