@@ -4,6 +4,7 @@ import { Base } from "../../../lib/action-controller/base.js";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { ActionNotFound } from "../../../lib/abstract-controller/base.js";
 import { TestCase } from "../../../lib/action-controller/test-case.js";
+import { TestResponse } from "../../../lib/action-dispatch/testing/test-response.js";
 
 describe("RenderXmlTest (trails)", () => {
   class TestController extends Base {
@@ -85,6 +86,6 @@ describe("RenderXmlTest (trails)", () => {
     expect((error as Error).message).toBe(
       "The action 'implicitWithoutTemplate' could not be found for TestController",
     );
-    expect(tc.response.parsedBody).toBeTypeOf("function");
+    expect((tc.response as TestResponse).parsedBody).toBeTypeOf("function");
   });
 });
