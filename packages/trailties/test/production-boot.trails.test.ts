@@ -11,6 +11,7 @@ const FORBIDDEN_PACKAGES = new Set([
   "typescript",
   "typescript-5",
 ]);
+const GENERATED_EXPORTS = new Set(["@blazetrails/tzinfo/data"]);
 const FORBIDDEN_MODULES = /\/action-dispatch\/system-t|\/vite-plugin-trails\//;
 const SPECIFIER =
   /^\s*(?:import|export)\b(?!\s+type\b)[^;]*?from\s+"([^"]+)"|^\s*import\s+"([^"]+)"|\bimport\(\s*"([^"]+)"\s*\)/gm;
@@ -56,6 +57,7 @@ async function reachableFrom(
         visit(relative.replace(/\.js$/, ".ts"), file);
         continue;
       }
+      if (GENERATED_EXPORTS.has(specifier)) continue;
       const workspace = await workspaceModule(specifier);
       if (workspace !== null) visit(workspace, file);
       else {
