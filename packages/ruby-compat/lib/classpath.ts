@@ -260,6 +260,8 @@ export interface TopLevelConstants {
   KeyError?: typeof import("./key-error.js").KeyError;
   RangeError?: typeof import("./range-error.js").RangeError;
   LoadError?: typeof import("./load-error.js").LoadError;
+  ScriptError?: typeof import("./script-error.js").ScriptError;
+  SyntaxError?: typeof import("./syntax-error.js").SyntaxError;
   NotImplementedError?: typeof import("./not-implemented-error.js").NotImplementedError;
   NameError?: typeof import("./name-error.js").NameError;
   NoMethodError?: typeof import("./no-method-error.js").NoMethodError;

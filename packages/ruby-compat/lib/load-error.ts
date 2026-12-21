@@ -1,5 +1,5 @@
 import { classpaths, TopLevel } from "./classpath.js";
-import { Exception } from "./exception.js";
+import { ScriptError } from "./script-error.js";
 
 /**
  * Ruby's core `LoadError` (`vendor/ruby/v3.3.11/error.c:3342`) — a `ScriptError`, not
@@ -10,7 +10,7 @@ import { Exception } from "./exception.js";
  * @noRailsEquivalent PERMANENT — Ruby core `LoadError`, which Rails inherits
  * rather than defines.
  */
-export class LoadError extends Exception {
+export class LoadError extends ScriptError {
   /**
    * Mirrors: Ruby's `LoadError#path` — vendor/ruby/v3.3.11/error.c:3344 `rb_attr(rb_eLoadError, path, ...)`, the feature `require` could not load.
    *

@@ -2078,6 +2078,10 @@
       "module": "scheduled-task.js",
       "scc": null
     },
+    "ScriptError": {
+      "module": "script-error.js",
+      "scc": null
+    },
     "scrub": {
       "module": "string/scrub.js",
       "scc": null
@@ -2308,6 +2312,10 @@
     },
     "synchronize": {
       "module": "monitor.js",
+      "scc": null
+    },
+    "SyntaxError": {
+      "module": "syntax-error.js",
       "scc": null
     },
     "SystemCallError": {

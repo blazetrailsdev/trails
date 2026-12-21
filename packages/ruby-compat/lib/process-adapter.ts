@@ -4,6 +4,7 @@ import { Interrupt, SignalException } from "./signal-exception.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { RuntimeError } from "./runtime-error.js";
 import { getPath } from "./fs-adapter.js";
+import { rbToHashType } from "./hash.js";
 import { rbExecargNew } from "./process.js";
 import { num2long, rbCheckStringType, stringValue } from "./string/support.js";
 
@@ -778,19 +779,86 @@ function resetByModifiedEnv(nam: string, val: string | undefined): void {
 }
 
 /**
- * MRI's `env_aset` and `env_delete` (`vendor/ruby/v3.3.11/hash.c:4975-4985,5420-5438`).
+ * MRI's `env_aset` and `env_delete` (`vendor/ruby/v3.3.11/hash.c:4975-4985,5420-5438`),
+ * with `env_name` (`hash.c:4948`) and `ruby_setenv`'s `invalid_envname` (`hash.c:5168,5241`).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function setEnv(key: string, value: string | undefined): void {
-  requireAdapter().setEnv(key, value);
-  resetByModifiedEnv(key, value);
-  if (value === undefined) {
+export function setEnv(name: string, value: string | null | undefined): void {
+  const key = stringValue(name);
+  if (key === "" || key.includes("=")) throw new Errno.EINVAL(`ruby_setenv(${key})`);
+  const val = value == null ? undefined : stringValue(value);
+  requireAdapter().setEnv(key, val);
+  resetByModifiedEnv(key, val);
+  if (val === undefined) {
     delete envInternal[key];
   } else {
-    envInternal[key] = value;
+    envInternal[key] = val;
   }
+}
+
+type EnvHash = Parameters<typeof rbToHashType<string | null | undefined>>[0];
+
+/**
+ * MRI's `env_replace` (`vendor/ruby/v3.3.11/hash.c:6565`) and its
+ * `env_replace_i` (`hash.c:6537`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function envReplace(hash: EnvHash): typeof env {
+  const keys = Object.keys(envInternal);
+  if (hash === env) return env;
+  const h = rbToHashType(hash);
+  for (const [key, val] of h instanceof Map ? h : Object.entries(h)) {
+    setEnv(key, val);
+    const i = keys.indexOf(key);
+    if (i !== -1) keys.splice(i, 1);
+  }
+  for (const key of keys) {
+    setEnv(key, undefined);
+  }
+  return env;
+}
+
+/**
+ * MRI's `env_update` (`vendor/ruby/v3.3.11/hash.c:6637`), `ENV.merge!`, with
+ * `env_update_i` (`hash.c:6583`) and `env_update_block_i` (`hash.c:6590`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function envUpdate(
+  ...args:
+    | EnvHash[]
+    | [
+        ...hashes: EnvHash[],
+        block: (
+          key: string,
+          oldval: string,
+          val: string | null | undefined,
+        ) => string | null | undefined,
+      ]
+): typeof env {
+  const last = args.at(-1);
+  const block = typeof last === "function" ? last : null;
+  const hashes = (block == null ? args : args.slice(0, -1)) as Readonly<
+    Record<string, string | null | undefined>
+  >[];
+  for (const hash of hashes) {
+    if (hash === env) continue;
+    const h = rbToHashType(hash);
+    for (const [key, val] of h instanceof Map ? h : Object.entries(h)) {
+      if (block != null) {
+        const oldval = Object.hasOwn(envInternal, key) ? envInternal[key] : undefined;
+        setEnv(key, oldval != null ? block(key, oldval, val) : val);
+      } else {
+        setEnv(key, val);
+      }
+    }
+  }
+  return env;
 }
 
 /**
