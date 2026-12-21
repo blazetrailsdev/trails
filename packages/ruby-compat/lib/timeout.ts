@@ -34,19 +34,15 @@ async function timeout<R>(
   message ??= "execution expired";
 
   const request: BlockedBody = { pending: null, unblock: null };
-  let raised: { exc: Error } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       const exc = new (klass ?? TimeoutError)(message);
-      raised = { exc };
       if (!raiseIntoBody(request, exc)) reject(exc);
     }, sec * 1000);
   });
   try {
-    const result = await Promise.race([runBody(request, () => block(sec)), expired]);
-    if (raised) throw (raised as { exc: Error }).exc;
-    return result;
+    return await Promise.race([runBody(request, () => block(sec)), expired]);
   } finally {
     clearTimeout(timer);
   }
