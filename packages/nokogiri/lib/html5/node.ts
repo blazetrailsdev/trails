@@ -1,6 +1,7 @@
 import type { DefaultTreeAdapterMap } from "parse5";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 
 import { HTML5 } from "../namespaces.js";
 import type { DocumentFragment as XmlDocumentFragment } from "../xml/document-fragment.js";
@@ -8,7 +9,7 @@ import type { Attr } from "../xml/attr.js";
 import { Node as XmlNode } from "../xml/node.js";
 import { SaveOptions } from "../xml/node/save-options.js";
 
-export interface Node {
+export interface Node extends XmlNode {
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
@@ -23,20 +24,25 @@ export interface Node {
   get(name: string): string | null;
 }
 
-export class Node extends XmlNode {
+export const Node = {
   /** @missingRailsArgs join — PERMANENT */
-  override innerHtml(
+  innerHtml(
+    this: Node,
     options: { preserveNewline?: boolean; saveWith?: number; encoding?: string | null } = {},
   ): string {
-    if (!(this.document instanceof HTML5.Document)) return super.innerHtml(options);
+    if (!(this.document instanceof HTML5.Document))
+      return rbCallSuper(this, Node.innerHtml, options) as string;
 
     let result = options.preserveNewline && this.isPrependNewline() ? "\n" : "";
     result += this.children.map((child) => child.toHtml(options)).join("");
     return result;
-  }
+  },
 
-  override writeTo(io: StringIO, ...options: unknown[]): void {
-    if (!(this.document instanceof HTML5.Document)) return super.writeTo(io, ...options);
+  writeTo(this: Node, io: StringIO, ...options: unknown[]): void {
+    if (!(this.document instanceof HTML5.Document)) {
+      rbCallSuper(this, Node.writeTo, io, ...options);
+      return;
+    }
 
     const block =
       typeof options.at(-1) === "function"
@@ -73,20 +79,26 @@ export class Node extends XmlNode {
         encode(html, encoding, { fallback: (c) => `&#x${c.codePointAt(0)!.toString(16)};` }),
       );
     }
-  }
+  },
 
-  override fragment(tags: string): XmlDocumentFragment {
-    if (!(this.document instanceof HTML5.Document)) return super.fragment(tags);
+  fragment(this: Node, tags: string): XmlDocumentFragment {
+    if (!(this.document instanceof HTML5.Document))
+      return rbCallSuper(this, Node.fragment, tags) as XmlDocumentFragment;
 
     return new HTML5.DocumentFragment(this.document, tags, this);
-  }
+  },
 
   /** @internal */
-  protected override addChildNodeAndReparentAttrs(node: Node): void {
-    if (!(this.document instanceof HTML5.Document)) return super.addChildNodeAndReparentAttrs(node);
+  addChildNodeAndReparentAttrs(this: Node, node: Node): void {
+    if (!(this.document instanceof HTML5.Document)) {
+      rbCallSuper(this, Node.addChildNodeAndReparentAttrs, node);
+      return;
+    }
 
     this.addChildNode(node);
-  }
-}
+  },
+};
+
+prepend(XmlNode, Node);
 
 HTML5.Node = Node;
