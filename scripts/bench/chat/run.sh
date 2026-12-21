@@ -16,6 +16,7 @@ SERVER_CPU="${SERVER_CPU:-0}"
 source "$HERE/../harness.sh"
 WORKER_CPU="${WORKER_CPU:-$(cpus_except "$(cpu_siblings "$SERVER_CPU")" | cut -d, -f1)}"
 K6_CPUS="${K6_CPUS:-$(cpus_except "$(cpu_siblings "$SERVER_CPU")" "$(cpu_siblings "$WORKER_CPU")")}"
+[ -n "$K6_CPUS" ] || K6_CPUS="$(cpus_except "$(cpu_siblings "$SERVER_CPU")")"
 case "$APP_NAME" in
   trails) START="$CHAT/start.sh" BASELINE="" QUEUE_DB="$CHAT/storage/db/performance_queue.sqlite3" ;;
   rails)

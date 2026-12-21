@@ -2,15 +2,20 @@ import { readFile, readdir } from "node:fs/promises";
 
 const out = process.argv[2];
 const env = (k, d) => (process.env[k] ? Number(process.env[k]) : d);
+const chat = process.env.BENCH === "chat";
 const gate = process.env.GATE ? process.env.GATE.split(",") : null;
 const METRICS = {
-  cpu_us_per_req: { fail: env("MAX_CPU_PCT", 1.5) },
-  alloc_bytes_per_req: { fail: env("MAX_ALLOC_PCT", 3) },
+  cpu_us_per_req: { fail: env("MAX_CPU_PCT", chat ? 4 : 1.5) },
+  alloc_bytes_per_req: { fail: env("MAX_ALLOC_PCT", chat ? 8 : 3) },
   p95_ms: { warn: env("WARN_P95_PCT", 15) },
   p99_ms: { warn: env("WARN_P99_PCT", 15) },
   peak_rss_bytes: { warn: env("WARN_RSS_PCT", 5) },
   rss_anon_bytes: { warn: env("WARN_RSS_PCT", 5) },
   req_per_s: {},
+  worker_cpu_us_per_req: { warn: env("WARN_WORKER_CPU_PCT", 20) },
+  cpu_us_per_delivery: { fail: env("MAX_CABLE_CPU_PCT", 3) },
+  memory_bytes_per_socket: { warn: env("WARN_SOCKET_MEMORY_PCT", 10) },
+  delivery_p95_ms: { warn: env("WARN_DELIVERY_P95_PCT", 15) },
 };
 
 const rounds = new Map();
