@@ -16,8 +16,6 @@ import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { TestParser } from "./test-parser.js";
 import { TestUnitReporter } from "./reporter.js";
-import { Trails } from "../trails.js";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 interface Runnable {
   isMethodDefined(method: string): boolean;
@@ -109,11 +107,7 @@ export class Runner {
     const lineFiltered = this.filters.some(([, lines]) => lines.length > 0);
     const verbose = args.includes("-v") || args.includes("--verbose");
     const failFast = args.includes("-f") || args.includes("--fail-fast");
-    const appRoot =
-      TestUnitReporter.appRoot ??
-      env["TRAILS_TEST_PWD"] ??
-      TopLevel.ENGINE_ROOT ??
-      Trails.root()?.toString();
+    const appRoot = new TestUnitReporter()["appRoot"]();
     const reporter = `./vitest-reporter${/\.[jt]s$/.exec(import.meta.url)![0]}`;
     const success = await rbFSystem(
       {

@@ -14,6 +14,7 @@ export class VitestResult implements Result {
   resultCode: string;
   sourceLocation: [string, number];
   assertions: number;
+  /** @noRailsEquivalent PERMANENT */
   failureLocation: string;
 
   constructor(testCase: TestCase) {
