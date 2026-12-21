@@ -210,7 +210,7 @@ describe("CAS behavior", () => {
         expect(await dc.get("cas_key")).toBe("original");
       });
 
-      // BLOCKED: dalli-exclude-wire-layer-from-parity
+      // BLOCKED: dalli-client-quiet-multi-over-memjs
       it.skip("raises inside a quiet block without discarding earlier quiet writes", () => {});
     });
 

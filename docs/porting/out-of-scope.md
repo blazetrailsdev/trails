@@ -160,9 +160,12 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   skips. Both lists are in `packages/dalli/parity.config.ts`.
 - `protocol/connection-manager.ts`, `protocol/response-buffer.ts` and
   `protocol/held-replies.ts` were ported before the ruling and stay.
-- The members that stand in for `protocol/meta.rb` over memjs (`Base#get`,
-  `Base#set`, `Base#stats` and the frame helpers beside them) carry
-  `@noRailsEquivalent PERMANENT`.
+- The code that stands in for the wire layer over memjs carries
+  `@noRailsEquivalent PERMANENT`: in `protocol/base.ts`, the members that
+  answer for `protocol/meta.rb` (`Base#get`, `Base#set`, `Base#stats`) and the
+  frame helpers beside them; in `protocol/connection-manager.ts`, `nextOpaque`,
+  which numbers a binary request, and `SocketError`, which marks a failure of
+  memjs's socket.
 - These `Dalli::Client` methods need the meta protocol or its pipelining
   upstream. RFC 0398 ports each under its Rails name, emulated over memjs's
   binary operations:
@@ -173,6 +176,7 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   | `gat`                                                                   | `touch`, then `get`                                                                                      |
   | `get_multi`, `get_multi_cas`, `set_multi`, `delete_multi`               | keys grouped per server through `Ring`, with the operations issued together                              |
   | `quiet`, `multi`                                                        | the block's writes are queued and flushed when it exits; a write's error is raised at the flush          |
+  | `drain_deferred_responses`                                              | flushes the writes `quiet` left queued under the `defer_drain` option                                    |
   | `fetch_with_lock`                                                       | a lock key taken with `add`, and a stale value the client keeps                                          |
   | `get_with_metadata`, `get_multi_with_metadata` and their `_result` pair | the value and cas; `hit_before`, `last_access` and `ttl_remaining` are `null`, as only meta reports them |
   | `with_deadline`                                                         | each memjs operation's timeout is clamped to the time the deadline has left                              |
