@@ -60,11 +60,10 @@ export class Parser {
 
   /** @internal */
   private parseValue(value: string): string {
-    let maybeQuote: string | null = null;
-    value = strip(value).replace(Parser.QUOTED_STRING, (_match, quote: string, body: string) => {
-      maybeQuote = quote;
-      return body;
-    });
+    value = strip(value);
+    const lastMatch = Parser.QUOTED_STRING.exec(value);
+    value = value.replace(Parser.QUOTED_STRING, "$2");
+    const maybeQuote = lastMatch?.[1] ?? null;
 
     if (maybeQuote === '"') value = this.expandNewlines(value);
 
