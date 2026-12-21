@@ -260,7 +260,7 @@ Trails.application.routes().draw(function () {
     await t.withTrailsEnv("test", () => t.trails("db:migrate"));
     const output = await t.trails("test");
 
-    expect(output).toMatch(/7 runs, 0 failures, 0 errors/);
+    expect(output).toMatch(/7 runs, 11 assertions, 0 failures, 0 errors/);
     expect(output).not.toMatch(/Errors running/);
   });
 
@@ -279,7 +279,7 @@ export class ApplicationController extends ActionController.API {}
     await t.withTrailsEnv("test", () => t.trails("db:migrate"));
     const output = await t.trails("test");
 
-    expect(output).toMatch(/5 runs, 0 failures, 0 errors/);
+    expect(output).toMatch(/5 runs, 9 assertions, 0 failures, 0 errors/);
     expect(output).not.toMatch(/Errors running/);
   });
 
@@ -290,7 +290,7 @@ export class ApplicationController extends ActionController.API {}
     await t.withTrailsEnv("test", () => t.trails("db:migrate"));
     const output = await t.trails("test");
 
-    expect(output).toMatch(/7 runs, 0 failures, 0 errors/);
+    expect(output).toMatch(/7 runs, 11 assertions, 0 failures, 0 errors/);
     expect(output).not.toMatch(/Errors running/);
   });
 

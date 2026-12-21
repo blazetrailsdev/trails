@@ -13,7 +13,7 @@ describe("Trails::Command::TestTest", () => {
   beforeEach(() => {
     setAppPath("/app/config/application");
     vi.spyOn(Runner, "run").mockImplementation(async () => {
-      STDOUT.write("0 runs, 0 failures, 0 errors, 0 skips\n");
+      STDOUT.write("0 runs, 0 assertions, 0 failures, 0 errors, 0 skips\n");
     });
     vi.spyOn(Runner, "parseOptions").mockImplementation(() => {});
     prepare = vi.spyOn(RakeCommand, "perform").mockResolvedValue();

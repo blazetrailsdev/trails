@@ -50,14 +50,14 @@ describe("PluginTestRunnerTest", () => {
   it("run single file", async () => {
     await t.createTestFile("foo");
     await t.createTestFile("bar");
-    expect(await t.runTestCommand("test/foo.test.ts")).toMatch("1 runs, 0 failures");
+    expect(await t.runTestCommand("test/foo.test.ts")).toMatch("1 runs, 1 assertions, 0 failures");
   }, 120_000);
 
   it("run multiple files", async () => {
     await t.createTestFile("foo");
     await t.createTestFile("bar");
     expect(await t.runTestCommand("test/foo.test.ts test/bar.test.ts")).toMatch(
-      "2 runs, 0 failures",
+      "2 runs, 2 assertions, 0 failures",
     );
   }, 120_000);
 
@@ -83,7 +83,7 @@ describe("PostTest", () => {
     const output = await t.runTestCommand("test/account.test.ts test/post.test.ts:5");
     expect(output).toMatch("AccountTest");
     expect(output).toMatch("PostTest");
-    expect(output).toMatch("2 runs");
+    expect(output).toMatch("2 runs, 2 assertions");
   }, 120_000);
 
   it("multiple line filters", async () => {
@@ -102,7 +102,7 @@ describe("PostTest", () => {
     await t.createTestFile("post", { pass: false });
 
     const output = await t.runTestCommand("test/post.test.ts");
-    expect(output).toMatch(/Finished in.*\n1 runs/);
+    expect(output).toMatch(/Finished in.*\n1 runs, 1 assertions/);
   }, 120_000);
 
   it("fail fast", async () => {
@@ -121,7 +121,7 @@ describe("PostTest", () => {
   it("executed only once", async () => {
     await t.createTestFile("foo");
     const result = await t.runTestCommand("test/foo.test.ts");
-    expect(result.match(/1 runs, 0 failures/g)?.length).toBe(1);
+    expect(result.match(/1 runs, 1 assertions, 0 failures/g)?.length).toBe(1);
   }, 120_000);
 
   // PERMANENT-SKIP: docs/porting/runtime-facts.md, "Runtime facts Node does not expose": Ruby's parser warnings.

@@ -54,6 +54,6 @@ describe("generated authentication", { timeout: 300_000 }, () => {
       allowFailure: true,
     });
 
-    expect(output).toMatch(/\b12 runs, 0 failures, 0 errors, 0 skips/);
+    expect(output).toMatch(/\b12 runs, 34 assertions, 0 failures, 0 errors, 0 skips/);
   });
 });
