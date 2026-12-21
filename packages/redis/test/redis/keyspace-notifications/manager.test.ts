@@ -14,17 +14,19 @@ import * as CHANNELS from "@blazetrails/redis/keyspace-notifications/channels.js
 import { ParseError } from "@blazetrails/redis/keyspace-notifications.js";
 import { Manager } from "@blazetrails/redis/keyspace-notifications/manager.js";
 import type { Notification } from "@blazetrails/redis/keyspace-notifications/notification.js";
-import { DB, newClient } from "../../helper.js";
+import { Client, DB } from "../../helper.js";
 
 const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
 describe("TestKeyspaceNotificationsManager", () => {
+  const t = new Client();
   let r: Redis;
   let originalFlags: string;
   let managers: Manager[];
 
-  beforeEach(async () => {
-    r = newClient();
+  beforeEach(async (context) => {
+    await t.setup(context);
+    r = t.r;
     const flags = (await r.sendCommand(["config", "get", "notify-keyspace-events"])) as unknown;
     originalFlags = Array.isArray(flags)
       ? String(flags[1] ?? "")
@@ -38,7 +40,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       await manager.close().catch(() => null);
     }
     await r.sendCommand(["config", "set", "notify-keyspace-events", originalFlags]);
-    r.close();
+    await t.teardown();
   });
 
   function newManager(
@@ -383,7 +385,7 @@ describe("TestKeyspaceNotificationsManager", () => {
 
   it("invalid reconnect attempts fail at construction", () => {
     const build = (reconnectAttempts: unknown) =>
-      new Manager({ redis: newClient(), reconnectAttempts: reconnectAttempts as number });
+      new Manager({ redis: t._newClient(), reconnectAttempts: reconnectAttempts as number });
 
     expect(() => build(1.5)).toThrow(ArgumentError);
     let message = "";
@@ -541,7 +543,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     ]);
     try {
       for (let i = 0; i < 10; i++) {
-        const restricted = newClient({ username: "kn_limited9", password: "knpass" });
+        const restricted = t._newClient({ username: "kn_limited9", password: "knpass" });
         const manager = new Manager({
           redis: restricted,
           errorHandler: () => {},
@@ -617,7 +619,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       `&${poisoned}`,
     ]);
     try {
-      const restricted = newClient({ username: "kn_limited6", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited6", password: "knpass" });
       const errors = new Queue<unknown>();
       const notifications = new Queue<Notification>();
       const manager = new Manager({
@@ -668,7 +670,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       `&${allowed}`,
     ]);
     try {
-      const restricted = newClient({ username: "kn_limited7", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited7", password: "knpass" });
       const notifications = new Queue<Notification>();
       const manager = new Manager({
         redis: restricted,
@@ -720,7 +722,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       `&${poisoned}`,
     ]);
     try {
-      const restricted = newClient({ username: "kn_limited8", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited8", password: "knpass" });
       const gate = new Queue<boolean>();
       const release = new Queue<boolean>();
       const validNotifications = new Queue<Notification>();
@@ -922,7 +924,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       `&__keyspace@${DB}__:allowed2`,
     ]);
     try {
-      const restricted = newClient({ username: "kn_limited", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited", password: "knpass" });
       const errors = new Queue<unknown>();
       const manager = new Manager({
         redis: restricted,
@@ -1017,7 +1019,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       `&${shared}`,
     ]);
     try {
-      const restricted = newClient({ username: "kn_limited2", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited2", password: "knpass" });
       const manager = new Manager({ redis: restricted, errorHandler: () => {} });
       managers.push(manager);
       const replaced = new Queue<Notification>();
@@ -1075,7 +1077,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       `&${inhandler}`,
     ]);
     try {
-      const restricted = newClient({ username: "kn_limited3", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited3", password: "knpass" });
       const manager = new Manager({ redis: restricted, errorHandler: () => {} });
       managers.push(manager);
       const gate = new Queue<boolean>();
@@ -1164,7 +1166,7 @@ describe("TestKeyspaceNotificationsManager", () => {
       `&${valid}`,
     ]);
     try {
-      const restricted = newClient({ username: "kn_limited4", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited4", password: "knpass" });
       const rejections = new Queue<unknown>();
       const manager = new Manager({
         redis: restricted,
@@ -1314,7 +1316,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     ]);
     const release = new Queue<boolean>();
     try {
-      const restricted = newClient({ username: "kn_limited5", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited5", password: "knpass" });
       const manager = new Manager({ redis: restricted, errorHandler: () => {} });
       managers.push(manager);
       const fired = new Queue<boolean>();
@@ -1410,7 +1412,7 @@ describe("TestKeyspaceNotificationsManager", () => {
     ]);
     const release = new Queue<boolean>();
     try {
-      const restricted = newClient({ username: "kn_limited4", password: "knpass" });
+      const restricted = t._newClient({ username: "kn_limited4", password: "knpass" });
       const manager = new Manager({ redis: restricted, errorHandler: () => {} });
       managers.push(manager);
       const fired = new Queue<boolean>();

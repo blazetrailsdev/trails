@@ -2,8 +2,11 @@ import { once } from "node:events";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { Command, Redis as IORedis, ReplyError, type RedisOptions } from "ioredis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { OpenSSL, verifyCertificateIdentity } from "@blazetrails/ruby-compat/openssl";
 import { Queue } from "@blazetrails/ruby-compat/queue";
+import { Resolv } from "@blazetrails/ruby-compat/resolv";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
@@ -142,6 +145,8 @@ class _RawCommand extends Command {
   }
 }
 
+type SSLContext = InstanceType<typeof OpenSSL.SSL.SSLContext>;
+
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
 export class Config {
   readonly id: string | null;
@@ -166,6 +171,12 @@ export class Config {
   readonly name: string | null;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   readonly ssl: boolean;
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly sslParams: Record<string, unknown> | null;
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly role: string;
+  /** @internal */
+  private _sslContext: SSLContext | null = null;
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   constructor(options: Record<string, unknown> = {}) {
@@ -176,14 +187,16 @@ export class Config {
     let username = (options.username as string | undefined) ?? null;
     let password = (options.password as string | undefined) ?? null;
     let ssl = Boolean(options.ssl);
+    let name = (options.name as string | undefined) ?? null;
     const url = options.url as string | undefined;
     if (url != null) {
       const uri = new URL(url);
       if (uri.protocol === "unix:") {
         path = uri.pathname;
       } else if (uri.protocol === "redis:" || uri.protocol === "rediss:") {
-        ssl = uri.protocol === "rediss:";
+        if (!Object.hasOwn(options, "ssl")) ssl = uri.protocol === "rediss:";
         if (uri.hostname && options.host == null) host = uri.hostname.replace(/^\[|\]$/g, "");
+        if (uri.hostname && options.sentinels != null) name ??= uri.hostname;
         if (uri.port && options.port == null) port = Number(uri.port);
         if (uri.username && options.username == null) username = decodeURIComponent(uri.username);
         if (uri.password && options.password == null) password = decodeURIComponent(uri.password);
@@ -202,6 +215,13 @@ export class Config {
     this.username = username;
     this.password = password;
     this.ssl = ssl;
+    this.sslParams = (options.sslParams as Config["sslParams"]) ?? null;
+    this.role = (options.role as string | undefined) ?? "master";
+    if (!["master", "replica", "slave"].includes(this.role)) {
+      throw new ArgumentError(
+        `Expected role to be either :master or :replica, got: ${rbInspect(this.role)}`,
+      );
+    }
     this.protocol = Number(options.protocol ?? 3);
     this.connectTimeout = Number(options.connectTimeout ?? timeout);
     this.readTimeout = Number(options.readTimeout ?? timeout);
@@ -212,7 +232,7 @@ export class Config {
         ? new Array<number>(reconnectAttempts).fill(0)
         : (reconnectAttempts as number[]);
     this.sentinels = (options.sentinels as Config["sentinels"]) ?? null;
-    this.name = (options.name as string | undefined) ?? null;
+    this.name = name;
   }
 
   get serverUrl(): string {
@@ -226,11 +246,67 @@ export class Config {
     return new Client(this);
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async sslContext(): Promise<SSLContext | null> {
+    if (this.ssl) {
+      if (this._sslContext == null) {
+        const params = { ...this.sslParams };
+
+        let cert = params.cert;
+        if (typeof cert === "string") {
+          if (await File.isExistAsync(cert)) cert = await File.readAsync(cert);
+          params.cert = new OpenSSL.X509.Certificate(cert as string);
+        }
+
+        let key = params.key;
+        if (typeof key === "string") {
+          if (await File.isExistAsync(key)) key = await File.readAsync(key);
+          params.key = OpenSSL.PKey.read(key as string);
+        }
+
+        const context = new OpenSSL.SSL.SSLContext();
+        context.setParams(params);
+        this._sslContext = context;
+      }
+      return this._sslContext;
+    }
+    return null;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
+  async tlsOptions(context: SSLContext): Promise<RedisOptions["tls"]> {
+    const { ca, minVersion, maxVersion } = await context._setup();
+    const isIp = Resolv.IPv4.Regex.test(this.host) || Resolv.IPv6.Regex.test(this.host);
+    return {
+      ...(ca != null && { ca }),
+      ...(context.cert != null && { cert: (context.cert as { toPem(): string }).toPem() }),
+      ...(context.key != null && { key: (context.key as { toPem(): string }).toPem() }),
+      ...(context.ciphers != null && { ciphers: context.ciphers }),
+      ...(minVersion !== undefined && { minVersion }),
+      ...(maxVersion !== undefined && { maxVersion }),
+      ...(this.sentinels == null && !isIp && { servername: this.host }),
+      secureOptions: context.options,
+      rejectUnauthorized: context.verifyMode !== OpenSSL.SSL.VERIFY_NONE,
+      checkServerIdentity: (hostname, cert) =>
+        !context.verifyHostname ||
+        verifyCertificateIdentity(new OpenSSL.X509.Certificate(cert.raw), hostname)
+          ? undefined
+          : new Error("certificate verify failed (hostname mismatch)"),
+    };
+  }
+
   /** @internal */
   ioredisOptions(): RedisOptions {
     return {
       ...(this.sentinels
-        ? { sentinels: this.sentinels, name: this.name ?? undefined }
+        ? {
+            sentinels: this.sentinels,
+            name: this.name ?? undefined,
+            role: this.role === "master" ? "master" : "slave",
+          }
         : this.path != null
           ? { path: this.path }
           : { host: this.host, port: this.port }),
@@ -564,7 +640,9 @@ export class Client {
   async pubsub(): Promise<PubSub> {
     const raw = this._raw.duplicate();
     raw.on("error", () => {});
+    const context = await this.config.sslContext();
     try {
+      if (context != null) raw.options.tls = await this.config.tlsOptions(context);
       await raw.connect();
     } catch (error) {
       raw.disconnect();
@@ -592,7 +670,9 @@ export class Client {
   private async connect(): Promise<void> {
     const condition = (this._raw as unknown as { condition?: { select?: number } }).condition;
     if (condition != null) condition.select = this.config.db;
+    const context = await this.config.sslContext();
     try {
+      if (context != null) this._raw.options.tls = await this.config.tlsOptions(context);
       await this._raw.connect();
     } catch (error) {
       if (this._raw.status !== "end") this._raw.disconnect();

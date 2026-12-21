@@ -1,8 +1,16 @@
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import type { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { createServer, type Server as NetServer, type Socket } from "node:net";
+import { createServer as createTlsServer } from "node:tls";
 
 export type Reply = string | unknown[] | Record<string, unknown> | null | "exit" | "close";
 export type Commands = Record<string, (...argv: string[]) => Reply>;
+
+export interface MockOptions {
+  host?: string;
+  concurrent?: boolean;
+  ssl?: boolean;
+  sslParams?: Record<string, unknown>;
+}
 
 export class Session {
   private buffer = Buffer.alloc(0);
@@ -70,14 +78,24 @@ export class Session {
 
 export class Server {
   private server: NetServer;
+  private connectionEvent: "connection" | "secureConnection";
   private concurrent: boolean;
   private host: string;
   private sessions = new Set<Session>();
   private threads = new Set<Promise<unknown>>();
 
-  constructor(options: { host?: string; concurrent?: boolean; ssl?: boolean } = {}) {
-    if (options.ssl) throw new NotImplementedError("RedisMock::Server ssl: is not ported");
-    this.server = createServer();
+  constructor(options: MockOptions = {}) {
+    if (options.ssl) {
+      const { cert, key } = (options.sslParams ?? {}) as {
+        cert?: InstanceType<typeof OpenSSL.X509.Certificate>;
+        key?: InstanceType<typeof OpenSSL.PKey.RSA>;
+      };
+      this.server = createTlsServer({ cert: cert?.toPem(), key: key?.toPem() });
+      this.connectionEvent = "secureConnection";
+    } else {
+      this.server = createServer();
+      this.connectionEvent = "connection";
+    }
     this.host = options.host ?? "127.0.0.1";
     this.concurrent = options.concurrent ?? false;
   }
@@ -99,7 +117,7 @@ export class Server {
 
   run(block: (session: Session) => unknown): void {
     let queue = Promise.resolve();
-    this.server.on("connection", (socket) => {
+    this.server.on(this.connectionEvent, (socket: Socket) => {
       const session = new Session(socket);
       this.sessions.add(session);
       const serve = async () => {
@@ -128,7 +146,7 @@ export class Server {
 export const RedisMock = {
   async startWithHandler(
     blk: (session: Session) => unknown,
-    options: { host?: string; concurrent?: boolean },
+    options: MockOptions,
     block: (port: number) => unknown,
   ): Promise<unknown> {
     const server = new Server(options);
@@ -161,7 +179,7 @@ export const RedisMock = {
 
   start(
     commands: Commands,
-    options: { host?: string; concurrent?: boolean },
+    options: MockOptions,
     blk: (port: number) => unknown,
   ): Promise<unknown> {
     const handler = async (session: Session) => {

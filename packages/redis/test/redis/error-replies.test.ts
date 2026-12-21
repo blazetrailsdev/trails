@@ -1,16 +1,17 @@
 import type { Redis } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { newClient } from "../helper.js";
+import { Client } from "../helper.js";
 
 describe.runIf(process.env.REDIS_URL)("TestErrorReplies", () => {
+  const t = new Client();
   let r: Redis;
 
-  beforeEach(async () => {
-    r = newClient();
-    await r.flushdb();
+  beforeEach(async (context) => {
+    await t.setup(context);
+    r = t.r;
   });
 
-  afterEach(() => r.close());
+  afterEach(() => t.teardown());
 
   async function withReconnectionCheck(block: (r: Redis) => Promise<unknown>): Promise<void> {
     const before = await r.client("id");

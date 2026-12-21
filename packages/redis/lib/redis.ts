@@ -32,6 +32,9 @@ export type RedisOptions = Record<string, unknown> & {
   inheritSocket?: boolean;
   himportAutoPrepare?: boolean;
   name?: string;
+  ssl?: boolean;
+  sslParams?: Record<string, unknown>;
+  role?: string;
   sentinels?: { host?: string; port?: number }[];
 };
 
