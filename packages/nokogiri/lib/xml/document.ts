@@ -364,6 +364,43 @@ export class Document extends Node {
     return rbIo.result;
   }
 
+  /**
+   * @missingRailsCall noko__structured_error_func_save_and_set — CONVERGEABLE nokogiri-create-entity-structured-error-func
+   * @missingRailsCall noko__structured_error_func_restore — CONVERGEABLE nokogiri-create-entity-structured-error-func
+   */
+  createEntity(
+    rbName: string | null,
+    rbType: number | null = null,
+    rbExtId: string | null = null,
+    rbSysId: string | null = null,
+    rbContent: string | null = null,
+  ): EntityDecl {
+    nokoXmlDocumentUnwrap(this);
+    if (isParse5Node(this._node)) return Parse5.addDocEntity();
+
+    const rbErrors: SyntaxError[] = [];
+
+    const cEntity = Nokogiri.LibXml2!.xmlAddDocEntity(
+      this.pointerId,
+      rbName == null ? null : stringValueCStr(rbName),
+      rbType ?? XML.EntityDecl.INTERNAL_GENERAL,
+      rbExtId == null ? null : stringValueCStr(rbExtId),
+      rbSysId == null ? null : stringValueCStr(rbSysId),
+      rbContent == null ? null : stringValueCStr(rbContent),
+    );
+
+    if (!cEntity) {
+      const exception = SyntaxError.aggregate(rbErrors);
+      if (exception !== null) {
+        throw exception;
+      } else {
+        throw new RuntimeError("Could not create entity");
+      }
+    }
+
+    return nokoXmlNodeWrap(XML.EntityDecl, cEntity, this) as EntityDecl;
+  }
+
   override dup(level = 1): this {
     const copy = rbObjDup(this);
     return copy.initializeCopyWithArgs(this, level);
@@ -425,43 +462,6 @@ export class Document extends Node {
       elm.namespace = ns;
     }
     return elm;
-  }
-
-  /**
-   * @missingRailsCall noko__structured_error_func_save_and_set — CONVERGEABLE nokogiri-create-entity-structured-error-func
-   * @missingRailsCall noko__structured_error_func_restore — CONVERGEABLE nokogiri-create-entity-structured-error-func
-   */
-  createEntity(
-    rbName: string | null,
-    rbType: number | null = null,
-    rbExtId: string | null = null,
-    rbSysId: string | null = null,
-    rbContent: string | null = null,
-  ): EntityDecl {
-    nokoXmlDocumentUnwrap(this);
-    if (isParse5Node(this._node)) return Parse5.addDocEntity();
-
-    const rbErrors: SyntaxError[] = [];
-
-    const cEntity = Nokogiri.LibXml2!.xmlAddDocEntity(
-      this.pointerId,
-      rbName == null ? null : stringValueCStr(rbName),
-      rbType ?? XML.EntityDecl.INTERNAL_GENERAL,
-      rbExtId == null ? null : stringValueCStr(rbExtId),
-      rbSysId == null ? null : stringValueCStr(rbSysId),
-      rbContent == null ? null : stringValueCStr(rbContent),
-    );
-
-    if (!cEntity) {
-      const exception = SyntaxError.aggregate(rbErrors);
-      if (exception !== null) {
-        throw exception;
-      } else {
-        throw new RuntimeError("Could not create entity");
-      }
-    }
-
-    return nokoXmlNodeWrap(XML.EntityDecl, cEntity, this) as EntityDecl;
   }
 
   createTextNode(string: unknown, block?: (node: Node) => void): Node {
