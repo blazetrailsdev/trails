@@ -1,4 +1,4 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["lib/rack/openid.ts"]
+  "entryPoints": ["lib/omniauth-openid.ts"]
 }

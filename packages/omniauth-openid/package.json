@@ -9,12 +9,12 @@
   },
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-openid#readme",
   "type": "module",
-  "main": "dist/rack/openid.js",
-  "types": "dist/rack/openid.d.ts",
+  "main": "dist/omniauth-openid.js",
+  "types": "dist/omniauth-openid.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/rack/openid.d.ts",
-      "default": "./dist/rack/openid.js"
+      "types": "./dist/omniauth-openid.d.ts",
+      "default": "./dist/omniauth-openid.js"
     },
     "./*.js": {
       "types": "./dist/*.d.ts",
@@ -40,6 +40,8 @@
     "openid": "2.0.19"
   },
   "devDependencies": {
+    "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/openid": "2.0.5"
   },

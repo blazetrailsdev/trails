@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { OmniAuth } from "@blazetrails/omniauth";
+import { OpenID } from "@blazetrails/omniauth-openid";
 import { include } from "@blazetrails/ruby-compat/include";
 import "../test-helper.js";
 import { Devise } from "../../lib/index.js";
@@ -27,5 +28,12 @@ describe("Devise.omniauth", () => {
     const strategy = {};
     config.setStrategy(strategy);
     expect(config.strategy).toBe(strategy);
+  });
+
+  it("resolves the :openid provider's strategy, named or not", () => {
+    const Config = Devise.OmniAuth!.Config!;
+    expect(new Config("openid", []).strategyClass()).toBe(OpenID);
+    const options = { name: "google", identifier: "https://www.google.com/accounts/o8/id" };
+    expect(new Config("openid", [options]).strategyClass()).toBe(OpenID);
   });
 });

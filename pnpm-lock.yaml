@@ -1720,6 +1720,9 @@ importers:
       '@blazetrails/omniauth':
         specifier: workspace:*
         version: link:../omniauth
+      '@blazetrails/omniauth-openid':
+        specifier: workspace:*
+        version: link:../omniauth-openid
       '@blazetrails/trails-tsc':
         specifier: workspace:*
         version: link:../trails-tsc
@@ -2240,6 +2243,12 @@ importers:
         specifier: 2.0.19
         version: 2.0.19(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
     devDependencies:
+      '@blazetrails/rack-session':
+        specifier: workspace:*
+        version: link:../rack-session
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
