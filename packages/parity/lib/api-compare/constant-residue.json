@@ -72,7 +72,7 @@
     }
   },
   "actionpack": {
-    "rows": 341,
+    "rows": 342,
     "excluded": [
       "action-dispatch/journey/scanner.ts::Scanner",
       "action-dispatch/testing/test-helpers/page-dump-helper.ts::Launchy"

@@ -1,3 +1,4 @@
+import "../../constants.debug-exceptions.generated.js";
 import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { fetch, hashAref } from "@blazetrails/ruby-compat/hash";
 import {

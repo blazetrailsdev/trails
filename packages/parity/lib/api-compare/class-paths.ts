@@ -182,6 +182,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "trailties/job-checkpoints.ts",
     "trailties/job-runtime.ts",
   ],
+  actionpack: ["action-dispatch/middleware/debug-exceptions.ts"],
   actioncable: [
     "channel/test-case.ts",
     "connection/test-case.ts",

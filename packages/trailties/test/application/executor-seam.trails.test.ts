@@ -1,8 +1,9 @@
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { MessageVerifiers } from "@blazetrails/activesupport";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
-import { Executor as ActionDispatchExecutor } from "@blazetrails/actionpack";
+import { ActionDispatch, Executor as ActionDispatchExecutor } from "@blazetrails/actionpack";
 import type { RackResponse } from "@blazetrails/rack";
 import { Base } from "@blazetrails/activerecord";
 import { Trailtie } from "../../lib/trailties/active-record.js";
@@ -14,6 +15,8 @@ import { Configuration } from "../../lib/application/configuration.js";
 import { DefaultMiddlewareStack } from "../../lib/application/default-middleware-stack.js";
 import { Root } from "../../lib/paths.js";
 import { useInMemoryDatabaseUrl } from "../support/in-memory-database-url.js";
+
+await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_exceptions");
 
 const SESSION_ERROR = "Can't perform asynchronous queries without a query session";
 
