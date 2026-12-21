@@ -182,6 +182,12 @@ export class SuccessResponse extends Response {
 }
 
 /** @noRailsEquivalent PERMANENT */
+export class NamespaceError extends ArgumentError {}
+
+/** @noRailsEquivalent PERMANENT */
+export class AXError extends ArgumentError {}
+
+/** @noRailsEquivalent PERMANENT */
 export class SRegResponse {
   /** @noRailsEquivalent PERMANENT */
   data: Record<string, string>;
@@ -193,6 +199,9 @@ export class SRegResponse {
   /** @noRailsEquivalent PERMANENT */
   static fromSuccessResponse(successResponse: SuccessResponse): SRegResponse | null {
     const nsUri = SREG_NS_URIS.find((ns) => successResponse.getAlias(ns) != null);
+    if (nsUri == null && successResponse.message["openid.ns.sreg"] != null) {
+      throw new NamespaceError("OpenID::SReg::NamespaceError");
+    }
     const args = successResponse.getSignedNs(nsUri ?? SREG_NS_URIS[0]);
     return args == null ? null : new SRegResponse(args);
   }
@@ -251,7 +260,7 @@ export class FetchResponse {
   getSingle(typeUri: string): string | null {
     const values = this.data.get(typeUri) ?? [];
     if (values.length > 1) {
-      throw new ArgumentError(`More than one value present for ${rbInspect(typeUri)}`);
+      throw new AXError(`More than one value present for ${rbInspect(typeUri)}`);
     }
     return values[0] ?? null;
   }

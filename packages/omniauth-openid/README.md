@@ -11,23 +11,23 @@ This is OpenID 2.0, not OpenID Connect.
 ## Use
 
 Import the package to register the strategy, then name it to the OmniAuth
-builder as `open_id` or `openid`:
+builder as `open-id`:
 
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-openid";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
-  builder.provider("open_id");
+  builder.provider("open-id");
 });
 ```
 
-A `POST /auth/open_id` asks for an identifier; `POST /auth/open_id?openid_url=…`
+A `POST /auth/open-id` asks for an identifier; `POST /auth/open-id?openid_url=…`
 goes straight to the provider. To fix the identifier, and mount the strategy
 under another name:
 
 ```ts
-builder.provider("open_id", { name: "example", identifier: "https://openid.example.com/" });
+builder.provider("open-id", { name: "example", identifier: "https://openid.example.com/" });
 ```
 
 The other options are `required`, `optional`, `immediate`, `trustRoot`,
@@ -55,6 +55,9 @@ not ported.
 
 ## Differences from the gems
 
+- The default provider name, and so the callback path and the auth hash's
+  `provider`, is `open-id`, where the gem has `open_id`. `open_id` and `openid`
+  still find the strategy; pass `name: "open_id"` to keep the gem's routes.
 - Option keys are camelCase: `:trust_root` is `trustRoot`.
 - The failure messages are kebab-case: `connection-failed` and
   `invalid-credentials`.

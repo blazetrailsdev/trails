@@ -24,7 +24,7 @@ describe("OmniAuth::Strategies::OpenID", () => {
 
   describe("/auth/open_id without an identifier URL", () => {
     beforeEach(async () => {
-      lastResponse = await new Session(app()).post("/auth/open_id");
+      lastResponse = await new Session(app()).post("/auth/open-id");
     });
 
     it("responds with OK", () => {

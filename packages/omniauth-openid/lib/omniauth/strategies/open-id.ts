@@ -214,7 +214,7 @@ const { AX } = OpenID;
 include(OpenID, Strategy);
 const klass = OpenID as unknown as OpenIDClass;
 
-klass.option("name", "open_id");
+klass.option("name", "open-id");
 klass.option("required", [AX.email, AX.name, AX.firstName, AX.lastName, "email", "fullname"]);
 klass.option("optional", [
   AX.nickname,
@@ -257,6 +257,7 @@ Strategies.OpenID = OpenID;
 
 OmniAuth.config().addCamelization("openid", "OpenID");
 OmniAuth.config().addCamelization("open_id", "OpenID");
+OmniAuth.config().addCamelization("open-id", "OpenID");
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => OpenID, null, "OmniAuth::Strategies::OpenID"]]);

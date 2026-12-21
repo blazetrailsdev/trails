@@ -3,11 +3,11 @@ import { MockRequest, type RackEnv, type RackResponse } from "@blazetrails/rack"
 import { OmniAuth, Strategies } from "@blazetrails/omniauth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenID } from "../../../lib/omniauth-openid.js";
-import { Memory } from "../../../lib/rack/openid.js";
+import { AXError, Memory, NamespaceError } from "../../../lib/rack/openid.js";
 import { signedAssertion } from "../../support/assertion.js";
 import "../../helper.js";
 
-const CALLBACK = "http://example.org/auth/open_id/callback";
+const CALLBACK = "http://example.org/auth/open-id/callback";
 const AX_NS = "http://openid.net/srv/ax/1.0";
 const SREG_NS = "http://openid.net/extensions/sreg/1.1";
 type Auth = { uid: unknown; provider: unknown; info: { toHash(): Map<string, unknown> } };
@@ -46,9 +46,10 @@ async function request(uri: string, options: Record<string, unknown> = {}) {
 }
 
 describe("OmniAuth::Strategies::OpenID", () => {
-  it("resolves from both provider names", () => {
+  it("resolves from each provider name", () => {
     expect(OmniAuth.Utils.camelize("openid")).toBe("OpenID");
     expect(OmniAuth.Utils.camelize("open_id")).toBe("OpenID");
+    expect(OmniAuth.Utils.camelize("open-id")).toBe("OpenID");
     expect(Strategies.OpenID).toBe(OpenID);
   });
 
@@ -58,7 +59,7 @@ describe("OmniAuth::Strategies::OpenID", () => {
       seen.push(...args.slice(0, 4));
       (args[5] as (e: null, url: string) => void)(null, "http://provider/");
     });
-    const uri = "http://example.org/auth/open_id?openid_url=http://me.example/";
+    const uri = "http://example.org/auth/open-id?openid_url=http://me.example/";
 
     const { response } = await request(uri);
 
@@ -79,7 +80,7 @@ describe("OmniAuth::Strategies::OpenID", () => {
     vi.spyOn(npm, "authenticate").mockImplementation((...args) =>
       (args[5] as (e: object) => void)({ message: "none" }),
     );
-    const { env } = await request("http://example.org/auth/open_id?openid_url=http://me.example/");
+    const { env } = await request("http://example.org/auth/open-id?openid_url=http://me.example/");
     expect(env["omniauth.error.type"]).toBe("connection-failed");
   });
 
@@ -100,7 +101,7 @@ describe("OmniAuth::Strategies::OpenID", () => {
       "ext1.type.w": OpenID.AX.website,
       "ext1.value.w": "http://ada.example/",
     });
-    expect(auth!.provider).toBe("open_id");
+    expect(auth!.provider).toBe("open-id");
     expect(auth!.uid).toBe("http://ax.example/me");
     expect(Object.fromEntries(auth!.info.toHash())).toEqual({
       email: "ax@example.com",
@@ -136,6 +137,23 @@ describe("OmniAuth::Strategies::OpenID", () => {
       "ax.type.email": OpenID.AX.email,
     });
     expect(env["omniauth.error.type"]).toBe("Missing value.email in FetchResponse");
+  });
+
+  it("fails when the sreg alias names another extension", async () => {
+    const { env } = await callback("http://alias.example/me", { "ns.sreg": "http://other/" });
+    expect(env["omniauth.error"]).toBeInstanceOf(NamespaceError);
+  });
+
+  it("fails when an ax type has more than one value", async () => {
+    const { env } = await callback("http://many.example/me", {
+      "ns.ax": AX_NS,
+      "ax.mode": "fetch_response",
+      "ax.type.email": OpenID.AX.email,
+      "ax.count.email": "2",
+      "ax.value.email.1": "a@example.com",
+      "ax.value.email.2": "b@example.com",
+    });
+    expect(env["omniauth.error"]).toBeInstanceOf(AXError);
   });
 
   it("fails with invalid-credentials without a successful response", async () => {
