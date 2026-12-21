@@ -1448,7 +1448,7 @@ describe("AppGeneratorTest", () => {
       "config/initializers/filter-parameter-logging.ts",
       "config/initializers/inflections.ts",
       "config/initializers/permissions-policy.ts",
-      "config/locales/en.json",
+      "config/locales/en.yml",
       "app/controllers/application-controller.ts",
       "app/controllers/concerns/.keep",
       "app/models/application-record.ts",

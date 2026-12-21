@@ -1,5 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { FloatDomainError } from "@blazetrails/ruby-compat/float-domain-error";
+import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
@@ -323,8 +324,10 @@ export class Client {
     return !!this._options.cacheNils;
   }
 
-  async with<T>(block: (client: this) => T | Promise<T>): Promise<T> {
-    return await block(this);
+  async with<T>(...args: [...unknown[], (client: this) => T | Promise<T>]): Promise<T> {
+    const block = args.at(-1);
+    if (typeof block !== "function") throw new LocalJumpError("no block given (yield)");
+    return await (block as (client: this) => T | Promise<T>)(this);
   }
 
   /** @internal */

@@ -86,6 +86,8 @@ import type { Cookies } from "./action-controller/metal/cookies.js";
 import type { Streaming } from "./action-controller/metal/streaming.js";
 import type { MimeResponds } from "./action-controller/metal/mime-responds.js";
 import type { Renderers } from "./action-controller/metal/renderers.js";
+import type { DebugExceptions } from "./action-dispatch/middleware/debug-exceptions.js";
+import type { DebugView } from "./action-dispatch/middleware/debug-view.js";
 import type { MemCacheStore } from "./action-dispatch/middleware/session/mem-cache-store.js";
 import * as Constants from "./action-dispatch/constants.js";
 
@@ -95,6 +97,10 @@ const loadPath: Record<string, () => Promise<unknown>> = {
   "action_controller/base": () => import("./action-controller/base.js"),
   "action_controller/metal/testing": () => import("./action-controller/metal/testing.js"),
   "action_dispatch/http/request": () => import("./action-dispatch/http/request.js"),
+  "action_dispatch/middleware/debug_exceptions": () =>
+    import("./action-dispatch/middleware/debug-exceptions.js"),
+  "action_dispatch/middleware/debug_view": () =>
+    import("./action-dispatch/middleware/debug-view.js"),
   "action_dispatch/routing/polymorphic_routes": () =>
     import("./action-dispatch/routing/polymorphic-routes.js"),
   "action_dispatch/routing/routes_proxy": () => import("./action-dispatch/routing/routes-proxy.js"),
@@ -118,6 +124,8 @@ export const ActionDispatch = {
   Railtie?: unknown;
   Request: typeof Request;
   ActionableExceptions: typeof ActionableExceptions;
+  DebugExceptions: typeof DebugExceptions;
+  DebugView: typeof DebugView;
   RemoteIp: typeof RemoteIp;
   MissingController: typeof MissingController;
   Routing: typeof Routing;
@@ -144,6 +152,10 @@ ActionDispatch.eagerAutoload(() => {
   });
 });
 
+ActionDispatch.autoloadUnder("middleware", () => {
+  ActionDispatch.autoload("DebugExceptions");
+  ActionDispatch.autoload("DebugView");
+});
 ActionDispatch.autoloadUnder("testing", () => {
   ActionDispatch.autoload("Assertions");
   ActionDispatch.autoload("Integration");

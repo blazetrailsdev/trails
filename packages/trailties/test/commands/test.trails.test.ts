@@ -63,6 +63,7 @@ describe("TestCommand", () => {
       const [env, ...args] = vi.mocked(rbFSystem).mock.lastCall!;
       expect(env).toEqual({
         PATH: expect.stringMatching(/node_modules\/\.bin/),
+        TRAILS_TEST_EXECUTABLE: "bin/trails test",
         TRAILS_TEST_VERBOSE: "1",
       });
       expect(args.slice(0, 3)).toEqual(["vitest", "run", "test/a.test.ts"]);

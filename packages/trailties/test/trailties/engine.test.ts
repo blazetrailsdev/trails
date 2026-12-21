@@ -798,22 +798,19 @@ DSL.task(
   });
 
   it("locales can be nested", { timeout: 240_000 }, async () => {
-    await t.appFile("config/locales/en/models.json", JSON.stringify({ en: { foo: "1" } }));
+    await t.appFile("config/locales/en/models.yml", `en:\n  foo: "1"\n`);
 
-    await t.appFile("config/locales/en/dates.json", JSON.stringify({ en: { bar: "1" } }));
+    await t.appFile("config/locales/en/dates.yml", `en:\n  bar: "1"\n`);
 
-    await t.appFile(
-      "config/locales/extra/nested/folder/en.json",
-      JSON.stringify({ en: { baz: "1" } }),
-    );
+    await t.appFile("config/locales/extra/nested/folder/en.yml", `en:\n  baz: "1"\n`);
 
     await t.bootTrails();
 
     const appPath = await t.appPath();
     const expectedLocales = [
-      `${appPath}/config/locales/en/models.json`,
-      `${appPath}/config/locales/en/dates.json`,
-      `${appPath}/config/locales/extra/nested/folder/en.json`,
+      `${appPath}/config/locales/en/models.yml`,
+      `${appPath}/config/locales/en/dates.yml`,
+      `${appPath}/config/locales/extra/nested/folder/en.yml`,
     ].map((path) => File.expandPath(path));
 
     const actualLocales = I18n.loadPath().map((path: unknown) => File.expandPath(String(path)));

@@ -109,8 +109,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1166200,
-      "reason": "Drift on main (1164971 at b5c27058be, 69 bytes under the ceiling); Timeout.timeout raising into a body's blocked region adds ~1.2 KB (trails#11665)"
+      "value": 1165042,
+      "reason": "Drift already on main within tolerance (ENV.update/replace, ScriptError, trails#11655); File.mtime/mtimeAsync/extname accepting a Pathname through rbGetPath tips it 2 bytes over (trails#11653)"
     },
     "unpacked": {
       "value": 5719700,
