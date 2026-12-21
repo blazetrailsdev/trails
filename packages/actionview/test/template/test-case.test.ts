@@ -391,7 +391,9 @@ describe("ATestHelperTest", () => {
           });
         }
 
-        static override call(..._args: unknown[]): void {}
+        static override call(..._args: unknown[]): never {
+          return undefined as never;
+        }
       };
 
       set.draw(function (this: any) {

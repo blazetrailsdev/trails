@@ -954,7 +954,9 @@ describe("ApplicationIntegrationTest", () => {
       return (this._routes ??= new RouteSet());
     }
 
-    static override call(): void {}
+    static override call(): never {
+      return undefined as never;
+    }
 
     static {
       Engine.register(this);
