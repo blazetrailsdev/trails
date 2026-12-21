@@ -84,9 +84,9 @@ describe("virtualize — deltas", () => {
     const schemaColumnsByTable = {
       bukkits_product_lines: { title: "string" },
       my_engine_product_lines: { title: "string" },
-      "a/b_product_lines": { title: "string" },
+      a_b_product_lines: { title: "string" },
     };
-    const tableNamePrefixes = { bukkits: "bukkits_", my_engine: "my_engine_", "a/b": "a/b_" };
+    const tableNamePrefixes = { bukkits: "bukkits_", my_engine: "my_engine_", "a/b": "a_b_" };
     for (const file of [
       "app/models/bukkits/product-line.ts",
       "app/models/my-engine/product-line.ts",
