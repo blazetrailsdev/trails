@@ -83,6 +83,8 @@ export const GATED_PACKAGES = [
   "hashie",
   "omniauth",
   "omniauth-rails-csrf-protection",
+  "omniauth-openid",
+  "rack-openid",
   "responders",
   "devise",
   "rack-attack",
