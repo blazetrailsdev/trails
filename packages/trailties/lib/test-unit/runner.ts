@@ -13,6 +13,7 @@ import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { setVerbose } from "@blazetrails/ruby-compat/verbose";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { TestParser } from "./test-parser.js";
 import { TestUnitReporter } from "./reporter.js";
@@ -117,6 +118,7 @@ export class Runner {
         ...(verbose ? { TRAILS_TEST_VERBOSE: "1" } : {}),
         ...(failFast ? { TRAILS_TEST_FAIL_FAST: "1" } : {}),
         ...(lineFiltered || name != null ? { TRAILS_TEST_FILTERED: "1" } : {}),
+        ...(TopLevel.ENGINE_ROOT != null ? { ENGINE_ROOT: TopLevel.ENGINE_ROOT } : {}),
       },
       "vitest",
       "run",

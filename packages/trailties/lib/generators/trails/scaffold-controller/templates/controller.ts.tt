@@ -1,3 +1,4 @@
+<% const engineRoot = (await import("@blazetrails/ruby-compat/object")).TopLevel.ENGINE_ROOT; -%>
 <% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
 <% const modelClassName = this.className().split("::").pop(); -%>
 <% const singular = ActiveSupport.Inflector.camelize(this.singularTableName(), false); -%>
@@ -5,7 +6,14 @@
 <% const params = `this._${ActiveSupport.Inflector.camelize(singular, false)}Params()`; -%>
 <% const ts = this.isTypeScript(); -%>
 import { <%= modelClassName %> } from "<%= "../".repeat(namespaceDirs.length + this.controllerClassPath().length + 1) %>models/<%= [...namespaceDirs, ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %><%= this.ext() %>";
+<% if (engineRoot != null && !this.isNamespaced()) { -%>
+import type { ActionController } from "@blazetrails/actionpack";
+import { constGet } from "@blazetrails/ruby-compat/variable";
+
+const ApplicationController = constGet(Object, "ApplicationController") as typeof ActionController.Base;
+<% } else { -%>
 import { ApplicationController } from "<%= "../".repeat(this.controllerClassPath().length) || "./" %>application-controller<%= this.ext() %>";
+<% } -%>
 
 export class <%= this.controllerClassName().split("::").pop() %>Controller extends ApplicationController {
 <% const sig = ts ? ": Promise<void>" : ""; -%>
