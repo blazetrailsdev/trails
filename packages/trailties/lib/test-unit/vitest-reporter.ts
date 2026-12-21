@@ -65,6 +65,18 @@ export default class VitestReporter implements Reporter {
 
   interrupted = false;
 
+  count = 0;
+
+  assertions = 0;
+
+  totalTime = 0;
+
+  failures = 0;
+
+  errors = 0;
+
+  skips = 0;
+
   onInit(vitest: Vitest): void {
     vitest.config.includeTaskLocation = true;
     TestUnitReporter.appRoot ??= vitest.config.root;
@@ -107,13 +119,15 @@ export default class VitestReporter implements Reporter {
     const errors = [...testModules.flatMap((mod) => mod.errors()), ...unhandledErrors];
     const codes = this.results.map((result) => result.resultCode);
     const count = (code: string) => codes.filter((resultCode) => resultCode === code).length;
-    const totalTime = (performance.now() - this.startTime) / 1000;
-    const assertions = this.results.reduce((sum, result) => sum + result.assertions, 0);
+    this.totalTime = (performance.now() - this.startTime) / 1000;
+    this.count = codes.length;
+    this.assertions = this.results.reduce((sum, result) => sum + result.assertions, 0);
+    this.failures = count("F");
+    this.errors = count("E") + errors.length;
+    this.skips = count("S");
     if (env.TRAILS_TEST_VERBOSE == null) STDOUT.puts();
     STDOUT.puts();
-    STDOUT.puts(
-      `Finished in ${totalTime.toFixed(6)}s, ${(codes.length / totalTime).toFixed(4)} runs/s, ${(assertions / totalTime).toFixed(4)} assertions/s.`,
-    );
+    STDOUT.puts(this.statistics());
     for (const error of errors) {
       if (error.message.startsWith("Transform failed with ")) {
         for (const [, location, text] of error.message.matchAll(/^(.+?): ERROR: (.+)$/gm)) {
@@ -125,8 +139,14 @@ export default class VitestReporter implements Reporter {
       const missing = /Cannot find (?:module|package) '([^']+)'/.exec(error.message);
       STDOUT.puts(missing ? `cannot load such file -- ${missing[1]}` : error.message);
     }
-    STDOUT.puts(
-      `${codes.length} runs, ${assertions} assertions, ${count("F")} failures, ${count("E") + errors.length} errors, ${count("S")} skips`,
-    );
+    STDOUT.puts(this.summary());
+  }
+
+  statistics(): string {
+    return `Finished in ${this.totalTime.toFixed(6)}s, ${(this.count / this.totalTime).toFixed(4)} runs/s, ${(this.assertions / this.totalTime).toFixed(4)} assertions/s.`;
+  }
+
+  summary(): string {
+    return `${this.count} runs, ${this.assertions} assertions, ${this.failures} failures, ${this.errors} errors, ${this.skips} skips`;
   }
 }
