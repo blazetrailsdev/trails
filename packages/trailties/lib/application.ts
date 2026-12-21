@@ -155,7 +155,7 @@ export class Application extends Engine {
     return this._deprecators;
   }
 
-  initialized(): boolean {
+  isInitialized(): boolean {
     return this._initialized;
   }
 
@@ -403,7 +403,7 @@ export class Application extends Engine {
   }
 
   reloadRoutesUnlessLoaded(): boolean {
-    return this.initialized() && this.routesReloader().executeUnlessLoaded();
+    return this.isInitialized() && this.routesReloader().executeUnlessLoaded();
   }
 
   secretKeyBase(): string {

@@ -33,7 +33,7 @@ describe("openapi from an ActiveRecord::Base model", { timeout: 120_000 }, () =>
     });
     TopLevel.Trails = {
       application: {
-        initialized: () => true,
+        isInitialized: () => true,
         reloadRoutesUnlessLoaded: async () => true,
         routes: () => set,
       },

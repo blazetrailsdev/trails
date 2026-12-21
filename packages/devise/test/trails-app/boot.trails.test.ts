@@ -13,7 +13,7 @@ import { TrailsApp } from "./config/application.js";
 describe("trails app boot", () => {
   it("initializes the application and its devise initializer", () => {
     expect(Trails.application).toBeInstanceOf(TrailsApp.Application);
-    expect(Trails.application!.initialized()).toBe(true);
+    expect(Trails.application!.isInitialized()).toBe(true);
     expect(Devise.mailerSender).toBe("please-change-me@config-initializers-devise.com");
     expect(Devise.parentController).toBe("ApplicationWithFakeEngine");
     expect(Devise.stretches).toBe(1);

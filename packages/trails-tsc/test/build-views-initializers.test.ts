@@ -33,7 +33,7 @@ function application(cwd: string, initialized: boolean, helperNames: string[] = 
   const app = {
     _initialized: initialized,
     config: { root: cwd },
-    initialized: () => app._initialized,
+    isInitialized: () => app._initialized,
     async initializeBang() {
       ran.push("active_storage.attached");
       (global.TrailsTscBase as Seats).hasOneAttached = (name: string) => ran.push(name);
@@ -65,7 +65,7 @@ describe("buildViews initializers", () => {
 
     expect(files).toEqual(["audits/show.html.tse"]);
     expect(ran).toEqual(["active_storage.attached", "load_config_initializers", "report"]);
-    expect(app.initialized()).toBe(true);
+    expect(app.isInitialized()).toBe(true);
     expect(global.TrailsTscAudit).toBeDefined();
   }, 30_000);
 

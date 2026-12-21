@@ -200,7 +200,7 @@ describe("Application#requireEnvironmentBang", () => {
       app.config.setRoot(root);
 
       await expect(app.requireEnvironmentBang()).resolves.toBeUndefined();
-      expect(app.initialized()).toBe(false);
+      expect(app.isInitialized()).toBe(false);
     } finally {
       FileUtils.rmRf(root);
     }

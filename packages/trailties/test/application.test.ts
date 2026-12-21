@@ -227,7 +227,7 @@ describe("Application", () => {
     it("returns false from initialized? before initialize() is called", () => {
       class IApp extends Application {}
       Application.register(IApp);
-      expect(IApp.instance().initialized()).toBe(false);
+      expect(IApp.instance().isInitialized()).toBe(false);
     });
 
     it("runs the Bootstrap initializer chain and flips initialized?", async () => {
@@ -235,7 +235,7 @@ describe("Application", () => {
       Application.register(IApp2);
       const app = IApp2.instance();
       await app.initializeBang();
-      expect(app.initialized()).toBe(true);
+      expect(app.isInitialized()).toBe(true);
       expect(Trails.logger).toBeInstanceOf(BroadcastLogger);
       expect(Trails.cache).toBeInstanceOf(FileStore);
     });
@@ -380,7 +380,7 @@ describe("Trails.application integration (PR 2.6 hello-world fixture)", () => {
     Application.register(HelloWorldApp);
     expect(Trails.application).toBeInstanceOf(HelloWorldApp);
     await Trails.initializeBang();
-    expect(Trails.initialized()).toBe(true);
+    expect(Trails.isInitialized()).toBe(true);
     const [status, , body] = await buildRoutes().call({
       REQUEST_METHOD: "GET",
       PATH_INFO: "/hello",
