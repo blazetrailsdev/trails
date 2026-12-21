@@ -160,6 +160,7 @@ export default defineConfig(
   {
     ignores: [
       "vendor/**",
+      "packages/libxml2-wasm/**",
       "**/.svelte-kit/**",
       "examples/homepage/hero/**",
       "**/dist/**",
