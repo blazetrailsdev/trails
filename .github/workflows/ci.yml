@@ -263,6 +263,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       # `__ALL__` is the fallback sentinel from the `changes` job: each shard
       # lints its paths. Otherwise `rest` is the only shard in the matrix and
       # lints the changed files, whichever package they are in. Empty means
@@ -300,6 +301,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - name: Promise finding counts
         env:
           NODE_OPTIONS: --max-old-space-size=10240
@@ -731,6 +733,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - run: pnpm test:types:virtualized
 
   repo-checks:
@@ -951,6 +954,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - id: install
         run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       # Each suite is gated on the install step succeeding rather than on the
       # default success()-of-all-prior-steps. This preserves the old
       # separate-job behaviour where every affected leaf ran and reported
@@ -989,6 +993,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - run: pnpm vitest run packages/actionpack --project "!system"
 
   # RFC 0166 system tests: the `system` Vitest project, against real browsers.
@@ -1007,6 +1012,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - name: Resolve the playwright-core version
         id: playwright-version
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
@@ -1200,6 +1206,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - uses: ./.github/actions/activestorage-media-binaries
       - name: Run vitest with coverage (non-AR packages)
         run: >
@@ -1873,6 +1880,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - run: pnpm vitest run --no-file-parallelism packages/dalli/test/integration packages/dalli/test/test-instrumentation.test.ts
         env:
           MEMCACHE_SERVERS: localhost:11211
@@ -1926,6 +1934,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - name: Provision Rails' test role
         run: |
           psql -h localhost -U postgres -d activerecord_unittest \
@@ -2230,6 +2239,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - uses: ./.github/actions/cache-build
         with:
           restore-only: true
@@ -2854,6 +2864,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - name: Build dependency packages for trails introspection
         run: pnpm exec tsc --build packages/activerecord
       - name: Run trails-side dump
@@ -2960,6 +2971,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: pnpm -C packages/tzinfo build:data
       - name: Build activerecord and its workspace dependencies
         run: pnpm exec tsc --build packages/activerecord
       - name: Run trails-side query dump

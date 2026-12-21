@@ -387,6 +387,19 @@ export async function rbFRequire(
 }
 
 /**
+ * `rb_provide` (`vendor/ruby/v3.3.11/load.c:723`): marks `feature` loaded
+ * without loading it, for a module a static import has already evaluated, so
+ * {@link rbFRequire} answers `false` for it and {@link rbRequireLoaded}
+ * answers `exports`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbProvide(feature: string, exports: Record<string, unknown> = {}): void {
+  loadedFeatures.set(feature, exports);
+}
+
+/**
  * The synchronous half of {@link rbFRequire}, a read of the features
  * `rb_feature_provided` (`vendor/ruby/v3.3.11/load.c:695`) consults: the exports of a feature it
  * loaded, or the `LoadError` it raised, or one whose `path` is `feature` when
