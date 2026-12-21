@@ -5,6 +5,7 @@ import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Editor, isPresent, type Logger } from "@blazetrails/activesupport";
 import { Base, LookupContext } from "@blazetrails/actionview";
 import { BadRequest } from "../../action-controller/metal/exceptions.js";
+import { ActionDispatch } from "../../namespaces.js";
 
 export class DebugView extends Base {
   static readonly RESCUES_TEMPLATE_PATHS: readonly string[] = [
@@ -105,3 +106,5 @@ export class DebugView extends Base {
     }
   }
 }
+
+ActionDispatch.DebugView = DebugView;

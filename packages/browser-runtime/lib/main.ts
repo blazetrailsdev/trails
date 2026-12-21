@@ -244,7 +244,7 @@ await load(import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter
 const { installTemplateCompiler } = await load(import("./template-compiler.ts"));
 const { templateProblems } = await load(import("./template-problems.ts"));
 installTemplateCompiler();
-const { DebugView } = await load(import("@blazetrails/actionpack"));
+const { DebugView } = (await load(import("@blazetrails/actionpack"))).ActionDispatch;
 const rescues = import.meta.glob(
   "../../actionpack/lib/action-dispatch/middleware/templates/**/*.tse",
   { query: "?raw", import: "default", eager: true },

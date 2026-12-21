@@ -1,3 +1,4 @@
+import "../../constants.debug-exceptions.generated.js";
 import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import { fetch, hashAref } from "@blazetrails/ruby-compat/hash";
 import {
@@ -26,6 +27,7 @@ import { InvalidType } from "../http/mime-negotiation.js";
 import { RoutesInspector } from "../routing/inspector.js";
 import type { RouteSet } from "../routing/route-set.js";
 import { RoutingError } from "../../action-controller/metal/exceptions.js";
+import { ActionDispatch } from "../../namespaces.js";
 
 type RackApp = (env: RackEnv) => Promise<RackResponse>;
 
@@ -285,3 +287,5 @@ export class DebugExceptions {
     });
   }
 }
+
+ActionDispatch.DebugExceptions = DebugExceptions;
