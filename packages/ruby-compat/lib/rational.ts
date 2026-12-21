@@ -175,6 +175,19 @@ export class Rational extends rbCNumeric {
     return new Rational(this.numerator + BigInt(other) * this.denominator, this.denominator);
   }
 
+  /** `vendor/ruby/v3.3.11/rational.c:765` `rb_rational_minus` (`Rational#-`), for the
+   * Integer and Rational subtrahends this port needs.
+   * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
+  minus(other: number | bigint | Rational): Rational {
+    if (other instanceof Rational) {
+      return new Rational(
+        this.numerator * other.denominator - other.numerator * this.denominator,
+        this.denominator * other.denominator,
+      );
+    }
+    return new Rational(this.numerator - BigInt(other) * this.denominator, this.denominator);
+  }
+
   /** `vendor/ruby/v3.3.11/rational.c:1128` `nurat_eqeq_p` (`Rational#==`). A Float
    * operand compares as a double; anything else is asked `other == self`.
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */

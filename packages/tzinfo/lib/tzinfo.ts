@@ -43,6 +43,10 @@ import { TimezoneOffset } from "./timezone-offset.js";
 import { TimezonePeriod } from "./timezone-period.js";
 import { TimezoneTransition } from "./timezone-transition.js";
 import { Timestamp } from "./timestamp.js";
+import { TimestampWithOffset } from "./timestamp-with-offset.js";
+import { TimeWithOffset } from "./time-with-offset.js";
+import { DateTimeWithOffset } from "./datetime-with-offset.js";
+import { WithOffset } from "./with-offset.js";
 import { TransitionsTimezonePeriod } from "./transitions-timezone-period.js";
 
 export { RubyDataSource, TZInfoDataNotFound } from "./data-sources/ruby-data-source.js";
@@ -56,6 +60,7 @@ export {
   DataSourceNotFound,
   DataTimezone,
   DataTimezoneInfo,
+  DateTimeWithOffset,
   InfoTimezone,
   InvalidCountryCode,
   InvalidDataSource,
@@ -65,6 +70,8 @@ export {
   OffsetTimezonePeriod,
   PeriodNotFound,
   Timestamp,
+  TimestampWithOffset,
+  TimeWithOffset,
   Timezone,
   TimezoneInfo,
   TimezoneOffset,
@@ -74,10 +81,15 @@ export {
   TransitionsDataTimezoneInfo,
   TransitionsTimezonePeriod,
   UnknownTimezone,
+  WithOffset,
 };
 
 export const TZInfo = {
   Timestamp,
+  WithOffset,
+  TimeWithOffset,
+  DateTimeWithOffset,
+  TimestampWithOffset,
   Timezone,
   InfoTimezone,
   DataTimezone,

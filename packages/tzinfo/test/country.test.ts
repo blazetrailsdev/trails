@@ -189,6 +189,17 @@ describe("TCCountry", () => {
     expect(Country.get("US").hash()).toBe(rbHash("US"));
   });
 
+  it("=~ operator matches against code", () => {
+    const c = Country.get("GB");
+    expect(c.matchOperator(/^GB$/)).toBe(0);
+    expect(c.matchOperator(/B/)).toBe(1);
+  });
+
+  it("=~ operator returns nil when regexp does not match", () => {
+    const c = Country.get("GB");
+    expect(c.matchOperator(/US/)).toBeNull();
+  });
+
   it("marshal", () => {
     const c = Country.get("US");
     const marshalledC = Marshal.load(Marshal.dump(c)) as Country;

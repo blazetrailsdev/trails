@@ -658,12 +658,18 @@ export class Time extends rbCTime {
       throw new ArgumentError("timezone argument given as positional and keyword arguments");
     }
     if (year === undefined)
-      return Time.#atInstant(Temporal.Instant.fromEpochNanoseconds(systemEpochNs()), inZone);
+      return Time.#atInstant(
+        Temporal.Instant.fromEpochNanoseconds(systemEpochNs()),
+        inZone,
+        undefined,
+        undefined,
+        this,
+      );
     if (typeof year === "string" && month === undefined) {
       const [y, mon, mday, hour, min, sec, zoneStr] = timeInitParse(year, options.precision ?? 9);
-      return new Time(y, mon, mday, hour, min, sec, zoneStr, options);
+      return new this(y, mon, mday, hour, min, sec, zoneStr, options);
     }
-    return new Time(
+    return new this(
       year as number | string,
       month as number | string | null,
       day as number | string | null,
@@ -807,7 +813,7 @@ export class Time extends rbCTime {
     sec: number | string | Rational | null = 0,
     usec?: number | bigint | Rational | null,
   ): Time {
-    return new Time(
+    return new this(
       year,
       month,
       day,
