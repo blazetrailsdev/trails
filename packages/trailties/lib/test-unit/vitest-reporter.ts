@@ -13,6 +13,8 @@ export class VitestResult implements Result {
   failure: string | null;
   resultCode: string;
   sourceLocation: [string, number];
+  /** @noRailsEquivalent PERMANENT */
+  failureLocation: string;
 
   constructor(testCase: TestCase) {
     const result = testCase.result();
@@ -21,6 +23,10 @@ export class VitestResult implements Result {
     this.klass = testCase.parent.type === "suite" ? testCase.parent.fullName : "";
     this.time = (testCase.diagnostic()?.duration ?? 0) / 1000;
     this.sourceLocation = [testCase.module.moduleId, testCase.location?.line ?? 0];
+    const moduleId = testCase.module.moduleId;
+    const frame = error?.stack?.split("\n").find((line) => line.includes(`${moduleId}:`));
+    const line = frame?.slice(frame.indexOf(moduleId) + moduleId.length).match(/^:(\d+)/)?.[1];
+    this.failureLocation = line != null ? `${moduleId}:${line}` : this.sourceLocation.join(":");
     if (result.state === "skipped") {
       this.resultCode = "S";
       this.failure = result.note ?? "";
@@ -41,10 +47,19 @@ export class VitestResult implements Result {
     return this.resultCode === ".";
   }
 
-  toString(): string {
+  isError(): boolean {
+    return this.resultCode === "E";
+  }
+
+  location(): string {
+    const loc = this.isPassed() || this.isError() ? "" : ` [${this.failureLocation}]`;
     const heading = this.klass === "" ? this.name : `${this.klass}#${this.name}`;
+    return `${heading}${loc}`;
+  }
+
+  toString(): string {
     const label = { F: "Failure", E: "Error", S: "Skipped" }[this.resultCode];
-    return `${label}:\n${heading} [${this.sourceLocation.join(":")}]:\n${this.failure}\n`;
+    return `${label}:\n${this.location()}:\n${this.failure}\n`;
   }
 }
 
@@ -65,11 +80,12 @@ export default class VitestReporter implements Reporter {
 
   onInit(vitest: Vitest): void {
     vitest.config.includeTaskLocation = true;
-    TestUnitReporter.appRoot ??= vitest.config.root;
   }
 
   onTestRunStart(): void {
     this.startTime = performance.now();
+    STDOUT.puts("# Running:");
+    STDOUT.puts();
   }
 
   onUserConsoleLog(log: UserConsoleLog): void {
