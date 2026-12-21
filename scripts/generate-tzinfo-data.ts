@@ -176,9 +176,9 @@ export async function generate(
     loadPathFile,
     [
       'import { rbProvide } from "@blazetrails/ruby-compat";',
-      ...provided.map(([, rel], i) => `import * as f${i} from "./${rel}.js";`),
+      ...provided.map(([, rel]) => `import "./${rel}.js";`),
       "",
-      ...provided.map(([key], i) => `rbProvide(${JSON.stringify(key)}, f${i});`),
+      ...provided.map(([key]) => `rbProvide(${JSON.stringify(key)});`),
       "",
       `export const loadPath: Record<string, () => Promise<unknown>> = {\n${loadPath.join("\n")}\n};\n`,
     ].join("\n"),

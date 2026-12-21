@@ -482,6 +482,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
           pnpm vitest run packages/parity/test/vendor-citations.test.ts
 
       - name: Package layout (no src/)
@@ -490,6 +491,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
           pnpm vitest run scripts/layout/no-src.test.ts
 
       - name: Package mirrors fields
@@ -498,6 +500,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
           pnpm vitest run packages/parity/test/vendor-mirrors.test.ts
 
       - name: ActiveRecord cast count
@@ -506,6 +509,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
           pnpm parity:types:casts
           pnpm vitest run packages/parity/test/cast-count.test.ts
 
@@ -515,6 +519,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
           pnpm parity:api:sends
           pnpm vitest run packages/parity/test/send-count.test.ts
 
@@ -524,6 +529,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
           pnpm parity:import-cycles
           pnpm vitest run packages/parity/test/import-cycles.test.ts
 
@@ -533,6 +539,7 @@ jobs:
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --prefer-offline
+          pnpm -C packages/tzinfo build:data
           pnpm vitest run packages/parity/test/ruby-compat-native-credit.test.ts packages/parity/test/native-api-watch.test.ts
 
       # PR attribution check. Scoped to deanmarano-authored PRs: the project

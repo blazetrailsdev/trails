@@ -390,13 +390,13 @@ export async function rbFRequire(
  * `rb_provide` (`vendor/ruby/v3.3.11/load.c:723`): marks `feature` loaded
  * without loading it, for a module a static import has already evaluated, so
  * {@link rbFRequire} answers `false` for it and {@link rbRequireLoaded}
- * answers `exports`.
+ * answers it.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbProvide(feature: string, exports: Record<string, unknown> = {}): void {
-  loadedFeatures.set(feature, exports);
+export function rbProvide(feature: string): void {
+  loadedFeatures.set(feature, {});
 }
 
 /**
