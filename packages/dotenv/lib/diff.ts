@@ -1,3 +1,4 @@
+import { slice } from "@blazetrails/ruby-compat/hash";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { rbEql } from "@blazetrails/ruby-compat/rb-equal";
 
@@ -7,10 +8,9 @@ export class Diff {
   a: State;
   b: State;
 
-  constructor(
-    { a = this.snapshot(), b = ENV }: { a?: State; b?: State } = {},
-    block?: (diff: Diff) => void,
-  ) {
+  constructor(kwargs: { a?: State; b?: State } = {}, block?: (diff: Diff) => void) {
+    const a = Object.hasOwn(kwargs, "a") ? kwargs.a! : this.snapshot();
+    const b = Object.hasOwn(kwargs, "b") ? kwargs.b! : ENV;
     this.a = a;
     this.b = b;
     try {
@@ -22,40 +22,27 @@ export class Diff {
 
   get added(): Record<string, unknown> {
     const { a, b } = this;
-    return Object.fromEntries(
-      Object.keys(b)
-        .filter((k) => !Object.hasOwn(a, k))
-        .map((k) => [k, b[k]]),
-    );
+    return slice(b, ...Object.keys(b).filter((k) => !Object.keys(a).includes(k)));
   }
 
   get removed(): Record<string, unknown> {
     const { a, b } = this;
-    return Object.fromEntries(
-      Object.keys(a)
-        .filter((k) => !Object.hasOwn(b, k))
-        .map((k) => [k, a[k]]),
-    );
+    return slice(a, ...Object.keys(a).filter((k) => !Object.keys(b).includes(k)));
   }
 
   get changed(): Record<string, [unknown, unknown]> {
     const { a, b } = this;
     return Object.fromEntries(
-      Object.keys(a)
-        .filter((k) => Object.hasOwn(b, k))
-        .map((k): [string, unknown] => [k, b[k]])
-        .filter(([k, v]) => !rbEql(a[k], v))
+      Object.entries(slice(b, ...Object.keys(a)))
+        .filter(([k, v]) => !Object.entries(a).some(([ak, av]) => ak === k && rbEql(av, v)))
         .map(([k, v]) => [k, [a[k], v]]),
     );
   }
 
   get env(): Record<string, unknown> {
-    const { b } = this;
     return {
-      ...Object.fromEntries(
-        [...Object.keys(this.added), ...Object.keys(this.changed)].map((k) => [k, b[k]]),
-      ),
-      ...Object.fromEntries(Object.keys(this.removed).map((k) => [k, null])),
+      ...slice(this.b, ...[...Object.keys(this.added), ...Object.keys(this.changed)]),
+      ...Object.fromEntries(Object.entries(this.removed).map(([k]) => [k, null])),
     };
   }
 
