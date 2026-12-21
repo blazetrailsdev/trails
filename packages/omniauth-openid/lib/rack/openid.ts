@@ -7,10 +7,11 @@ import {
   type RackEnv,
   type RackResponse,
 } from "@blazetrails/rack";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { getAsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
+import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { IndexError } from "@blazetrails/ruby-compat/index-error";
 import { rbNilCheck } from "@blazetrails/ruby-compat/no-method-error";
-import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbInspect, rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
@@ -103,6 +104,12 @@ npmHooks.removeAssociation = (handle) => {
   const store = currentStore.getStore();
   return store === undefined ? removeAssociation(handle) : store.removeAssociation(handle);
 };
+
+function urlencode(url: string): string {
+  const [base, query] = url.split("?");
+  const args = [...new URLSearchParams(query)];
+  return `${base}?${args.map(([key, val]) => `${CGI.escape(key)}=${CGI.escape(val)}`).join("&")}`;
+}
 
 function isTimeout(error: unknown): boolean {
   const code = (error as { code?: string } | null)?.code;
@@ -335,7 +342,7 @@ export class CheckIDRequest {
                     ? new Timeout.Error(String(error))
                     : new OpenIDError(error?.message ?? ""),
                 )
-              : resolve(authUrl),
+              : resolve(urlencode(authUrl)),
           ),
         ),
     );

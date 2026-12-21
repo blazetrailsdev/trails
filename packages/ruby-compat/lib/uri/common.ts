@@ -1,4 +1,4 @@
-import { TopLevel } from "../object.js";
+import { rbObjAsString, TopLevel } from "../object.js";
 import { ArgumentError } from "../argument-error.js";
 import { Encoding } from "../encoding.js";
 import { rbObjClone, constSet } from "../include.js";
@@ -258,7 +258,7 @@ export class URI {
     str: { toString(): string } | null | undefined,
     enc: Encoding | null,
   ): string {
-    let s: string | Uint8Array = str == null ? "" : str instanceof Uint8Array ? str : String(str);
+    let s: string | Uint8Array = rbObjAsString(str);
     if (rbObjEncoding(s) !== Encoding.ASCII_8BIT) {
       if (enc != null && enc !== Encoding.ASCII_8BIT) {
         s = encode(s, Encoding.UTF_8, { invalid: ":replace", undef: ":replace" });
