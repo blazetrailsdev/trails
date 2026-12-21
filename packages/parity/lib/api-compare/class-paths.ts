@@ -733,10 +733,11 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
         if (cls.file) tsByLowerFileName.set(`${cls.file}::${cls.name}`.toLowerCase(), cls);
       }
       for (const [fqn, info] of Object.entries(rubyPkg[kind] ?? {})) {
-        if (!info.file || isRubyOnlyClass(fqn) || isSourceUnported(info.file, pkg)) continue;
+        if (!info.file || isRubyOnlyClass(fqn)) continue;
         if (reopenedFrom.has(fqn)) continue;
         const short = fqn.split("::").at(-1)!;
         const tsFile = rubyFileToTs(info.file, pkg);
+        if (isSourceUnported(info.file, pkg) && !tsByFileName.has(`${tsFile}::${short}`)) continue;
         const rubyPath = renameTokens(fqn);
         const rubyShort = rubyPath.split("::").at(-1)!;
         const prefixed = `${tsFile}::${fqn.split("::").at(-2)}${short}`.toLowerCase();

@@ -33,7 +33,7 @@ const sockets = new WeakMap<MemjsServer, Socket>();
 
 /**
  * @internal
- * @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity
+ * @noRailsEquivalent PERMANENT
  */
 export function nextOpaque(): number {
   seq = (seq + 1) % 0xffffffff;
@@ -316,7 +316,7 @@ export class ConnectionManager {
 
 /**
  * @internal
- * @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity
+ * @noRailsEquivalent PERMANENT
  */
 class SocketError extends Error {
   constructor(cause: Error) {
