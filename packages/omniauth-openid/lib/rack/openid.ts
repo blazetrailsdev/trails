@@ -31,12 +31,29 @@ export class Memory implements Store {
   /** @internal */
   associations = new Map<string, unknown>();
 
-  saveAssociation(provider: unknown, type: string, handle: string, secret: string): void {
-    this.associations.set(handle, { provider, type, secret });
+  saveAssociation(
+    provider: unknown,
+    type: string,
+    handle: string,
+    secret: string,
+    expiryTimeInSeconds: number,
+  ): void {
+    this.associations.set(handle, {
+      provider,
+      type,
+      secret,
+      expiresAt: Date.now() + expiryTimeInSeconds * 1000,
+    });
   }
 
   loadAssociation(handle: string): unknown {
-    return this.associations.get(handle) ?? null;
+    const association = this.associations.get(handle) as { expiresAt: number } | undefined;
+    if (association === undefined) return null;
+    if (association.expiresAt <= Date.now()) {
+      this.associations.delete(handle);
+      return null;
+    }
+    return association;
   }
 
   removeAssociation(handle: string): boolean {
@@ -51,6 +68,7 @@ type Hooks = {
   removeAssociation(handle: string): boolean;
 };
 
+/** @noRailsEquivalent PERMANENT */
 const currentStore = getAsyncContext().create<Store>();
 const npmHooks = openid as unknown as Hooks;
 const { saveAssociation, loadAssociation, removeAssociation } = npmHooks;
@@ -277,6 +295,7 @@ export class OpenID {
         const unquoted = value.replace(/^"/gm, "");
         value = rbNilCheck(unquoted === value ? null : unquoted, "gsub!").replace(/"$/gm, "");
         const values = value.split(",");
+        while (values.length > 0 && values.at(-1) === "") values.pop();
         params[key] = values.length > 1 ? values : (values[0] ?? null);
       }
     }
@@ -307,7 +326,11 @@ export class OpenID {
     const qs = (headers as Record<string, unknown>)[OpenID.AUTHENTICATE_HEADER] as
       | string
       | undefined;
-    if (Number.parseInt(String(status), 10) === 401 && qs && OpenID.AUTHENTICATE_REGEXP.test(qs)) {
+    if (
+      Number.parseInt(String(status), 10) === 401 &&
+      qs != null &&
+      OpenID.AUTHENTICATE_REGEXP.test(qs)
+    ) {
       return this.beginAuthentication(env, qs);
     } else {
       return [status, headers, body];
@@ -420,7 +443,7 @@ export class OpenID {
 
   /** @internal */
   realm(req: Request, domain: string | null = null): string {
-    if (domain) {
+    if (domain != null) {
       return this.schemeWithHostAndPort(req, domain);
     } else {
       return this.schemeWithHostAndPort(req);
@@ -432,7 +455,7 @@ export class OpenID {
     let url = this.schemeWithHostAndPort(req);
     url += req.scriptName;
     url += req.pathInfo;
-    if (req.queryString.length > 0) url += `?${req.queryString}`;
+    if (String(req.queryString ?? "").length > 0) url += `?${req.queryString}`;
     return url;
   }
 
@@ -455,7 +478,7 @@ export class OpenID {
     const realm = this.realm(req, (options["realm_domain"] as string | undefined) ?? null);
     const requestUrl = this.requestUrl(req);
 
-    if (returnTo) {
+    if (returnTo != null) {
       method ??= "get";
     } else {
       returnTo = requestUrl;
@@ -464,7 +487,7 @@ export class OpenID {
 
     method = String(method).toLowerCase();
     if (method !== "get") oidreq.returnToArgs["_method"] = method;
-    return oidreq.redirectUrl(trustRoot || realm, returnTo || requestUrl, immediate);
+    return oidreq.redirectUrl(trustRoot ?? realm, returnTo ?? requestUrl, immediate);
   }
 
   /**
@@ -481,7 +504,7 @@ export class OpenID {
     if (optional.length > 0) for (const f of optional) sregreq[String(f)] = "optional";
 
     const policyUrl = fields["policy_url"];
-    if (policyUrl) sregreq["policy_url"] = String(policyUrl);
+    if (policyUrl != null && policyUrl !== false) sregreq["policy_url"] = String(policyUrl);
 
     oidreq.addExtension(new openid.SimpleRegistration(sregreq));
   }
@@ -516,7 +539,12 @@ export class OpenID {
   addOauthFields(oidreq: CheckIDRequest, fields: Record<string, unknown>): void {
     let consumer: unknown;
     let scope: unknown;
-    if ((consumer = fields["oauth[consumer]"]) && (scope = fields["oauth[scope]"])) {
+    if (
+      (consumer = fields["oauth[consumer]"]) != null &&
+      consumer !== false &&
+      (scope = fields["oauth[scope]"]) != null &&
+      scope !== false
+    ) {
       const oauthreq = new openid.OAuthHybrid({
         consumerKey: consumer,
         scope: [scope].flat().join(" "),
@@ -532,9 +560,11 @@ export class OpenID {
       | string[]
       | undefined;
     const maxAuthAge = fields["pape[max_auth_age]"];
-    if (preferredAuthPolicies || maxAuthAge) {
+    if (preferredAuthPolicies != null || (maxAuthAge != null && maxAuthAge !== false)) {
       if (typeof preferredAuthPolicies === "string")
-        preferredAuthPolicies = preferredAuthPolicies.trim().split(/\s+/);
+        preferredAuthPolicies = preferredAuthPolicies
+          .split(/\s+/)
+          .filter((policy) => policy !== "");
       const papeRequest = new openid.PAPE({
         preferred_auth_policies: (preferredAuthPolicies ?? []).join(" "),
         ...(maxAuthAge != null ? { max_auth_age: maxAuthAge } : {}),
