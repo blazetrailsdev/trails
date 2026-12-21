@@ -1,4 +1,5 @@
-import { pack } from "@blazetrails/ruby-compat/array";
+import { pack, unpack } from "@blazetrails/ruby-compat/array";
+import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { Palette as PaletteChunk, Transparency } from "./chunk.js";
 import { Color } from "./color.js";
 import { ChunkyPNG } from "./namespaces.js";
@@ -13,6 +14,30 @@ export class Palette extends Set<number> {
     if (decodingMap) this._decodingMap = decodingMap;
     this._encodingMap = new Map();
     Object.freeze(this);
+  }
+
+  static fromChunks(
+    paletteChunk: PaletteChunk | null,
+    transparencyChunk: Transparency | null = null,
+  ): Palette | null {
+    if (paletteChunk == null) return null;
+
+    const decodingMap: number[] = [];
+    let index = 0;
+
+    const palatteBytes = unpack(paletteChunk.content, "C*") as number[];
+    const alphaChannel = transparencyChunk
+      ? (unpack(transparencyChunk.content, "C*") as number[])
+      : [];
+
+    index = 0;
+    eachSlice(palatteBytes, 3, (bytes) => {
+      bytes.push(index < alphaChannel.length ? alphaChannel[index] : Color.MAX);
+      decodingMap.push(Color.rgba(...(bytes as [number, number, number, number])));
+      index += 1;
+    });
+
+    return new this(decodingMap, decodingMap);
   }
 
   static fromCanvas(canvas: { pixels: number[] }): Palette {

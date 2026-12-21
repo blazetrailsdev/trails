@@ -42,6 +42,12 @@ export class Image extends Canvas {
     ds.otherChunks = ds.otherChunks.concat(this.metadataChunks());
     return ds;
   }
+
+  static override fromDatastream(ds: Datastream): Image {
+    const image = super.fromDatastream(ds) as Image;
+    image.metadata = ds.metadata() as Record<string, string>;
+    return image;
+  }
 }
 
 ChunkyPNG.Image = Image;
