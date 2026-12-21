@@ -156,7 +156,7 @@ export class Configuration extends EngineConfiguration {
     return this._loadedConfigVersion;
   }
 
-  /** @inventedArm if — PERMANENT */
+  /** @inventedArm rbDbl2num — PERMANENT */
   loadDefaults(targetVersion: string | number): void {
     if (typeof targetVersion === "number") targetVersion = rbDbl2num(targetVersion);
     switch (rbObjAsString(targetVersion)) {
