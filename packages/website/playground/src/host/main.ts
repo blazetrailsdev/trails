@@ -1197,7 +1197,9 @@ addEventListener("message", (event: MessageEvent) => {
     case "legacy-moved":
       legacy = null;
       localStorage.removeItem(FILES_KEY);
-      saveDatabase(example, null).catch((e: unknown) => log("warn", String(e)));
+      saving = saving
+        .then(() => saveDatabase(example, null))
+        .catch((e: unknown) => log("warn", String(e)));
       break;
     case "schema":
       if (files[data.path!] === data.text) break;
