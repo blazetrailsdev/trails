@@ -6,7 +6,8 @@
  * when it is opened. `newest` names the column whose newest value every seeded
  * timestamp is shifted to the current time by, and `signIn` the email address
  * and password the preview signs in with, when the app is first opened and
- * after Reset database.
+ * after Reset database. Each new Share app guest signs in with the next of
+ * `guestSignIns`.
  */
 export const EXAMPLES: Record<
   string,
@@ -20,6 +21,7 @@ export const EXAMPLES: Record<
     precache?: false;
     newest?: string;
     signIn?: [string, string];
+    guestSignIns?: [string, string][];
   }
 > = {
   new: {
@@ -50,5 +52,8 @@ export const EXAMPLES: Record<
     precache: false,
     newest: "messages.created_at",
     signIn: ["mara@example.com", "secret123456"],
+    guestSignIns: ["theo", "priya", "jonas", "lucia", "sam", "hana", "diego", "ines", "kofi"].map(
+      (name): [string, string] => [`${name}@example.com`, "secret123456"],
+    ),
   },
 };

@@ -132,13 +132,14 @@ async function starterImage(name: string, version: string): Promise<Uint8Array> 
           new QueryAttribute("data", data, new BinaryType()),
         ]);
       }
-      const { newest, signIn } = EXAMPLES[name];
+      const { newest, signIn, guestSignIns } = EXAMPLES[name];
       const meta = {
         trails: version,
         name,
         open,
         ...(newest ? { newest } : {}),
         ...(signIn ? { sign_in: JSON.stringify(signIn) } : {}),
+        ...(guestSignIns ? { guest_sign_ins: JSON.stringify(guestSignIns) } : {}),
       };
       for (const [key, value] of Object.entries(meta)) {
         await conn.execQuery("INSERT INTO trails_meta VALUES (?, ?)", "SQL", [key, value]);

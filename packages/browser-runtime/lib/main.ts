@@ -320,6 +320,7 @@ const cookies = new CookieJar(files.cookies ?? {});
 const guestJars = new Map<string, InstanceType<typeof CookieJar>>();
 const guestJar = (guest: string) =>
   guestJars.get(guest) ?? guestJars.set(guest, new CookieJar({})).get(guest)!;
+let guestAccounts: [string, string][] = [];
 
 const { getAsyncContext } = await load(import("@blazetrails/ruby-compat/async-context-adapter"));
 const asyncContext = getAsyncContext();
@@ -441,7 +442,10 @@ type RackResponse = Parameters<typeof rackResult>[0];
 let app: { call(env: unknown): Promise<unknown> } | null = null;
 let bootError: unknown = null;
 
-async function signInAs([email_address, password]: [string, string]): Promise<boolean> {
+async function signInAs(
+  [email_address, password]: [string, string],
+  jar = cookies,
+): Promise<boolean> {
   const call = async (method: string, path: string, body: string | null) => {
     const headers: [string, string][] = body
       ? [["content-type", "application/x-www-form-urlencoded"]]
@@ -454,11 +458,12 @@ async function signInAs([email_address, password]: [string, string]): Promise<bo
       data,
       previewPath,
     );
-    const cookie = cookies.header();
+    const cookie = jar.header();
     if (cookie) env.HTTP_COOKIE = cookie;
+    if (jar !== cookies) env.REMOTE_ADDR = "192.0.2.1";
     const response = await rackResult((await app!.call(env)) as RackResponse);
     for (const [name, line] of response.headers)
-      if (name.toLowerCase() === "set-cookie") cookies.store(line);
+      if (name.toLowerCase() === "set-cookie") jar.store(line);
     return {
       status: response.status,
       text: new TextDecoder().decode(response.body ?? new Uint8Array()),
@@ -555,7 +560,11 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       });
     try {
       const env = rackEnv(request.method, request.url, request.headers, request.body, previewPath);
+      const fresh = request.guest !== undefined && !guestJars.has(request.guest);
       const jar = request.guest ? guestJar(request.guest) : cookies;
+      if (fresh && guestAccounts.length > 0) {
+        await signInAs(guestAccounts[(guestJars.size - 1) % guestAccounts.length], jar);
+      }
       const cookie = jar.header();
       if (cookie) env.HTTP_COOKIE = cookie;
       else delete env.HTTP_COOKIE;
@@ -740,6 +749,7 @@ await serially(async () => {
       Object.keys(files.cookies ?? {}).length === 0,
     );
     if (signIn && (await signInAs(signIn))) await image.signedIn(imageDb);
+    guestAccounts = await image.guestSignIns(imageDb);
     status("Running");
     post({ type: "booted", helperNames: application.routes().namedRoutes.helperNames() });
   } catch (e) {

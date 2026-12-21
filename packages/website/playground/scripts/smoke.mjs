@@ -1608,14 +1608,16 @@ try {
     const guest = await guests.newPage();
     await guest.goto(link);
     const shared = guest.frameLocator("#share-view");
-    await shared.locator('input[name="password"]').waitFor({ timeout: 60_000 });
-    await shared.locator('input[name="email_address"]').fill("mara@example.com");
-    await shared.locator('input[name="password"]').fill("secret123456");
-    await shared.locator('button[name="log_in"]').click();
-    await shared.locator("#composer, [data-controller~=composer]").first().waitFor();
+    await shared
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    console.log("a share guest opens chat signed in as a seeded user, with no login form");
     await shared.locator("body").evaluate((_, path) => {
       const at = /^.*?\/preview\/[^/]+/.exec(globalThis.location.pathname)[0];
-      globalThis.location.pathname = `${at}${path}`;
+      if (globalThis.location.pathname !== `${at}${path}`) {
+        globalThis.location.pathname = `${at}${path}`;
+      }
     }, `/rooms/${room}`);
     await guest.waitForFunction(
       (path) => {
