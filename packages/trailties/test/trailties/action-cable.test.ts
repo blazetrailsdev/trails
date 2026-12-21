@@ -1,9 +1,11 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { File } from "@blazetrails/ruby-compat/file";
 import { ActionCable } from "@blazetrails/actioncable";
 import type { Base as Server } from "@blazetrails/actioncable/server/base";
 import { Worker } from "@blazetrails/actioncable/server/worker";
 import { OrderedOptions } from "@blazetrails/activesupport";
 import { Handler } from "@blazetrails/rackup";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Application } from "../../lib/application.js";
@@ -38,18 +40,18 @@ function welcome(port: number): Promise<unknown> {
 
 describe("ActionCable::Engine", () => {
   beforeEach(async () => {
-    await getFs().mkdir!(getPath().resolve("tmp"), { recursive: true });
-    appPath = await getFs().mkdtemp!(getPath().join(getPath().resolve("tmp"), "action-cable-"));
-    await getFs().mkdir!(getPath().join(appPath, "config"), { recursive: true });
-    await getFs().writeFile!(getPath().join(appPath, "config.ts"), "");
-    await getFs().writeFile!(
-      getPath().join(appPath, "config", "cable.ts"),
+    await FileUtils.mkdirPAsync(File.expandPath("tmp"));
+    appPath = Dir.mktmpdir("action-cable-", File.expandPath("tmp"));
+    await FileUtils.mkdirPAsync(File.join(appPath, "config"));
+    await File.writeAsync(File.join(appPath, "config.ts"), "");
+    await File.writeAsync(
+      File.join(appPath, "config", "cable.ts"),
       `export default { test: { adapter: "async" } };\n`,
     );
   });
 
   afterEach(async () => {
-    await getFs().rm!(appPath, { recursive: true, force: true });
+    await FileUtils.rmRfAsync(appPath);
   });
 
   it("seeds config.action_cable", () => {

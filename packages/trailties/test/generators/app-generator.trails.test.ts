@@ -13,6 +13,7 @@ import { AppBuilder, AppGenerator } from "../../lib/generators/trails/app/app-ge
 import { TopLevel } from "@blazetrails/activesupport";
 import { Generators } from "../../lib/generators.js";
 import { VERSION } from "../../lib/gem-version.js";
+import { expectWorkspaceRanges } from "../support/workspace-ranges.js";
 
 describe("AppGenerator (trails-only)", () => {
   let tmpDir: string;
@@ -50,6 +51,17 @@ describe("AppGenerator (trails-only)", () => {
     expect(await dependencies("with-storage", {})).toHaveProperty("@blazetrails/image-processing");
     expect(await dependencies("without-storage", { skipActiveStorage: true })).not.toHaveProperty(
       "@blazetrails/image-processing",
+    );
+  });
+
+  it("writes the dependency ranges the workspace's own manifests declare", async () => {
+    await new AppGenerator(
+      ["my-app"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    await expectWorkspaceRanges(
+      JSON.parse(await File.readAsync(File.join(tmpDir, "my-app", "package.json"))),
     );
   });
 

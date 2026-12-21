@@ -1,3 +1,5 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtemp } from "node:fs/promises";
@@ -5,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EnvironmentInquirer, NullLogger, trailsRoot } from "@blazetrails/activesupport";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 import { Application } from "../lib/application.js";
 import { BacktraceCleaner } from "../lib/backtrace-cleaner.js";
@@ -180,8 +181,7 @@ describe("Trails", () => {
   it("Trails.root synthesizes no cwd of its own — the fallback is Application#root's (Rails: find_root's Dir.pwd)", async () => {
     class NoRootApp extends Application {}
     Application.register(NoRootApp);
-    const fs = getFs();
-    expect(Trails.root()?.toString()).toBe(await fs.realpath!(fs.cwd()));
+    expect(Trails.root()?.toString()).toBe(await File.realpathAsync(Dir.pwd()));
   });
 
   it("Trails.publicPath honors a config.setRoot override when discovery is unresolved", async () => {

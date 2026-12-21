@@ -1,7 +1,7 @@
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { invoke } from "../../lib/command.js";
 
 async function trailsNew(...args: string[]) {
@@ -27,7 +27,7 @@ describe("NewCommand", () => {
 
   afterEach(async () => {
     Dir.chdir(cwd);
-    await getFs().rm!(tmpDir, { recursive: true, force: true });
+    await FileUtils.rmRfAsync(tmpDir);
   });
 
   const app = (path: string) => File.isExist(File.join(tmpDir, "my-app", path));

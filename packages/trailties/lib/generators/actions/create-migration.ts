@@ -3,7 +3,6 @@ import { CreateFile } from "@blazetrails/thor/actions/create-file";
 import type { EmptyDirectoryBase } from "@blazetrails/thor/actions/empty-directory";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { merge } from "@blazetrails/ruby-compat/hash";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -48,7 +47,7 @@ export class CreateMigration extends CreateFile {
     if (rtest(this.isPretend())) return super.invokeBang();
 
     const invokedFile = await super.invokeBang();
-    return (await getFs().exists(this.destination))
+    return (await File.isExistAsync(this.destination))
       ? invokedFile
       : this.relativeExistingMigration();
   }

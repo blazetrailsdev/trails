@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { mkdtemp, mkdir, readFile, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
+import { File } from "@blazetrails/ruby-compat/file";
 import { init, detectPackageManager } from "../lib/init.js";
 import { generateManifest } from "../lib/generate-manifest.js";
 
@@ -85,6 +86,31 @@ describe("ArInitTest", () => {
     expect(pkg.version).toBe("1.0.0");
     expect(pkg.dependencies["express"]).toBe("^4.0.0");
     expect(pkg.dependencies["@blazetrails/activerecord"]).toBe("*");
+  });
+
+  it("writes the dependency ranges the workspace's own manifests declare", async () => {
+    const owners: Record<string, string> = { "@types/node": "packages/activerecord-cli" };
+    for (const driver of ["better-sqlite3", "pg", "mysql2"]) {
+      const dir = File.join(root, driver);
+      await mkdir(dir);
+      await init(dir, { driver });
+      const pkg = JSON.parse(await File.readAsync(File.join(dir, "package.json"))) as Record<
+        string,
+        Record<string, string>
+      >;
+      for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
+        if (name.startsWith("@blazetrails/")) continue;
+        const owner = JSON.parse(
+          await File.readAsync(
+            File.expandPath(`../../../${owners[name] ?? "."}/package.json`, import.meta.dirname),
+          ),
+        ) as Record<string, Record<string, string> | undefined>;
+        const declared = ["dependencies", "devDependencies", "optionalDependencies"]
+          .map((field) => owner[field]?.[name])
+          .filter((r) => r != null);
+        expect(declared, `${name} in ${owners[name] ?? "the root package.json"}`).toContain(range);
+      }
+    }
   });
 
   it("skips silently when activerecord deps are already present in package.json", async () => {

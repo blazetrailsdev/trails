@@ -48,13 +48,10 @@ import * as path from "node:path";
 import * as os from "node:os";
 import { Command } from "../../lib/command.js";
 import { DSL, Rake } from "@blazetrails/rake";
-import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import { rbFLoad, loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { Configuration } from "../../lib/application/configuration.js";
 import { Actions } from "../../lib/command/actions.js";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { block } from "@blazetrails/ruby-compat/hash";
-
-let seedLoads = 0;
 
 async function runTaskLogging(task: string, logs: string[]): Promise<void> {
   const previous = getProcessAdapter();
@@ -98,7 +95,7 @@ async function runTask(task: string, taskVars: Record<string, string> = {}): Pro
       async loadSeed() {
         const seedFile = path.join(process.cwd(), "db", "seeds.ts");
         if (fs.existsSync(seedFile)) {
-          await import(`${getPath().pathToFileURL!(seedFile).href}?_t=${++seedLoads}`);
+          await loadIseqEval(seedFile, true);
         }
       },
     };

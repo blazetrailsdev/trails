@@ -1,10 +1,9 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import type { RackResponse } from "@blazetrails/rack";
 import { afterEach, describe, expect, it } from "vitest";
 import { Base } from "@blazetrails/activerecord";
 import { MockRequest } from "@blazetrails/rack";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
-import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
@@ -19,9 +18,7 @@ describe("a booted multi-database app's pools are warm before user code runs", (
   }
 
   async function boot(): Promise<void> {
-    const dir = await getFs().mkdtemp!(
-      `${(await getOsAsync()).tmpdir()}${getPath().sep}boot-multi-db-`,
-    );
+    const dir = Dir.mktmpdir("boot-multi-db-");
     const primary = `${dir}/primary.sqlite3`;
     const animals = `${dir}/animals.sqlite3`;
     await createTable(primary, "CREATE TABLE posts (id INTEGER PRIMARY KEY, title VARCHAR)");

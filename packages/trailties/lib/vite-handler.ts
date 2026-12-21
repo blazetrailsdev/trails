@@ -1,6 +1,5 @@
 import { File } from "@blazetrails/ruby-compat/file";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { resolveTsThenJs } from "@blazetrails/ruby-compat/load";
+import { resolveTsThenJs, loadIseqEval } from "@blazetrails/ruby-compat/load";
 import type { ServerOptions } from "./commands/server.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -25,7 +24,7 @@ export async function viteHandler(root: string): Promise<ViteHandler | null> {
         exports: { ".": { default: string } };
       };
       const entry = File.join(gem, exports["."].default);
-      const { DevServer } = (await import(getPath().pathToFileURL!(entry).href)) as {
+      const { DevServer } = (await loadIseqEval(entry)) as {
         DevServer: ViteHandler;
       };
       return (await DevServer.isServerMode(root)) ? DevServer : null;

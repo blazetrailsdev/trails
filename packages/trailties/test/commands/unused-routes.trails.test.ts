@@ -1,12 +1,11 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { describe, it, expect, afterEach, onTestFinished, vi } from "vitest";
 import { ActionController, ActionView, type Journey } from "@blazetrails/actionpack";
 import { Base } from "@blazetrails/activerecord";
 import { capture } from "@blazetrails/activesupport/testing/stream";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { rbModRemoveConst, constGet } from "@blazetrails/ruby-compat/variable";
 import { Command, invoke } from "../../lib/command.js";
@@ -140,8 +139,7 @@ describe("UnusedRoutesCommand", () => {
   });
 
   it("lists a booted app's unused routes before anything has drawn them", async () => {
-    const fs = getFs();
-    const dir = await fs.mkdtemp!(`${(await getOsAsync()).tmpdir()}${getPath().sep}boot-app-`);
+    const dir = Dir.mktmpdir("boot-app-");
     const database = `${dir}/development.sqlite3`;
     await Base.establishConnection({ adapter: "sqlite3", database });
     await rbFLoad(new URL("../fixtures/boot-app/db/schema.ts", import.meta.url).pathname);

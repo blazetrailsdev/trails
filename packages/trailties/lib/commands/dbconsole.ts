@@ -7,7 +7,7 @@ import {
   ConnectionAdapters,
 } from "@blazetrails/activerecord";
 import { isPresent } from "@blazetrails/activesupport";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -115,7 +115,7 @@ export class DBConsole {
 
   /** @internal */
   protected async configurations(): Promise<DatabaseConfigurations> {
-    if (APP_PATH != null) await import(getPath().pathToFileURL!(APP_PATH).href);
+    if (APP_PATH != null) await loadIseqEval(APP_PATH);
     ActiveRecordBase.configurations(
       (await Trails.application!.config.databaseConfiguration()) as Parameters<
         typeof ActiveRecordBase.configurations

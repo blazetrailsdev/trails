@@ -1,9 +1,9 @@
+import { File } from "@blazetrails/ruby-compat/file";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { MessageVerifiers } from "@blazetrails/activesupport";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { describe, it, expect, vi } from "vitest";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
-import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { useInMemoryDatabaseUrl } from "../support/in-memory-database-url.js";
 import { runTrailtieInitializers } from "../support/trailtie-initializers.js";
@@ -85,9 +85,8 @@ describe("RailtieTest (trails-only)", () => {
     const deterministicKey = Encryption.config.hasDeterministicKey();
     const keyDerivationSalt = Encryption.config.hasKeyDerivationSalt();
     try {
-      const fs = getFs();
-      const dir = await fs.mkdtemp!(`${(await getOsAsync()).tmpdir()}${getPath().sep}config-`);
-      await fs.writeFile!(`${dir}/master.key`, EncryptedConfiguration.generateKey());
+      const dir = Dir.mktmpdir("config-");
+      await File.writeAsync(`${dir}/master.key`, EncryptedConfiguration.generateKey());
       await (
         await credentials(dir)
       ).write(

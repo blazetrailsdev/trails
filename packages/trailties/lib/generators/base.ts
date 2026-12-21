@@ -8,7 +8,6 @@ import {
   isBlank,
 } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { include, constDefined, inherited } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -242,7 +241,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     if (!(this.baseName() != null && this.generatorName() != null)) return;
     if ((await this.defaultGeneratorRoot()) == null) return;
     const path = File.join((await this.defaultGeneratorRoot())!, "templates");
-    if (await getFs().exists(path)) return path;
+    if (await File.isExistAsync(path)) return path;
   }
 
   static override sourcePaths(): string[] {
@@ -486,7 +485,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
       defaultGeneratorRoot ? File.join(defaultGeneratorRoot, "USAGE") : null,
     ];
     for (const path of paths) {
-      if (path != null && (await getFs().exists(path))) return path;
+      if (path != null && (await File.isExistAsync(path))) return path;
     }
   }
 
@@ -499,7 +498,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     const baseName = dasherize(this.baseName()!);
     const generatorName = dasherize(this.generatorName()!);
     const path = File.expandPath(File.join(baseName, generatorName), this.baseRoot());
-    if (await getFs().exists(path)) return path;
+    if (await File.isExistAsync(path)) return path;
   }
 
   /** @internal */

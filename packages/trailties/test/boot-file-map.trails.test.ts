@@ -1,7 +1,7 @@
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { Open3 } from "@blazetrails/ruby-compat/open3";
 import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import { describe, expect, it } from "vitest";
@@ -93,7 +93,9 @@ console.log(JSON.stringify({ drawn, loaded: globalThis.__loaded }));
       expect(stderr).toBe("");
       const { drawn, loaded } = JSON.parse(String(stdout).trim().split("\n").at(-1)!);
       const files = (urls: string[]) =>
-        urls.map((url) => getPath().relative!(root, decodeURIComponent(new URL(url).pathname)));
+        urls.map((url) =>
+          new Pathname(decodeURIComponent(new URL(url).pathname)).relativePathFrom(root).toString(),
+        );
       expect(loaded.every((url: string) => !url.includes("?"))).toBe(true);
       expect(files(drawn).sort()).toEqual(
         [

@@ -1,3 +1,5 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import * as fs from "node:fs";
@@ -10,7 +12,6 @@ import { Application } from "../lib/application.js";
 import { Trails } from "../lib/trails.js";
 import { AuthenticationGenerator } from "../lib/generators/trails/authentication/authentication-generator.js";
 import { GeneratorGenerator } from "../lib/generators/trails/generator/generator-generator.js";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { Command } from "../lib/command.js";
 
 await Command.lookupBang();
@@ -20,18 +21,16 @@ beforeAll(async () => {
 });
 
 async function generatorDirectories(): Promise<string[]> {
-  const fs = getFs();
-  const path = getPath();
   const root = decodeURIComponent(new URL("../lib/generators/", import.meta.url).pathname);
   const out: string[] = [];
   const walk = async (dir: string, namespace: string[]): Promise<void> => {
-    const entries = (await fs.readdir!(dir)).sort();
-    const isDir = (e: string): boolean => fs.statSync(path.join(dir, e)).isDirectory();
+    const entries = (await Dir.childrenAsync(dir)).sort();
+    const isDir = (e: string): boolean => File.isDirectory(File.join(dir, e));
     const isGenerator = (e: string): boolean => /-generator\.ts$/.test(e);
     const files = entries.filter((e) => !isDir(e));
     out.push(...files.filter(isGenerator).map(() => namespace.join(":")));
     for (const entry of entries.filter(isDir)) {
-      await walk(path.join(dir, entry), [...namespace, entry]);
+      await walk(File.join(dir, entry), [...namespace, entry]);
     }
   };
   await walk(root, []);
