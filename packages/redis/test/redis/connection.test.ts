@@ -10,7 +10,7 @@ describe.runIf(process.env.REDIS_URL)("TestConnection", () => {
   afterEach(() => t.teardown());
 
   it("provides a meaningful inspect", () => {
-    expect(r().inspect()).toBe(`#<Redis client v${VERSION} for redis://127.0.0.1:${PORT}/15>`);
+    expect(r().inspect()).toBe(`#<Redis client v${VERSION} for redis://localhost:${PORT}/15>`);
   });
 
   it("connection with user and password", () =>
@@ -38,11 +38,11 @@ describe.runIf(process.env.REDIS_URL)("TestConnection", () => {
     ));
 
   it("connection information", () => {
-    expect(r().connection.host).toBe("127.0.0.1");
+    expect(r().connection.host).toBe("localhost");
     expect(r().connection.port).toBe(PORT);
     expect(r().connection.db).toBe(15);
-    expect(r().connection.location).toBe(`127.0.0.1:${PORT}`);
-    expect(r().connection.id).toBe(`redis://127.0.0.1:${PORT}/15`);
+    expect(r().connection.location).toBe(`localhost:${PORT}`);
+    expect(r().connection.id).toBe(`redis://localhost:${PORT}/15`);
   });
 
   it("default id with host and port", () => {
