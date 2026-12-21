@@ -153,7 +153,7 @@ export class NodeSet implements Iterable<Node> {
   }
 
   innerHtml(...args: unknown[]): string {
-    return this.map((j) => j.innerHtml(...(args as Parameters<Node["innerHtml"]>))).join("");
+    return this.map((j) => j.innerHtml(...args)).join("");
   }
 
   wrap(nodeOrTags: unknown): this {
