@@ -91,7 +91,7 @@ describe("Nokogiri::HTML5::Document < Nokogiri::XML::Document", () => {
     const html = HTML5.Document.parse("<p>a</p>");
     const xml = XML.Document.parse("<a/>");
 
-    expect(() => (xml.root = html.root)).toThrow(ArgumentError);
+    expect(() => (xml.root = html.root)).toThrow(/parse5 tree and a libxml2 tree/);
     expect(() => (html.root = xml.root)).toThrow(ArgumentError);
     expect(xml.root!.name).toBe("a");
     expect(html.root!.name).toBe("html");

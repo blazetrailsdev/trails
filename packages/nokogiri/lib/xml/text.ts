@@ -28,13 +28,11 @@ export class Text extends CharacterData {
       );
     }
 
-    let cDocument = rbDocument;
     if (!(rbDocument instanceof XML.Document)) {
       warn(
         "Passing a Node as the second parameter to Text.new is deprecated. Please pass a Document instead. This will become an error in Nokogiri v1.17.0.",
         { category: ":deprecated" },
       );
-      cDocument = rbDocument.document as Document;
     } else {
       nokoXmlDocumentUnwrap(rbDocument);
     }
@@ -46,7 +44,8 @@ export class Text extends CharacterData {
     }
 
     const libxml = Nokogiri.LibXml2!;
-    const cNode = libxml.xmlNewDocText(cDocument.pointerId, stringValueCStr(string));
+    const cDocument = libxml.XmlTreeCommonStruct.doc(rbDocument.pointerId);
+    const cNode = libxml.xmlNewDocText(cDocument, stringValueCStr(string));
     nokoXmlDocumentPinNode(cNode, rbDocument.document);
     super(libxml.createNode(cNode), rbDocument.document);
     (rbDocument.document as Document).decorate(this);

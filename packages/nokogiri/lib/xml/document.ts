@@ -12,7 +12,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { stringValue, stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { include, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
@@ -257,13 +257,14 @@ export class Document extends Node {
     let cNewRoot = 0;
 
     if (rbNewRoot != null) {
-      if (
-        !(rbNewRoot instanceof Node) ||
-        isParse5Node(rbNewRoot._node) !== isParse5Node(this._node)
-      ) {
+      if (!(rbNewRoot instanceof Node)) {
         throw new ArgumentError(
           `expected Nokogiri::XML::Node but received ${rbObjClassname(rbNewRoot)}`,
         );
+      }
+
+      if (isParse5Node(rbNewRoot._node) !== isParse5Node(this._node)) {
+        throw new ArgumentError("cannot copy a root between a parse5 tree and a libxml2 tree");
       }
 
       cNewRoot = rbNewRoot.pointerId;
@@ -367,6 +368,11 @@ export class Document extends Node {
     return copy.initializeCopyWithArgs(this, level);
   }
 
+  clone(level = 1): this {
+    const copy = rbObjClone(this);
+    return copy.initializeCopyWithArgs(this, level);
+  }
+
   /** @internal */
   protected initializeCopyWithArgs(rbOther: Document, rbLevel: number): this {
     nokoXmlDocumentUnwrap(rbOther);
@@ -374,7 +380,10 @@ export class Document extends Node {
       ? Parse5.copyDoc(rbOther._doc as Parse5Document, rbLevel)
       : Nokogiri.LibXml2!.xmlCopyDoc(rbOther.pointerId, rbLevel);
 
+    if (!cSelf) return null!;
+
     if (typeof cSelf === "number") {
+      Nokogiri.LibXml2!.setValue(cSelf + 4, rbOther.type, "i32");
       Object.assign(this, { _node: Nokogiri.LibXml2!.createNode(cSelf) });
       this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cSelf);
     } else {
