@@ -112,3 +112,29 @@ export async function rbFBackquote(str: string): Promise<string> {
 
   return stdout as string;
 }
+
+/**
+ * ``Kernel#` `` (`vendor/ruby/v3.3.11/io.c:10585` `rb_f_backquote`) for a
+ * caller that cannot await: it blocks as MRI does. It shares
+ * {@link rbFBackquote}'s `rbExecargNew`, so a command line with no shell
+ * metacharacter is exec'd directly and any other runs through `/bin/sh -c`.
+ * The child inherits stdin (`pipe_open`, `vendor/ruby/v3.3.11/io.c:7513`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbFBackquoteSync(str: string): string {
+  const adapter = getChildProcess();
+  if (adapter.spawnSync === undefined) {
+    throw new NotImplementedError("spawn() function is unimplemented on this machine");
+  }
+
+  const [prog, env, args] = rbExecargNew([str]);
+  const [file, argv] = args == null ? ["/bin/sh", ["-c", prog]] : [prog, args];
+  const data = adapter.spawnSync(file, argv, { env, inheritStdin: true });
+  if (data.error !== undefined) rbSyserrFailStr(data.error, prog);
+  if (data.stderr !== "") STDERR.write(data.stderr);
+  rbLastStatusSet(new Process.Status({ pid: null, status: data.status, signal: data.signal }));
+
+  return data.stdout;
+}
