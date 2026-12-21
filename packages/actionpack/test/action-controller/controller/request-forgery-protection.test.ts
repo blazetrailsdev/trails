@@ -135,7 +135,7 @@ class RequestForgeryProtectionControllerUsingResetSession extends Base {}
 include(RequestForgeryProtectionControllerUsingResetSession, RequestForgeryProtectionActions);
 RequestForgeryProtectionControllerUsingResetSession.protectFromForgery({
   only: ["index", "meta", "sameOriginJs", "negotiateSameOrigin"],
-  with: "reset_session",
+  with: "resetSession",
 });
 
 class RequestForgeryProtectionControllerUsingException extends Base {}
@@ -161,7 +161,7 @@ class RequestForgeryProtectionControllerUsingNullSession extends Base {
     await this.head(":ok");
   }
 }
-RequestForgeryProtectionControllerUsingNullSession.protectFromForgery({ with: "null_session" });
+RequestForgeryProtectionControllerUsingNullSession.protectFromForgery({ with: "nullSession" });
 
 class FakeException extends Error {}
 
@@ -307,7 +307,7 @@ class CustomCsrfTokenStorageStrategyController extends Base {
 include(CustomCsrfTokenStorageStrategyController, RequestForgeryProtectionActions);
 CustomCsrfTokenStorageStrategyController.protectFromForgery({
   only: ["index", "meta", "sameOriginJs", "negotiateSameOrigin"],
-  with: "reset_session",
+  with: "resetSession",
   store: new CustomCsrfTokenStorageStrategyController.CustomStrategy(),
 });
 

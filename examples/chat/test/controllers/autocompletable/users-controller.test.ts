@@ -9,7 +9,7 @@ const rooms = (label: string) => fixture<Room>("rooms", label);
 
 describe("Autocompletable::UsersControllerTest", () => {
   const t = useIntegrationTest();
-  const parsedBody = () => t().response.parsedBody as unknown as { get(key: string): unknown }[];
+  const parsedBody = () => t().response.parsedBody() as unknown as { get(key: string): unknown }[];
 
   beforeEach(async () => {
     await t().signIn("david");

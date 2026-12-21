@@ -1432,7 +1432,7 @@ describe("IntegrationRequestEncodersTest", () => {
       });
 
       assertResponse(":success");
-      assertEqual({ foo: "fighters" }, t.response.parsedBody);
+      assertEqual({ foo: "fighters" }, t.response.parsedBody());
     });
   });
 
@@ -1443,7 +1443,7 @@ describe("IntegrationRequestEncodersTest", () => {
       expect(t.request.accepts[0].toString()).toBe("text/html");
       expect(t.request.format().ref()).toBe(":html");
       expect(t.request.requestParameters).toEqual({ foo: "fighters" });
-      const parsedBody: unknown = t.response.parsedBody;
+      const parsedBody: unknown = t.response.parsedBody();
       expect((parsedBody as Html5Document).at("code")!.text()).toBe(rbInspect({ foo: "fighters" }));
     });
   });
@@ -1455,7 +1455,7 @@ describe("IntegrationRequestEncodersTest", () => {
       expect(t.request.accepts[0].toString()).toBe("application/json");
       expect(t.request.format().ref()).toBe(":json");
       expect(t.request.requestParameters).toEqual({ foo: "fighters" });
-      assertEqual({ foo: "fighters" }, t.response.parsedBody);
+      assertEqual({ foo: "fighters" }, t.response.parsedBody());
     });
   });
 
@@ -1491,7 +1491,7 @@ describe("IntegrationRequestEncodersTest", () => {
         expect(t.request.accepts[0].toString()).toBe("text/wibble");
         expect(t.request.format().ref()).toBe(":wibble");
         expect(t.request.requestParameters).toEqual({});
-        expect(t.response.parsedBody).toBe("ok");
+        expect(t.response.parsedBody()).toBe("ok");
       });
     } finally {
       MimeType.unregister(":wibble");
@@ -1512,7 +1512,7 @@ describe("IntegrationRequestEncodersTest", () => {
         expect(t.request.accepts[0].toString()).toBe(acceptHeader);
         expect(t.request.format().ref()).toBe(":json_api");
         expect(t.request.requestParameters).toEqual({});
-        expect(t.response.parsedBody).toBe("ok");
+        expect(t.response.parsedBody()).toBe("ok");
       });
     } finally {
       MimeType.unregister(":json_api");
@@ -1529,7 +1529,7 @@ describe("IntegrationRequestEncodersTest", () => {
 
       await t.get("/foos_json.json", { params: { foo: "heyo" } });
 
-      assertEqual({ foo: "heyo" }, t.response.parsedBody);
+      assertEqual({ foo: "heyo" }, t.response.parsedBody());
     });
   });
 
@@ -1543,7 +1543,7 @@ describe("IntegrationRequestEncodersTest", () => {
 
       await t.get("/foos_json?foo=heyo", { as: ":json" });
 
-      assertEqual({ foo: "heyo" }, t.response.parsedBody);
+      assertEqual({ foo: "heyo" }, t.response.parsedBody());
     });
   });
 
@@ -1559,7 +1559,7 @@ describe("IntegrationRequestEncodersTest", () => {
 
       expect(t.request.method).toBe("POST");
       expect(t.request.headers.get("X-Http-Method-Override")).toBe("GET");
-      assertEqual({ foo: "heyo" }, t.response.parsedBody);
+      assertEqual({ foo: "heyo" }, t.response.parsedBody());
     });
   });
 

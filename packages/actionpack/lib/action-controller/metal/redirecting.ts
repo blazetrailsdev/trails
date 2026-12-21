@@ -28,7 +28,7 @@ import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
 import { rbCheckStringType } from "@blazetrails/ruby-compat/string/support";
-import { Error as URIError, URI } from "@blazetrails/ruby-compat/uri/common";
+import { Error as URIError, kernelURI } from "@blazetrails/ruby-compat/uri/common";
 import { Logger } from "../../abstract-controller/logger.js";
 import { UrlFor } from "./url-for.js";
 
@@ -245,7 +245,7 @@ export function _enforceOpenRedirectProtection(
 export function _urlHostAllowed(this: PrivateHost, url: unknown): boolean {
   try {
     const urlToS = rbObjAsString(url);
-    const host = URI.parse(urlToS).host;
+    const host = kernelURI(urlToS).host;
 
     if (host == null) {
       return urlToS.startsWith("/") && !urlToS.startsWith("//");

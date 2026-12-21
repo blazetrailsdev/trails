@@ -222,7 +222,7 @@ describe("ActionController::Base#verify_authenticity_token", () => {
         await this.head(":created");
       }
     }
-    ResetController.protectFromForgery({ with: "reset_session" });
+    ResetController.protectFromForgery({ with: "resetSession" });
     const tc = new TestCase(task.name);
     tc.controller = new ResetController();
     await tc.beforeSetup();

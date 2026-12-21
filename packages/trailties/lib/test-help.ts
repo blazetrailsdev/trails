@@ -1,6 +1,6 @@
 import { include, onLoad, type Extended } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
-import "@blazetrails/activesupport/testing/autorun";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { TestDatabases } from "@blazetrails/activerecord/test-databases";
 import { TestFixtures, type ClassMethods } from "@blazetrails/activerecord/test-fixtures";
 import { QueryAssertions } from "@blazetrails/activerecord/testing/query-assertions";
@@ -56,6 +56,8 @@ onLoad("action_dispatch_integration_test", function (this: FixtureHost) {
 });
 
 onLoad("action_controller_test_case", function (this: typeof TestCase) {
+  registerSpecType(/Controller( ?Test)?$/, this);
+
   function beforeSetup(this: { routes?: unknown }) {
     this.routes = Trails.application!.routes();
     return rbCallSuper(this, beforeSetup);

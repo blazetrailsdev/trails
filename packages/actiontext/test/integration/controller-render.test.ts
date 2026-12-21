@@ -53,7 +53,7 @@ describe("ActionText::ControllerRenderTest", () => {
     t.hostBang("loocalhoost");
     await t.get(urlHelpers().messagePath(message, { format: "json" }));
     const content = ActionText.htmlDocumentFragmentClass().parse(
-      t.response.parsedBody.get("content"),
+      t.response.parsedBody().get("content"),
     );
     t.assertSelect(content, "img:match('src', ?)", /\/\/loocalhoost\/.+\/racecar/);
   });
@@ -63,7 +63,7 @@ describe("ActionText::ControllerRenderTest", () => {
 
     await t.get(urlHelpers().editMessagePath(messageWithPersonAttachment, { format: "json" }));
 
-    const formHtml = t.response.parsedBody.get("form") as string;
+    const formHtml = t.response.parsedBody().get("form") as string;
     expect(formHtml).toMatch(/ class=\S+mentionable-person\b/);
   });
 

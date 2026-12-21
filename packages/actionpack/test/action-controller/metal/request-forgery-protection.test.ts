@@ -481,8 +481,8 @@ describe("P20b/P20c smoke", () => {
   });
 
   it("protectionMethodClass maps names + passes class through", () => {
-    expect(protectionMethodClass("null_session")).toBe(NullSession);
-    expect(protectionMethodClass("reset_session")).toBe(ResetSession);
+    expect(protectionMethodClass("nullSession")).toBe(NullSession);
+    expect(protectionMethodClass("resetSession")).toBe(ResetSession);
     expect(protectionMethodClass("exception")).toBe(Exception);
     expect(() => protectionMethodClass("nope" as never)).toThrow();
   });

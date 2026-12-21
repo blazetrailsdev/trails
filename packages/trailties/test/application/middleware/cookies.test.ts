@@ -97,7 +97,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
         import { TopLevel, rbInspect } from "@blazetrails/ruby-compat";
         export class FooController extends ActionController.Base {
           static {
-            this.protectFromForgery({ with: "null_session" });
+            this.protectFromForgery({ with: "nullSession" });
           }
 
           async writeRawCookieSha1() {
@@ -190,7 +190,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
         import { TopLevel, rbInspect } from "@blazetrails/ruby-compat";
         export class FooController extends ActionController.Base {
           static {
-            this.protectFromForgery({ with: "null_session" });
+            this.protectFromForgery({ with: "nullSession" });
           }
 
           async writeRawCookieSha1() {
@@ -282,7 +282,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
         import { TopLevel, rbInspect } from "@blazetrails/ruby-compat";
         export class FooController extends ActionController.Base {
           static {
-            this.protectFromForgery({ with: "null_session" });
+            this.protectFromForgery({ with: "nullSession" });
           }
 
           async writeRawCookieOne() {
@@ -380,7 +380,7 @@ describe("CookiesTest", { timeout: 120_000 }, () => {
         import { TopLevel, rbInspect } from "@blazetrails/ruby-compat";
         export class FooController extends ActionController.Base {
           static {
-            this.protectFromForgery({ with: "null_session" });
+            this.protectFromForgery({ with: "nullSession" });
           }
 
           async writeRawCookieOne() {

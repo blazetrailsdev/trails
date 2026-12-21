@@ -3701,7 +3701,7 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     );
     await t.appFile(
       "app/controllers/application-controller.ts",
-      `import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {\n  static {\n    this.protectFromForgery({ with: "reset_session" });\n  }\n}\n`,
+      `import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {\n  static {\n    this.protectFromForgery({ with: "resetSession" });\n  }\n}\n`,
     );
     await t.appFile(
       "app/controllers/posts-controller.ts",

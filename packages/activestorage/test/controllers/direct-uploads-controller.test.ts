@@ -61,7 +61,7 @@ describe("ActiveStorage::DiskDirectUploadsControllerTest", () => {
       },
     });
 
-    const details = session.response.parsedBody;
+    const details = session.response.parsedBody();
     expect(await Blob.findSignedBang(details.get("signed_id") as string)).toEqual(
       await Blob.find(details.get("id") as number),
     );
@@ -101,7 +101,7 @@ describe("ActiveStorage::DiskDirectUploadsControllerTest", () => {
 
       session.assertResponse(":success");
 
-      const details = session.response.parsedBody;
+      const details = session.response.parsedBody();
       const blob = await Blob.find(details.get("id") as number);
 
       expect(blob.readAttribute("filename")).toBe("holiday\0.jpg");
@@ -135,7 +135,7 @@ describe("ActiveStorage::DiskDirectUploadsControllerTest", () => {
       });
     });
 
-    const details = session.response.parsedBody;
+    const details = session.response.parsedBody();
     expect(details.get("blob")).toBeUndefined();
     expect(details.get("id")).not.toBeNull();
   });
@@ -187,7 +187,7 @@ describe.skipIf(!(SERVICE_CONFIGURATIONS.s3 && isPresent(SERVICE_CONFIGURATIONS.
         },
       });
 
-      const details = session.response.parsedBody;
+      const details = session.response.parsedBody();
       const directUpload = details.get("direct_upload") as HashWithIndifferentAccess;
       expect(await Blob.findSignedBang(details.get("signed_id") as string)).toEqual(
         await Blob.find(details.get("id") as number),
@@ -255,7 +255,7 @@ describe.skipIf(!SERVICE_CONFIGURATIONS.gcs)(
         },
       });
 
-      const details = session.response.parsedBody;
+      const details = session.response.parsedBody();
       const directUpload = details.get("direct_upload") as HashWithIndifferentAccess;
       expect(await Blob.findSignedBang(details.get("signed_id") as string)).toEqual(
         await Blob.find(details.get("id") as number),

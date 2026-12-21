@@ -29,8 +29,8 @@ export function toXml(
   const root = XmlMini.renameKey(String(options.root), options);
 
   builder.openTag(root);
-  for (const [key, value] of Object.entries(self)) {
-    XmlMini.toTag(key, value, options as XmlMini.ToTagOptions);
+  for (const [key, value] of self instanceof Map ? self : Object.entries(self)) {
+    XmlMini.toTag(String(key), value, options as XmlMini.ToTagOptions);
   }
   if (block) block(builder);
   builder.closeTag(root);

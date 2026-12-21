@@ -143,7 +143,7 @@ describe("MiddlewareSessionTest", { timeout: 120_000 }, () => {
         "FooController",
         `
           static {
-            this.protectFromForgery({ with: "null_session" });
+            this.protectFromForgery({ with: "nullSession" });
           }
 
           async writeSession() {
@@ -192,7 +192,7 @@ describe("MiddlewareSessionTest", { timeout: 120_000 }, () => {
         "FooController",
         `
           static {
-            this.protectFromForgery({ with: "null_session" });
+            this.protectFromForgery({ with: "nullSession" });
           }
 
           async writeCookie() {

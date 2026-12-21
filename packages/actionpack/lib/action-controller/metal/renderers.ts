@@ -8,6 +8,7 @@ import {
   isPresent,
   squish,
   removePossibleMethod,
+  isPlainObject,
   toXml as hashToXml,
   type ToJsonWithActiveSupportEncoderHost,
 } from "@blazetrails/activesupport";
@@ -204,7 +205,7 @@ Renderers.add("js", function (js, options) {
 
 Renderers.add("xml", function (xml, options) {
   if (this.mediaType == null) this.contentType = ":xml";
-  if (!rbObjRespondTo(xml, "toXml")) return xml;
+  if (!rbObjRespondTo(xml, "toXml") && !isPlainObject(xml)) return xml;
   const toXml = (xml as { toXml?: unknown }).toXml;
   return typeof toXml === "function"
     ? (toXml as (options: Record<string, unknown>) => unknown).call(xml, options)
