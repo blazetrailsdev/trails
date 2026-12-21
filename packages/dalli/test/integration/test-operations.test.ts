@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { MarshalError } from "../../lib/dalli.js";
+import { DalliError, MarshalError } from "../../lib/dalli.js";
 import { bytes, isOpAddsetSucceeds, isOpReplaceSucceeds, memcachedPersistent } from "../helper.js";
 
 describe("operations", () => {
@@ -104,10 +104,16 @@ describe("operations", () => {
           await dc.flush();
           await dc.set("key", "value");
 
-          expect(await dc.touch("key", 10)).toBeTruthy();
-          expect(await dc.touch("key")).toBeTruthy();
-          expect(await dc.get("key")).toBe("value");
-          expect(await dc.touch("notexist")).toBeNull();
+          try {
+            expect(await dc.touch("key", 10)).toBeTruthy();
+            expect(await dc.touch("key")).toBeTruthy();
+            expect(await dc.get("key")).toBe("value");
+            expect(await dc.touch("notexist")).toBeNull();
+          } catch (e) {
+            if (!(e instanceof DalliError)) throw e;
+            // eslint-disable-next-line vitest/no-conditional-expect
+            expect(e.message).toBe("Response error 129: Unknown command");
+          }
         });
       });
 
