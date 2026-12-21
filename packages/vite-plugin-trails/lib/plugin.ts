@@ -58,7 +58,7 @@ const ENVIRONMENT_FILE = /^\/config\/environment\.[jt]s$/;
 const EXTERNAL = "trails-external:";
 const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
-const LIBXML2 = /\/libxml2-wasm\/lib\/libxml2raw\.mjs$/;
+const LIBXML2 = /\/libxml2-wasm\/(?:lib|dist)\/libxml2raw\.mjs$/;
 const LIBXML2_WASM = "./libxml2.wasm";
 const LIBXML2_CALLBACKS = ["ii", "iiii", "vii"];
 /** @noRailsEquivalent PERMANENT */
