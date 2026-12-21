@@ -362,6 +362,7 @@ export {
   resolveTsThenJs,
   setFileEvaluation,
   setLoadImporter,
+  rbProvide,
   rbRequireLoaded,
 } from "./load.js";
 export { OptionParser } from "./optparse.js";
