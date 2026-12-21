@@ -2077,7 +2077,7 @@
   },
   "turbo": { "rows": 4, "excluded": [], "unwalked": [], "residue": {} },
   "tzinfo": {
-    "rows": 50,
+    "rows": 54,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -2096,6 +2096,7 @@
       "data-sources/timezone-info.ts::TimezoneInfo": "TZInfo::DataSources::TimezoneInfo",
       "data-sources/transitions-data-timezone-info.ts::TransitionsDataTimezoneInfo": "TZInfo::DataSources::TransitionsDataTimezoneInfo",
       "data-timezone.ts::DataTimezone": "TZInfo::DataTimezone",
+      "datetime-with-offset.ts::DateTimeWithOffset": "TZInfo::DateTimeWithOffset",
       "format1/country-definer.ts::CountryDefiner": "TZInfo::Format1::CountryDefiner",
       "format1/country-index-definition.ts::ClassMethods": "TZInfo::Format1::CountryIndexDefinition::ClassMethods",
       "format1/country-index-definition.ts::CountryIndexDefinition": "TZInfo::Format1::CountryIndexDefinition",
@@ -2120,6 +2121,8 @@
       "string-deduper.ts::ConcurrentStringDeduper": "TZInfo::ConcurrentStringDeduper",
       "string-deduper.ts::StringDeduper": "TZInfo::StringDeduper",
       "string-deduper.ts::UnaryMinusGlobalStringDeduper": "TZInfo::UnaryMinusGlobalStringDeduper",
+      "time-with-offset.ts::TimeWithOffset": "TZInfo::TimeWithOffset",
+      "timestamp-with-offset.ts::TimestampWithOffset": "TZInfo::TimestampWithOffset",
       "timestamp.ts::Timestamp": "TZInfo::Timestamp",
       "timezone-offset.ts::TimezoneOffset": "TZInfo::TimezoneOffset",
       "timezone-period.ts::TimezonePeriod": "TZInfo::TimezonePeriod",
@@ -2130,7 +2133,8 @@
       "timezone.ts::PeriodNotFound": "TZInfo::PeriodNotFound",
       "timezone.ts::Timezone": "TZInfo::Timezone",
       "timezone.ts::UnknownTimezone": "TZInfo::UnknownTimezone",
-      "transitions-timezone-period.ts::TransitionsTimezonePeriod": "TZInfo::TransitionsTimezonePeriod"
+      "transitions-timezone-period.ts::TransitionsTimezonePeriod": "TZInfo::TransitionsTimezonePeriod",
+      "with-offset.ts::WithOffset": "TZInfo::WithOffset"
     }
   },
   "useragent": {

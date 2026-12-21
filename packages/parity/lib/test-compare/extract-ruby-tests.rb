@@ -447,6 +447,22 @@ class TestExtractor
       end
     end
 
+    # A class-body `define_method("test_=~_operator_...") do ... end`, whose
+    # literal name no `def` can spell (tzinfo's tc_country.rb:175-184).
+    define_args =
+      if inner.is_a?(Array) && inner[0] == :command && ident_name(inner[1]) == "define_method"
+        inner[2]
+      elsif inner.is_a?(Array) && inner[0] == :method_add_arg &&
+            inner[1].is_a?(Array) && inner[1][0] == :fcall && ident_name(inner[1][1]) == "define_method"
+        inner[2]
+      end
+    name_node = define_args && define_method_name_node(define_args)
+    name = name_node && test_prefixed_name?(name_node) && interpolated_name(name_node, {})
+    if name
+      emit_define_method_case(name, node)
+      return
+    end
+
     # `[A, B].each do |klass| define_method("test_#{...}") do ... end end`.
     # Any iterator taking a block qualifies, not just `each` — the loop is only
     # claimed once its body is found to define test methods.

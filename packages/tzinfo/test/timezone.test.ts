@@ -876,6 +876,17 @@ describe("TCTimezone", () => {
     expect(new TestTimezone("America/New_York").hash()).toBe(rbHash("America/New_York"));
   });
 
+  it("=~ operator matches against identifier", () => {
+    const tz = new TestTimezone("Europe/London");
+    expect(tz.matchOperator(/^Europe\/London$/)).toBe(0);
+    expect(tz.matchOperator(/\/London/)).toBe(6);
+  });
+
+  it("=~ operator returns nil when regexp does not match", () => {
+    const tz = new TestTimezone("Europe/London");
+    expect(tz.matchOperator(/America\/New_York/)).toBeNull();
+  });
+
   it("inspect", () => {
     const tz = new TestTimezone("Europe/London");
     expect(tz.inspect()).toBe("#<TCTimezone::TestTimezone: Europe/London>");
