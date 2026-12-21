@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Redis } from "@blazetrails/redis";
-import { newClient } from "../helper.js";
+import { Redis } from "@blazetrails/redis";
+import { OPTIONS } from "../helper.js";
 
 describe.runIf(process.env.REDIS_URL)("error translation", () => {
   let r: Redis | null = null;
@@ -12,7 +12,7 @@ describe.runIf(process.env.REDIS_URL)("error translation", () => {
   });
 
   it("raises an error from the block unchanged", async () => {
-    r = newClient();
+    r = new Redis(OPTIONS);
     await expect(r.pipelined(() => readFileSync("/nope"))).rejects.toMatchObject({
       code: "ENOENT",
       syscall: "open",

@@ -1,17 +1,18 @@
 import type { Redis } from "@blazetrails/redis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { newClient } from "../helper.js";
+import { Client } from "../helper.js";
 
 describe.runIf(process.env.REDIS_URL)("TestBitpos", () => {
+  const t = new Client();
   let r: Redis;
 
-  beforeEach(async () => {
-    r = newClient();
-    await r.flushdb();
+  beforeEach(async (context) => {
+    await t.setup(context);
+    r = t.r;
   });
 
-  afterEach(() => r.close());
+  afterEach(() => t.teardown());
 
   it("bitpos empty zero", async () => {
     await r.del("foo");

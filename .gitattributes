@@ -9,6 +9,9 @@ packages/mini-magick/test/fixtures/** binary
 # Byte-for-byte copies of vendor/rails/v8.1.4.1/activestorage/test/fixtures/files.
 packages/activestorage/test/fixtures/files/** binary
 
+# Byte-for-byte copies of vendor/redis/v6.1.1/test/support/ssl: the RedisMock TLS server's certificates.
+packages/redis/test/support/ssl/** binary
+
 # Shell scripts must keep LF endings even on Windows checkouts; CRLF makes
 # them unparseable by /usr/bin/env in Linux containers.
 *.sh text eol=lf
