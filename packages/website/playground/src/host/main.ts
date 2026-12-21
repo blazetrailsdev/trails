@@ -119,6 +119,8 @@ let legacy: {
 } | null = null;
 let resetDb = false;
 let memoryDb: Uint8Array | null = null;
+let saving: Promise<void> = Promise.resolve();
+let savePending = false;
 let tmp: Record<string, string> = {};
 let cookies: Record<string, string> = {};
 let current = "";
@@ -1146,8 +1148,14 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "db":
       memoryDb = data.bytes!;
-      if (document.body.dataset.storage === "memory" && owner) {
-        saveDatabase(example, memoryDb).catch((e: unknown) => log("warn", String(e)));
+      if (document.body.dataset.storage === "memory" && owner && !savePending) {
+        savePending = true;
+        saving = saving
+          .then(() => {
+            savePending = false;
+            return saveDatabase(example, memoryDb);
+          })
+          .catch((e: unknown) => log("warn", String(e)));
       }
       break;
     case "storage":
