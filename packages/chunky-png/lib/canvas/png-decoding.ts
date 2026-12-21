@@ -168,7 +168,9 @@ export const PNGDecoding = {
     }
 
     if (transparentColor != null) {
-      image.pixels = image.pixels.map((c) => (c === transparentColor ? Color.TRANSPARENT : c));
+      image.pixels.forEach((c, i) => {
+        image.pixels[i] = c === transparentColor ? Color.TRANSPARENT : c;
+      });
     }
     return image;
   },
@@ -306,7 +308,9 @@ export const PNGDecoding = {
     width: number,
     decodingPalette: Palette,
   ): number[] {
-    return Array.from({ length: width }, (_, i) => decodingPalette.get(stream[pos + i + 1])!);
+    const pixels: number[] = [];
+    for (let i = 1; i <= width; i++) pixels.push(decodingPalette.get(stream[pos + i])!);
+    return pixels;
   },
 
   /** @internal */
@@ -467,7 +471,9 @@ export const PNGDecoding = {
     width: number,
     _decodingPalette: Palette | null,
   ): number[] {
-    return Array.from({ length: width }, (_, i) => Color.grayscale(stream[pos + i + 1]));
+    const pixels: number[] = [];
+    for (let i = 1; i <= width; i++) pixels.push(Color.grayscale(stream[pos + i]));
+    return pixels;
   },
 
   /** @internal */
