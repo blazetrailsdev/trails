@@ -132,11 +132,11 @@ export interface ResolutionShape {
   /**
    * The declaration-name hash of each package an extraction depends on for
    * resolution: every package whose `dist` its read-set reads, and every
-   * package of its closure with nothing built (a build there could resolve an
-   * import that resolved to nothing). Narrower than {@link keyFor}, which
-   * folds in the whole closure, dev dependencies included: run 50672447778
-   * re-extracted `thor`, `rack-test`, `crass` and `actionpackversion` because
-   * a `redis` port added declarations none of them reads.
+   * package of its production closure (`dependencies`, `peerDependencies`,
+   * `optionalDependencies`), where an import that resolved to nothing could
+   * resolve after a build. A package outside the workspace graph has no links,
+   * so only its read-set counts. Dev dependencies, which `lib` does not
+   * import, are left out.
    */
   shapeFor(dirName: string, readSet: ReadSet): ReadSet;
   /** Whether every package of a recorded {@link shapeFor} still declares the same names. */
@@ -162,6 +162,7 @@ export async function resolutionShape(packagesDir: string): Promise<ResolutionSh
     }),
   );
   const graph = await readWorkspaceGraph(packagesDir, dirs);
+  const production = await readWorkspaceGraph(packagesDir, dirs, false);
   const globalKey = hashParts([...names.values()].flat().sort());
   const keys = new Map<string, string>();
   for (const dir of graph.keys()) {
@@ -172,8 +173,7 @@ export async function resolutionShape(packagesDir: string): Promise<ResolutionSh
   return {
     keyFor: (dirName) => keys.get(dirName) ?? globalKey,
     shapeFor(dirName, readSet) {
-      const closure = graph.has(dirName) ? transitiveDeps(graph, dirName) : [...names.keys()];
-      const dirs = new Set(closure.filter((dir) => (names.get(dir) ?? []).length === 0));
+      const dirs = new Set(production.has(dirName) ? transitiveDeps(production, dirName) : []);
       for (const rel of Object.keys(readSet)) {
         const match = /^packages\/([^/]+)\/dist\//.exec(rel);
         if (match) dirs.add(match[1]);
@@ -204,8 +204,11 @@ export async function workspaceClosures(packagesDir: string): Promise<(dir: stri
 async function readWorkspaceGraph(
   packagesDir: string,
   dirs: string[],
+  development = true,
 ): Promise<Map<string, string[]>> {
-  const manifests = await Promise.all(dirs.map(async (dir) => readManifest(packagesDir, dir)));
+  const manifests = await Promise.all(
+    dirs.map(async (dir) => readManifest(packagesDir, dir, development)),
+  );
   const dirOfName = new Map<string, string>();
   for (const manifest of manifests) {
     if (manifest) dirOfName.set(manifest.name, manifest.dir);
@@ -227,7 +230,11 @@ interface PackageManifest {
   deps: string[];
 }
 
-async function readManifest(packagesDir: string, dir: string): Promise<PackageManifest | null> {
+async function readManifest(
+  packagesDir: string,
+  dir: string,
+  development: boolean,
+): Promise<PackageManifest | null> {
   let json: {
     name?: string;
     dependencies?: Record<string, string>;
@@ -243,11 +250,12 @@ async function readManifest(packagesDir: string, dir: string): Promise<PackageMa
   if (typeof json.name !== "string" || json.name.length === 0) return null;
   const declared = Object.keys({
     ...json.dependencies,
-    ...json.devDependencies,
+    ...(development ? json.devDependencies : {}),
     ...json.peerDependencies,
     ...json.optionalDependencies,
   });
-  return { dir, name: json.name, deps: [...declared, ...(await linkedPackages(packagesDir, dir))] };
+  const linked = development ? await linkedPackages(packagesDir, dir) : [];
+  return { dir, name: json.name, deps: [...declared, ...linked] };
 }
 
 async function linkedPackages(packagesDir: string, dir: string): Promise<string[]> {

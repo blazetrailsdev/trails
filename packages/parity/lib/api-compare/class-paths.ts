@@ -74,16 +74,22 @@ function distKey(dir: string): Promise<string> {
   if (key === undefined) {
     key = (async () => {
       const root = path.join(ROOT_DIR, "packages", dir);
-      const dist = await fs
-        .readdir(path.join(root, "dist"), { recursive: true, withFileTypes: true })
+      const entries = await fs
+        .readdir(root, { recursive: true, withFileTypes: true })
         .catch(() => []);
-      const files = dist.filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
-      const manifest = path.join(root, "package.json");
-      const present = await fs.access(manifest).then(
-        () => [manifest],
-        () => [],
-      );
-      return contentFingerprint([...present, ...files], root);
+      const files = entries
+        .filter((e) => e.isFile())
+        .map((e) => path.join(e.parentPath, e.name))
+        .filter((file) => {
+          const [top, ...rest] = path.relative(root, file).split(path.sep);
+          return (
+            top !== "node_modules" &&
+            top !== "lib" &&
+            top !== "test" &&
+            !rest.includes("node_modules")
+          );
+        });
+      return contentFingerprint(files, root);
     })();
     distKeys.set(dir, key);
   }

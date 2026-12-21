@@ -429,14 +429,21 @@ describe("resolutionShape", () => {
     const packagesDir = mkTmp();
     writeManifest(packagesDir, "redis", []);
     writeManifest(packagesDir, "activesupport", ["redis"]);
-    writeManifest(packagesDir, "thor", ["activesupport"]);
+    fs.mkdirSync(path.join(packagesDir, "thor"), { recursive: true });
+    fs.writeFileSync(
+      path.join(packagesDir, "thor", "package.json"),
+      JSON.stringify({
+        name: "@blazetrails/thor",
+        devDependencies: { "@blazetrails/activesupport": "workspace:*" },
+      }),
+    );
     for (const dir of ["redis", "activesupport", "thor"]) {
       writeDist(packagesDir, dir, { "index.d.ts": "" });
     }
     const readSet = { "packages/activesupport/dist/index.d.ts": "x" };
     const before = await resolutionShape(packagesDir);
     const recorded = before.shapeFor("thor", readSet);
-    expect(Object.keys(recorded)).toEqual(["activesupport"]);
+    expect(Object.keys(recorded)).toEqual(["activesupport", "thor"]);
 
     writeDist(packagesDir, "redis", { "commands.d.ts": "" });
     expect((await resolutionShape(packagesDir)).shapeMatches(recorded)).toBe(true);
@@ -445,7 +452,14 @@ describe("resolutionShape", () => {
     expect((await resolutionShape(packagesDir)).shapeMatches(recorded)).toBe(false);
   });
 
-  it("shapes an entry by an unbuilt closure package", async () => {
+  it("shapes a package outside the workspace graph by its read-set alone", async () => {
+    const packagesDir = mkTmp();
+    writeManifest(packagesDir, "redis", []);
+    const recorded = (await resolutionShape(packagesDir)).shapeFor("crass", {});
+    expect(recorded).toEqual({});
+  });
+
+  it("shapes an entry by a production dependency it read nothing from", async () => {
     const packagesDir = mkTmp();
     writeManifest(packagesDir, "redis", []);
     writeManifest(packagesDir, "thor", ["redis"]);
