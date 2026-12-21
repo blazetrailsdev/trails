@@ -1,7 +1,7 @@
 import openid from "openid";
 import { MockRequest, type RackEnv, type RackResponse } from "@blazetrails/rack";
 import { OmniAuth, Strategies } from "@blazetrails/omniauth";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenID } from "../../../lib/omniauth-openid.js";
 import { Memory } from "../../../lib/rack/openid.js";
 import { signedAssertion } from "../../support/assertion.js";
@@ -13,10 +13,9 @@ const SREG_NS = "http://openid.net/extensions/sreg/1.1";
 type Auth = { uid: unknown; provider: unknown; info: { toHash(): Map<string, unknown> } };
 type Authenticate = (...args: unknown[]) => void;
 const npm = openid as unknown as { authenticate: Authenticate };
-const authenticate = npm.authenticate;
 
 afterEach(() => {
-  npm.authenticate = authenticate;
+  vi.restoreAllMocks();
 });
 
 async function callback(
@@ -55,10 +54,10 @@ describe("OmniAuth::Strategies::OpenID", () => {
 
   it("redirects to the provider with the callback URL and trust root", async () => {
     const seen: unknown[] = [];
-    npm.authenticate = (...args) => {
+    vi.spyOn(npm, "authenticate").mockImplementation((...args) => {
       seen.push(...args.slice(0, 4));
       (args[5] as (e: null, url: string) => void)(null, "http://provider/");
-    };
+    });
     const uri = "http://example.org/auth/open_id?openid_url=http://me.example/";
 
     const { response } = await request(uri);
@@ -77,7 +76,9 @@ describe("OmniAuth::Strategies::OpenID", () => {
   });
 
   it("fails with connection-failed when discovery fails", async () => {
-    npm.authenticate = (...args) => (args[5] as (e: object) => void)({ message: "none" });
+    vi.spyOn(npm, "authenticate").mockImplementation((...args) =>
+      (args[5] as (e: object) => void)({ message: "none" }),
+    );
     const { env } = await request("http://example.org/auth/open_id?openid_url=http://me.example/");
     expect(env["omniauth.error.type"]).toBe("connection-failed");
   });
@@ -91,9 +92,9 @@ describe("OmniAuth::Strategies::OpenID", () => {
       "ext1.mode": "fetch_response",
       "ext1.type.e": OpenID.AX.email,
       "ext1.value.e": "ax@example.com",
-      "ext1.type.f": OpenID.AX.firstName,
-      "ext1.count.f": "1",
-      "ext1.value.f.1": "Ada",
+      "ext1.type.first-name": OpenID.AX.firstName,
+      "ext1.count.first-name": "1",
+      "ext1.value.first-name.1": "Ada",
       "ext1.type.l": OpenID.AX.lastName,
       "ext1.value.l": "Lovelace",
       "ext1.type.w": OpenID.AX.website,
@@ -126,6 +127,15 @@ describe("OmniAuth::Strategies::OpenID", () => {
     expect(auth!.uid).toBe("http://unsigned.example/me");
     expect(auth!.info.toHash().get("email")).toBeUndefined();
     expect(auth!.info.toHash().get("nickname")).toBeUndefined();
+  });
+
+  it("fails when a declared ax type has no value", async () => {
+    const { env } = await callback("http://missing.example/me", {
+      "ns.ax": AX_NS,
+      "ax.mode": "fetch_response",
+      "ax.type.email": OpenID.AX.email,
+    });
+    expect(env["omniauth.error.type"]).toBe("Missing value.email in FetchResponse");
   });
 
   it("fails with invalid-credentials without a successful response", async () => {

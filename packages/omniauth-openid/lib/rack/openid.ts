@@ -8,6 +8,7 @@ import {
   type RackResponse,
 } from "@blazetrails/rack";
 import { getAsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
+import { IndexError } from "@blazetrails/ruby-compat/index-error";
 import { rbNilCheck } from "@blazetrails/ruby-compat/no-method-error";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbInspect, rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -205,30 +206,54 @@ export class SRegResponse {
 /** @noRailsEquivalent PERMANENT */
 export class FetchResponse {
   /** @noRailsEquivalent PERMANENT */
-  data: Record<string, string | string[]>;
-
-  constructor(data: Record<string, string | string[]>) {
-    this.data = data;
-  }
+  data = new Map<string, string[]>();
 
   /** @noRailsEquivalent PERMANENT */
   static fromSuccessResponse(successResponse: SuccessResponse): FetchResponse | null {
     const axArgs = successResponse.getSignedNs(AX_NS_URI);
     if (axArgs?.["mode"] !== "fetch_response") return null;
-    const params: Record<string, string> = { "openid.ns.ax": AX_NS_URI };
-    for (const [key, value] of Object.entries(axArgs)) params[`openid.ax.${key}`] = value;
-    const data: Record<string, string | string[]> = {};
-    new openid.AttributeExchange({}).fillResult(params, data);
-    return new FetchResponse(data);
+    const args = new Map(Object.entries(axArgs));
+    const aliases = new Map<string, string>();
+    for (const [k, typeUri] of args) {
+      if (!k.startsWith("type.")) continue;
+      const name = k.slice("type.".length);
+      if (/[,.]/.test(name)) return null;
+      if (aliases.has(typeUri)) {
+        throw new IndexError(
+          `Cannot map ${typeUri} to alias ${name}. It is already mapped to alias ${aliases.get(typeUri)}`,
+        );
+      }
+      aliases.set(typeUri, name);
+    }
+
+    const obj = new FetchResponse();
+    const fetchValue = (key: string): string => {
+      const value = args.get(key);
+      if (value == null) throw new IndexError(`Missing ${key} in FetchResponse`);
+      return value;
+    };
+    for (const [typeUri, name] of aliases) {
+      const countS = args.get(`count.${name}`);
+      const values: string[] = [];
+      if (countS == null) {
+        const value = fetchValue(`value.${name}`);
+        if (value !== "") values.push(value);
+      } else {
+        const count = Number.parseInt(countS, 10) || 0;
+        for (let i = 1; i <= count; i++) values.push(fetchValue(`value.${name}.${i}`));
+      }
+      obj.data.set(typeUri, values);
+    }
+    return obj;
   }
 
   /** @noRailsEquivalent PERMANENT */
   getSingle(typeUri: string): string | null {
-    const values = [Object.hasOwn(this.data, typeUri) ? this.data[typeUri] : []].flat();
+    const values = this.data.get(typeUri) ?? [];
     if (values.length > 1) {
       throw new ArgumentError(`More than one value present for ${rbInspect(typeUri)}`);
     }
-    return values.length === 0 || values[0] === "" ? null : values[0];
+    return values[0] ?? null;
   }
 }
 
@@ -698,7 +723,6 @@ declare module "openid" {
   }
   export class AttributeExchange {
     constructor(options: Record<string, string>);
-    fillResult(params: Record<string, string>, result: Record<string, string | string[]>): void;
   }
   export class OAuthHybrid {
     constructor(options: Record<string, unknown>);
