@@ -1,6 +1,6 @@
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { URI } from "@blazetrails/ruby-compat/uri/common";
-import { ActionableError, cattrAccessor } from "@blazetrails/activesupport";
+import { ActionableError, cattrAccessor, safeConstantize } from "@blazetrails/activesupport";
 import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
 import { CONTENT_LENGTH, CONTENT_TYPE } from "@blazetrails/rack";
 import { LOCATION } from "../constants.js";
@@ -27,14 +27,12 @@ export class ActionableExceptions {
       return rbProcCall(this.app, env) as Promise<RackResponse>;
     }
 
-    const params = request.params;
-    const errorName = String(params["error"] ?? "");
-    const action = String(params["action"] ?? "");
+    await ActionableError.dispatch(
+      safeConstantize(String(request.params["error"] ?? "")),
+      request.params["action"] as string,
+    );
 
-    const cls = ActionableError.lookup(errorName);
-    ActionableError.dispatch(cls, action);
-
-    return this.redirectTo(String(params["location"] ?? ""));
+    return this.redirectTo(String(request.params["location"] ?? ""));
   }
 
   /** @internal */

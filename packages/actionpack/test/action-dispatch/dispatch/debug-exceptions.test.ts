@@ -35,6 +35,7 @@ import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { include } from "@blazetrails/ruby-compat/include";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Lint } from "@blazetrails/rack";
@@ -66,7 +67,10 @@ const RUBY_VERSION: string = "3.4";
 
 const InterceptedErrorInstance = new StandardError();
 
-class CustomActionableError extends ActionableError {}
+class CustomActionableError extends StandardError {
+  declare static action: typeof ActionableError.ClassMethods.action;
+}
+include(CustomActionableError, ActionableError);
 CustomActionableError.action("Action 1", () => null);
 CustomActionableError.action("Action 2", () => null);
 
