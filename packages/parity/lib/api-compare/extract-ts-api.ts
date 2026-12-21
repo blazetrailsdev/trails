@@ -5020,7 +5020,6 @@ function isDefineModuleCall(expr: ts.Expression): expr is ts.CallExpression {
   );
 }
 
-/** An object-literal value that holds no value yet: `undefined` / `null`, through `as` casts. */
 /**
  * `flashKeys: ["notice", "alert"] as string[]` — the default a module's
  * `class << self; attr_accessor :flash_keys; end` is assigned
@@ -5036,6 +5035,7 @@ function isAccessorDefault(expr: ts.Expression): boolean {
   );
 }
 
+/** An object-literal value that holds no value yet: `undefined` / `null`, through `as` casts. */
 function isUnsetSlot(expr: ts.Expression): boolean {
   const e = unwrapAssertions(expr);
   return (ts.isIdentifier(e) && e.text === "undefined") || e.kind === ts.SyntaxKind.NullKeyword;
