@@ -892,6 +892,7 @@ class TestExtractor
     return nil unless stmts.is_a?(Array) && stmts.length == 1
     stmt = stmts[0]
     return nil unless stmt.is_a?(Array) && stmt[0] == :command_call
+    return expect_description(stmt) if expect_receiver?(stmt[1])
     return nil unless stmt[1].is_a?(Array) && stmt[1][0] == :vcall && ident_name(stmt[1][1]) == "is_expected"
     verb = { "to" => "to", "not_to" => "not to", "to_not" => "not to" }[ident_name(stmt[3])]
     matcher = stmt[4].is_a?(Array) ? stmt[4][0] : nil
@@ -901,6 +902,23 @@ class TestExtractor
     return nil unless source
     text = source[col..].rstrip.sub(/\s*\}\z/, "")
     "is expected #{verb} #{text}"
+  end
+
+  # `it { expect(subject.added).to eq({}) }` renders as `is expected to eq {}`
+  # in RSpec, which repeats inside one context, so the example is named by its
+  # statement's source text instead: `expect(subject.added).to eq({})`.
+  def expect_receiver?(recv)
+    recv.is_a?(Array) && recv[0] == :method_add_arg && recv[1].is_a?(Array) &&
+      recv[1][0] == :fcall && ident_name(recv[1][1]) == "expect"
+  end
+
+  def expect_description(stmt)
+    return nil unless %w[to not_to to_not].include?(ident_name(stmt[3]))
+    return nil unless stmt[4].is_a?(Array)
+    line, col = stmt[1][1][1][2]
+    source = @source_lines[line - 1]
+    return nil unless source
+    source[col..].rstrip.sub(/\s*\}\z/, "")
   end
 
   def process_test_macro(args, node)
