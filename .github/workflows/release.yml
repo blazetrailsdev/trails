@@ -17,6 +17,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  libxml2-wasm:
+    name: Rebuild the vendored libxml2-wasm
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/libxml2-wasm.yml
+
   pack:
     name: Build and pack
     if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')
