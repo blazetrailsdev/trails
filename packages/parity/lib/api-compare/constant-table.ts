@@ -70,7 +70,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   hashie: { root: "Hashie", siblings: true },
   omniauth: { root: "OmniAuth", siblings: true },
   "omniauth-rails-csrf-protection": { root: "OmniAuth", siblings: true },
-  "omniauth-openid": { root: "OmniAuth", siblings: true },
+  "omniauth-openid": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "rack-openid": { root: "Rack", siblings: true },
   i18n: { root: "I18n", siblings: true },
   listen: { root: "Listen" },
