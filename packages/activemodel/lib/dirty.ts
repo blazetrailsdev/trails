@@ -95,8 +95,7 @@ export class Dirty {
   }
 
   get previousChanges():
-    | HashWithIndifferentAccess<[unknown, unknown]>
-    | Record<string, [unknown, unknown]> {
+    HashWithIndifferentAccess<[unknown, unknown]> | Record<string, [unknown, unknown]> {
     return this.mutationsBeforeLastSave.changes();
   }
 

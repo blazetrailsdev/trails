@@ -9,8 +9,7 @@ import type {
 } from "@blazetrails/ruby-compat/fs-adapter";
 
 type Entry =
-  | { kind: "file"; data: string | Uint8Array; mtime: Date }
-  | { kind: "dir"; mtime: Date };
+  { kind: "file"; data: string | Uint8Array; mtime: Date } | { kind: "dir"; mtime: Date };
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

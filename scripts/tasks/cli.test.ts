@@ -1615,8 +1615,7 @@ describe("commitAndPush (git mutation flow)", () => {
       raceExitCode: 3,
     });
     const commitCall = execFileSyncMock.mock.calls.find((c) => c[1].includes("commit")) as
-      | unknown[]
-      | undefined;
+      unknown[] | undefined;
     expect(commitCall).toBeDefined();
     const opts = commitCall![2] as { env?: Record<string, string> } | undefined;
     expect(opts?.env?.RFCS_NO_AUTOPUSH).toBe("1");

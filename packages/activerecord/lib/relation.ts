@@ -128,8 +128,7 @@ export type InBatchesOptions = {
 
 /** @internal */
 export type EnumerablePattern<T extends Base> =
-  | ((record: T) => boolean)
-  | (new (...args: never[]) => Base);
+  ((record: T) => boolean) | (new (...args: never[]) => Base);
 
 function valuesEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -391,10 +390,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   /** @internal */
   _offsets: Record<number, T | null> | null = null;
   private _futureResult:
-    | FutureResult
-    | Complete
-    | Promise<{ rows: Result } | { error: unknown }>
-    | null = null;
+    FutureResult | Complete | Promise<{ rows: Result } | { error: unknown }> | null = null;
   /**
    * @internal
    * @noRailsEquivalent CONVERGEABLE relation-load-result-and-deferred-distinct-pk-names-converge

@@ -13,13 +13,7 @@ import type { EncodingTemplate } from "../http/param-builder.js";
 import { UploadedFile, type UploadedFileOptions } from "../http/upload.js";
 
 export type ParamValue =
-  | string
-  | number
-  | boolean
-  | null
-  | Uint8Array
-  | ParamValue[]
-  | { [key: string]: ParamValue };
+  string | number | boolean | null | Uint8Array | ParamValue[] | { [key: string]: ParamValue };
 export type ParamHash = { [key: string]: ParamValue };
 type ParamInput = ParamValue | Hash<string, ParamValue>;
 

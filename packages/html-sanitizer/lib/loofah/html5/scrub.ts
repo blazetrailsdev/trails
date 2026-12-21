@@ -132,13 +132,11 @@ export const Scrub = {
       }
 
       const name = (node.name as string).toLowerCase();
-      if (
-        !(
-          SafeList.ALLOWED_CSS_PROPERTIES.has(name) ||
-          SafeList.ALLOWED_SVG_PROPERTIES.has(name) ||
-          SafeList.SHORTHAND_CSS_PROPERTIES.has(name.split("-")[0])
-        )
-      ) {
+      if (!(
+        SafeList.ALLOWED_CSS_PROPERTIES.has(name) ||
+        SafeList.ALLOWED_SVG_PROPERTIES.has(name) ||
+        SafeList.SHORTHAND_CSS_PROPERTIES.has(name.split("-")[0])
+      )) {
         continue;
       }
 

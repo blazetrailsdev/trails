@@ -33,8 +33,7 @@ export class UsersController extends ApplicationController {
 
   private query(): string | null {
     return (presence(this.params.get("filter")) ?? presence(this.params.get("query"))) as
-      | string
-      | null;
+      string | null;
   }
 
   private async usersScope(): Promise<Scope> {

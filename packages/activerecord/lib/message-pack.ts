@@ -148,9 +148,7 @@ export class Decoder {
     while (i < entry.length) {
       try {
         record.association(entry[i] as string).target = this.decode(entry[i + 1]) as
-          | Base
-          | Base[]
-          | null;
+          Base | Base[] | null;
       } catch (e) {
         if (!(e instanceof AssociationNotFoundError)) throw e;
       }

@@ -1074,7 +1074,7 @@ function layoutsOf(
     }
     ts.forEachChild(node, visit);
   };
-  for (let current: typeof klass | undefined = klass; current; ) {
+  for (let current: typeof klass | undefined = klass; current;) {
     visit(current);
     current = superclassOf(checker, current);
   }

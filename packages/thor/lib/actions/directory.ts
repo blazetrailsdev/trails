@@ -22,8 +22,7 @@ export async function directory(
   ...args: unknown[]
 ): Promise<unknown> {
   const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
-    | Block
-    | undefined;
+    Block | undefined;
   const config = (rbObjIsKindOf(args.at(-1) ?? null, Hash) ? args.pop() : {}) as Record<
     string,
     unknown

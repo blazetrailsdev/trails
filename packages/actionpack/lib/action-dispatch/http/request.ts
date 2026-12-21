@@ -442,9 +442,7 @@ export class Request {
     let pattern = this.getHeader("action_dispatch.route_uri_pattern") as string | undefined;
     if (!pattern) {
       const route = this.getHeader("action_dispatch.route") as
-        | { path: { spec: { toString(): string } } }
-        | null
-        | undefined;
+        { path: { spec: { toString(): string } } } | null | undefined;
       if (route == null) return undefined;
       pattern = route.path.spec.toString();
       this.setHeader("action_dispatch.route_uri_pattern", pattern);
@@ -578,15 +576,13 @@ export class Request {
 
   async resetCsrfToken(): Promise<void> {
     const c = this.controllerInstance as
-      | { resetCsrfToken?: (req: unknown) => Promise<void> }
-      | undefined;
+      { resetCsrfToken?: (req: unknown) => Promise<void> } | undefined;
     if (c && typeof c.resetCsrfToken === "function") await c.resetCsrfToken(this);
   }
 
   async commitCsrfToken(): Promise<void> {
     const c = this.controllerInstance as
-      | { commitCsrfToken?: (req: unknown) => Promise<void> }
-      | undefined;
+      { commitCsrfToken?: (req: unknown) => Promise<void> } | undefined;
     if (c && typeof c.commitCsrfToken === "function") await c.commitCsrfToken(this);
   }
 

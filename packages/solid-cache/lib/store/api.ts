@@ -196,10 +196,7 @@ export const Api = {
    */
   async normalizeKey(this: StoreHost, key: unknown, options?: Options): Promise<Uint8Array> {
     const normalized = (await rbCallSuper(this, Api.normalizeKey, key, options)) as
-      | string
-      | Uint8Array
-      | null
-      | undefined;
+      string | Uint8Array | null | undefined;
     return this.truncateKey(normalized != null ? b(normalized) : null)!;
   },
 

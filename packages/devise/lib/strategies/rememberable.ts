@@ -67,8 +67,7 @@ export class Rememberable extends Authenticatable {
   /** @internal */
   protected rememberCookie(): unknown[] | null {
     return (this._rememberCookie ??= this.cookies().signed.get(this.rememberKey()) as
-      | unknown[]
-      | null);
+      unknown[] | null);
   }
 }
 

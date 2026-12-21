@@ -239,14 +239,10 @@ export class MyAppBillingAccount extends Base {
 }
 export interface MyAppBillingAccount {
   get nestedQualifiedBillingFirm():
-    | MyAppBillingNestedFirm
-    | null
-    | Promise<MyAppBillingNestedFirm | null>;
+    MyAppBillingNestedFirm | null | Promise<MyAppBillingNestedFirm | null>;
   set nestedQualifiedBillingFirm(value: MyAppBillingNestedFirm | null);
   get nestedUnqualifiedBillingFirm():
-    | MyAppBillingNestedFirm
-    | null
-    | Promise<MyAppBillingNestedFirm | null>;
+    MyAppBillingNestedFirm | null | Promise<MyAppBillingNestedFirm | null>;
   set nestedUnqualifiedBillingFirm(value: MyAppBillingNestedFirm | null);
 }
 export interface MyAppBillingAccount {

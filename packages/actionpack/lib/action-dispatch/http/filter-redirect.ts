@@ -24,8 +24,7 @@ export function locationFilters(this: FilterRedirectHost): Array<string | RegExp
   if (this.request) {
     return (
       (this.request.getHeader("action_dispatch.redirect_filter") as
-        | Array<string | RegExp>
-        | undefined) ?? []
+        Array<string | RegExp> | undefined) ?? []
     );
   }
   return [];

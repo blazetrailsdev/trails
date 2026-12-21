@@ -848,27 +848,23 @@ export default {
       tests: ["should correctly sort {'ab' => 'c', :ab => 'a', :a => 'x'}"],
       reason: 'A Ruby Symbol is a JS string, so an example that turns on Symbol-ness has no JS form. PERMANENT: CLAUDE.md § "Symbols vs strings".',
     },
-    ...["http://example.com/%E8", "http://example.com/?%F6", "http://example.com/#%F6"].map(
-      (url): UnportedFile => ({
-        testFile: "uri_spec.rb",
-        className: `when parsed from '${url}'`,
-        tests: ["should be considered to be in normal form"],
-        reason: "unencode decodes a byte that isn't valid UTF-8 to U+FFFD. CONVERGEABLE addressable-uri-invalid-utf8-bytes",
-      }),
-    ),
+    ...["http://example.com/%E8", "http://example.com/?%F6", "http://example.com/#%F6"].map((url): UnportedFile => ({
+      testFile: "uri_spec.rb",
+      className: `when parsed from '${url}'`,
+      tests: ["should be considered to be in normal form"],
+      reason: "unencode decodes a byte that isn't valid UTF-8 to U+FFFD. CONVERGEABLE addressable-uri-invalid-utf8-bytes",
+    })),
     {
       testFile: "uri_spec.rb",
       className: "when normalizing pct-encoded reserved characters",
       tests: ["keeps encoded delimiters in a sorted query"],
       reason: "unencode decodes a byte that isn't valid UTF-8 to U+FFFD. CONVERGEABLE addressable-uri-invalid-utf8-bytes",
     },
-    ...Object.entries(UNPORTED_URI_SPEC_EXAMPLES).map(
-      ([className, tests]): UnportedFile => ({
-        testFile: "uri_spec.rb",
-        className,
-        tests,
-        reason: NOT_CALLED,
-      }),
-    ),
+    ...Object.entries(UNPORTED_URI_SPEC_EXAMPLES).map(([className, tests]): UnportedFile => ({
+      testFile: "uri_spec.rb",
+      className,
+      tests,
+      reason: NOT_CALLED,
+    })),
   ],
 } satisfies PackageParityConfig;

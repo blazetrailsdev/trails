@@ -98,15 +98,13 @@ export class Formatter {
 
       const params: Record<string, unknown> = {};
       for (const key of Object.keys(options)) {
-        if (
-          !(
-            Object.hasOwn(parameterizedParts, key) ||
-            Object.hasOwn(route.defaults, key) ||
-            (pathParams != null &&
-              Object.hasOwn(pathParams, key) &&
-              !Object.hasOwn(originalOptions, key))
-          )
-        ) {
+        if (!(
+          Object.hasOwn(parameterizedParts, key) ||
+          Object.hasOwn(route.defaults, key) ||
+          (pathParams != null &&
+            Object.hasOwn(pathParams, key) &&
+            !Object.hasOwn(originalOptions, key))
+        )) {
           if (key === "__proto__")
             Object.defineProperty(params, key, {
               value: options[key],
@@ -168,12 +166,10 @@ export class Formatter {
     const reversed = [...route.parts].reverse();
     let dropped = 0;
     for (const part of reversed) {
-      if (
-        !(
-          !(Object.hasOwn(options, part) || Object.hasOwn(route.scopeOptions, part)) ||
-          (options[part] == null && recall[part] == null)
-        )
-      ) {
+      if (!(
+        !(Object.hasOwn(options, part) || Object.hasOwn(route.scopeOptions, part)) ||
+        (options[part] == null && recall[part] == null)
+      )) {
         break;
       }
       dropped++;

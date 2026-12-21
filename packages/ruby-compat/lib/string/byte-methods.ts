@@ -218,7 +218,7 @@ function regexpByteSearch(re: RegExp, str: string, pos: number, reverse: boolean
   const sticky = rbRegexp(re, "dy");
   const starts: [number, number][] = [];
   let at = 0;
-  for (let i = 0; ; ) {
+  for (let i = 0; ;) {
     starts.push([i, at]);
     if (i >= str.length) break;
     const ch = String.fromCodePoint(str.codePointAt(i)!);

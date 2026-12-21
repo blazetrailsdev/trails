@@ -119,9 +119,9 @@ describe("PostgresqlAdapterTest", () => {
     const server = newServer({ ...host.cableConfig(), id: "hello-world-42" });
 
     await server.config.loadPubsubAdapter();
-    const adapter = new (server.config.pubsubAdapter() as new (
-      server: Server,
-    ) => SubscriptionAdapter)(server);
+    const adapter = new (
+      server.config.pubsubAdapter() as new (server: Server) => SubscriptionAdapter
+    )(server);
 
     await subscribeAsQueue(host, "channel", adapter, async () => {});
 

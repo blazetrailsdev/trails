@@ -74,8 +74,7 @@ interface DirtyIncludeHost {
 
 export const Dirty = {
   get savedChanges():
-    | HashWithIndifferentAccess<[unknown, unknown]>
-    | Record<string, [unknown, unknown]> {
+    HashWithIndifferentAccess<[unknown, unknown]> | Record<string, [unknown, unknown]> {
     return (this as unknown as DirtyRecord).mutationsBeforeLastSave.changes();
   },
 

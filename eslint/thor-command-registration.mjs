@@ -189,7 +189,7 @@ export default {
       },
       "Program:exit"() {
         let pending = classes.filter((node) => dottedName(node.superClass) !== null);
-        for (let found = true; found; ) {
+        for (let found = true; found;) {
           found = false;
           pending = pending.filter((node) => {
             if (!thorClasses.has(dottedName(node.superClass))) return true;

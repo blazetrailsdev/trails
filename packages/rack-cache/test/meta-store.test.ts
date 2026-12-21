@@ -23,8 +23,7 @@ type Store = any;
 
 export function rackCacheMetaStoreImplementation(
   stores: () =>
-    | { store: Store; entityStore: Store }
-    | Promise<{ store: Store; entityStore: Store }>,
+    { store: Store; entityStore: Store } | Promise<{ store: Store; entityStore: Store }>,
 ): void {
   let store: Store;
   let entityStore: Store;

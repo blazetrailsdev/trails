@@ -103,7 +103,7 @@ export class PartsList extends (DelegateClass(Array) as new (
   }
 
   recursiveDeleteIf(block: (part: PartsListPart) => unknown): void {
-    for (let index = 0; index < this.length; ) {
+    for (let index = 0; index < this.length;) {
       const part = this[index];
       let subList: PartsList;
       if (part.contentType() === "message/rfc822") {

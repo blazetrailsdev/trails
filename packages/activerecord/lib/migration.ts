@@ -389,8 +389,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   ): Promise<void> {
     const rest = [...args] as unknown[];
     const block = (typeof rest[rest.length - 1] === "function" ? rest.pop() : undefined) as
-      | ((t: TableDefinition) => void)
-      | undefined;
+      ((t: TableDefinition) => void) | undefined;
     const last = rest[rest.length - 1];
     const hasOptions = last !== null && typeof last === "object";
     const options = hasOptions
@@ -450,9 +449,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     ...args: [
       tableName: string,
       columnOrOptions?:
-        | string
-        | string[]
-        | { column?: string | string[]; name?: string; ifExists?: boolean },
+        string | string[] | { column?: string | string[]; name?: string; ifExists?: boolean },
       options?: { column?: string | string[]; name?: string; ifExists?: boolean },
     ]
   ): Promise<unknown> {
@@ -780,8 +777,7 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
       return (await this.methodMissing("changeTable", tableName, {}, options)) as T | undefined;
     } else {
       return (await this.methodMissing("changeTable", tableName, options ?? {}, fn)) as
-        | T
-        | undefined;
+        T | undefined;
     }
   }
 
@@ -1052,9 +1048,9 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   get executionStrategy(): ExecutionStrategy {
-    this._executionStrategy ??= new (migrationStrategy() as new (
-      migration: Migration,
-    ) => ExecutionStrategy)(this);
+    this._executionStrategy ??= new (
+      migrationStrategy() as new (migration: Migration) => ExecutionStrategy
+    )(this);
     return this._executionStrategy;
   }
 
@@ -2091,8 +2087,7 @@ export class Current<A extends DatabaseAdapter = DatabaseAdapter> extends Migrat
   ): Promise<void> {
     const rest = [...args];
     const block = (typeof rest[rest.length - 1] === "function" ? rest.pop() : undefined) as
-      | ((t: TableDefinition) => void)
-      | undefined;
+      ((t: TableDefinition) => void) | undefined;
     if (block !== undefined) {
       await super.dropTable(...rest, (t: TableDefinition) =>
         block(this.compatibleTableDefinition(t)),

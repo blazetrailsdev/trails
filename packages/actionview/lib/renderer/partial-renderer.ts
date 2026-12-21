@@ -98,8 +98,7 @@ export class PartialRenderer extends AbstractRenderer {
 
         if (layout)
           content = (await layout.render(view, locals, null, {}, () => content)) as
-            | string
-            | SafeBuffer;
+            string | SafeBuffer;
         payload["cache_hit"] = view.viewRenderer.cacheHits[template.virtualPath as string];
         return this.buildRenderedTemplate(content, template);
       },

@@ -987,7 +987,7 @@ function _coreMethodTable(klass: object): MethodTable | null {
   let table = _resolvedTables.get(klass);
   if (table !== undefined) return table;
   table = null;
-  for (let k: unknown = klass; table === null && typeof k === "function"; ) {
+  for (let k: unknown = klass; table === null && typeof k === "function";) {
     table = CORE_METHOD_TABLES.get(k) ?? null;
     k = Object.getPrototypeOf(k) as unknown;
   }

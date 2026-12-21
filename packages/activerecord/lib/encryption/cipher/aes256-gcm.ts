@@ -76,9 +76,11 @@ export class Aes256Gcm {
         encryptedData.length === 0 ? toBytes(encryptedData) : cipher.update(toBytes(encryptedData));
       return Buffer.concat([decryptedData, cipher.final()]);
     } catch (e) {
-      if (
-        !(e instanceof Cipher.CipherError || e instanceof TypeError || e instanceof ArgumentError)
-      ) {
+      if (!(
+        e instanceof Cipher.CipherError ||
+        e instanceof TypeError ||
+        e instanceof ArgumentError
+      )) {
         throw e;
       }
       throw new Decryption();

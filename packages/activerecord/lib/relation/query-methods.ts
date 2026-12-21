@@ -83,12 +83,10 @@ export class WhereChain<R extends QueryMethodsHost = QueryMethodsHost> {
     const scope = this._scope;
     for (const association of associations) {
       const reflection = this.scopeAssociationReflection(association);
-      if (
-        !(
-          scope.joinsValues.includes(`:${reflection.name}`) ||
-          scope.leftOuterJoinsValues.includes(`:${reflection.name}`)
-        )
-      ) {
+      if (!(
+        scope.joinsValues.includes(`:${reflection.name}`) ||
+        scope.leftOuterJoinsValues.includes(`:${reflection.name}`)
+      )) {
         joinsBang.call(scope, association);
       }
 
@@ -160,10 +158,7 @@ export type AssociationSpec =
   | { [assoc: string]: AssociationSpec | AssociationSpec[] };
 
 export type SelectArg =
-  | string
-  | ArelNode
-  | Record<string, unknown>
-  | readonly (string | ArelNode)[];
+  string | ArelNode | Record<string, unknown> | readonly (string | ArelNode)[];
 
 export type WithArg = Record<
   string,

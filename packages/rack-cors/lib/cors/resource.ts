@@ -95,9 +95,7 @@ export class Resource {
     const headers: Headers = {};
 
     const requestMethod = env[Rack.Cors!.HTTP_ACCESS_CONTROL_REQUEST_METHOD] as
-      | string
-      | null
-      | undefined;
+      string | null | undefined;
     if (requestMethod == null && result.miss(Result.MISS_NO_METHOD)) return headers;
     if (
       !this.methods.includes(requestMethod!.toLowerCase()) &&
@@ -106,9 +104,7 @@ export class Resource {
       return headers;
 
     const requestHeaders = env[Rack.Cors!.HTTP_ACCESS_CONTROL_REQUEST_HEADERS] as
-      | string
-      | null
-      | undefined;
+      string | null | undefined;
     if (
       requestHeaders != null &&
       !this.isAllowHeaders(requestHeaders) &&

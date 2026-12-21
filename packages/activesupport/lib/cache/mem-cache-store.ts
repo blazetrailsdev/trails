@@ -190,13 +190,11 @@ export class MemCacheStore extends Store implements CacheStore {
       for (const [key, value] of rawValues) {
         const entry = this.deserializeEntry(value, { raw: options.raw });
 
-        if (
-          !(
-            entry == null ||
-            entry.isExpired() ||
-            entry.isMismatched((await this.normalizeVersion(keysToNames.get(key), options)) ?? null)
-          )
-        ) {
+        if (!(
+          entry == null ||
+          entry.isExpired() ||
+          entry.isMismatched((await this.normalizeVersion(keysToNames.get(key), options)) ?? null)
+        )) {
           try {
             values.set(keysToNames.get(key), entry.value);
           } catch (error) {
@@ -253,13 +251,11 @@ export class MemCacheStore extends Store implements CacheStore {
     try {
       return await block();
     } catch (error) {
-      if (
-        !(
-          error instanceof DalliError ||
-          error instanceof ConnectionPool.Error ||
-          error instanceof ConnectionPool.TimeoutError
-        )
-      )
+      if (!(
+        error instanceof DalliError ||
+        error instanceof ConnectionPool.Error ||
+        error instanceof ConnectionPool.TimeoutError
+      ))
         throw error;
       const logger = this.logger;
       if (logger) logger.error?.(`DalliError (${error.message}): ${error.message}`);

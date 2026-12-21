@@ -386,8 +386,7 @@ export class TagBuilder {
           configurable: true,
           value(this: TagBuilder, ...args: unknown[]): SafeBuffer | Promise<SafeBuffer> {
             const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
-              | TagBlock
-              | undefined;
+              TagBlock | undefined;
             const { escape = true, ...options } = extractOptionsBang(args);
             const [content = null] = args;
             return this.tagString(name, content, options, { escape: escape as boolean, block });
@@ -432,8 +431,7 @@ export class TagBuilder {
           configurable: true,
           value(this: TagBuilder, ...args: unknown[]): SafeBuffer | Promise<SafeBuffer> {
             const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
-              | TagBlock
-              | undefined;
+              TagBlock | undefined;
             const { escape = true, ...options } = extractOptionsBang(args);
             const [content = null] = args;
             if ((content != null && content !== false) || block) {
@@ -742,9 +740,11 @@ export class TagBuilder {
     key = String(key);
     if (/^[a-z]/.test(key)) key = key.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
     key = `${prefix}-${dasherize(key)}`;
-    if (
-      !(typeof value === "string" || value instanceof SafeBuffer || value instanceof BigDecimal)
-    ) {
+    if (!(
+      typeof value === "string" ||
+      value instanceof SafeBuffer ||
+      value instanceof BigDecimal
+    )) {
       value = ActiveSupportJSON.encode(value);
     }
     return this.tagOption(key, value, escape);

@@ -54,13 +54,7 @@ export type SslOptions = {
   redirect?: unknown;
 };
 type WeekDay =
-  | ":sunday"
-  | ":monday"
-  | ":tuesday"
-  | ":wednesday"
-  | ":thursday"
-  | ":friday"
-  | ":saturday";
+  ":sunday" | ":monday" | ":tuesday" | ":wednesday" | ":thursday" | ":friday" | ":saturday";
 type LogLevel = "debug" | "info" | "warn" | "error" | "fatal" | "unknown";
 
 /** @noRailsEquivalent PERMANENT */

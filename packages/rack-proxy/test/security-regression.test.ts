@@ -300,8 +300,7 @@ describe("SecurityRegressionTest", () => {
           expect(status).toBe(code);
           expect(await consume(body)).toBe(code === 200 ? "ok" : "");
           const cookies = (headers.get("set-cookie") ?? headers.get("Set-Cookie")) as
-            | string
-            | string[];
+            string | string[];
           expect(Array.isArray(cookies) ? cookies : cookies.split("\n")).toEqual(["a=1", "b=2"]);
         });
       }

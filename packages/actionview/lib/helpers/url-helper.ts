@@ -97,9 +97,7 @@ export function _filteredReferrer(this: UrlHelperHost): string | null {
   try {
     if (rbObjRespondTo(this.controller, "request")) {
       const referrer = (this.controller as UrlHelperController).request.env["HTTP_REFERER"] as
-        | string
-        | null
-        | undefined;
+        string | null | undefined;
       if (referrer != null && URI.parse(referrer).scheme !== "javascript") {
         return referrer;
       }

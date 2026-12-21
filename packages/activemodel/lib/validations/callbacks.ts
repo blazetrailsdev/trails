@@ -42,9 +42,7 @@ export interface ValidationCallbacksHost {
 }
 
 export type ValidationCallbackFilter<T extends ValidationCallbacksHost> =
-  | ((record: T["prototype"]) => void | boolean | Promise<void | boolean>)
-  | CallbackObject
-  | string;
+  ((record: T["prototype"]) => void | boolean | Promise<void | boolean>) | CallbackObject | string;
 
 export interface CallbacksInstanceMethods {
   /** @internal */

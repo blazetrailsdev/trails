@@ -6,9 +6,7 @@ import { FileSystemResolver } from "./template/resolver.js";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 
 export type LookupDetails =
-  | TemplateDetails
-  | Requested
-  | Readonly<Record<string, ReadonlyArray<string | symbol> | ":any">>;
+  TemplateDetails | Requested | Readonly<Record<string, ReadonlyArray<string | symbol> | ":any">>;
 
 export interface PathSetResolver {
   findAll(

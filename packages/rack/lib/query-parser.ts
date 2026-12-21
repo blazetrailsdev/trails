@@ -284,15 +284,13 @@ export class QueryParser {
       params[k].push(v);
     } else if (after.startsWith("[]")) {
       let childKey: string;
-      if (
-        !(
-          after[2] === "[" &&
-          after.endsWith("]") &&
-          (childKey = after.substring(3, after.length - 1)) !== "" &&
-          !childKey.includes("[") &&
-          !childKey.includes("]")
-        )
-      ) {
+      if (!(
+        after[2] === "[" &&
+        after.endsWith("]") &&
+        (childKey = after.substring(3, after.length - 1)) !== "" &&
+        !childKey.includes("[") &&
+        !childKey.includes("]")
+      )) {
         childKey = after.substring(2);
       }
       params[k] ??= [];

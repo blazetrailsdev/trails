@@ -96,9 +96,7 @@ export class Proxy {
         return null;
       }
       let data = (await this.input.read(Math.min(length, this.remaining), buffer)) as
-        | string
-        | Uint8Array
-        | null;
+        string | Uint8Array | null;
       if (data == null || data.length === 0) {
         throw new Proxy.InvalidRequest("request body is shorter than Content-Length");
       }
@@ -495,12 +493,10 @@ export class Proxy {
       const lengths = (rbFArray(contentLength) as string[]).flatMap((value) =>
         value.split(",").map((v) => v.trim()),
       );
-      if (
-        !(
-          lengths.every((value) => /^[0-9]+$/.test(value)) &&
-          new Set(lengths.map((v) => Number.parseInt(v, 10))).size === 1
-        )
-      ) {
+      if (!(
+        lengths.every((value) => /^[0-9]+$/.test(value)) &&
+        new Set(lengths.map((v) => Number.parseInt(v, 10))).size === 1
+      )) {
         throw new Net.HTTPBadResponse("invalid backend Content-Length");
       }
       headers.set("Content-Length", Number.parseInt(lengths[0], 10).toString());

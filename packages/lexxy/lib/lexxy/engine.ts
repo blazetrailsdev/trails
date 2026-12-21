@@ -86,8 +86,9 @@ export class Engine extends TrailsEngine {
         const ContentHelper = ActionText.ContentHelper!;
         const tagsHost = class {};
         include(tagsHost, ContentHelper);
-        const defaultAllowedTags =
-          new (tagsHost as unknown as typeof ContentHelper)().sanitizerAllowedTags();
+        const defaultAllowedTags = new (
+          tagsHost as unknown as typeof ContentHelper
+        )().sanitizerAllowedTags();
         ContentHelper.allowedTags = [
           ...defaultAllowedTags,
           "video",
@@ -103,8 +104,9 @@ export class Engine extends TrailsEngine {
 
         const attributesHost = class {};
         include(attributesHost, ContentHelper);
-        const defaultAllowedAttributes =
-          new (attributesHost as unknown as typeof ContentHelper)().sanitizerAllowedAttributes();
+        const defaultAllowedAttributes = new (
+          attributesHost as unknown as typeof ContentHelper
+        )().sanitizerAllowedAttributes();
         ContentHelper.allowedAttributes = [
           ...defaultAllowedAttributes,
           "controls",

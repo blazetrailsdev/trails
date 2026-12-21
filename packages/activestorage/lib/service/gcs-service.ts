@@ -16,8 +16,9 @@ type GoogleAuthClient = Awaited<ReturnType<GoogleAuth["getClient"]>>;
 
 class IAMCredentialsService {
   authorization: unknown = null;
-  client: GoogleAuthClient["transporter"] = new (new Storage().storageTransport.authClient
-    .constructor as GoogleAuthClass)({}).fromAPIKey("").transporter;
+  client: GoogleAuthClient["transporter"] = new (
+    new Storage().storageTransport.authClient.constructor as GoogleAuthClass
+  )({}).fromAPIKey("").transporter;
 
   async signServiceAccountBlob(
     name: string,

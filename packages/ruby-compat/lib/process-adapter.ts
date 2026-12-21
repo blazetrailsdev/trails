@@ -374,7 +374,7 @@ export const stdin: ReadStream & {
     if (rs == null && limit < 0) {
       let str = stdinBuffer;
       stdinBuffer = "";
-      for (let chunk; (chunk = await requireAdapter().stdin.read()) != null; ) str += chunk;
+      for (let chunk; (chunk = await requireAdapter().stdin.read()) != null;) str += chunk;
       if (str === "") return null;
       stdinLineno++;
       return str;
@@ -538,14 +538,7 @@ export function onSignal(name: SignalName, handler: () => void): () => void {
 }
 
 type TrapCommand =
-  | (() => void)
-  | ""
-  | "IGNORE"
-  | "SIG_IGN"
-  | "DEFAULT"
-  | "SIG_DFL"
-  | "SYSTEM_DEFAULT"
-  | "EXIT";
+  (() => void) | "" | "IGNORE" | "SIG_IGN" | "DEFAULT" | "SIG_DFL" | "SYSTEM_DEFAULT" | "EXIT";
 
 const SIGLIST: Record<string, number> = {
   EXIT: 0,
@@ -735,8 +728,7 @@ export function abort(message?: string): never {
  */
 export function exec(
   ...argv:
-    | [exePath: string, ...args: string[]]
-    | [env: Record<string, string | null>, ...args: string[]]
+    [exePath: string, ...args: string[]] | [env: Record<string, string | null>, ...args: string[]]
 ): never {
   const adapter = requireAdapter();
   if (adapter.exec === undefined) {
@@ -1153,12 +1145,11 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     }
     if (runtime() !== "bun") return (chunk) => stream.write(chunk);
     const fs = proc.getBuiltinModule?.("node:fs") as
-      | { writeSync(fd: number, buffer: Uint8Array, offset: number): number }
-      | undefined;
+      { writeSync(fd: number, buffer: Uint8Array, offset: number): number } | undefined;
     if (fs === undefined) return (chunk) => stream.write(chunk);
     return (chunk) => {
       const bytes = new TextEncoder().encode(chunk);
-      for (let offset = 0; offset < bytes.length; ) {
+      for (let offset = 0; offset < bytes.length;) {
         try {
           offset += fs.writeSync(fd, bytes, offset);
         } catch (error) {
@@ -1256,8 +1247,7 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     },
     setSourceMapsSupport: (enabled) => {
       const nodeModule = proc.getBuiltinModule?.("node:module") as
-        | { setSourceMapsSupport?(enabled: boolean): void }
-        | undefined;
+        { setSourceMapsSupport?(enabled: boolean): void } | undefined;
       try {
         nodeModule?.setSourceMapsSupport?.(enabled);
       } catch (e) {
@@ -1266,8 +1256,7 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     },
     registerGenerationalLoader: (generationOf) => {
       const nodeModule = proc.getBuiltinModule?.("node:module") as
-        | { registerHooks?(hooks: ModuleHooks): unknown }
-        | undefined;
+        { registerHooks?(hooks: ModuleHooks): unknown } | undefined;
       if (nodeModule?.registerHooks === undefined) {
         throw new NotImplementedError("registerHooks() function is unimplemented on this machine");
       }

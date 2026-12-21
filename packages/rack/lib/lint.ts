@@ -375,9 +375,9 @@ export class Wrapper {
 
     const protocols = env[RACK_PROTOCOL];
     if (protocols != null && protocols !== false) {
-      if (
-        !(Array.isArray(protocols) && protocols.every((protocol) => typeof protocol === "string"))
-      ) {
+      if (!(
+        Array.isArray(protocols) && protocols.every((protocol) => typeof protocol === "string")
+      )) {
         throw new LintError("rack.protocol must be an Array of Strings");
       }
     }
@@ -396,13 +396,11 @@ export class Wrapper {
       if (!rbObjRespondTo(session, "clear")) {
         throw new LintError(`session ${rbInspect(session)} must respond to clear`);
       }
-      if (
-        !(
-          rbObjRespondTo(session, "toHash") &&
-          rbObjIsKindOf(await rbToHashType(session), Hash) &&
-          !Object.isFrozen(await (rbToHashType(session) as unknown))
-        )
-      ) {
+      if (!(
+        rbObjRespondTo(session, "toHash") &&
+        rbObjIsKindOf(await rbToHashType(session), Hash) &&
+        !Object.isFrozen(await (rbToHashType(session) as unknown))
+      )) {
         throw new LintError(
           `session ${rbInspect(session)} must respond to to_hash and return unfrozen Hash instance`,
         );

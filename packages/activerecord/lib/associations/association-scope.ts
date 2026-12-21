@@ -166,9 +166,8 @@ export class AssociationScope {
 
     const primaryKeyForeignKeyPairs = primaryKey.map((key, i) => [key, foreignKey[i]] as const);
     const constraints = primaryKeyForeignKeyPairs
-      .map(
-        ([joinPrimaryKey, foreignKey]): Nodes.Node =>
-          table.get(joinPrimaryKey).eq(foreignTable.get(foreignKey)),
+      .map(([joinPrimaryKey, foreignKey]): Nodes.Node =>
+        table.get(joinPrimaryKey).eq(foreignTable.get(foreignKey)),
       )
       .reduce((memo, node) => memo.and(node));
 

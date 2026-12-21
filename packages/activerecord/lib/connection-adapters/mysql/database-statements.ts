@@ -157,6 +157,5 @@ export async function isMaxAllowedPacketReached(
 /** @internal */
 export async function maxAllowedPacket(this: MaxAllowedPacketHost): Promise<number | null> {
   return (this._maxAllowedPacket ??= (await this.showVariable("max_allowed_packet")) as
-    | number
-    | null);
+    number | null);
 }

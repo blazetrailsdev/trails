@@ -6,10 +6,7 @@ import { Base } from "../../lib/base.js";
 import { ConnectionAdapters } from "../../lib/namespaces.js";
 
 export type AdapterClassName =
-  | "SQLite3Adapter"
-  | "PostgreSQLAdapter"
-  | "Mysql2Adapter"
-  | "TrilogyAdapter";
+  "SQLite3Adapter" | "PostgreSQLAdapter" | "Mysql2Adapter" | "TrilogyAdapter";
 
 export function currentAdapter(...types: AdapterClassName[]): boolean {
   return types.some(

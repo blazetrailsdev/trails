@@ -377,13 +377,13 @@ export class JoinDependency {
       let keys: string[];
       let id: unknown[];
       if (rtest(node.primaryKey)) {
-        keys = kernelArray(node.primaryKey).map(
-          (column: string) => this.aliases().columnAlias(node, column)!,
+        keys = kernelArray(node.primaryKey).map((column: string) =>
+          this.aliases().columnAlias(node, column)!,
         );
         id = keys.map((key) => row[key]);
       } else {
-        keys = kernelArray(node.reflection.joinPrimaryKey()).map(
-          (column: unknown) => this.aliases().columnAlias(node, toS(column))!,
+        keys = kernelArray(node.reflection.joinPrimaryKey()).map((column: unknown) =>
+          this.aliases().columnAlias(node, toS(column))!,
         );
         id = keys.map(() => null);
       }

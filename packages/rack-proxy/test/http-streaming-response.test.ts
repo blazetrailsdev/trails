@@ -76,8 +76,7 @@ describe("HttpStreamingResponseTest", () => {
     const bytesize = new TextEncoder().encode(bodyString).length;
     expect(bytesize > 0).toBeTruthy();
     const contentLength = (await response.headers()).get("Content-Length") as unknown as
-      | string[]
-      | null;
+      string[] | null;
     expect(contentLength == null ? bytesize : Number(contentLength[0])).toBe(bytesize);
   });
 

@@ -10,9 +10,7 @@ export const Config = {
   configDefaults(this: typeof ViteAssetsConfig): Record<string, unknown> {
     const assetHost = (
       TopLevel.Trails!.application as
-        | { config?: { actionController?: { assetHost?: unknown } | null } | null }
-        | null
-        | undefined
+        { config?: { actionController?: { assetHost?: unknown } | null } | null } | null | undefined
     )?.config?.actionController?.assetHost;
     return rbCallSuper(this, Config.configDefaults, {
       assetHost: typeof assetHost === "function" ? null : assetHost,

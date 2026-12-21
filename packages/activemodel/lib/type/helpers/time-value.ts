@@ -54,11 +54,7 @@ export function userInputInTimeZone(
   value: unknown,
 ): TimeWithZone | Temporal.ZonedDateTime | Temporal.Instant | Time | null {
   return rbFSend(value, "inTimeZone") as
-    | TimeWithZone
-    | Temporal.ZonedDateTime
-    | Temporal.Instant
-    | Time
-    | null;
+    TimeWithZone | Temporal.ZonedDateTime | Temporal.Instant | Time | null;
 }
 
 /** @internal */

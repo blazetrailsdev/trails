@@ -219,20 +219,17 @@ export interface Developer {
   created_onWillChange(): unknown;
   created_onWas(): RubyTime | Temporal.PlainDateTime;
   created_onPreviousChange():
-    | [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime]
-    | null;
+    [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime] | null;
   created_onPreviouslyWas(): RubyTime | Temporal.PlainDateTime;
   restoreCreated_on(): void;
   clearCreated_onChange(): void;
   isSavedChangeToCreated_on(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   savedChangeToCreated_on():
-    | [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime]
-    | null;
+    [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime] | null;
   created_onBeforeLastSave(): RubyTime | Temporal.PlainDateTime;
   isWillSaveChangeToCreated_on(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   created_onChangeToBeSaved():
-    | [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime]
-    | null;
+    [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime] | null;
   created_onInDatabase(): RubyTime | Temporal.PlainDateTime;
   get updated_on(): RubyTime | Temporal.PlainDateTime;
   set updated_on(value: unknown);
@@ -242,20 +239,17 @@ export interface Developer {
   updated_onWillChange(): unknown;
   updated_onWas(): RubyTime | Temporal.PlainDateTime;
   updated_onPreviousChange():
-    | [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime]
-    | null;
+    [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime] | null;
   updated_onPreviouslyWas(): RubyTime | Temporal.PlainDateTime;
   restoreUpdated_on(): void;
   clearUpdated_onChange(): void;
   isSavedChangeToUpdated_on(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   savedChangeToUpdated_on():
-    | [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime]
-    | null;
+    [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime] | null;
   updated_onBeforeLastSave(): RubyTime | Temporal.PlainDateTime;
   isWillSaveChangeToUpdated_on(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   updated_onChangeToBeSaved():
-    | [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime]
-    | null;
+    [RubyTime | Temporal.PlainDateTime, RubyTime | Temporal.PlainDateTime] | null;
   updated_onInDatabase(): RubyTime | Temporal.PlainDateTime;
   constructor: typeof Developer;
 }

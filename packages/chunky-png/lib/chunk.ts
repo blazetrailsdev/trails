@@ -358,11 +358,9 @@ export class InternationalText extends Base {
       content,
       "Z*CCZ*Z*a*",
     ) as [Uint8Array, number, number, Uint8Array, Uint8Array, Uint8Array];
-    if (
-      !(
-        compressed === ChunkyPNG.UNCOMPRESSED_CONTENT || compressed === ChunkyPNG.COMPRESSED_CONTENT
-      )
-    ) {
+    if (!(
+      compressed === ChunkyPNG.UNCOMPRESSED_CONTENT || compressed === ChunkyPNG.COMPRESSED_CONTENT
+    )) {
       throw new ChunkyPNG.NotSupported(`Compression flag ${rbInspect(compressed)} not supported!`);
     }
     if (compression !== ChunkyPNG.COMPRESSION_DEFAULT) {

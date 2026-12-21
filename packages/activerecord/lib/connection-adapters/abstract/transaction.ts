@@ -36,12 +36,8 @@ interface TransactionRecord {
 
 export class TransactionState {
   private _state:
-    | "committed"
-    | "fully_committed"
-    | "rolledback"
-    | "fully_rolledback"
-    | "invalidated"
-    | null = null;
+    "committed" | "fully_committed" | "rolledback" | "fully_rolledback" | "invalidated" | null =
+    null;
   private _children: TransactionState[] | null = null;
 
   constructor(state: TransactionState["_state"] = null) {

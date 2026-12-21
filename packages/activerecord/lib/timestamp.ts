@@ -77,10 +77,7 @@ export async function touchAttributesWithTime(
 }
 
 export type CounterCacheTouchOption =
-  | boolean
-  | string
-  | Array<string | TouchAllOptions>
-  | TouchAllOptions;
+  boolean | string | Array<string | TouchAllOptions> | TouchAllOptions;
 
 export function timestampAttributesForCreateInModel(this: TimestampHost): readonly string[] {
   return (this._timestampAttributesForCreateInModel ??= Object.freeze(

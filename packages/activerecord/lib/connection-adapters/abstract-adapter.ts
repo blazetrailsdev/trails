@@ -370,10 +370,7 @@ export interface AbstractAdapter<RawResult = unknown>
   removeIndex(
     tableName: string,
     columnName?:
-      | string
-      | string[]
-      | { column?: string | string[]; name?: string; ifExists?: boolean }
-      | null,
+      string | string[] | { column?: string | string[]; name?: string; ifExists?: boolean } | null,
     options?: { column?: string | string[]; name?: string; ifExists?: boolean },
   ): Promise<unknown>;
   renameIndex(tableName: string, oldName: string, newName: string): Promise<void>;
