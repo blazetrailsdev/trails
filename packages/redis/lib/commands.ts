@@ -142,36 +142,35 @@ export const HashifyClusterSlotStats = (reply: unknown): unknown[] =>
   });
 
 export const HashifyFunctionList = (reply: unknown): unknown =>
-  (reply as unknown[]).map((library) => {
+  (reply as Record<string, unknown>[]).map((library) => {
     if (!rbObjIsKindOf(library, Hash))
-      library = Object.fromEntries(eachSlice(library as unknown[], 2));
-    const lib = library as Record<string, unknown>;
-    lib["functions"] = (lib["functions"] as unknown[]).map((func) =>
+      library = Object.fromEntries(eachSlice(library as unknown as unknown[], 2));
+    library["functions"] = (library["functions"] as unknown[]).map((func) =>
       rbObjIsKindOf(func, Hash) ? func : Object.fromEntries(eachSlice(func as unknown[], 2)),
     );
-    return lib;
+    return library;
   });
 
 export const HashifyFunctionStats = (reply: unknown): unknown => {
   if (!rbObjIsKindOf(reply, Hash)) reply = Object.fromEntries(eachSlice(reply as unknown[], 2));
-  const stats = reply as Record<string, unknown>;
 
-  const running = stats["running_script"];
-  if (Array.isArray(running)) stats["running_script"] = Object.fromEntries(eachSlice(running, 2));
+  const running = (reply as Record<string, unknown>)["running_script"];
+  if (Array.isArray(running))
+    (reply as Record<string, unknown>)["running_script"] = Object.fromEntries(
+      eachSlice(running, 2),
+    );
 
-  let engines = stats["engines"];
+  let engines = (reply as Record<string, unknown>)["engines"];
   if (!rbObjIsKindOf(engines, Hash))
     engines = Object.fromEntries(eachSlice(engines as unknown[], 2));
-  stats["engines"] = Object.fromEntries(
-    Object.entries(engines as Record<string, unknown>).map(([engine, engineStats]) => [
-      engine,
-      rbObjIsKindOf(engineStats, Hash)
-        ? engineStats
-        : Object.fromEntries(eachSlice(engineStats as unknown[], 2)),
+  (reply as Record<string, unknown>)["engines"] = Object.fromEntries(
+    Object.entries(engines as Record<string, unknown>).map(([k, stats]) => [
+      k,
+      rbObjIsKindOf(stats, Hash) ? stats : Object.fromEntries(eachSlice(stats as unknown[], 2)),
     ]),
   );
 
-  return stats;
+  return reply;
 };
 
 export const Noop = (reply: unknown): unknown => reply;

@@ -13,7 +13,6 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { BaseConnectionError, CommandError, ConnectionError, SubscriptionError } from "./errors.js";
 import { HashRing } from "./hash-ring.js";
 import { Redis, type RedisOptions } from "./redis.js";
-import type { Subscription } from "./subscribe.js";
 import { VERSION } from "./version.js";
 
 type DistributedOptions = RedisOptions & { tag?: RegExp; ring?: HashRing<Redis> };
@@ -1178,17 +1177,14 @@ export class Distributed {
   }
 
   async subscribe(channel: string, ...channelsAndBlock: unknown[]): Promise<unknown> {
-    const block = (rbBlockGivenP(channelsAndBlock.at(-1)) ? channelsAndBlock.pop() : undefined) as (
-      on: Subscription,
-    ) => unknown;
-    const channels = channelsAndBlock as string[];
+    const channels = channelsAndBlock.filter((c) => !rbBlockGivenP(c)) as string[];
     if (channels.length === 0) {
       this._subscribedNode = this.nodeFor(channel);
-      return await this._subscribedNode.subscribe(channel, ...(block ? [block] : []));
+      return await this._subscribedNode.subscribe(channel, ...channelsAndBlock);
     } else {
       return await this.ensureSameNode("subscribe", [channel, ...channels], (node) => {
         this._subscribedNode = node;
-        return node.subscribe(channel, ...channels, ...(block ? [block] : []));
+        return node.subscribe(channel, ...channelsAndBlock);
       });
     }
   }
