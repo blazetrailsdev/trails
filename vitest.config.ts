@@ -378,6 +378,11 @@ const alias = {
   "@blazetrails/rack-test": path.resolve(__dirname, "packages/rack-test/lib/index.ts"),
   "@blazetrails/hashie/": path.resolve(__dirname, "packages/hashie/lib") + "/",
   "@blazetrails/hashie": path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
+  "@blazetrails/omniauth-openid/": path.resolve(__dirname, "packages/omniauth-openid/lib") + "/",
+  "@blazetrails/omniauth-openid": path.resolve(
+    __dirname,
+    "packages/omniauth-openid/lib/rack/openid.ts",
+  ),
   "@blazetrails/omniauth-rails-csrf-protection/":
     path.resolve(__dirname, "packages/omniauth-rails-csrf-protection/lib") + "/",
   "@blazetrails/omniauth-rails-csrf-protection": path.resolve(
@@ -684,6 +689,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/omniauth$/,
     replacement: path.resolve(__dirname, "packages/omniauth/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/omniauth-openid$/,
+    replacement: path.resolve(__dirname, "packages/omniauth-openid/lib/rack/openid.ts"),
   },
   {
     find: /^@blazetrails\/omniauth-rails-csrf-protection$/,

@@ -1,0 +1,9 @@
+[
+  {
+    "package": "rack-openid",
+    "tsFile": "openid.ts",
+    "rubyName": "complete_authentication",
+    "call": "order:constructor,timeoutProtectionFromIdentityServer",
+    "reason": "Rails builds the consumer inside the block it passes to timeout_protection_from_identity_server (rack/openid.rb:155-158); the TS block is an arrow whose `new Consumer` the extractor records ahead of the call it is passed to. Same evaluation order at runtime."
+  }
+]
