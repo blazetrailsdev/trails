@@ -1484,8 +1484,12 @@ try {
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.locator("#tab-console").click();
     await page.locator("#clear").click();
-    await page.locator("#repl-input").fill(reload);
-    await page.locator("#repl-input").press("Enter");
+    // fill() types into whatever holds focus, and chat's composer can take
+    // it from the preview frame mid-fill, leaving #repl-input empty.
+    await page.locator("#repl-input").evaluate((input, code) => {
+      input.value = code;
+      input.form.requestSubmit();
+    }, reload);
     await page
       .locator(`#console .input[data-text="› ${reload}"]`)
       .last()
