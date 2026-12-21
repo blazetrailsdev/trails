@@ -613,7 +613,7 @@
       "dependencies": [
         "@blazetrails/ruby-compat",
         "@blazetrails/libxml2-wasm",
-        "parse5@8.0.1"
+        "parse5@8.1.1"
       ],
       "upstreams": [
         "nokogiri@v1.19.7"
@@ -1343,7 +1343,7 @@
       "license": "(MPL-2.0 OR Apache-2.0)",
       "dependencies": []
     },
-    "entities@8.1.0": {
+    "entities@9.0.0": {
       "license": "BSD-2-Clause",
       "dependencies": []
     },
@@ -1428,10 +1428,10 @@
       "license": "MIT",
       "dependencies": []
     },
-    "parse5@8.0.1": {
+    "parse5@8.1.1": {
       "license": "MIT",
       "dependencies": [
-        "entities@8.1.0"
+        "entities@9.0.0"
       ]
     },
     "path-scurry@3.0.0": {
