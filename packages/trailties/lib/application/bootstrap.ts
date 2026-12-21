@@ -1,4 +1,3 @@
-import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { lookupStore } from "@blazetrails/activesupport/cache";
 import { silenceWarnings } from "@blazetrails/activesupport/core-ext/kernel/reporting";
 import {
@@ -14,6 +13,7 @@ import {
 } from "@blazetrails/activesupport";
 import { Runtime } from "@blazetrails/rack";
 import { File } from "@blazetrails/ruby-compat/file";
+import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { include } from "@blazetrails/ruby-compat/include";
 import { STDERR } from "@blazetrails/ruby-compat/io";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";

@@ -1,5 +1,5 @@
-import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { getEnv, presence } from "@blazetrails/activesupport";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import type { HttpServer } from "@blazetrails/ruby-compat/http-adapter";
 import { Handler } from "@blazetrails/rackup";

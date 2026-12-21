@@ -1,4 +1,3 @@
-import { File } from "@blazetrails/ruby-compat/file";
 import "../constants.unused-routes.generated.js";
 import {
   ConsoleFormatter,
@@ -15,6 +14,7 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import { toA } from "@blazetrails/ruby-compat/array";
+import { File } from "@blazetrails/ruby-compat/file";
 import { publicInstanceMethods } from "@blazetrails/ruby-compat/include";
 import { glob } from "@blazetrails/activesupport/glob";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";

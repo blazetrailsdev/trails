@@ -1,5 +1,5 @@
-import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
 import { resolveTsThenJs } from "@blazetrails/ruby-compat/load";
 import { argv } from "@blazetrails/ruby-compat/process-adapter";
 import { setAppPath } from "../app-path.js";

@@ -1,6 +1,6 @@
-import { Dir } from "@blazetrails/ruby-compat/dir";
 import { classAttribute } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";

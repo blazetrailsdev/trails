@@ -1,4 +1,3 @@
-import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import "../constants.dbconsole.generated.js";
 import {
   AbstractAdapter,
@@ -8,6 +7,7 @@ import {
   ConnectionAdapters,
 } from "@blazetrails/activerecord";
 import { isPresent } from "@blazetrails/activesupport";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";

@@ -13,6 +13,7 @@ import { AppBuilder, AppGenerator } from "../../lib/generators/trails/app/app-ge
 import { TopLevel } from "@blazetrails/activesupport";
 import { Generators } from "../../lib/generators.js";
 import { VERSION } from "../../lib/gem-version.js";
+import { expectWorkspaceRanges } from "../support/workspace-ranges.js";
 
 describe("AppGenerator (trails-only)", () => {
   let tmpDir: string;
@@ -54,43 +55,14 @@ describe("AppGenerator (trails-only)", () => {
   });
 
   it("writes the dependency ranges the workspace's own manifests declare", async () => {
-    const workspace = File.expandPath("../../../..", import.meta.dirname);
-    const manifests = await Promise.all(
-      [
-        File.join(workspace, "package.json"),
-        ...Dir.glob(File.join(workspace, "packages/*/package.json")),
-      ].map(
-        async (file) =>
-          JSON.parse(await File.readAsync(file)) as Record<
-            string,
-            Record<string, string> | undefined
-          >,
-      ),
-    );
-    const ranges = (manifest: Record<string, Record<string, string> | undefined>, name: string) =>
-      ["dependencies", "devDependencies", "optionalDependencies"]
-        .map((field) => manifest[field]?.[name])
-        .filter((range) => range != null);
     await new AppGenerator(
       ["my-app"],
       { skipInstall: true },
       { destinationRoot: tmpDir },
     ).invokeAll();
-    const pkg = JSON.parse(await File.readAsync(File.join(tmpDir, "my-app", "package.json"))) as {
-      dependencies: Record<string, string>;
-      devDependencies: Record<string, string>;
-    };
-    for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
-      if (name.startsWith("@blazetrails/")) continue;
-      const root =
-        name === "typescript"
-          ? ranges(manifests[0], "typescript-6").map((alias) =>
-              alias.replace("npm:typescript@", ""),
-            )
-          : ranges(manifests[0], name);
-      const declared = root.length > 0 ? root : manifests.flatMap((m) => ranges(m, name));
-      expect(declared, name).toContain(range);
-    }
+    await expectWorkspaceRanges(
+      JSON.parse(await File.readAsync(File.join(tmpDir, "my-app", "package.json"))),
+    );
   });
 
   it("ignores public/assets unless the app is API only", async () => {

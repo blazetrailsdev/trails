@@ -9,6 +9,7 @@ import { PluginGenerator } from "../../lib/generators/trails/plugin/plugin-gener
 import { TestCase } from "../../lib/generators/test-case.js";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
+import { expectWorkspaceRanges } from "../support/workspace-ranges.js";
 
 class PluginGeneratorApp extends Application {}
 const tmpRoot = Dir.mktmpdir();
@@ -37,6 +38,13 @@ afterAll(async () => {
 });
 
 describe("PluginGeneratorTest", () => {
+  it("writes the dependency ranges the workspace's own manifests declare", async () => {
+    await capture("stdout", () => t.runGenerator([destinationRoot], { skipInstall: true }));
+    await expectWorkspaceRanges(
+      JSON.parse(await File.readAsync(File.join(destinationRoot, "package.json"))),
+    );
+  });
+
   it("edge option depends on the gemspec packages through github", async () => {
     const generator = t.generator([destinationRoot], { edge: true }) as PluginGenerator;
     const installCommands: string[] = [];
