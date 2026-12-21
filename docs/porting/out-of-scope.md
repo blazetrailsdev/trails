@@ -144,3 +144,41 @@ dependencies, not ports.
   Propshaft. A Rails test arm that exists only for importmap or propshaft
   is dropped. `vite_hanami`, `vite_padrino` and `vite_plugin_legacy` are not
   ported.
+
+## dalli's wire layer is memjs
+
+`@blazetrails/dalli` is a wrapper over npm `memjs`, which speaks memcached's
+binary protocol and owns the socket framing. dalli's own wire layer, the meta
+protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
+
+- Not ported, under `vendor/dalli/v5.5.0/lib/dalli/`: `socket.rb`,
+  `protocol/meta.rb`, `protocol/connection_manager.rb`,
+  `protocol/request_formatter.rb`, `protocol/response_processor.rb`,
+  `protocol/response_buffer.rb` and `pipelined_{getter,setter,deleter}.rb`,
+  with their unit tests. The members of `protocol/base.rb`, `ring.rb` and
+  `client.rb` that drive meta pipelining or build those objects are scoped
+  skips. Both lists are in `packages/dalli/parity.config.ts`.
+- `protocol/connection-manager.ts`, `protocol/response-buffer.ts` and
+  `protocol/held-replies.ts` were ported before the ruling and stay.
+- The members that stand in for `protocol/meta.rb` over memjs (`Base#get`,
+  `Base#set`, `Base#stats` and the frame helpers beside them) carry
+  `@noRailsEquivalent PERMANENT`.
+- These `Dalli::Client` methods need the meta protocol or its pipelining
+  upstream. RFC 0398 ports each under its Rails name, emulated over memjs's
+  binary operations:
+
+  | Method                                                                  | Emulation                                                                                                |
+  | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+  | `append`, `prepend`                                                     | the binary append and prepend commands                                                                   |
+  | `gat`                                                                   | `touch`, then `get`                                                                                      |
+  | `get_multi`, `get_multi_cas`, `set_multi`, `delete_multi`               | keys grouped per server through `Ring`, with the operations issued together                              |
+  | `quiet`, `multi`                                                        | the block's writes are queued and flushed when it exits; a write's error is raised at the flush          |
+  | `fetch_with_lock`                                                       | a lock key taken with `add`, and a stale value the client keeps                                          |
+  | `get_with_metadata`, `get_multi_with_metadata` and their `_result` pair | the value and cas; `hit_before`, `last_access` and `ttl_remaining` are `null`, as only meta reports them |
+  | `with_deadline`                                                         | each memjs operation's timeout is clamped to the time the deadline has left                              |
+
+- Tombstones (`delete` with `invalidate`) have no emulation: the binary
+  protocol cannot express meta's `I` flag.
+- An assertion that only the meta wire can satisfy (a request line, a meta
+  flag, a pipeline's state) is a `PERMANENT-SKIP` that cites this section. A
+  behavior memjs can produce is ported, not skipped.
