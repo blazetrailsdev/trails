@@ -338,6 +338,8 @@ export { IndexError } from "./index-error.js";
 export { StopIteration } from "./stop-iteration.js";
 export { ClosedQueueError } from "./closed-queue-error.js";
 export { RangeError } from "./range-error.js";
+export { ScriptError } from "./script-error.js";
+export { SyntaxError } from "./syntax-error.js";
 export { KeyError } from "./key-error.js";
 export { LocalJumpError } from "./local-jump-error.js";
 export { LoadError } from "./load-error.js";

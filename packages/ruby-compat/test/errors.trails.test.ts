@@ -10,6 +10,12 @@ import { RangeError } from "../lib/range-error.js";
 import { RuntimeError } from "../lib/runtime-error.js";
 import { StandardError } from "../lib/standard-error.js";
 import { Timeout } from "../lib/timeout.js";
+import { Exception } from "../lib/exception.js";
+import { LoadError } from "../lib/load-error.js";
+import { NotImplementedError } from "../lib/not-implemented-error.js";
+import { rbModName } from "../lib/object.js";
+import { ScriptError } from "../lib/script-error.js";
+import { SyntaxError } from "../lib/syntax-error.js";
 
 describe("KeyError", () => {
   it("is an IndexError", () => {
@@ -73,5 +79,21 @@ describe("Timeout::Error", () => {
     expect(error).toBeInstanceOf(RuntimeError);
     expect(error.name).toBe("Timeout::Error");
     expect(error.message).toBe("execution expired");
+  });
+});
+
+describe("SyntaxError", () => {
+  it("is a ScriptError and an Exception, not a StandardError", () => {
+    const error = new SyntaxError("malformed");
+    expect(error).toBeInstanceOf(ScriptError);
+    expect(error).toBeInstanceOf(Exception);
+    expect(error).not.toBeInstanceOf(StandardError);
+    expect(rbModName(SyntaxError)).toBe("SyntaxError");
+  });
+
+  it("reparents LoadError and NotImplementedError under ScriptError", () => {
+    expect(new LoadError("x")).toBeInstanceOf(ScriptError);
+    expect(new NotImplementedError("x")).toBeInstanceOf(ScriptError);
+    expect(new NotImplementedError("x")).not.toBeInstanceOf(StandardError);
   });
 });

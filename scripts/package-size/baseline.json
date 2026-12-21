@@ -113,8 +113,8 @@
       "reason": "Drift already on main (1153246 at 12d1453f53); SimpleDelegator dispatch and the owner of a caller_runs task's promise in ThreadPoolExecutor add 259 bytes (trails#11533)"
     },
     "unpacked": {
-      "value": 5658423,
-      "reason": "Drift already on main (5653109 at run 49967488270); rb_obj_dig, rb_ary_dig, rb_hash_inspect, rb_ary_inspect and extend's frozen check for hashie add 5314 bytes (trails#11522)"
+      "value": 5719700,
+      "reason": "Drift already on main (5710161 at 14d34df54d); ENV.update / ENV.replace, ScriptError and SyntaxError add 9.5 KB (trails#11655)"
     },
     "entries": {
       "value": 690,
