@@ -64,14 +64,7 @@ const _unblockingFunctions = new WeakMap<object, (error: unknown) => void>();
 const _eKillSignal = { killSignal: true };
 const _variables = new WeakMap<object, Map<string, unknown>>();
 
-/**
- * A body a `Timeout.timeout` request raises into
- * (`Timeout::Request`, `vendor/ruby/v3.3.11/lib/timeout.rb:57`): the region the
- * body is blocked in now, or the interrupt it raises when it next blocks.
- *
- * @noRailsEquivalent PERMANENT
- */
-export interface BlockedBody {
+interface BlockedBody {
   pending: { raised: unknown } | null;
   unblock: ((error: unknown) => void) | null;
 }
@@ -90,33 +83,21 @@ function bodySlot(): AsyncContext<BlockedBody> {
 
 /**
  * Runs `block` as `body`, so the regions it blocks in register with `body` as
- * well as with the thread, and `raiseIntoBody` reaches them and no other
+ * well as with the thread, and `Timeout.timeout` interrupts them and no other
  * concurrent body of the same thread, as `Timeout.timeout`'s `Request` names
  * the `Thread.current` it interrupts (`vendor/ruby/v3.3.11/lib/timeout.rb:180`).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function runBody<T>(body: BlockedBody, block: () => T): T {
+export function runBody<T>(
+  body: {
+    pending: { raised: unknown } | null;
+    unblock: ((error: unknown) => void) | null;
+  },
+  block: () => T,
+): T {
   return bodySlot().run(body, block);
-}
-
-/**
- * `Thread#raise` aimed at one body (`Timeout::Request#interrupt`,
- * `vendor/ruby/v3.3.11/lib/timeout.rb:80-87`): wakes the region it is blocked
- * in and answers true, or queues `exc` for its next region and answers false.
- *
- * @nativeForm none
- * @noRailsEquivalent PERMANENT
- */
-export function raiseIntoBody(body: BlockedBody, exc: unknown): boolean {
-  const unblock = body.unblock;
-  if (unblock) {
-    unblock(exc);
-    return true;
-  }
-  body.pending = { raised: exc };
-  return false;
 }
 
 function currentSlot(): AsyncContext<Thread> {

@@ -1,6 +1,6 @@
 import { constSet } from "./include.js";
 import { RuntimeError } from "./runtime-error.js";
-import { raiseIntoBody, runBody, type BlockedBody } from "./thread.js";
+import { runBody } from "./thread.js";
 
 /**
  * Ruby's `Timeout` module (`vendor/ruby/v3.3.11/lib/timeout.rb:25`).
@@ -33,12 +33,17 @@ async function timeout<R>(
 
   message ??= "execution expired";
 
-  const request: BlockedBody = { pending: null, unblock: null };
+  const request: Parameters<typeof runBody>[0] = { pending: null, unblock: null };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       const exc = new (klass ?? TimeoutError)(message);
-      if (!raiseIntoBody(request, exc)) reject(exc);
+      if (request.unblock) {
+        request.unblock(exc);
+      } else {
+        request.pending = { raised: exc };
+        reject(exc);
+      }
     }, sec * 1000);
   });
   try {
