@@ -123,12 +123,12 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4826600,
-      "reason": "Drift already on main (4824354 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 2.2KB"
+      "value": 4984000,
+      "reason": "Vendored libxml2-wasm build links libxml2's HTML module and the extra exports nokogiri seats (nokogiri-libxml2-wasm-export-missing-c-functions)"
     },
     "gzip": {
-      "value": 1383400,
-      "reason": "Drift already on main (1382556 at 944fc4fba0); relation and query Rails 8.1 convergence adds about 780 bytes"
+      "value": 1434100,
+      "reason": "Vendored libxml2-wasm build links libxml2's HTML module and the extra exports nokogiri seats (nokogiri-libxml2-wasm-export-missing-c-functions)"
     }
   }
 }

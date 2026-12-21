@@ -35,6 +35,7 @@ function filesUnder(dir, options = {}) {
  * @returns {string[]} the removed paths
  */
 export function pruneBuild(packageDir) {
+  if (!existsSync(path.join(packageDir, "tsconfig.json"))) return [];
   const outputs = OUT_DIRS.flatMap((dir) =>
     filesUnder(path.join(packageDir, dir), { recursive: true }),
   );

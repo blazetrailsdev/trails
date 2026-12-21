@@ -516,11 +516,16 @@
       "dependencies": [
         "@blazetrails/nokogiri",
         "@blazetrails/ruby-compat",
-        "libxml2-wasm@0.7.2"
+        "@blazetrails/libxml2-wasm"
       ],
       "upstreams": [
         "libxml-ruby@6.0.0"
       ]
+    },
+    "@blazetrails/libxml2-wasm": {
+      "license": "MIT",
+      "dependencies": [],
+      "upstreams": []
     },
     "@blazetrails/listen": {
       "license": "MIT",
@@ -607,7 +612,7 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/ruby-compat",
-        "libxml2-wasm@0.7.2",
+        "@blazetrails/libxml2-wasm",
         "parse5@8.0.1"
       ],
       "upstreams": [
@@ -1381,10 +1386,6 @@
       "dependencies": []
     },
     "lexical@0.44.0": {
-      "license": "MIT",
-      "dependencies": []
-    },
-    "libxml2-wasm@0.7.2": {
       "license": "MIT",
       "dependencies": []
     },
