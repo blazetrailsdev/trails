@@ -61,6 +61,10 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
     expect(connect.mock.calls.at(-1)![0]).toMatchObject({ ca: [] });
     await certStore.addFile(caFile);
     expect(await ping({ sslParams: { certStore } })).toBe("PONG");
+    certStore.setDefaultPaths();
+    expect(await ping({ sslParams: { certStore } })).toBe("PONG");
+    const ca = expect.arrayContaining([...tls.rootCertificates]);
+    expect(connect.mock.calls.at(-1)![0]).toMatchObject({ ca });
   });
 
   it("trusts the host's extra CA certificates by default", async () => {
