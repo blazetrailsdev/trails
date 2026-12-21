@@ -22,8 +22,12 @@ function configWithCacheControl(): Record<string, Record<string, unknown>> {
 }
 
 async function storedMetadata(key: string): Promise<Record<string, unknown>> {
-  const { apiEndpoint, project, bucket } = SERVICE_CONFIGURATIONS.gcs;
-  const storage = new Storage({ apiEndpoint: apiEndpoint as string, projectId: project as string });
+  const { apiEndpoint, authClient, project, bucket } = SERVICE_CONFIGURATIONS.gcs;
+  const storage = new Storage({
+    apiEndpoint: apiEndpoint as string,
+    authClient: authClient as never,
+    projectId: project as string,
+  });
   const [metadata] = await storage
     .bucket(bucket as string)
     .file(key)

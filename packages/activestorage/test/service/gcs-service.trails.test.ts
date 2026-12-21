@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { minutes } from "@blazetrails/activesupport";
 import { OpenSSL } from "@blazetrails/ruby-compat";
+import { Gaxios, type GaxiosOptions } from "@google-cloud/storage";
 import { Service } from "../../lib/service.js";
 import "../../lib/service/configurator.js";
 import { MetadataServerError, MetadataServerNotFoundError } from "../../lib/service/gcs-service.js";
+import { FileNotFoundError, IntegrityError } from "../../lib/errors.js";
 import { gcsConfiguration } from "../support/service-configurations.js";
 
 type Transporter = { defaults: { fetchImplementation?: typeof fetch } };
@@ -129,5 +131,38 @@ describe("GCSService IAM signing", () => {
     const service = iamService({ gsaEmail: "gsa@project.iam.gserviceaccount.com" });
 
     expect((await service.iamClient()).authorization).toBeNull();
+  });
+});
+
+describe("GCSService error mapping", () => {
+  function gcsService(status: number): Service {
+    const service = Service.configure("gcs", { gcs: gcsConfiguration("bucket") });
+    const transport = (
+      service as unknown as { client(): { storageTransport: { authClient: object } } }
+    ).client().storageTransport;
+    const gaxios = new Gaxios();
+    transport.authClient = {
+      getProjectId: async () => "trails",
+      request: (opts: GaxiosOptions) =>
+        gaxios.request({
+          ...opts,
+          retry: false,
+          fetchImplementation: async () =>
+            Response.json({ error: { code: status, message: "stubbed" } }, { status }),
+        }),
+    };
+    return service;
+  }
+
+  it("raises IntegrityError when the upload answers 400", async () => {
+    await expect(
+      gcsService(400).upload("key", { read: () => "Some text" } as never, {
+        checksum: OpenSSL.Digest.MD5.base64digest("Some text"),
+      }),
+    ).rejects.toBeInstanceOf(IntegrityError);
+  });
+
+  it("raises FileNotFoundError when the download answers 404", async () => {
+    await expect(gcsService(404).download("key")).rejects.toBeInstanceOf(FileNotFoundError);
   });
 });

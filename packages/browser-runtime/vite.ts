@@ -81,7 +81,7 @@ const TAB_UNAVAILABLE: Record<string, [message: string, exports: string[]]> = {
   "wasm-vips": ["wasm-vips needs SharedArrayBuffer, which the playground does not serve", []],
   "@google-cloud/storage": [
     "@google-cloud/storage needs Node, and the playground runs in a browser tab",
-    ["ApiError", "Storage"],
+    ["GaxiosError", "Storage"],
   ],
 };
 
