@@ -71,6 +71,16 @@ export function xincludeProcessTreeFlags(): never {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function addDocEntity(): never {
+  throw new NotImplementedError("xmlAddDocEntity");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function newDocPI(): never {
+  throw new NotImplementedError("xmlNewDocPI");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function newDocNode(name: string): Parse5Node {
   return defaultTreeAdapter.createElement(name, html.NS.HTML, []);
 }
