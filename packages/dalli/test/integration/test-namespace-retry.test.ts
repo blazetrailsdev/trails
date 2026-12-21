@@ -92,7 +92,7 @@ describe("Retrying a request with a namespace", () => {
       });
     });
 
-    // BLOCKED: port-dalli-protocol-layer-and-drop-memjs
+    // BLOCKED: dalli-exclude-wire-layer-from-parity
     it.skip("reads the same key on the retry of get_with_metadata and fetch_with_lock", () => {});
   });
 });

@@ -210,7 +210,7 @@ describe("CAS behavior", () => {
         expect(await dc.get("cas_key")).toBe("original");
       });
 
-      // BLOCKED: port-dalli-protocol-layer-and-drop-memjs
+      // BLOCKED: dalli-exclude-wire-layer-from-parity
       it.skip("raises inside a quiet block without discarding earlier quiet writes", () => {});
     });
 
