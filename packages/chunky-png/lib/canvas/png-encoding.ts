@@ -7,10 +7,12 @@ import type { Canvas } from "../canvas.js";
 import { End, Header, ImageData, type ChunkIO } from "../chunk.js";
 import { Color } from "../color.js";
 import { Datastream } from "../datastream.js";
+import type { Palette } from "../palette.js";
 import { ChunkyPNG } from "../namespaces.js";
 
 declare module "../canvas.js" {
   interface Canvas {
+    encodingPalette: Palette | null;
     write: (typeof PNGEncoding)["write"];
     save: (typeof PNGEncoding)["save"];
     toBlob: (typeof PNGEncoding)["toBlob"];
@@ -66,6 +68,17 @@ type ScanlineFilter = (
 ) => void;
 
 export const PNGEncoding = {
+  get encodingPalette(): Palette | null {
+    return null;
+  },
+  set encodingPalette(value: Palette | null) {
+    Object.defineProperty(this, "encodingPalette", {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  },
   write(this: Canvas, io: ChunkIO, constraints: EncodingConstraints | EncodingPreset = {}): void {
     this.toDatastream(constraints).write(io);
   },

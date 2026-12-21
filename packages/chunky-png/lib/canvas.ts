@@ -15,8 +15,6 @@ import { Palette } from "./palette.js";
 import type { Image } from "./image.js";
 
 export class Canvas {
-  encodingPalette: Palette | null = null;
-
   declare width: number;
 
   declare height: number;
