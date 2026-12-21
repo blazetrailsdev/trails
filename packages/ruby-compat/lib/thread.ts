@@ -69,17 +69,7 @@ interface BlockedBody {
   unblock: ((error: unknown) => void) | null;
 }
 
-let _bodyAdapter: unknown = null;
 let _body: AsyncContext<BlockedBody> | null = null;
-
-function bodySlot(): AsyncContext<BlockedBody> {
-  const adapter = getAsyncContext();
-  if (!_body || _bodyAdapter !== adapter) {
-    _bodyAdapter = adapter;
-    _body = adapter.create<BlockedBody>();
-  }
-  return _body;
-}
 
 /**
  * Runs `block` as `body`, so the regions it blocks in register with `body` as
@@ -97,7 +87,8 @@ export function runBody<T>(
   },
   block: () => T,
 ): T {
-  return bodySlot().run(body, block);
+  currentSlot();
+  return _body!.run(body, block);
 }
 
 function currentSlot(): AsyncContext<Thread> {
@@ -105,6 +96,7 @@ function currentSlot(): AsyncContext<Thread> {
   if (!_current || _adapter !== adapter) {
     _adapter = adapter;
     _current = adapter.create<Thread>();
+    _body = adapter.create<BlockedBody>();
   }
   return _current;
 }
@@ -470,7 +462,7 @@ export class Thread<R = unknown> {
    */
   static blockingRegion<T>(exec: (wake: (value: T) => void) => () => void): Promise<T> {
     const th = Thread.current();
-    const body = bodySlot().getStore() ?? null;
+    const body = _body!.getStore() ?? null;
     const pending = _pendingInterrupts.get(th);
     if (pending) {
       _pendingInterrupts.delete(th);
