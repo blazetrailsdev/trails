@@ -35,7 +35,7 @@ interface BootApplication extends BootEngine {
   config: BootEngine["config"] & { helpersPaths?: readonly string[] };
   railties?(): Iterable<object>;
   initializers: { tsort(): BootInitializer[] };
-  initialized?(): boolean;
+  isInitialized?(): boolean;
   autoloaders?: Partial<Record<"main" | "once", BootLoader>>;
 }
 
@@ -64,7 +64,7 @@ export async function buildAutoload({
       (loader): loader is BootLoader => loader != null,
     );
   }
-  if (views && application != null && !application.initialized?.()) {
+  if (views && application != null && !application.isInitialized?.()) {
     application.autoloaders?.main?.enableReloading();
   }
   if (views && application != null) {
@@ -79,7 +79,7 @@ export async function buildAutoload({
       }
     }
   }
-  if (application != null && !application.initialized?.()) {
+  if (application != null && !application.isInitialized?.()) {
     const own = loaders.map((loader) => Object.getOwnPropertyDescriptors(loader));
     for (const loader of loaders) loader.setup = loader.eagerLoad = async () => {};
     try {

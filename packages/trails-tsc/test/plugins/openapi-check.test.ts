@@ -13,7 +13,7 @@ describe("openapi --check", { timeout: 60_000 }, () => {
     const set = routeSet();
     TopLevel.Trails = {
       application: {
-        initialized: () => true,
+        isInitialized: () => true,
         reloadRoutesUnlessLoaded: async () => true,
         routes: () => set,
       },

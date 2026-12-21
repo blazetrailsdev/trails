@@ -195,9 +195,9 @@ describe("Trails", () => {
   it("Trails.initialized() is false before initialize, true after", async () => {
     class InitApp extends Application {}
     Application.register(InitApp);
-    expect(Trails.initialized()).toBe(false);
+    expect(Trails.isInitialized()).toBe(false);
     await Trails.initializeBang();
-    expect(Trails.initialized()).toBe(true);
+    expect(Trails.isInitialized()).toBe(true);
   });
 
   it("Trails.initializeBang() throws when no application is registered", async () => {
@@ -205,7 +205,7 @@ describe("Trails", () => {
   });
 
   it("Trails.initialized() throws when no application is registered (Rails: no allow_nil:)", () => {
-    expect(() => Trails.initialized()).toThrow(/Trails.application is not set/);
+    expect(() => Trails.isInitialized()).toThrow(/Trails.application is not set/);
   });
 
   it("Trails.publicPath returns null when no application is registered", async () => {
