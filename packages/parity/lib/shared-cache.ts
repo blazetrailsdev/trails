@@ -128,7 +128,18 @@ export async function fileHash(file: string): Promise<string | null> {
 export type ReadSet = Record<string, string>;
 
 export interface ResolutionShape {
-  keyFor(dirName: string): string;
+  /**
+   * The declaration-name hash of each package an extraction depends on for
+   * resolution: every package whose `dist` its read-set reads, and every
+   * package of its production closure (`dependencies`, `peerDependencies`,
+   * `optionalDependencies`), where an import that resolved to nothing could
+   * resolve after a build. A package outside the workspace graph has no links,
+   * so only its read-set counts. Dev dependencies, which `lib` does not
+   * import, are left out.
+   */
+  shapeFor(dirName: string, readSet: ReadSet): ReadSet;
+  /** Whether every package of a recorded {@link shapeFor} still declares the same names. */
+  shapeMatches(recorded: ReadSet): boolean;
 }
 
 export async function resolutionShape(packagesDir: string): Promise<ResolutionShape> {
@@ -149,21 +160,46 @@ export async function resolutionShape(packagesDir: string): Promise<ResolutionSh
       );
     }),
   );
-  const graph = await readWorkspaceGraph(packagesDir, dirs);
-  const globalKey = hashParts([...names.values()].flat().sort());
-  const keys = new Map<string, string>();
-  for (const dir of graph.keys()) {
-    const closure = transitiveDeps(graph, dir);
-    keys.set(dir, hashParts(closure.flatMap((dep) => names.get(dep) ?? []).sort()));
+  const production = await readWorkspaceGraph(packagesDir, dirs, false);
+  const namesKey = (dir: string) => hashParts(names.get(dir) ?? []);
+  return {
+    shapeFor(dirName, readSet) {
+      const dirs = new Set(production.has(dirName) ? transitiveDeps(production, dirName) : []);
+      for (const rel of Object.keys(readSet)) {
+        const match = /^packages\/([^/]+)\/dist\//.exec(rel);
+        if (match) dirs.add(match[1]);
+      }
+      return Object.fromEntries([...dirs].sort().map((dir) => [dir, namesKey(dir)]));
+    },
+    shapeMatches: (recorded) =>
+      Object.entries(recorded).every(([dir, key]) => namesKey(dir) === key),
+  };
+}
+
+/**
+ * Each workspace package dir's transitive dependency dirs, itself first: what
+ * a `node` started in `packages/<dir>` can import through its links. An
+ * unknown dir closes over itself alone.
+ */
+export async function workspaceClosures(packagesDir: string): Promise<(dir: string) => string[]> {
+  let dirs: string[];
+  try {
+    dirs = await fs.readdir(packagesDir);
+  } catch {
+    dirs = [];
   }
-  return { keyFor: (dirName) => keys.get(dirName) ?? globalKey };
+  const graph = await readWorkspaceGraph(packagesDir, dirs);
+  return (dir) => transitiveDeps(graph, dir);
 }
 
 async function readWorkspaceGraph(
   packagesDir: string,
   dirs: string[],
+  development = true,
 ): Promise<Map<string, string[]>> {
-  const manifests = await Promise.all(dirs.map(async (dir) => readManifest(packagesDir, dir)));
+  const manifests = await Promise.all(
+    dirs.map(async (dir) => readManifest(packagesDir, dir, development)),
+  );
   const dirOfName = new Map<string, string>();
   for (const manifest of manifests) {
     if (manifest) dirOfName.set(manifest.name, manifest.dir);
@@ -185,7 +221,11 @@ interface PackageManifest {
   deps: string[];
 }
 
-async function readManifest(packagesDir: string, dir: string): Promise<PackageManifest | null> {
+async function readManifest(
+  packagesDir: string,
+  dir: string,
+  development: boolean,
+): Promise<PackageManifest | null> {
   let json: {
     name?: string;
     dependencies?: Record<string, string>;
@@ -201,11 +241,12 @@ async function readManifest(packagesDir: string, dir: string): Promise<PackageMa
   if (typeof json.name !== "string" || json.name.length === 0) return null;
   const declared = Object.keys({
     ...json.dependencies,
-    ...json.devDependencies,
+    ...(development ? json.devDependencies : {}),
     ...json.peerDependencies,
     ...json.optionalDependencies,
   });
-  return { dir, name: json.name, deps: [...declared, ...(await linkedPackages(packagesDir, dir))] };
+  const linked = development ? await linkedPackages(packagesDir, dir) : [];
+  return { dir, name: json.name, deps: [...declared, ...linked] };
 }
 
 async function linkedPackages(packagesDir: string, dir: string): Promise<string[]> {
