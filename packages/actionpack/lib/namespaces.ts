@@ -88,7 +88,6 @@ import type { MimeResponds } from "./action-controller/metal/mime-responds.js";
 import type { Renderers } from "./action-controller/metal/renderers.js";
 import type { DebugExceptions } from "./action-dispatch/middleware/debug-exceptions.js";
 import type { DebugView } from "./action-dispatch/middleware/debug-view.js";
-import type { Helpers as AbstractHelpers } from "./abstract-controller/helpers.js";
 import type { Trailties as AbstractTrailties } from "./abstract-controller/trailties/routes-helpers.js";
 import type { Metal } from "./action-controller/metal.js";
 import type { API } from "./action-controller/api.js";
@@ -100,6 +99,7 @@ type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
 
 const loadPath: Record<string, () => Promise<unknown>> = {
   "action_controller/base": () => import("./action-controller/base.js"),
+  "action_controller/metal": () => import("./action-controller/metal.js"),
   "action_controller/metal/testing": () => import("./action-controller/metal/testing.js"),
   "action_dispatch/http/request": () => import("./action-dispatch/http/request.js"),
   "action_dispatch/middleware/debug_exceptions": () =>
@@ -238,7 +238,6 @@ Session.resolveStore = function (sessionStore: string): unknown {
 ActionDispatch.Session = Session;
 
 export const AbstractController = { name: "AbstractController" } as AutoloadModule & {
-  Helpers: typeof AbstractHelpers;
   Trailties: typeof AbstractTrailties;
 };
 extend(AbstractController, Autoload);
@@ -301,6 +300,7 @@ export const ActionController = { name: "ActionController", loadPath } as Autolo
 };
 extend(ActionController, Autoload);
 ActionController.autoload("Base");
+ActionController.autoload("Metal");
 ActionController.autoloadUnder("metal", () => {
   ActionController.autoload("Testing");
 });

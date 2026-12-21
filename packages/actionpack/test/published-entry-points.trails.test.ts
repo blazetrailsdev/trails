@@ -51,6 +51,8 @@ describe("published entry points", () => {
     expect(entries.map((entry) => getPath().basename(entry))).toEqual([
       "index.ts",
       "system-testing.ts",
+      "helpers.ts",
+      "action-dispatch.ts",
       "testing.ts",
       "rack-cache.ts",
     ]);

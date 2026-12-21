@@ -416,6 +416,10 @@ const alias = {
     "packages/actionpack/lib/action-dispatch/http/rack-cache.ts",
   ),
   "@blazetrails/actionpack/testing": path.resolve(__dirname, "packages/actionpack/lib/testing.ts"),
+  "@blazetrails/actionpack/abstract-controller/helpers": path.resolve(
+    __dirname,
+    "packages/actionpack/lib/abstract-controller/helpers.ts",
+  ),
   "@blazetrails/actionpack/action-dispatch": path.resolve(
     __dirname,
     "packages/actionpack/lib/action-dispatch.ts",

@@ -19,8 +19,8 @@ import { LOAD_PATH, rbFLoad, rbFRequireFile, resolveTsThenJs } from "@blazetrail
 import { rbModName, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { DSL, Task } from "@blazetrails/rake";
+import { Helpers } from "@blazetrails/actionpack/abstract-controller/helpers";
 import {
-  AbstractController,
   MiddlewareStack,
   type DrawCallback,
   type RackApp,
@@ -279,9 +279,7 @@ export class Engine extends Trailtie {
   async helpers(): Promise<object> {
     if (this._helpers) return this._helpers;
     const helpers = {};
-    for (const mod of AbstractController.Helpers.helperModulesFromPaths(
-      await this.helpersPaths(),
-    )) {
+    for (const mod of Helpers.helperModulesFromPaths(await this.helpersPaths())) {
       include(helpers, mod);
     }
     return (this._helpers = helpers);

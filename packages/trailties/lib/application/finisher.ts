@@ -329,6 +329,8 @@ Finisher.initializer(
  */
 export async function _registerAutoloaded(_cpath: unknown, value: unknown): Promise<void> {
   if (typeof value !== "function") return;
+  /** @inventedArm rbFRequire — PERMANENT */
+  await rbFRequire(ActionController.loadPath, "action_controller/metal");
   if (value.prototype instanceof ActionController.Metal) {
     await defineController(value);
   } else {
