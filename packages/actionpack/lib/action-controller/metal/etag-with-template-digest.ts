@@ -7,7 +7,8 @@ import {
   dasherize,
   underscore,
 } from "@blazetrails/activesupport";
-import { Digestor, type LookupContext, type Template } from "@blazetrails/actionview";
+import type { Digestor, LookupContext, Template } from "@blazetrails/actionview";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import { ConditionalGet, type Etagger } from "./conditional-get.js";
 
 /** @internal */
@@ -55,7 +56,7 @@ export function lookupAndDigestTemplate(
   this: EtagWithTemplateDigestHost,
   template: string,
 ): ReturnType<typeof Digestor.digest> {
-  return Digestor.digest({ name: template, format: null, finder: this.lookupContext });
+  return ActionView.Digestor.digest({ name: template, format: null, finder: this.lookupContext });
 }
 
 export const EtagWithTemplateDigest = {};

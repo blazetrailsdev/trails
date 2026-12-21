@@ -1,4 +1,4 @@
-import { RouteSet, type DrawCallback } from "@blazetrails/actionpack";
+import { RouteSet, type DrawCallback } from "@blazetrails/actionpack/action-dispatch";
 import { camelize } from "@blazetrails/activesupport";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { Concern, TopLevel } from "@blazetrails/activesupport";

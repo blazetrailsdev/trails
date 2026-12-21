@@ -20,6 +20,14 @@
       "types": "./dist/system-testing.d.ts",
       "default": "./dist/system-testing.js"
     },
+    "./abstract-controller/helpers": {
+      "types": "./dist/abstract-controller/helpers.d.ts",
+      "default": "./dist/abstract-controller/helpers.js"
+    },
+    "./action-dispatch": {
+      "types": "./dist/action-dispatch.d.ts",
+      "default": "./dist/action-dispatch.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"

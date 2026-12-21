@@ -194,3 +194,4 @@ export class NullLogger {
   static debug(_: string): void {}
   static error(_: string): void {}
 }
+ActionView.Digestor = Digestor;

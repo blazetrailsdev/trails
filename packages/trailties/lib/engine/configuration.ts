@@ -1,4 +1,4 @@
-import { RouteSet, type MiddlewareStack } from "@blazetrails/actionpack";
+import { RouteSet, type MiddlewareStack } from "@blazetrails/actionpack/action-dispatch";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Configuration as RailtieConfiguration } from "../trailtie/configuration.js";

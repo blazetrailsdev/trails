@@ -3,6 +3,7 @@ import { rbClassSuperclass } from "@blazetrails/ruby-compat/object";
 import { LookupContext } from "./lookup-context.js";
 import { PathRegistry } from "./path-registry.js";
 import { PathSet } from "./path-set.js";
+import { ActionView } from "./namespaces.js";
 import type { PathSetResolver } from "./path-set.js";
 
 export type ViewPathsInput =
@@ -194,3 +195,4 @@ extend(ViewPaths, Concern);
 Concern.included.call(ViewPaths, null, function (this: ViewPathsClass) {
   PathRegistry.setViewPaths(this, new PathSet());
 });
+ActionView.ViewPaths = ViewPaths;

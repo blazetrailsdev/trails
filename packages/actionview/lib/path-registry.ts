@@ -1,5 +1,6 @@
 import { File } from "@blazetrails/ruby-compat/file";
 import { PathSet } from "./path-set.js";
+import { ActionView } from "./namespaces.js";
 import { FileSystemResolver } from "./template/resolver.js";
 import type { PathSetResolver } from "./path-set.js";
 
@@ -74,3 +75,4 @@ export class PathRegistry {
     this.fileSystemResolverHooks.length = 0;
   }
 }
+ActionView.PathRegistry = PathRegistry;

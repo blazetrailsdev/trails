@@ -6,10 +6,11 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { NestedDependencies } from "./digestor.js";
 import type { I18nProxy } from "./rendering.js";
-import { Base, type ViewContextClass } from "./base.js";
+import type { Base, ViewContextClass } from "./base.js";
 import { Handlers } from "./template/handlers.js";
 import { Template } from "./template.js";
 import { PathRegistry } from "./path-registry.js";
+import { ActionView } from "./namespaces.js";
 import { PathSet, type PathSetResolver } from "./path-set.js";
 import { Requested } from "./template-details.js";
 
@@ -91,7 +92,7 @@ export class DetailsKey {
   }
 
   static viewContextClass(): ViewContextClass {
-    return (DetailsKey._viewContextClass ??= Base.withEmptyTemplateCache());
+    return (DetailsKey._viewContextClass ??= ActionView.Base.withEmptyTemplateCache());
   }
 
   /** @internal */
@@ -435,8 +436,9 @@ LookupContext.registerDetail("locale", () => {
 });
 LookupContext.registerDetail(
   "formats",
-  () => Base.defaultFormats ?? [":html", ":text", ":js", ":css", ":xml", ":json"],
+  () => ActionView.Base.defaultFormats ?? [":html", ":text", ":js", ":css", ":xml", ":json"],
 );
 LookupContext.registerDetail("variants", () => []);
 LookupContext.registerDetail("handlers", () => Handlers.extensions());
 include(LookupContext, Accessors);
+ActionView.LookupContext = LookupContext;

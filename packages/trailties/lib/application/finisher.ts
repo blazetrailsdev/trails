@@ -17,8 +17,12 @@ import { Initializable, type InitializableClass } from "../initializable.js";
 import { Trails } from "../trails.js";
 import { LazyRouteSet } from "../engine/lazy-route-set.js";
 import type { ConfigurationBlock } from "../trailtie/configuration.js";
-import type { DrawCallback } from "@blazetrails/actionpack";
-import { AbstractController, ActionController, ActionDispatch } from "@blazetrails/actionpack";
+import type { DrawCallback } from "@blazetrails/actionpack/action-dispatch";
+import {
+  AbstractController,
+  ActionController,
+  ActionDispatch,
+} from "@blazetrails/actionpack/action-dispatch";
 
 export interface FinisherRoutes {
   prepend(block: DrawCallback): void;
@@ -325,6 +329,8 @@ Finisher.initializer(
  */
 export async function _registerAutoloaded(_cpath: unknown, value: unknown): Promise<void> {
   if (typeof value !== "function") return;
+  /** @inventedArm rbFRequire — PERMANENT */
+  await rbFRequire(ActionController.loadPath, "action_controller/metal");
   if (value.prototype instanceof ActionController.Metal) {
     await defineController(value);
   } else {

@@ -15,7 +15,7 @@ import {
   CookieJar,
   Mapper,
   type CustomProxies,
-} from "@blazetrails/actionpack";
+} from "@blazetrails/actionpack/action-dispatch";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
 import { Trails } from "../trails.js";
 

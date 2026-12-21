@@ -30,7 +30,7 @@ import {
   mattrAccessor,
   runLoadHooks,
 } from "@blazetrails/activesupport";
-import { Base as ActionViewBase } from "@blazetrails/actionview";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import { Base } from "../base.js";
 
 export class ClientDisconnected extends RuntimeError {}
@@ -263,7 +263,7 @@ export async function process(this: LiveControllerHost, name: string): Promise<v
           if (resp.committed) {
             try {
               if (this.request.format().symbol === ":html") {
-                await (resp.stream as Buffer).write(ActionViewBase.streamingCompletionOnException);
+                await (resp.stream as Buffer).write(ActionView.Base.streamingCompletionOnException);
               }
               (resp.stream as Buffer).callOnError();
             } catch (exception) {
