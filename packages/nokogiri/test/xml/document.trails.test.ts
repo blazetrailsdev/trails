@@ -13,17 +13,6 @@ describe("Nokogiri::XML::Document (trails)", () => {
     expect(doc.errors[0].message).toContain("xmlns: URI rel is not absolute");
   });
 
-  it("root= leaves the root in place when the new root is from another document", () => {
-    const doc = Document.parse("<a/>");
-    const other = Document.parse("<b/>");
-    expect(() => {
-      doc.root = other.root;
-    }).toThrow("Could not reparent node (xmlDocCopyNode)");
-    expect(doc.root!.name).toBe("a");
-    doc.dispose();
-    other.dispose();
-  });
-
   it("canonicalize with a block calls it for the children of a node it hid", () => {
     const doc = Document.parse(`<a xmlns:x="urn:x"><b><c/></b></a>`);
     const c14n = doc.canonicalize(

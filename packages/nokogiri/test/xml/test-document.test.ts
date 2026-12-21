@@ -667,7 +667,7 @@ describe("TestDocument", () => {
       expect(doc.errors).not.toBeEmpty();
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
+    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
     it.skip("document errors", () => {
       const doc = Document.parse("<foo><bar></foo>") as Unported;
 
@@ -1384,13 +1384,13 @@ describe("TestDocument", () => {
         });
       });
 
-      // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
+      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
       it.skip("#dup returns the expected class", () => {
         const doc = (new klass() as unknown as Unported).dup();
         expect(doc).toBeExactInstanceOf(klass);
       });
 
-      // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
+      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
       it.skip("#clone returns the expected class", () => {
         const doc = (new klass() as unknown as Unported).clone();
         expect(doc).toBeExactInstanceOf(klass);
@@ -1432,8 +1432,7 @@ describe("TestDocument", () => {
         expect(doc.root).toBeNull();
       });
 
-      // BLOCKED: nokogiri-libxml2-wasm-export-missing-c-functions
-      it.skip("supports moving nodes across documents", () => {
+      it("supports moving nodes across documents", () => {
         const source = Document.parse("<root>foo</root>");
         const target = new Document();
         expect(target.root).toBeNull();
