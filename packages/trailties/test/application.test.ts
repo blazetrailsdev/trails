@@ -1,3 +1,4 @@
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import type { RackResponse } from "@blazetrails/rack";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
@@ -27,12 +28,12 @@ import { Configuration } from "../lib/application/configuration.js";
 import type { MiddlewareStack } from "@blazetrails/actionpack";
 import { DefaultMiddlewareStack } from "../lib/application/default-middleware-stack.js";
 import {
+  ActionDispatch,
   ActionableExceptions,
   AssumeSSL,
   Callbacks,
   ContentSecurityPolicyMiddleware,
   Cookies,
-  DebugExceptions,
   Executor as ActionDispatchExecutor,
   HostAuthorization,
   Reloader as ActionDispatchReloader,
@@ -49,6 +50,9 @@ import { Collection } from "../lib/initializable.js";
 import { Root } from "../lib/paths.js";
 import { Trails } from "../lib/trails.js";
 import { HelloWorldApp, buildRoutes } from "./fixtures/hello-world/app.js";
+
+await rbFRequire(ActionDispatch.loadPath, "action_dispatch/middleware/debug_exceptions");
+const { DebugExceptions } = ActionDispatch;
 
 const posixPath: PathAdapter = {
   join: (...p) => p.join("/").replace(/\/+/g, "/"),

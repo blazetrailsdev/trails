@@ -66,7 +66,7 @@ describe("PathsTest", { timeout: 120_000 }, () => {
     assertPath(paths.get("vendor"), "vendor");
     assertPath(paths.get("tmp"), "tmp");
     assertPath(paths.get("config"), "config");
-    assertPath(paths.get("config/locales"), "config/locales/en.json");
+    assertPath(paths.get("config/locales"), "config/locales/en.yml");
     assertPath(paths.get("config/environment"), "config/environment.ts");
     assertPath(paths.get("config/environments"), "config/environments/development.ts");
     assertPath(paths.get("config/routes.ts"), "config/routes.ts");

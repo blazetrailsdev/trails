@@ -108,7 +108,6 @@ export {
 export { RequestId, type RequestIdOptions } from "./middleware/request-id.js";
 export { ExceptionWrapper } from "./middleware/exception-wrapper.js";
 export { ShowExceptions } from "./middleware/show-exceptions.js";
-export { DebugExceptions } from "./middleware/debug-exceptions.js";
 export { AssumeSSL } from "./middleware/assume-ssl.js";
 export { ActionableExceptions } from "./middleware/actionable-exceptions.js";
 export { Callbacks } from "./middleware/callbacks.js";
@@ -122,7 +121,6 @@ export {
 } from "./middleware/executor.js";
 export { Reloader } from "./middleware/reloader.js";
 export { PublicExceptions } from "./middleware/public-exceptions.js";
-export { DebugView } from "./middleware/debug-view.js";
 export {
   RemoteIp,
   GetIp,
