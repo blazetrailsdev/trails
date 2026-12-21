@@ -3,7 +3,7 @@ import mysql from "mysql2/promise";
 import { BigDecimal } from "@blazetrails/ruby-compat";
 import { Time as RubyTime } from "@blazetrails/date";
 import { Mysql2, type Client } from "../lib/index.js";
-import { withCoreQuery } from "./support/core-query.js";
+import { withCoreExecute, withCoreQuery } from "./support/core-query.js";
 
 async function clientOn(connection: object): Promise<Client> {
   const createConnection = vi
@@ -110,15 +110,19 @@ describe("mysql2Client cast", () => {
     const invalid: { typeCast?: TypeCast } = {};
     const raw = await clientOn({
       config: invalid,
-      unprepare() {},
-      prepare: async () => ({ statement: { columns: [], parameters: [] } }),
-      execute: async () => (
-        invalid.typeCast!(
-          { ...field("DATETIME", "2026-00-27 14:23:55"), name: "created_at" },
-          next,
+      prepare: async () => ({
+        statement: withCoreExecute(
+          [],
+          [],
+          async () => (
+            invalid.typeCast!(
+              { ...field("DATETIME", "2026-00-27 14:23:55"), name: "created_at" },
+              next,
+            ),
+            [[[null]], [{ name: "created_at" }]]
+          ),
         ),
-        [[[null]], [{ name: "created_at" }]]
-      ),
+      }),
     });
     const result = (await (await raw.prepare("SELECT created_at FROM t WHERE id = ?")).execute(1))!;
     expect(() => result.toA()).toThrow(Mysql2.Error);

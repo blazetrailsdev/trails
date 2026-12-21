@@ -37,7 +37,7 @@ export interface QueryOptions {
   [key: string]: unknown;
 }
 
-type Native = [unknown, mysql.FieldPacket[] | undefined];
+export type Native = [unknown, mysql.FieldPacket[] | undefined];
 
 export interface Mysql2Result<
   Row extends unknown[] | Record<string, unknown> = unknown[] | Record<string, unknown>,
@@ -65,7 +65,7 @@ export interface Mysql2StreamResult<
   ): Promise<Row[]>;
 }
 
-type StreamCommand = {
+export type StreamCommand = {
   once(event: string, listener: (arg: never) => void): unknown;
   stream(): AsyncIterable<unknown[]> & { destroy(error: unknown): unknown };
 };
@@ -251,8 +251,10 @@ const COM_SET_OPTION = 0x1b;
 type Protocol = {
   clientEncoding: string;
   addCommand(command: object): void;
-  query(options: object, onResult?: (this: QueryCommand, e?: unknown) => void): StreamCommand;
-  execute(options: object): StreamCommand;
+  query(
+    options: object,
+    onResult?: (this: QueryCommand, e?: unknown, infileResult?: unknown) => void,
+  ): StreamCommand;
   writePacket(packet: object): void;
   _resetSequenceId(): void;
   handlePacket?: (packet?: EofPacket) => unknown;
@@ -279,6 +281,7 @@ type EofPacket = {
   readInt16(): number;
   readLengthCodedNumber(): number;
   readLengthCodedString(encoding: string): string;
+  readString(len: number, encoding: string): string;
   isEOF(): boolean;
   eofWarningCount(): number;
   eofStatusFlags(): number;
@@ -326,6 +329,8 @@ function readOkEx(packet: EofPacket, encoding: string): Array<[number, string]> 
       } else if (type === Client.SESSION_TRACK_GTIDS) {
         packet.offset += 1;
         info.push([type, packet.readLengthCodedString(encoding)]);
+      } else if (type === Client.SESSION_TRACK_STATE_CHANGE) {
+        info.push([type, packet.readString(itemLength, encoding)]);
       } else {
         info.push([type, packet.readLengthCodedString(encoding)]);
       }
@@ -1115,14 +1120,20 @@ export class Client {
       return this.useResult(this.connection.connection!.query(options), opts);
     }
     const results = await new Promise<Array<Native | globalThis.Error>>((resolve) => {
-      this.connection.connection!.query(options, function (this: QueryCommand, e?: unknown) {
-        const sets: Array<Native | globalThis.Error> = this._rows.map((rows, i) => [
-          rows,
-          this._fields[i],
-        ]);
-        if (e != null) sets.push(e as globalThis.Error);
-        resolve(sets);
-      });
+      this.connection.connection!.query(
+        options,
+        function (this: QueryCommand, e?: unknown, infileResult?: unknown) {
+          const sets: Array<Native | globalThis.Error> = this._rows.map((rows, i) => [
+            rows,
+            this._fields[i],
+          ]);
+          if (e != null) {
+            const failed = this._rows.indexOf(infileResult);
+            sets.splice(failed < 0 ? sets.length : failed, Infinity, e as globalThis.Error);
+          }
+          resolve(sets);
+        },
+      );
     });
     const first = results.shift();
     if (first !== undefined && !Array.isArray(first)) this.raiseMysql2Error(first);
@@ -1232,18 +1243,6 @@ export class Client {
   /** @internal */
   freeResult(result: Result): void {
     if (this.activeResult === result) this.activeResult = undefined;
-  }
-
-  /** @internal */
-  execute(options: Record<string, unknown>, values: unknown[]): Promise<Native> {
-    return (
-      this.connection.execute as unknown as (o: object, v: unknown[]) => Promise<Native>
-    ).call(this.connection, options, values.map(bind));
-  }
-
-  /** @internal */
-  unprepare(options: Record<string, unknown>): unknown {
-    return this.connection.unprepare(options as never);
   }
 
   async prepare(sql: string): Promise<Statement> {

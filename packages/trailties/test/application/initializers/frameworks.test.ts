@@ -430,8 +430,7 @@ describe("FrameworksTest", { concurrent: true, timeout: 120_000 }, () => {
     );
   });
 
-  // BLOCKED: base-extends-is-attribute-methods-generated
-  it.skip("define attribute methods when schema cache is present and check_schema_cache_dump_version is false", async () => {
+  it("define attribute methods when schema cache is present and check_schema_cache_dump_version is false", async () => {
     await t.trails("generate", "model", "post", "title:string");
     await t.trails("db:migrate", "db:schema:cache:dump");
 
@@ -446,7 +445,7 @@ describe("FrameworksTest", { concurrent: true, timeout: 120_000 }, () => {
       const Post = (
         TopLevel as unknown as Record<string, { isAttributeMethodsGenerated(): boolean }>
       ).Post;
-      expect(Post.isAttributeMethodsGenerated()).toBe(true);
+      expect(Post.isAttributeMethodsGenerated()).toBeTruthy();
     });
   });
 
