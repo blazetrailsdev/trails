@@ -44,7 +44,7 @@ describe("TCRubyDataSource", () => {
       ],
       async (puts) => {
         const { rbModName } = await import("@blazetrails/ruby-compat");
-        const { TZInfo } = await import("../../lib/index.js");
+        const { TZInfo } = await import("../../lib/tzinfo.js");
         try {
           await TZInfo.DataSources.RubyDataSource.load();
           const ds = new TZInfo.DataSources.RubyDataSource();
