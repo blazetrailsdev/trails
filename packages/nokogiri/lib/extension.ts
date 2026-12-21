@@ -63,19 +63,6 @@ import { VersionInfo } from "./version/info.js";
 declare module "libxml2-wasm/lib/libxml2.mjs" {
   export function addFunction(func: (...args: number[]) => number, sig: string): number;
   export function xmlOutputBufferCreateIO(handler: libxml2.XmlOutputBufferHandler): number;
-  export function getValue(ptr: number, type: string): number;
-  export function setValue(ptr: number, value: number, type: string): void;
-  export function htmlTagLookup(...args: number[]): number;
-  export function xmlAddDocEntity(...args: number[]): number;
-  export function xmlCopyDoc(...args: number[]): number;
-  export function xmlCopyNode(...args: number[]): number;
-  export function xmlDocCopyNode(...args: number[]): number;
-  export function xmlNewDocFragment(...args: number[]): number;
-  export function xmlNewDocPI(...args: number[]): number;
-  export function xmlParseInNodeContext(...args: number[]): number;
-  export function xmlReadIO(...args: number[]): number;
-  export function xmlXIncludeProcessTreeFlags(...args: number[]): number;
-  export function xmlXIncludeSetFlags(...args: number[]): number;
 }
 
 declare module "libxml2-wasm/lib/nodes.mjs" {
