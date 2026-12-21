@@ -34,6 +34,7 @@ describe("Dotenv::Substitutions::Variable", () => {
   it("expands an undefined name to an empty string", () => {
     expect(Variable.call("$NOPE", env)).toBe("");
     expect(Variable.call("$a", env)).toBe("");
+    expect(Variable.call("$constructor", env)).toBe("");
   });
 
   it("leaves a bare $ alone", () => {
@@ -62,6 +63,8 @@ describe("Dotenv::Substitutions::Command", () => {
   it("does not match empty or unbalanced parentheses", () => {
     expect(Command.call("$()", env)).toBe("$()");
     expect(Command.call("$(echo (hi)", env)).toBe("$(echo (hi)");
+    expect(Command.call("$(())", env)).toBe("$(())");
+    expect(Command.call("$(echo ())", env)).toBe("$(echo ())");
   });
 
   it("chomps one line ending", () => {

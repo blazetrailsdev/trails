@@ -12,12 +12,13 @@ function interpolatedShellCommand(
     let end = -1;
     for (let j = i + 1; j < value.length; j++) {
       if (value[j] === "(") depth++;
+      else if (value[j] === ")" && value[j - 1] === "(") break;
       else if (value[j] === ")" && --depth === 0) {
         end = j + 1;
         break;
       }
     }
-    if (end === -1 || end - i <= 3) continue;
+    if (end === -1) continue;
     const backslash = i > from && value[i - 1] === "\\";
     return { index: backslash ? i - 1 : i, end, backslash, cmd: value.slice(i + 1, end) };
   }

@@ -106,7 +106,7 @@ export async function rbFBackquote(str: string): Promise<string> {
 
   const [prog, env, args] = rbExecargNew([str]);
   const [stdout, stderr, data] = await adapter.capture3(prog, env, args, "");
-  if (data.error !== undefined) throw data.error;
+  if (data.error !== undefined) rbSyserrFailStr(data.error, prog);
   if (stderr !== "") STDERR.write(stderr);
   rbLastStatusSet(new Process.Status(data));
 
