@@ -44,6 +44,9 @@ describe("ENV.update", () => {
     });
     expect(a[0]).toEqual(["foo", "0", "1"]);
     expect(a[1]).toEqual(["bar", "3", "4"]);
+  });
+
+  it("yields key, the old value and the new value when replacing an entry", () => {
     envUpdate({ foo: "0", bar: "3" });
     envUpdate({ foo: "1", bar: "4" }, (_key, _old, nw) => String(Number(nw) + 1));
     expect(env.foo).toBe("2");
