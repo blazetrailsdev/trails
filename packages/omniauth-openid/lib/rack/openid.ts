@@ -47,13 +47,15 @@ export class Memory implements Store {
   }
 
   loadAssociation(handle: string): unknown {
-    const association = this.associations.get(handle) as { expiresAt: number } | undefined;
+    const association = this.associations.get(handle) as
+      | { provider: unknown; type: string; secret: string; expiresAt: number }
+      | undefined;
     if (association === undefined) return null;
     if (association.expiresAt <= Date.now()) {
       this.associations.delete(handle);
       return null;
     }
-    return association;
+    return { provider: association.provider, type: association.type, secret: association.secret };
   }
 
   removeAssociation(handle: string): boolean {
@@ -70,9 +72,12 @@ type Hooks = {
 
 /** @noRailsEquivalent PERMANENT */
 const currentStore = getAsyncContext().create<Store>();
+/** @noRailsEquivalent PERMANENT */
 const npmHooks = openid as unknown as Hooks;
+/** @noRailsEquivalent PERMANENT */
 const { saveAssociation, loadAssociation, removeAssociation } = npmHooks;
 
+/** @noRailsEquivalent PERMANENT */
 npmHooks.saveAssociation = (provider, type, handle, secret, expiry, callback) => {
   const store = currentStore.getStore();
   if (store === undefined) return saveAssociation(provider, type, handle, secret, expiry, callback);
@@ -81,6 +86,7 @@ npmHooks.saveAssociation = (provider, type, handle, secret, expiry, callback) =>
     (error: unknown) => callback(error),
   );
 };
+/** @noRailsEquivalent PERMANENT */
 npmHooks.loadAssociation = (handle, callback) => {
   const store = currentStore.getStore();
   if (store === undefined) return loadAssociation(handle, callback);
@@ -89,6 +95,7 @@ npmHooks.loadAssociation = (handle, callback) => {
     (error: unknown) => callback(error),
   );
 };
+/** @noRailsEquivalent PERMANENT */
 npmHooks.removeAssociation = (handle) => {
   const store = currentStore.getStore();
   return store === undefined ? removeAssociation(handle) : store.removeAssociation(handle);
