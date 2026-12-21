@@ -1,3 +1,4 @@
+import type {} from "@blazetrails/vitest-matchers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Errno } from "@blazetrails/ruby-compat/errno";
@@ -38,11 +39,111 @@ function captureOutput(block: () => unknown): string {
   }
 }
 
-describe("Dotenv", () => {
-  type Filename = Parameters<typeof Dotenv.loadBang>[0];
+function receiveNewAndCallOriginal() {
+  const { Environment } = Dotenv;
+  return vi.spyOn(Dotenv, "Environment").mockImplementation(function (...args) {
+    return new Environment(...args);
+  });
+}
 
-  let envFiles: Filename[];
-  let subject: () => Record<string, unknown>;
+function expand(path: string): string {
+  return File.expandPath(path);
+}
+
+type Filename = Parameters<typeof Dotenv.loadBang>[0];
+
+let envFiles: Filename[];
+let subject: () => Record<string, unknown>;
+
+function sharedLoad(): void {
+  describe("with no args", () => {
+    beforeEach(() => {
+      envFiles = [];
+    });
+
+    it("defaults to .env", () => {
+      const environmentNew = receiveNewAndCallOriginal();
+      subject();
+      expect(environmentNew).toHaveBeenCalledExactlyOnceWith(expand(".env"), expect.anything());
+    });
+  });
+
+  describe("with a tilde path", () => {
+    beforeEach(() => {
+      envFiles = ["~/.env"];
+    });
+
+    it("expands the path", () => {
+      const expected = expand("~/.env");
+      const environment = new Dotenv.Environment(".env");
+      const environmentNew = vi.spyOn(Dotenv, "Environment").mockImplementation(function () {
+        return environment;
+      });
+      subject();
+      expect(environmentNew).toHaveBeenCalledExactlyOnceWith(expected, expect.anything());
+    });
+  });
+
+  describe("with multiple files", () => {
+    beforeEach(() => {
+      envFiles = [".env", fixturePath("plain.env")];
+    });
+
+    const expected = {
+      OPTION_A: "1",
+      OPTION_B: "2",
+      OPTION_C: "3",
+      OPTION_D: "4",
+      OPTION_E: "5",
+      PLAIN: "true",
+      DOTENV: "true",
+    };
+
+    it("loads all files", () => {
+      subject();
+      for (const [key, value] of Object.entries(expected)) {
+        expect(ENV[key]).toBe(value);
+      }
+    });
+
+    it("returns hash of loaded variables", () => {
+      expect(subject()).toEqual(expected);
+    });
+
+    it("does not return unchanged variables", () => {
+      setEnv("OPTION_A", "1");
+      expect(subject()).not.toHaveKey("OPTION_A");
+    });
+  });
+}
+
+function sharedOverwrite(): void {
+  sharedLoad();
+
+  describe("with multiple files", () => {
+    beforeEach(() => {
+      envFiles = [fixturePath("important.env"), fixturePath("plain.env")];
+    });
+
+    const expected = {
+      OPTION_A: "abc",
+      OPTION_B: "2",
+      OPTION_C: "3",
+      OPTION_D: "4",
+      OPTION_E: "5",
+      PLAIN: "false",
+    };
+
+    it("respects the file importance order", () => {
+      subject();
+      for (const [key, value] of Object.entries(expected)) {
+        expect(ENV[key]).toBe(value);
+      }
+    });
+  });
+}
+
+describe("Dotenv", () => {
   let savedEnv: Record<string, string | undefined>;
   let savedPwd: string;
 
@@ -57,94 +158,6 @@ describe("Dotenv", () => {
     Dir.chdir(savedPwd);
     envReplace(savedEnv);
   });
-
-  function sharedLoad(): void {
-    describe("with no args", () => {
-      beforeEach(() => {
-        envFiles = [];
-      });
-
-      it("defaults to .env", () => {
-        const environmentNew = receiveNewAndCallOriginal();
-        subject();
-        expect(environmentNew).toHaveBeenCalledExactlyOnceWith(expand(".env"), expect.anything());
-      });
-    });
-
-    describe("with a tilde path", () => {
-      beforeEach(() => {
-        envFiles = ["~/.env"];
-      });
-
-      it("expands the path", () => {
-        const expected = expand("~/.env");
-        const environment = new Dotenv.Environment(".env");
-        const environmentNew = vi.spyOn(Dotenv, "Environment").mockImplementation(function () {
-          return environment;
-        });
-        subject();
-        expect(environmentNew).toHaveBeenCalledExactlyOnceWith(expected, expect.anything());
-      });
-    });
-
-    describe("with multiple files", () => {
-      beforeEach(() => {
-        envFiles = [".env", fixturePath("plain.env")];
-      });
-
-      const expected = {
-        OPTION_A: "1",
-        OPTION_B: "2",
-        OPTION_C: "3",
-        OPTION_D: "4",
-        OPTION_E: "5",
-        PLAIN: "true",
-        DOTENV: "true",
-      };
-
-      it("loads all files", () => {
-        subject();
-        for (const [key, value] of Object.entries(expected)) {
-          expect(ENV[key]).toBe(value);
-        }
-      });
-
-      it("returns hash of loaded variables", () => {
-        expect(subject()).toEqual(expected);
-      });
-
-      it("does not return unchanged variables", () => {
-        setEnv("OPTION_A", "1");
-        expect(subject()).not.toHaveProperty("OPTION_A");
-      });
-    });
-  }
-
-  function sharedOverwrite(): void {
-    sharedLoad();
-
-    describe("with multiple files", () => {
-      beforeEach(() => {
-        envFiles = [fixturePath("important.env"), fixturePath("plain.env")];
-      });
-
-      const expected = {
-        OPTION_A: "abc",
-        OPTION_B: "2",
-        OPTION_C: "3",
-        OPTION_D: "4",
-        OPTION_E: "5",
-        PLAIN: "false",
-      };
-
-      it("respects the file importance order", () => {
-        subject();
-        for (const [key, value] of Object.entries(expected)) {
-          expect(ENV[key]).toBe(value);
-        }
-      });
-    });
-  }
 
   describe("load", () => {
     let options: { overwrite?: boolean | "warn"; ignore?: boolean };
@@ -183,10 +196,8 @@ describe("Dotenv", () => {
         expect(subject).not.toThrow();
       });
 
-      it("does not change ENV", () => {
-        const before = rbInspect(ENV);
-        subject();
-        expect(rbInspect(ENV)).toBe(before);
+      it("does not change ENV", async () => {
+        await expect(subject).not.toChange(() => rbInspect(ENV));
       });
     });
 
@@ -280,10 +291,8 @@ describe("Dotenv", () => {
         expect(subject).not.toThrow();
       });
 
-      it("does not change ENV", () => {
-        const before = rbInspect(ENV);
-        subject();
-        expect(rbInspect(ENV)).toBe(before);
+      it("does not change ENV", async () => {
+        await expect(subject).not.toChange(() => rbInspect(ENV));
       });
     });
   });
@@ -353,15 +362,4 @@ describe("Dotenv", () => {
       });
     });
   });
-
-  function receiveNewAndCallOriginal() {
-    const { Environment } = Dotenv;
-    return vi.spyOn(Dotenv, "Environment").mockImplementation(function (...args) {
-      return new Environment(...args);
-    });
-  }
-
-  function expand(path: string): string {
-    return File.expandPath(path);
-  }
 });
