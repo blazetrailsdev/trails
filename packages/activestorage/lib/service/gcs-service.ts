@@ -1,5 +1,5 @@
 import "../constants.gcs-service.generated.js";
-import { ApiError, Storage, type Bucket, type File } from "@google-cloud/storage";
+import { GaxiosError, Storage, type Bucket, type File } from "@google-cloud/storage";
 import { isPresent } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { fetch } from "@blazetrails/ruby-compat/hash";
@@ -10,13 +10,13 @@ import type { Filename } from "../app/models/active-storage/filename.js";
 import { Service } from "../service.js";
 
 type UploadableIO = { read(): string | Uint8Array | null };
-type GoogleAuth = Storage["authClient"];
+type GoogleAuth = Storage["storageTransport"]["authClient"];
 type GoogleAuthClass = new (options: object) => GoogleAuth;
 type GoogleAuthClient = Awaited<ReturnType<GoogleAuth["getClient"]>>;
 
 class IAMCredentialsService {
   authorization: unknown = null;
-  client: GoogleAuthClient["transporter"] = new (new Storage().authClient
+  client: GoogleAuthClient["transporter"] = new (new Storage().storageTransport.authClient
     .constructor as GoogleAuthClass)({}).fromAPIKey("").transporter;
 
   async signServiceAccountBlob(
@@ -106,7 +106,7 @@ export class GCSService extends Service {
             },
           });
       } catch (error) {
-        if (error instanceof ApiError && error.code === 400) throw new IntegrityError();
+        if (error instanceof GaxiosError && error.code === 400) throw new IntegrityError();
         throw error;
       }
     });
@@ -132,7 +132,7 @@ export class GCSService extends Service {
           const [contents] = await (await this.fileFor(key))!.download();
           return new Uint8Array(contents);
         } catch (error) {
-          if (error instanceof ApiError && error.code === 404) throw new FileNotFoundError();
+          if (error instanceof GaxiosError && error.code === 404) throw new FileNotFoundError();
           throw error;
         }
       });
@@ -180,7 +180,7 @@ export class GCSService extends Service {
         });
         return new Uint8Array(contents);
       } catch (error) {
-        if (error instanceof ApiError && error.code === 404) throw new FileNotFoundError();
+        if (error instanceof GaxiosError && error.code === 404) throw new FileNotFoundError();
         throw error;
       }
     });
@@ -191,7 +191,7 @@ export class GCSService extends Service {
       try {
         await (await this.fileFor(key))!.delete();
       } catch (error) {
-        if (!(error instanceof ApiError && error.code === 404)) throw error;
+        if (!(error instanceof GaxiosError && error.code === 404)) throw error;
       }
     });
   }
@@ -203,7 +203,7 @@ export class GCSService extends Service {
         try {
           await file.delete();
         } catch (error) {
-          if (!(error instanceof ApiError && error.code === 404)) throw error;
+          if (!(error instanceof GaxiosError && error.code === 404)) throw error;
         }
       }
     });
@@ -323,7 +323,7 @@ export class GCSService extends Service {
 
   async iamClient(): Promise<IAMCredentialsService> {
     return await (this._iamClient ??= (async () => {
-      const GoogleAuth = this.client().authClient.constructor as GoogleAuthClass;
+      const GoogleAuth = this.client().storageTransport.authClient.constructor as GoogleAuthClass;
       const client = new IAMCredentialsService();
       try {
         client.authorization ??= await new GoogleAuth({
@@ -389,7 +389,7 @@ export class GCSService extends Service {
       await file.getMetadata();
       return file;
     } catch (error) {
-      if (error instanceof ApiError && error.code === 404) return null;
+      if (error instanceof GaxiosError && error.code === 404) return null;
       throw error;
     }
   }
@@ -443,7 +443,7 @@ export class GCSService extends Service {
     signer: (stringToSign: string) => Promise<string>;
   }): Bucket {
     if (this._iamBucket !== undefined) return this._iamBucket;
-    const GoogleAuth = this.client().authClient.constructor as new (options: object) => object;
+    const GoogleAuth = this.client().storageTransport.authClient.constructor as GoogleAuthClass;
     const IamAuth = class extends GoogleAuth {
       async getCredentials() {
         return { client_email: issuer };
@@ -456,7 +456,9 @@ export class GCSService extends Service {
     return (this._iamBucket = new Storage({
       apiEndpoint: this.client().apiEndpoint,
       projectId: this.client().projectId,
-      authClient: new IamAuth({}) as unknown as GoogleAuth,
+      authClient: new IamAuth({
+        authClient: new GoogleAuth({}).fromAPIKey(""),
+      }) as unknown as GoogleAuth,
     }).bucket(fetch<string>(this.config, "bucket")));
   }
 
