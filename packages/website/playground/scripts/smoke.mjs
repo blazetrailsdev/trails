@@ -151,26 +151,16 @@ let chatBytes = 0;
 const chatRequests = new Map();
 context.on("requestfinished", async (r) => {
   if (!/\/starter-chat-|\/images\/chat\.sqlite|\/vite-playground\//.test(r.url())) return;
-  if (r.serviceWorker()) return;
-  if (engine === "webkit") {
-    try {
-      r.frame();
-    } catch {
-      return;
-    }
-  }
   const response = await r.response().catch(() => null);
   if (!response || response.fromServiceWorker()) return;
   const encoded = (await response.allHeaders())["content-encoding"];
   const bytes = encoded
     ? (await r.sizes().catch(() => ({ responseBodySize: 0 }))).responseBodySize
     : gzipSync((await response.body().catch(() => null)) ?? Buffer.alloc(0)).length;
-  chatBytes += bytes;
   const url = r.url().replace(/[?#].*/, "");
-  chatRequests.set(url, [
-    (chatRequests.get(url)?.[0] ?? 0) + bytes,
-    (chatRequests.get(url)?.[1] ?? 0) + 1,
-  ]);
+  const [counted = 0, count = 0] = chatRequests.get(url) ?? [];
+  chatBytes += Math.max(counted, bytes) - counted;
+  chatRequests.set(url, [Math.max(counted, bytes), count + 1]);
 });
 context.on("request", (r) => {
   if (r.serviceWorker()) return;
