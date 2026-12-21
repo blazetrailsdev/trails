@@ -132,6 +132,8 @@ function enforceGateZero(results: { package: string; totalGateMismatch: number }
 // ---------------------------------------------------------------------------
 
 const RUBY_COMPAT_SPEC_TS_FILES: Record<string, string> = {
+  "core/env/replace_spec.rb": "env-replace.test.ts",
+  "core/env/update_spec.rb": "env-update.test.ts",
   "core/kernel/catch_spec.rb": "kernel-catch.test.ts",
   "core/kernel/throw_spec.rb": "kernel-catch.test.ts",
   "library/yaml/dump_spec.rb": "psych-dump.test.ts",
