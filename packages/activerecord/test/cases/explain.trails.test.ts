@@ -15,6 +15,33 @@ constSet(TopLevel, "Bulb", Bulb);
 describe("ExplainTest (trails)", () => {
   fixtures(["cars", "bulbs"]);
 
+  it("sibling async collecting blocks each collect only their own queries", async () => {
+    const release: (() => void)[] = [];
+    const gate = () => new Promise<void>((resolve) => release.push(resolve));
+
+    const first = Base.collectingQueriesForExplain(async () => {
+      await gate();
+      await Car.where({ name: "honda" });
+    });
+    const second = Base.collectingQueriesForExplain(async () => {
+      await Bulb.where({ name: "first" });
+      await gate();
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    while (release.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+    release[0]();
+    const firstQueries = await first;
+    release[1]();
+    const secondQueries = await second;
+
+    expect(firstQueries.map(([sql]) => sql).join()).toMatch(/cars/);
+    expect(firstQueries.map(([sql]) => sql).join()).not.toMatch(/bulbs/);
+    expect(secondQueries.map(([sql]) => sql).join()).toMatch(/bulbs/);
+    expect(secondQueries.map(([sql]) => sql).join()).not.toMatch(/cars/);
+    expect(ExplainRegistry.isCollect()).toBe(false);
+  });
+
   it("explain returns query plan string (Rails-guided)", async () => {
     const plan = await Car.all().explain().inspect();
     expect(typeof plan).toBe("string");

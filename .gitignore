@@ -87,3 +87,6 @@ packages/thor/test/fixtures/doc/*.rb.js
 .wrangler/
 
 .trails-image-*/
+
+# ActiveRecord test boot logger (connection.ts), as rails/.gitignore
+debug.log*

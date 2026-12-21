@@ -313,6 +313,18 @@ describe("harvestObjectLiteralMethods", () => {
     expect(methods.map((m) => m.name)).toEqual(["controller", "rendered", "render"]);
   });
 
+  it("reads a data property's default beside a method as an attr_accessor", () => {
+    const methods = objectLiteralMethods(
+      `export const FlashResponder = {
+        flashKeys: ["notice", "alert"] as string[],
+        namespaceLookup: false as boolean,
+        label: "x",
+        toHtml(): void {},
+      };`,
+    );
+    expect(methods.map((m) => m.name)).toEqual(["flashKeys", "namespaceLookup", "toHtml"]);
+  });
+
   it("reads a holder of unset slots alone as no module", () => {
     expect(objectLiteralMethods(`export const _allocation = { klass: null };`)).toEqual([]);
   });
