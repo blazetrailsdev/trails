@@ -1,8 +1,10 @@
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { describe, expect, it } from "vitest";
 import { HTML } from "@blazetrails/html-sanitizer";
 import { Configuration } from "../../lib/application/configuration.js";
 import { Custom } from "../../lib/application/configuration.js";
+import { RAILS_VERSION } from "../../lib/gem-version.js";
 
 describe("Configuration#loadDefaults 7.1", () => {
   it("assigns action_view and action_text sanitizer_vendor from best_supported_vendor", () => {
@@ -29,6 +31,30 @@ describe("Configuration#loadDefaults 7.1", () => {
     c.loadDefaults("7.0");
 
     expect(c.get("actionView")).not.toHaveProperty("sanitizerVendor");
+  });
+});
+
+describe("Configuration#loadDefaults with a Float", () => {
+  it("renders a whole-valued Float with its decimal point", () => {
+    const c = new Configuration(new Pathname("/app"));
+
+    c.loadDefaults(8.0);
+
+    expect(rbObjAsString(c.loadedConfigVersion)).toBe("8.0");
+  });
+
+  it("loads the version the dummy application computes", () => {
+    const c = new Configuration(new Pathname("/app"));
+
+    c.loadDefaults(parseFloat(RAILS_VERSION.STRING));
+
+    expect(c.loadedConfigVersion).toBe(8.1);
+  });
+
+  it("raises with the Float's string for an unknown version", () => {
+    const c = new Configuration(new Pathname("/app"));
+
+    expect(() => c.loadDefaults(4.0)).toThrow('Unknown version "4.0"');
   });
 });
 

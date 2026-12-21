@@ -24,6 +24,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { File } from "@blazetrails/ruby-compat/file";
 import { loadIseqEval } from "@blazetrails/ruby-compat/load";
+import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
@@ -156,6 +157,7 @@ export class Configuration extends EngineConfiguration {
   }
 
   loadDefaults(targetVersion: string | number): void {
+    if (typeof targetVersion === "number") targetVersion = rbDbl2num(targetVersion);
     switch (rbObjAsString(targetVersion)) {
       case "5.0": {
         if (this.isRespondTo("actionController")) {
