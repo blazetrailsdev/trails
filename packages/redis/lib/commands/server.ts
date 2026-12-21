@@ -23,6 +23,21 @@ export const Server = {
     });
   },
 
+  client(this: CommandHost, subcommand: string, ...args: unknown[]): Promise<unknown> {
+    return this.sendCommand(["client", subcommand, ...args], (reply) => {
+      if (String(subcommand) === "list") {
+        return String(reply)
+          .split(/(?<=\n)/)
+          .map((line) => {
+            const entries = line.replace(/\r?\n$/, "").split(/[ =]/);
+            return Object.fromEntries(eachSlice(entries, 2));
+          });
+      } else {
+        return reply;
+      }
+    });
+  },
+
   dbsize(this: CommandHost): Promise<number> {
     return this.sendCommand(["dbsize"]);
   },
@@ -41,21 +56,6 @@ export const Server = {
     } else {
       return this.sendCommand(["flushdb"]);
     }
-  },
-
-  client(this: CommandHost, subcommand: string, ...args: unknown[]): Promise<unknown> {
-    return this.sendCommand(["client", subcommand, ...args], (reply) => {
-      if (String(subcommand) === "list") {
-        return String(reply)
-          .split(/(?<=\n)/)
-          .map((line) => {
-            const entries = line.replace(/\r?\n$/, "").split(/[ =]/);
-            return Object.fromEntries(eachSlice(entries, 2));
-          });
-      } else {
-        return reply;
-      }
-    });
   },
 
   info(this: CommandHost, ...sections: unknown[]): Promise<Record<string, unknown>> {

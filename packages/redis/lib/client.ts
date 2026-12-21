@@ -126,12 +126,12 @@ async function _close(raw: IORedis): Promise<void> {
 function _decode(reply: unknown, command: unknown[] | null): unknown {
   if (Buffer.isBuffer(reply)) return strNew(reply);
   if (Array.isArray(reply)) return reply.map((element) => _decode(element, command));
+  if (reply instanceof Error) return _redisClientError(reply, command) ?? reply;
   if (reply != null && Object.getPrototypeOf(reply) === Object.prototype) {
     return Object.fromEntries(
       Object.entries(reply).map(([key, value]) => [key, _decode(value, command)]),
     );
   }
-  if (reply instanceof Error) return _redisClientError(reply, command) ?? reply;
   return reply;
 }
 
@@ -585,7 +585,10 @@ export class Client {
     this._inheritSocket = true;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   private async connect(): Promise<void> {
     const condition = (this._raw as unknown as { condition?: { select?: number } }).condition;
     if (condition != null) condition.select = this.config.db;
