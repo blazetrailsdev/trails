@@ -7,7 +7,14 @@ const s3 = new S3Client({
   region: "us-east-1",
   credentials: { accessKeyId: "trails", secretAccessKey: "trails-secret" },
 });
-const gcs = new Storage({ apiEndpoint: "http://localhost:4443", projectId: "trails" });
+const GoogleAuth = new Storage().storageTransport.authClient.constructor as new (
+  options: object,
+) => { fromAPIKey(key: string): object };
+const gcs = new Storage({
+  apiEndpoint: "http://localhost:4443",
+  projectId: "trails",
+  authClient: new GoogleAuth({}).fromAPIKey("") as never,
+});
 
 for (const bucket of ["trails-private", "trails-public"]) {
   await s3.send(new CreateBucketCommand({ Bucket: bucket }));
