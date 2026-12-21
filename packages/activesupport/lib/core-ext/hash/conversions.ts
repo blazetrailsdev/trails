@@ -5,7 +5,7 @@ import { isBlank, isPresent } from "../object/blank.js";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { wrap } from "../array/wrap.js";
 import { isPlainObject } from "../../hash-utils.js";
-import { Hash } from "@blazetrails/ruby-compat/hash";
+import { Hash, eachPair } from "@blazetrails/ruby-compat/hash";
 import { rbModDefineMethod, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbInspect as inspect } from "@blazetrails/ruby-compat/object";
 
@@ -29,9 +29,9 @@ export function toXml(
   const root = XmlMini.renameKey(String(options.root), options);
 
   builder.openTag(root);
-  for (const [key, value] of self instanceof Map ? self : Object.entries(self)) {
-    XmlMini.toTag(String(key), value, options as XmlMini.ToTagOptions);
-  }
+  eachPair(self, (key, value) => {
+    XmlMini.toTag(key, value, options as XmlMini.ToTagOptions);
+  });
   if (block) block(builder);
   builder.closeTag(root);
   return builder.target();

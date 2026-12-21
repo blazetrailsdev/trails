@@ -205,6 +205,7 @@ Renderers.add("js", function (js, options) {
 
 Renderers.add("xml", function (xml, options) {
   if (this.mediaType == null) this.contentType = ":xml";
+  /** @inventedArm isPlainObject — PERMANENT */
   if (!rbObjRespondTo(xml, "toXml") && !isPlainObject(xml)) return xml;
   const toXml = (xml as { toXml?: unknown }).toXml;
   return typeof toXml === "function"

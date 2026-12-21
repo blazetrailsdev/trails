@@ -97,6 +97,9 @@ export class Base {
   private static readonly _internalMethods: ReadonlySet<string> = new Set([
     "constructor",
     "processAction",
+    "sendAction",
+    "isActionMethod",
+    "methodForAction",
     "actionMissing",
     "dispatch",
     "head",

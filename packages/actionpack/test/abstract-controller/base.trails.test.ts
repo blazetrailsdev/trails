@@ -32,11 +32,14 @@ describe("AbstractController::Base, a controller's non-action helper", () => {
 });
 
 describe("AbstractController::Base, an override of an internal method", () => {
-  it("does not list an overridden processAction as an action", () => {
+  it("does not list an overridden private hook as an action", () => {
     class LogController extends Base {
       index(): void {}
       override async processAction(action: string, ...args: unknown[]): Promise<unknown> {
         return super.processAction(action, ...args);
+      }
+      override methodForAction(actionName: string): string | undefined {
+        return super.methodForAction(actionName);
       }
     }
 
