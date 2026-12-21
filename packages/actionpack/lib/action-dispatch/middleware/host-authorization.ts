@@ -1,12 +1,13 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { isBlank, type Logger } from "@blazetrails/activesupport";
-import { Base } from "@blazetrails/actionview";
+import { ActionView } from "@blazetrails/actionview/namespaces";
 import { Request } from "../http/request.js";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { rtest, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
-import { DebugView } from "./debug-view.js";
+import type { DebugView } from "./debug-view.js";
+import { ActionDispatch } from "../../namespaces.js";
 
 /** @internal */
 export const PORT_REGEX = "(?::\\d+)";
@@ -179,7 +180,9 @@ export class DefaultResponseApp {
   private responseBody(request: Request): ReturnType<DebugView["render"]> {
     if (!rtest(request.getHeader("action_dispatch.show_detailed_exceptions"))) return "";
 
-    const template = new DebugView({ hosts: request.env["action_dispatch.blocked_hosts"] });
+    const template = new ActionDispatch.DebugView({
+      hosts: request.env["action_dispatch.blocked_hosts"],
+    });
     return template.render({ template: "rescues/blocked_host", layout: "rescues/layout" });
   }
 
@@ -208,6 +211,8 @@ export class DefaultResponseApp {
 
   /** @internal */
   private availableLogger(request: Request): Logger | null {
-    return (request.logger as Logger | null | undefined) ?? (Base.logger as Logger | null);
+    return (
+      (request.logger as Logger | null | undefined) ?? (ActionView.Base.logger as Logger | null)
+    );
   }
 }

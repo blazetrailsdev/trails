@@ -20,8 +20,8 @@ import {
   ShowExceptions,
   SSL,
   Static,
-} from "@blazetrails/actionpack";
-import type { ExecutorLike, MiddlewareFactory } from "@blazetrails/actionpack";
+} from "@blazetrails/actionpack/action-dispatch";
+import type { ExecutorLike, MiddlewareFactory } from "@blazetrails/actionpack/action-dispatch";
 import {
   ConditionalGet,
   ETag,

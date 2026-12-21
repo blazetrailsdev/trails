@@ -17,8 +17,12 @@ import { Initializable, type InitializableClass } from "../initializable.js";
 import { Trails } from "../trails.js";
 import { LazyRouteSet } from "../engine/lazy-route-set.js";
 import type { ConfigurationBlock } from "../trailtie/configuration.js";
-import type { DrawCallback } from "@blazetrails/actionpack";
-import { AbstractController, ActionController, ActionDispatch } from "@blazetrails/actionpack";
+import type { DrawCallback } from "@blazetrails/actionpack/action-dispatch";
+import {
+  AbstractController,
+  ActionController,
+  ActionDispatch,
+} from "@blazetrails/actionpack/action-dispatch";
 
 export interface FinisherRoutes {
   prepend(block: DrawCallback): void;

@@ -27,7 +27,7 @@ import {
   type RackAppObject,
   Request,
   type RouteSet,
-} from "@blazetrails/actionpack";
+} from "@blazetrails/actionpack/action-dispatch";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { Root } from "./paths.js";
 import type {} from "./trailties/i18n.js";

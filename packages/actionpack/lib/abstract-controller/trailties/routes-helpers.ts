@@ -251,3 +251,4 @@ function includedDescriptors(
 export const Trailties = { RoutesHelpers };
 
 constSet(AbstractController, "Trailties", Trailties);
+AbstractController.Trailties = Trailties;

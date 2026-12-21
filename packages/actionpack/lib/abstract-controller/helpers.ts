@@ -34,6 +34,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { constGet } from "@blazetrails/ruby-compat/variable";
+import { AbstractController } from "../namespaces.js";
 
 export type HelperMethodsModule = object;
 
@@ -276,3 +277,4 @@ Concern.included.call(Helpers, null, function (this: HelpersClass) {
 });
 
 extend(Helpers, Resolution);
+AbstractController.Helpers = Helpers;

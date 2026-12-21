@@ -1,12 +1,12 @@
 import type { Tagger } from "../rack/logger.js";
-import type { MiddlewareFactory } from "@blazetrails/actionpack";
+import type { MiddlewareFactory } from "@blazetrails/actionpack/action-dispatch";
 import {
   ActionDispatch,
   ContentSecurityPolicy,
   HostAuthorization,
   PermissionsPolicy,
   type NonceGenerator,
-} from "@blazetrails/actionpack";
+} from "@blazetrails/actionpack/action-dispatch";
 import {
   FileUpdateChecker,
   getEnv,

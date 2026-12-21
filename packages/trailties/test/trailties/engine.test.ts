@@ -20,7 +20,7 @@ import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import type { Bukkit, Generation } from "../support/isolation/abstract-unit.js";
-import "../support/isolation/abstract-unit.js";
+import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/abstract-unit.js";
 import { Methods } from "@blazetrails/rack-test";
 import { Task } from "@blazetrails/rake";
 import { I18n } from "@blazetrails/activesupport";
@@ -818,6 +818,41 @@ DSL.task(
     for (const expectedLocale of expectedLocales) {
       expect(actualLocales).toContain(expectedLocale);
     }
+  });
+
+  it("i18n files have lower priority than application ones", { timeout: 240_000 }, async () => {
+    await t.addToConfig(
+      `this.config.i18n.loadPath.push(${JSON.stringify(`${await t.appPath()}/app/locales/en.yml`)});`,
+    );
+
+    await t.appFile("app/locales/en.yml", `en:\n  bar: "1"\n`);
+
+    await t.appFile("config/locales/en.yml", `en:\n  foo: "2"\n  bar: "2"\n`);
+
+    await plugin.write("config/locales/en.yml", `en:\n  foo: "3"\n`);
+
+    await t.bootTrails();
+
+    const appPath = await t.appPath();
+    const out = env["ISOLATION_DIST"] === "1" ? "dist" : "lib";
+    const expectedLocales = [
+      `${TRAILS_FRAMEWORK_ROOT}/packages/activesupport/${out}/active-support/locale/en.js`,
+      `${TRAILS_FRAMEWORK_ROOT}/packages/activemodel/${out}/active-model/locale/en.js`,
+      `${TRAILS_FRAMEWORK_ROOT}/packages/activerecord/${out}/active-record/locale/en.js`,
+      `${TRAILS_FRAMEWORK_ROOT}/packages/actionview/${out}/action-view/locale/en.js`,
+      `${plugin.path}/config/locales/en.yml`,
+      `${appPath}/config/locales/en.yml`,
+      `${appPath}/app/locales/en.yml`,
+    ].map((path) => File.expandPath(path));
+
+    const actualLocales = I18n.loadPath()
+      .map((path: unknown) => File.expandPath(String(path)))
+      .filter((path: string) => expectedLocales.includes(path));
+
+    expect(actualLocales).toEqual(expectedLocales);
+
+    expect(I18n.t("foo")).toBe("2");
+    expect(I18n.t("bar")).toBe("1");
   });
 
   it("namespaced controllers with namespaced routes", { timeout: 240_000 }, async () => {

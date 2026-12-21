@@ -2,7 +2,7 @@ import { throwDataP } from "@blazetrails/ruby-compat/kernel-catch";
 import type { RackApp, RackEnv, RackResponse } from "@blazetrails/rack";
 import { BodyProxy } from "@blazetrails/rack";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
-import { Request } from "@blazetrails/actionpack";
+import { Request } from "@blazetrails/actionpack/action-dispatch";
 import { LogSubscriber, Notifications } from "@blazetrails/activesupport";
 import type {
   NotificationHandle,

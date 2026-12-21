@@ -4,7 +4,6 @@ import {
   type Included,
   type SafeBuffer,
 } from "@blazetrails/activesupport";
-import { Base, Template, TseHandler } from "@blazetrails/actionview";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -245,6 +244,7 @@ export class TransitionTable implements TransitionTableLike, DotHost {
     const svg = this.toSvg();
     const javascripts = [states, fsmJs];
 
+    const { Base, Template, TseHandler } = await import("@blazetrails/actionview");
     const template = new Template(tse, File.join(vizDir, "index.html.tse"), new TseHandler(), {
       format: "html",
       locals: ["title", "funRoutes", "stylesheets", "svg", "javascripts", "paths"],
