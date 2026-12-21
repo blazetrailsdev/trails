@@ -122,7 +122,7 @@ export async function openSqlite(
     return held ? memory(held, "holder") : memory(await fetchImage(starter), "starter");
   };
   if (typeof navigator.storage?.getDirectory !== "function") {
-    return memory(kept ?? (await fetchImage(starter)), "memory");
+    return memory(kept ?? legacy?.db ?? (await fetchImage(starter)), "memory");
   }
   if (!owner) return fallback();
   const worker = new Worker(new URL("./sqlite-worker.ts", import.meta.url), { type: "module" });

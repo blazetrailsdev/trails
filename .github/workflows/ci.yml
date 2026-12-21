@@ -882,6 +882,7 @@ jobs:
           packages/hashie
           packages/omniauth
           packages/omniauth-rails-csrf-protection
+          packages/omniauth-openid
           packages/html-sanitizer
           packages/i18n
           packages/mail
@@ -1219,6 +1220,7 @@ jobs:
           packages/hashie
           packages/omniauth
           packages/omniauth-rails-csrf-protection
+          packages/omniauth-openid
           packages/i18n
           packages/mail
           packages/actionmailer

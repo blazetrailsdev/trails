@@ -46,7 +46,7 @@ const KEY_EXISTS = 0x02;
 const VALUE_TOO_LARGE = 0x03;
 const ITEM_NOT_STORED = 0x05;
 
-/** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+/** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
 function frame(
   opcode: number,
   key: string,
@@ -70,12 +70,12 @@ function integer(value: bigint): number | bigint {
   return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : value;
 }
 
-/** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+/** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
 function bytes(buf: Buffer): Bytes {
   return new Uint8Array(buf.buffer, buf.byteOffset, buf.length);
 }
 
-/** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+/** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
 function casOf(response: MemjsResponse): number | bigint {
   return integer(response.header.cas.readBigUInt64BE(0));
 }
@@ -314,7 +314,7 @@ export class Base {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   * @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity
    */
   private write(frameAndOpaque: [Buffer, number], handler: ResponseHandler): Promise<void> {
     return this._connectionManager.write(frameAndOpaque, handler);
@@ -322,7 +322,7 @@ export class Base {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   * @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity
    */
   private async perform(_key: string, frameAndOpaque: [Buffer, number]): Promise<MemjsResponse> {
     let response: MemjsResponse | null = null;
@@ -334,7 +334,7 @@ export class Base {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   * @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity
    */
   private raiseUnexpected(response: MemjsResponse): never {
     const message = response.val.toString() || `status ${response.header.status}`;
@@ -344,14 +344,14 @@ export class Base {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs
+   * @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity
    */
   private retrieve(response: MemjsResponse, raw: boolean): unknown {
     const bitflags = raw ? 0 : response.extras.length >= 4 ? response.extras.readUInt32BE(0) : 0;
     return this._valueMarshaller.retrieve(bytes(response.val), bitflags);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async get(key: string, options: RequestOptions = null): Promise<unknown> {
     const response = await this.perform(key, frame(GET, key, "", ""));
     switch (response.header.status) {
@@ -364,7 +364,7 @@ export class Base {
     }
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async touch(key: string, ttl: unknown): Promise<true | null> {
     const extras = Buffer.alloc(4);
     extras.writeInt32BE(TtlSanitizer.sanitize(ttl));
@@ -374,7 +374,7 @@ export class Base {
     this.raiseUnexpected(response);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async cas(key: string, options: RequestOptions = null): Promise<[unknown, number | bigint]> {
     const response = await this.perform(key, frame(GET, key, "", ""));
     if (response.header.status === KEY_NOT_FOUND) return [null, 0];
@@ -383,7 +383,7 @@ export class Base {
     return [this.retrieve(response, this.isRawRequest(options)), casOf(response)];
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async set(
     key: string,
     value: unknown,
@@ -394,7 +394,7 @@ export class Base {
     return await this.writeStorageReq(SET, key, value, ttl, cas, options);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async add(
     key: string,
     value: unknown,
@@ -404,7 +404,7 @@ export class Base {
     return await this.writeStorageReq(ADD, key, value, ttl, null, options);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async replace(
     key: string,
     value: unknown,
@@ -415,7 +415,7 @@ export class Base {
     return await this.writeStorageReq(REPLACE, key, value, ttl, cas, options);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async writeStorageReq(
     mode: number,
     key: string,
@@ -441,7 +441,7 @@ export class Base {
     }
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async delete(
     key: string,
     cas: number | bigint | null,
@@ -459,7 +459,7 @@ export class Base {
     }
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async decr(
     key: string,
     count: number | bigint,
@@ -470,7 +470,7 @@ export class Base {
     return await this.decrIncr(false, key, count, ttl, initial, options);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async incr(
     key: string,
     count: number | bigint,
@@ -481,7 +481,7 @@ export class Base {
     return await this.decrIncr(true, key, count, ttl, initial, options);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async decrIncr(
     incr: boolean,
     key: string,
@@ -506,7 +506,7 @@ export class Base {
     }
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async flush(delay = 0): Promise<true> {
     const extras = Buffer.alloc(4);
     extras.writeUInt32BE(delay);
@@ -518,7 +518,7 @@ export class Base {
     return true;
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async stats(info: string | null = null): Promise<Record<string, string>> {
     const values: Record<string, string> = {};
     await this.write(
@@ -534,13 +534,13 @@ export class Base {
     return values;
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async resetStats(): Promise<true> {
     await this.stats("reset");
     return true;
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async version(): Promise<string> {
     let version = "";
     await this.write(frame(VERSION, "", "", ""), (response) => {
@@ -549,7 +549,7 @@ export class Base {
     return version;
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-dalli-protocol-layer-and-drop-memjs */
+  /** @noRailsEquivalent CONVERGEABLE dalli-exclude-wire-layer-from-parity */
   async readMultiReq(
     keys: string[],
     options: RequestOptions = null,

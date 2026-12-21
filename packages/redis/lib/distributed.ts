@@ -440,6 +440,22 @@ export class Distributed {
     ) as ReturnType<Redis["lmove"]>;
   }
 
+  lmovem(
+    source: Key,
+    destination: Key,
+    whereSource: Parameters<Redis["lmovem"]>[2],
+    whereDestination: Parameters<Redis["lmovem"]>[3],
+    {
+      count = null,
+      exactly = null,
+      order = null,
+    }: { count?: number | null; exactly?: number | null; order?: string | null } = {},
+  ): Promise<string[] | null> {
+    return this.ensureSameNode("lmovem", [source, destination], (node) =>
+      node.lmovem(source, destination, whereSource, whereDestination, { count, exactly, order }),
+    );
+  }
+
   blmove(
     source: Key,
     destination: Key,
@@ -820,9 +836,12 @@ export class Distributed {
     return this.nodeFor(args[0]).zcount(...args) as ReturnType<Redis["zcount"]>;
   }
 
-  zinter(...args: Parameters<Redis["zinter"]>): ReturnType<Redis["zinter"]> {
-    const keys = args[0].flat(1);
-    return this.ensureSameNode("zinter", keys, (node) => node.zinter(keys, args[1])) as ReturnType<
+  zinter(...keys: unknown[]): ReturnType<Redis["zinter"]> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Parameters<
+      Redis["zinter"]
+    >[1];
+    keys = keys.flat(1);
+    return this.ensureSameNode("zinter", keys, (node) => node.zinter(keys, options)) as ReturnType<
       Redis["zinter"]
     >;
   }
@@ -842,9 +861,12 @@ export class Distributed {
     ) as ReturnType<Redis["zinterstore"]>;
   }
 
-  zunion(...args: Parameters<Redis["zunion"]>): ReturnType<Redis["zunion"]> {
-    const keys = args[0].flat(1);
-    return this.ensureSameNode("zunion", keys, (node) => node.zunion(keys, args[1])) as ReturnType<
+  zunion(...keys: unknown[]): ReturnType<Redis["zunion"]> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as Parameters<
+      Redis["zunion"]
+    >[1];
+    keys = keys.flat(1);
+    return this.ensureSameNode("zunion", keys, (node) => node.zunion(keys, options)) as ReturnType<
       Redis["zunion"]
     >;
   }
@@ -856,9 +878,12 @@ export class Distributed {
     ) as ReturnType<Redis["zunionstore"]>;
   }
 
-  zdiff(...args: Parameters<Redis["zdiff"]>): ReturnType<Redis["zdiff"]> {
-    const keys = args[0].flat(1);
-    return this.ensureSameNode("zdiff", keys, (node) => node.zdiff(keys, args[1])) as ReturnType<
+  zdiff(...keys: unknown[]): ReturnType<Redis["zdiff"]> {
+    const options = (rbObjIsKindOf(keys.at(-1), Hash) ? keys.pop() : {}) as {
+      withScores?: boolean;
+    };
+    keys = keys.flat(1);
+    return this.ensureSameNode("zdiff", keys, (node) => node.zdiff(keys, options)) as ReturnType<
       Redis["zdiff"]
     >;
   }
