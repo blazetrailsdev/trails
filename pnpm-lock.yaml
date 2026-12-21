@@ -7,7 +7,6 @@ settings:
 pnpmfileChecksum: sha256-m4tMpKiDALayT4uXy4+lLpG/e9f129GM6FyiPdmt3mI=
 
 patchedDependencies:
-  libxml2-wasm@0.7.2: eeb616c7c89a86ad0cff41dbb06fbb9736970189422fe05f38e1eb6ac259c4c3
   typescript@7.1.1-rc: b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47
   vite-node@3.2.4: abca2a4290af4785436bab54bffbe5bdac965e7dfee989301ca0a8ebc6b07510
 
@@ -2040,12 +2039,18 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       libxml2-wasm:
-        specifier: ^0.7.2
-        version: 0.7.2(patch_hash=eeb616c7c89a86ad0cff41dbb06fbb9736970189422fe05f38e1eb6ac259c4c3)
+        specifier: workspace:@blazetrails/libxml2-wasm@*
+        version: link:../libxml2-wasm
     devDependencies:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+
+  packages/libxml2-wasm:
+    devDependencies:
+      libxml2-wasm:
+        specifier: 0.7.2
+        version: 0.7.2
 
   packages/listen:
     dependencies:
@@ -2176,8 +2181,8 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       libxml2-wasm:
-        specifier: ^0.7.2
-        version: 0.7.2(patch_hash=eeb616c7c89a86ad0cff41dbb06fbb9736970189422fe05f38e1eb6ac259c4c3)
+        specifier: workspace:@blazetrails/libxml2-wasm@*
+        version: link:../libxml2-wasm
       parse5:
         specifier: ~8.0.0
         version: 8.0.1
@@ -14713,7 +14718,7 @@ snapshots:
       '@libsql/linux-x64-musl': 0.5.29
       '@libsql/win32-x64-msvc': 0.5.29
 
-  libxml2-wasm@0.7.2(patch_hash=eeb616c7c89a86ad0cff41dbb06fbb9736970189422fe05f38e1eb6ac259c4c3): {}
+  libxml2-wasm@0.7.2: {}
 
   lightningcss-android-arm64@1.32.0:
     optional: true

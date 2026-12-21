@@ -3,14 +3,14 @@ name: libxml2-wasm
 on:
   pull_request:
     paths:
-      - "packages/nokogiri/wasm/**"
-      - "patches/libxml2-wasm@*.patch"
+      - "packages/libxml2-wasm/wasm/**"
+      - "packages/libxml2-wasm/package.json"
       - ".github/workflows/libxml2-wasm.yml"
   push:
     branches: [main]
     paths:
-      - "packages/nokogiri/wasm/**"
-      - "patches/libxml2-wasm@*.patch"
+      - "packages/libxml2-wasm/wasm/**"
+      - "packages/libxml2-wasm/package.json"
       - ".github/workflows/libxml2-wasm.yml"
   workflow_call:
   workflow_dispatch:
@@ -31,12 +31,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Rebuild the vendored libxml2-wasm
-        run: packages/nokogiri/wasm/build.sh
-      - name: The committed patch matches the rebuild
-        run: git diff --exit-code -- patches/
-      - name: Upload the rebuilt patch
+        run: packages/libxml2-wasm/wasm/build.sh
+      - name: The committed build matches the rebuild
+        run: git diff --exit-code -- packages/libxml2-wasm/wasm/
+      - name: Upload the rebuilt wasm
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: libxml2-wasm-patch
-          path: patches/libxml2-wasm@*.patch
+          name: libxml2raw
+          path: packages/libxml2-wasm/wasm/libxml2raw.mjs
