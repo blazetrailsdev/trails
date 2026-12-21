@@ -896,6 +896,7 @@ jobs:
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
+          packages/dotenv
           packages/jbuilder
           packages/controller-testing
           packages/responders
@@ -1231,6 +1232,7 @@ jobs:
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
+          packages/dotenv
           packages/jbuilder
           packages/controller-testing
           packages/responders

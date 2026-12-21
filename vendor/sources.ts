@@ -1841,6 +1841,23 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "dotenv",
+    origin: {
+      type: "git",
+      url: "https://github.com/bkeepers/dotenv.git",
+      // RFC 0287 (dotenv-gem-port).
+      ref: "v3.2.0",
+    },
+    packages: [
+      {
+        name: "dotenv",
+        libPath: "lib/dotenv",
+        libEntryFile: "lib/dotenv.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "lexxy",
     origin: {
       type: "git",

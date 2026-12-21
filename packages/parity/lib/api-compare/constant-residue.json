@@ -1008,6 +1008,16 @@
       "spell-checkers/null-checker.ts::NullChecker": "DidYouMean::NullChecker"
     }
   },
+  "dotenv": {
+    "rows": 3,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "diff.ts::Diff": "Dotenv::Diff",
+      "missing-keys.ts::Error": "Dotenv::Error",
+      "missing-keys.ts::MissingKeys": "Dotenv::MissingKeys"
+    }
+  },
   "et-orbi": {
     "rows": 1,
     "excluded": [],

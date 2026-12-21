@@ -48,6 +48,10 @@
       "ref": "v1.6.3",
       "sha": "f7703add765054b6e63ef581818a0c307fdd4abf"
     },
+    "dotenv": {
+      "ref": "v3.2.0",
+      "sha": "34156bf400cd67387fa6ed9f146778f6a2f5f743"
+    },
     "erubi": {
       "ref": "1.13.1",
       "sha": "f1a0fb5bfb2a2604c0cf850d3c960bfc458421b6"
