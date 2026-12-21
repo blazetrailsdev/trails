@@ -818,7 +818,7 @@ export class Node {
   }
 
   /** @internal */
-  protected nativeWriteTo(
+  nativeWriteTo(
     io: StringIO,
     encoding: string | null,
     indentString: string,
@@ -846,7 +846,7 @@ export class Node {
   }
 
   /** @internal */
-  protected htmlStandardSerialize(
+  htmlStandardSerialize(
     preserveNewline: boolean,
     parseNoscriptContentAsText: boolean | null,
   ): string {
@@ -854,7 +854,7 @@ export class Node {
   }
 
   /** @internal */
-  protected isPrependNewline(): boolean {
+  isPrependNewline(): boolean {
     if (!["pre", "textarea", "listing"].includes(this.name!)) return false;
     const first = this.children.first();
     return first != null && first.isText() && first.content.startsWith("\n");
@@ -963,7 +963,7 @@ export class Node {
   }
 
   /** @internal */
-  protected addChildNode(node: Node): void {
+  addChildNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.addChildNode.call(this, node);
     Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
     Nokogiri.LibXml2!.xmlAddChild(this.pointerId, node.pointerId);
@@ -971,7 +971,7 @@ export class Node {
   }
 
   /** @internal */
-  protected addChildNodeAndReparentAttrs(node: Node): void {
+  addChildNodeAndReparentAttrs(node: Node): void {
     this.addChildNode(node);
     if (!(node._node instanceof Nokogiri.LibXml2!.XmlElement)) return;
     for (const attrNode of node._node.attrs.filter((a) => a.name.includes(":"))) {

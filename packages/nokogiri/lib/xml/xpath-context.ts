@@ -9,7 +9,7 @@ import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { toS, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 
-import { Node } from "../html5/node.js";
+import type { Node } from "../html5/node.js";
 import { XML, Nokogiri } from "../namespaces.js";
 import { Attr } from "./attr.js";
 import { nokoXmlNodeWrap } from "./node.js";
@@ -445,7 +445,7 @@ export class XPathContext {
       return new Attr(node, this._document) as unknown as Node;
     }
     if (this._tree.kind(node) === "root") return this._document as Node;
-    return new Node(node as DefaultTreeAdapterMap["childNode"], this._document);
+    return new XML.Node(node, this._document) as Node;
   }
 
   private xpath2ruby(value: Value<XPathNode>): NodeSet | string | number | boolean {
