@@ -19,7 +19,7 @@ import {
 } from "@blazetrails/ruby-compat/process-adapter";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { excBacktrace, rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
-import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
+import { rbFBackquoteSync } from "@blazetrails/ruby-compat/kernel-system";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbModName, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
@@ -387,18 +387,14 @@ export class Application {
 
   /** @internal */
   dynamicWidthStty(): number {
-    const { stdout } = getChildProcess().spawnSync("sh", ["-c", "stty size 2>/dev/null"], {
-      inheritStdin: true,
-    });
-    return parseInt(String(stdout).trim().split(/\s+/)[1], 10) || 0;
+    const stdout = rbFBackquoteSync("stty size 2>/dev/null");
+    return parseInt(stdout.trim().split(/\s+/)[1], 10) || 0;
   }
 
   /** @internal */
   dynamicWidthTput(): number {
-    const { stdout } = getChildProcess().spawnSync("sh", ["-c", "tput cols 2>/dev/null"], {
-      inheritStdin: true,
-    });
-    return parseInt(String(stdout), 10) || 0;
+    const stdout = rbFBackquoteSync("tput cols 2>/dev/null");
+    return parseInt(stdout, 10) || 0;
   }
 
   /** @internal */
