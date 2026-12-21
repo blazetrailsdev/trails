@@ -99,10 +99,15 @@ export function translate(source: string): string {
     }
   }
   const uses = out.join("\n");
-  const imports = ["TopLevel", ...(uses.includes("include(") ? ["include"] : [])];
-  if (uses.includes("Extended<")) imports.push("type Extended");
+  const includes = [
+    ...(uses.includes("include(") ? ["include"] : []),
+    ...(uses.includes("Extended<") ? ["type Extended"] : []),
+  ];
   return [
-    `import { ${imports.join(", ")} } from "@blazetrails/ruby-compat";`,
+    'import { TopLevel } from "@blazetrails/ruby-compat/object";',
+    ...(includes.length > 0
+      ? [`import { ${includes.join(", ")} } from "@blazetrails/ruby-compat/include";`]
+      : []),
     "",
     "type Namespace = { [name: string]: unknown };",
     ...(["Format1", "Format2"] as const)
@@ -159,7 +164,7 @@ export async function generate(
   await emit(
     data,
     [
-      'import { TopLevel } from "@blazetrails/ruby-compat";',
+      'import { TopLevel } from "@blazetrails/ruby-compat/object";',
       'import "./data/version.js";',
       "",
       "type Namespace = { [name: string]: unknown };",
@@ -175,7 +180,7 @@ export async function generate(
   await emit(
     loadPathFile,
     [
-      'import { rbProvide } from "@blazetrails/ruby-compat";',
+      'import { rbProvide } from "@blazetrails/ruby-compat/load";',
       ...provided.map(([, rel]) => `import "./${rel}.js";`),
       "",
       ...provided.map(([key]) => `rbProvide(${JSON.stringify(key)});`),

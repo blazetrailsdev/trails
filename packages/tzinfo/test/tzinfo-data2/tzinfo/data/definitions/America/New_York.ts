@@ -1,4 +1,5 @@
-import { TopLevel, include, type Extended } from "@blazetrails/ruby-compat";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { include, type Extended } from "@blazetrails/ruby-compat/include";
 
 type Namespace = { [name: string]: unknown };
 type Format2 = NonNullable<typeof TopLevel.TZInfo>["Format2"];

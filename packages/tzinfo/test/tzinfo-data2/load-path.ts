@@ -1,4 +1,4 @@
-import { rbProvide } from "@blazetrails/ruby-compat";
+import { rbProvide } from "@blazetrails/ruby-compat/load";
 import "./tzinfo/data.js";
 import "./tzinfo/data/definitions/America/Argentina/Buenos_Aires.js";
 import "./tzinfo/data/definitions/America/New_York.js";

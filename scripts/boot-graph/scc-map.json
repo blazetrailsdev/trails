@@ -1826,6 +1826,10 @@
       "module": "process-adapter.js",
       "scc": 0
     },
+    "rbProvide": {
+      "module": "load.js",
+      "scc": null
+    },
     "rbRegInitStr": {
       "module": "regexp.js",
       "scc": 0
