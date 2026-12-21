@@ -9,6 +9,7 @@ import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { abort } from "@blazetrails/ruby-compat/process-adapter";
 import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 import { ActiveJob } from "@blazetrails/activejob";
+import type { TestCase as ActionControllerTestCase } from "@blazetrails/actionpack/testing";
 import { Trails } from "./trails.js";
 
 declare module "@blazetrails/activesupport/test-case" {
@@ -55,8 +56,12 @@ onLoad("action_dispatch_integration_test", function (this: FixtureHost) {
   this.fixturePaths = [...this.fixturePaths, ...TestCase.fixturePaths];
 });
 
-onLoad("action_controller_test_case", function (this: typeof TestCase) {
-  registerSpecType(/Controller( ?Test)?$/, this);
+onLoad("action_controller_test_case", function (this: typeof ActionControllerTestCase) {
+  registerSpecType(
+    this,
+    undefined,
+    (desc: string) => this.determineDefaultControllerClass(desc) != null,
+  );
 
   function beforeSetup(this: { routes?: unknown }) {
     this.routes = Trails.application!.routes();

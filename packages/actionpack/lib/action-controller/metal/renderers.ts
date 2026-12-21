@@ -8,11 +8,8 @@ import {
   isPresent,
   squish,
   removePossibleMethod,
-  isPlainObject,
-  toXml as hashToXml,
   type ToJsonWithActiveSupportEncoderHost,
 } from "@blazetrails/activesupport";
-import { ARRAY_METHOD_TABLE } from "@blazetrails/ruby-compat/array";
 import { include, rbCallSuper, reopenable } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -205,14 +202,7 @@ Renderers.add("js", function (js, options) {
 
 Renderers.add("xml", function (xml, options) {
   if (this.mediaType == null) this.contentType = ":xml";
-  /** @inventedArm isPlainObject — PERMANENT */
-  if (!rbObjRespondTo(xml, "toXml") && !isPlainObject(xml)) return xml;
-  const toXml = (xml as { toXml?: unknown }).toXml;
-  return typeof toXml === "function"
-    ? (toXml as (options: Record<string, unknown>) => unknown).call(xml, options)
-    : Array.isArray(xml)
-      ? ARRAY_METHOD_TABLE.toXml(xml, options as never)
-      : hashToXml(xml as Record<string, unknown>, options);
+  return rbObjRespondTo(xml, "toXml") ? rbFSend(xml, "toXml", options) : xml;
 });
 
 Renderers.add("markdown", function (md, _options) {

@@ -29,6 +29,7 @@ export function toXml(
   const root = XmlMini.renameKey(String(options.root), options);
 
   builder.openTag(root);
+  // eslint-disable-next-line blazetrails/ruby-compat-native-required -- self may be a Hash (Map), which eachPair dispatches
   eachPair(self, (key, value) => {
     XmlMini.toTag(key, value, options as XmlMini.ToTagOptions);
   });
