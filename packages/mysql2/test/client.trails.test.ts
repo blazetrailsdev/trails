@@ -45,7 +45,9 @@ describe("mysql2Client", () => {
 
   it("execute unboxes a Float carrier and formats temporals, and leaves the rest alone", async () => {
     const execute = vi.fn(async () => [{ affectedRows: 0 }, undefined]);
-    const prepare = vi.fn(async () => ({ statement: withCoreExecute([], [], execute as never) }));
+    const prepare = vi.fn(async () => ({
+      statement: withCoreExecute([], Array(6).fill({}), execute as never),
+    }));
     const client = await clientOn({ prepare });
     const binds = [
       new Number(3),
@@ -290,14 +292,16 @@ describe("Mysql2::Client#warning_count", () => {
 
   it("Statement#execute merges its keywords over query_options, and always casts", async () => {
     const execute = vi.fn(async (_options: object, _values: unknown[]) => [[[1]], [{ name: "a" }]]);
-    const prepare = vi.fn(async () => ({ statement: withCoreExecute([], [{}], execute as never) }));
+    const prepare = vi.fn(async () => ({
+      statement: withCoreExecute([], [{}, {}], execute as never),
+    }));
     const client = await clientOn({ prepare });
-    const stmt = await client.prepare("SELECT ?");
-    await stmt.execute(1);
+    const stmt = await client.prepare("SELECT ?, ?");
+    await stmt.execute(1, "w");
     await stmt.execute(1, "x", { as: "array", cast: false, databaseTimezone: "utc" });
     expect(execute.mock.calls.map(([options, values]) => [options, values])).toMatchObject([
-      [{ sql: "SELECT ?", rowsAsArray: false }, [1]],
-      [{ sql: "SELECT ?", rowsAsArray: true }, [1, "x"]],
+      [{ sql: "SELECT ?, ?", rowsAsArray: false }, [1, "w"]],
+      [{ sql: "SELECT ?, ?", rowsAsArray: true }, [1, "x"]],
     ]);
     expect(client.queryOptions).toEqual(Mysql2.Client.defaultQueryOptions());
 
@@ -590,6 +594,20 @@ describe("Mysql2::Client#initialize option writers", () => {
     await client.query("SET @@SESSION.session_track_state_change=ON;");
     await client.query("USE information_schema");
     expect(client.sessionTrack(Mysql2.Client.SESSION_TRACK_STATE_CHANGE)).toEqual(["1"]);
+    await client.close();
+  });
+
+  it("Statement#execute raises when the bind count does not match", async () => {
+    const client = await newClient();
+    const stmt = await client.prepare("SELECT ?");
+    for (const args of [[], [1, 2]]) {
+      await expect(stmt.execute(...args)).rejects.toThrow(
+        new Mysql2.Error(
+          `Bind parameter count (1) doesn't match number of arguments (${args.length})`,
+        ),
+      );
+    }
+    stmt.close();
     await client.close();
   });
 

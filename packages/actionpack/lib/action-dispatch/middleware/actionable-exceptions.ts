@@ -32,7 +32,7 @@ export class ActionableExceptions {
       request.params["action"] as string,
     );
 
-    return this.redirectTo(String(request.params["location"] ?? ""));
+    return this.redirectTo(request.params["location"] as string);
   }
 
   /** @internal */

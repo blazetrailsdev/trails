@@ -113,7 +113,7 @@ describe("mysql2Client cast", () => {
       prepare: async () => ({
         statement: withCoreExecute(
           [],
-          [],
+          [{}],
           async () => (
             invalid.typeCast!(
               { ...field("DATETIME", "2026-00-27 14:23:55"), name: "created_at" },

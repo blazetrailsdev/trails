@@ -67,6 +67,11 @@ export class Statement {
   private async _execute(argv: unknown[]): Promise<Mysql2Result | null> {
     if (this.closed) throw new Mysql2Error("Invalid statement handle");
     const [args, kwargs] = rbScanArgs<QueryOptions>(argv);
+    if (args.length !== this.paramCount) {
+      throw new Mysql2Error(
+        `Bind parameter count (${this.paramCount}) doesn't match number of arguments (${args.length})`,
+      );
+    }
     const currentQueryOptions = { ...this.client.queryOptions, ...kwargs };
     const options = {
       ...this.client.options(this.sql, currentQueryOptions),
@@ -89,14 +94,14 @@ export class Statement {
     };
     if (currentQueryOptions.stream === true) {
       const result = await this.client.useResult(
-        this.stmtExecute(options, args),
+        this.nogvlStmtExecute(options, args),
         currentQueryOptions,
       );
       if (result) (result as unknown as Result).stmtWrapper = this;
       return result as unknown as Mysql2Result | null;
     }
     const native = await new Promise<Native>((resolve, reject) => {
-      this.stmtExecute(options, args, (e, rows, fields) =>
+      this.nogvlStmtExecute(options, args, (e, rows, fields) =>
         e != null ? reject(e) : resolve([rows, fields]),
       );
     }).catch((e: unknown) => this.client.raiseMysql2Error(e));
@@ -107,7 +112,7 @@ export class Statement {
     return result;
   }
 
-  private stmtExecute(
+  private nogvlStmtExecute(
     options: Record<string, unknown>,
     args: unknown[],
     onResult?: OnResult,
