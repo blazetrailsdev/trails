@@ -1,8 +1,10 @@
+import { ARRAY_METHOD_TABLE } from "@blazetrails/ruby-compat/array";
 import { slice } from "@blazetrails/ruby-compat/hash";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
-import { rbEql } from "@blazetrails/ruby-compat/rb-equal";
 
 type State = Readonly<Record<string, unknown>>;
+
+const difference = ARRAY_METHOD_TABLE.difference as <T>(self: T[], other: T[]) => T[];
 
 export class Diff {
   a: State;
@@ -22,27 +24,28 @@ export class Diff {
 
   get added(): Record<string, unknown> {
     const { a, b } = this;
-    return slice(b, ...Object.keys(b).filter((k) => !Object.keys(a).includes(k)));
+    return slice(b, ...difference(Object.keys(b), Object.keys(a)));
   }
 
   get removed(): Record<string, unknown> {
     const { a, b } = this;
-    return slice(a, ...Object.keys(a).filter((k) => !Object.keys(b).includes(k)));
+    return slice(a, ...difference(Object.keys(a), Object.keys(b)));
   }
 
   get changed(): Record<string, [unknown, unknown]> {
     const { a, b } = this;
     return Object.fromEntries(
-      Object.entries(slice(b, ...Object.keys(a)))
-        .filter(([k, v]) => !Object.entries(a).some(([ak, av]) => ak === k && rbEql(av, v)))
-        .map(([k, v]) => [k, [a[k], v]]),
+      difference(Object.entries(slice(b, ...Object.keys(a))), Object.entries(a)).map(([k, v]) => [
+        k,
+        [a[k], v],
+      ]),
     );
   }
 
   get env(): Record<string, unknown> {
     return {
       ...slice(this.b, ...[...Object.keys(this.added), ...Object.keys(this.changed)]),
-      ...Object.fromEntries(Object.entries(this.removed).map(([k]) => [k, null])),
+      ...Object.fromEntries(Object.entries(this.removed).map(([k, _v]) => [k, null])),
     };
   }
 
