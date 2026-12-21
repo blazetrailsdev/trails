@@ -480,7 +480,7 @@ async function signInAs(
     "/session",
     new URLSearchParams({ authenticity_token: token, email_address, password }).toString(),
   );
-  post({ type: "cookies", cookies: cookies.entries() });
+  if (jar === cookies) post({ type: "cookies", cookies: cookies.entries() });
   if (status !== 302 && status !== 303) {
     console.error(`Could not sign in as ${email_address}: POST /session → ${status}`);
     return false;
