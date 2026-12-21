@@ -127,6 +127,11 @@ function _decode(reply: unknown, command: unknown[] | null): unknown {
   if (Buffer.isBuffer(reply)) return strNew(reply);
   if (Array.isArray(reply)) return reply.map((element) => _decode(element, command));
   if (reply instanceof Error) return _redisClientError(reply, command) ?? reply;
+  if (reply != null && Object.getPrototypeOf(reply) === Object.prototype) {
+    return Object.fromEntries(
+      Object.entries(reply).map(([key, value]) => [key, _decode(value, command)]),
+    );
+  }
   return reply;
 }
 
@@ -211,7 +216,7 @@ export class Config {
   }
 
   get serverUrl(): string {
-    if (this.path != null) return `unix://${this.path}?db=${this.db}`;
+    if (this.path != null) return `unix://${this.path}${this.db === 0 ? "" : `?db=${this.db}`}`;
     const host = this.host.includes(":") ? `[${this.host}]` : this.host;
     return `${this.ssl ? "rediss" : "redis"}://${host}:${this.port}${this.db === 0 ? "" : `/${this.db}`}`;
   }
@@ -234,6 +239,7 @@ export class Config {
       password: this.password ?? undefined,
       connectionName: this.id ?? undefined,
       protocol: this.protocol === 2 ? 2 : 3,
+      replyMapping: this.protocol === 2 ? undefined : "resp3",
       tls: this.ssl ? {} : undefined,
       connectTimeout: Math.ceil(this.connectTimeout * 1000),
       lazyConnect: true,
@@ -548,7 +554,10 @@ export class Client {
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   isConnected(): boolean {
-    return this._raw.status === "ready";
+    return (
+      this._raw.status === "ready" &&
+      (this._raw as unknown as { stream?: { writable: boolean } }).stream?.writable === true
+    );
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -576,8 +585,13 @@ export class Client {
     this._inheritSocket = true;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
   private async connect(): Promise<void> {
+    const condition = (this._raw as unknown as { condition?: { select?: number } }).condition;
+    if (condition != null) condition.select = this.config.db;
     try {
       await this._raw.connect();
     } catch (error) {

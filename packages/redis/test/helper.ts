@@ -236,7 +236,7 @@ export class Client extends Generic<Redis> {
   }
 
   protected _newClient(options: RedisOptions = {}): Redis {
-    return new Redis({ host: "127.0.0.1", ...this._formatOptions(options), protocol: PROTOCOL });
+    return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
   }
 }
 
