@@ -409,7 +409,7 @@ superclass here, and its `super` calls have nothing to reach.
 Vitest reports no assertion count, so `autorun`'s `afterEach` records each
 test's `assertions` in the task's `meta`, and the adapter's closing lines are
 `Minitest::SummaryReporter`'s `statistics` and `summary`
-(`vendor/minitest/v6.0.0/lib/minitest.rb:939-966`), built from the results it
+(`vendor/minitest/v6.0.6/lib/minitest.rb:939-966`), built from the results it
 recorded. The
 `executable` default is `bin/trails test`, where `reporter.rb:10` says
 `bin/trails test`, because generated applications ship `bin/trails`.
