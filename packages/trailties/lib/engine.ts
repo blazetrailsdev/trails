@@ -13,7 +13,6 @@ import {
 } from "@blazetrails/activesupport";
 import { uniqBang } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { LOAD_PATH, rbFLoad, rbFRequireFile, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
 import { rbModName, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -145,13 +144,10 @@ export class Engine extends Trailtie {
   }
 
   static async find(path: string): Promise<Engine | undefined> {
-    const p = getPath();
-    const fs = getFs();
-    const expanded = await realpathOr(fs, p.resolve(path));
+    const expandedPath = File.expandPath(path);
     for (const klass of Engine.subclasses()) {
       const engine = klass.instance() as Engine;
-      const root = engine.root();
-      if ((await realpathOr(fs, p.resolve(root!.toString()))) === expanded) return engine;
+      if (File.expandPath(engine.root()!) === expandedPath) return engine;
     }
     return undefined;
   }
@@ -431,7 +427,7 @@ export class Engine extends Trailtie {
   /** @internal */
   async fixturesInRootAndNotInVendorOrDotDir(fixtures: Pathname): Promise<boolean> {
     return (
-      (await getFs().exists(fixtures.toString())) &&
+      (await File.isExistAsync(fixtures.toString())) &&
       fixtures.toString().startsWith(TopLevel.Trails!.root()!.toString()) &&
       !fixtures.toString().startsWith(TopLevel.Trails!.root()!.join("vendor").toString()) &&
       !fixtures.toString().startsWith(`${TopLevel.Trails!.root()}/.`.toString())
@@ -613,15 +609,6 @@ interface ActiveRecordFixturesLike {
 /** @internal */
 interface ActionControllerBaseLike {
   prependViewPath?: (views: string[]) => void;
-}
-
-type Fs = ReturnType<typeof getFs>;
-async function realpathOr(fs: Fs, p: string): Promise<string> {
-  try {
-    return fs.realpath ? await fs.realpath(p) : p;
-  } catch {
-    return p;
-  }
 }
 
 Object.defineProperty(Engine, "name", { value: "Trails::Engine" });

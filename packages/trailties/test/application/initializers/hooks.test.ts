@@ -1,9 +1,9 @@
+import { File } from "@blazetrails/ruby-compat/file";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { include } from "@blazetrails/ruby-compat/include";
 import type { Generation } from "../../support/isolation/abstract-unit.js";
 import "../../support/isolation/abstract-unit.js";
@@ -72,7 +72,7 @@ describe("HooksTest", { timeout: 120_000 }, () => {
     await t.appFile(
       "config/application.ts",
       `import { ActiveRecord } from "@blazetrails/activerecord";\n` +
-        (await getFs().readFile(`${await t.appPath()}/config/application.ts`, "utf-8")),
+        (await File.readAsync(`${await t.appPath()}/config/application.ts`)),
     );
 
     await import(`${await t.appPath()}/config/environment.ts`);

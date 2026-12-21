@@ -1,6 +1,6 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { classAttribute } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
@@ -121,7 +121,7 @@ export class CodeStatistics {
   ): Promise<CodeStatisticsCalculator> {
     const stats = new CodeStatisticsCalculator();
 
-    for (const fileName of await getFs().readdir!(directory)) {
+    for (const fileName of await Dir.childrenAsync(directory)) {
       const path = `${directory}/${fileName}`;
 
       if (File.isDirectory(path) && !fileName.startsWith(".")) {

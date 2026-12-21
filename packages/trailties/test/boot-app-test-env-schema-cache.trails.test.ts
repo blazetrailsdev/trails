@@ -1,7 +1,6 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Base, SchemaReflection } from "@blazetrails/activerecord";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
@@ -20,7 +19,7 @@ describe("a booted app in the test env", () => {
   });
 
   it("leaves the schema cache cold for db:test:prepare", async () => {
-    const dir = await getFs().mkdtemp!(`${(await getOsAsync()).tmpdir()}${getPath().sep}boot-app-`);
+    const dir = Dir.mktmpdir("boot-app-");
     savedEnv = env.TRAILS_ENV;
     savedUrl = env.DATABASE_URL;
     setEnv("TRAILS_ENV", "test");

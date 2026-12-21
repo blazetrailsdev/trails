@@ -13,7 +13,6 @@ import {
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { publicInstanceMethods, include } from "@blazetrails/ruby-compat/include";
 import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -225,7 +224,7 @@ describe("RailtiesTest::EngineTest", () => {
         "config/application.ts",
         `import { BukkitsEngine } from ${JSON.stringify(`${plugin.path}/lib/bukkits.ts`)};\n` +
           `import { BlogEngine } from ${JSON.stringify(`${blog.path}/lib/blog.ts`)};\n` +
-          (await getFs().readFile(application, "utf-8")),
+          (await File.readAsync(application)),
       );
       await t.addToConfig(
         `this.config.railtiesOrder = [BukkitsEngine, BlogEngine, ":all", ":main_app"];`,
@@ -476,7 +475,7 @@ Trails.application!.routes().draw(function () {
     await t.appFile(
       "config/application.ts",
       `import { BlogEngine } from ${JSON.stringify(`${blog.path}/lib/blog.ts`)};\n` +
-        (await getFs().readFile(application, "utf-8")),
+        (await File.readAsync(application)),
     );
     await t.addToConfig(`this.config.railtiesOrder = [":all", ":main_app", BlogEngine];`);
 
@@ -547,7 +546,7 @@ Trails.application!.routes().draw(function () {
       await t.appFile(
         "config/application.ts",
         `import { BukkitsEngine } from ${JSON.stringify(`${plugin.path}/lib/bukkits.ts`)};\n` +
-          (await getFs().readFile(application, "utf-8")),
+          (await File.readAsync(application)),
       );
       await t.addToConfig(`this.config.railtiesOrder = [BukkitsEngine];`);
 
@@ -872,7 +871,7 @@ export class BarController extends ApplicationController {
     await t.appFile(
       "config/application.ts",
       `import { Bukkits } from ${JSON.stringify(`${plugin.path}/lib/bukkits.ts`)};\n` +
-        (await getFs().readFile(application, "utf-8")),
+        (await File.readAsync(application)),
     );
     await t.addToConfig("this.config.middleware.use(Bukkits);");
     await t.bootTrails();
@@ -1112,7 +1111,7 @@ export class FooController extends ActionController.Base {
     const application = await t.appPath("config", "application.ts");
     await t.appFile(
       "config/application.ts",
-      `${bukkitsImport()}\n` + (await getFs().readFile(application, "utf-8")),
+      `${bukkitsImport()}\n` + (await File.readAsync(application)),
     );
     await t.addToConfig(`
     this.routes(function () {
@@ -1728,9 +1727,9 @@ Bukkits::Engine.routes.url_helpers.bukkit_path: /foo/bukkits/bukkit
     { timeout: 240_000 },
     async () => {
       const application = await t.appPath("config", "application.ts");
-      const app = (await getFs().readFile(application, "utf-8")).split("\n");
+      const app = (await File.readAsync(application)).split("\n");
       app.splice(6, 0, `import ${JSON.stringify(`${plugin.path}/lib/bukkits/awesome.ts`)};`);
-      await getFs().writeFile!(application, app.join("\n"));
+      await File.writeAsync(application, app.join("\n"));
 
       await plugin.write("lib/bukkits.ts", isolatedBukkits());
 

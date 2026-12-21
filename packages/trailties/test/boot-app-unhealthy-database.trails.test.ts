@@ -1,7 +1,7 @@
+import { File } from "@blazetrails/ruby-compat/file";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Base, ConnectionNotEstablished, SchemaReflection } from "@blazetrails/activerecord";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
-import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
@@ -20,12 +20,12 @@ describe("a booted app against an unhealthy database", () => {
   });
 
   it("warns and still boots when warming the schema cache raises", async () => {
-    const dir = await getFs().mkdtemp!(`${(await getOsAsync()).tmpdir()}${getPath().sep}boot-app-`);
+    const dir = Dir.mktmpdir("boot-app-");
     savedEnv = env.TRAILS_ENV;
     savedUrl = env.DATABASE_URL;
     setEnv("TRAILS_ENV", "development");
     setEnv("DATABASE_URL", `sqlite3:${dir}/development.sqlite3`);
-    await getFs().writeFile!(`${dir}/development.sqlite3`, "");
+    await File.writeAsync(`${dir}/development.sqlite3`, "");
     _resetTrailsEnv();
     vi.spyOn(SchemaReflection.prototype, "loadAllBang").mockRejectedValue(
       new ConnectionNotEstablished("down"),

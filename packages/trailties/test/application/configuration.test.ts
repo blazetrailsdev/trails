@@ -54,7 +54,6 @@ import { days, Logger } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
@@ -943,7 +942,7 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
     application.config.secretKeyBase = null;
 
     assertNotNil(application.secretKeyBase());
-    expect(await getFs().exists(join(appPath, "tmp/local_secret.txt"))).toBeTruthy();
+    expect(await File.isExistAsync(join(appPath, "tmp/local_secret.txt"))).toBeTruthy();
   });
 
   it("application will generate secret_key_base in tmp file if blank in test", async () => {
@@ -951,7 +950,7 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
     application.config.secretKeyBase = null;
 
     assertNotNil(application.secretKeyBase());
-    expect(await getFs().exists(join(appPath, "tmp/local_secret.txt"))).toBeTruthy();
+    expect(await File.isExistAsync(join(appPath, "tmp/local_secret.txt"))).toBeTruthy();
   });
 
   it("application will use ENV['SECRET_KEY_BASE'] if present in local env", async () => {
@@ -4365,7 +4364,7 @@ ${POSTS_ROUTES}
     await t.appFile(
       "config/application.ts",
       `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
-        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+        (await File.readAsync(await t.appPath("config/application.ts"))),
     );
     await app("development");
 
@@ -4383,7 +4382,7 @@ ${POSTS_ROUTES}
     await t.appFile(
       "config/application.ts",
       `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
-        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+        (await File.readAsync(await t.appPath("config/application.ts"))),
     );
     await app("development");
 
@@ -4401,7 +4400,7 @@ ${POSTS_ROUTES}
     await t.appFile(
       "config/application.ts",
       `import { Logger } from "@blazetrails/activesupport";\nimport { STDOUT } from "@blazetrails/ruby-compat";\n` +
-        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+        (await File.readAsync(await t.appPath("config/application.ts"))),
     );
 
     await app("development");
@@ -4420,7 +4419,7 @@ ${POSTS_ROUTES}
     await t.appFile(
       "config/application.ts",
       `import { BroadcastLogger, Logger } from "@blazetrails/activesupport";\nimport { STDERR, STDOUT } from "@blazetrails/ruby-compat";\n` +
-        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+        (await File.readAsync(await t.appPath("config/application.ts"))),
     );
 
     await app("development");
@@ -4441,7 +4440,7 @@ ${POSTS_ROUTES}
     await t.appFile(
       "config/application.ts",
       `import { BroadcastLogger, Logger } from "@blazetrails/activesupport";\nimport { STDERR, STDOUT } from "@blazetrails/ruby-compat";\n` +
-        (await getFs().readFile(await t.appPath("config/application.ts"), "utf-8")),
+        (await File.readAsync(await t.appPath("config/application.ts"))),
     );
 
     await app("development");

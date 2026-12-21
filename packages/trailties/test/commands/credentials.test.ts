@@ -3,7 +3,6 @@ import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertio
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { setEnv, env } from "@blazetrails/ruby-compat/process-adapter";
@@ -49,7 +48,7 @@ describe("Trails::Command::CredentialsTest", () => {
 
   beforeEach(async () => {
     cwd = Dir.pwd();
-    appPath = await getFs().mkdtemp!(`${cwd}/tmp-credentials-`);
+    appPath = Dir.mktmpdir("tmp-credentials-", cwd);
     Dir.chdir(appPath);
     FileUtils.mkdirP("config");
     File.write(".gitignore", "");

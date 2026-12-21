@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { mkdtemp, mkdir, readFile, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
 import { init, detectPackageManager } from "../lib/init.js";
 import { generateManifest } from "../lib/generate-manifest.js";
 
@@ -85,6 +87,42 @@ describe("ArInitTest", () => {
     expect(pkg.version).toBe("1.0.0");
     expect(pkg.dependencies["express"]).toBe("^4.0.0");
     expect(pkg.dependencies["@blazetrails/activerecord"]).toBe("*");
+  });
+
+  it("writes the dependency ranges the workspace's own manifests declare", async () => {
+    const workspace = File.expandPath("../../..", import.meta.dirname);
+    const manifests = await Promise.all(
+      [
+        File.join(workspace, "package.json"),
+        ...Dir.glob(File.join(workspace, "packages/*/package.json")),
+      ].map(
+        async (file) =>
+          JSON.parse(await File.readAsync(file)) as Record<
+            string,
+            Record<string, string> | undefined
+          >,
+      ),
+    );
+    const ranges = (manifest: Record<string, Record<string, string> | undefined>, name: string) =>
+      ["dependencies", "devDependencies", "optionalDependencies"]
+        .map((field) => manifest[field]?.[name])
+        .filter((range) => range != null);
+    for (const driver of ["better-sqlite3", "pg", "mysql2"]) {
+      const dir = File.join(root, driver);
+      await mkdir(dir);
+      await init(dir, { driver });
+      const pkg = JSON.parse(await File.readAsync(File.join(dir, "package.json"))) as {
+        dependencies: Record<string, string>;
+        devDependencies: Record<string, string>;
+      };
+      for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
+        if (name.startsWith("@blazetrails/")) continue;
+        const rootRanges = ranges(manifests[0], name);
+        const declared =
+          rootRanges.length > 0 ? rootRanges : manifests.flatMap((m) => ranges(m, name));
+        expect(declared, name).toContain(range);
+      }
+    }
   });
 
   it("skips silently when activerecord deps are already present in package.json", async () => {

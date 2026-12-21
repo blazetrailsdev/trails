@@ -1,5 +1,5 @@
+import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { resolveTsThenJs } from "@blazetrails/ruby-compat/load";
 import { argv } from "@blazetrails/ruby-compat/process-adapter";
 import { setAppPath } from "../app-path.js";
@@ -49,13 +49,11 @@ function splitInline(arg: string): [string, string?] {
 /** @noRailsEquivalent PERMANENT */
 export async function serveFromArgs(args: readonly string[]): Promise<void> {
   const root = Dir.pwd();
-  const fs = getFs();
-  const p = getPath();
   for (const candidate of [
-    p.join(root, "dist", "config", "application.js"),
-    resolveTsThenJs(p.join(root, "config", "application.ts")),
+    File.join(root, "dist", "config", "application.js"),
+    resolveTsThenJs(File.join(root, "config", "application.ts")),
   ]) {
-    if (await fs.exists(candidate)) {
+    if (await File.isExistAsync(candidate)) {
       setAppPath(candidate);
       break;
     }

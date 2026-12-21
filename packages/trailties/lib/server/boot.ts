@@ -1,5 +1,5 @@
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { getEnv, presence } from "@blazetrails/activesupport";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import type { HttpServer } from "@blazetrails/ruby-compat/http-adapter";
 import { Handler } from "@blazetrails/rackup";
@@ -39,7 +39,7 @@ export function serverPort(options: ServeOptions = {}): number {
 export async function serve(options: ServeOptions = {}): Promise<HttpServer> {
   if (getEnv("TRAILS_ENV") === undefined) setEnv("TRAILS_ENV", serverEnvironment(options));
 
-  if (APP_PATH != null) await import(getPath().pathToFileURL!(APP_PATH).href);
+  if (APP_PATH != null) await rbFRequireFile(APP_PATH);
   const app = await Trails.initializeBang();
   const host = serverHost(options);
   const port = serverPort(options);

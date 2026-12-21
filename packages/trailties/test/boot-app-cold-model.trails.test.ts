@@ -1,11 +1,10 @@
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import type { RackResponse } from "@blazetrails/rack";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { afterEach, describe, expect, it } from "vitest";
 import { Base } from "@blazetrails/activerecord";
 import { MockRequest } from "@blazetrails/rack";
-import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
-import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
@@ -14,8 +13,7 @@ describe("a booted app's models are warm before user code runs", () => {
   let savedUrl: string | undefined;
 
   async function boot(): Promise<void> {
-    const fs = getFs();
-    const dir = await fs.mkdtemp!(`${(await getOsAsync()).tmpdir()}${getPath().sep}boot-app-`);
+    const dir = Dir.mktmpdir("boot-app-");
     const database = `${dir}/development.sqlite3`;
     await Base.establishConnection({ adapter: "sqlite3", database });
     await rbFLoad(new URL("./fixtures/boot-app/db/schema.ts", import.meta.url).pathname);

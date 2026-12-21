@@ -1,5 +1,4 @@
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 
 export type FileType =
@@ -80,7 +79,7 @@ export class CodeStatisticsCalculator {
   }
 
   async addByFilePath(filePath: string): Promise<void> {
-    const f = new StringIO(await getFs().readFile(filePath, "utf-8"));
+    const f = new StringIO(await File.readAsync(filePath));
     this.addByIo(f, this.fileType(filePath));
   }
 

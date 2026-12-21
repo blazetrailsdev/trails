@@ -202,11 +202,11 @@ exports[`AppGeneratorTest > snapshots emitted TypeScript sources > config/storag
 `;
 
 exports[`AppGeneratorTest > snapshots emitted TypeScript sources > environments/development.ts 1`] = `
-"import { days } from "@blazetrails/activesupport";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+"import { File } from "@blazetrails/ruby-compat/file";
+import { days } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 
-const cachingDev = await getFs().exists(Trails.root()!.join("tmp/caching-dev.txt").toString());
+const cachingDev = await File.isExistAsync(Trails.root()!.join("tmp/caching-dev.txt").toString());
 
 Trails.application.configure(function () {
   // Settings specified here will take precedence over those in config/application.ts.

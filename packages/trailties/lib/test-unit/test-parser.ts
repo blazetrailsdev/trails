@@ -1,4 +1,4 @@
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { File } from "@blazetrails/ruby-compat/file";
 import { rbFRequire, rbRequireLoaded } from "@blazetrails/ruby-compat/load";
 import type { Method } from "@blazetrails/ruby-compat/method";
 import { Range } from "@blazetrails/ruby-compat/range";
@@ -85,7 +85,7 @@ export class TestParser {
   static ranges(filepath: string): Record<number, number> {
     const { API } = rbRequireLoaded("typescript/sync") as unknown as typeof Sync;
     api ??= new API();
-    using retained = api.createSourceFile(filepath, getFs().readFileSync(filepath, "utf8"));
+    using retained = api.createSourceFile(filepath, File.read(filepath));
     const { sourceFile } = retained;
     const line = (position: number) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
     const queue: Ast.Node[] = [sourceFile];
@@ -117,7 +117,7 @@ export class TestParser {
   static calls(filepath: string): [number, number, string, string][] {
     const { API } = rbRequireLoaded("typescript/sync") as unknown as typeof Sync;
     api ??= new API();
-    using retained = api.createSourceFile(filepath, getFs().readFileSync(filepath, "utf8"));
+    using retained = api.createSourceFile(filepath, File.read(filepath));
     const { sourceFile } = retained;
     const line = (position: number) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
     const calls: [number, number, string, string][] = [];

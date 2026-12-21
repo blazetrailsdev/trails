@@ -5,7 +5,6 @@ import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { ActionController } from "@blazetrails/actionpack";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Trails } from "../../../lib/trails.js";
@@ -54,7 +53,7 @@ describe("SendfileTest", { timeout: 120_000 }, () => {
 
     await t.get("/");
     expect(t.lastResponse().headers["x-sendfile"]).toBeFalsy();
-    expect(t.lastResponse().body).toBe(await getFs().readFile(__FILE__, "utf-8"));
+    expect(t.lastResponse().body).toBe(await File.readAsync(__FILE__));
   });
 
   it("config.action_dispatch.x_sendfile_header can be set", async () => {

@@ -1,7 +1,7 @@
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { buildTemplates } from "@blazetrails/trails-tsc";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { invoke } from "../../lib/command.js";
@@ -16,14 +16,14 @@ async function helpOutput(klass: typeof Base, namespace: string): Promise<string
   const usagePath = vi.spyOn(klass, "usagePath").mockResolvedValue(usage);
   try {
     expect(source).toMatch(new RegExp(`commands/${namespace}/USAGE$`));
-    await getFs().writeFile!(usage, await getFs().readFile(source!, "utf8"));
+    await File.writeAsync(usage, await File.readAsync(source!));
     await buildTemplates([usage]);
     return await capture(":stdout", () =>
       expect(invoke(namespace, ["--help"])).rejects.toThrow('called with "1"'),
     );
   } finally {
     usagePath.mockRestore();
-    await getFs().rm!(dir, { recursive: true, force: true });
+    await FileUtils.rmRfAsync(dir);
   }
 }
 
@@ -34,13 +34,13 @@ describe("command USAGE files", () => {
   beforeEach(async () => {
     appPath = Dir.mktmpdir();
     originalCwd = Dir.pwd();
-    await getFs().writeFile!(File.join(appPath, "Rakefile.ts"), "");
+    await File.writeAsync(File.join(appPath, "Rakefile.ts"), "");
     Dir.chdir(appPath);
   });
 
   afterEach(async () => {
     Dir.chdir(originalCwd);
-    await getFs().rm!(appPath, { recursive: true, force: true });
+    await FileUtils.rmRfAsync(appPath);
   });
 
   it("prints an unrecognized command and exits 1", async () => {

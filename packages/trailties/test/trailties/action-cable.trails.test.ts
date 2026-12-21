@@ -1,11 +1,11 @@
+import { File } from "@blazetrails/ruby-compat/file";
 import { describe, expect, it } from "vitest";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { Engine } from "@blazetrails/actioncable/engine";
 
 describe("ActionCable::Engine", () => {
   it("is rooted at the actioncable package, as Rails roots it at the actioncable gem", () => {
     expect(Engine.instance().root()?.toString()).toBe(
-      getPath().resolve(import.meta.dirname, "../../../actioncable"),
+      File.expandPath("../../../actioncable", import.meta.dirname),
     );
   });
 

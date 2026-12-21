@@ -1,3 +1,4 @@
+import { File } from "@blazetrails/ruby-compat/file";
 import "../constants.unused-routes.generated.js";
 import {
   ConsoleFormatter,
@@ -14,7 +15,6 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import { toA } from "@blazetrails/ruby-compat/array";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { publicInstanceMethods } from "@blazetrails/ruby-compat/include";
 import { glob } from "@blazetrails/activesupport/glob";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
@@ -57,10 +57,9 @@ export class RouteInfo {
    * @internal
    */
   private async viewPath(root: ViewPathRoot): Promise<string> {
-    const path = getPath();
     const controllerName = dasherize(String(this.controllerName));
     const actionName = dasherize(underscore(String(this.actionName)));
-    return path.join(root.path, controllerName, actionName);
+    return File.join(root.path, controllerName, actionName);
   }
 
   /** @internal */

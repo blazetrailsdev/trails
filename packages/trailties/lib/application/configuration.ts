@@ -23,7 +23,6 @@ import * as Nokogiri from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { loadIseqEval } from "@blazetrails/ruby-compat/load";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -670,9 +669,7 @@ export class Configuration extends EngineConfiguration {
           originalTrailsConfig,
         ) as unknown as Configuration;
         if (/\.[cm]?[jt]s$/.test(path)) {
-          const mod = (await import(
-            `${getPath().pathToFileURL!(path).href}?loadDatabaseYaml=${Date.now()}`
-          )) as { default?: unknown };
+          const mod = (await loadIseqEval(path, true)) as { default?: unknown };
           return (mod.default ?? {}) as Record<string, unknown>;
         }
         return _toPlainObject(ConfigurationFile.parse(new Pathname(path))) as Record<

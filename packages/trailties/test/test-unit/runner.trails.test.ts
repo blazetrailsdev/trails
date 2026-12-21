@@ -1,7 +1,7 @@
 import { Formatter } from "@blazetrails/did-you-mean";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
@@ -49,13 +49,13 @@ describe("Runner", () => {
 
   async function app(): Promise<void> {
     const root = Dir.mktmpdir("runner-");
-    await getFs().mkdir!(`${root}/test/models`, { recursive: true });
-    await getFs().mkdir!(`${root}/test/system`, { recursive: true });
-    await getFs().writeFile!(
+    await FileUtils.mkdirPAsync(`${root}/test/models`);
+    await FileUtils.mkdirPAsync(`${root}/test/system`);
+    await File.writeAsync(
       `${root}/test/models/user.test.ts`,
       'describe("User", () => {\n  it("a", () => {\n    expect(1).toBe(1);\n  });\n\n  it("b", () => {});\n});\n',
     );
-    await getFs().writeFile!(`${root}/test/system/visit.test.ts`, "");
+    await File.writeAsync(`${root}/test/system/visit.test.ts`, "");
     Dir.chdir(root);
   }
 
@@ -122,7 +122,7 @@ describe("Runner", () => {
   it("a string -n matches a test's own title or its whole name, never a suffix", async () => {
     await app();
     const file = "test/models/suffix.test.ts";
-    await getFs().writeFile!(
+    await File.writeAsync(
       file,
       'describe("x", () => {\n  it("bar", () => {});\n  it("foo bar", () => {});\n});\n',
     );
@@ -151,7 +151,7 @@ describe("Runner", () => {
   it("keeps a line match whose title spans lines or has a comma", async () => {
     await app();
     const file = "test/models/wrapped.test.ts";
-    await getFs().writeFile!(
+    await File.writeAsync(
       file,
       'it.each([1])("x", () => {\n});\nit(\n  "a, b",\n  () => {},\n);\n',
     );
@@ -162,7 +162,7 @@ describe("Runner", () => {
   it("testLocations keeps one location for a chained or tagged test call", async () => {
     await app();
     const file = "test/models/chained.test.ts";
-    await getFs().writeFile!(
+    await File.writeAsync(
       file,
       'const t = it.extend({});\nit.skipIf(false)("a", () => {});\nit.each`x\n${1}`("b", () => {});\n',
     );
@@ -173,7 +173,7 @@ describe("Runner", () => {
   it("testLocations matches an it.each title under its full name", async () => {
     await app();
     const file = "test/models/each.test.ts";
-    await getFs().writeFile!(
+    await File.writeAsync(
       file,
       'describe("Post", () => {\n  it.each([1])("saves", () => {});\n});\nit("other", () => {});\n',
     );
@@ -187,7 +187,7 @@ describe("Runner", () => {
   it("testLocations matches a rendered it.each title", async () => {
     await app();
     const file = "test/models/rendered.test.ts";
-    await getFs().writeFile!(
+    await File.writeAsync(
       file,
       'it.each([1, 2])("saves %s", () => {});\nit.each([1])("100%% %d", () => {});\nit("other", () => {});\n',
     );
@@ -200,7 +200,7 @@ describe("Runner", () => {
   it("testLocations selects an it.each title it cannot render", async () => {
     await app();
     const file = "test/models/unrendered.test.ts";
-    await getFs().writeFile!(file, 'it.each([1])("saves %j", () => {});\nit("other", () => {});\n');
+    await File.writeAsync(file, 'it.each([1])("saves %j", () => {});\nit("other", () => {});\n');
     await Runner.loadTests([`${file}:2`]);
     expect(await internals.testLocations([file], /nothing/)).toEqual([`${file}:1`, `${file}:2`]);
   });
@@ -208,7 +208,7 @@ describe("Runner", () => {
   it("testLocations selects a test under a non-literal describe title", async () => {
     await app();
     const file = "test/models/computed.test.ts";
-    await getFs().writeFile!(
+    await File.writeAsync(
       file,
       'describe(Post.name, () => {\n  it("saves", () => {});\n});\nit("other", () => {});\n',
     );
