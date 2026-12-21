@@ -82,7 +82,12 @@ describe("AppGenerator (trails-only)", () => {
     };
     for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
       if (name.startsWith("@blazetrails/")) continue;
-      const root = ranges(manifests[0], name);
+      const root =
+        name === "typescript"
+          ? ranges(manifests[0], "typescript-6").map((alias) =>
+              alias.replace("npm:typescript@", ""),
+            )
+          : ranges(manifests[0], name);
       const declared = root.length > 0 ? root : manifests.flatMap((m) => ranges(m, name));
       expect(declared, name).toContain(range);
     }
