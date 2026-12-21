@@ -1,3 +1,5 @@
+import { Logger } from "@blazetrails/activesupport";
+import { assertCalledWith } from "@blazetrails/activesupport/testing/method-call-assertions";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { assertRaises, assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
 import { Date as RubyDate } from "@blazetrails/date";
@@ -838,12 +840,12 @@ describeIfPg("PostgreSQLAdapter", () => {
     it("logs warnings when behavior log", async () => {
       await self().withDbWarningsAction("log", undefined, async () => {
         const sqlWarning = "[ActiveRecord::SQLWarning] PostgreSQL SQL warning (01000)";
-        const logger = { isDebug: () => false, isInfo: () => false, warn: vi.fn() };
         const previousLogger = Base.logger;
-        Base.logger = logger as never;
+        Base.logger = new Logger(null);
         try {
-          await adapter.execute("do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$");
-          expect(logger.warn).toHaveBeenCalledWith(sqlWarning);
+          await assertCalledWith(Base.logger, "warn", [sqlWarning], {}, async () => {
+            await adapter.execute("do $$ BEGIN RAISE WARNING 'PostgreSQL SQL warning'; END; $$");
+          });
         } finally {
           Base.logger = previousLogger;
         }

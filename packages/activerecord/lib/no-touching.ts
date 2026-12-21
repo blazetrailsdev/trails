@@ -39,13 +39,16 @@ export function touch(this: Base, ...args: unknown[]): Promise<boolean> | undefi
   }
 }
 
-export async function applyTo<R>(klass: typeof Base, fn: () => R | Promise<R>): Promise<R> {
-  klasses().push(klass);
-  try {
-    return await fn();
-  } finally {
-    klasses().pop();
-  }
+/** @inventedArm fork — PERMANENT */
+export function applyTo<R>(klass: typeof Base, fn: () => R | Promise<R>): Promise<R> {
+  return IsolatedExecutionState.fork("active_record_no_touching_classes", async () => {
+    try {
+      klasses().push(klass);
+      return await fn();
+    } finally {
+      klasses().pop();
+    }
+  });
 }
 
 Object.assign(NoTouching, {

@@ -15,15 +15,18 @@ export function registry(): Record<string, true | undefined> {
   );
 }
 
-export async function suppress<R>(modelClass: typeof Base, fn: () => R | Promise<R>): Promise<R> {
-  const name = modelClass.name;
-  const previousState = registry()[name];
-  registry()[name] = true;
-  try {
-    return await fn();
-  } finally {
-    registry()[name] = previousState;
-  }
+/** @inventedArm fork — PERMANENT */
+export function suppress<R>(modelClass: typeof Base, fn: () => R | Promise<R>): Promise<R> {
+  return IsolatedExecutionState.fork(SUPPRESSOR_REGISTRY_KEY, async () => {
+    const name = modelClass.name;
+    const previousState = registry()[name];
+    registry()[name] = true;
+    try {
+      return await fn();
+    } finally {
+      registry()[name] = previousState;
+    }
+  });
 }
 
 export async function save<T>(this: Base, superFn: () => Promise<T>): Promise<T | true> {

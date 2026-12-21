@@ -1,3 +1,4 @@
+import { Logger } from "@blazetrails/activesupport";
 import { Mysql2 } from "@blazetrails/mysql2";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { currentAdapter } from "../../../support/adapter-helper.js";
@@ -265,8 +266,8 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter (trails extension
       await adapter.execute(
         `CREATE TABLE warn_posts (id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(20))`,
       );
-      const logger = { isDebug: () => false, isInfo: () => false, warn: vi.fn() };
-      Base.logger = logger as never;
+      Base.logger = new Logger(null);
+      const warn = vi.spyOn(Base.logger, "warn");
       await self().withDbWarningsAction("log", undefined, async () => {
         await adapter.execute(`SET SESSION sql_mode=''`);
         await adapter.execute(`INSERT INTO warn_posts (title) VALUES ('Title')`);
@@ -274,7 +275,7 @@ describe.runIf(currentAdapter("Mysql2Adapter"))("Mysql2Adapter (trails extension
           `UPDATE warn_posts SET title = 'Updated' WHERE id > (0+'foo') LIMIT 1`,
         );
       });
-      expect(logger.warn).toHaveBeenCalled();
+      expect(warn).toHaveBeenCalled();
     } finally {
       await adapter.execute(`SET SESSION sql_mode='${oldSqlMode}'`).catch(() => {});
       await adapter.rollbackTransaction().catch(() => {});
