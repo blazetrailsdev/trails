@@ -1,0 +1,9 @@
+addFunction
+getValue
+HEAP32
+HEAPU8
+lengthBytesUTF8
+removeFunction
+setValue
+stringToUTF8
+UTF8ToString

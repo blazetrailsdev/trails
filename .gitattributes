@@ -24,3 +24,4 @@ packages/actionpack/test/fixtures/公共/**/*.br binary
 packages/mail/test/fixtures/** binary
 # Byte-for-byte copy of vendor/mail/2.9.0/lib/mail/values/unicode_tables.dat: Marshal.load reads it.
 packages/mail/lib/values/unicode_tables.dat binary
+patches/libxml2-wasm@*.patch -diff linguist-generated
