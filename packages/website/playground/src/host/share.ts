@@ -38,6 +38,7 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
   let poll: ReturnType<typeof setInterval> | null = null;
   const guests = new Map<string, Guest>();
   const sockets = new Map<string, MessagePort>();
+  const runtimes = new Map<string, { frame: Window; end: () => void }>();
   const hostHeaders = () => ({ "x-share-host": token });
 
   const render = () => {
@@ -54,6 +55,7 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
       port.postMessage({ type: "close", code: 1000, reason: "" });
       port.close();
       sockets.delete(socket);
+      runtimes.delete(socket);
     }
   };
 
@@ -134,11 +136,14 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     if (request.t === "wsf") {
       const port = sockets.get(socket);
       if (!port) return;
+      const held = runtimes.get(socket);
+      if (held && held.frame !== runtime()) return held.end();
       if (request.frame.type === "message" && typeof request.frame.data === "string") {
         port.postMessage(request.frame);
       } else if (request.frame.type === "close") {
         port.postMessage(request.frame);
         sockets.delete(socket);
+        runtimes.delete(socket);
       }
       return;
     }
@@ -151,17 +156,30 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     const key = `s-${guest}`;
     const url = local(target, key);
     const frame = runtime();
+    for (const held of [...runtimes.values()]) {
+      if (held.frame !== frame) held.end();
+    }
     if (!url || !allowed(url) || !frame) return refuse();
     const port = new MessageChannel();
     sockets.set(socket, port.port1);
+    runtimes.set(socket, {
+      frame,
+      end: () => {
+        sockets.delete(socket);
+        runtimes.delete(socket);
+        port.port1.close();
+        reply({ type: "close", code: 1006, reason: "The app restarted." });
+      },
+    });
     port.port1.onmessage = (event: MessageEvent<SocketFrame>) => {
-      if (event.data.type === "close") sockets.delete(socket);
+      if (event.data.type === "close") {
+        sockets.delete(socket);
+        runtimes.delete(socket);
+      }
       reply(event.data);
     };
     port.port1.addEventListener("close", () => {
-      if (sockets.get(socket) !== port.port1) return;
-      sockets.delete(socket);
-      reply({ type: "close", code: 1006, reason: "The app restarted." });
+      if (sockets.get(socket) === port.port1) runtimes.get(socket)?.end();
     });
     frame.postMessage(
       { type: "host:socket", url, protocols: request.protocols, guest },

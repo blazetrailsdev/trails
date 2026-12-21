@@ -45,7 +45,9 @@ function end(): void {
   for (const port of pending.values()) stopped(port);
   pending.clear();
   for (const port of sockets.values()) {
+    port.onmessage = null;
     port.postMessage({ type: "close", code: 1006, reason: "The host stopped sharing." });
+    port.close();
   }
   sockets.clear();
   view.hidden = true;
