@@ -52,6 +52,7 @@ jobs:
         run: |
           corepack enable
           pnpm install --frozen-lockfile
+          pnpm -C packages/tzinfo build:data
           pnpm exec tsc --build packages/trailties packages/rackup packages/activerecord packages/actionpack
       - id: challenge
         run: echo "sha=$(git -C challenge rev-parse HEAD)" >> "$GITHUB_OUTPUT"
