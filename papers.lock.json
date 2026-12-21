@@ -369,6 +369,17 @@
         "did_you_mean@v1.6.3"
       ]
     },
+    "@blazetrails/dotenv": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "dotenv@v3.2.0"
+      ]
+    },
     "@blazetrails/et-orbi": {
       "license": "MIT",
       "dependencies": [

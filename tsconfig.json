@@ -166,6 +166,8 @@
     { "path": "packages/rqrcode-core/tsconfig.test.json" },
     { "path": "packages/rqrcode" },
     { "path": "packages/rqrcode/tsconfig.test.json" },
+    { "path": "packages/dotenv" },
+    { "path": "packages/dotenv/tsconfig.test.json" },
     { "path": "examples/chat/packages/platform-agent" },
     { "path": "examples/chat/packages/platform-agent/tsconfig.test.json" },
     { "path": "packages/chronic" },

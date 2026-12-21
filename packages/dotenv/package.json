@@ -1,0 +1,57 @@
+{
+  "name": "@blazetrails/dotenv",
+  "version": "0.1.0-alpha0.16",
+  "description": "Loads environment variables from .env files for Trails, mirroring the dotenv gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/dotenv"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/dotenv#readme",
+  "type": "module",
+  "main": "dist/dotenv.js",
+  "types": "dist/dotenv.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/dotenv.d.ts",
+      "default": "./dist/dotenv.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "dotenv",
+      "ref": "v3.2.0",
+      "sha": "34156bf400cd67387fa6ed9f146778f6a2f5f743"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
