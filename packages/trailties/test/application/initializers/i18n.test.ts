@@ -77,11 +77,11 @@ describe("I18nTest", { timeout: 120_000 }, () => {
     await t.loadApp();
     const appPath = await t.appPath();
     expect(Trails.application!.config.i18n.loadPath).toEqual([
-      `${appPath}/config/locales/en.json`,
+      `${appPath}/config/locales/en.yml`,
       `${appPath}/config/another_locale.yml`,
     ]);
 
-    expect(I18n.loadPath()).toContain(`${appPath}/config/locales/en.json`);
+    expect(I18n.loadPath()).toContain(`${appPath}/config/locales/en.yml`);
     expect(I18n.loadPath()).toContain(`${appPath}/config/another_locale.yml`);
   });
 
@@ -95,11 +95,11 @@ describe("I18nTest", { timeout: 120_000 }, () => {
     await t.loadApp();
     const appPath = await t.appPath();
     expect(Trails.application!.config.i18n.loadPath).toEqual([
-      `${appPath}/config/locales/en.json`,
+      `${appPath}/config/locales/en.yml`,
       new Pathname(`${appPath}/config/another_locale.yml`),
     ]);
 
-    expect(I18n.loadPath()).toContain(`${appPath}/config/locales/en.json`);
+    expect(I18n.loadPath()).toContain(`${appPath}/config/locales/en.yml`);
     expect(I18n.loadPath()).toContainEqual(new Pathname(`${appPath}/config/another_locale.yml`));
   });
 
