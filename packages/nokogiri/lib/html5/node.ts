@@ -54,13 +54,13 @@ export const Node = {
       1?: number;
       encoding?: string | Encoding | null;
       saveWith?: number;
-      indent?: number;
+      indent?: number | false;
       indentText?: string;
       preserveNewline?: boolean;
     };
     let encoding = opts.encoding || opts[0];
     const saveOptions = opts.saveWith || opts[1] || SaveOptions.FORMAT;
-    const indentTimes = opts.indent ?? 2;
+    const indentTimes = opts.indent != null && opts.indent !== false ? opts.indent : 2;
     const indentString = (opts.indentText || " ").repeat(indentTimes);
 
     const config = new SaveOptions(Number(saveOptions));
