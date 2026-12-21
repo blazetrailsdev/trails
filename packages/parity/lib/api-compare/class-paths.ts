@@ -651,7 +651,6 @@ export async function collectClassPaths(only?: string): Promise<Map<string, Clas
         if (reopenedFrom.has(fqn)) continue;
         const short = fqn.split("::").at(-1)!;
         const tsFile = rubyFileToTs(info.file, pkg);
-        // An excluded Ruby file still names a class trails ports at its mirrored path.
         if (isSourceUnported(info.file, pkg) && !tsByFileName.has(`${tsFile}::${short}`)) continue;
         const rubyPath = renameTokens(fqn);
         const rubyShort = rubyPath.split("::").at(-1)!;
