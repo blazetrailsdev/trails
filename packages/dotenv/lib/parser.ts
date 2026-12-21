@@ -7,6 +7,9 @@ import { Variable } from "./substitutions/variable.js";
 
 export class FormatError extends SyntaxError {}
 
+/** @noRailsEquivalent PERMANENT */
+export type Overwrite = boolean | "warn" | null;
+
 type Env = Record<string, string | null | undefined>;
 
 export class Parser {
@@ -17,15 +20,15 @@ export class Parser {
 
   static QUOTED_STRING = /^(['"])(.*)\1$/s;
 
-  static call(string: string, kwargs: { overwrite?: boolean } = {}): Env {
+  static call(string: string, kwargs: { overwrite?: Overwrite } = {}): Env {
     return new this(string, kwargs).call();
   }
 
   private string: string;
   private hash: Env;
-  private overwrite: boolean;
+  private overwrite: Overwrite;
 
-  constructor(string: string, { overwrite = false }: { overwrite?: boolean } = {}) {
+  constructor(string: string, { overwrite = false }: { overwrite?: Overwrite } = {}) {
     this.string = string.replace(/\r\n?/g, "\n");
     this.hash = Object.create(null) as Env;
     this.overwrite = overwrite;

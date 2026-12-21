@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { Errno } from "../lib/errno.js";
 import { File } from "../lib/file.js";
 import { Pathname } from "../lib/pathname.js";
+import { env, setEnv } from "../lib/process-adapter.js";
 import {
   fsAdapterConfig,
   getFs,
@@ -111,6 +112,31 @@ describe("File", () => {
     expect(() => File.isAbsolutePath(1 as never)).toThrow(
       "no implicit conversion of Integer into String",
     );
+  });
+
+  it("expand_path expands a leading ~ in the name and the base", () => {
+    const { HOME, USER } = env;
+    try {
+      setEnv("HOME", "/rubyspec_home");
+      setEnv("USER", "rubyspec");
+      expect(File.expandPath("~")).toBe("/rubyspec_home");
+      expect(File.expandPath("~", "/tmp/gumby/ddd")).toBe("/rubyspec_home");
+      expect(File.expandPath("~//a", "/tmp/gumby/ddd")).toBe("/rubyspec_home/a");
+      expect(File.expandPath("~/..badfilename")).toBe("/rubyspec_home/..badfilename");
+      expect(File.expandPath("../foo", "~/dir")).toBe("/rubyspec_home/foo");
+      expect(File.expandPath("~rubyspec/a")).toBe("/rubyspec_home/a");
+      expect(File.expandPath("/~rubyspec/a")).toBe("/~rubyspec/a");
+      expect(() => File.expandPath("~a_not_existing_user/x")).toThrow(
+        "user a_not_existing_user doesn't exist",
+      );
+      setEnv("HOME", "non-absolute");
+      expect(() => File.expandPath("~")).toThrow("non-absolute home");
+      setEnv("HOME", null);
+      expect(() => File.expandPath("~")).toThrow("couldn't find HOME environment -- expanding `~'");
+    } finally {
+      setEnv("HOME", HOME);
+      setEnv("USER", USER);
+    }
   });
 
   it("read, binread, write and delete round-trip a file", () => {
