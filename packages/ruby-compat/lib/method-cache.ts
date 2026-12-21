@@ -257,7 +257,7 @@ export function _reopenableIncluders(mod: object): object[] {
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT — Ruby core method table `RCLASS_M_TBL` (`vendor/ruby/v3.3.11/vm_method.c:1224`).
+ * @noRailsEquivalent PERMANENT — Ruby core method table `RCLASS_M_TBL` (`vendor/ruby/v3.3.11/vm_method.c:1224`): a JS class body also holds members that table lacks (`Hash#toJSON`), so `Hash.prototype`'s own descriptors cannot stand for it.
  */
 export const DEFINED_METHODS = new WeakMap<object, Set<string>>();
 
