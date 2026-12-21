@@ -325,8 +325,11 @@ export class Config {
 
         const context = new OpenSSL.SSL.SSLContext();
         context.setParams(params);
-        const { certStore: store, verifyCallback, verifyDepth } = context;
-        if (verifyCallback ?? verifyDepth ?? (store?.flags || store?.purpose || store?.time)) {
+        const { caPath, certStore: store, verifyCallback, verifyDepth } = context;
+        if (
+          [caPath, verifyCallback, verifyDepth].some((param) => param != null) ||
+          (store != null && (store.flags !== 0 || store.purpose !== 0 || store.time != null))
+        ) {
           throw new NotImplementedError("ssl_params: node:tls cannot apply a verify setting");
         }
         this._sslContext = context;

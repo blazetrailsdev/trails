@@ -578,12 +578,6 @@ export class SSLContext {
     if (this.caFile != null) {
       certs.push(new TextDecoder().decode(await getFs().readFile(this.caFile)));
     }
-    if (this.caPath != null) {
-      for (const name of (await getFs().readdir!(this.caPath)).sort()) {
-        if (!/^[0-9a-f]{8}\.\d+$/.test(name)) continue;
-        certs.push(new TextDecoder().decode(await getFs().readFile(`${this.caPath}/${name}`)));
-      }
-    }
     if (this.certStore != null) {
       certs.push(...this.certStore._certs, ...this.certStore._trusted.map((c) => c.toPem()));
     }

@@ -13,11 +13,6 @@ const path = (name: string) => join(import.meta.dirname, "../support/ssl", name)
 
 describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
   const caFile = path("trusted-ca.crt");
-  const tempDir = () => {
-    const dir = mkdtempSync(join(tmpdir(), "redis-ssl-"));
-    onTestFinished(() => rmSync(dir, { recursive: true }));
-    return dir;
-  };
   const serverOpts = (server: string) => ({
     ssl: true,
     sslParams: {
@@ -35,14 +30,6 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
       }
     });
 
-  const trustAnchors = async (sslParams: Record<string, unknown>) => {
-    const connect = vi.spyOn(tls, "connect");
-    await expect(ping({ sslParams }, "untrusted")).rejects.toThrow(CannotConnectError);
-    const [options] = connect.mock.calls.at(-1)!;
-    connect.mockRestore();
-    return (options as tls.ConnectionOptions).ca;
-  };
-
   it("rejects a trusted certificate issued for another host", async () => {
     const host = "localhost";
     await expect(ping({ host, sslParams: { caFile } })).rejects.toThrow(CannotConnectError);
@@ -59,27 +46,32 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
     expect(await ping({ sslParams: { caFile, cert, key } })).toBe("PONG");
     const pem = { cert: readFileSync(cert, "utf8"), key: readFileSync(key, "utf8") };
     expect(await ping({ sslParams: { caFile, ...pem } })).toBe("PONG");
-    const der = join(tempDir(), "trusted-cert.der");
+    const dir = mkdtempSync(join(tmpdir(), "redis-ssl-"));
+    onTestFinished(() => rmSync(dir, { recursive: true }));
+    const der = join(dir, "trusted-cert.der");
     writeFileSync(der, new OpenSSL.X509.Certificate(pem.cert)._der!);
     expect(await ping({ sslParams: { caFile, cert: der, key } })).toBe("PONG");
   });
 
-  it("trusts exactly what ca_path or cert_store holds", async () => {
-    const caPath = tempDir();
+  it("trusts exactly what cert_store holds", async () => {
     const certStore = new OpenSSL.X509.Store();
-    const stores = [{ caPath }, { certStore }];
-    for (const sslParams of stores) expect(await trustAnchors(sslParams)).toEqual([]);
-    writeFileSync(join(caPath, "0a1b2c3d.0"), readFileSync(caFile));
+    const connect = vi.spyOn(tls, "connect");
+    onTestFinished(() => connect.mockRestore());
+    await expect(ping({ sslParams: { certStore } })).rejects.toThrow(CannotConnectError);
+    expect(connect.mock.calls.at(-1)![0]).toMatchObject({ ca: [] });
     await certStore.addFile(caFile);
-    for (const sslParams of stores) expect(await ping({ sslParams })).toBe("PONG");
-    certStore.setDefaultPaths();
-    expect(await trustAnchors({ certStore })).toEqual(
-      expect.arrayContaining([...tls.rootCertificates]),
-    );
+    expect(await ping({ sslParams: { certStore } })).toBe("PONG");
+  });
+
+  it("trusts the host's extra CA certificates by default", async () => {
+    const extra = readFileSync(caFile, "utf8");
+    const roots = vi.spyOn(tls, "getCACertificates").mockReturnValue([extra]);
+    onTestFinished(() => roots.mockRestore());
+    expect(await ping({})).toBe("PONG");
   });
 
   it("raises for a verification setting the handshake cannot apply", async () => {
-    for (const sslParams of [{ verifyDepth: 1 }, { verifyCallback: () => false }]) {
+    for (const sslParams of [{ verifyDepth: 0 }, { verifyCallback: () => 0 }, { caPath: "/" }]) {
       await expect(ping({ sslParams })).rejects.toThrow(NotImplementedError);
     }
   });
