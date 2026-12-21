@@ -197,8 +197,9 @@ const LIBS: string[] = [];
 for (const pkg of DIRS) {
   if (!(await exists(path.join(PACKAGES, pkg, "package.json")))) continue;
   if ((await manifest(pkg)).private) continue;
+  if (!(await exists(path.join(PACKAGES, pkg, "lib")))) continue;
+  LIBS.push(pkg);
   if ("." in (await manifest(pkg)).exports) ROOTS.push(pkg);
-  if (await exists(path.join(PACKAGES, pkg, "lib"))) LIBS.push(pkg);
 }
 
 describe("yaml optional dependency", () => {
