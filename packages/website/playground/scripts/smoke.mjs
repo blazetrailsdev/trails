@@ -1342,279 +1342,266 @@ try {
     }
     console.log("a browser without working service workers is told so");
   }
-  if (engine === "firefox") {
-    console.log("chat's section skips Firefox; see chat-playground-firefox-csp-blocks-assets");
-  } else {
-    const chatUrl = `${url.split("#")[0]}#app=chat`;
-    await page.goto("about:blank");
-    const openedAt = Date.now();
-    await page.goto(chatUrl);
-    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
-    const chat = page.frameLocator("#preview");
-    const submit = (action, fields, method = "post") =>
-      chat.locator("body").evaluate(
-        (body, [action, fields, method]) => {
-          const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
-          const form = Object.assign(document.createElement("form"), {
-            action: `${root}${action}`,
-            method: "post",
-          });
-          form.dataset.turbo = "false";
-          const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
-          for (const [name, value] of Object.entries({
-            ...fields,
-            authenticity_token: token,
-            ...(method === "post" ? {} : { _method: method }),
-          })) {
-            form.append(Object.assign(document.createElement("input"), { name, value }));
-          }
-          body.append(form);
-          form.submit();
-        },
-        [action, fields, method],
-      );
-    await chat
-      .locator("#composer, [data-controller~=composer]")
-      .first()
-      .waitFor({ timeout: 60_000 });
-    console.log("chat opens signed in as its first seeded user");
-    await chat.locator("#shared_rooms a").first().waitFor({ timeout: 60_000 });
-    console.log("chat's first page lists the rooms");
-    const runtimeFrame = page.frames().find((f) => /\/runtime\.html/.test(f.url()));
-    const newest = await runtimeFrame.evaluate(async () => {
-      const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
-      const row = await db.getFirstAsync("SELECT MAX(created_at) AS at FROM messages");
-      return Date.parse(`${row.at.replace(" ", "T")}Z`);
-    });
-    if (!(newest >= openedAt - 2000 && newest <= Date.now() + 2000)) {
-      throw new Error(
-        `chat's newest seeded message is not from now: ${new Date(newest).toISOString()}`,
-      );
-    }
-    console.log("chat's seeded messages are shifted so the newest is from now");
-    const CHAT_BUDGET = 15 * 1024 * 1024;
-    if (chatBytes < 1024 * 1024) {
-      throw new Error(
-        `opening chat counted only ${chatBytes} bytes; the transfer was not measured`,
-      );
-    }
-    if (engine === "chromium" && chatBytes > CHAT_BUDGET) {
-      throw new Error(`opening chat transferred ${chatBytes} bytes, over ${CHAT_BUDGET}`);
-    }
+  const chatUrl = `${url.split("#")[0]}#app=chat`;
+  await page.goto("about:blank");
+  const openedAt = Date.now();
+  await page.goto(chatUrl);
+  await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+  const chat = page.frameLocator("#preview");
+  const submit = (action, fields, method = "post") =>
+    chat.locator("body").evaluate(
+      (body, [action, fields, method]) => {
+        const root = globalThis.location.pathname.replace(/(\/preview\/[^/]+).*/, "$1");
+        const form = Object.assign(document.createElement("form"), {
+          action: `${root}${action}`,
+          method: "post",
+        });
+        form.dataset.turbo = "false";
+        const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
+        for (const [name, value] of Object.entries({
+          ...fields,
+          authenticity_token: token,
+          ...(method === "post" ? {} : { _method: method }),
+        })) {
+          form.append(Object.assign(document.createElement("input"), { name, value }));
+        }
+        body.append(form);
+        form.submit();
+      },
+      [action, fields, method],
+    );
+  await chat.locator("#composer, [data-controller~=composer]").first().waitFor({ timeout: 60_000 });
+  console.log("chat opens signed in as its first seeded user");
+  await chat.locator("#shared_rooms a").first().waitFor({ timeout: 60_000 });
+  console.log("chat's first page lists the rooms");
+  const runtimeFrame = page.frames().find((f) => /\/runtime\.html/.test(f.url()));
+  const newest = await runtimeFrame.evaluate(async () => {
+    const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
+    const row = await db.getFirstAsync("SELECT MAX(created_at) AS at FROM messages");
+    return Date.parse(`${row.at.replace(" ", "T")}Z`);
+  });
+  if (!(newest >= openedAt - 2000 && newest <= Date.now() + 2000)) {
+    throw new Error(
+      `chat's newest seeded message is not from now: ${new Date(newest).toISOString()}`,
+    );
+  }
+  console.log("chat's seeded messages are shifted so the newest is from now");
+  const CHAT_BUDGET = 15 * 1024 * 1024;
+  if (engine !== "firefox" && chatBytes < 1024 * 1024) {
+    throw new Error(`opening chat counted only ${chatBytes} bytes; the transfer was not measured`);
+  }
+  if (engine === "chromium" && chatBytes > CHAT_BUDGET) {
+    throw new Error(`opening chat transferred ${chatBytes} bytes, over ${CHAT_BUDGET}`);
+  }
+  if (engine !== "firefox")
     console.log(
       `opening chat transferred ${(chatBytes / 1024 / 1024).toFixed(1)} MB of its chunks, assets and image`,
     );
 
-    const assets = await chat.locator("body").evaluate(async () => {
-      const deadline = Date.now() + 30_000;
-      while (!globalThis.Stimulus?.controllers?.length && Date.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 100));
-      }
-      const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')];
-      return {
-        controllers: globalThis.Stimulus?.controllers?.length ?? 0,
-        sheets: sheets.length,
-        unapplied: sheets.filter((l) => !l.sheet).map((l) => l.href),
-      };
-    });
-    if (!assets.controllers) throw new Error("chat's Stimulus controllers did not connect");
-    if (!assets.sheets || assets.unapplied.length) {
-      throw new Error(`chat's stylesheets did not apply: ${assets.unapplied.join(", ")}`);
+  const assets = await chat.locator("body").evaluate(async () => {
+    const deadline = Date.now() + 30_000;
+    while (!globalThis.Stimulus?.controllers?.length && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
     }
-    console.log(
-      `chat connects ${assets.controllers} Stimulus controllers and applies its stylesheets`,
-    );
-
-    const editor = chat.locator("lexxy-editor [contenteditable=true]").first();
-    await editor.click();
-    await editor.pressSequentially("Hello from the Lexxy composer");
-    await chat.locator('button[name="send"]').click();
-    await chat
-      .locator(".message:not([data-pending-message])", { hasText: "Hello from the Lexxy composer" })
-      .waitFor({ timeout: 60_000 });
-    console.log("chat's Lexxy composer sends a message");
-    const attachments = () =>
-      chat.locator(".message:not([data-pending-message]) img.message__attachment").count();
-    const attached = await attachments();
-    await chat
-      .locator('[data-controller~=composer] input[type="file"]')
-      .first()
-      .setInputFiles({
-        name: "smoke.png",
-        mimeType: "image/png",
-        buffer: await readFile(
-          new URL("../../../../examples/chat/db/seeds/attachments/chart.png", import.meta.url),
-        ),
-      });
-    await page.waitForFunction(
-      async ([count]) => {
-        const doc = document.querySelector("#preview")?.contentDocument;
-        const images = [
-          ...(doc?.querySelectorAll(
-            ".message:not([data-pending-message]) img.message__attachment",
-          ) ?? []),
-        ];
-        return images.length > count && images.at(-1).complete && images.at(-1).naturalWidth > 0;
-      },
-      [attached],
-      { timeout: 60_000 },
-    );
-    console.log("chat uploads an image and shows it");
-    await chat
-      .locator("turbo-cable-stream-source[connected]")
-      .first()
-      .waitFor({ state: "attached", timeout: 60_000 });
-    const before = await chat.locator("body").evaluate(() => {
-      const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
-      const form = new globalThis.FormData();
-      form.append("message[body]", "Hello over Action Cable");
-      form.append("authenticity_token", token);
-      fetch(`${globalThis.location.pathname}/messages`, {
-        method: "POST",
-        body: form,
-        headers: { Accept: "text/vnd.turbo-stream.html" },
-      });
-      return globalThis.location.href;
-    });
-    await chat
-      .locator(".message", { hasText: "Hello over Action Cable" })
-      .waitFor({ timeout: 60_000 });
-    if ((await chat.locator("body").evaluate(() => globalThis.location.href)) !== before) {
-      throw new Error("chat navigated to show a broadcast message");
-    }
-    console.log(
-      "a message chat did not render appears on the page by Turbo Stream over Action Cable",
-    );
-    const reloadRoutes = async () => {
-      const reload =
-        "const drawn = () => Trails.application.routes().namedRoutes.helperNames().filter((name) => /^(trailsServiceBlob|turboRecedeHistoricalLocation)Path$/.test(name)).length; const before = drawn(); await Trails.application.reloadRoutesBang(); `${before} ${drawn()}`";
-      const phone = page.viewportSize();
-      await page.setViewportSize({ width: 1200, height: 800 });
-      await page.locator("#tab-console").click();
-      await page.locator("#clear").click();
-      await page.locator("#repl-input").fill(reload);
-      await page.locator("#repl-input").press("Enter");
-      await page
-        .locator(`#console .input[data-text="› ${reload}"]`)
-        .last()
-        .locator("xpath=following-sibling::div[contains(@class, 'result')]")
-        .first()
-        .filter({ hasText: /^"?2 2"?$/ })
-        .waitFor({ timeout: 60_000 });
-      await page.setViewportSize(phone);
-      console.log(
-        "reloading chat's routes draws the Active Storage and turbo engines' routes again",
-      );
+    const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')];
+    return {
+      controllers: globalThis.Stimulus?.controllers?.length ?? 0,
+      sheets: sheets.length,
+      unapplied: sheets.filter((l) => !l.sheet).map((l) => l.href),
     };
-    if (engine === "webkit") {
-      await reloadRoutes();
-      console.log(
-        "chat's avatar and sign-in steps skip WebKit; see chat-playground-memory-avatars-file-not-found and chat-playground-webkit-sign-in-shows-no-composer",
-      );
-    } else {
-      const avatars = await chat.locator("body").evaluate(async () => {
-        const images = [...document.querySelectorAll('img[src*="/avatar"]')];
-        const srcs = [...new Set(images.map((img) => img.src))];
-        const types = await Promise.all(
-          srcs.map((src) => fetch(src).then((r) => r.headers.get("content-type") ?? "")),
-        );
-        return {
-          count: srcs.length,
-          loaded: types.filter((type) => type.startsWith("image/") && !type.includes("svg")).length,
-        };
-      });
-      if (!avatars.loaded) {
-        throw new Error(`chat's seeded files did not load: ${avatars.loaded}/${avatars.count}`);
-      }
-      console.log(`chat shows ${avatars.loaded} avatars its seed stored through Active Storage`);
-      await page.evaluate(() => {
-        globalThis.location.hash = "app=chat&file=/app/javascript/entrypoints/application.js";
-      });
-      await page.waitForFunction(
-        () => document.querySelector("#built-ahead")?.hidden === false,
-        null,
-        {
-          timeout: 10_000,
-        },
-      );
-      if (
-        !(await page.locator("#delete-file").isDisabled()) ||
-        !(await page.locator("#rename-file").isDisabled())
-      ) {
-        throw new Error("chat's built-ahead files can be renamed or deleted");
-      }
-      await page.waitForFunction(
-        () =>
-          !document.querySelector("#code .monaco-editor") ||
-          document.querySelector('#code [aria-readonly="true"], #code textarea[readonly]') != null,
-        null,
-        { timeout: 10_000 },
-      );
-      console.log("chat's built-ahead files open read-only");
-      await submit("/session", {}, "delete");
-      await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
-      await chat.locator('input[name="email_address"]').fill("mara@example.com");
-      await chat.locator('input[name="password"]').fill("secret123456");
-      await chat.locator('button[name="log_in"]').click();
-      await chat
-        .locator("#composer, [data-controller~=composer]")
-        .first()
-        .waitFor({ timeout: 60_000 });
-      console.log("chat signs out and signs back in with CSRF");
+  });
+  if (!assets.controllers) throw new Error("chat's Stimulus controllers did not connect");
+  if (!assets.sheets || assets.unapplied.length) {
+    throw new Error(`chat's stylesheets did not apply: ${assets.unapplied.join(", ")}`);
+  }
+  console.log(
+    `chat connects ${assets.controllers} Stimulus controllers and applies its stylesheets`,
+  );
 
-      const room = await chat
-        .locator("body")
-        .evaluate(() => /\/rooms\/(\d+)/.exec(globalThis.location.pathname)?.[1] ?? null);
-      if (!room) throw new Error("chat did not open a room after sign-in");
-      const backToRoom = async () => {
-        await page.waitForFunction(
-          () =>
-            /\/messages$/.test(
-              document.querySelector("#preview")?.contentWindow?.location.pathname,
-            ),
-          null,
-          { timeout: 60_000 },
-        );
-        await chat.locator("body").evaluate(() => {
-          globalThis.location.pathname = globalThis.location.pathname.replace(/\/messages$/, "");
-        });
+  const editor = chat.locator("lexxy-editor [contenteditable=true]").first();
+  await editor.click();
+  await editor.pressSequentially("Hello from the Lexxy composer");
+  await chat.locator('button[name="send"]').click();
+  await chat
+    .locator(".message:not([data-pending-message])", { hasText: "Hello from the Lexxy composer" })
+    .waitFor({ timeout: 60_000 });
+  console.log("chat's Lexxy composer sends a message");
+  const attachments = () =>
+    chat.locator(".message:not([data-pending-message]) img.message__attachment").count();
+  const attached = await attachments();
+  await chat
+    .locator('[data-controller~=composer] input[type="file"]')
+    .first()
+    .setInputFiles({
+      name: "smoke.png",
+      mimeType: "image/png",
+      buffer: await readFile(
+        new URL("../../../../examples/chat/db/seeds/attachments/chart.png", import.meta.url),
+      ),
+    });
+  await page.waitForFunction(
+    async ([count]) => {
+      const doc = document.querySelector("#preview")?.contentDocument;
+      const images = [
+        ...(doc?.querySelectorAll(".message:not([data-pending-message]) img.message__attachment") ??
+          []),
+      ];
+      return images.length > count && images.at(-1).complete && images.at(-1).naturalWidth > 0;
+    },
+    [attached],
+    { timeout: 60_000 },
+  );
+  console.log("chat uploads an image and shows it");
+  await chat
+    .locator("turbo-cable-stream-source[connected]")
+    .first()
+    .waitFor({ state: "attached", timeout: 60_000 });
+  const before = await chat.locator("body").evaluate(() => {
+    const token = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
+    const form = new globalThis.FormData();
+    form.append("message[body]", "Hello over Action Cable");
+    form.append("authenticity_token", token);
+    fetch(`${globalThis.location.pathname}/messages`, {
+      method: "POST",
+      body: form,
+      headers: { Accept: "text/vnd.turbo-stream.html" },
+    });
+    return globalThis.location.href;
+  });
+  await chat
+    .locator(".message", { hasText: "Hello over Action Cable" })
+    .waitFor({ timeout: 60_000 });
+  if ((await chat.locator("body").evaluate(() => globalThis.location.href)) !== before) {
+    throw new Error("chat navigated to show a broadcast message");
+  }
+  console.log(
+    "a message chat did not render appears on the page by Turbo Stream over Action Cable",
+  );
+  const reloadRoutes = async () => {
+    const reload =
+      "const drawn = () => Trails.application.routes().namedRoutes.helperNames().filter((name) => /^(trailsServiceBlob|turboRecedeHistoricalLocation)Path$/.test(name)).length; const before = drawn(); await Trails.application.reloadRoutesBang(); `${before} ${drawn()}`";
+    const phone = page.viewportSize();
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.locator("#tab-console").click();
+    await page.locator("#clear").click();
+    await page.locator("#repl-input").fill(reload);
+    await page.locator("#repl-input").press("Enter");
+    await page
+      .locator(`#console .input[data-text="› ${reload}"]`)
+      .last()
+      .locator("xpath=following-sibling::div[contains(@class, 'result')]")
+      .first()
+      .filter({ hasText: /^"?2 2"?$/ })
+      .waitFor({ timeout: 60_000 });
+    await page.setViewportSize(phone);
+    console.log("reloading chat's routes draws the Active Storage and turbo engines' routes again");
+  };
+  if (engine === "webkit") {
+    await reloadRoutes();
+    console.log(
+      "chat's avatar and sign-in steps skip WebKit; see chat-playground-memory-avatars-file-not-found and chat-playground-webkit-sign-in-shows-no-composer",
+    );
+  } else {
+    const avatars = await chat.locator("body").evaluate(async () => {
+      const images = [...document.querySelectorAll('img[src*="/avatar"]')];
+      const srcs = [...new Set(images.map((img) => img.src))];
+      const types = await Promise.all(
+        srcs.map((src) => fetch(src).then((r) => r.headers.get("content-type") ?? "")),
+      );
+      return {
+        count: srcs.length,
+        loaded: types.filter((type) => type.startsWith("image/") && !type.includes("svg")).length,
       };
-      await submit(`/rooms/${room}/messages`, { "message[body]": "Hello from the smoke test" });
-      await backToRoom();
-      await chat
-        .locator(".message", { hasText: "Hello from the smoke test" })
-        .waitFor({ timeout: 60_000 });
-      console.log("chat saves a message sent through a plain form submission");
+    });
+    if (!avatars.loaded) {
+      throw new Error(`chat's seeded files did not load: ${avatars.loaded}/${avatars.count}`);
+    }
+    console.log(`chat shows ${avatars.loaded} avatars its seed stored through Active Storage`);
+    await page.evaluate(() => {
+      globalThis.location.hash = "app=chat&file=/app/javascript/entrypoints/application.js";
+    });
+    await page.waitForFunction(
+      () => document.querySelector("#built-ahead")?.hidden === false,
+      null,
+      {
+        timeout: 10_000,
+      },
+    );
+    if (
+      !(await page.locator("#delete-file").isDisabled()) ||
+      !(await page.locator("#rename-file").isDisabled())
+    ) {
+      throw new Error("chat's built-ahead files can be renamed or deleted");
+    }
+    await page.waitForFunction(
+      () =>
+        !document.querySelector("#code .monaco-editor") ||
+        document.querySelector('#code [aria-readonly="true"], #code textarea[readonly]') != null,
+      null,
+      { timeout: 10_000 },
+    );
+    console.log("chat's built-ahead files open read-only");
+    await submit("/session", {}, "delete");
+    await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
+    await chat.locator('input[name="email_address"]').fill("mara@example.com");
+    await chat.locator('input[name="password"]').fill("secret123456");
+    await chat.locator('button[name="log_in"]').click();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    console.log("chat signs out and signs back in with CSRF");
+
+    const room = await chat
+      .locator("body")
+      .evaluate(() => /\/rooms\/(\d+)/.exec(globalThis.location.pathname)?.[1] ?? null);
+    if (!room) throw new Error("chat did not open a room after sign-in");
+    const backToRoom = async () => {
       await page.waitForFunction(
         () =>
-          /(Performed|Error performing) Room::PushMessageJob/.test(
-            document.querySelector("#console")?.textContent ?? "",
-          ),
+          /\/messages$/.test(document.querySelector("#preview")?.contentWindow?.location.pathname),
         null,
         { timeout: 60_000 },
       );
-      const jobErrors = (await page.locator("#console").innerText())
-        .split("\n")
-        .filter((line) => line.includes("Error performing"));
-      if (jobErrors.length > 0) {
-        throw new Error(`chat's jobs failed in the tab:\n${jobErrors.join("\n")}`);
-      }
-      console.log("chat's jobs run in the tab");
-      await page.reload();
-      await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
-      await chat
-        .locator(".message", { hasText: "Hello from the smoke test" })
-        .waitFor({ timeout: 60_000 });
-      console.log("chat keeps its messages after the app restarts in the tab");
-      await menu("#reset-files");
-      await confirmAndReboot();
-      await chat
-        .locator("#composer, [data-controller~=composer]")
-        .first()
-        .waitFor({ timeout: 60_000 });
-      console.log("Reset files keeps chat booting with its built assets");
-      await reloadRoutes();
+      await chat.locator("body").evaluate(() => {
+        globalThis.location.pathname = globalThis.location.pathname.replace(/\/messages$/, "");
+      });
+    };
+    await submit(`/rooms/${room}/messages`, { "message[body]": "Hello from the smoke test" });
+    await backToRoom();
+    await chat
+      .locator(".message", { hasText: "Hello from the smoke test" })
+      .waitFor({ timeout: 60_000 });
+    console.log("chat saves a message sent through a plain form submission");
+    await page.waitForFunction(
+      () =>
+        /(Performed|Error performing) Room::PushMessageJob/.test(
+          document.querySelector("#console")?.textContent ?? "",
+        ),
+      null,
+      { timeout: 60_000 },
+    );
+    const jobErrors = (await page.locator("#console").innerText())
+      .split("\n")
+      .filter((line) => line.includes("Error performing"));
+    if (jobErrors.length > 0) {
+      throw new Error(`chat's jobs failed in the tab:\n${jobErrors.join("\n")}`);
     }
+    console.log("chat's jobs run in the tab");
+    await page.reload();
+    await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
+    await chat
+      .locator(".message", { hasText: "Hello from the smoke test" })
+      .waitFor({ timeout: 60_000 });
+    console.log("chat keeps its messages after the app restarts in the tab");
+    await menu("#reset-files");
+    await confirmAndReboot();
+    await chat
+      .locator("#composer, [data-controller~=composer]")
+      .first()
+      .waitFor({ timeout: 60_000 });
+    console.log("Reset files keeps chat booting with its built assets");
+    await reloadRoutes();
   }
   if (overlaps.length) throw new Error(`async context scopes overlapped: ${overlaps[0]}`);
   console.log("no boot, request or socket overlapped another's async context scopes");
