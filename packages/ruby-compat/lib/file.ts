@@ -1,6 +1,6 @@
 import { constSet } from "./include.js";
 import { TopLevel } from "./object.js";
-import { getProcessAdapter } from "./process-adapter.js";
+import { env, getProcessAdapter } from "./process-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { Encoding } from "./encoding.js";
 import { getFs, getPath } from "./fs-adapter.js";
@@ -53,6 +53,31 @@ function chompdirsep(path: string): string {
   let end = path.length;
   while (end > 0 && isdirsep(path[end - 1])) end--;
   return path.slice(0, end);
+}
+
+/**
+ * `rb_home_dir_of` (`vendor/ruby/v3.3.11/file.c:3610`), by its arm for a build
+ * without `pwd.h` (`:3631-3634`), as no host exposes a password database: the
+ * login name's home is `HOME`, and any other user raises.
+ */
+function rbHomeDirOf(user: string): string {
+  const dir = user === (env["USER"] ?? env["LOGNAME"]) ? env["HOME"] : null;
+  if (dir == null) throw new ArgumentError(`user ${user} doesn't exist`);
+  return dir;
+}
+
+/**
+ * `rb_default_home_dir` (`vendor/ruby/v3.3.11/file.c:3650`). The
+ * password-database fallback for an unset `HOME` raises its `ArgumentError`
+ * (`:3695`), as no host lookup is exposed.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbDefaultHomeDir(): string {
+  const dir = env["HOME"];
+  if (dir == null) throw new ArgumentError("couldn't find HOME environment -- expanding `~'");
+  return dir;
 }
 
 type FileJoinArg = string | PathLike | readonly FileJoinArg[];
@@ -1198,6 +1223,8 @@ export class File extends IO {
   /**
    * `vendor/ruby/v3.3.11/file.c:4126` `rb_file_s_expand_path`, which resolves
    * `fileName` against `dirString` — the working directory when it is omitted.
+   * A leading `~` or `~user` in either is that user's home directory
+   * (`rb_file_expand_path_internal`, `file.c:3753-3786`).
    *
    * @noRailsEquivalent PERMANENT — Ruby core `File.expand_path`
    * (`vendor/ruby/v3.3.11/file.c:4126`).
@@ -1206,10 +1233,18 @@ export class File extends IO {
     fileName: string | { toPath(): string },
     dirString?: string | { toPath(): string } | null,
   ): string {
-    return getPath().resolve(
-      dirString == null ? getFs().cwd() : rbGetPath(dirString),
-      rbGetPath(fileName),
-    );
+    const fname = rbGetPath(fileName);
+    if (fname.startsWith("~")) {
+      let s = 1;
+      while (s < fname.length && !isdirsep(fname[s])) s++;
+      const user = fname.slice(1, s);
+      const home = user === "" ? rbDefaultHomeDir() : rbHomeDirOf(user);
+      if (!File.isAbsolutePath(home)) {
+        throw new ArgumentError(user === "" ? "non-absolute home" : `non-absolute home of ${user}`);
+      }
+      return getPath().resolve(home, `./${fname.slice(s)}`);
+    }
+    return getPath().resolve(dirString == null ? getFs().cwd() : File.expandPath(dirString), fname);
   }
 
   /**
