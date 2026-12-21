@@ -70,11 +70,8 @@ function rbHomeDirOf(user: string): string {
  * `rb_default_home_dir` (`vendor/ruby/v3.3.11/file.c:3650`). The
  * password-database fallback for an unset `HOME` raises its `ArgumentError`
  * (`:3695`), as no host lookup is exposed.
- *
- * @nativeForm none
- * @noRailsEquivalent PERMANENT
  */
-export function rbDefaultHomeDir(): string {
+function rbDefaultHomeDir(): string {
   const dir = env["HOME"];
   if (dir == null) throw new ArgumentError("couldn't find HOME environment -- expanding `~'");
   return dir;
