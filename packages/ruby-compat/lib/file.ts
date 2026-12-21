@@ -55,32 +55,6 @@ function chompdirsep(path: string): string {
   return path.slice(0, end);
 }
 
-/**
- * `rb_home_dir_of` (`vendor/ruby/v3.3.11/file.c:3610`), by its arm for a build
- * without `pwd.h` (`:3631-3634`), as no host exposes a password database: the
- * login name's home is `HOME`, and any other user raises.
- *
- * @noRailsEquivalent PERMANENT
- */
-function rbHomeDirOf(user: string): string {
-  const dir = user === (env["USER"] ?? env["LOGNAME"]) ? env["HOME"] : null;
-  if (dir == null) throw new ArgumentError(`user ${user} doesn't exist`);
-  return dir;
-}
-
-/**
- * `rb_default_home_dir` (`vendor/ruby/v3.3.11/file.c:3650`). The
- * password-database fallback for an unset `HOME` raises its `ArgumentError`
- * (`:3695`), as no host lookup is exposed.
- *
- * @noRailsEquivalent PERMANENT
- */
-function rbDefaultHomeDir(): string {
-  const dir = env["HOME"];
-  if (dir == null) throw new ArgumentError("couldn't find HOME environment -- expanding `~'");
-  return dir;
-}
-
 type FileJoinArg = string | PathLike | readonly FileJoinArg[];
 
 const joining = new Set<readonly FileJoinArg[]>();
@@ -1226,6 +1200,9 @@ export class File extends IO {
    * `fileName` against `dirString` — the working directory when it is omitted.
    * A leading `~` or `~user` in either is that user's home directory
    * (`rb_file_expand_path_internal`, `file.c:3753-3786`).
+   * No host exposes a password database, so `rb_default_home_dir` (`:3650`)
+   * and `rb_home_dir_of` (`:3610`) are read by their arms for a build without
+   * `pwd.h`: `HOME` for the login user, and an `ArgumentError` for any other.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `File.expand_path`
    * (`vendor/ruby/v3.3.11/file.c:4126`).
@@ -1239,7 +1216,14 @@ export class File extends IO {
       let s = 1;
       while (s < fname.length && !isdirsep(fname[s])) s++;
       const user = fname.slice(1, s);
-      const home = user === "" ? rbDefaultHomeDir() : rbHomeDirOf(user);
+      const home = user === "" || user === (env["USER"] ?? env["LOGNAME"]) ? env["HOME"] : null;
+      if (home == null) {
+        throw new ArgumentError(
+          user === ""
+            ? "couldn't find HOME environment -- expanding `~'"
+            : `user ${user} doesn't exist`,
+        );
+      }
       if (!File.isAbsolutePath(home)) {
         throw new ArgumentError(user === "" ? "non-absolute home" : `non-absolute home of ${user}`);
       }
