@@ -12,6 +12,7 @@ import {
   lessThanOrEqual,
   type Comparable,
 } from "@blazetrails/ruby-compat/comparable";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { expect } from "vitest";
 import { RedisMock, type Commands, type Session } from "./support/redis-mock.js";
 
@@ -173,7 +174,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     );
     if (loaded.includes(name)) return;
 
-    throw new Error(
+    throw new RuntimeError(
       `Redis module ${JSON.stringify(name)} is not loaded but the module test suite requires it. ` +
         `Bring up a module-capable server (Redis >= 8, or \`make start_modules\` for a Redis ` +
         `Stack instance). Modules loaded: ${JSON.stringify(loaded)}.`,
@@ -224,25 +225,25 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     }
   }
 
-  abstract _newClient(options?: RedisOptions): R;
+  protected abstract _newClient(options?: RedisOptions): R;
 }
 
 export class Client extends Generic<Redis> {
-  _formatOptions(options: RedisOptions): RedisOptions {
+  protected _formatOptions(options: RedisOptions): RedisOptions {
     return { ...OPTIONS, ...options };
   }
 
-  _newClient(options: RedisOptions = {}): Redis {
+  protected _newClient(options: RedisOptions = {}): Redis {
     return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
   }
 }
 
 export class Modules extends Generic<Redis> {
-  _formatOptions(options: RedisOptions): RedisOptions {
+  protected _formatOptions(options: RedisOptions): RedisOptions {
     return { ...OPTIONS, port: MODULES_PORT, ...options };
   }
 
-  _newClient(options: RedisOptions = {}): Redis {
+  protected _newClient(options: RedisOptions = {}): Redis {
     return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
   }
 }
@@ -276,13 +277,13 @@ export class Sentinel extends Generic<Redis> {
         if (String(reply).startsWith("OK 3 usable Sentinels")) return;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      throw new Error("ckquorum timeout");
+      throw new RuntimeError("ckquorum timeout");
     } finally {
       redis.close();
     }
   }
 
-  _formatOptions(options: RedisOptions = {}): RedisOptions {
+  protected _formatOptions(options: RedisOptions = {}): RedisOptions {
     return {
       url: `redis://${Sentinel.MASTER_NAME}`,
       sentinels: [{ host: Sentinel.LOCALHOST, port: Number(Sentinel.SENTINEL_PORT) }],
@@ -292,7 +293,7 @@ export class Sentinel extends Generic<Redis> {
     };
   }
 
-  _newClient(options: RedisOptions = {}): Redis {
+  protected _newClient(options: RedisOptions = {}): Redis {
     return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
   }
 }
@@ -310,7 +311,7 @@ export class Distributed extends Generic<RedisDistributed> {
     return { timeout: OPTIONS.timeout, ...options };
   }
 
-  _newClient(options: RedisOptions = {}): RedisDistributed {
+  protected _newClient(options: RedisOptions = {}): RedisDistributed {
     return new RedisDistributed([...Distributed.NODES], {
       ...this._formatOptions(options),
       protocol: PROTOCOL,
@@ -321,7 +322,7 @@ export class Distributed extends Generic<RedisDistributed> {
 export class DistributedModules extends Distributed {
   static override NODES = Object.freeze([`redis://127.0.0.1:${MODULES_PORT}/${DB}`]);
 
-  override _newClient(options: RedisOptions = {}): RedisDistributed {
+  protected override _newClient(options: RedisOptions = {}): RedisDistributed {
     return new RedisDistributed([...DistributedModules.NODES], {
       ...this._formatOptions(options),
       protocol: PROTOCOL,

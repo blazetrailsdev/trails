@@ -121,6 +121,7 @@ export interface HttpAdapter {
   connect?(options: HttpConnectOptions): Promise<HttpClientSocket>;
   getaddress?(host: string): Promise<string>;
   getaddrinfo?(host: string): Promise<string[]>;
+  readonly rootCertificates?: readonly string[] | undefined;
 }
 
 const registry = new Map<string, HttpAdapter>();
@@ -346,6 +347,9 @@ function tryAutoRegisterNode(): boolean {
       getaddress: async (host) => (await dns.promises.lookup(host)).address,
       getaddrinfo: async (host) =>
         (await dns.promises.lookup(host, { all: true })).map((ai) => ai.address),
+      get rootCertificates() {
+        return tls.rootCertificates;
+      },
     });
     return true;
   } catch {

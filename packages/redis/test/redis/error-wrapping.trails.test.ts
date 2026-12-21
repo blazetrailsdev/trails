@@ -1,15 +1,19 @@
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Client } from "../helper.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { Redis } from "@blazetrails/redis";
+import { OPTIONS } from "../helper.js";
 
 describe.runIf(process.env.REDIS_URL)("error translation", () => {
-  const t = new Client();
+  let r: Redis | null = null;
 
-  beforeEach((context) => t.setup(context));
-  afterEach(() => t.teardown());
+  afterEach(async () => {
+    await r?.close();
+    r = null;
+  });
 
   it("raises an error from the block unchanged", async () => {
-    await expect(t.r.pipelined(() => readFileSync("/nope"))).rejects.toMatchObject({
+    r = new Redis(OPTIONS);
+    await expect(r.pipelined(() => readFileSync("/nope"))).rejects.toMatchObject({
       code: "ENOENT",
       syscall: "open",
     });

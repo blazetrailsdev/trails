@@ -1,8 +1,16 @@
 import { once } from "node:events";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { Command, Redis as IORedis, ReplyError, type RedisOptions } from "ioredis";
+import {
+  Command,
+  Redis as IORedis,
+  ReplyError,
+  SentinelConnector,
+  type RedisOptions,
+} from "ioredis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
+import { getHttpAsync } from "@blazetrails/ruby-compat/http-adapter";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { OpenSSL, verifyCertificateIdentity } from "@blazetrails/ruby-compat/openssl";
 import { Queue } from "@blazetrails/ruby-compat/queue";
@@ -146,6 +154,58 @@ class _RawCommand extends Command {
 }
 
 type SSLContext = InstanceType<typeof OpenSSL.SSL.SSLContext>;
+type TlsOptions = Exclude<NonNullable<RedisOptions["tls"]>, string>;
+type Pem = { toPem(): string };
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+async function _tlsOptions(config: Config, context: SSLContext): Promise<Partial<RedisOptions>> {
+  const { ca, defaultPaths, minVersion, maxVersion } = await context._setup();
+  const roots = defaultPaths ? ((await getHttpAsync()).rootCertificates ?? []) : [];
+  const chain = [context.cert ?? [], context.extraChainCert ?? []].flat() as Pem[];
+  const tls: TlsOptions = {
+    ca: [...roots, ...(ca ?? [])],
+    cert: context.cert != null ? chain.map((cert) => cert.toPem()).join("") : undefined,
+    key: (context.key as Pem | null)?.toPem(),
+    ciphers: context.ciphers ?? undefined,
+    minVersion,
+    maxVersion,
+    secureOptions: context.options,
+    rejectUnauthorized: context.verifyMode !== OpenSSL.SSL.VERIFY_NONE,
+    checkServerIdentity: (hostname, cert) =>
+      !context.verifyHostname ||
+      verifyCertificateIdentity(new OpenSSL.X509.Certificate(cert.raw), hostname)
+        ? undefined
+        : new Error("certificate verify failed (hostname mismatch)"),
+  };
+  if (config.sentinels != null) return { tls, sentinelTLS: tls };
+  return { tls: { ...tls, ..._servername(config.host) } };
+}
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+function _servername(host: string | undefined): { servername?: string } {
+  if (host == null || Resolv.IPv4.Regex.test(host) || Resolv.IPv6.Regex.test(host)) return {};
+  return { servername: host };
+}
+
+type Endpoint = { host?: string; port?: number };
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+class _SentinelConnector extends (SentinelConnector as unknown as new (options: unknown) => {
+  options: RedisOptions;
+  connectToSentinel(endpoint: Endpoint, options?: RedisOptions): unknown;
+  sentinelNatResolve(item: Endpoint | null): Endpoint | null;
+}) {
+  override connectToSentinel(endpoint: Endpoint, options?: RedisOptions): unknown {
+    const { sentinelTLS } = this.options;
+    const tls = sentinelTLS && { ...sentinelTLS, ..._servername(endpoint.host) };
+    return super.connectToSentinel(endpoint, { ...options, tls });
+  }
+
+  override sentinelNatResolve(item: Endpoint | null): Endpoint | null {
+    const resolved = super.sentinelNatResolve(item);
+    return resolved && { ...resolved, ..._servername(resolved.host) };
+  }
+}
 
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
 export class Config {
@@ -188,13 +248,23 @@ export class Config {
     let password = (options.password as string | undefined) ?? null;
     let ssl = Boolean(options.ssl);
     let name = (options.name as string | undefined) ?? null;
+    if (options.sentinels != null) {
+      const role = options.role ?? "master";
+      if (!["master", "replica", "slave"].includes(role as string)) {
+        throw new ArgumentError(
+          `Expected role to be either :master or :replica, got: ${rbInspect(role)}`,
+        );
+      }
+    }
     const url = options.url as string | undefined;
     if (url != null) {
       const uri = new URL(url);
       if (uri.protocol === "unix:") {
         path = uri.pathname;
       } else if (uri.protocol === "redis:" || uri.protocol === "rediss:") {
-        if (!Object.hasOwn(options, "ssl")) ssl = uri.protocol === "rediss:";
+        if (!Object.hasOwn(options, "ssl") && options.sentinels == null) {
+          ssl = uri.protocol === "rediss:";
+        }
         if (uri.hostname && options.host == null) host = uri.hostname.replace(/^\[|\]$/g, "");
         if (uri.hostname && options.sentinels != null) name ??= uri.hostname;
         if (uri.port && options.port == null) port = Number(uri.port);
@@ -205,6 +275,11 @@ export class Config {
       } else {
         throw new ArgumentError(`Invalid URL: ${JSON.stringify(url)}`);
       }
+    }
+    if (options.sentinels != null && name == null) {
+      throw new ArgumentError(
+        "RedisClient::SentinelConfig requires either a name or an url with a host",
+      );
     }
     const timeout = Number(options.timeout ?? 1.0);
     this.id = (options.id as string | undefined) ?? null;
@@ -217,11 +292,6 @@ export class Config {
     this.ssl = ssl;
     this.sslParams = (options.sslParams as Config["sslParams"]) ?? null;
     this.role = (options.role as string | undefined) ?? "master";
-    if (!["master", "replica", "slave"].includes(this.role)) {
-      throw new ArgumentError(
-        `Expected role to be either :master or :replica, got: ${rbInspect(this.role)}`,
-      );
-    }
     this.protocol = Number(options.protocol ?? 3);
     this.connectTimeout = Number(options.connectTimeout ?? timeout);
     this.readTimeout = Number(options.readTimeout ?? timeout);
@@ -235,6 +305,37 @@ export class Config {
     this.name = name;
   }
 
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async sslContext(): Promise<SSLContext | null> {
+    if (this.ssl) {
+      if (this._sslContext == null) {
+        const params = { ...this.sslParams };
+
+        let cert = params.cert;
+        if (typeof cert === "string") {
+          if (await File.isExistAsync(cert)) cert = await File.binreadAsync(cert);
+          params.cert = new OpenSSL.X509.Certificate(cert as string | Uint8Array);
+        }
+
+        let key = params.key;
+        if (typeof key === "string") {
+          if (await File.isExistAsync(key)) key = await File.binreadAsync(key);
+          params.key = OpenSSL.PKey.read(key as string | Uint8Array);
+        }
+
+        const context = new OpenSSL.SSL.SSLContext();
+        context.setParams(params);
+        const { certStore: store, verifyCallback, verifyDepth } = context;
+        if (verifyCallback ?? verifyDepth ?? (store?.flags || store?.purpose || store?.time)) {
+          throw new NotImplementedError("ssl_params: node:tls cannot apply a verify setting");
+        }
+        this._sslContext = context;
+      }
+      return this._sslContext;
+    }
+    return null;
+  }
+
   get serverUrl(): string {
     if (this.path != null) return `unix://${this.path}${this.db === 0 ? "" : `?db=${this.db}`}`;
     const host = this.host.includes(":") ? `[${this.host}]` : this.host;
@@ -246,59 +347,6 @@ export class Config {
     return new Client(this);
   }
 
-  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  async sslContext(): Promise<SSLContext | null> {
-    if (this.ssl) {
-      if (this._sslContext == null) {
-        const params = { ...this.sslParams };
-
-        let cert = params.cert;
-        if (typeof cert === "string") {
-          if (await File.isExistAsync(cert)) cert = await File.readAsync(cert);
-          params.cert = new OpenSSL.X509.Certificate(cert as string);
-        }
-
-        let key = params.key;
-        if (typeof key === "string") {
-          if (await File.isExistAsync(key)) key = await File.readAsync(key);
-          params.key = OpenSSL.PKey.read(key as string);
-        }
-
-        const context = new OpenSSL.SSL.SSLContext();
-        context.setParams(params);
-        this._sslContext = context;
-      }
-      return this._sslContext;
-    }
-    return null;
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
-   */
-  async tlsOptions(context: SSLContext): Promise<Pick<RedisOptions, "tls" | "sentinelTLS">> {
-    const { ca, minVersion, maxVersion } = await context._setup();
-    const isIp = Resolv.IPv4.Regex.test(this.host) || Resolv.IPv6.Regex.test(this.host);
-    const tls: RedisOptions["tls"] = {
-      ...(ca != null && { ca }),
-      ...(context.cert != null && { cert: (context.cert as { toPem(): string }).toPem() }),
-      ...(context.key != null && { key: (context.key as { toPem(): string }).toPem() }),
-      ...(context.ciphers != null && { ciphers: context.ciphers }),
-      ...(minVersion !== undefined && { minVersion }),
-      ...(maxVersion !== undefined && { maxVersion }),
-      ...(this.sentinels == null && !isIp && { servername: this.host }),
-      secureOptions: context.options,
-      rejectUnauthorized: context.verifyMode !== OpenSSL.SSL.VERIFY_NONE,
-      checkServerIdentity: (hostname, cert) =>
-        !context.verifyHostname ||
-        verifyCertificateIdentity(new OpenSSL.X509.Certificate(cert.raw), hostname)
-          ? undefined
-          : new Error("certificate verify failed (hostname mismatch)"),
-    };
-    return { tls, sentinelTLS: tls };
-  }
-
   /** @internal */
   ioredisOptions(): RedisOptions {
     return {
@@ -307,6 +355,7 @@ export class Config {
             sentinels: this.sentinels,
             name: this.name ?? undefined,
             role: this.role === "master" ? "master" : "slave",
+            Connector: _SentinelConnector as unknown as RedisOptions["Connector"],
           }
         : this.path != null
           ? { path: this.path }
@@ -644,7 +693,7 @@ export class Client {
     raw.on("error", () => {});
     const context = await this.config.sslContext();
     try {
-      if (context != null) Object.assign(raw.options, await this.config.tlsOptions(context));
+      if (context != null) Object.assign(raw.options, await _tlsOptions(this.config, context));
       await raw.connect();
     } catch (error) {
       raw.disconnect();
@@ -674,7 +723,8 @@ export class Client {
     if (condition != null) condition.select = this.config.db;
     const context = await this.config.sslContext();
     try {
-      if (context != null) Object.assign(this._raw.options, await this.config.tlsOptions(context));
+      if (context != null)
+        Object.assign(this._raw.options, await _tlsOptions(this.config, context));
       await this._raw.connect();
     } catch (error) {
       if (this._raw.status !== "end") this._raw.disconnect();

@@ -578,6 +578,12 @@ export class SSLContext {
     if (this.caFile != null) {
       certs.push(new TextDecoder().decode(await getFs().readFile(this.caFile)));
     }
+    if (this.caPath != null) {
+      for (const name of (await getFs().readdir!(this.caPath)).sort()) {
+        if (!/^[0-9a-f]{8}\.\d+$/.test(name)) continue;
+        certs.push(new TextDecoder().decode(await getFs().readFile(`${this.caPath}/${name}`)));
+      }
+    }
     if (this.certStore != null) {
       certs.push(...this.certStore._certs, ...this.certStore._trusted.map((c) => c.toPem()));
     }
@@ -1853,6 +1859,8 @@ function _modPow(base: bigint, exp: bigint, mod: bigint): bigint {
  * @noRailsEquivalent PERMANENT
  */
 export function pkeyRead<K extends RSA | EC = RSA | EC>(data: string | Uint8Array): K {
+  const text = typeof data === "string" ? data : new TextDecoder("latin1").decode(data);
+  if (text.includes("-----BEGIN")) data = text;
   try {
     return new RSA(data) as K;
   } catch (e) {

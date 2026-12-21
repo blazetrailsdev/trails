@@ -1,4 +1,3 @@
-import type { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { createServer, type Server as NetServer, type Socket } from "node:net";
 import { createServer as createTlsServer } from "node:tls";
 
@@ -9,7 +8,7 @@ export interface MockOptions {
   host?: string;
   concurrent?: boolean;
   ssl?: boolean;
-  sslParams?: Record<string, unknown>;
+  sslParams?: { cert?: { toPem(): string }; key?: { toPem(): string } };
 }
 
 export class Session {
@@ -96,17 +95,11 @@ export class Server {
   private threads = new Set<Promise<unknown>>();
 
   constructor(options: MockOptions = {}) {
-    if (options.ssl) {
-      const { cert, key } = (options.sslParams ?? {}) as {
-        cert?: InstanceType<typeof OpenSSL.X509.Certificate>;
-        key?: InstanceType<typeof OpenSSL.PKey.RSA>;
-      };
-      this.server = createTlsServer({ cert: cert?.toPem(), key: key?.toPem() });
-      this.connectionEvent = "secureConnection";
-    } else {
-      this.server = createServer();
-      this.connectionEvent = "connection";
-    }
+    const { cert, key } = options.sslParams ?? {};
+    this.server = options.ssl
+      ? createTlsServer({ cert: cert?.toPem(), key: key?.toPem() })
+      : createServer();
+    this.connectionEvent = options.ssl ? "secureConnection" : "connection";
     this.host = options.host ?? "127.0.0.1";
     this.concurrent = options.concurrent ?? false;
   }
