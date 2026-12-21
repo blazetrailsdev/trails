@@ -632,6 +632,24 @@ describe("Ruby extractor define_method loops (tzinfo forms)", () => {
     ]);
     expect(unexpandedLoops).toEqual([]);
   });
+
+  it("collects a class-body define_method whose literal name holds an operator", () => {
+    const { cases } = extract(`
+  define_method("test_=~_operator_matches_against_code") do
+    assert_equal(0, 0)
+  end
+
+  define_method "test_=~_operator_returns_nil_when_regexp_does_not_match" do
+    assert_nil(nil)
+  end
+
+  define_method("helper_not_a_test") do
+  end`);
+    expect(cases.map((c) => [c.description, c.style])).toEqual([
+      ["=~ operator matches against code", "define_method"],
+      ["=~ operator returns nil when regexp does not match", "define_method"],
+    ]);
+  });
 });
 
 describe("Ruby extractor package test files", () => {
