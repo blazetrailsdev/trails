@@ -1,8 +1,10 @@
 /**
  * Generates the TS definition modules `TZInfo::DataSources::RubyDataSource`
  * loads from a tzinfo-data Format 1 or Format 2 tree (`<src>/tzinfo/data/**.rb`), one TS
- * module per Ruby file, plus `load-path.ts`, the `TZInfo.loadPath` table
- * `RubyDataSource.load` awaits. Each module opens its Ruby modules on the
+ * module per Ruby file, plus `load-path.ts`, which imports every module
+ * statically and `rbProvide`s its feature, as `require 'tzinfo/data'` is
+ * synchronous, and exports the `TZInfo.loadPath` table `RubyDataSource.load`
+ * awaits. Each module opens its Ruby modules on the
  * `TZInfo` namespace and makes the same definer calls, in the same order.
  *
  * Run with `pnpm tsx scripts/generate-tzinfo-data.ts <src> <out> <location> [js]`;
@@ -138,6 +140,7 @@ export async function generate(
   await rm(out, { recursive: true, force: true });
   const written: string[] = [];
   const loadPath: string[] = [`  "tzinfo/data": () => import("./tzinfo/data.js"),`];
+  const provided: [key: string, rel: string][] = [["tzinfo/data", "tzinfo/data"]];
   for (const file of await rubyFiles(dataDir)) {
     const rel = relative(src, file).replace(/\.rb$/, "");
     if (!/^tzinfo\/data\/(definitions\/|indexes\/|version$)/.test(rel)) continue;
@@ -148,6 +151,7 @@ export async function generate(
     if (!rel.startsWith("tzinfo/data/version")) {
       const key = location === null ? rel : `${location}/${rel}`;
       loadPath.push(`  ${JSON.stringify(key)}: () => import("./${rel}.js"),`);
+      provided.push([key, rel]);
     }
   }
   const data = join(out, "tzinfo", `data.${ext}`);
@@ -170,7 +174,14 @@ export async function generate(
   const loadPathFile = join(out, `load-path.${ext}`);
   await emit(
     loadPathFile,
-    `export const loadPath: Record<string, () => Promise<unknown>> = {\n${loadPath.join("\n")}\n};\n`,
+    [
+      'import { rbProvide } from "@blazetrails/ruby-compat";',
+      ...provided.map(([, rel]) => `import "./${rel}.js";`),
+      "",
+      ...provided.map(([key]) => `rbProvide(${JSON.stringify(key)});`),
+      "",
+      `export const loadPath: Record<string, () => Promise<unknown>> = {\n${loadPath.join("\n")}\n};\n`,
+    ].join("\n"),
   );
   written.push(loadPathFile);
   if (ext === "js") {
