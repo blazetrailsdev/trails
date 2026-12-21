@@ -1,3 +1,4 @@
+import { Storage } from "@google-cloud/storage";
 import { base58 as secureRandomBase58 } from "@blazetrails/activesupport";
 import { env as ENV, File, OpenSSL } from "@blazetrails/ruby-compat";
 
@@ -42,22 +43,34 @@ export function s3Configuration(bucket: string, endpoint?: string): Record<strin
   };
 }
 
+type GcsJwt = { credentials: object };
+type GcsGoogleAuth = new (options: object) => { fromJSON(json: object): GcsJwt };
+
 export function gcsConfiguration(bucket: string, endpoint?: string): Record<string, unknown> {
+  const credentials = {
+    type: "service_account",
+    project_id: "trails",
+    private_key_id: "trails",
+    private_key: new OpenSSL.PKey.RSA(2048).toPem(),
+    client_email: "trails@trails.iam.gserviceaccount.com",
+    client_id: "",
+  };
   return {
     service: "GCS",
-    credentials: {
-      type: "service_account",
-      project_id: "trails",
-      private_key_id: "trails",
-      private_key: new OpenSSL.PKey.RSA(2048).toPem(),
-      client_email: "trails@trails.iam.gserviceaccount.com",
-      client_id: "",
-    },
+    credentials: credentials,
+    ...(endpoint === undefined ? {} : { authClient: emulatorAuthClient(credentials) }),
     project: "trails",
     bucket: bucket,
     iam: false,
     ...(endpoint === undefined ? {} : { apiEndpoint: endpoint }),
   };
+}
+
+function emulatorAuthClient(credentials: object): object {
+  const GoogleAuth = new Storage().storageTransport.authClient.constructor as GcsGoogleAuth;
+  const jwt = new GoogleAuth({}).fromJSON(credentials);
+  jwt.credentials = { access_token: "trails", expiry_date: Date.now() + 24 * 60 * 60 * 1000 };
+  return new GoogleAuth({ credentials: credentials, authClient: jwt });
 }
 
 export const SERVICE_CONFIGURATIONS: Record<string, Record<string, unknown>> = {
