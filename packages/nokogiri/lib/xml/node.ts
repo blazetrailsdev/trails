@@ -595,7 +595,7 @@ export class Node {
     return new NodeSet(this.document, result as Html5Node[]);
   }
 
-  /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
+  /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-xml-node-dup-over-xml-doc-copy-node */
   dup(level = 1, newParentDoc: unknown = this.document): Node {
     if (isParse5Node(this._node)) return Parse5.dup.call(this, level, newParentDoc);
     throw new NotImplementedError("xmlDocCopyNode");

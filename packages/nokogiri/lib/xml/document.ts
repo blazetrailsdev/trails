@@ -245,7 +245,6 @@ export class Document extends Node {
     return nokoXmlNodeWrap(null, root, this);
   }
 
-  /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions */
   set root(rbNewRoot: Node | null) {
     const libxml = Nokogiri.LibXml2!;
     nokoXmlDocumentUnwrap(this);
@@ -266,14 +265,17 @@ export class Document extends Node {
       }
     }
 
-    if (cNewRoot && libxml.XmlTreeCommonStruct.doc(cNewRoot) !== cDocument) {
-      throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
-    }
-
     const cCurrentRoot = libxml.xmlDocGetRootElement(cDocument);
     if (cCurrentRoot) {
       libxml.xmlUnlinkNode(cCurrentRoot);
       nokoXmlDocumentPinNode(cCurrentRoot, this);
+    }
+
+    if (cNewRoot && libxml.XmlTreeCommonStruct.doc(cNewRoot) !== cDocument) {
+      cNewRoot = libxml.xmlDocCopyNode(cNewRoot, cDocument, 1);
+      if (!cNewRoot) {
+        throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
+      }
     }
 
     libxml.xmlDocSetRootElement(cDocument, cNewRoot);
@@ -504,8 +506,8 @@ type C14nBlock = (node: Node | Namespace, parent: Node | null) => unknown;
 
 /**
  * @internal
- * @missingRailsCall xmlFreePropList — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
- * @missingRailsCall xmlFreeNs — CONVERGEABLE nokogiri-libxml2-wasm-export-missing-c-functions
+ * @missingRailsCall xmlFreePropList — CONVERGEABLE nokogiri-libxml2-wasm-export-free-and-hash-scan
+ * @missingRailsCall xmlFreeNs — CONVERGEABLE nokogiri-libxml2-wasm-export-free-and-hash-scan
  */
 function deallocNodeI2(key: number, node: number, doc: number): void {
   const libxml = Nokogiri.LibXml2!;
