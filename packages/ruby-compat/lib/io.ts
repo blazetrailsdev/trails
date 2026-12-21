@@ -8,7 +8,7 @@ import { getFs, getPath, type FsStatResult } from "./fs-adapter.js";
 import { EOFError } from "./eof-error.js";
 import { IOError } from "./io-error.js";
 import { ArgumentError } from "./argument-error.js";
-import { env, stderr, stdout, type WriteStream } from "./process-adapter.js";
+import { env, stderr, stdin, stdout, type WriteStream } from "./process-adapter.js";
 import { rbStrToI } from "./string/convert.js";
 import { verbose } from "./verbose.js";
 import { Errno } from "./errno.js";
@@ -1986,11 +1986,25 @@ function prepStdio(
 
 /**
  * `STDIN` / `$stdin`, `rb_io_prep_stdin` (`vendor/ruby/v3.3.11/io.c:9332`): an
- * `IO` over descriptor 0, which has no write-side adapter stream.
+ * `IO` over descriptor 0. Its adapter answers `isatty(0)` from the process
+ * stdin and refuses a write as `rb_io_check_writable` (`vendor/ruby/v3.3.11/io.c:1028`) does.
  *
  * @noRailsEquivalent PERMANENT
  */
-export const STDIN: IO = prepStdio(null, 0, "r", IO, "<STDIN>");
+export const STDIN: IO = prepStdio(
+  {
+    get isTTY() {
+      return stdin.isTTY;
+    },
+    write() {
+      throw new IOError("not opened for writing");
+    },
+  },
+  0,
+  "r",
+  IO,
+  "<STDIN>",
+);
 
 /**
  * `STDOUT` / `$stdout`, `rb_io_prep_stdout` (`vendor/ruby/v3.3.11/io.c:9338`), defined
