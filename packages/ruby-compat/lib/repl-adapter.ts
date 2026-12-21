@@ -439,14 +439,12 @@ export const TSREPL = {
         try {
           await rbFLoad(rc);
         } catch (e) {
-          if (
-            !(
-              e instanceof StandardError ||
-              e instanceof LoadError ||
-              e instanceof NotImplementedError ||
-              e instanceof SyntaxError
-            )
-          ) {
+          if (!(
+            e instanceof StandardError ||
+            e instanceof LoadError ||
+            e instanceof NotImplementedError ||
+            e instanceof SyntaxError
+          )) {
             throw e;
           }
           STDERR.puts(`Error loading RC file '${rc}':\n${e.stack ?? e.message}`);

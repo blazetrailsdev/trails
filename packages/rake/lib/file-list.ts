@@ -542,7 +542,7 @@ const ARRAY_CALLS: Record<string, (items: Items, ...args: never[]) => unknown> =
   rindex: async (items, ...args: unknown[]) => {
     if (args.length === 0) return _enum(items, "rindex");
     const test = _isProc(args[0]) ? args[0] : (fn: string) => rbEqual(fn, args[0]);
-    for (let i = items.length; i--; ) if (rtest(await test(items[i] as string))) return i;
+    for (let i = items.length; i--;) if (rtest(await test(items[i] as string))) return i;
     return null;
   },
   bsearch: async (items, block?: ElementBlock) => {

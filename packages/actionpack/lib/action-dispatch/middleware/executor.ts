@@ -57,9 +57,7 @@ export class Executor {
       if (throwDataP(error)) throw error;
       const request = new Request(env);
       const backtraceCleaner = request.getHeader("action_dispatch.backtrace_cleaner") as
-        | BacktraceCleaner
-        | null
-        | undefined;
+        BacktraceCleaner | null | undefined;
       const wrapper = new ExceptionWrapper(backtraceCleaner ?? null, error as Error);
       this.executor.errorReporter().report(wrapper.unwrappedException, {
         handled: false,

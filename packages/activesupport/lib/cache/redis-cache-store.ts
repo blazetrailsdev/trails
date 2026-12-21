@@ -22,10 +22,7 @@ import { LocalCache } from "./strategy/local-cache.js";
 import { Store, UNIVERSAL_OPTIONS, inspectOptions, type StoreOptions } from "./store.js";
 
 type RedisClient =
-  | Redis
-  | Distributed
-  | ConnectionPool<Redis | Distributed>
-  | Wrapper<Redis | Distributed>;
+  Redis | Distributed | ConnectionPool<Redis | Distributed> | Wrapper<Redis | Distributed>;
 
 type ErrorHandler = (args: { method: string; returning: unknown; exception: unknown }) => void;
 
@@ -155,8 +152,7 @@ export class RedisCacheStore extends Store implements CacheStore {
         poolOptions,
         () =>
           (this.constructor as typeof RedisCacheStore).buildRedis(redisOptions) as
-            | Redis
-            | Distributed,
+            Redis | Distributed,
       );
     } else {
       this.redis = (this.constructor as typeof RedisCacheStore).buildRedis(redisOptions);
@@ -303,13 +299,11 @@ export class RedisCacheStore extends Store implements CacheStore {
       const value = values[i];
       if (value != null) {
         const entry = this.deserializeEntry(value, { raw });
-        if (
-          !(
-            entry == null ||
-            entry.isExpired() ||
-            entry.isMismatched((await this.normalizeVersion(name, options)) ?? null)
-          )
-        ) {
+        if (!(
+          entry == null ||
+          entry.isExpired() ||
+          entry.isMismatched((await this.normalizeVersion(name, options)) ?? null)
+        )) {
           try {
             results.set(name, entry.value);
           } catch (error) {

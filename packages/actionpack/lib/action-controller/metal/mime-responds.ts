@@ -75,8 +75,7 @@ export class Collector {
     negotiateMime(order: (MimeType | undefined)[]): Format | null;
   }): Format | null {
     return (this.format = request.negotiateMime([...this._responses.keys()] as (
-      | MimeType
-      | undefined
+      MimeType | undefined
     )[]));
   }
 }

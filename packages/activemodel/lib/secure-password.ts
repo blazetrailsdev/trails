@@ -80,12 +80,10 @@ export function hasSecurePassword(
         const digestWas = rbObjRespondTo(record, `${digestAttr}Was`)
           ? (publicSend(record, `${digestAttr}Was`) as string | null | undefined)
           : undefined;
-        if (
-          !(
-            isPresent(digestWas) &&
-            new TopLevel.BCrypt!.Password(digestWas as string).isPassword(challenge)
-          )
-        ) {
+        if (!(
+          isPresent(digestWas) &&
+          new TopLevel.BCrypt!.Password(digestWas as string).isPassword(challenge)
+        )) {
           record.errors.add(challengeAttr);
         }
       }

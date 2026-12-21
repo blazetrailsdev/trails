@@ -77,8 +77,7 @@ export class ShareLock {
     compatible = [],
     noWait = false,
   }: { purpose?: Purpose; compatible?: Compatible; noWait?: boolean } = {}):
-    | boolean
-    | Promise<boolean> {
+    boolean | Promise<boolean> {
     return this.synchronize(async () => {
       if (this.exclusiveThread !== Thread.current()) {
         if (this.isBusyForExclusive(purpose)) {

@@ -145,13 +145,11 @@ export class SolidQueuePlugin extends Plugin {
     try {
       this.logWriter!.log(message);
     } catch (error) {
-      if (
-        !(
-          error instanceof Errno.EIO ||
-          error instanceof Errno.EPIPE ||
-          error instanceof Errno.EBADF
-        )
-      )
+      if (!(
+        error instanceof Errno.EIO ||
+        error instanceof Errno.EPIPE ||
+        error instanceof Errno.EBADF
+      ))
         throw error;
     }
   }

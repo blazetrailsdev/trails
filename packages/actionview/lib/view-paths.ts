@@ -7,10 +7,7 @@ import { ActionView } from "./namespaces.js";
 import type { PathSetResolver } from "./path-set.js";
 
 export type ViewPathsInput =
-  | PathSet
-  | string
-  | PathSetResolver
-  | ReadonlyArray<string | PathSetResolver>;
+  PathSet | string | PathSetResolver | ReadonlyArray<string | PathSetResolver>;
 
 type DetailValue = ReadonlyArray<string | symbol>;
 

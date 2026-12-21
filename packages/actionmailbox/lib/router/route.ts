@@ -46,14 +46,12 @@ export class Route {
   /** @internal */
   private ensureValidAddress(): void {
     const address: unknown = this.address;
-    if (
-      !(
-        typeof address === "string" ||
-        address instanceof RegExp ||
-        typeof address === "function" ||
-        rbObjRespondTo(address, "isMatch")
-      )
-    ) {
+    if (!(
+      typeof address === "string" ||
+      address instanceof RegExp ||
+      typeof address === "function" ||
+      rbObjRespondTo(address, "isMatch")
+    )) {
       throw new ArgumentError(
         `Expected a Symbol, String, Regexp, Proc, or matchable, got ${rbInspect(address)}`,
       );

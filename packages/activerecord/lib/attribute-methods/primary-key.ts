@@ -289,9 +289,7 @@ export function getPrimaryKey(
     cachedSchemaCacheFor(this)?.getCachedPrimaryKeys?.(this.tableName) !== undefined
   ) {
     return cachedSchemaCacheFor(this)?.getCachedPrimaryKeys?.(this.tableName) as
-      | string
-      | string[]
-      | null;
+      string | string[] | null;
   } else {
     return "id";
   }

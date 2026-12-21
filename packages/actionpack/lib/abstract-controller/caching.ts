@@ -8,10 +8,7 @@ import type { CacheOptions, CacheStore, Configuration, Extended } from "@blazetr
 export type ViewCacheDependency = (this: CachingHost) => unknown;
 
 export type LookupStoreArgument =
-  | CacheStore
-  | `:${string}`
-  | readonly [`:${string}`, ...unknown[]]
-  | null;
+  CacheStore | `:${string}` | readonly [`:${string}`, ...unknown[]] | null;
 
 export interface CachingClassMethods {
   get cacheStore(): CacheStore | null;

@@ -191,12 +191,10 @@ export class Timestamp implements Comparable {
   ): Timestamp {
     if (ignoreOffset) {
       if (targetUtcOffset != null) {
-        if (
-          !(
-            (targetUtcOffset === "utc" && timestamp.isUtc()) ||
-            timestamp.utcOffset === targetUtcOffset
-          )
-        ) {
+        if (!(
+          (targetUtcOffset === "utc" && timestamp.isUtc()) ||
+          timestamp.utcOffset === targetUtcOffset
+        )) {
           return this.newBang(
             timestamp.value + (timestamp.utcOffset ?? 0),
             timestamp.subSecond,

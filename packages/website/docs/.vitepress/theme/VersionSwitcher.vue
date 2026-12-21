@@ -53,8 +53,8 @@ async function go(version) {
 
 <template>
   <div v-if="props.banner && current" ref="bannerEl" class="bt-version-banner">
-    You are reading the docs for <strong>{{ current }}</strong
-    >. <a :href="href('')" @click.prevent="go('')">View this page for the latest version</a>.
+    You are reading the docs for <strong>{{ current }}</strong>.
+    <a :href="href('')" @click.prevent="go('')">View this page for the latest version</a>.
   </div>
   <label v-else-if="!props.banner && (current || versions.length)" class="bt-version">
     <span class="visually-hidden">Docs version</span>

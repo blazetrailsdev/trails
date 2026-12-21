@@ -259,8 +259,8 @@ function named(tsName: string, ruby: string[], ts: string[]): SkeletonRow {
 }
 
 describe("sampleRows", () => {
-  const rows = ["a", "b", "c", "d", "e", "f"].map(
-    (name) => compareArms(named(name, ["if"], ["if", "if"]))!,
+  const rows = ["a", "b", "c", "d", "e", "f"].map((name) =>
+    compareArms(named(name, ["if"], ["if", "if"]))!,
   );
 
   it("draws the same rows for the same seed", () => {

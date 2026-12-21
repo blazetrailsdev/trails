@@ -167,7 +167,7 @@ export function virtualize(
   const inFileNames = new Set(classes.map((c) => c.name));
   function* ancestorKeys(name: string): Generator<string> {
     const seen = new Set<string>();
-    for (let key: string | undefined = classKey(fileName, name); key && !seen.has(key); ) {
+    for (let key: string | undefined = classKey(fileName, name); key && !seen.has(key);) {
       seen.add(key);
       const own = classKeyName(key);
       yield own;

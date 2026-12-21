@@ -220,7 +220,7 @@ export namespace Delegation {
       };
       let descriptor: PropertyDescriptor | undefined;
       if (signature == null && receiverClass != null) {
-        for (let o = receiverClass as object | null; o != null && !descriptor; ) {
+        for (let o = receiverClass as object | null; o != null && !descriptor;) {
           descriptor = Object.getOwnPropertyDescriptor(o, method);
           o = Object.getPrototypeOf(o);
         }
@@ -244,7 +244,7 @@ export namespace Delegation {
             const _ = resolve(this);
             const r = read.call(this, _);
             let target: PropertyDescriptor | undefined;
-            for (let o: object | null = _ == null ? null : Object(_); o && !target; ) {
+            for (let o: object | null = _ == null ? null : Object(_); o && !target;) {
               target = Object.getOwnPropertyDescriptor(o, method);
               o = Object.getPrototypeOf(o);
             }
@@ -304,7 +304,7 @@ export namespace Delegation {
           const _ = resolve(this);
           let target: PropertyDescriptor | undefined;
           let inner: { value: unknown } | undefined;
-          for (let o: object | null = _ == null ? null : Object(_); o && !target; ) {
+          for (let o: object | null = _ == null ? null : Object(_); o && !target;) {
             target = Object.getOwnPropertyDescriptor(o, method);
             if (target?.get && undecided.has(target.get)) {
               const innerGet = target.get;

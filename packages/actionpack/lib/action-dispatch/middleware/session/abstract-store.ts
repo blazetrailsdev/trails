@@ -54,8 +54,7 @@ export const StaleSessionCheck = {
     return this.staleSessionCheckBang(
       () =>
         rbCallSuper(this, StaleSessionCheck.loadSession, env) as
-          | [unknown, Record<string, unknown>]
-          | Promise<[unknown, Record<string, unknown>]>,
+          [unknown, Record<string, unknown>] | Promise<[unknown, Record<string, unknown>]>,
     );
   },
 

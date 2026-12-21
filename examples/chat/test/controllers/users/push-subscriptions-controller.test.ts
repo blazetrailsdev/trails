@@ -244,7 +244,9 @@ describe("Users::PushSubscriptionsControllerTest", () => {
   it("two posts of the same new subscription at once register it once", async () => {
     vi.spyOn(Subscription.prototype, "isValid").mockImplementation(async () => {
       if (!(await Subscription.isExists({ endpoint: newSubscriptionParams().endpoint }))) {
-        await (await users("david")).pushSubscriptions
+        await (
+          await users("david")
+        ).pushSubscriptions
           .build(newSubscriptionParams())
           .saveBang({ validate: false });
       }

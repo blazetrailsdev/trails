@@ -846,9 +846,7 @@ export function eachValue<K, T>(
  */
 export function eachValue<T>(
   receiver:
-    | Record<string, T>
-    | Map<unknown, T>
-    | { eachValue(block: (value: T) => unknown): unknown },
+    Record<string, T> | Map<unknown, T> | { eachValue(block: (value: T) => unknown): unknown },
   block?: (value: T) => unknown,
 ): unknown {
   const own = ownMethod(receiver, "eachValue");
@@ -973,9 +971,7 @@ export function transformValues<T, U>(
  */
 export function transformValues<T, U>(
   hash:
-    | Record<string, T>
-    | Map<string, T>
-    | { transformValues(block: (value: T) => unknown): object },
+    Record<string, T> | Map<string, T> | { transformValues(block: (value: T) => unknown): object },
   block: (value: T) => U,
 ): Record<string, U> | Hash<string, U>;
 /** @noRailsEquivalent PERMANENT — Ruby core `Hash#transform_values` (`vendor/ruby/v3.3.11/hash.c:3366`). */

@@ -247,8 +247,7 @@ export class Engine extends TrailsEngine {
         for (const method of app.config.turbo.testConnectAfterActions as string[]) {
           const prototype = this.prototype as Record<string, unknown>;
           const superMethod = prototype[method] as
-            | ((this: unknown, ...args: unknown[]) => unknown)
-            | undefined;
+            ((this: unknown, ...args: unknown[]) => unknown) | undefined;
           prototype[method] = async function (
             this: { connectTurboCableStreamSources(): Promise<void> },
             ...args: unknown[]

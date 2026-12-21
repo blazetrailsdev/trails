@@ -167,8 +167,7 @@ export const ClassMethods = {
     }
     const host = this as AttributeHostInternals & { _defaultAttributes(): AttributeSet };
     let hash = host._defaultAttributes().castTypes() as
-      | Record<string, ValueType>
-      | Hash<string, ValueType>;
+      Record<string, ValueType> | Hash<string, ValueType>;
     if (!(hash instanceof Hash)) hash = new Hash<string, ValueType>().replace(hash);
     hash.setDefault(Type.defaultValue());
     this._attributeTypes = hash;
@@ -206,8 +205,7 @@ export const ClassMethods = {
     attributeSet: AttributeSet,
   ): void {
     const superclass = Object.getPrototypeOf(this) as
-      | (AttributeHostInternals & { applyPendingAttributeModifications?: unknown })
-      | null;
+      (AttributeHostInternals & { applyPendingAttributeModifications?: unknown }) | null;
     if (superclass && typeof superclass.applyPendingAttributeModifications === "function") {
       superclass.applyPendingAttributeModifications(attributeSet);
     }

@@ -103,13 +103,11 @@ export class Connections {
     try {
       return await http.request(request as never);
     } catch (error) {
-      if (
-        !(
-          error instanceof IOError ||
-          error instanceof SystemCallError ||
-          error instanceof OpenSSL.SSL.SSLError
-        )
-      ) {
+      if (!(
+        error instanceof IOError ||
+        error instanceof SystemCallError ||
+        error instanceof OpenSSL.SSL.SSLError
+      )) {
         throw error;
       }
       this.close(http);
@@ -166,13 +164,11 @@ export class Connections {
     try {
       if (http.isStarted()) http.finish();
     } catch (error) {
-      if (
-        !(
-          error instanceof IOError ||
-          error instanceof SystemCallError ||
-          error instanceof OpenSSL.SSL.SSLError
-        )
-      ) {
+      if (!(
+        error instanceof IOError ||
+        error instanceof SystemCallError ||
+        error instanceof OpenSSL.SSL.SSLError
+      )) {
         throw error;
       }
     }

@@ -103,8 +103,7 @@ type MapperCallback = (this: Mapper) => void;
 type ConcernBlock = (this: Mapper, options: Record<string, unknown>) => void;
 type ConcernCallback = (mapper: Mapper, options: Record<string, unknown>) => void;
 type ConcernCallable =
-  | ConcernCallback
-  | { call(mapper: Mapper, options: Record<string, unknown>): void };
+  ConcernCallback | { call(mapper: Mapper, options: Record<string, unknown>): void };
 type MapMethodArg = string | RouteOptions | Record<string, unknown>;
 type MapMethodArgs = MapMethodArg[] | [...MapMethodArg[], Block<unknown>];
 
@@ -859,9 +858,9 @@ export class Mapping {
 
   /** @internal */
   private blocks(callableConstraint: unknown): unknown[] {
-    if (
-      !(rbObjRespondTo(callableConstraint, "call") || rbObjRespondTo(callableConstraint, "matches"))
-    ) {
+    if (!(
+      rbObjRespondTo(callableConstraint, "call") || rbObjRespondTo(callableConstraint, "matches")
+    )) {
       throw new ArgumentError(
         `Invalid constraint: ${rbInspect(callableConstraint)} must respond to :call or :matches?`,
       );
@@ -913,14 +912,7 @@ export class Mapping {
 }
 
 export type ScopeLevel =
-  | "resource"
-  | "resources"
-  | "collection"
-  | "member"
-  | "new"
-  | "nested"
-  | "root"
-  | null;
+  "resource" | "resources" | "collection" | "member" | "new" | "nested" | "root" | null;
 
 export type ScopeFrameHash = Record<string, unknown>;
 
@@ -1228,8 +1220,7 @@ export class Mapper {
    */
   resources(...resources: Array<string | RouteOptions | MapperCallback>): this {
     const block = (typeof resources.at(-1) === "function" ? resources.pop() : undefined) as
-      | MapperCallback
-      | undefined;
+      MapperCallback | undefined;
     const { concerns = null, ...resourceOptions }: RouteOptions = {
       ...extractOptionsBang(resources),
     };
@@ -1285,8 +1276,7 @@ export class Mapper {
    */
   resource(...resources: Array<string | RouteOptions | MapperCallback>): this {
     const block = (typeof resources.at(-1) === "function" ? resources.pop() : undefined) as
-      | MapperCallback
-      | undefined;
+      MapperCallback | undefined;
     const { concerns = null, ...resourceOptions }: RouteOptions = {
       ...extractOptionsBang(resources),
     };

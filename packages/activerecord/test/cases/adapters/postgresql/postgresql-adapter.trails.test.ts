@@ -104,12 +104,10 @@ describeIfPg("PostgreSQLAdapter", () => {
       await maybeCreateNullsNotDistinctIndex(adapter);
       const indexes = await adapter.indexes("ex_idx_opts");
       const whereIdx = indexes.find((i) => i.name === "ex_idx_opts_where") as
-        | { where?: string }
-        | undefined;
+        { where?: string } | undefined;
       expect(whereIdx?.where).toMatch(/n > 0/);
       const nndIdx = indexes.find((i) => i.name === "ex_idx_opts_nnd") as
-        | { nullsNotDistinct?: boolean }
-        | undefined;
+        { nullsNotDistinct?: boolean } | undefined;
       expect(nndIdx?.nullsNotDistinct).toBe(await expectedNullsNotDistinctValue(adapter));
     });
 

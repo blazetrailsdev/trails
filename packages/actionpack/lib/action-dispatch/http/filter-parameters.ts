@@ -81,10 +81,7 @@ export function parameterFilter(this: FilterParametersHost): ParameterFilter {
 /** @internal */
 export function envFilter(this: FilterParametersHost): ParameterFilter {
   const userKey = this.fetchHeader("action_dispatch.parameter_filter", () => NULL_ENV_FILTER) as
-    | Array<string | RegExp>
-    | string
-    | RegExp
-    | ParameterFilter;
+    Array<string | RegExp> | string | RegExp | ParameterFilter;
   if (userKey === NULL_ENV_FILTER) return NULL_ENV_FILTER;
   const arr = (Array.isArray(userKey) ? userKey : [userKey]) as Array<string | RegExp>;
   return parameterFilterFor([...arr, ...ENV_MATCH]);

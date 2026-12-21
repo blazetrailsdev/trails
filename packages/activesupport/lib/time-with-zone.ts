@@ -78,10 +78,7 @@ const SECONDS_PER_DAY = 86400;
 type TimeLike = Time | DateTime;
 
 type TemporalTime =
-  | Temporal.Instant
-  | Temporal.PlainDateTime
-  | Temporal.PlainDate
-  | Temporal.ZonedDateTime;
+  Temporal.Instant | Temporal.PlainDateTime | Temporal.PlainDate | Temporal.ZonedDateTime;
 
 /** @noRailsEquivalent PERMANENT */
 function _timeFromTemporal(time: TimeLike | TemporalTime): TimeLike {

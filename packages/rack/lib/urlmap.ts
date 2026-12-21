@@ -67,14 +67,12 @@ export class URLMap {
       const isHostKnown = this.knownHosts.has(httpHost);
 
       for (const [host, location, match, app] of this.mapping) {
-        if (
-          !(
-            this.isCasecmp(httpHost, host) ||
-            this.isCasecmp(serverName, host) ||
-            (!host && isSameServer) ||
-            (!host && !isHostKnown)
-          )
-        ) {
+        if (!(
+          this.isCasecmp(httpHost, host) ||
+          this.isCasecmp(serverName, host) ||
+          (!host && isSameServer) ||
+          (!host && !isHostKnown)
+        )) {
           continue;
         }
 

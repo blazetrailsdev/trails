@@ -144,8 +144,7 @@ function hasManyAttached(
     async function (this: AttachedRecord, attachables: unknown) {
       attachables = compactBlank(rbFArray(attachables));
       const pendingUploads = Tryable.try(this.attachmentChanges[name], "pendingUploads") as
-        | CreateOneOfMany[]
-        | undefined;
+        CreateOneOfMany[] | undefined;
 
       if ((attachables as unknown[]).length === 0) {
         this.attachmentChanges[name] = new DeleteMany(name, this);
@@ -249,8 +248,7 @@ function validateServiceConfiguration(
  */
 function validateGlobalServiceConfiguration(modelClass: typeof Base): void {
   const trails = TopLevel.Trails as unknown as
-    | { configuration: { activeStorage?: { service?: unknown } }; env: unknown }
-    | undefined;
+    { configuration: { activeStorage?: { service?: unknown } }; env: unknown } | undefined;
   if (
     modelClass.isConnected() &&
     ActiveStorage.Blob!.connectionPool().schemaCache.getCachedDataSourceExists(

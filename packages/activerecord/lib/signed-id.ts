@@ -21,11 +21,7 @@ type OnRotation = () => void;
 
 export interface SignedId {
   readonly signedIdVerifierSecret:
-    | string
-    | Uint8Array
-    | (() => string | Uint8Array | null | undefined)
-    | null
-    | undefined;
+    string | Uint8Array | (() => string | Uint8Array | null | undefined) | null | undefined;
 }
 
 export const DeprecateSignedIdVerifierSecret = {

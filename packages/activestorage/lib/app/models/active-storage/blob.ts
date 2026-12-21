@@ -345,8 +345,7 @@ export class Blob extends Record {
   get customMetadata(): { [k: string]: unknown } {
     return ((
       (this.readAttribute("metadata") as HashWithIndifferentAccess).get("custom") as
-        | HashWithIndifferentAccess
-        | undefined
+        HashWithIndifferentAccess | undefined
     )?.toHash() ?? {}) as { [k: string]: unknown };
   }
 

@@ -607,8 +607,7 @@ export class HTTPRequest {
 
 /** @noRailsEquivalent PERMANENT — the `params` `set_form` takes (`vendor/ruby/v3.3.11/lib/net/http/header.rb:928`). */
 export type FormParams =
-  | Record<string, unknown>
-  | [string, unknown, { filename?: string; contentType?: string }?][];
+  Record<string, unknown> | [string, unknown, { filename?: string; contentType?: string }?][];
 
 type FormOut = { write(str: string | Uint8Array): unknown };
 

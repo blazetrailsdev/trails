@@ -891,8 +891,7 @@ describe("MiniMagick::Image", () => {
       expect(
         File.isExist(
           (await rbStrSend(image.path, "sub", /mpc$/m, "cache")[0]) as
-            | string
-            | { toPath(): string },
+            string | { toPath(): string },
         ),
       ).toEqual(false);
     });

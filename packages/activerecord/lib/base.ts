@@ -348,11 +348,7 @@ export class Base extends Model {
   declare static signedIdVerifier: _MessageVerifier;
 
   declare static signedIdVerifierSecret:
-    | string
-    | Uint8Array
-    | (() => string | Uint8Array | null | undefined)
-    | null
-    | undefined;
+    string | Uint8Array | (() => string | Uint8Array | null | undefined) | null | undefined;
   declare static isSignedIdVerifierSecret: boolean;
 
   declare static connectionClass: boolean;
@@ -1530,9 +1526,7 @@ export class Base extends Model {
   declare static _isDestroyAssociationAsyncJob: boolean;
 
   declare static destroyAssociationAsyncJob:
-    | string
-    | (abstract new (...args: never[]) => unknown)
-    | null;
+    string | (abstract new (...args: never[]) => unknown) | null;
   declare destroyAssociationAsyncJob: string | (abstract new (...args: never[]) => unknown) | null;
 
   declare static destroyAssociationAsyncBatchSize: number | null;

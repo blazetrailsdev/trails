@@ -594,20 +594,9 @@ export function years(n: number): Duration {
 
 type DateTime = RubyDateTime;
 type DurationReceiver =
-  | RubyDate
-  | Date
-  | Temporal.Instant
-  | Temporal.PlainDate
-  | DateTime
-  | TimeWithZone
-  | RubyTime;
+  RubyDate | Date | Temporal.Instant | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime;
 type DurationResult =
-  | RubyDate
-  | Temporal.Instant
-  | Temporal.PlainDate
-  | DateTime
-  | TimeWithZone
-  | RubyTime;
+  RubyDate | Temporal.Instant | Temporal.PlainDate | DateTime | TimeWithZone | RubyTime;
 
 function toDateInput(date: Date | Temporal.Instant): Date {
   if (date instanceof Date) return date;

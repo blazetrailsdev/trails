@@ -353,8 +353,7 @@ export async function sum(
   if (block !== undefined) {
     const records = await this.toArray();
     return records.map(block).reduce(sumAdd, initialValueOrColumn as number | bigint | string) as
-      | number
-      | bigint;
+      number | bigint;
   }
   return this.calculate("sum", initialValueOrColumn) as Promise<
     number | bigint | Hash<unknown, number | bigint>
@@ -1067,8 +1066,7 @@ export async function typeCastPluckValues(
             joinDependencies ??= buildJoinDependencies.call(this as any);
             return (
               (lookupCastTypeFromJoinDependencies.call(this, name, joinDependencies) as
-                | ColumnType
-                | undefined) ??
+                ColumnType | undefined) ??
               result.columnTypes[i] ??
               defaultValue()
             );

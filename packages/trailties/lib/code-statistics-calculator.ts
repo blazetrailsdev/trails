@@ -2,16 +2,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 
 export type FileType =
-  | "rb"
-  | "tse"
-  | "css"
-  | "scss"
-  | "js"
-  | "ts"
-  | "tsx"
-  | "coffee"
-  | "rake"
-  | "minitest";
+  "rb" | "tse" | "css" | "scss" | "js" | "ts" | "tsx" | "coffee" | "rake" | "minitest";
 
 interface PatternSet {
   lineComment?: RegExp;

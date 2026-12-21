@@ -269,9 +269,7 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
   initializeAttributes(
     record: Base,
     exceptFromScopeAttributes?:
-      | Record<string, unknown>
-      | Map<string, unknown>
-      | PermittedAttributes,
+      Record<string, unknown> | Map<string, unknown> | PermittedAttributes,
   ): void {
     exceptFromScopeAttributes ??= {};
     const skipAssign: (string | string[])[] = [

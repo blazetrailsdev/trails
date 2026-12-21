@@ -141,15 +141,13 @@ export const Positionable = defineModule(
     async positionAtStart(this: Positioned): Promise<void> {
       this.position_score =
         (((await (await this.allPositionedSiblings()).minimum("position_score")) as
-          | number
-          | null) ?? 2 * ELEMENT_GAP) - ELEMENT_GAP;
+          number | null) ?? 2 * ELEMENT_GAP) - ELEMENT_GAP;
     },
 
     async positionAtEnd(this: Positioned): Promise<void> {
       this.position_score =
         (((await (await this.allPositionedSiblings()).maximum("position_score")) as
-          | number
-          | null) ?? 0) + ELEMENT_GAP;
+          number | null) ?? 0) + ELEMENT_GAP;
     },
 
     async beforeAndAfterFor(

@@ -587,8 +587,7 @@ export class Persisted {
     _env: PersistedRequest,
     _sid: unknown,
   ):
-    | [unknown, Record<string, unknown> | null]
-    | Promise<[unknown, Record<string, unknown> | null]> {
+    [unknown, Record<string, unknown> | null] | Promise<[unknown, Record<string, unknown> | null]> {
     // @nie disposition=keep-as-strategy-hook rails=rack-session/lib/rack/session/abstract/id.rb:440 cluster=rack-session
     throw new Error("#find_session not implemented.");
   }
@@ -672,8 +671,7 @@ export class ID extends Persisted {
     req: PersistedRequest,
     sid: unknown,
   ):
-    | [unknown, Record<string, unknown> | null]
-    | Promise<[unknown, Record<string, unknown> | null]> {
+    [unknown, Record<string, unknown> | null] | Promise<[unknown, Record<string, unknown> | null]> {
     return (this as unknown as IdSubclass).getSession(req.env, sid);
   }
 

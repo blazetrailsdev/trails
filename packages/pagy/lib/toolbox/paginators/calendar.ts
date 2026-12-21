@@ -22,14 +22,12 @@ export const CalendarPaginator = {
   ): Promise<[Calendar | null, Pagy, unknown]> {
     const allowedOptions = [...Calendar.UNITS, "offset", "disabled", "request"];
 
-    if (
-      !(
-        typeof config === "object" &&
-        config !== null &&
-        Object.getPrototypeOf(config) === Object.prototype &&
-        Object.keys(config).filter((k) => !allowedOptions.includes(k)).length === 0
-      )
-    ) {
+    if (!(
+      typeof config === "object" &&
+      config !== null &&
+      Object.getPrototypeOf(config) === Object.prototype &&
+      Object.keys(config).filter((k) => !allowedOptions.includes(k)).length === 0
+    )) {
       throw new ArgumentError(`keys must be in ${rbInspect(allowedOptions.map((o) => `:${o}`))}`);
     }
 

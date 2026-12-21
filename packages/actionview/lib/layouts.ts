@@ -92,8 +92,7 @@ export function _writeLayoutMethod(this: LayoutsClass): void {
   const defaultBehavior: LayoutMethod = function (lookupContext, formats, keys) {
     return (
       (lookupContext.findAll(impliedLayoutName, prefixes, false, keys, { formats })[0] as
-        | RenderableTemplate
-        | undefined) ?? _super.call(this, lookupContext, formats, keys)
+        RenderableTemplate | undefined) ?? _super.call(this, lookupContext, formats, keys)
     );
   };
   const nameClause = this.name ? defaultBehavior : _super;

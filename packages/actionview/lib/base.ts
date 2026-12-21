@@ -56,11 +56,13 @@ export type ViewContextClass = typeof Base & {
 };
 
 type HelperMethods = {
-  [K in keyof typeof HelperExports as (typeof HelperExports)[K] extends (...args: never) => unknown
-    ? K extends Capitalize<string & K>
-      ? never
-      : K
-    : never]: (typeof HelperExports)[K];
+  [
+    K in keyof typeof HelperExports as (typeof HelperExports)[K] extends (...args: never) => unknown
+      ? K extends Capitalize<string & K>
+        ? never
+        : K
+      : never
+  ]: (typeof HelperExports)[K];
 };
 
 interface TseUtilMethods {

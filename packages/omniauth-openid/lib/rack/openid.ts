@@ -51,8 +51,7 @@ export class Memory implements Store {
 
   loadAssociation(handle: string): unknown {
     const association = this.associations.get(handle) as
-      | { provider: unknown; type: string; secret: string; expiresAt: number }
-      | undefined;
+      { provider: unknown; type: string; secret: string; expiresAt: number } | undefined;
     if (association === undefined) return null;
     if (association.expiresAt <= Date.now()) {
       this.associations.delete(handle);
@@ -459,8 +458,7 @@ export class OpenID {
     const [status, headers, body] = (await rbProcCall(this._app, env)) as RackResponse;
 
     const qs = (headers as Record<string, unknown>)[OpenID.AUTHENTICATE_HEADER] as
-      | string
-      | undefined;
+      string | undefined;
     if (
       Number.parseInt(String(status), 10) === 401 &&
       qs != null &&
@@ -691,9 +689,7 @@ export class OpenID {
   /** @internal */
   addPapeFields(oidreq: CheckIDRequest, fields: Record<string, unknown>): void {
     let preferredAuthPolicies = fields["pape[preferred_auth_policies]"] as
-      | string
-      | string[]
-      | undefined;
+      string | string[] | undefined;
     const maxAuthAge = fields["pape[max_auth_age]"];
     if (preferredAuthPolicies != null || (maxAuthAge != null && maxAuthAge !== false)) {
       if (typeof preferredAuthPolicies === "string")
