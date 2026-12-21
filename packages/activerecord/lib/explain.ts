@@ -1,3 +1,4 @@
+import { IsolatedExecutionState } from "@blazetrails/activesupport";
 import { ExplainRegistry } from "./explain-registry.js";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { ExplainOption } from "./connection-adapters/abstract/database-statements.js";
@@ -9,16 +10,19 @@ export interface ExplainHost {
   withConnection<T>(fn: (conn: DatabaseAdapter) => T | Promise<T>): Promise<T>;
 }
 
+/** @inventedArm fork — PERMANENT */
 export async function collectingQueriesForExplain(
   fn: () => Promise<unknown>,
 ): Promise<[string, unknown[]][]> {
-  try {
-    ExplainRegistry.start();
-    await fn();
-    return ExplainRegistry.queries;
-  } finally {
-    ExplainRegistry.reset();
-  }
+  return IsolatedExecutionState.fork("active_record_explain_registry", async () => {
+    try {
+      ExplainRegistry.start();
+      await fn();
+      return ExplainRegistry.queries;
+    } finally {
+      ExplainRegistry.reset();
+    }
+  });
 }
 
 export async function execExplain(
