@@ -109,7 +109,11 @@ export class Runner {
     const lineFiltered = this.filters.some(([, lines]) => lines.length > 0);
     const verbose = args.includes("-v") || args.includes("--verbose");
     const failFast = args.includes("-f") || args.includes("--fail-fast");
-    const appRoot = TestUnitReporter.appRoot ?? TopLevel.ENGINE_ROOT ?? Trails.root()?.toString();
+    const appRoot =
+      TestUnitReporter.appRoot ??
+      env["TRAILS_TEST_PWD"] ??
+      TopLevel.ENGINE_ROOT ??
+      Trails.root()?.toString();
     const reporter = `./vitest-reporter${/\.[jt]s$/.exec(import.meta.url)![0]}`;
     const success = await rbFSystem(
       {
