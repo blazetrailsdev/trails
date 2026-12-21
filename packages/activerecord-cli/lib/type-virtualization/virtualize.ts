@@ -6,7 +6,7 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { camelize, pluralize, underscore } from "@blazetrails/activesupport";
+import { pluralize, underscore } from "@blazetrails/activesupport";
 import { synthesizeDeclares, tableNameFor } from "./synthesize.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
@@ -141,9 +141,7 @@ export function virtualize(
   const classes = walk(sf, options);
   const namespace = /\/models\/(.+)\/[^/]+$/.exec(fileName)?.[1];
   const prefix =
-    namespace === undefined
-      ? undefined
-      : options.tableNamePrefixes?.[camelize(namespace.replaceAll("-", "_"))];
+    namespace === undefined ? undefined : options.tableNamePrefixes?.[underscore(namespace)];
   if (prefix !== undefined) {
     for (const info of classes) {
       if (info.tableName === undefined && !info.dynamicTableName) {

@@ -169,6 +169,7 @@ declare module "@blazetrails/ruby-compat/object" {
         isInitialized(): boolean;
         initializeBang(): Promise<unknown>;
         reloadRoutesUnlessLoaded(): boolean;
+        railties(): Iterable<object>;
         routes(): {
           namedRoutes: { helperNames(): string[] };
           urlHelpers(): Record<`${string}Url`, (...args: unknown[]) => string>;
@@ -192,7 +193,9 @@ declare module "@blazetrails/ruby-compat/object" {
       } | null;
       Application: abstract new (...args: never[]) => unknown;
       Generators?: { configureBang(config: unknown): void };
-      Engine: abstract new (...args: never[]) => unknown;
+      Engine: abstract new (...args: never[]) => {
+        routes(): { namedRoutes: { helperNames(): string[] } };
+      };
       Trailtie: abstract new (...args: never[]) => unknown;
       root(): Pathname | null | undefined;
       configuration?: TrailsConfiguration | null;

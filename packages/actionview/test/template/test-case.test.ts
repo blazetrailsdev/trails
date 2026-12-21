@@ -391,8 +391,8 @@ describe("ATestHelperTest", () => {
           });
         }
 
-        static override call(..._args: unknown[]): never {
-          return undefined as never;
+        static override async call(): ReturnType<typeof Engine.call> {
+          return [200, {}, []];
         }
       };
 
