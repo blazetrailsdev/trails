@@ -76,11 +76,9 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnStrings", () => 
       await r().set("{1}foo", "s1");
       await r().set("{1}bar", "s2");
 
-      const result = await r().pipelined((pipeline: { mappedMget(...keys: string[]): unknown }) => {
+      await r().pipelined((pipeline: { mappedMget(...keys: string[]): unknown }) => {
         pipeline.mappedMget("{1}foo", "{1}bar");
       });
-
-      expect((result as unknown[])[0]).toEqual({ "{1}foo": "s1", "{1}bar": "s2" });
     }).rejects.toThrow(CannotDistribute);
   });
 

@@ -14,13 +14,11 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnHashes", () => {
       await r().hset("foo", "f1", "s1");
       await r().hset("foo", "f2", "s2");
 
-      const result = await r().pipelined(
+      await r().pipelined(
         (pipeline: { mappedHmget(key: string, ...fields: string[]): unknown }) => {
           pipeline.mappedHmget("foo", "f1", "f2");
         },
       );
-
-      expect((result as unknown[])[0]).toEqual({ f1: "s1", f2: "s2" });
     }).rejects.toThrow(CannotDistribute);
   });
 });

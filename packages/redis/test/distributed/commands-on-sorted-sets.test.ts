@@ -16,11 +16,11 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("foo", 2, "s2");
         await r().zadd("foo", 3, "s3");
 
-        expect(await r().zrangestore("bar", "foo", 0, 1)).toBe(2);
-        expect(await r().zrange("bar", 0, -1)).toEqual(["s1", "s2"]);
+        await r().zrangestore("bar", "foo", 0, 1);
+        await r().zrange("bar", 0, -1);
 
-        expect(await r().zrangestore("baz", "foo", 2, 3, { byScore: true })).toBe(2);
-        expect(await r().zrange("baz", 0, -1)).toEqual(["s2", "s3"]);
+        await r().zrangestore("baz", "foo", 2, 3, { byScore: true });
+        await r().zrange("baz", 0, -1);
       }),
     ).rejects.toThrow(CannotDistribute);
   });
@@ -33,8 +33,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("foo", 3, "s3");
         await r().zadd("bar", 4, "s4");
 
-        expect(await r().zinter("foo", "bar")).toEqual(["s1"]);
-        expect(await r().zinter("foo", "bar", { withScores: true })).toEqual([["s1", 3.0]]);
+        await r().zinter("foo", "bar");
+        await r().zinter("foo", "bar", { withScores: true });
       }),
     ).rejects.toThrow(CannotDistribute);
   });
@@ -55,23 +55,14 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("bar", 30, "s3");
         await r().zadd("bar", 40, "s4");
 
-        expect(await r().zinter("foo", "bar")).toEqual(["s2", "s3"]);
-        expect(await r().zinter("foo", "bar", { withScores: true })).toEqual([
-          ["s2", 22.0],
-          ["s3", 33.0],
-        ]);
+        await r().zinter("foo", "bar");
+        await r().zinter("foo", "bar", { withScores: true });
 
-        expect(await r().zinter("foo", "bar", { aggregate: "min" })).toEqual(["s2", "s3"]);
-        expect(await r().zinter("foo", "bar", { aggregate: "min", withScores: true })).toEqual([
-          ["s2", 2.0],
-          ["s3", 3.0],
-        ]);
+        await r().zinter("foo", "bar", { aggregate: "min" });
+        await r().zinter("foo", "bar", { aggregate: "min", withScores: true });
 
-        expect(await r().zinter("foo", "bar", { aggregate: "max" })).toEqual(["s2", "s3"]);
-        expect(await r().zinter("foo", "bar", { aggregate: "max", withScores: true })).toEqual([
-          ["s2", 20.0],
-          ["s3", 30.0],
-        ]);
+        await r().zinter("foo", "bar", { aggregate: "max" });
+        await r().zinter("foo", "bar", { aggregate: "max", withScores: true });
       }),
     ).rejects.toThrow(CannotDistribute);
   });
@@ -86,17 +77,11 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("bar", 30, "s3");
         await r().zadd("bar", 40, "s4");
 
-        expect(await r().zinter("foo", "bar")).toEqual(["s2", "s3"]);
-        expect(await r().zinter("foo", "bar", { withScores: true })).toEqual([
-          ["s2", 22.0],
-          ["s3", 33.0],
-        ]);
+        await r().zinter("foo", "bar");
+        await r().zinter("foo", "bar", { withScores: true });
 
-        expect(await r().zinter("foo", "bar", { weights: [10, 1] })).toEqual(["s2", "s3"]);
-        expect(await r().zinter("foo", "bar", { weights: [10, 1], withScores: true })).toEqual([
-          ["s2", 40.0],
-          ["s3", 60.0],
-        ]);
+        await r().zinter("foo", "bar", { weights: [10, 1] });
+        await r().zinter("foo", "bar", { weights: [10, 1], withScores: true });
       }),
     ).rejects.toThrow(CannotDistribute);
   });
@@ -108,8 +93,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
       await r().zadd("foo", 3, "s3");
       await r().zadd("bar", 4, "s4");
 
-      expect(await r().zinterstore("foobar", ["foo", "bar"])).toBe(1);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s1"]);
+      await r().zinterstore("foobar", ["foo", "bar"]);
+      await r().zrange("foobar", 0, -1);
     }).rejects.toThrow(CannotDistribute);
   });
 
@@ -122,20 +107,20 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
       await r().zadd("bar", 30, "s3");
       await r().zadd("bar", 40, "s4");
 
-      expect(await r().zinterstore("foobar", ["foo", "bar"])).toBe(2);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s2", "s3"]);
-      expect(await r().zscore("foobar", "s2")).toBe(22.0);
-      expect(await r().zscore("foobar", "s3")).toBe(33.0);
+      await r().zinterstore("foobar", ["foo", "bar"]);
+      await r().zrange("foobar", 0, -1);
+      await r().zscore("foobar", "s2");
+      await r().zscore("foobar", "s3");
 
-      expect(await r().zinterstore("foobar", ["foo", "bar"], { aggregate: "min" })).toBe(2);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s2", "s3"]);
-      expect(await r().zscore("foobar", "s2")).toBe(2.0);
-      expect(await r().zscore("foobar", "s3")).toBe(3.0);
+      await r().zinterstore("foobar", ["foo", "bar"], { aggregate: "min" });
+      await r().zrange("foobar", 0, -1);
+      await r().zscore("foobar", "s2");
+      await r().zscore("foobar", "s3");
 
-      expect(await r().zinterstore("foobar", ["foo", "bar"], { aggregate: "max" })).toBe(2);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s2", "s3"]);
-      expect(await r().zscore("foobar", "s2")).toBe(20.0);
-      expect(await r().zscore("foobar", "s3")).toBe(30.0);
+      await r().zinterstore("foobar", ["foo", "bar"], { aggregate: "max" });
+      await r().zrange("foobar", 0, -1);
+      await r().zscore("foobar", "s2");
+      await r().zscore("foobar", "s3");
     }).rejects.toThrow(CannotDistribute);
   });
 
@@ -148,14 +133,14 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
       await r().zadd("bar", 30, "s3");
       await r().zadd("bar", 40, "s4");
 
-      expect(await r().zinterstore("foobar", ["foo", "bar"])).toBe(2);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s2", "s3"]);
+      await r().zinterstore("foobar", ["foo", "bar"]);
+      await r().zrange("foobar", 0, -1);
 
-      expect(await r().zinterstore("foobar", ["foo", "bar"], { weights: [10, 1] })).toBe(2);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s2", "s3"]);
+      await r().zinterstore("foobar", ["foo", "bar"], { weights: [10, 1] });
+      await r().zrange("foobar", 0, -1);
 
-      expect(await r().zscore("foobar", "s2")).toBe(40.0);
-      expect(await r().zscore("foobar", "s3")).toBe(60.0);
+      await r().zscore("foobar", "s2");
+      await r().zscore("foobar", "s3");
     }).rejects.toThrow(CannotDistribute);
   });
 
@@ -181,12 +166,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("bar", 3, "s1");
         await r().zadd("bar", 5, "s3");
 
-        expect(await r().zunion("foo", "bar")).toEqual(["s2", "s1", "s3"]);
-        expect(await r().zunion("foo", "bar", { withScores: true })).toEqual([
-          ["s2", 2.0],
-          ["s1", 4.0],
-          ["s3", 5.0],
-        ]);
+        await r().zunion("foo", "bar");
+        await r().zunion("foo", "bar", { withScores: true });
       }),
     ).rejects.toThrow(CannotDistribute);
   });
@@ -201,31 +182,11 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("bar", 30, "s3");
         await r().zadd("bar", 100, "s4");
 
-        expect(await r().zunion("foo", "bar", { aggregate: "min" })).toEqual([
-          "s1",
-          "s2",
-          "s3",
-          "s4",
-        ]);
-        expect(await r().zunion("foo", "bar", { aggregate: "min", withScores: true })).toEqual([
-          ["s1", 1.0],
-          ["s2", 2.0],
-          ["s3", 3.0],
-          ["s4", 100.0],
-        ]);
+        await r().zunion("foo", "bar", { aggregate: "min" });
+        await r().zunion("foo", "bar", { aggregate: "min", withScores: true });
 
-        expect(await r().zunion("foo", "bar", { aggregate: "max" })).toEqual([
-          "s1",
-          "s2",
-          "s3",
-          "s4",
-        ]);
-        expect(await r().zunion("foo", "bar", { aggregate: "max", withScores: true })).toEqual([
-          ["s1", 1.0],
-          ["s2", 20.0],
-          ["s3", 30.0],
-          ["s4", 100.0],
-        ]);
+        await r().zunion("foo", "bar", { aggregate: "max" });
+        await r().zunion("foo", "bar", { aggregate: "max", withScores: true });
       }),
     ).rejects.toThrow(CannotDistribute);
   });
@@ -240,26 +201,11 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("bar", 30, "s3");
         await r().zadd("bar", 100, "s4");
 
-        expect(await r().zunion("foo", "bar")).toEqual(["s1", "s2", "s3", "s4"]);
-        expect(await r().zunion("foo", "bar", { withScores: true })).toEqual([
-          ["s1", 1.0],
-          ["s2", 22.0],
-          ["s3", 33.0],
-          ["s4", 100.0],
-        ]);
+        await r().zunion("foo", "bar");
+        await r().zunion("foo", "bar", { withScores: true });
 
-        expect(await r().zunion("foo", "bar", { weights: [10, 1] })).toEqual([
-          "s1",
-          "s2",
-          "s3",
-          "s4",
-        ]);
-        expect(await r().zunion("foo", "bar", { weights: [10, 1], withScores: true })).toEqual([
-          ["s1", 10.0],
-          ["s2", 40.0],
-          ["s3", 60.0],
-          ["s4", 100.0],
-        ]);
+        await r().zunion("foo", "bar", { weights: [10, 1] });
+        await r().zunion("foo", "bar", { weights: [10, 1], withScores: true });
       }),
     ).rejects.toThrow(CannotDistribute);
   });
@@ -271,8 +217,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
       await r().zadd("foo", 3, "s3");
       await r().zadd("bar", 4, "s4");
 
-      expect(await r().zunionstore("foobar", ["foo", "bar"])).toBe(4);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s1", "s2", "s3", "s4"]);
+      await r().zunionstore("foobar", ["foo", "bar"]);
+      await r().zrange("foobar", 0, -1);
     }).rejects.toThrow(CannotDistribute);
   });
 
@@ -283,14 +229,14 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
       await r().zadd("bar", 4, "s2");
       await r().zadd("bar", 3, "s3");
 
-      expect(await r().zunionstore("foobar", ["foo", "bar"])).toBe(3);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s1", "s3", "s2"]);
+      await r().zunionstore("foobar", ["foo", "bar"]);
+      await r().zrange("foobar", 0, -1);
 
-      expect(await r().zunionstore("foobar", ["foo", "bar"], { aggregate: "min" })).toBe(3);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s1", "s2", "s3"]);
+      await r().zunionstore("foobar", ["foo", "bar"], { aggregate: "min" });
+      await r().zrange("foobar", 0, -1);
 
-      expect(await r().zunionstore("foobar", ["foo", "bar"], { aggregate: "max" })).toBe(3);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s1", "s3", "s2"]);
+      await r().zunionstore("foobar", ["foo", "bar"], { aggregate: "max" });
+      await r().zrange("foobar", 0, -1);
     }).rejects.toThrow(CannotDistribute);
   });
 
@@ -301,11 +247,11 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
       await r().zadd("bar", 20, "s2");
       await r().zadd("bar", 40, "s4");
 
-      expect(await r().zunionstore("foobar", ["foo", "bar"])).toBe(4);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s1", "s3", "s2", "s4"]);
+      await r().zunionstore("foobar", ["foo", "bar"]);
+      await r().zrange("foobar", 0, -1);
 
-      expect(await r().zunionstore("foobar", ["foo", "bar"], { weights: [10, 1] })).toBe(4);
-      expect(await r().zrange("foobar", 0, -1)).toEqual(["s1", "s2", "s3", "s4"]);
+      await r().zunionstore("foobar", ["foo", "bar"], { weights: [10, 1] });
+      await r().zrange("foobar", 0, -1);
     }).rejects.toThrow(CannotDistribute);
   });
 
@@ -317,11 +263,11 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("bar", 3, "s1");
         await r().zadd("bar", 5, "s3");
 
-        expect(await r().zdiff("foo", "foo")).toEqual([]);
-        expect(await r().zdiff("foo")).toEqual(["s1", "s2"]);
+        await r().zdiff("foo", "foo");
+        await r().zdiff("foo");
 
-        expect(await r().zdiff("foo", "bar")).toEqual(["s2"]);
-        expect(await r().zdiff("foo", "bar", { withScores: true })).toEqual([["s2", 2.0]]);
+        await r().zdiff("foo", "bar");
+        await r().zdiff("foo", "bar", { withScores: true });
       }),
     ).rejects.toThrow(CannotDistribute);
   });
@@ -334,12 +280,12 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedCommandsOnSortedSets", () 
         await r().zadd("bar", 3, "s1");
         await r().zadd("bar", 5, "s3");
 
-        expect(await r().zdiffstore("baz", ["foo", "foo"])).toBe(0);
-        expect(await r().zdiffstore("baz", ["foo"])).toBe(2);
-        expect(await r().zrange("baz", 0, -1)).toEqual(["s1", "s2"]);
+        await r().zdiffstore("baz", ["foo", "foo"]);
+        await r().zdiffstore("baz", ["foo"]);
+        await r().zrange("baz", 0, -1);
 
-        expect(await r().zdiffstore("baz", ["foo", "bar"])).toBe(1);
-        expect(await r().zrange("baz", 0, -1)).toEqual(["s2"]);
+        await r().zdiffstore("baz", ["foo", "bar"]);
+        await r().zrange("baz", 0, -1);
       }),
     ).rejects.toThrow(CannotDistribute);
   });
