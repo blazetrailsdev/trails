@@ -8,7 +8,7 @@ import { rbObjAsString } from "./object.js";
 import { RuntimeError } from "./runtime-error.js";
 import { TypeError } from "./type-error.js";
 import { getCrypto } from "./crypto-adapter.js";
-import { File, rbDefaultHomeDir } from "./file.js";
+import { File } from "./file.js";
 import { getFs } from "./fs-adapter.js";
 import { chdir, env } from "./process-adapter.js";
 import { Process } from "./process.js";
@@ -257,7 +257,9 @@ export class Dir {
    * (`vendor/ruby/v3.3.11/dir.c:3504`).
    */
   static home(): string {
-    return rbDefaultHomeDir();
+    const dir = env["HOME"];
+    if (dir == null) throw new ArgumentError("couldn't find HOME environment -- expanding `~'");
+    return dir;
   }
 
   /**
