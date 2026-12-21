@@ -9,8 +9,6 @@ import { Base } from "../command/base.js";
 import { APP_PATH } from "../app-path.js";
 import { Engine } from "../engine.js";
 import { Trails } from "../trails.js";
-import { camelize } from "@blazetrails/activesupport";
-import { constGet } from "@blazetrails/ruby-compat/variable";
 
 function report(err: Error): void {
   stderr.write(`${err.message}\n`);
@@ -94,12 +92,10 @@ export class BuildCommand extends Base {
     const schema = File.join(appRoot, "db/schema.ts");
     const tableNamePrefixes: Record<string, string> = {};
     for (const engine of Trails.application?.railties() ?? []) {
+      if (!(engine instanceof Engine)) continue;
       const klass = engine.constructor as typeof Engine;
-      if (!(engine instanceof Engine) || !klass.isolated()) continue;
-      const name = camelize((engine.config.defaultScope as { module: string }).module);
-      tableNamePrefixes[name] = (
-        constGet(Object, name) as { tableNamePrefix: string }
-      ).tableNamePrefix;
+      if (!klass.isolated()) continue;
+      tableNamePrefixes[String(engine.config.defaultScope!.module)] = `${klass.engineName()}_`;
     }
     const { exitStatus, output } = await typecheck({
       configPath: File.join(cwd, "tsconfig.json"),

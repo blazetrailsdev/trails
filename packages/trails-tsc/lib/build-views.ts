@@ -260,6 +260,8 @@ async function compileViews(
     }
     if (!keepTypes) return { count: files.length, files, skipped };
   }
+  const Trails = TopLevel.Trails;
+  const application = Trails?.application;
   await fs.mkdir(outDir, { recursive: true });
   await fs.writeFile(
     path.join(outDir, "template-registry-augmentation.d.ts"),
@@ -268,18 +270,11 @@ async function compileViews(
   await fs.writeFile(
     path.join(outDir, "routes-augmentation.d.ts"),
     emitRoutesAugmentation(
-      [
-        TopLevel.Trails?.application,
-        ...((
-          TopLevel.Trails?.application as { railties?(): Iterable<object> } | undefined
-        )?.railties?.() ?? []),
-      ].flatMap((engine) =>
-        engine != null && "routes" in engine && typeof engine.routes === "function"
-          ? (
-              engine.routes() as { namedRoutes: { helperNames(): string[] } }
-            ).namedRoutes.helperNames()
-          : [],
-      ),
+      Trails == null || application == null
+        ? []
+        : [application, ...application.railties()].flatMap((engine) =>
+            engine instanceof Trails.Engine ? engine.routes().namedRoutes.helperNames() : [],
+          ),
     ),
   );
   return { count: files.length, files, skipped };

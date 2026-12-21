@@ -79,6 +79,29 @@ describe("virtualize — deltas", () => {
     expect(text).toBe("export class NotAModel {}\n");
   });
 
+  test("tableNamePrefixes prefixes the table of a model under an isolated namespace", () => {
+    const src = "export class ProductLine extends Base {}\n";
+    const schemaColumnsByTable = {
+      bukkits_product_lines: { title: "string" },
+      my_engine_product_lines: { title: "string" },
+      "a/b_product_lines": { title: "string" },
+    };
+    const tableNamePrefixes = { bukkits: "bukkits_", my_engine: "my_engine_", "a/b": "a/b_" };
+    for (const file of [
+      "app/models/bukkits/product-line.ts",
+      "app/models/my-engine/product-line.ts",
+      "app/models/a/b/product-line.ts",
+    ]) {
+      const { text } = virtualize(src, file, { schemaColumnsByTable, tableNamePrefixes });
+      expect(text).toMatch(/get title\(\): string;/);
+    }
+    const { text } = virtualize(src, "app/models/product-line.ts", {
+      schemaColumnsByTable,
+      tableNamePrefixes,
+    });
+    expect(text).not.toMatch(/get title/);
+  });
+
   test("schemaColumnsByTable injects declares for columns without attribute()", () => {
     const src =
       "export class Post extends Base {\n" +

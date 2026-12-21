@@ -954,8 +954,8 @@ describe("ApplicationIntegrationTest", () => {
       return (this._routes ??= new RouteSet());
     }
 
-    static override call(): never {
-      return undefined as never;
+    static override async call(): Promise<RackResponse> {
+      return [200, {}, []];
     }
 
     static {
