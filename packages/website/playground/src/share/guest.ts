@@ -63,12 +63,26 @@ navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
     }
     const id = next++;
     const open = channel;
+    const lost = () => {
+      sockets.delete(id);
+      port.postMessage({ type: "close", code: 1006, reason: "The host stopped sharing." });
+      port.close();
+    };
     sockets.set(id, port);
     port.onmessage = (frame: MessageEvent<SocketFrame>) => {
+      if (!sockets.has(id)) return;
       if (frame.data.type === "close") sockets.delete(id);
-      if (open.readyState === "open") sendSocket(open, { t: "wsf", id, frame: frame.data });
+      try {
+        sendSocket(open, { t: "wsf", id, frame: frame.data });
+      } catch {
+        lost();
+      }
     };
-    sendSocket(open, { t: "ws", id, url: event.data.url, protocols: event.data.protocols });
+    try {
+      sendSocket(open, { t: "ws", id, url: event.data.url, protocols: event.data.protocols });
+    } catch {
+      lost();
+    }
     return;
   }
   if (event.data?.type !== "sw:request") return;

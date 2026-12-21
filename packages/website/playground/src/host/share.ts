@@ -48,15 +48,20 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     button.textContent = open.length ? `Sharing (${open.length})` : "Share app";
   };
 
+  const closeSockets = (prefix: string) => {
+    for (const [socket, port] of sockets) {
+      if (!socket.startsWith(prefix)) continue;
+      port.postMessage({ type: "close", code: 1000, reason: "" });
+      port.close();
+      sockets.delete(socket);
+    }
+  };
+
   const drop = (id: string) => {
     const guest = guests.get(id);
     if (!guest) return;
     guests.delete(id);
-    for (const [socket, port] of sockets) {
-      if (!socket.startsWith(`${id}:`)) continue;
-      port.postMessage({ type: "close", code: 1000, reason: "" });
-      sockets.delete(socket);
-    }
+    closeSockets(`${id}:`);
     if (guest.channel?.readyState === "open") guest.channel.send(JSON.stringify({ t: "end" }));
     guest.pc.close();
     render();
@@ -118,25 +123,46 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
 
   const connect = (guest: string, channel: RTCDataChannel, request: Exchange) => {
     const socket = `${guest}:${request.id}`;
+    const reply = (frame: SocketFrame) => {
+      if (channel.readyState !== "open") return;
+      try {
+        sendSocket(channel, { t: "wsf", id: request.id, frame });
+      } catch {
+        drop(guest);
+      }
+    };
     if (request.t === "wsf") {
-      sockets.get(socket)?.postMessage(request.frame);
-      if (request.frame.type === "close") sockets.delete(socket);
+      const port = sockets.get(socket);
+      if (!port) return;
+      if (request.frame.type === "message" && typeof request.frame.data === "string") {
+        port.postMessage(request.frame);
+      } else if (request.frame.type === "close") {
+        port.postMessage(request.frame);
+        sockets.delete(socket);
+      }
       return;
     }
     if (request.t !== "ws") return;
+    const refuse = () => reply({ type: "close", code: 1006, reason: "" });
+    if (sockets.has(socket) || !URL.canParse(request.url)) return refuse();
+    const target = new URL(request.url);
+    if (target.protocol !== "ws:" && target.protocol !== "wss:") return refuse();
+    target.protocol = target.protocol === "wss:" ? "https:" : "http:";
     const key = `s-${guest}`;
-    const reply = (frame: SocketFrame) => {
-      if (channel.readyState === "open") sendSocket(channel, { t: "wsf", id: request.id, frame });
-    };
-    const url = local(new URL(request.url.replace(/^ws/, "http")), key);
+    const url = local(target, key);
     const frame = runtime();
-    if (!url || !allowed(url) || !frame) return reply({ type: "close", code: 1006, reason: "" });
+    if (!url || !allowed(url) || !frame) return refuse();
     const port = new MessageChannel();
     sockets.set(socket, port.port1);
     port.port1.onmessage = (event: MessageEvent<SocketFrame>) => {
       if (event.data.type === "close") sockets.delete(socket);
       reply(event.data);
     };
+    port.port1.addEventListener("close", () => {
+      if (sockets.get(socket) !== port.port1) return;
+      sockets.delete(socket);
+      reply({ type: "close", code: 1006, reason: "The app restarted." });
+    });
     frame.postMessage(
       { type: "host:socket", url, protocols: request.protocols, guest },
       location.origin,
