@@ -27,5 +27,5 @@ docker run --rm -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -v "$work/src:/src
 '
 
 added="$(git -C "$work/src" show "v$LIBXML2_WASM_VERSION:binding/exported-functions.txt" | comm -13 - "$here/exported-functions.txt" | sed 's/^_\(.*\)/_\1: \1/' | paste -sd, - | sed 's/,/, /g')"
-printf "\nexport const { getValue, setValue, %s } = libxml2;\n" "$added" > "$here/libxml2.mjs.append"
+printf "\nexport const { getValue, setValue, UTF8ToString, %s } = libxml2;\n" "$added" > "$here/libxml2.mjs.append"
 sed 's/import\(("\(node:\)\{0,1\}module")\)/((m)=>import(m))\1/' "$work/src/out/libxml2raw.mjs" > "$here/libxml2raw.mjs"

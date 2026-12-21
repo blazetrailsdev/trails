@@ -11,7 +11,7 @@ call and upstream does not export:
 - `xmlParseInNodeContext`
 - `xmlReadIO`
 - `xmlXIncludeProcessTreeFlags`, `xmlXIncludeSetFlags`
-- `getValue`, `setValue`
+- `getValue`, `setValue`, `UTF8ToString`
 
 Those packages depend on it under the name `libxml2-wasm`, so
 `libxml2-wasm/lib/*` imports resolve here. Apart from the added exports it is
