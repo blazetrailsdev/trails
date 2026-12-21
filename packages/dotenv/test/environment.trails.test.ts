@@ -8,7 +8,7 @@ import { Parser } from "../lib/parser.js";
 
 const fixture = (name: string) => File.join(File.dirname(import.meta.filename), "fixtures", name);
 
-describe("Dotenv::Environment", () => {
+describe("Environment reads", () => {
   it("strips a leading BOM and leaves a file without one unchanged", () => {
     expect(new Environment(fixture("bom.env")).get("BOM")).toBe("UTF-8");
     expect(new Environment(fixture("plain.env")).read().charCodeAt(0)).not.toBe(0xfeff);
@@ -29,7 +29,7 @@ describe("Dotenv::Environment", () => {
   });
 });
 
-describe("Dotenv::Parser::LINE", () => {
+describe("Parser LINE matching", () => {
   it("matches Onigmo's ASCII \\s and \\w", () => {
     expect(Parser.call("\uFEFFFOO=1\nÉTÉ=2\nA=\u00a0b\u00a0")).toEqual({ A: "\u00a0b\u00a0" });
   });
