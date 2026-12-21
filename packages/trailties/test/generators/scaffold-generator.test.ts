@@ -639,6 +639,7 @@ describe("ScaffoldGeneratorTest", () => {
       await t.assertFile(
         "bukkits-admin/app/controllers/bukkits/admin/users-controller.ts",
         (content) => {
+          expect(content).toMatch(/export class UsersController/);
           expect(content).toMatch(/class UsersController extends ApplicationController/);
         },
       );
@@ -697,24 +698,24 @@ describe("ScaffoldGeneratorTest", () => {
         rbFBackquote("bin/trails generate scaffold User name:string age:integer"),
       );
 
-      expect(await File.isExistAsync("app/models/bukkits/user.ts")).toBe(true);
-      expect(await File.isExistAsync("test/models/bukkits/user.test.ts")).toBe(true);
-      expect(await File.isExistAsync("test/fixtures/bukkits/users.yml")).toBe(true);
+      expect(await File.isExistAsync("app/models/bukkits/user.ts")).toBeTruthy();
+      expect(await File.isExistAsync("test/models/bukkits/user.test.ts")).toBeTruthy();
+      expect(await File.isExistAsync("test/fixtures/bukkits/users.yml")).toBeTruthy();
 
-      expect(await File.isExistAsync("app/controllers/bukkits/users-controller.ts")).toBe(true);
-      expect(await File.isExistAsync("test/controllers/bukkits/users-controller.test.ts")).toBe(
-        true,
-      );
+      expect(await File.isExistAsync("app/controllers/bukkits/users-controller.ts")).toBeTruthy();
+      expect(
+        await File.isExistAsync("test/controllers/bukkits/users-controller.test.ts"),
+      ).toBeTruthy();
 
-      expect(await File.isExistAsync("test/system/bukkits/users.test.ts")).toBe(false);
+      expect(await File.isExistAsync("test/system/bukkits/users.test.ts")).toBeFalsy();
 
-      expect(await File.isExistAsync("app/views/bukkits/users/index.html.tse")).toBe(true);
-      expect(await File.isExistAsync("app/views/bukkits/users/edit.html.tse")).toBe(true);
-      expect(await File.isExistAsync("app/views/bukkits/users/show.html.tse")).toBe(true);
-      expect(await File.isExistAsync("app/views/bukkits/users/new.html.tse")).toBe(true);
-      expect(await File.isExistAsync("app/views/bukkits/users/_form.html.tse")).toBe(true);
+      expect(await File.isExistAsync("app/views/bukkits/users/index.html.tse")).toBeTruthy();
+      expect(await File.isExistAsync("app/views/bukkits/users/edit.html.tse")).toBeTruthy();
+      expect(await File.isExistAsync("app/views/bukkits/users/show.html.tse")).toBeTruthy();
+      expect(await File.isExistAsync("app/views/bukkits/users/new.html.tse")).toBeTruthy();
+      expect(await File.isExistAsync("app/views/bukkits/users/_form.html.tse")).toBeTruthy();
 
-      expect(await File.isExistAsync("app/helpers/bukkits/users-helper.ts")).toBe(true);
+      expect(await File.isExistAsync("app/helpers/bukkits/users-helper.ts")).toBeTruthy();
     });
   }, 600_000);
 
@@ -733,24 +734,24 @@ describe("ScaffoldGeneratorTest", () => {
       );
       await quietly(() => rbFBackquote("bin/trails destroy scaffold User"));
 
-      expect(await File.isExistAsync("app/models/bukkits/user.ts")).toBe(false);
-      expect(await File.isExistAsync("test/models/bukkits/user.test.ts")).toBe(false);
-      expect(await File.isExistAsync("test/fixtures/bukkits/users.yml")).toBe(false);
+      expect(await File.isExistAsync("app/models/bukkits/user.ts")).toBeFalsy();
+      expect(await File.isExistAsync("test/models/bukkits/user.test.ts")).toBeFalsy();
+      expect(await File.isExistAsync("test/fixtures/bukkits/users.yml")).toBeFalsy();
 
-      expect(await File.isExistAsync("app/controllers/bukkits/users-controller.ts")).toBe(false);
-      expect(await File.isExistAsync("test/controllers/bukkits/users-controller.test.ts")).toBe(
-        false,
-      );
+      expect(await File.isExistAsync("app/controllers/bukkits/users-controller.ts")).toBeFalsy();
+      expect(
+        await File.isExistAsync("test/controllers/bukkits/users-controller.test.ts"),
+      ).toBeFalsy();
 
-      expect(await File.isExistAsync("test/system/bukkits/users.test.ts")).toBe(false);
+      expect(await File.isExistAsync("test/system/bukkits/users.test.ts")).toBeFalsy();
 
-      expect(await File.isExistAsync("app/views/bukkits/users/index.html.tse")).toBe(false);
-      expect(await File.isExistAsync("app/views/bukkits/users/edit.html.tse")).toBe(false);
-      expect(await File.isExistAsync("app/views/bukkits/users/show.html.tse")).toBe(false);
-      expect(await File.isExistAsync("app/views/bukkits/users/new.html.tse")).toBe(false);
-      expect(await File.isExistAsync("app/views/bukkits/users/_form.html.tse")).toBe(false);
+      expect(await File.isExistAsync("app/views/bukkits/users/index.html.tse")).toBeFalsy();
+      expect(await File.isExistAsync("app/views/bukkits/users/edit.html.tse")).toBeFalsy();
+      expect(await File.isExistAsync("app/views/bukkits/users/show.html.tse")).toBeFalsy();
+      expect(await File.isExistAsync("app/views/bukkits/users/new.html.tse")).toBeFalsy();
+      expect(await File.isExistAsync("app/views/bukkits/users/_form.html.tse")).toBeFalsy();
 
-      expect(await File.isExistAsync("app/helpers/bukkits/users-helper.ts")).toBe(false);
+      expect(await File.isExistAsync("app/helpers/bukkits/users-helper.ts")).toBeFalsy();
     });
   }, 600_000);
 });
