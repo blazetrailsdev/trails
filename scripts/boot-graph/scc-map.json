@@ -1550,6 +1550,10 @@
       "module": "kernel-system.js",
       "scc": null
     },
+    "rbFBackquoteSync": {
+      "module": "kernel-system.js",
+      "scc": null
+    },
     "rbFBinding": {
       "module": "variable.js",
       "scc": 2
