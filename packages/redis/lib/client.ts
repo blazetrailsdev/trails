@@ -277,10 +277,10 @@ export class Config {
    * @internal
    * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
    */
-  async tlsOptions(context: SSLContext): Promise<RedisOptions["tls"]> {
+  async tlsOptions(context: SSLContext): Promise<Pick<RedisOptions, "tls" | "sentinelTLS">> {
     const { ca, minVersion, maxVersion } = await context._setup();
     const isIp = Resolv.IPv4.Regex.test(this.host) || Resolv.IPv6.Regex.test(this.host);
-    return {
+    const tls: RedisOptions["tls"] = {
       ...(ca != null && { ca }),
       ...(context.cert != null && { cert: (context.cert as { toPem(): string }).toPem() }),
       ...(context.key != null && { key: (context.key as { toPem(): string }).toPem() }),
@@ -296,6 +296,7 @@ export class Config {
           ? undefined
           : new Error("certificate verify failed (hostname mismatch)"),
     };
+    return { tls, sentinelTLS: tls };
   }
 
   /** @internal */
@@ -317,6 +318,7 @@ export class Config {
       protocol: this.protocol === 2 ? 2 : 3,
       replyMapping: this.protocol === 2 ? undefined : "resp3",
       tls: this.ssl ? {} : undefined,
+      enableTLSForSentinelMode: this.ssl,
       connectTimeout: Math.ceil(this.connectTimeout * 1000),
       lazyConnect: true,
       retryStrategy: () => null,
@@ -642,7 +644,7 @@ export class Client {
     raw.on("error", () => {});
     const context = await this.config.sslContext();
     try {
-      if (context != null) raw.options.tls = await this.config.tlsOptions(context);
+      if (context != null) Object.assign(raw.options, await this.config.tlsOptions(context));
       await raw.connect();
     } catch (error) {
       raw.disconnect();
@@ -672,7 +674,7 @@ export class Client {
     if (condition != null) condition.select = this.config.db;
     const context = await this.config.sslContext();
     try {
-      if (context != null) this._raw.options.tls = await this.config.tlsOptions(context);
+      if (context != null) Object.assign(this._raw.options, await this.config.tlsOptions(context));
       await this._raw.connect();
     } catch (error) {
       if (this._raw.status !== "end") this._raw.disconnect();

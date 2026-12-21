@@ -14,12 +14,15 @@ export interface MockOptions {
 
 export class Session {
   private buffer = Buffer.alloc(0);
+  private chunks: Buffer[] = [];
+  private buffered = 0;
   private waiters: (() => void)[] = [];
   private ended = false;
 
   constructor(readonly socket: Socket) {
     socket.on("data", (chunk: Buffer) => {
-      this.buffer = Buffer.concat([this.buffer, chunk]);
+      this.chunks.push(chunk);
+      this.buffered += chunk.length;
       this.wake();
     });
     socket.on("close", () => {
@@ -38,6 +41,7 @@ export class Session {
 
   async gets(): Promise<string | null> {
     for (;;) {
+      this.flatten();
       const index = this.buffer.indexOf("\n");
       if (index >= 0) return this.take(index + 1);
       if (this.ended) return null;
@@ -46,10 +50,11 @@ export class Session {
   }
 
   async read(bytes: number): Promise<string | null> {
-    while (this.buffer.length < bytes) {
+    while (this.buffered < bytes) {
       if (this.ended) return null;
       await this.wait();
     }
+    this.flatten();
     return this.take(bytes);
   }
 
@@ -64,7 +69,13 @@ export class Session {
   private take(bytes: number): string {
     const out = this.buffer.subarray(0, bytes).toString("binary");
     this.buffer = this.buffer.subarray(bytes);
+    this.buffered -= bytes;
     return out;
+  }
+
+  private flatten(): void {
+    if (this.chunks.length === 0) return;
+    this.buffer = Buffer.concat([this.buffer, ...this.chunks.splice(0)]);
   }
 
   private wait(): Promise<void> {
