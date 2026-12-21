@@ -82,8 +82,23 @@ describe("Trails::Engine::CommandsTest", { timeout: 300_000 }, () => {
     expect(output.trim()).toBe("test");
   });
 
-  // BLOCKED: stdin-is-tty-reads-descriptor-zero
-  it.skip("console command work inside engine", () => {});
+  it("console command work inside engine", async () => {
+    await IO.popen(
+      [
+        { TERM: "dumb" },
+        "sh",
+        "-c",
+        `cd ${t.pluginPath()}; (sleep 30; echo quit) | script -qec 'bin/trails console' /dev/null 2>&1`,
+      ],
+      async (primary: PipeIO) => {
+        try {
+          await assertOutput(">", primary, 100);
+        } finally {
+          t.kill(primary.pid()!);
+        }
+      },
+    );
+  });
 
   it("dbconsole command work inside engine", async () => {
     const shim = File.join(t._destinationRoot, "pty");
