@@ -6,6 +6,9 @@ import { exit, runtime, stderr, trap } from "@blazetrails/ruby-compat/process-ad
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
+import { APP_PATH } from "../app-path.js";
+import { Engine } from "../engine.js";
+import { Trails } from "../trails.js";
 
 function report(err: Error): void {
   stderr.write(`${err.message}\n`);
@@ -46,10 +49,11 @@ export class BuildCommand extends Base {
   async perform(): Promise<void> {
     const { buildAutoload, watchAutoload, watchViews } = await import("@blazetrails/trails-tsc");
     const cwd = Dir.pwd();
+    const appRoot = APP_PATH === undefined ? cwd : File.expandPath("../..", APP_PATH);
     const check = this.options?.check !== false;
     if (this.options?.watch !== true) {
-      await buildAutoload({ cwd, views: true, types: check });
-      const status = check ? await this.typecheck(cwd) : 0;
+      await buildAutoload({ cwd: appRoot, views: true, types: check });
+      const status = check ? await this.typecheck(cwd, appRoot) : 0;
       if (status !== 0) exit(status);
       const openapi = this.options?.openapi;
       if (openapi != null) await invoke("openapi", openapi === "check" ? ["--check"] : []);
@@ -57,27 +61,27 @@ export class BuildCommand extends Base {
     }
     let checking: Thread | null = null;
     const handle = await watchViews({
-      cwd,
+      cwd: appRoot,
       onRebuild: ({ kind }) => {
         if (kind !== "change" || !check) return;
         const previous = checking;
         checking = new Thread(async () => {
           await previous?.join();
-          await this.typecheck(cwd);
+          await this.typecheck(cwd, appRoot);
         });
       },
       onError: report,
     });
-    await buildAutoload({ cwd });
+    await buildAutoload({ cwd: appRoot });
     const autoload = await watchAutoload(report);
     const interrupted = new Promise<void>((resolve) => trap("INT", () => resolve()));
-    if (check) await this.typecheck(cwd);
+    if (check) await this.typecheck(cwd, appRoot);
     await interrupted;
     handle.close();
     await autoload.close();
   }
 
-  private async typecheck(cwd: string): Promise<number> {
+  private async typecheck(cwd: string, appRoot: string): Promise<number> {
     if (runtime() === "bun") {
       stderr.write(
         "trails build: the type check needs Node, because TypeScript's synchronous API does not run under Bun. Pass --no-check to build without it.\n",
@@ -85,10 +89,19 @@ export class BuildCommand extends Base {
       return 1;
     }
     const { typecheck } = await import("@blazetrails/activerecord-cli/tsc");
-    const schema = File.join(cwd, "db/schema.ts");
+    const schema = File.join(appRoot, "db/schema.ts");
+    const tableNamePrefixes: Record<string, string> = {};
+    for (const engine of Trails.application?.railties() ?? []) {
+      if (!(engine instanceof Engine)) continue;
+      const klass = engine.constructor as typeof Engine;
+      const module = engine.config.defaultScope?.module;
+      if (!klass.isolated() || typeof module !== "string") continue;
+      tableNamePrefixes[module] = `${klass.engineName()}_`;
+    }
     const { exitStatus, output } = await typecheck({
       configPath: File.join(cwd, "tsconfig.json"),
       schema: (await File.isExistAsync(schema)) ? schema : [],
+      tableNamePrefixes,
     });
     if (output !== "") stderr.write(output);
     return exitStatus;

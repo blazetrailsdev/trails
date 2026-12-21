@@ -20,6 +20,7 @@ export interface CreateArTrailsProgramOptions {
   schemaScopes?: ArModelsPluginOptions["schemaScopes"];
   onModel?: ArModelsPluginOptions["onModel"];
   timeZoneAwareAttributes?: boolean;
+  tableNamePrefixes?: ArModelsPluginOptions["tableNamePrefixes"];
   fixtureFiles?: readonly FixtureFile[];
 }
 
@@ -65,6 +66,7 @@ export function createArTrailsProgram(
     modelSuperKeys: superKeys,
     onModel: opts.onModel,
     timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
+    tableNamePrefixes: opts.tableNamePrefixes,
     constantTable,
   });
   const plugins = [withFixtureSets(plugin, opts.fixtureFiles ?? [], modelRegistry)];

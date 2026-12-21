@@ -76,8 +76,8 @@ export class Engine extends Trailtie {
     return readOwnState<RackApp | RackAppObject>(this, "_endpoint");
   }
 
-  static call(env: RackEnv): unknown {
-    return this.methodMissing("call", env);
+  static call(env: RackEnv): Promise<RackResponse> {
+    return this.methodMissing("call", env) as Promise<RackResponse>;
   }
 
   static isolated(value?: boolean): boolean {
