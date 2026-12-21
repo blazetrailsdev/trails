@@ -18,11 +18,25 @@ for(const d of fs.readdirSync("packages").sort()){
 }')
 
 OVERRIDES=""
+declare -A TGZ
 for row in "${PKGS[@]}"; do
   read -r dir name <<<"$row"
   tgz="$(cd "$ROOT/packages/$dir" && pnpm pack --pack-destination "$VENDOR" | tail -1)"
-  OVERRIDES+="  \"$name\": \"file:$VENDOR/$(basename "$tgz")\""$'\n'
+  TGZ[$name]="file:$VENDOR/$(basename "$tgz")"
+  OVERRIDES+="  \"$name\": \"${TGZ[$name]}\""$'\n'
 done
+while read -r alias name; do
+  OVERRIDES+="  \"$alias\": \"${TGZ[$name]}\""$'\n'
+done < <(cd "$ROOT" && node -e '
+const fs=require("fs"),path=require("path"),seen=new Set();
+for(const d of fs.readdirSync("packages").sort()){
+  const pj=path.join("packages",d,"package.json");
+  if(!fs.existsSync(pj))continue;
+  for(const [k,v] of Object.entries(JSON.parse(fs.readFileSync(pj,"utf8")).dependencies??{})){
+    const m=/^workspace:(@blazetrails\/[^@]+)@/.exec(v);
+    if(m&&!seen.has(k)){seen.add(k);console.log(k+" "+m[1]);}
+  }
+}')
 
 bun "$ROOT/packages/trailties/bin/trails.js" new "$APP" \
   --skip-install --skip-git --skip-docker --skip-system-test --skip-ci >/dev/null
