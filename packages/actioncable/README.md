@@ -41,10 +41,9 @@ pin with it.
 ## Dependency notes
 
 `websocket-driver` is capped at `^0.7.4`. Rails' `ClientSocket`
-(`vendor/rails/v8.1.4.1/actioncable/lib/action_cable/connection/client_socket.rb:36`)
+(`vendor/rails/v8.1.4.1/actioncable/lib/action_cable/connection/client_socket.rb:49`)
 uses the `websocket-driver` gem, which accepts a handshake without a
 `Sec-WebSocket-Version` header. The npm package's 0.8.x rejects it
 (`Unsupported WebSocket version: undefined`), and the Rails client-socket tests
 open their connection without that header. Browsers always send version 13, so
 only a versionless handshake differs; staying on 0.7.x keeps it matching Rails.
-Lift the cap only once 0.8.x accepts that handshake or the arm is receipted.
