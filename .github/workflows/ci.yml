@@ -1041,6 +1041,7 @@ jobs:
       - run: pnpm vitest run --project system
       - name: Boot the browser playground (packages/website/playground)
         run: |
+          pnpm -C packages/tzinfo build:data
           pnpm exec tsc --build tsconfig.json
           pnpm --filter @blazetrails/website exec playwright install chromium
           pnpm --filter @blazetrails/website run playground:smoke
@@ -2873,7 +2874,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - name: Build dependency packages for trails introspection
-        run: pnpm exec tsc --build packages/activerecord
+        run: pnpm -C packages/tzinfo build:data && pnpm exec tsc --build packages/activerecord
       - name: Run trails-side dump
         run: pnpm tsx packages/parity/lib/pipeline/run.ts --side=trails
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2980,7 +2981,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm -C packages/tzinfo build:data
       - name: Build activerecord and its workspace dependencies
-        run: pnpm exec tsc --build packages/activerecord
+        run: pnpm -C packages/tzinfo build:data && pnpm exec tsc --build packages/activerecord
       - name: Run trails-side query dump
         run: pnpm tsx packages/parity/lib/pipeline/run.ts --type=query --side=trails
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
