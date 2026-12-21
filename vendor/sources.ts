@@ -1841,6 +1841,51 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "omniauth-openid",
+    origin: {
+      type: "git",
+      url: "https://github.com/omniauth/omniauth-openid.git",
+      ref: "v2.0.2",
+    },
+    packages: [
+      {
+        name: "omniauth-openid",
+        libPath: "lib/omniauth",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "rack-openid",
+    origin: {
+      type: "git",
+      url: "https://github.com/grosser/rack-openid.git",
+      ref: "v1.4.2",
+    },
+    packages: [
+      {
+        name: "rack-openid",
+        libPath: "lib/rack",
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "ruby-openid",
+    origin: {
+      type: "git",
+      url: "https://github.com/openid/ruby-openid.git",
+      ref: "v2.9.2",
+    },
+    packages: [
+      {
+        name: "ruby-openid",
+        libPath: "lib",
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "dotenv",
     origin: {
       type: "git",
