@@ -90,4 +90,22 @@ describe("Rack::OpenID headers", () => {
       required: ["nickname", "email"],
     });
   });
+
+  it("parses an empty or trailing-comma value the way Ruby's split does", () => {
+    expect(OpenID.parseHeader('OpenID identifier="", required="a,b,"')).toEqual({
+      identifier: null,
+      required: ["a", "b"],
+    });
+  });
+});
+
+describe("Rack::OpenID default store", () => {
+  it("drops an association once it expires", () => {
+    const store = new Memory();
+    store.saveAssociation({}, "sha256", "live", "s", 60);
+    store.saveAssociation({}, "sha256", "dead", "s", 0);
+
+    expect(store.loadAssociation("live")).not.toBeNull();
+    expect(store.loadAssociation("dead")).toBeNull();
+  });
 });
