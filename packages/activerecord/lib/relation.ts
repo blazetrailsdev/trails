@@ -1,6 +1,11 @@
 import { Time as RubyTime } from "@blazetrails/date";
 import { loadSerializedAttributes } from "./type/serialized.js";
-import { isBlank, isPresent, stripThenable } from "@blazetrails/activesupport";
+import {
+  IsolatedExecutionState,
+  isBlank,
+  isPresent,
+  stripThenable,
+} from "@blazetrails/activesupport";
 import { Digest } from "@blazetrails/activesupport/digest";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
@@ -1893,6 +1898,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return this.model.createBang(attributes, block);
   }
 
+  /** @inventedArm fork — PERMANENT */
   private _scoping<R>(
     scope: unknown,
     registry: ScopeRegistryLike,
@@ -1901,24 +1907,27 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   ): R {
     let previous: unknown;
     let previousGlobal: unknown;
-    return rbEnsure(
-      () => {
-        previous = registry.currentScope(this.model, true);
-        registry.setCurrentScope(this.model, scope);
+    return IsolatedExecutionState.fork("active_record_scope_registry", () => {
+      registry = this.model.scopeRegistry();
+      return rbEnsure(
+        () => {
+          previous = registry.currentScope(this.model, true);
+          registry.setCurrentScope(this.model, scope);
 
-        if (allQueries) {
-          previousGlobal = registry.globalCurrentScope(this.model, true);
-          registry.setGlobalCurrentScope(this.model, scope);
-        }
-        return block();
-      },
-      () => {
-        registry.setCurrentScope(this.model, previous);
-        if (allQueries) {
-          registry.setGlobalCurrentScope(this.model, previousGlobal);
-        }
-      },
-    );
+          if (allQueries) {
+            previousGlobal = registry.globalCurrentScope(this.model, true);
+            registry.setGlobalCurrentScope(this.model, scope);
+          }
+          return block();
+        },
+        () => {
+          registry.setCurrentScope(this.model, previous);
+          if (allQueries) {
+            registry.setGlobalCurrentScope(this.model, previousGlobal);
+          }
+        },
+      );
+    });
   }
 
   private _substituteValues(values: [string, unknown][]): [any, any][] {

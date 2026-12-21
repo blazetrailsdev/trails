@@ -64,11 +64,39 @@ const _unblockingFunctions = new WeakMap<object, (error: unknown) => void>();
 const _eKillSignal = { killSignal: true };
 const _variables = new WeakMap<object, Map<string, unknown>>();
 
+interface BlockedBody {
+  pending: { raised: unknown } | null;
+  unblock: ((error: unknown) => void) | null;
+}
+
+let _body: AsyncContext<BlockedBody> | null = null;
+
+/**
+ * Runs `block` as `body`, so the regions it blocks in register with `body` as
+ * well as with the thread, and `Timeout.timeout` interrupts them and no other
+ * concurrent body of the same thread, as `Timeout.timeout`'s `Request` names
+ * the `Thread.current` it interrupts (`vendor/ruby/v3.3.11/lib/timeout.rb:180`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function runBody<T>(
+  body: {
+    pending: { raised: unknown } | null;
+    unblock: ((error: unknown) => void) | null;
+  },
+  block: () => T,
+): T {
+  currentSlot();
+  return _body!.run(body, block);
+}
+
 function currentSlot(): AsyncContext<Thread> {
   const adapter = getAsyncContext();
   if (!_current || _adapter !== adapter) {
     _adapter = adapter;
     _current = adapter.create<Thread>();
+    _body = adapter.create<BlockedBody>();
   }
   return _current;
 }
@@ -434,10 +462,16 @@ export class Thread<R = unknown> {
    */
   static blockingRegion<T>(exec: (wake: (value: T) => void) => () => void): Promise<T> {
     const th = Thread.current();
+    const body = _body!.getStore() ?? null;
     const pending = _pendingInterrupts.get(th);
     if (pending) {
       _pendingInterrupts.delete(th);
       return Promise.reject(pending.raised);
+    }
+    const bodyPending = body?.pending;
+    if (bodyPending) {
+      body.pending = null;
+      return Promise.reject(bodyPending.raised);
     }
     return new Promise<T>((resolve, reject) => {
       let settled = false;
@@ -445,19 +479,26 @@ export class Thread<R = unknown> {
       const resume = () => {
         if (th.status === "sleep") th.status = "run";
       };
+      const release = () => {
+        if (_unblockingFunctions.get(th) === unblock) _unblockingFunctions.delete(th);
+        if (body?.unblock === unblock) body.unblock = null;
+      };
       const unblock = (error: unknown) => {
+        if (settled) return;
         settled = true;
+        release();
         resume();
         ubf?.();
         reject(error);
       };
       _unblockingFunctions.set(th, unblock);
+      if (body) body.unblock = unblock;
       if (th.status === "run") th.status = "sleep";
       ubf = exec((value) => {
         if (settled) return;
         settled = true;
         resume();
-        if (_unblockingFunctions.get(th) === unblock) _unblockingFunctions.delete(th);
+        release();
         resolve(value);
       });
     });
