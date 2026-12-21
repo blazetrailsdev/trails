@@ -20,7 +20,7 @@ describe("Serializer configuration", () => {
       const spy = {
         dump(v: unknown) {
           dumpCalls += 1;
-          return Marshal.dump(v, -1, true);
+          return Marshal.dump(v);
         },
         load: (v: Uint8Array) => Marshal.load(v),
       };
@@ -60,7 +60,7 @@ describe("Serializer configuration", () => {
       const spy = {
         dump(v: unknown) {
           dumpCalls += 1;
-          return Marshal.dump(v, -1, true);
+          return Marshal.dump(v);
         },
         load: (v: Uint8Array) => Marshal.load(v),
       };
