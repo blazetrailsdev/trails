@@ -25,6 +25,7 @@
     "@blazetrails/date": "workspace:*",
     "@blazetrails/dotenv": "workspace:*",
     "@blazetrails/libxml-ruby": "workspace:*",
+    "@blazetrails/libxml2-wasm": "workspace:*",
     "@blazetrails/listen": "workspace:*",
     "@blazetrails/et-orbi": "workspace:*",
     "@blazetrails/fugit": "workspace:*",
@@ -94,7 +95,6 @@
     "@blazetrails/vite-assets": "workspace:*",
     "@blazetrails/vite-plugin-trails": "workspace:*",
     "@blazetrails/vite-trails": "workspace:*",
-    "@blazetrails/vitest-matchers": "workspace:*",
-    "@blazetrails/libxml2-wasm": "workspace:*"
+    "@blazetrails/vitest-matchers": "workspace:*"
   }
 }
