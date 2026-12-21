@@ -4,7 +4,8 @@ import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import type { Readable } from "../readable.js";
-import { Node } from "./node.js";
+import type { Node } from "./node.js";
+import { Node as XmlNode } from "../xml/node.js";
 import { childNodes } from "../xml/node/parse5.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
@@ -21,7 +22,7 @@ export const QuirksMode = {
   LIMITED_QUIRKS: 2,
 } as const;
 
-export class Document extends Node {
+export class Document extends XmlNode {
   declare document: Document;
   declare decorators: XmlDocument["decorators"];
   declare decorate: XmlDocument["decorate"];
@@ -47,7 +48,7 @@ export class Document extends Node {
     if (doc === null) {
       doc = htmlNewDoc(uri ?? null, externalId ?? null);
     }
-    super(doc as never);
+    super(doc);
     this.document = this;
   }
 
@@ -157,7 +158,7 @@ export class Document extends Node {
     const block = rbBlockGivenP(contentsOrAttrs.at(-1))
       ? (contentsOrAttrs.pop() as (node: Node) => void)
       : undefined;
-    const elm = new Node(defaultTreeAdapter.createElement(name, html.NS.HTML, []), this);
+    const elm = new XmlNode(defaultTreeAdapter.createElement(name, html.NS.HTML, []), this) as Node;
     if (block) block(elm);
     for (const arg of contentsOrAttrs) {
       if (arg !== null && typeof arg === "object") {
@@ -187,17 +188,17 @@ export class Document extends Node {
   }
 
   createTextNode(string: string): Node {
-    return new Node(
+    return new XmlNode(
       { nodeName: "#text", value: string, parentNode: null } as unknown as Node["_node"],
       this,
-    );
+    ) as Node;
   }
 
   createCdata(string: string): Node {
-    return new Node(
+    return new XmlNode(
       { nodeName: "#cdata-section", value: string, parentNode: null } as unknown as Node["_node"],
       this,
-    );
+    ) as Node;
   }
 
   xpathDoctype(): XPathVisitor["doctype"] {

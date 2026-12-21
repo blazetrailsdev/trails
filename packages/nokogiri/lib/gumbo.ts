@@ -49,7 +49,7 @@ function lookupOrAddNs(
   const ns =
     prefix === "xml"
       ? new XML.Namespace({ prefix, href }, doc)
-      : new HTML5.Node(root, doc).namespaceScopes.find((n) => n.prefix === prefix);
+      : new XML.Node(root, doc).namespaceScopes.find((n) => n.prefix === prefix);
   if (ns) {
     return ns;
   }
