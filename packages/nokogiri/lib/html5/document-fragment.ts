@@ -6,7 +6,7 @@ import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { Gumbo } from "../gumbo.js";
 
 import { Document } from "./document.js";
-import { Node } from "./node.js";
+import type { Node } from "./node.js";
 import { childNodes } from "../xml/node/parse5.js";
 import { NodeSet } from "../xml/node-set.js";
 import { Node as XmlNode } from "../xml/node.js";
@@ -140,7 +140,7 @@ export class DocumentFragment extends XmlDocumentFragment {
   }
 
   override writeTo(io: StringIO, ...options: unknown[]): void {
-    Node.prototype.writeTo.call(this, io, ...options);
+    XmlNode.prototype.writeTo.call(this, io, ...options);
   }
 
   /** @internal */

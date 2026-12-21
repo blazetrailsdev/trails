@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { StringIO } from "@blazetrails/ruby-compat";
 
 import { Document } from "../../lib/html5/document.js";
-import { Node } from "../../lib/html5/node.js";
+import type { Node } from "../../lib/html5/node.js";
 import { SaveOptions } from "../../lib/xml/node/save-options.js";
 
 describe("Nokogiri::HTML5::Node#write_to", () => {

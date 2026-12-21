@@ -97,7 +97,7 @@ export function children(this: XmlNode): NodeSet {
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function dup(this: XmlNode, level: number, newParentDoc: unknown): Html5Node {
-  return new HTML5.Node(_cloneNode(_p5(this), level), newParentDoc);
+  return new XML.Node(_cloneNode(_p5(this), level), newParentDoc) as Html5Node;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -278,13 +278,13 @@ export function namespaceDefinitions(this: XmlNode): Namespace[] {
 export function nextSibling(this: XmlNode): Html5Node | null {
   const node = _p5(this);
   const sibling = node.parentNode ? _nextSibling(node) : null;
-  return sibling ? new HTML5.Node(sibling, this.document) : null;
+  return sibling ? (new XML.Node(sibling, this.document) as Html5Node) : null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function parent(this: XmlNode): Html5Node | null {
   const parent = _p5(this).parentNode;
-  return parent ? new HTML5.Node(parent, this.document) : null;
+  return parent ? (new XML.Node(parent, this.document) as Html5Node) : null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -524,5 +524,5 @@ function _outputNode(
 export function childNodes(parent: Parse5Parent, document: unknown = null): Html5Node[] {
   const content = (parent as { content?: Parse5Parent }).content;
   const nodes = ((content ?? parent) as { childNodes?: Parse5Node[] }).childNodes ?? [];
-  return nodes.map((node) => new HTML5.Node(node, document));
+  return nodes.map((node) => new XML.Node(node, document) as Html5Node);
 }

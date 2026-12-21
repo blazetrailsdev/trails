@@ -28,7 +28,7 @@
   "dependencies": {
     "@blazetrails/ruby-compat": "workspace:*",
     "libxml2-wasm": "workspace:@blazetrails/libxml2-wasm@*",
-    "parse5": "~8.0.0"
+    "parse5": "^8.1.1"
   },
   "engines": {
     "node": ">=26"

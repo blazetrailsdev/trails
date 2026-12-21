@@ -1,4 +1,4 @@
-import { HTML5, type Html5Document, type Html5Node, type NodeSet } from "@blazetrails/nokogiri";
+import { XML, type Html5Document, type Html5Node, type NodeSet } from "@blazetrails/nokogiri";
 
 import { Elements } from "./elements.js";
 import { Scrub } from "./html5/scrub.js";
@@ -56,14 +56,14 @@ export class Whitewash extends Scrubber {
 
   override scrub(node: Html5Node): unknown {
     switch (node.type) {
-      case HTML5.Node.ELEMENT_NODE:
+      case XML.Node.ELEMENT_NODE:
         if (Scrub.isAllowedElement(node.name)) {
           for (const attr of Object.entries(node.attributes)) node.removeAttribute(attr[0]);
           if (Object.keys(node.namespaces).length === 0) return Scrubber.CONTINUE;
         }
         break;
-      case HTML5.Node.TEXT_NODE:
-      case HTML5.Node.CDATA_SECTION_NODE:
+      case XML.Node.TEXT_NODE:
+      case XML.Node.CDATA_SECTION_NODE:
         if (Scrub.isCdataNeedsEscaping(node)) {
           node.before(Scrub.cdataEscape(node));
         } else {
@@ -82,7 +82,7 @@ export class NoFollow extends Scrubber {
   }
 
   override scrub(node: Html5Node): unknown {
-    if (!(node.type === HTML5.Node.ELEMENT_NODE && node.name === "a")) return Scrubber.CONTINUE;
+    if (!(node.type === XML.Node.ELEMENT_NODE && node.name === "a")) return Scrubber.CONTINUE;
 
     this.appendAttribute(node, "rel", "nofollow");
     return Scrubber.STOP;
@@ -96,7 +96,7 @@ export class TargetBlank extends Scrubber {
   }
 
   override scrub(node: Html5Node): unknown {
-    if (!(node.type === HTML5.Node.ELEMENT_NODE && node.name === "a")) return Scrubber.CONTINUE;
+    if (!(node.type === XML.Node.ELEMENT_NODE && node.name === "a")) return Scrubber.CONTINUE;
 
     const href = node.get("href");
 
@@ -113,7 +113,7 @@ export class NoOpener extends Scrubber {
   }
 
   override scrub(node: Html5Node): unknown {
-    if (!(node.type === HTML5.Node.ELEMENT_NODE && node.name === "a")) return Scrubber.CONTINUE;
+    if (!(node.type === XML.Node.ELEMENT_NODE && node.name === "a")) return Scrubber.CONTINUE;
 
     this.appendAttribute(node, "rel", "noopener");
     return Scrubber.STOP;
@@ -127,7 +127,7 @@ export class NoReferrer extends Scrubber {
   }
 
   override scrub(node: Html5Node): unknown {
-    if (!(node.type === HTML5.Node.ELEMENT_NODE && node.name === "a")) return Scrubber.CONTINUE;
+    if (!(node.type === XML.Node.ELEMENT_NODE && node.name === "a")) return Scrubber.CONTINUE;
 
     this.appendAttribute(node, "rel", "noreferrer");
     return Scrubber.STOP;
@@ -156,7 +156,7 @@ export class Unprintable extends Scrubber {
   }
 
   override scrub(node: Html5Node): unknown {
-    if (node.type === HTML5.Node.TEXT_NODE || node.type === HTML5.Node.CDATA_SECTION_NODE) {
+    if (node.type === XML.Node.TEXT_NODE || node.type === XML.Node.CDATA_SECTION_NODE) {
       node.content = node.content.replace(/\u2028|\u2029/g, "");
     }
     return Scrubber.CONTINUE;
@@ -170,7 +170,7 @@ export class DoubleBreakpoint extends Scrubber {
   }
 
   override scrub(node: Html5Node): unknown {
-    if (!(node.type === HTML5.Node.ELEMENT_NODE && node.name === "p")) return Scrubber.CONTINUE;
+    if (!(node.type === XML.Node.ELEMENT_NODE && node.name === "p")) return Scrubber.CONTINUE;
     if (!node.atXpath("./br[following-sibling::br]")) return Scrubber.CONTINUE;
 
     let newParagraph = (node.addPreviousSibling("<p>") as NodeSet).first() as Html5Node;
