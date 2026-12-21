@@ -64,6 +64,61 @@ const _unblockingFunctions = new WeakMap<object, (error: unknown) => void>();
 const _eKillSignal = { killSignal: true };
 const _variables = new WeakMap<object, Map<string, unknown>>();
 
+/**
+ * A body a `Timeout.timeout` request raises into
+ * (`Timeout::Request`, `vendor/ruby/v3.3.11/lib/timeout.rb:57`): the region the
+ * body is blocked in now, or the interrupt it raises when it next blocks.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export interface BlockedBody {
+  pending: { raised: unknown } | null;
+  unblock: ((error: unknown) => void) | null;
+}
+
+let _bodyAdapter: unknown = null;
+let _body: AsyncContext<BlockedBody> | null = null;
+
+function bodySlot(): AsyncContext<BlockedBody> {
+  const adapter = getAsyncContext();
+  if (!_body || _bodyAdapter !== adapter) {
+    _bodyAdapter = adapter;
+    _body = adapter.create<BlockedBody>();
+  }
+  return _body;
+}
+
+/**
+ * Runs `block` as `body`, so the regions it blocks in register with `body` as
+ * well as with the thread, and `raiseIntoBody` reaches them and no other
+ * concurrent body of the same thread, as `Timeout.timeout`'s `Request` names
+ * the `Thread.current` it interrupts (`vendor/ruby/v3.3.11/lib/timeout.rb:180`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function runBody<T>(body: BlockedBody, block: () => T): T {
+  return bodySlot().run(body, block);
+}
+
+/**
+ * `Thread#raise` aimed at one body (`Timeout::Request#interrupt`,
+ * `vendor/ruby/v3.3.11/lib/timeout.rb:80-87`): wakes the region it is blocked
+ * in and answers true, or queues `exc` for its next region and answers false.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function raiseIntoBody(body: BlockedBody, exc: unknown): boolean {
+  const unblock = body.unblock;
+  if (unblock) {
+    unblock(exc);
+    return true;
+  }
+  body.pending = { raised: exc };
+  return false;
+}
+
 function currentSlot(): AsyncContext<Thread> {
   const adapter = getAsyncContext();
   if (!_current || _adapter !== adapter) {
@@ -434,10 +489,16 @@ export class Thread<R = unknown> {
    */
   static blockingRegion<T>(exec: (wake: (value: T) => void) => () => void): Promise<T> {
     const th = Thread.current();
+    const body = bodySlot().getStore() ?? null;
     const pending = _pendingInterrupts.get(th);
     if (pending) {
       _pendingInterrupts.delete(th);
       return Promise.reject(pending.raised);
+    }
+    const bodyPending = body?.pending;
+    if (bodyPending) {
+      body.pending = null;
+      return Promise.reject(bodyPending.raised);
     }
     return new Promise<T>((resolve, reject) => {
       let settled = false;
@@ -445,19 +506,26 @@ export class Thread<R = unknown> {
       const resume = () => {
         if (th.status === "sleep") th.status = "run";
       };
+      const release = () => {
+        if (_unblockingFunctions.get(th) === unblock) _unblockingFunctions.delete(th);
+        if (body?.unblock === unblock) body.unblock = null;
+      };
       const unblock = (error: unknown) => {
+        if (settled) return;
         settled = true;
+        release();
         resume();
         ubf?.();
         reject(error);
       };
       _unblockingFunctions.set(th, unblock);
+      if (body) body.unblock = unblock;
       if (th.status === "run") th.status = "sleep";
       ubf = exec((value) => {
         if (settled) return;
         settled = true;
         resume();
-        if (_unblockingFunctions.get(th) === unblock) _unblockingFunctions.delete(th);
+        release();
         resolve(value);
       });
     });

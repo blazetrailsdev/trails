@@ -1,4 +1,5 @@
-import { getEnv } from "@blazetrails/activesupport";
+import { Logger, getEnv } from "@blazetrails/activesupport";
+import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { ArgumentError } from "@blazetrails/activemodel";
@@ -138,6 +139,12 @@ async function sqliteEntries(): Promise<Record<"arunit" | "arunit2", Record<stri
 export async function connect(): Promise<TestDatabaseConfig> {
   setAsyncQueryExecutor("global_thread_pool");
   const name = connectionName();
+
+  if (getEnv("BUILDKITE") != null) {
+    Base.logger = null;
+  } else {
+    Base.logger = new Logger("debug.log", 1, Numeric.megabytes(100));
+  }
   const { adapter, envConfig, configurationHashes } = await testConfigurationHashes();
   const configs = new DatabaseConfigurations(configurationHashes);
   Base.configurations(configs);

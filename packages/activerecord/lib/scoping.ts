@@ -11,14 +11,21 @@ type Scope = Relation<any, boolean>;
 const SCOPE_REGISTRY_KEY = "active_record_scope_registry";
 
 export class ScopeRegistry {
-  private readonly _currentScope: WeakMap<object, Scope>;
-  private readonly _ignoreDefaultScope: WeakMap<object, boolean>;
-  private readonly _globalCurrentScope: WeakMap<object, Scope>;
+  private _currentScope: Record<string, Scope | null>;
+  private _ignoreDefaultScope: Record<string, boolean | null>;
+  private _globalCurrentScope: Record<string, Scope | null>;
 
   constructor() {
-    this._currentScope = new WeakMap();
-    this._ignoreDefaultScope = new WeakMap();
-    this._globalCurrentScope = new WeakMap();
+    this._currentScope = {};
+    this._ignoreDefaultScope = {};
+    this._globalCurrentScope = {};
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  initializeCopy(other: ScopeRegistry): void {
+    this._currentScope = { ...other._currentScope };
+    this._ignoreDefaultScope = { ...other._ignoreDefaultScope };
+    this._globalCurrentScope = { ...other._globalCurrentScope };
   }
 
   static instance(): ScopeRegistry {
@@ -74,27 +81,24 @@ export class ScopeRegistry {
 
 /** @internal */
 function valueFor<T>(
-  scopeType: WeakMap<object, T>,
+  scopeType: Record<string, T | null>,
   model: object,
-  skipInheritedScope: boolean,
+  skipInheritedScope = false,
 ): T | null {
-  const value = scopeType.get(model);
-  if (value !== undefined) return value;
-  if (skipInheritedScope) return null;
-  const parent = Object.getPrototypeOf(model);
-  if (typeof parent === "function" && parent !== model) {
-    return valueFor(scopeType, parent, false);
+  if (skipInheritedScope) return scopeType[(model as typeof Base).name] ?? null;
+  let klass = model as typeof Base;
+  const base = klass.baseClass;
+  while (klass !== base) {
+    const value = scopeType[klass.name];
+    if (value != null && value !== false) return value;
+    klass = Object.getPrototypeOf(klass) as typeof Base;
   }
-  return null;
+  return scopeType[klass.name] ?? null;
 }
 
 /** @internal */
-function setValueFor<T>(scopeType: WeakMap<object, T>, model: object, value: T | null): void {
-  if (value === null) {
-    scopeType.delete(model);
-  } else {
-    scopeType.set(model, value);
-  }
+function setValueFor<T>(scopeType: Record<string, T | null>, model: object, value: T | null): void {
+  scopeType[(model as typeof Base).name] = value;
 }
 
 interface ScopingHost {
