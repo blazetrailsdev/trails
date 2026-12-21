@@ -40,6 +40,7 @@ if (Trails.env.isProduction()) {
   abort("Abort testing: Your Trails environment is running in production mode!");
 }
 
+/** @inventedArm if — PERMANENT */
 if (env.ENGINE_ROOT != null) setEngineRoot(env.ENGINE_ROOT);
 
 await import("./testing/maintain-test-schema.js");

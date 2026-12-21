@@ -2,6 +2,7 @@
 <% const parentClassName = this.parentClassName().replace(/::|\//g, "_"); -%>
 <% const parentLeaf = ActiveSupport.Inflector.classify(this.parentClassName().split(/::|\//).pop()); -%>
 <% const parentClass = ActiveSupport.Inflector.classify(parentClassName); -%>
+<%# @inventedArm if — PERMANENT (packages/trailties/CLAUDE.md, "A non-isolated engine's generated class reads its parent through the loader") -%>
 <% if (engineRoot != null && !this.isNamespaced()) { -%>
 import type { ActionController } from "@blazetrails/actionpack";
 import { constGet } from "@blazetrails/ruby-compat/variable";

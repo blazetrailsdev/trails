@@ -4,6 +4,7 @@
 <% const parentLeaf = ActiveSupport.Inflector.classify(parentClassName.split("::").pop()); -%>
 <% const attributes = this.attributes; -%>
 <% this.moduleNamespacing(() => { -%>
+<%# @inventedArm if — PERMANENT (packages/trailties/CLAUDE.md, "A non-isolated engine's generated class reads its parent through the loader") -%>
 <% if (engineRoot != null && !this.isNamespaced()) { -%>
 import type { Base } from "@blazetrails/activerecord";
 import { constGet } from "@blazetrails/ruby-compat/variable";
