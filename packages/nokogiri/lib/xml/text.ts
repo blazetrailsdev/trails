@@ -6,6 +6,7 @@ import { Nokogiri, XML } from "../namespaces.js";
 import { CharacterData } from "./character-data.js";
 import type { Document } from "./document.js";
 import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
+import { isParse5Node, newDocText } from "./node/parse5.js";
 
 export class Text extends CharacterData {
   constructor(
@@ -25,6 +26,12 @@ export class Text extends CharacterData {
       throw new TypeError(
         `expected second parameter to be a Nokogiri::XML::Document, received ${rbObjClassname(rbDocument)}`,
       );
+    }
+
+    if (isParse5Node(rbDocument._node)) {
+      super(newDocText(stringValueCStr(string)), rbDocument.document);
+      if (block) block(this);
+      return;
     }
 
     const libxml = Nokogiri.LibXml2!;
