@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import type { Client } from "../../lib/client.js";
 import type { Base } from "../../lib/protocol/base.js";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import {
   isOpAddsetSucceeds,
   isOpCasSucceeds,
@@ -9,16 +9,6 @@ import {
   memcachedPersistent,
   singleServerClient,
 } from "../helper.js";
-
-function firstServer(dc: Client): Base {
-  return (dc as unknown as { ring(): { servers: Base[] } }).ring().servers[0];
-}
-
-function hex4(): string {
-  return Math.floor(Math.random() * 0x100000000)
-    .toString(16)
-    .padStart(8, "0");
-}
 
 describe("CAS behavior", () => {
   describe("using the meta protocol", () => {
@@ -68,7 +58,7 @@ describe("CAS behavior", () => {
 
             const setCas = await dc.set("gets_key", expected);
             let getBlockCalled = false;
-            const blockValue = hex4();
+            const blockValue = SecureRandom.hex(4);
             let storedValue: unknown = null;
             let storedCas: unknown = null;
 
@@ -95,7 +85,7 @@ describe("CAS behavior", () => {
 
             const setCas = await dc.set("gets_key", expected);
             let getBlockCalled = false;
-            const blockValue = hex4();
+            const blockValue = SecureRandom.hex(4);
             let storedValue: unknown = null;
             let storedCas: unknown = null;
 
@@ -119,7 +109,7 @@ describe("CAS behavior", () => {
             await dc.flush();
 
             let getBlockCalled = false;
-            const blockValue = hex4();
+            const blockValue = SecureRandom.hex(4);
             let storedValue: unknown = undefined;
             let storedCas: unknown = null;
             const res = await dc.getCas("gets_key", null, (v, cas) => {
@@ -208,7 +198,7 @@ describe("CAS behavior", () => {
         const dc = singleServerClient();
         await dc.flush();
         await dc.set("cas_key", "original");
-        const server = firstServer(dc);
+        const connMgr = (dc as unknown as { ring(): { servers: Base[] } }).ring().servers[0];
 
         for (const bad of badCasValues) {
           await expect(dc.setCas("cas_key", "changed", bad)).rejects.toThrow(ArgumentError);
@@ -216,7 +206,7 @@ describe("CAS behavior", () => {
           await expect(dc.deleteCas("cas_key", bad)).rejects.toThrow(ArgumentError);
         }
 
-        expect(server.isConnected()).toBeTruthy();
+        expect(connMgr.isConnected()).toBeTruthy();
         expect(await dc.get("cas_key")).toBe("original");
       });
 
@@ -242,13 +232,13 @@ describe("CAS behavior", () => {
         const dc = singleServerClient();
         await dc.flush();
         await dc.set("survivor", "value");
-        const server = firstServer(dc);
+        const connMgr = (dc as unknown as { ring(): { servers: Base[] } }).ring().servers[0];
 
         for (const bad of badDelays) {
           await expect(dc.flush(bad)).rejects.toThrow(ArgumentError);
         }
 
-        expect(server.isConnected()).toBeTruthy();
+        expect(connMgr.isConnected()).toBeTruthy();
         expect(await dc.get("survivor")).toBe("value");
       });
     });
