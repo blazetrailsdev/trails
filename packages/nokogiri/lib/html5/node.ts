@@ -1,6 +1,7 @@
 import type { DefaultTreeAdapterMap } from "parse5";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { prepend, rbCallSuper } from "@blazetrails/ruby-compat/include";
 
 import { HTML5 } from "../namespaces.js";
@@ -49,9 +50,9 @@ export const Node = {
         ? (options.pop() as (config: SaveOptions) => void)
         : undefined;
     const opts = (options[0] !== null && typeof options[0] === "object" ? options.shift() : {}) as {
-      0?: string | null;
+      0?: string | Encoding | null;
       1?: number;
-      encoding?: string | null;
+      encoding?: string | Encoding | null;
       saveWith?: number;
       indent?: number;
       indentText?: string;
@@ -64,6 +65,8 @@ export const Node = {
 
     const config = new SaveOptions(Number(saveOptions));
     if (block) block(config);
+
+    encoding = encoding instanceof Encoding ? encoding.name : encoding;
 
     const configOptions = config.options;
     if ((configOptions & (SaveOptions.AS_XML | SaveOptions.AS_XHTML)) !== 0) {
