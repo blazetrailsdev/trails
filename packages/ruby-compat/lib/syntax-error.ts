@@ -16,6 +16,16 @@ export class SyntaxError extends ScriptError {
    * @noRailsEquivalent PERMANENT
    */
   path: string | null = null;
+
+  /**
+   * Mirrors: Ruby's `SyntaxError#initialize` — vendor/ruby/v3.3.11/error.c:2635 `syntax_error_initialize`, whose bare form defaults the message to `"compile error"`.
+   */
+  constructor(...args: ConstructorParameters<typeof Error>) {
+    if (args.length === 0) {
+      args = ["compile error"];
+    }
+    super(...args);
+  }
 }
 
 classpaths.set(SyntaxError, { path: "SyntaxError", permanent: true });

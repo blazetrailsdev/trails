@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Errno } from "../lib/errno.js";
 import { env, envUpdate, setEnv } from "../lib/process-adapter.js";
 import { TypeError } from "../lib/type-error.js";
 
@@ -74,10 +75,24 @@ describe("ENV.update", () => {
     expect(envUpdate({ foo: "0", bar: "1" }, () => null)).toBe(env);
   });
 
+  it("raises TypeError when a name is not coercible to String", () => {
+    expect(() => envUpdate(new Map([[newObject(), "0"]]))).toThrow(
+      new TypeError("no implicit conversion of Object into String"),
+    );
+  });
+
   it("raises TypeError when a value is not coercible to String", () => {
     expect(() => envUpdate({ foo: newObject() })).toThrow(
       new TypeError("no implicit conversion of Object into String"),
     );
+  });
+
+  it("raises Errno::EINVAL when a name contains the '=' character", () => {
+    expect(() => envUpdate({ "foo=": "bar" })).toThrow(Errno.EINVAL);
+  });
+
+  it("raises Errno::EINVAL when a name is an empty string", () => {
+    expect(() => envUpdate({ "": "bar" })).toThrow(Errno.EINVAL);
   });
 
   it("updates good data preceding an error", () => {
