@@ -9,9 +9,17 @@ import "../../lib/test-unit/trailtie.js";
 import * as BCrypt from "@blazetrails/bcrypt";
 import { copyRoutes, withDatabaseConfiguration } from "./generators-test-helper.js";
 import { TestCase } from "../../lib/generators/test-case.js";
+import { include } from "@blazetrails/ruby-compat/include";
+import { rbFBackquote, rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
+import { quietly } from "@blazetrails/activesupport/testing/stream";
+import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
+import { PluginHelpers } from "../support/plugin-helpers.js";
 
 class ScaffoldGeneratorApp extends Application {}
+interface ScaffoldGeneratorTest extends TestCase, PluginHelpers {}
 class ScaffoldGeneratorTest extends TestCase {}
+include(ScaffoldGeneratorTest, PluginHelpers);
+const TRAILS_BIN = File.join(TRAILS_FRAMEWORK_ROOT, "packages/trailties/bin/trails.js");
 ScaffoldGeneratorTest.destination(Dir.mktmpdir());
 ScaffoldGeneratorTest.arguments([
   "product_line",
@@ -21,7 +29,7 @@ ScaffoldGeneratorTest.arguments([
   "user:references",
 ]);
 registerSpecType(/^ScaffoldGeneratorTest$/, ScaffoldGeneratorTest);
-let t: TestCase;
+let t: ScaffoldGeneratorTest;
 
 beforeAll(async () => {
   await ScaffoldGeneratorApp.instance().loadGenerators();
@@ -31,7 +39,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async (context) => {
-  t = context.testCase as TestCase;
+  t = context.testCase as ScaffoldGeneratorTest;
   t.prepareDestination();
   Trails.application = ScaffoldGeneratorApp.instance();
   File.write(File.join(t.destinationRoot, "tsconfig.json"), "{}");
@@ -607,18 +615,153 @@ describe("ScaffoldGeneratorTest", () => {
     });
   });
 
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("scaffold tests pass by default inside mountable engine", () => {});
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("scaffold tests pass by default inside namespaced mountable engine", () => {});
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("scaffold tests pass by default inside full engine", () => {});
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("scaffold tests pass by default inside api mountable engine", () => {});
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("scaffold tests pass by default inside api full engine", () => {});
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("scaffold on invoke inside mountable engine", () => {});
-  // BLOCKED: mountable-engine-scaffold-typechecks-and-runs
-  it.skip("scaffold on revoke inside mountable engine", () => {});
+  it("scaffold tests pass by default inside mountable engine", async () => {
+    const enginePath = File.join(t.destinationRoot, "bukkits");
+
+    await t.withNewPlugin(enginePath, "--mountable", async () => {
+      await quietly(() =>
+        rbFBackquote(`bin/trails g scaffold User name:string age:integer;
+        bin/trails db:migrate`),
+      );
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /8 runs, 12 assertions, 0 failures, 0 errors/,
+      );
+    });
+  }, 600_000);
+
+  it("scaffold tests pass by default inside namespaced mountable engine", async () => {
+    const enginePath = File.join(t.destinationRoot, "bukkits-admin");
+
+    await t.withNewPlugin(enginePath, "--mountable", async () => {
+      await quietly(() =>
+        rbFBackquote(`bin/trails g scaffold User name:string age:integer;
+        bin/trails db:migrate`),
+      );
+
+      await t.assertFile(
+        "bukkits-admin/app/controllers/bukkits/admin/users-controller.ts",
+        (content) => {
+          expect(content).toMatch(/export class UsersController/);
+          expect(content).toMatch(/class UsersController extends ApplicationController/);
+        },
+      );
+
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /8 runs, 12 assertions, 0 failures, 0 errors/,
+      );
+    });
+  }, 600_000);
+
+  it("scaffold tests pass by default inside full engine", async () => {
+    const enginePath = File.join(t.destinationRoot, "bukkits");
+
+    await t.withNewPlugin(enginePath, "--full", async () => {
+      await quietly(() =>
+        rbFBackquote(`bin/trails g scaffold User name:string age:integer;
+        bin/trails db:migrate`),
+      );
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /8 runs, 12 assertions, 0 failures, 0 errors/,
+      );
+    });
+  }, 600_000);
+
+  it("scaffold tests pass by default inside api mountable engine", async () => {
+    const enginePath = File.join(t.destinationRoot, "bukkits");
+
+    await t.withNewPlugin(enginePath, "--mountable", "--api", async () => {
+      await quietly(() =>
+        rbFBackquote(`bin/trails g scaffold User name:string age:integer;
+        bin/trails db:migrate`),
+      );
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /6 runs, 10 assertions, 0 failures, 0 errors/,
+      );
+    });
+  }, 600_000);
+
+  it("scaffold tests pass by default inside api full engine", async () => {
+    const enginePath = File.join(t.destinationRoot, "bukkits");
+
+    await t.withNewPlugin(enginePath, "--full", "--api", async () => {
+      await quietly(() =>
+        rbFBackquote(`bin/trails g scaffold User name:string age:integer;
+        bin/trails db:migrate`),
+      );
+      expect(await rbFBackquote("bin/trails test 2>&1")).toMatch(
+        /6 runs, 10 assertions, 0 failures, 0 errors/,
+      );
+    });
+  }, 600_000);
+
+  it("scaffold on invoke inside mountable engine", async () => {
+    await Dir.chdir(t.destinationRoot, () =>
+      rbFSystem("node", TRAILS_BIN, "plugin", "new", "bukkits", "--mountable", {
+        out: "/dev/null",
+      }),
+    );
+    const enginePath = File.join(t.destinationRoot, "bukkits");
+    await t.preparePlugin(enginePath);
+
+    await Dir.chdir(enginePath, async () => {
+      await quietly(() =>
+        rbFBackquote("bin/trails generate scaffold User name:string age:integer"),
+      );
+
+      expect(await File.isExistAsync("app/models/bukkits/user.ts")).toBeTruthy();
+      expect(await File.isExistAsync("test/models/bukkits/user.test.ts")).toBeTruthy();
+      expect(await File.isExistAsync("test/fixtures/bukkits/users.yml")).toBeTruthy();
+
+      expect(await File.isExistAsync("app/controllers/bukkits/users-controller.ts")).toBeTruthy();
+      expect(
+        await File.isExistAsync("test/controllers/bukkits/users-controller.test.ts"),
+      ).toBeTruthy();
+
+      expect(await File.isExistAsync("test/system/bukkits/users.test.ts")).toBeFalsy();
+
+      expect(await File.isExistAsync("app/views/bukkits/users/index.html.tse")).toBeTruthy();
+      expect(await File.isExistAsync("app/views/bukkits/users/edit.html.tse")).toBeTruthy();
+      expect(await File.isExistAsync("app/views/bukkits/users/show.html.tse")).toBeTruthy();
+      expect(await File.isExistAsync("app/views/bukkits/users/new.html.tse")).toBeTruthy();
+      expect(await File.isExistAsync("app/views/bukkits/users/_form.html.tse")).toBeTruthy();
+
+      expect(await File.isExistAsync("app/helpers/bukkits/users-helper.ts")).toBeTruthy();
+    });
+  }, 600_000);
+
+  it("scaffold on revoke inside mountable engine", async () => {
+    await Dir.chdir(t.destinationRoot, () =>
+      rbFSystem("node", TRAILS_BIN, "plugin", "new", "bukkits", "--mountable", {
+        out: "/dev/null",
+      }),
+    );
+    const enginePath = File.join(t.destinationRoot, "bukkits");
+    await t.preparePlugin(enginePath);
+
+    await Dir.chdir(enginePath, async () => {
+      await quietly(() =>
+        rbFBackquote("bin/trails generate scaffold User name:string age:integer"),
+      );
+      await quietly(() => rbFBackquote("bin/trails destroy scaffold User"));
+
+      expect(await File.isExistAsync("app/models/bukkits/user.ts")).toBeFalsy();
+      expect(await File.isExistAsync("test/models/bukkits/user.test.ts")).toBeFalsy();
+      expect(await File.isExistAsync("test/fixtures/bukkits/users.yml")).toBeFalsy();
+
+      expect(await File.isExistAsync("app/controllers/bukkits/users-controller.ts")).toBeFalsy();
+      expect(
+        await File.isExistAsync("test/controllers/bukkits/users-controller.test.ts"),
+      ).toBeFalsy();
+
+      expect(await File.isExistAsync("test/system/bukkits/users.test.ts")).toBeFalsy();
+
+      expect(await File.isExistAsync("app/views/bukkits/users/index.html.tse")).toBeFalsy();
+      expect(await File.isExistAsync("app/views/bukkits/users/edit.html.tse")).toBeFalsy();
+      expect(await File.isExistAsync("app/views/bukkits/users/show.html.tse")).toBeFalsy();
+      expect(await File.isExistAsync("app/views/bukkits/users/new.html.tse")).toBeFalsy();
+      expect(await File.isExistAsync("app/views/bukkits/users/_form.html.tse")).toBeFalsy();
+
+      expect(await File.isExistAsync("app/helpers/bukkits/users-helper.ts")).toBeFalsy();
+    });
+  }, 600_000);
 });

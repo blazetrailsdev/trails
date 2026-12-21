@@ -6,7 +6,8 @@ import { TestFixtures, type ClassMethods } from "@blazetrails/activerecord/test-
 import { QueryAssertions } from "@blazetrails/activerecord/testing/query-assertions";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
-import { abort } from "@blazetrails/ruby-compat/process-adapter";
+import { abort, env } from "@blazetrails/ruby-compat/process-adapter";
+import { setEngineRoot } from "./app-path.js";
 import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 import { ActiveJob } from "@blazetrails/activejob";
 import type { TestCase as ActionControllerTestCase } from "@blazetrails/actionpack/testing";
@@ -38,6 +39,9 @@ interface FixtureHost {
 if (Trails.env.isProduction()) {
   abort("Abort testing: Your Trails environment is running in production mode!");
 }
+
+/** @inventedArm if — PERMANENT */
+if (env.ENGINE_ROOT != null) setEngineRoot(env.ENGINE_ROOT);
 
 await import("./testing/maintain-test-schema.js");
 

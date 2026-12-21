@@ -740,6 +740,28 @@ the loader's module instances under any host. `bin/trails` imports `lib/<name>.t
 `ENGINE_PATH`, because a synchronous reference does not yet create a directory's
 module (`sync-reference-autovivifies-implicit-namespace`).
 
+## A non-isolated engine's generated class reads its parent through the loader (`ApplicationController` in a `--full` plugin)
+
+In a non-isolated engine, `class DashboardController < ApplicationController`
+(`vendor/rails/v8.1.4.1/railties/lib/rails/generators/rails/controller/templates/controller.rb.tt`)
+names a constant the engine does not define: Rails' autoload resolves it in the host
+application (`vendor/rails/v8.1.4.1/railties/test/plugin_helpers.rb:39-42`). A relative
+`import` cannot name a host the engine does not know. So where `ENGINE_ROOT` is set
+and the generator is not namespaced, the controller, scaffold controller and model
+templates read the parent from Zeitwerk with `constGet(Object, "ApplicationController")`,
+typed as the framework base (`ActionController.Base`, `ActiveRecord::Base`). The host's
+`app/` is eager loaded with the engine's, as the same main loader's roots. The job and
+mailer generators need no such arm: they write `application-job.ts` /
+`application-mailer.ts` into the engine when it is missing, as Rails does
+(`vendor/rails/v8.1.4.1/activejob/lib/rails/generators/job/job_generator.rb:24-25`,
+`vendor/rails/v8.1.4.1/actionmailer/lib/rails/generators/mailer/mailer_generator.rb:16-17`).
+
+`bin/trails test` hands off to Vitest workers (§ "`TestUnit::Runner.run` launches
+Vitest"), which do not inherit the `ENGINE_ROOT` `bin/trails` set. `Runner.run` passes it
+in the environment and `test-help` seats it before `maintain_test_schema!`, so
+`load_schema!` runs `bin/trails db:test:prepare` from the engine root
+(`vendor/rails/v8.1.4.1/activerecord/lib/active_record/migration.rb:776-784`), as Rails' in-process Minitest does.
+
 ## Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)
 
 `railties/lib/rails/api/task.rb` and `api/generator.rb` build the Rails
