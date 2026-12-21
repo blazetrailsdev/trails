@@ -8,10 +8,13 @@ import {
   type RackResponse,
 } from "@blazetrails/rack";
 import { getAsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
+import { IndexError } from "@blazetrails/ruby-compat/index-error";
 import { rbNilCheck } from "@blazetrails/ruby-compat/no-method-error";
-import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbInspect, rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
+import type { SimpleAuth } from "./openid/simple-auth.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Store {
@@ -128,16 +131,138 @@ export abstract class Response {
   }
 }
 
+const OPENID2_NS = "http://specs.openid.net/auth/2.0";
+const SREG_NS_URIS = ["http://openid.net/extensions/sreg/1.1", "http://openid.net/sreg/1.0"];
+const AX_NS_URI = "http://openid.net/srv/ax/1.0";
+const NS_ALIASES: Record<string, string> = { [SREG_NS_URIS[0]]: "sreg", [AX_NS_URI]: "ax" };
+
 /** @noRailsEquivalent PERMANENT */
 export class SuccessResponse extends Response {
   static override STATUS = "success";
   /** @noRailsEquivalent PERMANENT */
   message: Record<string, unknown>;
 
-  constructor(claimedIdentifier: string, message: Record<string, unknown>) {
+  constructor(claimedIdentifier: string | null, message: Record<string, unknown>) {
     super();
-    this.endpoint = { claimedId: claimedIdentifier, displayIdentifier: claimedIdentifier };
+    this.endpoint = {
+      claimedId: claimedIdentifier,
+      displayIdentifier: claimedIdentifier?.replace(/#[^]*$/, "") ?? null,
+    };
     this.message = message;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  getAlias(nsUri: string): string | null {
+    const prefix = "openid.ns.";
+    for (const [key, value] of Object.entries(this.message)) {
+      if (key.startsWith(prefix) && value === nsUri) return key.slice(prefix.length);
+    }
+    const nsAlias = Object.hasOwn(NS_ALIASES, nsUri) ? NS_ALIASES[nsUri] : null;
+    return nsAlias != null &&
+      this.message["openid.ns"] !== OPENID2_NS &&
+      this.message[`${prefix}${nsAlias}`] == null
+      ? nsAlias
+      : null;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  getSignedNs(nsUri: string): Record<string, string> | null {
+    const nsAlias = this.getAlias(nsUri);
+    if (nsAlias == null) return {};
+    const signedFields = String(this.message["openid.signed"] ?? "").split(",");
+    const prefix = `openid.${nsAlias}.`;
+    const msgArgs: [string, string][] = [];
+    for (const [key, value] of Object.entries(this.message)) {
+      if (!key.startsWith(prefix)) continue;
+      if (!signedFields.includes(key.slice("openid.".length))) return null;
+      msgArgs.push([key.slice(prefix.length), String(value)]);
+    }
+    return Object.fromEntries(msgArgs);
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class NamespaceError extends ArgumentError {}
+
+/** @noRailsEquivalent PERMANENT */
+export class AXError extends ArgumentError {}
+
+/** @noRailsEquivalent PERMANENT */
+export class SRegResponse {
+  /** @noRailsEquivalent PERMANENT */
+  data: Record<string, string>;
+
+  constructor(data: Record<string, string>) {
+    this.data = data;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static fromSuccessResponse(successResponse: SuccessResponse): SRegResponse | null {
+    const nsUri = SREG_NS_URIS.find((ns) => successResponse.getAlias(ns) != null);
+    if (nsUri == null && successResponse.message["openid.ns.sreg"] != null) {
+      throw new NamespaceError("OpenID::SReg::NamespaceError");
+    }
+    const args = successResponse.getSignedNs(nsUri ?? SREG_NS_URIS[0]);
+    return args == null ? null : new SRegResponse(args);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  get(fieldName: string): string | null {
+    return Object.hasOwn(this.data, fieldName) ? this.data[fieldName] : null;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class FetchResponse {
+  /** @noRailsEquivalent PERMANENT */
+  data = new Map<string, string[]>();
+
+  /** @noRailsEquivalent PERMANENT */
+  static fromSuccessResponse(successResponse: SuccessResponse): FetchResponse | null {
+    const axArgs = successResponse.getSignedNs(AX_NS_URI);
+    if (axArgs?.["mode"] !== "fetch_response") return null;
+    const args = new Map(Object.entries(axArgs));
+    const aliases = new Map<string, string>();
+    for (const [k, typeUri] of args) {
+      if (!k.startsWith("type.")) continue;
+      const name = k.slice("type.".length);
+      if (/[,.]/.test(name)) return null;
+      if (aliases.has(typeUri)) {
+        throw new IndexError(
+          `Cannot map ${typeUri} to alias ${name}. It is already mapped to alias ${aliases.get(typeUri)}`,
+        );
+      }
+      aliases.set(typeUri, name);
+    }
+
+    const obj = new FetchResponse();
+    const fetchValue = (key: string): string => {
+      const value = args.get(key);
+      if (value == null) throw new IndexError(`Missing ${key} in FetchResponse`);
+      return value;
+    };
+    for (const [typeUri, name] of aliases) {
+      const countS = args.get(`count.${name}`);
+      const values: string[] = [];
+      if (countS == null) {
+        const value = fetchValue(`value.${name}`);
+        if (value !== "") values.push(value);
+      } else {
+        const count = Number.parseInt(countS, 10) || 0;
+        for (let i = 1; i <= count; i++) values.push(fetchValue(`value.${name}.${i}`));
+      }
+      obj.data.set(typeUri, values);
+    }
+    return obj;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  getSingle(typeUri: string): string | null {
+    const values = this.data.get(typeUri) ?? [];
+    if (values.length > 1) {
+      throw new AXError(`More than one value present for ${rbInspect(typeUri)}`);
+    }
+    return values[0] ?? null;
   }
 }
 
@@ -253,7 +378,7 @@ export class Consumer {
             if (isTimeout(error)) return reject(new Timeout.Error(String(error)));
             if (error != null || result?.authenticated !== true)
               return resolve(new FailureResponse(error?.message ?? "authentication failed"));
-            resolve(new SuccessResponse(result.claimedIdentifier!, query));
+            resolve(new SuccessResponse(result.claimedIdentifier ?? null, query));
           }),
         ),
     );
@@ -271,6 +396,7 @@ class MissingResponse extends Response {
 export class OpenID {
   static TimeoutResponse = TimeoutResponse;
   static MissingResponse = MissingResponse;
+  declare static SimpleAuth: typeof SimpleAuth;
   static HTTP_METHODS = ["GET", "HEAD", "PUT", "POST", "DELETE", "OPTIONS"];
   static RESPONSE = "rack.openid.response";
   static AUTHENTICATE_HEADER = "WWW-Authenticate";
@@ -285,7 +411,7 @@ export class OpenID {
           if (Array.isArray(value)) {
             return `${key}="${value.join(",")}"`;
           } else {
-            return `${key}="${String(value)}"`;
+            return `${key}="${rbObjAsString(value)}"`;
           }
         })
         .join(", ")
@@ -319,10 +445,12 @@ export class OpenID {
     this._store = store ?? this.defaultStore();
   }
 
+  /** @missingRailsArgs sanitize_params! — PERMANENT */
   async call(env: RackEnv): Promise<RackResponse> {
     const req = new Request(env);
 
-    this.sanitizeParamsBang(req.params);
+    this.sanitizeParamsBang(req.GET);
+    this.sanitizeParamsBang(req.POST);
 
     if (req.params["openid.mode"] != null) {
       await this.completeAuthentication(env);

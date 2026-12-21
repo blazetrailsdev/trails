@@ -5,5 +5,10 @@
     "rootDir": "."
   },
   "include": ["test"],
-  "references": [{ "path": "./tsconfig.json" }, { "path": "../vitest-matchers" }]
+  "references": [
+    { "path": "./tsconfig.json" },
+    { "path": "../rack-session" },
+    { "path": "../rack-test" },
+    { "path": "../vitest-matchers" }
+  ]
 }

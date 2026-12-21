@@ -1411,20 +1411,28 @@
     "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
   },
   "omniauth-openid": {
-    "rows": 1,
+    "rows": 4,
     "excluded": [
+      "rack/openid.ts::AXError",
       "rack/openid.ts::CancelResponse",
       "rack/openid.ts::CheckIDRequest",
       "rack/openid.ts::Consumer",
       "rack/openid.ts::FailureResponse",
+      "rack/openid.ts::FetchResponse",
       "rack/openid.ts::Memory",
+      "rack/openid.ts::NamespaceError",
       "rack/openid.ts::OpenIDError",
       "rack/openid.ts::Response",
+      "rack/openid.ts::SRegResponse",
       "rack/openid.ts::SetupNeededResponse",
       "rack/openid.ts::SuccessResponse"
     ],
     "unwalked": [],
-    "residue": { "rack/openid.ts::OpenID": "Rack::OpenID" }
+    "residue": {
+      "omniauth/openid/version.ts::OpenID": "OmniAuth::OpenID",
+      "omniauth/openid/version.ts::Version": "OmniAuth::OpenID::Version",
+      "rack/openid.ts::OpenID": "Rack::OpenID"
+    }
   },
   "omniauth-rails-csrf-protection": { "rows": 2, "excluded": [], "unwalked": [], "residue": {} },
   "orm-adapter": {
