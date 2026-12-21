@@ -53,7 +53,11 @@ describe("UnreadRoomsTest", () => {
       await t.performEnqueuedJobs({ only: BroadcastUnreadRoomJob }, async () => {
         await t.sendMessage(kevin, "Hello!!");
         await t.sendMessage(kevin, "Talking to myself?");
-        await kevin.locator(".message__body", { hasText: "Talking to myself?" }).waitFor();
+        await kevin
+          .locator(".message:not([data-pending-message]) .message__body", {
+            hasText: "Talking to myself?",
+          })
+          .waitFor();
       });
     });
 
