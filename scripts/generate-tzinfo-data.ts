@@ -2,15 +2,21 @@
  * Generates the TS definition modules `TZInfo::DataSources::RubyDataSource`
  * loads from a tzinfo-data Format 1 or Format 2 tree (`<src>/tzinfo/data/**.rb`), one TS
  * module per Ruby file, plus `load-path.ts`, which imports every module
- * statically and `rbProvide`s its feature, as `require 'tzinfo/data'` is
- * synchronous, and exports the `TZInfo.loadPath` table `RubyDataSource.load`
- * awaits. Each module opens its Ruby modules on the
+ * statically and `rbProvide`s its feature, and exports the `TZInfo.loadPath`
+ * table `RubyDataSource.load` awaits. Each module opens its Ruby modules on the
  * `TZInfo` namespace and makes the same definer calls, in the same order.
+ *
+ * With `js`, each module imports no package: it exports its body as a function
+ * of `TopLevel` and `include`. `packages/tzinfo/lib/index.ts` loads one with
+ * Node's `require` on the first lookup of its zone and passes its own
+ * ruby-compat, which in a bundle or under vitest is not the copy Node would
+ * resolve. `load-path.js`, exported as `@blazetrails/tzinfo/data/all`, runs
+ * and provides them all, for a bundle with no filesystem.
  *
  * Run with `pnpm tsx scripts/generate-tzinfo-data.ts <src> <out> <location> [js]`;
  * `<location>` is `TZInfo::Data::LOCATION`, the root of the load-path keys,
  * or `-` for none. `packages/tzinfo`'s `build:data` writes the vendored
- * tzinfo-data gem to `dist/tzinfo-data` this way, as `@blazetrails/tzinfo/data`.
+ * tzinfo-data gem to `dist/tzinfo-data` this way.
  * The checked-in fixtures are
  * `vendor/tzinfo/v2.0.6/test/tzinfo-data2` → `packages/tzinfo/test/tzinfo-data2`
  * (location `tzinfo-data2`), formatted with prettier after generation.
@@ -119,6 +125,24 @@ export function translate(source: string): string {
   ].join("\n");
 }
 
+/** The JS module that exports the statements of `ts` as a function of the bindings it imports. */
+function definition(ts: string): string {
+  const lines = stripTypeScriptTypes(ts)
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter((line) => line !== "");
+  const isImport = (line: string) => line.startsWith("import ");
+  const required = lines.flatMap((line) => /^import "(\..+)";$/.exec(line)?.[1] ?? []);
+  return [
+    ...required.map((file, i) => `import required${i} from "${file}";`),
+    "export default (TopLevel, include) => {",
+    ...required.map((_, i) => `required${i}(TopLevel, include);`),
+    ...lines.filter((line) => !isImport(line)),
+    "};",
+    "",
+  ].join("\n");
+}
+
 async function rubyFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
   return entries
@@ -130,7 +154,7 @@ async function rubyFiles(dir: string): Promise<string[]> {
 /**
  * Writes every module under `out`, answering the paths written. A `null`
  * location writes no `LOCATION`, as the tzinfo-data gem's own `data.rb` has
- * none, and `"js"` writes type-stripped modules plus a `load-path.d.ts`.
+ * none, and `"js"` writes each module as a {@link definition}.
  */
 export async function generate(
   src: string,
@@ -139,7 +163,7 @@ export async function generate(
   ext: "ts" | "js" = "ts",
 ): Promise<string[]> {
   const emit = async (target: string, ts: string) => {
-    await writeFile(target, ext === "js" ? stripTypeScriptTypes(ts) : ts);
+    await writeFile(target, ext === "js" ? definition(ts) : ts);
   };
   const dataDir = join(src, "tzinfo", "data");
   await rm(out, { recursive: true, force: true });
@@ -177,6 +201,26 @@ export async function generate(
   );
   written.push(data);
   const loadPathFile = join(out, `load-path.${ext}`);
+  if (ext === "js") {
+    await writeFile(
+      loadPathFile,
+      [
+        'import { include } from "@blazetrails/ruby-compat/include";',
+        'import { rbProvide } from "@blazetrails/ruby-compat/load";',
+        'import { TopLevel } from "@blazetrails/ruby-compat/object";',
+        ...provided.map(([, rel], i) => `import definition${i} from "./${rel}.js";`),
+        "",
+        ...provided.flatMap(([key], i) => [
+          `definition${i}(TopLevel, include);`,
+          `rbProvide(${JSON.stringify(key)});`,
+        ]),
+        "",
+      ].join("\n"),
+    );
+    const declarations = join(out, "load-path.d.ts");
+    await writeFile(declarations, "export {};\n");
+    return [...written, loadPathFile, declarations].sort();
+  }
   await emit(
     loadPathFile,
     [
@@ -189,14 +233,6 @@ export async function generate(
     ].join("\n"),
   );
   written.push(loadPathFile);
-  if (ext === "js") {
-    const declarations = join(out, "load-path.d.ts");
-    await writeFile(
-      declarations,
-      "export declare const loadPath: Record<string, () => Promise<unknown>>;\n",
-    );
-    written.push(declarations);
-  }
   return written.sort();
 }
 

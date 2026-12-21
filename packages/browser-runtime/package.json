@@ -26,6 +26,7 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/turbo": "workspace:*",
+    "@blazetrails/tzinfo": "workspace:*",
     "@hotwired/turbo-rails": "8.0.23",
     "@js-temporal/polyfill": "^0.5.1",
     "@noble/ciphers": "^2.0.0",

@@ -286,6 +286,8 @@ export default {
       const { I18n } = TopLevel;
       return new Response([I18n.t("guest.hello"), I18n.t("host.hello"), I18n.t("host.hello", { locale: "fr" })].join());
     }
+    if (pathname === "/zone")
+      return new Response(TopLevel.TZInfo.DataSource.get().getTimezoneInfo("Europe/London").identifier);
     if (pathname === "/available")
       return new Response([TopLevel.ActiveStorage.VIPS_AVAILABLE, TopLevel.ActiveStorage.MINIMAGICK_AVAILABLE].join());
     if (pathname === "/variant") {
@@ -341,7 +343,7 @@ if (${target === "cloudflare-worker"}) {
   });
 }
 const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/available", "${target !== "cloudflare-worker"},true"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/available", "${target !== "cloudflare-worker"},true"], ["/zone", "Europe/London"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));
@@ -360,7 +362,7 @@ process.exit();`;
           env,
         });
         expect(stdout.match(/^served .*$/gm)).toEqual([
-          ...Array<string>(7).fill("served 200 true"),
+          ...Array<string>(8).fill("served 200 true"),
           "served 404 true",
           "served 200 true",
         ]);

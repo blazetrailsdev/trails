@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Time } from "@blazetrails/date";
-import { Rational } from "@blazetrails/ruby-compat";
-import { InvalidTimezoneIdentifier, Timezone } from "../lib/index.js";
+import { NotImplementedError, Rational } from "@blazetrails/ruby-compat";
+import {
+  InvalidTimezoneIdentifier,
+  type LinkedTimezoneInfo,
+  TZInfo,
+  Timezone,
+} from "../lib/index.js";
 import { assertSubProcessReturns } from "./support/test-utils.js";
 
 describe("Timezone offsets and abbreviations from the cached transition interval", () => {
@@ -72,17 +77,56 @@ describe("Timezone abbreviations answer tzdata's, as TZInfo does", () => {
   });
 });
 
-describe("tzinfo/data reached through a static import", () => {
-  it("default data source is the Ruby data source without an awaited load", async () => {
+describe("tzinfo/data loaded on first use", () => {
+  it("loads the indexes with the data source and each definition with its zone", async () => {
     await assertSubProcessReturns(
-      ["TZInfo::DataSources::RubyDataSource", "Europe/London"],
+      [
+        "undefined",
+        "TZInfo::DataSources::RubyDataSource",
+        "Indexes,VERSION,Version",
+        "Etc/UTC",
+        "UTC",
+        "Etc/UTC",
+        "Etc,UTC",
+        "UTC",
+      ],
       async (puts) => {
         const { rbModName } = await import("@blazetrails/ruby-compat");
         const { TZInfo } = await import("../lib/index.js");
+        const loaded = TZInfo as unknown as {
+          Data?: { Definitions: { Etc: object } };
+        };
+        puts(loaded.Data);
         const dataSource = TZInfo.DataSource.get();
         puts(rbModName(dataSource.constructor));
-        puts(dataSource.getTimezoneInfo("Europe/London").identifier);
+        puts(Object.keys(loaded.Data!).sort());
+        const link = dataSource.getTimezoneInfo("UTC") as LinkedTimezoneInfo;
+        puts(link.linkToIdentifier);
+        puts(Object.keys(loaded.Data!.Definitions));
+        puts(dataSource.getTimezoneInfo(link.linkToIdentifier).identifier);
+        puts(Object.keys(loaded.Data!.Definitions).sort());
+        puts(Object.keys(loaded.Data!.Definitions.Etc));
       },
     );
+  });
+
+  it("raises InvalidTimezoneIdentifier for an unknown zone", () => {
+    expect(() =>
+      new TZInfo.DataSources.RubyDataSource().getTimezoneInfo("Nowhere/Special"),
+    ).toThrow(InvalidTimezoneIdentifier);
+  });
+
+  it("provides every zone through tzinfo/data/all where nothing can be required", async () => {
+    await assertSubProcessReturns(["Europe/London"], async (puts) => {
+      const { registerFeatureLoad } = await import("@blazetrails/ruby-compat/load");
+      const { TZInfo } = await import("../lib/index.js");
+      registerFeatureLoad("tzinfo/data", () => false);
+      await import("@blazetrails/tzinfo/data/all");
+      puts(TZInfo.DataSource.get().getTimezoneInfo("Europe/London").identifier);
+    });
   }, 60_000);
+
+  it("rejects the zoneinfo data source", () => {
+    expect(() => TZInfo.DataSource.set("zoneinfo")).toThrow(NotImplementedError);
+  });
 });

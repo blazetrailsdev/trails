@@ -248,6 +248,8 @@ const { PACKAGES, consoleLine, packageShim, syntaxErrors, transpile } = await lo
   import("./modules.ts"),
 );
 await load(import("@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js"));
+await load(import("@blazetrails/tzinfo"));
+await load(import("@blazetrails/tzinfo/data/all"));
 const { installTemplateCompiler } = await load(import("./template-compiler.ts"));
 const { templateProblems } = await load(import("./template-problems.ts"));
 installTemplateCompiler();

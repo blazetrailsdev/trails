@@ -16,10 +16,12 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./data": {
+    "./data": "./dist/tzinfo-data/tzinfo/data.js",
+    "./data/all": {
       "types": "./dist/tzinfo-data/load-path.d.ts",
       "default": "./dist/tzinfo-data/load-path.js"
     },
+    "./data/*": "./dist/tzinfo-data/tzinfo/data/*.js",
     "./package.json": "./package.json"
   },
   "files": [

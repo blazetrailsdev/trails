@@ -363,6 +363,7 @@ export {
   setFileEvaluation,
   setLoadImporter,
   rbProvide,
+  registerFeatureLoad,
   rbRequireLoaded,
 } from "./load.js";
 export { OptionParser } from "./optparse.js";

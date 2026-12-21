@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { rbHash } from "@blazetrails/ruby-compat";
-import { Timestamp, TimezoneOffset, TimezoneTransition } from "../lib/index.js";
-import { assertEqualWithOffset } from "./support/test-utils.js";
+import {
+  Timestamp,
+  TimestampWithOffset,
+  TimezoneOffset,
+  TimezoneTransition,
+} from "../lib/index.js";
+import {
+  assertEqualWithOffset,
+  assertEqualWithOffsetAndTimezoneOffset,
+} from "./support/test-utils.js";
 
 type Args = [number, number, string];
 
@@ -36,6 +44,44 @@ describe("TCTimezoneTransition", () => {
     const t = transition([3600, 3600, "TDT"], [3600, 0, "TST"], 1148949080);
 
     assertEqualWithOffset(Timestamp.utc(1148949080), t.at());
+  });
+
+  it("local end at", () => {
+    const t1 = transition([3600, 3600, "TDT"], [3600, 0, "TST"], 1148949080);
+    const t2 = transition([7200, 0, "TST"], [7200, 3600, "TDT"], 1148949080);
+    const t3 = transition([-3600, 3600, "TDT"], [-3600, 0, "TST"], 1148949080);
+
+    assertEqualWithOffsetAndTimezoneOffset(
+      new TimestampWithOffset(1148949080, 0, 3600).setTimezoneOffset(t1.previousOffset),
+      t1.localEndAt(),
+    );
+    assertEqualWithOffsetAndTimezoneOffset(
+      new TimestampWithOffset(1148949080, 0, 10800).setTimezoneOffset(t2.previousOffset),
+      t2.localEndAt(),
+    );
+    assertEqualWithOffsetAndTimezoneOffset(
+      new TimestampWithOffset(1148949080, 0, -3600).setTimezoneOffset(t3.previousOffset),
+      t3.localEndAt(),
+    );
+  });
+
+  it("local start at", () => {
+    const t1 = transition([3600, 3600, "TDT"], [3600, 0, "TST"], 1148949080);
+    const t2 = transition([7200, 0, "TST"], [7200, 3600, "TDT"], 1148949080);
+    const t3 = transition([-3600, 3600, "TDT"], [-3600, 0, "TST"], 1148949080);
+
+    assertEqualWithOffsetAndTimezoneOffset(
+      new TimestampWithOffset(1148949080, 0, 7200).setTimezoneOffset(t1.offset),
+      t1.localStartAt(),
+    );
+    assertEqualWithOffsetAndTimezoneOffset(
+      new TimestampWithOffset(1148949080, 0, 7200).setTimezoneOffset(t2.offset),
+      t2.localStartAt(),
+    );
+    assertEqualWithOffsetAndTimezoneOffset(
+      new TimestampWithOffset(1148949080, 0, 0).setTimezoneOffset(t3.offset),
+      t3.localStartAt(),
+    );
   });
 
   it("equality", () => {
