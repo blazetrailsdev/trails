@@ -74,21 +74,18 @@ function distKey(dir: string): Promise<string> {
   if (key === undefined) {
     key = (async () => {
       const root = path.join(ROOT_DIR, "packages", dir);
-      const entries = await fs
-        .readdir(root, { recursive: true, withFileTypes: true })
-        .catch(() => []);
-      const files = entries
-        .filter((e) => e.isFile())
-        .map((e) => path.join(e.parentPath, e.name))
-        .filter((file) => {
-          const [top, ...rest] = path.relative(root, file).split(path.sep);
-          return (
-            top !== "node_modules" &&
-            top !== "lib" &&
-            top !== "test" &&
-            !rest.includes("node_modules")
-          );
-        });
+      const files: string[] = [];
+      const walk = async (sub: string, top: boolean): Promise<void> => {
+        const entries = await fs.readdir(sub, { withFileTypes: true }).catch(() => []);
+        for (const e of entries) {
+          if (e.name === "node_modules") continue;
+          if (top && (e.name === "lib" || e.name === "test")) continue;
+          const full = path.join(sub, e.name);
+          if (e.isDirectory()) await walk(full, false);
+          else if (e.isFile()) files.push(full);
+        }
+      };
+      await walk(root, true);
       return contentFingerprint(files, root);
     })();
     distKeys.set(dir, key);
