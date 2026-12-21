@@ -166,7 +166,7 @@ declare module "@blazetrails/ruby-compat/object" {
             ): { first(): string | undefined; toAry(): string[]; toA(): string[] } | undefined;
           };
         };
-        initialized(): boolean;
+        isInitialized(): boolean;
         initializeBang(): Promise<unknown>;
         reloadRoutesUnlessLoaded(): boolean;
         routes(): {

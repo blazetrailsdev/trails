@@ -162,11 +162,11 @@ export class Trails {
     return app.initializeBang(group);
   }
 
-  static initialized(): boolean {
+  static isInitialized(): boolean {
     const app = Trails.application;
     if (!app)
       throw new Error("Trails.application is not set — register an Application subclass first.");
-    return app.initialized();
+    return app.isInitialized();
   }
 
   static get backtraceCleaner(): BacktraceCleaner {

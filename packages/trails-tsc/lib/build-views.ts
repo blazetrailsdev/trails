@@ -78,8 +78,8 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
     }
   }
   const application = TopLevel.Trails?.application;
-  if (application && !application.initialized()) await application.initializeBang();
-  if (application?.initialized()) {
+  if (application && !application.isInitialized()) await application.initializeBang();
+  if (application?.isInitialized()) {
     await application.reloadRoutesUnlessLoaded();
   } else if (application) {
     for (const ext of ["ts", "js"]) {

@@ -407,11 +407,11 @@ Trails.configuration!.afterRoutesLoaded(() => {
   it("initialize can be called at any time", async () => {
     await import(await t.appPath("config", "application.ts"));
 
-    expect(Trails.initialized()).toBeFalsy();
-    expect(Trails.application!.initialized()).toBeFalsy();
+    expect(Trails.isInitialized()).toBeFalsy();
+    expect(Trails.application!.isInitialized()).toBeFalsy();
     await Trails.initializeBang();
-    expect(Trails.initialized()).toBeTruthy();
-    expect(Trails.application!.initialized()).toBeTruthy();
+    expect(Trails.isInitialized()).toBeTruthy();
+    expect(Trails.application!.isInitialized()).toBeTruthy();
   });
 
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "The application loader is Zeitwerk"

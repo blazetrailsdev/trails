@@ -30,7 +30,7 @@ describe("declare-free models", () => {
     const set = routes();
     TopLevel.Trails = {
       application: {
-        initialized: () => true,
+        isInitialized: () => true,
         reloadRoutesUnlessLoaded: async () => true,
         routes: () => set,
       },
@@ -53,7 +53,7 @@ describe("declare-free models", () => {
     });
     TopLevel.Trails = {
       application: {
-        initialized: () => true,
+        isInitialized: () => true,
         reloadRoutesUnlessLoaded: async () => true,
         routes: () => set,
       },
@@ -141,7 +141,7 @@ describe("declare-free models", () => {
     const set = routes();
     TopLevel.Trails = {
       application: {
-        initialized: () => true,
+        isInitialized: () => true,
         reloadRoutesUnlessLoaded: async () => true,
         routes: () => set,
       },

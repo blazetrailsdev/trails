@@ -13,6 +13,7 @@ export class VitestResult implements Result {
   failure: string | null;
   resultCode: string;
   sourceLocation: [string, number];
+  assertions: number;
 
   constructor(testCase: TestCase) {
     const result = testCase.result();
@@ -21,6 +22,7 @@ export class VitestResult implements Result {
     this.klass = testCase.parent.type === "suite" ? testCase.parent.fullName : "";
     this.time = (testCase.diagnostic()?.duration ?? 0) / 1000;
     this.sourceLocation = [testCase.module.moduleId, testCase.location?.line ?? 0];
+    this.assertions = (testCase.meta() as { assertions?: number }).assertions ?? 0;
     if (result.state === "skipped") {
       this.resultCode = "S";
       this.failure = result.note ?? "";
@@ -106,10 +108,11 @@ export default class VitestReporter implements Reporter {
     const codes = this.results.map((result) => result.resultCode);
     const count = (code: string) => codes.filter((resultCode) => resultCode === code).length;
     const totalTime = (performance.now() - this.startTime) / 1000;
+    const assertions = this.results.reduce((sum, result) => sum + result.assertions, 0);
     if (env.TRAILS_TEST_VERBOSE == null) STDOUT.puts();
     STDOUT.puts();
     STDOUT.puts(
-      `Finished in ${totalTime.toFixed(6)}s, ${(codes.length / totalTime).toFixed(4)} runs/s.`,
+      `Finished in ${totalTime.toFixed(6)}s, ${(codes.length / totalTime).toFixed(4)} runs/s, ${(assertions / totalTime).toFixed(4)} assertions/s.`,
     );
     for (const error of errors) {
       if (error.message.startsWith("Transform failed with ")) {
@@ -123,7 +126,7 @@ export default class VitestReporter implements Reporter {
       STDOUT.puts(missing ? `cannot load such file -- ${missing[1]}` : error.message);
     }
     STDOUT.puts(
-      `${codes.length} runs, ${count("F")} failures, ${count("E") + errors.length} errors, ${count("S")} skips`,
+      `${codes.length} runs, ${assertions} assertions, ${count("F")} failures, ${count("E") + errors.length} errors, ${count("S")} skips`,
     );
   }
 }

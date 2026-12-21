@@ -382,13 +382,15 @@ describe("PostTest", () => {
   it("run single file", async (t) => {
     await t.createTestFile("models", "foo");
     await t.createTestFile("models", "bar");
-    expect(await t.runTestCommand("test/models/foo.test.ts")).toMatch("1 runs, 0 failures");
+    expect(await t.runTestCommand("test/models/foo.test.ts")).toMatch(
+      "1 runs, 1 assertions, 0 failures",
+    );
   });
   it("run single file with absolute path", async (t) => {
     await t.createTestFile("models", "foo");
     await t.createTestFile("models", "bar");
     expect(await t.runTestCommand(`${await t.appPath()}/test/models/foo.test.ts`)).toMatch(
-      "1 runs, 0 failures",
+      "1 runs, 1 assertions, 0 failures",
     );
   });
 
@@ -396,7 +398,7 @@ describe("PostTest", () => {
     await t.createTestFile("models", "foo");
     await t.createTestFile("models", "bar");
     expect(await t.runTestCommand("test/models/foo.test.ts test/models/bar.test.ts")).toMatch(
-      "2 runs, 0 failures",
+      "2 runs, 2 assertions, 0 failures",
     );
   });
 
@@ -410,7 +412,7 @@ describe("PostTest", () => {
       await t.runTestCommand(
         `${appPath}/test/models/foo.test.ts ${appPath}/test/controllers/foobar-controller.test.ts`,
       ),
-    ).toMatch("2 runs, 0 failures");
+    ).toMatch("2 runs, 2 assertions, 0 failures");
   });
 
   it("run models", async (t) => {
@@ -420,7 +422,7 @@ describe("PostTest", () => {
     const output = await t.runTestCommand("test/models");
     expect(output).toMatch("FooTest");
     expect(output).toMatch("BarTest");
-    expect(output).toMatch("2 runs, 0 failures");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures");
   });
 
   it("run helpers", async (t) => {
@@ -430,7 +432,7 @@ describe("PostTest", () => {
     const output = await t.runTestCommand("test/helpers");
     expect(output).toMatch("FooHelperTest");
     expect(output).toMatch("BarHelperTest");
-    expect(output).toMatch("2 runs, 0 failures");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures");
   });
 
   it("run controllers", async (t) => {
@@ -440,7 +442,7 @@ describe("PostTest", () => {
     const output = await t.runTestCommand("test/controllers");
     expect(output).toMatch("FooControllerTest");
     expect(output).toMatch("BarControllerTest");
-    expect(output).toMatch("2 runs, 0 failures");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures");
   });
 
   it("run mailers", async (t) => {
@@ -450,7 +452,7 @@ describe("PostTest", () => {
     const output = await t.runTestCommand("test/mailers");
     expect(output).toMatch("FooMailerTest");
     expect(output).toMatch("BarMailerTest");
-    expect(output).toMatch("2 runs, 0 failures");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures");
   });
 
   it("run jobs", async (t) => {
@@ -460,7 +462,7 @@ describe("PostTest", () => {
     const output = await t.runTestCommand("test/jobs");
     expect(output).toMatch("FooJobTest");
     expect(output).toMatch("BarJobTest");
-    expect(output).toMatch("2 runs, 0 failures");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures");
   });
 
   it("run integration", async (t) => {
@@ -468,7 +470,7 @@ describe("PostTest", () => {
     await t.createTestFile("models", "foo");
     const output = await t.runTestCommand("test/integration");
     expect(output).toMatch("FooIntegration");
-    expect(output).toMatch("1 runs, 0 failures");
+    expect(output).toMatch("1 runs, 1 assertions, 0 failures");
   });
 
   it("run all suites", async (t) => {
@@ -487,7 +489,7 @@ describe("PostTest", () => {
     for (const suite of suites) await t.createTestFile(suite, `foo_${suite}`);
     const output = await t.runTestCommand("");
     for (const suite of suites) expect(output).toMatch(`Foo${camelize(suite)}Test`);
-    expect(output).toMatch("10 runs, 0 failures");
+    expect(output).toMatch("10 runs, 10 assertions, 0 failures");
   });
 
   it("run units", async (t) => {
@@ -500,7 +502,7 @@ describe("PostTest", () => {
     expect(output).toMatch("FooTest");
     expect(output).toMatch("BarHelperTest");
     expect(output).toMatch("BazUnitTest");
-    expect(output).toMatch("3 runs, 0 failures");
+    expect(output).toMatch("3 runs, 3 assertions, 0 failures");
   });
 
   it("run all takes options", async (t) => {
@@ -527,7 +529,7 @@ describe("PostTest", () => {
     const output = await t.trails("test:channels", { allowFailure: true });
     expect(output).toMatch("FooChannelTest");
     expect(output).toMatch("BarChannelTest");
-    expect(output).toMatch("2 runs, 0 failures");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures");
   });
 
   it("run mailboxes", async (t) => {
@@ -538,7 +540,7 @@ describe("PostTest", () => {
     const output = await t.trails("test:mailboxes", { allowFailure: true });
     expect(output).toMatch("FooMailboxTest");
     expect(output).toMatch("BarMailboxTest");
-    expect(output).toMatch("2 runs, 0 failures");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures");
   });
 
   it("run functionals", async (t) => {
@@ -551,7 +553,7 @@ describe("PostTest", () => {
     expect(output).toMatch("FooMailerTest");
     expect(output).toMatch("BarControllerTest");
     expect(output).toMatch("BazFunctionalTest");
-    expect(output).toMatch("3 runs, 0 failures");
+    expect(output).toMatch("3 runs, 3 assertions, 0 failures");
   });
 
   it("run named test", async (t) => {
@@ -659,11 +661,11 @@ describe("PostTest", () => {
 
     let output = await t.runTestCommand("test/models/post.test.ts -n 'foo'");
     expect(output).toMatch("hello foo");
-    expect(output).toMatch("1 runs, 0 failures");
+    expect(output).toMatch("1 runs, 1 assertions, 0 failures");
 
     output = await t.runTestCommand("test/models/post.test.ts -n 'foo +  + again'");
     expect(output).toMatch("hello again");
-    expect(output).toMatch("1 runs, 0 failures");
+    expect(output).toMatch("1 runs, 1 assertions, 0 failures");
   });
 
   it("declarative style regexp filter", async (t) => {
@@ -700,7 +702,7 @@ describe("PostTest", () => {
     expect(output).toMatch("hello foo");
     expect(output).toMatch("hello again foo");
     expect(output).toMatch("hello bar");
-    expect(output).toMatch("3 runs, 0 failures");
+    expect(output).toMatch("3 runs, 3 assertions, 0 failures");
   });
 
   it("declarative style regexp filter with minitest spec", async (t) => {
@@ -737,7 +739,7 @@ describe("PostTest", () => {
     expect(output).toMatch("hello foo");
     expect(output).toMatch("hello again foo");
     expect(output).toMatch("hello bar");
-    expect(output).toMatch("3 runs, 0 failures");
+    expect(output).toMatch("3 runs, 3 assertions, 0 failures");
   });
 
   it("output inline by default", async (t) => {
@@ -750,7 +752,7 @@ describe("PostTest", () => {
     await t.createTestFile("models", "post", { pass: false });
 
     const output = await t.runTestCommand("test/models/post.test.ts");
-    expect(output).toMatch(/Finished in.*1 runs/s);
+    expect(output).toMatch(/Finished in.*1 runs, 1 assertions/s);
   });
 
   it("fail fast", async (t) => {
@@ -783,7 +785,7 @@ describe("PostTest", () => {
     const output = await t.runTestCommand("test/models test/controllers");
     expect(output).toMatch("AccountTest");
     expect(output).toMatch("AccountsControllerTest");
-    expect(output).toMatch("2 runs, 0 failures, 0 errors, 0 skips");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures, 0 errors, 0 skips");
   });
 
   it("run multiple folders with absolute paths", async (t) => {
@@ -795,7 +797,7 @@ describe("PostTest", () => {
     const output = await t.runTestCommand(`${appPath}/test/models ${appPath}/test/controllers`);
     expect(output).toMatch("AccountTest");
     expect(output).toMatch("AccountsControllerTest");
-    expect(output).toMatch("2 runs, 0 failures, 0 errors, 0 skips");
+    expect(output).toMatch("2 runs, 2 assertions, 0 failures, 0 errors, 0 skips");
   });
 
   it("run relative path with trailing slash", async (t) => {
@@ -804,7 +806,7 @@ describe("PostTest", () => {
 
     const output = await t.runTestCommand("test/models/");
     expect(output).toMatch("AccountTest");
-    expect(output).toMatch("1 runs, 0 failures, 0 errors, 0 skips");
+    expect(output).toMatch("1 runs, 1 assertions, 0 failures, 0 errors, 0 skips");
   });
 
   it("run relative path with leading dot slash", async (t) => {
@@ -813,7 +815,7 @@ describe("PostTest", () => {
 
     const output = await t.runTestCommand("./test/models/account.test.ts");
     expect(output).toMatch("AccountTest");
-    expect(output).toMatch("1 runs, 0 failures, 0 errors, 0 skips");
+    expect(output).toMatch("1 runs, 1 assertions, 0 failures, 0 errors, 0 skips");
   });
 
   it("run windows style path", async (t) => {
@@ -822,7 +824,7 @@ describe("PostTest", () => {
 
     const output = await t.runTestCommand("test\\\\models");
     expect(output).toMatch("AccountTest");
-    expect(output).toMatch("1 runs, 0 failures, 0 errors, 0 skips");
+    expect(output).toMatch("1 runs, 1 assertions, 0 failures, 0 errors, 0 skips");
   });
 
   it("mix files and line filters", async (t) => {
@@ -903,7 +905,7 @@ describe("PostTest", () => {
     expect(output).toMatch("first");
     expect(output).toMatch("second");
     expect(output).not.toMatch("third");
-    expect(output).toMatch("2 runs, 0 failures");
+    expect(output).toMatch("2 runs, 0 assertions, 0 failures");
   });
 
   it("more than one line filter with multiple files", async (t) => {
@@ -1021,27 +1023,33 @@ describe("AccountsTest", () => {
     );
 
     const output = await t.runTestCommand("");
-    expect(output).toMatch("0 runs, 0 failures, 0 errors, 0 skips");
+    expect(output).toMatch("0 runs, 0 assertions, 0 failures, 0 errors, 0 skips");
   });
 
   it("run does not load file from the fixture folder", async (t) => {
     await t.createTestFile("fixtures", "smoke_foo");
 
-    expect(await t.runTestCommand("")).toMatch("0 runs, 0 failures, 0 errors, 0 skips");
+    expect(await t.runTestCommand("")).toMatch(
+      "0 runs, 0 assertions, 0 failures, 0 errors, 0 skips",
+    );
   });
 
   it("can exclude files from being tested via default trails command by setting DEFAULT TEST EXCLUDE env var", async (t) => {
     await t.createTestFile("smoke", "smoke_foo");
 
     await t.switchEnv("DEFAULT_TEST_EXCLUDE", "test/smoke/**/*.test.ts", async () => {
-      expect(await t.runTestCommand("")).toMatch("0 runs, 0 failures, 0 errors, 0 skips");
+      expect(await t.runTestCommand("")).toMatch(
+        "0 runs, 0 assertions, 0 failures, 0 errors, 0 skips",
+      );
     });
   });
 
   it("run app without trails loaded", async (t) => {
     await t.appFile("config/boot.ts", "// Set up anything that must run before trails loads.\n");
 
-    expect(await t.runTestCommand("")).toMatch("0 runs, 0 failures, 0 errors, 0 skips");
+    expect(await t.runTestCommand("")).toMatch(
+      "0 runs, 0 assertions, 0 failures, 0 errors, 0 skips",
+    );
   });
 
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "Tests run under Vitest through package.json scripts, not `bin/rake test` or a bare interpreter"
