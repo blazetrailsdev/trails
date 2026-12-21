@@ -10,10 +10,9 @@ import type { SortOptions } from "./commands/keys.js";
 import type { BlessScanOptions } from "./commands/bless.js";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { BaseConnectionError, ConnectionError, SubscriptionError } from "./errors.js";
+import { BaseConnectionError, CommandError, ConnectionError, SubscriptionError } from "./errors.js";
 import { HashRing } from "./hash-ring.js";
 import { Redis, type RedisOptions } from "./redis.js";
-import type { Subscription } from "./subscribe.js";
 import { VERSION } from "./version.js";
 
 type DistributedOptions = RedisOptions & { tag?: RegExp; ring?: HashRing<Redis> };
@@ -1178,17 +1177,14 @@ export class Distributed {
   }
 
   async subscribe(channel: string, ...channelsAndBlock: unknown[]): Promise<unknown> {
-    const block = (rbBlockGivenP(channelsAndBlock.at(-1)) ? channelsAndBlock.pop() : undefined) as (
-      on: Subscription,
-    ) => unknown;
-    const channels = channelsAndBlock as string[];
+    const channels = channelsAndBlock.filter((c) => !rbBlockGivenP(c)) as string[];
     if (channels.length === 0) {
       this._subscribedNode = this.nodeFor(channel);
-      return await this._subscribedNode.subscribe(channel, block);
+      return await this._subscribedNode.subscribe(channel, ...channelsAndBlock);
     } else {
       return await this.ensureSameNode("subscribe", [channel, ...channels], (node) => {
         this._subscribedNode = node;
-        return node.subscribe(channel, ...channels, block);
+        return node.subscribe(channel, ...channelsAndBlock);
       });
     }
   }
@@ -1284,6 +1280,36 @@ export class Distributed {
 
   script(subcommand: string, ...args: unknown[]): Promise<unknown[]> {
     return this.onEachNode("script", subcommand, ...args);
+  }
+
+  async function(subcommand: string, ...args: unknown[]): Promise<unknown> {
+    const functionNodes = uniq(this.nodes, (node) => {
+      const config = node._client.config;
+      return [config.path, config.host, config.port];
+    });
+
+    if (String(subcommand).toLowerCase() === "kill") {
+      let notBusy: CommandError | null = null;
+      const killed: unknown[] = [];
+      for (const node of functionNodes) {
+        try {
+          const reply = await node.function("kill");
+          if (reply != null && reply !== false) killed.push(reply);
+        } catch (e) {
+          if (!(e instanceof CommandError && e.message.startsWith("NOTBUSY"))) throw e;
+
+          notBusy = e;
+        }
+      }
+
+      if (killed.length === 0 && notBusy) throw notBusy;
+
+      return killed[0] ?? null;
+    } else {
+      const replies: unknown[] = [];
+      for (const node of functionNodes) replies.push(await node.function(subcommand, ...args));
+      return replies;
+    }
   }
 
   /** @internal */

@@ -1,4 +1,5 @@
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { Hash, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
@@ -140,12 +141,46 @@ export const HashifyClusterSlotStats = (reply: unknown): unknown[] =>
     ];
   });
 
+export const HashifyFunctionList = (reply: unknown): unknown =>
+  (reply as Record<string, unknown>[]).map((library) => {
+    if (!rbObjIsKindOf(library, Hash))
+      library = Object.fromEntries(eachSlice(library as unknown as unknown[], 2));
+    library["functions"] = (library["functions"] as unknown[]).map((func) =>
+      rbObjIsKindOf(func, Hash) ? func : Object.fromEntries(eachSlice(func as unknown[], 2)),
+    );
+    return library;
+  });
+
+export const HashifyFunctionStats = (reply: unknown): unknown => {
+  if (!rbObjIsKindOf(reply, Hash)) reply = Object.fromEntries(eachSlice(reply as unknown[], 2));
+
+  const running = (reply as Record<string, unknown>)["running_script"];
+  if (Array.isArray(running))
+    (reply as Record<string, unknown>)["running_script"] = Object.fromEntries(
+      eachSlice(running, 2),
+    );
+
+  let engines = (reply as Record<string, unknown>)["engines"];
+  if (!rbObjIsKindOf(engines, Hash))
+    engines = Object.fromEntries(eachSlice(engines as unknown[], 2));
+  (reply as Record<string, unknown>)["engines"] = Object.fromEntries(
+    Object.entries(engines as Record<string, unknown>).map(([k, stats]) => [
+      k,
+      rbObjIsKindOf(stats, Hash) ? stats : Object.fromEntries(eachSlice(stats as unknown[], 2)),
+    ]),
+  );
+
+  return reply;
+};
+
 export const Noop = (reply: unknown): unknown => reply;
 
 export const Commands = {
   Boolify,
   BoolifySet,
   Hashify,
+  HashifyFunctionList,
+  HashifyFunctionStats,
   Pairify,
   Floatify,
   FloatifyPair,
