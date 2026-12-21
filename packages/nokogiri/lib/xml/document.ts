@@ -395,6 +395,7 @@ export class Document extends Node {
     return new Text(String(string ?? ""), this, block);
   }
 
+  /** @inventedArm isParse5Node — CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
   createCdata(string: unknown, block?: (node: Node) => void): Node {
     const libxml = Nokogiri.LibXml2!;
     const node = new CDATA(
