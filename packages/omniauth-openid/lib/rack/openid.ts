@@ -12,7 +12,6 @@ import { rbNilCheck } from "@blazetrails/ruby-compat/no-method-error";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
-import { VERSION } from "./openid/version.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Store {
@@ -85,16 +84,20 @@ function isTimeout(error: unknown): boolean {
 /** @noRailsEquivalent PERMANENT */
 export abstract class Response {
   static STATUS: string;
+  /** @noRailsEquivalent PERMANENT */
   endpoint: { claimedId: string | null; displayIdentifier: string | null } | null = null;
 
+  /** @noRailsEquivalent PERMANENT */
   get status(): string {
     return (this.constructor as typeof Response).STATUS;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   get identityUrl(): string | null {
     return this.endpoint ? this.endpoint.claimedId : null;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   get displayIdentifier(): string | null {
     return this.endpoint ? this.endpoint.displayIdentifier : null;
   }
@@ -103,6 +106,7 @@ export abstract class Response {
 /** @noRailsEquivalent PERMANENT */
 export class SuccessResponse extends Response {
   static override STATUS = "success";
+  /** @noRailsEquivalent PERMANENT */
   message: Record<string, unknown>;
 
   constructor(claimedIdentifier: string, message: Record<string, unknown>) {
@@ -115,6 +119,7 @@ export class SuccessResponse extends Response {
 /** @noRailsEquivalent PERMANENT */
 export class FailureResponse extends Response {
   static override STATUS = "failure";
+  /** @noRailsEquivalent PERMANENT */
   message: string;
 
   constructor(message: string) {
@@ -131,6 +136,7 @@ export class CancelResponse extends Response {
 /** @noRailsEquivalent PERMANENT */
 export class SetupNeededResponse extends Response {
   static override STATUS = "setup_needed";
+  /** @noRailsEquivalent PERMANENT */
   setupUrl: string | null;
 
   constructor(setupUrl: string | null) {
@@ -141,9 +147,13 @@ export class SetupNeededResponse extends Response {
 
 /** @noRailsEquivalent PERMANENT */
 export class CheckIDRequest {
+  /** @noRailsEquivalent PERMANENT */
   identifier: string;
+  /** @noRailsEquivalent PERMANENT */
   store: Store;
+  /** @noRailsEquivalent PERMANENT */
   returnToArgs: Record<string, string> = {};
+  /** @noRailsEquivalent PERMANENT */
   extensions: unknown[] = [];
 
   constructor(identifier: string, store: Store) {
@@ -151,10 +161,12 @@ export class CheckIDRequest {
     this.store = store;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   addExtension(extensionRequest: unknown): void {
     this.extensions.push(extensionRequest);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   redirectUrl(realm: string, returnTo: string | null = null, immediate = false): Promise<string> {
     const query = Utils.buildQuery(this.returnToArgs);
     const url =
@@ -185,7 +197,9 @@ export class OpenIDError extends Error {}
 
 /** @noRailsEquivalent PERMANENT */
 export class Consumer {
+  /** @noRailsEquivalent PERMANENT */
   session: Record<string, unknown>;
+  /** @noRailsEquivalent PERMANENT */
   store: Store;
 
   constructor(session: Record<string, unknown>, store: Store) {
@@ -193,10 +207,12 @@ export class Consumer {
     this.store = store;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   begin(userUrl: string): CheckIDRequest {
     return new CheckIDRequest(userUrl, this.store);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   complete(query: Record<string, string>, currentUrl: string): Promise<Response> {
     if (query["openid.mode"] === "cancel") return Promise.resolve(new CancelResponse());
     if (query["openid.mode"] === "setup_needed" || query["openid.user_setup_url"] != null)
@@ -228,7 +244,6 @@ class MissingResponse extends Response {
 }
 
 export class OpenID {
-  static VERSION = VERSION;
   static TimeoutResponse = TimeoutResponse;
   static MissingResponse = MissingResponse;
   static HTTP_METHODS = ["GET", "HEAD", "PUT", "POST", "DELETE", "OPTIONS"];
@@ -452,7 +467,10 @@ export class OpenID {
     return oidreq.redirectUrl(trustRoot || realm, returnTo || requestUrl, immediate);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs new — PERMANENT
+   */
   addSimpleRegistrationFields(oidreq: CheckIDRequest, fields: Record<string, unknown>): void {
     const sregreq: Record<string, string> = {};
 
@@ -468,7 +486,10 @@ export class OpenID {
     oidreq.addExtension(new openid.SimpleRegistration(sregreq));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs new — PERMANENT
+   */
   addAttributeExchangeFields(oidreq: CheckIDRequest, fields: Record<string, unknown>): void {
     const axreq: Record<string, string> = {};
 
@@ -488,7 +509,10 @@ export class OpenID {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs new — PERMANENT
+   */
   addOauthFields(oidreq: CheckIDRequest, fields: Record<string, unknown>): void {
     let consumer: unknown;
     let scope: unknown;
