@@ -35,7 +35,10 @@ export function serverPort(options: ServeOptions = {}): number {
   return typeof given === "number" ? given : parseInt(given, 10);
 }
 
-/** @noRailsEquivalent PERMANENT */
+/**
+ * @missingRailsCall require — CONVERGEABLE rb-f-require-file-evaluates-a-natively-imported-file-twice
+ * @noRailsEquivalent PERMANENT
+ */
 export async function serve(options: ServeOptions = {}): Promise<HttpServer> {
   if (getEnv("TRAILS_ENV") === undefined) setEnv("TRAILS_ENV", serverEnvironment(options));
 
