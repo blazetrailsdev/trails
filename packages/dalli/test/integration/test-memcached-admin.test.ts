@@ -12,7 +12,7 @@ describe("memcached admin commands", () => {
           let stats = await dc.stats();
           let servers = Object.keys(stats);
 
-          expect(servers.some((s) => Number.parseInt(stats[s]!["get_hits"]) !== 0)).toBe(true);
+          expect(servers.some((s) => Number.parseInt(stats[s]!["get_hits"]) !== 0)).toBeTruthy();
 
           const statsItems = await dc.stats("items");
           servers = Object.keys(statsItems);
@@ -21,18 +21,18 @@ describe("memcached admin commands", () => {
             servers.every((s) =>
               Object.keys(statsItems[s]!).some((key) => /items:[0-9]+:number/.test(key)),
             ),
-          ).toBe(true);
+          ).toBeTruthy();
 
           const statsSlabs = await dc.stats("slabs");
           servers = Object.keys(statsSlabs);
 
           expect(
             servers.every((s) => Object.keys(statsSlabs[s]!).some((k) => k === "active_slabs")),
-          ).toBe(true);
+          ).toBeTruthy();
 
           const results = await dc.resetStats();
 
-          expect(results.every((x) => x)).toBe(true);
+          expect(results.every((x) => x)).toBeTruthy();
           stats = await dc.stats();
           servers = Object.keys(stats);
 
@@ -49,7 +49,7 @@ describe("memcached admin commands", () => {
           const v = await dc.version();
           const servers = Object.keys(v);
 
-          expect(servers.some((s) => v[s] != null)).toBe(true);
+          expect(servers.some((s) => v[s] != null)).toBeTruthy();
         });
       });
     });
