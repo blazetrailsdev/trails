@@ -59,6 +59,8 @@ function chompdirsep(path: string): string {
  * `rb_home_dir_of` (`vendor/ruby/v3.3.11/file.c:3610`), by its arm for a build
  * without `pwd.h` (`:3631-3634`), as no host exposes a password database: the
  * login name's home is `HOME`, and any other user raises.
+ *
+ * @noRailsEquivalent PERMANENT
  */
 function rbHomeDirOf(user: string): string {
   const dir = user === (env["USER"] ?? env["LOGNAME"]) ? env["HOME"] : null;
@@ -70,6 +72,8 @@ function rbHomeDirOf(user: string): string {
  * `rb_default_home_dir` (`vendor/ruby/v3.3.11/file.c:3650`). The
  * password-database fallback for an unset `HOME` raises its `ArgumentError`
  * (`:3695`), as no host lookup is exposed.
+ *
+ * @noRailsEquivalent PERMANENT
  */
 function rbDefaultHomeDir(): string {
   const dir = env["HOME"];
