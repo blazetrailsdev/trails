@@ -5,6 +5,7 @@ import { XML, Nokogiri } from "../namespaces.js";
 import { Document } from "./document.js";
 import { Node } from "./node.js";
 import { NodeSet } from "./node-set.js";
+import { isParse5Node } from "./node/parse5.js";
 import * as Searchable from "./searchable.js";
 import type { SearchableHost } from "./searchable.js";
 import { ParseOptions } from "./parse-options.js";
@@ -34,9 +35,9 @@ export class DocumentFragment extends Node {
     block?: (options: ParseOptions) => void,
   ) {
     super(
-      document.isXml()
-        ? Nokogiri.LibXml2!.XmlDocument.create().createRoot("root")
-        : defaultTreeAdapter.createDocumentFragment(),
+      isParse5Node(document._node)
+        ? defaultTreeAdapter.createDocumentFragment()
+        : Nokogiri.LibXml2!.XmlDocument.create().createRoot("root"),
       document,
     );
     (this.document as Document).decorate(this);

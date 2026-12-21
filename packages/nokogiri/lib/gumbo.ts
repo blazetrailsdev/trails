@@ -16,7 +16,9 @@ import { rbBuiltinClassName, rbObjRespondTo } from "@blazetrails/ruby-compat/obj
 import { HTML5, Nokogiri, XML } from "./namespaces.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 
-import { type Document, nokoXmlDocumentWrap } from "./html5/document.js";
+import type { Document } from "./html5/document.js";
+import { nokoXmlDocumentWrap } from "./xml/document.js";
+import { nokoXmlNodeWrap } from "./xml/node.js";
 import type { DocumentFragment } from "./html5/document-fragment.js";
 import type { Node } from "./html5/node.js";
 import type { Namespace } from "./xml/namespace.js";
@@ -49,7 +51,7 @@ function lookupOrAddNs(
   const ns =
     prefix === "xml"
       ? new XML.Namespace({ prefix, href }, doc)
-      : new XML.Node(root, doc).namespaceScopes.find((n) => n.prefix === prefix);
+      : nokoXmlNodeWrap(null, root, doc).namespaceScopes.find((n) => n.prefix === prefix);
   if (ns) {
     return ns;
   }
@@ -1175,7 +1177,10 @@ export function fragment(
   }
   parser.input = tags;
   parser.tokenizer.write(tags, true);
-  (docFragment as { _node: DefaultTreeAdapterMap["parentNode"] })._node = parser.getFragment();
+  for (const child of [...parser.getFragment().childNodes]) {
+    defaultTreeAdapter.detachNode(child);
+    defaultTreeAdapter.appendChild(docFragment._node, child);
+  }
 
   buildTree(doc, docFragment._node);
   docFragment.quirksMode = quirksMode;
