@@ -201,7 +201,11 @@ vfs.onWrite = (path) => {
 };
 for (const [path, text] of Object.entries(files.tmp ?? {})) vfs.write(path, text, false);
 if (storage === "memory" && files.legacy?.files) {
-  for (const path of [...appPaths]) if (!(path in files.legacy.files)) vfs.remove(path);
+  for (const path of [...appPaths]) {
+    const entry = vfs.get(path);
+    if (entry?.kind === "file" && typeof entry.data === "string" && !(path in files.legacy.files))
+      vfs.remove(path);
+  }
   for (const [path, text] of Object.entries(files.legacy.files)) {
     if (!vfs.get(path) || vfs.readText(path) !== text) vfs.write(path, text);
   }
