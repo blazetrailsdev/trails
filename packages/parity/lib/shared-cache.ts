@@ -128,7 +128,6 @@ export async function fileHash(file: string): Promise<string | null> {
 export type ReadSet = Record<string, string>;
 
 export interface ResolutionShape {
-  keyFor(dirName: string): string;
   /**
    * The declaration-name hash of each package an extraction depends on for
    * resolution: every package whose `dist` its read-set reads, and every
@@ -161,17 +160,9 @@ export async function resolutionShape(packagesDir: string): Promise<ResolutionSh
       );
     }),
   );
-  const graph = await readWorkspaceGraph(packagesDir, dirs);
   const production = await readWorkspaceGraph(packagesDir, dirs, false);
-  const globalKey = hashParts([...names.values()].flat().sort());
-  const keys = new Map<string, string>();
-  for (const dir of graph.keys()) {
-    const closure = transitiveDeps(graph, dir);
-    keys.set(dir, hashParts(closure.flatMap((dep) => names.get(dep) ?? []).sort()));
-  }
   const namesKey = (dir: string) => hashParts(names.get(dir) ?? []);
   return {
-    keyFor: (dirName) => keys.get(dirName) ?? globalKey,
     shapeFor(dirName, readSet) {
       const dirs = new Set(production.has(dirName) ? transitiveDeps(production, dirName) : []);
       for (const rel of Object.keys(readSet)) {

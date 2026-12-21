@@ -333,20 +333,17 @@ describe("resolutionShape", () => {
   }
 
   async function keyOf(packagesDir: string, dir: string): Promise<string> {
-    return (await resolutionShape(packagesDir)).keyFor(dir);
+    return JSON.stringify((await resolutionShape(packagesDir)).shapeFor(dir, {}));
   }
 
   it("tracks which declarations exist, not what they say", async () => {
     const packagesDir = mkTmp();
+    writeManifest(packagesDir, "activesupport", []);
     writeDist(packagesDir, "activesupport", { "index.d.ts": "export declare const a: number;" });
     const built = await keyOf(packagesDir, "activesupport");
 
     writeDist(packagesDir, "activesupport", { "index.d.ts": "export declare const a: string;" });
     expect(await keyOf(packagesDir, "activesupport")).toBe(built);
-
-    const unbuilt = mkTmp();
-    fs.mkdirSync(path.join(unbuilt, "activesupport"), { recursive: true });
-    expect(await keyOf(unbuilt, "activesupport")).not.toBe(built);
 
     writeDist(packagesDir, "activesupport", { "extra.d.ts": "export declare const b: number;" });
     expect(await keyOf(packagesDir, "activesupport")).not.toBe(built);
@@ -354,11 +351,12 @@ describe("resolutionShape", () => {
 
   it("ignores non-declaration output and a missing packages dir", async () => {
     const packagesDir = mkTmp();
+    writeManifest(packagesDir, "arel", []);
     writeDist(packagesDir, "arel", { "index.d.ts": "" });
     const before = await keyOf(packagesDir, "arel");
     writeDist(packagesDir, "arel", { "index.js": "", "nested/index.js.map": "" });
     expect(await keyOf(packagesDir, "arel")).toBe(before);
-    expect(await keyOf(path.join(packagesDir, "nope"), "arel")).toMatch(/^[0-9a-f]{40}$/);
+    expect(await keyOf(path.join(packagesDir, "nope"), "arel")).toBe("{}");
   });
 
   it("keys each package over its own transitive dependencies only", async () => {
@@ -372,57 +370,29 @@ describe("resolutionShape", () => {
       writeManifest(packagesDir, dir, deps);
       writeDist(packagesDir, dir, { "index.d.ts": "" });
     }
+    const dirs = ["activesupport", "arel", "activerecord", "actionview"];
     const before = await resolutionShape(packagesDir);
-    const keys = ["activesupport", "arel", "activerecord", "actionview"].map((dir) =>
-      before.keyFor(dir),
-    );
+    const recorded = dirs.map((dir) => before.shapeFor(dir, {}));
 
     writeDist(packagesDir, "actionview", { "extra.d.ts": "" });
     const after = await resolutionShape(packagesDir);
-    expect(["activesupport", "arel", "activerecord"].map((dir) => after.keyFor(dir))).toEqual(
-      keys.slice(0, 3),
-    );
-    expect(after.keyFor("actionview")).not.toBe(keys[3]);
+    expect(recorded.map((shape) => after.shapeMatches(shape))).toEqual([true, true, true, false]);
 
     writeDist(packagesDir, "activesupport", { "extra.d.ts": "" });
     const later = await resolutionShape(packagesDir);
-    expect(later.keyFor("activerecord")).not.toBe(keys[2]);
-    expect(later.keyFor("arel")).not.toBe(keys[1]);
-    expect(later.keyFor("actionview")).toBe(after.keyFor("actionview"));
+    expect(recorded.slice(0, 3).map((shape) => later.shapeMatches(shape))).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
-  it("falls back to the workspace-global key for an unknown package dir", async () => {
+  it("terminates on a dependency cycle", async () => {
     const packagesDir = mkTmp();
-    writeManifest(packagesDir, "arel", []);
-    writeDist(packagesDir, "arel", { "index.d.ts": "" });
-    writeDist(packagesDir, "actionview", { "index.d.ts": "" });
-
-    const before = await resolutionShape(packagesDir);
-    writeDist(packagesDir, "arel", { "extra.d.ts": "" });
-    expect((await resolutionShape(packagesDir)).keyFor("actionview")).not.toBe(
-      before.keyFor("actionview"),
-    );
-  });
-
-  it("follows a workspace link that the manifest does not declare", async () => {
-    const packagesDir = mkTmp();
-    writeManifest(packagesDir, "arel", []);
-    writeManifest(packagesDir, "activesupport", []);
-    writeDist(packagesDir, "arel", { "index.d.ts": "" });
-    writeDist(packagesDir, "activesupport", { "index.d.ts": "" });
-    fs.mkdirSync(path.join(packagesDir, "arel", "node_modules", "@blazetrails"), {
-      recursive: true,
-    });
-    fs.symlinkSync(
-      path.join(packagesDir, "activesupport"),
-      path.join(packagesDir, "arel", "node_modules", "@blazetrails", "activesupport"),
-    );
-
-    const before = await resolutionShape(packagesDir);
-    writeDist(packagesDir, "activesupport", { "extra.d.ts": "" });
-    const after = await resolutionShape(packagesDir);
-    expect(after.keyFor("arel")).not.toBe(before.keyFor("arel"));
-    expect(after.keyFor("activesupport")).not.toBe(before.keyFor("activesupport"));
+    writeManifest(packagesDir, "arel", ["activesupport"]);
+    writeManifest(packagesDir, "activesupport", ["arel"]);
+    const shape = await resolutionShape(packagesDir);
+    expect(Object.keys(shape.shapeFor("arel", {}))).toEqual(["activesupport", "arel"]);
   });
 
   it("shapes an entry by the packages its read-set reads, not its whole closure", async () => {
@@ -467,16 +437,6 @@ describe("resolutionShape", () => {
     expect(Object.keys(recorded)).toEqual(["redis", "thor"]);
     writeDist(packagesDir, "redis", { "index.d.ts": "" });
     expect((await resolutionShape(packagesDir)).shapeMatches(recorded)).toBe(false);
-  });
-
-  it("terminates on a dependency cycle", async () => {
-    const packagesDir = mkTmp();
-    writeManifest(packagesDir, "arel", ["activesupport"]);
-    writeManifest(packagesDir, "activesupport", ["arel"]);
-    writeDist(packagesDir, "arel", { "index.d.ts": "" });
-    writeDist(packagesDir, "activesupport", { "index.d.ts": "" });
-    const shape = await resolutionShape(packagesDir);
-    expect(shape.keyFor("arel")).toBe(shape.keyFor("activesupport"));
   });
 });
 

@@ -109,7 +109,7 @@ const nodeCache = (async () => {
 async function nodeRunKey(args: string[], cwd: string): Promise<string | null> {
   const cache = await nodeCache;
   const rel = path.relative(path.join(ROOT_DIR, "packages"), cwd);
-  if (cache === null || rel.startsWith("..") || rel.includes(path.sep)) return null;
+  if (cache === null || rel === "" || rel.startsWith("..") || rel.includes(path.sep)) return null;
   const closure = cache.closureOf(rel);
   const keys = await Promise.all(closure.map(distKey));
   return hashParts([cache.base, rel, ...args, ...closure.map((dir, i) => `${dir}\t${keys[i]}`)]);
