@@ -21,7 +21,8 @@
     "NOTICE"
   ],
   "scripts": {
-    "build": "rm -rf dist && cp -R node_modules/libxml2-wasm/lib dist && cp node_modules/libxml2-wasm/LICENSE node_modules/libxml2-wasm/LICENSE.libxml2 . && cp wasm/libxml2raw.mjs dist/ && cat wasm/libxml2.mjs.append >> dist/libxml2.mjs && cat wasm/libxml2.d.mts.append >> dist/libxml2.d.mts"
+    "build": "rm -rf dist && cp -R node_modules/libxml2-wasm/lib dist && cp node_modules/libxml2-wasm/LICENSE node_modules/libxml2-wasm/LICENSE.libxml2 . && cp wasm/libxml2raw.mjs dist/ && cat wasm/libxml2.mjs.append >> dist/libxml2.mjs && cat wasm/libxml2.d.mts.append >> dist/libxml2.d.mts",
+    "prepare": "pnpm run build"
   },
   "devDependencies": {
     "libxml2-wasm": "0.7.2"

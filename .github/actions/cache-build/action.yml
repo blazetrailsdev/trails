@@ -47,7 +47,7 @@ runs:
   steps:
     - id: key
       shell: bash
-      run: echo "key=build-v3-${{ runner.os }}-${{ hashFiles('tsconfig*.json', 'packages/*/tsconfig*.json', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+      run: echo "key=build-v3-${{ runner.os }}-${{ hashFiles('tsconfig*.json', 'packages/*/tsconfig*.json', 'pnpm-lock.yaml', 'packages/libxml2-wasm/wasm/**', 'packages/libxml2-wasm/package.json') }}" >> "$GITHUB_OUTPUT"
     - if: inputs.restore-only != 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
