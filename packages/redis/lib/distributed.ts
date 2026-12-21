@@ -7,6 +7,8 @@ import { uniq } from "@blazetrails/ruby-compat/array";
 import { groupBy } from "@blazetrails/ruby-compat/enumerable";
 import type { Key } from "./commands.js";
 import type { SortOptions } from "./commands/keys.js";
+import type { BlessScanOptions } from "./commands/bless.js";
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { BaseConnectionError, ConnectionError, SubscriptionError } from "./errors.js";
 import { HashRing } from "./hash-ring.js";
@@ -382,8 +384,37 @@ export class Distributed {
     return this.nodeFor(args[0]).getrange(...args) as ReturnType<Redis["getrange"]>;
   }
 
+  setbit(...args: Parameters<Redis["setbit"]>): ReturnType<Redis["setbit"]> {
+    return this.nodeFor(args[0]).setbit(...args) as ReturnType<Redis["setbit"]>;
+  }
+
+  getbit(...args: Parameters<Redis["getbit"]>): ReturnType<Redis["getbit"]> {
+    return this.nodeFor(args[0]).getbit(...args) as ReturnType<Redis["getbit"]>;
+  }
+
   append(...args: Parameters<Redis["append"]>): ReturnType<Redis["append"]> {
     return this.nodeFor(args[0]).append(...args) as ReturnType<Redis["append"]>;
+  }
+
+  bitcount(...args: Parameters<Redis["bitcount"]>): ReturnType<Redis["bitcount"]> {
+    return this.nodeFor(args[0]).bitcount(...args) as ReturnType<Redis["bitcount"]>;
+  }
+
+  bitop(operation: string, destkey: Key, ...keys: unknown[]): Promise<number> {
+    keys = keys.flat(1);
+    return this.ensureSameNode("bitop", [destkey, ...keys], (node) =>
+      node.bitop(operation, destkey, keys),
+    );
+  }
+
+  bitpos(...args: Parameters<Redis["bitpos"]>): ReturnType<Redis["bitpos"]> {
+    return this.nodeFor(args[0]).bitpos(...args) as ReturnType<Redis["bitpos"]>;
+  }
+
+  bitrangeintarray(
+    ...args: Parameters<Redis["bitrangeintarray"]>
+  ): ReturnType<Redis["bitrangeintarray"]> {
+    return this.nodeFor(args[0]).bitrangeintarray(...args) as ReturnType<Redis["bitrangeintarray"]>;
   }
 
   getset(...args: Parameters<Redis["getset"]>): ReturnType<Redis["getset"]> {
@@ -982,6 +1013,160 @@ export class Distributed {
     const results = await this.onEachNode("himportDiscardAll");
     this._himportFieldsets = {};
     return results;
+  }
+
+  geoadd(...args: Parameters<Redis["geoadd"]>): ReturnType<Redis["geoadd"]> {
+    return this.nodeFor(args[0]).geoadd(...args) as ReturnType<Redis["geoadd"]>;
+  }
+
+  geohash(...args: Parameters<Redis["geohash"]>): ReturnType<Redis["geohash"]> {
+    return this.nodeFor(args[0]).geohash(...args) as ReturnType<Redis["geohash"]>;
+  }
+
+  geopos(...args: Parameters<Redis["geopos"]>): ReturnType<Redis["geopos"]> {
+    return this.nodeFor(args[0]).geopos(...args) as ReturnType<Redis["geopos"]>;
+  }
+
+  geodist(...args: Parameters<Redis["geodist"]>): ReturnType<Redis["geodist"]> {
+    return this.nodeFor(args[0]).geodist(...args) as ReturnType<Redis["geodist"]>;
+  }
+
+  georadius(...args: Parameters<Redis["georadius"]>): ReturnType<Redis["georadius"]> {
+    return this.nodeFor(args[0]).georadius(...args) as ReturnType<Redis["georadius"]>;
+  }
+
+  georadiusbymember(
+    ...args: Parameters<Redis["georadiusbymember"]>
+  ): ReturnType<Redis["georadiusbymember"]> {
+    return this.nodeFor(args[0]).georadiusbymember(...args) as ReturnType<
+      Redis["georadiusbymember"]
+    >;
+  }
+
+  geosearch(...args: Parameters<Redis["geosearch"]>): ReturnType<Redis["geosearch"]> {
+    return this.nodeFor(args[0]).geosearch(...args) as ReturnType<Redis["geosearch"]>;
+  }
+
+  geosearchstore(
+    ...args: Parameters<Redis["geosearchstore"]>
+  ): ReturnType<Redis["geosearchstore"]> {
+    return this.ensureSameNode("geosearchstore", [args[0], args[1]], (node) =>
+      node.geosearchstore(...args),
+    ) as ReturnType<Redis["geosearchstore"]>;
+  }
+
+  arset(...args: Parameters<Redis["arset"]>): ReturnType<Redis["arset"]> {
+    return this.nodeFor(args[0]).arset(...args) as ReturnType<Redis["arset"]>;
+  }
+
+  arget(...args: Parameters<Redis["arget"]>): ReturnType<Redis["arget"]> {
+    return this.nodeFor(args[0]).arget(...args) as ReturnType<Redis["arget"]>;
+  }
+
+  armset(...args: Parameters<Redis["armset"]>): ReturnType<Redis["armset"]> {
+    return this.nodeFor(args[0]).armset(...args) as ReturnType<Redis["armset"]>;
+  }
+
+  armget(...args: Parameters<Redis["armget"]>): ReturnType<Redis["armget"]> {
+    return this.nodeFor(args[0]).armget(...args) as ReturnType<Redis["armget"]>;
+  }
+
+  argetrange(...args: Parameters<Redis["argetrange"]>): ReturnType<Redis["argetrange"]> {
+    return this.nodeFor(args[0]).argetrange(...args) as ReturnType<Redis["argetrange"]>;
+  }
+
+  arlen(...args: Parameters<Redis["arlen"]>): ReturnType<Redis["arlen"]> {
+    return this.nodeFor(args[0]).arlen(...args) as ReturnType<Redis["arlen"]>;
+  }
+
+  arcount(...args: Parameters<Redis["arcount"]>): ReturnType<Redis["arcount"]> {
+    return this.nodeFor(args[0]).arcount(...args) as ReturnType<Redis["arcount"]>;
+  }
+
+  ardel(...args: Parameters<Redis["ardel"]>): ReturnType<Redis["ardel"]> {
+    return this.nodeFor(args[0]).ardel(...args) as ReturnType<Redis["ardel"]>;
+  }
+
+  ardelrange(...args: Parameters<Redis["ardelrange"]>): ReturnType<Redis["ardelrange"]> {
+    return this.nodeFor(args[0]).ardelrange(...args) as ReturnType<Redis["ardelrange"]>;
+  }
+
+  arinsert(...args: Parameters<Redis["arinsert"]>): ReturnType<Redis["arinsert"]> {
+    return this.nodeFor(args[0]).arinsert(...args) as ReturnType<Redis["arinsert"]>;
+  }
+
+  arseek(...args: Parameters<Redis["arseek"]>): ReturnType<Redis["arseek"]> {
+    return this.nodeFor(args[0]).arseek(...args) as ReturnType<Redis["arseek"]>;
+  }
+
+  arnext(...args: Parameters<Redis["arnext"]>): ReturnType<Redis["arnext"]> {
+    return this.nodeFor(args[0]).arnext(...args) as ReturnType<Redis["arnext"]>;
+  }
+
+  arlastitems(...args: Parameters<Redis["arlastitems"]>): ReturnType<Redis["arlastitems"]> {
+    return this.nodeFor(args[0]).arlastitems(...args) as ReturnType<Redis["arlastitems"]>;
+  }
+
+  arring(...args: Parameters<Redis["arring"]>): ReturnType<Redis["arring"]> {
+    return this.nodeFor(args[0]).arring(...args) as ReturnType<Redis["arring"]>;
+  }
+
+  arscan(...args: Parameters<Redis["arscan"]>): ReturnType<Redis["arscan"]> {
+    return this.nodeFor(args[0]).arscan(...args) as ReturnType<Redis["arscan"]>;
+  }
+
+  argrep(...args: Parameters<Redis["argrep"]>): ReturnType<Redis["argrep"]> {
+    return this.nodeFor(args[0]).argrep(...args) as ReturnType<Redis["argrep"]>;
+  }
+
+  arop(...args: Parameters<Redis["arop"]>): ReturnType<Redis["arop"]> {
+    return this.nodeFor(args[0]).arop(...args) as ReturnType<Redis["arop"]>;
+  }
+
+  arinfo(...args: Parameters<Redis["arinfo"]>): ReturnType<Redis["arinfo"]> {
+    return this.nodeFor(args[0]).arinfo(...args) as ReturnType<Redis["arinfo"]>;
+  }
+
+  blessGet(...args: Parameters<Redis["blessGet"]>): ReturnType<Redis["blessGet"]> {
+    return this.nodeFor(args[0]).blessGet(...args) as ReturnType<Redis["blessGet"]>;
+  }
+
+  blessSet(...args: Parameters<Redis["blessSet"]>): ReturnType<Redis["blessSet"]> {
+    return this.nodeFor(args[0]).blessSet(...args) as ReturnType<Redis["blessSet"]>;
+  }
+
+  blessClear(...args: Parameters<Redis["blessClear"]>): ReturnType<Redis["blessClear"]> {
+    return this.nodeFor(args[0]).blessClear(...args) as ReturnType<Redis["blessClear"]>;
+  }
+
+  blessScan(_cursor: unknown, _flag: string, _options: BlessScanOptions = {}): never {
+    throw new NotImplementedError();
+  }
+
+  blessScanEach(
+    flag: string,
+    options: BlessScanOptions = {},
+    block: Parameters<Redis["blessScanEach"]>[2] = null,
+  ): Promise<void> | Enumerator {
+    if (!block) return toEnum(this, "blessScanEach", flag, options);
+
+    return (async () => {
+      for (const node of this.nodes) await node.blessScanEach(flag, options, block);
+    })();
+  }
+
+  pfadd(...args: Parameters<Redis["pfadd"]>): ReturnType<Redis["pfadd"]> {
+    return this.nodeFor(args[0]).pfadd(...args) as ReturnType<Redis["pfadd"]>;
+  }
+
+  pfcount(...keys: unknown[]): Promise<number> {
+    return this.ensureSameNode("pfcount", keys.flat(1), (node) => node.pfcount(keys));
+  }
+
+  pfmerge(destKey: Key, ...sourceKey: unknown[]): Promise<boolean> {
+    return this.ensureSameNode("pfmerge", [destKey, ...sourceKey], (node) =>
+      node.pfmerge(destKey, ...sourceKey),
+    );
   }
 
   publish(channel: string, message: unknown): Promise<number> {

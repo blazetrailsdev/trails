@@ -1,6 +1,22 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
 export const redis: Record<string, AssertionReceipt[]> = {
+  "redis:redis/encoding_test.rb › TestEncoding › returns properly encoded strings": [
+    {
+      kind: "refute_predicate",
+      value: "s:\u00ff",
+      as: null,
+      reason:
+        'encoding_test.rb:13 `refute_predicate "\\xFF", :valid_encoding?` — a JS string carries no encoding tag (docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)")',
+    },
+    {
+      kind: "assert_predicate",
+      value: null,
+      as: null,
+      reason:
+        'encoding_test.rb:17 `assert_predicate bytes, :valid_encoding?` — a JS string carries no encoding tag (docs/porting/strings.md, "Ruby Strings are JS string primitives (no mutable String carrier)")',
+    },
+  ],
   "redis:redis/keyspace_notifications/channels_test.rb › TestKeyspaceNotificationsChannels › builders return binary strings":
     [
       {
