@@ -1012,7 +1012,8 @@ describe.skipIf(inMemoryDb())("AdapterConnectionTest", () => {
     }
   });
 
-  it("disconnect and recover on #configure_connection timeout", { timeout: 15_000 }, async () => {
+  // PERMANENT-SKIP: Timeout.timeout cannot interrupt a pending JS body, so attempt_configure_connection never sees the interrupt (operator ruling 2026-12-20, trails#11644).
+  it.skip("disconnect and recover on #configure_connection timeout", async () => {
     const pool = (connection as unknown as { pool: { newConnection(): DatabaseAdapter } }).pool;
     const fresh = pool.newConnection();
     try {
