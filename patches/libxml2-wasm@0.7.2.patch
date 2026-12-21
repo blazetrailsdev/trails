@@ -1,8 +1,8 @@
 diff --git a/lib/libxml2.d.mts b/lib/libxml2.d.mts
-index cc5b04f..aa809b0 100644
+index cc5b04f..faf32ee 100644
 --- a/lib/libxml2.d.mts
 +++ b/lib/libxml2.d.mts
-@@ -314,3 +314,17 @@ export declare const xmlXPathNewContext: (doc: XmlDocPtr) => XmlXPathContextPtr;
+@@ -314,3 +314,41 @@ export declare const xmlXPathNewContext: (doc: XmlDocPtr) => XmlXPathContextPtr;
  export declare const xmlXPathSetContextNode: (node: XmlNodePtr, ctx: XmlXPathContextPtr) => number;
  export declare const xmlOutputBufferClose: (out: XmlOutputBufferPtr) => number;
  export declare const xmlC14NExecute: (doc: XmlDocPtr, is_visible_callback: Pointer, user_data: Pointer, mode: number, inclusive_ns_prefixes: Pointer, with_comments: number, buf: Pointer) => number;
@@ -10,14 +10,38 @@ index cc5b04f..aa809b0 100644
 +export declare const getValue: (ptr: Pointer, type: string) => number;
 +export declare const setValue: (ptr: Pointer, value: number, type: string) => void;
 +export declare const htmlTagLookup: (tag: Pointer) => Pointer;
-+export declare const xmlAddDocEntity: (doc: XmlDocPtr, name: Pointer, type: number, ExternalID: Pointer, SystemID: Pointer, content: Pointer) => Pointer;
++export declare const xmlAddDocEntity: (
++  doc: XmlDocPtr,
++  name: Pointer,
++  type: number,
++  ExternalID: Pointer,
++  SystemID: Pointer,
++  content: Pointer,
++) => Pointer;
 +export declare const xmlCopyDoc: (doc: XmlDocPtr, recursive: number) => XmlDocPtr;
 +export declare const xmlCopyNode: (node: XmlNodePtr, extended: number) => XmlNodePtr;
-+export declare const xmlDocCopyNode: (node: XmlNodePtr, doc: XmlDocPtr, extended: number) => XmlNodePtr;
++export declare const xmlDocCopyNode: (
++  node: XmlNodePtr,
++  doc: XmlDocPtr,
++  extended: number,
++) => XmlNodePtr;
 +export declare const xmlNewDocFragment: (doc: XmlDocPtr) => XmlNodePtr;
 +export declare const xmlNewDocPI: (doc: XmlDocPtr, name: Pointer, content: Pointer) => XmlNodePtr;
-+export declare const xmlParseInNodeContext: (node: XmlNodePtr, data: Pointer, datalen: number, options: number, lst: Pointer) => number;
-+export declare const xmlReadIO: (ioread: Pointer, ioclose: Pointer, ioctx: Pointer, URL: Pointer, encoding: Pointer, options: number) => XmlDocPtr;
++export declare const xmlParseInNodeContext: (
++  node: XmlNodePtr,
++  data: Pointer,
++  datalen: number,
++  options: number,
++  lst: Pointer,
++) => number;
++export declare const xmlReadIO: (
++  ioread: Pointer,
++  ioclose: Pointer,
++  ioctx: Pointer,
++  URL: Pointer,
++  encoding: Pointer,
++  options: number,
++) => XmlDocPtr;
 +export declare const xmlXIncludeProcessTreeFlags: (tree: XmlNodePtr, flags: number) => number;
 +export declare const xmlXIncludeSetFlags: (ctxt: Pointer, flags: number) => number;
 diff --git a/lib/libxml2.mjs b/lib/libxml2.mjs
