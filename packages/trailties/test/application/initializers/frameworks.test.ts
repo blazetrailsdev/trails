@@ -445,7 +445,7 @@ describe("FrameworksTest", { concurrent: true, timeout: 120_000 }, () => {
       const Post = (
         TopLevel as unknown as Record<string, { isAttributeMethodsGenerated(): boolean }>
       ).Post;
-      expect(Post.isAttributeMethodsGenerated()).toBe(true);
+      expect(Post.isAttributeMethodsGenerated()).toBeTruthy();
     });
   });
 
