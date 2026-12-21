@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { NoMethodError, rbFSend, rbInspect } from "@blazetrails/ruby-compat";
 import { rbObjId } from "@blazetrails/ruby-compat/object";
-import "../../lib/index.js";
+import { usesLibxml } from "../../lib/index.js";
 import { AttributeDecl } from "../../lib/xml/attribute-decl.js";
 import { Document } from "../../lib/xml/document.js";
 import type { NodeSet } from "../../lib/xml/node-set.js";
@@ -34,7 +34,7 @@ describe("TestAttributeDecl", () => {
   });
 
   it("class", () => {
-    expect(attrDecl.constructor).toBe(AttributeDecl);
+    expect(attrDecl).toBeInstanceOf(AttributeDecl);
   });
 
   it("content", () => {
@@ -49,7 +49,7 @@ describe("TestAttributeDecl", () => {
     expect(() => rbFSend(attrDecl, "namespace")).toThrow(NoMethodError);
   });
 
-  it("namespace_definitions", () => {
+  it("namespace definitions", () => {
     expect(() => rbFSend(attrDecl, "namespaceDefinitions")).toThrow(NoMethodError);
   });
 
@@ -61,8 +61,15 @@ describe("TestAttributeDecl", () => {
     expect(() => rbFSend(attrDecl, "line=", 1)).toThrow(NoMethodError);
   });
 
-  it("attribute_type", () => {
-    expect(attrDecl.attributeType).toBe(1);
+  it("attribute type", () => {
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_attribute_decl.rb:75
+    if (usesLibxml()) {
+      // eslint-disable-next-line vitest/no-conditional-expect
+      expect(attrDecl.attributeType).toBe(1);
+    } else {
+      // eslint-disable-next-line vitest/no-conditional-expect
+      expect(attrDecl.attributeType).toBe("CDATA");
+    }
   });
 
   it("default", () => {
@@ -71,7 +78,7 @@ describe("TestAttributeDecl", () => {
   });
 
   it("enumeration", () => {
-    expect(attrDecl.enumeration).toEqual([]);
+    expect(attrDecl.enumeration).toHaveLength(0);
     expect((attrs.toA()[2] as unknown as AttributeDecl).enumeration).toEqual(["check", "cash"]);
   });
 });

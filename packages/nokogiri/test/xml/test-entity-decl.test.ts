@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { NoMethodError, rbFSend, rbInspect } from "@blazetrails/ruby-compat";
 import { rbObjId } from "@blazetrails/ruby-compat/object";
 import "../../lib/index.js";
+import { isJruby } from "../../lib/version/info.js";
 import { Document } from "../../lib/xml/document.js";
 import { EntityDecl } from "../../lib/xml/entity-decl.js";
 import type { NodeSet } from "../../lib/xml/node-set.js";
@@ -33,7 +34,7 @@ describe("TestEntityDecl", () => {
     expect(EntityDecl.INTERNAL_PREDEFINED).toBe(6);
   });
 
-  it("create_typed_entity", () => {
+  it("create typed entity", () => {
     const entity = xml.createEntity("foo", EntityDecl.INTERNAL_GENERAL, null, null, null);
     expect(entity.entityType).toBe(EntityDecl.INTERNAL_GENERAL);
     expect(entity.name).toBe("foo");
@@ -45,32 +46,46 @@ describe("TestEntityDecl", () => {
     expect(entity.name).toBe("foo");
   });
 
-  it("create_default_args", () => {
+  it("create default args", () => {
     const entity = xml.createEntity("foo");
     expect(entity.entityType).toBe(EntityDecl.INTERNAL_GENERAL);
     expect(entity.name).toBe("foo");
   });
 
-  it("external_id", () => {
+  it("external id", () => {
     expect(entityDecl.externalId).toBeNull();
   });
 
-  it("system_id", () => {
+  it("system id", () => {
     expect(entityDecl.systemId).toBeNull();
   });
 
-  it("entity_type", () => {
+  it("entity type", () => {
     expect(entityDecl.entityType).toBe(1);
   });
 
-  it("original_content", () => {
+  it("original content", () => {
     expect(entityDecl.originalContent).toBe("es");
-    expect((entities.toA()[1] as unknown as EntityDecl).originalContent).toBe("");
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_entity_decl.rb:68
+    if (isJruby()) {
+      // eslint-disable-next-line vitest/no-conditional-expect
+      expect((entities.toA()[1] as unknown as EntityDecl).originalContent).toBeNull();
+    } else {
+      // eslint-disable-next-line vitest/no-conditional-expect
+      expect((entities.toA()[1] as unknown as EntityDecl).originalContent).toBe("");
+    }
   });
 
   it("content", () => {
     expect(entityDecl.content).toBe("es");
-    expect((entities.toA()[1] as unknown as EntityDecl).content).toBe("");
+    // eslint-disable-next-line vitest/no-conditional-in-test -- mirrors test_entity_decl.rb:77
+    if (isJruby()) {
+      // eslint-disable-next-line vitest/no-conditional-expect
+      expect((entities.toA()[1] as unknown as EntityDecl).content).toBeNull();
+    } else {
+      // eslint-disable-next-line vitest/no-conditional-expect
+      expect((entities.toA()[1] as unknown as EntityDecl).content).toBe("");
+    }
   });
 
   it("type", () => {
@@ -78,7 +93,7 @@ describe("TestEntityDecl", () => {
   });
 
   it("class", () => {
-    expect(entities.first()!.constructor).toBe(EntityDecl);
+    expect(entities.first()!).toBeInstanceOf(EntityDecl);
   });
 
   it("attributes", () => {
@@ -89,7 +104,7 @@ describe("TestEntityDecl", () => {
     expect(() => rbFSend(entityDecl, "namespace")).toThrow(NoMethodError);
   });
 
-  it("namespace_definitions", () => {
+  it("namespace definitions", () => {
     expect(() => rbFSend(entityDecl, "namespaceDefinitions")).toThrow(NoMethodError);
   });
 

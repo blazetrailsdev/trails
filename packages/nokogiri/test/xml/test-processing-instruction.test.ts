@@ -25,10 +25,10 @@ describe("TestProcessingInstruction", () => {
   it("new", () => {
     const ref = new ProcessingInstruction(xml, "name", "content");
     expect(ref).toBeTruthy();
-    expect(ref.constructor).toBe(ProcessingInstruction);
+    expect(ref).toBeInstanceOf(ProcessingInstruction);
   });
 
-  it("rooting_pi", () => {
+  it("rooting pi", () => {
     expect(() => {
       xml.root!.addChild(new ProcessingInstruction(xml, "foo", "bar"));
     }).not.toThrow();
