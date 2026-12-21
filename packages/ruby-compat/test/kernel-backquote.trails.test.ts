@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   childProcessAdapterConfig,
+  getChildProcess,
   registerChildProcessAdapter,
   type ChildProcessAdapter,
 } from "../lib/child-process-adapter.js";
@@ -61,6 +62,26 @@ describe("Kernel#` (synchronous)", () => {
 
   it("raises Errno::ENOENT for a command that does not exist", () => {
     expect(() => rbFBackquoteSync("no-such-command-trails --version")).toThrow(Errno.ENOENT);
+  });
+
+  it("passes the command's standard error through to $stderr", () => {
+    const write = vi.spyOn(STDERR, "write").mockImplementation(() => 0);
+    try {
+      expect(rbFBackquoteSync("echo out; echo err >&2")).toBe("out\n");
+      expect(write).toHaveBeenCalledWith("err\n");
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("lets the child inherit stdin", () => {
+    const spawnSync = vi.spyOn(getChildProcess(), "spawnSync");
+    try {
+      rbFBackquoteSync("true");
+      expect(spawnSync.mock.calls[0][2]).toMatchObject({ inheritStdin: true });
+    } finally {
+      spawnSync.mockRestore();
+    }
   });
 
   it("raises NotImplementedError where the adapter cannot spawn synchronously", () => {
