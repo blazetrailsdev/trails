@@ -573,6 +573,16 @@ ${requireStatements.join("\n")}`;
   }
 
   /** @internal */
+  protected assetPipelinePackageEntry(): PackageEntry | undefined {
+    if (!this.skipAssetPipeline()) {
+      return PackageEntry.floats(
+        "@blazetrails/vite-plugin-trails",
+        "The asset pipeline for Trails, served by Vite",
+      );
+    }
+  }
+
+  /** @internal */
   protected trailsPackages(): string[] {
     return TRAILS_PACKAGES.filter(([, skip]) => !skip?.(this)).map(([name]) => name);
   }

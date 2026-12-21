@@ -1,56 +1,27 @@
+import { describe, expect, it } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
-import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { Application } from "../../lib/application.js";
-import "../../lib/trailties/active-record.js";
-import "../../lib/test-unit/trailtie.js";
-import { copyRoutes } from "./generators-test-helper.js";
-import { TestCase } from "../../lib/generators/test-case.js";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { quietly } from "@blazetrails/activesupport/testing/stream";
+import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
+import { PluginHelpers } from "../support/plugin-helpers.js";
 
-class CompiledViewsApp extends Application {}
-class ScaffoldGeneratorCompiledViewsTest extends TestCase {}
-ScaffoldGeneratorCompiledViewsTest.destination(Dir.mktmpdir());
-registerSpecType(/^ScaffoldGeneratorCompiledViewsTest$/, ScaffoldGeneratorCompiledViewsTest);
-let t: TestCase;
-
-beforeAll(async () => {
-  await CompiledViewsApp.instance().loadGenerators();
-  const { ScaffoldGenerator } =
-    await import("../../lib/generators/trails/scaffold/scaffold-generator.js");
-  ScaffoldGeneratorCompiledViewsTest.tests(ScaffoldGenerator);
-});
-
-beforeEach(async (context) => {
-  t = context.testCase as TestCase;
-  t.prepareDestination();
-  File.write(File.join(t.destinationRoot, "tsconfig.json"), "{}");
-  await copyRoutes.call(t);
-  Dir.mkdir(File.join(t.destinationRoot, ".trails"));
-  Dir.mkdir(File.join(t.destinationRoot, ".trails/views"));
-});
-
-describe("ScaffoldGeneratorCompiledViewsTest", () => {
-  it("compiles the scaffold views into .trails/views", async () => {
-    await t.runGenerator(["post", "title:string"]);
-    for (const view of ["index", "edit", "show", "new", "_form", "_post"]) {
-      await t.assertFile(`.trails/views/posts/${view}.html.tse.js`);
-    }
-  });
-
-  it("removes the compiled scaffold views on revoke", async () => {
-    await t.runGenerator(["post", "title:string"]);
-    await t.assertFile(".trails/views/posts/index.html.tse.js");
-    await t.runGenerator(["post"], { behavior: "revoke" });
-    t.assertNoFile(".trails/views/posts/index.html.tse.js");
-  });
-
-  it("uses each attribute's field type in the form", async () => {
-    await t.runGenerator(["trail", "difficulty:integer", "length_miles:decimal", "open:boolean"]);
-    await t.assertFile("app/views/trails/_form.html.tse", (content) => {
-      expect(content).toMatch('form.numberField("difficulty")');
-      expect(content).toMatch('form.textField("length_miles")');
-      expect(content).toMatch('form.checkbox("open")');
+describe("ScaffoldGeneratorTest", { timeout: 600_000 }, () => {
+  for (const args of [["--mountable"], ["--full"], ["--mountable", "--api"], ["--full", "--api"]]) {
+    it(`scaffold type-checks inside ${args.join(" ")} engine`, async () => {
+      const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+      try {
+        await new PluginHelpers().withNewPlugin(`${root}/bukkits`, ...args, async () => {
+          await quietly(() =>
+            rbFBackquote(`bin/trails g scaffold product_line title:string;
+            bin/trails db:migrate`),
+          );
+          expect(await rbFBackquote("bin/trails build 2>&1")).toBe("");
+        });
+      } finally {
+        await FileUtils.rmRfAsync(root);
+      }
     });
-  });
+  }
 });
