@@ -10,7 +10,7 @@ import { envUpdate } from "@blazetrails/ruby-compat/process-adapter";
 import { Diff } from "./diff.js";
 import { Environment } from "./environment.js";
 import { Error, MissingKeys } from "./missing-keys.js";
-import { FormatError, Parser, type Overwrite } from "./parser.js";
+import { FormatError, Parser } from "./parser.js";
 import { Command } from "./substitutions/command.js";
 import { Variable } from "./substitutions/variable.js";
 import { VERSION } from "./version.js";
@@ -19,6 +19,8 @@ import "./constants.generated.js";
 type Env = Record<string, unknown>;
 
 type Filename = Parameters<typeof File.expandPath>[0];
+
+type Overwrite = Environment["overwrite"];
 
 type Options = { overwrite?: Overwrite; ignore?: boolean | null };
 

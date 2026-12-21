@@ -75,6 +75,7 @@ function sharedLoad(): void {
 
     it("expands the path", () => {
       const expected = expand("~/.env");
+      vi.spyOn(File, "isExist").mockImplementation((arg) => arg === expected);
       const environment = new Dotenv.Environment(".env");
       const environmentNew = vi.spyOn(Dotenv, "Environment").mockImplementation(function () {
         return environment;
