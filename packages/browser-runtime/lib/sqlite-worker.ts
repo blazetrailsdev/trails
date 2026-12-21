@@ -98,20 +98,22 @@ function execute(stmt: PreparedStatement, params: Params | undefined, shape: Sha
   return { rows, changes, lastInsertRowId };
 }
 
-async function retried<T>(fn: () => Promise<T>): Promise<T> {
+async function retried<T>(fn: () => Promise<T>, attempts = 12): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await fn();
     } catch (e) {
-      if (attempt >= 11) throw e;
+      if (attempt >= attempts - 1) throw e;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
 }
 
-function installPool(app: string): Promise<SAHPoolUtil> {
-  return retried(() =>
-    sqlite3.installOpfsSAHPoolVfs({ name: `trails-app-${app}`, directory: `.trails-app-${app}` }),
+function installPool(app: string, attempts?: number): Promise<SAHPoolUtil> {
+  return retried(
+    () =>
+      sqlite3.installOpfsSAHPoolVfs({ name: `trails-app-${app}`, directory: `.trails-app-${app}` }),
+    attempts,
   );
 }
 
@@ -325,7 +327,7 @@ async function open(
     });
   });
   current = app;
-  pool = await installPool(app);
+  pool = await installPool(app, 60);
   if (!pool.getFileNames().includes(FILE)) {
     const image = await fetchImage(starter);
     if (image) await pool.importDb(FILE, image);

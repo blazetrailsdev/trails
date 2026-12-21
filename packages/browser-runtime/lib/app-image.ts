@@ -234,6 +234,13 @@ export async function pendingSignIn(
   return row === null ? null : (JSON.parse(row.value) as [string, string]);
 }
 
+export async function guestSignIns(db: Database): Promise<[string, string][]> {
+  const row = (await db.getFirstAsync(
+    "SELECT value FROM trails_meta WHERE key = 'guest_sign_ins'",
+  )) as { value: string } | null;
+  return row === null ? [] : (JSON.parse(row.value) as [string, string][]);
+}
+
 export async function signedIn(db: Database): Promise<void> {
   await db.runAsync("INSERT OR REPLACE INTO trails_meta VALUES ('signed_in', '1')");
 }

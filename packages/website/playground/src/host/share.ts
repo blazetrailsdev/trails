@@ -1,9 +1,11 @@
 import {
   type Exchange,
+  type SocketFrame,
   gathered,
   iceServers,
   receive,
   send,
+  sendSocket,
   shareOrigin,
   signaling,
 } from "../share/frames.ts";
@@ -35,6 +37,8 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
   let origin = "";
   let poll: ReturnType<typeof setInterval> | null = null;
   const guests = new Map<string, Guest>();
+  const sockets = new Map<string, MessagePort>();
+  const runtimes = new Map<string, { frame: Window; end: () => void }>();
   const hostHeaders = () => ({ "x-share-host": token });
 
   const render = () => {
@@ -45,10 +49,21 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     button.textContent = open.length ? `Sharing (${open.length})` : "Share app";
   };
 
+  const closeSockets = (prefix: string) => {
+    for (const [socket, port] of sockets) {
+      if (!socket.startsWith(prefix)) continue;
+      port.postMessage({ type: "close", code: 1000, reason: "" });
+      port.close();
+      sockets.delete(socket);
+      runtimes.delete(socket);
+    }
+  };
+
   const drop = (id: string) => {
     const guest = guests.get(id);
     if (!guest) return;
     guests.delete(id);
+    closeSockets(`${id}:`);
     if (guest.channel?.readyState === "open") guest.channel.send(JSON.stringify({ t: "end" }));
     guest.pc.close();
     render();
@@ -108,7 +123,73 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     });
   };
 
+  const connect = (guest: string, channel: RTCDataChannel, request: Exchange) => {
+    const socket = `${guest}:${request.id}`;
+    const reply = (frame: SocketFrame) => {
+      if (channel.readyState !== "open") return;
+      try {
+        sendSocket(channel, { t: "wsf", id: request.id, frame });
+      } catch {
+        drop(guest);
+      }
+    };
+    if (request.t === "wsf") {
+      const port = sockets.get(socket);
+      if (!port) return;
+      const held = runtimes.get(socket);
+      if (held && held.frame !== runtime()) return held.end();
+      if (request.frame.type === "message" && typeof request.frame.data === "string") {
+        port.postMessage(request.frame);
+      } else if (request.frame.type === "close") {
+        port.postMessage(request.frame);
+        sockets.delete(socket);
+        runtimes.delete(socket);
+      }
+      return;
+    }
+    if (request.t !== "ws") return;
+    const refuse = () => reply({ type: "close", code: 1006, reason: "" });
+    if (sockets.has(socket) || !URL.canParse(request.url)) return refuse();
+    const target = new URL(request.url);
+    if (target.protocol !== "ws:" && target.protocol !== "wss:") return refuse();
+    target.protocol = target.protocol === "wss:" ? "https:" : "http:";
+    const key = `s-${guest}`;
+    const url = local(target, key);
+    const frame = runtime();
+    for (const held of [...runtimes.values()]) {
+      if (held.frame !== frame) held.end();
+    }
+    if (!url || !allowed(url) || !frame) return refuse();
+    const port = new MessageChannel();
+    sockets.set(socket, port.port1);
+    runtimes.set(socket, {
+      frame,
+      end: () => {
+        sockets.delete(socket);
+        runtimes.delete(socket);
+        port.port1.close();
+        reply({ type: "close", code: 1006, reason: "The app restarted." });
+      },
+    });
+    port.port1.onmessage = (event: MessageEvent<SocketFrame>) => {
+      if (event.data.type === "close") {
+        sockets.delete(socket);
+        runtimes.delete(socket);
+      }
+      reply(event.data);
+    };
+    port.port1.addEventListener("close", () => {
+      if (sockets.get(socket) === port.port1) runtimes.get(socket)?.end();
+    });
+    frame.postMessage(
+      { type: "host:socket", url, protocols: request.protocols, guest },
+      location.origin,
+      [port.port2],
+    );
+  };
+
   const forward = async (guest: string, channel: RTCDataChannel, request: Exchange) => {
+    if (request.t === "ws" || request.t === "wsf") return connect(guest, channel, request);
     if (request.t !== "req") return;
     const key = `s-${guest}`;
     const reply = (status: number, headers: [string, string][], body: Uint8Array | null) =>
@@ -214,6 +295,10 @@ export function shareApp(tab: string, runtime: () => Window | null | undefined):
     url.search = new URLSearchParams({ share: current }).toString();
     link.value = url.href;
     poll = setInterval(() => {
+      const frame = runtime();
+      for (const held of [...runtimes.values()]) {
+        if (held.frame !== frame) held.end();
+      }
       check().catch((e: unknown) => console.warn("share signaling:", e));
     }, 1500);
   };

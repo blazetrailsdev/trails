@@ -1,10 +1,12 @@
 import {
   type Exchange,
   type Head,
+  type SocketFrame,
   gathered,
   iceServers,
   receive,
   send,
+  sendSocket,
   shareOrigin,
   signaling,
 } from "./frames.ts";
@@ -29,6 +31,7 @@ let channel: RTCDataChannel | null = null;
 let ended = false;
 let next = 1;
 const pending = new Map<number, MessagePort>();
+const sockets = new Map<number, MessagePort>();
 
 function stopped(port: MessagePort): void {
   const body = new TextEncoder().encode("<p>The host stopped sharing.</p>");
@@ -41,6 +44,12 @@ function end(): void {
   channel?.close();
   for (const port of pending.values()) stopped(port);
   pending.clear();
+  for (const port of sockets.values()) {
+    port.onmessage = null;
+    port.postMessage({ type: "close", code: 1006, reason: "The host stopped sharing." });
+    port.close();
+  }
+  sockets.clear();
   view.hidden = true;
   view.removeAttribute("src");
   document.getElementById("share-bar")!.hidden = true;
@@ -50,7 +59,33 @@ function end(): void {
 navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
   const [port] = event.ports;
   if (event.data?.type === "sw:socket") {
-    port.postMessage({ type: "close", code: 1006, reason: "Action Cable does not reach a share." });
+    if (ended || channel?.readyState !== "open") {
+      port.postMessage({ type: "close", code: 1006, reason: "The host stopped sharing." });
+      return;
+    }
+    const id = next++;
+    const open = channel;
+    const lost = () => {
+      sockets.delete(id);
+      port.onmessage = null;
+      port.postMessage({ type: "close", code: 1006, reason: "The host stopped sharing." });
+      port.close();
+    };
+    sockets.set(id, port);
+    port.onmessage = (frame: MessageEvent<SocketFrame>) => {
+      if (!sockets.has(id)) return;
+      if (frame.data.type === "close") sockets.delete(id);
+      try {
+        sendSocket(open, { t: "wsf", id, frame: frame.data });
+      } catch {
+        lost();
+      }
+    };
+    try {
+      sendSocket(open, { t: "ws", id, url: event.data.url, protocols: event.data.protocols });
+    } catch {
+      lost();
+    }
     return;
   }
   if (event.data?.type !== "sw:request") return;
@@ -67,6 +102,16 @@ navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
 navigator.serviceWorker.startMessages();
 
 function answered(exchange: Exchange): void {
+  if (exchange.t === "wsf") {
+    const port = sockets.get(exchange.id);
+    port?.postMessage(exchange.frame);
+    if (port && exchange.frame.type === "close") {
+      sockets.delete(exchange.id);
+      port.onmessage = null;
+      port.close();
+    }
+    return;
+  }
   if (exchange.t !== "res") return;
   const port = pending.get(exchange.id);
   pending.delete(exchange.id);
