@@ -211,6 +211,7 @@ export const Lists = {
     }
   },
 
+  /** @internal */
   _normalizeMoveWheres(whereSource: unknown, whereDestination: unknown): [Where, Where] {
     whereSource = toS(whereSource).toUpperCase();
     whereDestination = toS(whereDestination).toUpperCase();
