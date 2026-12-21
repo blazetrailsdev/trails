@@ -124,7 +124,7 @@ describe("Trails::Engine::CommandsTest", { timeout: 300_000 }, () => {
         try {
           await assertOutput("Listening on", primary, 100);
 
-          await fetch(`http://127.0.0.1:${port}/`);
+          await fetch(`http://localhost:${port}/`);
 
           await t.inPluginContext(t.pluginPath(), async () => {
             const logs = await File.readAsync("test/dummy/log/development.log");
