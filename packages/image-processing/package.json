@@ -43,10 +43,10 @@
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
-    "wasm-vips": "0.0.19"
+    "wasm-vips": "0.0.20"
   },
   "peerDependencies": {
-    "wasm-vips": "0.0.19"
+    "wasm-vips": "0.0.20"
   },
   "peerDependenciesMeta": {
     "wasm-vips": {
