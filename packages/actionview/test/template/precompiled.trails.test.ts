@@ -1,6 +1,6 @@
 import { Pathname } from "@blazetrails/ruby-compat";
 import { TopLevel } from "@blazetrails/activesupport";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { LoadError, NotImplementedError } from "@blazetrails/ruby-compat";
 import { Base } from "../../lib/base.js";
 import { LookupContext } from "../../lib/lookup-context.js";
@@ -8,7 +8,7 @@ import { setTemplateCompiler, Template } from "../../lib/template.js";
 import { buildViews } from "@blazetrails/trails-tsc";
 import { Builder } from "../../lib/template/handlers/builder.js";
 import { TSE } from "../../lib/template/handlers/tse.js";
-import { shippedTemplateCompiler, templateCompilerSet } from "../support/setup-compile-template.js";
+import { shippedTemplateCompiler } from "../support/setup-compile-template.js";
 
 const fixture = (name: string): string =>
   decodeURIComponent(new URL(`../../test-fixtures/${name}`, import.meta.url).pathname);
@@ -19,10 +19,6 @@ const greeting = (root: string): Template => find(root, "show", "greetings");
 
 describe("Templates are precompiled", () => {
   let testCompiler: ReturnType<typeof setTemplateCompiler> | undefined;
-  beforeAll(async () => {
-    await templateCompilerSet;
-  });
-
   const shipped = (): void => {
     testCompiler = setTemplateCompiler(shippedTemplateCompiler);
   };
