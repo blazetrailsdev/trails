@@ -69,47 +69,45 @@ describe("routing tokens (p_token / l_token) passthrough", () => {
     });
 
     it("does not treat an empty non-String token as a no-op, and does not close the connection", async () => {
-      await singleServerClient(async (dc) => {
-        await dc.flush();
-        await dc.set("rtk", "val");
-        const connMgr = dc["ring"]().servers[0]["_connectionManager"];
+      const dc = singleServerClient();
+      await dc.flush();
+      await dc.set("rtk", "val");
+      const connMgr = dc["ring"]().servers[0]["_connectionManager"];
 
-        await expect(dc.get("rtk", { pToken: [] })).rejects.toThrow(ArgumentError);
-        expect(connMgr.isConnected()).toBeTruthy();
+      await expect(dc.get("rtk", { pToken: [] })).rejects.toThrow(ArgumentError);
+      expect(connMgr.isConnected()).toBeTruthy();
 
-        await expect(dc.get("rtk", { lToken: {} })).rejects.toThrow(ArgumentError);
-        expect(connMgr.isConnected()).toBeTruthy();
-      });
+      await expect(dc.get("rtk", { lToken: {} })).rejects.toThrow(ArgumentError);
+      expect(connMgr.isConnected()).toBeTruthy();
     });
 
     it("rejects bad tokens before touching the connection, on every affected method", async () => {
-      await singleServerClient(async (dc) => {
-        await dc.flush();
-        await dc.set("rtk", "val");
-        const connMgr = dc["ring"]().servers[0]["_connectionManager"];
+      const dc = singleServerClient();
+      await dc.flush();
+      await dc.set("rtk", "val");
+      const connMgr = dc["ring"]().servers[0]["_connectionManager"];
 
-        const checks = {
-          get: () => dc.get("rtk", BAD),
-          getCas: () => dc.getCas("rtk", BAD),
-          set: () => dc.set("rtk", "v", null, BAD),
-          setCas: () => dc.setCas("rtk", "v", 1, null, BAD),
-          add: () => dc.add("other", "v", null, BAD),
-          replace: () => dc.replace("rtk", "v", null, BAD),
-          replaceCas: () => dc.replaceCas("rtk", "v", 1, null, BAD),
-          incr: () => dc.incr("rtk", 1, null, null, BAD),
-          decr: () => dc.decr("rtk", 1, null, null, BAD),
-          cas: () => dc.cas("rtk", null, BAD, (v) => v),
-          getMulti: () => dc.getMulti("rtk", { reqOptions: BAD }),
-          delete: () => dc.delete("rtk", BAD),
-        };
+      const checks = {
+        get: () => dc.get("rtk", BAD),
+        getCas: () => dc.getCas("rtk", BAD),
+        set: () => dc.set("rtk", "v", null, BAD),
+        setCas: () => dc.setCas("rtk", "v", 1, null, BAD),
+        add: () => dc.add("other", "v", null, BAD),
+        replace: () => dc.replace("rtk", "v", null, BAD),
+        replaceCas: () => dc.replaceCas("rtk", "v", 1, null, BAD),
+        incr: () => dc.incr("rtk", 1, null, null, BAD),
+        decr: () => dc.decr("rtk", 1, null, null, BAD),
+        cas: () => dc.cas("rtk", null, BAD, (v) => v),
+        getMulti: () => dc.getMulti("rtk", { reqOptions: BAD }),
+        delete: () => dc.delete("rtk", BAD),
+      };
 
-        for (const [name, blk] of Object.entries(checks)) {
-          await expect(blk(), `expected ${name} to raise`).rejects.toThrow(ArgumentError);
-          expect(connMgr.isConnected(), `${name} closed the connection`).toBeTruthy();
-        }
+      for (const [name, blk] of Object.entries(checks)) {
+        await expect(blk(), `expected ${name} to raise`).rejects.toThrow(ArgumentError);
+        expect(connMgr.isConnected(), `${name} closed the connection`).toBeTruthy();
+      }
 
-        expect(await dc.get("rtk")).toBe("val");
-      });
+      expect(await dc.get("rtk")).toBe("val");
     });
   });
 });

@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect, onTestFinished } from "vitest";
 import { Client, type ClientOptions } from "../lib/client.js";
 import { Dalli } from "../lib/dalli.js";
 
@@ -34,13 +34,10 @@ export async function memcachedPersistent(
   }
 }
 
-export async function singleServerClient(block: (dc: Client) => Promise<void>): Promise<void> {
-  const dc = new Client(MEMCACHE_SERVERS.split(",")[0]);
-  try {
-    await block(dc);
-  } finally {
-    await dc.close();
-  }
+export function singleServerClient(clientOptions: ClientOptions = {}): Client {
+  const client = new Client(MEMCACHE_SERVERS.split(",")[0], clientOptions);
+  onTestFinished(() => client.close());
+  return client;
 }
 
 export async function assertError(
