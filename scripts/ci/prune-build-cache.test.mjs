@@ -22,8 +22,15 @@ describe("pruneBuild", () => {
 
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), "prune-build-cache-"));
+    writeFileSync(path.join(dir, "tsconfig.json"), "{}");
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("keeps the dist of a package tsc does not build", () => {
+    rmSync(path.join(dir, "tsconfig.json"));
+    write("dist/index.mjs", "dist/libxml2raw.mjs");
+    expect(prune()).toEqual([]);
+  });
 
   it("removes the outputs of a source that was deleted since the saved build", () => {
     write("lib/kept.ts", ...outputs("dist/kept"), ...outputs("dist/sub/gone"), [
