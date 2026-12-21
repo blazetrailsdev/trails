@@ -323,7 +323,8 @@ export class Client {
     return !!this._options.cacheNils;
   }
 
-  async with<T>(block: (client: this) => T | Promise<T>): Promise<T> {
+  async with<T>(...args: [...unknown[], (client: this) => T | Promise<T>]): Promise<T> {
+    const block = args.at(-1) as (client: this) => T | Promise<T>;
     return await block(this);
   }
 
