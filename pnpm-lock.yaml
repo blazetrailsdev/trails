@@ -2039,12 +2039,18 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       libxml2-wasm:
-        specifier: ^0.7.2
-        version: 0.7.2
+        specifier: workspace:@blazetrails/libxml2-wasm@*
+        version: link:../libxml2-wasm
     devDependencies:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
+
+  packages/libxml2-wasm:
+    devDependencies:
+      libxml2-wasm:
+        specifier: 0.7.2
+        version: 0.7.2
 
   packages/listen:
     dependencies:
@@ -2175,8 +2181,8 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       libxml2-wasm:
-        specifier: ^0.7.2
-        version: 0.7.2
+        specifier: workspace:@blazetrails/libxml2-wasm@*
+        version: link:../libxml2-wasm
       parse5:
         specifier: ~8.0.0
         version: 8.0.1
@@ -3534,6 +3540,9 @@ importers:
       '@blazetrails/libxml-ruby':
         specifier: workspace:*
         version: link:../../packages/libxml-ruby
+      '@blazetrails/libxml2-wasm':
+        specifier: workspace:*
+        version: link:../../packages/libxml2-wasm
       '@blazetrails/listen':
         specifier: workspace:*
         version: link:../../packages/listen

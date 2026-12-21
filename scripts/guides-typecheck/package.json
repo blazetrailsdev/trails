@@ -25,6 +25,7 @@
     "@blazetrails/date": "workspace:*",
     "@blazetrails/dotenv": "workspace:*",
     "@blazetrails/libxml-ruby": "workspace:*",
+    "@blazetrails/libxml2-wasm": "workspace:*",
     "@blazetrails/listen": "workspace:*",
     "@blazetrails/et-orbi": "workspace:*",
     "@blazetrails/fugit": "workspace:*",
