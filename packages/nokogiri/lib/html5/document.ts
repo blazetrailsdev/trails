@@ -22,6 +22,7 @@ export const QuirksMode = {
   LIMITED_QUIRKS: 2,
 } as const;
 
+// BLOCKED: html5-document-extends-xml-document-chain
 export class Document extends XmlNode {
   declare document: Document;
   declare decorators: XmlDocument["decorators"];
