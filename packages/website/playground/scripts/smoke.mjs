@@ -1565,6 +1565,18 @@ try {
     await chat.locator("body").evaluate(() => {
       globalThis.location.pathname = globalThis.location.pathname.replace(/\/messages$/, "");
     });
+    await page.waitForFunction(
+      () => {
+        const preview = document.querySelector("#preview");
+        return (
+          !/\/messages$/.test(preview?.contentWindow?.location.pathname) &&
+          preview?.contentDocument?.readyState === "complete" &&
+          preview.contentDocument.querySelector("#composer, [data-controller~=composer]") != null
+        );
+      },
+      null,
+      { timeout: 60_000 },
+    );
   };
   await submit(`/rooms/${room}/messages`, { "message[body]": "Hello from the smoke test" });
   await backToRoom();
