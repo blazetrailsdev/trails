@@ -54,7 +54,7 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedScripting", () => {
     const sha = await toSha("return 1");
     expect((await r().script("exists", sha))[0]).toBeTruthy();
     expect(await r().script("flush")).toEqual(["OK"]);
-    expect((await r().script("exists", sha))[0]).toBeFalsy();
+    expect(!(await r().script("exists", sha))[0]).toBeTruthy();
   });
 
   it("script kill", async () => {
@@ -178,11 +178,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedScripting", () => {
     await t.targetVersion("7.0.0", async () => {
       const error = await r()
         .function("kill")
-        .then(
-          () => null,
-          (e: unknown) => e,
-        );
-      expect(error).toBeInstanceOf(CommandError);
+        .catch((e: unknown) => e);
+      await expect(Promise.reject(error)).rejects.toThrow(CommandError);
       expect((error as Error).message).toMatch(/NOTBUSY/);
     });
   });

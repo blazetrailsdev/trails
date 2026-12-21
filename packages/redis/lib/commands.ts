@@ -1,4 +1,5 @@
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { Hash, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
@@ -142,27 +143,29 @@ export const HashifyClusterSlotStats = (reply: unknown): unknown[] =>
 
 export const HashifyFunctionList = (reply: unknown): unknown =>
   (reply as unknown[]).map((library) => {
-    if (!isHashReply(library)) library = Object.fromEntries(eachSlice(library as unknown[], 2));
+    if (!rbObjIsKindOf(library, Hash))
+      library = Object.fromEntries(eachSlice(library as unknown[], 2));
     const lib = library as Record<string, unknown>;
     lib["functions"] = (lib["functions"] as unknown[]).map((func) =>
-      isHashReply(func) ? func : Object.fromEntries(eachSlice(func as unknown[], 2)),
+      rbObjIsKindOf(func, Hash) ? func : Object.fromEntries(eachSlice(func as unknown[], 2)),
     );
     return lib;
   });
 
 export const HashifyFunctionStats = (reply: unknown): unknown => {
-  if (!isHashReply(reply)) reply = Object.fromEntries(eachSlice(reply as unknown[], 2));
+  if (!rbObjIsKindOf(reply, Hash)) reply = Object.fromEntries(eachSlice(reply as unknown[], 2));
   const stats = reply as Record<string, unknown>;
 
   const running = stats["running_script"];
   if (Array.isArray(running)) stats["running_script"] = Object.fromEntries(eachSlice(running, 2));
 
   let engines = stats["engines"];
-  if (!isHashReply(engines)) engines = Object.fromEntries(eachSlice(engines as unknown[], 2));
+  if (!rbObjIsKindOf(engines, Hash))
+    engines = Object.fromEntries(eachSlice(engines as unknown[], 2));
   stats["engines"] = Object.fromEntries(
     Object.entries(engines as Record<string, unknown>).map(([engine, engineStats]) => [
       engine,
-      isHashReply(engineStats)
+      rbObjIsKindOf(engineStats, Hash)
         ? engineStats
         : Object.fromEntries(eachSlice(engineStats as unknown[], 2)),
     ]),
@@ -170,10 +173,6 @@ export const HashifyFunctionStats = (reply: unknown): unknown => {
 
   return stats;
 };
-
-/** @noRailsEquivalent PERMANENT */
-const isHashReply = (value: unknown): boolean =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
 
 export const Noop = (reply: unknown): unknown => reply;
 
