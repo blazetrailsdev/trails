@@ -256,6 +256,12 @@ export function _reopenableIncluders(mod: object): object[] {
 }
 
 /**
+ * @internal
+ * @noRailsEquivalent PERMANENT — Ruby core method table `RCLASS_M_TBL` (`vendor/ruby/v3.3.11/vm_method.c:1224`): a JS class body also holds members that table lacks (`Hash#toJSON`), so `Hash.prototype`'s own descriptors cannot stand for it.
+ */
+export const DEFINED_METHODS = new WeakMap<object, Set<string>>();
+
+/**
  * `Module#define_method` on a class or module receiver (`rb_mod_define_method`,
  * `vendor/ruby/v3.3.11/proc.c:2325`): binds `body` as `mod`'s instance method
  * `mid`. `body` is the block, or the method `define_method(symbol, method)`
@@ -323,6 +329,9 @@ export function rbModDefineMethod(
     rbSeatSuper(above ?? (Object.getPrototypeOf(table) as object), mid, method, descriptors);
   }
   Object.defineProperties(table, descriptors);
+  if (!isPlainModule) {
+    (DEFINED_METHODS.get(table) ?? DEFINED_METHODS.set(table, new Set()).get(table)!).add(mid);
+  }
   _writeThroughIncluders(mod, mid, descriptor, previous);
   rbClearMethodCache();
   return mid;

@@ -59,9 +59,8 @@ class WebhooksController extends ApplicationController {
 ```
 
 The strategies are `"exception"` (raise `InvalidAuthenticityToken`, the usual
-choice for HTML applications), `"reset_session"`, and `"null_session"`
-(continue with an empty session, the default when none is named). The
-strategy names are values Rails defines, so they keep its spelling.
+choice for HTML applications), `"resetSession"`, and `"nullSession"`
+(continue with an empty session, the default when none is named).
 
 Skip protection only for endpoints that authenticate another way — a webhook
 verified by signature, an API authenticated by token — never for actions a

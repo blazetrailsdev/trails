@@ -69,7 +69,7 @@ describe("ActiveStorageAuthenticationTest", () => {
     await t().post(t().trailsDirectUploadsUrl(), { params: blobParams(), as: ":json" });
     t().assertResponse(":success");
     const uploadPath = requestUri(
-      (t().response.parsedBody as unknown as { dig(...k: string[]): string }).dig(
+      (t().response.parsedBody() as unknown as { dig(...k: string[]): string }).dig(
         "direct_upload",
         "url",
       ),

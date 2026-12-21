@@ -34,6 +34,7 @@ import {
   superSlotFor,
   superSlots,
   ABSENT_HALVES,
+  DEFINED_METHODS,
   isAbsentHalf,
 } from "./method-cache.js";
 export { isAbsentHalf } from "./method-cache.js";
@@ -928,7 +929,15 @@ const CORE_METHOD_TABLES: Map<unknown, MethodTable> = new Map<unknown, MethodTab
           ? ARRAY_ENTRIES[mid]
           : null,
   ],
-  [Map, (_recv, mid) => (Object.hasOwn(HASH_ENTRIES, mid) ? HASH_ENTRIES[mid] : null)],
+  [
+    Map,
+    (recv, mid) =>
+      Object.hasOwn(HASH_ENTRIES, mid)
+        ? HASH_ENTRIES[mid]
+        : !(recv instanceof Map)
+          ? _hashClassMethod(recv, mid)
+          : null,
+  ],
   [Set, (_recv, mid) => (Object.hasOwn(SET_ENTRIES, mid) ? SET_ENTRIES[mid] : null)],
   [
     rbCNumeric,
@@ -955,6 +964,23 @@ const CORE_METHOD_TABLES: Map<unknown, MethodTable> = new Map<unknown, MethodTab
       mid === "call" ? rbProcCall : mid === "length" || mid === "name" ? false : null,
   ],
 ]);
+
+function _hashClassMethod(recv: unknown, mid: string): MethodEntry {
+  const proto = (rbObjClass(recv) as { prototype?: object }).prototype;
+  if (proto === undefined || !DEFINED_METHODS.get(proto)?.has(mid)) return null;
+  const entry = Object.getOwnPropertyDescriptor(proto, mid)!;
+  if (!("value" in entry)) {
+    const get = entry.get;
+    return (self, ...args) => {
+      if (args.length > 0) rbErrorArity(args.length, 0, 0);
+      return get?.call(self);
+    };
+  }
+  const value: unknown = entry.value;
+  return typeof value === "function"
+    ? (self: unknown, ...args: unknown[]) => (value as AnyFunction).apply(self, args)
+    : null;
+}
 
 /** @perf 10% — PERMANENT */
 function _coreMethodTable(klass: object): MethodTable | null {

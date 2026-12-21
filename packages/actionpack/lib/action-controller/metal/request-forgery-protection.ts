@@ -330,7 +330,7 @@ export function protectFromForgery(
   this.forgeryProtectionStrategy = this.protectionMethodClass(
     rtest(options.with)
       ? (options.with as ProtectionMethodName | ProtectionMethodCtor)
-      : "null_session",
+      : "nullSession",
   );
   if (!rtest(this.requestForgeryProtectionToken))
     this.requestForgeryProtectionToken = "authenticity_token";
@@ -729,7 +729,7 @@ export async function isAnyAuthenticityTokenValid(this: CsrfController): Promise
   return false;
 }
 
-export type ProtectionMethodName = "null_session" | "reset_session" | "exception";
+export type ProtectionMethodName = "nullSession" | "resetSession" | "exception";
 type ProtectionMethodCtor = new (controller: Controller) => ProtectionMethods;
 
 /** @internal */
@@ -737,9 +737,9 @@ export function protectionMethodClass(
   this: unknown,
   name: ProtectionMethodName | ProtectionMethodCtor,
 ): ProtectionMethodCtor {
-  if (name === "null_session") {
+  if (name === "nullSession") {
     return NullSession;
-  } else if (name === "reset_session") {
+  } else if (name === "resetSession") {
     return ResetSession;
   } else if (name === "exception") {
     return Exception;

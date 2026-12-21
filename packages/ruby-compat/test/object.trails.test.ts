@@ -1630,6 +1630,27 @@ describe("Kernel#send to a method on a core class seat", () => {
     expect(basicObjRespondTo({}, "each")).toBe(true);
     expect(basicObjRespondTo(new Hash(), "toJSON")).toBe(true);
   });
+
+  it("answers a method defined on Hash for a plain record, a reader included", () => {
+    rbModDefineMethod(Hash, "zzDefinedOnHash", function (this: object) {
+      return Object.keys(this).length;
+    });
+    rbModDefineMethod(Hash, "zzReaderOnHash", {
+      get(this: object) {
+        return "reader";
+      },
+    });
+    try {
+      expect(rbObjRespondTo({ a: 1 }, "zzDefinedOnHash")).toBe(true);
+      expect(rbFSend({ a: 1, b: 2 }, "zzDefinedOnHash")).toBe(2);
+      expect(rbFSend({}, "zzReaderOnHash")).toBe("reader");
+      expect(rbObjRespondTo([], "zzDefinedOnHash")).toBe(false);
+    } finally {
+      delete (Hash.prototype as unknown as Record<string, unknown>).zzDefinedOnHash;
+      delete (Hash.prototype as unknown as Record<string, unknown>).zzReaderOnHash;
+      rbClearMethodCache();
+    }
+  });
 });
 
 describe("rbClassNewInstance", () => {

@@ -39,7 +39,7 @@ describe("ChunkedTest", () => {
       headers: { "Transfer-Encoding": "gzip, chunked;foo=bar" },
     });
 
-    assertEqual(7, t.response.parsedBody.get("content_length"));
-    assertEqual("foo=bar", t.response.parsedBody.get("raw_post"));
+    assertEqual(7, t.response.parsedBody().get("content_length"));
+    assertEqual("foo=bar", t.response.parsedBody().get("raw_post"));
   });
 });

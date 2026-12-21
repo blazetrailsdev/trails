@@ -23,7 +23,7 @@ export class TestResponse<ParsedBody = HashWithIndifferentAccess> extends Respon
     return TestResponse.new(response.status, headers, body);
   }
 
-  get parsedBody(): ParsedBody {
+  parsedBody(): ParsedBody {
     if (this._parsedBody === undefined) {
       this._parsedBody = this.responseParser.call(undefined, this.body) as ParsedBody;
     }

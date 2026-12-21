@@ -1,6 +1,6 @@
 import { include, onLoad, type Extended } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
-import "@blazetrails/activesupport/testing/autorun";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { TestDatabases } from "@blazetrails/activerecord/test-databases";
 import { TestFixtures, type ClassMethods } from "@blazetrails/activerecord/test-fixtures";
 import { QueryAssertions } from "@blazetrails/activerecord/testing/query-assertions";
@@ -9,6 +9,7 @@ import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { abort } from "@blazetrails/ruby-compat/process-adapter";
 import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 import { ActiveJob } from "@blazetrails/activejob";
+import type { TestCase as ActionControllerTestCase } from "@blazetrails/actionpack/testing";
 import { Trails } from "./trails.js";
 
 declare module "@blazetrails/activesupport/test-case" {
@@ -55,7 +56,13 @@ onLoad("action_dispatch_integration_test", function (this: FixtureHost) {
   this.fixturePaths = [...this.fixturePaths, ...TestCase.fixturePaths];
 });
 
-onLoad("action_controller_test_case", function (this: typeof TestCase) {
+onLoad("action_controller_test_case", function (this: typeof ActionControllerTestCase) {
+  registerSpecType(
+    this,
+    undefined,
+    (desc: string) => this.determineDefaultControllerClass(desc) != null,
+  );
+
   function beforeSetup(this: { routes?: unknown }) {
     this.routes = Trails.application!.routes();
     return rbCallSuper(this, beforeSetup);

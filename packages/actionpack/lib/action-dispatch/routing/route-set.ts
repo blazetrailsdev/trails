@@ -39,7 +39,7 @@ import {
   rbModUndefMethod,
 } from "@blazetrails/ruby-compat/object";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
-import { InvalidURIError, URI, RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
+import { InvalidURIError, kernelURI, RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
 import { Routing } from "../../namespaces.js";
 import { Mapper, type Mapping } from "./mapper.js";
 import { isIncludedMember } from "../../abstract-controller/trailties/routes-helpers.js";
@@ -945,7 +945,7 @@ export class RouteSet {
       return this._defaultEnv;
     }
     const urlOptions = Object.freeze({ ...this.defaultUrlOptions });
-    const uri = URI.parse(URL.fullUrlFor({ host: "example.org", ...urlOptions }));
+    const uri = kernelURI(URL.fullUrlFor({ host: "example.org", ...urlOptions }));
 
     this._defaultEnv = Object.freeze({
       "action_dispatch.routes": this,
@@ -1501,7 +1501,7 @@ export class RouteSet {
     delete options["useRoute"];
     const generator = this.generate(routeName, options, recall);
     const pathInfo = this.pathFor(options, routeName ?? null, []);
-    return [URI.parse(pathInfo).path!, Object.keys(except(generator.params, "_recall"))];
+    return [kernelURI(pathInfo).path!, Object.keys(except(generator.params, "_recall"))];
   }
 
   setDefaultUrlOptions(options: { host?: string }): void {

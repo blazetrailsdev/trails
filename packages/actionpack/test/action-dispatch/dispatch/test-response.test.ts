@@ -29,15 +29,15 @@ describe("TestResponseTest", () => {
 
   it("response parsing", async () => {
     let response = await TestResponse.create(200, {}, "");
-    assertEqual(response.body, response.parsedBody);
+    assertEqual(response.body, response.parsedBody());
 
     response = await TestResponse.create(
       200,
       { "Content-Type": "application/json" },
       '{ "foo": "fighters" }',
     );
-    assertKindOf(HashWithIndifferentAccess, response.parsedBody);
-    assertEqual({ foo: "fighters" }, response.parsedBody);
+    assertKindOf(HashWithIndifferentAccess, response.parsedBody());
+    assertEqual({ foo: "fighters" }, response.parsedBody());
 
     response = await TestResponse.create(
       200,
@@ -50,10 +50,10 @@ describe("TestResponseTest", () => {
 </html>
 `,
     );
-    assertKindOf(XML.Document, response.parsedBody);
+    assertKindOf(XML.Document, response.parsedBody());
     assertEqual(
       "Content",
-      (response.parsedBody as Html5Document).atXpath("/html/body/div")!.text(),
+      (response.parsedBody() as Html5Document).atXpath("/html/body/div")!.text(),
     );
   });
 
@@ -64,7 +64,7 @@ describe("TestResponseTest", () => {
       '{ "foo": "fighters" }',
     );
 
-    expect(Object.fromEntries(response.parsedBody as HashWithIndifferentAccess)).toMatchObject({
+    expect(Object.fromEntries(response.parsedBody() as HashWithIndifferentAccess)).toMatchObject({
       foo: expect.stringMatching(/fighter/),
     });
   });
@@ -76,7 +76,9 @@ describe("TestResponseTest", () => {
       '[{ "foo": "fighters" }, { "nir": "vana" }]',
     );
     expect(
-      (response.parsedBody as HashWithIndifferentAccess[]).map((hash) => Object.fromEntries(hash)),
+      (response.parsedBody() as HashWithIndifferentAccess[]).map((hash) =>
+        Object.fromEntries(hash),
+      ),
     ).toMatchObject([
       { foo: expect.stringMatching(/fighter/) },
       { nir: expect.stringMatching(/vana/) },

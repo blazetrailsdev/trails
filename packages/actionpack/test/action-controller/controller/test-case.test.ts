@@ -1124,12 +1124,12 @@ describe("TestCaseTest", () => {
 
   it("parsed body without as option", async () => {
     await tc.post("renderJson", { body: { foo: "heyo" } });
-    assertEqual({ foo: "heyo" }, tc.response.parsedBody);
+    assertEqual({ foo: "heyo" }, tc.response.parsedBody());
   });
 
   it("parsed body with as option", async () => {
     await tc.post("renderJson", { body: JSON.stringify({ foo: "heyo" }), as: "json" });
-    assertEqual({ foo: "heyo" }, tc.response.parsedBody);
+    assertEqual({ foo: "heyo" }, tc.response.parsedBody());
   });
 
   it("reset instance variables after each request", async () => {

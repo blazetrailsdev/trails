@@ -97,6 +97,9 @@ export class Base {
   private static readonly _internalMethods: ReadonlySet<string> = new Set([
     "constructor",
     "processAction",
+    "sendAction",
+    "isActionMethod",
+    "methodForAction",
     "actionMissing",
     "dispatch",
     "head",
@@ -201,7 +204,6 @@ export class Base {
       const methods = allPublicMethodNames(this.prototype).filter(
         (name) => !internalMethods.has(name),
       );
-      methods.push(...ownPublicMethodNames(this.prototype));
       this._actionMethodCache = new Set(methods);
     }
     return this._actionMethodCache;
