@@ -35,7 +35,6 @@ import { HTML5 } from "../../lib/html5.js";
 interface PendingDocument extends Document {
   createInternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
   createExternalSubset(name: string, externalId: string | null, systemId: string | null): DTD;
-  dup(level?: number): PendingDocument;
   clone(level?: number): PendingDocument;
 }
 const pending = (doc: unknown) => doc as PendingDocument;
@@ -1384,9 +1383,8 @@ describe("TestDocument", () => {
         });
       });
 
-      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-      it.skip("#dup returns the expected class", () => {
-        const doc = (new klass() as unknown as Unported).dup();
+      it("#dup returns the expected class", () => {
+        const doc = new klass().dup();
         expect(doc).toBeExactInstanceOf(klass);
       });
 

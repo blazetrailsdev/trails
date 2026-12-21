@@ -1,5 +1,6 @@
 import { defaultTreeAdapter, html, type DefaultTreeAdapterMap } from "parse5";
 
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 
@@ -57,6 +58,16 @@ export function copyDoc(
   recursive: number,
 ): DefaultTreeAdapterMap["document"] {
   return _cloneNode(doc, recursive);
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function c14nExecute(): never {
+  throw new NotImplementedError("xmlC14NExecute");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function xincludeProcessTreeFlags(): never {
+  throw new NotImplementedError("xmlXIncludeProcessTreeFlags");
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */

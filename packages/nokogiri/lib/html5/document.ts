@@ -7,12 +7,7 @@ import type { Node } from "./node.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { HTML5 } from "../namespaces.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
-import {
-  Document as XmlDocument,
-  _wrappedCDocument,
-  nokoXmlDocumentWrap,
-} from "../xml/document.js";
-import { copyDoc } from "../xml/node/parse5.js";
+import { Document as XmlDocument, wrappedCDocument } from "../xml/document.js";
 import { Gumbo } from "../gumbo.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
@@ -32,7 +27,8 @@ export class Document extends XmlDocument {
   parseNoscriptContentAsText: boolean | null = null;
 
   constructor(uri: string | null = null, externalId: string | null = null) {
-    super(_wrappedCDocument === null ? htmlNewDoc(uri, externalId) : null);
+    wrappedCDocument.current ??= htmlNewDoc(uri, externalId);
+    super();
   }
 
   static parse(
@@ -118,16 +114,6 @@ export class Document extends XmlDocument {
     doc.encoding = "UTF-8";
     doc.parseNoscriptContentAsText = noscriptContentAsText;
     return doc;
-  }
-
-  dup(level = 1): Document {
-    const copy = nokoXmlDocumentWrap(
-      this.constructor as typeof Document,
-      copyDoc(this._node as unknown as Parse5Document, level),
-    );
-    copy.url = this.url;
-    if (this.encoding !== null) copy.encoding = this.encoding;
-    return copy;
   }
 
   fragment(markup: string | null = null): DocumentFragment {

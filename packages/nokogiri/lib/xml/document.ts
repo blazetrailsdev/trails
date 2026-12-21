@@ -2,7 +2,6 @@ import type { XmlDocument as LibXmlDocument } from "libxml2-wasm";
 import type { DefaultTreeAdapterMap } from "parse5";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
@@ -13,7 +12,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { stringValue, stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
-import { include } from "@blazetrails/ruby-compat/include";
+import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
 
 import { XML, Nokogiri } from "../namespaces.js";
 
@@ -79,12 +78,12 @@ export class Document extends Node {
     this._encoding = stringValueCStr(encoding);
   }
 
-  constructor(version: string | Parse5Document | null = null, ..._args: unknown[]) {
-    let cDocument = _wrappedCDocument;
-    _wrappedCDocument = null;
+  constructor(version: string | null = null, ..._args: unknown[]) {
+    let cDocument = wrappedCDocument.current;
+    wrappedCDocument.current = null;
     if (cDocument === null) {
       if (version == null) version = "1.0";
-      cDocument = typeof version === "object" ? version : Nokogiri.LibXml2!.xmlNewDoc(version);
+      cDocument = Nokogiri.LibXml2!.xmlNewDoc(version);
     }
     if (typeof cDocument === "number") {
       super(Nokogiri.LibXml2!.createNode(cDocument));
@@ -234,7 +233,7 @@ export class Document extends Node {
    * @missingRailsArgs xmlXIncludeProcessTreeFlags — CONVERGEABLE nokogiri-libxml2-wasm-xinclude-flags-and-read-io
    */
   private processXincludes(_options: number): void {
-    if (isParse5Node(this._node)) throw new NotImplementedError("xmlXIncludeProcessTreeFlags");
+    if (isParse5Node(this._node)) return Parse5.xincludeProcessTreeFlags();
     try {
       (this._doc as LibXmlDocument | null)?.processXInclude();
     } catch (e) {
@@ -258,7 +257,10 @@ export class Document extends Node {
     let cNewRoot = 0;
 
     if (rbNewRoot != null) {
-      if (!(rbNewRoot instanceof Node)) {
+      if (
+        !(rbNewRoot instanceof Node) ||
+        isParse5Node(rbNewRoot._node) !== isParse5Node(this._node)
+      ) {
         throw new ArgumentError(
           `expected Nokogiri::XML::Node but received ${rbObjClassname(rbNewRoot)}`,
         );
@@ -299,7 +301,7 @@ export class Document extends Node {
     rbCommentsP: boolean | null = null,
     block?: C14nBlock,
   ): string {
-    if (isParse5Node(this._node)) throw new NotImplementedError("xmlC14NExecute");
+    if (isParse5Node(this._node)) return Parse5.c14nExecute();
     const libxml = Nokogiri.LibXml2!;
     let cMode = 0;
     let cNamespaces = 0;
@@ -358,6 +360,30 @@ export class Document extends Node {
     }
 
     return rbIo.result;
+  }
+
+  override dup(level = 1): this {
+    const copy = rbObjDup(this);
+    return copy.initializeCopyWithArgs(this, level);
+  }
+
+  /** @internal */
+  protected initializeCopyWithArgs(rbOther: Document, rbLevel: number): this {
+    nokoXmlDocumentUnwrap(rbOther);
+    const cSelf = isParse5Node(rbOther._node)
+      ? Parse5.copyDoc(rbOther._doc as Parse5Document, rbLevel)
+      : Nokogiri.LibXml2!.xmlCopyDoc(rbOther.pointerId, rbLevel);
+
+    if (typeof cSelf === "number") {
+      Object.assign(this, { _node: Nokogiri.LibXml2!.createNode(cSelf) });
+      this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cSelf);
+    } else {
+      Object.assign(this, { _node: cSelf });
+      this._doc = cSelf;
+    }
+    this.document = this;
+
+    return this;
   }
 
   createElement(
@@ -584,17 +610,17 @@ function blockCaller(ctx: number, cNode: number, cParentNode: number): number {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export let _wrappedCDocument: number | Parse5Document | null = null;
+export const wrappedCDocument: { current: number | Parse5Document | null } = { current: null };
 
 /** @internal */
 export function nokoXmlDocumentWrap<T extends Document>(
   klass: new (...args: never[]) => T,
   cDocument: number | Parse5Document,
 ): T {
-  _wrappedCDocument = cDocument;
+  wrappedCDocument.current = cDocument;
   try {
     return new klass();
   } finally {
-    _wrappedCDocument = null;
+    wrappedCDocument.current = null;
   }
 }

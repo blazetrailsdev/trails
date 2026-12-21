@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 
 import { HTML5, XML } from "../../lib/index.js";
+
+vi.mock("@blazetrails/ruby-compat/kernel-warn", () => ({ warn: vi.fn() }));
 
 describe("Nokogiri::HTML5::Document < Nokogiri::XML::Document", () => {
   it("inherits from XML::Document", () => {
@@ -60,6 +64,47 @@ describe("Nokogiri::HTML5::Document < Nokogiri::XML::Document", () => {
     expect(copy).toBeInstanceOf(HTML5.Document);
     expect(copy.encoding).toBe("UTF-8");
     expect(doc.atCss("p")!.toHtml()).toBe("<p>a</p>");
+  });
+
+  it("carries the instance variables through dup", () => {
+    const doc = HTML5.Document.parse("<noscript><b>&</b></noscript>", null, null, {
+      parseNoscriptContentAsText: true,
+    });
+    const copy = doc.dup();
+
+    expect(copy.quirksMode).toBe(doc.quirksMode);
+    expect(copy.toHtml()).toBe(doc.toHtml());
+    expect(copy.root!.document).toBe(copy);
+  });
+
+  it("dups an XML::Document into a separate libxml2 tree", () => {
+    const doc = XML.Document.parse("<a><b/></a>");
+    const copy = doc.dup();
+    copy.atXpath("//b")!.unlink();
+
+    expect(copy.atXpath("//b")).toBeNull();
+    expect(doc.atXpath("//b")).not.toBeNull();
+    expect(doc.dup(0).root).toBeNull();
+  });
+
+  it("rejects a root from the other backing tree", () => {
+    const html = HTML5.Document.parse("<p>a</p>");
+    const xml = XML.Document.parse("<a/>");
+
+    expect(() => (xml.root = html.root)).toThrow(ArgumentError);
+    expect(() => (html.root = xml.root)).toThrow(ArgumentError);
+    expect(xml.root!.name).toBe("a");
+    expect(html.root!.name).toBe("html");
+  });
+
+  it("warns when Text.new is given a Node", () => {
+    const p = HTML5.Document.parse("<p></p>").atCss("p")!;
+    const text = new XML.Text("c", p);
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Text.new is deprecated"), {
+      category: ":deprecated",
+    });
+    expect(text.document).toBe(p.document);
   });
 
   it("gives an XML::DocumentFragment the document's own tree", () => {
