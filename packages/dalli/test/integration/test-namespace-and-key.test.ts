@@ -1,47 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Client, type ClientOptions } from "../../lib/client.js";
-import { MEMCACHE_SERVERS, isOpAddsetSucceeds, memcachedPersistent } from "../helper.js";
-
-type MultiGet = (dc: Client, keys: string[]) => Promise<Map<string, unknown>>;
-
-async function collectYields(
-  block: (results: [string, unknown][]) => Promise<unknown>,
-): Promise<Map<string, unknown>> {
-  const results: [string, unknown][] = [];
-  await block(results);
-  return new Map(results);
-}
-
-const MULTI_GETS: Record<string, MultiGet | null> = {
-  get_multi: async (dc, keys) => (await dc.getMulti(keys))!,
-  "get_multi with a block": (dc, keys) =>
-    collectYields((results) => dc.getMulti(keys, (k, v) => results.push([k, v]))),
-  get_multi_cas: null,
-  "get_multi_cas with a block": null,
-  get_multi_with_metadata: null,
-  "get_multi_with_metadata with a block": null,
-};
-
-async function withClosedClient(
-  servers: string,
-  options: ClientOptions,
-  block: (dc: Client) => Promise<void>,
-): Promise<void> {
-  const dc = new Client(servers, options);
-  try {
-    await block(dc);
-  } finally {
-    await dc.close();
-  }
-}
-
-function assertCallerKeys(expected: Record<string, unknown>, result: Map<string, unknown>): void {
-  expect(Object.fromEntries(result)).toEqual(expected);
-  for (const key of Object.keys(expected)) {
-    expect(result.has(key)).toBe(true);
-  }
-}
+import {
+  MEMCACHE_SERVERS,
+  MULTI_GETS,
+  assertCallerKeys,
+  isOpAddsetSucceeds,
+  memcachedPersistent,
+  withClosedClient,
+} from "../helper.js";
 
 describe("Namespace and key behavior", () => {
   describe("using the meta protocol", () => {

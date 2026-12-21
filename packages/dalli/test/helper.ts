@@ -55,3 +55,46 @@ export async function assertError(
 
   expect((ex as Error).message).toMatch(regexp ?? /(?:)/);
 }
+
+type MultiGet = (dc: Client, keys: string[]) => Promise<Map<string, unknown>>;
+
+export async function collectYields(
+  block: (results: [string, unknown][]) => Promise<unknown>,
+): Promise<Map<string, unknown>> {
+  const results: [string, unknown][] = [];
+  await block(results);
+  return new Map(results);
+}
+
+export const MULTI_GETS: Record<string, MultiGet | null> = {
+  get_multi: async (dc, keys) => (await dc.getMulti(keys))!,
+  "get_multi with a block": (dc, keys) =>
+    collectYields((results) => dc.getMulti(keys, (k, v) => results.push([k, v]))),
+  get_multi_cas: null,
+  "get_multi_cas with a block": null,
+  get_multi_with_metadata: null,
+  "get_multi_with_metadata with a block": null,
+};
+
+export async function withClosedClient(
+  servers: string,
+  options: ClientOptions,
+  block: (dc: Client) => Promise<void>,
+): Promise<void> {
+  const dc = new Client(servers, options);
+  try {
+    await block(dc);
+  } finally {
+    await dc.close();
+  }
+}
+
+export function assertCallerKeys(
+  expected: Record<string, unknown>,
+  result: Map<string, unknown>,
+): void {
+  expect(Object.fromEntries(result)).toEqual(expected);
+  for (const key of Object.keys(expected)) {
+    expect(result.has(key)).toBe(true);
+  }
+}
