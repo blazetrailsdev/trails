@@ -178,7 +178,7 @@ jobs:
 
   rig:
     needs: refs
-    if: vars.PERF_RIG_REGION != '' && inputs.rig != false
+    if: vars.PERF_RIG_REGION != '' && (github.event_name != 'workflow_dispatch' || inputs.rig)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: perf-rig

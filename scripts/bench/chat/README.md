@@ -200,7 +200,7 @@ p95 above 15%, memory per socket above 10%, p95 and RSS as conduit.
 `PASS=alloc` runs at 200 VUs on a GitHub runner. An A/A of it (2 rounds) gave
 allocated bytes per request −0.33% on the mean and ±6% in a single round, about
 four times conduit's ±1.4%, so its gate is +8% (`MAX_ALLOC_PCT`); p95 swung up to
-+67% and is not gated. A 4-vCPU runner has no core left for k6 after the web and
++67% and is not gated. When the old ref has no chat bench the job records nothing and passes, and the release's `record` job finds no chat artifact. A 4-vCPU runner has no core left for k6 after the web and
 worker cores, so `run.sh` gives k6 every CPU off the web core.
 
 **Trails against Rails, plain pass** (one round, 200 VUs, both saturated): trails
