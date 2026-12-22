@@ -290,6 +290,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "pg" ||
     pkg === "mysql2" ||
     pkg === "useragent" ||
+    pkg === "rails-email-validator" ||
     pkg === "chunky-png"
   ) {
     // Specs are reported relative to `spec`, so each repeats the gem's

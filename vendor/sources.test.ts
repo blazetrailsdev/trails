@@ -295,6 +295,7 @@ describe("vendor/sources.ts", () => {
       "hashie",
       "omniauth",
       "omniauth-rails-csrf-protection",
+      "devise-security",
       "dotenv",
     ]);
     expect(apiComparePackages()).toContain("i18n");

@@ -1841,6 +1841,40 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "devise-security",
+    origin: {
+      type: "git",
+      url: "https://github.com/devise-security/devise-security.git",
+      // RFC 0389 (devise-security-gem-port).
+      ref: "v0.18.0",
+    },
+    packages: [
+      {
+        name: "devise-security",
+        libPath: "lib/devise-security",
+        libEntryFile: "lib/devise-security.rb",
+        extraLibPaths: ["app/controllers", "lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "rails_email_validator",
+    origin: {
+      type: "git",
+      url: "https://github.com/phatworx/rails_email_validator.git",
+      // RFC 0389 (devise-security-gem-port), Open question 1.
+      ref: "v0.1.4",
+    },
+    packages: [
+      {
+        name: "rails-email-validator",
+        libPath: "lib",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "omniauth-openid",
     origin: {
       type: "git",
