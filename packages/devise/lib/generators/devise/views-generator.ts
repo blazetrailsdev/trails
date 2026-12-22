@@ -69,7 +69,6 @@ export const ViewPathTemplates = {
     return this._pluralScope;
   },
 
-  /** @missingRailsCall public_task — PERMANENT */
   [included](base: unknown): void {
     const klass = base as typeof Base;
     klass.argument("scope", { required: false, default: null, desc: "The scope to copy views to" });
@@ -82,7 +81,7 @@ export const ViewPathTemplates = {
       desc: "Select specific view directories to generate (confirmations, passwords, registrations, sessions, unlocks, mailer)",
     });
 
-    klass.methodAdded("copyViews");
+    klass.publicTask("copyViews");
   },
 };
 

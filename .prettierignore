@@ -119,3 +119,5 @@ packages/pagy/client/
 packages/libxml2-wasm/wasm/libxml2raw.mjs
 
 packages/devise-passwordless/test/generators/templates/**
+
+packages/vitest-matchers/test/fixtures/*.yml

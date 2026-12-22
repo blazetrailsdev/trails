@@ -1,0 +1,7 @@
+<p><%= t(".greeting", { recipient: this.resource.email }) %></p>
+
+<p><%= t(".message") %></p>
+
+<p><%= t(".instruction") %></p>
+
+<p><%= linkTo(t(".action"), unlockUrl(this.resource, { unlock_token: this.token })) %></p>

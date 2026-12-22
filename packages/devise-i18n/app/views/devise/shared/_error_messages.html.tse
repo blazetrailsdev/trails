@@ -1,0 +1,15 @@
+<% if (resource.errors.isAny()) { %>
+  <div id="error_explanation" data-turbo-cache="false">
+    <h2>
+      <%= I18n.t("errors.messages.not_saved", {
+                 count: resource.errors.count,
+                 resource: deviseI18nFixModelNameCase(resource.modelName.human(), { i18nKey: "errors.messages.not_saved" }) })
+       %>
+    </h2>
+    <ul>
+      <% for (const message of resource.errors.fullMessages) { %>
+        <li><%= message %></li>
+      <% } %>
+    </ul>
+  </div>
+<% } %>

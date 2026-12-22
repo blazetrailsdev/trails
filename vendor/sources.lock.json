@@ -44,6 +44,10 @@
       "ref": "v5.0.4",
       "sha": "9ea459de9aec5f1217ad738c58e0d23fb9f5beaa"
     },
+    "devise-i18n": {
+      "ref": "v1.12.1",
+      "sha": "f2713666732f5fb86bf4aa716c9a6c2b27828ca5"
+    },
     "devise-passwordless": {
       "ref": "v1.1.0",
       "sha": "67f996f1ea60efd26d9594437855e83c5daedc48"
@@ -92,9 +96,17 @@
       "ref": "v1.14.8",
       "sha": "f2fb6a5766dee835082eb74ee83f52e0a6479573"
     },
+    "i18n-spec": {
+      "ref": "v0.6.0",
+      "sha": "26234a20bfed975511b501199d85e90d4c1a9d47"
+    },
     "image_processing": {
       "ref": "v1.14.0",
       "sha": "8185ea61518d8cf477594505cd4b5ab478b28aea"
+    },
+    "iso": {
+      "ref": "v0.4.0",
+      "sha": "8e7c979bf5d9ab231356322ee5d6bec88950255e"
     },
     "jbuilder": {
       "ref": "v2.15.0",

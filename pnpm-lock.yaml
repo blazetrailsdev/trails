@@ -1739,6 +1739,43 @@ importers:
         specifier: 29.0.1
         version: 29.0.1(@noble/hashes@2.5.0)
 
+  packages/devise-i18n:
+    dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../devise
+      '@blazetrails/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+    devDependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/omniauth':
+        specifier: workspace:*
+        version: link:../omniauth
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/devise-invitable:
     dependencies:
       '@blazetrails/actionmailer':
@@ -3725,6 +3762,9 @@ importers:
       '@blazetrails/devise':
         specifier: workspace:*
         version: link:../../packages/devise
+      '@blazetrails/devise-i18n':
+        specifier: workspace:*
+        version: link:../../packages/devise-i18n
       '@blazetrails/devise-invitable':
         specifier: workspace:*
         version: link:../../packages/devise-invitable

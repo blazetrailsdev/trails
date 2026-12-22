@@ -1,0 +1,43 @@
+<h2><%= t(".title", { resource: deviseI18nFixModelNameCase(resource().modelName.human(), { i18nKey: "registrations.edit.title" }) }) %></h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: registrationPath(resourceName()), html: { method: "put" } }, async (f) => { %>
+  <%= await render("devise/shared/error_messages", { resource: resource() }) %>
+
+  <div class="field">
+    <%= f.label("email") %><br />
+    <%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %>
+  </div>
+
+  <% if (deviseMapping().isConfirmable() && resource().isPendingReconfirmation()) { %>
+    <div><%= t(".currently_waiting_confirmation_for_email", { email: resource().unconfirmed_email }) %></div>
+  <% } %>
+
+  <div class="field">
+    <%= f.label("password") %> <i>(<%= t(".leave_blank_if_you_don_t_want_to_change_it") %>)</i><br />
+    <%= f.passwordField("password", { autocomplete: "new-password" }) %>
+    <% if (this.minimumPasswordLength != null && this.minimumPasswordLength !== false) { %>
+      <br />
+      <em><%= t("devise.shared.minimum_password_length", { count: this.minimumPasswordLength }) %></em>
+    <% } %>
+  </div>
+
+  <div class="field">
+    <%= f.label("passwordConfirmation") %><br />
+    <%= f.passwordField("passwordConfirmation", { autocomplete: "new-password" }) %>
+  </div>
+
+  <div class="field">
+    <%= f.label("currentPassword") %> <i>(<%= t(".we_need_your_current_password_to_confirm_your_changes") %>)</i><br />
+    <%= f.passwordField("currentPassword", { autocomplete: "current-password" }) %>
+  </div>
+
+  <div class="actions">
+    <%= f.submit(t(".update")) %>
+  </div>
+<% }) %>
+
+<h3><%= t(".cancel_my_account") %></h3>
+
+<div><%= t(".unhappy") %> <%= buttonTo(t(".cancel_my_account"), registrationPath(resourceName()), { data: { confirm: t(".are_you_sure"), turboConfirm: t(".are_you_sure") }, method: "delete" }) %></div>
+
+<%= linkTo(t("devise.shared.links.back"), ":back") %>

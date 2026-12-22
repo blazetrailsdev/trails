@@ -1777,6 +1777,41 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "devise-i18n",
+    origin: {
+      type: "git",
+      url: "https://github.com/tigrish/devise-i18n.git",
+      ref: "v1.12.1",
+    },
+    packages: [
+      {
+        name: "devise-i18n",
+        libPath: "lib/devise-i18n",
+        libEntryFile: "lib/devise-i18n.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "i18n-spec",
+    origin: {
+      type: "git",
+      url: "https://github.com/tigrish/i18n-spec.git",
+      ref: "v0.6.0",
+    },
+    packages: [],
+  },
+  {
+    name: "iso",
+    origin: {
+      type: "git",
+      url: "https://github.com/tigrish/iso.git",
+      ref: "v0.4.0",
+    },
+    packages: [],
+  },
+  {
     name: "devise_invitable",
     origin: {
       type: "git",
