@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import "../../constants.devise-views-generator.generated.js";
-import { pluralize, presence, underscore } from "@blazetrails/activesupport";
+import { dasherize, pluralize, presence, underscore } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/trailties/generators";
 import { File } from "@blazetrails/ruby-compat/file";
 import { include, included, rbCallSuper, type Included } from "@blazetrails/ruby-compat/include";
@@ -64,7 +64,7 @@ export const ViewPathTemplates = {
   pluralScope(this: ViewPathTemplatesHost): string | null {
     if (this._pluralScope === undefined) {
       const scope = presence(this.scope);
-      this._pluralScope = scope != null ? pluralize(underscore(scope)) : null;
+      this._pluralScope = scope != null ? pluralize(dasherize(underscore(scope))) : null;
     }
     return this._pluralScope;
   },

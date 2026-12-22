@@ -1,6 +1,7 @@
 {
   "files": {
     "packages/activerecord/lib/connection-handling.ts": ["_connection", "connection"],
-    "packages/activerecord/lib/database-configurations/hash-config.ts": ["_pool", "pool"]
+    "packages/activerecord/lib/database-configurations/hash-config.ts": ["_pool", "pool"],
+    "packages/devise-passwordless/lib/passwordless/login-token.ts": ["_secretKey", "secretKey"]
   }
 }

@@ -16,6 +16,7 @@ function context(calls: unknown[][], label: string): object {
     "newAdminPasswordPath",
     "newUserOnEngineSessionPath",
     "newUserUnlockPath",
+    "userMagicLinkUrl",
   ]) {
     routes[name] = (...args) => {
       calls.push([label, name, ...args]);
@@ -114,5 +115,16 @@ describe("Devise::Controllers::UrlHelpers", () => {
       Devise.regenerateHelpersBang();
     }
     expect(helpers.newUnlockPath("user")).toBe("main:newUserUnlockPath");
+  });
+
+  it("keeps the words of a multi-word module apart in both helper names", () => {
+    const { calls, helpers } = host();
+    class MagicLinkHelpers extends UrlHelpers {}
+    MagicLinkHelpers.generateHelpersBang({ magicLink: [null] });
+    const magicLinkUrl = (MagicLinkHelpers.prototype as unknown as Record<string, Helper>)
+      .magicLinkUrl;
+
+    expect(magicLinkUrl.call(helpers, "user", { token: "a" })).toBe("main:userMagicLinkUrl");
+    expect(calls).toEqual([["main", "userMagicLinkUrl", { token: "a" }]]);
   });
 });

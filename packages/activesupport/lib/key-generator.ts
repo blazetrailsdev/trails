@@ -36,7 +36,7 @@ export class KeyGenerator {
     this.hashDigestClass = options.hashDigestClass ?? KeyGenerator.hashDigestClass;
   }
 
-  generateKey(salt: string, keySize: number = 64): Bytes {
+  generateKey(salt: string | Uint8Array, keySize: number = 64): Bytes {
     return getCrypto().pbkdf2Sync(
       this.secret,
       salt,

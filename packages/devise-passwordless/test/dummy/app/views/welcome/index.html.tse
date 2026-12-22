@@ -1,0 +1,39 @@
+<h1>Welcome</h1>
+
+<h2>Sign-in status</h2>
+
+<p class="passwordless_confirmable_user">PasswordlessConfirmableUser:
+<% const passwordlessConfirmableUser = await this.currentPasswordlessConfirmableUser(); %>
+<% if (passwordlessConfirmableUser) { %>
+  <span class="email"><%= passwordlessConfirmableUser.email %></span>
+<% } else { %>
+  <span>(not signed in)</span>
+<% } %>
+</p>
+
+<p class="passwordless_user">PasswordlessUser:
+<% const passwordlessUser = await this.currentPasswordlessUser(); %>
+<% if (passwordlessUser) { %>
+  <span class="email"><%= passwordlessUser.email %></span>
+<% } else { %>
+  <span>(not signed in)</span>
+<% } %>
+</p>
+
+<p class="password_user">PasswordUser:
+<% const passwordUser = await this.currentPasswordUser(); %>
+<% if (passwordUser) { %>
+  <span class="email"><%= passwordUser.email %></span>
+<% } else { %>
+  <span>(not signed in)</span>
+<% } %>
+</p>
+
+<p class="combined_user">CombinedUser:
+<% const combinedUser = await this.currentCombinedUser(); %>
+<% if (combinedUser) { %>
+  <span class="email"><%= combinedUser.email %></span>
+<% } else { %>
+  <span>(not signed in)</span>
+<% } %>
+</p>

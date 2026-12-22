@@ -19,6 +19,7 @@ import {
   TimeInflector,
   TokenGenerator,
 } from "../lib/index.js";
+import { Helpers as MailersHelpers } from "../lib/mailers/helpers.js";
 
 describe("Devise module registry", () => {
   it("registers the gem's modules in Devise::ALL order", () => {
@@ -274,5 +275,19 @@ describe("Devise::TokenGenerator", () => {
     expect(seen).toHaveLength(2);
     expect(enc).toBe(seen[1]);
     expect(generator.digest(null, "confirmation_token", raw)).toBe(enc);
+  });
+});
+
+describe("Devise::Mailers::Helpers", () => {
+  it("looks a multi-word scope up in its kebab-case mailer directory", () => {
+    const mailer = {
+      constructor: { isScopedViews: () => true },
+      _deviseMapping: { scopedPath: "password_users" },
+      _prefixes: () => ["devise/mailer"],
+    };
+    expect(MailersHelpers.prototype.templatePaths.call(mailer as never)).toEqual([
+      "password-users/mailer",
+      "devise/mailer",
+    ]);
   });
 });

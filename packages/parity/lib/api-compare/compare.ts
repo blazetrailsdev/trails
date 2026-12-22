@@ -3283,14 +3283,16 @@ const RUBY_ERROR_BUILTINS = new Set([
 /**
  * Does `source` reopen `short` inside a `declare module "@blazetrails/…"`
  * block, the TS port of a superclass-less Ruby reopen of another gem's class
- * (`class Mail::Address` in `actionmailbox/lib/action_mailbox/mail_ext/address_equality.rb`)?
+ * (`class Mail::Address` in `actionmailbox/lib/action_mailbox/mail_ext/address_equality.rb`),
+ * or define a method on it by its constant path
+ * (`rbModDefineMethod(Devise.Mapping!, "routes", …)` for `class Devise::Mapping`)?
  */
 export function augmentsForeignClass(source: string, short: string): boolean {
   const member = new RegExp(`^\\s*(?:export\\s+)?(?:interface|class)\\s+${short}\\b`, "m");
   for (const block of source.matchAll(/^declare module "@blazetrails\/[^"]*" \{\n([^]*?)^\}/gm)) {
     if (member.test(block[1])) return true;
   }
-  return false;
+  return new RegExp(`^rbModDefineMethod\\(\\s*(?:\\w+!?\\.)+${short}!?,`, "m").test(source);
 }
 
 /**
