@@ -75,7 +75,11 @@ const COMMAND_ERRORS: Record<string, string> = {
 };
 
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-function _redisClientError(error: unknown, command: unknown[] | null): RedisClientError | null {
+function _redisClientError(
+  error: unknown,
+  command: unknown[] | null,
+  config: Config | null = null,
+): RedisClientError | null {
   if (error instanceof RedisClientError) return error;
   if (!(error instanceof Error)) return null;
   if (error instanceof ReplyError) {
@@ -89,7 +93,7 @@ function _redisClientError(error: unknown, command: unknown[] | null): RedisClie
   if (sigil != null) {
     return new RedisClientError(
       "RedisClient::ProtocolError",
-      `Unknown sigil type: ${rbInspect(String.fromCharCode(Number(sigil)))}`,
+      `Unknown sigil type: ${rbInspect(String.fromCharCode(Number(sigil)))}${config ? ` (${config.serverUrl})` : ""}`,
       command,
     );
   }
@@ -727,10 +731,10 @@ export class Client {
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   async pubsub(): Promise<PubSub> {
-    const raw = this._raw.duplicate();
-    raw.on("error", () => {});
-    await this.connect(raw);
-    return new PubSub(raw);
+    const sub = new PubSub(await this.ensureConnected(() => this._raw));
+    this._raw = this._raw.duplicate();
+    this._raw.on("error", () => {});
+    return sub;
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -746,24 +750,25 @@ export class Client {
    * @internal
    * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
    */
-  private async connect(raw: IORedis = this._raw): Promise<void> {
-    const condition = (raw as unknown as { condition?: { select?: number } }).condition;
+  private async connect(): Promise<void> {
+    const condition = (this._raw as unknown as { condition?: { select?: number } }).condition;
     if (condition != null) condition.select = this.config.db;
     const context = await this.config.sslContext();
     try {
-      if (context != null) Object.assign(raw.options, await _tlsOptions(this.config, context));
-      await raw.connect();
+      if (context != null)
+        Object.assign(this._raw.options, await _tlsOptions(this.config, context));
+      await this._raw.connect();
     } catch (error) {
-      if (raw.status !== "end") raw.disconnect();
+      if (this._raw.status !== "end") this._raw.disconnect();
       throw new RedisClientConnectionError(
         "RedisClient::CannotConnectError",
         (error as Error).message,
       );
     }
-    const negotiated = (raw as unknown as { condition?: { protocol?: number } }).condition
+    const negotiated = (this._raw as unknown as { condition?: { protocol?: number } }).condition
       ?.protocol;
     if (this.config.protocol === 3 && negotiated === 2) {
-      raw.disconnect();
+      this._raw.disconnect();
       throw new RedisClientError(
         "RedisClient::UnsupportedServer",
         `redis-client requires Redis 6+ with HELLO command available (${this.serverUrl})`,
@@ -824,7 +829,7 @@ export class Client {
     try {
       reply = await cmd.promise;
     } catch (error) {
-      throw _redisClientError(error, command) ?? error;
+      throw _redisClientError(error, command, this.config) ?? error;
     }
     return _decode(reply, command);
   }
@@ -891,17 +896,19 @@ export class Client {
       [replies] = await Promise.all([exec, watchdog()]);
     } catch (error) {
       const previous = (error as { previousErrors?: unknown[] }).previousErrors?.[0];
-      throw _redisClientError(previous ?? error, null) ?? error;
+      throw _redisClientError(previous ?? error, null, this.config) ?? error;
     }
     if (replies == null) return null;
     const results: unknown[] = [];
     for (const [i, [error, reply]] of replies.entries()) {
       const [command, block] = pipeline._calls[i];
-      const result = error != null ? _decode(error, command) : _decode(reply, command);
+      const result =
+        error != null
+          ? (_redisClientError(error, command, this.config) ?? error)
+          : _decode(reply, command);
       if (
         result instanceof RedisClientError &&
-        (exception ||
-          (result instanceof RedisClientConnectionError && !(error instanceof ReplyError)))
+        (exception || (RETRYABLE_ERRORS.has(result.klass) && !(error instanceof ReplyError)))
       ) {
         throw result;
       }

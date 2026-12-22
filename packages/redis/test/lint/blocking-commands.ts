@@ -1,5 +1,6 @@
 import type { Redis } from "@blazetrails/redis";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { beforeEach, expect, it } from "vitest";
 import { type Generic, LOW_TIMEOUT, TIMEOUT } from "../helper.js";
 import type { Commands } from "../support/redis-mock.js";
@@ -22,14 +23,17 @@ export function BlockingCommands(t: Generic): void {
     return `$${obj.length}\r\n${obj}\r\n`;
   }
 
-  function mock(blk: (r: Redis) => unknown): Promise<unknown> {
-    const commands = buildMockCommands();
+  function mock(options: { delay?: number }, blk: (r: Redis) => unknown): Promise<unknown> {
+    const commands = buildMockCommands(options);
     return t.redisMock(commands, { timeout: TIMEOUT }, (redis) => blk(redis as Redis));
   }
 
-  function buildMockCommands(): Commands {
+  function buildMockCommands(options: { delay?: number } = {}): Commands {
     return {
-      blmovem: (...args) => toProtocol([args[4]]),
+      blmovem: async (...args) => {
+        if (options.delay != null) await rbFSleep(options.delay);
+        return toProtocol([args[4]]);
+      },
     };
   }
 
@@ -52,7 +56,7 @@ export function BlockingCommands(t: Generic): void {
 
   it("blmovem timeout", () =>
     t.targetVersion("8.9", () =>
-      mock(async (r) => {
+      mock({}, async (r) => {
         expect(await r.blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT")).toEqual(["0"]);
         expect(
           await r.blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT", { timeout: LOW_TIMEOUT }),
