@@ -1,5 +1,6 @@
 export { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { ActionableError, include } from "@blazetrails/activesupport";
 import { ActiveRecord } from "./namespaces.js";
 import type { Column } from "./connection-adapters/column.js";
 
@@ -481,6 +482,8 @@ export class PreparedStatementCacheExpired extends StatementInvalid {
 }
 
 export class NoDatabaseError extends StatementInvalid {
+  declare static action: typeof ActionableError.ClassMethods.action;
+
   constructor(
     message?: string,
     options?: { sql?: string; binds?: unknown[]; connectionPool?: unknown; cause?: unknown },
@@ -504,6 +507,10 @@ To resolve this error:
     );
   }
 }
+include(NoDatabaseError, ActionableError);
+NoDatabaseError.action("Create database", async () => {
+  await ActiveRecord.Tasks.DatabaseTasks.createCurrent();
+});
 
 export class DatabaseVersionError extends ActiveRecordError {
   constructor(message?: string) {

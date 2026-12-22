@@ -341,7 +341,9 @@ export function aliasAttributeMethodDefinition(
 }
 
 export function isAttributeMethodsGenerated(this: AttributeMethodsHost): boolean {
-  return this._attributeMethodsGenerated ?? false;
+  return (
+    Object.hasOwn(this, "_attributeMethodsGenerated") && (this._attributeMethodsGenerated ?? false)
+  );
 }
 
 export function defineAttributeMethods(this: AttributeMethodsHost): boolean {

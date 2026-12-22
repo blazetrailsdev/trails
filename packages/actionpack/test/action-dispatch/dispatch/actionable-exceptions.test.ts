@@ -2,13 +2,20 @@ import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { describe, it, expect, beforeEach } from "vitest";
 import { ActionableError, NonActionable } from "@blazetrails/activesupport";
 import { assertEmpty, assertRaises } from "@blazetrails/activesupport/testing/assertions";
+import { constSet, include } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { ActionableExceptions } from "../../../lib/action-dispatch/middleware/actionable-exceptions.js";
 
 const Actions: string[] = [];
 
-class ActionError extends ActionableError {}
+class ActionError extends StandardError {
+  declare static action: typeof ActionableError.ClassMethods.action;
+}
+include(ActionError, ActionableError);
+constSet(TopLevel, "ActionError", ActionError);
 ActionError.action("Successful action", () => {
   Actions.push("Action!");
 });

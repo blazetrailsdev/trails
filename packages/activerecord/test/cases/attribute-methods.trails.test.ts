@@ -73,6 +73,21 @@ describe("AttributeMethodsTest (trails)", () => {
     expect(generatable(Dog)._attributeMethodsGenerated).toBe(true);
   });
 
+  it("isAttributeMethodsGenerated does not answer for a subclass from its superclass", () => {
+    class Animal extends Base {
+      static {
+        this.attribute("name", "string");
+      }
+    }
+    class Dog extends Animal {}
+    generatable(Animal).defineAttributeMethods();
+    expect(Animal.isAttributeMethodsGenerated()).toBe(true);
+    expect(Dog.isAttributeMethodsGenerated()).toBe(false);
+
+    generatable(Dog).defineAttributeMethods();
+    expect(Dog.isAttributeMethodsGenerated()).toBe(true);
+  });
+
   it("formatForInspect inspects a JS Date as any other object", () => {
     class M extends Base {}
     const date = new Date("2026-04-15T12:00:00.000Z");

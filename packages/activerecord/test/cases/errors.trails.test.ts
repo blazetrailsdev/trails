@@ -1,13 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { ActionableError } from "@blazetrails/activesupport";
+import { describe, expect, it, vi } from "vitest";
 
 import { DeleteRestrictionError } from "../../lib/associations/errors.js";
 import {
   ActiveRecordError,
   MismatchedForeignKey,
+  NoDatabaseError,
   RecordNotFound,
   StatementInvalid,
 } from "../../lib/errors.js";
 import { TooManyRecords } from "../../lib/nested-attributes.js";
+import { DatabaseTasks } from "../../lib/tasks/database-tasks.js";
 
 const bigintColumn = { sqlType: "bigint", type: "integer", isBigint: () => true };
 
@@ -98,5 +101,20 @@ describe("fully-qualified error names (trails-only)", () => {
     expect(new ActiveRecordError("x").name).toBe("ActiveRecord::ActiveRecordError");
     expect(new DeleteRestrictionError("cars").name).toBe("ActiveRecord::DeleteRestrictionError");
     expect(new TooManyRecords("x").name).toBe("ActiveRecord::NestedAttributes::TooManyRecords");
+  });
+});
+
+describe("NoDatabaseError (trails-only)", () => {
+  it("offers a Create database action that creates the current database", async () => {
+    const createCurrent = vi.spyOn(DatabaseTasks, "createCurrent").mockResolvedValue();
+    try {
+      expect(Object.keys(ActionableError.actions(new NoDatabaseError()))).toEqual([
+        "Create database",
+      ]);
+      await ActionableError.dispatch(NoDatabaseError, "Create database");
+      expect(createCurrent).toHaveBeenCalledOnce();
+    } finally {
+      createCurrent.mockRestore();
+    }
   });
 });

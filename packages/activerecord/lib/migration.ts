@@ -1,6 +1,7 @@
 import type { RackApp } from "@blazetrails/rack";
 import { groupBy, filterMap, sortBy } from "@blazetrails/ruby-compat/enumerable";
 import {
+  ActionableError,
   camelize,
   constantize,
   underscore,
@@ -15,6 +16,7 @@ import {
   Benchmark,
   extend,
   type Extended,
+  include,
   wrap,
 } from "@blazetrails/activesupport";
 import { aryDelete } from "@blazetrails/ruby-compat/array";
@@ -88,6 +90,7 @@ export { PendingMigrationConnection } from "./migration/pending-migration-connec
 
 import { ActiveRecordError, NoDatabaseError } from "./errors.js";
 import {
+  dumpSchemaAfterMigration,
   maintainTestSchema,
   migrationStrategy,
   timestampedMigrations,
@@ -166,6 +169,8 @@ export class InvalidMigrationTimestampError extends MigrationError {
 }
 
 export class PendingMigrationError extends MigrationError {
+  declare static action: typeof ActionableError.ClassMethods.action;
+
   constructor(
     message?: string | { pendingMigrations?: MigrationProxy[] },
     options: { pendingMigrations?: MigrationProxy[] } = {},
@@ -201,6 +206,14 @@ export class PendingMigrationError extends MigrationError {
     return message;
   }
 }
+include(PendingMigrationError, ActionableError);
+PendingMigrationError.action("Run pending migrations", async () => {
+  await ActiveRecord.Tasks.DatabaseTasks.migrateAll();
+
+  if (dumpSchemaAfterMigration()) {
+    await ActiveRecord.Tasks.DatabaseTasks.dumpAll();
+  }
+});
 
 export class ConcurrentMigrationError extends MigrationError {
   static readonly RELEASE_LOCK_FAILED_MESSAGE = "Failed to release advisory lock";
