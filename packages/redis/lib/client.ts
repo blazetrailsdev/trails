@@ -17,6 +17,7 @@ import { Queue } from "@blazetrails/ruby-compat/queue";
 import { Resolv } from "@blazetrails/ruby-compat/resolv";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
+import { rbFSleep } from "@blazetrails/ruby-compat/thread";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
   type BaseError,
@@ -56,6 +57,7 @@ const CONNECTION_ERRORS = new Set([
   "RedisClient::ConnectionError",
   "RedisClient::CannotConnectError",
   "RedisClient::ReadTimeoutError",
+  "RedisClient::ReadOnlyError",
 ]);
 
 const COMMAND_ERRORS: Record<string, string> = {
@@ -224,7 +226,7 @@ export class Config {
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   readonly writeTimeout: number;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  readonly reconnectAttempts: number[];
+  readonly reconnectAttempts: number[] | false;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   readonly sentinels: { host?: string; port?: number }[] | null;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -296,13 +298,30 @@ export class Config {
     this.connectTimeout = Number(options.connectTimeout ?? timeout);
     this.readTimeout = Number(options.readTimeout ?? timeout);
     this.writeTimeout = Number(options.writeTimeout ?? timeout);
-    const reconnectAttempts = options.reconnectAttempts ?? 0;
+    const reconnectAttempts = options.reconnectAttempts ?? false;
     this.reconnectAttempts =
       typeof reconnectAttempts === "number"
         ? new Array<number>(reconnectAttempts).fill(0)
-        : (reconnectAttempts as number[]);
+        : (reconnectAttempts as number[] | false);
     this.sentinels = (options.sentinels as Config["sentinels"]) ?? null;
     this.name = name;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async isRetryConnecting(attempt: number, _error: RedisClientError): Promise<boolean> {
+    if (this.reconnectAttempts) {
+      const pause = this.reconnectAttempts[attempt];
+      if (pause != null) {
+        if (pause > 0) await this.sleep(pause);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  sleep(duration: number): Promise<number> {
+    return rbFSleep(duration);
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -767,12 +786,10 @@ export class Client {
           if (
             (typeof retryable === "function" && !retryable(error)) ||
             this._disableReconnection ||
-            attempt >= this.config.reconnectAttempts.length
+            !(await this.config.isRetryConnecting(attempt, error))
           ) {
             throw error;
           }
-          const sleep = this.config.reconnectAttempts[attempt];
-          if (sleep > 0) await new Promise((resolve) => setTimeout(resolve, sleep * 1000));
         }
       }
     } else {
@@ -875,16 +892,13 @@ export class Client {
     const results: unknown[] = [];
     for (const [i, [error, reply]] of replies.entries()) {
       const [command, block] = pipeline._calls[i];
-      let result = error != null ? _decode(error, command) : _decode(reply, command);
-      if (result instanceof RedisClientError) {
-        if (
-          exception ||
-          (result instanceof RedisClientConnectionError && !(error instanceof ReplyError))
-        ) {
-          throw result;
-        }
-        const redisError = Client.ERROR_MAPPING.get(result.klass) ?? CommandError;
-        result = new redisError(result.message);
+      const result = error != null ? _decode(error, command) : _decode(reply, command);
+      if (
+        result instanceof RedisClientError &&
+        (exception ||
+          (result instanceof RedisClientConnectionError && !(error instanceof ReplyError)))
+      ) {
+        throw result;
       }
       results.push(block ? block(result) : result);
     }
