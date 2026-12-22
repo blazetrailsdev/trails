@@ -225,7 +225,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     }
   }
 
-  protected abstract _newClient(options?: RedisOptions): R;
+  abstract _newClient(options?: RedisOptions): R;
 }
 
 export class Client extends Generic<Redis> {
@@ -233,7 +233,7 @@ export class Client extends Generic<Redis> {
     return { ...OPTIONS, ...options };
   }
 
-  protected _newClient(options: RedisOptions = {}): Redis {
+  _newClient(options: RedisOptions = {}): Redis {
     return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
   }
 }
@@ -243,7 +243,7 @@ export class Modules extends Generic<Redis> {
     return { ...OPTIONS, port: MODULES_PORT, ...options };
   }
 
-  protected _newClient(options: RedisOptions = {}): Redis {
+  _newClient(options: RedisOptions = {}): Redis {
     return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
   }
 }
@@ -293,7 +293,7 @@ export class Sentinel extends Generic<Redis> {
     };
   }
 
-  protected _newClient(options: RedisOptions = {}): Redis {
+  _newClient(options: RedisOptions = {}): Redis {
     return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
   }
 }
@@ -311,7 +311,7 @@ export class Distributed extends Generic<RedisDistributed> {
     return { timeout: OPTIONS.timeout, ...options };
   }
 
-  protected _newClient(options: RedisOptions = {}): RedisDistributed {
+  _newClient(options: RedisOptions = {}): RedisDistributed {
     return new RedisDistributed([...Distributed.NODES], {
       ...this._formatOptions(options),
       protocol: PROTOCOL,
@@ -322,7 +322,7 @@ export class Distributed extends Generic<RedisDistributed> {
 export class DistributedModules extends Distributed {
   static override NODES = Object.freeze([`redis://127.0.0.1:${MODULES_PORT}/${DB}`]);
 
-  protected override _newClient(options: RedisOptions = {}): RedisDistributed {
+  override _newClient(options: RedisOptions = {}): RedisDistributed {
     return new RedisDistributed([...DistributedModules.NODES], {
       ...this._formatOptions(options),
       protocol: PROTOCOL,
