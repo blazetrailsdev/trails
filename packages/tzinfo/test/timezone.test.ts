@@ -254,7 +254,6 @@ function assertRaisesPeriodNotFound(time: unknown, block: () => unknown): void {
 function britishSummerTime(): { o2: TimezoneOffset; period: TransitionsTimezonePeriod } {
   const o1 = new TimezoneOffset(0, 0, "GMT");
   const o2 = new TimezoneOffset(0, 3600, "BST");
-
   const period = new TransitionsTimezonePeriod(
     new TimezoneTransition(o2, o1, Time.utc(2005, 3, 27, 2, 0, 0).toI()),
     new TimezoneTransition(o1, o2, Time.utc(2005, 10, 30, 1, 0, 0).toI()),
@@ -1679,14 +1678,11 @@ describe("TCTimezone", () => {
 
     const o1 = new TimezoneOffset(-18000, 0, "EST");
     const o2 = new TimezoneOffset(-18000, 3600, "EDT");
-
     const t1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
     const t2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
     const t3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
-
     const p1 = new TransitionsTimezonePeriod(t1, t2);
     const p2 = new TransitionsTimezonePeriod(t2, t3);
-
     const ts = Timestamp.create(2004, 10, 31, 1, 30, 0);
     const tz = new TestTimezone("America/New_York", null, [p1, p2], ts);
     const args = [2004, 10, 31, 1, 30, 0, 0] as const;
@@ -1729,7 +1725,6 @@ describe("TCTimezone", () => {
     ] as const) {
       it(`${name} default dst set ${dst}`, () => {
         Timezone.defaultDst = dst;
-
         assertLocal(set, tz, args);
         assertLocal(set, tz, args, dst);
         assertLocal(other, tz, args, !dst);
@@ -1764,14 +1759,11 @@ describe("TCTimezone", () => {
       const o1 = new TimezoneOffset(5040, 0, "WMT");
       const o2 = new TimezoneOffset(3600, 0, "CET");
       const o3 = new TimezoneOffset(3600, 3600, "CEST");
-
       const t1 = new TimezoneTransition(o1, o0, Time.utc(1879, 12, 31, 22, 36, 0).toI());
       const t2 = new TimezoneTransition(o2, o1, Time.utc(1915, 8, 4, 22, 36, 0).toI());
       const t3 = new TimezoneTransition(o3, o2, Time.utc(1916, 4, 30, 22, 0, 0).toI());
-
       const p1 = new TransitionsTimezonePeriod(t1, t2);
       const p2 = new TransitionsTimezonePeriod(t2, t3);
-
       const args = [1915, 8, 4, 23, 40, 0, 0] as const;
       const tz = new TestTimezone("Europe/Warsaw", null, [p1, p2], Timestamp.create(...args));
 
@@ -1827,7 +1819,6 @@ describe("TCTimezone", () => {
     ] as const) {
       it(`${name} ${unit} out of range`, () => {
         const tz = Timezone.get("Europe/London");
-
         for (const value of values) {
           const args = [...prefix, value] as unknown as [number];
           const error = assertRaises(RangeError, () => tz[method](...args));
@@ -1846,7 +1837,6 @@ describe("TCTimezone", () => {
     ] as const) {
       it(`${name} ${unit} not integer`, () => {
         const tz = Timezone.get("Europe/London");
-
         const error = assertRaises(ArgumentError, () => tz[method](...(args as [number])));
         expect(error.message).toBe(`${unit} must be an Integer`);
       });

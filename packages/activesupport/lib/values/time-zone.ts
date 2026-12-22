@@ -545,13 +545,13 @@ export class TimeZone {
       .zoneIdentifiers()
       .flatMap((tzId) => {
         if (Object.values(MAPPING).includes(tzId)) {
-          const memo: TimeZone[] = [];
-          for (const [key, value] of Object.entries(MAPPING)) {
+          return Object.entries(MAPPING).reduce<TimeZone[]>((memo, [key, value]) => {
             if (value === tzId) memo.push(TimeZone.find(key)!);
-          }
-          return memo;
+            return memo;
+          }, []);
+        } else {
+          return [TimeZone.create(tzId, null, Timezone.get(tzId))];
         }
-        return [TimeZone.create(tzId, null, Timezone.get(tzId))];
       })
       .sort((a, b) => a.compareTo(b) ?? 0);
   }
