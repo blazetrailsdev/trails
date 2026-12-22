@@ -109,10 +109,11 @@ export interface TestCaseInfo {
   dynamic?: boolean;
   /**
    * A shared example's case. Ruby: re-parented under an `it_behaves_like`
-   * call site (`materialize_shared_example`). TS: emitted once, with no
-   * ancestors, by a top-level helper replayed after the walk
-   * (`testRegisteringHelpers`). One TS case of this kind stands for every
-   * call site, so parity:test credits each Ruby copy against it.
+   * call site (`materialize_shared_example`). TS: emitted once by a
+   * top-level helper replayed after the walk (`testRegisteringHelpers`), with
+   * only the suites of the helper's own body as ancestors. One TS case of this
+   * kind stands for every call site, so parity:test credits each Ruby copy
+   * whose path ends with it.
    */
   shared?: boolean;
   /**

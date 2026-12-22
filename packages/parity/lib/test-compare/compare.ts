@@ -1515,8 +1515,10 @@ export function main(
         const tc = file.testCases[ri];
         if (!tc.shared) continue;
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
-        const nd = normalizeErb(tc.description);
-        const candidates = tsTests.flatMap((t, i) => (t.shared && t.desc === nd ? [i] : []));
+        const np = ` > ${normPath(tc.ancestors, tc.description)}`;
+        const candidates = tsTests.flatMap((t, i) =>
+          t.shared && np.endsWith(` > ${t.path}`) ? [i] : [],
+        );
         if (candidates.length === 0) continue;
         const idx =
           candidates.find(
