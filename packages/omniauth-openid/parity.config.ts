@@ -4,7 +4,7 @@ const covered = (exports: string): string => `PERMANENT: covered by npm openid $
 
 const CONSUMER = covered("RelyingParty#authenticate, RelyingParty#verifyAssertion, discover");
 const DISCOVERY = covered("discover");
-const ASSOCIATION = covered("associate");
+const ASSOCIATION = covered("associate, with its Diffie-Hellman sessions replaced in rack/openid.ts");
 const EXTENSIONS = covered("SimpleRegistration, AttributeExchange, PAPE, OAuthHybrid, UserInterface");
 const STORE = covered("saveAssociation, loadAssociation, removeAssociation");
 const SUPPORT = covered("RelyingParty realm handling, URL normalization and its axios HTTP fetch");
