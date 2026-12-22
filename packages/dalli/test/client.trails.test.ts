@@ -124,34 +124,28 @@ describe("Dalli::Client#get_multi with a block", () => {
     await dc.close();
   });
 
-  it("yields a hit before the rest of the replies have arrived", async () => {
-    let finish = () => {};
-    const { address } = await fakeMemcached((socket, request) => {
+  it("raises what the block raises at once, closing a connection with replies to come", async () => {
+    const { address, stats } = await fakeMemcached((socket, request) => {
       if (request.key === "a") socket.write(rawHit(request, "a"));
-      if (request.opcode === OP.NOOP) finish = () => socket.write(buildReply(request));
     });
-    const dc = new Client(address);
+    const dc = new Client(address, { socketTimeout: 30 });
+    const block = (k: string) => Promise.reject(new Error(`from the block: ${k}`));
 
-    const yielded: string[] = [];
-    await dc.getMulti("a", "b", async (k: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      yielded.push(k);
-      finish();
-    });
-
-    expect(yielded).toEqual(["a"]);
+    for (const connections of [1, 2]) {
+      await expect(dc.getMulti("a", "b", block)).rejects.toThrow("from the block: a");
+      expect(stats.connections).toBe(connections);
+    }
     await dc.close();
   });
 
-  it("raises what the block raises, and keeps the connection in step", async () => {
-    const { address, stats } = await hits("a", "b");
-    const dc = new Client(address);
-    const block = (k: string) => Promise.reject(new Error(`from the block: ${k}`));
+  it("raises for keys whose server failed and is unreachable on the retry", async () => {
+    const { address } = await fakeMemcached((socket) => {
+      dc["ring"]().servers[0]["_connectionManager"].port = 1;
+      socket.destroy();
+    });
+    const dc = new Client(address, { failover: false, socketFailureDelay: 0 });
 
-    await expect(dc.getMulti("a", "b", block)).rejects.toThrow("from the block: a");
-
-    expect((await dc.getMulti("a", "b"))!.size).toBe(2);
-    expect(stats.connections).toBe(1);
+    await expect(dc.getMulti("a", () => null)).rejects.toThrow(/failed during this request/);
     await dc.close();
   });
 });

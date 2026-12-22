@@ -57,7 +57,7 @@ describe("Encoding", () => {
 
     for (const [name, multiGet] of Object.entries(MULTI_GETS)) {
       if (multiGet === null) {
-        // BLOCKED: dalli-client-get-with-metadata-partial
+        // BLOCKED: dalli-encoding-multi-get-cas-and-metadata-arms
         it.skip(`${name} returns binary and Unicode keys with the caller's encoding`, () => {});
         continue;
       }

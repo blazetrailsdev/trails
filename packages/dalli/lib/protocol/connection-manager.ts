@@ -13,7 +13,10 @@ export interface MemjsResponse {
   extras: Buffer;
 }
 
-export type ResponseHandler = ((response: MemjsResponse) => void) & { quiet?: boolean };
+export type ResponseHandler = ((response: MemjsResponse) => void) & {
+  quiet?: boolean;
+  onClosed?: () => never;
+};
 
 export interface MemjsServer {
   responseCallbacks: Record<number, unknown>;
@@ -229,7 +232,7 @@ export class ConnectionManager {
     } catch (error) {
       if (!(error instanceof SocketError)) throw error;
       const e = error.cause as Error;
-      if (this.sock !== sock) throw e;
+      if (this.sock !== sock) handler.onClosed?.();
       await this.errorOnRequestBang(e);
     }
   }

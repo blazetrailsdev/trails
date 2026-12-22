@@ -487,20 +487,12 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async append(
-    key: string,
-    value: string | Bytes,
-    options: RequestOptions = null,
-  ): Promise<boolean> {
+  async append(key: string, value: string | Bytes, options?: RequestOptions): Promise<boolean> {
     return await this.writeAppendPrependReq(APPEND, key, value, options);
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async prepend(
-    key: string,
-    value: string | Bytes,
-    options: RequestOptions = null,
-  ): Promise<boolean> {
+  async prepend(key: string, value: string | Bytes, options?: RequestOptions): Promise<boolean> {
     return await this.writeAppendPrependReq(PREPEND, key, value, options);
   }
 
@@ -646,7 +638,11 @@ export class Base {
     keys: string[],
     options: RequestOptions,
     block: (key: string, value: unknown) => unknown,
+    stopped?: AbortSignal,
   ): Promise<void> {
+    if (stopped?.aborted) this.raisePipelineClosed();
+    const abort = () => this._connectionManager.close();
+    stopped?.addEventListener("abort", abort);
     let error: unknown = null;
     const raw = this.isRawRequest(options);
     const seqs: number[] = [];
@@ -673,11 +669,10 @@ export class Base {
     }
     const [noop, noopSeq] = frame(NOOP, "", "", "");
     try {
-      await this.write([Buffer.concat([...buffers, noop]), noopSeq], () => undefined);
-    } catch (e) {
-      if (!(e instanceof DalliError)) this.raisePipelineClosed();
-      throw e;
+      const handler = Object.assign(() => {}, { onClosed: () => this.raisePipelineClosed() });
+      await this.write([Buffer.concat([...buffers, noop]), noopSeq], handler);
     } finally {
+      stopped?.removeEventListener("abort", abort);
       for (const seq of seqs) {
         delete sock.responseCallbacks[seq];
         delete sock.errorCallbacks[seq];

@@ -22,6 +22,7 @@ import {
   UnexpectedReplyKeyError,
 } from "./dalli.js";
 import { Deadline } from "./deadline.js";
+import { KeyGrouping } from "./key-grouping.js";
 import { Instrumentation } from "./instrumentation.js";
 import { KeyManager } from "./key-manager.js";
 import type { Base } from "./protocol/base.js";
@@ -402,33 +403,44 @@ export class Client {
       this.getMultiAttributes(keys),
       async (span) => {
         let hitCount = 0;
+        const grouping = Object.assign(Object.create(KeyGrouping) as typeof KeyGrouping, {
+          _ring: this.ring(),
+          _unrouted: null,
+          _unroutedOnFirstAttempt: null,
+        });
         for (;;) {
           try {
             const callerKeys = this._keyManager.callerKeysByWireKey(keys);
-            const grouped = await this.ring().keysGroupedByServer([...callerKeys.keys()]);
-            const replies = new Queue<[string, unknown] | null>();
-            const requests = [...grouped].map(([server, wireKeys]) =>
-              server?.request("pipelinedGet", wireKeys, reqOptions, (key: string, value: unknown) =>
-                replies.push([key, value]),
-              ),
-            );
-            const [yielded, ...fetched] = await Promise.allSettled([
-              (async () => {
-                for (let reply; (reply = await replies.pop()) !== null;) {
-                  const k = this._keyManager.callerKey(callerKeys, reply[0]);
-                  if (k === undefined) continue;
-                  hitCount += 1;
-                  await block(k, reply[1]);
-                }
-              })(),
-              Promise.allSettled(requests).finally(() => replies.close()),
-              ...requests,
-            ]);
-            if (yielded.status === "rejected") throw yielded.reason;
-            const errors = fetched.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
-            if (errors.length > 0) {
-              throw errors.find((e) => !(e instanceof UnmarshalError)) ?? errors[0];
+            const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
+            const replies = new Queue<[string, unknown]>();
+            const stopped = new AbortController();
+            let unmarshalError: UnmarshalError | null = null;
+            const push = (key: string, value: unknown) => replies.push([key, value]);
+            const requests = [...grouped].map(async ([server, wireKeys]) => {
+              try {
+                await server!.request("pipelinedGet", wireKeys, reqOptions, push, stopped.signal);
+              } catch (e) {
+                if (!(e instanceof UnmarshalError)) throw e;
+                unmarshalError ??= e;
+              }
+            });
+            const yields = (async () => {
+              for (let reply; (reply = await replies.pop()) !== null;) {
+                const k = this._keyManager.callerKey(callerKeys, reply[0]);
+                if (k === undefined) continue;
+                hitCount += 1;
+                await block(k, reply[1]);
+              }
+            })();
+            try {
+              await Promise.all([yields, Promise.all(requests).then(() => replies.close())]);
+            } finally {
+              stopped.abort();
+              replies.clear();
+              replies.close();
+              await Promise.allSettled([yields, ...requests]);
             }
+            if (unmarshalError !== null) throw unmarshalError;
             break;
           } catch (e) {
             if (!(e instanceof RetryableNetworkError)) throw e;
