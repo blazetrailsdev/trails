@@ -365,7 +365,7 @@ pages can read.
 `Document-Isolation-Policy: isolate-and-credentialless`, which Chromium supports from 137 on desktop
 and from a later version on Android, and nothing else in the page changes. For a browser that ignores
 that header, such as Firefox or Safari, the page isolates itself the first time it opens chat: it
-stores the policy it needs in Cache Storage and reloads, and from then on the service worker serves
+has the service worker keep the policy it needs in Cache Storage and reloads, and from then on the service worker serves
 the page with `Cross-Origin-Opener-Policy: same-origin`, and every document and worker with
 `Cross-Origin-Embedder-Policy` (`credentialless`, or `require-corp` in Safari, which has no
 `credentialless`). This then applies to every app's preview in that browser, not only chat's:

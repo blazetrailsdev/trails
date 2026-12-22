@@ -66,15 +66,14 @@ async function isolate(): Promise<void> {
     warnedNotIsolated = true;
     return;
   }
-  try {
-    const cache = await caches.open("trails-isolation");
-    const policy =
-      tries === 2 || /^Apple/.test(navigator.vendor) ? "require-corp" : "credentialless";
-    await cache.put(`${import.meta.env.BASE_URL}isolation`, new Response(policy));
-    sessionStorage.setItem(ISOLATING_KEY, String(tries + 1));
-  } catch (e) {
-    return log("warn", `This page could not be isolated, so images are not analyzed: ${String(e)}`);
-  }
+  const policy = tries === 2 || /^Apple/.test(navigator.vendor) ? "require-corp" : "credentialless";
+  const { port1, port2 } = new MessageChannel();
+  await new Promise((resolve) => {
+    port1.onmessage = resolve;
+    setTimeout(resolve, 3000);
+    navigator.serviceWorker.controller?.postMessage({ type: "sw:isolate", policy }, [port2]);
+  });
+  sessionStorage.setItem(ISOLATING_KEY, String(tries + 1));
   location.reload();
   return new Promise(() => {});
 }

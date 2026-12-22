@@ -28,6 +28,8 @@ self.addEventListener("message", (event) => {
     event.waitUntil(precache(event.data.except ?? []));
   } else if (event.data?.type === "sw:claim") {
     event.waitUntil(self.clients.claim());
+  } else if (event.data?.type === "sw:isolate") {
+    event.waitUntil(isolate(event.data.policy, event.ports[0]));
   } else if (event.data?.type === "sw:socket") {
     event.waitUntil(socket(event.data, event.ports[0]));
   }
@@ -113,8 +115,25 @@ async function runtimeFor(tab) {
 const NULL_BODY = new Set([204, 205, 304]);
 const EMBEDDED = new Set(["document", "iframe", "worker", "sharedworker"]);
 
+const isolation = `${base}isolation`;
+let embedderPolicy;
+const embedderPolicyRead = caches
+  .match(isolation, { cacheName: "trails-isolation" })
+  .then((hit) => hit?.text())
+  .catch(() => null)
+  .then((policy) => (embedderPolicy ??= policy ?? null));
+
+async function isolate(policy, port) {
+  await embedderPolicyRead;
+  embedderPolicy = policy;
+  const cache = await caches.open("trails-isolation");
+  await cache.put(isolation, new Response(policy));
+  port.postMessage("isolated");
+}
+
 async function embedded(request, answer) {
-  const [policy, response] = await Promise.all([embedderPolicy(), answer]);
+  const [, response] = await Promise.all([embedderPolicyRead, answer]);
+  const policy = embedderPolicy;
   if (!policy || response.type === "opaqueredirect" || response.status === 0) return response;
   const headers = new Headers(response.headers);
   headers.set("cross-origin-embedder-policy", policy);
@@ -129,19 +148,10 @@ async function embedded(request, answer) {
   });
 }
 
-async function embedderPolicy() {
-  try {
-    const hit = await caches.match(`${base}isolation`, { cacheName: "trails-isolation" });
-    return hit ? await hit.text() : null;
-  } catch {
-    return null;
-  }
-}
-
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (new URL(request.url).origin !== self.location.origin) return;
-  if (!EMBEDDED.has(request.destination)) return serve(event);
+  if (embedderPolicy === null || !EMBEDDED.has(request.destination)) return serve(event);
   let answer = null;
   serve({ request, respondWith: (response) => (answer = response) });
   event.respondWith(embedded(request, answer ?? fetch(request)));
