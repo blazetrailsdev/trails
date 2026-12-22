@@ -1,5 +1,6 @@
 import * as TestCase from "../support/test-case.js";
 import { beforeEach, describe, expect, it, afterEach } from "vitest";
+import * as I18n from "../../lib/i18n.js";
 import { interpolate } from "../../lib/interpolate/ruby.js";
 import { ArgumentError as RubyArgumentError, Range } from "@blazetrails/ruby-compat";
 import { ReservedInterpolationKey } from "../../lib/exceptions.js";
@@ -19,6 +20,29 @@ describe("I18n.interpolate", () => {
   it("renders a value through its to_s", () => {
     expect(interpolate("must be in %{count}", { count: new Range(1, 3) })).toBe("must be in 1..3");
     expect(interpolate("%{list}|%{none}", { list: [1, "a"], none: null })).toBe('[1, "a"]|');
+  });
+
+  it("reads a pattern pushed onto the configured list after a first call", () => {
+    const patterns = I18n.config().interpolationPatterns;
+    expect(interpolate("{{name}}", { name: "Joe" })).toBe("{{name}}");
+    I18n.config().interpolationPatterns = [...patterns];
+    try {
+      expect(interpolate("{{name}}", { name: "Joe" })).toBe("{{name}}");
+      I18n.config().interpolationPatterns.push(/\{\{(\w+)\}\}/);
+      expect(interpolate("{{name}}", { name: "Joe" })).toBe("Joe");
+    } finally {
+      I18n.config().interpolationPatterns = patterns;
+    }
+  });
+
+  it("reads no angled key or format from a pattern with one group", () => {
+    const patterns = I18n.config().interpolationPatterns;
+    I18n.config().interpolationPatterns = [/\{\{(\w+)\}\}/];
+    try {
+      expect(interpolate("Hi {{name}}", { name: "Joe" })).toBe("Hi Joe");
+    } finally {
+      I18n.config().interpolationPatterns = patterns;
+    }
   });
 
   it("raises ReservedInterpolationKey for a reserved key", () => {

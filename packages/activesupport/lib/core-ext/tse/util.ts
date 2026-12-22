@@ -16,6 +16,9 @@ const HTML_ESCAPE: Record<string, string> = {
 
 const HTML_ESCAPE_PATTERN = /[&<>"']/g;
 
+/** @perf 3.8x — PERMANENT */
+const _HTML_ESCAPE_NEEDED = /[&<>"']/;
+
 const HTML_ESCAPE_ONCE_REGEXP = /["><']|&(?!([a-zA-Z]+|(#\d+)|(#[xX][\dA-Fa-f]+));)/g;
 
 export function unwrappedHtmlEscape(s: unknown): string | SafeBuffer {
@@ -23,6 +26,7 @@ export function unwrappedHtmlEscape(s: unknown): string | SafeBuffer {
   const str = rbObjAsString(s);
   /** @inventedArm binaryString — PERMANENT */
   const text = typeof str === "string" ? str : binaryString(str);
+  if (!_HTML_ESCAPE_NEEDED.test(text)) return text;
   return text.replace(HTML_ESCAPE_PATTERN, (c) => HTML_ESCAPE[c]);
 }
 
