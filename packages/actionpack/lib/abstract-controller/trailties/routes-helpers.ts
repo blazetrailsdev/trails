@@ -215,7 +215,7 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
   }
   for (const mod of helpers) include(klass, mod);
   for (const [key, own] of included) {
-    for (let method: unknown = own.value; typeof method === "function"; ) {
+    for (let method: unknown = own.value; typeof method === "function";) {
       const seats: PropertyDescriptorMap = {};
       rbSeatSuper(proto, key, method, seats);
       const [slot] = Object.getOwnPropertySymbols(seats);

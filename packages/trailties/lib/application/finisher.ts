@@ -364,8 +364,7 @@ async function runInherited(klass: object): Promise<void> {
   const main = Trails.application!.autoloaders.main;
   const roots = main.dirs() as readonly string[];
   const namespace = moduleParents(klass).find((m) => rbObjRespondTo(m, "trailtieHelpersPaths")) as
-    | { trailtieHelpersPaths(): Promise<string[]> }
-    | undefined;
+    { trailtieHelpersPaths(): Promise<string[]> } | undefined;
   const paths =
     namespace != null
       ? await namespace.trailtieHelpersPaths()
