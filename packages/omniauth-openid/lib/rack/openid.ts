@@ -333,14 +333,11 @@ export class CheckIDRequest {
             if (isTimeout(error)) return reject(new Timeout.Error(String(error)));
             if (error != null || authUrl == null)
               return reject(new OpenIDError(error?.message ?? ""));
-            const [serverUrl, query] = authUrl.split("?");
-            const args = [...new URLSearchParams(query)];
-            const message = args.splice(args.findIndex(([key]) => key === "openid.mode"));
-            message.sort(([a], [b]) => (a < b ? -1 : 1));
-            const a = [...args, ...message].map(
-              ([key, val]) => `${CGI.escape(key)}=${CGI.escape(val)}`,
-            );
-            resolve(`${serverUrl}?${a.join("&")}`);
+            const index = authUrl.search(/(?<=[?&])openid\.mode=/);
+            const args = [...new URLSearchParams(authUrl.slice(index))];
+            args.sort(([a], [b]) => (a < b ? -1 : 1));
+            const a = args.map(([key, val]) => `${CGI.escape(key)}=${CGI.escape(val)}`);
+            resolve(authUrl.slice(0, index) + a.join("&"));
           }),
         ),
     );

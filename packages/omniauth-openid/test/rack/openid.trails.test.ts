@@ -63,13 +63,13 @@ describe("Rack::OpenID store", () => {
     npm.authenticate = (...args) =>
       (args[5] as (e: null, url: string) => void)(
         null,
-        "http://p/?z=1&openid.mode=checkid_setup&openid.realm=http://*.b&openid.claimed_id=a%20b",
+        "http://p/?z=1%20*&y=2&openid.mode=checkid_setup&openid.realm=http://*.b&openid.claimed_id=a%20b",
       );
 
     const [, headers] = await middleware(new Memory()).call(env());
 
     expect((headers as Record<string, string>)["Location"]).toBe(
-      "http://p/?z=1&openid.claimed_id=a+b&openid.mode=checkid_setup&openid.realm=http%3A%2F%2F%2A.b",
+      "http://p/?z=1%20*&y=2&openid.claimed_id=a+b&openid.mode=checkid_setup&openid.realm=http%3A%2F%2F%2A.b",
     );
   });
 
