@@ -1037,9 +1037,9 @@ async function checkSeatedPaths(
   if (hasTable) {
     await runNode(["--input-type=module", "-e", `await import(${JSON.stringify(table)});`], {
       cwd,
-    });
+    }).catch((e: { stderr: string }) => errors.push(`${dir}: ${e.stderr.trim()}`));
   }
-  for (const [seated, generated] of JSON.parse(stdout) as [string, string][]) {
+  for (const [seated, generated] of JSON.parse(stdout || "[]") as [string, string][]) {
     errors.push(`${dir}: seated ${seated}, generated ${generated}`);
   }
   return errors;

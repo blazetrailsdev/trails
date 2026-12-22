@@ -20,6 +20,8 @@ import { createHash } from "crypto";
 
 export const CACHE_VERSION = 3;
 
+const CACHE_SUBDIRS = ["class-paths", "constant-seats"];
+
 /**
  * The pre-rename directory name. `api-compare-cache` claimed one of the two
  * tools that write here; `pruneSharedCache` removes the whole tree so the
@@ -532,7 +534,7 @@ export interface PruneResult {
  * Evict from the shared cache anchored at `rootDir`:
  *
  *   1. Entry files (and crashed-writer `.tmp-` fragments) in the current
- *      `v${CACHE_VERSION}` dir whose mtime is older than `maxAgeMs` — orphaned
+ *      `v${CACHE_VERSION}` dir and its `class-paths` and `constant-seats` whose mtime is older than `maxAgeMs` — orphaned
  *      content keys and partial writes (see CACHE_MAX_AGE_MS).
  *   2. The pre-rename `api-compare-cache` tree, wholesale — the rename to
  *      `parity-cache` moved the parent, so nothing else would ever reclaim it.
@@ -590,20 +592,20 @@ export async function pruneSharedCache(
     }
   }
 
-  let entries: string[];
-  try {
-    entries = await fs.readdir(currentDir);
-  } catch {
-    return result;
-  }
+  const nested = CACHE_SUBDIRS.map((sub) => path.join(currentDir, sub));
+  const files = await Promise.all(
+    [currentDir, ...nested].map(async (dir) =>
+      (await fs.readdir(dir).catch(() => [])).map((name) => path.join(dir, name)),
+    ),
+  );
   await Promise.all(
-    entries.map(async (name) => {
+    files.flat().map(async (file) => {
+      const name = path.basename(file);
       // Entries (`<name>-<key>.json`) and tmp fragments left by a crashed or
       // raced writeShared (`<entry>.tmp-<tag>`) — both age out; nothing else
       // should live here, but anything that isn't one of those is left alone.
       const isFragment = name.includes(".tmp-");
       if (!name.endsWith(".json") && !isFragment) return;
-      const file = path.join(currentDir, name);
       try {
         const stat = await fs.stat(file);
         if (now - stat.mtimeMs > maxAgeMs) {

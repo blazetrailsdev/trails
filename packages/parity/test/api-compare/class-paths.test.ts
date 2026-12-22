@@ -411,6 +411,14 @@ describe("runNode", () => {
     expect(outs.map((o) => o.stdout.trim())).toEqual(runs.map((_, i) => String(i)));
   });
 
+  it("rejects a child that cannot start, and keeps the others", async () => {
+    const cwd = process.cwd();
+    const huge = runNode(["-e", `/*${"x".repeat(1 << 23)}*/`], { cwd });
+    const other = runNode(["-e", "console.log('alive')"], { cwd });
+    await expect(huge).rejects.toMatchObject({ stderr: expect.stringContaining("E2BIG") });
+    expect((await other).stdout).toBe("alive\n");
+  });
+
   it("rejects a failed child with its own stdout and stderr", async () => {
     const script = "console.log('out'); console.error('err'); process.exitCode = 3;";
     await expect(runNode(["-e", script], { cwd: process.cwd() })).rejects.toMatchObject({
