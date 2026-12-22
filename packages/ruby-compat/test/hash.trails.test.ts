@@ -1714,3 +1714,16 @@ describe("Hash#cycle", () => {
     expect(h.cycle()!.size()).toBe(Infinity);
   });
 });
+
+describe("Hash#except on a plain object", () => {
+  it("answers a prototype-less object that holds a __proto__ key as data", () => {
+    const hash = JSON.parse('{"__proto__": 1, "a": 2, "b": 3}') as Record<string, unknown>;
+    const result = except(hash, "b");
+    expect(Object.getPrototypeOf(result)).toBeNull();
+    expect(Object.entries(result)).toEqual([
+      ["__proto__", 1],
+      ["a", 2],
+    ]);
+    expect("toString" in result).toBe(false);
+  });
+});

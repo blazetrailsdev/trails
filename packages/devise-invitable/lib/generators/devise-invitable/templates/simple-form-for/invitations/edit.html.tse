@@ -1,0 +1,15 @@
+<h2><%= t("devise.invitations.edit.header") %></h2>
+
+<%= await simpleFormFor(resource(), { as: resourceName(), url: invitationPath(resourceName()), html: { method: "put" } }, async (f) => { %>
+  <%= f.errorNotification() %>
+  <%= f.hiddenField("invitationToken") %>
+
+  <div class="form-inputs">
+    <%= f.input("password") %>
+    <%= f.input("passwordConfirmation") %>
+  </div>
+
+  <div class="form-actions">
+    <%= f.button("submit", t("devise.invitations.edit.submit_button")) %>
+  </div>
+<% }) %>

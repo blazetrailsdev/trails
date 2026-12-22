@@ -104,6 +104,25 @@ export class Node {
     return node;
   }
 
+  clone(): Node | null {
+    return this.copy(false);
+  }
+
+  dup(): Node | null {
+    return this.copy(false);
+  }
+
+  copy(deep: boolean | null): Node | null {
+    const LibXml2 = Nokogiri.LibXml2!;
+    const recursive = deep == null || deep === false ? 0 : 1;
+    const xnode = (this._xnode as unknown as { _nodePtr: number })._nodePtr;
+
+    const xcopy = LibXml2.xmlCopyNode(xnode, recursive);
+
+    if (xcopy) return new Node(LibXml2.createNode(xcopy));
+    else return null;
+  }
+
   get first(): Node | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const xchild = LibXml2.XmlTreeCommonStruct.children(

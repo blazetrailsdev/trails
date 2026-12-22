@@ -28,6 +28,8 @@ self.addEventListener("message", (event) => {
     event.waitUntil(precache(event.data.except ?? []));
   } else if (event.data?.type === "sw:claim") {
     event.waitUntil(self.clients.claim());
+  } else if (event.data?.type === "sw:isolate") {
+    event.waitUntil(isolate(event.data.policy, event.ports[0]));
   } else if (event.data?.type === "sw:socket") {
     event.waitUntil(socket(event.data, event.ports[0]));
   }
@@ -64,7 +66,7 @@ async function isolated(answer) {
   if (response.type === "opaqueredirect" || response.status === 0) return response;
   const headers = new Headers(response.headers);
   headers.set("document-isolation-policy", "isolate-and-credentialless");
-  return new Response(response.body, {
+  return new Response(NULL_BODY.has(response.status) ? null : response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
@@ -110,9 +112,53 @@ async function runtimeFor(tab) {
   return found;
 }
 
+const NULL_BODY = new Set([204, 205, 304]);
+const EMBEDDED = new Set(["document", "iframe", "worker", "sharedworker"]);
+
+const isolation = `${base}isolation`;
+let embedderPolicy;
+const embedderPolicyRead = caches
+  .match(isolation, { cacheName: "trails-isolation" })
+  .then((hit) => hit?.text())
+  .catch(() => null)
+  .then((policy) => (embedderPolicy ??= policy ?? null));
+
+async function isolate(policy, port) {
+  await embedderPolicyRead;
+  embedderPolicy = policy;
+  const cache = await caches.open("trails-isolation");
+  await cache.put(isolation, new Response(policy));
+  port.postMessage("isolated");
+}
+
+async function embedded(request, answer) {
+  const [, response] = await Promise.all([embedderPolicyRead, answer]);
+  const policy = embedderPolicy;
+  if (!policy || response.type === "opaqueredirect" || response.status === 0) return response;
+  const headers = new Headers(response.headers);
+  headers.set("cross-origin-embedder-policy", policy);
+  const { pathname } = new URL(request.url);
+  if (request.destination === "document" && !pathname.startsWith(previewRoot)) {
+    headers.set("cross-origin-opener-policy", "same-origin");
+  }
+  return new Response(NULL_BODY.has(response.status) ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (new URL(request.url).origin !== self.location.origin) return;
+  if (embedderPolicy === null || !EMBEDDED.has(request.destination)) return serve(event);
+  let answer = null;
+  serve({ request, respondWith: (response) => (answer = response) });
+  event.respondWith(embedded(request, answer ?? fetch(request)));
+});
+
+function serve(event) {
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
   if (url.pathname === pingPath) {
     event.respondWith(new Response(null, { status: 204, headers: { "x-trails-sw": "1" } }));
     return;
@@ -144,7 +190,7 @@ self.addEventListener("fetch", (event) => {
   if (cacheName && event.request.method === "GET" && url.pathname.startsWith(base)) {
     event.respondWith(offline(event.request, url));
   }
-});
+}
 
 function page(status, text) {
   return new Response(`<p style="font-family:system-ui">${text}</p>`, {

@@ -1,7 +1,10 @@
 import { Request, Response, type RackEnv, type RackResponse } from "@blazetrails/rack";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";
+import { Digest } from "@blazetrails/ruby-compat/digest";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
+import { DiffieHellman } from "../../lib/rack/openid.js";
 
 const OPENID2_NS = "http://specs.openid.net/auth/2.0";
 const SREG_NS = "http://openid.net/extensions/sreg/1.1";
@@ -20,6 +23,7 @@ export type Storage = Map<string, Association>;
 
 export interface ServerOptions {
   storage?: Storage;
+  dhPrivate?: (consumerPubkey: string) => bigint;
 }
 
 function appendArgs(url: string, args: Args): string {
@@ -103,6 +107,45 @@ class Signatory {
   }
 }
 
+class PlainTextServerSession {
+  sessionType = "no-encryption";
+  allowedAssocTypes = ["HMAC-SHA1", "HMAC-SHA256"];
+
+  answer(secret: Uint8Array): Args {
+    return { mac_key: Base64.strictEncode64(secret) };
+  }
+}
+
+class DiffieHellmanSHA1ServerSession {
+  sessionType = "DH-SHA1";
+  allowedAssocTypes = ["HMAC-SHA1"];
+  hashFunc = Digest.SHA1;
+  private dh: DiffieHellman;
+  private consumerPubkey: string;
+
+  constructor(message: Args, dhPrivate: ServerOptions["dhPrivate"]) {
+    this.consumerPubkey = message["dh_consumer_public"];
+    this.dh = new DiffieHellman(dhPrivate?.(this.consumerPubkey));
+  }
+
+  answer(secret: Uint8Array): Args {
+    return {
+      dh_server_public: this.dh.public,
+      enc_mac_key: this.dh.xorSecret(
+        this.hashFunc,
+        this.consumerPubkey,
+        Base64.strictEncode64(secret),
+      ),
+    };
+  }
+}
+
+class DiffieHellmanSHA256ServerSession extends DiffieHellmanSHA1ServerSession {
+  override sessionType = "DH-SHA256";
+  override allowedAssocTypes = ["HMAC-SHA256"];
+  override hashFunc = Digest.SHA256;
+}
+
 export class ServerApp {
   private serverOptions: ServerOptions;
   private sregFields: Args;
@@ -137,23 +180,34 @@ export class ServerApp {
   }
 
   private associate(signatory: Signatory, openidRequest: Args): Args {
-    if (openidRequest["session_type"] !== "no-encryption") {
+    const session = this.session(openidRequest);
+    const assocType = openidRequest["assoc_type"];
+    if (!session.allowedAssocTypes.includes(assocType)) {
       return {
         ns: OPENID2_NS,
-        error_code: "unsupported-type",
-        error: `Unsupported session type ${openidRequest["session_type"]}`,
-        session_type: "no-encryption",
+        error: `Session type ${session.sessionType} does not support association type ${assocType}`,
       };
     }
-    const assoc = signatory.createAssociation(false, openidRequest["assoc_type"]);
+    const assoc = signatory.createAssociation(false, assocType);
     return {
       ns: OPENID2_NS,
       expires_in: String(SECRET_LIFETIME),
       assoc_type: assoc.assocType,
       assoc_handle: assoc.handle,
-      mac_key: btoa(String.fromCharCode(...assoc.secret)),
-      session_type: "no-encryption",
+      ...session.answer(assoc.secret),
+      session_type: session.sessionType,
     };
+  }
+
+  private session(message: Args): PlainTextServerSession | DiffieHellmanSHA1ServerSession {
+    switch (message["session_type"]) {
+      case "DH-SHA1":
+        return new DiffieHellmanSHA1ServerSession(message, this.serverOptions.dhPrivate);
+      case "DH-SHA256":
+        return new DiffieHellmanSHA256ServerSession(message, this.serverOptions.dhPrivate);
+      default:
+        return new PlainTextServerSession();
+    }
   }
 
   private checkAuthentication(signatory: Signatory, openidRequest: Args): Args {

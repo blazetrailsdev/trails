@@ -68,7 +68,10 @@ export function rbGvSet<T>(name: string, val: T): T {
  * answers its value. `rb_const_remove` (`vendor/ruby/v3.3.11/variable.c:3313`)
  * raises `NameError` through `undefined_constant` for a name `mod` does not
  * hold. A name only an autoload holds is `UNDEF_P(val)`: the autoload is
- * deleted and `nil` answered (`:3342-3345`). `rb_cObject`'s table is `TopLevel`.
+ * deleted and `nil` answered (`:3342-3345`). A constant assigned while its
+ * autoload was pending has one entry in Ruby (`const_tbl_update`,
+ * `vendor/ruby/v3.3.11/variable.c:3724`), so removing it removes the autoload
+ * too. `rb_cObject`'s table is `TopLevel`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -85,6 +88,7 @@ export function rbModRemoveConst(mod: object, name: string): unknown {
   const val = mod === Object ? tbl[name] : modTbl[name];
   if (mod === Object) delete tbl[name];
   else delete modTbl[name];
+  autoloadDelete(mod, name);
   return val;
 }
 

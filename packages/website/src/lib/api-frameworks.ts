@@ -81,6 +81,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
     packages: [
       { dir: "devise", includes: ["warden", "orm-adapter", "responders", "bcrypt"] },
       { dir: "devise-i18n" },
+      { dir: "devise-invitable" },
       { dir: "devise-passwordless" },
       { dir: "devise-security" },
       { dir: "rails-email-validator" },

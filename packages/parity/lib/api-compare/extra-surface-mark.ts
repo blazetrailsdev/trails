@@ -202,6 +202,7 @@ export const ROWLESS_PACKAGES = [
   "responders",
   "devise",
   "devise-i18n",
+  "devise-invitable",
   "devise-passwordless",
   "devise-security",
   "rails-email-validator",

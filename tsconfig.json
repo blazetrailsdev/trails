@@ -155,6 +155,8 @@
     { "path": "packages/devise/tsconfig.test.json" },
     { "path": "packages/devise-i18n" },
     { "path": "packages/devise-i18n/tsconfig.test.json" },
+    { "path": "packages/devise-invitable" },
+    { "path": "packages/devise-invitable/tsconfig.test.json" },
     { "path": "packages/devise-passwordless" },
     { "path": "packages/devise-passwordless/tsconfig.test.json" },
     { "path": "packages/rails-email-validator" },

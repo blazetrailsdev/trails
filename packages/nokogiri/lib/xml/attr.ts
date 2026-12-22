@@ -1,6 +1,7 @@
 import { parse5PointerId } from "./node/parse5.js";
 import { XML } from "../namespaces.js";
 import { Namespace } from "./namespace.js";
+import type { Document } from "./document.js";
 import { Node } from "./node.js";
 
 interface AttrStruct {
@@ -62,6 +63,19 @@ export class Attr extends Node {
 
   set value(value: string) {
     this._node.value = value;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree
+   */
+  protected override initializeCopyWithArgs(
+    rbOther: Node,
+    rbLevel: number,
+    rbNewParentDoc: Document,
+  ): this {
+    Object.assign(this, { _parent: null });
+    return super.initializeCopyWithArgs(rbOther, rbLevel, rbNewParentDoc);
   }
 
   override remove(): this {

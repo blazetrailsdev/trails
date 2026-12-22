@@ -56,6 +56,10 @@
       "ref": "v0.18.0",
       "sha": "29ac90938436471498353328b61ee82d3e946341"
     },
+    "devise_invitable": {
+      "ref": "v3.1.0",
+      "sha": "63ae24b411b514ee34ae1fe21ec283cd840386ec"
+    },
     "did_you_mean": {
       "ref": "v1.6.3",
       "sha": "f7703add765054b6e63ef581818a0c307fdd4abf"

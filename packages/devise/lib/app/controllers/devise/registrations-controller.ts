@@ -2,6 +2,7 @@ import { block as rbBlock, hashAref } from "@blazetrails/ruby-compat/hash";
 import { camelize, isBlank } from "@blazetrails/activesupport";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbFSend, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
 
@@ -11,7 +12,7 @@ type Resource = {
   destroy(): Promise<unknown>;
   isPersisted(): boolean;
   isActiveForAuthentication(): unknown;
-  inactiveMessage(): string;
+  inactiveMessage(): string | Promise<string>;
   updateWithPassword(params: unknown): Promise<unknown>;
   isPendingReconfirmation(): boolean;
   toKey(): unknown;
@@ -31,24 +32,24 @@ export class RegistrationsController extends DeviseController {
   }
 
   async new(block?: Block): Promise<void> {
-    this.buildResource();
+    await this.buildResource();
     if (block) await rbProcCall(block, this.resource());
     await this.respondWith(this.resource());
   }
 
   async create(block?: Block): Promise<void> {
-    this.buildResource(this.signUpParams());
+    await this.buildResource(this.signUpParams());
     const resource = this.resource() as Resource;
 
     await resource.save();
     if (block) await rbProcCall(block, resource);
     if (resource.isPersisted()) {
-      if (resource.isActiveForAuthentication()) {
+      if (await resource.isActiveForAuthentication()) {
         await this.setFlashMessageBang("notice", "signed_up");
         await this.signUp(this.resourceName(), resource);
         await this.respondWith(resource, { location: await this.afterSignUpPathFor(resource) });
       } else {
-        const inactiveMessage = resource.inactiveMessage();
+        const inactiveMessage = await resource.inactiveMessage();
         await this.setFlashMessageBang(
           "notice",
           `signed_up_but_${inactiveMessage.startsWith(":") ? symbolToS(inactiveMessage) : inactiveMessage}`,
@@ -124,7 +125,7 @@ export class RegistrationsController extends DeviseController {
   }
 
   /** @internal */
-  protected buildResource(hash: unknown = {}): void {
+  protected buildResource(hash: unknown = {}): void | Promise<void> {
     this.setResource((this.resourceClass() as ResourceClass).newWithSession(hash, this.session));
   }
 
@@ -210,4 +211,4 @@ export class RegistrationsController extends DeviseController {
   }
 }
 
-Devise.RegistrationsController = RegistrationsController;
+constSet(Devise, "RegistrationsController", RegistrationsController);

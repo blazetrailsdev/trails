@@ -11,9 +11,8 @@ import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
-import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { include, type Included, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import {
   rbModName,
@@ -212,7 +211,7 @@ export class Node {
         );
       }
     } else if (nodeOrTags instanceof Node) {
-      newParent = (nodeOrTags as Node & { dup(): Node }).dup();
+      newParent = nodeOrTags.dup();
     } else {
       throw new ArgumentError(
         `Requires a String or Node argument, and cannot accept a ${rbObjClassname(nodeOrTags)}`,
@@ -629,10 +628,40 @@ export class Node {
     return new NodeSet(this.document, result as Html5Node[]);
   }
 
-  /** @missingRailsCall xmlDocCopyNode — CONVERGEABLE nokogiri-xml-node-dup-over-xml-doc-copy-node */
-  dup(level = 1, newParentDoc: unknown = this.document): Node {
-    if (isParse5Node(this._node)) return Parse5.dup.call(this, level, newParentDoc);
-    throw new NotImplementedError("xmlDocCopyNode");
+  dup(level = 1, newParentDoc: unknown = this.document): this {
+    const copy = (this.document as Document)._undecorate(rbObjDup(this));
+    return copy.initializeCopyWithArgs(this, level, newParentDoc as Document);
+  }
+
+  clone(level = 1, newParentDoc: unknown = this.document): this {
+    return rbObjClone(this).initializeCopyWithArgs(this, level, newParentDoc as Document);
+  }
+
+  /** @internal */
+  protected initializeCopyWithArgs(rbOther: Node, rbLevel: number, rbNewParentDoc: Document): this {
+    if (!(rbOther instanceof Node)) {
+      throw new TypeError("argument must be a kind of Nokogiri::XML::Node");
+    }
+
+    nokoXmlDocumentUnwrap(rbNewParentDoc);
+
+    const cSelf = isParse5Node(rbOther._node)
+      ? Parse5.docCopyNode(rbOther._node, rbLevel)
+      : Nokogiri.LibXml2!.xmlDocCopyNode(rbOther.pointerId, rbNewParentDoc.pointerId, rbLevel);
+    if (!cSelf) return null!;
+
+    Object.assign(this, {
+      _node: typeof cSelf === "number" ? Nokogiri.LibXml2!.createNode(cSelf) : cSelf,
+      document: rbNewParentDoc,
+    });
+    if (typeof cSelf === "number") nokoXmlDocumentPinNode(cSelf, rbNewParentDoc);
+
+    let rbNodeCache = nodeCaches.get(rbNewParentDoc);
+    if (rbNodeCache === undefined) nodeCaches.set(rbNewParentDoc, (rbNodeCache = new Map()));
+    rbNodeCache.set(this.pointerId, this);
+    rbNewParentDoc.decorate(this);
+
+    return this;
   }
 
   get elementChildren(): NodeSet {

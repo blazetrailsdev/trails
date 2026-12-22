@@ -360,11 +360,23 @@ pages can read.
 | `@hotwired/turbo-rails`, `@rails/actioncable`                                                                                | 8.0.x, 8.1.x  | Turbo Drive, Frames and Streams in the preview, and the Action Cable client        | The npm packages a trails app uses on any server.                                                                           |
 | Cloudflare Workers, Durable Objects and Calls TURN                                                                           | —             | Signaling, relays and the guest origins for **Share app**                          | Holds no app data. One Durable Object per share keeps each exchange separate.                                               |
 
-`wasm-vips` (Active Storage's image analyzer and variants) loads for the chat example only, and only
-where the browser gives the runtime's frame `SharedArrayBuffer`. The service worker serves that frame
-with `Document-Isolation-Policy: isolate-and-credentialless`, which Chromium supports from 137 on
-desktop and from a later version on Android. A browser that does not support it, such as Firefox or
-Safari, gives an uploaded image no dimensions, and chat shows a link to it.
+`wasm-vips` (Active Storage's image analyzer and variants) loads for the chat example only, and needs
+`SharedArrayBuffer`. The service worker serves the runtime's frame with
+`Document-Isolation-Policy: isolate-and-credentialless`, which Chromium supports from 137 on desktop
+and from a later version on Android, and nothing else in the page changes. For a browser that ignores
+that header, such as Firefox or Safari, the page isolates itself the first time it opens chat: it
+has the service worker keep the policy it needs in Cache Storage and reloads, and from then on the service worker serves
+the page with `Cross-Origin-Opener-Policy: same-origin`, and every document and worker with
+`Cross-Origin-Embedder-Policy` (`credentialless`, or `require-corp` in Safari, which has no
+`credentialless`). This then applies to every app's preview in that browser, not only chat's:
+
+- Another site's page does not load in the preview, in an `<iframe>` or by following a link, unless
+  that site opts in with its own `Cross-Origin-Embedder-Policy` and `Cross-Origin-Resource-Policy`.
+- In Safari another site's images, scripts, styles and fonts load only if that site sends
+  `Cross-Origin-Resource-Policy`, or CORS headers for an element with `crossorigin`.
+
+**Reset files** and **Reset database** do not undo it. Clearing the site's data does, and also deletes
+the apps saved in that browser.
 
 `libxml2-wasm` (Nokogiri) is **not** loaded in the playground. Node built-ins that framework packages
 import when they load (`zlib`, `net`, nodemailer's SMTP) are replaced by stub modules with the same

@@ -80,6 +80,7 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "responders",
   "devise",
   "devise-i18n",
+  "devise-invitable",
   "devise-passwordless",
   "devise-security",
   "rails-email-validator",

@@ -23,7 +23,7 @@ type LockableRecord = Base &
     locked_at: Time | null;
     failed_attempts: number | null;
     unlock_token: string | null;
-    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
 export interface LockableClass {
@@ -175,15 +175,15 @@ export class Lockable {
     return this.ifAccessLocked(() => this.sendUnlockInstructions());
   }
 
-  isActiveForAuthentication(this: LockableRecord): unknown {
-    const active = rbCallSuper(this, Lockable.prototype.isActiveForAuthentication);
+  async isActiveForAuthentication(this: LockableRecord): Promise<unknown> {
+    const active = await rbCallSuper(this, Lockable.prototype.isActiveForAuthentication);
     return active != null && active !== false && !this.isAccessLocked();
   }
 
-  inactiveMessage(this: LockableRecord): string {
+  async inactiveMessage(this: LockableRecord): Promise<unknown> {
     return this.isAccessLocked()
       ? ":locked"
-      : (rbCallSuper(this, Lockable.prototype.inactiveMessage) as string);
+      : await rbCallSuper(this, Lockable.prototype.inactiveMessage);
   }
 
   async isValidForAuthentication(this: LockableRecord, block?: () => unknown): Promise<unknown> {
@@ -215,9 +215,9 @@ export class Lockable {
     return await this.reload();
   }
 
-  unauthenticatedMessage(this: LockableRecord): string {
+  async unauthenticatedMessage(this: LockableRecord): Promise<unknown> {
     if (Devise.paranoid) {
-      return rbCallSuper(this, Lockable.prototype.unauthenticatedMessage) as string;
+      return await rbCallSuper(this, Lockable.prototype.unauthenticatedMessage);
     } else if (
       this.isAccessLocked() ||
       (this.isLockStrategyEnabled("failedAttempts") && this.isAttemptsExceeded())
@@ -230,7 +230,7 @@ export class Lockable {
     ) {
       return ":last_attempt";
     } else {
-      return rbCallSuper(this, Lockable.prototype.unauthenticatedMessage) as string;
+      return await rbCallSuper(this, Lockable.prototype.unauthenticatedMessage);
     }
   }
 

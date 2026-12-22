@@ -92,14 +92,14 @@ export class Expirable {
     return await this.save({ validate: false });
   }
 
-  isActiveForAuthentication(this: ExpirableRecord): unknown {
-    const active = rbCallSuper(this, Expirable.prototype.isActiveForAuthentication);
+  async isActiveForAuthentication(this: ExpirableRecord): Promise<unknown> {
+    const active = await rbCallSuper(this, Expirable.prototype.isActiveForAuthentication);
     return active != null && active !== false && !this.isExpired();
   }
 
-  inactiveMessage(this: ExpirableRecord): string {
+  async inactiveMessage(this: ExpirableRecord): Promise<unknown> {
     return !this.isExpired()
-      ? (rbCallSuper(this, Expirable.prototype.inactiveMessage) as string)
+      ? await rbCallSuper(this, Expirable.prototype.inactiveMessage)
       : ":expired";
   }
 }

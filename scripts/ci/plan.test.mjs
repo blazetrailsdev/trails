@@ -195,8 +195,9 @@ describe("plan composed with sqlLanes on the workspace graph", () => {
   it.each([
     [["packages/activerecord/lib/relation.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/ruby-compat/lib/a.ts"], ["sqlite-tests[1,2,3]"]],
+    [["packages/devise-invitable/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
     [["packages/devise-passwordless/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
-    [["packages/devise-security/lib/a.ts"], ["postgres-tests[1]", "sqlite-tests[1]"]],
+    [["packages/devise-security/lib/a.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/devise/lib/a.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/actionpack/lib/a.ts"], ["postgres-tests[1,2,3]", "sqlite-tests[1,2,3]"]],
     [["packages/website/lib/a.ts"], []],

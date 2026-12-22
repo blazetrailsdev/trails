@@ -57,6 +57,15 @@ export class DocumentFragment extends Node {
     });
   }
 
+  override dup(): this {
+    const newDocument = (this.document as Document).dup();
+    const newFragment = new (this.constructor as new (document: Document) => this)(newDocument);
+    this.children.each((child) => {
+      child.dup(1, newDocument).parent = newFragment;
+    });
+    return newFragment;
+  }
+
   get name(): string {
     return "#document-fragment";
   }

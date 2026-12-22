@@ -1,8 +1,6 @@
-import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbModName, rbObjClass, rbObjId } from "@blazetrails/ruby-compat/object";
 import type { PP as PrettyPrinter } from "@blazetrails/ruby-compat/pp";
-import { XML } from "../../namespaces.js";
-import { Node } from "./node.js";
+import { PP } from "../../namespaces.js";
 
 interface CharacterDataHost {
   text(): string;
@@ -19,6 +17,4 @@ export const CharacterData = {
   },
 };
 
-const PP = { name: "Nokogiri::XML::PP", Node, CharacterData };
-
-constSet(XML, "PP", PP);
+PP.CharacterData = CharacterData;
