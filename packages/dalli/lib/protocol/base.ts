@@ -295,8 +295,14 @@ export class Base {
   }
 
   /** @internal */
-  private finishRequest(_opkey: string): void {
-    this._connectionManager.finishRequestBang();
+  private finishRequest(opkey: string): void {
+    switch (opkey) {
+      case "pipelinedSet":
+        this._connectionManager.finishUnansweredRequestBang();
+        break;
+      default:
+        this._connectionManager.finishRequestBang();
+    }
   }
 
   /** @internal */
@@ -653,6 +659,16 @@ export class Base {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  async pipelinedSet(
+    key: string,
+    value: unknown,
+    ttl: unknown,
+    options: RequestOptions,
+  ): Promise<[Buffer, number]> {
+    return this.storageFrame(SETQ, key, value, ttl, null, options);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   async writeMultiReq(
     pairs: Map<string, unknown>,
     ttl: unknown,
@@ -669,45 +685,32 @@ export class Base {
       }
     }
 
-    if (entries.length > 0) await this.writePipeline(entries, () => {});
+    if (entries.length > 0) await this.noop(entries);
     if (valueError !== null) throw valueError;
   }
 
   /** @noRailsEquivalent PERMANENT */
   async deleteMultiReq(keys: string[], _reqOptions: RequestOptions = null): Promise<number> {
     let nonDeletions = 0;
-    await this.writePipeline(
-      keys.map((key) => frame(DELETEQ, key, "", "")),
-      () => {
-        nonDeletions += 1;
-      },
-    );
+    const requests = keys.map((key) => frame(DELETEQ, key, "", ""));
+    await this.noop(requests, () => (nonDeletions += 1));
     return keys.length - nonDeletions;
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  async writePipeline(
-    requests: [Buffer, number][],
-    onReply: (response: MemjsResponse) => void,
+  /** @noRailsEquivalent PERMANENT */
+  async noop(
+    requests: [Buffer, number][] = [],
+    onReply: (response: MemjsResponse) => void = () => {},
     onClosed?: () => never,
   ): Promise<void> {
     const sock = this._connectionManager.sock!;
-    for (const [, seq] of requests) {
-      sock.onResponse(
-        seq,
-        Object.assign((response: MemjsResponse) => onReply(response), { quiet: true }),
-      );
-    }
+    const quiet = Object.assign((r: MemjsResponse) => onReply(r), { quiet: true });
+    for (const [, seq] of requests) sock.onResponse(seq, quiet);
     const [noop, noopSeq] = frame(NOOP, "", "", "");
     try {
       const buffer = Buffer.concat([...requests.map(([request]) => request), noop]);
-      await this.write(
-        [buffer, noopSeq],
-        Object.assign(() => {}, { onClosed }),
-      );
+      const handler = Object.assign(() => {}, { onClosed });
+      await this.write([buffer, noopSeq], handler);
     } finally {
       for (const [, seq] of requests) {
         delete sock.responseCallbacks[seq];
@@ -729,7 +732,7 @@ export class Base {
     let error: unknown = null;
     const raw = this.isRawRequest(options);
     try {
-      await this.writePipeline(
+      await this.noop(
         keys.map((key) => frame(GETKQ, key, "", "")),
         (response) => {
           if (response.header.status !== SUCCESS) return;

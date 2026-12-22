@@ -10,6 +10,7 @@ export const OP = {
   NOOP: 0x0a,
   VERSION: 0x0b,
   GETKQ: 0x0d,
+  SETQ: 0x11,
   DELETEQ: 0x14,
 };
 

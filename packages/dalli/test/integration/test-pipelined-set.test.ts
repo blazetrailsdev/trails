@@ -149,9 +149,9 @@ describe("Pipelined Set", () => {
     });
 
     describe("with a value that cannot be stored", () => {
-      for (const [label, [errorClass, badValue]] of Object.entries({
-        "an unmarshallable value": [MarshalError, () => {}],
-        "a value over value_max_bytes": [ValueOverMaxSize, "x".repeat(2048)],
+      for (const [label, [errorClass, badValue, loggedKeys]] of Object.entries({
+        "an unmarshallable value": [MarshalError, () => {}, ["good_key"]],
+        "a value over value_max_bytes": [ValueOverMaxSize, "x".repeat(2048), []],
       } as const)) {
         it(`stores every good key and raises for ${label} on a single server`, async () => {
           const dc = singleServerClient({ valueMaxBytes: 1024 });
@@ -182,7 +182,7 @@ describe("Pipelined Set", () => {
           }
 
           expect(log.string()).not.toContain("secret_value");
-          expect(errorClass === MarshalError ? log.string() : "good_key").toContain("good_key");
+          for (const key of loggedKeys) expect(log.string()).toContain(key);
         });
 
         it(`stores every good key and raises for ${label} across servers`, async () => {

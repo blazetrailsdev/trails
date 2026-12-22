@@ -124,17 +124,10 @@ describe("Dalli client options", () => {
       ["keepaliveCount", -1],
     ] as const) {
       it(`rejects ${name}: ${rbInspect(value)} when the client is created`, () => {
-        let error: unknown = null;
-        expect(() => {
-          try {
-            new Client("foo", { [name]: value });
-          } catch (e) {
-            error = e;
-            throw e;
-          }
-        }).toThrow(ArgumentError);
+        const create = vi.fn(() => void new Client("foo", { [name]: value }));
+        expect(create).toThrow(ArgumentError);
 
-        expect((error as Error).message).toContain(name);
+        expect((create.mock.results[0].value as unknown as Error).message).toContain(name);
       });
     }
   });

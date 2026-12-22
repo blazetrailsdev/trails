@@ -1,14 +1,22 @@
+import type { Socket } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Client } from "../lib/client.js";
-import { RingError } from "../lib/dalli.js";
+import { Dalli, DalliError, MarshalError, RingError } from "../lib/dalli.js";
 import { StringMarshaller } from "../lib/protocol/string-marshaller.js";
 import { ValueMarshaller } from "../lib/protocol/value-marshaller.js";
 import { KeyManager } from "../lib/key-manager.js";
 import { Instrumentation } from "../lib/instrumentation.js";
-import { OP, buildReply, fakeMemcached, miss, rawHit } from "./utils/memcached-mock.js";
+import {
+  OP,
+  type MockRequest,
+  buildReply,
+  fakeMemcached,
+  miss,
+  rawHit,
+} from "./utils/memcached-mock.js";
 
 describe("Dalli::Client", () => {
   it("truncates a long key by character, never splitting a surrogate pair", () => {
@@ -151,25 +159,57 @@ describe("Dalli::Client#get_multi with a block", () => {
   });
 });
 
-describe("Dalli::Client's pipelined writes", () => {
+const answerNoop = (socket: Socket, request: MockRequest) => {
+  if (request.opcode === OP.NOOP) socket.write(buildReply(request));
+  else if (request.key.startsWith("missing")) socket.write(miss(request));
+};
+
+async function twoServers(onRequest: Parameters<typeof fakeMemcached>[0]) {
+  const servers = [await fakeMemcached(onRequest), await fakeMemcached(onRequest)];
+  return { addresses: servers.map((s) => s.address), stats: servers.map((s) => s.stats) };
+}
+
+describe("Dalli::Client across two servers", () => {
+  it("raises for keys get_multi lost to a server unreachable on the retry", async () => {
+    const { addresses } = await twoServers((socket) => {
+      for (const s of dc["ring"]().servers) s["_connectionManager"].port = 1;
+      socket.destroy();
+    });
+    const dc = new Client(addresses, { failover: false, socketFailureDelay: 0 });
+    await expect(dc.getMulti("a", "b", "c")).rejects.toThrow(/failed during this request/);
+  });
+
   it("counts the keys delete_multi found, as one quiet batch per server", async () => {
-    const servers = await Promise.all(
-      [0, 1].map(() =>
-        fakeMemcached((socket, request) => {
-          if (request.opcode === OP.NOOP) socket.write(buildReply(request));
-          else if (request.key.startsWith("missing")) socket.write(miss(request));
-        }),
-      ),
-    );
+    const { addresses, stats } = await twoServers(answerNoop);
     const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
-    for (const addresses of [[servers[0].address], servers.map((s) => s.address)]) {
-      const client = new Client(addresses);
+    for (const servers of [addresses.slice(0, 1), addresses]) {
+      const client = new Client(servers);
       expect(await client.deleteMulti([...keys, "missing1", "missing2"])).toBe(20);
       await client.close();
     }
-    for (const { stats } of servers) {
-      expect(new Set(stats.opcodes)).toEqual(new Set([OP.DELETEQ, OP.NOOP]));
-    }
+    for (const { opcodes } of stats)
+      expect(new Set(opcodes)).toEqual(new Set([OP.DELETEQ, OP.NOOP]));
+  });
+
+  it("logs only the key that failed to marshal in set_multi", async () => {
+    const { addresses, stats } = await twoServers(answerNoop);
+    const client = new Client(addresses);
+    const error = vi.spyOn(Dalli.logger(), "error").mockReturnValue(true);
+    onTestFinished(() => error.mockRestore());
+    const good = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`good_${i}`, i]));
+    await expect(client.setMulti({ ...good, bad: () => {} })).rejects.toThrow(MarshalError);
+    await client.close();
+
+    expect(error.mock.calls[0][0]).toMatch(/^Marshalling error for key 'bad'/);
+    expect(error).toHaveBeenCalledTimes(2);
+    const written = stats.flatMap(({ opcodes }) => opcodes).filter((op) => op === OP.SETQ);
+    expect(written).toHaveLength(20);
+  });
+
+  it("gives up on servers that take set_multi's writes but never answer the noop", async () => {
+    const { addresses } = await twoServers((socket) => socket.destroy());
+    const client = new Client(addresses, { socketFailureDelay: 0 });
+    await expect(client.setMulti({ a: 1, b: 2, c: 3 })).rejects.toThrow(DalliError);
   });
 
   it("raises RingError for keys with no server available", async () => {
