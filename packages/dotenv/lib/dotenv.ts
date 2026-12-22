@@ -163,15 +163,14 @@ export const Dotenv = {
   },
 
   /** @inventedArm if — PERMANENT */
-  modify<T>(...args: [env?: Env | Map<string, unknown>, block?: () => T] | [block: () => T]): T {
-    const block = args.pop() as () => T;
-    const [env = {}] = args as (Env | Map<string, unknown> | undefined)[];
+  modify<T>(env: Env | Map<string, unknown> | (() => T) = {}, block: (() => T) | null = null): T {
+    if (typeof env === "function") [env, block] = [{}, env];
     return SEMAPHORE.synchronize(() => {
       const diff = new Dotenv.Diff();
       let deferred = false;
       try {
         Dotenv.update(env, { overwrite: true });
-        const result = block();
+        const result = block!();
         if (typeof (result as PromiseLike<unknown> | null)?.then === "function") {
           deferred = true;
           return Promise.resolve(result).finally(() => {
