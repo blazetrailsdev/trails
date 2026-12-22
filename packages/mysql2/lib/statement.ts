@@ -27,7 +27,7 @@ type ExecuteCommand = StreamCommand & {
 };
 type NpmStatement = {
   columns: { name: string }[];
-  parameters: unknown[];
+  parameterCount: number;
   _connection: { addCommand(command: ExecuteCommand): ExecuteCommand };
   close(): unknown;
   execute(values: unknown[], onResult?: OnResult): ExecuteCommand;
@@ -46,7 +46,7 @@ export class Statement {
   ) {}
 
   get paramCount(): number {
-    return this.stmt.statement.parameters.length;
+    return this.stmt.statement.parameterCount;
   }
 
   get fieldCount(): number {
@@ -57,6 +57,29 @@ export class Statement {
     const fields = this.stmt.statement.columns;
     if (fields.length === 0) return null;
     return fields.map((field) => field.name);
+  }
+
+  private nogvlStmtExecute(
+    options: Record<string, unknown>,
+    args: unknown[],
+    onResult?: OnResult,
+    onCommand?: (command: StreamCommand) => void,
+  ): void {
+    const statement = this.stmt.statement;
+    const _connection: NpmStatement["_connection"] = {
+      addCommand(command) {
+        command.timeout = options.timeout;
+        command._streamFactory = mysql2SetLocalInfile();
+        command._executeOptions = { ...options, ...command._executeOptions };
+        onCommand?.(command);
+        return statement._connection.addCommand(command);
+      },
+    };
+    statement.execute.call(
+      Object.create(statement, { _connection: { value: _connection } }) as NpmStatement,
+      args.map(bind),
+      onResult,
+    );
   }
 
   execute(...args: unknown[]): Promise<Mysql2Result | null> {
@@ -93,9 +116,12 @@ export class Statement {
       },
     };
     if (currentQueryOptions.stream === true) {
-      const result = await this.client.useResult(
-        this.nogvlStmtExecute(options, args),
-        currentQueryOptions,
+      const result = await new Promise<Awaited<ReturnType<Client["useResult"]>>>(
+        (resolve, reject) => {
+          this.nogvlStmtExecute(options, args, undefined, (command) => {
+            this.client.useResult(command, currentQueryOptions).then(resolve, reject);
+          });
+        },
       );
       if (result) (result as unknown as Result).stmtWrapper = this;
       return result as unknown as Mysql2Result | null;
@@ -110,27 +136,6 @@ export class Statement {
     if (result) (result as Result).stmtWrapper = this;
     this.affectedRows = result?.size ?? this.client.affectedRows;
     return result;
-  }
-
-  private nogvlStmtExecute(
-    options: Record<string, unknown>,
-    args: unknown[],
-    onResult?: OnResult,
-  ): StreamCommand {
-    const statement = this.stmt.statement;
-    const _connection: NpmStatement["_connection"] = {
-      addCommand(command) {
-        command.timeout = options.timeout;
-        command._streamFactory = mysql2SetLocalInfile();
-        command._executeOptions = { ...options, ...command._executeOptions };
-        return statement._connection.addCommand(command);
-      },
-    };
-    return statement.execute.call(
-      Object.create(statement, { _connection: { value: _connection } }) as NpmStatement,
-      args.map(bind),
-      onResult,
-    );
   }
 
   close(): void {

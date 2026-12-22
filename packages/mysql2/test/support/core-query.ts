@@ -8,7 +8,7 @@ export function withCoreQuery<T extends object>(connection: T): T {
     unknown
   >;
   core.query = (options: object, onResult: (this: object, e?: unknown) => void) => {
-    const command = { _rows: [] as unknown[], _fields: [] as unknown[] };
+    const command = { _rows: [] as unknown[], _fields: [] as unknown[], _resultIndex: 0 };
     query.call(connection, options).then(
       ([rows, fields]) => {
         command._rows.push(rows);
@@ -27,7 +27,7 @@ type Execute = (options: object, values: unknown[]) => Promise<[unknown, unknown
 export function withCoreExecute(columns: object[], parameters: object[], execute: Execute) {
   return {
     columns,
-    parameters,
+    parameterCount: parameters.length,
     _connection: { addCommand: (command: { run(): void }) => command.run() },
     execute(
       this: { _connection: { addCommand(command: object): unknown } },

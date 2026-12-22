@@ -88,6 +88,7 @@ describe("Mysql2::Client error boundary", () => {
         if (event === "fields") listener([{ name: "a" }]);
       },
       stream: () => ({
+        on() {},
         [Symbol.asyncIterator]: () => ({ next: () => pending }),
         destroy: (e: unknown) => fail(e),
       }),
@@ -611,8 +612,39 @@ describe("Mysql2::Client#initialize option writers", () => {
     await client.close();
   });
 
+  it("a streamed Statement#execute raises for a bind as the stored one does, and stays usable", async () => {
+    const client = await newClient();
+    const stmt = await client.prepare("SELECT ?");
+    for (const stream of [false, true]) {
+      await expect(stmt.execute(new Set([1]), { stream })).rejects.toThrow(/^Bind parameters must/);
+      expect((await client.query("SELECT 1 AS a"))!.first()).toEqual({ a: 1 });
+    }
+    await client.close();
+  });
+
+  it("a streamed query the server rejects raises Mysql2::Error, and stays usable", async () => {
+    const client = await newClient();
+    await expect(client.query("SELECT nope", { stream: true })).rejects.toBeInstanceOf(
+      Mysql2.Error,
+    );
+    expect((await client.query("SELECT 1 AS a"))!.first()).toEqual({ a: 1 });
+    await client.close();
+  });
+
+  it("query raises when the server fails part way through the rows", async () => {
+    const client = await newClient();
+    await expect(
+      client.query(
+        "WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 900) " +
+          "SELECT REPEAT('x', 1000), (SELECT 1 FROM s b WHERE s.n = 900 AND b.n < 3) FROM s",
+      ),
+    ).rejects.toThrow(/Subquery returns more than 1 row/);
+    expect((await client.query("SELECT 1 AS a"))!.first()).toEqual({ a: 1 });
+    await client.close();
+  });
+
   it("Statement#close closes its prepared handle exactly once", async () => {
-    const statement = { columns: [], parameters: [], close: vi.fn() };
+    const statement = { columns: [], parameterCount: 0, close: vi.fn() };
     const client = await clientOn({ prepare: async () => ({ statement }) });
     (await client.prepare("SELECT 1")).close();
     expect(statement.close).toHaveBeenCalledOnce();

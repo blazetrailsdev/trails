@@ -67,10 +67,17 @@ export interface Mysql2StreamResult<
 
 export type StreamCommand = {
   once(event: string, listener: (arg: never) => void): unknown;
-  stream(): AsyncIterable<unknown[]> & { destroy(error: unknown): unknown };
+  stream(): AsyncIterable<unknown[]> & {
+    destroy(error: unknown): unknown;
+    on(event: "error", listener: () => void): unknown;
+  };
 };
 
-type QueryCommand = { _rows: unknown[]; _fields: Array<mysql.FieldPacket[] | undefined> };
+type QueryCommand = {
+  _rows: unknown[];
+  _fields: Array<mysql.FieldPacket[] | undefined>;
+  _resultIndex: number;
+};
 
 type ClientHandshake = {
   handshake: { authPluginName: string };
@@ -1129,7 +1136,7 @@ export class Client {
           ]);
           if (e != null) {
             const failed = this._rows.indexOf(infileResult);
-            sets.splice(failed < 0 ? sets.length : failed, Infinity, e as globalThis.Error);
+            sets.splice(failed < 0 ? this._resultIndex : failed, Infinity, e as globalThis.Error);
           }
           resolve(sets);
         },
@@ -1198,6 +1205,7 @@ export class Client {
     queryOptions: QueryOptions,
   ): Promise<Mysql2StreamResult | null> {
     const stream = command.stream();
+    stream.on("error", () => {});
     const rows = stream[Symbol.asyncIterator]();
     const protocol = this.connection.connection!;
     const lost = (e: { code?: unknown }) => {
