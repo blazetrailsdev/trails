@@ -4,7 +4,7 @@ import mysqlCore from "mysql2";
 import mysql from "mysql2/promise";
 import { File, NameError, stderr } from "@blazetrails/ruby-compat";
 import { Mysql2, type Client, type Result } from "../lib/index.js";
-import { withCoreQuery } from "./support/core-query.js";
+import { withCoreExecute, withCoreQuery } from "./support/core-query.js";
 import { newClient } from "./spec-helper.js";
 
 async function clientOn(connection: object): Promise<Client> {
@@ -45,8 +45,10 @@ describe("mysql2Client", () => {
 
   it("execute unboxes a Float carrier and formats temporals, and leaves the rest alone", async () => {
     const execute = vi.fn(async () => [{ affectedRows: 0 }, undefined]);
-    const prepare = vi.fn(async () => ({ statement: { columns: [], parameters: [] } }));
-    const client = await clientOn({ execute, prepare });
+    const prepare = vi.fn(async () => ({
+      statement: withCoreExecute([], Array(6).fill({}), execute as never),
+    }));
+    const client = await clientOn({ prepare });
     const binds = [
       new Number(3),
       Time.utc(2020, 1, 2, 3, 4, 5, 6),
@@ -290,14 +292,16 @@ describe("Mysql2::Client#warning_count", () => {
 
   it("Statement#execute merges its keywords over query_options, and always casts", async () => {
     const execute = vi.fn(async (_options: object, _values: unknown[]) => [[[1]], [{ name: "a" }]]);
-    const prepare = vi.fn(async () => ({ statement: { columns: [], parameters: [{}] } }));
-    const client = await clientOn({ execute, prepare });
-    const stmt = await client.prepare("SELECT ?");
-    await stmt.execute(1);
+    const prepare = vi.fn(async () => ({
+      statement: withCoreExecute([], [{}, {}], execute as never),
+    }));
+    const client = await clientOn({ prepare });
+    const stmt = await client.prepare("SELECT ?, ?");
+    await stmt.execute(1, "w");
     await stmt.execute(1, "x", { as: "array", cast: false, databaseTimezone: "utc" });
     expect(execute.mock.calls.map(([options, values]) => [options, values])).toMatchObject([
-      [{ sql: "SELECT ?", rowsAsArray: false }, [1]],
-      [{ sql: "SELECT ?", rowsAsArray: true }, [1, "x"]],
+      [{ sql: "SELECT ?, ?", rowsAsArray: false }, [1, "w"]],
+      [{ sql: "SELECT ?, ?", rowsAsArray: true }, [1, "x"]],
     ]);
     expect(client.queryOptions).toEqual(Mysql2.Client.defaultQueryOptions());
 
@@ -312,8 +316,10 @@ describe("Mysql2::Client#warning_count", () => {
     ];
     const t = new Uint8Array([0xea, 0x07, 4, 27, 14, 23, 55]);
     const execute = vi.fn(async () => [[{ t, b: 1 }], fields]);
-    const prepare = vi.fn(async () => ({ statement: { columns: fields, parameters: [] } }));
-    const client = await clientOn({ execute, prepare });
+    const prepare = vi.fn(async () => ({
+      statement: withCoreExecute(fields, [], execute as never),
+    }));
+    const client = await clientOn({ prepare });
     const stmt = await client.prepare("SELECT 1");
     const rowOf = async (opts: Parameters<Result["each"]>[0]) =>
       (await stmt.execute())!.each(opts)[0] as { t: Time; b: unknown };
@@ -583,22 +589,33 @@ describe("Mysql2::Client#initialize option writers", () => {
     expect((await configFor({ defaultFile, sslMode: "disabled" })).config.ssl).toBeUndefined();
   });
 
-  it("Statement#close closes its prepared handle exactly once, cached or not", async () => {
-    const cached = { columns: [], parameters: [], close: vi.fn() };
-    const uncached = { columns: [], parameters: [], close: vi.fn() };
-    let handle = cached;
-    const unprepare = vi.fn(() => {
-      if (handle !== cached) return undefined;
-      cached.close();
-      return cached;
-    });
-    const prepare = vi.fn(async () => ({ statement: handle }));
-    const client = await clientOn({ prepare, unprepare });
+  it("reads a SESSION_TRACK_STATE_CHANGE entry, whose value has no length of its own", async () => {
+    const client = await newClient();
+    await client.query("SET @@SESSION.session_track_state_change=ON;");
+    await client.query("USE information_schema");
+    expect(client.sessionTrack(Mysql2.Client.SESSION_TRACK_STATE_CHANGE)).toEqual(["1"]);
+    await client.close();
+  });
+
+  it("Statement#execute raises when the bind count does not match", async () => {
+    const client = await newClient();
+    const stmt = await client.prepare("SELECT ?");
+    for (const args of [[], [1, 2]]) {
+      await expect(stmt.execute(...args)).rejects.toThrow(
+        new Mysql2.Error(
+          `Bind parameter count (1) doesn't match number of arguments (${args.length})`,
+        ),
+      );
+    }
+    stmt.close();
+    await client.close();
+  });
+
+  it("Statement#close closes its prepared handle exactly once", async () => {
+    const statement = { columns: [], parameters: [], close: vi.fn() };
+    const client = await clientOn({ prepare: async () => ({ statement }) });
     (await client.prepare("SELECT 1")).close();
-    expect(cached.close).toHaveBeenCalledOnce();
-    handle = uncached;
-    (await client.prepare("SELECT 2")).close();
-    expect(uncached.close).toHaveBeenCalledOnce();
+    expect(statement.close).toHaveBeenCalledOnce();
   });
 
   it(":write_timeout fails a write that has not drained with CR_SERVER_LOST", async () => {

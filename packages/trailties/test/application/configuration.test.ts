@@ -36,6 +36,7 @@ import { dumpSchemaAfterMigration } from "@blazetrails/activerecord";
 import { Methods } from "@blazetrails/rack-test";
 import { Loader } from "@blazetrails/zeitwerk";
 import {
+  assertChanges,
   assertNothingRaised,
   assertRaises,
   assertNil,
@@ -110,7 +111,7 @@ import {
   MailDeliveryJob,
 } from "@blazetrails/actionmailer";
 import { Mail } from "@blazetrails/mail";
-import { Base as ActiveRecordBase, SchemaReflection } from "@blazetrails/activerecord";
+import { Base as ActiveRecordBase, Migrator, SchemaReflection } from "@blazetrails/activerecord";
 import { DestroyAssociationAsyncJob } from "@blazetrails/activerecord/destroy-association-async-job";
 import { CacheRequest } from "@blazetrails/actionpack";
 import { Codec } from "@blazetrails/activesupport/messages/codec";
@@ -525,12 +526,6 @@ Trails.application!.config.filterParameters.push("password", "foo", "bar");
       expect(isBlank(Trails.application!.config.logTags)).toBeTruthy();
     });
   });
-
-  // BLOCKED: pending-migration-error-run-pending-migrations-action
-  it.skip("renders an exception on pending migration", () => {});
-
-  // BLOCKED: pending-migration-error-run-pending-migrations-action
-  it.skip("renders an exception on pending migration for multiple DBs", () => {});
 
   it("config.to_prepare is forwarded to ActionDispatch", async () => {
     let prepared = false;
@@ -2966,6 +2961,151 @@ describe("ApplicationTests::ConfigurationTest", { concurrent: true, timeout: 120
     await t.withTrailsEnv("production", async () => {
       await app("production");
       expect(Trails.application!.config.logTags).toEqual([":requestId"]);
+    });
+  });
+
+  it("renders an exception on pending migration", async () => {
+    await t.addToConfig(`
+        this.config.activeRecord.migrationError = "page_load";
+        this.config.considerAllRequestsLocal = true;
+        this.config.actionDispatch.showExceptions = "all";
+`);
+
+    await t.appFile(
+      "db/migrate/20140708012246_create_user.ts",
+      `
+        import { Migration } from "@blazetrails/activerecord";
+        export class CreateUser extends Migration.Current {
+          async change() {
+            await this.createTable("users");
+          }
+        }
+`,
+    );
+
+    await t.switchEnv("DATABASE_URL", undefined, async () => {
+      await app("development");
+
+      const { migrationsPaths } = Migrator;
+      try {
+        const appPath = await t.appPath();
+        Migrator.migrationsPaths = [`${appPath}/db/migrate`];
+
+        await t.get("/foo");
+        expect(t.lastResponse().status).toBe(500);
+        expect(t.lastResponse().body).toMatch("ActiveRecord::PendingMigrationError");
+
+        await assertChanges(
+          () => File.isExistAsync(File.join(appPath, "db", "schema.ts")),
+          null,
+          { from: false, to: true },
+          async () => {
+            const output = await capture(":stdout", async () => {
+              await t.post("/trails/actions", {
+                error: "ActiveRecord::PendingMigrationError",
+                action: "Run pending migrations",
+                location: "/foo",
+              });
+            });
+
+            expect(output).toMatch(/\d{14}\s+CreateUser/);
+          },
+        );
+
+        expect(t.lastResponse().status).toBe(302);
+
+        await t.get("/foo");
+        expect(t.lastResponse().status).toBe(404);
+      } finally {
+        Migrator.migrationsPaths = migrationsPaths;
+      }
+    });
+  });
+
+  it("renders an exception on pending migration for multiple DBs", async () => {
+    await t.addToConfig(`
+        this.config.activeRecord.migrationError = "page_load";
+        this.config.considerAllRequestsLocal = true;
+        this.config.actionDispatch.showExceptions = "all";
+`);
+
+    await t.appFile(
+      "config/database.ts",
+      `
+        export default {
+          development: {
+            primary: { adapter: "sqlite3", database: "dev_db" },
+            other: {
+              adapter: "sqlite3",
+              database: "other_dev_db",
+              migrationsPaths: "db/other_migrate",
+            },
+          },
+        };
+`,
+    );
+
+    await t.appFile(
+      "db/migrate/20140708012246_create_users.ts",
+      `
+        import { Migration } from "@blazetrails/activerecord";
+        export class CreateUsers extends Migration.Current {
+          async change() {
+            await this.createTable("users");
+          }
+        }
+`,
+    );
+
+    await t.appFile(
+      "db/other_migrate/20140708012247_create_blogs.ts",
+      `
+        import { Migration } from "@blazetrails/activerecord";
+        export class CreateBlogs extends Migration.Current {
+          async change() {
+            await this.createTable("blogs");
+          }
+        }
+`,
+    );
+
+    await t.switchEnv("DATABASE_URL", undefined, async () => {
+      await app("development");
+
+      const { migrationsPaths } = Migrator;
+      try {
+        const appPath = await t.appPath();
+        Migrator.migrationsPaths = [`${appPath}/db/migrate`, `${appPath}/db/other_migrate`];
+
+        await t.get("/foo");
+        expect(t.lastResponse().status).toBe(500);
+        expect(t.lastResponse().body).toMatch("ActiveRecord::PendingMigrationError");
+
+        await assertChanges(
+          () => File.isExistAsync(File.join(appPath, "db", "schema.ts")),
+          null,
+          { from: false, to: true },
+          async () => {
+            const output = await capture(":stdout", async () => {
+              await t.post("/trails/actions", {
+                error: "ActiveRecord::PendingMigrationError",
+                action: "Run pending migrations",
+                location: "/foo",
+              });
+            });
+
+            expect(output).toMatch(/\d{14}\s+CreateUsers/);
+            expect(output).toMatch(/\d{14}\s+CreateBlogs/);
+          },
+        );
+
+        expect(t.lastResponse().status).toBe(302);
+
+        await t.get("/foo");
+        expect(t.lastResponse().status).toBe(404);
+      } finally {
+        Migrator.migrationsPaths = migrationsPaths;
+      }
     });
   });
 

@@ -205,7 +205,7 @@ export class ExceptionWrapper {
   lineNumber(): string | null {
     return this._e.lineNumber();
   }
-  actions(): Record<string, () => void> {
+  actions(): Record<string, () => unknown> {
     return ActionableError.actions(this.exception);
   }
 

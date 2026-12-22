@@ -21,3 +21,29 @@ export function withCoreQuery<T extends object>(connection: T): T {
   };
   return connection;
 }
+
+type Execute = (options: object, values: unknown[]) => Promise<[unknown, unknown]>;
+
+export function withCoreExecute(columns: object[], parameters: object[], execute: Execute) {
+  return {
+    columns,
+    parameters,
+    _connection: { addCommand: (command: { run(): void }) => command.run() },
+    execute(
+      this: { _connection: { addCommand(command: object): unknown } },
+      values: unknown[],
+      onResult: (e: unknown, rows?: unknown, fields?: unknown) => void,
+    ) {
+      const command = {
+        _executeOptions: { values },
+        run() {
+          execute(command._executeOptions, values).then(
+            ([rows, fields]) => onResult(null, rows, fields),
+            (e: unknown) => onResult(e),
+          );
+        },
+      };
+      return this._connection.addCommand(command);
+    },
+  };
+}
