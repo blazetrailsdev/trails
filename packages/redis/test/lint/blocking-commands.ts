@@ -1,0 +1,98 @@
+import type { Redis } from "@blazetrails/redis";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { beforeEach, expect, it } from "vitest";
+import { type Generic, LOW_TIMEOUT, TIMEOUT } from "../helper.js";
+import type { Commands } from "../support/redis-mock.js";
+
+export function BlockingCommands(t: Generic): void {
+  const r = () => t.r as Redis;
+
+  beforeEach(async () => {
+    await r().rpush("{zap}foo", "s1");
+    await r().rpush("{zap}foo", "s2");
+    await r().rpush("{zap}bar", "s1");
+    await r().rpush("{zap}bar", "s2");
+
+    await r().zadd("{szap}foo", [0, "a", 1, "b", 2, "c"]);
+    await r().zadd("{szap}bar", [0, "c", 1, "d", 2, "e"]);
+  });
+
+  function toProtocol(obj: string | string[]): string {
+    if (Array.isArray(obj)) return `*${obj.length}\r\n${obj.map((e) => toProtocol(e)).join("")}`;
+    return `$${obj.length}\r\n${obj}\r\n`;
+  }
+
+  function mock(blk: (r: Redis) => unknown): Promise<unknown> {
+    const commands = buildMockCommands();
+    return t.redisMock(commands, { timeout: TIMEOUT }, (redis) => blk(redis as Redis));
+  }
+
+  function buildMockCommands(): Commands {
+    return {
+      blmovem: (...args) => toProtocol([args[4]]),
+    };
+  }
+
+  it("blmovem", () =>
+    t.targetVersion("8.9", async () => {
+      expect(await r().blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT")).toEqual(["s1"]);
+      expect(await r().lrange("{zap}foo", 0, -1)).toEqual(["s2"]);
+      expect(await r().lrange("{zap}bar", 0, -1)).toEqual(["s1", "s2", "s1"]);
+
+      expect(
+        await r().blmovem("{zap}foo", "{zap}bar", "LEFT", "LEFT", { count: 5, order: "BULK" }),
+      ).toEqual(["s2"]);
+      expect(await r().lrange("{zap}bar", 0, -1)).toEqual(["s2", "s1", "s2", "s1"]);
+
+      expect(
+        await r().blmovem("{zap}bar", "{zap}foo", "RIGHT", "LEFT", { exactly: 2, order: "OBO" }),
+      ).toEqual(["s2", "s1"]);
+      expect(await r().lrange("{zap}foo", 0, -1)).toEqual(["s2", "s1"]);
+    }));
+
+  it("blmovem timeout", () =>
+    t.targetVersion("8.9", () =>
+      mock(async (r) => {
+        expect(await r.blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT")).toEqual(["0"]);
+        expect(
+          await r.blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT", { timeout: LOW_TIMEOUT }),
+        ).toEqual([String(LOW_TIMEOUT)]);
+      }),
+    ));
+
+  it("blmovem blocks until timeout", () =>
+    t.targetVersion("8.9", async () => {
+      const timeout = LOW_TIMEOUT;
+      expect(await r().blmovem("{zap}empty", "{zap}bar", "LEFT", "LEFT", { timeout })).toBeNull();
+
+      expect(
+        await r().blmovem("{zap}foo", "{zap}bar", "LEFT", "LEFT", {
+          timeout,
+          exactly: 5,
+          order: "BULK",
+        }),
+      ).toBeNull();
+      expect(await r().lrange("{zap}foo", 0, -1)).toEqual(["s1", "s2"]);
+      expect(await r().lrange("{zap}bar", 0, -1)).toEqual(["s1", "s2"]);
+    }));
+
+  it("blmovem argument errors", () =>
+    t.targetVersion("8.9", async () => {
+      await expect(async () =>
+        r().blmovem("{zap}foo", "{zap}bar", "LEFT", "MIDDLE" as "LEFT"),
+      ).rejects.toThrow(ArgumentError);
+      await expect(async () =>
+        r().blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT", {
+          count: 1,
+          exactly: 1,
+          order: "BULK",
+        }),
+      ).rejects.toThrow(ArgumentError);
+      await expect(async () =>
+        r().blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT", { count: 1 }),
+      ).rejects.toThrow(ArgumentError);
+      await expect(async () =>
+        r().blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT", { order: "BULK" }),
+      ).rejects.toThrow(ArgumentError);
+    }));
+}

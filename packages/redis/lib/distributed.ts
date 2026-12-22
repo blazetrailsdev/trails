@@ -58,7 +58,7 @@ export class Distributed {
   /** @internal */
   private _releasedWatchKey: string | null = null;
   /** @internal */
-  private _himportFieldsets: Record<string, unknown[]>;
+  private _himportFieldsets: Map<string, unknown[]>;
 
   /**
    * @inventedArm if — PERMANENT
@@ -69,7 +69,7 @@ export class Distributed {
     this.ring = options.ring ?? new HashRing<Redis>();
     this._nodeConfigs = nodeConfigs.map((nodeConfig) => rbObjDup(nodeConfig));
     this._defaultOptions = { ...options };
-    this._himportFieldsets = {};
+    this._himportFieldsets = new Map();
     nodeConfigs.forEach((nodeConfig) => {
       if (this.addNode(nodeConfig) instanceof Promise)
         throw new RuntimeError("Redis::Distributed#add_node replayed a fieldset asynchronously");
@@ -97,8 +97,8 @@ export class Distributed {
     delete (options as DistributedOptions).tag;
     delete (options as DistributedOptions).ring;
     const node = new Redis(options);
-    const fieldsets = Object.entries(this._himportFieldsets);
-    if (fieldsets.length === 0) return this.ring.addNode(node);
+    const fieldsets = this._himportFieldsets;
+    if (fieldsets.size === 0) return this.ring.addNode(node);
     return (async () => {
       for (const [name, fields] of fieldsets) await node.himportPrepare(name, fields);
       this.ring.addNode(node);
@@ -465,6 +465,28 @@ export class Distributed {
   ): Promise<string | null> {
     return this.ensureSameNode("lmove", [source, destination], (node) =>
       node.blmove(source, destination, whereSource, whereDestination, { timeout }),
+    );
+  }
+
+  blmovem(
+    source: Key,
+    destination: Key,
+    whereSource: Parameters<Redis["blmovem"]>[2],
+    whereDestination: Parameters<Redis["blmovem"]>[3],
+    {
+      timeout = 0,
+      count = null,
+      exactly = null,
+      order = null,
+    }: Parameters<Redis["blmovem"]>[4] = {},
+  ): Promise<string[] | null> {
+    return this.ensureSameNode("blmovem", [source, destination], (node) =>
+      node.blmovem(source, destination, whereSource, whereDestination, {
+        timeout,
+        count,
+        exactly,
+        order,
+      }),
     );
   }
 
@@ -1018,7 +1040,7 @@ export class Distributed {
     fields = fields.flat(1);
     fields = fields.map((field) => rbObjDup(field));
     const results = await this.onEachNode("himportPrepare", fieldsetName, fields);
-    this._himportFieldsets[String(fieldsetName)] = Object.freeze(fields) as unknown[];
+    this._himportFieldsets.set(String(fieldsetName), Object.freeze(fields) as unknown[]);
     return results;
   }
 
@@ -1029,13 +1051,13 @@ export class Distributed {
 
   async himportDiscard(fieldsetName: string): Promise<unknown[]> {
     const results = await this.onEachNode("himportDiscard", fieldsetName);
-    delete this._himportFieldsets[String(fieldsetName)];
+    this._himportFieldsets.delete(String(fieldsetName));
     return results;
   }
 
   async himportDiscardAll(): Promise<unknown[]> {
     const results = await this.onEachNode("himportDiscardAll");
-    this._himportFieldsets = {};
+    this._himportFieldsets.clear();
     return results;
   }
 

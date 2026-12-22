@@ -1,4 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CannotConnectError, Redis, type RedisOptions } from "@blazetrails/redis";
@@ -103,6 +104,42 @@ describe.runIf(process.env.REDIS_URL)("ssl_params", () => {
     });
     const names = connect.mock.calls.map(([to]) => (to as tls.ConnectionOptions).servername);
     expect(names).toEqual(["localhost", "localhost"]);
+  });
+
+  it("verifies the chain but no hostname over a unix socket", async () => {
+    const connect = vi.spyOn(tls, "connect");
+    onTestFinished(() => connect.mockRestore());
+    const dir = mkdtempSync(join(tmpdir(), "redis-ssl-"));
+    onTestFinished(() => rmSync(dir, { recursive: true }));
+    const relayed = (server: string) =>
+      RedisMock.start({ ping: () => "+PONG" }, serverOpts(server), async (port) => {
+        const path = join(dir, `${server}.sock`);
+        const relay = createServer((socket) => {
+          const upstream = createConnection({ host: "127.0.0.1", port });
+          socket.on("error", () => upstream.destroy()).pipe(upstream);
+          upstream.on("error", () => socket.destroy()).pipe(socket);
+        });
+        await new Promise<void>((resolve) => relay.listen(path, resolve));
+        const redis = new Redis({ path, ssl: true, sslParams: { caFile } });
+        try {
+          return await redis.ping();
+        } finally {
+          redis.close();
+          relay.close();
+        }
+      });
+    expect(await relayed("trusted")).toBe("PONG");
+    expect(connect.mock.calls.at(-1)![0]).not.toHaveProperty("servername");
+    await expect(relayed("untrusted")).rejects.toThrow(CannotConnectError);
+    expect(new Config({ path: "/redis.sock" })).toMatchObject({ host: null, port: null });
+  });
+
+  it("defaults a sentinel config to two reconnect attempts", () => {
+    const sentinel = { sentinels: [], name: "master1" };
+    expect(new Config(sentinel).reconnectAttempts).toEqual([0, 0]);
+    expect(new Config({ ...sentinel, reconnectAttempts: null }).reconnectAttempts).toEqual([0, 0]);
+    expect(new Config({ ...sentinel, reconnectAttempts: 0 }).reconnectAttempts).toEqual([]);
+    expect(new Config({}).reconnectAttempts).toBe(false);
   });
 
   it("takes ssl from the url scheme only without an ssl option or sentinels", () => {

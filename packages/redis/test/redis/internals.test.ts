@@ -1,15 +1,19 @@
 import { createServer } from "node:net";
 import {
   CannotConnectError,
+  CommandError,
   ConnectionError,
+  ProtocolError,
   ReadOnlyError,
   Redis,
   TimeoutError,
   type RedisOptions,
 } from "@blazetrails/redis";
-import { fetch } from "@blazetrails/ruby-compat/hash";
+import type { Subscription } from "@blazetrails/redis/subscribe.js";
+import { Client as RedisClient, Config } from "@blazetrails/redis/client.js";
+import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Client, OPTIONS } from "../helper.js";
+import { Client, OPTIONS, TIMEOUT } from "../helper.js";
 import { RedisMock, type Reply, type Session } from "../support/redis-mock.js";
 
 const PAYLOAD_SIZE = 128 * 1024;
@@ -28,6 +32,187 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
   afterEach(async () => {
     for (const redis of opened.splice(0)) redis.close();
     await t.teardown();
+  });
+
+  const withoutHello = {
+    hello: () => "-ERR unknown command 'HELLO'",
+    ping: () => "+PONG",
+  };
+
+  it("falls back to resp2 when hello is unsupported", async () => {
+    await RedisMock.start(withoutHello, {}, async (port) => {
+      const redis = build({ port, protocol: 3 });
+      expect(await redis.ping()).toBe("PONG");
+      expect(redis._client.protocol).toBe(2);
+    });
+  });
+
+  it("warns once when falling back to resp2", async () => {
+    await RedisMock.start(withoutHello, {}, async (port) => {
+      const redis = build({ port, protocol: 3 });
+      let results: string[];
+      const write = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+      let err: string;
+      try {
+        results = [await redis.ping(), await redis.ping()];
+      } finally {
+        err = write.mock.calls.map(([chunk]) => String(chunk)).join("");
+        write.mockRestore();
+      }
+
+      expect(results).toEqual(["PONG", "PONG"]);
+      expect(err).toMatch(/falling back to RESP2/);
+      expect(
+        err.match(/falling back to RESP2/g)!.length,
+        "expected exactly one fallback warning",
+      ).toBe(1);
+    });
+  });
+
+  it("pipelined falls back to resp2 when hello is unsupported", async () => {
+    await RedisMock.start(withoutHello, {}, async (port) => {
+      const redis = build({ port, protocol: 3 });
+
+      const result = await redis.pipelined((pipeline) => pipeline.ping());
+
+      expect(result).toEqual(["PONG"]);
+      expect(redis._client.protocol).toBe(2);
+    });
+  });
+
+  it("inherit socket is preserved after resp2 fallback", async () => {
+    await RedisMock.start(withoutHello, {}, async (port) => {
+      const redis = build({ port, protocol: 3, inheritSocket: true });
+
+      expect(await redis.ping()).toBe("PONG");
+      expect(redis._client.protocol).toBe(2);
+      expect(
+        redis._client["_inheritSocket"],
+        "inherit_socket should be re-applied after the RESP3->RESP2 fallback rebuilds @client",
+      ).toBeTruthy();
+    });
+  });
+
+  it("subscribe falls back to resp2 when hello is unsupported", async () => {
+    const handler = async (session: Session) => {
+      let subscribed = "";
+      let argv: string[] | null;
+      while ((argv = await readCommand(session)) != null) {
+        switch (argv[0].toUpperCase()) {
+          case "HELLO":
+            session.write("-ERR unknown command 'HELLO'\r\n");
+            break;
+          case "SUBSCRIBE":
+            subscribed = argv[1];
+            session.write(
+              `*3\r\n$9\r\nsubscribe\r\n$${subscribed.length}\r\n${subscribed}\r\n:1\r\n`,
+            );
+            session.write(
+              `*3\r\n$7\r\nmessage\r\n$${subscribed.length}\r\n${subscribed}\r\n$2\r\nhi\r\n`,
+            );
+            break;
+          case "UNSUBSCRIBE": {
+            const chan = argv[1] ?? subscribed;
+            session.write(`*3\r\n$11\r\nunsubscribe\r\n$${chan.length}\r\n${chan}\r\n:0\r\n`);
+            break;
+          }
+          default:
+            session.write("+OK\r\n");
+        }
+      }
+    };
+
+    await RedisMock.startWithHandler(handler, {}, async (port) => {
+      const redis = build({ port, protocol: 3 });
+      const messages: unknown[] = [];
+      const subscriber = block((on: Subscription) => {
+        on.message((_channel, message) => {
+          messages.push(message);
+          return redis.unsubscribe();
+        });
+      });
+      await redis.subscribe("chan", subscriber);
+
+      expect(messages).toEqual(["hi"]);
+      expect(redis._client.protocol).toBe(2);
+    });
+  });
+
+  it("send blocking command translates redis client errors", async () => {
+    class PlainClient extends RedisClient {
+      override blockingCallV(timeout: number | null, command: unknown[]): Promise<unknown> {
+        return this["ensureConnected"](() => this["send"](command, timeout! * 1000));
+      }
+    }
+    const commands = { blpop: () => "-ERR something went wrong" };
+    await RedisMock.start(commands, {}, async (port) => {
+      const redis = build({ port, protocol: 3 });
+      redis._client = new PlainClient(new Config({ port, protocol: 2 }));
+
+      await expect(redis.blpop("key", { timeout: 1 })).rejects.toThrow(CommandError);
+    });
+  });
+
+  it("without reconnect falls back to resp2 when hello is unsupported", async () => {
+    await RedisMock.start(withoutHello, {}, async (port) => {
+      const redis = build({ port, protocol: 3 });
+
+      const result = await redis.withoutReconnect(() => redis.ping());
+
+      expect(result).toBe("PONG");
+      expect(redis._client.protocol).toBe(2);
+    });
+  });
+
+  it("keeps resp3 when hello succeeds", async () => {
+    const commands = {
+      hello: () => "%1\r\n$7\r\nversion\r\n$5\r\n7.4.0\r\n",
+      ping: () => "+PONG",
+    };
+    await RedisMock.start(commands, {}, async (port) => {
+      const redis = build({ port, protocol: 3 });
+      expect(await redis.ping()).toBe("PONG");
+      expect(redis._client.protocol).toBe(3);
+    });
+  });
+
+  it("large payload", async () => {
+    const r = await t.init(t._newClient({ timeout: TIMEOUT * 5 }));
+    opened.push(r);
+    const large = "\u3042".repeat(4_000_000);
+    await r.setex("foo", 10, large);
+    const result = await r.get("foo");
+    expect(large).toBe(result);
+  });
+
+  it("recovers from failed commands", async () => {
+    await expect(
+      (r() as unknown as { commandThatDoesntExist(): Promise<unknown> }).commandThatDoesntExist(),
+    ).rejects.toThrow(CommandError);
+
+    await r().info();
+  });
+
+  it("raises on protocol errors", async () => {
+    await t.redisMock({ ping: () => "foo" }, async (redis) => {
+      await expect(redis.ping()).rejects.toThrow(ProtocolError);
+    });
+  });
+
+  it("redis connected?", async () => {
+    const freshClient = t._newClient();
+    opened.push(freshClient);
+    expect(!freshClient.isConnected()).toBeTruthy();
+
+    await freshClient.ping();
+    expect(freshClient.isConnected()).toBeTruthy();
+
+    await freshClient.quit();
+    expect(!freshClient.isConnected()).toBeTruthy();
+  });
+
+  it("timeout", () => {
+    build({ ...OPTIONS, timeout: 0 });
   });
 
   it("time", async () => {

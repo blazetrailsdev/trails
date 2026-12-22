@@ -60,6 +60,10 @@ const CONNECTION_ERRORS = new Set([
   "RedisClient::ReadOnlyError",
 ]);
 
+const RETRYABLE_ERRORS = new Set([...CONNECTION_ERRORS, "RedisClient::ProtocolError"]);
+
+const DEFAULT_RECONNECT_ATTEMPTS = 2;
+
 const COMMAND_ERRORS: Record<string, string> = {
   WRONGPASS: "RedisClient::AuthenticationError",
   NOPERM: "RedisClient::PermissionError",
@@ -80,6 +84,14 @@ function _redisClientError(error: unknown, command: unknown[] | null): RedisClie
     return CONNECTION_ERRORS.has(klass)
       ? new RedisClientConnectionError(klass, error.message, command)
       : new RedisClientError(klass, error.message, command);
+  }
+  const sigil = /^Unknown RESP type (\d+) /.exec(error.message)?.[1];
+  if (sigil != null) {
+    return new RedisClientError(
+      "RedisClient::ProtocolError",
+      `Unknown sigil type: ${rbInspect(String.fromCharCode(Number(sigil)))}`,
+      command,
+    );
   }
   if (error.message === "Command timed out") {
     return new RedisClientConnectionError("RedisClient::ReadTimeoutError", error.message, command);
@@ -175,6 +187,7 @@ async function _tlsOptions(config: Config, context: SSLContext): Promise<Partial
     rejectUnauthorized: context.verifyMode !== OpenSSL.SSL.VERIFY_NONE,
     checkServerIdentity: (hostname, cert) =>
       !context.verifyHostname ||
+      config.path != null ||
       verifyCertificateIdentity(new OpenSSL.X509.Certificate(cert.raw), hostname)
         ? undefined
         : new Error("certificate verify failed (hostname mismatch)"),
@@ -184,7 +197,7 @@ async function _tlsOptions(config: Config, context: SSLContext): Promise<Partial
 }
 
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-function _servername(host: string | undefined): { servername?: string } {
+function _servername(host: string | null | undefined): { servername?: string } {
   if (host == null || Resolv.IPv4.Regex.test(host) || Resolv.IPv6.Regex.test(host)) return {};
   return { servername: host };
 }
@@ -212,8 +225,8 @@ class _SentinelConnector extends (SentinelConnector as unknown as new (options: 
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
 export class Config {
   readonly id: string | null;
-  readonly host: string;
-  readonly port: number;
+  readonly host: string | null;
+  readonly port: number | null;
   readonly path: string | null;
   readonly db: number;
   readonly username: string | null;
@@ -285,8 +298,8 @@ export class Config {
     }
     const timeout = Number(options.timeout ?? 1.0);
     this.id = (options.id as string | undefined) ?? null;
-    this.host = host;
-    this.port = port;
+    this.host = path == null ? host : null;
+    this.port = path == null ? port : null;
     this.path = path;
     this.db = db;
     this.username = username;
@@ -298,7 +311,10 @@ export class Config {
     this.connectTimeout = Number(options.connectTimeout ?? timeout);
     this.readTimeout = Number(options.readTimeout ?? timeout);
     this.writeTimeout = Number(options.writeTimeout ?? timeout);
-    const reconnectAttempts = options.reconnectAttempts ?? false;
+    let reconnectAttempts = options.reconnectAttempts ?? false;
+    if (options.sentinels != null && reconnectAttempts === false) {
+      reconnectAttempts = DEFAULT_RECONNECT_ATTEMPTS;
+    }
     this.reconnectAttempts =
       typeof reconnectAttempts === "number"
         ? new Array<number>(reconnectAttempts).fill(0)
@@ -360,7 +376,7 @@ export class Config {
 
   get serverUrl(): string {
     if (this.path != null) return `unix://${this.path}${this.db === 0 ? "" : `?db=${this.db}`}`;
-    const host = this.host.includes(":") ? `[${this.host}]` : this.host;
+    const host = this.host!.includes(":") ? `[${this.host}]` : this.host;
     return `${this.ssl ? "rediss" : "redis"}://${host}:${this.port}${this.db === 0 ? "" : `/${this.db}`}`;
   }
 
@@ -381,7 +397,7 @@ export class Config {
           }
         : this.path != null
           ? { path: this.path }
-          : { host: this.host, port: this.port }),
+          : { host: this.host!, port: this.port! }),
       db: this.db,
       username: this.username ?? undefined,
       password: this.password ?? undefined,
@@ -713,17 +729,7 @@ export class Client {
   async pubsub(): Promise<PubSub> {
     const raw = this._raw.duplicate();
     raw.on("error", () => {});
-    const context = await this.config.sslContext();
-    try {
-      if (context != null) Object.assign(raw.options, await _tlsOptions(this.config, context));
-      await raw.connect();
-    } catch (error) {
-      raw.disconnect();
-      throw new RedisClientConnectionError(
-        "RedisClient::CannotConnectError",
-        (error as Error).message,
-      );
-    }
+    await this.connect(raw);
     return new PubSub(raw);
   }
 
@@ -740,28 +746,27 @@ export class Client {
    * @internal
    * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
    */
-  private async connect(): Promise<void> {
-    const condition = (this._raw as unknown as { condition?: { select?: number } }).condition;
+  private async connect(raw: IORedis = this._raw): Promise<void> {
+    const condition = (raw as unknown as { condition?: { select?: number } }).condition;
     if (condition != null) condition.select = this.config.db;
     const context = await this.config.sslContext();
     try {
-      if (context != null)
-        Object.assign(this._raw.options, await _tlsOptions(this.config, context));
-      await this._raw.connect();
+      if (context != null) Object.assign(raw.options, await _tlsOptions(this.config, context));
+      await raw.connect();
     } catch (error) {
-      if (this._raw.status !== "end") this._raw.disconnect();
+      if (raw.status !== "end") raw.disconnect();
       throw new RedisClientConnectionError(
         "RedisClient::CannotConnectError",
         (error as Error).message,
       );
     }
-    const negotiated = (this._raw as unknown as { condition?: { protocol?: number } }).condition
+    const negotiated = (raw as unknown as { condition?: { protocol?: number } }).condition
       ?.protocol;
     if (this.config.protocol === 3 && negotiated === 2) {
-      this._raw.disconnect();
+      raw.disconnect();
       throw new RedisClientError(
         "RedisClient::UnsupportedServer",
-        "redis-client requires Redis 6+ with HELLO command available",
+        `redis-client requires Redis 6+ with HELLO command available (${this.serverUrl})`,
       );
     }
   }
@@ -779,7 +784,7 @@ export class Client {
           if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
           return await block();
         } catch (error) {
-          if (!(error instanceof RedisClientError) || !CONNECTION_ERRORS.has(error.klass)) {
+          if (!(error instanceof RedisClientError) || !RETRYABLE_ERRORS.has(error.klass)) {
             throw error;
           }
           await _close(this._raw);
@@ -799,7 +804,7 @@ export class Client {
         this._disableReconnection = true;
         return await block();
       } catch (error) {
-        if (error instanceof RedisClientError && CONNECTION_ERRORS.has(error.klass)) {
+        if (error instanceof RedisClientError && RETRYABLE_ERRORS.has(error.klass)) {
           await _close(this._raw);
         }
         throw error;
