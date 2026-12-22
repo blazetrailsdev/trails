@@ -1396,6 +1396,10 @@ try {
     );
   }
   console.log("chat's seeded messages are shifted so the newest is from now");
+  const unrendered = /Exception while generating message representation.*/.exec(
+    await page.locator("#console").innerText(),
+  );
+  if (unrendered) throw new Error(`a seeded message of chat did not render: ${unrendered[0]}`);
   const CHAT_BUDGET = 15 * 1024 * 1024;
   if (engine !== "firefox" && chatBytes < 1024 * 1024) {
     throw new Error(`opening chat counted only ${chatBytes} bytes; the transfer was not measured`);

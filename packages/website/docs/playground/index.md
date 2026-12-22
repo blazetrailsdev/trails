@@ -365,8 +365,9 @@ where the browser gives the runtime's frame `SharedArrayBuffer`. The service wor
 with `Document-Isolation-Policy: isolate-and-credentialless`, which Chromium supports. Firefox and
 WebKit do not, so there an uploaded image has no dimensions and chat shows a link to it.
 
-`libxml2-wasm` (Nokogiri) is **not** loaded in the playground. Node built-ins that framework packages import when they load (`zlib`, `net`,
-nodemailer's SMTP) are replaced by stub modules with the same exports, which throw only if called.
+`libxml2-wasm` (Nokogiri) is **not** loaded in the playground. Node built-ins that framework packages
+import when they load (`zlib`, `net`, nodemailer's SMTP) are replaced by stub modules with the same
+exports, which throw only if called.
 
 ## What the browser cannot do, and how the playground copes
 

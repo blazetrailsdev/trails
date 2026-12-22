@@ -7,8 +7,9 @@ Trails.application.configure(function () {
   this.config.actionController.performCaching = true;
   this.config.cacheStore = ":memory_store";
   this.config.activeStorage.service = "local";
-  this.config.activeStorage.variantProcessor =
-    globalThis.crossOriginIsolated === false ? "disabled" : "vips";
+  if (globalThis.crossOriginIsolated === false) {
+    this.config.activeStorage.variantProcessor = "disabled";
+  }
   this.config.assumeSsl = false;
   this.config.forceSsl = false;
   this.config.hosts = [];
