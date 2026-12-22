@@ -25,7 +25,7 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { execFile } from "node:child_process";
+import { execFile, fork, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import * as prettier from "prettier";
@@ -112,6 +112,45 @@ async function nodeRunKey(args: string[], cwd: string): Promise<string | null> {
   return hashParts([cache.base, rel, ...args, ...closure.map((dir, i) => `${dir}\t${keys[i]}`)]);
 }
 
+interface NodeResult {
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+}
+
+const spawned = new Map<number, (result: NodeResult) => void>();
+let spawner: ChildProcess | undefined;
+let nextSpawn = 0;
+
+function startSpawner(): ChildProcess {
+  const child = fork(path.join(import.meta.dirname, "node-spawner.mjs"), [], { execArgv: [] });
+  child.on("message", ({ id, ...result }: NodeResult & { id: number }) => {
+    spawned.get(id)?.(result);
+    spawned.delete(id);
+    if (spawned.size === 0) child.channel?.unref();
+  });
+  const fail = (why: string) => {
+    if (spawner !== child) return;
+    spawner = undefined;
+    for (const settle of spawned.values()) settle({ ok: false, stdout: "", stderr: why });
+    spawned.clear();
+  };
+  child.on("error", (error) => fail(String(error)));
+  child.on("exit", (code, signal) => fail(`node-spawner exited: ${signal ?? code}`));
+  child.unref();
+  return child;
+}
+
+function spawnNode(args: string[], options: { cwd: string }): Promise<NodeResult> {
+  return new Promise((resolve) => {
+    const child = (spawner ??= startSpawner());
+    const id = nextSpawn++;
+    spawned.set(id, resolve);
+    child.channel?.ref();
+    child.send({ id, args, options });
+  });
+}
+
 /**
  * A `node` child, at most `os.availableParallelism()` of them across every
  * concurrent check, replayed from the shared cache after a successful run
@@ -131,16 +170,9 @@ export async function runNode(
   }
   if (nodeSlots.free === 0) await new Promise<void>((resolve) => nodeSlots.waiting.push(resolve));
   else nodeSlots.free--;
-  let result: { ok: boolean; stdout: string; stderr: string };
+  let result: NodeResult;
   try {
-    result = await run("node", args, options).then(
-      ({ stdout, stderr }) => ({ ok: true, stdout, stderr }),
-      (e: { stdout?: string; stderr?: string }) => ({
-        ok: false,
-        stdout: e.stdout ?? "",
-        stderr: e.stderr ?? String(e),
-      }),
-    );
+    result = await spawnNode(args, options);
   } finally {
     const next = nodeSlots.waiting.shift();
     if (next === undefined) nodeSlots.free++;
@@ -1005,9 +1037,9 @@ async function checkSeatedPaths(
   if (hasTable) {
     await runNode(["--input-type=module", "-e", `await import(${JSON.stringify(table)});`], {
       cwd,
-    });
+    }).catch((e: { stderr: string }) => errors.push(`${dir}: ${e.stderr.trim()}`));
   }
-  for (const [seated, generated] of JSON.parse(stdout) as [string, string][]) {
+  for (const [seated, generated] of JSON.parse(stdout || "[]") as [string, string][]) {
     errors.push(`${dir}: seated ${seated}, generated ${generated}`);
   }
   return errors;
@@ -1306,8 +1338,7 @@ async function checkCoreSeatsAlone(): Promise<string[]> {
   const rows = [...CORE_CLASSES, ...SYSERR_SAMPLES].flatMap(([fqn, file, binding]) =>
     file ? [[fqn, file, binding] as const] : [],
   );
-  const bad: string[] = [];
-  for (const [fqn, file, binding] of rows) {
+  const checked = rows.map(async ([fqn, file, binding]) => {
     const script = [
       `const m = await import(${JSON.stringify(`./dist/${file.replace(/\.ts$/, ".js")}`)});`,
       'const { rbModName } = await import("./dist/object.js");',
@@ -1316,9 +1347,9 @@ async function checkCoreSeatsAlone(): Promise<string[]> {
     const { stdout } = await runNode(["--input-type=module", "-e", script], { cwd }).catch(
       (e: { stdout: string; stderr: string }) => ({ stdout: e.stderr }),
     );
-    if (stdout.trim() !== fqn) bad.push(`${fqn} (${file}): ${stdout.trim()}`);
-  }
-  return bad;
+    return stdout.trim() === fqn ? [] : [`${fqn} (${file}): ${stdout.trim()}`];
+  });
+  return (await Promise.all(checked)).flat();
 }
 
 /**
@@ -1868,6 +1899,48 @@ async function requireHeld(name: string, only?: string): Promise<void> {
   );
 }
 
+async function checkSeats(tables: Map<string, ClassPathEntry[]>, only?: string): Promise<string[]> {
+  const checked = await inPool([...tables], async ([dir, entries]) => {
+    const errors: string[] = [];
+    if (SEATED_PACKAGES.has(dir)) {
+      const seated = await seatedRows(
+        path.join(packageDirPath(dir), "lib"),
+        entries,
+        ZERO_IMPORT_MODULES[dir] ?? [],
+      );
+      for (const row of await checkSeatsAlone(dir, seated)) {
+        errors.push(`${dir}: class not seated by its own module: ${row}`);
+      }
+    }
+    for (const file of await lazyFilesMissingTable(dir, entries)) {
+      errors.push(`${dir}/lib/${file} does not import its constant table`);
+    }
+    if (entries.length > 0) {
+      const lazyOwners = entries.filter((e) => e.table).map((e) => `${e.fqn}::`);
+      errors.push(
+        ...(await checkSeatedPaths(
+          dir,
+          entries
+            .filter((e) => !e.excluded && !e.table)
+            .filter((e) => !lazyOwners.some((owner) => e.fqn.startsWith(owner)))
+            .map((e) => [e.fqn, e.file, e.tsName] as const),
+        )),
+      );
+    }
+    return errors;
+  });
+  if (only === undefined || only === "ruby-compat") {
+    checked.push(
+      await checkSeatedPaths(
+        "ruby-compat",
+        CORE_CLASSES.map(([p]) => p),
+        ["./dist/racc/parser.js"],
+      ),
+    );
+  }
+  return checked.flat();
+}
+
 export async function main(argv: string[]): Promise<void> {
   await requireRailsManifest();
   const check = argv.includes("--check");
@@ -1876,13 +1949,22 @@ export async function main(argv: string[]): Promise<void> {
   const stale: string[] = [];
   const record = argv.includes("--record");
   await requireHeld("rails-api.json", only);
-  if (check || record) {
+  const pair = async () => {
     await requireHeld("ts-api.json", only);
     const paired = await collectClassPaths(only);
     await holdLedgeredClasses(paired);
     await checkConstantResidue(paired, record, stale, only);
-  }
-  const tables = await walkedTables(only);
+  };
+  const walk = async () => {
+    const tables = await walkedTables(only);
+    return { tables, seats: check ? await checkSeats(tables, only) : [] };
+  };
+  if (record) await pair();
+  const [{ tables, seats }, coreSeats] = await Promise.all([
+    walk(),
+    check && (only === undefined || only === "ruby-compat") ? checkCoreSeatsAlone() : [],
+    check && !record ? pair() : undefined,
+  ]);
   const targets = (
     await Promise.all(
       [...tables]
@@ -1917,11 +1999,9 @@ export async function main(argv: string[]): Promise<void> {
         process.exitCode = 1;
       }
     }
-    if (check) {
-      for (const row of await checkCoreSeatsAlone()) {
-        console.error(`core class not seated by its own module: ${row}`);
-        process.exitCode = 1;
-      }
+    for (const row of coreSeats) {
+      console.error(`core class not seated by its own module: ${row}`);
+      process.exitCode = 1;
     }
     for (const row of await checkCoreSites()) {
       console.error(`CORE_CLASSES row's MRI site does not define the class: ${row}`);
@@ -1991,49 +2071,9 @@ export async function main(argv: string[]): Promise<void> {
     );
     process.exitCode = 1;
   }
-  if (check) {
-    const checked = await inPool([...tables], async ([dir, entries]) => {
-      const errors: string[] = [];
-      if (SEATED_PACKAGES.has(dir)) {
-        const seated = await seatedRows(
-          path.join(packageDirPath(dir), "lib"),
-          entries,
-          ZERO_IMPORT_MODULES[dir] ?? [],
-        );
-        for (const row of await checkSeatsAlone(dir, seated)) {
-          errors.push(`${dir}: class not seated by its own module: ${row}`);
-        }
-      }
-      for (const file of await lazyFilesMissingTable(dir, entries)) {
-        errors.push(`${dir}/lib/${file} does not import its constant table`);
-      }
-      if (entries.length > 0) {
-        const lazyOwners = entries.filter((e) => e.table).map((e) => `${e.fqn}::`);
-        errors.push(
-          ...(await checkSeatedPaths(
-            dir,
-            entries
-              .filter((e) => !e.excluded && !e.table)
-              .filter((e) => !lazyOwners.some((owner) => e.fqn.startsWith(owner)))
-              .map((e) => [e.fqn, e.file, e.tsName] as const),
-          )),
-        );
-      }
-      return errors;
-    });
-    if (only === undefined || only === "ruby-compat") {
-      checked.push(
-        await checkSeatedPaths(
-          "ruby-compat",
-          CORE_CLASSES.map(([p]) => p),
-          ["./dist/racc/parser.js"],
-        ),
-      );
-    }
-    for (const line of checked.flat()) {
-      console.error(line);
-      process.exitCode = 1;
-    }
+  for (const line of seats) {
+    console.error(line);
+    process.exitCode = 1;
   }
   if (stale.length > 0) {
     console.error(
