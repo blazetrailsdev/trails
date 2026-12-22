@@ -1895,7 +1895,6 @@ describe("TCTimezone", () => {
   it("marshal linked", () => {
     const tz = Timezone.get("UTC");
     const marshalledTz = Marshal.load(Marshal.dump(tz)) as Timezone;
-
     /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect -- tc_timezone.rb:1729 branches on the data source */
     if (DataSource.get().getTimezoneInfo("UTC") instanceof LinkedTimezoneInfo) {
       expect(marshalledTz).toBeInstanceOf(LinkedTimezone);
@@ -1903,7 +1902,6 @@ describe("TCTimezone", () => {
       expect(marshalledTz).toBeInstanceOf(DataTimezone);
     }
     /* eslint-enable vitest/no-conditional-in-test, vitest/no-conditional-expect */
-
     expect(marshalledTz.identifier).toBe("UTC");
   });
 

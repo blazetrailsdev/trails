@@ -368,7 +368,8 @@ describe("Fugit::Duration", () => {
       expect(t1.zone).toEqual(t.zone);
     });
 
-    it("preserves the zone of an EoTime instance (UTC)", () => {
+    // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+    it.skip("preserves the zone of an EoTime instance (UTC)", () => {
       const t = EoTime.parse("2017-06-22 00:00:00 UTC");
       const t1 = dur("1Y2M3m").plus(t) as EoTime;
 
