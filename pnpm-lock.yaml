@@ -174,7 +174,7 @@ importers:
     dependencies:
       '@37signals/lexxy':
         specifier: 0.9.24
-        version: 0.9.24(@rails/activestorage@8.0.200)
+        version: 0.9.24(@rails/activestorage@8.1.401)
       '@blazetrails/actioncable':
         specifier: workspace:*
         version: link:../../packages/actioncable
@@ -305,8 +305,8 @@ importers:
         specifier: ^8.0.12
         version: 8.0.23
       '@rails/actioncable':
-        specifier: 8.0.200
-        version: 8.0.200
+        specifier: 8.1.401
+        version: 8.1.401
     devDependencies:
       '@blazetrails/activerecord-cli':
         specifier: workspace:*
@@ -905,8 +905,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
       '@rails/actioncable':
-        specifier: 8.0.200
-        version: 8.0.200
+        specifier: 8.1.401
+        version: 8.1.401
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -1107,8 +1107,8 @@ importers:
         specifier: workspace:*
         version: link:../trails-tsc
       '@rails/actiontext':
-        specifier: 8.0.200
-        version: 8.0.200(trix@2.1.20)
+        specifier: 8.1.401
+        version: 8.1.401(trix@2.1.20)
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -1546,8 +1546,8 @@ importers:
         specifier: ^2.0.0
         version: 2.5.0
       '@rails/actioncable':
-        specifier: 8.0.200
-        version: 8.0.200
+        specifier: 8.1.401
+        version: 8.1.401
       '@sqlite.org/sqlite-wasm':
         specifier: 3.54.1-build1
         version: 3.54.1-build1
@@ -1958,7 +1958,7 @@ importers:
     dependencies:
       '@37signals/lexxy':
         specifier: 0.9.24
-        version: 0.9.24(@rails/activestorage@8.0.200)
+        version: 0.9.24(@rails/activestorage@8.1.401)
       '@blazetrails/actiontext':
         specifier: workspace:*
         version: link:../actiontext
@@ -2012,11 +2012,11 @@ importers:
         specifier: 8.0.23
         version: 8.0.23
       '@rails/actiontext':
-        specifier: 8.0.200
-        version: 8.0.200(trix@2.1.12)
+        specifier: 8.1.401
+        version: 8.1.401(trix@2.1.12)
       '@rails/activestorage':
-        specifier: 8.0.200
-        version: 8.0.200
+        specifier: 8.1.401
+        version: 8.1.401
       playwright:
         specifier: ^1.60.0
         version: 1.60.0
@@ -5813,16 +5813,16 @@ packages:
   '@preact/signals-core@1.14.5':
     resolution: {integrity: sha512-vcRv7Ityz5JVmeiVqIluLFzT/PDS/AlhHUpw3/aUWqcVUs6bDGIPXE/6RSC4evBNWYvnniozg5Syfj33al3gkg==}
 
-  '@rails/actioncable@8.0.200':
-    resolution: {integrity: sha512-EDqWyxck22BHmv1e+mD8Kl6GmtNkhEPdRfGFT7kvsv1yoXd9iYrqHDVAaR8bKmU/syC5eEZ2I5aWWxtB73ukMw==}
+  '@rails/actioncable@8.1.401':
+    resolution: {integrity: sha512-eZdEy9UmnsaeDHr5G5nFhdgsaMo9EZVq2JMAjqtNmVDqnKWHwvTMt0Ah1CWBf7g7BDLR3WCDgHS2aOhbpjqkWw==}
 
-  '@rails/actiontext@8.0.200':
-    resolution: {integrity: sha512-p9SVulDmWKMChQpNYFrRBGa2aIfMSw8vyCRW9bwHzihFB8eAZ1NE6ak88nr037gwurbCBv4UVdnwndtuh2piAA==}
+  '@rails/actiontext@8.1.401':
+    resolution: {integrity: sha512-VOmnwhRVPiNAWoanXOJvHFrJ/W/cg2DcinBVz5bfMs2DiJ3sKQpdD7LmwLR6waDXCGAww6p9G7xyP0+z6/Xsdw==}
     peerDependencies:
       trix: ^2.0.0
 
-  '@rails/activestorage@8.0.200':
-    resolution: {integrity: sha512-V7GnZXsAMPDWVOBv4/XpHwj5sOw5bWjidWCuUbK3Zx1xt2pOfFaeJDUG7fEWb1MwP4aW1oVVlGkJBdXVyvru0A==}
+  '@rails/activestorage@8.1.401':
+    resolution: {integrity: sha512-PjUMgsCbXrKAhZj6mjvx5U7B/Nmtofe/drucyu8twMlLJkG+Ke1iLQGr8FDl2dOfJ+T5fUEXUpJQUbPZjSzkQw==}
 
   '@react-native/asset-utils@0.88.1':
     resolution: {integrity: sha512-BLb5FF7NgggGYiCsA7KKkK2qFhn0K+6iGXOI+4Ucd+G7Robzw9Gt4WsWwxLt+Od+G+/hyqfz8ASokyWFZ6VcLw==}
@@ -9977,7 +9977,7 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
 
-  '@37signals/lexxy@0.9.24(@rails/activestorage@8.0.200)':
+  '@37signals/lexxy@0.9.24(@rails/activestorage@8.1.401)':
     dependencies:
       '@lexical/clipboard': 0.44.0
       '@lexical/code': 0.44.0
@@ -9997,7 +9997,7 @@ snapshots:
       marked: 16.4.2
       prismjs: 1.30.0
     optionalDependencies:
-      '@rails/activestorage': 8.0.200
+      '@rails/activestorage': 8.1.401
 
   '@algolia/abtesting@1.16.1':
     dependencies:
@@ -11749,7 +11749,7 @@ snapshots:
   '@hotwired/turbo-rails@8.0.23':
     dependencies:
       '@hotwired/turbo': 8.0.23
-      '@rails/actioncable': 8.0.200
+      '@rails/actioncable': 8.1.401
 
   '@hotwired/turbo@8.0.23': {}
 
@@ -12201,19 +12201,19 @@ snapshots:
 
   '@preact/signals-core@1.14.5': {}
 
-  '@rails/actioncable@8.0.200': {}
+  '@rails/actioncable@8.1.401': {}
 
-  '@rails/actiontext@8.0.200(trix@2.1.12)':
+  '@rails/actiontext@8.1.401(trix@2.1.12)':
     dependencies:
-      '@rails/activestorage': 8.0.200
+      '@rails/activestorage': 8.1.401
       trix: 2.1.12
 
-  '@rails/actiontext@8.0.200(trix@2.1.20)':
+  '@rails/actiontext@8.1.401(trix@2.1.20)':
     dependencies:
-      '@rails/activestorage': 8.0.200
+      '@rails/activestorage': 8.1.401
       trix: 2.1.20
 
-  '@rails/activestorage@8.0.200':
+  '@rails/activestorage@8.1.401':
     dependencies:
       spark-md5: 3.0.2
 
