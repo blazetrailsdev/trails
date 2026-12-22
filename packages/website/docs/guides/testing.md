@@ -281,11 +281,15 @@ A generated app runs its test files one at a time: its Vitest config sets
 `vite.config.ts` and choose the number of workers and the kind of worker:
 
 ```ts
-test: {
-  fileParallelism: true,
-  maxWorkers: 2,
-  pool: "forks",
-}
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    fileParallelism: true,
+    maxWorkers: 2,
+    pool: "forks",
+  },
+});
 ```
 
 Vitest hands out test files, where Rails hands out single tests, so the tests
