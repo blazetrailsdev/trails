@@ -36,7 +36,7 @@ describe("RakeTest", { timeout: 600_000 }, () => {
     const file = `${appPath}/config/application.ts`;
     await File.writeAsync(
       file,
-      `import { DSL } from "@blazetrails/rake";\nimport { block, constGet } from "@blazetrails/ruby-compat";\n${await File.readAsync(file)}`,
+      `import { DSL } from "@blazetrails/rake";\nimport { block } from "@blazetrails/ruby-compat";\n${await File.readAsync(file)}`,
     );
     await t.addToConfig(`this.rakeTasks(() => {\n${body}\n});`);
   }

@@ -14,6 +14,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { publicInstanceMethods, include } from "@blazetrails/ruby-compat/include";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -26,7 +27,8 @@ import { I18n } from "@blazetrails/activesupport";
 import { Engine } from "../../lib/engine.js";
 import { Configuration } from "../../lib/trailtie/configuration.js";
 import { Trails } from "../../lib/trails.js";
-import { rbFSend, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Process } from "@blazetrails/ruby-compat/process";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { MockRequest } from "@blazetrails/rack";
 import { MiddlewareStackProxy } from "../../lib/configuration.js";
@@ -132,6 +134,33 @@ describe("RailtiesTest::EngineTest", () => {
     );
     await plugin.write("db/migrate/3_create_sessions.ts", migrationSource("CreateSessions"));
   }
+
+  it("rake environment can be called in the engine", { timeout: 240_000 }, async () => {
+    await t.bootTrails();
+
+    await plugin.write(
+      "Rakefile.ts",
+      `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
+TopLevel.APP_RAKEFILE = ${JSON.stringify(`${await t.appPath()}/Rakefile.ts`)};
+await import("@blazetrails/trailties/tasks/engine");
+const { DSL } = await import("@blazetrails/rake");
+const { block } = await import("@blazetrails/ruby-compat/hash");
+DSL.task(
+  { foo: "environment" },
+  block(() => {
+    console.log("Task ran");
+  }),
+);
+`,
+    );
+
+    await Dir.chdir(plugin.path, async () => {
+      const output = await rbFBackquote(
+        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake foo`,
+      );
+      expect(output).toMatch("Task ran");
+    });
+  });
 
   it("copying migrations", { timeout: 240_000 }, async () => {
     await t.addToConfig("this.config.activeRecord.timestampedMigrations = false;");
@@ -554,6 +583,83 @@ Trails.application!.routes().draw(function () {
 
       await t.get("/foo");
       expect(t.lastResponse().body.trim()).toBe("Bukkit's foo partial");
+    },
+  );
+
+  it("don't reverse default railties order", { timeout: 240_000 }, async () => {
+    const api = await t.engine("api", async (plugin) => {
+      await plugin.write("lib/api.ts", engineSource("api", "Api"));
+    });
+
+    const core = await t.engine("core", async (plugin) => {
+      await plugin.write("lib/core.ts", engineSource("core", "Core"));
+    });
+
+    await t.addToConfig("this.config.activeRecord.timestampedMigrations = false;");
+
+    await core.write("db/migrate/1_create_users.ts", migrationSource("CreateUsers"));
+
+    await api.write("db/migrate/2_create_keys.ts", migrationSource("CreateKeys"));
+
+    await restrictFrameworks();
+    await t.bootTrails();
+
+    await Dir.chdir(await t.appPath(), async () => {
+      const output = (
+        await rbFBackquote(
+          `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake railties:install:migrations`,
+        )
+      ).split("\n");
+
+      expect(output[0]).toMatch(
+        /Copied migration \d+_create_users\.core_engine\.ts from core_engine/,
+      );
+      expect(output[1]).toMatch(/Copied migration \d+_create_keys\.api_engine\.ts from api_engine/);
+    });
+  });
+
+  it(
+    "mountable engine should copy migrations within engine_path",
+    { timeout: 240_000 },
+    async () => {
+      await plugin.write("lib/bukkits.ts", isolatedBukkits());
+
+      await plugin.write(
+        "db/migrate/0_add_first_name_to_users.ts",
+        migrationSource("AddFirstNameToUsers"),
+      );
+
+      await plugin.write(
+        "Rakefile.ts",
+        `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
+TopLevel.APP_RAKEFILE = ${JSON.stringify(`${await t.appPath()}/Rakefile.ts`)};
+await import("@blazetrails/trailties/tasks/engine");
+`,
+      );
+
+      await t.addToConfig("this.config.activeRecord.timestampedMigrations = false;");
+
+      await t.bootTrails();
+
+      await Dir.chdir(plugin.path, async () => {
+        const output = await rbFBackquote(
+          `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:bukkits:install:migrations`,
+        );
+
+        const migrationWithEnginePath = (await migrations()).find(
+          (migration) => migration.name === "AddFirstNameToUsers",
+        );
+        expect(migrationWithEnginePath).toBeTruthy();
+        expect(migrationWithEnginePath!.filename).toMatch(
+          /\/db\/migrate\/\d+_add_first_name_to_users\.bukkits\.ts/,
+        );
+        expect(output).toMatch(
+          /Copied migration \d+_add_first_name_to_users\.bukkits\.ts from bukkits/,
+        );
+        expect((await Dir.globAsync(`${await t.appPath()}/db/migrate/*.ts`)).length).toBe(
+          (await migrations()).length,
+        );
+      });
     },
   );
 
@@ -1083,6 +1189,248 @@ export class BukkitsEngine extends Engine {
     `import { BukkitsEngine } from ${JSON.stringify(`${plugin.path}/lib/bukkits.ts`)};`;
 
   it(
+    "isolated engine routes and helpers are isolated to that engine",
+    { timeout: 240_000 },
+    async () => {
+      await plugin.write("lib/bukkits.ts", isolatedBukkits());
+
+      await plugin.write(
+        "app/models/bukkits/post.ts",
+        `import { Model } from "@blazetrails/activemodel";
+export class Post extends Model {
+  toParam() {
+    return "1";
+  }
+
+  isPersisted() {
+    return true;
+  }
+}
+`,
+      );
+
+      await t.appFile(
+        "config/routes.ts",
+        `import { Trails } from "@blazetrails/trailties";
+${bukkitsImport()}
+Trails.application!.routes().draw(function () {
+  this.get("/bar", { to: "bar#index", as: "bar" });
+  this.mount(new Map<unknown, unknown>([[BukkitsEngine, "/bukkits"], ["as", "bukkits"]]));
+});
+`,
+      );
+
+      await plugin.write(
+        "config/routes.ts",
+        `import { BukkitsEngine } from "../lib/bukkits.js";
+BukkitsEngine.routes().draw(function () {
+  this.get("/foo", { to: "foo#index", as: "foo" });
+  this.get("/foo/show", { to: "foo#show" });
+  this.get("/from_app", { to: "foo#fromApp" });
+  this.get("/routes_helpers_in_view", { to: "foo#routesHelpersInView" });
+  this.get("/polymorphic_path_without_namespace", { to: "foo#polymorphicPathWithoutNamespace" });
+  this.resources("posts");
+});
+`,
+      );
+
+      await t.appFile(
+        "app/helpers/some-helper.ts",
+        `export const SomeHelper = {
+  something() {
+    return "Something... Something... Something...";
+  },
+};
+`,
+      );
+
+      await plugin.write(
+        "app/helpers/engine-helper.ts",
+        `export const EngineHelper = {
+  helpTheEngine() {
+    return "Helped.";
+  },
+};
+`,
+      );
+
+      await plugin.write(
+        "app/controllers/bukkits/foo-controller.ts",
+        `import { ActionController } from "@blazetrails/actionpack";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Post } from "../../models/bukkits/post.js";
+export class FooController extends ActionController.Base {
+  async index() {
+    await this.render({ inline: "<%= helpTheEngine() %>" });
+  }
+
+  async show() {
+    await this.render({ plain: (this as any).fooPath() });
+  }
+
+  async fromApp() {
+    await this.render({
+      inline: "<%= (rbObjRespondTo(this, 'barPath') || rbObjRespondTo(this, 'something')) %>",
+      locals: { rbObjRespondTo },
+    });
+  }
+
+  async routesHelpersInView() {
+    await this.render({ inline: "<%= fooPath() %>, <%= mainApp.barPath() %>" });
+  }
+
+  async polymorphicPathWithoutNamespace() {
+    await this.render({ plain: (this as any).polymorphicPath(new Post()) });
+  }
+}
+`,
+      );
+
+      await plugin.write(
+        "app/controllers/bukkits/session-controller.ts",
+        `import type { ActionController } from "@blazetrails/actionpack";
+import { constGet } from "@blazetrails/ruby-compat/variable";
+const ApplicationController = constGet(
+  Object,
+  "ApplicationController",
+) as typeof ActionController.Base;
+export class SessionController extends ApplicationController {
+  async index() {
+    await this.render({ plain: this.defaultPath() });
+  }
+
+  protected defaultPath() {
+    return (this as any).fooPath();
+  }
+}
+`,
+      );
+
+      await t.controller(
+        "bar",
+        `import { SessionController } from ${JSON.stringify(`${plugin.path}/app/controllers/bukkits/session-controller.ts`)};
+export class BarController extends SessionController {
+  protected defaultPath() {
+    return (this as any).barPath();
+  }
+}
+`,
+      );
+
+      await plugin.write(
+        "app/mailers/bukkits/my-mailer.ts",
+        `import { ActionMailer } from "@blazetrails/actionmailer";
+export class MyMailer extends ActionMailer.Base {}
+`,
+      );
+
+      await t.addToConfig('this.config.actionDispatch.showExceptions = "none";');
+
+      await t.bootTrails();
+
+      const { BukkitsEngine } = (await import(`${plugin.path}/lib/bukkits.ts`)) as {
+        BukkitsEngine: typeof Engine;
+      };
+      const Bukkits = constGet(TopLevel, "Bukkits") as {
+        tableNamePrefix: string;
+        railtieNamespace(): typeof Engine;
+      };
+      expect(Bukkits.tableNamePrefix).toBe("bukkits_");
+      expect(BukkitsEngine.engineName()).toBe("bukkits");
+      expect(BukkitsEngine).toBe(Bukkits.railtieNamespace());
+      const MyMailer = constGet(Bukkits, "MyMailer") as new () => object;
+      expect(rbObjRespondTo(new MyMailer(), "fooUrl")).toBeTruthy();
+      expect(rbObjRespondTo(new MyMailer(), "barUrl")).toBeFalsy();
+
+      await t.get("/bar");
+      expect(t.lastResponse().body).toBe("/bar");
+
+      await t.get("/bukkits/from_app");
+      expect(t.lastResponse().body).toBe("false");
+
+      await t.get("/bukkits/foo/show");
+      expect(t.lastResponse().body).toBe("/bukkits/foo");
+
+      await t.get("/bukkits/foo");
+      expect(t.lastResponse().body).toBe("Helped.");
+
+      await t.get("/bukkits/routes_helpers_in_view");
+      expect(t.lastResponse().body).toBe("/bukkits/foo, /bar");
+
+      await t.get("/bukkits/polymorphic_path_without_namespace");
+      expect(t.lastResponse().body).toBe("/bukkits/posts/1");
+    },
+  );
+
+  it(
+    "isolated engine should avoid namespace in names if that's possible",
+    { timeout: 240_000 },
+    async () => {
+      await plugin.write("lib/bukkits.ts", isolatedBukkits());
+
+      await plugin.write(
+        "app/models/bukkits/post.ts",
+        `import { Model } from "@blazetrails/activemodel";
+export class Post extends Model {
+  title: string | undefined;
+
+  toParam() {
+    return "1";
+  }
+
+  isPersisted() {
+    return false;
+  }
+}
+`,
+      );
+
+      await t.appFile(
+        "config/routes.ts",
+        `import { Trails } from "@blazetrails/trailties";
+${bukkitsImport()}
+Trails.application!.routes().draw(function () {
+  this.mount(new Map<unknown, unknown>([[BukkitsEngine, "/bukkits"], ["as", "bukkits"]]));
+});
+`,
+      );
+
+      await plugin.write(
+        "config/routes.ts",
+        `import { BukkitsEngine } from "../lib/bukkits.js";
+BukkitsEngine.routes().draw(function () {
+  this.resources("posts");
+});
+`,
+      );
+
+      await plugin.write(
+        "app/controllers/bukkits/posts-controller.ts",
+        `import { ActionController } from "@blazetrails/actionpack";
+export class PostsController extends ActionController.Base {
+  async new() {}
+}
+`,
+      );
+
+      await plugin.write(
+        "app/views/bukkits/posts/new.html.tse",
+        `<%= await formFor(new TopLevel.Bukkits.Post(), {}, async (f) => { %>
+  <%= f.textField("title") %>
+<% }) %>
+`,
+      );
+
+      await t.addToConfig('this.config.actionDispatch.showExceptions = "none";');
+
+      await t.bootTrails();
+
+      await t.get("/bukkits/posts/new");
+      expect(t.lastResponse().body).toMatch(/name="post\[title\]"/);
+    },
+  );
+
+  it(
     "isolated engine should set correct route module prefix for nested namespace",
     { timeout: 240_000 },
     async () => {
@@ -1137,6 +1485,60 @@ export class FooController extends ActionController.Base {
 
       await t.get("/bukkits/foo");
       expect(t.lastResponse().body).toBe("ok");
+    },
+  );
+
+  it(
+    "using namespace more than once on one module should not overwrite railtie_namespace method",
+    { timeout: 240_000 },
+    async () => {
+      const appTemplate = `import { constSet, TopLevel } from "@blazetrails/ruby-compat";
+export const AppTemplate = constSet(
+  TopLevel,
+  "AppTemplate",
+  (TopLevel as { AppTemplate?: object }).AppTemplate ?? {},
+);
+`;
+      await plugin.write(
+        "lib/bukkits.ts",
+        `import { Engine as TrailsEngine } from "@blazetrails/trailties";
+${appTemplate}
+export class Engine extends TrailsEngine {
+  static {
+    constSet(AppTemplate, "Engine", this);
+    TrailsEngine.register(this, import.meta.dirname);
+    this.isolateNamespace(AppTemplate);
+  }
+}
+`,
+      );
+
+      await t.engine("loaded_first", async (plugin) => {
+        await plugin.write(
+          "lib/loaded_first.ts",
+          `import { Engine as TrailsEngine } from "@blazetrails/trailties";
+${appTemplate}
+export const LoadedFirst = constSet(AppTemplate, "LoadedFirst", {});
+export class Engine extends TrailsEngine {
+  static {
+    constSet(LoadedFirst, "Engine", this);
+    TrailsEngine.register(this, import.meta.dirname);
+    this.isolateNamespace(AppTemplate);
+  }
+}
+`,
+        );
+      });
+
+      await t.routes("");
+
+      await t.bootTrails();
+
+      const AppTemplate = constGet(TopLevel, "AppTemplate") as {
+        LoadedFirst: { Engine: typeof Engine };
+        railtieNamespace(): typeof Engine;
+      };
+      expect(AppTemplate.railtieNamespace()).toBe(AppTemplate.LoadedFirst.Engine);
     },
   );
 
@@ -1836,6 +2238,80 @@ export class BarController extends ActionController.Base {
       expect(t.lastResponse().body).toBe("ok");
     },
   );
+
+  it("active_storage:install task works within engine", { timeout: 240_000 }, async () => {
+    await plugin.write(
+      "Rakefile.ts",
+      `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
+TopLevel.APP_RAKEFILE = ${JSON.stringify(`${await t.appPath()}/Rakefile.ts`)};
+await import("@blazetrails/trailties/tasks/engine");
+`,
+    );
+
+    await Dir.chdir(plugin.path, async () => {
+      await assertCommandSucceeds(
+        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:active_storage:install`,
+      );
+
+      const activeStorageMigration = (await migrations()).find(
+        (migration) => migration.name === "CreateActiveStorageTables",
+      );
+      expect(activeStorageMigration).toBeTruthy();
+    });
+  });
+
+  it("active_storage:update task works within engine", { timeout: 240_000 }, async () => {
+    await plugin.write(
+      "Rakefile.ts",
+      `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
+TopLevel.APP_RAKEFILE = ${JSON.stringify(`${await t.appPath()}/Rakefile.ts`)};
+await import("@blazetrails/trailties/tasks/engine");
+`,
+    );
+
+    await Dir.chdir(plugin.path, async () => {
+      await assertCommandSucceeds(
+        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:active_storage:update`,
+      );
+
+      expect(
+        (await migrations()).find(
+          (migration) => migration.name === "AddServiceNameToActiveStorageBlobs",
+        ),
+      ).toBeTruthy();
+      expect(
+        (await migrations()).find(
+          (migration) => migration.name === "CreateActiveStorageVariantRecords",
+        ),
+      ).toBeTruthy();
+    });
+  });
+
+  async function restrictFrameworks(): Promise<void> {
+    await t.removeFromConfig('import "@blazetrails/trailties/all";');
+    await t.removeFromConfig('import "\\./boot\\.ts";');
+    await t.removeFromEnvConfig("development", "this\\.config\\.activeStorage.*");
+    const frameworks = `import "@blazetrails/trailties";
+import "@blazetrails/trailties/trailties/active-model";
+import "@blazetrails/trailties/trailties/active-job";
+import "@blazetrails/trailties/trailties/active-record";
+import "@blazetrails/trailties/trailties/action-controller";
+import "@blazetrails/trailties/trailties/action-mailer";
+import "@blazetrails/trailties/trailties/action-view";
+import "@blazetrails/trailties/test-unit/trailtie";
+`;
+    const application = await t.appPath("config", "application.ts");
+    const environment = await File.readAsync(application);
+    await File.writeAsync(application, `${frameworks}\n${environment}`);
+  }
+
+  async function assertCommandSucceeds(command: string): Promise<void> {
+    const output = await rbFBackquote(command);
+    expect(
+      Process.lastStatus!.isSuccess(),
+      `Command did not succeed: ${command}\n${output}`,
+    ).toBeTruthy();
+  }
 });
 
 const fixtureRoot = new URL("../fixtures/initializer-engine", import.meta.url).pathname;

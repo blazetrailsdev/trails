@@ -1,16 +1,18 @@
 import {
   Dependencies,
   DescendantsTracker,
+  moduleParents,
   runLoadHooks,
   type ExecutionHook,
 } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { constDefined, include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
-import { rbClassSuperclass } from "@blazetrails/ruby-compat/object";
+import { rbClassSuperclass, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Loader } from "@blazetrails/zeitwerk";
 import type { Autoloaders } from "../autoloaders.js";
 import { Initializable, type InitializableClass } from "../initializable.js";
@@ -331,30 +333,43 @@ export async function _registerAutoloaded(_cpath: unknown, value: unknown): Prom
   if (typeof value !== "function") return;
   /** @inventedArm rbFRequire — PERMANENT */
   await rbFRequire(ActionController.loadPath, "action_controller/metal");
-  if (value.prototype instanceof ActionController.Metal) {
-    await defineController(value);
-  } else {
+  if (!(value.prototype instanceof ActionController.Metal)) {
     const superclass = rbClassSuperclass(value as never);
     if (superclass != null) DescendantsTracker.registerSubclass(superclass, value as never);
   }
+  await runInherited(value);
 }
 
-const definedControllers = new WeakSet<object>();
+const inheritedClasses = new WeakSet<object>();
 
-async function defineController(klass: object): Promise<void> {
-  const base = [ActionController.Base, ActionController.API].find(
-    (base) => (klass as { prototype: unknown }).prototype instanceof base,
+async function runInherited(klass: object): Promise<void> {
+  const mailer = constDefined(TopLevel, "ActionMailer")
+    ? (constGet(TopLevel, "ActionMailer") as { Base?: abstract new (...args: never) => unknown })
+        .Base
+    : undefined;
+  const base = [ActionController.Base, ActionController.API, mailer].find(
+    (base) => base !== undefined && (klass as { prototype: unknown }).prototype instanceof base,
   );
   if (!base) return;
 
   const superclass = Object.getPrototypeOf(klass) as object;
-  if (superclass !== base) await defineController(superclass);
+  if (superclass !== base) await runInherited(superclass);
 
-  if (definedControllers.has(klass)) return;
-  definedControllers.add(klass);
+  if (inheritedClasses.has(klass)) return;
+  inheritedClasses.add(klass);
+  if (base === mailer) {
+    AbstractController.Trailties.RoutesHelpers.inherited(klass as { prototype: object }, false);
+    return;
+  }
   const main = Trails.application!.autoloaders.main;
   const roots = main.dirs() as readonly string[];
-  for (const path of await Trails.application!.helpersPaths()) {
+  const namespace = moduleParents(klass).find((m) => rbObjRespondTo(m, "trailtieHelpersPaths")) as
+    { trailtieHelpersPaths(): Promise<string[]> } | undefined;
+  const paths =
+    namespace != null
+      ? await namespace.trailtieHelpersPaths()
+      : await Trails.application!.helpersPaths();
+  for (const path of paths) {
     if (roots.includes(path)) await main.eagerLoadDir(path);
   }
   AbstractController.Trailties.RoutesHelpers.inherited(klass as { prototype: object });

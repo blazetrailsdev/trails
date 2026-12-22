@@ -63,8 +63,9 @@ exports[`AppGeneratorTest > snapshots emitted TypeScript sources > config/applic
 "import "./boot.ts";
 
 import { Bundler } from "@blazetrails/ruby-compat/bundler";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constDefined, constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Trails } from "@blazetrails/trailties";
 
 import "@blazetrails/trailties/all";
@@ -73,7 +74,9 @@ import "@blazetrails/trailties/all";
 // you've limited to :test, :development, or :production.
 await Bundler.require(...Trails.groups());
 
-export const MyApp = constSet(TopLevel, "MyApp", {});
+export const MyApp = constDefined(TopLevel, "MyApp")
+  ? (constGet(TopLevel, "MyApp") as object)
+  : constSet(TopLevel, "MyApp", {});
 
 export class Application extends Trails.Application {
   static {
