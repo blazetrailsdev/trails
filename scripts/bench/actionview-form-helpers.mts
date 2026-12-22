@@ -12,7 +12,11 @@ const RUN_MS = 2;
 const ALLOC_RUNS = 21;
 const ALLOC_CALLS = 200;
 
-class Boost extends Model {}
+class Boost extends Model {
+  static lookupAncestors(): unknown[] {
+    return [this];
+  }
+}
 
 include(Simple, Fallbacks);
 backend().storeTranslations("en", { number: { format: { separator: "." } } });
