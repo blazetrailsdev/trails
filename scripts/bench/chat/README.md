@@ -40,12 +40,23 @@ sudo scripts/bench/chat/rails/install.sh && scripts/bench/chat/rails/build.sh   
 Each pass is one command:
 
 ```bash
-export VUS=200 DURATION=2m
-OUT=/tmp/chat-plain bash scripts/bench/chat/run.sh                 # plain pass: the results table
-OUT=/tmp/chat-cpu PASS=cpu bash scripts/bench/chat/run.sh          # + CPU by package and top self-time functions
+OUT=/tmp/chat-plain VUS=200 DURATION=2m bash scripts/bench/chat/run.sh                 # plain pass: the results table
+OUT=/tmp/chat-cpu PASS=cpu VUS=200 DURATION=2m bash scripts/bench/chat/run.sh          # + CPU by package and top self-time functions
 OUT=/tmp/chat-alloc PASS=alloc bash scripts/bench/chat/run.sh      # + bytes per request by package and function
-OUT=/tmp/chat-rails APP=rails bash scripts/bench/chat/run.sh       # Campfire on the Solid stack, plain pass
+OUT=/tmp/chat-rails APP=rails VUS=200 DURATION=2m bash scripts/bench/chat/run.sh       # Campfire on the Solid stack, plain pass
 ```
+
+**The allocation pass runs fixed work.** `PASS=alloc` runs `ITERATIONS` iterations of the
+mix (default 480, 601 requests) at `VUS=2`, after `WARMUP_ITERATIONS` (default 160).
+`http.js` seeds each iteration's choices from its number, so every run sends the same
+requests. `DURATION` then sets only when memory is sampled. At the 200 users it ran
+before, the web core was saturated: up to 88 of about 500 requests hit k6's 60 s timeout
+and still counted as requests, so bytes per request fell as timeouts rose (37 to 51 MB on
+one build), and the random mix differed from run to run.
+
+`TRAILS_DIR` runs the harness and its k6 scripts against another checkout's
+`examples/chat`. `paired.sh` and `release-perf.yml` use it so that both sides run the
+new side's workload.
 
 `PASS=cpu` and `PASS=alloc`, and `cpu-profile.mjs` / `heap-profile.mjs` for a
 closer look (with `APP_DIR=examples/chat`), are described in
@@ -71,11 +82,19 @@ The run fails if a subscription is rejected or unconfirmed within
 `delivery_p50_ms` / `p95` / `p99`, `deliveries_expected` / `deliveries_received`,
 `cpu_us_per_delivery` (the web unit's CPU over the post phase),
 `memory_bytes_per_socket` (the web unit's `memory.current` growth from before the
-sockets open to after they are confirmed, divided by `SOCKETS`) and
+sockets open to after they are confirmed, divided by `SOCKETS`), `heap_bytes_per_socket`
+(the live JS heap's growth over the same window; null for Rails) and
 `cable_polling_interval_ms`, read from `config/cable.ts` (or Campfire's
 `config/cable.yml`). Solid Cable delivers on its next poll, so every latency
 includes a 0 to `cable_polling_interval_ms` wait, half of it on average;
 `report.md` states it.
+
+`cable-hook.mjs` forces a full GC in the web process before each reading of the live heap,
+the first of them before the sockets open. Without it `memory_bytes_per_socket` also
+measured how far V8's heap had grown at boot: a process that started smaller read
+as using more per socket. Records before 2026-12-22 lack that GC and
+`heap_bytes_per_socket`; do not compare their memory per socket with later ones. Rails
+runs no GC first.
 
 The signed stream names are generated for the run's `SECRET_KEY_BASE` by
 `examples/chat/test/performance/create-signed-stream-names.ts` (trails) and
@@ -174,8 +193,9 @@ BENCH=chat OLD_REF=main NEW_REF=<branch> PASSES="plain cable" \
 `PASSES` and `PAIRS` (old app:new app) are looped on one rig, each into
 `$OUT/<pass>-<old>-<new>`; `BENCH_ENV` (for example `SOCKETS=600`) is exported on
 the rig. A cable round takes about 15 minutes and a plain round about 10, plus
-about 35 minutes of setup, so set `RIG_MINUTES` above that total: the rig's
-self-shutdown loses every result of a run it cuts short.
+about 35 minutes of setup, so set `RIG_MINUTES` above that total. `rig.sh`
+copies each pass and pair back as it finishes, so a run the rig's self-shutdown or a spot
+interruption cuts short loses only the pair in progress.
 
 **Calibration**, 2026-12-21, A/A on the rig, 10 rounds per pass (`VUS=25` for
 plain, `SOCKETS=100` for cable):
@@ -193,26 +213,46 @@ plain, `SOCKETS=100` for cable):
 Even at 25 VUs the plain pass is saturated (about 5 requests a second, p95 7 s), and a
 round swings about ten times as much as conduit's. The chat gates (`BENCH=chat` in
 `paired.mjs`) are therefore: CPU per request fails above +4%, web CPU per delivery above
-+3%, allocated bytes per request above +8%; worker CPU per request warns above 20%,
-delivery p95 above 15%, memory per socket above 10%, p95 and RSS as conduit. They apply
-on the rig. The +8% has no rig A/A behind it: it comes from the hosted runner's 2-round
-A/A, which later runs contradicted (below), so treat it as provisional.
++3%, allocated bytes per request above +2%, live heap per socket above +3%; worker CPU per request warns above 20%,
+delivery p95 above 15%, memory per socket above 10%, p95 and RSS as conduit. The allocation
+and live-heap limits come from the hosted runner's A/A below, the others from the rig's.
 
 **Releases.** `release-perf.yml`'s `chat-alloc` job runs on a GitHub runner for each
-`v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs at 200 VUs,
+`v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs,
 then four alternating `PASS=cable` runs at 100 sockets. The `record` job appends the new
 side's records to `perf/release-history.jsonl` on `perf-data`, and each pass's paired
 difference to `perf/release-paired.jsonl`, beside conduit's. A pass that fails has no
 paired difference, leaves the other's records in place, and neither affects conduit's
-job. When the old ref has no chat bench, or none for a pass, the job says so, records
+job. When the old ref has no chat app, the job says so, records
 the new ref alone and makes no comparison. The seed is cached under a key of the seed
 scripts, `build.sh`, `config/database.ts` and `db/`.
 
-Both differences are reported and gate nothing: the hosted runner is not calibrated for
-chat. An A/A of the alloc pass (2 rounds, 2026-12-20) gave allocated bytes per request
-−0.33% on the mean and ±6% in a single round, but on 2026-12-22 two runs of one build
-gave 38.3 and 51.0 MB, a third apart. `chat-release-perf-hosted-calibration` sets a
-gate. A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
+The job fails when a pass's mean rises above its gate: allocated bytes per request +2%,
+live heap per socket +3%, or when a gated metric was not measured. Memory per socket above +10% is an Actions warning. CPU and
+latency are recorded but not checked, since a shared runner's timing is too noisy. A run
+that crosses the k6 thresholds fails its pass. The limits come from this calibration on
+the hosted runner, 2026-12-22, 10 rounds per pass over five runners:
+
+| pass  | metric                    | A/A mean | A/A single round | v0.1.0-alpha0.16 against main      |
+| ----- | ------------------------- | -------- | ---------------- | ---------------------------------- |
+| alloc | `alloc_bytes_per_req`     | 0.00%    | −0.52 to +0.36%  | −0.01% (−0.33 to +0.52%, 4 rounds) |
+| alloc | `cpu_us_per_req`          | −2.40%   | −23 to +13%      | +0.73% (−1.2 to +3.7%, 4 rounds)   |
+| cable | `heap_bytes_per_socket`   | −0.07%   | −0.94 to +0.51%  | +0.18% (−0.95 to +1.3%, 10 rounds) |
+| cable | `memory_bytes_per_socket` | +1.17%   | −8.1 to +7.5%    | −8.91% (−30 to +14%, 10 rounds)    |
+| cable | `cpu_us_per_delivery`     | +0.02%   | −14 to +7.3%     | +1.66% (−9.6 to +19%, 10 rounds)   |
+| cable | `delivery_p95_ms`         | −2.54%   | −36 to +17%      | +11.9% (−14 to +71%, 10 rounds)    |
+
+Six hosted rounds before the pre-socket GC read memory per socket 24 to 41% higher on main
+than on v0.1.0-alpha0.16. That was the smaller starting heap described above: both hold
+135 KB of live heap per socket, and main's web process used 255 MB before the sockets
+opened against 261 MB.
+
+The same comparison on one rig boot, 2026-12-22, four cable rounds: live heap per socket
++0.54% (+0.27 to +1.2%), memory per socket −17.9% (−30 to +9.7%), delivery p95 −0.76%, and web
+CPU per delivery +3.48% (+0.63 to +5.0%), which `cable-cpu-per-delivery-up-since-alpha0-16`
+tracks.
+
+A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
 gives k6 the core the web process does not use (`K6_CPUS=2-3`), which it shares with the
 worker.
 
