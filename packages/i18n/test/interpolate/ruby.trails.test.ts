@@ -29,7 +29,17 @@ describe("I18n.interpolate", () => {
     try {
       expect(interpolate("{{name}}", { name: "Joe" })).toBe("{{name}}");
       I18n.config().interpolationPatterns.push(/\{\{(\w+)\}\}/);
-      expect(interpolate("{{name}}", { name: "Joe" })).not.toBe("{{name}}");
+      expect(interpolate("{{name}}", { name: "Joe" })).toBe("Joe");
+    } finally {
+      I18n.config().interpolationPatterns = patterns;
+    }
+  });
+
+  it("reads no angled key or format from a pattern with one group", () => {
+    const patterns = I18n.config().interpolationPatterns;
+    I18n.config().interpolationPatterns = [/\{\{(\w+)\}\}/];
+    try {
+      expect(interpolate("Hi {{name}}", { name: "Joe" })).toBe("Hi Joe");
     } finally {
       I18n.config().interpolationPatterns = patterns;
     }

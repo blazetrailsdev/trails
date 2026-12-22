@@ -16,7 +16,7 @@ const HTML_ESCAPE: Record<string, string> = {
 
 const HTML_ESCAPE_PATTERN = /[&<>"']/g;
 
-/** @perf 3x — PERMANENT */
+/** @perf 3.8x — PERMANENT */
 const _HTML_ESCAPE_NEEDED = /[&<>"']/;
 
 const HTML_ESCAPE_ONCE_REGEXP = /["><']|&(?!([a-zA-Z]+|(#\d+)|(#[xX][\dA-Fa-f]+));)/g;

@@ -8,7 +8,7 @@ pnpm tsx scripts/bench/ruby-compat-dispatch.mts      # ns per call, one row per 
 pnpm tsx scripts/bench/activerecord-load-records.mts
 pnpm tsx scripts/bench/activerecord-relation-delegation.mts
 pnpm tsx scripts/bench/activerecord-relation-clone.mts
-NODE_OPTIONS=--expose-gc pnpm tsx scripts/bench/actionview-form-helpers.mts [case name]
+NODE_OPTIONS=--expose-gc pnpm tsx scripts/bench/actionview-form-helpers.mts [old checkout]
 ```
 
 `ruby-compat-dispatch.mts` is the bench RFC 0267's figures come from: 200,000
@@ -38,8 +38,12 @@ Proxy costs nothing at `Object.create` or `Object.setPrototypeOf`; it costs at
 
 `actionview-form-helpers.mts` times what one quick-reaction form of `examples/chat`
 costs in helpers: `FormBuilder#submitDefaultValue` and `Name#human` when no translation is
-defined, with `I18n::Backend::Fallbacks` included as in `production.ts`, and `tagOptions` for
-its three tags. With `--expose-gc` it also prints the bytes each call allocates.
+defined, with `I18n::Backend::Fallbacks` included as in `production.ts`, `tagOptions` for
+its three tags, and the functions below them. Given the path of another built checkout, it
+loads both builds in one process, runs 1,200 alternating slices of each case, and prints
+each side's 10th-percentile time and the median old/new ratio. Those ratios are the `@perf`
+receipts of trails#11725. Two identical builds read 0.96x to 1.03x. With `--expose-gc` it
+also prints the bytes each call allocates.
 
 ## conduit
 

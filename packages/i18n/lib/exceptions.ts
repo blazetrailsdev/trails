@@ -150,8 +150,8 @@ export class MissingTranslation extends ArgumentError {
     for (const permitted of Base.PERMITTED_KEYS) {
       if (permitted in options) slice[permitted] = options[permitted];
     }
-    for (const k of Object.keys(options)) {
-      if (typeof options[k] === "function") slice[k] = rbInspect(options[k]);
+    for (const [k, v] of Object.entries(options)) {
+      if (typeof v === "function") slice[k] = rbInspect(v);
     }
   }
 }

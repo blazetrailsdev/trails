@@ -91,6 +91,9 @@ const PRE_CONTENT_STRINGS: Record<string, string> = {
   textarea: "\n",
 };
 
+/** @perf 1.8x — PERMANENT */
+const _HUMPED_KEY = /^[a-z][^A-Z]*[A-Z]/;
+
 /** @internal */
 function ensureValidHtml5TagName(name: string): void {
   if (!/^[a-zA-Z][a-zA-Z0-9\-:.]*$/.test(name)) {
@@ -730,17 +733,15 @@ export class TagBuilder {
     } else {
       value = escape ? unwrappedHtmlEscape(value) : String(value);
     }
-    value = String(value);
-    if ((value as string).includes('"')) value = (value as string).replaceAll('"', "&quot;");
+    if (String(value).includes('"')) value = String(value).replaceAll('"', "&quot;");
 
-    return `${key}="${value as string}"`;
+    return `${key}="${String(value)}"`;
   }
 
   /** @internal */
   private prefixTagOption(prefix: string, key: string, value: unknown, escape: boolean): string {
     key = String(key);
-    if (/^[a-z][^A-Z]*[A-Z]/.test(key))
-      key = key.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
+    if (_HUMPED_KEY.test(key)) key = key.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
     key = `${prefix}-${dasherize(key)}`;
     if (!(
       typeof value === "string" ||

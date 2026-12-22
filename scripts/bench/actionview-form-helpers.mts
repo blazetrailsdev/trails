@@ -1,70 +1,86 @@
+import { resolve } from "node:path";
 import { argv, memoryUsage } from "node:process";
-import { FormBuilder } from "../../packages/actionview/dist/helpers/form-helper.js";
-import { safeJoin } from "../../packages/actionview/dist/helpers/output-safety-helper.js";
-import { TagBuilder } from "../../packages/actionview/dist/helpers/tag-helper.js";
-import { Model } from "../../packages/activemodel/dist/index.js";
-import { Fallbacks, Simple, backend } from "../../packages/i18n/dist/index.js";
-import { include } from "@blazetrails/ruby-compat/include";
 
 const WARMUP_MS = 500;
-const RUNS = 400;
-const RUN_MS = 2;
+const SLICES = 1_200;
+const SLICE_NS = 1e6;
 const ALLOC_RUNS = 21;
 const ALLOC_CALLS = 200;
 
-class Boost extends Model {
-  static lookupAncestors() {
-    return [this] as never[];
-  }
-}
-
-include(Simple, Fallbacks);
-backend().storeTranslations("en", { number: { format: { separator: "." } } });
-
-const builder = new FormBuilder("boost", new Boost(), {}, {}) as unknown as {
-  submitDefaultValue(): string;
-};
-const tagBuilder = new TagBuilder({ safeJoin } as never);
-const { tagOption } = tagBuilder as unknown as {
-  tagOption(this: TagBuilder, key: string, value: unknown, escape: boolean): string;
-};
-const { modelName } = Boost as unknown as { modelName: { human(): string } };
-
-const FORM = {
-  class: "button_to",
-  action: "/messages/1/boosts",
-  "accept-charset": "UTF-8",
-  method: "post",
-  data: { turboFrame: "boosting_message_1", action: "popup#close" },
-};
-const HIDDEN = { type: "hidden", name: "boost[content]", id: "boost_content", value: "👍" };
-const BUTTON = {
-  name: "button",
-  type: "submit",
-  title: "Thumbs up",
-  class: "btn message__action-btn",
-  data: { emoji: "👍" },
-};
-
-const ONLY = argv[2] ?? "";
-const CASES: [name: string, fn: () => unknown][] = [
-  ["FormBuilder#submitDefaultValue, no translation", () => builder.submitDefaultValue()],
-  ["Name#human, no translation", () => modelName.human()],
-  ["tagOption", () => tagOption.call(tagBuilder, "action", FORM.action, true)],
-  ["tagOptions, <form>", () => tagBuilder.tagOptions(FORM)],
-  ["tagOptions, hidden <input>", () => tagBuilder.tagOptions(HIDDEN)],
-  ["tagOptions, <button>", () => tagBuilder.tagOptions(BUTTON)],
-];
-
+type Fn = () => unknown;
 let sink: unknown;
 
-function time(fn: () => unknown, calls: number): number {
+async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
+  const dist = (path: string) => import(resolve(checkout, "packages", path));
+  const { FormBuilder } = await dist("actionview/dist/helpers/form-helper.js");
+  const { safeJoin } = await dist("actionview/dist/helpers/output-safety-helper.js");
+  const { TagBuilder } = await dist("actionview/dist/helpers/tag-helper.js");
+  const { Model } = await dist("activemodel/dist/index.js");
+  const { unwrappedHtmlEscape } = await dist("activesupport/dist/core-ext/tse/util.js");
+  const { humanize } = await dist("activesupport/dist/inflector.js");
+  const { Fallbacks, Simple, backend } = await dist("i18n/dist/index.js");
+  const { interpolate } = await dist("i18n/dist/interpolate/ruby.js");
+  const { except } = await dist("ruby-compat/dist/hash.js");
+  const { include } = await dist("ruby-compat/dist/include.js");
+
+  class Boost extends Model {
+    static lookupAncestors(): unknown[] {
+      return [this];
+    }
+  }
+  include(Simple, Fallbacks);
+  backend().storeTranslations("en", { number: { format: { separator: "." } } });
+
+  const builder = new FormBuilder("boost", new Boost(), {}, {});
+  const tagBuilder = new TagBuilder({ safeJoin });
+  const { modelName } = Boost as unknown as { modelName: { human(): string } };
+  const form = {
+    class: "button_to",
+    action: "/messages/1/boosts",
+    "accept-charset": "UTF-8",
+    method: "post",
+    data: { turboFrame: "boosting_message_1", action: "popup#close" },
+  };
+  const hidden = { type: "hidden", name: "boost[content]", id: "boost_content", value: "👍" };
+  const button = {
+    name: "button",
+    type: "submit",
+    title: "Thumbs up",
+    class: "btn message__action-btn",
+    data: { emoji: "👍" },
+  };
+  const options = { scope: ["activemodel", "models"], count: 1, default: [] };
+
+  return [
+    ["FormBuilder#submitDefaultValue, no translation", () => builder.submitDefaultValue()],
+    ["Name#human, no translation", () => modelName.human()],
+    ["tagOptions, <form>", () => tagBuilder.tagOptions(form)],
+    ["tagOptions, hidden <input>", () => tagBuilder.tagOptions(hidden)],
+    ["tagOptions, <button>", () => tagBuilder.tagOptions(button)],
+    ["tagOption", () => tagBuilder.tagOption("action", form.action, true)],
+    ["prefixTagOption", () => tagBuilder.prefixTagOption("data", "action", "popup#close", true)],
+    ["unwrappedHtmlEscape, nothing to escape", () => unwrappedHtmlEscape(form.action)],
+    ["humanize", () => humanize("boost_message")],
+    ["interpolate", () => interpolate("Create Boost", { model: "Boost" })],
+    [
+      "extractNonSymbolDefaultBang",
+      () => backend().extractNonSymbolDefaultBang({ default: [":a.b", "Create"] }),
+    ],
+    ["{ ...except(options) }", () => ({ ...except(options, "default") })],
+  ];
+}
+
+function time(fn: Fn, calls: number): number {
   const t = performance.now();
   for (let i = 0; i < calls; i++) sink = fn();
   return ((performance.now() - t) * 1e6) / calls;
 }
 
-function allocated(fn: () => unknown): number {
+function quantile(values: number[], q: number): number {
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length * q)];
+}
+
+function allocated(fn: Fn): number {
   const bytes: number[] = [];
   for (let run = 0; run < ALLOC_RUNS; run++) {
     globalThis.gc!();
@@ -72,18 +88,38 @@ function allocated(fn: () => unknown): number {
     for (let i = 0; i < ALLOC_CALLS; i++) sink = fn();
     bytes.push((memoryUsage().heapUsed - before) / ALLOC_CALLS);
   }
-  return bytes.sort((a, b) => a - b)[ALLOC_RUNS >> 1];
+  return quantile(bytes, 0.5);
 }
 
-console.log(`${"".padEnd(50)}${"ns/call".padStart(9)}${"bytes/call".padStart(12)}`);
-for (const [name, fn] of CASES.filter(([name]) => name.includes(ONLY))) {
+const checkouts = argv.length > 2 ? [argv[2], "."] : ["."];
+const builds: [name: string, fn: Fn][][] = [];
+for (const checkout of checkouts) builds.push(await load(checkout));
+
+console.log("p10 ns per call and bytes per call, one pair per checkout, then median old/new");
+for (const [i, [name]] of builds[0].entries()) {
+  const fns = builds.map((cases) => cases[i][1]);
+  for (const fn of fns) if (String(fn()) !== String(fns[0]())) throw new Error(`${name} differs`);
   const start = performance.now();
-  while (performance.now() - start < WARMUP_MS) sink = fn();
-  const calls = Math.max(1, Math.round((RUN_MS * 1e6) / time(fn, 100)));
-  let best = Infinity;
-  for (let run = 0; run < RUNS; run++) best = Math.min(best, time(fn, calls));
-  const bytes = globalThis.gc ? allocated(fn).toFixed(0) : "";
-  console.log(`${name.padEnd(50)}${best.toFixed(0).padStart(9)}${bytes.padStart(12)}`);
+  while (performance.now() - start < WARMUP_MS) for (const fn of fns) sink = fn();
+  const calls = Math.max(5, Math.round(SLICE_NS / time(fns[0], 200)));
+  const slices: number[][] = fns.map(() => []);
+  for (let slice = 0; slice < SLICES; slice++) {
+    for (let k = 0; k < fns.length; k++) {
+      const side = (slice + k) % fns.length;
+      slices[side].push(time(fns[side], calls));
+    }
+  }
+  const cells = fns.map((fn, side) => {
+    const bytes = globalThis.gc ? allocated(fn).toFixed(0) : "";
+    return `${quantile(slices[side], 0.1).toFixed(0).padStart(8)}${bytes.padStart(7)}`;
+  });
+  const ratio =
+    fns.length === 2
+      ? `${quantile(
+          slices[0].map((old, slice) => old / slices[1][slice]),
+          0.5,
+        ).toFixed(2)}x`
+      : "";
+  console.log(`${name.padEnd(48)}${cells.join("")}${ratio.padStart(9)}`);
 }
-for (const [name, fn] of CASES) console.log(`${name}: ${String(fn())}`);
 if (sink === Symbol()) console.log(sink);

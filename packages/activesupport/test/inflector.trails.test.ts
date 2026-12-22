@@ -159,9 +159,18 @@ describe("humanize after the inflections change", () => {
       expect(humanize("zork_id", { keepIdSuffix: true })).toBe("Zork id");
       inflect.human("zork_api", "Grue");
       expect(humanize("zork_api")).toBe("Grue");
+      inflect.humans.shift();
+      inflect.human("zork_api", "Lantern");
+      expect(humanize("zork_api")).toBe("Lantern");
+      inflect.humans[0] = { rule: "zork_api", replacement: "Sword" };
+      expect(humanize("zork_api")).toBe("Sword");
       inflect.humans = [...savedHumans];
       inflect.acronym("API");
       expect(humanize("zork_api")).toBe("Zork API");
+      inflect.acronyms.set("api", "Api");
+      expect(humanize("zork_api")).toBe("Zork Api");
+      inflect.acronyms.delete("api");
+      expect(humanize("zork_api")).toBe("Zork api");
     } finally {
       inflect.humans = savedHumans;
       inflect.acronyms = savedAcronyms;
