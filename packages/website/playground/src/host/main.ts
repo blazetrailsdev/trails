@@ -30,6 +30,7 @@ const CURRENT_KEY = `trails-browser:${example}:current`;
 const LEGACY_KEYS = ["files", "cookies", "tmp", "current"];
 const LEGACY_DB_KEY = "trails-browser:db";
 const LAYOUT_KEY = "trails-browser:layout";
+const ISOLATING_KEY = "trails-browser:isolating";
 const HINT_KEY = "trails-browser:hint-seen";
 const LONG_LINE = 600;
 const MAX_LINES = 3000;
@@ -50,8 +51,35 @@ const appName = () =>
   apps.find((a) => a.id === example)?.name ??
   (Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].title : example);
 
+const starterOf = () => apps.find((a) => a.id === example)?.starter ?? example;
+
+let isolated = crossOriginIsolated;
+let warnedNotIsolated = false;
+async function isolate(): Promise<void> {
+  const starter = starterOf();
+  if (isolated) return sessionStorage.removeItem(ISOLATING_KEY);
+  if (!Object.hasOwn(EXAMPLES, starter) || !EXAMPLES[starter].isolate) return;
+  const tries = Number(sessionStorage.getItem(ISOLATING_KEY));
+  if (tries >= 3) {
+    if (!warnedNotIsolated)
+      log("warn", "This browser could not isolate the page, so images are not analyzed.");
+    warnedNotIsolated = true;
+    return;
+  }
+  const policy = tries === 2 || /^Apple/.test(navigator.vendor) ? "require-corp" : "credentialless";
+  const { port1, port2 } = new MessageChannel();
+  await new Promise((resolve) => {
+    port1.onmessage = resolve;
+    setTimeout(resolve, 3000);
+    navigator.serviceWorker.controller?.postMessage({ type: "sw:isolate", policy }, [port2]);
+  });
+  sessionStorage.setItem(ISOLATING_KEY, String(tries + 1));
+  location.reload();
+  return new Promise(() => {});
+}
+
 function templateFiles(): Promise<Record<string, string>> {
-  const starter = apps.find((a) => a.id === example)?.starter ?? example;
+  const starter = starterOf();
   return exampleFiles(Object.hasOwn(EXAMPLES, starter) ? starter : "blog");
 }
 
@@ -295,7 +323,6 @@ filter.addEventListener("change", () => {
 });
 
 let precacheExcept: string[] | null = null;
-let isolated = false;
 let booted = false;
 function precache(except: string[]): void {
   const unlisted = Object.entries(EXAMPLES)
@@ -1117,28 +1144,33 @@ addEventListener("message", (event: MessageEvent) => {
     open?: string | null;
   };
   switch (data.type) {
-    case "runtime:waiting":
-      runtime.contentWindow!.postMessage(
-        {
-          type: "host:image",
-          app: example,
-          tmp,
-          legacy:
-            document.body.dataset.storage === "memory" && mirrored ? { meta: {}, files } : legacy,
-          starters: Object.fromEntries(
-            Object.entries(EXAMPLES)
-              .filter(([id, e]) => e.listed !== false || id === example)
-              .map(([id, e]) => [id, e.title]),
-          ),
-          db: memoryDb,
-          reset: resetDb,
-          owner,
-          cookies,
-        },
-        location.origin,
-      );
-      resetDb = false;
+    case "runtime:waiting": {
+      const frame = runtime.contentWindow!;
+      isolated = data.isolated === true;
+      void isolate().then(() => {
+        frame.postMessage(
+          {
+            type: "host:image",
+            app: example,
+            tmp,
+            legacy:
+              document.body.dataset.storage === "memory" && mirrored ? { meta: {}, files } : legacy,
+            starters: Object.fromEntries(
+              Object.entries(EXAMPLES)
+                .filter(([id, e]) => e.listed !== false || id === example)
+                .map(([id, e]) => [id, e.title]),
+            ),
+            db: memoryDb,
+            reset: resetDb,
+            owner,
+            cookies,
+          },
+          location.origin,
+        );
+        resetDb = false;
+      }, console.error);
       break;
+    }
     case "console":
       log(data.level!, data.text!);
       break;
@@ -1162,7 +1194,6 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "storage":
       document.body.dataset.storage = data.storage;
-      isolated = data.isolated === true;
       if (data.storage === "memory") {
         log(
           "warn",
@@ -1351,6 +1382,7 @@ function loadApps(): void {
     ({ value }) => {
       apps = value;
       renderApps();
+      return isolate();
     },
     (e: unknown) => log("warn", `The app list did not load: ${String(e)}`),
   );

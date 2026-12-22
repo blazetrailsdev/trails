@@ -129,9 +129,28 @@ function trailsStarterImages(): Plugin {
   };
 }
 
+function trailsWorkerEnvEmbedderPolicy(): Plugin {
+  return {
+    name: "trails-worker-env-embedder-policy",
+    configureServer({ middlewares }) {
+      middlewares.use((request, response, next) => {
+        if (/\/vite\/dist\/client\/env\.mjs(\?|$)/.test(request.url ?? "")) {
+          response.setHeader("cross-origin-embedder-policy", "require-corp");
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(
   mergeConfig(runtimeConfig("@blazetrails/browser-runtime > "), {
-    plugins: [trailsTypeCheckUrl(), trailsDeclarations(), trailsStarterImages()],
+    plugins: [
+      trailsTypeCheckUrl(),
+      trailsDeclarations(),
+      trailsStarterImages(),
+      trailsWorkerEnvEmbedderPolicy(),
+    ],
     resolve: {
       alias: {
         "typescript/ast": resolve("src/host/model-types/ast.ts"),

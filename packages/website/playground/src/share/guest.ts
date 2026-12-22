@@ -27,6 +27,7 @@ const base = import.meta.env.BASE_URL;
 const status = document.getElementById("share-status")!;
 const view = document.getElementById("share-view") as HTMLIFrameElement;
 
+let connection: RTCPeerConnection | null = null;
 let channel: RTCDataChannel | null = null;
 let ended = false;
 let next = 1;
@@ -42,6 +43,7 @@ function end(): void {
   if (ended) return;
   ended = true;
   channel?.close();
+  connection?.close();
   for (const port of pending.values()) stopped(port);
   pending.clear();
   for (const port of sockets.values()) {
@@ -136,6 +138,7 @@ async function connect(): Promise<void> {
   }
   await serviceWorker();
   const pc = new RTCPeerConnection({ iceServers: await iceServers(share) });
+  connection = pc;
   channel = pc.createDataChannel("app");
   receive(channel, answered, end);
   channel.addEventListener("close", end);

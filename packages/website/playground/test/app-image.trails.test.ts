@@ -81,23 +81,23 @@ describe("app image", () => {
       "SELECT created_at, updated_at FROM messages ORDER BY id",
     )) as { created_at: string; updated_at: string }[];
     expect(rows.map((r) => [r.created_at, r.updated_at])).toEqual([
-      ["2026-12-18 05:30:00.000000", "2026-12-18 05:30:00.000000"],
-      ["2026-12-19 08:00:00.123456", "2026-12-19 08:01:00"],
+      ["2026-12-18 05:29:57.000000", "2026-12-18 05:29:57.000000"],
+      ["2026-12-19 07:59:57.123456", "2026-12-19 07:59:58"],
     ]);
     expect(
       await image.getAllAsync("SELECT id FROM messages WHERE created_at < ?", [
-        "2026-12-19 08:00:00.123456",
+        "2026-12-19 07:59:57.123456",
       ]),
     ).toEqual([{ id: 1 }]);
     expect(await image.getFirstAsync("SELECT created_at, note FROM boosts")).toEqual({
-      created_at: "2026-12-19 08:02:00.000000",
+      created_at: "2026-12-19 08:00:00.000000",
       note: "x",
     });
     expect(await shiftDates(image, new Date("2027-01-01T00:00:00Z"))).toBe(false);
     await freshen(image);
     expect(await shiftDates(image, new Date("2026-12-20T08:00:00Z"))).toBe(true);
     expect(await image.getFirstAsync("SELECT MAX(created_at) AS at FROM messages")).toEqual({
-      at: "2026-12-20 08:00:00.123456",
+      at: "2026-12-20 07:59:57.123456",
     });
     await freshen(image);
     await db.execute("DELETE FROM messages");
@@ -107,8 +107,37 @@ describe("app image", () => {
     await db.execute("UPDATE trails_meta SET value = 'chats.created_at' WHERE key = 'newest'");
     expect(await shiftDates(image, now)).toBe(true);
     expect(await image.getFirstAsync("SELECT created_at FROM boosts")).toEqual({
-      created_at: "2026-12-20 08:02:00.000000",
+      created_at: "2026-12-20 08:00:00.000000",
     });
+  });
+
+  it("keeps the order of dates later than the newest message, and puts none in the future", async () => {
+    const image = expoShim(db);
+    await db.executeBatch(`
+      CREATE TABLE messages(id INTEGER PRIMARY KEY, created_at datetime(6));
+      CREATE TABLE rooms(id INTEGER PRIMARY KEY, updated_at datetime(6), read_at datetime);
+      INSERT INTO messages VALUES (1, '2026-01-02 12:30:00.123456');
+      INSERT INTO rooms VALUES (1, '2026-01-02 12:30:00.124000', '2026-01-02 12:33:00');
+      INSERT INTO rooms VALUES (2, '2026-01-02 12:30:00.134000', '2026-01-02 12:36:00');
+      INSERT INTO rooms VALUES (3, '2026-01-02 12:36:59.990000', NULL);
+      INSERT INTO rooms VALUES (4, '2026-01-02 12:37:00.000000', NULL);
+      INSERT INTO trails_meta VALUES ('newest', 'messages.created_at');
+    `);
+    await shiftDates(image, new Date("2026-12-19T08:00:00.500Z"));
+    const message = await image.getFirstAsync("SELECT created_at FROM messages");
+    const rooms = (await image.getAllAsync(
+      "SELECT updated_at, read_at FROM rooms ORDER BY id",
+    )) as { updated_at: string; read_at: string | null }[];
+    const dates = [message.created_at as string, ...rooms.map((r) => r.updated_at)];
+    expect(new Set(dates).size).toBe(5);
+    expect(dates).toEqual([...dates].sort());
+    expect(dates.at(-1)).toBe("2026-12-19 08:00:00.500000");
+    expect(rooms.map((r) => r.read_at)).toEqual([
+      "2026-12-19 07:59:59",
+      "2026-12-19 08:00:00",
+      null,
+      null,
+    ]);
   });
 
   it("refuses a file that is not a trails image or has an unknown version", async () => {
