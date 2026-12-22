@@ -98,6 +98,11 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "controller-testing": { root: "Rails::Controller::Testing", siblings: true },
   responders: { root: "Responders", siblings: true },
   devise: { root: "Devise", collapse: ["generators/devise"], siblings: true },
+  "devise-invitable": {
+    root: "DeviseInvitable",
+    collapse: ["generators/devise-invitable"],
+    siblings: true,
+  },
   warden: { root: "Warden", siblings: true },
   zeitwerk: { root: "Zeitwerk", siblings: true },
 };

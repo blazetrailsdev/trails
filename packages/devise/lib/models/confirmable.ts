@@ -39,7 +39,7 @@ type ConfirmableRecord = Base &
     deviseEmailInDatabase: string | null;
     isDeviseWillSaveChangeToEmail(): unknown;
     deviseUnconfirmedEmailWillChangeBang(): unknown;
-    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
 interface ConfirmableClass {

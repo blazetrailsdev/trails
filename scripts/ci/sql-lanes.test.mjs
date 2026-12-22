@@ -154,10 +154,14 @@ describe("sqlLanes on the workspace graph", () => {
   });
 
   it("runs only a downstream package's dependents for a change confined to it", () => {
-    expect(lanes("packages/devise/lib/a.ts").ar_scope).toBe("packages/devise");
+    expect(lanes("packages/devise/lib/a.ts").ar_scope).toBe(
+      "packages/devise packages/devise-invitable",
+    );
     expect(lanes("packages/solid-queue/lib/a.ts").ar_scope).toBe("packages/solid-queue");
     expect(lanes("packages/turbo/lib/a.ts").ar_scope).toBe("packages/lexxy packages/turbo");
-    expect(lanes("packages/warden/lib/a.ts").ar_scope).toBe("packages/devise");
+    expect(lanes("packages/warden/lib/a.ts").ar_scope).toBe(
+      "packages/devise packages/devise-invitable",
+    );
     expect(lanes("packages/fugit/lib/a.ts").ar_scope).toBe("packages/solid-queue");
   });
 
@@ -179,7 +183,7 @@ describe("sqlLanes on the workspace graph", () => {
       encoding: "utf8",
     });
     expect(stdout).toBe(
-      "activerecord_affected=true\nar_scope=packages/devise\nsqlite_only=false\n",
+      "activerecord_affected=true\nar_scope=packages/devise packages/devise-invitable\nsqlite_only=false\n",
     );
   });
 });

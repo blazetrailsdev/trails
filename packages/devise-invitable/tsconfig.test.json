@@ -1,0 +1,37 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": "."
+  },
+  "include": ["test"],
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../actionmailer"
+    },
+    {
+      "path": "../actionview"
+    },
+    {
+      "path": "../controller-testing"
+    },
+    {
+      "path": "../i18n"
+    },
+    {
+      "path": "../mail"
+    },
+    {
+      "path": "../rack-test"
+    },
+    {
+      "path": "../vitest-matchers"
+    },
+    {
+      "path": "../activerecord/tsconfig.test.json"
+    }
+  ]
+}

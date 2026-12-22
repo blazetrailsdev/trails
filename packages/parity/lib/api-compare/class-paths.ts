@@ -299,6 +299,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   activesupport: ["executor/test-helper.ts", "ordered-hash.ts"],
   actiontext: ["encrypted-rich-text.ts", "generators/", "rich-text.ts"],
   devise: ["generators/"],
+  "devise-invitable": ["generators/", "invitation-delivery-job.ts", "invitation.ts"],
   responders: ["generators/"],
   "solid-cable": ["generators/"],
   "solid-cache": ["generators/"],

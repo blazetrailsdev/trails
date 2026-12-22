@@ -1777,6 +1777,24 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "devise_invitable",
+    origin: {
+      type: "git",
+      url: "https://github.com/scambra/devise_invitable.git",
+      // devise_invitable is not in vendor/rails/v8.1.4.1/Gemfile.lock; the pin's authority is RFC 0387.
+      ref: "v3.1.0",
+    },
+    packages: [
+      {
+        name: "devise-invitable",
+        libPath: "lib/devise_invitable",
+        libEntryFile: "lib/devise_invitable.rb",
+        extraLibPaths: ["app/controllers", "lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
     name: "rails-controller-testing",
     origin: {
       type: "git",

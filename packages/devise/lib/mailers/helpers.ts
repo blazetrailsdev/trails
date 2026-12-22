@@ -1,5 +1,5 @@
 import { Concern, dasherize, extend, humanize, I18n, underscore } from "@blazetrails/activesupport";
-import { classModule, include } from "@blazetrails/ruby-compat/include";
+import { classModule, include, reopenable } from "@blazetrails/ruby-compat/include";
 import { rbObjIvarSet, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { ScopedViews } from "../controllers/scoped-views.js";
 import { Mapping } from "../mapping.js";
@@ -27,6 +27,9 @@ interface Host {
 export class Helpers {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
+
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [reopenable] = true;
 
   /** @internal */
   declare scopeName: string;

@@ -15,6 +15,7 @@ export const STEPS = [
   ["actionpack", "build:templates"],
   ["trailties", "build:templates"],
   ["devise", "build:templates"],
+  ["devise-invitable", "build:templates"],
   ["actiontext", "build:templates"],
   ["actionmailbox", "build:templates"],
   ["turbo", "build:templates"],
@@ -77,6 +78,10 @@ export const IO = {
   "devise build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales/en.ts", ...VIEWS],
     outputs: ["dist/.trails", "dist/app/views", "dist/generators", "dist/config/locales/en.ts"],
+  },
+  "devise-invitable build:templates": {
+    inputs: ["app/views", "lib/generators", "lib/config/locales", ...VIEWS],
+    outputs: ["dist/.trails", "dist/app/views", "dist/generators", "dist/config/locales"],
   },
   "actiontext build:templates": {
     inputs: ["app/views", "lib/generators", "lib/trails/generators", ...VIEWS],

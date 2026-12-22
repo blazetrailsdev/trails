@@ -1,0 +1,41 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib"
+  },
+  "include": ["lib"],
+  "references": [
+    {
+      "path": "../ruby-compat"
+    },
+    {
+      "path": "../activesupport"
+    },
+    {
+      "path": "../activejob"
+    },
+    {
+      "path": "../activemodel"
+    },
+    {
+      "path": "../activerecord"
+    },
+    {
+      "path": "../date"
+    },
+    {
+      "path": "../orm-adapter"
+    },
+    {
+      "path": "../actionpack"
+    },
+    {
+      "path": "../devise"
+    },
+    {
+      "path": "../trailties"
+    }
+  ]
+}

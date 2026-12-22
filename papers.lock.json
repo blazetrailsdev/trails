@@ -360,6 +360,24 @@
         "devise@v5.0.4"
       ]
     },
+    "@blazetrails/devise-invitable": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/activejob",
+        "@blazetrails/activemodel",
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/devise",
+        "@blazetrails/orm-adapter",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "devise_invitable@v3.1.0"
+      ]
+    },
     "@blazetrails/did-you-mean": {
       "license": "MIT",
       "dependencies": [

@@ -997,6 +997,17 @@
       "trails/routes.ts::RouteSet": "Devise::RouteSet"
     }
   },
+  "devise-invitable": {
+    "rows": 25,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "generators/active-record/devise-invitable-install-generator.ts::DeviseInvitableInstallGenerator": "ActiveRecord::Generators::DeviseInvitableInstallGenerator",
+      "inviter.ts::ClassMethods": "DeviseInvitable::Inviter::ClassMethods",
+      "models.ts::ClassMethods": "Devise::Models::Invitable::ClassMethods",
+      "models.ts::Invitable": "Devise::Models::Invitable"
+    }
+  },
   "did-you-mean": {
     "rows": 11,
     "excluded": ["spell-checkers/name-error-checkers.ts::NameErrorCheckers"],

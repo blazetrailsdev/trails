@@ -1,0 +1,11 @@
+<p><%= t("devise.mailer.invitation-instructions.hello", { email: this.resource.email }) %></p>
+
+<p><%= t("devise.mailer.invitation-instructions.someone_invited_you", { url: rootUrl() }) %></p>
+
+<p><%= linkTo(t("devise.mailer.invitation-instructions.accept"), acceptInvitationUrl(this.resource, { invitationToken: this.token })) %></p>
+
+<% if (await this.resource.invitationDueAt()) { %>
+  <p><%= t("devise.mailer.invitation-instructions.accept_until", { due_date: l(await this.resource.invitationDueAt(), { format: ":devise.mailer.invitation-instructions.accept_until_format" }) }) %></p>
+<% } %>
+
+<p><%= t("devise.mailer.invitation-instructions.ignore") %></p>

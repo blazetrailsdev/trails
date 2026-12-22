@@ -201,6 +201,7 @@ export const ROWLESS_PACKAGES = [
   "rack-openid",
   "responders",
   "devise",
+  "devise-invitable",
 ] as const;
 
 /**

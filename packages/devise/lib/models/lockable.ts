@@ -23,7 +23,7 @@ type LockableRecord = Base &
     locked_at: Time | null;
     failed_attempts: number | null;
     unlock_token: string | null;
-    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
 export interface LockableClass {

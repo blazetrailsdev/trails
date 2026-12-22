@@ -1,0 +1,15 @@
+<h2><%= t("devise.invitations.new.header") %></h2>
+
+<%= await simpleFormFor(resource(), { as: resourceName(), url: invitationPath(resourceName()), html: { method: "post" } }, async (f) => { %>
+  <%= f.errorNotification() %>
+
+  <% for (const field of resource().constructor.inviteKeyFields()) { -%>
+    <div class="form-inputs">
+      <%= f.input(field) %>
+    </div>
+  <% } -%>
+
+  <div class="form-actions">
+    <%= f.button("submit", t("devise.invitations.new.submit_button")) %>
+  </div>
+<% }) %>

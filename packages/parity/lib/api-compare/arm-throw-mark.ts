@@ -87,6 +87,7 @@ export const GATED_PACKAGES = [
   "rack-openid",
   "responders",
   "devise",
+  "devise-invitable",
   "rack-attack",
   "redis",
   "dalli",
