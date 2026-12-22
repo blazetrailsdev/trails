@@ -410,4 +410,12 @@ describe("runNode", () => {
     const outs = await Promise.all(runs);
     expect(outs.map((o) => o.stdout.trim())).toEqual(runs.map((_, i) => String(i)));
   });
+
+  it("rejects a failed child with its own stdout and stderr", async () => {
+    const script = "console.log('out'); console.error('err'); process.exitCode = 3;";
+    await expect(runNode(["-e", script], { cwd: process.cwd() })).rejects.toMatchObject({
+      stdout: "out\n",
+      stderr: "err\n",
+    });
+  });
 });
