@@ -1,7 +1,7 @@
 import { ActiveStorage } from "@blazetrails/activestorage";
 import { Trails } from "@blazetrails/trailties";
 
-if (!Trails.env.isPlayground()) {
+if (globalThis.crossOriginIsolated !== false) {
   await ActiveStorage.loadPath["active_storage/vips"]();
   const { vips: Vips } = await import("@blazetrails/image-processing/vips");
   Vips.blockUntrusted(true);

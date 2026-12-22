@@ -50,7 +50,7 @@ let assets: Promise<unknown> | null = null;
  */
 export function starterAssets(): Promise<unknown> {
   return (assets ??= run(
-    {},
+    { RAILS_ENV: "playground" },
     `cd ${shell(STARTERS.chat[0])} && pnpm exec vite build --mode playground`,
   ).catch((e: unknown) => {
     assets = null;

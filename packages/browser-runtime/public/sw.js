@@ -59,6 +59,18 @@ async function precache(except) {
   }
 }
 
+async function isolated(answer) {
+  const response = await answer;
+  if (response.type === "opaqueredirect" || response.status === 0) return response;
+  const headers = new Headers(response.headers);
+  headers.set("document-isolation-policy", "isolate-and-credentialless");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 async function offline(request, url) {
   const cache = await caches.open(cacheName);
   const file = url.pathname.slice(base.length);
@@ -103,6 +115,10 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname === pingPath) {
     event.respondWith(new Response(null, { status: 204, headers: { "x-trails-sw": "1" } }));
+    return;
+  }
+  if (url.pathname === runtimePage) {
+    event.respondWith(isolated(cacheName ? offline(event.request, url) : fetch(event.request)));
     return;
   }
   const tab = tabUnder(previewRoot, url) ?? tabUnder(moduleRoot, url);

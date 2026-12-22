@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SQLite3 } from "@blazetrails/sqlite3";
 import { engine } from "@blazetrails/sqlite3/engine/better-sqlite3";
 import { Dir, getFs } from "@blazetrails/ruby-compat";
 import { starterImages } from "../scripts/images.ts";
+import { EXAMPLES } from "../src/host/examples.ts";
 
 describe("starterImages", () => {
   it("bakes each starter into an app image whose schema names neither image table", async () => {
+    vi.stubEnv("RAILS_ENV", "development");
     const images = await starterImages();
     expect(Object.keys(images)).toEqual([
       "images/blog.sqlite",
@@ -38,6 +40,7 @@ describe("starterImages", () => {
             ? {
                 newest: "messages.created_at",
                 sign_in: JSON.stringify(["mara@example.com", "secret123456"]),
+                guest_sign_ins: JSON.stringify(EXAMPLES.chat.guestSignIns),
               }
             : {}),
         });
@@ -49,6 +52,7 @@ describe("starterImages", () => {
         expect(names).toContain(open);
         if (name === "chat") {
           expect(names).toContain("public/vite-playground/.vite/manifest.json");
+          expect(names.some((n) => String(n).startsWith("public/vite-dev/"))).toBe(false);
           expect(names).toContain("lib/restricted-http/private-network-guard.ts");
           expect(names).toContain("packages/surfguard/package.json");
           expect(names.some((n) => String(n).startsWith("packages/surfguard/node_modules/"))).toBe(
@@ -59,6 +63,20 @@ describe("starterImages", () => {
           )) as number[][];
           const stored = names.filter((n) => String(n).startsWith("storage/files/"));
           expect(blobs).toBeGreaterThan(0);
+          const attached = (await db.execute(
+            "SELECT b.id, b.metadata FROM active_storage_blobs b JOIN active_storage_attachments a ON a.blob_id = b.id WHERE a.record_type = 'Message' AND b.content_type LIKE 'image/%'",
+          )) as [number, string][];
+          expect(attached).not.toEqual([]);
+          const variants = (await db.execute(
+            "SELECT blob_id FROM active_storage_variant_records",
+          )) as number[][];
+          for (const [id, metadata] of attached) {
+            expect(JSON.parse(metadata)).toMatchObject({
+              width: expect.any(Number),
+              height: expect.any(Number),
+            });
+            expect(variants).toContainEqual([id]);
+          }
           expect(stored).toHaveLength(blobs);
           expect(await db.execute("SELECT COUNT(*) FROM messages")).not.toEqual([[0]]);
         }
@@ -71,6 +89,7 @@ describe("starterImages", () => {
         db.close();
       }
     } finally {
+      vi.unstubAllEnvs();
       await fs.rm!(dir, { recursive: true, force: true });
     }
   }, 600_000);
