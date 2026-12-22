@@ -210,8 +210,8 @@ An A/A of the alloc pass there (2 rounds) gave allocated bytes per request −0.
 the mean and ±6% in a single round, about four times conduit's ±1.4%, so its gate is
 +8% (`MAX_ALLOC_PCT`); p95 swung up to +67% and is not gated. The cable pass has no
 hosted-runner calibration, so its difference is reported and gates nothing. A 4-vCPU
-runner has no core left for k6 after the web and worker cores, so `run.sh` gives k6
-every CPU off the web core.
+runner has no core left for k6 after the web and worker cores, so the job gives k6 the
+core the web process does not use (`K6_CPUS=2-3`), which it shares with the worker.
 
 **Trails against Rails, plain pass** (one round, 200 VUs, both saturated): trails
 used 121 ms of web CPU per request and served 6.8 requests a second; Campfire used

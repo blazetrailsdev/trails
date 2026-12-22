@@ -130,6 +130,7 @@ jobs:
       VUS: "200"
       DURATION: 1m
       PASS: alloc
+      K6_CPUS: "2-3"
       RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
