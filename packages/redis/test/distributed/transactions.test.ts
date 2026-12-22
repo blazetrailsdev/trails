@@ -173,7 +173,9 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
       }),
     ).rejects.toThrow(RuntimeError);
 
-    await setFromAnotherClient("{qux}foo", 2);
+    const redis = new Redis(OPTIONS);
+    await redis.set("{qux}foo", 2);
+    redis.close();
     const result = await r().watch(
       "{qux}foo",
       block(() =>
@@ -197,7 +199,9 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
       }),
     ).rejects.toThrow(ConnectionError);
 
-    await setFromAnotherClient("{qux}foo", 2);
+    const redis = new Redis(OPTIONS);
+    await redis.set("{qux}foo", 2);
+    redis.close();
     const result = await r().watch(
       "{qux}foo",
       block(() =>
@@ -245,15 +249,6 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
     await assertUnwatchesOtherNodeAfter(ConnectionError, { nested: true });
   });
 
-  async function setFromAnotherClient(key: string, value: unknown): Promise<void> {
-    const redis = new Redis(OPTIONS);
-    try {
-      await redis.set(key, value);
-    } finally {
-      redis.close();
-    }
-  }
-
   async function assertUnwatchesOtherNodeAfter(
     errorClass: new (message: string) => Error,
     { nested = false } = {},
@@ -263,12 +258,14 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
       t._formatOptions({ protocol: PROTOCOL }),
     );
     const first = "{qux}foo";
-    const otherTag = Array.from({ length: 100 }, (_, i) => `{tag${i + 1}}foo`).find(
-      (key) => redis.nodeFor(key).id !== redis.nodeFor(first).id,
-    )!;
-    const other = new Redis({ ...OPTIONS, db: redis.nodeFor(otherTag)._client.db });
+    let otherTag: string;
+    let otherDb: number | null = null;
 
     try {
+      otherTag = Array.from({ length: 100 }, (_, i) => `{tag${i + 1}}foo`).find(
+        (key) => redis.nodeFor(key).id !== redis.nodeFor(first).id,
+      )!;
+      otherDb = redis.nodeFor(otherTag)._client.db;
       await expect(
         redis.watch(
           first,
@@ -291,7 +288,9 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
         ),
       ).rejects.toThrow(errorClass);
 
+      const other = new Redis({ ...OPTIONS, db: otherDb });
       await other.set(otherTag, 2);
+      other.close();
       const result = await redis.watch(
         otherTag,
         block(() =>
@@ -303,8 +302,11 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
 
       expect(result).toEqual(["OK"]);
     } finally {
-      await other.del(otherTag);
-      other.close();
+      if (otherDb != null) {
+        const other = new Redis({ ...OPTIONS, db: otherDb });
+        await other.del(otherTag!);
+        other.close();
+      }
       await redis.close();
     }
   }

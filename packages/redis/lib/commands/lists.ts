@@ -45,6 +45,39 @@ export const Lists = {
     return this.sendCommand(args);
   },
 
+  blmovem(
+    this: CommandHost,
+    source: Key,
+    destination: Key,
+    whereSource: Where,
+    whereDestination: Where,
+    {
+      timeout = 0,
+      count = null,
+      exactly = null,
+      order = null,
+    }: {
+      timeout?: number;
+      count?: number | null;
+      exactly?: number | null;
+      order?: string | null;
+    } = {},
+  ): Promise<string[] | null> {
+    [whereSource, whereDestination] = Lists._normalizeMoveWheres(whereSource, whereDestination);
+
+    const command: unknown[] = [
+      "blmovem",
+      source,
+      destination,
+      whereSource,
+      whereDestination,
+      timeout,
+    ];
+    command.push(...Lists._movemAmountArgs(count, exactly, order));
+
+    return this.sendBlockingCommand(command, timeout);
+  },
+
   blmove(
     this: CommandHost,
     source: Key,

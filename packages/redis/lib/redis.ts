@@ -69,7 +69,7 @@ export class Redis {
   /** @internal */
   private _himportAutoPrepare: boolean;
   /** @internal */
-  _himportFieldsets: Record<string, readonly unknown[]>;
+  _himportFieldsets: Map<string, readonly unknown[]>;
   /** @internal */
   _subscriptionClient: SubscribedClient | null;
   /** @internal */
@@ -89,7 +89,7 @@ export class Redis {
     delete this._options.inheritSocket;
     this._himportAutoPrepare = this._options.himportAutoPrepare !== false;
     delete this._options.himportAutoPrepare;
-    this._himportFieldsets = {};
+    this._himportFieldsets = new Map();
     this._subscriptionClient = null;
 
     this._client = this.buildClient();
@@ -171,7 +171,7 @@ export class Redis {
         fieldsetName,
         fields,
       ) as Promise<string>);
-      this._himportFieldsets[String(fieldsetName)] = Object.freeze(fields);
+      this._himportFieldsets.set(String(fieldsetName), Object.freeze(fields));
       return reply;
     }) as Promise<string>;
   }
@@ -188,7 +188,7 @@ export class Redis {
         ) as Promise<string>);
       } catch (error) {
         if (!(error instanceof CommandError)) throw error;
-        const fields = this._himportFieldsets[String(fieldsetName)];
+        const fields = this._himportFieldsets.get(String(fieldsetName));
         if (!(this._himportAutoPrepare && fields && error.message.includes("no such fieldset"))) {
           throw error;
         }
@@ -212,7 +212,7 @@ export class Redis {
         Redis.prototype.himportDiscard,
         fieldsetName,
       ) as Promise<number>);
-      delete this._himportFieldsets[String(fieldsetName)];
+      this._himportFieldsets.delete(String(fieldsetName));
       return reply;
     }) as Promise<number>;
   }
@@ -220,7 +220,7 @@ export class Redis {
   himportDiscardAll(): Promise<number> {
     return this._monitor.synchronize(async () => {
       const reply = await (rbCallSuper(this, Redis.prototype.himportDiscardAll) as Promise<number>);
-      this._himportFieldsets = {};
+      this._himportFieldsets.clear();
       return reply;
     }) as Promise<number>;
   }
