@@ -19,19 +19,13 @@ import type { TimeWithOffset } from "./time-with-offset.js";
 import { Timestamp } from "./timestamp.js";
 import { TimestampWithOffset } from "./timestamp-with-offset.js";
 
-export class AmbiguousTime extends Error {
-  override name = "AmbiguousTime";
-}
+export class AmbiguousTime extends StandardError {}
 
-export class PeriodNotFound extends Error {
-  override name = "PeriodNotFound";
-}
+export class PeriodNotFound extends StandardError {}
 
 export class UnknownTimezone extends StandardError {}
 
-export class InvalidTimezoneIdentifier extends Error {
-  override name = "InvalidTimezoneIdentifier";
-}
+export class InvalidTimezoneIdentifier extends StandardError {}
 
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
 export interface Timezone extends Included<typeof Comparable> {}
