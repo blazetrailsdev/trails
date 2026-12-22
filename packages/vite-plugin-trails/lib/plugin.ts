@@ -62,7 +62,7 @@ const LIBXML2 = /\/libxml2-wasm\/(?:lib|dist)\/libxml2raw\.mjs$/;
 /** @noRailsEquivalent PERMANENT */
 const TZINFO = /\/(?:@blazetrails|packages)\/tzinfo\/dist\/index\.js$/;
 const LIBXML2_WASM = "./libxml2.wasm";
-const LIBXML2_CALLBACKS = ["ii", "iiii", "vii"];
+const LIBXML2_CALLBACKS = ["ii", "iiii", "vii", "viii"];
 /** @noRailsEquivalent PERMANENT */
 const WASM_VIPS = /\/node_modules\/wasm-vips\//;
 const RUNTIME_FILE = getPath().fileURLToPath!(new URL("./runtime.js", import.meta.url).href);
