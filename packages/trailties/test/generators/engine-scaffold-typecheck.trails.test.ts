@@ -18,6 +18,12 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
             bin/trails db:migrate`),
           );
           expect(await rbFBackquote("bin/trails build 2>&1")).toBe("");
+          if (args.includes("--api")) return;
+          const view = `app/views/${args.includes("--mountable") ? "bukkits/" : ""}product-lines/index.html.tse`;
+          await File.writeAsync(view, `${await File.readAsync(view)}<%= this.noSuchHelper() %>\n`);
+          expect(await rbFBackquote("bin/trails build 2>&1")).toMatch(
+            /index\.html\.tse.*Property 'noSuchHelper' does not exist/,
+          );
         });
       } finally {
         await FileUtils.rmRfAsync(root);

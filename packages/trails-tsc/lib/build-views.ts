@@ -260,8 +260,6 @@ async function compileViews(
     }
     if (!keepTypes) return { count: files.length, files, skipped };
   }
-  const Trails = TopLevel.Trails;
-  const application = Trails?.application;
   await fs.mkdir(outDir, { recursive: true });
   await fs.writeFile(
     path.join(outDir, "template-registry-augmentation.d.ts"),
@@ -269,16 +267,7 @@ async function compileViews(
   );
   await fs.writeFile(
     path.join(outDir, "routes-augmentation.d.ts"),
-    emitRoutesAugmentation(
-      Trails == null || application == null
-        ? []
-        : [
-            ...application.routes().namedRoutes.helperNames(),
-            ...[...application.railties()].flatMap((engine) =>
-              engine instanceof Trails.Engine ? engine.routes().namedRoutes.helperNames() : [],
-            ),
-          ],
-    ),
+    emitRoutesAugmentation(routeHelperNames()),
   );
   return { count: files.length, files, skipped };
 }
@@ -1425,7 +1414,9 @@ async function templateScope(
     );
   }
   view.push(
-    `{ ${(TopLevel.Trails?.application?.routes().namedRoutes.helperNames() ?? []).map((name) => `${name}(...args: unknown[]): string;`).join(" ")} }`,
+    `{ ${routeHelperNames()
+      .map((name) => `${name}(...args: unknown[]): string;`)
+      .join(" ")} }`,
     'Record<"alert" | "notice", unknown>',
   );
   const prefix = path.posix.dirname(rel);
@@ -1513,6 +1504,18 @@ function emitRegistryAugmentation(entries: Array<{ key: string; localsType: stri
   }
   lines.push("  }", "}", "");
   return lines.join("\n");
+}
+
+function routeHelperNames(): string[] {
+  const Trails = TopLevel.Trails;
+  const application = Trails?.application;
+  if (Trails == null || application == null) return [];
+  return [
+    ...application.routes().namedRoutes.helperNames(),
+    ...[...application.railties()].flatMap((engine) =>
+      engine instanceof Trails.Engine ? engine.routes().namedRoutes.helperNames() : [],
+    ),
+  ];
 }
 
 function emitRoutesAugmentation(helperNames: readonly string[]): string {

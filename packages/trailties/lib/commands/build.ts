@@ -47,12 +47,14 @@ export class BuildCommand extends Base {
 
   /** @noRailsEquivalent PERMANENT */
   async perform(): Promise<void> {
-    const { buildAutoload, watchAutoload, watchViews } = await import("@blazetrails/trails-tsc");
+    const { buildAutoload, buildViews, watchAutoload, watchViews } =
+      await import("@blazetrails/trails-tsc");
     const cwd = Dir.pwd();
     const appRoot = APP_PATH === undefined ? cwd : File.expandPath("../..", APP_PATH);
     const check = this.options?.check !== false;
     if (this.options?.watch !== true) {
       await buildAutoload({ cwd: appRoot, views: true, types: check });
+      if (appRoot !== cwd) await buildViews({ cwd, inPlace: true, types: check });
       const status = check ? await this.typecheck(cwd, appRoot) : 0;
       if (status !== 0) exit(status);
       const openapi = this.options?.openapi;
@@ -60,24 +62,29 @@ export class BuildCommand extends Base {
       return;
     }
     let checking: Thread | null = null;
-    const handle = await watchViews({
-      cwd: appRoot,
-      onRebuild: ({ kind }) => {
-        if (kind !== "change" || !check) return;
-        const previous = checking;
-        checking = new Thread(async () => {
-          await previous?.join();
-          await this.typecheck(cwd, appRoot);
-        });
-      },
-      onError: report,
-    });
+    const handles = [];
+    for (const root of appRoot === cwd ? [cwd] : [appRoot, cwd]) {
+      handles.push(
+        await watchViews({
+          cwd: root,
+          onRebuild: ({ kind }) => {
+            if (kind !== "change" || !check) return;
+            const previous = checking;
+            checking = new Thread(async () => {
+              await previous?.join();
+              await this.typecheck(cwd, appRoot);
+            });
+          },
+          onError: report,
+        }),
+      );
+    }
     await buildAutoload({ cwd: appRoot });
     const autoload = await watchAutoload(report);
     const interrupted = new Promise<void>((resolve) => trap("INT", () => resolve()));
     if (check) await this.typecheck(cwd, appRoot);
     await interrupted;
-    handle.close();
+    for (const handle of handles) handle.close();
     await autoload.close();
   }
 
