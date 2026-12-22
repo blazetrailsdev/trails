@@ -198,8 +198,6 @@ describe("Dalli::Client across two servers", () => {
     onTestFinished(() => error.mockRestore());
     const good = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`good_${i}`, i]));
     await expect(client.setMulti({ ...good, bad: () => {} })).rejects.toThrow(MarshalError);
-    await client.close();
-
     expect(error.mock.calls[0][0]).toMatch(/^Marshalling error for key 'bad'/);
     expect(error).toHaveBeenCalledTimes(2);
     const written = stats.flatMap(({ opcodes }) => opcodes).filter((op) => op === OP.SETQ);

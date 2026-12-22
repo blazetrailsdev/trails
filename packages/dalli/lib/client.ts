@@ -952,6 +952,7 @@ export class Client {
     ttl: number,
     reqOptions: RequestOptions,
   ): Promise<void> {
+    if (Object.keys(hash).length === 0) return;
     const grouping = this.keyGrouping();
     for (;;) {
       try {
@@ -1006,6 +1007,7 @@ export class Client {
    * @noRailsEquivalent PERMANENT
    */
   async pipelinedDeletes(keys: unknown[], reqOptions: RequestOptions): Promise<number> {
+    if (keys.length === 0) return 0;
     const grouping = this.keyGrouping();
     for (;;) {
       try {
