@@ -17,7 +17,7 @@ class TestTimezone extends Timezone {
   readonly periodsForLocalResult: TimezonePeriod[];
   readonly transitionsUpToResult: TimezoneTransition[];
   time: Time | null = null;
-  localTime: Time | null = null;
+  localTimeArg: Time | null = null;
   to: Time | null = null;
   from: Time | null = null;
 
@@ -41,7 +41,7 @@ class TestTimezone extends Timezone {
 
   override periodsForLocal(localTime: Time): TimezonePeriod[] {
     if (localTime == null) throw new ArgumentError("linked zone exception: nil");
-    this.localTime = localTime;
+    this.localTimeArg = localTime;
     return this.periodsForLocalResult;
   }
 
@@ -113,7 +113,7 @@ describe("TCLinkedTimezone", () => {
       const tz = new LinkedTimezone(new LinkedTimezoneInfo("Test/Zone", "Test/Linked"));
       const t = Time.utc(2006, 6, 27, 23, 12, new Rational(281, 10));
       expect(tz.periodsForLocal(t)).toBe(linkedTz.periodsForLocalResult);
-      expect(linkedTz.localTime).toBe(t);
+      expect(linkedTz.localTimeArg).toBe(t);
     });
   });
 
@@ -123,7 +123,7 @@ describe("TCLinkedTimezone", () => {
       const t = Time.utc(2006, 6, 27, 23, 12, 28);
       expect(linkedTz.periodsForLocalResult).toEqual([]);
       expect(tz.periodsForLocal(t)).toBe(linkedTz.periodsForLocalResult);
-      expect(linkedTz.localTime).toBe(t);
+      expect(linkedTz.localTimeArg).toBe(t);
     });
   });
 
