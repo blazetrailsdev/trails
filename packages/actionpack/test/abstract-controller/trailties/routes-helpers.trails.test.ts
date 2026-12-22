@@ -296,6 +296,53 @@ describe("RoutesHelpers.with (trails)", () => {
       expect(rbObjRespondTo(new klass(), "missing")).toBe(false);
     }
     expect(rbObjRespondTo(new below(), "barUrl")).toBe(true);
+
+    let calls = 0;
+    class Own extends foo {
+      respondToMissing(name: string, includeAll: boolean = false): boolean {
+        calls++;
+        return rbCallSuper(this, Own.prototype.respondToMissing, name, includeAll) as boolean;
+      }
+    }
+    constSet(TopLevel, "LazyOwn", Own);
+    RoutesHelpers.inherited(Own);
+    const mid = constSet(TopLevel, "LazyMid", class extends foo {});
+    RoutesHelpers.inherited(mid);
+    const Mine = {
+      respondToMissing(this: object, name: string, includeAll: boolean = false): boolean {
+        calls++;
+        return rbCallSuper(this, Mine.respondToMissing, name, includeAll) as boolean;
+      },
+    };
+    include(mid, Mine);
+    for (const klass of [Own, mid, class extends Own {}, class extends mid {}]) {
+      calls = 0;
+      expect(rbObjRespondTo(new klass(), "missing")).toBe(false);
+      expect(calls).toBe(1);
+      expect(rbObjRespondTo(new klass(), "barUrl")).toBe(true);
+    }
+  });
+
+  it("a class that includes the wired url helpers itself can override one and call super", () => {
+    const app = new RouteSet();
+    app.draw(function () {
+      this.get("bar", { to: "bar#index", as: "bar" });
+    });
+    const base = class {
+      declare barUrl: (options: object) => string;
+    };
+    RoutesHelpers.with(app)(base);
+    const klass = class extends base {};
+    Object.defineProperty(klass.prototype, "barUrl", {
+      value(this: object, options: object): string {
+        const { barUrl } = base.prototype;
+        return `${barUrl.call(this as never, options)}?sub`;
+      },
+      writable: true,
+      configurable: true,
+    });
+    include(klass, app.urlHelpers());
+    expect(new klass().barUrl({ host: "example.com" })).toBe("http://example.com/bar?sub");
   });
 
   it("redefines a getter-only _routes the class extended from UrlFor::ClassMethods", () => {

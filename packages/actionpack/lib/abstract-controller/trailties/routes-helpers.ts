@@ -56,12 +56,6 @@ Object.defineProperty(RoutesHelpers, "with", {
         const previous = Object.getOwnPropertyDescriptor(owner, key);
         const isWired = (self: object): boolean =>
           self === cls || (self as { constructor?: unknown }).constructor === cls;
-        const isIncludedBelow = (self: object, method: unknown): boolean => {
-          for (let o: object | null = self; o && o !== owner; o = Object.getPrototypeOf(o)) {
-            if (Object.getOwnPropertyDescriptor(o, key)?.value === method) return true;
-          }
-          return false;
-        };
         const fallback = (self: object): unknown => {
           if (previous) return previous.get ? previous.get.call(self) : previous.value;
           return (
@@ -76,8 +70,12 @@ Object.defineProperty(RoutesHelpers, "with", {
             enumerable: false,
             writable: true,
             value: function (this: object, ...args: unknown[]): unknown {
-              if (!isWired(this) && !isIncludedBelow(this, method)) return method.apply(this, args);
-              return (fallback(this) as (...args: unknown[]) => unknown).apply(this, args);
+              const next = isWired(this)
+                ? fallback(this)
+                : isModuleIncluded(this.constructor as unknown as ClassModule, mod)
+                  ? (fallback(this) ?? method)
+                  : method;
+              return (next as (...args: unknown[]) => unknown).apply(this, args);
             },
           };
         }
