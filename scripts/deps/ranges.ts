@@ -1,7 +1,6 @@
 import { type Manifest, PUBLISHED } from "./workspace.js";
 
 type Version = [major: number, minor: number, patch: number];
-/** `hi` is exclusive, and `null` for a range with no upper bound. */
 type Bounds = { lo: Version; hi: Version | null };
 
 const COMPARATOR = /^(\^|~|>=|<=|>|<|=)?v?(\d+)(?:\.(\d+|[x*]))?(?:\.(\d+|[x*]))?(?:[-+].*)?$/;
@@ -17,7 +16,6 @@ function comparatorBounds(comparator: string): Bounds {
   const given = digits.filter((d) => d !== undefined && d !== "x" && d !== "*").map(Number);
   const [major, minor = 0, patch = 0] = given;
   const lo: Version = [major, minor, patch];
-  // The first version past everything a partial (`7`, `7.1`) or full version names.
   const past: Version =
     given.length === 1
       ? [major + 1, 0, 0]
@@ -43,7 +41,6 @@ function comparatorBounds(comparator: string): Bounds {
   }
 }
 
-/** A release line: the major, or `0.<minor>` below 1.0, where a minor may break. */
 const line = ([major, minor]: Version): string => (major > 0 ? `${major}` : `0.${minor}`);
 
 function linesOf({ lo, hi }: Bounds): string[] {
@@ -61,7 +58,10 @@ function linesOf({ lo, hi }: Bounds): string[] {
   return lines;
 }
 
-/** The release lines `range` admits that no version in `installed` is on. */
+/**
+ * The release lines `range` admits that no version in `installed` is on. A line
+ * is a major, or `0.<minor>` below 1.0, where a minor may break.
+ */
 export function untestedLines(range: string, installed: Iterable<string>): string[] {
   const tested = new Set(
     [...installed].map((v) => line(v.split(/[.+-]/, 3).map(Number) as Version)),

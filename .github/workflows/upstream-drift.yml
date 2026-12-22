@@ -1,7 +1,3 @@
-# Weekly report of newer upstream Ruby tags and npm majors (RFC 0284). It
-# replaces the body of one standing issue, "Upstream drift", and opens no PR.
-# The job that runs repository code can only read. The job that can write issues
-# checks nothing out: it copies the report's text into the issue.
 name: Upstream drift
 
 on:
@@ -49,7 +45,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TITLE: Upstream drift
         run: |
-          # Only the issue this workflow opened: anyone can open one with its title.
           open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --app github-actions \
             --search "\"$TITLE\" in:title" --json number,title \
             -q "map(select(.title == \"$TITLE\"))[0].number // empty")

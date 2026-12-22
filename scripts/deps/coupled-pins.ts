@@ -10,7 +10,8 @@ export const refOf = (source: string): string => SOURCES.find((s) => s.name === 
 export function railsNpmVersion(ref: string): string {
   const [major, minor, tiny, ...rest] = ref.replace(/^v/, "").split(".");
   const pre = rest.join(".");
-  if (/[a-z]/.test(pre)) return `${major}.${minor}.${Number(tiny) * 100}-${pre.replace(".", "-")}`;
+  if (/[a-z]/.test(pre))
+    return `${major}.${minor}.${Number(tiny) * 100}-${pre.replaceAll(".", "-")}`;
   return `${major}.${minor}.${Number(tiny) * 100 + Number(pre)}`;
 }
 

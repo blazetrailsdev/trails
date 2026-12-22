@@ -56,16 +56,15 @@ export function lockedGems(lock: string): Map<string, string> {
 
 type Lock = { label: string; gems: ReadonlyMap<string, string> };
 
-/** `upTo` is the newest version the hold allows; `null` allows none. */
 type Hold = { upTo: number[] | null; reason: string };
 
-/** The sources whose Gemfile.lock holds others. No lock holds these two. */
 const LOCKS = ["rails", "campfire"];
 const MRI = ["ruby", "did_you_mean"];
 
 /**
  * vendor/README.md's dependent-source rule: a pin at or behind the version a
  * lock resolves follows that lock, and a pin past it does not.
+ * `upTo` is the newest version the hold allows, and `null` allows none.
  */
 export function holdOf(source: UpstreamSource, locks: readonly Lock[]): Hold | null {
   if (LOCKS.includes(source.name)) return null;
@@ -92,7 +91,6 @@ interface SourceDrift {
   available: NewerTag[];
   held: NewerTag[];
   reason: string | null;
-  /** Why the source could not be compared. */
   unwatched?: string;
   unreachable?: string;
 }
@@ -112,7 +110,6 @@ export function sourceDrift(
   if (hold === null) return { ...drift, available: newer };
   const { upTo, reason } = hold;
   const allows = (parts: number[] = []) => upTo !== null && compareParts(parts, upTo) <= 0;
-  // A step's newest tag can be past the lock while an older one is not.
   const allowed = tags.filter((tag) => allows(tagVersion(tag)?.parts));
   const held = newer.filter(({ parts }) => !allows(parts));
   return { ...drift, available: newerTags(ref, allowed) ?? [], held, reason };
@@ -270,7 +267,6 @@ export async function collect(): Promise<Report> {
   };
   const [locks, outdated, installed, all] = await Promise.all([
     Promise.all(LOCKS.map((name) => attempt(() => readLock(name)))),
-    // It exits 1 when anything is outdated.
     attempt(async (): Promise<Record<string, { latest: string }>> =>
       JSON.parse(await run("pnpm", ["outdated", "-r", "--format", "json"], [0, 1])),
     ),

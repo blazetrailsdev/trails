@@ -52,7 +52,6 @@ export async function installedVersions(): Promise<Map<string, Set<string>>> {
     for (const field of DECLARED)
       for (const [name, { version }] of Object.entries(importer[field] ?? {})) {
         if (version.startsWith("link:")) continue;
-        // `7.3.1(@types/node@26.6.11)`, or `typescript@5.9.3` for an npm: alias.
         const bare = version.replace(/\(.*$/, "").replace(/^.+@/, "");
         versions.set(name, (versions.get(name) ?? new Set()).add(bare));
       }

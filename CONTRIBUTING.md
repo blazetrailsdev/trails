@@ -216,8 +216,14 @@ needs nothing. `[dependabot skip]` in the message lets Dependabot still rebase
 over your commit.
 
 A published range may not admit a major, or a minor below 1.0, that CI does not
-install (`scripts/deps/ranges.test.ts`). When a bump breaks the port, narrow the
-range in the same PR.
+install (`scripts/deps/ranges.test.ts`): semver lets either break. A caret or
+tilde range inside the installed major passes, although CI runs one version of
+it. semver promises the rest are compatible, and an exact pin would give an app a
+second copy of a dependency, or a peer it cannot satisfy, on every patch release.
+When a release breaks that promise, narrow the range in the PR that finds it.
+
+`pnpm-lock.yaml` must stay one YAML document. GitHub's dependency graph does not
+read a two-document one, and Dependabot raises no alert without the graph.
 
 ## Measuring progress
 
