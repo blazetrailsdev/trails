@@ -54,6 +54,8 @@ import { XPathVisitor } from "../css/xpath-visitor.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
 
+const decoratorMethods = new WeakSet<object>();
+
 export class Document extends Node {
   declare css: (...args: unknown[]) => NodeSet;
   declare atCss: (...args: unknown[]) => Node | null;
@@ -542,19 +544,10 @@ export class Document extends Node {
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
-   * @perf 1.9x — PERMANENT
    */
   _undecorate<T extends object>(node: T): T {
-    for (const [klass, list] of this._decorators ?? []) {
-      if (!(node instanceof (klass as typeof Node))) continue;
-
-      for (const mod of list) {
-        for (const [name, value] of Object.entries(mod)) {
-          if (Object.getOwnPropertyDescriptor(node, name)?.value === value) {
-            Reflect.deleteProperty(node, name);
-          }
-        }
-      }
+    for (const [name, value] of Object.entries(Object.getOwnPropertyDescriptors(node))) {
+      if (decoratorMethods.has(value.value)) Reflect.deleteProperty(node, name);
     }
     return node;
   }
@@ -568,6 +561,8 @@ export class Document extends Node {
 
       for (const mod of list) {
         for (const [name, value] of Object.entries(mod)) {
+          if (typeof value !== "function") continue;
+          decoratorMethods.add(value);
           Object.defineProperty(node, name, { value, writable: true, configurable: true });
         }
       }

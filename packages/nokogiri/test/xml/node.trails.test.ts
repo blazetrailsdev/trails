@@ -3,6 +3,7 @@ import { PP } from "@blazetrails/ruby-compat/pp";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, it, expect, vi } from "vitest";
 import { Document } from "../../lib/xml/document.js";
+import { HTML5 } from "../../lib/index.js";
 import { Nokogiri, XML } from "../../lib/namespaces.js";
 import { type Node, nokoXmlNodeWrap } from "../../lib/xml/node.js";
 import { Text } from "../../lib/xml/text.js";
@@ -225,6 +226,19 @@ describe("Nokogiri::XML::Node#dup over libxml2", () => {
     expect("awesome" in div.dup(1, Document.parse("<div/>"))).toBe(false);
     expect("awesome" in div.clone(1, Document.parse("<div/>"))).toBe(true);
     expect("awesome" in div.dup()).toBe(true);
+  });
+
+  it.each([
+    ["libxml2", (source: string) => Document.parse(source)],
+    ["parse5", (source: string) => HTML5.Document.parse(source)],
+  ])("dup drops methods another %s document installed", (_name, parseDoc) => {
+    const doc1 = parseDoc("<div><p>x</p></div>");
+    doc1.decorators(XML.Node).push({ awesome: () => true });
+    const doc2 = parseDoc("<div></div>");
+    const copy = doc1.atCss("p")!.clone(1, doc2);
+    expect(copy.document).toBe(doc2);
+    expect("awesome" in copy).toBe(true);
+    expect("awesome" in copy.dup()).toBe(false);
   });
 
   it("frees an unattached copy with its document", () => {
