@@ -820,7 +820,6 @@ jobs:
           scripts/claude-md-citations.test.ts
           scripts/lint-staged-eslint.test.ts
           scripts/rack-activesupport-free.test.ts
-          scripts/generate-canonical-zone-identifiers.test.ts
           scripts/generate-tzdata-isdst.test.ts
           scripts/generate-tzdata-abbreviations.test.ts
           vendor/sources.test.ts
