@@ -7,10 +7,11 @@ import {
   type RackEnv,
   type RackResponse,
 } from "@blazetrails/rack";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { getAsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
+import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { IndexError } from "@blazetrails/ruby-compat/index-error";
 import { rbNilCheck } from "@blazetrails/ruby-compat/no-method-error";
-import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbInspect, rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
@@ -327,15 +328,16 @@ export class CheckIDRequest {
       this.store,
       () =>
         new Promise((resolve, reject) =>
-          rp.authenticate(this.identifier, immediate, (error, authUrl) =>
-            error != null || authUrl == null
-              ? reject(
-                  isTimeout(error)
-                    ? new Timeout.Error(String(error))
-                    : new OpenIDError(error?.message ?? ""),
-                )
-              : resolve(authUrl),
-          ),
+          rp.authenticate(this.identifier, immediate, (error, authUrl) => {
+            if (isTimeout(error)) return reject(new Timeout.Error(String(error)));
+            if (error != null || authUrl == null)
+              return reject(new OpenIDError(error?.message ?? ""));
+            const index = authUrl.search(/(?<=[?&])openid\.mode=/);
+            const args = [...new URLSearchParams(authUrl.slice(index))];
+            args.sort(([a], [b]) => (a < b ? -1 : 1));
+            const a = args.map(([key, val]) => `${CGI.escape(key)}=${CGI.escape(val)}`);
+            resolve(authUrl.slice(0, index) + a.join("&"));
+          }),
         ),
     );
   }
