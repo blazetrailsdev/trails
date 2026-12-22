@@ -124,6 +124,11 @@ const PARSE5_TREE: Tree<Parse5XPathNode> = {
     if (isParse5Attr(node) || node instanceof NamespaceNode) return node.owner;
     return (node as { parentNode?: Parse5Node | null }).parentNode ?? null;
   },
+  root(node) {
+    let n = node;
+    for (let p = PARSE5_TREE.parent(n); p !== null; p = PARSE5_TREE.parent(n)) n = p;
+    return n;
+  },
   children(node) {
     return isParse5Attr(node) || node instanceof NamespaceNode ? [] : parse5Children(node);
   },
@@ -196,6 +201,12 @@ function libXmlPtr(node: XmlNode): number {
   return (node as unknown as { _nodePtr: number })._nodePtr;
 }
 
+function isLibXmlFragment(node: XmlNode): boolean {
+  return (
+    Nokogiri.LibXml2!.XmlTreeCommonStruct.type(libXmlPtr(node)) === XML.Node.DOCUMENT_FRAG_NODE
+  );
+}
+
 const LIBXML_TREE: Tree<LibXmlXPathNode> = {
   kind(node): NodeKind {
     if (node instanceof NamespaceNode) return "namespace";
@@ -203,6 +214,7 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
     if (node instanceof Nokogiri.LibXml2!.XmlAttribute) return "attribute";
     if (node instanceof Nokogiri.LibXml2!.XmlElement) return "element";
     if (node instanceof Nokogiri.LibXml2!.XmlComment) return "comment";
+    if (isLibXmlFragment(node)) return "fragment";
     if (node.eval("boolean(self::processing-instruction())") === true) {
       return "processing-instruction";
     }
@@ -211,11 +223,22 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
   parent(node) {
     if (node instanceof LibXmlRoot) return null;
     if (node instanceof NamespaceNode) return node.owner;
+    if (isLibXmlFragment(node)) return null;
+    const libxml = Nokogiri.LibXml2!;
+    const parent = libxml.XmlTreeCommonStruct.parent(libXmlPtr(node));
+    if (parent && libxml.XmlTreeCommonStruct.type(parent) === XML.Node.DOCUMENT_FRAG_NODE) {
+      return libxml.createNode(parent);
+    }
     return node.parent ?? libXmlRoot(node.doc);
+  },
+  root(node) {
+    if (node instanceof LibXmlRoot) return node;
+    return libXmlRoot(node instanceof NamespaceNode ? node.owner.doc : node.doc);
   },
   children(node) {
     if (node instanceof LibXmlRoot) {
       const libxml = Nokogiri.LibXml2!;
+      const { DTD_NODE, XINCLUDE_START, XINCLUDE_END } = XML.Node;
       const children: XmlNode[] = [];
       for (
         let child = libxml.XmlTreeCommonStruct.children(
@@ -224,13 +247,15 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
         child;
         child = libxml.XmlTreeCommonStruct.next(child)
       ) {
-        if (libxml.XmlTreeCommonStruct.type(child) !== XML.Node.DTD_NODE) {
+        const type = libxml.XmlTreeCommonStruct.type(child);
+        if (![DTD_NODE, XINCLUDE_START, XINCLUDE_END].includes(type)) {
           children.push(libxml.createNode(child));
         }
       }
       return children;
     }
-    if (!(node instanceof Nokogiri.LibXml2!.XmlElement)) return [];
+    if (node instanceof NamespaceNode) return [];
+    if (!(node instanceof Nokogiri.LibXml2!.XmlElement || isLibXmlFragment(node))) return [];
     return node.find("node()");
   },
   attributes(node) {
@@ -251,7 +276,7 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
       node instanceof Nokogiri.LibXml2!.XmlAttribute
     )
       return node.name;
-    if (node instanceof LibXmlRoot) return "";
+    if (node instanceof LibXmlRoot || isLibXmlFragment(node)) return "";
     return node.eval("local-name()") as string;
   },
   qualifiedName(node) {

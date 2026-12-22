@@ -1,5 +1,5 @@
 import { SyntaxError as NokogiriSyntaxError } from "../syntax-error.js";
-import { XML } from "../namespaces.js";
+import { Nokogiri, XML } from "../namespaces.js";
 
 export class SyntaxError extends NokogiriSyntaxError {
   static aggregate(errors: SyntaxError[]): SyntaxError | null {
@@ -73,3 +73,76 @@ export class SyntaxError extends NokogiriSyntaxError {
 }
 
 XML.SyntaxError = SyntaxError;
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export interface LibxmlStructuredErrorHandlerState {
+  userData: number;
+  handler: number;
+}
+
+const errorLists = new Map<number, SyntaxError[]>();
+let errorListIndex = 0;
+const cHandlers = new Map<typeof nokoErrorArrayPusher, number>();
+
+/** @internal */
+function nokoStructuredErrorFuncSave(handlerState: LibxmlStructuredErrorHandlerState): void {
+  const libxml = Nokogiri.LibXml2!;
+  handlerState.userData = libxml.getValue(libxml.__xmlStructuredErrorContext(), "*");
+  handlerState.handler = libxml.getValue(libxml.__xmlStructuredError(), "*");
+}
+
+/** @internal */
+export function nokoStructuredErrorFuncSaveAndSet(
+  handlerState: LibxmlStructuredErrorHandlerState,
+  userData: SyntaxError[],
+  handler: typeof nokoErrorArrayPusher,
+): void {
+  const libxml = Nokogiri.LibXml2!;
+  nokoStructuredErrorFuncSave(handlerState);
+  if (!cHandlers.has(handler)) cHandlers.set(handler, libxml.addFunction(handler, "vii"));
+  errorLists.set(++errorListIndex, userData);
+  libxml.xmlSetStructuredErrorFunc(errorListIndex, cHandlers.get(handler)!);
+}
+
+/** @internal */
+export function nokoStructuredErrorFuncRestore(
+  handlerState: LibxmlStructuredErrorHandlerState,
+): void {
+  const libxml = Nokogiri.LibXml2!;
+  errorLists.delete(libxml.getValue(libxml.__xmlStructuredErrorContext(), "*"));
+  libxml.xmlSetStructuredErrorFunc(handlerState.userData, handlerState.handler);
+}
+
+/** @internal */
+export function nokoErrorArrayPusher(ctx: number, error: number): void {
+  const list = errorLists.get(ctx)!;
+  list.push(nokoXmlSyntaxErrorWrap(error));
+}
+
+/** @internal */
+function nokoXmlSyntaxErrorWrap(error: number): SyntaxError {
+  const libxml = Nokogiri.LibXml2!;
+  const { XmlErrorStruct } = libxml;
+  const rbstrOrQnil = (str: number): string | null => (str ? libxml.UTF8ToString(str) : null);
+
+  const klass = XmlErrorStruct.domain(error) === 12 ? XML.XPath.SyntaxError : SyntaxError;
+
+  const e = new klass(rbstrOrQnil(XmlErrorStruct.message(error)) ?? undefined);
+
+  return Object.assign(e, {
+    domain: XmlErrorStruct.domain(error),
+    code: XmlErrorStruct.code(error),
+    level: XmlErrorStruct.level(error),
+    file: rbstrOrQnil(XmlErrorStruct.file(error)),
+    line: XmlErrorStruct.line(error),
+    path: libxml.xmlGetNodePath(XmlErrorStruct.node(error)),
+    str1: rbstrOrQnil(XmlErrorStruct.str1(error)),
+    str2: rbstrOrQnil(XmlErrorStruct.str2(error)),
+    str3: rbstrOrQnil(XmlErrorStruct.str3(error)),
+    int1: XmlErrorStruct.int1(error),
+    column: XmlErrorStruct.int2(error),
+  });
+}

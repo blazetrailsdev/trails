@@ -31,6 +31,12 @@ import { NodeSet } from "./node-set.js";
 import { Node as PPNode } from "./pp/node.js";
 import { SaveOptions } from "./node/save-options.js";
 import * as Searchable from "./searchable.js";
+import {
+  nokoErrorArrayPusher,
+  nokoStructuredErrorFuncRestore,
+  nokoStructuredErrorFuncSaveAndSet,
+  SyntaxError,
+} from "./syntax-error.js";
 import { ClassResolver } from "../class-resolver.js";
 import * as Parse5 from "./node/parse5.js";
 import { isParse5Node } from "./node/parse5.js";
@@ -67,6 +73,8 @@ export class Node {
   static readonly ATTRIBUTE_DECL = 16;
   static readonly ENTITY_DECL = 17;
   static readonly NAMESPACE_DECL = 18;
+  static readonly XINCLUDE_START = 19;
+  static readonly XINCLUDE_END = 20;
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
 
@@ -943,6 +951,23 @@ export class Node {
   }
 
   /** @internal */
+  protected processXincludes(flags: number): this {
+    if (isParse5Node(this._node)) return Parse5.xincludeProcessTreeFlags();
+    const cNode = this.pointerId;
+
+    if (
+      !Nokogiri.LibXml2!.XmlTreeCommonStruct.parent(cNode) &&
+      nokoXmlNodeXincludeElementP(cNode)
+    ) {
+      throw new RuntimeError("cannot process XInclude on an unlinked <xi:include> node");
+    }
+
+    nokoXmlNodeProcessXincludeSubtree(cNode, flags);
+
+    return this;
+  }
+
+  /** @internal */
   protected setNamespace(namespace: Namespace | null): void {
     if (isParse5Node(this._node)) return Parse5.setNamespace.call(this, namespace);
     const libxml = Nokogiri.LibXml2!;
@@ -1011,6 +1036,41 @@ function relinkNamespace(reparented: Node): void {
   ) {
     libxml.xmlSetNs(cReparented, libxml.XmlNodeStruct.namespace(cParent));
   }
+}
+
+/** @internal */
+function nokoXmlNodeProcessXincludeSubtree(cNode: number, cFlags: number): void {
+  const rbErrors: SyntaxError[] = [];
+  const handlerState = { userData: 0, handler: 0 };
+
+  nokoStructuredErrorFuncSaveAndSet(handlerState, rbErrors, nokoErrorArrayPusher);
+
+  const status = Nokogiri.LibXml2!.xmlXIncludeProcessTreeFlags(cNode, cFlags);
+
+  nokoStructuredErrorFuncRestore(handlerState);
+
+  if (status < 0) {
+    const exception = SyntaxError.aggregate(rbErrors);
+
+    if (exception !== null) {
+      throw exception;
+    } else {
+      throw new RuntimeError("Could not perform xinclude substitution");
+    }
+  }
+}
+
+/** @internal */
+function nokoXmlNodeXincludeElementP(cNode: number): boolean {
+  const { XmlNodeStruct, XmlNsStruct, XmlTreeCommonStruct } = Nokogiri.LibXml2!;
+  return (
+    XmlTreeCommonStruct.type(cNode) === Node.ELEMENT_NODE &&
+    XmlTreeCommonStruct.name_(cNode) === "include" &&
+    XmlNodeStruct.namespace(cNode) !== 0 &&
+    ["http://www.w3.org/2001/XInclude", "http://www.w3.org/2003/XInclude"].includes(
+      XmlNsStruct.href(XmlNodeStruct.namespace(cNode)),
+    )
+  );
 }
 
 /** @internal */

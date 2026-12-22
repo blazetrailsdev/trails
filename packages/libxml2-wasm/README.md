@@ -4,14 +4,63 @@
 the libxml2 exports that `@blazetrails/nokogiri` and `@blazetrails/libxml-ruby`
 call and upstream does not export:
 
+- `htmlCreateFileParserCtxt`
+- `htmlCreateMemoryParserCtxt`
+- `htmlCreatePushParserCtxt`
+- `htmlEntityLookup`
+- `htmlNewDoc`
+- `htmlNodeDump`
+- `htmlParseChunk`
+- `htmlParseDocument`
+- `htmlReadIO`
+- `htmlReadMemory`
 - `htmlTagLookup`
 - `xmlAddDocEntity`
-- `xmlCopyDoc`, `xmlCopyNode`, `xmlDocCopyNode`
-- `xmlNewDocFragment`, `xmlNewDocPI`
+- `xmlBuildURI`
+- `xmlCopyDoc`
+- `xmlCopyNode`
+- `xmlCreateFileParserCtxt`
+- `xmlCreateIntSubset`
+- `xmlCreateIOParserCtxt`
+- `xmlCreateMemoryParserCtxt`
+- `xmlCreatePushParserCtxt`
+- `xmlCtxtGetLastError`
+- `xmlCtxtGetOptions`
+- `xmlCtxtSetOptions`
+- `xmlDocCopyNode`
+- `xmlEncodeSpecialChars`
+- `xmlFreeNs`
+- `xmlFreePropList`
+- `xmlGetNoNsProp`
+- `xmlGetNsProp`
+- `xmlGetProp`
+- `xmlHashScan`
+- `xmlIsBlankNode`
+- `xmlNewDocFragment`
+- `xmlNewDocPI`
+- `xmlNewDtd`
+- `xmlNodeAddContent`
+- `xmlNodeDumpOutput`
+- `xmlNodeGetBase`
+- `xmlNodeGetSpacePreserve`
+- `xmlNodeSetName`
+- `xmlNodeSetSpacePreserve`
+- `xmlParseChunk`
+- `xmlParseDocument`
 - `xmlParseInNodeContext`
 - `xmlReadIO`
-- `xmlXIncludeProcessTreeFlags`, `xmlXIncludeSetFlags`
-- `getValue`, `setValue`, `UTF8ToString`
+- `xmlReplaceNode`
+- `xmlSAX2GetEntity`
+- `xmlSAX2StartDocument`
+- `xmlSetStructuredErrorFunc`
+- `xmlSplitQName2`
+- `xmlStrdup`
+- `__xmlStructuredError`
+- `__xmlStructuredErrorContext`
+- `xmlSwitchEncodingName`
+- `xmlXIncludeProcessTreeFlags`
+- `xmlXIncludeSetFlags`
+- `getValue`, `setValue`, `UTF8ToString`, `heapU8`
 
 Those packages depend on it under the name `libxml2-wasm`, so
 `libxml2-wasm/lib/*` imports resolve here. Apart from the added exports it is

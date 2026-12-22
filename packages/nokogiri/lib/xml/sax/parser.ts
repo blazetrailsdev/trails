@@ -11,7 +11,9 @@ export class Parser {
   parse(data: string | Readable): null {
     let doc: LibXmlDocument;
     try {
-      doc = Nokogiri.LibXml2!.XmlDocument.fromString(readSource(data));
+      const { XmlDocument } = Nokogiri.LibXml2!;
+      const xml = readSource(data);
+      doc = typeof xml === "string" ? XmlDocument.fromString(xml) : XmlDocument.fromBuffer(xml);
     } catch (e) {
       if (e instanceof Nokogiri.LibXml2!.XmlParseError) {
         for (const detail of e.details) {
