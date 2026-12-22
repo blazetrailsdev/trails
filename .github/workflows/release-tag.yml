@@ -28,14 +28,14 @@ jobs:
           set -euo pipefail
           version="$(jq -r .version packages/trails/package.json)"
           tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists; nothing to do"
+            exit 0
+          fi
           stray=$(jq -r --arg v "$version" 'select(.private != true and .version != $v) | input_filename' packages/*/package.json)
           if [ -n "$stray" ]; then
             echo "::error::not at $version, so not a lockstep release: $stray"
             exit 1
-          fi
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
-            echo "$tag already exists; nothing to do"
-            exit 0
           fi
           git tag "$tag" "$GITHUB_SHA"
           git push origin "refs/tags/$tag"
