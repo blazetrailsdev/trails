@@ -67,10 +67,11 @@ scp_rig() {
 }
 remote_args() { printf '%q ' "$@"; }
 
-ssh_rig bash -s -- "$(remote_args "$REPO" "$OLD_REF" "$NEW_REF" "$BENCH" "$PAIRS")" <<'REMOTE'
+ssh_rig bash -s -- "$(remote_args "$REPO" "$OLD_REF" "$NEW_REF" "$BENCH" "$PAIRS" "${BENCH_ENV:-}")" <<'REMOTE'
 set -euo pipefail
 export PATH="/opt/node/bin:/opt/ruby/bin:$PATH"
 repo=$1 bench=$4
+for e in $6; do export "$e"; done
 for side in old new; do
   ref=$([ $side = old ] && echo "$2" || echo "$3")
   git -C ~/trails-$side fetch -q "$repo" "$ref"

@@ -247,6 +247,11 @@ than on v0.1.0-alpha0.16. That was the smaller starting heap described above: bo
 135 KB of live heap per socket, and main's web process used 255 MB before the sockets
 opened against 261 MB.
 
+The same comparison on one rig boot, 2026-12-22, four cable rounds: live heap per socket
++0.54% (+0.27 to +1.2%), memory per socket −17.9% (−30 to +9.7%), delivery p95 −0.76%, and web
+CPU per delivery +3.48% (+0.63 to +5.0%), which `cable-cpu-per-delivery-up-since-alpha0-16`
+tracks.
+
 A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
 gives k6 the core the web process does not use (`K6_CPUS=2-3`), which it shares with the
 worker.
