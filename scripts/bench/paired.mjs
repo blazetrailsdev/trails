@@ -40,7 +40,11 @@ for (const [metric, limit] of Object.entries(METRICS)) {
     if (old?.[metric] == null || cur?.[metric] == null || old[metric] === 0) continue;
     diffs.push(((cur[metric] - old[metric]) / old[metric]) * 100);
   }
-  if (diffs.length === 0) continue;
+  if (diffs.length === 0) {
+    if (gate?.includes(metric) && limit.fail !== undefined)
+      result.failed.push(`${metric}: not measured`);
+    continue;
+  }
   const mean = diffs.reduce((s, d) => s + d, 0) / diffs.length;
   const r = (x) => +x.toFixed(2);
   result.metrics[metric] = {

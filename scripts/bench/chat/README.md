@@ -228,7 +228,7 @@ the new ref alone and makes no comparison. The seed is cached under a key of the
 scripts, `build.sh`, `config/database.ts` and `db/`.
 
 The job fails when a pass's mean rises above its gate: allocated bytes per request +2%,
-live heap per socket +3%. Memory per socket above +10% is an Actions warning. CPU and
+live heap per socket +3%, or when a gated metric was not measured. Memory per socket above +10% is an Actions warning. CPU and
 latency are recorded but not checked, since a shared runner's timing is too noisy. A run
 that crosses the k6 thresholds fails its pass. The limits come from this calibration on
 the hosted runner, 2026-12-22, 10 rounds per pass over five runners:
