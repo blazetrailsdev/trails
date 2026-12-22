@@ -146,6 +146,7 @@ import {
   attributes as _attributes,
   AttributeMethods as _AttributeMethods,
   ClassMethods as AttributeMethodsClassMethods,
+  isAttributeMethodsGenerated as _isAttributeMethodsGenerated,
   defineAttributeMethods as _defineAttributeMethods,
   aliasAttribute as _aliasAttribute,
   undefineAttributeMethods as _undefineAttributeMethods,
@@ -576,6 +577,7 @@ export class Base extends Model {
   declare static generatedAssociationMethods: typeof _Core.generatedAssociationMethods;
   /** @internal */
   declare static _generatedAttributeMethods?: GeneratedAttributeMethods;
+  declare static isAttributeMethodsGenerated: typeof _isAttributeMethodsGenerated;
   declare static defineAttributeMethods: typeof _defineAttributeMethods;
   declare static undefineAttributeMethods: typeof _undefineAttributeMethods;
   declare static aliasAttribute: typeof _aliasAttribute;
@@ -2104,6 +2106,7 @@ include(Base, _TokenFor);
 include(Base, SignedId.SignedId);
 include(Base, Marshalling.Methods);
 extend(Base, {
+  isAttributeMethodsGenerated: _isAttributeMethodsGenerated,
   defineAttributeMethods: _defineAttributeMethods,
   undefineAttributeMethods: _undefineAttributeMethods,
   aliasAttribute: _aliasAttribute,

@@ -12,7 +12,9 @@ function adapterWith(raw: unknown): Mysql2Adapter {
 async function promiseConnection(base: object) {
   const PromiseConnection = (mysql as unknown as { PromiseConnection: new (c: object) => unknown })
     .PromiseConnection;
-  const connection = new PromiseConnection(Object.assign(Object.create({ on() {} }), base));
+  const connection = new PromiseConnection(
+    Object.assign(Object.create({ on() {}, config: {} }), base),
+  );
   const createConnection = vi
     .spyOn(mysql, "createConnection")
     .mockResolvedValue(connection as never);
