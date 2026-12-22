@@ -135,7 +135,7 @@ function captureHooks(suite: Parameters<typeof getHooks>[0]): void {
         try {
           return await hook.apply(this, args);
         } catch (exception) {
-          const e = testCase?.sanitizeException(exception as Error) ?? exception;
+          const e = testCase === undefined ? exception : sanitize(testCase, exception);
           if (name === "beforeEach" && testCase !== undefined)
             (raised.get(testCase) ?? raised.set(testCase, []).get(testCase)!).push(e);
           throw e;
@@ -146,6 +146,12 @@ function captureHooks(suite: Parameters<typeof getHooks>[0]): void {
       hooks[i] = captureHookExceptions;
     });
   }
+}
+
+function sanitize(testCase: Test, e: unknown): unknown {
+  if (Test.PASSTHROUGH_EXCEPTIONS.some((klass) => e instanceof klass)) return e;
+  if (e instanceof Assertion) return e;
+  return testCase.sanitizeException(e as Error);
 }
 
 const collector = getCurrentSuite();
@@ -192,12 +198,14 @@ beforeEach(async (context: TestContext) => {
       try {
         await run();
       } catch (exception) {
-        const e = context.testCase.sanitizeException(exception as Error);
+        const e = sanitize(context.testCase, exception);
         if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
           const body = captured.get(context.testCase)!;
           body.at = context.task.result?.errors?.length ?? 0;
           body.count = Array.isArray(e) ? e.length : 1;
-          context.testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e));
+          context.testCase.failures.push(
+            e instanceof Assertion ? e : new UnexpectedError(e as Error),
+          );
         }
         throw e;
       }
@@ -214,12 +222,12 @@ beforeEach(async (context: TestContext) => {
   try {
     for (const hook of Test.SETUP_METHODS) await rbFSend(testCase, hook);
   } catch (exception) {
-    const e = testCase.sanitizeException(exception as Error);
+    const e = sanitize(testCase, exception);
     if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
       const body = captured.get(testCase)!;
       body.at = body.from;
       body.count = 1;
-      testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e));
+      testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));
     }
     throw e;
   }
