@@ -360,6 +360,19 @@
         "devise@v5.0.4"
       ]
     },
+    "@blazetrails/devise-i18n": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/devise",
+        "@blazetrails/i18n",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties"
+      ],
+      "upstreams": [
+        "devise-i18n@v1.12.1"
+      ]
+    },
     "@blazetrails/devise-passwordless": {
       "license": "MIT",
       "dependencies": [
@@ -1160,7 +1173,10 @@
       "dependencies": [
         "@blazetrails/ruby-compat"
       ],
-      "upstreams": []
+      "upstreams": [
+        "i18n-spec@v0.6.0",
+        "iso@v0.4.0"
+      ]
     },
     "@blazetrails/warden": {
       "license": "MIT",

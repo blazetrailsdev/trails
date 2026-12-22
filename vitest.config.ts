@@ -503,6 +503,10 @@ const alias = {
   "@blazetrails/ruby-compat/": path.resolve(__dirname, "packages/ruby-compat/lib") + "/",
   "@blazetrails/ruby-compat": path.resolve(__dirname, "packages/ruby-compat/lib/index.ts"),
   "@blazetrails/bcrypt": path.resolve(__dirname, "packages/bcrypt/lib/index.ts"),
+  "@blazetrails/vitest-matchers/i18n-spec": path.resolve(
+    __dirname,
+    "packages/vitest-matchers/lib/i18n-spec/index.ts",
+  ),
   "@blazetrails/vitest-matchers/setup": path.resolve(
     __dirname,
     "packages/vitest-matchers/lib/setup.ts",
@@ -547,6 +551,7 @@ const alias = {
   "@blazetrails/autolink/": path.resolve(__dirname, "packages/autolink/lib") + "/",
   "@blazetrails/addressable/": path.resolve(__dirname, "packages/addressable/lib") + "/",
   "@blazetrails/orm-adapter/": path.resolve(__dirname, "packages/orm-adapter/lib") + "/",
+  "@blazetrails/devise-i18n/": path.resolve(__dirname, "packages/devise-i18n/lib") + "/",
   "@blazetrails/devise-passwordless/":
     path.resolve(__dirname, "packages/devise-passwordless/lib") + "/",
   "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
@@ -713,6 +718,10 @@ const aliasEntries = [
       __dirname,
       "packages/omniauth-rails-csrf-protection/lib/trails-csrf-protection.ts",
     ),
+  },
+  {
+    find: /^@blazetrails\/devise-i18n$/,
+    replacement: path.resolve(__dirname, "packages/devise-i18n/lib/devise-i18n.ts"),
   },
   {
     find: /^@blazetrails\/devise-passwordless$/,
@@ -1097,6 +1106,7 @@ export default defineConfig({
             "packages/orm-adapter/**",
             "packages/devise/**",
             "packages/devise-passwordless/**",
+            "packages/devise-i18n/test/generators/**",
             "packages/devise-security/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
@@ -1197,6 +1207,7 @@ export default defineConfig({
             "packages/actionmailbox/test/generators/**/*.test.ts",
             "packages/actiontext/test/generators/**/*.test.ts",
             "packages/devise/test/generators/**/*.test.ts",
+            "packages/devise-i18n/test/generators/**/*.test.ts",
             "packages/devise-passwordless/test/generators/**/*.test.ts",
             "packages/devise-security/test/test-install-generator.test.ts",
             "packages/responders/test/generators/**/*.test.ts",

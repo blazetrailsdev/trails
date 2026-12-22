@@ -1,0 +1,25 @@
+<h2><%= t(".change_your_password") %></h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: passwordPath(resourceName()), html: { method: "put" } }, async (f) => { %>
+  <%= await render("devise/shared/error_messages", { resource: resource() }) %>
+  <%= f.hiddenField("reset_password_token") %>
+
+  <div class="field">
+    <%= f.label("password", t(".new_password")) %><br />
+    <% if (this.minimumPasswordLength != null && this.minimumPasswordLength !== false) { %>
+      <em><%= t("devise.shared.minimum_password_length", { count: this.minimumPasswordLength }) %></em><br />
+    <% } %>
+    <%= f.passwordField("password", { autofocus: true, autocomplete: "new-password" }) %>
+  </div>
+
+  <div class="field">
+    <%= f.label("passwordConfirmation", t(".confirm_new_password")) %><br />
+    <%= f.passwordField("passwordConfirmation", { autocomplete: "new-password" }) %>
+  </div>
+
+  <div class="actions">
+    <%= f.submit(t(".change_my_password")) %>
+  </div>
+<% }) %>
+
+<%= await render("devise/shared/links") %>

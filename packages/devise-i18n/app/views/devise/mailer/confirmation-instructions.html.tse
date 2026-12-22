@@ -1,0 +1,5 @@
+<p><%= t(".greeting", { recipient: this.email }) %></p>
+
+<p><%= t(".instruction") %></p>
+
+<p><%= linkTo(t(".action"), confirmationUrl(this.resource, { confirmation_token: this.token })) %></p>
