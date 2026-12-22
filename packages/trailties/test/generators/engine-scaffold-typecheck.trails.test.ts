@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { quietly } from "@blazetrails/activesupport/testing/stream";
+import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
+import { PluginHelpers } from "../support/plugin-helpers.js";
+
+describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
+  for (const args of [["--mountable"], ["--full"], ["--mountable", "--api"], ["--full", "--api"]]) {
+    it(`scaffold type-checks inside ${args.join(" ")} engine`, async () => {
+      const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+      try {
+        await new PluginHelpers().withNewPlugin(`${root}/bukkits`, ...args, async () => {
+          await quietly(() =>
+            rbFBackquote(`bin/trails g scaffold product_line title:string;
+            bin/trails db:migrate`),
+          );
+          expect(await rbFBackquote("bin/trails build 2>&1")).toBe("");
+          if (args.includes("--api")) return;
+          const view = `app/views/${args.includes("--mountable") ? "bukkits/" : ""}product-lines/index.html.tse`;
+          await File.writeAsync(view, `${await File.readAsync(view)}<%= this.noSuchHelper() %>\n`);
+          expect(await rbFBackquote("bin/trails build 2>&1")).toMatch(
+            /index\.html\.tse.*Property 'noSuchHelper' does not exist/,
+          );
+        });
+      } finally {
+        await FileUtils.rmRfAsync(root);
+      }
+    });
+  }
+});

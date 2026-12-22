@@ -33,10 +33,15 @@ export class PluginHelpers {
     await File.writeAsync(gemspecPath, gemspec);
 
     await linkFrameworkPackages(pluginPath);
-    await FileUtils.lnSfAsync(
-      File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/vitest"),
-      `${pluginPath}/node_modules/vitest`,
-    );
+    for (const name of [
+      "node_modules/vitest",
+      "node_modules/vite",
+      "packages/trailties/node_modules/@types/node",
+    ]) {
+      const target = `${pluginPath}/${name.slice(name.indexOf("node_modules/"))}`;
+      await FileUtils.mkdirPAsync(File.dirname(target));
+      await FileUtils.lnSfAsync(File.join(TRAILS_FRAMEWORK_ROOT, name), target);
+    }
     await FileUtils.mkdirPAsync(`${pluginPath}/node_modules/.bin`);
     await FileUtils.lnSfAsync(
       File.join(TRAILS_FRAMEWORK_ROOT, "node_modules/.bin/vitest"),
