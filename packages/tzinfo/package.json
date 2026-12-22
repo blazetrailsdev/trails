@@ -14,6 +14,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
       "default": "./dist/index.js"
     },
     "./data": "./dist/tzinfo-data/tzinfo/data.js",

@@ -316,11 +316,17 @@ describe("registerFeatureLoad", () => {
   });
 
   it("raises LoadError for a feature that is absent or that the platform cannot load", () => {
-    registerFeatureLoad("trails-test/absent", () => {
-      throw Object.assign(new Error("Cannot find module"), { code: "MODULE_NOT_FOUND" });
-    });
+    for (const code of ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"]) {
+      registerFeatureLoad(`trails-test/${code}`, () => {
+        throw Object.assign(new Error("Cannot find module"), { code });
+      });
+    }
     registerFeatureLoad("trails-test/unloadable", () => false);
-    for (const feature of ["trails-test/absent", "trails-test/unloadable"]) {
+    for (const feature of [
+      "trails-test/MODULE_NOT_FOUND",
+      "trails-test/ERR_MODULE_NOT_FOUND",
+      "trails-test/unloadable",
+    ]) {
       expect(() => rbRequireLoaded(feature)).toThrow(LoadError);
     }
   });

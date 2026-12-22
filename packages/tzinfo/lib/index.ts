@@ -9,9 +9,13 @@ type Definition = (rbCObject: typeof TopLevel, rbInclude: typeof include) => voi
 
 registerFeatureLoad("tzinfo/data", (feature) => {
   const { createRequire } = (syncBuiltinLoader()?.("node:module") ?? {}) as {
-    createRequire?(url: string): (id: string) => { default: Definition };
+    createRequire?(url: string): {
+      (id: string): { default: Definition };
+      resolve?: unknown;
+    };
   };
-  if (createRequire === undefined) return false;
-  createRequire(import.meta.url)(`@blazetrails/${feature}`).default(TopLevel, include);
+  const require = createRequire?.(import.meta.url);
+  if (require?.resolve === undefined) return false;
+  require(`@blazetrails/${feature}`).default(TopLevel, include);
   return true;
 });

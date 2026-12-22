@@ -434,8 +434,11 @@ export function rbRequireLoaded(feature: string): Record<string, unknown> {
     try {
       if (!load(feature)) continue;
     } catch (e) {
-      if ((e as { code?: unknown } | null)?.code !== "MODULE_NOT_FOUND") throw e;
-      continue;
+      const code = (e as { code?: unknown } | null)?.code;
+      if (code !== "MODULE_NOT_FOUND" && code !== "ERR_MODULE_NOT_FOUND") throw e;
+      const error = new LoadError((e as Error).message, { cause: e });
+      error.path = feature;
+      throw error;
     }
     rbProvide(feature);
     return rbRequireLoaded(feature);

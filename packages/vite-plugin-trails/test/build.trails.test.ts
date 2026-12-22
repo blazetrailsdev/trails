@@ -109,6 +109,35 @@ describe("vite build with a target", () => {
     expect(await page.text()).toContain("<h1>Posts</h1>");
   }, 180_000);
 
+  it("builds every zone into a client bundle", async () => {
+    await writeFile(
+      join(root, "app/assets/zone.js"),
+      `import { TZInfo } from "@blazetrails/tzinfo";
+const source = TZInfo.DataSource.get();
+globalThis.zones = [source.getTimezoneInfo("Europe/London").identifier];
+try {
+  source.getTimezoneInfo("Nowhere/Special");
+} catch (e) {
+  globalThis.zones.push(e instanceof TZInfo.InvalidTimezoneIdentifier);
+}
+`,
+    );
+    const config = CONFIG(`{ target: "node" }`);
+    await build("", config.replace("app/assets/app.css", "app/assets/zone.js"));
+
+    const assets = join(root, "public/assets/assets");
+    const [file] = (await readdir(assets)).filter((name) => /^app-.*\.js$/.test(name));
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      "--input-type=module",
+      "--eval",
+      `const { getBuiltinModule } = process;
+process.getBuiltinModule = (id) => (id === "node:module" ? undefined : getBuiltinModule(id));
+await import(${JSON.stringify(join(assets, file))});
+console.log(JSON.stringify(globalThis.zones));`,
+    ]);
+    expect(JSON.parse(stdout)).toEqual(["Europe/London", true]);
+  }, 180_000);
+
   it("boots the application from the entry it is given", async () => {
     await mkdir(join(root, "desktop"));
     await writeFile(
@@ -288,6 +317,13 @@ export default {
     }
     if (pathname === "/zone")
       return new Response(TopLevel.TZInfo.DataSource.get().getTimezoneInfo("Europe/London").identifier);
+    if (pathname === "/no-zone") {
+      try {
+        TopLevel.TZInfo.DataSource.get().getTimezoneInfo("Nowhere/Special");
+      } catch (e) {
+        return new Response(rbModName(e.constructor));
+      }
+    }
     if (pathname === "/available")
       return new Response([TopLevel.ActiveStorage.VIPS_AVAILABLE, TopLevel.ActiveStorage.MINIMAGICK_AVAILABLE].join());
     if (pathname === "/variant") {
@@ -333,6 +369,9 @@ import { registerHooks } from "node:module";
 if (${target === "cloudflare-worker"}) {
   const compiled = new Map();
   globalThis.compiledWasm = (url) => compiled.get(url);
+  process.getBuiltinModule("node:module").createRequire = () => (id) => {
+    throw new Error("Module not found: " + id);
+  };
   registerHooks({
     load(url, context, next) {
       if (!url.endsWith(".wasm")) return next(url, context);
@@ -343,7 +382,7 @@ if (${target === "cloudflare-worker"}) {
   });
 }
 const { default: { fetch } } = await import(${JSON.stringify(join(bare, output))});
-for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/available", "${target !== "cloudflare-worker"},true"], ["/zone", "Europe/London"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
+for (const [path, body] of [["/setting", "set at boot"], ["/posts/show", "<h1>Posts</h1>"], ["/trails/action_mailbox/mandrill/inbound_emails", ""], ["/stored", "stored on disk"], ["/guest", "guest initialized"], ["/locales", "hello from the guest,hello from the host,bonjour"], ["/available", "${target !== "cloudflare-worker"},true"], ["/zone", "Europe/London"], ["/no-zone", "TZInfo::InvalidTimezoneIdentifier"], ["/unmatched", "id='route_table'"], ["/railties", ""]]) {
   const response = await fetch(new Request("http://localhost" + path));
   const text = await response.text();
   console.log("served", response.status, text.includes(body));
@@ -362,7 +401,7 @@ process.exit();`;
           env,
         });
         expect(stdout.match(/^served .*$/gm)).toEqual([
-          ...Array<string>(8).fill("served 200 true"),
+          ...Array<string>(9).fill("served 200 true"),
           "served 404 true",
           "served 200 true",
         ]);

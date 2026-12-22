@@ -26,12 +26,7 @@ function newTimestamp<K extends typeof Timestamp = typeof Timestamp>(
   klass: K = Timestamp as K,
 ): InstanceType<K> {
   const time = Time.new(year, month, day, hour, minute, second, offset === "utc" ? 0 : offset);
-  const subsec = time.subsec;
-  return new klass(
-    time.toI(),
-    subsec instanceof Rational ? subsec : subsec === 0 ? 0 : R(subsec, 1),
-    offset,
-  ) as InstanceType<K>;
+  return new klass(time.toI(), time.subsec, offset) as InstanceType<K>;
 }
 
 function timestampWithOffset(

@@ -60,7 +60,7 @@ const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
 const LIBXML2 = /\/libxml2-wasm\/(?:lib|dist)\/libxml2raw\.mjs$/;
 /** @noRailsEquivalent PERMANENT */
-const TZINFO = /\/tzinfo\/dist\/index\.js$/;
+const TZINFO = /\/(?:@blazetrails|packages)\/tzinfo\/dist\/index\.js$/;
 const LIBXML2_WASM = "./libxml2.wasm";
 const LIBXML2_CALLBACKS = ["ii", "iiii", "vii"];
 /** @noRailsEquivalent PERMANENT */

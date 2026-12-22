@@ -26,8 +26,7 @@ export class DataSource {
     return DataSource.instance!;
   }
 
-  // eslint-disable-next-line unused-imports/no-unused-vars
-  static set(dataSourceOrType: DataSource | "ruby" | "zoneinfo", ...args: unknown[]): DataSource {
+  static set(dataSourceOrType: DataSource | "ruby" | "zoneinfo", ..._args: unknown[]): DataSource {
     const { DataSources } = TopLevel.TZInfo! as unknown as {
       DataSources: { RubyDataSource: new () => DataSource };
     };
