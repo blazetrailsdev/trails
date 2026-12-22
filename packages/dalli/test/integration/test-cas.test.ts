@@ -128,8 +128,32 @@ describe("CAS behavior", () => {
       });
     });
 
-    // BLOCKED: dalli-api-pipelined-getter
-    it.skip("supports multi-get with CAS", () => {});
+    it("supports multi-get with CAS", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        await dc.close();
+        await dc.flush();
+
+        const expectedHash: Record<string, unknown> = { a: "foo", b: 123 };
+        for (const [k, v] of Object.entries(expectedHash)) await dc.set(k, v);
+
+        const resp = await dc.getMultiCas(["a", "b", "c", "d", "e", "f"]);
+        for (const [k, data] of resp!) {
+          const value = data[0];
+          const cas = data[1];
+
+          expect(value).toBe(expectedHash[k]);
+          expect(cas != null && cas !== 0).toBeTruthy();
+        }
+
+        await dc.getMultiCas(["a", "b", "c", "d", "e", "f"], (k, data) => {
+          const value = data[0];
+          const cas = data[1];
+
+          expect(value).toBe(expectedHash[k]);
+          expect(cas != null && cas !== 0).toBeTruthy();
+        });
+      });
+    });
 
     it("supports replace-with-CAS operation", async () => {
       await memcachedPersistent({}, async (dc) => {

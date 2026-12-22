@@ -1,4 +1,5 @@
 import { expect, onTestFinished } from "vitest";
+import { Logger } from "@blazetrails/ruby-compat/logger";
 import { Client, type ClientOptions } from "../lib/client.js";
 import { Dalli } from "../lib/dalli.js";
 
@@ -56,6 +57,16 @@ export async function assertError(
   expect((ex as Error).message).toMatch(regexp ?? /(?:)/);
 }
 
+export async function withNilLogger(block: () => Promise<void>): Promise<void> {
+  const old = Dalli.logger();
+  Dalli.setLogger(new Logger(null));
+  try {
+    await block();
+  } finally {
+    Dalli.setLogger(old);
+  }
+}
+
 type MultiGet = (dc: Client, keys: string[]) => Promise<Map<string, unknown>>;
 
 export async function collectYields(
@@ -70,8 +81,10 @@ export const MULTI_GETS: Record<string, MultiGet | null> = {
   get_multi: async (dc, keys) => (await dc.getMulti(keys))!,
   "get_multi with a block": (dc, keys) =>
     collectYields((results) => dc.getMulti(keys, (k, v) => results.push([k, v]))),
-  get_multi_cas: null,
-  "get_multi_cas with a block": null,
+  get_multi_cas: async (dc, keys) =>
+    new Map([...(await dc.getMultiCas(keys))!].map(([k, [v]]) => [k, v])),
+  "get_multi_cas with a block": (dc, keys) =>
+    collectYields((results) => dc.getMultiCas(keys, (k, [v]) => results.push([k, v]))),
   get_multi_with_metadata: null,
   "get_multi_with_metadata with a block": null,
 };

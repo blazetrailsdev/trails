@@ -1,7 +1,7 @@
 import { KeyRegularizer } from "./protocol/key-regularizer.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Digest } from "@blazetrails/ruby-compat/digest";
-import { rbModName } from "@blazetrails/ruby-compat/object";
+import { rbModName, toS } from "@blazetrails/ruby-compat/object";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 
 type DigestClass = { hexdigest(data: string): string };
@@ -78,7 +78,7 @@ export class KeyManager {
   callerKeysByWireKey(keys: unknown[]): Map<string, string> {
     const callerKeys = new Map<string, string>();
     for (let key of keys) {
-      key = String(key);
+      key = toS(key);
       const wireKey = this.bytesForm(this.validateKey(key as string));
       if (!callerKeys.has(wireKey)) callerKeys.set(wireKey, key as string);
     }

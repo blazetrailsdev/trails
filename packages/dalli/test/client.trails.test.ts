@@ -3,11 +3,12 @@ import "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client } from "../lib/client.js";
+import { RingError } from "../lib/dalli.js";
 import { StringMarshaller } from "../lib/protocol/string-marshaller.js";
 import { ValueMarshaller } from "../lib/protocol/value-marshaller.js";
 import { KeyManager } from "../lib/key-manager.js";
 import { Instrumentation } from "../lib/instrumentation.js";
-import { fakeMemcached, rawHit } from "./utils/memcached-mock.js";
+import { OP, buildReply, fakeMemcached, miss, rawHit } from "./utils/memcached-mock.js";
 
 describe("Dalli::Client", () => {
   it("truncates a long key by character, never splitting a surrogate pair", () => {
@@ -147,6 +148,40 @@ describe("Dalli::Client#get_multi with a block", () => {
 
     await expect(dc.getMulti("a", () => null)).rejects.toThrow(/failed during this request/);
     await dc.close();
+  });
+});
+
+describe("Dalli::Client's pipelined writes", () => {
+  it("counts the keys delete_multi found, as one quiet batch per server", async () => {
+    const servers = await Promise.all(
+      [0, 1].map(() =>
+        fakeMemcached((socket, request) => {
+          if (request.opcode === OP.NOOP) socket.write(buildReply(request));
+          else if (request.key.startsWith("missing")) socket.write(miss(request));
+        }),
+      ),
+    );
+    const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
+    for (const addresses of [[servers[0].address], servers.map((s) => s.address)]) {
+      const client = new Client(addresses);
+      expect(await client.deleteMulti([...keys, "missing1", "missing2"])).toBe(20);
+      await client.close();
+    }
+    for (const { stats } of servers) {
+      expect(new Set(stats.opcodes)).toEqual(new Set([OP.DELETEQ, OP.NOOP]));
+    }
+  });
+
+  it("raises RingError for keys with no server available", async () => {
+    for (const servers of ["127.0.0.1:1", "127.0.0.1:1,localhost:1"]) {
+      const client = new Client(servers, { socketFailureDelay: 0 });
+      await expect(client.setMulti({ a: 1, b: 2 })).rejects.toThrow(RingError);
+      await expect(client.deleteMulti(["a", "b"])).rejects.toThrow(RingError);
+    }
+  });
+
+  it("raises for a blank key given to get_multi_cas", async () => {
+    await expect(new Client("127.0.0.1:1").getMultiCas("a", null)).rejects.toThrow(ArgumentError);
   });
 });
 
