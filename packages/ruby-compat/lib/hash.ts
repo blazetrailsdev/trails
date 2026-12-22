@@ -1214,7 +1214,7 @@ export function rbHashSRuby2KeywordsHash<H extends object>(hash: H): H {
 
 /** @perf 2x — PERMANENT */
 function _plainExcept(hash: Record<string, unknown>, keys: unknown[]): Record<string, unknown> {
-  const result = Object.create(null) as Record<string, unknown>;
+  const result = Object.setPrototypeOf({}, null) as Record<string, unknown>;
   const excluded = keys.map((key) => (typeof key === "symbol" ? key : String(key)));
   for (const key of Object.keys(hash)) {
     if (!excluded.includes(key)) result[key] = hash[key];
