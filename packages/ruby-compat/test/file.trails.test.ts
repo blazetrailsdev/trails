@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   chmodSync,
   closeSync,
@@ -11,11 +11,14 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { Errno } from "../lib/errno.js";
 import { File } from "../lib/file.js";
+import { Dir } from "../lib/dir.js";
+import { getOs, osAdapterConfig, registerOsAdapter } from "../lib/os-adapter.js";
 import { Pathname } from "../lib/pathname.js";
+import { env, setEnv } from "../lib/process-adapter.js";
 import {
   fsAdapterConfig,
   getFs,
@@ -111,6 +114,74 @@ describe("File", () => {
     expect(() => File.isAbsolutePath(1 as never)).toThrow(
       "no implicit conversion of Integer into String",
     );
+  });
+
+  it("reading a directory raises Errno::EISDIR with MRI's message", () => {
+    const root = fixture();
+    expect(() => File.open(root, "r", (f) => f.read())).toThrow(new Errno.EISDIR(root, "io_fread"));
+    expect(() => File.open(root, "rb:bom|utf-8", (f) => f.read())).toThrow(
+      /^Is a directory @ io_fillbuf - fd:\d+ \//,
+    );
+  });
+
+  describe("expand_path with a leading ~", () => {
+    const { HOME, USER, LOGNAME } = env;
+    const { username, homedir } = userInfo();
+
+    beforeEach(() => setEnv("HOME", "/rubyspec_home"));
+
+    afterEach(() => {
+      osAdapterConfig.adapter = null;
+      setEnv("HOME", HOME);
+      setEnv("USER", USER);
+      setEnv("LOGNAME", LOGNAME);
+    });
+
+    function useOs(userInfo?: () => { username: string; homedir: string } | null) {
+      registerOsAdapter("file-test", { ...getOs(), userInfo });
+      osAdapterConfig.adapter = "file-test";
+    }
+
+    it("reads HOME for ~ in the name and the base", () => {
+      expect(File.expandPath("~")).toBe("/rubyspec_home");
+      expect(File.expandPath("~", "/tmp/gumby/ddd")).toBe("/rubyspec_home");
+      expect(File.expandPath("~//a", "/tmp/gumby/ddd")).toBe("/rubyspec_home/a");
+      expect(File.expandPath("~/..badfilename")).toBe("/rubyspec_home/..badfilename");
+      expect(File.expandPath("../foo", "~/dir")).toBe("/rubyspec_home/foo");
+      setEnv("HOME", "non-absolute");
+      expect(() => File.expandPath("~")).toThrow("non-absolute home");
+    });
+
+    it("leaves the base alone when the name is absolute", () => {
+      expect(File.expandPath("/a", "~a_not_existing_user")).toBe("/a");
+      expect(File.expandPath("/~a_not_existing_user/a")).toBe("/~a_not_existing_user/a");
+    });
+
+    it("reads the password database for ~user, whatever HOME and USER say", () => {
+      setEnv("USER", null);
+      setEnv("LOGNAME", null);
+      expect(File.expandPath(`~${username}/a`)).toBe(join(homedir, "a"));
+      expect(() => File.expandPath("~a_not_existing_user/x")).toThrow(
+        "user a_not_existing_user doesn't exist",
+      );
+    });
+
+    it("reads the password database for ~ when HOME is unset", () => {
+      setEnv("HOME", null);
+      expect(File.expandPath("~/a")).toBe(join(homedir, "a"));
+      expect(Dir.home()).toBe(homedir);
+      useOs(() => null);
+      expect(() => File.expandPath("~")).toThrow(/^couldn't find home for uid `\d+'$/);
+    });
+
+    it("reads HOME for the login user on a host with no password database", () => {
+      useOs();
+      setEnv("USER", "rubyspec");
+      expect(File.expandPath("~RubySpec/a")).toBe("/rubyspec_home/a");
+      expect(() => File.expandPath("~other")).toThrow("user other doesn't exist");
+      setEnv("HOME", null);
+      expect(() => File.expandPath("~")).toThrow("couldn't find HOME environment -- expanding `~'");
+    });
   });
 
   it("read, binread, write and delete round-trip a file", () => {

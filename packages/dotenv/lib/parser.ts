@@ -17,15 +17,15 @@ export class Parser {
 
   static QUOTED_STRING = /^(['"])(.*)\1$/s;
 
-  static call(string: string, kwargs: { overwrite?: boolean } = {}): Env {
+  static call(string: string, kwargs: { overwrite?: boolean | "warn" | null } = {}): Env {
     return new this(string, kwargs).call();
   }
 
   private string: string;
   private hash: Env;
-  private overwrite: boolean;
+  private overwrite: boolean | "warn" | null;
 
-  constructor(string: string, { overwrite = false }: { overwrite?: boolean } = {}) {
+  constructor(string: string, { overwrite = false }: { overwrite?: boolean | "warn" | null } = {}) {
     this.string = string.replace(/\r\n?/g, "\n");
     this.hash = Object.create(null) as Env;
     this.overwrite = overwrite;

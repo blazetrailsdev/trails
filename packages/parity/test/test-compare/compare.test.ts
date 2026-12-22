@@ -1083,6 +1083,25 @@ describe("main shared example credit", () => {
     expect(f.valueMismatches ?? []).toEqual([]);
   });
 
+  it("credits each copy of a nested shared example by the path its body gives it", async () => {
+    const rubyCase = (describe: string, context: string) => ({
+      ancestors: [describe, context],
+      description: "loads all files",
+      shared: true,
+    });
+    const f = await compareOne(
+      "dotenv",
+      "dotenv_spec.rb",
+      [
+        rubyCase("load", "with multiple files"),
+        rubyCase("overwrite", "with multiple files"),
+        rubyCase("overwrite", "with one file"),
+      ],
+      [{ ancestors: ["with multiple files"], description: "loads all files", shared: true }],
+    );
+    expect([f.matched, f.wrongDescribe, f.missing, f.extra]).toEqual([2, 0, 1, 0]);
+  });
+
   it("credits each shared copy of an interpolated name against one loop expansion", async () => {
     const pattern = ["Packer", "defaults to <expr> packer if no extension is present"];
     const rubyCase = () => ({
