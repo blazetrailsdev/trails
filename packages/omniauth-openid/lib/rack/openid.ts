@@ -1,4 +1,5 @@
 import openid from "openid";
+import http from "openid/http.js";
 import {
   Rack,
   Request,
@@ -9,11 +10,14 @@ import {
 } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { getAsyncContext } from "@blazetrails/ruby-compat/async-context-adapter";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
+import { Digest } from "@blazetrails/ruby-compat/digest";
 import { IndexError } from "@blazetrails/ruby-compat/index-error";
 import { rbNilCheck } from "@blazetrails/ruby-compat/no-method-error";
 import { rbInspect, rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import type { SimpleAuth } from "./openid/simple-auth.js";
 
@@ -67,19 +71,175 @@ export class Memory implements Store {
 }
 
 type Callback = (error: unknown, value?: unknown) => void;
+type Provider = { version: string; endpoint: string };
 type Hooks = {
+  associate(provider: Provider, callback: Callback, strict?: boolean, algorithm?: string): void;
   saveAssociation(...args: [unknown, string, string, string, number, Callback]): void;
   loadAssociation(handle: string, callback: Callback): void;
   removeAssociation(handle: string): boolean;
 };
 
 /** @noRailsEquivalent PERMANENT */
+export function numToBinary(n: bigint): Uint8Array {
+  const hex = n.toString(16);
+  const bytes = Uint8Array.from(
+    hex.padStart(hex.length + (hex.length % 2), "0").match(/../g)!,
+    (b) => Number.parseInt(b, 16),
+  );
+  return bytes[0] > 127 ? Uint8Array.of(0, ...bytes) : bytes;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function numToBase64(l: bigint): string {
+  return Base64.strictEncode64(numToBinary(l));
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function base64ToNum(s: string): bigint {
+  return Base64.decode64(s).reduce((num, x) => (num << 8n) | BigInt(x), 0n);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export class DiffieHellman {
+  /** @noRailsEquivalent PERMANENT */
+  static DEFAULT_MOD =
+    155172898181473697471232257763715539915724801966915404479707795314057629378541917580651227423698188993727816152646631438561595825688188889951272158842675419950341258706556549803580104870537681476726513255747040765857479291291572334510643245094715007229621094194349783925984760375594985848253359305585439638443n;
+  /** @noRailsEquivalent PERMANENT */
+  static DEFAULT_GEN = 2n;
+  /** @noRailsEquivalent PERMANENT */
+  modulus: bigint;
+  /** @noRailsEquivalent PERMANENT */
+  generator: bigint;
+  /** @noRailsEquivalent PERMANENT */
+  public: bigint;
+  /** @noRailsEquivalent PERMANENT */
+  private: bigint;
+
+  constructor(
+    modulus: bigint | null = null,
+    generator: bigint | null = null,
+    priv: bigint | null = null,
+  ) {
+    this.modulus = modulus ?? DiffieHellman.DEFAULT_MOD;
+    this.generator = generator ?? DiffieHellman.DEFAULT_GEN;
+    this.private = priv ?? (BigInt(`0x${SecureRandom.hex(144)}`) % (this.modulus - 2n)) + 1n;
+    this.public = DiffieHellman.powermod(this.generator, this.private, this.modulus);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  getSharedSecret(composite: bigint): bigint {
+    return DiffieHellman.powermod(composite, this.private, this.modulus);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  xorSecret(
+    algorithm: { digest(text: Uint8Array): Uint8Array },
+    composite: bigint,
+    secret: Uint8Array,
+  ): Uint8Array {
+    const dhShared = this.getSharedSecret(composite);
+    const packedDhShared = numToBinary(dhShared);
+    const hashedDhShared = algorithm.digest(packedDhShared);
+    return DiffieHellman.strxor(secret, hashedDhShared);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static strxor(s: Uint8Array, t: Uint8Array): Uint8Array {
+    if (s.length !== t.length) {
+      throw new ArgumentError(
+        `strxor: lengths don't match. Inputs were ${s.length} and ${t.length} bytes`,
+      );
+    }
+    return s.map((sb, i) => sb ^ t[i]);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static powermod(x: bigint, n: bigint, q: bigint): bigint {
+    let y = 1n;
+    for (let z = x; n !== 0n; n >>= 1n) {
+      if (n & 1n) y = (y * z) % q;
+      z = (z * z) % q;
+    }
+    return y;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
 const currentStore = getAsyncContext().create<Store>();
 /** @noRailsEquivalent PERMANENT */
 const npmHooks = openid as unknown as Hooks;
 /** @noRailsEquivalent PERMANENT */
-const { saveAssociation, loadAssociation, removeAssociation } = npmHooks;
+const { associate, saveAssociation, loadAssociation, removeAssociation } = npmHooks;
 
+/** @noRailsEquivalent PERMANENT */
+npmHooks.associate = (provider, callback, strict, algorithm = "DH-SHA256") => {
+  if (!provider.version.includes("2.0")) algorithm = "DH-SHA1";
+  if (currentStore.getStore() === undefined || algorithm.startsWith("no-encryption"))
+    return associate(provider, callback, strict, algorithm);
+  const requestAssociation = async (): Promise<Record<string, string>> => {
+    const openid2 = provider.version.includes("2.0");
+    const [hashfunc, type] =
+      algorithm === "DH-SHA1" ? [Digest.SHA1, "sha1"] : [Digest.SHA256, "sha256"];
+    const dh = new DiffieHellman();
+    const args = {
+      ...(openid2 ? { "openid.ns": OPENID2_NS } : {}),
+      "openid.mode": "associate",
+      "openid.assoc_type": algorithm.replace("DH", "HMAC"),
+      "openid.session_type": algorithm,
+      "openid.dh_modulus": numToBase64(dh.modulus),
+      "openid.dh_gen": numToBase64(dh.generator),
+      "openid.dh_consumer_public": numToBase64(dh.public),
+    };
+    const [body, code] = await new Promise<[unknown, number | undefined]>((resolve) =>
+      http.post(provider.endpoint, args, (body, _headers, code) => resolve([body, code])),
+    );
+    if ((code !== 200 && code !== 400) || typeof body !== "string")
+      throw new OpenIDError("HTTP request failed");
+
+    const response: Record<string, string> = {};
+    for (const line of body.split(/\r?\n/)) {
+      const colon = line.indexOf(":");
+      if (colon !== -1) response[line.slice(0, colon)] = line.slice(colon + 1);
+    }
+    if (openid2 && (response["error_code"] === "unsupported-type" || response["ns"] == null)) {
+      return new Promise((resolve, reject) =>
+        npmHooks.associate(
+          provider,
+          (error, answer) =>
+            error != null ? reject(error) : resolve(answer as Record<string, string>),
+          false,
+          algorithm === "DH-SHA1" ? "no-encryption-256" : "DH-SHA1",
+        ),
+      );
+    }
+    if (response["error"] != null) throw new OpenIDError(response["error"]);
+    for (const field of ["assoc_handle", "expires_in", "dh_server_public", "enc_mac_key"]) {
+      if (response[field] == null)
+        throw new OpenIDError(`Malformed response for ${algorithm} session: ${field}`);
+    }
+
+    const secret = dh.xorSecret(
+      hashfunc,
+      base64ToNum(response["dh_server_public"]),
+      Base64.decode64(response["enc_mac_key"]),
+    );
+    await new Promise<void>((resolve, reject) =>
+      npmHooks.saveAssociation(
+        provider,
+        type,
+        response["assoc_handle"],
+        Base64.strictEncode64(secret),
+        Number(response["expires_in"]),
+        (error) => (error != null ? reject(error) : resolve()),
+      ),
+    );
+    return response;
+  };
+  requestAssociation().then(
+    (answer) => callback(null, answer),
+    (error: unknown) => callback(error),
+  );
+};
 /** @noRailsEquivalent PERMANENT */
 npmHooks.saveAssociation = (provider, type, handle, secret, expiry, callback) => {
   const store = currentStore.getStore();
@@ -131,6 +291,8 @@ export abstract class Response {
   }
 }
 
+const OPENID1_NS = "http://openid.net/signon/1.0";
+const OPENID11_NS = "http://openid.net/signon/1.1";
 const OPENID2_NS = "http://specs.openid.net/auth/2.0";
 const SREG_NS_URIS = ["http://openid.net/extensions/sreg/1.1", "http://openid.net/sreg/1.0"];
 const AX_NS_URI = "http://openid.net/srv/ax/1.0";
@@ -347,6 +509,9 @@ export class CheckIDRequest {
 export class OpenIDError extends Error {}
 
 /** @noRailsEquivalent PERMANENT */
+export class ProtocolError extends OpenIDError {}
+
+/** @noRailsEquivalent PERMANENT */
 export class Consumer {
   /** @noRailsEquivalent PERMANENT */
   session: Record<string, unknown>;
@@ -364,12 +529,68 @@ export class Consumer {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  complete(query: Record<string, string>, currentUrl: string): Promise<Response> {
-    if (query["openid.mode"] === "cancel") return Promise.resolve(new CancelResponse());
-    if (query["openid.mode"] === "setup_needed" || query["openid.user_setup_url"] != null)
-      return Promise.resolve(new SetupNeededResponse(query["openid.user_setup_url"] ?? null));
+  checkForFields(query: Record<string, string>): void {
+    const openidNamespace = query["openid.ns"] ?? OPENID1_NS;
+    const basicFields = ["return_to", "assoc_handle", "sig", "signed"];
+    const basicSigFields = ["return_to", "identity"];
+    let requireFields: string[];
+    let requireSigs: string[];
+
+    switch (openidNamespace) {
+      case OPENID2_NS:
+        requireFields = [...basicFields, "op_endpoint"];
+        requireSigs = [
+          ...basicSigFields,
+          "response_nonce",
+          "claimed_id",
+          "assoc_handle",
+          "op_endpoint",
+        ];
+        break;
+      case OPENID1_NS:
+      case OPENID11_NS:
+        requireFields = [...basicFields, "identity"];
+        requireSigs = basicSigFields;
+        break;
+      default:
+        throw new RuntimeError(
+          `check_for_fields doesn't know about namespace ${rbInspect(openidNamespace)}`,
+        );
+    }
+
+    for (const field of requireFields) {
+      if (!Object.hasOwn(query, `openid.${field}`)) {
+        throw new ProtocolError(`Missing required field ${field}`);
+      }
+    }
+
+    const signedList = query["openid.signed"].split(",");
+    for (const field of requireSigs) {
+      if (Object.hasOwn(query, `openid.${field}`) && !signedList.includes(field)) {
+        throw new ProtocolError(`${rbInspect(field)} not signed`);
+      }
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async complete(query: Record<string, string>, currentUrl: string): Promise<Response> {
+    const mode = query["openid.mode"];
+    if (mode === "cancel") return new CancelResponse();
+    if (mode === "setup_needed" || query["openid.user_setup_url"] != null)
+      return new SetupNeededResponse(query["openid.user_setup_url"] ?? null);
+    if (mode === "error") return new FailureResponse(query["openid.error"] ?? "");
+    if (mode !== "id_res")
+      return new FailureResponse(`Invalid openid.mode: ${mode ?? "<No mode set>"}`);
+    try {
+      this.checkForFields(query);
+    } catch (why) {
+      if (!(why instanceof OpenIDError)) throw why;
+      return new FailureResponse(why.message);
+    }
+    const args = { ...query };
+    if (query["openid.ns"] !== OPENID2_NS) delete args["openid.claimed_id"];
     const url = new URL(currentUrl);
-    url.search = Utils.buildQuery(query);
+    url.search = Utils.buildQuery(args);
     const rp = new openid.RelyingParty(currentUrl, null, false, false, []);
     return currentStore.run(
       this.store,
@@ -377,9 +598,9 @@ export class Consumer {
         new Promise((resolve, reject) =>
           rp.verifyAssertion(url.toString(), (error, result) => {
             if (isTimeout(error)) return reject(new Timeout.Error(String(error)));
-            if (error != null || result?.authenticated !== true)
+            if (error != null || result?.authenticated !== true || result.claimedIdentifier == null)
               return resolve(new FailureResponse(error?.message ?? "authentication failed"));
-            resolve(new SuccessResponse(result.claimedIdentifier ?? null, query));
+            resolve(new SuccessResponse(result.claimedIdentifier, query));
           }),
         ),
     );

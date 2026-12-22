@@ -1,8 +1,17 @@
+import { setFetcher } from "../support/fetcher.js";
 import openid from "openid";
 import { afterEach, describe, expect, it } from "vitest";
 import { MockRequest, type RackEnv } from "@blazetrails/rack";
-import { Memory, OpenID } from "../../lib/rack/openid.js";
+import { Digest } from "@blazetrails/ruby-compat/digest";
+import {
+  Consumer,
+  DiffieHellman,
+  Memory,
+  OpenID,
+  type FailureResponse,
+} from "../../lib/rack/openid.js";
 import { signedAssertion } from "../support/assertion.js";
+import { ServerApp, type Storage } from "../support/rots.js";
 
 type Authenticate = (...args: unknown[]) => void;
 type Npm = {
@@ -143,6 +152,156 @@ describe("Rack::OpenID#call", () => {
       expect(e[OpenID.RESPONSE]).toMatchObject({
         status: "success",
         displayIdentifier: `http://plus.example/${method}`,
+      });
+    },
+  );
+});
+
+describe("Consumer#complete", () => {
+  const OPENID1 = "http://openid.net/signon/1.1";
+  const OPENID2 = "http://specs.openid.net/auth/2.0";
+  const RETURN_TO = "http://example.org/complete";
+  const FIELDS: Record<string, string[]> = {
+    [OPENID1]: ["return_to", "assoc_handle", "sig", "signed", "identity"],
+    [OPENID2]: ["return_to", "assoc_handle", "sig", "signed", "op_endpoint"],
+  };
+  const SIGS: Record<string, string[]> = {
+    [OPENID1]: ["return_to", "identity"],
+    [OPENID2]: [
+      "return_to",
+      "identity",
+      "response_nonce",
+      "claimed_id",
+      "assoc_handle",
+      "op_endpoint",
+    ],
+  };
+
+  function complete(query: Record<string, string>): Promise<FailureResponse> {
+    return new Consumer({}, new Memory()).complete(query, RETURN_TO) as Promise<FailureResponse>;
+  }
+
+  function message(ns: string, fields: string[], signed: string[]): Record<string, string> {
+    const query: Record<string, string> = { "openid.ns": ns, "openid.mode": "id_res" };
+    for (const field of fields) query[`openid.${field}`] = "x";
+    if (fields.includes("signed")) query["openid.signed"] = signed.join(",");
+    return query;
+  }
+
+  it.each([OPENID1, OPENID2])("refuses a %s assertion missing a required field", async (ns) => {
+    for (const field of FIELDS[ns]) {
+      const fields = FIELDS[ns].filter((f) => f !== field);
+      const response = await complete(message(ns, fields, SIGS[ns]));
+      expect(response.status).toBe("failure");
+      expect(response.message).toBe(`Missing required field ${field}`);
+    }
+  });
+
+  it.each([OPENID1, OPENID2])("refuses a %s assertion with an unsigned field", async (ns) => {
+    for (const field of SIGS[ns]) {
+      const signed = SIGS[ns].filter((f) => f !== field);
+      const response = await complete(message(ns, [...FIELDS[ns], ...SIGS[ns]], signed));
+      expect(response.status).toBe("failure");
+      expect(response.message).toBe(`"${field}" not signed`);
+    }
+  });
+
+  it("raises for a namespace check_for_fields does not know", async () => {
+    await expect(complete(message("http://bogus/", [], []))).rejects.toThrow(
+      `check_for_fields doesn't know about namespace "http://bogus/"`,
+    );
+  });
+
+  it("refuses a mode other than id_res", async () => {
+    expect((await complete({ "openid.mode": "bogus" })).message).toBe("Invalid openid.mode: bogus");
+    expect((await complete({ "openid.mode": "error", "openid.error": "no" })).message).toBe("no");
+  });
+
+  it("refuses a validly signed assertion whose claimed_id is not signed", async () => {
+    const store = new Memory();
+    const claimedId = "http://unsigned.example/";
+    const query = Object.fromEntries(
+      new URLSearchParams(
+        (await signedAssertion(store, RETURN_TO, claimedId, {}, {}, ["claimed_id"])).replaceAll(
+          "+",
+          "%2B",
+        ),
+      ),
+    );
+    const consumer = new Consumer({}, store);
+
+    expect(await consumer.complete(query, RETURN_TO)).toMatchObject({
+      status: "failure",
+      message: '"claimed_id" not signed',
+    });
+
+    delete query["openid.ns"];
+    expect((await consumer.complete(query, RETURN_TO)).status).toBe("failure");
+  });
+});
+
+describe("Rack::OpenID Diffie-Hellman association", () => {
+  it("hashes a shared secret with a leading zero byte in its shortest form", () => {
+    const consumer = new DiffieHellman(null, null, 1021n);
+    const server = new DiffieHellman(null, null, 227n);
+    const xor = (algorithm: typeof Digest.SHA1, size: number) =>
+      Array.from(
+        consumer.xorSecret(algorithm, server.public, new Uint8Array(size).fill(0x6b)),
+        (b) => b.toString(16).padStart(2, "0"),
+      ).join("");
+
+    expect(consumer.getSharedSecret(server.public).toString(2)).toHaveLength(1015);
+    expect(xor(Digest.SHA1, 20)).toBe("21bf014241de4835ad62b746d7da6bb18f148965");
+    expect(xor(Digest.SHA256, 32)).toBe(
+      "95eeffaf5b90208aaab4e919b7a9bca62ad1a762fbad67795299b3f07a8c909f",
+    );
+  });
+
+  it.each(["DH-SHA256", "DH-SHA1"])(
+    "saves the provider's MAC key when a %s shared secret has a leading zero byte",
+    async (sessionType) => {
+      const q = DiffieHellman.DEFAULT_MOD;
+      const storage: Storage = new Map();
+      const seen: (string | null)[] = [];
+      const server = new ServerApp(
+        { identity: "john.doe", sreg: {} },
+        {
+          storage,
+          dhPrivate(consumerPubkey) {
+            let priv = 1n;
+            let shared = consumerPubkey;
+            while (shared >> 1015n !== 0n || shared >> 1008n === 0n) {
+              shared = (shared * consumerPubkey) % q;
+              priv += 1n;
+            }
+            return priv;
+          },
+        },
+      );
+      setFetcher({
+        async fetch(url, body = null) {
+          if (body == null) {
+            const link = '<link rel="openid2.provider" href="http://localhost:9292/server/" />';
+            return { code: 200, headers: {}, body: `<html><head>${link}</head></html>` };
+          }
+          const requested = new URLSearchParams(body).get("openid.session_type");
+          seen.push(requested);
+          if (requested !== sessionType)
+            return { code: 400, headers: {}, body: "ns:x\nerror_code:unsupported-type\n" };
+          const env = MockRequest.envFor(url, { ":method": "POST", ":input": body });
+          const [code, , responseBody] = server.call(env);
+          return { code, headers: {}, body: [...(responseBody as Iterable<string>)].join("") };
+        },
+      });
+      const store = new Memory();
+
+      const response = await middleware(store).call(env());
+
+      expect(response[0]).toBe(303);
+      expect(seen.at(-1)).toBe(sessionType);
+      const [association] = storage.values();
+      expect(store.loadAssociation(association.handle)).toMatchObject({
+        secret: btoa(String.fromCharCode(...association.secret)),
       });
     },
   );

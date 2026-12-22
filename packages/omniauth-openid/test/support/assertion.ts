@@ -19,6 +19,7 @@ export async function signedAssertion(
   claimedId: string,
   extension: Record<string, string> = {},
   unsigned: Record<string, string> = {},
+  unsignedFields: string[] = [],
 ): Promise<string> {
   const provider = { version: OPENID2, endpoint: ENDPOINT };
   await store.saveAssociation(provider, "sha256", "handle", SECRET, 60);
@@ -38,9 +39,8 @@ export async function signedAssertion(
       assoc_handle: "handle",
       ...extension,
     };
-    const message = Object.entries(fields)
-      .map(([key, value]) => `${key}:${value}\n`)
-      .join("");
+    const signed = Object.keys(fields).filter((field) => !unsignedFields.includes(field));
+    const message = signed.map((field) => `${field}:${fields[field]}\n`).join("");
     const sig = getCrypto()
       .createHmac("sha256", new TextEncoder().encode("secret"))
       .update(message)
@@ -52,7 +52,7 @@ export async function signedAssertion(
       mode: "id_res",
       ...fields,
       ...unsigned,
-      signed: Object.keys(fields).join(","),
+      signed: signed.join(","),
       sig,
     }).map(([key, value]) => [`openid.${key}`, value]);
     return Utils.buildQuery(Object.fromEntries(params)).replaceAll("%2B", "+");
