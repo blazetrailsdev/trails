@@ -1,4 +1,4 @@
-import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { include, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
@@ -163,7 +163,7 @@ export class Redis {
 
   himportPrepare(fieldsetName: string, ...fields: unknown[]): Promise<string> {
     fields = fields.flat(1);
-    fields = fields.map((field) => Object.freeze(field));
+    fields = fields.map((field) => rbObjDup(field));
     return this._monitor.synchronize(async () => {
       const reply = await (rbCallSuper(
         this,
@@ -176,7 +176,7 @@ export class Redis {
     }) as Promise<string>;
   }
 
-  himportSet(key: Key, fieldsetName: string, ...values: unknown[]): Promise<number> {
+  himportSet(key: Key, fieldsetName: string, ...values: unknown[]): Promise<string> {
     return this._monitor.synchronize(async () => {
       try {
         return await (rbCallSuper(
@@ -185,7 +185,7 @@ export class Redis {
           key,
           fieldsetName,
           ...values,
-        ) as Promise<number>);
+        ) as Promise<string>);
       } catch (error) {
         if (!(error instanceof CommandError)) throw error;
         const fields = this._himportFieldsets[String(fieldsetName)];
@@ -200,9 +200,9 @@ export class Redis {
           key,
           fieldsetName,
           ...values,
-        ) as Promise<number>);
+        ) as Promise<string>);
       }
-    }) as Promise<number>;
+    }) as Promise<string>;
   }
 
   himportDiscard(fieldsetName: string): Promise<number> {

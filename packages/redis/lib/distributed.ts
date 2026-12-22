@@ -1016,13 +1016,13 @@ export class Distributed {
 
   async himportPrepare(fieldsetName: string, ...fields: unknown[]): Promise<unknown[]> {
     fields = fields.flat(1);
-    fields = fields.map((field) => Object.freeze(field));
+    fields = fields.map((field) => rbObjDup(field));
     const results = await this.onEachNode("himportPrepare", fieldsetName, fields);
     this._himportFieldsets[String(fieldsetName)] = Object.freeze(fields) as unknown[];
     return results;
   }
 
-  himportSet(key: Key, fieldsetName: string, ...values: unknown[]): Promise<unknown> {
+  himportSet(key: Key, fieldsetName: string, ...values: unknown[]): Promise<string> {
     values = values.flat(1);
     return this.nodeFor(key).himportSet(key, fieldsetName, values);
   }
