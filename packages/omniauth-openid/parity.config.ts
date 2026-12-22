@@ -2,9 +2,9 @@ import type { PackageParityConfig } from "../parity/lib/config.js";
 
 const covered = (exports: string): string => `PERMANENT: covered by npm openid ${exports}; ruby-openid is not ported (RFC 0399-omniauth-openid-via-npm § 3).`;
 
-const CONSUMER = covered("RelyingParty#authenticate, RelyingParty#verifyAssertion, discover");
+const CONSUMER = covered("RelyingParty#authenticate, RelyingParty#verifyAssertion, discover, with the signed-field check added in rack/openid.ts");
 const DISCOVERY = covered("discover");
-const ASSOCIATION = covered("associate");
+const ASSOCIATION = covered("associate, with its Diffie-Hellman MAC key derived in rack/openid.ts");
 const EXTENSIONS = covered("SimpleRegistration, AttributeExchange, PAPE, OAuthHybrid, UserInterface");
 const STORE = covered("saveAssociation, loadAssociation, removeAssociation");
 const SUPPORT = covered("RelyingParty realm handling, URL normalization and its axios HTTP fetch");
