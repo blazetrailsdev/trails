@@ -1,5 +1,5 @@
 import { transformKeys } from "@blazetrails/activesupport/hash-utils";
-import { flatten } from "@blazetrails/ruby-compat/array";
+import { ARRAY_METHOD_TABLE, flatten } from "@blazetrails/ruby-compat/array";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -21,6 +21,8 @@ import { VERSION } from "./version.js";
 import "./constants.generated.js";
 
 const SEMAPHORE = new Monitor();
+
+const difference = ARRAY_METHOD_TABLE.difference as <T>(self: T[], other: T[]) => T[];
 
 type Env = Record<string, unknown>;
 
@@ -163,7 +165,10 @@ export const Dotenv = {
   },
 
   /** @inventedArm if — PERMANENT */
-  modify<T>(env: Env | Map<string, unknown> | (() => T) = {}, block: (() => T) | null = null): T {
+  modify<T>(
+    env: Env | Map<string, unknown> | (() => T | Promise<T>) = {},
+    block: (() => T | Promise<T>) | null = null,
+  ): T | Promise<T> {
     if (typeof env === "function") [env, block] = [{}, env];
     return SEMAPHORE.synchronize(() => {
       const diff = new Dotenv.Diff();
@@ -181,13 +186,11 @@ export const Dotenv = {
       } finally {
         if (!deferred) Dotenv.restore(diff.a, { safe: true });
       }
-    }) as T;
+    });
   },
 
   requireKeys(...keys: (string | readonly unknown[])[]): null {
-    const missingKeys = (flatten(keys) as string[]).filter(
-      (key) => !Object.keys(ENV).includes(key),
-    );
+    const missingKeys = difference(flatten(keys) as string[], Object.keys(ENV));
     if (missingKeys.length === 0) return null;
     throw new Dotenv.MissingKeys(missingKeys);
   },

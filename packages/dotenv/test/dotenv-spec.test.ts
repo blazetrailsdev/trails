@@ -6,6 +6,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { env as ENV, setEnv, stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
 
 import { Dotenv } from "../lib/dotenv.js";
@@ -392,13 +393,19 @@ describe("Dotenv", () => {
 
     it("raises exception with not defined mandatory ENV keys", () => {
       expect(() => Dotenv.requireKeys("BOM", "TEST")).toThrow(
-        'Missing required configuration key: ["TEST"]',
+        expect.objectContaining({
+          constructor: Dotenv.MissingKeys,
+          message: 'Missing required configuration key: ["TEST"]',
+        }),
       );
     });
 
     it("raises exception when missing multiple mandator keys", () => {
       expect(() => Dotenv.requireKeys("TEST1", "TEST2")).toThrow(
-        'Missing required configuration keys: ["TEST1", "TEST2"]',
+        expect.objectContaining({
+          constructor: Dotenv.MissingKeys,
+          message: 'Missing required configuration keys: ["TEST1", "TEST2"]',
+        }),
       );
     });
   });
@@ -508,7 +515,12 @@ describe("Dotenv", () => {
     it("raises an error in threads", async () => {
       setEnv("MODIFIED", "true");
       await new Thread(() => {
-        expect(() => Dotenv.restore()).toThrow(/not thread safe/);
+        expect(() => Dotenv.restore()).toThrow(
+          expect.objectContaining({
+            constructor: ThreadError,
+            message: expect.stringMatching(/not thread safe/),
+          }),
+        );
       }).join();
       expect(ENV["MODIFIED"]).toBe("true");
     });
@@ -534,10 +546,10 @@ describe("Dotenv", () => {
   });
 
   describe("modify", () => {
-    it("sets values for the block", () => {
+    it("sets values for the block", async () => {
       setEnv("FOO", "initial");
 
-      Dotenv.modify({ FOO: "during", BAR: "baz" }, () => {
+      await Dotenv.modify({ FOO: "during", BAR: "baz" }, () => {
         expect(ENV["FOO"]).toBe("during");
         expect(ENV["BAR"]).toBe("baz");
       });

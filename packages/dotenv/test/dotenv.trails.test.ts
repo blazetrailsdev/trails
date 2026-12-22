@@ -90,6 +90,18 @@ describe("Dotenv.restore, Dotenv.modify and Dotenv.requireKeys", () => {
     expect(ENV["MODIFIED"]).toBeUndefined();
   });
 
+  it("answers a promise for a sync block while another block holds the monitor", async () => {
+    const held = Dotenv.modify({ MODIFIED: "a" }, async () => {
+      await Thread.pass();
+      return ENV["MODIFIED"];
+    });
+    const waiting = Dotenv.modify({ MODIFIED: "b" }, () => ENV["MODIFIED"]);
+    expect(waiting).toBeInstanceOf(Promise);
+    expect(ENV["MODIFIED"]).toBe("a");
+    expect(await Promise.all([held, waiting])).toEqual(["a", "b"]);
+    expect(ENV["MODIFIED"]).toBeUndefined();
+  });
+
   it("restores when the block raises or rejects", async () => {
     expect(() =>
       Dotenv.modify({ MODIFIED: "1" }, () => {
@@ -105,9 +117,9 @@ describe("Dotenv.restore, Dotenv.modify and Dotenv.requireKeys", () => {
     expect(ENV["MODIFIED"]).toBeUndefined();
   });
 
-  it("takes a block without an env", () => {
+  it("takes a block without an env", async () => {
     expect(
-      Dotenv.modify(() => {
+      await Dotenv.modify(() => {
         setEnv("MODIFIED", "1");
         return ENV["MODIFIED"];
       }),
