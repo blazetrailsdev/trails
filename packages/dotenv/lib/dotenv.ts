@@ -5,7 +5,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { mergeBang } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
-import { TopLevel, isPlainHash, rbInspect } from "@blazetrails/ruby-compat/object";
+import { TopLevel, isPlainHash, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { envUpdate } from "@blazetrails/ruby-compat/process-adapter";
 import { Diff } from "./diff.js";
 import { Environment } from "./environment.js";
@@ -52,9 +52,10 @@ export const Dotenv = {
   instrumenter: null as Instrumenter | null,
 
   load(...filenames: (Filename | Options)[]): Env {
-    const { overwrite = false, ignore = true } = isPlainHash(filenames.at(-1))
-      ? (filenames.pop() as Options)
-      : {};
+    const { overwrite = false, ignore = true } =
+      isPlainHash(filenames.at(-1)) && !rbObjRespondTo(filenames.at(-1), "toPath")
+        ? (filenames.pop() as Options)
+        : {};
     return Dotenv.parse(...filenames, { overwrite, ignore }, (env) =>
       Dotenv.instrument("load", { env }, (_payload) => Dotenv.update(env, { overwrite })),
     );
@@ -73,9 +74,10 @@ export const Dotenv = {
   parse(...args: (Filename | Options | ((env: Environment) => Env | null))[]): Env {
     const block =
       typeof args.at(-1) === "function" ? (args.pop() as (env: Environment) => Env | null) : null;
-    const { overwrite = false, ignore = true } = isPlainHash(args.at(-1))
-      ? (args.pop() as Options)
-      : {};
+    const { overwrite = false, ignore = true } =
+      isPlainHash(args.at(-1)) && !rbObjRespondTo(args.at(-1), "toPath")
+        ? (args.pop() as Options)
+        : {};
     let filenames = args as Filename[];
     if (filenames.length === 0) filenames.push(".env");
     if (overwrite != null && overwrite !== false) filenames = [...filenames].reverse();
