@@ -54,13 +54,6 @@ const appName = () =>
 const starterOf = () => apps.find((a) => a.id === example)?.starter ?? example;
 
 let isolated = crossOriginIsolated;
-/**
- * Has the service worker isolate this page and reloads it, when the app needs
- * `SharedArrayBuffer` and the browser did not isolate the runtime's frame by
- * Document-Isolation-Policy. WebKit has no `credentialless`. A service worker
- * from before this page takes over during the first reload, so there may be a
- * second.
- */
 async function isolate(): Promise<void> {
   const starter = starterOf();
   if (isolated) return sessionStorage.removeItem(ISOLATING_KEY);
