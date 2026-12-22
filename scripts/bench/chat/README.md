@@ -210,10 +210,23 @@ Both differences are reported and gate nothing: the hosted runner is not calibra
 for chat. An A/A of the alloc pass (2 rounds, 2026-12-20) gave allocated bytes per
 request −0.33% on the mean and ±6% in a single round, but on 2026-12-22 two runs of
 one build gave 38.3 and 51.0 MB, a third apart. `chat-release-perf-hosted-calibration`
-sets a gate. A 4-vCPU
-runner has no core left for k6 after the web and worker cores, so the job gives k6 the
-core the web process does not use (`K6_CPUS=2-3`), which it shares with the worker.
+sets a gate. A 4-vCPU runner has no core left for k6 after the web and worker cores,
+so the job gives k6 the core the web process does not use (`K6_CPUS=2-3`),
+which it shares with the worker.
 
-**Trails against Rails, plain pass** (one round, 200 VUs, both saturated): trails
-used 121 ms of web CPU per request and served 6.8 requests a second; Campfire used
-60 ms and served 12.6. Its cause is tracked as `chat-plain-pass-web-cpu-twice-rails`.
+**Trails against Rails**, 2026-12-22, one rig boot, trails `fd602ef16f`, two rounds
+of each pass (one at `VUS=2`):
+
+| pass               | metric                    | trails      | Rails       |
+| ------------------ | ------------------------- | ----------- | ----------- |
+| plain, `VUS=25`    | `cpu_us_per_req`          | 143, 155 ms | 79, 72 ms   |
+| plain, `VUS=25`    | `req_per_s`               | 5.8, 5.2    | 9.2, 9.8    |
+| plain, `VUS=25`    | `p95_ms`                  | 7.1, 7.1 s  | 4.5, 3.8 s  |
+| plain, `VUS=2`     | `cpu_us_per_req`          | 169 ms      | 79 ms       |
+| cable, 100 sockets | `cpu_us_per_delivery`     | 805, 788 µs | 641, 614 µs |
+| cable, 100 sockets | `delivery_p95_ms`         | 156, 135 ms | 173, 171 ms |
+| cable, 100 sockets | `memory_bytes_per_socket` | 195, 193 KB | 415, 450 KB |
+
+The 2-VU round shows that the CPU ratio does not come from queueing. The profile is in
+RFC 0381's Changelog, and the `chat-request-path-cost` RFC holds a story per hot site;
+`chat-plain-pass-web-cpu-twice-rails` tracks the ratio.
