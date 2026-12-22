@@ -56,7 +56,7 @@ describe("TestParanoidVerification", () => {
   it("when code match upon verification code, should set when verification was accepted", async () => {
     const user = new User({ paranoid_verification_code: "abcde" });
     await user.verifyCode("abcde");
-    expect(Math.abs(4 - Time.now().toI())).toBeLessThanOrEqual(user.paranoid_verified_at!.toI());
+    expect(Time.now().toI()).toBeWithinDelta(4, user.paranoid_verified_at!.toI());
   });
 
   it("when code not match upon verify code, should still need verification", async () => {

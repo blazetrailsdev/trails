@@ -41,7 +41,7 @@ describe("EmailValidator", () => {
       it("should validate without errors", async () => {
         for (const email of ["test@marco-scholl.de"]) {
           object.email = email;
-          expect(await object.isValid()).toBe(true);
+          expect(await object.isValid()).toBeTruthy();
         }
       });
     });
@@ -50,7 +50,7 @@ describe("EmailValidator", () => {
       it("should validate with errors", async () => {
         for (const email of ["test@invalidmx.marco-scholl.de"]) {
           object.email = email;
-          expect(await object.isValid()).toBe(false);
+          expect(await object.isValid()).toBeFalsy();
         }
       });
     });
@@ -79,7 +79,7 @@ describe("EmailValidator", () => {
           "test@sub2.sub1.example.tttttttt",
         ]) {
           object.email = email;
-          expect(await object.isValid()).toBe(true);
+          expect(await object.isValid()).toBeTruthy();
         }
       });
     });
@@ -98,7 +98,7 @@ describe("EmailValidator", () => {
           "dot.@example.net",
         ]) {
           object.email = email;
-          expect(await object.isValid()).toBe(false);
+          expect(await object.isValid()).toBeFalsy();
         }
       });
     });
@@ -113,7 +113,7 @@ describe("EmailValidator", () => {
           "test@sub1.xn--rksmrgs-5wao1o.nu",
         ]) {
           object.email = email;
-          expect(await object.isValid()).toBe(true);
+          expect(await object.isValid()).toBeTruthy();
         }
       });
     });
@@ -139,7 +139,7 @@ describe("EmailValidator", () => {
           "test@sub1.xn--rksmrgs-5wao1o.nu",
         ]) {
           object.email = email;
-          expect(await object.isValid()).toBe(false);
+          expect(await object.isValid()).toBeFalsy();
         }
       });
     });

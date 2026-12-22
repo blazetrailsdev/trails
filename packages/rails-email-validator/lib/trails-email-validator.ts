@@ -21,6 +21,12 @@ export class EmailValidator extends EachValidator {
     return this.options.allowIdn == null || this.options.allowIdn === true;
   }
 
+  /**
+   * @inventedArm try — PERMANENT
+   * @inventedArm rescue — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   async isHasMx(domain: string): Promise<boolean> {
     let mx: unknown[] = [];
     try {
@@ -31,6 +37,7 @@ export class EmailValidator extends EachValidator {
     return mx.length > 0;
   }
 
+  /** @inventedArm if — PERMANENT */
   convertIdn(domainPart: string | null): string | null {
     if (this.isAllowIdn()) {
       const ascii = domainToASCII(domainPart ?? "");

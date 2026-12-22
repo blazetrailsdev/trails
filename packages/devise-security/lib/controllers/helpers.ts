@@ -64,7 +64,10 @@ export class Helpers {
     );
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm loop — PERMANENT
+   */
   async handlePasswordChange(this: Host): Promise<void> {
     if (this.warden == null) return;
 
@@ -97,7 +100,10 @@ export class Helpers {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm loop — PERMANENT
+   */
   async handleParanoidVerification(this: Host): Promise<void> {
     if (this.warden == null) return;
 

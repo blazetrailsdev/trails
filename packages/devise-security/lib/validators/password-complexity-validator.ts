@@ -17,9 +17,10 @@ export class PasswordComplexityValidator extends EachValidator {
   override validateEach(record: ValidatableRecord, attribute: string, password: unknown): void {
     if (isBlank(password)) return;
 
-    for (const [patternName, minimum] of Object.entries(this.options).sort(([a], [b]) =>
-      a < b ? -1 : a > b ? 1 : 0,
-    ) as [string, number][]) {
+    for (const [patternName, minimum] of Object.entries(this.options).sort() as [
+      string,
+      number,
+    ][]) {
       const normalizedOption = singularize(patternName);
 
       if (!Object.hasOwn(this.patterns(), normalizedOption)) continue;
