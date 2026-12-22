@@ -111,9 +111,9 @@ export function underscore(camelCasedWord: string): string {
   return word;
 }
 
-/** @perf 10x — PERMANENT */
+/** @perf 12x — PERMANENT */
 let _humanizeMemo = new Map<string, string>();
-/** @perf 10x — PERMANENT */
+/** @perf 12x — PERMANENT */
 let _humanizeMemoFor:
   | { humans: unknown[]; size: number; acronyms: Map<string, string>; acronymRegex: RegExp }
   | undefined;

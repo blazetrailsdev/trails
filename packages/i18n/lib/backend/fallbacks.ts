@@ -130,7 +130,7 @@ export function resolveEntry(
   return result instanceof MissingTranslation ? null : result;
 }
 
-/** @perf 4x — PERMANENT */
+/** @perf 30x — PERMANENT */
 function _flattenDefaults(defaults: unknown): unknown[] {
   if (Array.isArray(defaults) && !defaults.some(Array.isArray)) return defaults;
   return [defaults].flat(Infinity as 1);

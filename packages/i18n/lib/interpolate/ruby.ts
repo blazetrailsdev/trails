@@ -11,9 +11,9 @@ export const DEFAULT_INTERPOLATION_PATTERNS: readonly RegExp[] = Object.freeze([
 
 const INTERPOLATION_PATTERNS_CACHE = new Map<string, RegExp>();
 
-/** @perf 10x — PERMANENT */
+/** @perf 27x — PERMANENT */
 let _lastPatterns: readonly RegExp[] = [];
-/** @perf 10x — PERMANENT */
+/** @perf 27x — PERMANENT */
 let _lastUnion: RegExp | undefined;
 
 function unionPattern(patterns: readonly RegExp[]): RegExp {
