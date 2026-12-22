@@ -268,7 +268,7 @@ export type LoadedProgram = Pick<WorkerOutput, "inputs" | "ambience">;
 /**
  * The inputs to serve `entry` under, or null when they no longer give the
  * extraction it holds. `load` is called only when a file the checker never
- * consulted changed its references; an entry that survives it is recorded
+ * consulted changed what loading it contributes; an entry that survives it is recorded
  * anew, so the next run need not load the program again.
  */
 export async function currentInputs(
@@ -539,52 +539,64 @@ function extractInWorker(pkgName: string, srcDir: string): Promise<WorkerOutput>
   });
 }
 
-function programLoader(): {
-  load(input: WorkerInput): Promise<LoadedProgram>;
-  close(): Promise<void>;
-} {
+/** Loads package programs on a few workers, each keeping what it parsed for the next package. */
+export function programLoader(
+  start: () => Worker = () => new Worker(WORKER_BOOTSTRAP, { workerData: LOADING_WORKER }),
+  size: number = Math.min(cpus().length, 8),
+): { load(input: WorkerInput): Promise<LoadedProgram>; close(): Promise<void> } {
   interface Lane {
     worker?: Worker;
     waiting: number;
     last: Promise<unknown>;
   }
-  const lanes = Array.from({ length: Math.min(cpus().length, 8) }, (): Lane => ({
-    waiting: 0,
-    last: Promise.resolve(),
-  }));
+  const lanes = Array.from({ length: size }, (): Lane => ({ waiting: 0, last: Promise.resolve() }));
+  const loadOn = (lane: Lane, input: WorkerInput) =>
+    new Promise<LoadedProgram>((resolve, reject) => {
+      const worker = (lane.worker ??= start());
+      const settle = () => {
+        worker.off("message", onMessage);
+        worker.off("error", onError);
+        worker.off("exit", onExit);
+      };
+      const onMessage = (program: LoadedProgram) => {
+        settle();
+        resolve(program);
+      };
+      const onError = (error: unknown) => {
+        settle();
+        lane.worker = undefined;
+        reject(error);
+      };
+      const onExit = (code: number) =>
+        onError(new Error(`extract-ts-api worker loading ${input.package} exited with ${code}`));
+      worker.on("message", onMessage);
+      worker.on("error", onError);
+      worker.on("exit", onExit);
+      worker.postMessage(input);
+    });
   return {
     load(input) {
       const lane = lanes.reduce((a, b) => (b.waiting < a.waiting ? b : a));
       lane.waiting++;
-      const worker = (lane.worker ??= new Worker(WORKER_BOOTSTRAP, { workerData: LOADING_WORKER }));
-      const loaded = lane.last.then(
-        () =>
-          new Promise<LoadedProgram>((resolve, reject) => {
-            const settle = () => {
-              worker.off("message", onMessage);
-              worker.off("error", onError);
-              lane.waiting--;
-            };
-            const onMessage = (program: LoadedProgram) => {
-              settle();
-              resolve(program);
-            };
-            const onError = (error: unknown) => {
-              settle();
-              reject(error);
-            };
-            worker.on("message", onMessage);
-            worker.on("error", onError);
-            worker.postMessage(input);
-          }),
+      const loaded = lane.last.then(() => loadOn(lane, input));
+      lane.last = loaded.then(
+        () => lane.waiting--,
+        () => lane.waiting--,
       );
-      lane.last = loaded;
       return loaded;
     },
     async close() {
       await Promise.all(lanes.map((lane) => lane.worker?.terminate()));
     },
   };
+}
+
+function parseEntry(body: string): CacheEntry | null {
+  try {
+    return JSON.parse(body) as CacheEntry | null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -724,31 +736,22 @@ export async function main(
       fingerprintInputs.map((file) => path.relative(ROOT_DIR, file).replace(/\\/g, "/")),
     );
     const cachePath = path.join(CACHE_DIR, `${pkg}.json`);
-    const load = () => loader.load({ package: pkg, srcDir: pkgDir });
+    const currentFor = (cached: CacheEntry) =>
+      currentInputs(cached, ROOT_DIR, dirName, ownRel, shape, inputHashes, () =>
+        loader.load({ package: pkg, srcDir: pkgDir }),
+      );
 
     if (!force && fs.existsSync(cachePath)) {
-      try {
-        const cached = JSON.parse(fs.readFileSync(cachePath, "utf-8")) as CacheEntry;
-        if (cached.schemaVersion === SCHEMA_VERSION && cached.fingerprint === fingerprint) {
-          const current = await currentInputs(
-            cached,
-            ROOT_DIR,
-            dirName,
-            ownRel,
-            shape,
-            inputHashes,
-            load,
-          );
-          if (current !== null) {
-            if (current.loaded !== cached.loaded)
-              fs.writeFileSync(cachePath, JSON.stringify({ ...cached, ...current }));
-            manifest.packages[pkg] = cached.package;
-            cacheHits.add(pkg);
-            return;
-          }
+      const cached = parseEntry(fs.readFileSync(cachePath, "utf-8"));
+      if (cached?.schemaVersion === SCHEMA_VERSION && cached.fingerprint === fingerprint) {
+        const current = await currentFor(cached);
+        if (current !== null) {
+          if (current.loaded !== cached.loaded)
+            fs.writeFileSync(cachePath, JSON.stringify({ ...cached, ...current }));
+          manifest.packages[pkg] = cached.package;
+          cacheHits.add(pkg);
+          return;
         }
-      } catch {
-        // Corrupt cache — fall through to re-extract.
       }
     }
 
@@ -761,40 +764,26 @@ export async function main(
       const ownContent = await contentFingerprint(fingerprintInputs, pkgRoot);
       const contentKey = `${SCHEMA_VERSION}-${hashParts([ownContent, depKey])}`;
       const body = await readSharedFor(sharedDir, `ts-${pkg}`, contentKey, ROOT_DIR);
-      if (body) {
-        try {
-          const cached = JSON.parse(body) as CacheEntry;
-          const current = await currentInputs(
-            cached,
-            ROOT_DIR,
-            dirName,
-            ownRel,
-            shape,
-            inputHashes,
-            load,
-          );
-          if (current !== null) {
-            if (current.loaded !== cached.loaded) {
-              const refreshed = JSON.stringify({ ...cached, ...current });
-              await publishShared(sharedDir, `ts-${pkg}`, contentKey, refreshed, sharedTag);
-            }
-            manifest.packages[pkg] = cached.package;
-            fs.writeFileSync(
-              cachePath,
-              JSON.stringify({
-                schemaVersion: SCHEMA_VERSION,
-                fingerprint,
-                ...current,
-                package: cached.package,
-              } satisfies CacheEntry),
-            );
-            cacheHits.add(pkg);
-            sharedHits.add(pkg);
-            return;
-          }
-        } catch {
-          // Corrupt shared entry — fall through to re-extract.
+      const cached = body === null ? null : parseEntry(body);
+      const current = cached === null ? null : await currentFor(cached);
+      if (cached !== null && current !== null) {
+        if (current.loaded !== cached.loaded) {
+          const refreshed = JSON.stringify({ ...cached, ...current });
+          await publishShared(sharedDir, `ts-${pkg}`, contentKey, refreshed, sharedTag);
         }
+        manifest.packages[pkg] = cached.package;
+        fs.writeFileSync(
+          cachePath,
+          JSON.stringify({
+            schemaVersion: SCHEMA_VERSION,
+            fingerprint,
+            ...current,
+            package: cached.package,
+          } satisfies CacheEntry),
+        );
+        cacheHits.add(pkg);
+        sharedHits.add(pkg);
+        return;
       }
       sharedKey = contentKey;
     }

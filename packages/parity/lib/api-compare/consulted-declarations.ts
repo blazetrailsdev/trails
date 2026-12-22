@@ -4,11 +4,12 @@
  * A program LOADS every file its imports reach, but the checker is lazy: it
  * reads another module only when it resolves a specifier to it, and
  * `resolveExternalModule` does that through `program.getSourceFile`. A `.d.ts`
- * the checker never asked for can still change an extraction in two ways, both
- * at load time: it adds to the global scope or augments another module, or its
- * own references bring other files into the program. {@link ambientKey} is a
- * hash of exactly those, so a cache entry can keep a content hash for the
- * consulted files and this weaker key for the rest. Where a reference changed,
+ * the checker never asked for can still change an extraction in three ways, all
+ * at load time: it adds to the global scope or augments another module; its own
+ * references bring other files into the program; or a module augmentation names
+ * it, and what it exports decides which symbol the block merges into.
+ * {@link ambientKey} is a hash of exactly those, so a cache entry can keep a content hash for the
+ * consulted files and this weaker key for the rest. Where that key changed,
  * {@link programAmbience} of the program as it loads now decides.
  */
 import * as fs from "fs/promises";
@@ -20,7 +21,11 @@ import { fileHash, hashParts } from "@blazetrails/parity/shared-cache";
 export type LoadedSet = Record<string, [hash: string, ambient: string]>;
 
 interface ResolvingProgram extends ts.Program {
-  getResolvedModule(file: ts.SourceFile, reference: string, mode: ts.ResolutionMode): unknown;
+  getResolvedModule(
+    file: ts.SourceFile,
+    reference: string,
+    mode: ts.ResolutionMode,
+  ): { resolvedModule?: ts.ResolvedModuleFull } | undefined;
 }
 
 function augments(file: ts.SourceFile, reference: string): boolean {
@@ -106,20 +111,96 @@ function isAmbient(sourceFile: ts.SourceFile): boolean {
   );
 }
 
+function mergeSurface(sourceFile: ts.SourceFile): { key: string; follows: ts.StringLiteral[] } {
+  const follows: ts.StringLiteral[] = [];
+  const names = new Set<string>();
+  const key: string[] = [];
+  const text = (node: ts.Node) => sourceFile.text.slice(node.pos, node.end);
+  const collect = (node: ts.Node): void => {
+    if (ts.isIdentifier(node)) names.add(node.text);
+    ts.forEachChild(node, collect);
+  };
+  for (const node of sourceFile.statements) {
+    if (ts.isImportDeclaration(node)) continue;
+    const modifiers = ts.canHaveModifiers(node) ? (ts.getModifiers(node) ?? []) : [];
+    const kinds = [node.kind, ...modifiers.map((modifier) => modifier.kind)].join(",");
+    if (
+      ts.isClassDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isEnumDeclaration(node)
+    ) {
+      key.push(`${kinds} ${node.name?.text ?? ""}`);
+    } else if (ts.isVariableStatement(node)) {
+      key.push(`${kinds} ${node.declarationList.declarations.map((d) => text(d.name)).join(",")}`);
+    } else {
+      key.push(text(node));
+      if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined)
+        follows.push(node.moduleSpecifier as ts.StringLiteral);
+      else collect(node);
+    }
+  }
+  for (const node of sourceFile.statements) {
+    if (!ts.isImportDeclaration(node) || node.importClause === undefined) continue;
+    const { name, namedBindings } = node.importClause;
+    const bound = [
+      ...(name === undefined ? [] : [name]),
+      ...(namedBindings === undefined
+        ? []
+        : ts.isNamespaceImport(namedBindings)
+          ? [namedBindings.name]
+          : namedBindings.elements.map((element) => element.name)),
+    ];
+    if (!bound.some((binding) => names.has(binding.text))) continue;
+    key.push(text(node));
+    follows.push(node.moduleSpecifier as ts.StringLiteral);
+  }
+  return { key: hashParts(key), follows };
+}
+
+function augmentationTargets(program: ts.Program): ts.SourceFile[] {
+  const options = program.getCompilerOptions();
+  const reached = new Set<ts.SourceFile>();
+  const follow = (from: ts.SourceFile, reference: ts.StringLiteral): void => {
+    const resolution = (program as ResolvingProgram).getResolvedModule(
+      from,
+      reference.text,
+      ts.getModeForUsageLocation(from, reference, options),
+    );
+    const fileName = resolution?.resolvedModule?.resolvedFileName;
+    const target = fileName === undefined ? undefined : program.getSourceFile(fileName);
+    if (target === undefined || reached.has(target)) return;
+    reached.add(target);
+    for (const next of mergeSurface(target).follows) follow(target, next);
+  };
+  for (const sourceFile of program.getSourceFiles()) {
+    if (!ts.isExternalModule(sourceFile)) continue;
+    for (const node of sourceFile.statements) {
+      if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name))
+        follow(sourceFile, node.name);
+    }
+  }
+  return [...reached];
+}
+
 /**
- * The ambient files of `program`, in the order it merges them, with the text
- * of each. The lockfile covers the text of a third-party one.
+ * What `program` merges when its checker is created: its ambient files in
+ * order, with the text of each, and what every module an augmentation names
+ * exports, along with the modules those exports come from. The lockfile covers
+ * a third-party file.
  */
 export function programAmbience(program: ts.Program, rootDir: string): string {
-  return hashParts(
-    program
-      .getSourceFiles()
-      .filter(isAmbient)
-      .flatMap((sourceFile) => {
-        const rel = path.relative(rootDir, sourceFile.fileName).replace(/\\/g, "/");
-        return [rel, rel.split("/").includes("node_modules") ? "" : sourceFile.text];
-      }),
-  );
+  const entries = (files: readonly ts.SourceFile[], of: (file: ts.SourceFile) => string) =>
+    files.flatMap((file) => {
+      const rel = path.relative(rootDir, file.fileName).replace(/\\/g, "/");
+      return [rel, rel.split("/").includes("node_modules") ? "" : of(file)];
+    });
+  return hashParts([
+    ...entries(program.getSourceFiles().filter(isAmbient), (file) => file.text),
+    "augmented",
+    ...entries(augmentationTargets(program), (file) => mergeSurface(file).key),
+  ]);
 }
 
 const NOT_RESOLUTION = new Set(["configFilePath", "lib", "outDir", "rootDir", "types"]);
@@ -175,8 +256,8 @@ export function loadingHost(
 
 /**
  * What a declaration file contributes to a program by being loaded: its
- * references and imports in order, and its whole text when it is a script,
- * augments the global scope or a module, or exports a UMD global.
+ * references and imports in order, what it exports, and its whole text when it
+ * is a script, augments the global scope or a module, or exports a UMD global.
  */
 export function ambientKey(fileName: string, text: string): string {
   const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext);
@@ -189,6 +270,7 @@ export function ambientKey(fileName: string, text: string): string {
     names(reached.typeReferenceDirectives),
     names(reached.libReferenceDirectives),
     names(reached.importedFiles),
+    mergeSurface(sourceFile).key,
   ]);
 }
 

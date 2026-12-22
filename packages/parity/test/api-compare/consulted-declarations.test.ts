@@ -1,6 +1,8 @@
+import { EventEmitter } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import type { Worker } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolutionShape } from "@blazetrails/parity/shared-cache";
 import {
@@ -14,6 +16,7 @@ import {
   extractPackage,
   loadedProgram,
   packageProgram,
+  programLoader,
   type ConfigRoot,
   type EntryInputs,
 } from "../../lib/api-compare/extract-ts-api.js";
@@ -44,8 +47,8 @@ const FILES = {
   "packages/dep/dist/bystander.d.ts": "export declare class Bystander { own(): void; }",
   "packages/dep/dist/augment.d.ts": [
     'declare module "./target.js" { interface Target { mixed(): void; } }',
-    'declare module "./bystander.js" { interface Bystander { mixed(): void; } }',
-    'declare module "./barrel.js" { interface Starred { mixed(): void; } }',
+    'declare module "./bystander.js" { interface Bystander { late(): void; } }',
+    'declare module "./barrel.js" { interface Starred { later(): void; } }',
     "export {};",
   ].join("\n"),
 };
@@ -135,18 +138,21 @@ describe("a cached extraction and its sibling declarations", () => {
   it.each([
     ["adds an import of a module", "bystander", "handler"],
     ["reaches a file nothing loaded", "unused", "plain"],
-  ])("serves the entry when a declaration nothing reads %s", async (_what, file, target) => {
-    write(dep("plain"), "export declare const plain: number;");
-    const entry = await cache();
-    write(dep(file), `import "./${target}.js";\nexport declare class ${file} {}`);
-    const refreshed = await current(entry);
-    expect(loads).toBe(1);
-    expect(Object.keys(refreshed!.loaded)).toContain(dep(file));
-    expect(refreshed!.inputs).toEqual(entry.inputs);
-    expect(await served(refreshed!)).toBe(true);
-    expect(loads).toBe(0);
-    expect(extract().package).toEqual(entry.package);
-  });
+  ] as const)(
+    "serves the entry when a declaration nothing reads %s",
+    async (_what, file, target) => {
+      write(dep("plain"), "export declare const plain: number;");
+      const entry = await cache();
+      write(dep(file), `import "./${target}.js";\n${FILES[`packages/dep/dist/${file}.d.ts`]}`);
+      const refreshed = await current(entry);
+      expect(loads).toBe(1);
+      expect(Object.keys(refreshed!.loaded)).toContain(dep(file));
+      expect(refreshed!.inputs).toEqual(entry.inputs);
+      expect(await served(refreshed!)).toBe(true);
+      expect(loads).toBe(0);
+      expect(extract().package).toEqual(entry.package);
+    },
+  );
 
   it("extracts again when an ambient file nothing resolves changes", async () => {
     const entry = await cache();
@@ -162,6 +168,44 @@ describe("a cached extraction and its sibling declarations", () => {
     write(dep("unused"), 'import "./second.js";\nimport "./first.js";\nexport {};');
     expect(await served(entry)).toBe(false);
   });
+
+  const APP_EXTENDS =
+    'import { Target } from "../../dep/dist/index.js";\nexport interface App extends Target {}';
+  const REEXPORT = 'export { Target as Bystander } from "./target.js";';
+
+  it.each([
+    ["with a new import", "bystander", FILES["packages/dep/dist/bystander.d.ts"], REEXPORT],
+    [
+      "with the same imports",
+      "bystander",
+      `import { Target } from "./target.js";\nexport declare class Bystander { own(t: Target): void; }`,
+      `import { Target } from "./target.js";\nexport { Target as Bystander };`,
+    ],
+    [
+      "by dropping its own class for a star export's",
+      "bystander",
+      `export * from "./renamed.js";\nexport declare class Bystander {}`,
+      'export * from "./renamed.js";',
+    ],
+    [
+      "through a file its star export reaches",
+      "starred",
+      `import "./target.js";\n${FILES["packages/dep/dist/starred.d.ts"]}`,
+      'export { Target as Starred } from "./target.js";',
+    ],
+  ])(
+    "extracts again when an augmented module re-exports a consulted class %s",
+    async (_what, file, before, after) => {
+      write("packages/app/lib/app.ts", APP_EXTENDS);
+      write(dep("renamed"), REEXPORT);
+      write(dep(file), before);
+      const entry = await cache();
+      expect(Object.keys(entry.loaded)).toContain(dep(file));
+      write(dep(file), after);
+      expect(await served(entry)).toBe(false);
+      expect(extract().package).not.toEqual(entry.package);
+    },
+  );
 
   it("consults what an augmented module's star exports reached once the module is read", async () => {
     write(
@@ -186,8 +230,8 @@ describe("a cached extraction and its sibling declarations", () => {
 describe("ambientKey", () => {
   const key = (text: string) => ambientKey("/x.d.ts", text);
 
-  it("ignores a module's own declarations", () => {
-    expect(key("export declare const a: number;")).toBe(key("export declare const b: string;"));
+  it("ignores the types of a module's own declarations", () => {
+    expect(key("export declare const a: number;")).toBe(key("export declare const a: string;"));
   });
 
   it("covers the whole text of a script", () => {
@@ -198,5 +242,28 @@ describe("ambientKey", () => {
     expect(key('export declare const a: import("./a.js").A;')).not.toBe(
       key('export declare const a: import("./b.js").A;'),
     );
+  });
+});
+
+describe("programLoader", () => {
+  it.each(["error", "exit"])("loads on a new worker after one ends with %s", async (event) => {
+    const program = { inputs: [], ambience: "" };
+    let started = 0;
+    const loader = programLoader(() => {
+      const fails = started++ === 0;
+      const worker = Object.assign(new EventEmitter(), {
+        postMessage: () =>
+          queueMicrotask(() => worker.emit(fails ? event : "message", fails ? 1 : program)),
+        terminate: () => Promise.resolve(0),
+      });
+      return worker as unknown as Worker;
+    }, 1);
+    const input = { package: "app", srcDir: "/app" };
+    const first = loader.load(input);
+    const second = loader.load(input);
+    await expect(first).rejects.toBeDefined();
+    await expect(second).resolves.toBe(program);
+    expect(started).toBe(2);
+    await loader.close();
   });
 });
