@@ -1,19 +1,33 @@
 import type {} from "@blazetrails/vitest-matchers";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
-import {
-  env as ENV,
-  envReplace,
-  setEnv,
-  stderr,
-  stdout,
-} from "@blazetrails/ruby-compat/process-adapter";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
+import { env as ENV, setEnv, stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
 
 import { Dotenv } from "../lib/dotenv.js";
+
+const stubbed = vi.hoisted(() => ({ ENV: null as Record<string, string> | null }));
+
+vi.mock("@blazetrails/ruby-compat/process-adapter", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@blazetrails/ruby-compat/process-adapter")>();
+  return {
+    ...original,
+    get env() {
+      return stubbed.ENV ?? original.env;
+    },
+    envReplace(hash: Record<string, string>) {
+      if (!stubbed.ENV) return original.envReplace(hash);
+      for (const key of Object.keys(stubbed.ENV)) delete stubbed.ENV[key];
+      return Object.assign(stubbed.ENV, hash);
+    },
+  };
+});
 
 const __dir__ = File.dirname(import.meta.filename);
 
@@ -49,6 +63,8 @@ function receiveNewAndCallOriginal() {
 function expand(path: string): string {
   return File.expandPath(path);
 }
+
+type Instrument = NonNullable<typeof Dotenv.instrumenter>["instrument"];
 
 type Filename = Parameters<typeof Dotenv.loadBang>[0];
 
@@ -145,11 +161,10 @@ function sharedOverwrite(): void {
 }
 
 describe("Dotenv", () => {
-  let savedEnv: Record<string, string | undefined>;
   let savedPwd: string;
 
   beforeEach(() => {
-    savedEnv = { ...ENV };
+    Dotenv.save();
     savedPwd = Dir.pwd();
     Dir.chdir(File.expandPath("../fixtures", import.meta.filename));
   });
@@ -157,7 +172,8 @@ describe("Dotenv", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     Dir.chdir(savedPwd);
-    envReplace(savedEnv);
+    Dotenv.restore();
+    stubbed.ENV = null;
   });
 
   describe("load", () => {
@@ -335,6 +351,202 @@ describe("Dotenv", () => {
       it("raises an Errno::ENOENT error", () => {
         expect(subject).toThrow(Errno.ENOENT);
       });
+    });
+  });
+
+  describe("with an instrumenter", () => {
+    let instrumenter: { instrument: Mock<Instrument> };
+
+    beforeEach(() => {
+      instrumenter = { instrument: vi.fn<Instrument>(() => ({})) };
+      Dotenv.instrumenter = instrumenter;
+    });
+
+    afterEach(() => {
+      Dotenv.instrumenter = null;
+    });
+
+    describe("load", () => {
+      it("instruments if the file exists", () => {
+        instrumenter.instrument.mockImplementation((name, payload) => {
+          expect(name).toBe("load.dotenv");
+          expect(payload.env).toBeInstanceOf(Dotenv.Environment);
+          return {};
+        });
+        Dotenv.load();
+        expect(instrumenter.instrument).toHaveBeenCalledOnce();
+      });
+
+      it("does not instrument if file does not exist", () => {
+        Dotenv.load(".doesnotexist");
+        expect(instrumenter.instrument).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe("require keys", () => {
+    beforeEach(() => {
+      setEnv("TEST", null);
+      envFiles = [".env", fixturePath("bom.env")];
+      Dotenv.load(...envFiles);
+    });
+
+    it("raises exception with not defined mandatory ENV keys", () => {
+      expect(() => Dotenv.requireKeys("BOM", "TEST")).toThrow(new Dotenv.MissingKeys(["TEST"]));
+      expect(() => Dotenv.requireKeys("BOM", "TEST")).toThrow(
+        'Missing required configuration key: ["TEST"]',
+      );
+    });
+
+    it("raises exception when missing multiple mandator keys", () => {
+      expect(() => Dotenv.requireKeys("TEST1", "TEST2")).toThrow(
+        'Missing required configuration keys: ["TEST1", "TEST2"]',
+      );
+    });
+  });
+
+  describe("parse", () => {
+    beforeEach(() => {
+      envFiles = [];
+      subject = () => Dotenv.parse(...envFiles);
+    });
+
+    describe("with no args", () => {
+      beforeEach(() => {
+        envFiles = [];
+      });
+
+      it("defaults to .env", () => {
+        const environmentNew = receiveNewAndCallOriginal();
+        subject();
+        expect(environmentNew).toHaveBeenCalledExactlyOnceWith(expand(".env"), expect.anything());
+      });
+    });
+
+    describe("with a tilde path", () => {
+      beforeEach(() => {
+        envFiles = ["~/.env"];
+      });
+
+      it("expands the path", () => {
+        const expected = expand("~/.env");
+        vi.spyOn(File, "isExist").mockImplementation((arg) => arg === expected);
+        const environment = new Dotenv.Environment(".env");
+        const environmentNew = vi.spyOn(Dotenv, "Environment").mockImplementation(function () {
+          return environment;
+        });
+        subject();
+        expect(environmentNew).toHaveBeenCalledExactlyOnceWith(expected, expect.anything());
+      });
+    });
+
+    describe("with multiple files", () => {
+      beforeEach(() => {
+        envFiles = [".env", fixturePath("plain.env")];
+      });
+
+      const expected = {
+        OPTION_A: "1",
+        OPTION_B: "2",
+        OPTION_C: "3",
+        OPTION_D: "4",
+        OPTION_E: "5",
+        PLAIN: "true",
+        DOTENV: "true",
+      };
+
+      it("does not modify ENV", () => {
+        subject();
+        for (const [key, _value] of Object.entries(expected)) {
+          expect(ENV[key]).toBeUndefined();
+        }
+      });
+
+      it("returns hash of parsed key/value pairs", () => {
+        expect(subject()).toEqual(expected);
+      });
+    });
+
+    it("initializes the Environment with overwrite: false", () => {
+      const environmentNew = receiveNewAndCallOriginal();
+      subject();
+      expect(environmentNew).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        overwrite: false,
+      });
+    });
+
+    describe("when the file does not exist", () => {
+      beforeEach(() => {
+        envFiles = [".env_does_not_exist"];
+      });
+
+      it("fails silently", () => {
+        expect(subject).not.toThrow();
+        expect(subject()).toEqual({});
+      });
+    });
+  });
+
+  describe("Unicode", () => {
+    const subject = fixturePath("bom.env");
+
+    it("loads a file with a Unicode BOM", () => {
+      expect(Dotenv.load(subject)).toEqual({ BOM: "UTF-8" });
+    });
+
+    it("fixture file has UTF-8 BOM", () => {
+      const contents = File.binread(subject);
+      expect([...contents.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    });
+  });
+
+  describe("restore", () => {
+    it("restores previously saved snapshot", () => {
+      setEnv("MODIFIED", "true");
+      Dotenv.restore();
+      expect(ENV["MODIFIED"]).toBeUndefined();
+    });
+
+    it("raises an error in threads", async () => {
+      setEnv("MODIFIED", "true");
+      await new Thread(() => {
+        expect(() => Dotenv.restore()).toThrow(ThreadError);
+        expect(() => Dotenv.restore()).toThrow(/not thread safe/);
+      }).join();
+      expect(ENV["MODIFIED"]).toBe("true");
+    });
+
+    it("is a noop if nil state provided", () => {
+      expect(() => Dotenv.restore(null)).not.toThrow();
+    });
+
+    it("is a noop if no previously saved state", () => {
+      expect(Dotenv._diff).toBeInstanceOf(Dotenv.Diff);
+      Dotenv._diff = null;
+      expect(() => Dotenv.restore()).not.toThrow();
+    });
+
+    it("can save and restore stubbed ENV", () => {
+      stubbed.ENV = { ...(ENV as Record<string, string>), STUBBED: "1" };
+      Dotenv.save();
+      stubbed.ENV["MODIFIED"] = "1";
+      Dotenv.restore();
+      expect(ENV["STUBBED"]).toBe("1");
+      expect(ENV["MODIFED"]).toBeUndefined();
+    });
+  });
+
+  describe("modify", () => {
+    it("sets values for the block", () => {
+      setEnv("FOO", "initial");
+
+      Dotenv.modify({ FOO: "during", BAR: "baz" }, () => {
+        expect(ENV["FOO"]).toBe("during");
+        expect(ENV["BAR"]).toBe("baz");
+      });
+
+      expect(ENV["FOO"]).toBe("initial");
+      expect(ENV).not.toHaveKey("BAR");
     });
   });
 

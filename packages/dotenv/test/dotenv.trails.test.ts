@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 
 import { Dotenv } from "../lib/dotenv.js";
 
@@ -50,5 +52,74 @@ describe("Dotenv.update and Dotenv.instrument", () => {
     expect(instrument.mock.calls.map(([name]) => name)).toEqual(["load.dotenv", "update.dotenv"]);
     expect(instrument.mock.calls[0][1].env).toBeInstanceOf(Dotenv.Environment);
     expect(instrument.mock.calls[1][1].diff.env).toEqual({ DOTENV: "true" });
+  });
+});
+
+describe("Dotenv.restore, Dotenv.modify and Dotenv.requireKeys", () => {
+  beforeEach(() => {
+    Dotenv.save();
+  });
+
+  afterEach(() => {
+    Dotenv.restore();
+  });
+
+  it("raises the heredoc's text with each newline turned into a space", () => {
+    setEnv("MODIFIED", "true");
+    const error = new ThreadError(
+      "Dotenv.restore is not thread safe. Use `Dotenv.modify { }` to update ENV for the duration of the block in a thread safe manner, or call `Dotenv.restore(safe: true)` to ignore this error. ",
+    );
+    expect(() => Dotenv.restore(undefined, { safe: false })).toThrow(error);
+    expect(() => Dotenv.restore(undefined, { safe: undefined })).toThrow(error);
+    expect(ENV["MODIFIED"]).toBe("true");
+  });
+
+  it("restores after the block's promise settles, one block at a time", async () => {
+    const seen: unknown[] = [];
+    const modify = (value: string) =>
+      Dotenv.modify({ MODIFIED: value }, async () => {
+        seen.push(ENV["MODIFIED"]);
+        await Thread.pass();
+        seen.push(ENV["MODIFIED"]);
+        return value;
+      });
+    const results = Promise.all([modify("a"), modify("b")]);
+    expect(ENV["MODIFIED"]).toBe("a");
+    expect(await results).toEqual(["a", "b"]);
+    expect(seen).toEqual(["a", "a", "b", "b"]);
+    expect(ENV["MODIFIED"]).toBeUndefined();
+  });
+
+  it("restores when the block raises or rejects", async () => {
+    expect(() =>
+      Dotenv.modify({ MODIFIED: "1" }, () => {
+        throw new ArgumentError("sync");
+      }),
+    ).toThrow("sync");
+    expect(ENV["MODIFIED"]).toBeUndefined();
+    await expect(
+      Dotenv.modify({ MODIFIED: "1" }, async () => {
+        throw new ArgumentError("async");
+      }),
+    ).rejects.toThrow("async");
+    expect(ENV["MODIFIED"]).toBeUndefined();
+  });
+
+  it("takes a block without an env", () => {
+    expect(
+      Dotenv.modify(() => {
+        setEnv("MODIFIED", "1");
+        return ENV["MODIFIED"];
+      }),
+    ).toBe("1");
+    expect(ENV["MODIFIED"]).toBeUndefined();
+  });
+
+  it("flattens nested keys", () => {
+    setEnv("MODIFIED", "1");
+    expect(Dotenv.requireKeys(["MODIFIED", ["MODIFIED"]])).toBeNull();
+    expect(() => Dotenv.requireKeys(["MODIFIED", ["TEST1", ["TEST2"]]])).toThrow(
+      new Dotenv.MissingKeys(["TEST1", "TEST2"]),
+    );
   });
 });
