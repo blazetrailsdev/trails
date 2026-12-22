@@ -538,10 +538,20 @@ async function entryGraph(dir: string, subpath?: string): Promise<Set<string>> {
   return seen;
 }
 
+const callableSources = new Map<string, ts.SourceFile>();
+
+function callableSource(source: string): ts.SourceFile | undefined {
+  if (!source.includes("new Proxy(")) return undefined;
+  let parsed = callableSources.get(source);
+  if (parsed === undefined) {
+    parsed = ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest);
+    callableSources.set(source, parsed);
+  }
+  return parsed;
+}
+
 function isExported(source: string, name: string): boolean {
-  const parsed = source.includes("new Proxy(")
-    ? ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest)
-    : undefined;
+  const parsed = callableSource(source);
   const callable = parsed?.statements.find(
     (stmt): stmt is ts.ClassDeclaration => ts.isClassDeclaration(stmt) && stmt.name?.text === name,
   );
@@ -1561,22 +1571,40 @@ async function readBlobs(objects: readonly string[]): Promise<string[]> {
   return texts;
 }
 
+let baseTables: Promise<Map<string, { file: string; text: string }[]>> | undefined;
+
+function baseTableSources(): Promise<Map<string, { file: string; text: string }[]>> {
+  baseTables ??= (async () => {
+    const revs = await originRevisions();
+    const grep = ["grep", "-l", "defineConstants(", revs.fork, "--", "packages/*/lib/*.ts"];
+    const { stdout: listing } = await run("git", grep, {
+      cwd: ROOT_DIR,
+      maxBuffer: 1 << 26,
+    }).catch((e) => {
+      if ((e as { code?: number }).code === 1) return { stdout: "" };
+      throw e;
+    });
+    const objects = listing.split("\n").filter(Boolean);
+    const byDir = new Map<string, { file: string; text: string }[]>();
+    for (const [i, text] of (await readBlobs(objects)).entries()) {
+      const at = /^packages\/([^/]+)\/lib\/(.+)$/.exec(objects[i].slice(revs.fork.length + 1));
+      if (at === null) continue;
+      const files = byDir.get(at[1]) ?? [];
+      files.push({ file: at[2], text });
+      byDir.set(at[1], files);
+    }
+    return byDir;
+  })();
+  return baseTables;
+}
+
 /**
  * A walked export no Ruby constant answers, kept in its table at its derived path because its
  * receipt says trails keeps the class: `rbModName` still answers its Ruby name.
  */
 async function baseTablePaths(dir: string): Promise<Map<string, string>> {
-  const revs = await originRevisions();
-  const lib = `packages/${dir}/lib`;
-  const grep = ["grep", "-l", "defineConstants(", revs.fork, "--", `${lib}/*.ts`];
-  const { stdout: listing } = await run("git", grep, { cwd: ROOT_DIR }).catch((e) => {
-    if ((e as { code?: number }).code === 1) return { stdout: "" };
-    throw e;
-  });
-  const files = listing.split("\n").filter(Boolean);
   const out = new Map<string, string>();
-  for (const [i, text] of (await readBlobs(files)).entries()) {
-    const self = path.relative(lib, files[i].slice(revs.fork.length + 1));
+  for (const { file: self, text } of (await baseTableSources()).get(dir) ?? []) {
     const modules = new Map<string, string>();
     for (const m of text.matchAll(/import \* as (\w+) from "\.\/([^"]+)\.js";/g)) {
       modules.set(m[1], path.join(path.dirname(self), `${m[2]}.ts`));

@@ -111,6 +111,7 @@ export const EXTRACTOR_OUTPUT_FIELDS = [
  * token (content-keyed, so it's mtime-independent and matches cross-worktree).
  */
 export const EXTRACTOR_SOURCES = [
+  "consulted-declarations.ts",
   "extract-ts-api.ts",
   "extract-ts-api-worker.mjs",
   "guarded-assignment.ts",

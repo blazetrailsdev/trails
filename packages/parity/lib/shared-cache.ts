@@ -126,6 +126,10 @@ export async function fileHash(file: string): Promise<string | null> {
  * serve the entry only while every one of them still hashes the same. The
  * read-set is known only AFTER an extraction, hence entries carry their own
  * input list (a first run on a package still extracts).
+ *
+ * A program loads far more than its checker consults, so `extract-ts-api.ts`
+ * records only the consulted files here; `consulted-declarations.ts` keys the
+ * rest by what loading them contributes.
  */
 export type ReadSet = Record<string, string>;
 
@@ -139,7 +143,7 @@ export interface ResolutionShape {
    * so only its read-set counts. Dev dependencies, which `lib` does not
    * import, are left out.
    */
-  shapeFor(dirName: string, readSet: ReadSet): ReadSet;
+  shapeFor(dirName: string, readSet: Readonly<Record<string, unknown>>): ReadSet;
   /** Whether every package of a recorded {@link shapeFor} still declares the same names. */
   shapeMatches(recorded: ReadSet): boolean;
 }

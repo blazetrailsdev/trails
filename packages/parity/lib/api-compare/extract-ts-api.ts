@@ -68,6 +68,19 @@ import {
 } from "./config.js";
 import { RUBY_COMPAT_RECORDED_NAMES } from "../ruby-compat.js";
 import { callableClassApplyTrap, isExportedAsCallableClass } from "./callable-class.js";
+import {
+  declarationHashes,
+  hashLoadedSet,
+  isDeclarationFile,
+  loadingCache,
+  loadingHost,
+  programAmbience,
+  loadedSetMatches,
+  recordConsulted,
+  type DeclarationHashes,
+  type LoadedSet,
+  type LoadingCache,
+} from "./consulted-declarations.js";
 import { scopeOf } from "./scope.js";
 import {
   sharedCacheDir,
@@ -82,6 +95,7 @@ import {
   dependencyKey,
   hashParts,
   type ReadSet,
+  type ResolutionShape,
 } from "@blazetrails/parity/shared-cache";
 import { extractorSchemaToken } from "./extractor-schema.js";
 import {
@@ -159,8 +173,9 @@ const fileLevelReceipts = new WeakMap<ts.SourceFile, boolean>();
 // the field are evicted automatically. A package's extraction also resolves
 // imports into sibling packages, which its own fingerprint can't see; each
 // entry therefore records the RESOLVED READ-SET of the extraction that produced
-// it (see shared-cache.ts) and is served only while every recorded input still
-// hashes the same.
+// it (see shared-cache.ts) and is served only while every declaration the
+// checker consulted still hashes the same, and every other one it loaded still
+// contributes the same ambient declarations (see consulted-declarations.ts).
 // Set `API_COMPARE_FORCE=1` to skip the cache entirely. The token is computed
 // async (it hashes the extractor
 // sources), so it lives on `main()` rather than as a module const.
@@ -196,15 +211,91 @@ interface CacheEntry {
   schemaVersion: string;
   fingerprint: string;
   /**
-   * Cross-package inputs the compiler actually read during this extraction,
+   * Cross-package inputs the checker consulted during this extraction,
    * repo-relative → content hash. Files covered by `fingerprint` itself (the
    * package's own sources) are excluded, so this is exactly the remainder the
    * own-fingerprint can't see. Absent on a pre-read-set entry, which is then
    * treated as a miss.
    */
   inputs?: ReadSet;
+  /** Cross-package declarations the program loaded and the checker never consulted. */
+  loaded?: LoadedSet;
+  /** {@link programAmbience} of the extraction's program. */
+  ambience?: string;
   shape?: ReadSet;
   package: PackageInfo;
+}
+
+/** What a {@link CacheEntry} records of the files outside the package. */
+export type EntryInputs = Required<Pick<CacheEntry, "inputs" | "loaded" | "ambience" | "shape">>;
+
+/** The inputs of one extraction of the package in `packages/<dirName>`; `ownRel` is left out. */
+export async function entryInputs(
+  output: Omit<WorkerOutput, "package">,
+  rootDir: string,
+  dirName: string,
+  ownRel: ReadonlySet<string>,
+  shape: ResolutionShape,
+  hashes: DeclarationHashes,
+): Promise<EntryInputs> {
+  const asked = new Set(output.consulted);
+  const isLoadedOnly = (file: string) => isDeclarationFile(file) && !asked.has(file);
+  const inputs = await hashReadSet(
+    await normalizeReadSet(
+      output.inputs.filter((file) => !isLoadedOnly(file)),
+      rootDir,
+      ownRel,
+    ),
+    rootDir,
+    hashes.content,
+  );
+  const loaded = await hashLoadedSet(
+    await normalizeReadSet(output.inputs.filter(isLoadedOnly), rootDir, ownRel),
+    rootDir,
+    hashes,
+  );
+  return {
+    inputs,
+    loaded,
+    ambience: output.ambience,
+    shape: shape.shapeFor(dirName, { ...inputs, ...loaded }),
+  };
+}
+
+/** A package's program as it loads now. */
+export type LoadedProgram = Pick<WorkerOutput, "inputs" | "ambience">;
+
+/**
+ * The inputs to serve `entry` under, or null when they no longer give the
+ * extraction it holds. `load` is called only when a file the checker never
+ * consulted changed what loading it contributes; an entry that survives it is recorded
+ * anew, so the next run need not load the program again.
+ */
+export async function currentInputs(
+  entry: Partial<EntryInputs>,
+  rootDir: string,
+  dirName: string,
+  ownRel: ReadonlySet<string>,
+  shape: ResolutionShape,
+  hashes: DeclarationHashes,
+  load: () => Promise<LoadedProgram>,
+): Promise<EntryInputs | null> {
+  const { inputs, loaded, ambience } = entry;
+  if (
+    inputs === undefined ||
+    loaded === undefined ||
+    ambience === undefined ||
+    entry.shape === undefined ||
+    !shape.shapeMatches(entry.shape) ||
+    !(await readSetMatches(inputs, rootDir, hashes.content))
+  )
+    return null;
+  if (await loadedSetMatches(loaded, rootDir, hashes))
+    return { inputs, loaded, ambience, shape: entry.shape };
+  const now = await load();
+  if (now.ambience !== ambience) return null;
+  const consulted = Object.keys(inputs).map((rel) => path.join(rootDir, rel));
+  return entryInputs({ ...now, consulted }, rootDir, dirName, ownRel, shape, hashes);
 }
 
 /**
@@ -243,10 +334,14 @@ interface WorkerInput {
   package: string;
   srcDir: string;
 }
+const LOADING_WORKER = "loading";
 interface WorkerOutput {
   package: PackageInfo;
   /** Absolute file names of every source file the program read. */
   inputs: string[];
+  /** The subset of `inputs` the checker resolved a module specifier to. */
+  consulted: string[];
+  ambience: string;
 }
 const fileHasMissingRailsCallTag = new WeakMap<ts.SourceFile, boolean>();
 /** Same role for `@missingRailsArgs`; see the note on the one above. */
@@ -292,9 +387,18 @@ const TAGS_ALLOWED_AFTER_NO_RAILS_EQUIVALENT = new Set([
 ]);
 
 if (!isMainThread && parentPort) {
-  const { package: pkgName, srcDir } = workerData as WorkerInput;
-  const out: WorkerOutput = extractPackage(pkgName, srcDir);
-  parentPort.postMessage(out);
+  const port = parentPort;
+  if (workerData === LOADING_WORKER) {
+    const loading = loadingCache();
+    port.on("message", ({ package: pkgName, srcDir }: WorkerInput) => {
+      const { program } = packageProgram(pkgName, srcDir, { loading });
+      port.postMessage(loadedProgram(program, ROOT_DIR));
+    });
+  } else {
+    const { package: pkgName, srcDir } = workerData as WorkerInput;
+    const out: WorkerOutput = extractPackage(pkgName, srcDir);
+    port.postMessage(out);
+  }
 }
 
 // tsx's ESM loader doesn't propagate from a parent that registered it
@@ -435,6 +539,66 @@ function extractInWorker(pkgName: string, srcDir: string): Promise<WorkerOutput>
   });
 }
 
+/** Loads package programs on a few workers, each keeping what it parsed for the next package. */
+export function programLoader(
+  start: () => Worker = () => new Worker(WORKER_BOOTSTRAP, { workerData: LOADING_WORKER }),
+  size: number = Math.min(cpus().length, 8),
+): { load(input: WorkerInput): Promise<LoadedProgram>; close(): Promise<void> } {
+  interface Lane {
+    worker?: Worker;
+    waiting: number;
+    last: Promise<unknown>;
+  }
+  const lanes = Array.from({ length: size }, (): Lane => ({ waiting: 0, last: Promise.resolve() }));
+  const loadOn = (lane: Lane, input: WorkerInput) =>
+    new Promise<LoadedProgram>((resolve, reject) => {
+      const worker = (lane.worker ??= start());
+      const settle = () => {
+        worker.off("message", onMessage);
+        worker.off("error", onError);
+        worker.off("exit", onExit);
+      };
+      const onMessage = (program: LoadedProgram) => {
+        settle();
+        resolve(program);
+      };
+      const onError = (error: unknown) => {
+        settle();
+        lane.worker = undefined;
+        reject(error);
+      };
+      const onExit = (code: number) =>
+        onError(new Error(`extract-ts-api worker loading ${input.package} exited with ${code}`));
+      worker.on("message", onMessage);
+      worker.on("error", onError);
+      worker.on("exit", onExit);
+      worker.postMessage(input);
+    });
+  return {
+    load(input) {
+      const lane = lanes.reduce((a, b) => (b.waiting < a.waiting ? b : a));
+      lane.waiting++;
+      const loaded = lane.last.then(() => loadOn(lane, input));
+      lane.last = loaded.then(
+        () => lane.waiting--,
+        () => lane.waiting--,
+      );
+      return loaded;
+    },
+    async close() {
+      await Promise.all(lanes.map((lane) => lane.worker?.terminate()));
+    },
+  };
+}
+
+function parseEntry(body: string): CacheEntry | null {
+  try {
+    return JSON.parse(body) as CacheEntry | null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Run an array of async tasks with bounded concurrency.
  *
@@ -533,7 +697,7 @@ export async function main(
   // Content hashes of read-set files, memoised per absolute path: sibling
   // packages resolve many of the same declarations, and validating every
   // package's read-set must not read the same file 13 times.
-  const inputHashes = new Map<string, Promise<string | null>>();
+  const inputHashes = declarationHashes();
   const shape = await resolutionShape(path.join(ROOT_DIR, "packages"));
   // Neither of those can see `node_modules`, which is most of what the compiler
   // reads; the lockfile stands in for all of it — coarse (any bump invalidates
@@ -555,7 +719,8 @@ export async function main(
   }
   const pending: PendingExtract[] = [];
 
-  for (const pkg of packages) {
+  const loader = programLoader();
+  const serve = async (pkg: string): Promise<void> => {
     const pkgDir = packageSrcDir(pkg);
     const files = walkTsFilesSync(pkgDir, COMPARED_TS_FILES, overlappingSubDirs(pkg));
     const dirName = PACKAGE_DIR_OVERRIDES[pkg] ?? pkg;
@@ -571,24 +736,22 @@ export async function main(
       fingerprintInputs.map((file) => path.relative(ROOT_DIR, file).replace(/\\/g, "/")),
     );
     const cachePath = path.join(CACHE_DIR, `${pkg}.json`);
+    const currentFor = (cached: CacheEntry) =>
+      currentInputs(cached, ROOT_DIR, dirName, ownRel, shape, inputHashes, () =>
+        loader.load({ package: pkg, srcDir: pkgDir }),
+      );
 
     if (!force && fs.existsSync(cachePath)) {
-      try {
-        const cached = JSON.parse(fs.readFileSync(cachePath, "utf-8")) as CacheEntry;
-        if (
-          cached.schemaVersion === SCHEMA_VERSION &&
-          cached.fingerprint === fingerprint &&
-          cached.inputs &&
-          cached.shape &&
-          shape.shapeMatches(cached.shape) &&
-          (await readSetMatches(cached.inputs, ROOT_DIR, inputHashes))
-        ) {
+      const cached = parseEntry(fs.readFileSync(cachePath, "utf-8"));
+      if (cached?.schemaVersion === SCHEMA_VERSION && cached.fingerprint === fingerprint) {
+        const current = await currentFor(cached);
+        if (current !== null) {
+          if (current.loaded !== cached.loaded)
+            fs.writeFileSync(cachePath, JSON.stringify({ ...cached, ...current }));
           manifest.packages[pkg] = cached.package;
           cacheHits.add(pkg);
-          continue;
+          return;
         }
-      } catch {
-        // Corrupt cache — fall through to re-extract.
       }
     }
 
@@ -601,56 +764,50 @@ export async function main(
       const ownContent = await contentFingerprint(fingerprintInputs, pkgRoot);
       const contentKey = `${SCHEMA_VERSION}-${hashParts([ownContent, depKey])}`;
       const body = await readSharedFor(sharedDir, `ts-${pkg}`, contentKey, ROOT_DIR);
-      if (body) {
-        try {
-          const cached = JSON.parse(body) as CacheEntry;
-          if (
-            cached.inputs &&
-            cached.shape &&
-            shape.shapeMatches(cached.shape) &&
-            (await readSetMatches(cached.inputs, ROOT_DIR, inputHashes))
-          ) {
-            manifest.packages[pkg] = cached.package;
-            fs.writeFileSync(
-              cachePath,
-              JSON.stringify({
-                schemaVersion: SCHEMA_VERSION,
-                fingerprint,
-                inputs: cached.inputs,
-                shape: cached.shape,
-                package: cached.package,
-              } satisfies CacheEntry),
-            );
-            cacheHits.add(pkg);
-            sharedHits.add(pkg);
-            continue;
-          }
-        } catch {
-          // Corrupt shared entry — fall through to re-extract.
+      const cached = body === null ? null : parseEntry(body);
+      const current = cached === null ? null : await currentFor(cached);
+      if (cached !== null && current !== null) {
+        if (current.loaded !== cached.loaded) {
+          const refreshed = JSON.stringify({ ...cached, ...current });
+          await publishShared(sharedDir, `ts-${pkg}`, contentKey, refreshed, sharedTag);
         }
+        manifest.packages[pkg] = cached.package;
+        fs.writeFileSync(
+          cachePath,
+          JSON.stringify({
+            schemaVersion: SCHEMA_VERSION,
+            fingerprint,
+            ...current,
+            package: cached.package,
+          } satisfies CacheEntry),
+        );
+        cacheHits.add(pkg);
+        sharedHits.add(pkg);
+        return;
       }
       sharedKey = contentKey;
     }
 
     pending.push({ pkg, srcDir: pkgDir, dirName, fingerprint, cachePath, ownRel, sharedKey });
+  };
+  try {
+    await Promise.all(packages.map(serve));
+  } finally {
+    await loader.close();
   }
+  pending.sort((a, b) => packages.indexOf(a.pkg) - packages.indexOf(b.pkg));
 
   // Pass 2: extract cache misses in parallel via worker threads.
   if (pending.length > 0) {
     const concurrency = Math.max(1, Math.min(pending.length, cpus().length));
     const tasks = pending.map((p) => async () => {
-      const { package: data, inputs } = await extractInWorker(p.pkg, p.srcDir);
-      const readSet = await hashReadSet(
-        await normalizeReadSet(inputs, ROOT_DIR, p.ownRel),
-        ROOT_DIR,
-        inputHashes,
-      );
-      const readShape = shape.shapeFor(p.dirName, readSet);
+      const output = await extractInWorker(p.pkg, p.srcDir);
+      const data = output.package;
+      const recorded = await entryInputs(output, ROOT_DIR, p.dirName, p.ownRel, shape, inputHashes);
       const entry: CacheEntry = {
         schemaVersion: SCHEMA_VERSION,
         fingerprint: p.fingerprint,
-        inputs: readSet,
-        shape: readShape,
+        ...recorded,
         package: data,
       };
       fs.writeFileSync(p.cachePath, JSON.stringify(entry));
@@ -663,8 +820,7 @@ export async function main(
         const shared: CacheEntry = {
           schemaVersion: SCHEMA_VERSION,
           fingerprint: p.sharedKey,
-          inputs: readSet,
-          shape: readShape,
+          ...recorded,
           package: data,
         };
         await publishShared(
@@ -766,6 +922,38 @@ export function extractPackage(
   overrides?: ReadonlyMap<string, string | null>,
   config?: ConfigRoot,
 ): WorkerOutput {
+  const { program, subPackageDirs } = packageProgram(pkgName, srcDir, { overrides, config });
+  const consulted = recordConsulted(program);
+  const conventions = config?.conventions ?? TRAILS_CONVENTIONS;
+  const extracted = extractFromProgram(program, srcDir, subPackageDirs, conventions);
+  return {
+    package: extracted,
+    consulted: [...consulted()],
+    ...loadedProgram(program, config?.root ?? ROOT_DIR),
+  };
+}
+
+export function loadedProgram(program: ts.Program, rootDir: string): LoadedProgram {
+  return {
+    inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
+    ambience: programAmbience(program, rootDir),
+  };
+}
+
+/** A package's program. Given `loading`, it is only to be loaded, never checked. */
+export function packageProgram(
+  pkgName: string,
+  srcDir: string,
+  {
+    overrides,
+    config,
+    loading,
+  }: {
+    overrides?: ReadonlyMap<string, string | null>;
+    config?: ConfigRoot;
+    loading?: LoadingCache;
+  },
+): { program: ts.Program; subPackageDirs: readonly string[] } {
   const subPackageDirs =
     config === undefined
       ? overlappingSubDirs(pkgName)
@@ -811,7 +999,7 @@ export function extractPackage(
     }
   }
 
-  let host: ts.CompilerHost | undefined;
+  let host = loading === undefined ? undefined : loadingHost(compilerOptions, loading);
   if (overrides !== undefined) {
     const base = ts.createCompilerHost(compilerOptions);
     host = {
@@ -825,12 +1013,7 @@ export function extractPackage(
       },
     };
   }
-  const program = ts.createProgram(files, compilerOptions, host);
-  const conventions = config?.conventions ?? TRAILS_CONVENTIONS;
-  return {
-    package: extractFromProgram(program, srcDir, subPackageDirs, conventions),
-    inputs: program.getSourceFiles().map((sourceFile) => sourceFile.fileName),
-  };
+  return { program: ts.createProgram(files, compilerOptions, host), subPackageDirs };
 }
 
 /**

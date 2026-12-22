@@ -274,7 +274,10 @@ function seatedNames(statement: ts.Statement): string[] {
 }
 
 function exportedSeats(abspath: string, source: string): string[] {
-  const parsed = ts.createSourceFile(abspath, source, ts.ScriptTarget.Latest);
+  const parsed = ts.createSourceFile(abspath, source, {
+    languageVersion: ts.ScriptTarget.Latest,
+    jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+  });
   return parsed.statements.flatMap((statement) => {
     const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
     const exported = modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
