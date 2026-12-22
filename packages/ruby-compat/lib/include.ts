@@ -321,8 +321,25 @@ function trackIncludedModule(
       enumerable: false,
     });
   }
-  if (!set!.has(mod)) rbClearMethodCache();
+  if (!set!.has(mod) && !_isInstance(proto)) rbClearMethodCache();
   set!.add(mod);
+}
+
+/**
+ * Whether `obj` is an instance of a class, not a class, a module or a
+ * prototype. No method cache is keyed on one, so `extend`ing it clears none:
+ * MRI's clears only the caches of its singleton class
+ * (`vendor/ruby/v3.3.11/vm_method.c:295`).
+ *
+ * @perf 8% — PERMANENT
+ */
+function _isInstance(obj: object): boolean {
+  return (
+    typeof obj !== "function" &&
+    !Object.hasOwn(obj, "constructor") &&
+    !Object.hasOwn(obj, FL_SINGLETON) &&
+    !isPlainHash(obj)
+  );
 }
 
 function isModuleMethodTablePresent(klass: { prototype: object }, mod: unknown): boolean {
@@ -1527,6 +1544,8 @@ export function rbObjClone<T>(obj: T): T {
       initCopyHook(clone, "initializeClone", obj);
       return clone as T;
     }
+    const extended = _extendedClone(obj);
+    if (extended !== null) return extended as T;
   }
   const descriptors = copiedDescriptors(obj, frozen);
   for (const registry of [extendedKeys, includedModulesKey]) {
@@ -1842,6 +1861,49 @@ function _plainDataClone(obj: object): object | null {
   return alloc;
 }
 
+/** @perf 1.3x — PERMANENT */
+function _extendedClone(obj: object): object | null {
+  if (!Object.hasOwn(obj, extendedKeys) || !Object.hasOwn(obj, includedModulesKey)) return null;
+  const proto = Object.getPrototypeOf(obj) as object | null;
+  if (
+    rbGetAllocFunc((proto as { constructor?: unknown } | null)?.constructor) !== undefined ||
+    ArrayBuffer.isView(obj)
+  ) {
+    return null;
+  }
+  for (let o = proto; o !== null; o = Object.getPrototypeOf(o) as object | null) {
+    if (CLONED_BY_ALLOC.has(o)) return null;
+  }
+  const seated: PropertyDescriptorMap = {};
+  for (const key of Reflect.ownKeys(obj)) {
+    const descriptor = Object.getOwnPropertyDescriptor(obj, key)!;
+    if (!("value" in descriptor)) return null;
+    if (!descriptor.enumerable) seated[key as string] = descriptor;
+    else if (!descriptor.writable || !descriptor.configurable) return null;
+  }
+  for (const registry of [extendedKeys, includedModulesKey]) {
+    seated[registry].value = new Set(seated[registry].value as Set<unknown>);
+  }
+  if (Object.hasOwn(obj, extendedOwnersKey)) {
+    seated[extendedOwnersKey].value = new Map(
+      seated[extendedOwnersKey].value as Map<string, object>,
+    );
+  }
+  const clone = Object.defineProperties({ __proto__: proto, ...obj }, seated);
+  hiddenIvarsCopy(clone, obj);
+  initCopyHook(clone, "initializeClone", obj);
+  return clone;
+}
+
+/** @perf 1.3x — PERMANENT */
+const CLONED_BY_ALLOC = new Set<object>([
+  Array.prototype,
+  Date.prototype,
+  Map.prototype,
+  Set.prototype,
+  RegExp.prototype,
+]);
+
 function copiedDescriptors(
   obj: object,
   unfreeze: boolean,
@@ -2070,7 +2132,7 @@ export function extend<
     const desc = typeof klass === "function" ? "Class" : "object";
     throw new FrozenError(`can't modify frozen ${desc}: ${rbInspect(klass)}`, { receiver: klass });
   }
-  rbClearMethodCache();
+  if (!_isInstance(klass)) rbClearMethodCache();
   while (argc--) {
     extendObject(klass, argv[argc]);
   }

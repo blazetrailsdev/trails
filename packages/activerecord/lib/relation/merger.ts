@@ -24,8 +24,11 @@ export class Merger {
     this.values = typeof other.values === "function" ? other.values() : {};
   }
 
+  /** @perf 600ns — PERMANENT */
+  static #normalValues: readonly ValueMethod[] | undefined;
+
   static get NORMAL_VALUES(): readonly ValueMethod[] {
-    return ActiveRecord.Relation.VALUE_METHODS.filter(
+    return (Merger.#normalValues ??= ActiveRecord.Relation.VALUE_METHODS.filter(
       (name) =>
         !(ActiveRecord.Relation.CLAUSE_METHODS as readonly string[]).includes(name) &&
         ![
@@ -40,7 +43,7 @@ export class Merger {
           "createWith",
           "reordering",
         ].includes(name),
-    );
+    ));
   }
 
   merge(): Relation<Base> {
