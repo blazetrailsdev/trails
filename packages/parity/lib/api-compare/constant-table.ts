@@ -263,7 +263,6 @@ function seatedNames(statement: ts.Statement): string[] {
   });
 }
 
-/** Each name an exported statement of `source` seats, in source order. */
 function exportedSeats(abspath: string, source: string): string[] {
   const parsed = ts.createSourceFile(abspath, source, ts.ScriptTarget.Latest);
   return parsed.statements.flatMap((statement) => {
@@ -290,11 +289,6 @@ const seatCache = (async () => {
 
 const seatsByDir = new Map<string, Promise<Map<string, string[]>>>();
 
-/**
- * {@link exportedSeats} of each file of `dir`'s `src/`, by its path there. A
- * file whose content the shared cache holds is not parsed, and one process
- * walks a package once.
- */
 function packageSeats(dir: string): Promise<Map<string, string[]>> {
   let seats = seatsByDir.get(dir);
   if (seats === undefined) seatsByDir.set(dir, (seats = readPackageSeats(dir)));

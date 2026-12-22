@@ -38,7 +38,6 @@ export const BASE_INPUTS = [
   "vendor/sources.lock.json",
 ];
 
-/** What the type-aware gates' programs are configured by, beside {@link BASE_INPUTS}. */
 const TYPE_INPUTS = ["tsconfig.json", "packages/*/tsconfig*.json"];
 
 /**

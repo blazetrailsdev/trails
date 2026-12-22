@@ -141,7 +141,6 @@ function startSpawner(): ChildProcess {
   return child;
 }
 
-/** Runs `node args` from `node-spawner.mjs`, which holds this process open only while a run is pending. */
 function spawnNode(args: string[], options: { cwd: string }): Promise<NodeResult> {
   return new Promise((resolve) => {
     const child = (spawner ??= startSpawner());
@@ -1900,7 +1899,6 @@ async function requireHeld(name: string, only?: string): Promise<void> {
   );
 }
 
-/** The rows of `tables` a fresh `node` does not answer: a class its module or entry leaves unseated, or a wrong path. */
 async function checkSeats(tables: Map<string, ClassPathEntry[]>, only?: string): Promise<string[]> {
   const checked = await inPool([...tables], async ([dir, entries]) => {
     const errors: string[] = [];
@@ -1951,20 +1949,22 @@ export async function main(argv: string[]): Promise<void> {
   const stale: string[] = [];
   const record = argv.includes("--record");
   await requireHeld("rails-api.json", only);
-  const early = check && !record ? walkedTables(only) : undefined;
-  const coreSeats =
-    check && (only === undefined || only === "ruby-compat") ? checkCoreSeatsAlone() : undefined;
-  const earlySeats = early?.then((tables) => checkSeats(tables, only));
-  for (const started of [early, coreSeats, earlySeats]) started?.catch(() => {});
-  if (check || record) {
+  const pair = async () => {
     await requireHeld("ts-api.json", only);
     const paired = await collectClassPaths(only);
     await holdLedgeredClasses(paired);
     await checkConstantResidue(paired, record, stale, only);
-  }
-  const tables = await (early ?? walkedTables(only));
-  const seats = earlySeats ?? (check ? checkSeats(tables, only) : undefined);
-  seats?.catch(() => {});
+  };
+  const walk = async () => {
+    const tables = await walkedTables(only);
+    return { tables, seats: check ? await checkSeats(tables, only) : [] };
+  };
+  if (record) await pair();
+  const [{ tables, seats }, coreSeats] = await Promise.all([
+    walk(),
+    check && (only === undefined || only === "ruby-compat") ? checkCoreSeatsAlone() : [],
+    check && !record ? pair() : undefined,
+  ]);
   const targets = (
     await Promise.all(
       [...tables]
@@ -1999,7 +1999,7 @@ export async function main(argv: string[]): Promise<void> {
         process.exitCode = 1;
       }
     }
-    for (const row of (await coreSeats) ?? []) {
+    for (const row of coreSeats) {
       console.error(`core class not seated by its own module: ${row}`);
       process.exitCode = 1;
     }
@@ -2071,11 +2071,9 @@ export async function main(argv: string[]): Promise<void> {
     );
     process.exitCode = 1;
   }
-  if (check) {
-    for (const line of await seats!) {
-      console.error(line);
-      process.exitCode = 1;
-    }
+  for (const line of seats) {
+    console.error(line);
+    process.exitCode = 1;
   }
   if (stale.length > 0) {
     console.error(
