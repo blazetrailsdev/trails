@@ -1,5 +1,12 @@
-import { ConnectionError, OutOfMemoryError, Redis, TimeoutError } from "@blazetrails/redis";
+import {
+  ConnectionError,
+  OutOfMemoryError,
+  ProtocolError,
+  Redis,
+  TimeoutError,
+} from "@blazetrails/redis";
 import type { Pipeline } from "@blazetrails/redis/client";
+import { block } from "@blazetrails/ruby-compat/hash";
 import { afterEach, describe, expect, it } from "vitest";
 import { RedisMock, type Session } from "../support/redis-mock.js";
 
@@ -109,6 +116,33 @@ describe("Client against a scripted server", () => {
         expect(connections).toBe(1);
       },
     );
+  });
+
+  it("raises a protocol error out of subscribe and a pipeline without exceptions", async () => {
+    await serve(
+      () => "foo\r\n",
+      async (port) => {
+        const pong = client(port).pipelined({ exception: false }, (p) => p.ping());
+        await expect(pong).rejects.toThrow(ProtocolError);
+        await expect(pong).rejects.toThrow(`"f" (redis://127.0.0.1:${port})`);
+        expect(connections).toBe(2);
+        const subscribed = client(port).subscribe(
+          "a",
+          block(() => {}),
+        );
+        await expect(subscribed).rejects.toThrow(ProtocolError);
+        await expect(subscribed).rejects.toThrow(`"f" (redis://127.0.0.1:${port})`);
+      },
+    );
+  });
+
+  it("retries a failed connect on subscribe", async () => {
+    let connects = 0;
+    const select = () => (connects++ ? "+OK" : "close");
+    await RedisMock.start({ select }, {}, async (port) => {
+      (await new Redis({ port, db: 1 })._client.pubsub()).close();
+    });
+    expect(connects).toBe(2);
   });
 
   it("reconnects after a read timeout on a plain command", async () => {

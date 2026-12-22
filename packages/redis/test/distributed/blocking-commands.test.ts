@@ -1,6 +1,7 @@
 import { CannotDistribute } from "@blazetrails/redis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Distributed } from "../helper.js";
+import { BlockingCommands } from "../lint/blocking-commands.js";
 
 describe.runIf(process.env.REDIS_URL)("TestDistributedBlockingCommands", () => {
   const t = new Distributed();
@@ -8,6 +9,8 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedBlockingCommands", () => {
 
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
+
+  BlockingCommands(t);
 
   it("blmove raises", async () => {
     await t.targetVersion("6.2", async () => {
