@@ -21,7 +21,7 @@ type PasswordArchivableRecord = Base &
     oldPasswords: ReturnType<typeof OldPassword.all> & {
       createBang(attributes: Record<string, unknown>): Promise<OldPassword>;
     };
-    isValidPassword(password: string | null): boolean;
+    isValidPassword(password: string | null): boolean | Promise<boolean>;
     isWillSaveChangeToEncrypted_password(): unknown;
   };
 
@@ -76,11 +76,12 @@ export class PasswordArchivable {
       .limit(this.maxOldPasswords())
       .pluck("encrypted_password")) as (string | null)[];
     oldPasswordsIncludingCurChange.push(this.encrypted_passwordWas);
-    return oldPasswordsIncludingCurChange.some((oldPassword) => {
+    for (const oldPassword of oldPasswordsIncludingCurChange) {
       const object = new (this.constructor as unknown as new () => PasswordArchivableRecord)();
       object.encrypted_password = oldPassword;
-      return object.isValidPassword(this.password);
-    });
+      if (await object.isValidPassword(this.password)) return true;
+    }
+    return false;
   }
 
   get denyOldPasswords(): boolean | number | string | null {

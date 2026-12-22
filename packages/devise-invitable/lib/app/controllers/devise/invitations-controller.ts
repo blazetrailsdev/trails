@@ -4,6 +4,7 @@ import { DeviseController } from "@blazetrails/devise/app/controllers/devise-con
 import { rbFSend, rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-compat/object";
 import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbProcArity } from "@blazetrails/ruby-compat/method";
 import type { Helpers } from "../../../controllers/helpers.js";
 import type { InviterRecord } from "../../../inviter.js";
 import type { InvitableClass, InvitableRecord } from "../../../models.js";
@@ -58,7 +59,7 @@ export class InvitationsController extends DeviseController {
       if (this.isFlashingFormat() && (await resource.invitationSentAt) != null) {
         await this.setFlashMessage("notice", "send_instructions", { email: resource.email });
       }
-      if (this.afterInvitePathFor.length === 1) {
+      if (rbProcArity(this.afterInvitePathFor) === 1) {
         await this.respondWith(resource, {
           location: await this.afterInvitePathFor(await this.currentInviter()),
         });

@@ -260,10 +260,10 @@ describe("ConfirmableTest", () => {
     await swap(Devise, { allowUnconfirmedAccessFor: days(1) }, async () => {
       const user = await createUser();
       user.confirmation_sent_at = days(2).ago() as Time;
-      expect(user.isActiveForAuthentication()).toBeFalsy();
+      expect(await user.isActiveForAuthentication()).toBeFalsy();
 
       Devise.allowUnconfirmedAccessFor = days(3);
-      expect(user.isActiveForAuthentication()).toBeTruthy();
+      expect(await user.isActiveForAuthentication()).toBeTruthy();
     });
   });
 
@@ -273,21 +273,21 @@ describe("ConfirmableTest", () => {
       const user = await createUser();
 
       user.confirmation_sent_at = days(4).ago() as Time;
-      expect(user.isActiveForAuthentication()).toBeTruthy();
+      expect(await user.isActiveForAuthentication()).toBeTruthy();
 
       user.confirmation_sent_at = days(5).ago() as Time;
-      expect(user.isActiveForAuthentication()).toBeFalsy();
+      expect(await user.isActiveForAuthentication()).toBeFalsy();
     });
   });
 
   it("should be active when already confirmed", async () => {
     const user = await createUser();
     expect(user.isConfirmed()).toBeFalsy();
-    expect(user.isActiveForAuthentication()).toBeFalsy();
+    expect(await user.isActiveForAuthentication()).toBeFalsy();
 
     await user.confirm();
     expect(user.isConfirmed()).toBeTruthy();
-    expect(user.isActiveForAuthentication()).toBeTruthy();
+    expect(await user.isActiveForAuthentication()).toBeTruthy();
   });
 
   it("should not be active when confirm in is zero", async () => {
@@ -295,7 +295,7 @@ describe("ConfirmableTest", () => {
       Devise.allowUnconfirmedAccessFor = days(0);
       const user = await createUser();
       user.confirmation_sent_at = timeZone().today() as never;
-      expect(user.isActiveForAuthentication()).toBeFalsy();
+      expect(await user.isActiveForAuthentication()).toBeFalsy();
     });
   });
 
@@ -307,7 +307,7 @@ describe("ConfirmableTest", () => {
       try {
         travelTo(timeZone().today());
         user.confirmation_sent_at = timeZone().today() as never;
-        expect(user.isActiveForAuthentication()).toBeFalsy();
+        expect(await user.isActiveForAuthentication()).toBeFalsy();
       } finally {
         travelBack();
       }
@@ -318,7 +318,7 @@ describe("ConfirmableTest", () => {
     await swap(Devise, { allowUnconfirmedAccessFor: null }, async () => {
       const user = await createUser();
       user.confirmation_sent_at = timeZone().today() as never;
-      expect(user.isActiveForAuthentication()).toBeTruthy();
+      expect(await user.isActiveForAuthentication()).toBeTruthy();
     });
   });
 
@@ -326,7 +326,7 @@ describe("ConfirmableTest", () => {
     const user = await createUser();
     user.confirmation_sent_at = null;
     await user.save();
-    expect((await user.reload()).isActiveForAuthentication()).toBeFalsy();
+    expect(await (await user.reload()).isActiveForAuthentication()).toBeFalsy();
   });
 
   it("should be active without confirmation when confirmation is not required", async () => {
@@ -334,7 +334,7 @@ describe("ConfirmableTest", () => {
     user.isConfirmationRequired = () => false;
     user.confirmation_sent_at = null;
     await user.save();
-    expect((await user.reload()).isActiveForAuthentication()).toBeTruthy();
+    expect(await (await user.reload()).isActiveForAuthentication()).toBeTruthy();
   });
 
   it("should not break when a user tries to reset their password in the case where confirmation is not required and confirm_within is set", async () => {

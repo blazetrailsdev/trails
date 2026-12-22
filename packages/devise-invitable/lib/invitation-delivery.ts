@@ -142,7 +142,7 @@ export class InvitationDelivery {
 
   /** @internal */
   private async inviteKeyFromToken(): Promise<Record<string, unknown> | null> {
-    if (!this._acceptanceToken) return null;
+    if (this._acceptanceToken == null) return null;
 
     const resourceClass = constantize(this.invitation.invitable_type!) as InvitableClass;
     const [tokenInvitation, inviteKey] = await resourceClass.invitationAndKeyFromToken(

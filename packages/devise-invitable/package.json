@@ -36,6 +36,7 @@
     "build:templates": "rm -rf dist/app/views dist/.trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) }); require('fs').cpSync('lib/config/locales', 'dist/config/locales', { recursive: true })\" && trails-tsc-views build-templates dist/generators"
   },
   "dependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/activejob": "workspace:*",
     "@blazetrails/activemodel": "workspace:*",
@@ -48,9 +49,9 @@
     "@blazetrails/trailties": "workspace:*"
   },
   "devDependencies": {
-    "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
     "@blazetrails/controller-testing": "workspace:*",
+    "@blazetrails/devise-security": "workspace:*",
     "@blazetrails/i18n": "workspace:*",
     "@blazetrails/mail": "workspace:*",
     "@blazetrails/rack-test": "workspace:*",

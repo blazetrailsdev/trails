@@ -27,7 +27,7 @@ export class Engine extends TrailsEngine {
 
     this.initializer("devise_invitable.deprecator", (app: Application) => {
       if (rbObjRespondTo(app, "deprecators")) {
-        app.deprecators.set("devise_invitable", DeviseInvitable.deprecator());
+        app.deprecators.set("deviseInvitable", DeviseInvitable.deprecator());
       }
     });
 

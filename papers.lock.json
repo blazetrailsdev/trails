@@ -363,6 +363,7 @@
     "@blazetrails/devise-invitable": {
       "license": "MIT",
       "dependencies": [
+        "@blazetrails/actionmailer",
         "@blazetrails/actionpack",
         "@blazetrails/activejob",
         "@blazetrails/activemodel",

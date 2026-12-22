@@ -148,345 +148,6 @@ declare module "@blazetrails/devise/namespaces" {
   }
 }
 
-export const ClassMethods = {
-  deviseInvitableBaseClass(this: InvitableClass): InvitableClass {
-    if (rbObjRespondTo(this, "baseClass")) {
-      return this.baseClass;
-    } else if (rbObjRespondTo(this, "rootClass")) {
-      return this.rootClass;
-    } else {
-      return this;
-    }
-  },
-
-  inviteKeyFields(this: InvitableClass): string[] {
-    return Object.keys(this.inviteKey);
-  },
-
-  async _invite(
-    this: InvitableClass,
-    attributes: Attributes = {},
-    invitedBy: InviterRecord | null = null,
-    options: Options = {},
-    block?: InvitableBlock,
-  ): Promise<[InvitableRecord, unknown]> {
-    const inviteKeyArray = this.inviteKeyFields();
-    const skipInvitation = hashDelete(attributes, "skipInvitation");
-    const attributesHash: Options = {};
-    for (const k of inviteKeyArray) {
-      let attribute = hashDelete(attributes, k);
-      if (this.stripWhitespaceKeys.includes(k)) attribute = strip(rbObjAsString(attribute));
-      attributesHash[k] = attribute;
-    }
-
-    await this.ensureUniqueInviteKeyMatchBang(inviteKeyArray, attributesHash);
-    const invitable = await this.findOrInitializeWithErrors(inviteKeyArray, attributesHash);
-    invitable.assignAttributes(attributesHash);
-    if (
-      invitable.isPersisted() &&
-      ((await invitable.isInvitationTaken()) || !this.resendInvitation)
-    ) {
-      for (const key of inviteKeyArray) {
-        invitable.addTakenError(key);
-      }
-      return [invitable, null];
-    }
-
-    invitable.assignAttributes(attributes);
-    if (skipInvitation != null) invitable.skipInvitation = skipInvitation;
-    invitable.invitedByForNextInvitation = invitedBy;
-    if (
-      this.createResourceOnInvitation &&
-      !(invitable.password != null || isPresent(invitable.encrypted_password))
-    ) {
-      invitable.password = this.randomPassword();
-    }
-
-    if (this.validateOnInvite && this.createResourceOnInvitation) await invitable.isValid();
-    if (
-      !this.createResourceOnInvitation &&
-      !this.resendInvitation &&
-      (await this.pendingInvitationsFor(attributesHash)).length > 0
-    ) {
-      for (const key of inviteKeyArray) invitable.addTakenError(key);
-    } else if (invitable.isNewRecord()) {
-      if (!this.validateOnInvite) invitable.clearErrorsOnValidKeys();
-    }
-
-    const resourceAttributeNames = keys(attributes) as string[];
-    const changesBeforeBlock = invitable.changes.dup();
-    if (block !== undefined) await block(invitable);
-    if (!this.createResourceOnInvitation) {
-      const blockAttributeNames: string[] = [];
-      for (const [attribute, change] of invitable.changes) {
-        if (!rbEqual(changesBeforeBlock.get(attribute), change)) {
-          blockAttributeNames.push(attribute);
-        }
-      }
-      const changedResourceAttributes = [
-        ...new Set([...resourceAttributeNames, ...blockAttributeNames]),
-      ].filter((name) => !inviteKeyArray.includes(name));
-      if (changedResourceAttributes.length > 0) {
-        throw new ResourceAttributesRequirePlaceholderError(
-          `Cannot assign resource attributes (${changedResourceAttributes.join(", ")}) when ` +
-            "create_resource_on_invitation is disabled",
-        );
-      }
-    }
-    let mail: unknown = null;
-    if (invitable.errors.isEmpty()) {
-      mail = await invitable.inviteBang(invitedBy, { ...options, validate: false });
-    }
-    return [invitable, mail];
-  },
-
-  async inviteBang(
-    this: InvitableClass,
-    attributes: Attributes = {},
-    invitedBy: InviterRecord | null = null,
-    options: Options = {},
-    block?: InvitableBlock,
-  ): Promise<InvitableRecord> {
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- attributes may be a HashWithIndifferentAccess
-    const attrHash = withIndifferentAccess(toH(attributes as Options));
-    return (await this._invite(attrHash, invitedBy, options, block))[0];
-  },
-
-  async inviteMailBang(
-    this: InvitableClass,
-    attributes: Attributes = {},
-    invitedBy: InviterRecord | null = null,
-    options: Options = {},
-    block?: InvitableBlock,
-  ): Promise<unknown> {
-    return (await this._invite(attributes, invitedBy, options, block)).at(-1);
-  },
-
-  async acceptInvitationBang(
-    this: InvitableClass,
-    attributes: Attributes = {},
-  ): Promise<InvitableRecord> {
-    const originalToken = hashDelete(attributes, "invitationToken") as string | null;
-    const invitable = (await this.findByInvitationToken(originalToken, false))!;
-    if (invitable.errors.isEmpty()) {
-      if (await invitable.isResourcePreviouslyProvisioned()) {
-        hashDelete(attributes, "password");
-        hashDelete(attributes, "passwordConfirmation");
-      }
-      invitable.assignAttributes(attributes);
-      await invitable.acceptInvitationBang();
-    }
-    return invitable;
-  },
-
-  async findByInvitationToken(
-    this: InvitableClass,
-    originalToken: string | null,
-    onlyValid: boolean,
-  ): Promise<InvitableRecord | null> {
-    if (isBlank(originalToken)) {
-      const invitable = new this();
-      invitable.errors.add("invitationToken", ":blank");
-      if (!onlyValid) return invitable;
-      return null;
-    }
-
-    const [invitation, inviteKey] = await this.invitationAndKeyFromToken(originalToken!);
-    const invitable = (await invitation?.invitable) ?? new this(inviteKey ?? {});
-    if (invitation != null && isPresent(inviteKey)) invitable.assignAttributes(inviteKey);
-    invitable._currentInvitation = invitation;
-    if (invitation == null) {
-      invitable.errors.add("invitationToken", ":invalid");
-    } else if (!rtest(await invitable.isValidInvitation())) {
-      invitable.errors.add("invitationToken", ":invalid");
-    }
-    return !(onlyValid && isPresent(invitable.errors)) ? invitable : null;
-  },
-
-  async pendingInvitationsFor(this: InvitableClass, attributes: Attributes): Promise<Invitation[]> {
-    const keys = this.normalizedInviteKeys(attributes);
-    const digest = DeviseInvitable.Invitation!.digestFor(
-      rbModName(this.deviseInvitableBaseClass()),
-      keys,
-    );
-    return await (
-      DeviseInvitable.Invitation as unknown as {
-        toAdapter(): { findAll(options: Options): Relation<Invitation> };
-      }
-    )
-      .toAdapter()
-      .findAll({
-        conditions: {
-          invitation_accepted_at: null,
-          superseded_at: null,
-          revoked_at: null,
-          invitable_type: rbModName(this.deviseInvitableBaseClass()),
-          invite_key_digest: digest,
-        },
-      })
-      .toArray();
-  },
-
-  normalizedInviteKeys(this: InvitableClass, attributes: Attributes): Options {
-    const inviteKeys: Options = {};
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- attributes may be a HashWithIndifferentAccess
-    const attrHash = withIndifferentAccess(toH(attributes as Options));
-    for (const [key, original] of attrHash.slice(...this.inviteKeyFields())) {
-      let value = original;
-      if (this.stripWhitespaceKeys.includes(key)) value = strip(rbObjAsString(value));
-      if (typeof value === "string" && this.caseInsensitiveKeys.includes(key)) {
-        value = value.toLowerCase();
-      }
-      inviteKeys[key] = value;
-    }
-    return inviteKeys;
-  },
-
-  beforeInvitationCreated(this: InvitableClass, ...args: unknown[]): void {
-    this.setCallback("invitationCreated", "before", ...args);
-  },
-
-  afterInvitationCreated(this: InvitableClass, ...args: unknown[]): void {
-    this.setCallback("invitationCreated", "after", ...args);
-  },
-
-  beforeInvitationAccepted(this: InvitableClass, ...args: unknown[]): void {
-    this.setCallback("invitationAccepted", "before", ...args);
-  },
-
-  afterInvitationAccepted(this: InvitableClass, ...args: unknown[]): void {
-    this.setCallback("invitationAccepted", "after", ...args);
-  },
-
-  setInvitedByClassName(this: { _invitedByClassName?: unknown }, value: unknown): void {
-    DeviseInvitable.warnDeprecatedInvitedBySetting("invited_by_class_name");
-    this._invitedByClassName = value;
-  },
-
-  setInvitedByForeignKey(this: { _invitedByForeignKey?: unknown }, value: unknown): void {
-    DeviseInvitable.warnDeprecatedInvitedBySetting("invited_by_foreign_key");
-    this._invitedByForeignKey = value;
-  },
-
-  /** @internal */
-  async invitationAndKeyFromToken(
-    this: InvitableClass,
-    originalToken: string,
-  ): Promise<[Invitation | null, Options | null]> {
-    const payload = AcceptanceToken.decode(originalToken);
-    if (payload == null) return await this.legacyInvitationAndKey(originalToken);
-    if (payload.invitableType !== rbModName(this.deviseInvitableBaseClass())) return [null, null];
-
-    const invitationToken = (Devise.tokenGenerator as TokenGenerator).digest(
-      this,
-      "invitation_token",
-      payload.rawToken,
-    );
-    let invitation = await (
-      DeviseInvitable.Invitation as unknown as {
-        toAdapter(): { findFirst(options: Options): Promise<Invitation | null> };
-      }
-    )
-      .toAdapter()
-      .findFirst({
-        id: payload.invitationId,
-        invitable_type: rbModName(this.deviseInvitableBaseClass()),
-        invitation_token: invitationToken,
-      });
-    if (invitation != null) invitation.invitationData = payload.invitationData ?? {};
-    const inviteKey = this.normalizedInviteKeys(payload.inviteKey ?? {});
-    const expectedDigest = DeviseInvitable.Invitation!.digestFor(
-      rbModName(this.deviseInvitableBaseClass()),
-      inviteKey,
-    );
-    if (!(
-      invitation != null &&
-      SecurityUtils.secureCompare(invitation.invite_key_digest!, expectedDigest)
-    )) {
-      invitation = null;
-    }
-    return [invitation, inviteKey];
-  },
-
-  /** @internal */
-  async legacyInvitationAndKey(
-    this: InvitableClass,
-    originalToken: string,
-  ): Promise<[Invitation | null, Options | null]> {
-    const invitationToken = (Devise.tokenGenerator as TokenGenerator).digest(
-      this,
-      "invitation_token",
-      originalToken,
-    );
-    const invitation = await (
-      DeviseInvitable.Invitation as unknown as {
-        toAdapter(): { findFirst(options: Options): Promise<Invitation | null> };
-      }
-    )
-      .toAdapter()
-      .findFirst({
-        invitable_type: rbModName(this.deviseInvitableBaseClass()),
-        invitation_token: invitationToken,
-      });
-    return [invitation, invitation?.inviteKey ?? null];
-  },
-
-  /** @internal */
-  async ensureUniqueInviteKeyMatchBang(
-    this: InvitableClass,
-    requiredAttributes: string[],
-    attributes: Attributes,
-  ): Promise<void> {
-    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- attributes may be a HashWithIndifferentAccess
-    let filteredAttributes: Attributes = withIndifferentAccess(toH(attributes as Options))
-      .slice(...requiredAttributes)
-      .deleteIf((_key, value) => isBlank(value));
-    if (filteredAttributes.size !== requiredAttributes.length) return;
-
-    filteredAttributes = this.deviseParameterFilter().filter(filteredAttributes);
-    const matches = await this.toAdapter()
-      .findAll({ conditions: filteredAttributes, limit: 2 })
-      .toArray();
-    if (!(matches.length > 1)) return;
-
-    throw new AmbiguousInviteKeyError(
-      `Invite key matches multiple ${rbModName(this.deviseInvitableBaseClass())} records`,
-    );
-  },
-
-  /** @internal */
-  randomPassword(this: InvitableClass): string {
-    const length = rbObjRespondTo(this, "passwordLength")
-      ? this.passwordLength
-      : Devise.passwordLength;
-
-    const prefix = "aA1!";
-    return prefix + Devise.friendlyToken(length.last() - prefix.length);
-  },
-};
-
-Devise.Models!.config(ClassMethods, "inviteFor");
-Devise.Models!.config(ClassMethods, "validateOnInvite");
-Devise.Models!.config(ClassMethods, "invitationLimit");
-Devise.Models!.config(ClassMethods, "inviteKey");
-Devise.Models!.config(ClassMethods, "resendInvitation");
-Devise.Models!.config(ClassMethods, "invitedByClassName");
-Devise.Models!.config(ClassMethods, "invitedByForeignKey");
-Devise.Models!.config(ClassMethods, "invitedByCounterCache");
-Devise.Models!.config(ClassMethods, "allowInsecureSignInAfterAccept");
-Devise.Models!.config(ClassMethods, "requirePasswordOnAccepting");
-Devise.Models!.config(ClassMethods, "createResourceOnInvitation");
-Devise.Models!.config(ClassMethods, "storeInviteKeysUntilDelivery");
-Devise.Models!.config(ClassMethods, "deliverInvitationLater");
-Devise.Models!.config(ClassMethods, "supersedeOtherInvitationsOnAccept");
-
-defineAccessorHalf(ClassMethods, "invitedByClassName", {
-  set: ClassMethods.setInvitedByClassName,
-});
-defineAccessorHalf(ClassMethods, "invitedByForeignKey", {
-  set: ClassMethods.setInvitedByForeignKey,
-});
-
 export class Invitable {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
@@ -1109,6 +770,345 @@ export class Invitable {
     this.registeringDirectly = false;
   }
 }
+
+export const ClassMethods = {
+  deviseInvitableBaseClass(this: InvitableClass): InvitableClass {
+    if (rbObjRespondTo(this, "baseClass")) {
+      return this.baseClass;
+    } else if (rbObjRespondTo(this, "rootClass")) {
+      return this.rootClass;
+    } else {
+      return this;
+    }
+  },
+
+  inviteKeyFields(this: InvitableClass): string[] {
+    return Object.keys(this.inviteKey);
+  },
+
+  async _invite(
+    this: InvitableClass,
+    attributes: Attributes = {},
+    invitedBy: InviterRecord | null = null,
+    options: Options = {},
+    block?: InvitableBlock,
+  ): Promise<[InvitableRecord, unknown]> {
+    const inviteKeyArray = this.inviteKeyFields();
+    const skipInvitation = hashDelete(attributes, "skipInvitation");
+    const attributesHash: Options = {};
+    for (const k of inviteKeyArray) {
+      let attribute = hashDelete(attributes, k);
+      if (this.stripWhitespaceKeys.includes(k)) attribute = strip(rbObjAsString(attribute));
+      attributesHash[k] = attribute;
+    }
+
+    await this.ensureUniqueInviteKeyMatchBang(inviteKeyArray, attributesHash);
+    const invitable = await this.findOrInitializeWithErrors(inviteKeyArray, attributesHash);
+    invitable.assignAttributes(attributesHash);
+    if (
+      invitable.isPersisted() &&
+      ((await invitable.isInvitationTaken()) || !this.resendInvitation)
+    ) {
+      for (const key of inviteKeyArray) {
+        invitable.addTakenError(key);
+      }
+      return [invitable, null];
+    }
+
+    invitable.assignAttributes(attributes);
+    if (skipInvitation != null) invitable.skipInvitation = skipInvitation;
+    invitable.invitedByForNextInvitation = invitedBy;
+    if (
+      this.createResourceOnInvitation &&
+      !(invitable.password != null || isPresent(invitable.encrypted_password))
+    ) {
+      invitable.password = this.randomPassword();
+    }
+
+    if (this.validateOnInvite && this.createResourceOnInvitation) await invitable.isValid();
+    if (
+      !this.createResourceOnInvitation &&
+      !this.resendInvitation &&
+      (await this.pendingInvitationsFor(attributesHash)).length > 0
+    ) {
+      for (const key of inviteKeyArray) invitable.addTakenError(key);
+    } else if (invitable.isNewRecord()) {
+      if (!this.validateOnInvite) invitable.clearErrorsOnValidKeys();
+    }
+
+    const resourceAttributeNames = keys(attributes) as string[];
+    const changesBeforeBlock = invitable.changes.dup();
+    if (block !== undefined) await block(invitable);
+    if (!this.createResourceOnInvitation) {
+      const blockAttributeNames: string[] = [];
+      for (const [attribute, change] of invitable.changes) {
+        if (!rbEqual(changesBeforeBlock.get(attribute), change)) {
+          blockAttributeNames.push(attribute);
+        }
+      }
+      const changedResourceAttributes = [
+        ...new Set([...resourceAttributeNames, ...blockAttributeNames]),
+      ].filter((name) => !inviteKeyArray.includes(name));
+      if (changedResourceAttributes.length > 0) {
+        throw new ResourceAttributesRequirePlaceholderError(
+          `Cannot assign resource attributes (${changedResourceAttributes.join(", ")}) when ` +
+            "create_resource_on_invitation is disabled",
+        );
+      }
+    }
+    let mail: unknown = null;
+    if (invitable.errors.isEmpty()) {
+      mail = await invitable.inviteBang(invitedBy, { ...options, validate: false });
+    }
+    return [invitable, mail];
+  },
+
+  async inviteBang(
+    this: InvitableClass,
+    attributes: Attributes = {},
+    invitedBy: InviterRecord | null = null,
+    options: Options = {},
+    block?: InvitableBlock,
+  ): Promise<InvitableRecord> {
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- attributes may be a HashWithIndifferentAccess
+    const attrHash = withIndifferentAccess(toH(attributes as Options));
+    return (await this._invite(attrHash, invitedBy, options, block))[0];
+  },
+
+  async inviteMailBang(
+    this: InvitableClass,
+    attributes: Attributes = {},
+    invitedBy: InviterRecord | null = null,
+    options: Options = {},
+    block?: InvitableBlock,
+  ): Promise<unknown> {
+    return (await this._invite(attributes, invitedBy, options, block)).at(-1);
+  },
+
+  async acceptInvitationBang(
+    this: InvitableClass,
+    attributes: Attributes = {},
+  ): Promise<InvitableRecord> {
+    const originalToken = hashDelete(attributes, "invitationToken") as string | null;
+    const invitable = (await this.findByInvitationToken(originalToken, false))!;
+    if (invitable.errors.isEmpty()) {
+      if (await invitable.isResourcePreviouslyProvisioned()) {
+        hashDelete(attributes, "password");
+        hashDelete(attributes, "passwordConfirmation");
+      }
+      invitable.assignAttributes(attributes);
+      await invitable.acceptInvitationBang();
+    }
+    return invitable;
+  },
+
+  async findByInvitationToken(
+    this: InvitableClass,
+    originalToken: string | null,
+    onlyValid: boolean,
+  ): Promise<InvitableRecord | null> {
+    if (isBlank(originalToken)) {
+      const invitable = new this();
+      invitable.errors.add("invitationToken", ":blank");
+      if (!onlyValid) return invitable;
+      return null;
+    }
+
+    const [invitation, inviteKey] = await this.invitationAndKeyFromToken(originalToken!);
+    const invitable = (await invitation?.invitable) ?? new this(inviteKey ?? {});
+    if (invitation != null && isPresent(inviteKey)) invitable.assignAttributes(inviteKey);
+    invitable._currentInvitation = invitation;
+    if (invitation == null) {
+      invitable.errors.add("invitationToken", ":invalid");
+    } else if (!rtest(await invitable.isValidInvitation())) {
+      invitable.errors.add("invitationToken", ":invalid");
+    }
+    return !(onlyValid && isPresent(invitable.errors)) ? invitable : null;
+  },
+
+  async pendingInvitationsFor(this: InvitableClass, attributes: Attributes): Promise<Invitation[]> {
+    const keys = this.normalizedInviteKeys(attributes);
+    const digest = DeviseInvitable.Invitation!.digestFor(
+      rbModName(this.deviseInvitableBaseClass()),
+      keys,
+    );
+    return await (
+      DeviseInvitable.Invitation as unknown as {
+        toAdapter(): { findAll(options: Options): Relation<Invitation> };
+      }
+    )
+      .toAdapter()
+      .findAll({
+        conditions: {
+          invitation_accepted_at: null,
+          superseded_at: null,
+          revoked_at: null,
+          invitable_type: rbModName(this.deviseInvitableBaseClass()),
+          invite_key_digest: digest,
+        },
+      })
+      .toArray();
+  },
+
+  normalizedInviteKeys(this: InvitableClass, attributes: Attributes): Options {
+    const keys: Options = {};
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- attributes may be a HashWithIndifferentAccess
+    const attrHash = withIndifferentAccess(toH(attributes as Options));
+    for (const [key, original] of attrHash.slice(...this.inviteKeyFields())) {
+      let value = original;
+      if (this.stripWhitespaceKeys.includes(key)) value = strip(rbObjAsString(value));
+      if (typeof value === "string" && this.caseInsensitiveKeys.includes(key)) {
+        value = value.toLowerCase();
+      }
+      keys[key] = value;
+    }
+    return keys;
+  },
+
+  beforeInvitationCreated(this: InvitableClass, ...args: unknown[]): void {
+    this.setCallback("invitationCreated", "before", ...args);
+  },
+
+  afterInvitationCreated(this: InvitableClass, ...args: unknown[]): void {
+    this.setCallback("invitationCreated", "after", ...args);
+  },
+
+  beforeInvitationAccepted(this: InvitableClass, ...args: unknown[]): void {
+    this.setCallback("invitationAccepted", "before", ...args);
+  },
+
+  afterInvitationAccepted(this: InvitableClass, ...args: unknown[]): void {
+    this.setCallback("invitationAccepted", "after", ...args);
+  },
+
+  setInvitedByClassName(this: { _invitedByClassName?: unknown }, value: unknown): void {
+    DeviseInvitable.warnDeprecatedInvitedBySetting("invited_by_class_name");
+    this._invitedByClassName = value;
+  },
+
+  setInvitedByForeignKey(this: { _invitedByForeignKey?: unknown }, value: unknown): void {
+    DeviseInvitable.warnDeprecatedInvitedBySetting("invited_by_foreign_key");
+    this._invitedByForeignKey = value;
+  },
+
+  /** @internal */
+  async invitationAndKeyFromToken(
+    this: InvitableClass,
+    originalToken: string,
+  ): Promise<[Invitation | null, Options | null]> {
+    const payload = AcceptanceToken.decode(originalToken);
+    if (payload == null) return await this.legacyInvitationAndKey(originalToken);
+    if (payload.invitableType !== rbModName(this.deviseInvitableBaseClass())) return [null, null];
+
+    const invitationToken = (Devise.tokenGenerator as TokenGenerator).digest(
+      this,
+      "invitation_token",
+      payload.rawToken,
+    );
+    let invitation = await (
+      DeviseInvitable.Invitation as unknown as {
+        toAdapter(): { findFirst(options: Options): Promise<Invitation | null> };
+      }
+    )
+      .toAdapter()
+      .findFirst({
+        id: payload.invitationId,
+        invitable_type: rbModName(this.deviseInvitableBaseClass()),
+        invitation_token: invitationToken,
+      });
+    if (invitation != null) invitation.invitationData = payload.invitationData ?? {};
+    const inviteKey = this.normalizedInviteKeys(payload.inviteKey ?? {});
+    const expectedDigest = DeviseInvitable.Invitation!.digestFor(
+      rbModName(this.deviseInvitableBaseClass()),
+      inviteKey,
+    );
+    if (!(
+      invitation != null &&
+      SecurityUtils.secureCompare(invitation.invite_key_digest!, expectedDigest)
+    )) {
+      invitation = null;
+    }
+    return [invitation, inviteKey];
+  },
+
+  /** @internal */
+  async legacyInvitationAndKey(
+    this: InvitableClass,
+    originalToken: string,
+  ): Promise<[Invitation | null, Options | null]> {
+    const invitationToken = (Devise.tokenGenerator as TokenGenerator).digest(
+      this,
+      "invitation_token",
+      originalToken,
+    );
+    const invitation = await (
+      DeviseInvitable.Invitation as unknown as {
+        toAdapter(): { findFirst(options: Options): Promise<Invitation | null> };
+      }
+    )
+      .toAdapter()
+      .findFirst({
+        invitable_type: rbModName(this.deviseInvitableBaseClass()),
+        invitation_token: invitationToken,
+      });
+    return [invitation, invitation?.inviteKey ?? null];
+  },
+
+  /** @internal */
+  async ensureUniqueInviteKeyMatchBang(
+    this: InvitableClass,
+    requiredAttributes: string[],
+    attributes: Attributes,
+  ): Promise<void> {
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- attributes may be a HashWithIndifferentAccess
+    let filteredAttributes: Attributes = withIndifferentAccess(toH(attributes as Options))
+      .slice(...requiredAttributes)
+      .deleteIf((_key, value) => isBlank(value));
+    if (filteredAttributes.size !== requiredAttributes.length) return;
+
+    filteredAttributes = this.deviseParameterFilter().filter(filteredAttributes);
+    const matches = await this.toAdapter()
+      .findAll({ conditions: filteredAttributes, limit: 2 })
+      .toArray();
+    if (!(matches.length > 1)) return;
+
+    throw new AmbiguousInviteKeyError(
+      `Invite key matches multiple ${rbModName(this.deviseInvitableBaseClass())} records`,
+    );
+  },
+
+  /** @internal */
+  randomPassword(this: InvitableClass): string {
+    const length = rbObjRespondTo(this, "passwordLength")
+      ? this.passwordLength
+      : Devise.passwordLength;
+
+    const prefix = "aA1!";
+    return prefix + Devise.friendlyToken(length.last() - prefix.length);
+  },
+};
+
+Devise.Models!.config(ClassMethods, "inviteFor");
+Devise.Models!.config(ClassMethods, "validateOnInvite");
+Devise.Models!.config(ClassMethods, "invitationLimit");
+Devise.Models!.config(ClassMethods, "inviteKey");
+Devise.Models!.config(ClassMethods, "resendInvitation");
+Devise.Models!.config(ClassMethods, "invitedByClassName");
+Devise.Models!.config(ClassMethods, "invitedByForeignKey");
+Devise.Models!.config(ClassMethods, "invitedByCounterCache");
+Devise.Models!.config(ClassMethods, "allowInsecureSignInAfterAccept");
+Devise.Models!.config(ClassMethods, "requirePasswordOnAccepting");
+Devise.Models!.config(ClassMethods, "createResourceOnInvitation");
+Devise.Models!.config(ClassMethods, "storeInviteKeysUntilDelivery");
+Devise.Models!.config(ClassMethods, "deliverInvitationLater");
+Devise.Models!.config(ClassMethods, "supersedeOtherInvitationsOnAccept");
+
+defineAccessorHalf(ClassMethods, "invitedByClassName", {
+  set: ClassMethods.setInvitedByClassName,
+});
+defineAccessorHalf(ClassMethods, "invitedByForeignKey", {
+  set: ClassMethods.setInvitedByForeignKey,
+});
 
 extend(Invitable, Concern);
 Object.defineProperty(Invitable, "ClassMethods", { value: ClassMethods });

@@ -10,7 +10,7 @@
       "path": "./tsconfig.json"
     },
     {
-      "path": "../actionmailer"
+      "path": "../devise-security"
     },
     {
       "path": "../actionview"

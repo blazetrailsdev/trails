@@ -14,7 +14,7 @@ export class Helpers {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
-  afterInvitePathFor(inviter: unknown, _invitee?: unknown): unknown {
+  afterInvitePathFor(inviter: unknown, _invitee: unknown = null): unknown {
     return (this as unknown as Host).signedInRootPath(inviter);
   }
 

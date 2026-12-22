@@ -1741,6 +1741,9 @@ importers:
 
   packages/devise-invitable:
     dependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
@@ -1772,15 +1775,15 @@ importers:
         specifier: workspace:*
         version: link:../trailties
     devDependencies:
-      '@blazetrails/actionmailer':
-        specifier: workspace:*
-        version: link:../actionmailer
       '@blazetrails/actionview':
         specifier: workspace:*
         version: link:../actionview
       '@blazetrails/controller-testing':
         specifier: workspace:*
         version: link:../controller-testing
+      '@blazetrails/devise-security':
+        specifier: workspace:*
+        version: link:../devise-security
       '@blazetrails/i18n':
         specifier: workspace:*
         version: link:../i18n

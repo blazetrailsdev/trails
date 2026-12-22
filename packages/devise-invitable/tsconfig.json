@@ -29,6 +29,9 @@
       "path": "../orm-adapter"
     },
     {
+      "path": "../actionmailer"
+    },
+    {
       "path": "../actionpack"
     },
     {
