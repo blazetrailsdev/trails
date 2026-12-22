@@ -883,7 +883,9 @@ class ApiExtractor
 
     fqn = current_fqn
     @classes[fqn] ||= new_class_info(name, fqn)
-    @classes[fqn][:superclass] = superclass if superclass
+    # A second definition with another superclass is one Ruby never loads beside the
+    # first (devise-security's per-ORM `NotPersistedError`), so the first is kept.
+    @classes[fqn][:superclass] ||= superclass if superclass
     @classes[fqn][:delegateClass] = true if delegated && superclass
     @classes[fqn][:constantizedSuperclass] = true if constantized
     synthesize_struct_members(fqn, node[2]) if superclass == "Struct"
@@ -2489,14 +2491,15 @@ class ApiExtractor
   # leading splat of a symbol-array constant (`delegate(*QUERYING_METHODS, to:
   # :all)`) is expanded via @const_symbol_arrays. Only `… to:` forms are
   # recorded — that's the static-resolvable surface (dynamic targets are
-  # skipped; `delegate_missing_to` is process_delegate_missing_to). `prefix:`
-  # (renames to `prefix_method`) and
-  # `private:` are NOT modeled — both appear only in doc comments across the
-  # vendored lib, so recording bare public names is faithful in practice.
+  # skipped; `delegate_missing_to` is process_delegate_missing_to). `prefix: true`
+  # and `prefix: :name` rename to `<to>_method` / `<name>_method`
+  # (devise-security's `models/password_archivable.rb:20`). `private:` is NOT
+  # modeled: it appears only in doc comments across the vendored lib.
   def process_delegate(args)
     list = positional_arg_list(args)
     names = []
     has_to = false
+    prefix = nil
 
     visit = lambda do |node|
       return unless node.is_a?(Array)
@@ -2507,6 +2510,7 @@ class ApiExtractor
       when :bare_assoc_hash
         if assoc_has_key?(node, "to:")
           has_to = true
+          prefix = delegate_prefix(node)
         else
           # Forwardable's `delegate empty?: :@event_queue` (`listen/event/queue.rb:42`):
           # each label is a delegated method name.
@@ -2544,7 +2548,7 @@ class ApiExtractor
     bucket = @in_sclass ? :classMethods : :instanceMethods
     names.each do |name|
       target[bucket] << {
-        name: name,
+        name: prefix ? "#{prefix}_#{name}" : name,
         visibility: "public",
         params: [],
         file: @current_file,
@@ -2553,6 +2557,20 @@ class ApiExtractor
       }
     end
     maybe_update_module_file(fqn, target)
+  end
+
+  def delegate_prefix(hash_node)
+    value_of = lambda do |label|
+      pair = (hash_node[1] || []).find do |a|
+        a.is_a?(Array) && a[0] == :assoc_new && a[1].is_a?(Array) && a[1][0] == :@label && a[1][1] == label
+      end
+      pair && pair[2]
+    end
+    prefix = value_of.call("prefix:")
+    return unless prefix.is_a?(Array)
+    return symbol_name(value_of.call("to:")) if prefix[0] == :var_ref && ident_name(prefix[1]) == "true"
+
+    symbol_name(prefix) if %i[symbol_literal dyna_symbol].include?(prefix[0])
   end
 
   def process_delegate_missing_to

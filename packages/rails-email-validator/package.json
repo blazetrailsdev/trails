@@ -1,0 +1,58 @@
+{
+  "name": "@blazetrails/rails-email-validator",
+  "version": "0.1.0-alpha0.16",
+  "description": "Email validator for Active Model, mirroring the rails_email_validator gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/rails-email-validator"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/rails-email-validator#readme",
+  "type": "module",
+  "main": "dist/trails-email-validator.js",
+  "types": "dist/trails-email-validator.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/trails-email-validator.d.ts",
+      "default": "./dist/trails-email-validator.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/addressable": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "rails_email_validator",
+      "ref": "v0.1.4",
+      "sha": "83d713f746810bc25c6a4aeccba82b539f6f9e04"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
