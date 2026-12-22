@@ -43,6 +43,8 @@ import "./css/selector-cache.js";
 import "./css/tokenizer.js";
 import "./css/xpath-visitor.js";
 export { SaveOptions } from "./xml/node/save-options.js";
+export { Node as PPNode } from "./xml/pp/node.js";
+export { CharacterData as PPCharacterData } from "./xml/pp/character-data.js";
 export { usesGumbo, usesLibxml, VersionInfo } from "./version/info.js";
 import "./css.js";
 import "./constants.generated.js";
