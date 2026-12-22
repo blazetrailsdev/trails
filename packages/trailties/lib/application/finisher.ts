@@ -1,6 +1,7 @@
 import {
   Dependencies,
   DescendantsTracker,
+  moduleParents,
   runLoadHooks,
   type ExecutionHook,
 } from "@blazetrails/activesupport";
@@ -9,7 +10,7 @@ import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
-import { rbClassSuperclass } from "@blazetrails/ruby-compat/object";
+import { rbClassSuperclass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Loader } from "@blazetrails/zeitwerk";
 import type { Autoloaders } from "../autoloaders.js";
@@ -23,6 +24,7 @@ import {
   ActionController,
   ActionDispatch,
 } from "@blazetrails/actionpack/action-dispatch";
+import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 
 export interface FinisherRoutes {
   prepend(block: DrawCallback): void;
@@ -336,6 +338,9 @@ export async function _registerAutoloaded(_cpath: unknown, value: unknown): Prom
   } else {
     const superclass = rbClassSuperclass(value as never);
     if (superclass != null) DescendantsTracker.registerSubclass(superclass, value as never);
+    if (ActionMailer.Base !== undefined && value.prototype instanceof ActionMailer.Base) {
+      AbstractController.Trailties.RoutesHelpers.inherited(value as never, false);
+    }
   }
 }
 
@@ -354,7 +359,13 @@ async function defineController(klass: object): Promise<void> {
   definedControllers.add(klass);
   const main = Trails.application!.autoloaders.main;
   const roots = main.dirs() as readonly string[];
-  for (const path of await Trails.application!.helpersPaths()) {
+  const namespace = moduleParents(klass).find((m) => rbObjRespondTo(m, "trailtieHelpersPaths")) as
+    | { trailtieHelpersPaths(): Promise<string[]> }
+    | undefined;
+  for (const path of [
+    ...(await Trails.application!.helpersPaths()),
+    ...((await namespace?.trailtieHelpersPaths()) ?? []),
+  ]) {
     if (roots.includes(path)) await main.eagerLoadDir(path);
   }
   AbstractController.Trailties.RoutesHelpers.inherited(klass as { prototype: object });

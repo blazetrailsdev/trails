@@ -100,8 +100,21 @@ Object.defineProperty(RoutesHelpers, "with", {
       let earlier = installedMembers.get(proto);
       if (!earlier) installedMembers.set(proto, (earlier = []));
       const installed = new Map<string, PropertyDescriptor>();
-      const inherited = (key: string, descriptor: PropertyDescriptor): PropertyDescriptor =>
-        inheritedDescriptor(proto, key, descriptor);
+      let isolated = isolatedPrototypes.get(proto);
+      if (!isolated) isolatedPrototypes.set(proto, (isolated = Object.create(proto) as object));
+      isolatedHelpers.set(isolated, mod);
+      const isolate = (key: string): void => {
+        Object.defineProperty(isolated, key, {
+          value: undefined,
+          writable: true,
+          configurable: true,
+        });
+      };
+      const inherited = (key: string, descriptor: PropertyDescriptor): PropertyDescriptor => {
+        const included = earlier.some((members) => isIncludedMember(proto, key, members));
+        if (!Object.hasOwn(proto, key) || included) isolate(key);
+        return inheritedDescriptor(proto, key, descriptor);
+      };
       const includedMembers = new Set<unknown>();
       for (const m of includedModules(cls)) {
         const source = typeof m === "function" ? (m as ClassModule).prototype : m;
@@ -126,13 +139,16 @@ Object.defineProperty(RoutesHelpers, "with", {
         ) {
           continue;
         }
-        const wrapped = inherited(key, descriptor);
+        const wrapped = inheritedDescriptor(proto, key, descriptor);
         Object.defineProperty(proto, key, wrapped);
         rbClearMethodCache();
         installed.set(key, wrapped);
       }
       const moduleRoutes = (mod as { _routes?: Partial<RouteSet> })._routes;
       earlier.push(installed);
+      for (const name of moduleRoutes?.namedRoutes?.helperNames() ?? []) {
+        if (installed.has(name)) isolate(name);
+      }
       moduleRoutes?.namedRoutes?._appendIncluder(
         proto,
         includePathHelpers,
@@ -156,9 +172,23 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
   const namespace = moduleParents(klass).find((m) =>
     rbObjRespondTo(m, "trailtieRoutesUrlHelpers"),
   ) as RoutesHelpersClassMethods | undefined;
-  if (namespace === undefined) return;
-
   const proto = klass.prototype;
+  let helpers: HelperMethodsModule | ClassModule | undefined;
+  if (namespace !== undefined) {
+    const isolated = isolatedPrototypes.get(Object.getPrototypeOf(proto) as object);
+    if (isolated) Object.setPrototypeOf(proto, isolated);
+    helpers = namespace.trailtieRoutesUrlHelpers!(includePathHelpers);
+  } else {
+    for (
+      let o: object | null = proto;
+      o && !helpers;
+      o = Object.getPrototypeOf(o) as object | null
+    ) {
+      helpers = isolatedHelpers.get(o);
+    }
+  }
+  if (helpers === undefined) return;
+
   const ownRoutes = Object.getOwnPropertyDescriptor(klass, "_routes");
   const included = new Map<string, PropertyDescriptor>();
   for (const mod of includedModules(klass)) {
@@ -170,7 +200,7 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
     }
   }
   for (const key of included.keys()) delete (proto as Record<string, unknown>)[key];
-  include(klass, namespace.trailtieRoutesUrlHelpers!(includePathHelpers));
+  include(klass, helpers);
   for (const [key, own] of included) Object.defineProperty(proto, key, own);
   if (ownRoutes) Object.defineProperty(klass, "_routes", ownRoutes);
   rbClearMethodCache();
@@ -185,6 +215,10 @@ Object.defineProperty(RoutesHelpers, "inherited", {
 export interface RoutesHelpersControllerClass extends RoutesHelpersClassMethods {
   prototype: object;
 }
+
+const isolatedPrototypes = new WeakMap<object, object>();
+
+const isolatedHelpers = new WeakMap<object, HelperMethodsModule | ClassModule>();
 
 const installedMembers = new WeakMap<object, Map<string, PropertyDescriptor>[]>();
 

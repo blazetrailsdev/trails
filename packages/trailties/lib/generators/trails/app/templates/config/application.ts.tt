@@ -1,8 +1,9 @@
 import "./boot.ts";
 
 import { Bundler } from "@blazetrails/ruby-compat/bundler";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constDefined, constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Trails } from "@blazetrails/trailties";
 
 <%= this.trailsRequireStatement() %>
@@ -11,7 +12,9 @@ import { Trails } from "@blazetrails/trailties";
 // you've limited to :test, :development, or :production.
 await Bundler.require(...Trails.groups());
 
-export const <%= this.appConstBase() %> = constSet(TopLevel, "<%= this.appConstBase() %>", {});
+export const <%= this.appConstBase() %> = constDefined(TopLevel, "<%= this.appConstBase() %>")
+  ? (constGet(TopLevel, "<%= this.appConstBase() %>") as object)
+  : constSet(TopLevel, "<%= this.appConstBase() %>", {});
 
 export class Application extends Trails.Application {
   static {

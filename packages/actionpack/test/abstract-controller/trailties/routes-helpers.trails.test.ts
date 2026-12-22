@@ -12,7 +12,7 @@ import {
   rbClassInheritedP,
   rbModAncestors,
 } from "@blazetrails/ruby-compat/include";
-import { rbFSend, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 
 describe("RoutesHelpers.with (trails)", () => {
   it("records the url helpers in a subclass's ancestry, not the wired class's", () => {
@@ -211,6 +211,37 @@ describe("RoutesHelpers.with (trails)", () => {
       expect(proto.commentsPath()).toBe("/own");
     },
   );
+
+  it("inherited hides the wired routes from a namespaced class, and restores them below it", () => {
+    const app = new RouteSet();
+    app.draw(function () {
+      this.get("bar", { to: "bar#index", as: "bar" });
+    });
+    const engine = new RouteSet();
+    engine.draw(function () {
+      this.get("foo", { to: "foo#index", as: "foo" });
+    });
+    const base = class {};
+    RoutesHelpers.with(app)(base);
+    const Isolated = { trailtieRoutesUrlHelpers: (paths?: boolean) => engine.urlHelpers(paths) };
+    constSet(TopLevel, "Isolated", Isolated);
+    const foo = constSet(Isolated, "Foo", class extends base {});
+    RoutesHelpers.inherited(foo);
+    const bar = constSet(TopLevel, "IsolatedBar", class extends foo {});
+    RoutesHelpers.inherited(bar);
+
+    app.draw(function () {
+      this.get("bar", { to: "bar#index", as: "bar" });
+      this.get("baz", { to: "baz#index", as: "baz" });
+    });
+
+    const answers = (klass: new () => object): boolean[] =>
+      ["fooUrl", "barUrl", "bazUrl"].map((name) => rbObjRespondTo(new klass(), name));
+    expect(answers(foo)).toEqual([true, false, false]);
+    expect(answers(bar)).toEqual([true, true, true]);
+    expect(answers(class extends base {})).toEqual([false, true, true]);
+    expect((bar as unknown as { _routes: unknown })._routes).toBe(app);
+  });
 
   it("redefines a getter-only _routes the class extended from UrlFor::ClassMethods", () => {
     const routes = new RouteSet();
