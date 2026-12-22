@@ -1,12 +1,16 @@
 import { transformKeys } from "@blazetrails/activesupport/hash-utils";
+import { ARRAY_METHOD_TABLE, flatten } from "@blazetrails/ruby-compat/array";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { mergeBang } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
+import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { TopLevel, isPlainHash, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { envUpdate } from "@blazetrails/ruby-compat/process-adapter";
+import { env as ENV, envReplace, envUpdate } from "@blazetrails/ruby-compat/process-adapter";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { Diff } from "./diff.js";
 import { Environment } from "./environment.js";
 import { Error, MissingKeys } from "./missing-keys.js";
@@ -15,6 +19,10 @@ import { Command } from "./substitutions/command.js";
 import { Variable } from "./substitutions/variable.js";
 import { VERSION } from "./version.js";
 import "./constants.generated.js";
+
+const SEMAPHORE = new Monitor();
+
+const difference = ARRAY_METHOD_TABLE.difference as <T>(self: T[], other: T[]) => T[];
 
 type Env = Record<string, unknown>;
 
@@ -38,6 +46,28 @@ function overwriteBang(...filenames: Filename[]): Env {
   return Dotenv.load(...filenames, { overwrite: true, ignore: false });
 }
 
+function restore(
+  env: Readonly<Env> | null = Dotenv._diff?.a ?? null,
+  kwargs: { safe?: boolean | null } = {},
+): typeof ENV | null {
+  const safe = Object.hasOwn(kwargs, "safe") ? kwargs.safe : Thread.current() === Thread.main;
+  if (env == null) return null;
+
+  const diff = new Dotenv.Diff({ b: env });
+  if (!diff.isAny()) return null;
+
+  if (safe == null || safe === false) {
+    throw new ThreadError(
+      "Dotenv.restore is not thread safe. Use `Dotenv.modify { }` to update ENV for the duration " +
+        "of the block in a thread safe manner, or call `Dotenv.restore(safe: true)` to ignore " +
+        "this error. ",
+    );
+  }
+  return Dotenv.instrument("restore", { diff }, () =>
+    envReplace(env as Record<string, string | null | undefined>),
+  );
+}
+
 export const Dotenv = {
   name: "Dotenv",
   VERSION,
@@ -50,6 +80,9 @@ export const Dotenv = {
   Substitutions: { name: "Dotenv::Substitutions", Command, Variable },
 
   instrumenter: null as Instrumenter | null,
+
+  /** @internal */
+  _diff: null as Diff | null,
 
   load(...filenames: (Filename | Options)[]): Env {
     const { overwrite = false, ignore = true } =
@@ -96,6 +129,14 @@ export const Dotenv = {
     }, {});
   },
 
+  save(): Diff {
+    return Dotenv.instrument("save", {}, (payload) => {
+      return (Dotenv._diff = payload.diff = new Dotenv.Diff());
+    });
+  },
+
+  restore,
+
   update(
     env: Env | Map<string, unknown> = {},
     { overwrite = false }: { overwrite?: Overwrite } = {},
@@ -121,6 +162,37 @@ export const Dotenv = {
       }));
       return diff.env;
     });
+  },
+
+  /** @inventedArm if — PERMANENT */
+  modify<T>(
+    env: Env | Map<string, unknown> | (() => T | Promise<T>) = {},
+    block: (() => T | Promise<T>) | null = null,
+  ): T | Promise<T> {
+    if (typeof env === "function") [env, block] = [{}, env];
+    return SEMAPHORE.synchronize(() => {
+      const diff = new Dotenv.Diff();
+      let deferred = false;
+      try {
+        Dotenv.update(env, { overwrite: true });
+        const result = block!();
+        if (typeof (result as PromiseLike<unknown> | null)?.then === "function") {
+          deferred = true;
+          return Promise.resolve(result).finally(() => {
+            Dotenv.restore(diff.a, { safe: true });
+          });
+        }
+        return result;
+      } finally {
+        if (!deferred) Dotenv.restore(diff.a, { safe: true });
+      }
+    });
+  },
+
+  requireKeys(...keys: (string | readonly unknown[])[]): null {
+    const missingKeys = difference(flatten(keys) as string[], Object.keys(ENV));
+    if (missingKeys.length === 0) return null;
+    throw new Dotenv.MissingKeys(missingKeys);
   },
 
   /** @internal */
