@@ -38,7 +38,7 @@ export class Trailtie extends TrailsTrailtie {
 
   /** @missingRailsArgs join — PERMANENT */
   static add(pattern: string): void {
-    const files = Dir.glob(File.join(File.dirname(__FILE__), pattern));
+    const files = Dir.glob(File.join(File.dirname(__FILE__), ".", pattern));
     I18n.loadPath().push(...files);
   }
 

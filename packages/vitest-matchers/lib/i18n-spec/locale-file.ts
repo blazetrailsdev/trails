@@ -1,11 +1,19 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
-import { Tag } from "../iso/subtags.js";
+import { Tag } from "../iso/tag.js";
 
 export type Translations = { [key: string]: Translations | unknown };
 
 const MODULE = /\.[jt]s$/;
+
+function isSyntaxError(e: unknown): boolean {
+  return (
+    e instanceof YAML.SyntaxError ||
+    e instanceof SyntaxError ||
+    (typeof e === "object" && e !== null && "__vitest_rollup_error__" in e)
+  );
+}
 
 function isTree(value: unknown): value is Translations {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -31,24 +39,29 @@ export class LocaleFile {
     invalidPluralizationKeys?: string[];
     missingPluralizationKeys?: Record<string, string[]>;
   } = {};
+  private _content?: string;
   private _translations?: Translations;
+  private _flattenedTranslations?: Translations;
+  private _locale?: Tag;
 
   constructor(readonly filepath: string) {}
 
   content(): string {
-    return File.read(this.filepath);
+    return (this._content ??= File.read(this.filepath));
   }
 
   async translations(): Promise<Translations> {
-    return (this._translations ??= await this.loadContent());
+    return (this._translations ??= await this.yamlLoadContent());
   }
 
   async flattenedTranslations(): Promise<Translations> {
-    return this.flattenTree(Object.values(await this.translations())[0] as Translations);
+    return (this._flattenedTranslations ??= this.flattenTree(
+      Object.values(await this.translations())[0] as Translations,
+    ));
   }
 
   async locale(): Promise<Tag> {
-    return new Tag(await this.localeCode());
+    return (this._locale ??= new Tag(await this.localeCode()));
   }
 
   async localeCode(): Promise<string> {
@@ -86,13 +99,11 @@ export class LocaleFile {
 
   async isParseable(): Promise<boolean> {
     try {
-      await this.loadContent();
+      await this.yamlLoadContent();
       return true;
     } catch (e) {
-      const parseError =
-        MODULE.test(this.filepath) || e instanceof YAML.SyntaxError || e instanceof ArgumentError;
-      if (!parseError) throw e;
-      this.errors.unparseable = String(e);
+      if (!isSyntaxError(e) && !(e instanceof ArgumentError)) throw e;
+      this.errors.unparseable = (e as Error).message;
       return false;
     }
   }
@@ -121,7 +132,7 @@ export class LocaleFile {
     return Object.keys(data).some((k) => LocaleFile.PLURALIZATION_KEYS.includes(k));
   }
 
-  private async loadContent(): Promise<Translations> {
+  private async yamlLoadContent(): Promise<Translations> {
     if (MODULE.test(this.filepath)) {
       const path = File.expandPath(this.filepath);
       return { ...((await import(path)) as Translations) };

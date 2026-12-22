@@ -19,6 +19,20 @@ interface ViewPathTemplatesHost extends Base {
 }
 
 export const ViewPathTemplates = {
+  [included](base: unknown): void {
+    const klass = base as typeof Base;
+    klass.argument("scope", { required: false, default: null, desc: "The scope to copy views to" });
+
+    klass.classOption("formBuilder", { aliases: "-b" });
+    klass.classOption("views", {
+      aliases: "-v",
+      type: "array",
+      desc: "Select specific view directories to generate (confirmations, passwords, registrations, sessions, unlocks, mailer)",
+    });
+
+    klass.publicTask("copyViews");
+  },
+
   async copyViews(this: ViewPathTemplatesHost): Promise<void> {
     if (this.options.views) {
       for (const directory of this.options.views) {
@@ -62,21 +76,6 @@ export const ViewPathTemplates = {
   pluralScope(this: ViewPathTemplatesHost): string | null {
     return (this._pluralScope ??=
       presence(this.scope) && pluralize(dasherize(underscore(this.scope!))));
-  },
-
-  /** @missingRailsCall public_task — PERMANENT */
-  [included](base: unknown): void {
-    const klass = base as typeof Base;
-    klass.argument("scope", { required: false, default: null, desc: "The scope to copy views to" });
-
-    klass.classOption("formBuilder", { aliases: "-b" });
-    klass.classOption("views", {
-      aliases: "-v",
-      type: "array",
-      desc: "Select specific view directories to generate (confirmations, passwords, registrations, sessions, unlocks, mailer)",
-    });
-
-    klass.methodAdded("copyViews");
   },
 };
 
