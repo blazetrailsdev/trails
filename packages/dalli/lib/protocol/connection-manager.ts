@@ -3,7 +3,7 @@ import memjs from "memjs";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFSleep } from "@blazetrails/ruby-compat/thread";
-import { Dalli, NetworkError, RetryableNetworkError } from "../dalli.js";
+import { Dalli, DalliError, NetworkError, RetryableNetworkError } from "../dalli.js";
 import type { SocketType } from "./server-config-parser.js";
 
 export interface MemjsResponse {
@@ -223,11 +223,17 @@ export class ConnectionManager {
           ),
         );
         sock.onError(opaque, (error) => reject(new SocketError(error)));
-        this._requestSent = true;
+        if (this._requestInProgress) this._requestSent = true;
         sock.write(request);
       });
     } catch (error) {
       if (!(error instanceof SocketError)) throw error;
+      if (this.sock !== sock) {
+        throw new DalliError(
+          `The connection to ${this.name} closed while a request was reading its replies ` +
+            "(a request made from inside the get_multi block?)",
+        );
+      }
       const e = error.cause as Error;
       await this.errorOnRequestBang(e);
     }
@@ -264,6 +270,9 @@ export class ConnectionManager {
   memcachedSocket(): Promise<MemjsServer> {
     if (this.socketType === "unix") {
       return Promise.reject(new NotImplementedError(`${this.name}: memjs connects over TCP only`));
+    }
+    if (this.options.sslContext != null && this.options.sslContext !== false) {
+      return Promise.reject(new NotImplementedError(`${this.name}: memjs does not support TLS`));
     }
 
     const server = new memjs.Server(this.hostname, this.port!, undefined, undefined, {

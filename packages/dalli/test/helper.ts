@@ -98,3 +98,13 @@ export function assertCallerKeys(
     expect(result.has(key)).toBe(true);
   }
 }
+
+export async function withOneAndTwoServers(
+  options: ClientOptions,
+  block: (dc: Client) => Promise<void>,
+): Promise<void> {
+  const server = MEMCACHE_SERVERS.split(",")[0];
+  const port = server.slice(server.lastIndexOf(":") + 1);
+  await withClosedClient(server, options, block);
+  await withClosedClient(`localhost:${port},127.0.0.1:${port}`, options, block);
+}

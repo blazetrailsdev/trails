@@ -1,10 +1,12 @@
 import "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client } from "../lib/client.js";
 import { StringMarshaller } from "../lib/protocol/string-marshaller.js";
 import { ValueMarshaller } from "../lib/protocol/value-marshaller.js";
 import { KeyManager } from "../lib/key-manager.js";
+import { Instrumentation } from "../lib/instrumentation.js";
+import { OP, buildReply, fakeMemcached, rawHit } from "./utils/memcached-mock.js";
 
 describe("Dalli::Client", () => {
   it("truncates a long key by character, never splitting a surrogate pair", () => {
@@ -76,6 +78,96 @@ describe("Dalli::Client", () => {
       expect(() => values.store("k", value, { raw: true })).toThrow(
         `Dalli raw mode requires string values, got: ${name}`,
       );
+    }
+  });
+});
+
+describe("Dalli::Client#get_multi with a block", () => {
+  let span: { attributes: Record<string, unknown>; finished: boolean };
+
+  beforeEach(() => {
+    span = { attributes: {}, finished: false };
+    Instrumentation.setTracer({
+      async inSpan(_name: string, _options: object, block: (span: unknown) => unknown) {
+        const result = await block({
+          addAttributes: (attrs: object) => Object.assign(span.attributes, attrs),
+        });
+        span.finished = true;
+        return result;
+      },
+    } as never);
+  });
+
+  afterEach(() => {
+    Instrumentation._tracer = undefined;
+  });
+
+  async function hits(...keys: string[]) {
+    return await fakeMemcached((socket, request) => {
+      if (request.opcode === OP.NOOP) socket.write(buildReply(request));
+      if (request.opcode === OP.GETKQ && keys.includes(request.key)) {
+        socket.write(rawHit(request, request.key));
+      }
+    });
+  }
+
+  it("yields inside the span and records the hits and misses", async () => {
+    const { address } = await hits("a", "b");
+    const dc = new Client(address);
+    const yielded: unknown[] = [];
+
+    await dc.getMulti("a", "b", "c", (k: string) => yielded.push(k, span.finished));
+
+    expect(yielded).toEqual(["a", false, "b", false]);
+    expect(span.finished).toBe(true);
+    expect(span.attributes).toEqual({ "db.memcached.hit_count": 2, "db.memcached.miss_count": 1 });
+    await dc.close();
+  });
+
+  it("yields a hit before the rest of the replies have arrived", async () => {
+    let finish = () => {};
+    const { address } = await fakeMemcached((socket, request) => {
+      if (request.key === "a") socket.write(rawHit(request, "a"));
+      if (request.opcode === OP.NOOP) finish = () => socket.write(buildReply(request));
+    });
+    const dc = new Client(address);
+
+    const yielded: string[] = [];
+    await dc.getMulti("a", "b", async (k: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      yielded.push(k);
+      finish();
+    });
+
+    expect(yielded).toEqual(["a"]);
+    await dc.close();
+  });
+
+  it("raises what the block raises, and keeps the connection in step", async () => {
+    const { address, stats } = await hits("a", "b");
+    const dc = new Client(address);
+    const yielded: string[] = [];
+
+    await expect(
+      dc.getMulti("a", "b", (k: string) => {
+        yielded.push(k);
+        throw new Error("from the block");
+      }),
+    ).rejects.toThrow("from the block");
+
+    expect(yielded).toEqual(["a"]);
+    expect((await dc.getMulti("a", "b"))!.size).toBe(2);
+    expect(stats.connections).toBe(1);
+    await dc.close();
+  });
+});
+
+describe("Dalli::Client#validate_integer!", () => {
+  it("raises ArgumentError for what Integer() rejects", () => {
+    const client = new Client("127.0.0.1:11211");
+    expect(client.validateIntegerBang("recache_ttl", "010")).toBe(10);
+    for (const bad of ["5\r\nflush_all\r\n", {}, Infinity]) {
+      expect(() => client.validateIntegerBang("recache_ttl", bad)).toThrow(ArgumentError);
     }
   });
 });

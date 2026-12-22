@@ -89,12 +89,15 @@ describe("routing tokens (p_token / l_token) passthrough", () => {
 
       const checks = {
         get: () => dc.get("rtk", BAD),
+        gat: () => dc.gat("rtk", 60, BAD),
         getCas: () => dc.getCas("rtk", BAD),
         set: () => dc.set("rtk", "v", null, BAD),
         setCas: () => dc.setCas("rtk", "v", 1, null, BAD),
         add: () => dc.add("other", "v", null, BAD),
         replace: () => dc.replace("rtk", "v", null, BAD),
         replaceCas: () => dc.replaceCas("rtk", "v", 1, null, BAD),
+        append: () => dc.append("rtk", "v", BAD),
+        prepend: () => dc.prepend("rtk", "v", BAD),
         incr: () => dc.incr("rtk", 1, null, null, BAD),
         decr: () => dc.decr("rtk", 1, null, null, BAD),
         cas: () => dc.cas("rtk", null, BAD, (v) => v),

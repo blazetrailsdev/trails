@@ -1,6 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { JSONSerializer } from "../../lib/json-serializer.js";
-import { memcachedPersistent } from "../helper.js";
+import { bytes, memcachedPersistent } from "../helper.js";
+
+describe("per-request raw option", () => {
+  describe("using the meta protocol", () => {
+    describe("with values above the compression threshold", () => {
+      const big = "x".repeat(5000);
+
+      it("round-trips through set and get", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          await dc.set("rbig", big, 0, { raw: true });
+
+          expect(bytes(await dc.get("rbig", { raw: true }))).toBe(big);
+        });
+      });
+
+      it("round-trips through set and get_multi", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          await dc.set("rbig", big, 0, { raw: true });
+
+          const result = (await dc.getMulti("rbig", { reqOptions: { raw: true } }))!;
+
+          expect(Object.fromEntries([...result].map(([k, v]) => [k, bytes(v)]))).toEqual({
+            rbig: big,
+          });
+        });
+      });
+    });
+  });
+});
 
 describe("Dalli::JSONSerializer", () => {
   describe("using the meta protocol", () => {

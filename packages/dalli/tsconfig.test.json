@@ -4,6 +4,6 @@
     "outDir": "dist-test",
     "rootDir": "."
   },
-  "include": ["test"],
+  "include": ["test", "lib/types/memjs.d.ts"],
   "references": [{ "path": "./tsconfig.json" }, { "path": "../vitest-matchers" }]
 }

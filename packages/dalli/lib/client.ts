@@ -5,6 +5,7 @@ import { LocalJumpError } from "@blazetrails/ruby-compat/local-jump-error";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
+import { Queue } from "@blazetrails/ruby-compat/queue";
 import {
   isPlainHash,
   rbInspect,
@@ -17,6 +18,7 @@ import {
   NOT_FOUND,
   NetworkError,
   RetryableNetworkError,
+  UnmarshalError,
   UnexpectedReplyKeyError,
 } from "./dalli.js";
 import { Deadline } from "./deadline.js";
@@ -70,6 +72,11 @@ export class Client {
     return await this.perform("get", key, reqOptions);
   }
 
+  async gat(key: string, ttl: unknown = null, reqOptions: RequestOptions = null): Promise<unknown> {
+    this.validateRoutingTokensBang(reqOptions);
+    return await this.perform("gat", key, this.ttlOrDefault(ttl), reqOptions);
+  }
+
   async touch(key: string, ttl: unknown = null): Promise<true | null> {
     const resp = await this.perform("touch", key, this.ttlOrDefault(ttl));
     return resp == null ? null : true;
@@ -88,10 +95,9 @@ export class Client {
   }
 
   async getMulti(
-    ...args: [...keys: unknown[]] | [...keys: unknown[], block: (k: string, v: unknown) => void]
+    ...args: [...keys: unknown[]] | [...keys: unknown[], block: GetMultiBlock]
   ): Promise<Map<string, unknown> | null> {
-    const block =
-      typeof args.at(-1) === "function" ? (args.pop() as (k: string, v: unknown) => void) : null;
+    const block = typeof args.at(-1) === "function" ? (args.pop() as GetMultiBlock) : null;
     const last = args.at(-1);
     const { reqOptions = null } =
       last != null && typeof last === "object" && !Array.isArray(last)
@@ -101,11 +107,12 @@ export class Client {
     if (keys.length === 0) return new Map();
 
     this.validateRoutingTokensBang(reqOptions);
-    const hash = await this.getMultiHash(keys as string[], reqOptions);
-    if (block === null) return hash;
 
-    for (const [k, v] of hash) block(k, v);
-    return null;
+    if (block !== null) {
+      return await this.getMultiYielding(keys as string[], reqOptions, block);
+    } else {
+      return await this.getMultiHash(keys as string[], reqOptions);
+    }
   }
 
   async fetch(
@@ -234,6 +241,16 @@ export class Client {
 
   async delete(key: string, reqOptions: RequestOptions = null): Promise<boolean> {
     return await this.deleteCas(key, 0, reqOptions);
+  }
+
+  async append(key: string, value: unknown, reqOptions: RequestOptions = null): Promise<boolean> {
+    this.validateRoutingTokensBang(reqOptions);
+    return (await this.perform("append", key, toS(value), reqOptions)) as boolean;
+  }
+
+  async prepend(key: string, value: unknown, reqOptions: RequestOptions = null): Promise<boolean> {
+    this.validateRoutingTokensBang(reqOptions);
+    return (await this.perform("prepend", key, toS(value), reqOptions)) as boolean;
   }
 
   async incr(
@@ -372,6 +389,57 @@ export class Client {
       "db.memcached.hit_count": hitCount,
       "db.memcached.miss_count": keyCount - hitCount,
     });
+  }
+
+  /** @internal */
+  private async getMultiYielding(
+    keys: string[],
+    reqOptions: RequestOptions = null,
+    block: GetMultiBlock,
+  ): Promise<null> {
+    return await Instrumentation.traceWithResult(
+      "get_multi",
+      this.getMultiAttributes(keys),
+      async (span) => {
+        let hitCount = 0;
+        for (;;) {
+          try {
+            const callerKeys = this._keyManager.callerKeysByWireKey(keys);
+            const grouped = await this.ring().keysGroupedByServer([...callerKeys.keys()]);
+            const replies = new Queue<[string, unknown] | null>();
+            const requests = [...grouped].map(([server, wireKeys]) =>
+              server?.request("pipelinedGet", wireKeys, reqOptions, (key: string, value: unknown) =>
+                replies.push([key, value]),
+              ),
+            );
+            const [yielded, ...fetched] = await Promise.allSettled([
+              (async () => {
+                for (let reply; (reply = await replies.pop()) !== null;) {
+                  const k = this._keyManager.callerKey(callerKeys, reply[0]);
+                  if (k === undefined) continue;
+                  hitCount += 1;
+                  await block(k, reply[1]);
+                }
+              })(),
+              Promise.allSettled(requests).finally(() => replies.close()),
+              ...requests,
+            ]);
+            if (yielded.status === "rejected") throw yielded.reason;
+            const errors = fetched.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+            if (errors.length > 0) {
+              throw errors.find((e) => !(e instanceof UnmarshalError)) ?? errors[0];
+            }
+            break;
+          } catch (e) {
+            if (!(e instanceof RetryableNetworkError)) throw e;
+            Dalli.logger().debug(rbInspect(e));
+            Dalli.logger().debug("retrying pipelined gets because of timeout");
+          }
+        }
+        this.recordHitMissMetrics(span, keys.length, hitCount);
+        return null;
+      },
+    );
   }
 
   /** @internal */
@@ -526,6 +594,24 @@ export class Client {
         break;
     }
     return attrs;
+  }
+
+  /** @internal */
+  validateIntegerBang(name: string, value: unknown): number | bigint | null {
+    if (value == null) return null;
+
+    try {
+      return typeof value === "string" ? kernelInteger(value, 10) : kernelInteger(value);
+    } catch (e) {
+      if (!(
+        e instanceof ArgumentError ||
+        e instanceof TypeError ||
+        e instanceof FloatDomainError
+      )) {
+        throw e;
+      }
+      throw new ArgumentError(`${name} must be an Integer, got ${rbInspect(value)}`);
+    }
   }
 
   /** @internal */
@@ -721,3 +807,4 @@ export class Client {
 Dalli.Client = Client;
 
 type CasBlock = (value: unknown) => unknown;
+type GetMultiBlock = (k: string, v: unknown) => unknown;

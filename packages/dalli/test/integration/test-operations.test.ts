@@ -98,6 +98,26 @@ describe("operations", () => {
       });
     });
 
+    describe("gat", () => {
+      it("returns the value and touches on a hit", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+          await dc.set("key", "value");
+
+          expect(await dc.gat("key", 10)).toBe("value");
+          expect(await dc.gat("key")).toBe("value");
+        });
+      });
+
+      it("returns nil on a miss", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+
+          expect(await dc.gat("notexist", 10)).toBeNull();
+        });
+      });
+    });
+
     describe("touch", () => {
       it("returns true on a hit", async () => {
         await memcachedPersistent({}, async (dc) => {
@@ -449,6 +469,22 @@ describe("operations", () => {
           }
 
           expect(await dc.get("counter")).toBeNull();
+        });
+      });
+    });
+
+    describe("append/prepend", () => {
+      it("support the append and prepend operations", async () => {
+        await memcachedPersistent({}, async (dc) => {
+          await dc.flush();
+
+          expect(isOpAddsetSucceeds(await dc.set("456", "xyz", 0, { raw: true }))).toBeTruthy();
+          expect(await dc.prepend("456", "0")).toBeTruthy();
+          expect(await dc.append("456", "9")).toBeTruthy();
+          expect(bytes(await dc.get("456"))).toBe("0xyz9");
+
+          expect(await dc.append("nonexist", "abc")).toBeFalsy();
+          expect(await dc.prepend("nonexist", "abc")).toBeFalsy();
         });
       });
     });
