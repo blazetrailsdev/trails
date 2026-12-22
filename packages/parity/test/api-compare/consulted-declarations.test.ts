@@ -1,0 +1,202 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resolutionShape } from "@blazetrails/parity/shared-cache";
+import {
+  ambientKey,
+  declarationHashes,
+  loadingCache,
+} from "../../lib/api-compare/consulted-declarations.js";
+import {
+  currentInputs,
+  entryInputs,
+  extractPackage,
+  loadedProgram,
+  packageProgram,
+  type ConfigRoot,
+  type EntryInputs,
+} from "../../lib/api-compare/extract-ts-api.js";
+import { TRAILS_CONVENTIONS } from "../../lib/conventions.js";
+
+const FILES = {
+  "packages/app/tsconfig.json": '{ "compilerOptions": { "lib": ["es5"], "types": [] } }',
+  "packages/app/lib/app.ts": [
+    'import { makeHandler, Target } from "../../dep/dist/index.js";',
+    "export const run = makeHandler();",
+    "export class App {",
+    "  handle(target: Target = new Target()) { return target; }",
+    "}",
+  ].join("\n"),
+  "packages/dep/dist/index.d.ts": [
+    'export { makeHandler } from "./handler.js";',
+    'export { Unused } from "./unused.js";',
+    'export { Target } from "./target.js";',
+    'export { Bystander } from "./bystander.js";',
+    'import "./augment.js";',
+    'import "./barrel.js";',
+  ].join("\n"),
+  "packages/dep/dist/handler.d.ts": "export declare function makeHandler(): () => void;",
+  "packages/dep/dist/unused.d.ts": "export declare class Unused { size(): number; }",
+  "packages/dep/dist/target.d.ts": "export declare class Target { own(): void; }",
+  "packages/dep/dist/barrel.d.ts": 'export * from "./starred.js";',
+  "packages/dep/dist/starred.d.ts": "export declare class Starred { own(): void; }",
+  "packages/dep/dist/bystander.d.ts": "export declare class Bystander { own(): void; }",
+  "packages/dep/dist/augment.d.ts": [
+    'declare module "./target.js" { interface Target { mixed(): void; } }',
+    'declare module "./bystander.js" { interface Bystander { mixed(): void; } }',
+    'declare module "./barrel.js" { interface Starred { mixed(): void; } }',
+    "export {};",
+  ].join("\n"),
+};
+
+const OWN = new Set(["packages/app/lib/app.ts"]);
+
+describe("a cached extraction and its sibling declarations", () => {
+  let root: string;
+  beforeEach(() => {
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "consulted-")));
+    for (const [rel, text] of Object.entries(FILES)) write(rel, text);
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  function write(rel: string, text: string): void {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  }
+
+  const dep = (file: string) => `packages/dep/dist/${file}.d.ts`;
+
+  const srcDir = () => path.join(root, "packages/app/lib");
+  const config = () =>
+    ({
+      root,
+      packages: [{ name: "app", tsRoot: "packages/app/lib" }],
+      conventions: TRAILS_CONVENTIONS,
+    }) as unknown as ConfigRoot;
+  const extract = () => extractPackage("app", srcDir(), undefined, config());
+
+  async function cache() {
+    const output = extract();
+    const shape = await resolutionShape(path.join(root, "packages"));
+    const recorded = await entryInputs(output, root, "app", OWN, shape, declarationHashes());
+    return { package: output.package, ...recorded };
+  }
+
+  let loads = 0;
+  async function current(entry: EntryInputs): Promise<EntryInputs | null> {
+    const shape = await resolutionShape(path.join(root, "packages"));
+    loads = 0;
+    return currentInputs(entry, root, "app", OWN, shape, declarationHashes(), async () => {
+      loads++;
+      const options = { config: config(), loading: loadingCache() };
+      return loadedProgram(packageProgram("app", srcDir(), options).program, root);
+    });
+  }
+  const served = async (entry: EntryInputs) => (await current(entry)) !== null;
+
+  it("records the declarations the checker resolved apart from those it only loaded", async () => {
+    const entry = await cache();
+    expect(Object.keys(entry.inputs)).toEqual([dep("handler"), dep("index"), dep("target")]);
+    expect(Object.keys(entry.loaded)).toEqual(
+      ["augment", "barrel", "bystander", "starred", "unused"].map(dep),
+    );
+  });
+
+  it("extracts again after an edit to a consulted declaration that changes the package", async () => {
+    const entry = await cache();
+    write(dep("handler"), "export declare function makeHandler(): number;");
+    expect(await served(entry)).toBe(false);
+    expect(extract().package).not.toEqual(entry.package);
+  });
+
+  it.each([
+    ["an unused class", "unused", "export declare class Unused { size(): string; }"],
+    ["an augmented class nothing reads", "bystander", "export declare class Bystander {}"],
+  ])("serves the entry after an edit to %s", async (_what, file, text) => {
+    const entry = await cache();
+    write(dep(file), text);
+    expect(await served(entry)).toBe(true);
+    expect(extract().package).toEqual(entry.package);
+  });
+
+  it.each([
+    ["declares a global", "declare global { interface Array<T> { extra(): T; } }"],
+    ["augments a module", 'declare module "./target.js" { interface Target { late(): void; } }'],
+    ["imports an ambient file", 'import "./script.js";'],
+    ["exports a UMD global", "export as namespace Late;"],
+  ])("extracts again when a declaration nothing reads now %s", async (_what, added) => {
+    write(dep("script"), "declare const lateGlobal: number;");
+    const entry = await cache();
+    write(dep("unused"), `${FILES["packages/dep/dist/unused.d.ts"]}\n${added}`);
+    expect(await served(entry)).toBe(false);
+  });
+
+  it.each([
+    ["adds an import of a module", "bystander", "handler"],
+    ["reaches a file nothing loaded", "unused", "plain"],
+  ])("serves the entry when a declaration nothing reads %s", async (_what, file, target) => {
+    write(dep("plain"), "export declare const plain: number;");
+    const entry = await cache();
+    write(dep(file), `import "./${target}.js";\nexport declare class ${file} {}`);
+    const refreshed = await current(entry);
+    expect(loads).toBe(1);
+    expect(Object.keys(refreshed!.loaded)).toContain(dep(file));
+    expect(refreshed!.inputs).toEqual(entry.inputs);
+    expect(await served(refreshed!)).toBe(true);
+    expect(loads).toBe(0);
+    expect(extract().package).toEqual(entry.package);
+  });
+
+  it("extracts again when an ambient file nothing resolves changes", async () => {
+    const entry = await cache();
+    write(dep("augment"), FILES["packages/dep/dist/augment.d.ts"].replace("mixed", "renamed"));
+    expect(await served(entry)).toBe(false);
+  });
+
+  it("extracts again when the ambient files load in another order", async () => {
+    write(dep("first"), "interface Merged { call(): number; }");
+    write(dep("second"), "interface Merged { call(): string; }");
+    write(dep("unused"), 'import "./first.js";\nimport "./second.js";\nexport {};');
+    const entry = await cache();
+    write(dep("unused"), 'import "./second.js";\nimport "./first.js";\nexport {};');
+    expect(await served(entry)).toBe(false);
+  });
+
+  it("consults what an augmented module's star exports reached once the module is read", async () => {
+    write(
+      dep("index"),
+      `${FILES["packages/dep/dist/index.d.ts"]}\nexport { Starred } from "./barrel.js";`,
+    );
+    write(
+      "packages/app/lib/app.ts",
+      'import { Starred } from "../../dep/dist/index.js";\nexport class App extends Starred {}',
+    );
+    const entry = await cache();
+    expect(Object.keys(entry.inputs)).toEqual([dep("barrel"), dep("index"), dep("starred")]);
+  });
+
+  it("misses when a declaration it loaded is gone", async () => {
+    const entry = await cache();
+    fs.rmSync(path.join(root, dep("unused")));
+    expect(await served(entry)).toBe(false);
+  });
+});
+
+describe("ambientKey", () => {
+  const key = (text: string) => ambientKey("/x.d.ts", text);
+
+  it("ignores a module's own declarations", () => {
+    expect(key("export declare const a: number;")).toBe(key("export declare const b: string;"));
+  });
+
+  it("covers the whole text of a script", () => {
+    expect(key("declare const a: number;")).not.toBe(key("declare const a: string;"));
+  });
+
+  it("covers inline import types", () => {
+    expect(key('export declare const a: import("./a.js").A;')).not.toBe(
+      key('export declare const a: import("./b.js").A;'),
+    );
+  });
+});

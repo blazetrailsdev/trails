@@ -155,6 +155,7 @@
     "packages/parity/test/api-compare/call-mismatch-baseline.test.ts",
     "packages/parity/test/api-compare/callable-class.test.ts",
     "packages/parity/test/api-compare/compare.test.ts",
+    "packages/parity/test/api-compare/consulted-declarations.test.ts",
     "packages/parity/test/api-compare/deprecated-manifest-diff.test.ts",
     "packages/parity/test/api-compare/extra-surface.test.ts",
     "packages/parity/test/api-compare/extract-ruby-api.test.ts",
