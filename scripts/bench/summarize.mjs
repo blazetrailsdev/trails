@@ -1,4 +1,4 @@
-// Folds one scripts/bench/{conduit,chat}/run.sh pass into a single JSON record for perf/history.jsonl.
+// Folds one scripts/bench/{conduit,chat}/run.sh pass into a single JSON record, record.json.
 import { readFile, readdir } from "node:fs/promises";
 import { cpus } from "node:os";
 import { analyzeHeap, heapServerScore } from "./heap-profile.mjs";

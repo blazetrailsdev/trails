@@ -155,14 +155,14 @@ jobs:
           path: |
             old/examples/chat/storage/bench-seed
             old/examples/chat/test/performance/cookies.txt
-          key: chat-seed-old-${{ hashFiles('old/examples/chat/build.sh', 'old/examples/chat/test/performance/seed.ts', 'old/examples/chat/test/performance/create-dummy-cookies.ts', 'old/examples/chat/db/**') }}
+          key: chat-seed-old-${{ hashFiles('old/examples/chat/build.sh', 'old/examples/chat/test/performance/seed.ts', 'old/examples/chat/test/performance/create-dummy-cookies.ts', 'old/examples/chat/config/database.ts', 'old/examples/chat/db/**') }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: seed-new
         with:
           path: |
             new/examples/chat/storage/bench-seed
             new/examples/chat/test/performance/cookies.txt
-          key: chat-seed-new-${{ hashFiles('new/examples/chat/build.sh', 'new/examples/chat/test/performance/seed.ts', 'new/examples/chat/test/performance/create-dummy-cookies.ts', 'new/examples/chat/db/**') }}
+          key: chat-seed-new-${{ hashFiles('new/examples/chat/build.sh', 'new/examples/chat/test/performance/seed.ts', 'new/examples/chat/test/performance/create-dummy-cookies.ts', 'new/examples/chat/config/database.ts', 'new/examples/chat/db/**') }}
       - name: Build both
         env:
           SEEDED_old: ${{ steps.seed-old.outputs.cache-hit }}
@@ -176,6 +176,7 @@ jobs:
             fi
           done
       - name: Alloc pass, old and new
+        id: http
         run: |
           status=0
           runs="r1-old r1-new r2-new r2-old"
@@ -190,6 +191,7 @@ jobs:
           done
           exit "$status"
       - name: Cable pass, old and new
+        id: cable
         if: ${{ !cancelled() }}
         env:
           PASS: cable
@@ -213,10 +215,17 @@ jobs:
           BENCH: chat
           GATE: none
           ROUNDS: "2"
+          OUTCOME_http: ${{ steps.http.outcome }}
+          OUTCOME_cable: ${{ steps.cable.outcome }}
         run: |
           status=0
           for pass in http cable; do
             [ -d "perf-out/$pass/r1-old" ] || continue
+            outcome="OUTCOME_$pass"
+            if [ "${!outcome}" != success ]; then
+              echo "::notice::a $pass run failed: no $pass comparison"
+              continue
+            fi
             node new/scripts/bench/paired.mjs "perf-out/$pass" | tee "perf-out/$pass/paired.json" || status=1
           done
           exit "$status"

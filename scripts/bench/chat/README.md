@@ -190,29 +190,31 @@ plain, `SOCKETS=100` for cable):
 | cable | `memory_bytes_per_socket` | +2.91% | −15 to +19%        |
 | cable | `delivery_p95_ms`         | −4.47% | −20 to +7.9%       |
 
-Even at 25 VUs the plain pass is saturated (about 5 requests a second, p95 7 s),
-and a round swings about ten times as much as conduit's. The chat gates
-(`BENCH=chat` in `paired.mjs`) are therefore: CPU per request fails above +4%,
-web CPU per delivery above +3%; worker CPU per request warns above 20%, delivery
-p95 above 15%, memory per socket above 10%, p95 and RSS as conduit. They apply on the rig.
+Even at 25 VUs the plain pass is saturated (about 5 requests a second, p95 7 s), and a
+round swings about ten times as much as conduit's. The chat gates (`BENCH=chat` in
+`paired.mjs`) are therefore: CPU per request fails above +4%, web CPU per delivery above
++3%, allocated bytes per request above +8%; worker CPU per request warns above 20%,
+delivery p95 above 15%, memory per socket above 10%, p95 and RSS as conduit. They apply
+on the rig. The +8% has no rig A/A behind it: it comes from the hosted runner's 2-round
+A/A, which later runs contradicted (below), so treat it as provisional.
 
 **Releases.** `release-perf.yml`'s `chat-alloc` job runs on a GitHub runner for each
-`v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs at 200
-VUs, then four alternating `PASS=cable` runs at 100 sockets. The `record` job appends
-the new side's records to `perf/release-history.jsonl` on `perf-data`, and each pass's
-paired difference to `perf/release-paired.jsonl`, beside conduit's. A pass that fails
-leaves the other's records in place, and neither affects conduit's job. When the old
-ref has no chat bench, or none for a pass, the job says so, records the new ref alone
-and makes no comparison. The seed is cached under a key of the seed scripts,
-`build.sh` and `db/`.
+`v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs at 200 VUs,
+then four alternating `PASS=cable` runs at 100 sockets. The `record` job appends the new
+side's records to `perf/release-history.jsonl` on `perf-data`, and each pass's paired
+difference to `perf/release-paired.jsonl`, beside conduit's. A pass that fails has no
+paired difference, leaves the other's records in place, and neither affects conduit's
+job. When the old ref has no chat bench, or none for a pass, the job says so, records
+the new ref alone and makes no comparison. The seed is cached under a key of the seed
+scripts, `build.sh`, `config/database.ts` and `db/`.
 
-Both differences are reported and gate nothing: the hosted runner is not calibrated
-for chat. An A/A of the alloc pass (2 rounds, 2026-12-20) gave allocated bytes per
-request −0.33% on the mean and ±6% in a single round, but on 2026-12-22 two runs of
-one build gave 38.3 and 51.0 MB, a third apart. `chat-release-perf-hosted-calibration`
-sets a gate. A 4-vCPU runner has no core left for k6 after the web and worker cores,
-so the job gives k6 the core the web process does not use (`K6_CPUS=2-3`),
-which it shares with the worker.
+Both differences are reported and gate nothing: the hosted runner is not calibrated for
+chat. An A/A of the alloc pass (2 rounds, 2026-12-20) gave allocated bytes per request
+−0.33% on the mean and ±6% in a single round, but on 2026-12-22 two runs of one build
+gave 38.3 and 51.0 MB, a third apart. `chat-release-perf-hosted-calibration` sets a
+gate. A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
+gives k6 the core the web process does not use (`K6_CPUS=2-3`), which it shares with the
+worker.
 
 **Trails against Rails**, 2026-12-22, one rig boot, trails `fd602ef16f`, two rounds
 of each pass (one at `VUS=2`):
