@@ -718,6 +718,29 @@ async function dependencyDefinitions(dir: string, ruby: Manifest): Promise<Set<s
       for (const fqn of Object.keys(rubyPkg[kind] ?? {})) out.add(fqn);
     }
   }
+  const held = new Set(Object.keys(ruby.packages).map((pkg) => PACKAGE_DIR_OVERRIDES[pkg] ?? pkg));
+  for (const dep of deps) {
+    if (held.has(dep)) continue;
+    for (const fqn of await tabledPaths(path.join(packageDirPath(dep), "lib"))) out.add(fqn);
+  }
+  return out;
+}
+
+/**
+ * Every path a package's committed constant tables name, and each module
+ * enclosing one. A scoped run extracts only the package's own Ruby, so this is
+ * how it learns what a dependency defines.
+ */
+export async function tabledPaths(lib: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const file of await fs.readdir(lib).catch(() => [] as string[])) {
+    if (!/^constants\..*generated\.ts$/.test(file)) continue;
+    const source = await fs.readFile(path.join(lib, file), "utf8");
+    for (const [, fqn] of source.matchAll(/"([A-Z]\w*(?:::\w+)+)"/g)) {
+      const parts = fqn.split("::");
+      for (let i = 1; i <= parts.length; i++) out.add(parts.slice(0, i).join("::"));
+    }
+  }
   return out;
 }
 
