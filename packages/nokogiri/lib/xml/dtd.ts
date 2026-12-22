@@ -52,11 +52,21 @@ export class DTD extends Node {
   }
 
   get systemId(): string | null {
-    return Nokogiri.LibXml2!.XmlDtdStruct.SystemID(this.pointerId);
+    const libxml = Nokogiri.LibXml2!;
+    const dtd = this.pointerId;
+
+    if (!libxml.XmlDtdStruct.SystemID(dtd)) return null;
+
+    return libxml.UTF8ToString(libxml.XmlDtdStruct.SystemID(dtd));
   }
 
   get externalId(): string | null {
-    return Nokogiri.LibXml2!.XmlDtdStruct.ExternalID(this.pointerId);
+    const libxml = Nokogiri.LibXml2!;
+    const dtd = this.pointerId;
+
+    if (!libxml.XmlDtdStruct.ExternalID(dtd)) return null;
+
+    return libxml.UTF8ToString(libxml.XmlDtdStruct.ExternalID(dtd));
   }
 }
 

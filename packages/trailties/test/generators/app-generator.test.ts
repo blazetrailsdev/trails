@@ -1,3 +1,5 @@
+import { toF } from "@blazetrails/ruby-compat/numeric";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Bundler } from "@blazetrails/ruby-compat/bundler";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -848,13 +850,19 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
       const content = await File.readAsync(config);
       await File.writeAsync(
         config,
-        content.replace(/config\.loadDefaults\("[^"]*"\)/g, 'config.loadDefaults("5.1")'),
+        content.replace(
+          new RegExp(
+            `config\\.loadDefaults\\(${rbObjAsString(toF(Trails.RAILS_VERSION.STRING))}\\)`,
+            "g",
+          ),
+          "config.loadDefaults(5.1)",
+        ),
       );
     });
 
     await runAppUpdate.call(t);
 
-    await t.assertFile("config/application.ts", /\s+this\.config\.loadDefaults\("5\.1"\)/);
+    await t.assertFile("config/application.ts", /\s+this\.config\.loadDefaults\(5\.1\)/);
   });
 
   it("app update does not change app name when app name is hyphenated name", async () => {

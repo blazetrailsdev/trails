@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HTML5 } from "@blazetrails/nokogiri";
+import { HTML5, type Html5Node } from "@blazetrails/nokogiri";
 
 import { Scrub } from "../../../lib/loofah/html5/scrub.js";
 
@@ -22,7 +22,7 @@ describe("Loofah::HTML5::Scrub", () => {
 describe("Loofah::HTML5::Scrub.cdata_escape", () => {
   it("builds a CDATA node holding the escaped text", () => {
     const fragment = HTML5.DocumentFragment.parse("<b>x</b>");
-    const cdata = fragment.document.createCdata("<i>&</i>");
+    const cdata = fragment.document.createCdata("<i>&</i>") as Html5Node;
     const escaped = Scrub.cdataEscape(cdata);
     fragment.children.toA()[0].before(escaped);
     expect(escaped.text()).toBe("&lt;i&gt;&amp;&lt;/i&gt;");

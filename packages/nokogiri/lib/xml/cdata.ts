@@ -1,10 +1,10 @@
-import type { XmlNode as LibXmlNode } from "libxml2-wasm";
 import { XML } from "../namespaces.js";
+import type { Node } from "./node.js";
 import { Text } from "./text.js";
 
 export class CDATA extends Text {
   /** @noRailsEquivalent CONVERGEABLE nokogiri-xml-comment-and-cdata-native-new */
-  constructor(node: LibXmlNode, document: unknown = null) {
+  constructor(node: Node["_node"], document: unknown = null) {
     super(node, document);
   }
 

@@ -251,6 +251,8 @@ a genuine gap:
   - `lock_file` (only in: `cache/file_store.rb`)
 - MemoryStore#synchronize (memory_store.rb:191-193) is `@monitor.synchronize(&block)` — the Monitor that makes MemoryStore thread-safe across Ruby threads. JavaScript has no threads and no preemption inside a synchronous body, so every read_entry/write_entry the Ruby method wraps is already atomic and a ported wrapper could only be an inert `block()` call. Scoped to memory_store.rb so it cannot silence a genuine `synchronize` elsewhere.
   - `synchronize` (only in: `cache/memory_store.rb`)
+- PERMANENT: docs/porting/out-of-scope.md § "dalli's wire layer is memjs".
+  - `pipelined_getter`, `pipelined_setter`, `pipelined_deleter` (only in: `client.rb`)
 - not called by activerecord
   - `query_info`, `info` (only in: `client.rb`)
 - not called by activerecord or actioncable (packages/pg/CLAUDE.md, "The pg port carries only what trails calls"). PERMANENT.
@@ -333,12 +335,16 @@ a genuine gap:
   - `library_version` (only in: `pg.rb`, `../pg.rb`)
 - PERMANENT: Interruptible's self-pipe (processes/interruptible.rb:5-8,17,34-38) wakes a sleeping process through `IO.pipe`; a Node process has one thread, so `interrupt` / `interruptible_sleep` wake through a ruby-compat `Queue`.
   - `self_pipe`, `create_self_pipe` (only in: `processes/interruptible.rb`)
+- PERMANENT: docs/porting/out-of-scope.md § "dalli's wire layer is memjs".
+  - `flushed_write`, `sock`, `pipeline_response_setup`, `pipeline_next_responses`, `pipeline_abort`, `pipeline_timed_out!`, `pipeline_complete?`, `held_replies?`, `quiet_responses_pending?`, `drain_pending_quiet_responses`, `verify_pipelined_state`, `pipelined_get`, `pipelined_get_interleaved`, `drain_pipeline_responses`, `response_buffer`, `expect_reply_keys`, `unexpected_reply_key?`, `reply_key_form`, `abandon_pipeline`, `finish_pipeline`, `reconnect_on_pipeline_complete!`, `raise_pipeline_closed`, `clear_pipeline`, `tombstone_kwargs` (only in: `protocol/base.rb`)
 - `ActiveRecord::Relation#then` (relation.rb:1157-1165) chains a block onto the relation's `@future_result`, else falls to `Kernel#then`. A trails relation is evaluated by an async query, so `Relation.prototype` carries the `then` / `catch` / `finally` that `await rel` calls, installed by `applyThenable` and declared on the class without a body (packages/activerecord/CLAUDE.md § "`Relation` is evaluated by an async query"). Scoped to relation.rb so `FutureResult#then` and any other definition stay scored.
   - `then` (only in: `relation.rb`)
 - `GeneratedRelationMethods#generate_method` (relation/delegation.rb:66-85) `module_eval`s a delegator per scope onto a module every Relation subclass includes. trails generates none: a delegated class method answers through the Relation Proxy's miss path (RFC 0266, question 2, option C, docs/porting/modules.md "Many includers: no list"). PERMANENT.
   - `generate_method` (only in: `relation/delegation.rb`)
 - not called by activerecord or actioncable (packages/pg/CLAUDE.md, "The pg port carries only what trails calls"). PERMANENT.
   - `field_names_as`, `autoclear?`, `binary_tuples`, `check`, `check_result`, `cleared?`, `cmd_status`, `cmdtuples`, `column_values`, `each_row`, `error_message`, `fformat`, `field_name_type`, `field_name_type=`, `field_values`, `fname`, `fnumber`, `freeze`, `fsize`, `getisnull`, `getlength`, `nfields`, `nparams`, `num_fields`, `num_tuples`, `oid_value`, `paramtype`, `res_status`, `result_error_message`, `result_status`, `result_verbose_error_message`, `stream_each`, `stream_each_row`, `stream_each_tuple`, `tuple`, `tuple_values`, `verbose_error_message` (only in: `result.rb`)
+- PERMANENT: docs/porting/out-of-scope.md § "dalli's wire layer is memjs".
+  - `pipeline_consume_and_ignore_responses` (only in: `ring.rb`)
 - tasks RFC 0204-actionmailer-and-mail-port, Transport edges: the socket is nodemailer's `SMTPConnection`, so Net::SMTP's socket setup members are not ported. PERMANENT.
   - `tcp_socket`, `ssl_socket`, `new_internet_message_io` (only in: `smtp.rb`, `authenticator.rb`, `auth_plain.rb`, `auth_login.rb`, `auth_cram_md5.rb`, `auth_xoauth2.rb`)
 - PERMANENT: `ParserExtractor` ports its `if defined?(Prism)` arm (source_annotation_extractor.rb:25-33) over the TypeScript scanner; `Parser < Ripper` with `comments` / `on_comment` (:35-47) is the fallback for a Ruby without Prism and has no JS counterpart.

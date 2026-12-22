@@ -113,8 +113,7 @@ describe("TestHtml5API", () => {
     expect(img ?? null).not.toBeNull();
   });
 
-  // BLOCKED: html5-document-extends-xml-document-chain
-  it.skip("parse noscript as text in head", () => {
+  it("parse noscript as text in head", () => {
     const html = "<!DOCTYPE html><head><noscript><img src=!></noscript></head>";
     const doc = HTML5.parse(html, null, null, { parseNoscriptContentAsText: true, maxErrors: 100 });
     const noscript = doc.at("/html/head/noscript")!;
@@ -134,8 +133,7 @@ describe("TestHtml5API", () => {
     expect(img ?? null).not.toBeNull();
   });
 
-  // BLOCKED: html5-document-extends-xml-document-chain
-  it.skip("parse noscript as text in body", () => {
+  it("parse noscript as text in body", () => {
     const html = "<!DOCTYPE html><body><noscript><img src=!></noscript></body>";
     const doc = HTML5.parse(html, null, null, { parseNoscriptContentAsText: true, maxErrors: 100 });
     const noscript = doc.at("/html/body/noscript")!;
@@ -154,8 +152,7 @@ describe("TestHtml5API", () => {
     expect(frag.children.length).toEqual(2);
   });
 
-  // BLOCKED: html5-document-extends-xml-document-chain
-  it.skip("parse noscript fragment as text", () => {
+  it("parse noscript fragment as text", () => {
     const html = "<meta charset='UTF-8'><link rel=stylesheet href=!>";
     const frag = new DocumentFragment(new Document(), html, "noscript", {
       parseNoscriptContentAsText: true,

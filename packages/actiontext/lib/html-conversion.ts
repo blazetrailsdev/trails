@@ -11,7 +11,7 @@ export const HtmlConversion = {
   },
 
   createElement(tagName: string, attributes: Record<string, unknown> = {}): Html5Node {
-    return this.document().createElement(tagName, attributes);
+    return this.document().createElement(tagName, attributes) as Html5Node;
   },
 
   /** @internal */

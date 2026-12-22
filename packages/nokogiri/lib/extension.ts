@@ -6,13 +6,14 @@ import {
   free,
   getValue,
   setValue,
+  UTF8ToString,
   htmlTagLookup,
-  xmlAddDocEntity,
+  xmlAddDocEntity as _xmlAddDocEntity,
   xmlCopyDoc,
   xmlCopyNode,
   xmlDocCopyNode,
   xmlNewDocFragment,
-  xmlNewDocPI,
+  xmlNewDocPI as _xmlNewDocPI,
   xmlParseInNodeContext,
   xmlReadIO,
   xmlXIncludeProcessTreeFlags,
@@ -46,7 +47,7 @@ import {
   xmlNewParserCtxt,
   xmlReadMemory,
   xmlReadString,
-  XmlTreeCommonStruct,
+  XmlTreeCommonStruct as _XmlTreeCommonStruct,
   xmlSaveClose,
   xmlSaveSetIndentString,
   xmlSaveToIO,
@@ -69,38 +70,89 @@ declare module "libxml2-wasm/lib/nodes.mjs" {
   export function createNode(nodePtr: number): XmlNode;
 }
 
-function xmlNewDoc(version: string): number {
-  const buf = allocCStringArray([version]);
+function withCStrings(
+  process: (...args: number[]) => number,
+  ...strings: (string | null)[]
+): number {
+  const buf = allocCStringArray(strings.filter((string) => string !== null));
+  let index = 0;
   try {
-    return (_xmlNewDoc as unknown as (version: number) => number)(buf + 8);
+    return process(
+      ...strings.map((string) => (string === null ? 0 : getValue(buf + 4 * index++, "*"))),
+    );
   } finally {
     free(buf);
   }
 }
 
+function xmlNewDoc(version: string): number {
+  return withCStrings(_xmlNewDoc, version);
+}
+
+function xmlNewDocPI(doc: number, name: string, content: string): number {
+  return withCStrings((cName, cContent) => _xmlNewDocPI(doc, cName, cContent), name, content);
+}
+
+function xmlAddDocEntity(
+  doc: number,
+  name: string | null,
+  type: number,
+  externalId: string | null,
+  systemId: string | null,
+  content: string | null,
+): number {
+  return withCStrings(
+    (cName, cExternalId, cSystemId, cContent) =>
+      _xmlAddDocEntity(doc, cName, type, cExternalId, cSystemId, cContent),
+    name,
+    externalId,
+    systemId,
+    content,
+  );
+}
+
+const XmlTreeCommonStruct = {
+  ..._XmlTreeCommonStruct,
+  setNext: (ptr: number, next: number): void => setValue(ptr + 24, next, "*"),
+  setPrev: (ptr: number, prev: number): void => setValue(ptr + 28, prev, "*"),
+};
+
 const XmlAttributeStruct = {
-  defaultValue: (ptr: number): string | null =>
-    XmlNodeStruct.nsDef(ptr) ? XmlNsStruct.href(ptr + 40) : null,
+  atype: (ptr: number): number => getValue(ptr + 40, "i32"),
+  defaultValue: (ptr: number): number => getValue(ptr + 48, "*"),
+  tree: (ptr: number): number => getValue(ptr + 52, "*"),
 };
 
-/** @noRailsEquivalent CONVERGEABLE nokogiri-attribute-decl-struct-reader */
+const XmlEnumerationStruct = {
+  next: (ptr: number): number => getValue(ptr, "*"),
+  name: (ptr: number): number => getValue(ptr + 4, "*"),
+};
+
+const XmlEntityStruct = {
+  orig: (ptr: number): number => getValue(ptr + 36, "*"),
+  content: (ptr: number): number => getValue(ptr + 40, "*"),
+  length: (ptr: number): number => getValue(ptr + 44, "i32"),
+  etype: (ptr: number): number => getValue(ptr + 48, "i32"),
+  ExternalID: (ptr: number): number => getValue(ptr + 52, "*"),
+  SystemID: (ptr: number): number => getValue(ptr + 56, "*"),
+};
+
 const XmlDtdStruct = {
-  ExternalID: (ptr: number): string | null =>
-    XmlNsStruct.next(ptr + 52) ? XmlNsStruct.href(ptr + 44) : null,
-  SystemID: (ptr: number): string | null =>
-    XmlNsStruct.next(ptr + 56) ? XmlNsStruct.href(ptr + 48) : null,
+  ExternalID: (ptr: number): number => getValue(ptr + 52, "*"),
+  SystemID: (ptr: number): number => getValue(ptr + 56, "*"),
 };
 
-/** @noRailsEquivalent CONVERGEABLE nokogiri-attribute-decl-struct-reader */
 const XmlDocStruct = {
   version: _XmlDocStruct.version,
-  extSubset: (ptr: number): number => XmlNsStruct.next(ptr + 48),
+  extSubset: (ptr: number): number => getValue(ptr + 48, "*"),
 };
 
 Nokogiri.LibXml2 = {
   XmlAttributeStruct,
   XmlDocStruct,
   XmlDtdStruct,
+  XmlEntityStruct,
+  XmlEnumerationStruct,
   ...libxml2,
   addFunction,
   allocCStringArray,
@@ -108,6 +160,7 @@ Nokogiri.LibXml2 = {
   free,
   getValue,
   setValue,
+  UTF8ToString,
   htmlTagLookup,
   xmlAddDocEntity,
   xmlCopyDoc,

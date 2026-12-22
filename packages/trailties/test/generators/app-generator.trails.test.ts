@@ -7,12 +7,15 @@ import { fileURLToPath } from "node:url";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { toF } from "@blazetrails/ruby-compat/numeric";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { env, getProcessAdapter, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { AppBuilder, AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
 import { TopLevel } from "@blazetrails/activesupport";
 import { Generators } from "../../lib/generators.js";
-import { VERSION } from "../../lib/gem-version.js";
+import { RAILS_VERSION, VERSION } from "../../lib/gem-version.js";
+import { runAppUpdate } from "./generators-test-helper.js";
 import { expectWorkspaceRanges } from "../support/workspace-ranges.js";
 
 describe("AppGenerator (trails-only)", () => {
@@ -671,6 +674,28 @@ describe("AppGenerator (trails-only)", () => {
       delete TopLevel.AppBuilder;
     }
     expect(calls).toEqual(["rakefile", "versionControl"]);
+  });
+
+  it("app update keeps the decimal point of a whole-valued Float config target version", async () => {
+    await new AppGenerator(
+      ["my-app"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    const appRoot = File.join(tmpDir, "my-app");
+    const config = File.join(appRoot, "config/application.ts");
+    const content = await File.readAsync(config);
+    await File.writeAsync(
+      config,
+      content.replace(
+        new RegExp(`config\\.loadDefaults\\(${rbObjAsString(toF(RAILS_VERSION.STRING))}\\)`),
+        "config.loadDefaults(8.0)",
+      ),
+    );
+
+    await runAppUpdate.call(undefined as never, appRoot);
+
+    expect(await File.readAsync(config)).toContain("this.config.loadDefaults(8.0)");
   });
 
   it("runs the unit project in the test script unless system tests are skipped", async () => {

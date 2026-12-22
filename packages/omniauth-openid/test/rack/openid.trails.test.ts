@@ -2,6 +2,7 @@ import openid from "openid";
 import { afterEach, describe, expect, it } from "vitest";
 import { MockRequest, type RackEnv } from "@blazetrails/rack";
 import { Memory, OpenID } from "../../lib/rack/openid.js";
+import { signedAssertion } from "../support/assertion.js";
 
 type Authenticate = (...args: unknown[]) => void;
 type Npm = {
@@ -108,4 +109,27 @@ describe("Rack::OpenID default store", () => {
     expect(store.loadAssociation("live")).not.toBeNull();
     expect(store.loadAssociation("dead")).toBeNull();
   });
+});
+
+describe("Rack::OpenID#call", () => {
+  it.each(["GET", "POST"])(
+    "verifies a %s signature and nonce whose + arrived as a space",
+    async (method) => {
+      const store = new Memory();
+      const url = `http://example.org/plus-${method}`;
+      const query = await signedAssertion(store, url, `http://plus.example/${method}`);
+      const e =
+        method === "GET"
+          ? MockRequest.envFor(`${url}?${query}`)
+          : MockRequest.envFor(url, { ":method": "POST", ":input": query });
+      e["rack.session"] = {};
+
+      await new OpenID(async () => [200, {}, []], store).call(e);
+
+      expect(e[OpenID.RESPONSE]).toMatchObject({
+        status: "success",
+        displayIdentifier: `http://plus.example/${method}`,
+      });
+    },
+  );
 });

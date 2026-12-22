@@ -1,5 +1,6 @@
-import { defaultTreeAdapter, type DefaultTreeAdapterMap } from "parse5";
+import { defaultTreeAdapter, html, type DefaultTreeAdapterMap } from "parse5";
 
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 
@@ -8,7 +9,7 @@ import type { Node as Html5Node } from "../../html5/node.js";
 import type { Attr } from "../attr.js";
 import { Namespace } from "../namespace.js";
 import { NodeSet } from "../node-set.js";
-import type { Node as XmlNode } from "../node.js";
+import { nokoXmlNodeWrap, type Node as XmlNode } from "../node.js";
 import { SaveOptions } from "./save-options.js";
 
 type Parse5Node = DefaultTreeAdapterMap["childNode"];
@@ -33,12 +34,12 @@ export function isParse5Node(node: unknown): node is Parse5Node {
   return !Object.hasOwn(node as object, "_nodePtr");
 }
 
-function _p5(node: XmlNode): Parse5Node {
+function _p5(node: Pick<XmlNode, "_node">): Parse5Node {
   return node._node as Parse5Node;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
-export function type(this: XmlNode): number {
+export function type(this: Pick<XmlNode, "_node">): number {
   const node = _p5(this);
   if (!("nodeName" in node)) return XML.Node.ATTRIBUTE_NODE;
   if (node.nodeName === "#text") return XML.Node.TEXT_NODE;
@@ -49,6 +50,72 @@ export function type(this: XmlNode): number {
   if (nodeName === "#document") return XML.Node.HTML_DOCUMENT_NODE;
   if (nodeName === "#document-fragment") return XML.Node.DOCUMENT_FRAG_NODE;
   return 0;
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function copyDoc(
+  doc: DefaultTreeAdapterMap["document"],
+  recursive: number,
+): DefaultTreeAdapterMap["document"] {
+  return _cloneNode(doc, recursive);
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function c14nExecute(): never {
+  throw new NotImplementedError("xmlC14NExecute");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function xincludeProcessTreeFlags(): never {
+  throw new NotImplementedError("xmlXIncludeProcessTreeFlags");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function addDocEntity(): never {
+  throw new NotImplementedError("xmlAddDocEntity");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function newDocPI(): never {
+  throw new NotImplementedError("xmlNewDocPI");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function newDocNode(name: string): Parse5Node {
+  return defaultTreeAdapter.createElement(name, html.NS.HTML, []);
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function newDocText(content: string): Parse5Node {
+  return defaultTreeAdapter.createTextNode(content);
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function newCDataBlock(content: string): Parse5Node {
+  return { ...defaultTreeAdapter.createTextNode(content), nodeName: "#cdata-section" as "#text" };
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function newDocComment(content: string): Parse5Node {
+  return defaultTreeAdapter.createCommentNode(content);
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function docGetRootElement(doc: Parse5Parent): DefaultTreeAdapterMap["element"] | null {
+  return doc.childNodes.find((node) => defaultTreeAdapter.isElementNode(node)) ?? null;
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function docSetRootElement(this: XmlNode, rbNewRoot: XmlNode | null): void {
+  const doc = this._node as Parse5Parent;
+  const currentRoot = docGetRootElement(doc);
+  if (currentRoot) defaultTreeAdapter.detachNode(currentRoot);
+  if (rbNewRoot === null) return;
+
+  let newRoot = _p5(rbNewRoot);
+  if (rbNewRoot.document === this.document) defaultTreeAdapter.detachNode(newRoot);
+  else newRoot = _cloneNode(newRoot, 1);
+  defaultTreeAdapter.appendChild(doc, newRoot);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -97,7 +164,7 @@ export function children(this: XmlNode): NodeSet {
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function dup(this: XmlNode, level: number, newParentDoc: unknown): Html5Node {
-  return new XML.Node(_cloneNode(_p5(this), level), newParentDoc) as Html5Node;
+  return nokoXmlNodeWrap(null, _cloneNode(_p5(this), level), newParentDoc) as Html5Node;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -278,13 +345,13 @@ export function namespaceDefinitions(this: XmlNode): Namespace[] {
 export function nextSibling(this: XmlNode): Html5Node | null {
   const node = _p5(this);
   const sibling = node.parentNode ? _nextSibling(node) : null;
-  return sibling ? (new XML.Node(sibling, this.document) as Html5Node) : null;
+  return sibling ? (nokoXmlNodeWrap(null, sibling, this.document) as Html5Node) : null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function parent(this: XmlNode): Html5Node | null {
   const parent = _p5(this).parentNode;
-  return parent ? (new XML.Node(parent, this.document) as Html5Node) : null;
+  return parent ? (nokoXmlNodeWrap(null, parent, this.document) as Html5Node) : null;
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -524,5 +591,5 @@ function _outputNode(
 export function childNodes(parent: Parse5Parent, document: unknown = null): Html5Node[] {
   const content = (parent as { content?: Parse5Parent }).content;
   const nodes = ((content ?? parent) as { childNodes?: Parse5Node[] }).childNodes ?? [];
-  return nodes.map((node) => new XML.Node(node, document) as Html5Node);
+  return nodes.map((node) => nokoXmlNodeWrap(null, node, document) as Html5Node);
 }

@@ -18,19 +18,20 @@ import * as m15 from "./multi-task.js";
 import * as m16 from "./name-space.js";
 import * as m17 from "./options.js";
 import * as m18 from "./private-reader.js";
-import * as m19 from "./pseudo-status.js";
-import * as m20 from "./rule-recursion-overflow-error.js";
-import * as m21 from "./scope.js";
-import * as m22 from "./task-argument-error.js";
-import * as m23 from "./task-arguments.js";
-import * as m24 from "./task-manager.js";
-import * as m25 from "./task.js";
-import * as m26 from "./tasklib.js";
-import * as m27 from "./thread-history-display.js";
-import * as m28 from "./thread-pool.js";
-import * as m29 from "./trace-output.js";
-import * as m30 from "./version.js";
-import * as m31 from "./win32.js";
+import * as m19 from "./promise.js";
+import * as m20 from "./pseudo-status.js";
+import * as m21 from "./rule-recursion-overflow-error.js";
+import * as m22 from "./scope.js";
+import * as m23 from "./task-argument-error.js";
+import * as m24 from "./task-arguments.js";
+import * as m25 from "./task-manager.js";
+import * as m26 from "./task.js";
+import * as m27 from "./tasklib.js";
+import * as m28 from "./thread-history-display.js";
+import * as m29 from "./thread-pool.js";
+import * as m30 from "./trace-output.js";
+import * as m31 from "./version.js";
+import * as m32 from "./win32.js";
 
 defineConstants([
   [() => m0, "Application", "Rake::Application"],
@@ -54,17 +55,18 @@ defineConstants([
   [() => m17, "Options", "Rake::Options"],
   [() => m18, "PrivateReader", "Rake::PrivateReader"],
   [() => m18, "ClassMethods", "Rake::PrivateReader::ClassMethods"],
-  [() => m19, "PseudoStatus", "Rake::PseudoStatus"],
-  [() => m20, "RuleRecursionOverflowError", "Rake::RuleRecursionOverflowError"],
-  [() => m21, "Scope", "Rake::Scope"],
-  [() => m25, "Task", "Rake::Task"],
-  [() => m22, "TaskArgumentError", "Rake::TaskArgumentError"],
-  [() => m23, "TaskArguments", "Rake::TaskArguments"],
-  [() => m26, "TaskLib", "Rake::TaskLib"],
-  [() => m24, "TaskManager", "Rake::TaskManager"],
-  [() => m27, "ThreadHistoryDisplay", "Rake::ThreadHistoryDisplay"],
-  [() => m28, "ThreadPool", "Rake::ThreadPool"],
-  [() => m29, "TraceOutput", "Rake::TraceOutput"],
-  [() => m30, "Version", "Rake::Version"],
-  [() => m31, "Win32", "Rake::Win32"],
+  [() => m19, "Promise", "Rake::Promise"],
+  [() => m20, "PseudoStatus", "Rake::PseudoStatus"],
+  [() => m21, "RuleRecursionOverflowError", "Rake::RuleRecursionOverflowError"],
+  [() => m22, "Scope", "Rake::Scope"],
+  [() => m26, "Task", "Rake::Task"],
+  [() => m23, "TaskArgumentError", "Rake::TaskArgumentError"],
+  [() => m24, "TaskArguments", "Rake::TaskArguments"],
+  [() => m27, "TaskLib", "Rake::TaskLib"],
+  [() => m25, "TaskManager", "Rake::TaskManager"],
+  [() => m28, "ThreadHistoryDisplay", "Rake::ThreadHistoryDisplay"],
+  [() => m29, "ThreadPool", "Rake::ThreadPool"],
+  [() => m30, "TraceOutput", "Rake::TraceOutput"],
+  [() => m31, "Version", "Rake::Version"],
+  [() => m32, "Win32", "Rake::Win32"],
 ]);
