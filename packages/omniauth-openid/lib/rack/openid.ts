@@ -453,6 +453,9 @@ export class CheckIDRequest {
 export class OpenIDError extends Error {}
 
 /** @noRailsEquivalent PERMANENT */
+export class InvalidOpenIDNamespace extends Error {}
+
+/** @noRailsEquivalent PERMANENT */
 export class Consumer {
   /** @noRailsEquivalent PERMANENT */
   session: Record<string, unknown>;
@@ -511,8 +514,12 @@ export class Consumer {
 
   /** @noRailsEquivalent PERMANENT */
   async complete(query: Record<string, string>, currentUrl: string): Promise<Response> {
+    const openidNsUri = query["openid.ns"] ?? OPENID1_NAMESPACES[0];
+    if (![...OPENID1_NAMESPACES, OPENID2_NS].includes(openidNsUri)) {
+      throw new InvalidOpenIDNamespace(`Invalid null namespace: ${openidNsUri}`);
+    }
     const mode = query["openid.mode"];
-    const openid2 = query["openid.ns"] === OPENID2_NS;
+    const openid2 = openidNsUri === OPENID2_NS;
     const setupUrl = query["openid.user_setup_url"] ?? null;
     if (mode === "cancel") return new CancelResponse();
     if (openid2 ? mode === "setup_needed" : mode === "id_res" && setupUrl != null)

@@ -7,6 +7,7 @@ import { Digest } from "@blazetrails/ruby-compat/digest";
 import {
   Consumer,
   DiffieHellman,
+  InvalidOpenIDNamespace,
   Memory,
   OpenID,
   OpenIDError,
@@ -210,10 +211,12 @@ describe("Consumer#complete", () => {
     }
   });
 
-  it("raises for a namespace check_for_fields does not know", async () => {
-    await expect(complete(message("http://bogus/", [], []))).rejects.toThrow(
-      `check_for_fields doesn't know about namespace "http://bogus/"`,
+  it.each(["id_res", "cancel"])("raises for an unknown namespace in %s mode", async (mode) => {
+    const error = await complete({ "openid.ns": "http://bogus/", "openid.mode": mode }).catch(
+      (e: unknown) => e,
     );
+    expect(error).toBeInstanceOf(InvalidOpenIDNamespace);
+    expect((error as Error).message).toBe("Invalid null namespace: http://bogus/");
   });
 
   it("refuses a mode other than id_res", async () => {
