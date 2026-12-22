@@ -87,6 +87,7 @@
     "@blazetrails/addressable": "workspace:*",
     "@blazetrails/orm-adapter": "workspace:*",
     "@blazetrails/devise": "workspace:*",
+    "@blazetrails/devise-i18n": "workspace:*",
     "@blazetrails/devise-passwordless": "workspace:*",
     "@blazetrails/devise-security": "workspace:*",
     "@blazetrails/rails-email-validator": "workspace:*",

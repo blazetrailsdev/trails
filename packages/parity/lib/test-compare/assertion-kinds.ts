@@ -238,6 +238,8 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_to_be_empty: "empty",
   expect_not_to_be_empty: "notEmpty",
   expect_to_include: "includes",
+  // i18n-spec: no key of one locale file is missing from the other.
+  expect_to_be_a_subset_of: "includes",
   expect_not_to_include: "excludes",
   expect_to_match: "match",
   expect_not_to_match: "noMatch",
@@ -321,6 +323,7 @@ const TRAILS_MAP: Record<string, CanonicalKind> = {
   toRespondTo: "respondTo",
   toHaveKey: "hasKey",
   toInclude: "includes",
+  toBeASubsetOf: "includes",
   toHaveLength: "length",
   toBeGreaterThan: "operator",
   toBeGreaterThanOrEqual: "operator",

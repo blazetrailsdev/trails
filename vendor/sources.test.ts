@@ -291,6 +291,7 @@ describe("vendor/sources.ts", () => {
       "pagy",
       "orm-adapter",
       "devise",
+      "devise-i18n",
       "controller-testing",
       "hashie",
       "omniauth",

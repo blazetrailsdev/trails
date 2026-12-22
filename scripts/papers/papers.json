@@ -16,6 +16,8 @@
     "Zlib"
   ],
   "sourcePackages": {
+    "i18n-spec": ["vitest-matchers"],
+    "iso": ["vitest-matchers"],
     "libyaml": ["ruby-compat"],
     "net-protocol": ["net-smtp"],
     "tzinfo-data": ["tzinfo"]

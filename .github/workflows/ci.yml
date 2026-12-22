@@ -907,6 +907,7 @@ jobs:
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
+          packages/devise-i18n
           packages/dotenv
           packages/rails-email-validator
           packages/jbuilder
@@ -1250,6 +1251,7 @@ jobs:
           packages/chunky-png
           packages/rqrcode-core
           packages/rqrcode
+          packages/devise-i18n
           packages/dotenv
           packages/rails-email-validator
           packages/jbuilder
@@ -2327,6 +2329,8 @@ jobs:
         run: pnpm mail:parsers --check
       - name: tzinfo-data generator freshness check
         run: pnpm vitest run scripts/generate-tzinfo-data.test.ts
+      - name: devise-i18n locale generator freshness check
+        run: pnpm vitest run scripts/generate-devise-i18n-locales.test.ts
       - name: unicode-normalize tables generator freshness check
         run: pnpm vitest run scripts/generate-unicode-normalize-tables.test.ts
       - name: onigmo ctype generator freshness check

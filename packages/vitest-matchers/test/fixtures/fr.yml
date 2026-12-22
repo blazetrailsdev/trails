@@ -1,0 +1,9 @@
+en:
+  hello: 'osalu'
+  cats:
+    one: 'un chat'
+    other: '%{count} chats'
+  itteh:
+    bitteh:
+      ceiling:
+        kitteh: 'te regarde'
