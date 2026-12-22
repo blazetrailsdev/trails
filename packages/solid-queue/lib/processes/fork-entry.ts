@@ -23,9 +23,9 @@ if (processClass === rbModName(Scheduler)) {
   );
 }
 
-const instance = new (constGet(TopLevel, processClass) as new (
-  attributes: Record<string, unknown>,
-) => object)(attributes) as {
+const instance = new (
+  constGet(TopLevel, processClass) as new (attributes: Record<string, unknown>) => object
+)(attributes) as {
   name: string;
   mode: string;
   _bootGuard: ForkGuard;

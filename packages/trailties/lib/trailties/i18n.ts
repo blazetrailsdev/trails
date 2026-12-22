@@ -84,9 +84,7 @@ export class Trailtie extends BaseTrailtie {
     const fallbacks = app.config.i18n.delete("fallbacks") as I18nConfig["fallbacks"];
 
     let enforceAvailableLocales = app.config.i18n.delete("enforceAvailableLocales") as
-      | boolean
-      | null
-      | undefined;
+      boolean | null | undefined;
     if (enforceAvailableLocales == null) enforceAvailableLocales = I18n.enforceAvailableLocales();
     I18n.setEnforceAvailableLocales(false);
 

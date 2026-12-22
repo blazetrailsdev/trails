@@ -537,13 +537,11 @@ async function runWithGem(
   try {
     gem = await import(gemName);
   } catch (e) {
-    if (
-      !(
-        e instanceof Error &&
-        (e as { code?: string }).code === "ERR_MODULE_NOT_FOUND" &&
-        e.message.includes(gemName)
-      )
-    ) {
+    if (!(
+      e instanceof Error &&
+      (e as { code?: string }).code === "ERR_MODULE_NOT_FOUND" &&
+      e.message.includes(gemName)
+    )) {
       throw e;
     }
     return;

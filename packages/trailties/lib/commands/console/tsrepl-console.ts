@@ -21,10 +21,9 @@ export class ControllerInstance extends RailsHelperBase {
   private _controller: unknown;
 
   execute(): unknown {
-    return (this._controller ??= new (constGet(
-      TopLevel,
-      "ApplicationController",
-    ) as typeof ActionController.Base)());
+    return (this._controller ??= new (
+      constGet(TopLevel, "ApplicationController") as typeof ActionController.Base
+    )());
   }
 }
 
@@ -96,8 +95,7 @@ export class TSREPLConsole {
     };
 
     const currentFilter = TSREPL.conf.BACKTRACE_FILTER as
-      | ((backtrace: string[]) => string[])
-      | undefined;
+      ((backtrace: string[]) => string[]) | undefined;
     if (currentFilter != null) {
       TSREPL.conf.BACKTRACE_FILTER = (backtrace: string[]) => {
         backtrace = currentFilter(backtrace);

@@ -7,11 +7,7 @@ import type { SelectManager } from "./select-manager.js";
 import type { ArelNode } from "./arel.js";
 
 export type UpdateValues =
-  | [ArelNode, unknown][]
-  | Map<ArelNode, unknown>
-  | string
-  | SqlLiteral
-  | BoundSqlLiteral;
+  [ArelNode, unknown][] | Map<ArelNode, unknown> | string | SqlLiteral | BoundSqlLiteral;
 
 export interface Crud {
   compileInsert(values: [ArelNode, unknown][] | Map<ArelNode, unknown>): InsertManager;

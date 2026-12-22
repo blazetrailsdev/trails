@@ -51,9 +51,7 @@ export class CollectionRenderer extends ActionViewCollectionRenderer {
   /** @internal */
   override buildRenderedTemplate(
     content:
-      | Parameters<ActionViewCollectionRenderer["buildRenderedTemplate"]>[0]
-      | null
-      | undefined,
+      Parameters<ActionViewCollectionRenderer["buildRenderedTemplate"]>[0] | null | undefined,
     template: RenderableTemplate,
   ): RenderedTemplate {
     return super.buildRenderedTemplate(

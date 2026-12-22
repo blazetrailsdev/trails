@@ -98,10 +98,7 @@ export class CreateOne {
    * @inventedArm then — PERMANENT
    */
   protected findAttachment():
-    | Attachment
-    | null
-    | undefined
-    | Promise<Attachment | null | undefined> {
+    Attachment | null | undefined | Promise<Attachment | null | undefined> {
     const record = this.record as unknown as { [k: string]: unknown };
     const blob = record[`${this.name}Blob`];
     if (blob instanceof Promise) {

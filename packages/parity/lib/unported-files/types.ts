@@ -35,7 +35,8 @@ export type UnportedFile = { reason: string } &
   // `package` scopes a source-path (`pattern`) or whole-file test-path
   // (`testFile` without `tests`) match to one package. Per-test entries
   // (`tests:`) match on the test description, so scoping is pointless there.
-  (| { pattern: string; testFile?: string; tests?: never; package?: string }
+  (
+    | { pattern: string; testFile?: string; tests?: never; package?: string }
     | { pattern?: string; testFile: string; tests?: never; package?: string }
     // `className` narrows a per-test exclusion to one Ruby *Test class within
     // the file, so a GVL-only subclass can be dropped while a portable sibling

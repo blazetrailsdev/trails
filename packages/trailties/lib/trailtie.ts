@@ -154,8 +154,7 @@ export class Trailtie {
   railtieNamespace(): { readonly name: string } | null {
     return (this._railtieNamespace ??=
       (moduleParents(this.constructor).find((n) => rbObjRespondTo(n, "railtieNamespace")) as
-        | { readonly name: string }
-        | undefined) ?? null);
+        { readonly name: string } | undefined) ?? null);
   }
 
   inspect(): string {

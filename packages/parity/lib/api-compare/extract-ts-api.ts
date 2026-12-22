@@ -7963,8 +7963,7 @@ function isBlockForward(conditional: ts.ConditionalExpression): boolean {
       test.right.getText() === "undefined");
   if (!given) return false;
   const fn = ts.findAncestor(conditional, ts.isFunctionLike) as
-    | ts.FunctionLikeDeclaration
-    | undefined;
+    ts.FunctionLikeDeclaration | undefined;
   const body = fn?.body;
   if (!body || !ts.isBlock(body)) return false;
   return body.statements.some(

@@ -181,9 +181,7 @@ export class Errors<TBase extends object = object> {
     const error = new ActiveModelError(this._base, attribute, type, options);
 
     let exception = options.strict as
-      | (new (message?: string) => globalThis.Error)
-      | true
-      | undefined;
+      (new (message?: string) => globalThis.Error) | true | undefined;
     if (exception) {
       if (exception === true) exception = StrictValidationFailed;
       throw new exception(error.fullMessage ?? undefined);
@@ -195,8 +193,7 @@ export class Errors<TBase extends object = object> {
   added(
     attribute: string,
     type:
-      | string
-      | ((record: TBase | null, options: Record<string, unknown>) => string) = ":invalid",
+      string | ((record: TBase | null, options: Record<string, unknown>) => string) = ":invalid",
     options?: Record<string, unknown>,
   ): boolean {
     let normType: string;
@@ -210,8 +207,7 @@ export class Errors<TBase extends object = object> {
   ofKind(
     attribute: string,
     type:
-      | string
-      | ((record: TBase | null, options: Record<string, unknown>) => string) = ":invalid",
+      string | ((record: TBase | null, options: Record<string, unknown>) => string) = ":invalid",
   ): boolean {
     [attribute, type] = this.normalizeArguments(attribute, type);
     if (type.startsWith(":")) {

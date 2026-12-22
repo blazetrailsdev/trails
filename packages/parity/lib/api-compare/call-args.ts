@@ -90,11 +90,7 @@ export type CallArgVerdict = "match" | "mismatch" | "skip";
  * nothing counted skips by reason.
  */
 export type CallArgSkipReason =
-  | "excludedCallName"
-  | "uncomparableFlag"
-  | "opaqueRubyArg"
-  | "opaqueTsArg"
-  | "unparseableLiteral";
+  "excludedCallName" | "uncomparableFlag" | "opaqueRubyArg" | "opaqueTsArg" | "unparseableLiteral";
 
 export const CALL_ARG_SKIP_REASONS: readonly CallArgSkipReason[] = [
   "excludedCallName",

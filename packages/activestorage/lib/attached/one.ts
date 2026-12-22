@@ -54,9 +54,7 @@ export class One extends Attached {
     return isPresent(this.change)
       ? (this.change as CreateOne).attachment
       : (rbFSend(this.record, `${this.name}Attachment`) as
-          | Attachment
-          | null
-          | Promise<Attachment | null>);
+          Attachment | null | Promise<Attachment | null>);
   }
 
   /**

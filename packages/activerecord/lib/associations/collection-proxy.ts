@@ -54,9 +54,9 @@ export interface CollectionProxy<T extends Base = Base> {
 }
 
 type DelegatedRelationMethods<T extends Base> = {
-  [K in keyof Omit<Relation<T>, keyof CollectionProxy<T>> as K extends `_${string}`
-    ? never
-    : K]: Omit<Relation<T>, keyof CollectionProxy<T>>[K];
+  [
+    K in keyof Omit<Relation<T>, keyof CollectionProxy<T>> as K extends `_${string}` ? never : K
+  ]: Omit<Relation<T>, keyof CollectionProxy<T>>[K];
 };
 
 export type AssociationProxy<

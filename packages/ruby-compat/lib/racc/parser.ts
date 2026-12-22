@@ -102,9 +102,11 @@ export abstract class Parser {
             }
           }
           i += this._raccT!;
-          if (
-            !(i >= 0 && (act = actionTable[i]) != null && actionCheck[i] === this._raccState.at(-1))
-          ) {
+          if (!(
+            i >= 0 &&
+            (act = actionTable[i]) != null &&
+            actionCheck[i] === this._raccState.at(-1)
+          )) {
             act = actionDefault[this._raccState.at(-1)!];
           }
         } else {

@@ -122,7 +122,9 @@ export class MessagesController extends ApplicationController {
   }
 
   private async deliverWebhooksToBots(): Promise<void> {
-    for (const bot of await (await this.botsEligibleForWebhook())
+    for (const bot of await (
+      await this.botsEligibleForWebhook()
+    )
       .excluding(await this.message.creator)
       .toArray()) {
       await bot.deliverWebhookLater(this.message);

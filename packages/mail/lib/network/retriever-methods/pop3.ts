@@ -63,12 +63,10 @@ export class POP3 extends Retriever {
       if (opts.what === "last") mails.sort((m1, m2) => m2.number - m1.number);
       if (Number.isInteger(opts.count)) mails = rbAryFirst(mails, opts.count as number);
 
-      if (
-        !(
-          (String(opts.what) === "last" && String(opts.order) === "desc") ||
-          (String(opts.what) === "first" && String(opts.order) === "asc")
-        )
-      ) {
+      if (!(
+        (String(opts.what) === "last" && String(opts.order) === "desc") ||
+        (String(opts.what) === "first" && String(opts.order) === "asc")
+      )) {
         mails.reverse();
       }
 

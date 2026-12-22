@@ -450,9 +450,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     options: ClassOptionConfig,
   ): string | string[] | undefined {
     return this.defaultForOption(Generators.aliases(), name, options, options.aliases) as
-      | string
-      | string[]
-      | undefined;
+      string | string[] | undefined;
   }
 
   /** @internal */

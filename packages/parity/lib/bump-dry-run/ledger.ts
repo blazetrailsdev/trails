@@ -257,13 +257,7 @@ export function newRows(active: readonly GateRow[], candidate: readonly GateRow[
 }
 
 export type Attribution =
-  | "drift"
-  | "removed"
-  | "signature"
-  | "constant"
-  | "member"
-  | "unpinnedChanged"
-  | "fileSeed";
+  "drift" | "removed" | "signature" | "constant" | "member" | "unpinnedChanged" | "fileSeed";
 
 export interface Attributed {
   row: GateRow;

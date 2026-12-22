@@ -10,8 +10,7 @@ export function handlerForRescue(
   ...rest: unknown[]
 ): ((e: unknown) => unknown) | null {
   const handler = rbCallSuper(this, handlerForRescue, exception, ...rest) as
-    | ((e: unknown) => unknown)
-    | null;
+    ((e: unknown) => unknown) | null;
   if (handler != null) {
     Notifications.instrument("rescue_from_callback.action_controller", { exception: exception });
     return handler;

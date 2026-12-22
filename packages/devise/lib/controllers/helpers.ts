@@ -208,8 +208,7 @@ export class Helpers {
 
   get warden(): WardenProxy {
     const warden = (this as Helpers & { request?: Request }).request!.env["warden"] as
-      | WardenProxy
-      | undefined;
+      WardenProxy | undefined;
     if (warden == null) throw new MissingWarden();
     return warden;
   }

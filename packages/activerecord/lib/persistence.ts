@@ -1132,7 +1132,7 @@ function _virtualAttributeMethods(
   const template = klass.allocate();
   (rbObjSingletonClass(template) as unknown as typeof Base).defineAttributeMethod(name);
   descriptors = {};
-  for (let proto = Object.getPrototypeOf(template); proto && proto !== klass.prototype; ) {
+  for (let proto = Object.getPrototypeOf(template); proto && proto !== klass.prototype;) {
     for (const key of Reflect.ownKeys(proto)) {
       if (typeof key !== "string" || key === "constructor" || key in descriptors) continue;
       descriptors[key] = Object.getOwnPropertyDescriptor(proto, key)!;

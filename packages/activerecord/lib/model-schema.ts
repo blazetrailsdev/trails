@@ -260,16 +260,14 @@ export function resetTableName(this: SchemaKlass): string | null {
 export function fullTableNamePrefix(this: SchemaKlass): string | null {
   return (
     (moduleParents(this).find((p) => rbObjRespondTo(p, "tableNamePrefix")) as
-      | SchemaHost
-      | undefined) ?? this
+      SchemaHost | undefined) ?? this
   ).tableNamePrefix;
 }
 
 export function fullTableNameSuffix(this: SchemaKlass): string | null {
   return (
     (moduleParents(this).find((p) => rbObjRespondTo(p, "tableNameSuffix")) as
-      | SchemaHost
-      | undefined) ?? this
+      SchemaHost | undefined) ?? this
   ).tableNameSuffix;
 }
 

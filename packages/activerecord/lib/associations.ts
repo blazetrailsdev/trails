@@ -238,8 +238,7 @@ export function association(this: Base, name: string): AssociationInstance {
 
   const ctor = this.constructor;
   const assocDef = ctor._reflectOnAssociation?.(name) as unknown as
-    | AssociationDefinition
-    | undefined;
+    AssociationDefinition | undefined;
   if (!assocDef) {
     throw new AssociationNotFoundError(this, name);
   }

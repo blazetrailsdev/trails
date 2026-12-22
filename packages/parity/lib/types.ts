@@ -32,16 +32,7 @@ export interface InlinedFrom {
  *  than confusing it with "no default". See literals.ts. */
 export interface LiteralValue {
   kind:
-    | "int"
-    | "float"
-    | "string"
-    | "symbol"
-    | "bool"
-    | "nil"
-    | "array"
-    | "hash"
-    | "expr"
-    | "alias";
+    "int" | "float" | "string" | "symbol" | "bool" | "nil" | "array" | "hash" | "expr" | "alias";
   value?: string | boolean; // int/float token (underscores kept), string/symbol text, or boolean
   /** Ruby side only, `alias`: the constant a bare-reference RHS names, as written. */
   target?: string;

@@ -423,7 +423,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$PRETTIER_FILES" = "__ALL__" ]; then
-            npx --yes prettier@3.8.1 --check .
+            npx --yes prettier@3.10.3 --check .
           elif [ -z "$PRETTIER_FILES" ]; then
             echo "No changed files to check with Prettier."
           else
@@ -434,7 +434,7 @@ jobs:
                   case $f in \"*\") f=${f:1:-1}; printf -v f '%b' "$f" ;; esac
                   [ -L "$f" ] || printf '%s\n' "$f"
                 done \
-              | xargs -r -d '\n' npx --yes prettier@3.8.1 --check --ignore-unknown
+              | xargs -r -d '\n' npx --yes prettier@3.10.3 --check --ignore-unknown
           fi
 
       - name: Raw control bytes (self-test)

@@ -18,9 +18,13 @@ const example = (
       isSilenced: (path: string, type: string) => type === "file" && path === "ignored",
       debug: () => true,
     } as unknown as InstanceType<typeof QueueOptimizer.Config>;
-    const events = changes.map(
-      ([change, path, options]): QueueEvent => ["file", change, dir, path, options],
-    );
+    const events = changes.map(([change, path, options]): QueueEvent => [
+      "file",
+      change,
+      dir,
+      path,
+      options,
+    ]);
     expect(await new QueueOptimizer(config).smooshChanges(events)).toEqual({
       modified,
       added,

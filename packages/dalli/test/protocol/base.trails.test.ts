@@ -13,7 +13,7 @@ async function fakeMemcached(onRequest: (socket: Socket, opcode: number, header:
   server = createServer((socket) => {
     stats.connections++;
     socket.on("data", (data: Buffer) => {
-      for (let at = 0; at + 24 <= data.length; ) {
+      for (let at = 0; at + 24 <= data.length;) {
         const opcode = data[at + 1];
         stats.opcodes.push(opcode);
         onRequest(socket, opcode, data.subarray(at, at + 24));

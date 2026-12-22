@@ -66,8 +66,7 @@ export class TokenDefinition {
     block: (id: unknown) => Promise<Base | null>,
   ): Promise<Base | null> {
     const payload = this.messageVerifier().verified(token, { purpose: this.fullPurpose() }) as
-      | unknown[]
-      | null;
+      unknown[] | null;
     let model: Base | null = null;
     if (payload != null) model = await block(payload[0]);
     return model && rbEqual(this.payloadFor(model), payload) ? model : null;

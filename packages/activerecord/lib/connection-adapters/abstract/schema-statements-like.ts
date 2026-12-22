@@ -31,9 +31,7 @@ export interface SchemaStatementsLike {
   removeIndex(
     tableName: string,
     columnOrOptions?:
-      | string
-      | string[]
-      | { column?: string | string[]; name?: string; ifExists?: boolean },
+      string | string[] | { column?: string | string[]; name?: string; ifExists?: boolean },
     options?: { column?: string | string[]; name?: string; ifExists?: boolean },
   ): Promise<unknown>;
   addReference(tableName: string, refName: string, options?: AddReferenceOptions): Promise<void>;

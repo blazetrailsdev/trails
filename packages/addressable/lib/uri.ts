@@ -957,13 +957,12 @@ export class URI {
     this._normalizedPath ??= (() => {
       const path = String(this.path ?? "");
       let result = stringSplit(strip(path), URI.SLASH, -1)
-        .map(
-          (segment) =>
-            URI.normalizeComponent(
-              segment,
-              NormalizeByPosition.PCHAR,
-              NormalizeByPosition.LEAVE_IN_SEGMENT,
-            )!,
+        .map((segment) =>
+          URI.normalizeComponent(
+            segment,
+            NormalizeByPosition.PCHAR,
+            NormalizeByPosition.LEAVE_IN_SEGMENT,
+          )!,
         )
         .join(URI.SLASH);
 
@@ -1083,9 +1082,10 @@ export class URI {
       if (!rbObjRespondTo(newQueryValues, "toHash")) {
         throw new TypeError(`Can't convert ${rbObjClassname(newQueryValues)} into Hash.`);
       }
-      newQueryValues = Object.entries(newQueryValues).map(
-        ([key, value]): QueryPair => [key, value],
-      );
+      newQueryValues = Object.entries(newQueryValues).map(([key, value]): QueryPair => [
+        key,
+        value,
+      ]);
       newQueryValues.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     }
 

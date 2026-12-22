@@ -41,9 +41,7 @@ const TEST_RUNNER_IMPORTS = new Set([
 ]);
 
 type ExportTarget =
-  | null
-  | string
-  | { import?: ExportTarget; default?: ExportTarget; node?: ExportTarget };
+  null | string | { import?: ExportTarget; default?: ExportTarget; node?: ExportTarget };
 
 export interface PackageExports {
   name: string;

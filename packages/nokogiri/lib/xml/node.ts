@@ -535,12 +535,10 @@ export class Node {
         (this.type === Node.TEXT_NODE || this.type === Node.CDATA_SECTION_NODE) &&
         /^[ \t\n\r]*$/.test(this.content)
       );
-    if (
-      !(
-        this._node instanceof Nokogiri.LibXml2!.XmlText ||
-        this._node instanceof Nokogiri.LibXml2!.XmlCData
-      )
-    )
+    if (!(
+      this._node instanceof Nokogiri.LibXml2!.XmlText ||
+      this._node instanceof Nokogiri.LibXml2!.XmlCData
+    ))
       return false;
     return /^[ \t\n\r]*$/.test(this.content);
   }
@@ -712,9 +710,9 @@ export class Node {
   }
 
   fragment(tags: string): DocumentFragment {
-    return new ((this.document as Document).relatedClass(
-      "DocumentFragment",
-    ) as typeof DocumentFragment)(this.document as Document, tags, this);
+    return new (
+      (this.document as Document).relatedClass("DocumentFragment") as typeof DocumentFragment
+    )(this.document as Document, tags, this);
   }
 
   toString(): string {

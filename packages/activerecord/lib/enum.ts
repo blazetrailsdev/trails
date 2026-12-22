@@ -82,10 +82,7 @@ export class EnumType extends ValueType<string> {
 
   serialize(value: unknown): number | string | boolean | null {
     return this._subtypeType.serialize(this._mapping.fetch(value as string, value as EnumValue)) as
-      | number
-      | string
-      | boolean
-      | null;
+      number | string | boolean | null;
   }
 
   isSerializable(value: unknown, block?: (castValue: unknown) => void): boolean {
@@ -98,9 +95,11 @@ export class EnumType extends ValueType<string> {
   assertValidValue(value: unknown): void {
     if (!this._raiseOnInvalidValues) return;
 
-    if (
-      !(isBlank(value) || this._mapping.hasKey(value as string) || this._mapping.hasValue(value))
-    ) {
+    if (!(
+      isBlank(value) ||
+      this._mapping.hasKey(value as string) ||
+      this._mapping.hasValue(value)
+    )) {
       throw new ArgumentError(`'${value}' is not a valid ${this.name}`);
     }
   }

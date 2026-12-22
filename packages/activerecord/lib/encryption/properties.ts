@@ -71,12 +71,10 @@ export class Properties {
   }
 
   validateValueType(value: unknown): void {
-    if (
-      !(
-        Properties.ALLOWED_VALUE_CLASSES.includes(rbObjClass(value)) ||
-        Properties.ALLOWED_VALUE_CLASSES.some((klass) => rbObjIsKindOf(value, klass))
-      )
-    ) {
+    if (!(
+      Properties.ALLOWED_VALUE_CLASSES.includes(rbObjClass(value)) ||
+      Properties.ALLOWED_VALUE_CLASSES.some((klass) => rbObjIsKindOf(value, klass))
+    )) {
       throw new ForbiddenClass(
         `Can't store a ${rbObjClassname(value)}, only properties of type ${rbInspect(Properties.ALLOWED_VALUE_CLASSES)} are allowed`,
       );

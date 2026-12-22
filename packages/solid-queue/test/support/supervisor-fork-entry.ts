@@ -69,9 +69,11 @@ try {
         },
       }),
     );
-    await new (ForkSupervisor as unknown as new (configuration: object) => {
-      start(): Promise<void>;
-    })({
+    await new (
+      ForkSupervisor as unknown as new (configuration: object) => {
+        start(): Promise<void>;
+      }
+    )({
       configuredProcesses: () => configuredProcesses,
       mode: () => inquiry.call(configuration.mode),
       isStandalone: () => true,

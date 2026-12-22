@@ -36,9 +36,11 @@ export class CountryDefiner {
     description: string | null = null,
   ): void {
     if (latitudeNumerator != null) {
-      if (
-        !(latitudeDenominator != null && longitudeNumerator != null && longitudeDenominator != null)
-      ) {
+      if (!(
+        latitudeDenominator != null &&
+        longitudeNumerator != null &&
+        longitudeDenominator != null
+      )) {
         throw new ArgumentError(
           "Either just a reference should be supplied, or the identifier, latitude and longitude must all be specified",
         );

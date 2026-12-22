@@ -29,8 +29,7 @@ export interface HSTSOptions {
 }
 
 type RackApp =
-  | ((env: RackEnv) => Promise<RackResponse>)
-  | { call(env: RackEnv): Promise<RackResponse> };
+  ((env: RackEnv) => Promise<RackResponse>) | { call(env: RackEnv): Promise<RackResponse> };
 
 const HSTS_EXPIRES_IN = 63072000;
 const PERMANENT_REDIRECT_REQUEST_METHODS = ["GET", "HEAD"];

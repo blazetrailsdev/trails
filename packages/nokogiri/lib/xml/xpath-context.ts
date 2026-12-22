@@ -256,22 +256,16 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
   },
   qualifiedName(node) {
     if (node instanceof NamespaceNode) return node.prefix ?? "";
-    if (
-      !(
-        node instanceof Nokogiri.LibXml2!.XmlElement ||
-        node instanceof Nokogiri.LibXml2!.XmlAttribute
-      )
-    )
+    if (!(
+      node instanceof Nokogiri.LibXml2!.XmlElement || node instanceof Nokogiri.LibXml2!.XmlAttribute
+    ))
       return "";
     return node.prefix ? `${node.prefix}:${node.name}` : node.name;
   },
   namespaceUri(node) {
-    if (
-      !(
-        node instanceof Nokogiri.LibXml2!.XmlElement ||
-        node instanceof Nokogiri.LibXml2!.XmlAttribute
-      )
-    )
+    if (!(
+      node instanceof Nokogiri.LibXml2!.XmlElement || node instanceof Nokogiri.LibXml2!.XmlAttribute
+    ))
       return null;
     return node.namespaceUri || null;
   },

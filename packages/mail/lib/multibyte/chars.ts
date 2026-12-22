@@ -128,8 +128,7 @@ export class Chars {
       result = character != null ? pack([character], "U") : null;
     } else {
       const cps = arySlice(Unicode.uUnpack(this.wrappedString), args[0], args[1]) as
-        | number[]
-        | null;
+        number[] | null;
       result = cps != null ? pack(cps, "U*") : null;
     }
     return result != null ? this.chars(result) : null;

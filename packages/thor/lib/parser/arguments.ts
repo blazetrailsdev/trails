@@ -168,9 +168,9 @@ export class Arguments {
   protected parseNumeric(name: string): unknown {
     if (rbObjIsKindOf(this.peek(), rbCNumeric)) return this.shift();
 
-    if (
-      !(rtest(matchOperator(this.peek(), Arguments.NUMERIC)) && lastMatchGetter() === this.peek())
-    ) {
+    if (!(
+      rtest(matchOperator(this.peek(), Arguments.NUMERIC)) && lastMatchGetter() === this.peek()
+    )) {
       throw new MalformattedArgumentError(
         `Expected numeric value for '${name}'; got ${rbInspect(this.peek())}`,
       );

@@ -247,19 +247,17 @@ export const Unicode = {
       pos += 1;
       const previous = codepoints[pos - 1];
       const current = codepoints[pos];
-      if (
-        !(
-          (previous === hashAref(database().boundary, ":cr") &&
-            current === hashAref(database().boundary, ":lf")) ||
-          (rbEqq(hashAref(database().boundary, ":l"), previous) &&
-            Unicode.isInCharClass(current, [":l", ":v", ":lv", ":lvt"])) ||
-          (Unicode.isInCharClass(previous, [":lv", ":v"]) &&
-            Unicode.isInCharClass(current, [":v", ":t"])) ||
-          (Unicode.isInCharClass(previous, [":lvt", ":t"]) &&
-            rbEqq(hashAref(database().boundary, ":t"), current)) ||
-          rbEqq(hashAref(database().boundary, ":extend"), current)
-        )
-      ) {
+      if (!(
+        (previous === hashAref(database().boundary, ":cr") &&
+          current === hashAref(database().boundary, ":lf")) ||
+        (rbEqq(hashAref(database().boundary, ":l"), previous) &&
+          Unicode.isInCharClass(current, [":l", ":v", ":lv", ":lvt"])) ||
+        (Unicode.isInCharClass(previous, [":lv", ":v"]) &&
+          Unicode.isInCharClass(current, [":v", ":t"])) ||
+        (Unicode.isInCharClass(previous, [":lvt", ":t"]) &&
+          rbEqq(hashAref(database().boundary, ":t"), current)) ||
+        rbEqq(hashAref(database().boundary, ":extend"), current)
+      )) {
         unpacked.push(codepoints.slice(marker, pos));
         marker = pos;
       }

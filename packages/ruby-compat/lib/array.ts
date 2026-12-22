@@ -347,7 +347,7 @@ export function pack(
           j = Math.trunc((len - plen + 1) / 2);
           len = plen;
         }
-        for (let i = 0; i++ < len; ) {
+        for (let i = 0; i++ < len;) {
           const c = ptr.charCodeAt(i - 1);
           if (type === "b") {
             if (c & 1) byte |= 128;
@@ -378,7 +378,7 @@ export function pack(
         len = plen;
       }
       if (type === "h") {
-        for (let i = 0; i++ < len; ) {
+        for (let i = 0; i++ < len;) {
           const c = ptr.charCodeAt(i - 1);
           if ((c | 32) >= 97 && (c | 32) <= 122) byte |= (((c & 15) + 9) & 15) << 4;
           else byte |= (c & 15) << 4;
@@ -392,7 +392,7 @@ export function pack(
         res.push("\0".repeat(j));
         continue;
       }
-      for (let i = 0; i++ < len; ) {
+      for (let i = 0; i++ < len;) {
         const c = ptr.charCodeAt(i - 1);
         if ((c | 32) >= 97 && (c | 32) <= 122) byte |= ((c & 15) + 9) & 15;
         else byte |= c & 15;
@@ -1902,7 +1902,7 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
   rindex: (self, ...argv: unknown[]) => {
     if (argv.length === 0) return [...self].reverse();
     const [val] = argv;
-    for (let i = self.length; i--; ) {
+    for (let i = self.length; i--;) {
       if (rbObjIsProc(val) ? rtest(val(self[i])) : rbEqual(self[i], val)) return i;
     }
     return null;
@@ -1927,7 +1927,7 @@ export const ARRAY_METHOD_TABLE: Record<string, ArrayMethod> = Object.assign(Obj
   /** `Array#shuffle` (`vendor/ruby/v3.3.11/array.rb:26`), over `rb_ary_shuffle_bang` (`array.c:6497`). */
   shuffle: (self) => {
     const ary = [...self];
-    for (let i = ary.length; i > 1; ) {
+    for (let i = ary.length; i > 1;) {
       const j = Math.floor(Math.random() * i--);
       [ary[i], ary[j]] = [ary[j], ary[i]];
     }
