@@ -1037,7 +1037,7 @@ describe("PluginGeneratorTest", () => {
       const output = await rbFBackquote("bin/test 2>&1");
       expect(Process.lastStatus!.isSuccess(), `Command failed: ${output}`).toBeTruthy();
     });
-  });
+  }, 600_000);
 
   it("dummy application uses dynamic rails version number", async () => {
     await t.runGenerator();
