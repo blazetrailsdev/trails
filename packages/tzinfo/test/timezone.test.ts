@@ -24,9 +24,6 @@ import {
   TimezoneOffset,
   TimezonePeriod,
   TimezoneTransition,
-  type DateTimeWithOffset,
-  type TimeWithOffset,
-  type TimestampWithOffset,
   TransitionsTimezonePeriod,
   UnknownTimezone,
   DataTimezone,
@@ -38,7 +35,7 @@ import {
   assertEqualWithOffsetAndTimezoneOffset,
   assertRaises,
   timeTypesHelpers,
-  type TimeTypesOutputHelper,
+  type TimeTypesTimeHelper,
 } from "./support/test-utils.js";
 
 class BaseTestTimezone extends Timezone {
@@ -257,13 +254,6 @@ function strftime(time: unknown, format: string): string {
   return (Timestamp.for(time) as Timestamp).strftime(format);
 }
 
-interface TimeWithOffsetHelper {
-  timeWithOffset(
-    offset: TimezoneOffset,
-    ...args: [number, number, number, number, number, number, (number | Rational)?]
-  ): TimeWithOffset | DateTimeWithOffset | TimestampWithOffset;
-}
-
 describe("TCTimezone", () => {
   let origDefaultDst: boolean | null;
   let origDataSource: DataSource;
@@ -354,7 +344,7 @@ describe("TCTimezone", () => {
     );
 
     timeTypesHelpers("unspecified_offset", (helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
         new TestTimezone(
@@ -367,7 +357,7 @@ describe("TCTimezone", () => {
     });
 
     timeTypesHelpers("utc", (helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
         new TestTimezone(
@@ -380,7 +370,7 @@ describe("TCTimezone", () => {
     });
 
     timeTypesHelpers("offset", (helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
         new TestTimezone(
@@ -393,7 +383,7 @@ describe("TCTimezone", () => {
     });
 
     timeTypesHelpers((helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
         new TestTimezone(
@@ -425,7 +415,7 @@ describe("TCTimezone", () => {
     );
 
     timeTypesHelpers("utc", (helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o1, 2016, 12, 31, 0, 0, 0, 0),
         new TestTimezone(
@@ -448,7 +438,7 @@ describe("TCTimezone", () => {
     );
 
     timeTypesHelpers((helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
         new TestTimezone(
@@ -487,7 +477,7 @@ describe("TCTimezone", () => {
     );
 
     timeTypesHelpers("utc", (helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
         new TestTimezone(
@@ -500,7 +490,7 @@ describe("TCTimezone", () => {
     });
 
     timeTypesHelpers("offset", (helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 14, 24, 23, 0),
         new TestTimezone(
@@ -513,7 +503,7 @@ describe("TCTimezone", () => {
     });
 
     timeTypesHelpers((helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
         new TestTimezone(
@@ -554,7 +544,7 @@ describe("TCTimezone", () => {
     );
 
     timeTypesHelpers("utc", (helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o1, 2016, 12, 31, 0, 0, 0, 0),
         new TestTimezone(
@@ -577,7 +567,7 @@ describe("TCTimezone", () => {
     );
 
     timeTypesHelpers((helper) => {
-      const h = helper as TimeTypesOutputHelper & TimeWithOffsetHelper;
+      const h = helper as TimeTypesTimeHelper;
       assertEqualWithOffsetAndTimezoneOffset(
         h.timeWithOffset(o2, 2005, 6, 18, 14, 24, 23, 0),
         new TestTimezone(

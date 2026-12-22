@@ -23,9 +23,9 @@ export class AmbiguousTime extends StandardError {}
 
 export class PeriodNotFound extends StandardError {}
 
-export class UnknownTimezone extends StandardError {}
-
 export class InvalidTimezoneIdentifier extends StandardError {}
+
+export class UnknownTimezone extends StandardError {}
 
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include Comparable`; the class/interface merge is how the mixin surfaces on the type side. */
 export interface Timezone extends Included<typeof Comparable> {}
@@ -285,7 +285,9 @@ export class Timezone {
   toLocal(
     time: Time | DateTime | Timestamp,
   ): TimeWithOffset | DateTimeWithOffset | TimestampWithOffset {
-    if (time == null) throw new ArgumentError("time must be specified");
+    if (time == null || (time as unknown) === false) {
+      throw new ArgumentError("time must be specified");
+    }
 
     return Timestamp.for(time, (ts) =>
       TimestampWithOffset.setTimezoneOffset(ts, this.periodFor(ts).offset),
@@ -301,7 +303,9 @@ export class Timezone {
   utcToLocal(
     utcTime: Time | DateTime | Timestamp,
   ): TimeWithOffset | DateTimeWithOffset | TimestampWithOffset {
-    if (utcTime == null) throw new ArgumentError("utc_time must be specified");
+    if (utcTime == null || (utcTime as unknown) === false) {
+      throw new ArgumentError("utc_time must be specified");
+    }
 
     return Timestamp.for(utcTime, "treatAsUtc", (ts) => this.toLocal(ts)) as
       TimeWithOffset | DateTimeWithOffset | TimestampWithOffset;
