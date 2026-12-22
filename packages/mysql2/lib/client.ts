@@ -69,7 +69,7 @@ export type StreamCommand = {
   once(event: string, listener: (arg: never) => void): unknown;
   stream(): AsyncIterable<unknown[]> & {
     destroy(error: unknown): unknown;
-    on(event: "error", listener: () => void): unknown;
+    on(event: "error", listener: (error: unknown) => void): unknown;
   };
 };
 
@@ -1205,7 +1205,6 @@ export class Client {
     queryOptions: QueryOptions,
   ): Promise<Mysql2StreamResult | null> {
     const stream = command.stream();
-    stream.on("error", () => {});
     const rows = stream[Symbol.asyncIterator]();
     const protocol = this.connection.connection!;
     const lost = (e: { code?: unknown }) => {
@@ -1220,6 +1219,11 @@ export class Client {
       command.once("fields", resolve);
       command.once("end", () => resolve(null));
       command.once("error", reject);
+      stream.on("error", reject);
+      if (connectionLost(protocol)) {
+        const error = new globalThis.Error(CLIENT_ERRORS[CR_SERVER_GONE_ERROR]);
+        reject(Object.assign(error, { errno: CR_SERVER_GONE_ERROR }));
+      }
     }).catch((e: unknown) => this.raiseMysql2Error(e));
     if (fields == null) {
       const header = await rows.next().catch((e: unknown) => this.raiseMysql2Error(e));

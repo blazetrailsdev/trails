@@ -631,6 +631,32 @@ describe("Mysql2::Client#initialize option writers", () => {
     await client.close();
   });
 
+  it("a streamed query and Statement#execute raise once the driver connection has closed", async () => {
+    for (const stream of [false, true]) {
+      const client = await newClient();
+      const stmt = await client.prepare("SELECT 1");
+      (client.connection.connection as unknown as { close(): void }).close();
+      await expect(stmt.execute({ stream })).rejects.toThrow("MySQL server has gone away");
+      const other = await newClient();
+      (other.connection.connection as unknown as { close(): void }).close();
+      await expect(other.query("SELECT 1", { stream })).rejects.toThrow(
+        "MySQL server has gone away",
+      );
+    }
+  });
+
+  it("a streamed query and Statement#execute raise when the connection drops before the result", async () => {
+    for (const prepared of [false, true]) {
+      const client = await newClient();
+      const pending = prepared
+        ? (await client.prepare("SELECT SLEEP(2)")).execute({ stream: true })
+        : client.query("SELECT SLEEP(2)", { stream: true });
+      const error = expect(pending).rejects.toThrow("Lost connection to MySQL server during query");
+      (client.connection.connection!.stream as unknown as { destroy(): void }).destroy();
+      await error;
+    }
+  });
+
   it("query raises when the server fails part way through the rows", async () => {
     const client = await newClient();
     await expect(
