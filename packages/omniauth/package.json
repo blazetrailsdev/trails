@@ -31,7 +31,7 @@
     "!dist/**/*.d.ts.map"
   ],
   "peerDependencies": {
-    "vitest": ">=3.0.0"
+    "vitest": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "vitest": {
