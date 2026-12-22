@@ -60,10 +60,6 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
     ["prefixTagOption", () => tagBuilder.prefixTagOption("data", "action", "popup#close", true)],
     ["unwrappedHtmlEscape, nothing to escape", () => unwrappedHtmlEscape(form.action)],
     ["interpolate", () => interpolate("Create Boost", { model: "Boost" })],
-    [
-      "extractNonSymbolDefaultBang",
-      () => backend().extractNonSymbolDefaultBang({ default: [":a.b", "Create"] }),
-    ],
     ["{ ...except(options) }", () => ({ ...except(options, "default") })],
   ];
 }
