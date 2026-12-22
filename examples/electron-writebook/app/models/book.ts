@@ -49,7 +49,7 @@ export class Book extends ApplicationRecord {
     this.hasOneAttached("cover", { dependent: "purge_later" });
 
     this.scope("ordered", function () {
-      return this.order("title");
+      return this.order(":title");
     });
     this.scope("published", function () {
       return this.where({ published: true });

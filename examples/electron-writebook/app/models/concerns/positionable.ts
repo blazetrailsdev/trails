@@ -78,7 +78,7 @@ export const Positionable = defineModule(
       extend(base, ClassMethods);
 
       base.scope("positioned", function () {
-        return this.order("position_score", "id");
+        return this.order(":position_score", ":id");
       });
 
       base.scope("before", function (this: Scoped, other: Positioned) {

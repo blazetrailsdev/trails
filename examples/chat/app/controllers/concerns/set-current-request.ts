@@ -6,10 +6,8 @@ import { Current } from "../../models/current.ts";
 export const SetCurrentRequest = defineModule(
   {
     [included](base: typeof ActionController.Base): void {
-      /** @inventedArm account — PERMANENT */
-      base.beforeAction(async function (this: ActionController.Base) {
+      base.beforeAction(function (this: ActionController.Base) {
         Current.request = this.request;
-        await Current.account();
       });
     },
   },

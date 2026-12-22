@@ -94,7 +94,7 @@ export class Message extends ApplicationRecord {
     });
 
     this.scope("ordered", function () {
-      return this.order("created_at");
+      return this.order(":created_at");
     });
     this.scope("withCreator", function () {
       return this.preload({ creator: "avatarAttachment" });

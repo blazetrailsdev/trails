@@ -18,6 +18,7 @@
     <%= tag().meta({ name: "turbo-prefetch", content: "true" }) %>
 
     <%= tag().link({ rel: "manifest", href: webmanifestPath({ format: "json" }) }) %>
+    <% await Current.account(); %>
     <%= tag().link({ rel: "icon", href: freshAccountLogoPath(), type: "image/png" }) %>
     <%= tag().link({ rel: "apple-touch-icon", href: freshAccountLogoPath() }) %>
 
