@@ -84,13 +84,13 @@ export const Dotenv = {
       let env: Environment | Env | null = null;
       try {
         env = new Dotenv.Environment(File.expandPath(filename), { overwrite });
-        if (block) env = block(env as Environment);
+        if (block) env = block(env);
       } catch (e) {
         if (!(e instanceof Errno.ENOENT || e instanceof Errno.EISDIR)) throw e;
         if (ignore == null || ignore === false) throw e;
       }
 
-      return mergeBang(hash, (env ?? {}) as Env);
+      return mergeBang<unknown>(hash, env ?? {});
     }, {});
   },
 
