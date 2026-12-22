@@ -598,15 +598,12 @@ describe("Mysql2::Client#initialize option writers", () => {
     await client.close();
   });
 
-  it("a JSON column is the document's String from query and Statement#execute", async () => {
+  it("query and Statement#execute answer a JSON value as its String", async () => {
     const client = await newClient();
-    await client.query("CREATE TEMPORARY TABLE json_test (doc JSON)");
-    await client.query(`INSERT INTO json_test VALUES ('{"a": "é"}')`);
-    const stmt = await client.prepare("SELECT doc FROM json_test");
-    expect((await client.query("SELECT doc FROM json_test"))!.first()).toEqual({
-      doc: '{"a": "é"}',
-    });
-    expect((await stmt.execute())!.first()).toEqual({ doc: '{"a": "é"}' });
+    const sql = "SELECT JSON_OBJECT('key', 'é') AS doc";
+    const stmt = await client.prepare(sql);
+    expect((await client.query(sql))!.first()).toEqual({ doc: '{"key": "é"}' });
+    expect((await stmt.execute())!.first()).toEqual({ doc: '{"key": "é"}' });
     await client.close();
   });
 
