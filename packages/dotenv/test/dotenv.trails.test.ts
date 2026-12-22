@@ -31,6 +31,13 @@ describe("Dotenv.update and Dotenv.instrument", () => {
     expect(() => Dotenv.parse(".doesnotexist", { ignore: null })).toThrow(Errno.ENOENT);
   });
 
+  it("reads a trailing object that answers toPath as a filename", () => {
+    const filename = { toPath: () => fixture(".env") };
+    expect(Dotenv.parse(filename)).toEqual({ DOTENV: "true" });
+    expect(Dotenv.load(filename)).toEqual({ DOTENV: "true" });
+    expect(() => Dotenv.loadBang({ toPath: () => ".doesnotexist" })).toThrow(Errno.ENOENT);
+  });
+
   it("aliases overload and overloadBang", () => {
     expect(Dotenv.overload).toBe(Dotenv.overwrite);
     expect(Dotenv.overloadBang).toBe(Dotenv.overwriteBang);
