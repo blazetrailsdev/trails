@@ -541,6 +541,7 @@ export class Document extends Node {
 
   /**
    * @internal
+   * @noRailsEquivalent PERMANENT
    * @perf 1.9x — PERMANENT
    */
   _undecorate<T extends object>(node: T): T {
