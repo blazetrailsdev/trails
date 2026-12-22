@@ -187,3 +187,33 @@ describe("Nokogiri::XML::PP::Node", () => {
     }
   });
 });
+
+describe("Nokogiri::XML::Node over libxml2", () => {
+  it("get reads a DTD default and a name whose prefix is undeclared", () => {
+    const source = '<!DOCTYPE r [<!ATTLIST r d CDATA "dv">]><r xmlns:a="u" a:x="1" b:y="2"/>';
+    const root = Document.parse(source).root!;
+    expect(["d", "a:x", "b:y", "x", "a:d"].map((name) => root.get(name))).toEqual([
+      "dv",
+      "1",
+      "2",
+      null,
+      null,
+    ]);
+  });
+
+  it("replace merges a text node with its text siblings and keeps every wrapper valid", () => {
+    const doc = Document.parse("<r>a<b/>c</r>");
+    const c = doc.root!.children.at(2)!;
+    const text = new Text("T", doc);
+    doc.atXpath("//b")!.replace(text);
+    expect(doc.root!.toXml()).toBe("<r>aTc</r>");
+    expect([text.content, c.content]).toEqual(["aTc", "c"]);
+  });
+
+  it("serializes a document whose encoding is not UTF-8", () => {
+    const source = '<?xml version="1.0" encoding="ISO-8859-1"?>\n<r>&#233;&#8364;</r>\n';
+    const doc = Document.parse(source);
+    expect(doc.encoding).toBe("ISO-8859-1");
+    expect(doc.root!.toXml()).toBe("<r>\u00e9&#8364;</r>");
+  });
+});

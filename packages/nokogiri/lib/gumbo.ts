@@ -1034,7 +1034,7 @@ export function parse(
   const rdoc = nokoXmlDocumentWrap(klass, output);
   buildTree(rdoc, output);
 
-  rdoc.url = url;
+  rdoc._url = url;
   rdoc.quirksMode = {
     [html.DOCUMENT_MODE.NO_QUIRKS]: HTML5.QuirksMode.NO_QUIRKS,
     [html.DOCUMENT_MODE.QUIRKS]: HTML5.QuirksMode.QUIRKS,

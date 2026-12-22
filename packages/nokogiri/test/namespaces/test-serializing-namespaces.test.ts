@@ -5,8 +5,7 @@ import { Node } from "../../lib/xml/node.js";
 const AS_XML = Node.SaveOptions.AS_XML;
 
 describe("serializing namespaces", () => {
-  // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-  it.skip("does not repeat xmlns definitions in child elements", () => {
+  it("does not repeat xmlns definitions in child elements", () => {
     const doc = new Builder((xml: Builder) => {
       xml.get("ds").Signature({ "xmlns:ds": "http://www.w3.org/2000/09/xmldsig#" }, () => {
         xml.get("ds").SignatureValue("foobar", () => {});
@@ -17,8 +16,7 @@ describe("serializing namespaces", () => {
     expect(doc).toContain("<ds:SignatureValue>foobar</ds:SignatureValue>");
   });
 
-  // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-  it.skip("does not repeat xmlns definitions even when explicitly defined", () => {
+  it("does not repeat xmlns definitions even when explicitly defined", () => {
     const doc = new Builder((xml: Builder) => {
       xml.get("ds").Signature({ "xmlns:ds": "http://www.w3.org/2000/09/xmldsig#" }, () => {
         xml
@@ -31,8 +29,7 @@ describe("serializing namespaces", () => {
     expect(doc).toContain("<ds:SignatureValue>foobar</ds:SignatureValue>");
   });
 
-  // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-  it.skip("redeclares xmlns definitions when shadowed", () => {
+  it("redeclares xmlns definitions when shadowed", () => {
     const doc = new Builder((xml: Builder) => {
       xml.get("dnd").adventure({ "xmlns:dnd": "http://www.w3.org/dungeons#" }, () => {
         xml.get("dnd").party({ "xmlns:dnd": "http://www.w3.org/dragons#" }, () => {
@@ -90,8 +87,7 @@ describe("serializing namespaces", () => {
   });
 
   describe("multiple namespaces on elements", () => {
-    // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-    it.skip("handles multiple namespaces declared on a single element", () => {
+    it("handles multiple namespaces declared on a single element", () => {
       const doc = new Builder((xml: Builder) => {
         xml.root(() => {
           xml.element(
@@ -117,8 +113,7 @@ describe("serializing namespaces", () => {
       expect(doc).toContain("<ns3:third>using third namespace</ns3:third>");
     });
 
-    // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-    it.skip("handles multiple namespaces declared on middle elements", () => {
+    it("handles multiple namespaces declared on middle elements", () => {
       const doc = new Builder((xml: Builder) => {
         xml.root({ "xmlns:top": "http://top-namespace.org/" }, () => {
           xml.get("top").level1(() => {
@@ -157,8 +152,7 @@ describe("serializing namespaces", () => {
   });
 
   describe("namespace scope and visibility", () => {
-    // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-    it.skip("handles namespace prefixes reused with different URIs", () => {
+    it("handles namespace prefixes reused with different URIs", () => {
       const doc = new Builder((xml: Builder) => {
         xml.root(() => {
           xml.outer({ "xmlns:ns": "http://outer-uri.org/" }, () => {
@@ -180,8 +174,7 @@ describe("serializing namespaces", () => {
       expect(doc).toContain("<ns:another>back to outer namespace</ns:another>");
     });
 
-    // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-    it.skip("handles mixing default and prefixed namespaces", () => {
+    it("handles mixing default and prefixed namespaces", () => {
       const doc = new Builder((xml: Builder) => {
         xml.root({ xmlns: "http://default.org/", "xmlns:ns": "http://prefixed.org/" }, () => {
           xml.default_element("in default namespace");
@@ -206,8 +199,7 @@ describe("serializing namespaces", () => {
   });
 
   describe("namespace inheritance", () => {
-    // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-    it.skip("inherits namespaces from ancestors without redeclaring them", () => {
+    it("inherits namespaces from ancestors without redeclaring them", () => {
       const doc = new Builder((xml: Builder) => {
         xml.root({ "xmlns:a": "http://a.org/", "xmlns:b": "http://b.org/" }, () => {
           xml.get("a").first(() => {
@@ -232,8 +224,7 @@ describe("serializing namespaces", () => {
       expect(doc.split('xmlns:b="http://b.org/"').length - 1).toBe(1);
     });
 
-    // BLOCKED: nokogiri-relink-namespace-qname-and-nsdef-arms
-    it.skip("works with namespace declarations at different levels of the hierarchy", () => {
+    it("works with namespace declarations at different levels of the hierarchy", () => {
       const doc = new Builder((xml: Builder) => {
         xml.root({ "xmlns:top": "http://top.org/" }, () => {
           xml.get("top").level1(() => {

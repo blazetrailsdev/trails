@@ -22,6 +22,8 @@ export const QuirksMode = {
 export class Document extends XmlDocument {
   declare document: Document;
 
+  /** @internal */
+  _url: string | null = null;
   quirksMode: number | null = null;
   /** @internal */
   parseNoscriptContentAsText: boolean | null = null;
@@ -29,6 +31,10 @@ export class Document extends XmlDocument {
   constructor(uri: string | null = null, externalId: string | null = null) {
     wrappedCDocument.current ??= htmlNewDoc(uri, externalId);
     super();
+  }
+
+  override get url(): string | null {
+    return this._url;
   }
 
   static parse(
