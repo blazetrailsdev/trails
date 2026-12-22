@@ -4,8 +4,11 @@ import type { Ring } from "./ring.js";
 import type { Base } from "./protocol/base.js";
 
 export interface KeyGroupingHost {
+  /** @internal */
   _ring: Ring;
+  /** @internal */
   _unrouted: string[] | null;
+  /** @internal */
   _unroutedOnFirstAttempt: readonly string[] | null | undefined;
   checkUnroutedBang(unrouted: string[] | null): unknown;
 }
