@@ -1,4 +1,5 @@
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rtest } from "@blazetrails/ruby-compat/object";
 import "./devise-invitable.js";
 import { DeviseInvitable } from "./namespaces.js";
 
@@ -10,7 +11,7 @@ export class Mapping {
 
   /** @internal */
   defaultControllers(options: Options): void {
-    if (options.module == null) {
+    if (!rtest(options.module)) {
       options.controllers ??= {};
       options.controllers.registrations ??= "devise_invitable/registrations";
     }

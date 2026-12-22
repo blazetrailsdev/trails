@@ -679,8 +679,7 @@ export class Invitable {
   }
 
   async acceptInvitationBang(this: InvitableRecord): Promise<unknown> {
-    const currentInvitation = await this.currentInvitation;
-    if (!currentInvitation?.isPending()) return null;
+    if (!(await this.currentInvitation)?.isPending()) return null;
 
     this._acceptedInvitationForProvisionedResource = await this.isResourcePreviouslyProvisioned();
     const provisioningAcceptance = !this.isAcceptedInvitationForProvisionedResource();
@@ -693,6 +692,7 @@ export class Invitable {
       if (rbObjRespondTo(this, "confirmed_at=")) this.confirmed_at ??= acceptedAt;
 
       if (await this.save()) {
+        const currentInvitation = (await this.currentInvitation)!;
         await currentInvitation.setInvitable(this);
         if (provisioningAcceptance) currentInvitation.resource_created_at ??= acceptedAt;
         currentInvitation.invitation_accepted_at = acceptedAt;
