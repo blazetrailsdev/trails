@@ -123,8 +123,8 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 4984000,
-      "reason": "Vendored libxml2-wasm build links libxml2's HTML module and the extra exports nokogiri seats (nokogiri-libxml2-wasm-export-missing-c-functions)"
+      "value": 5049559,
+      "reason": "33KB of drift already on main (5016986 at 944b94a280); the 45 libxml2 functions nokogiri's ported C calls add 32KB, 24KB of it libxml2raw.mjs (trails#11702)"
     },
     "gzip": {
       "value": 1434100,

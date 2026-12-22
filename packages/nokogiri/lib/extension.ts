@@ -102,10 +102,16 @@ function xmlHashScan<T>(
   }
 }
 
-const inputProvider = new libxml2.XmlBufferInputProvider({});
+const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
+  override open(filename: string): number | undefined {
+    const fd = super.open(filename);
+    this.removeBuffer(filename);
+    return fd;
+  }
+})({});
 libxml2.xmlRegisterInputProvider(inputProvider);
 
-async function xmlFileOpen(filename: string): Promise<void> {
+async function preloadInputFile(filename: string): Promise<void> {
   inputProvider.addBuffer(filename, await File.binreadAsync(filename));
 }
 
@@ -146,25 +152,26 @@ const XmlDocStruct = {
   extSubset: (ptr: number): number => getValue(ptr + 48, "*"),
 };
 
-const XmlErrorStruct = {
-  domain: (ptr: number): number => getValue(ptr, "i32"),
-  code: (ptr: number): number => getValue(ptr + 4, "i32"),
-  message: (ptr: number): number => getValue(ptr + 8, "*"),
-  level: (ptr: number): number => getValue(ptr + 12, "i32"),
-  file: (ptr: number): number => getValue(ptr + 16, "*"),
-  line: (ptr: number): number => getValue(ptr + 20, "i32"),
-  str1: (ptr: number): number => getValue(ptr + 24, "*"),
-  str2: (ptr: number): number => getValue(ptr + 28, "*"),
-  str3: (ptr: number): number => getValue(ptr + 32, "*"),
-  int1: (ptr: number): number => getValue(ptr + 36, "i32"),
-  int2: (ptr: number): number => getValue(ptr + 40, "i32"),
-  node: (ptr: number): number => getValue(ptr + 48, "*"),
+const XmlErrorStruct: Record<string, (ptr: number) => number> = {
+  domain: (ptr) => getValue(ptr, "i32"),
+  code: (ptr) => getValue(ptr + 4, "i32"),
+  message: (ptr) => getValue(ptr + 8, "*"),
+  level: (ptr) => getValue(ptr + 12, "i32"),
+  file: (ptr) => getValue(ptr + 16, "*"),
+  line: (ptr) => getValue(ptr + 20, "i32"),
+  str1: (ptr) => getValue(ptr + 24, "*"),
+  str2: (ptr) => getValue(ptr + 28, "*"),
+  str3: (ptr) => getValue(ptr + 32, "*"),
+  int1: (ptr) => getValue(ptr + 36, "i32"),
+  int2: (ptr) => getValue(ptr + 40, "i32"),
+  node: (ptr) => getValue(ptr + 48, "*"),
 };
 
 Nokogiri.LibXml2 = {
   ...libxml2,
   ...cFunctions,
   createNode,
+  preloadInputFile,
   XmlAttributeStruct,
   XmlDocStruct,
   XmlDtdStruct,
@@ -173,7 +180,6 @@ Nokogiri.LibXml2 = {
   XmlErrorStruct,
   XmlTreeCommonStruct,
   xmlAddDocEntity,
-  xmlFileOpen,
   xmlHashScan,
   xmlNewDoc,
   xmlNewDocPI,

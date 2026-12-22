@@ -3,12 +3,20 @@ import { SyntaxError } from "./syntax-error.js";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
 export type NodeKind =
-  "root" | "element" | "attribute" | "namespace" | "text" | "comment" | "processing-instruction";
+  | "root"
+  | "fragment"
+  | "element"
+  | "attribute"
+  | "namespace"
+  | "text"
+  | "comment"
+  | "processing-instruction";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Tree<N> {
   kind(node: N): NodeKind;
   parent(node: N): N | null;
+  root(node: N): N;
   children(node: N): N[];
   attributes(node: N): N[];
   namespaces(node: N): N[];
@@ -314,7 +322,7 @@ class Parser {
   private step(): Step {
     if (this.isOp(".")) {
       this.pos++;
-      return { axis: "self", test: { type: "node", kind: "node", literal: null }, predicates: [] };
+      return { axis: "self", test: { type: "node", kind: "any", literal: null }, predicates: [] };
     }
     if (this.isOp("..")) {
       this.pos++;
@@ -508,6 +516,7 @@ interface SubtreeIndex<N> {
 
 class Evaluator<N> {
   private orderIndex: Map<unknown, number> | null = null;
+  private readonly treeStarts: number[] = [];
   /** @perf 10x — PERMANENT */
   private readonly stepIndexes = new Map<Step, Map<unknown, SubtreeIndex<N>>>();
   /** @perf 3x — PERMANENT */
@@ -557,17 +566,11 @@ class Evaluator<N> {
     return value;
   }
 
-  private root(node: N): N {
-    let n = node;
-    for (let p = this.tree.parent(n); p !== null; p = this.tree.parent(n)) n = p;
-    return n;
-  }
-
   /** @perf 20x — PERMANENT */
   private order(node: N): number {
     if (this.orderIndex === null) {
       this.orderIndex = new Map();
-      this.indexOrder(this.root(this.ctx.node));
+      this.indexOrder(this.tree.root(this.ctx.node));
     }
     const index = this.orderIndex.get(this.tree.key(node));
     if (index !== undefined) return index;
@@ -593,6 +596,7 @@ class Evaluator<N> {
 
   private indexOrder(top: N): void {
     let i = this.orderIndex!.size;
+    this.treeStarts.push(i);
     const stack: N[] = [top];
     while (stack.length > 0) {
       const n = stack.pop()!;
@@ -673,7 +677,12 @@ class Evaluator<N> {
       seen.add(key);
       return true;
     });
-    return unique.sort((a, b) => this.order(a) - this.order(b));
+    return unique.sort((a, b) => this.cmpNodes(this.order(a), this.order(b)));
+  }
+
+  private cmpNodes(order1: number, order2: number): number {
+    if (this.treeStarts.some((start) => order1 < start !== order2 < start)) return 0;
+    return order1 - order2;
   }
 
   evaluate(ast: Ast, node: N, position: number, size: number): Value<N> {
@@ -795,7 +804,7 @@ class Evaluator<N> {
       if (!Array.isArray(value)) invalid();
       set = value;
     } else {
-      set = [ast.absolute ? this.root(node) : node];
+      set = [ast.absolute ? this.tree.root(node) : node];
     }
     for (const step of collapseDescendantSteps(ast.steps)) {
       const next: N[] = [];
@@ -890,7 +899,7 @@ class Evaluator<N> {
   }
 
   rootOf(node: N): N {
-    return this.root(node);
+    return this.tree.root(node);
   }
 
   private matches(step: Step, node: N): boolean {
@@ -898,7 +907,8 @@ class Evaluator<N> {
     const kind = t.kind(node);
     const test = step.test;
     if (test.type === "node") {
-      if (test.kind === "node") return true;
+      if (test.kind === "any") return true;
+      if (test.kind === "node") return kind !== "fragment";
       if (test.kind === "text") return kind === "text";
       if (test.kind === "comment") return kind === "comment";
       return (

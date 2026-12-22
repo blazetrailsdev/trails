@@ -3,17 +3,16 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Nokogiri } from "./namespaces.js";
 
 export interface Readable {
-  read(): string | null;
-  read(length: number): string | Uint8Array | null;
+  read(length?: number): string | Uint8Array | null;
   isEmpty?(): boolean;
   isEof?(): boolean;
 }
 
 export function readSource(data: string | Readable): string {
-  return typeof data === "string" ? data : (data.read() ?? "");
+  return typeof data === "string" ? data : ((data.read() as string | null) ?? "");
 }
 
-const ios = new Map<number, Readable>();
+const ios = new Map<number, { io: Readable; unread: Uint8Array }>();
 let ioIndex = 0;
 let cIoRead: number | null = null;
 let cIoClose: number | null = null;
@@ -27,18 +26,24 @@ export function nokoIoCallbacks(io: Readable): [ioread: number, ioclose: number,
   const libxml = Nokogiri.LibXml2!;
   cIoRead ??= libxml.addFunction(nokoIoReadProtected, "iiii");
   cIoClose ??= libxml.addFunction(nokoIoClose, "ii");
-  ios.set(++ioIndex, io);
+  ios.set(++ioIndex, { io, unread: new Uint8Array(0) });
   return [cIoRead, cIoClose, ioIndex];
 }
 
 /** @internal */
-function nokoIoRead(io: Readable, cBuffer: number, cBufferLen: number): number {
-  let rbReadString: unknown;
-  try {
-    rbReadString = io.read(cBufferLen);
-  } catch (e) {
-    if (e instanceof Exception && !(e instanceof StandardError)) throw e;
-    return -1;
+function nokoIoRead(
+  state: { io: Readable; unread: Uint8Array },
+  cBuffer: number,
+  cBufferLen: number,
+): number {
+  let rbReadString: unknown = state.unread;
+  if (state.unread.length === 0) {
+    try {
+      rbReadString = state.io.read(cBufferLen);
+    } catch (e) {
+      if (e instanceof Exception && !(e instanceof StandardError)) throw e;
+      return -1;
+    }
   }
 
   if (rbReadString == null) return 0;
@@ -47,6 +52,7 @@ function nokoIoRead(io: Readable, cBuffer: number, cBufferLen: number): number {
 
   const safeLen = Math.min(rbReadString.length, cBufferLen);
   Nokogiri.LibXml2!.heapU8().set(rbReadString.subarray(0, safeLen), cBuffer);
+  state.unread = rbReadString.subarray(safeLen);
 
   return safeLen;
 }

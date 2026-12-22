@@ -67,7 +67,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       encoding: string | null,
       options: number,
     ): number;
-    xmlFileOpen(filename: string): Promise<void>;
+    preloadInputFile(filename: string): Promise<void>;
     xmlHashScan<T>(
       hash: number,
       scan: (payload: number, data: T, name: string) => void,
@@ -92,21 +92,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       SystemID(ptr: number): number;
     };
     XmlDocStruct: { version(ptr: number): string; extSubset(ptr: number): number };
-    XmlErrorStruct: Record<
-      | "domain"
-      | "code"
-      | "message"
-      | "level"
-      | "file"
-      | "line"
-      | "str1"
-      | "str2"
-      | "str3"
-      | "int1"
-      | "int2"
-      | "node",
-      (ptr: number) => number
-    >;
+    XmlErrorStruct: Record<string, (ptr: number) => number>;
     XmlDtdStruct: {
       attributes(ptr: number): number;
       ExternalID(ptr: number): number;
