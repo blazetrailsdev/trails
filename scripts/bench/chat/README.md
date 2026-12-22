@@ -194,7 +194,7 @@ Even at 25 VUs the plain pass is saturated (about 5 requests a second, p95 7 s),
 and a round swings about ten times as much as conduit's. The chat gates
 (`BENCH=chat` in `paired.mjs`) are therefore: CPU per request fails above +4%,
 web CPU per delivery above +3%; worker CPU per request warns above 20%, delivery
-p95 above 15%, memory per socket above 10%, p95 and RSS as conduit.
+p95 above 15%, memory per socket above 10%, p95 and RSS as conduit. They apply on the rig.
 
 **Releases.** `release-perf.yml`'s `chat-alloc` job runs on a GitHub runner for each
 `v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs at 200
@@ -206,10 +206,11 @@ ref has no chat bench, or none for a pass, the job says so, records the new ref 
 and makes no comparison. The seed is cached under a key of the seed scripts,
 `build.sh` and `db/`.
 
-An A/A of the alloc pass there (2 rounds) gave allocated bytes per request −0.33% on
-the mean and ±6% in a single round, about four times conduit's ±1.4%, so its gate is
-+8% (`MAX_ALLOC_PCT`); p95 swung up to +67% and is not gated. The cable pass has no
-hosted-runner calibration, so its difference is reported and gates nothing. A 4-vCPU
+Both differences are reported and gate nothing: the hosted runner is not calibrated
+for chat. An A/A of the alloc pass (2 rounds, 2026-12-20) gave allocated bytes per
+request −0.33% on the mean and ±6% in a single round, but on 2026-12-22 two runs of
+one build gave 38.3 and 51.0 MB, a third apart. `chat-release-perf-hosted-calibration`
+sets a gate. A 4-vCPU
 runner has no core left for k6 after the web and worker cores, so the job gives k6 the
 core the web process does not use (`K6_CPUS=2-3`), which it shares with the worker.
 
