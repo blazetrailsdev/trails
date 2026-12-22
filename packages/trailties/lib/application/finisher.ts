@@ -6,12 +6,13 @@ import {
   type ExecutionHook,
 } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { constDefined, include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
-import { rbClassSuperclass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbClassSuperclass, rbObjRespondTo, TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Loader } from "@blazetrails/zeitwerk";
 import type { Autoloaders } from "../autoloaders.js";
 import { Initializable, type InitializableClass } from "../initializable.js";
@@ -24,7 +25,6 @@ import {
   ActionController,
   ActionDispatch,
 } from "@blazetrails/actionpack/action-dispatch";
-import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 
 export interface FinisherRoutes {
   prepend(block: DrawCallback): void;
@@ -343,7 +343,11 @@ export async function _registerAutoloaded(_cpath: unknown, value: unknown): Prom
 const inheritedClasses = new WeakSet<object>();
 
 async function runInherited(klass: object): Promise<void> {
-  const base = [ActionController.Base, ActionController.API, ActionMailer.Base].find(
+  const mailer = constDefined(TopLevel, "ActionMailer")
+    ? (constGet(TopLevel, "ActionMailer") as { Base?: abstract new (...args: never) => unknown })
+        .Base
+    : undefined;
+  const base = [ActionController.Base, ActionController.API, mailer].find(
     (base) => base !== undefined && (klass as { prototype: unknown }).prototype instanceof base,
   );
   if (!base) return;
@@ -353,7 +357,7 @@ async function runInherited(klass: object): Promise<void> {
 
   if (inheritedClasses.has(klass)) return;
   inheritedClasses.add(klass);
-  if (base === ActionMailer.Base) {
+  if (base === mailer) {
     AbstractController.Trailties.RoutesHelpers.inherited(klass as { prototype: object }, false);
     return;
   }

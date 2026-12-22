@@ -102,7 +102,8 @@ Object.defineProperty(RoutesHelpers, "with", {
       const installed = new Map<string, PropertyDescriptor>();
       let isolated = isolatedPrototypes.get(proto);
       if (!isolated) isolatedPrototypes.set(proto, (isolated = Object.create(proto) as object));
-      wiredHelpers.set(proto, mod);
+      const wired = wiredHelpers.get(proto) ?? [];
+      if (!wired.includes(mod)) wiredHelpers.set(proto, [...wired, mod]);
       const isolate = (key: string): void => {
         Object.defineProperty(isolated, key, {
           value: undefined,
@@ -173,12 +174,12 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
     rbObjRespondTo(m, "trailtieRoutesUrlHelpers"),
   ) as RoutesHelpersClassMethods | undefined;
   const proto = klass.prototype;
-  let helpers: HelperMethodsModule | ClassModule | undefined;
+  let helpers: (HelperMethodsModule | ClassModule)[] | undefined;
   if (namespace !== undefined) {
     const isolated = isolatedPrototypes.get(Object.getPrototypeOf(proto) as object);
     if (isolated) Object.setPrototypeOf(proto, isolated);
     namespacedPrototypes.add(proto);
-    helpers = namespace.trailtieRoutesUrlHelpers!(includePathHelpers);
+    helpers = [namespace.trailtieRoutesUrlHelpers!(includePathHelpers)];
   } else {
     let isNamespaced = false;
     for (let o: object | null = proto; o; o = Object.getPrototypeOf(o) as object | null) {
@@ -199,7 +200,7 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
     }
   }
   for (const key of included.keys()) delete (proto as Record<string, unknown>)[key];
-  include(klass, helpers);
+  for (const mod of helpers) include(klass, mod);
   for (const [key, own] of included) Object.defineProperty(proto, key, own);
   if (ownRoutes) Object.defineProperty(klass, "_routes", ownRoutes);
   rbClearMethodCache();
@@ -215,11 +216,14 @@ export interface RoutesHelpersControllerClass extends RoutesHelpersClassMethods 
   prototype: object;
 }
 
+/** @noRailsEquivalent CONVERGEABLE routes-helpers-with-includes-per-subclass */
 const isolatedPrototypes = new WeakMap<object, object>();
 
+/** @noRailsEquivalent CONVERGEABLE routes-helpers-with-includes-per-subclass */
 const namespacedPrototypes = new WeakSet<object>();
 
-const wiredHelpers = new WeakMap<object, HelperMethodsModule | ClassModule>();
+/** @noRailsEquivalent CONVERGEABLE routes-helpers-with-includes-per-subclass */
+const wiredHelpers = new WeakMap<object, (HelperMethodsModule | ClassModule)[]>();
 
 const installedMembers = new WeakMap<object, Map<string, PropertyDescriptor>[]>();
 

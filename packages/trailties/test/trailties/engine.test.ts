@@ -135,22 +135,15 @@ describe("RailtiesTest::EngineTest", () => {
     await plugin.write("db/migrate/3_create_sessions.ts", migrationSource("CreateSessions"));
   }
 
-  const RAKE = `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake`;
+  it("rake environment can be called in the engine", { timeout: 240_000 }, async () => {
+    await t.bootTrails();
 
-  async function engineRakefile(body = ""): Promise<void> {
     await plugin.write(
       "Rakefile.ts",
       `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
 TopLevel.APP_RAKEFILE = ${JSON.stringify(`${await t.appPath()}/Rakefile.ts`)};
 await import("@blazetrails/trailties/tasks/engine");
-${body}`,
-    );
-  }
-
-  it("rake environment can be called in the engine", { timeout: 240_000 }, async () => {
-    await t.bootTrails();
-
-    await engineRakefile(`const { DSL } = await import("@blazetrails/rake");
+const { DSL } = await import("@blazetrails/rake");
 const { block } = await import("@blazetrails/ruby-compat/hash");
 DSL.task(
   { foo: "environment" },
@@ -158,10 +151,13 @@ DSL.task(
     console.log("Task ran");
   }),
 );
-`);
+`,
+    );
 
     await Dir.chdir(plugin.path, async () => {
-      const output = await rbFBackquote(`${RAKE} foo`);
+      const output = await rbFBackquote(
+        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake foo`,
+      );
       expect(output).toMatch("Task ran");
     });
   });
@@ -609,7 +605,11 @@ Trails.application!.routes().draw(function () {
     await t.bootTrails();
 
     await Dir.chdir(await t.appPath(), async () => {
-      const output = (await rbFBackquote(`${RAKE} railties:install:migrations`)).split("\n");
+      const output = (
+        await rbFBackquote(
+          `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake railties:install:migrations`,
+        )
+      ).split("\n");
 
       expect(output[0]).toMatch(
         /Copied migration \d+_create_users\.core_engine\.ts from core_engine/,
@@ -629,14 +629,22 @@ Trails.application!.routes().draw(function () {
         migrationSource("AddFirstNameToUsers"),
       );
 
-      await engineRakefile();
+      await plugin.write(
+        "Rakefile.ts",
+        `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
+TopLevel.APP_RAKEFILE = ${JSON.stringify(`${await t.appPath()}/Rakefile.ts`)};
+await import("@blazetrails/trailties/tasks/engine");
+`,
+      );
 
       await t.addToConfig("this.config.activeRecord.timestampedMigrations = false;");
 
       await t.bootTrails();
 
       await Dir.chdir(plugin.path, async () => {
-        const output = await rbFBackquote(`${RAKE} app:bukkits:install:migrations`);
+        const output = await rbFBackquote(
+          `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:bukkits:install:migrations`,
+        );
 
         const migrationWithEnginePath = (await migrations()).find(
           (migration) => migration.name === "AddFirstNameToUsers",
@@ -2232,10 +2240,18 @@ export class BarController extends ActionController.Base {
   );
 
   it("active_storage:install task works within engine", { timeout: 240_000 }, async () => {
-    await engineRakefile();
+    await plugin.write(
+      "Rakefile.ts",
+      `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
+TopLevel.APP_RAKEFILE = ${JSON.stringify(`${await t.appPath()}/Rakefile.ts`)};
+await import("@blazetrails/trailties/tasks/engine");
+`,
+    );
 
     await Dir.chdir(plugin.path, async () => {
-      await assertCommandSucceeds(`${RAKE} app:active_storage:install`);
+      await assertCommandSucceeds(
+        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:active_storage:install`,
+      );
 
       const activeStorageMigration = (await migrations()).find(
         (migration) => migration.name === "CreateActiveStorageTables",
@@ -2245,10 +2261,18 @@ export class BarController extends ActionController.Base {
   });
 
   it("active_storage:update task works within engine", { timeout: 240_000 }, async () => {
-    await engineRakefile();
+    await plugin.write(
+      "Rakefile.ts",
+      `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
+TopLevel.APP_RAKEFILE = ${JSON.stringify(`${await t.appPath()}/Rakefile.ts`)};
+await import("@blazetrails/trailties/tasks/engine");
+`,
+    );
 
     await Dir.chdir(plugin.path, async () => {
-      await assertCommandSucceeds(`${RAKE} app:active_storage:update`);
+      await assertCommandSucceeds(
+        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:active_storage:update`,
+      );
 
       expect(
         (await migrations()).find(

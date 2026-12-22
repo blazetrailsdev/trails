@@ -250,6 +250,18 @@ describe("RoutesHelpers.with (trails)", () => {
     const below = constSet(TopLevel, "IsolatedBelow", class extends session {});
     RoutesHelpers.inherited(below);
     expect((below as unknown as { _routes: unknown })._routes).toBe(app);
+
+    const other = new RouteSet();
+    other.draw(function () {
+      this.get("qux", { to: "qux#index", as: "qux" });
+    });
+    RoutesHelpers.with(other)(base);
+    const both = constSet(TopLevel, "IsolatedBoth", class extends foo {});
+    RoutesHelpers.inherited(both);
+    expect(answers(both)).toEqual([true, true, true]);
+    expect(rbObjRespondTo(new both(), "quxUrl")).toBe(true);
+    expect(rbObjRespondTo(new foo(), "quxUrl")).toBe(false);
+    expect((both as unknown as { _routes: unknown })._routes).toBe(other);
   });
 
   it("redefines a getter-only _routes the class extended from UrlFor::ClassMethods", () => {
