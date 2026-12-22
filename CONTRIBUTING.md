@@ -216,7 +216,9 @@ needs nothing. `[dependabot skip]` in the message lets Dependabot still rebase
 over your commit.
 
 A published range may not admit a major, or a minor below 1.0, that CI does not
-install (`scripts/deps/ranges.test.ts`): semver lets either break. A caret or
+install (`scripts/deps/ranges.test.ts`): semver lets either break. A line counts as
+installed when any workspace package installs it, so before you widen a range to a
+second line, check that the package's own tests run on it. A caret or
 tilde range inside the installed major passes, although CI runs one version of
 it. semver promises the rest are compatible, and an exact pin would give an app a
 second copy of a dependency, or a peer it cannot satisfy, on every patch release.

@@ -5,12 +5,12 @@ export const refOf = (source: string): string => SOURCES.find((s) => s.name === 
 
 /**
  * The npm version Rails releases for a tag: `Releaser#npm_version`,
- * vendor/rails/v8.1.4.1/tools/releaser/lib/releaser.rb:205-217.
+ * vendor/rails/v8.1.4.1/tools/releaser/lib/releaser.rb:188-190,205-217.
  */
 export function railsNpmVersion(ref: string): string {
   const [major, minor, tiny, ...rest] = ref.replace(/^v/, "").split(".");
   const pre = rest.join(".");
-  if (/[a-z]/.test(pre))
+  if (/rc|beta|alpha/.test(pre))
     return `${major}.${minor}.${Number(tiny) * 100}-${pre.replaceAll(".", "-")}`;
   return `${major}.${minor}.${Number(tiny) * 100 + Number(pre)}`;
 }

@@ -160,15 +160,17 @@ export function render(report: Report): string {
     ...STEPS.map((step) => at(tags, step)),
   ];
   const columns = ["Source", "Pinned", ...STEPS];
-  const latest = (name: string) => {
+  const latest = (name: string, ranges: readonly string[]) => {
     if (outdated instanceof Error) return "unknown";
-    return Object.hasOwn(outdated, name) ? code(outdated[name].latest) : "as pinned";
+    const real = /^npm:(.+)@/.exec(ranges[0])?.[1] ?? name;
+    const key = [name, real].find((n) => Object.hasOwn(outdated, n));
+    return key === undefined ? "as pinned" : code(outdated[key].latest);
   };
   const coupled = COUPLED_PINS.flatMap(({ matches, follows }) =>
     [...declaredRanges(report.manifests, matches)].map(([name, ranges]) => [
       code(name),
       [...ranges.keys()].map(code).join(", "),
-      latest(name),
+      latest(name, [...ranges.keys()]),
       follows,
     ]),
   );
@@ -225,7 +227,7 @@ const GIT_ENV = {
   GIT_HTTP_LOW_SPEED_TIME: "20",
 };
 
-async function run(command: string, args: string[], accepted: number[]): Promise<string> {
+export async function run(command: string, args: string[], accepted: number[]): Promise<string> {
   const childProcess = await getChildProcessAsync();
   const [stdout, err, status] = await childProcess.capture3!(
     command,
@@ -235,13 +237,14 @@ async function run(command: string, args: string[], accepted: number[]): Promise
     ROOT,
   );
   if (status.error) throw status.error;
-  if (status.status === null || !accepted.includes(status.status))
+  const out = typeof stdout === "string" ? stdout : new TextDecoder().decode(stdout);
+  if (status.status !== 0 && (!accepted.includes(status.status ?? -1) || out.trim() === ""))
     throw new Error(err.trim().split("\n").at(-1) || `${command} exited ${status.status}`);
-  return typeof stdout === "string" ? stdout : new TextDecoder().decode(stdout);
+  return out;
 }
 
 async function remoteTags(url: string): Promise<string[]> {
-  const out = await run("git", ["ls-remote", "--tags", "--refs", url], [0]);
+  const out = await run("git", ["ls-remote", "--tags", "--refs", url], []);
   return [...out.matchAll(/\trefs\/tags\/(\S+)$/gm)].map((m) => m[1]);
 }
 
@@ -268,7 +271,7 @@ export async function collect(): Promise<Report> {
   const [locks, outdated, installed, all] = await Promise.all([
     Promise.all(LOCKS.map((name) => attempt(() => readLock(name)))),
     attempt(async (): Promise<Record<string, { latest: string }>> =>
-      JSON.parse(await run("pnpm", ["outdated", "-r", "--format", "json"], [0, 1])),
+      JSON.parse(await run("pnpm", ["outdated", "-r", "--format", "json"], [1])),
     ),
     installedVersions(),
     manifests(),

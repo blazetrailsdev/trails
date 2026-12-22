@@ -8,6 +8,7 @@ import {
   npmMajors,
   type Report,
   render,
+  run,
   sourceDrift,
   tagVersion,
 } from "./drift.js";
@@ -124,10 +125,11 @@ describe("render", () => {
       sourceDrift(source("surfguard", "5".repeat(40)), [], locks),
     ],
     missingLocks: ["campfire"],
-    outdated: { "@rails/actioncable": { latest: "8.2.0" } },
+    outdated: { "@rails/actioncable": { latest: "8.2.0" }, typescript: { latest: "7.1.2" } },
     installed: new Map(),
     manifests: [
       { dir: "packages/a", json: { name: "a", dependencies: { "@rails/actioncable": "8.1.401" } } },
+      { dir: ".", json: { name: "r", dependencies: { "typescript-5": "npm:typescript@5.9.3" } } },
     ],
   };
 
@@ -143,9 +145,20 @@ describe("render", () => {
     expect(text).toMatch(/\| `@rails\/actioncable` \| `8\.1\.401` \| `8\.2\.0` \| the `rails` ref/);
   });
 
+  it("reads an npm: alias's latest under the real name", () => {
+    expect(render(report)).toContain("| `npm:typescript@5.9.3` | `7.1.2` | RFC 0125");
+  });
+
   it("still lists the Ruby sources when pnpm outdated fails", () => {
     const text = render({ ...report, outdated: new Error("registry down") });
     expect(text).toContain("`pnpm outdated` could not be read: `registry down`");
     expect(text).toContain("| dalli |");
+  });
+});
+
+describe("run", () => {
+  it("reports stderr when an accepted exit wrote no output", async () => {
+    await expect(run("sh", ["-c", "echo ERR_X >&2; exit 1"], [1])).rejects.toThrow("ERR_X");
+    expect(await run("sh", ["-c", "echo '{}'; exit 1"], [1])).toBe("{}\n");
   });
 });

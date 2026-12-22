@@ -22,15 +22,17 @@ describe("pnpm deps:finish", () => {
       moveRanges(
         `version: "0.1.0", "@types/node": "26.0.0", ...(x ? { eslint: "^10.0.3" } : {}), typescript: "6.0.3"`,
         all,
+        { "@types/node": "packages/a" },
       ),
     ).toBe(
       `version: "0.1.0", "@types/node": "27.0.0", ...(x ? { eslint: "^10.9.0" } : {}), typescript: "6.1.0"`,
     );
   });
 
-  it("refuses to choose between two packages' ranges", () => {
+  it("reads the owner's range where packages differ", () => {
     const all = [manifest("packages/a", { x: "1.0.0" }), manifest("packages/b", { x: "2.0.0" })];
-    expect(() => workspaceRange("x", all)).toThrow("x is declared as 1.0.0 and 2.0.0");
+    expect(workspaceRange("x", all, { x: "packages/b" })).toBe("2.0.0");
+    expect(workspaceRange("x", all)).toBeNull();
   });
 
   it("moves every prettier version in a workflow", () => {

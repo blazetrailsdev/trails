@@ -33,6 +33,7 @@ describe("railsNpmVersion", () => {
     ["v8.0.2", "8.0.200"],
     ["v5.0.0.rc1", "5.0.0-rc1"],
     ["v5.0.0.beta1.1", "5.0.0-beta1-1"],
+    ["v5.0.0.alpha", "5.0.0-alpha"],
   ])("%s is %s", (ref, version) => {
     expect(railsNpmVersion(ref)).toBe(version);
   });
