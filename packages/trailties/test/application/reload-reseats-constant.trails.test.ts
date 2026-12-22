@@ -40,4 +40,31 @@ describe("ReloadReseatsConstantTest", { timeout: 120_000 }, () => {
     expect(constGet(TopLevel, "Post")).toBeDefined();
     expect(constGet(TopLevel, "Post")).not.toBe(before);
   });
+
+  it("an app model names an Active Storage service at boot and after a reload", async () => {
+    await t.trails("generate", "model", "post", "title:string");
+    await t.appFile(
+      "app/models/post.ts",
+      `
+        import { ApplicationRecord } from "./application-record.ts";
+        export class Post extends ApplicationRecord {
+          static {
+            this.hasOneAttached("file", { service: "local" });
+            this.hasOneAttached("cover");
+          }
+        }
+`,
+    );
+    await t.trails("db:migrate");
+
+    await (t as unknown as Rack).app("development");
+
+    const before = constGet(TopLevel, "Post");
+    expect(constGet(TopLevel, "ActiveStorage::Blob")).toBeDefined();
+
+    await t.reload();
+
+    expect(constGet(TopLevel, "Post")).not.toBe(before);
+    expect(constGet(TopLevel, "ActiveStorage::Blob")).toBeDefined();
+  });
 });

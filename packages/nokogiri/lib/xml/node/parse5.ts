@@ -163,8 +163,8 @@ export function children(this: XmlNode): NodeSet {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
-export function dup(this: XmlNode, level: number, newParentDoc: unknown): Html5Node {
-  return nokoXmlNodeWrap(null, _cloneNode(_p5(this), level), newParentDoc) as Html5Node;
+export function docCopyNode(node: Parse5Node, level: number): Parse5Node {
+  return _cloneNode(node, level);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */

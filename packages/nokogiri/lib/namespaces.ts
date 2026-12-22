@@ -3,6 +3,7 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 
 import { XML } from "./xml.js";
 import { HTML5 } from "./html5.js";
+import type { ElementDescription } from "./html4/element-description.js";
 import type { Node as CssNode } from "./css/node.js";
 import type { Parser as CssParser } from "./css/parser.js";
 import type { SelectorCache } from "./css/selector-cache.js";
@@ -17,6 +18,11 @@ import type { VersionInfo } from "./version/info.js";
 export { XML };
 
 export { HTML5 };
+
+export const HTML4 = { name: "Nokogiri::HTML4" } as {
+  name: string;
+  ElementDescription: typeof ElementDescription;
+};
 
 export const XPath = { name: "Nokogiri::XML::XPath" } as typeof XML.XPath;
 constSet(XML, "XPath", XPath);
@@ -43,12 +49,30 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "XmlDocStruct"
     | "XmlErrorStruct"
     | "XmlTreeCommonStruct"
+    | "htmlTagLookup"
     | "xmlAddDocEntity"
     | "xmlHashScan"
     | "xmlNewDoc"
     | "xmlNewDocPI"
     | "xmlReadIO"
   > & {
+    htmlTagLookup(tag: string): number;
+    HtmlElemDescStruct: Record<
+      | "name"
+      | "startTag"
+      | "endTag"
+      | "saveEndTag"
+      | "empty"
+      | "depr"
+      | "isinline"
+      | "desc"
+      | "subelts"
+      | "defaultsubelt"
+      | "attrsOpt"
+      | "attrsDepr"
+      | "attrsReq",
+      (ptr: number) => number
+    >;
     xmlNewDoc(version: string): number;
     xmlNewDocPI(doc: number, name: string, content: string): number;
     xmlAddDocEntity(
@@ -107,12 +131,13 @@ const loadPath: Record<string, () => Promise<unknown>> = {
   "nokogiri/extension": () => import("./extension.js"),
 };
 
-export const Nokogiri = { name: "Nokogiri", loadPath, XML, HTML5, CSS } as {
+export const Nokogiri = { name: "Nokogiri", loadPath, XML, HTML4, HTML5, CSS } as {
   name: string;
   loadPath: Record<string, () => Promise<unknown>>;
   /** @noRailsEquivalent PERMANENT */
   LibXml2?: LibXml2;
   XML: typeof XML;
+  HTML4: typeof HTML4;
   HTML5: typeof HTML5;
   CSS: typeof CSS;
   ClassResolver: typeof ClassResolver;

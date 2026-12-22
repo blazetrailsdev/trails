@@ -23,6 +23,7 @@ import { DeleteMany } from "./changes/delete-many.js";
 import { DeleteOne } from "./changes/delete-one.js";
 import { Many } from "./many.js";
 import { One } from "./one.js";
+import type { Blob } from "../app/models/active-storage/blob.js";
 import type { HasManyAttachedReflection, HasOneAttachedReflection } from "../reflection.js";
 
 interface ModelHost {
@@ -229,14 +230,16 @@ function validateServiceConfiguration(
   associationName: string,
 ): void {
   if (serviceName != null && serviceName !== (false as unknown)) {
-    ActiveStorage.Blob!.services.fetch(
-      serviceName,
-      block(() => {
-        throw new ArgumentError(
-          `Cannot configure service ${rbInspect(serviceName)} for ${rbModName(modelClass as object)}#${associationName}`,
-        );
-      }),
-    );
+    onLoad("active_storage_blob", { yield: true, runOnce: true }, (blob: typeof Blob) => {
+      blob.services.fetch(
+        serviceName,
+        block(() => {
+          throw new ArgumentError(
+            `Cannot configure service ${rbInspect(serviceName)} for ${rbModName(modelClass as object)}#${associationName}`,
+          );
+        }),
+      );
+    });
   } else {
     validateGlobalServiceConfiguration(modelClass as typeof Base);
   }
@@ -249,17 +252,17 @@ function validateServiceConfiguration(
 function validateGlobalServiceConfiguration(modelClass: typeof Base): void {
   const trails = TopLevel.Trails as unknown as
     { configuration: { activeStorage?: { service?: unknown } }; env: unknown } | undefined;
-  if (
-    modelClass.isConnected() &&
-    ActiveStorage.Blob!.connectionPool().schemaCache.getCachedDataSourceExists(
-      ActiveStorage.Blob!.tableName!,
-    ) === true &&
-    trails!.configuration.activeStorage?.service == null
-  ) {
-    throw new RuntimeError(
-      `Missing Active Storage service name. Specify Active Storage service name for config.active_storage.service in config/environments/${String(trails!.env)}.rb`,
-    );
-  }
+  if (!modelClass.isConnected()) return;
+  onLoad("active_storage_blob", { yield: true, runOnce: true }, (blob: typeof Blob) => {
+    if (
+      blob.connectionPool().schemaCache.getCachedDataSourceExists(blob.tableName!) === true &&
+      trails!.configuration.activeStorage?.service == null
+    ) {
+      throw new RuntimeError(
+        `Missing Active Storage service name. Specify Active Storage service name for config.active_storage.service in config/environments/${String(trails!.env)}.rb`,
+      );
+    }
+  });
 }
 
 function changedForAutosave(this: Base & AttachedRecord): boolean {

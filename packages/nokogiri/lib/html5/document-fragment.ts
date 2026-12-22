@@ -106,15 +106,6 @@ export class DocumentFragment extends XmlDocumentFragment {
     return new this(document, input, context, options);
   }
 
-  dup(): DocumentFragment {
-    const newDocument = this.document.dup();
-    const newFragment = new (this.constructor as typeof DocumentFragment)(newDocument);
-    for (const child of this.children) {
-      child.dup(1, newDocument).parent = newFragment;
-    }
-    return newFragment;
-  }
-
   serialize(...args: unknown[]): string {
     return XmlNode.prototype.serialize.call(this, ...args);
   }

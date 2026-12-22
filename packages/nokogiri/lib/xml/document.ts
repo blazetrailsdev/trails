@@ -148,7 +148,7 @@ export class Document extends Node {
     if (typeof stringOrIo === "object" && stringOrIo !== null && "read" in stringOrIo) {
       if (stringOrIo instanceof Pathname) {
         const file = stringOrIo.expandPath().open();
-        stringOrIo = file as unknown as Readable;
+        stringOrIo = file;
         url ??= file.path();
       }
 
@@ -433,13 +433,13 @@ export class Document extends Node {
     return copy.initializeCopyWithArgs(this, level);
   }
 
-  clone(level = 1): this {
+  override clone(level = 1): this {
     const copy = rbObjClone(this);
     return copy.initializeCopyWithArgs(this, level);
   }
 
   /** @internal */
-  protected initializeCopyWithArgs(rbOther: Document, rbLevel: number): this {
+  protected override initializeCopyWithArgs(rbOther: Document, rbLevel: number): this {
     nokoXmlDocumentUnwrap(rbOther);
     const cSelf = isParse5Node(rbOther._node)
       ? Parse5.copyDoc(rbOther._doc as Parse5Document, rbLevel)
