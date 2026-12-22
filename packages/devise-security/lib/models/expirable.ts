@@ -4,7 +4,9 @@ import { Time } from "@blazetrails/date";
 import { Devise } from "@blazetrails/devise";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule, constDefined, rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { rbCNumeric } from "@blazetrails/ruby-compat/numeric-class";
+import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import "../devise-security.js";
 import "../hooks/expirable.js";
 
@@ -36,7 +38,14 @@ export const ClassMethods = {
     }
   },
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   expiredFor(this: ExpirableClass, time: Duration | number = this.deleteExpiredAfter): Relation {
+    if (!((time as unknown) instanceof rbCNumeric)) {
+      throw new NoMethodError(`undefined method 'seconds' for ${rbInspect(time)}`);
+    }
     return this.where("expired_at < ?", seconds(Number(time)).ago());
   },
 

@@ -12,9 +12,9 @@ import { Devise } from "@blazetrails/devise";
 import type { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
-import { rbCFloat, rbCInteger } from "@blazetrails/ruby-compat/numeric-class";
+import { rbCFloat, rbCInteger, rbCNumeric } from "@blazetrails/ruby-compat/numeric-class";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import "../devise-security.js";
 import "../hooks/password-expirable.js";
 
@@ -33,6 +33,8 @@ type PasswordExpirableClass = typeof Base & {
   expirePasswordAfter: Expiry;
   withoutPasswordChangeRequested(): ReturnType<typeof Base.where>;
 };
+
+type PasswordExpirableRelation = PasswordExpirableClass & { model: PasswordExpirableClass };
 
 declare module "@blazetrails/devise/namespaces" {
   interface DeviseModels {
@@ -154,16 +156,26 @@ Concern.included.call(PasswordExpirable, null, function (this: PasswordExpirable
   this.scope("withoutPasswordChangeRequested", function (this: PasswordExpirableClass) {
     return this.where().not({ password_changed_at: null });
   });
-  this.scope("withExpiredPassword", function (this: PasswordExpirableClass) {
+  this.scope("withExpiredPassword", function (this: PasswordExpirableRelation) {
+    if (!((this.model.expirePasswordAfter as unknown) instanceof rbCNumeric)) {
+      throw new NoMethodError(
+        `undefined method 'seconds' for ${rbInspect(this.model.expirePasswordAfter)}`,
+      );
+    }
     return this.where(
       "password_changed_at is NULL OR password_changed_at < ?",
-      seconds(Number(this.expirePasswordAfter)).ago(),
+      seconds(Number(this.model.expirePasswordAfter)).ago(),
     );
   });
-  this.scope("withoutExpiredPassword", function (this: PasswordExpirableClass) {
+  this.scope("withoutExpiredPassword", function (this: PasswordExpirableRelation) {
+    if (!((this.model.expirePasswordAfter as unknown) instanceof rbCNumeric)) {
+      throw new NoMethodError(
+        `undefined method 'seconds' for ${rbInspect(this.model.expirePasswordAfter)}`,
+      );
+    }
     return this.withoutPasswordChangeRequested().where(
       "password_changed_at >= ?",
-      seconds(Number(this.expirePasswordAfter)).ago(),
+      seconds(Number(this.model.expirePasswordAfter)).ago(),
     );
   });
   this.beforeSave(":updatePasswordChanged");
