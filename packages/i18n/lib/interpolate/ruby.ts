@@ -11,13 +11,27 @@ export const DEFAULT_INTERPOLATION_PATTERNS: readonly RegExp[] = Object.freeze([
 
 const INTERPOLATION_PATTERNS_CACHE = new Map<string, RegExp>();
 
+/** @perf 10x — PERMANENT */
+let _lastPatterns: readonly RegExp[] = [];
+/** @perf 10x — PERMANENT */
+let _lastUnion: RegExp | undefined;
+
 function unionPattern(patterns: readonly RegExp[]): RegExp {
+  if (
+    _lastUnion &&
+    patterns.length === _lastPatterns.length &&
+    patterns.every((pattern, i) => pattern === _lastPatterns[i])
+  ) {
+    return _lastUnion;
+  }
   const source = patterns.map((pattern) => `(?:${pattern.source})`).join("|");
   let union = INTERPOLATION_PATTERNS_CACHE.get(source);
   if (!union) {
     union = new RegExp(source, "g");
     INTERPOLATION_PATTERNS_CACHE.set(source, union);
   }
+  _lastPatterns = [...patterns];
+  _lastUnion = union;
   return union;
 }
 

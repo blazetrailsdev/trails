@@ -8,6 +8,7 @@ pnpm tsx scripts/bench/ruby-compat-dispatch.mts      # ns per call, one row per 
 pnpm tsx scripts/bench/activerecord-load-records.mts
 pnpm tsx scripts/bench/activerecord-relation-delegation.mts
 pnpm tsx scripts/bench/activerecord-relation-clone.mts
+NODE_OPTIONS=--expose-gc pnpm tsx scripts/bench/actionview-form-helpers.mts [case name]
 ```
 
 `ruby-compat-dispatch.mts` is the bench RFC 0267's figures come from: 200,000
@@ -34,6 +35,11 @@ so the scope and `/feed` rows differ by less than their run-to-run noise.
 prototype with the `method_missing` Proxy in the chain and without it. The
 Proxy costs nothing at `Object.create` or `Object.setPrototypeOf`; it costs at
 `instanceof`, which walks the chain through it.
+
+`actionview-form-helpers.mts` times what one quick-reaction form of `examples/chat`
+costs in helpers: `FormBuilder#submitDefaultValue` and `Name#human` when no translation is
+defined, with `I18n::Backend::Fallbacks` included as in `production.ts`, and `tagOptions` for
+its three tags. With `--expose-gc` it also prints the bytes each call allocates.
 
 ## conduit
 

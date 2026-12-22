@@ -4,7 +4,7 @@ import { Process } from "./process.js";
 import { ThreadError } from "./thread-error.js";
 import { RuntimeError } from "./runtime-error.js";
 import { stderr } from "./process-adapter.js";
-import { isSymbol, symbolToS } from "./symbol.js";
+import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
 import {
   getAsyncContext,
   type AsyncContext,
@@ -590,7 +590,7 @@ export class Thread<R = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread#thread_variable_get` (`vendor/ruby/v3.3.11/thread.c:3722`).
    */
   threadVariableGet(key: string): unknown {
-    return _variables.get(this)?.get(isSymbol(key) ? symbolToS(key) : key) ?? null;
+    return _variables.get(this)?.get(stringToSym(key)) ?? null;
   }
 
   /**
@@ -599,7 +599,7 @@ export class Thread<R = unknown> {
   threadVariableSet(key: string, val: unknown): unknown {
     let locals = _variables.get(this);
     if (!locals) _variables.set(this, (locals = new Map()));
-    locals.set(isSymbol(key) ? symbolToS(key) : key, val);
+    locals.set(stringToSym(key), val);
     return val;
   }
 
