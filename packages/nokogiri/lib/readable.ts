@@ -8,8 +8,8 @@ export interface Readable {
   isEof?(): boolean;
 }
 
-export function readSource(data: string | Readable): string {
-  return typeof data === "string" ? data : ((data.read() as string | null) ?? "");
+export function readSource(data: string | Readable): string | Uint8Array {
+  return typeof data === "string" ? data : (data.read() ?? "");
 }
 
 type IoState = { io: Readable; unread: Uint8Array };

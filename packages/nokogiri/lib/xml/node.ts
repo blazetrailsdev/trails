@@ -73,6 +73,8 @@ export class Node {
   static readonly ATTRIBUTE_DECL = 16;
   static readonly ENTITY_DECL = 17;
   static readonly NAMESPACE_DECL = 18;
+  static readonly XINCLUDE_START = 19;
+  static readonly XINCLUDE_END = 20;
   static readonly IMPLIED_XPATH_CONTEXTS: readonly string[] = [".//"];
   static readonly SaveOptions = SaveOptions;
 

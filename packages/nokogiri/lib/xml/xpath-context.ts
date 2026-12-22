@@ -238,6 +238,7 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
   children(node) {
     if (node instanceof LibXmlRoot) {
       const libxml = Nokogiri.LibXml2!;
+      const { DTD_NODE, XINCLUDE_START, XINCLUDE_END } = XML.Node;
       const children: XmlNode[] = [];
       for (
         let child = libxml.XmlTreeCommonStruct.children(
@@ -246,7 +247,8 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
         child;
         child = libxml.XmlTreeCommonStruct.next(child)
       ) {
-        if (libxml.XmlTreeCommonStruct.type(child) !== XML.Node.DTD_NODE) {
+        const type = libxml.XmlTreeCommonStruct.type(child);
+        if (![DTD_NODE, XINCLUDE_START, XINCLUDE_END].includes(type)) {
           children.push(libxml.createNode(child));
         }
       }

@@ -267,22 +267,14 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
       `<!DOCTYPE r SYSTEM "missing.dtd"><r>\u00e9${"x".repeat(9000)}</r>`,
       (c) => c.charCodeAt(0),
     );
-    let pos = 0;
-    const io = {
-      read(length?: number): Uint8Array | null {
-        const chunk = bytes.subarray(pos, (pos += length!));
-        return chunk.length === 0 ? null : chunk;
-      },
-    };
     const doc = Document.parse(
-      io,
+      new StringIO(bytes),
       "http://example.com/a/b.xml",
       "ISO-8859-1",
       ParseOptions.DEFAULT_XML | ParseOptions.DTDLOAD,
     );
     expect(doc.root!.content).toBe(`\u00e9${"x".repeat(9000)}`);
     expect(doc.errors[0].message).toContain("http://example.com/a/missing.dtd");
-    doc.dispose();
   });
 
   it("parse keeps every byte of an IO whose read answers non-ASCII strings", () => {
@@ -292,7 +284,6 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
     const doc = Document.parse({ read });
     expect(doc.root!.content).toBe("\u00e9\u{1f600}".repeat(9000));
     expect(doc.errors).toEqual([]);
-    doc.dispose();
   });
 
   it("parse processes xincludes when the xinclude option is set", () => {
@@ -315,11 +306,14 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
     const xml =
       '<r xmlns:xi="http://www.w3.org/2001/XInclude"><a xml:id="x">t</a><xi:include xpointer="x"/></r>';
     const options = ParseOptions.DEFAULT_XML | ParseOptions.XINCLUDE;
-    const types = (doc: Document) => doc.root!.children.map((child) => child.type);
-    expect(types(Document.parse(xml, null, null, options | ParseOptions.NOXINCNODE))).toEqual([
-      1, 1,
-    ]);
-    expect(types(Document.parse(xml, null, null, options))).toEqual([1, 19, 1, 20]);
+    const types = (flags: number) =>
+      Document.parse(xml, null, null, flags).root!.children.map((child) => child.type);
+    expect(types(options | ParseOptions.NOXINCNODE)).toEqual([1, 1]);
+    expect(types(options)).toEqual([1, 19, 1, 20]);
+    const include =
+      '<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="nope.xml"><xi:fallback><a/></xi:fallback></xi:include>';
+    const doc = Document.parse(include, null, null, options);
+    expect(doc.xpath("//node()").map((node) => node.name)).toEqual(["a"]);
   });
 
   it("parse treats an IO at eof as an empty document", () => {

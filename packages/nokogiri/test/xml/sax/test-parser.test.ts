@@ -39,6 +39,8 @@ describe("Nokogiri::XML::SAX::Parser", () => {
     }
     new Parser(new Handler()).parse("<root>hello world</root>");
     expect(texts).toContain("hello world");
+    new Parser(new Handler()).parse({ read: () => new TextEncoder().encode("<r>\u00e9</r>") });
+    expect(texts).toContain("\u00e9");
   });
 
   it("emits cdataBlock for CDATA sections", () => {
