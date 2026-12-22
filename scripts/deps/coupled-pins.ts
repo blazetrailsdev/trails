@@ -14,13 +14,8 @@ export function railsNpmVersion(ref: string): string {
   return `${major}.${minor}.${Number(tiny) * 100 + Number(pre)}`;
 }
 
-export interface CoupledPin {
-  matches: RegExp;
-  follows: string;
-}
-
 /** RFC 0284, "Coupled pins". */
-export const COUPLED_PINS: readonly CoupledPin[] = [
+export const COUPLED_PINS: readonly { matches: RegExp; follows: string }[] = [
   { matches: /^@rails\//, follows: `the \`rails\` ref, ${refOf("rails")}` },
   { matches: /^@37signals\/lexxy$/, follows: `the \`lexxy\` ref, ${refOf("lexxy")}` },
   {
