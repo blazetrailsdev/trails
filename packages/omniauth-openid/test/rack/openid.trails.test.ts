@@ -1,7 +1,8 @@
-import { setFetcher } from "../support/fetcher.js";
+import { setFetcher, type HTTPResponse } from "../support/fetcher.js";
 import openid from "openid";
 import { afterEach, describe, expect, it } from "vitest";
 import { MockRequest, type RackEnv } from "@blazetrails/rack";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import {
   AssociationManager,
@@ -9,7 +10,9 @@ import {
   DiffieHellman,
   Memory,
   Message,
+  numToBase64,
   OpenID,
+  OpenIDError,
   type FailureResponse,
 } from "../../lib/rack/openid.js";
 import { signedAssertion } from "../support/assertion.js";
@@ -266,7 +269,7 @@ describe("AssociationManager#extract_association", () => {
     mac_key: "c2VjcmV0",
   };
   const extract = (args: Record<string, string>) =>
-    new AssociationManager("http://p/").extractAssociation(
+    new AssociationManager(new Memory(), "http://p/").extractAssociation(
       Message.fromOpenidArgs(args),
       AssociationManager.createSession("DH-SHA1"),
     );
@@ -297,6 +300,71 @@ describe("AssociationManager#extract_association", () => {
       expiresIn: 60,
       assocType: "HMAC-SHA1",
     });
+  });
+});
+
+describe("Rack::OpenID association failures", () => {
+  function provider(respond: () => HTTPResponse): (string | null)[] {
+    const seen: (string | null)[] = [];
+    setFetcher({
+      async fetch(_url, body = null) {
+        if (body == null) {
+          const link = '<link rel="openid2.provider" href="http://localhost:9292/server/" />';
+          return { code: 200, headers: {}, body: `<html><head>${link}</head></html>` };
+        }
+        seen.push(new URLSearchParams(body).get("openid.session_type"));
+        return respond();
+      },
+    });
+    return seen;
+  }
+
+  const dhAnswer = () => {
+    const secret = Base64.strictEncode64(new Uint8Array(32));
+    const server = numToBase64(new DiffieHellman().public);
+    return `ns:${OPENID2_NS}\nassoc_type:HMAC-SHA256\nsession_type:DH-SHA256\nassoc_handle:h\nexpires_in:60\ndh_server_public:${server}\nenc_mac_key:${secret}\n`;
+  };
+
+  async function begin(store: Memory): Promise<unknown> {
+    return new Consumer({}, store)
+      .begin("http://example.com/")
+      .redirectUrl("http://example.org/", "http://example.org/complete");
+  }
+
+  it.each([
+    ["no assoc_type", 200, `ns:${OPENID2_NS}\nassoc_handle:h\n`],
+    ["an unknown ns", 200, "ns:http://bogus/\n"],
+    ["another error", 400, `ns:${OPENID2_NS}\nerror:no\n`],
+  ])("does not retry a weaker session on %s", async (_name, code, body) => {
+    const seen = provider(() => ({ code, headers: {}, body }));
+
+    await expect(begin(new Memory())).rejects.toThrow(OpenIDError);
+    expect(seen).toEqual(["DH-SHA256"]);
+  });
+
+  it("rejects when the store throws", async () => {
+    provider(() => ({ code: 200, headers: {}, body: dhAnswer() }));
+    const store = new Memory();
+    store.saveAssociation = () => {
+      throw new Error("store is down");
+    };
+
+    await expect(begin(store)).rejects.toThrow(OpenIDError);
+  });
+
+  it("names the network and status errors as ruby-openid does", async () => {
+    const request = () =>
+      new AssociationManager(new Memory(), "http://p/").requestAssociation(
+        "HMAC-SHA256",
+        "DH-SHA256",
+      );
+
+    provider(() => {
+      throw new Error("refused");
+    });
+    await expect(request()).rejects.toThrow("Unable to contact OpenID server: refused");
+    provider(() => ({ code: 500, headers: {}, body: "" }));
+    await expect(request()).rejects.toThrow("bad status code from server http://p/: 500");
   });
 });
 
