@@ -25,7 +25,6 @@ const memoryBytes = async () => {
   const v = await cgroupRead("memory.current");
   return v === null ? null : Number(v.trim());
 };
-// The live heap of each process cable-hook.mjs is loaded in, by pid, after a full GC.
 const liveHeap = async () => {
   const prof = `${out}/prof`;
   const heap = new Map();

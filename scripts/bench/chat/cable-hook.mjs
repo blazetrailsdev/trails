@@ -1,5 +1,3 @@
-// Loaded with `--import` in the cable pass: on SIGPWR, collects garbage twice and
-// writes the live heap to $PROF_DIR/heap-<pid>.json for cable.mjs.
 import "../prof-hooks.mjs";
 import { renameSync, writeFileSync } from "node:fs";
 import { setFlagsFromString } from "node:v8";
