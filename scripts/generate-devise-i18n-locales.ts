@@ -1,14 +1,3 @@
-/**
- * Generates the locale modules `DeviseI18n::Railtie` puts on the I18n load path
- * from devise-i18n's `rails/locales/*.yml`, one TS module per YAML file.
- *
- * Every key keeps its YAML spelling except the ones trails looks up under
- * another name: a `devise.mailer` key names a mailer template, whose file is
- * kebab-cased, and `password_confirmation`, `current_password` and
- * `remember_me` name virtual attributes, whose accessors are camelCased.
- *
- * Run with `pnpm tsx scripts/generate-devise-i18n-locales.ts`.
- */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,7 +25,11 @@ function renameKeys(tree: Tree, rename: (key: string) => string): Tree {
   return Object.fromEntries(Object.entries(tree).map(([key, value]) => [rename(key), value]));
 }
 
-/** Translates one locale file into its TS module. */
+/**
+ * Translates one locale file into its TS module. A key keeps its YAML spelling
+ * unless trails looks it up under another: a `devise.mailer` key is its
+ * template's kebab-cased file name, and a virtual attribute is camelCased.
+ */
 export async function translate(locale: string, source: string): Promise<string> {
   const translations = (toTree(YAML.load(source)) as Tree)[locale] as Tree;
   const attributes = (translations.activerecord as Tree).attributes as Tree;

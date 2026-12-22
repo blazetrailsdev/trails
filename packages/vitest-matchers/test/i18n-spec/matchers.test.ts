@@ -58,16 +58,11 @@ describe("Invalid files", () => {
 });
 
 describe("Translated files", () => {
-  it("fr.yml is a complete translation and a subset of en.yml", async () => {
+  it("fr.yml is a subset of en.yml", async () => {
     await expect(fixture("fr.yml")).toBeASubsetOf(fixture("en.yml"));
-    await expect(fixture("fr.yml")).toBeACompleteTranslationOf(fixture("en.yml"));
   });
 
-  it("es.yml is a subset but not a complete translation of en.yml", async () => {
+  it("es.yml is a subset of en.yml", async () => {
     await expect(fixture("es.yml")).toBeASubsetOf(fixture("en.yml"));
-    await expect(fixture("es.yml")).not.toBeACompleteTranslationOf(fixture("en.yml"));
-    await expect(
-      expect(fixture("es.yml")).toBeACompleteTranslationOf(fixture("en.yml")),
-    ).rejects.toThrow("es.yml to include :\n- hello");
   });
 });

@@ -131,6 +131,8 @@ const TestHelper = {
 
   resourceClass: () => User,
 
+  deviseErrorMessagesBang: () => null,
+
   deviseMapping: () => new DeviseMapping(),
 
   ...Object.fromEntries(
@@ -157,3 +159,5 @@ export class TestController extends ActionController.Base {
     await this.render(DeviseI18nViewsApp.viewToRender);
   }
 }
+
+export class TestApiController extends ActionController.API {}

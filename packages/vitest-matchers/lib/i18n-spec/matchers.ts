@@ -9,7 +9,6 @@ export interface LocaleFileMatchers<R = unknown> {
   toHaveLegacyInterpolations(): Promise<R>;
   toHaveAValidLocale(): Promise<R>;
   toBeASubsetOf(defaultLocaleFilepath: string): Promise<R>;
-  toBeACompleteTranslationOf(defaultLocaleFilepath: string): Promise<R>;
 }
 
 declare module "vitest" {
@@ -67,7 +66,7 @@ export const matchers = {
     );
   },
   async toHaveOneTopLevelNamespace(filepath: string) {
-    const pass = await new LocaleFile(filepath).isOneTopLevelNamespace();
+    const pass = await new LocaleFile(filepath).hasOneTopLevelNamespace();
     return result(
       pass,
       `expected ${filepath} ${pass ? "not " : ""}to have one top level namespace`,
@@ -95,15 +94,6 @@ export const matchers = {
       superset.length === 0
         ? `expected ${filepath} not to be a subset of ${defaultLocaleFilepath}`
         : `expected ${filepath} to not include :\n- ${list(superset)}`,
-    );
-  },
-  async toBeACompleteTranslationOf(filepath: string, defaultLocaleFilepath: string) {
-    const misses = await difference(defaultLocaleFilepath, filepath);
-    return result(
-      misses.length === 0,
-      misses.length === 0
-        ? `expected ${filepath} not to be a complete translation of ${defaultLocaleFilepath}`
-        : `expected ${filepath} to include :\n- ${list(misses)}`,
     );
   },
 };

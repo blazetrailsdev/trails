@@ -120,6 +120,4 @@ packages/libxml2-wasm/wasm/libxml2raw.mjs
 
 packages/devise-passwordless/test/generators/templates/**
 
-# Verbatim copies of vendor/i18n-spec/v0.6.0/spec/fixtures; two are invalid YAML
-# on purpose.
 packages/vitest-matchers/test/fixtures/*.yml

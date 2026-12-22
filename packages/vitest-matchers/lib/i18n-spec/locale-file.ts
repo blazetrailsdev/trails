@@ -97,7 +97,7 @@ export class LocaleFile {
     }
   }
 
-  async isOneTopLevelNamespace(): Promise<boolean> {
+  async hasOneTopLevelNamespace(): Promise<boolean> {
     return Object.keys(await this.translations()).length === 1;
   }
 

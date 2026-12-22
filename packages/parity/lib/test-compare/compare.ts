@@ -670,7 +670,6 @@ export function tsTestPath(ancestors: string[], description: string): string {
   );
 }
 
-/** A Ruby suite titled by an interpolation alone (`describe "#{path}"`) extracts as `""`. */
 function normPath(ancestors: string[], description: string): string {
   return [...ancestors.filter((ancestor) => ancestor !== ""), description]
     .map(normalizeErb)

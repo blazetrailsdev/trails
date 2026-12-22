@@ -20,15 +20,12 @@ export class Subtag {
 export class Language extends Subtag {
   static readonly DEFINITIONS: Definitions = LANGUAGES;
   static readonly DEFAULT_PLURAL_RULE_NAMES: readonly string[] = ["one", "other"];
-  static readonly DEFAULT_DIRECTION = "ltr";
 
   readonly pluralRuleNames: readonly string[];
-  readonly direction: string;
 
   constructor(code: string, options: SubtagOptions = {}) {
     super(code, options);
     this.pluralRuleNames = options.pluralRuleNames ?? Language.DEFAULT_PLURAL_RULE_NAMES;
-    this.direction = options.direction ?? Language.DEFAULT_DIRECTION;
   }
 
   static identify(fullCode: string): Language | null {
