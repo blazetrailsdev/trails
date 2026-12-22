@@ -143,7 +143,7 @@ export interface ResolutionShape {
    * so only its read-set counts. Dev dependencies, which `lib` does not
    * import, are left out.
    */
-  shapeFor(dirName: string, readSet: ReadSet): ReadSet;
+  shapeFor(dirName: string, readSet: Readonly<Record<string, unknown>>): ReadSet;
   /** Whether every package of a recorded {@link shapeFor} still declares the same names. */
   shapeMatches(recorded: ReadSet): boolean;
 }

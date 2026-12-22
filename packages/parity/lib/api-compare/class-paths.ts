@@ -539,7 +539,6 @@ async function entryGraph(dir: string, subpath?: string): Promise<Set<string>> {
 
 const callableSources = new Map<string, ts.SourceFile>();
 
-/** `source` parsed once: a file is asked for every name it might export. */
 function callableSource(source: string): ts.SourceFile | undefined {
   if (!source.includes("new Proxy(")) return undefined;
   let parsed = callableSources.get(source);
@@ -1550,7 +1549,6 @@ async function readBlobs(objects: readonly string[]): Promise<string[]> {
 
 let baseTables: Promise<Map<string, { file: string; text: string }[]>> | undefined;
 
-/** Every package's constant tables at the base revision, by package directory. */
 function baseTableSources(): Promise<Map<string, { file: string; text: string }[]>> {
   baseTables ??= (async () => {
     const revs = await originRevisions();

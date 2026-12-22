@@ -14,17 +14,15 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 import * as ts from "typescript-5";
-import { fileHash, hashParts, type ReadSet } from "@blazetrails/parity/shared-cache";
+import { fileHash, hashParts } from "@blazetrails/parity/shared-cache";
 
 /** Repo-relative path → `[content hash, ambient key]` of a file loaded but not consulted. */
 export type LoadedSet = Record<string, [hash: string, ambient: string]>;
 
-/** The internal `Program` member `resolveExternalModule` calls right before `getSourceFile`. */
 interface ResolvingProgram extends ts.Program {
   getResolvedModule(file: ts.SourceFile, reference: string, mode: ts.ResolutionMode): unknown;
 }
 
-/** Whether `file` holds `declare module "<reference>"`. */
 function augments(file: ts.SourceFile, reference: string): boolean {
   return file.statements.some(
     (node) =>
@@ -96,7 +94,6 @@ export function isDeclarationFile(fileName: string): boolean {
   return /\.d\.[cm]?ts$/.test(fileName);
 }
 
-/** Whether a file is a script, augments the global scope or a module, or exports a UMD global. */
 function isAmbient(sourceFile: ts.SourceFile): boolean {
   return (
     !ts.isExternalModule(sourceFile) ||
@@ -125,7 +122,6 @@ export function programAmbience(program: ts.Program, rootDir: string): string {
   );
 }
 
-/** Options no module resolution reads, which differ between packages. */
 const NOT_RESOLUTION = new Set(["configFilePath", "lib", "outDir", "rootDir", "types"]);
 
 /** What programs that are loaded and never checked share: parsed declarations and resolutions. */
@@ -247,11 +243,6 @@ export async function hashLoadedSet(
     if (hash !== null && ambient !== null) loaded[rel] = [hash, ambient];
   });
   return loaded;
-}
-
-/** The content hashes of a {@link LoadedSet}, for callers that take a read-set. */
-export function loadedReadSet(loaded: LoadedSet): ReadSet {
-  return Object.fromEntries(Object.entries(loaded).map(([rel, [hash]]) => [rel, hash]));
 }
 
 /**

@@ -72,7 +72,6 @@ import {
   declarationHashes,
   hashLoadedSet,
   isDeclarationFile,
-  loadedReadSet,
   loadingCache,
   loadingHost,
   programAmbience,
@@ -259,7 +258,7 @@ export async function entryInputs(
     inputs,
     loaded,
     ambience: output.ambience,
-    shape: shape.shapeFor(dirName, { ...inputs, ...loadedReadSet(loaded) }),
+    shape: shape.shapeFor(dirName, { ...inputs, ...loaded }),
   };
 }
 
@@ -335,7 +334,6 @@ interface WorkerInput {
   package: string;
   srcDir: string;
 }
-/** A worker started with this instead answers each {@link WorkerInput} it is sent. */
 const LOADING_WORKER = "loading";
 interface WorkerOutput {
   package: PackageInfo;
@@ -541,10 +539,6 @@ function extractInWorker(pkgName: string, srcDir: string): Promise<WorkerOutput>
   });
 }
 
-/**
- * Loads package programs on a few workers, each of which keeps what it parsed
- * and resolved for the next package. They start on the first load.
- */
 function programLoader(): {
   load(input: WorkerInput): Promise<LoadedProgram>;
   close(): Promise<void>;
