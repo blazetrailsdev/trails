@@ -22,7 +22,7 @@ type SecureValidatableRecord = Base &
     password_salt?: string | null;
     password_saltWas?: string | null;
     encrypted_passwordWas: string | null;
-    isValidPassword(password: string | null): boolean;
+    isValidPassword(password: string | null): boolean | Promise<boolean>;
     isWillSaveChangeToEncrypted_password(): unknown;
   };
 
@@ -155,7 +155,7 @@ export class SecureValidatable {
     }
   }
 
-  currentEqualPasswordValidation(this: SecureValidatableRecord): void {
+  async currentEqualPasswordValidation(this: SecureValidatableRecord): Promise<void> {
     if (
       this.isNewRecord() ||
       !rtest(this.isWillSaveChangeToEncrypted_password()) ||
@@ -170,7 +170,7 @@ export class SecureValidatable {
       ) => SecureValidatableRecord
     )({ encrypted_password: this.encrypted_passwordWas });
     if (rbObjRespondTo(this, "password_salt")) dummy.password_salt = this.password_saltWas;
-    if (dummy.isValidPassword(this.password)) {
+    if (await dummy.isValidPassword(this.password)) {
       this.errors.add("password", ":equal_to_current_password");
     }
   }

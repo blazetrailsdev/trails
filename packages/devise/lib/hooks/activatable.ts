@@ -13,13 +13,13 @@ Manager.afterSetUser(
     if (
       record != null &&
       rbObjRespondTo(record, "isActiveForAuthentication") &&
-      !rtest(record.isActiveForAuthentication())
+      !rtest(await record.isActiveForAuthentication())
     ) {
       const scope = options.scope as string;
       await warden.logout(scope);
       kernelThrow("warden", {
         scope,
-        message: record.inactiveMessage(),
+        message: await record.inactiveMessage(),
         locale: Object.hasOwn(options, "locale") ? options.locale : I18n.locale(),
       });
     }

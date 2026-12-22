@@ -1,5 +1,5 @@
 import { I18n, isBlank } from "@blazetrails/activesupport";
-import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { constSet, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
@@ -112,4 +112,4 @@ export class SessionsController extends DeviseController {
   }
 }
 
-Devise.SessionsController = SessionsController;
+constSet(Devise, "SessionsController", SessionsController);

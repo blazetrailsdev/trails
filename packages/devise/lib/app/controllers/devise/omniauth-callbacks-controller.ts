@@ -1,5 +1,6 @@
 import { humanize } from "@blazetrails/activesupport";
 import { TopLevel, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
 
@@ -67,4 +68,4 @@ export class OmniauthCallbacksController extends DeviseController {
   }
 }
 
-Devise.OmniauthCallbacksController = OmniauthCallbacksController;
+constSet(Devise, "OmniauthCallbacksController", OmniauthCallbacksController);

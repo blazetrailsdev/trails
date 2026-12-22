@@ -5,7 +5,7 @@ import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 
 type DatabaseAuthenticatableRecord = Base & {
-  isValidPassword(password: string | null): boolean;
+  isValidPassword(password: string | null): boolean | Promise<boolean>;
   cleanUpPasswords(): void;
 };
 
@@ -25,7 +25,7 @@ export class DatabaseAuthenticatablePatch {
     ...options: unknown[]
   ): Promise<unknown> {
     const currentPassword = hashDelete(params, "currentPassword") as string | null;
-    const validPassword = this.isValidPassword(currentPassword);
+    const validPassword = await this.isValidPassword(currentPassword);
 
     const newPassword = hashAref(params, "password");
     const newPasswordConfirmation = hashAref(params, "passwordConfirmation");

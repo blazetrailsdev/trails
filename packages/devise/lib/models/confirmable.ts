@@ -39,7 +39,7 @@ type ConfirmableRecord = Base &
     deviseEmailInDatabase: string | null;
     isDeviseWillSaveChangeToEmail(): unknown;
     deviseUnconfirmedEmailWillChangeBang(): unknown;
-    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
 interface ConfirmableClass {
@@ -242,8 +242,8 @@ export class Confirmable {
     return this.pendingAnyConfirmation(() => this.sendConfirmationInstructions());
   }
 
-  isActiveForAuthentication(this: ConfirmableRecord): unknown {
-    const active = rbCallSuper(this, Confirmable.prototype.isActiveForAuthentication);
+  async isActiveForAuthentication(this: ConfirmableRecord): Promise<unknown> {
+    const active = await rbCallSuper(this, Confirmable.prototype.isActiveForAuthentication);
     return (
       active != null &&
       active !== false &&
@@ -251,10 +251,10 @@ export class Confirmable {
     );
   }
 
-  inactiveMessage(this: ConfirmableRecord): string {
+  async inactiveMessage(this: ConfirmableRecord): Promise<unknown> {
     return !this.isConfirmed()
       ? ":unconfirmed"
-      : (rbCallSuper(this, Confirmable.prototype.inactiveMessage) as string);
+      : await rbCallSuper(this, Confirmable.prototype.inactiveMessage);
   }
 
   skipConfirmationBang(this: ConfirmableRecord): void {

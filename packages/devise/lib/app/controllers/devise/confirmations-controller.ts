@@ -1,5 +1,6 @@
 import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
 
@@ -82,4 +83,4 @@ export class ConfirmationsController extends DeviseController {
   }
 }
 
-Devise.ConfirmationsController = ConfirmationsController;
+constSet(Devise, "ConfirmationsController", ConfirmationsController);
