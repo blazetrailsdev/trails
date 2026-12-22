@@ -12,7 +12,7 @@ declare module "@blazetrails/devise/namespaces" {
     passwordComplexity: Record<string, number>;
     passwordComplexityValidator: string | Validator;
     passwordArchivingCount: number;
-    denyOldPasswords: boolean | number | null;
+    denyOldPasswords: boolean | number | string | null;
     emailValidation: unknown;
     captchaForRecover: boolean;
     captchaForSignUp: boolean;

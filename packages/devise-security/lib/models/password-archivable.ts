@@ -3,6 +3,7 @@ import { Concern, extend, isPresent } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 import { DatabaseAuthenticatable } from "@blazetrails/devise/models/database-authenticatable";
 import { classModule, include } from "@blazetrails/ruby-compat/include";
+import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import "../devise-security.js";
 import { DeviseSecurity } from "../namespaces.js";
@@ -26,7 +27,7 @@ type PasswordArchivableRecord = Base &
 
 interface PasswordArchivableClass {
   passwordArchivingCount: number;
-  denyOldPasswords: boolean | number | null;
+  denyOldPasswords: boolean | number | string | null;
 }
 
 declare module "@blazetrails/devise/namespaces" {
@@ -63,7 +64,7 @@ export class PasswordArchivable {
       case false:
         return 0;
       default:
-        return Math.trunc(Number(this.denyOldPasswords ?? 0));
+        return toI(this.denyOldPasswords) as number;
     }
   }
 
@@ -82,11 +83,11 @@ export class PasswordArchivable {
     });
   }
 
-  get denyOldPasswords(): boolean | number | null {
+  get denyOldPasswords(): boolean | number | string | null {
     return (this.constructor as unknown as PasswordArchivableClass).denyOldPasswords;
   }
 
-  set denyOldPasswords(count: boolean | number | null) {
+  set denyOldPasswords(count: boolean | number | string | null) {
     (this.constructor as unknown as PasswordArchivableClass).denyOldPasswords = count;
   }
 

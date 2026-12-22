@@ -7,6 +7,7 @@ import "./test-helper.js";
 import { User } from "./dummy/app/models/user.js";
 import { ApplicationRecord } from "./dummy/app/models/application-record.js";
 import { DatabaseAuthenticatablePatch } from "../lib/models/database-authenticatable-patch.js";
+import { SecureValidatable } from "../lib/models/secure-validatable.js";
 import { useDatabaseCleaner } from "./orm/active-record.js";
 
 describe("Devise::Models::SecureValidatable.included", () => {
@@ -113,6 +114,43 @@ describe("Devise::Models::PasswordExpirable scopes", () => {
       Devise.expirePasswordAfter = time;
       expect(await scopes[scope]().count()).toBe(scope === "withExpiredPassword" ? 0 : 1);
     });
+  });
+});
+
+describe("Devise::Models::PasswordArchivable#max_old_passwords", () => {
+  const { denyOldPasswords } = Devise;
+
+  afterEach(() => {
+    Devise.denyOldPasswords = denyOldPasswords;
+  });
+
+  it.each([
+    ["5x", 5],
+    ["x", 0],
+    [null, 0],
+    [2.9, 2],
+    [false, 0],
+  ])("reads deny_old_passwords %j as %i", (value, expected) => {
+    Devise.denyOldPasswords = value as never;
+    const user = new User() as unknown as { maxOldPasswords(): number };
+    expect(user.maxOldPasswords()).toBe(expected);
+  });
+});
+
+describe("Devise::Models::SecureValidatable#email_not_equal_password_validation", () => {
+  it.each([
+    [" BOB@microsoft.com\t", [":equal_to_email"]],
+    ["bob@microsoft.com\u00A0", []],
+  ])("compares the password %j to the email", (password, expected) => {
+    const added: string[] = [];
+    SecureValidatable.prototype.emailNotEqualPasswordValidation.call({
+      allowPasswordsEqualToEmail: false,
+      password,
+      email: "bob@microsoft.com",
+      isNewRecord: () => true,
+      errors: { add: (_attribute: string, type: string) => added.push(type) },
+    } as never);
+    expect(added).toEqual(expected);
   });
 });
 

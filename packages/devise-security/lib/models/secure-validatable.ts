@@ -6,6 +6,7 @@ import { classModule, include, included, rbModAncestors } from "@blazetrails/rub
 import { rbModToS, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import type { Range } from "@blazetrails/ruby-compat/range";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import "../devise-security.js";
 import "../validators/password-complexity-validator.js";
@@ -186,7 +187,7 @@ export class SecureValidatable {
     }
 
     if (
-      !Devise.secureCompare(this.password!.toLowerCase().trim(), this.email!.toLowerCase().trim())
+      !Devise.secureCompare(strip(this.password!.toLowerCase()), strip(this.email!.toLowerCase()))
     ) {
       return;
     }
