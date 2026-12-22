@@ -382,6 +382,34 @@ describe("RoutesHelpers.with (trails)", () => {
     );
   });
 
+  it("inherited reads no superclass getter a class-body module overrides", () => {
+    const engine = new RouteSet();
+    const GetterIsolated = constSet(TopLevel, "GetterIsolated", {
+      trailtieRoutesUrlHelpers: (paths?: boolean) => engine.urlHelpers(paths),
+    });
+    const base = class {
+      get thing(): string {
+        throw new Error("read");
+      }
+      get other(): unknown {
+        throw new Error("read");
+      }
+    };
+    RoutesHelpers.with(new RouteSet())(base);
+    const foo = constSet(GetterIsolated, "Foo", class extends base {});
+    include(foo, {
+      get thing() {
+        return "included";
+      },
+      other() {
+        return "method";
+      },
+    });
+    RoutesHelpers.inherited(foo);
+    expect(new foo().thing).toBe("included");
+    expect((new foo().other as () => string)()).toBe("method");
+  });
+
   it("a class that includes the wired url helpers itself can override one and call super", () => {
     const app = new RouteSet();
     app.draw(function () {

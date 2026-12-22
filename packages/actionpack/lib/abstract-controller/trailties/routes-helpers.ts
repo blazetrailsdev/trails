@@ -209,9 +209,13 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
       if (own.value === member.value && own.get === member.get) included.set(key, own);
     }
   }
-  for (const key of included.keys()) {
+  for (const [key, own] of included) {
     delete (proto as Record<string, unknown>)[key];
-    superMethods.set(key, Reflect.get(superclass, key, proto));
+    const seats: PropertyDescriptorMap = {};
+    rbSeatSuper(superclass, key, own.value, seats);
+    for (const slot of Object.getOwnPropertySymbols(seats)) {
+      superMethods.set(key, (seats as Record<symbol, PropertyDescriptor>)[slot].value);
+    }
   }
   for (const mod of helpers) include(klass, mod);
   for (const [key, own] of included) {
