@@ -5,6 +5,7 @@ import { Comparable, cmp } from "@blazetrails/ruby-compat/comparable";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Set as RbSet } from "@blazetrails/ruby-compat/set";
+import type { Rational } from "@blazetrails/ruby-compat/rational";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { TopLevel, rbModName } from "@blazetrails/ruby-compat/object";
@@ -171,6 +172,10 @@ export class Timezone {
     return this.periodFor(time).observedUtcOffset;
   }
 
+  utcOffset(time: Time | DateTime | Timestamp = Time.now()): number {
+    return this.observedUtcOffset(time);
+  }
+
   compareTo(tz: unknown): number | null {
     if (!(tz instanceof Timezone)) return null;
     return cmp(this.identifier, tz.identifier);
@@ -187,6 +192,73 @@ export class Timezone {
   matchOperator(regexp: RegExp): number | null {
     const index = this.identifier.search(regexp);
     return index === -1 ? null : index;
+  }
+
+  localTime(
+    year: number,
+    month = 1,
+    day = 1,
+    hour = 0,
+    minute = 0,
+    second = 0,
+    subSecond: number | Rational = 0,
+    dst: boolean | null = Timezone.defaultDst,
+    block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
+  ): TimeWithOffset {
+    return this.localTimestamp(
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      second,
+      subSecond,
+      dst,
+      block,
+    ).toTime() as TimeWithOffset;
+  }
+
+  localDatetime(
+    year: number,
+    month = 1,
+    day = 1,
+    hour = 0,
+    minute = 0,
+    second = 0,
+    subSecond: number | Rational = 0,
+    dst: boolean | null = Timezone.defaultDst,
+    block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
+  ): DateTimeWithOffset {
+    return this.localTimestamp(
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      second,
+      subSecond,
+      dst,
+      block,
+    ).toDatetime() as DateTimeWithOffset;
+  }
+
+  localTimestamp(
+    year: number,
+    month = 1,
+    day = 1,
+    hour = 0,
+    minute = 0,
+    second = 0,
+    subSecond: number | Rational = 0,
+    dst: boolean | null = Timezone.defaultDst,
+    block?: (periods: TimezonePeriod[]) => TimezonePeriod | TimezonePeriod[] | null,
+  ): TimestampWithOffset {
+    const ts = Timestamp.create(year, month, day, hour, minute, second, subSecond);
+    const timezoneOffset = this.periodForLocal(ts, dst, block).offset;
+    const utcOffset = timezoneOffset.observedUtcOffset;
+    return new TimestampWithOffset(ts.value - utcOffset, subSecond, utcOffset).setTimezoneOffset(
+      timezoneOffset,
+    );
   }
 
   offsetsUpTo(
@@ -228,7 +300,7 @@ export class Timezone {
     return this.canonicalZone().identifier;
   }
 
-  periodForUtc(utcTime: Time): TimezonePeriod {
+  periodForUtc(utcTime: Time | DateTime | Timestamp): TimezonePeriod {
     if (utcTime == null) throw new ArgumentError("utc_time must be specified");
     return this.periodFor(Timestamp.for(utcTime, "treatAsUtc"));
   }
@@ -272,8 +344,31 @@ export class Timezone {
     }
   }
 
+  now(): TimeWithOffset {
+    return this.toLocal(Time.now());
+  }
+
   currentPeriod(): TimezonePeriod {
     return this.periodFor(Time.now());
+  }
+
+  currentTimeAndPeriod(): [TimeWithOffset, TimezonePeriod] {
+    let period: TimezonePeriod | null = null;
+
+    const localTime = Timestamp.for(Time.now(), (ts) => {
+      period = this.periodFor(ts);
+      return TimestampWithOffset.setTimezoneOffset(ts, period.offset);
+    }) as TimeWithOffset;
+
+    return [localTime, period!];
+  }
+
+  currentPeriodAndTime(): [TimeWithOffset, TimezonePeriod] {
+    return this.currentTimeAndPeriod();
+  }
+
+  strftime(format: string, time: Time | DateTime | Timestamp = Time.now()): string {
+    return this.toLocal(time).strftime(format);
   }
 
   toLocal(time: Time): TimeWithOffset;

@@ -14,11 +14,11 @@ import { Duration } from "../duration.js";
 import { ArgumentError } from "../hash-utils.js";
 import { Date as RubyDate, type DateTime, Time } from "@blazetrails/date";
 import {
+  Country,
   InvalidTimezoneIdentifier,
   PeriodNotFound,
   Timezone,
   TimezonePeriod,
-  InvalidCountryCode,
 } from "@blazetrails/tzinfo";
 import { equals as cmpEquals } from "@blazetrails/ruby-compat/comparable";
 import { fetch } from "@blazetrails/ruby-compat/hash";
@@ -186,148 +186,6 @@ const MAPPING: Record<string, string> = {
   "Chatham Is.": "Pacific/Chatham",
   Samoa: "Pacific/Apia",
 };
-
-const CANONICAL_ZONE_IDENTIFIERS: Record<string, string> = {
-  "Africa/Accra": "Africa/Abidjan",
-  "Africa/Addis_Ababa": "Africa/Nairobi",
-  "Africa/Asmera": "Africa/Nairobi",
-  "Africa/Bamako": "Africa/Abidjan",
-  "Africa/Bangui": "Africa/Lagos",
-  "Africa/Banjul": "Africa/Abidjan",
-  "Africa/Blantyre": "Africa/Maputo",
-  "Africa/Brazzaville": "Africa/Lagos",
-  "Africa/Bujumbura": "Africa/Maputo",
-  "Africa/Conakry": "Africa/Abidjan",
-  "Africa/Dakar": "Africa/Abidjan",
-  "Africa/Dar_es_Salaam": "Africa/Nairobi",
-  "Africa/Djibouti": "Africa/Nairobi",
-  "Africa/Douala": "Africa/Lagos",
-  "Africa/Freetown": "Africa/Abidjan",
-  "Africa/Gaborone": "Africa/Maputo",
-  "Africa/Harare": "Africa/Maputo",
-  "Africa/Kampala": "Africa/Nairobi",
-  "Africa/Kigali": "Africa/Maputo",
-  "Africa/Kinshasa": "Africa/Lagos",
-  "Africa/Libreville": "Africa/Lagos",
-  "Africa/Lome": "Africa/Abidjan",
-  "Africa/Luanda": "Africa/Lagos",
-  "Africa/Lubumbashi": "Africa/Maputo",
-  "Africa/Lusaka": "Africa/Maputo",
-  "Africa/Malabo": "Africa/Lagos",
-  "Africa/Maseru": "Africa/Johannesburg",
-  "Africa/Mbabane": "Africa/Johannesburg",
-  "Africa/Mogadishu": "Africa/Nairobi",
-  "Africa/Niamey": "Africa/Lagos",
-  "Africa/Nouakchott": "Africa/Abidjan",
-  "Africa/Ouagadougou": "Africa/Abidjan",
-  "Africa/Porto-Novo": "Africa/Lagos",
-  "America/Anguilla": "America/Puerto_Rico",
-  "America/Antigua": "America/Puerto_Rico",
-  "America/Aruba": "America/Puerto_Rico",
-  "America/Blanc-Sablon": "America/Puerto_Rico",
-  "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
-  "America/Catamarca": "America/Argentina/Catamarca",
-  "America/Cayman": "America/Panama",
-  "America/Coral_Harbour": "America/Panama",
-  "America/Cordoba": "America/Argentina/Cordoba",
-  "America/Creston": "America/Phoenix",
-  "America/Curacao": "America/Puerto_Rico",
-  "America/Dominica": "America/Puerto_Rico",
-  "America/Godthab": "America/Nuuk",
-  "America/Grenada": "America/Puerto_Rico",
-  "America/Guadeloupe": "America/Puerto_Rico",
-  "America/Indianapolis": "America/Indiana/Indianapolis",
-  "America/Jujuy": "America/Argentina/Jujuy",
-  "America/Kralendijk": "America/Puerto_Rico",
-  "America/Louisville": "America/Kentucky/Louisville",
-  "America/Lower_Princes": "America/Puerto_Rico",
-  "America/Marigot": "America/Puerto_Rico",
-  "America/Mendoza": "America/Argentina/Mendoza",
-  "America/Montserrat": "America/Puerto_Rico",
-  "America/Nassau": "America/Toronto",
-  "America/Port_of_Spain": "America/Puerto_Rico",
-  "America/St_Barthelemy": "America/Puerto_Rico",
-  "America/St_Kitts": "America/Puerto_Rico",
-  "America/St_Lucia": "America/Puerto_Rico",
-  "America/St_Thomas": "America/Puerto_Rico",
-  "America/St_Vincent": "America/Puerto_Rico",
-  "America/Tortola": "America/Puerto_Rico",
-  "Antarctica/DumontDUrville": "Pacific/Port_Moresby",
-  "Antarctica/McMurdo": "Pacific/Auckland",
-  "Antarctica/Syowa": "Asia/Riyadh",
-  "Arctic/Longyearbyen": "Europe/Berlin",
-  "Asia/Aden": "Asia/Riyadh",
-  "Asia/Bahrain": "Asia/Qatar",
-  "Asia/Brunei": "Asia/Kuching",
-  "Asia/Calcutta": "Asia/Kolkata",
-  "Asia/Katmandu": "Asia/Kathmandu",
-  "Asia/Kuala_Lumpur": "Asia/Singapore",
-  "Asia/Kuwait": "Asia/Riyadh",
-  "Asia/Muscat": "Asia/Dubai",
-  "Asia/Phnom_Penh": "Asia/Bangkok",
-  "Asia/Rangoon": "Asia/Yangon",
-  "Asia/Saigon": "Asia/Ho_Chi_Minh",
-  "Asia/Vientiane": "Asia/Bangkok",
-  "Atlantic/Faeroe": "Atlantic/Faroe",
-  "Atlantic/Reykjavik": "Africa/Abidjan",
-  "Atlantic/St_Helena": "Africa/Abidjan",
-  "Europe/Amsterdam": "Europe/Brussels",
-  "Europe/Bratislava": "Europe/Prague",
-  "Europe/Busingen": "Europe/Zurich",
-  "Europe/Copenhagen": "Europe/Berlin",
-  "Europe/Guernsey": "Europe/London",
-  "Europe/Isle_of_Man": "Europe/London",
-  "Europe/Jersey": "Europe/London",
-  "Europe/Kiev": "Europe/Kyiv",
-  "Europe/Ljubljana": "Europe/Belgrade",
-  "Europe/Luxembourg": "Europe/Brussels",
-  "Europe/Mariehamn": "Europe/Helsinki",
-  "Europe/Monaco": "Europe/Paris",
-  "Europe/Oslo": "Europe/Berlin",
-  "Europe/Podgorica": "Europe/Belgrade",
-  "Europe/San_Marino": "Europe/Rome",
-  "Europe/Sarajevo": "Europe/Belgrade",
-  "Europe/Skopje": "Europe/Belgrade",
-  "Europe/Stockholm": "Europe/Berlin",
-  "Europe/Vaduz": "Europe/Zurich",
-  "Europe/Vatican": "Europe/Rome",
-  "Europe/Zagreb": "Europe/Belgrade",
-  "Indian/Antananarivo": "Africa/Nairobi",
-  "Indian/Christmas": "Asia/Bangkok",
-  "Indian/Cocos": "Asia/Yangon",
-  "Indian/Comoro": "Africa/Nairobi",
-  "Indian/Kerguelen": "Indian/Maldives",
-  "Indian/Mahe": "Asia/Dubai",
-  "Indian/Mayotte": "Africa/Nairobi",
-  "Indian/Reunion": "Asia/Dubai",
-  "Pacific/Enderbury": "Pacific/Kanton",
-  "Pacific/Funafuti": "Pacific/Tarawa",
-  "Pacific/Majuro": "Pacific/Tarawa",
-  "Pacific/Midway": "Pacific/Pago_Pago",
-  "Pacific/Ponape": "Pacific/Guadalcanal",
-  "Pacific/Saipan": "Pacific/Guam",
-  "Pacific/Truk": "Pacific/Port_Moresby",
-  "Pacific/Wake": "Pacific/Tarawa",
-  "Pacific/Wallis": "Pacific/Tarawa",
-};
-
-const COUNTRY_ZONE_IDENTIFIER_ADDITIONS: Record<string, string[]> = {
-  AQ: ["Asia/Singapore"],
-  AU: ["Asia/Tokyo"],
-  BV: [],
-  HM: [],
-  RU: ["Europe/Simferopol"],
-  TF: ["Asia/Dubai"],
-  VN: ["Asia/Bangkok"],
-};
-
-declare global {
-  namespace Intl {
-    interface Locale {
-      getTimeZones(): string[] | undefined;
-    }
-  }
-}
 
 const UTC_OFFSET_WITH_COLON = "%s%02d:%02d";
 const UTC_OFFSET_WITHOUT_COLON = UTC_OFFSET_WITH_COLON.replaceAll(":", "");
@@ -682,21 +540,9 @@ export class TimeZone {
   }
 
   private static loadCountryZones(code: string): TimeZone[] {
-    let country: string[] | undefined;
-    try {
-      country = new Intl.Locale(`und-${code}`).getTimeZones();
-    } catch {
-      country = undefined;
-    }
-    const additions = COUNTRY_ZONE_IDENTIFIER_ADDITIONS[code];
-    if (country === undefined || (country.length === 0 && additions === undefined)) {
-      throw new InvalidCountryCode(`Invalid country code: ${code}`);
-    }
-    const identifiers = country.map((tzId) => CANONICAL_ZONE_IDENTIFIERS[tzId] ?? tzId);
-    for (const tzId of additions ?? []) {
-      if (!identifiers.includes(tzId)) identifiers.push(tzId);
-    }
-    return identifiers
+    const country = Country.get(code);
+    return country
+      .zoneIdentifiers()
       .flatMap((tzId) => {
         if (Object.values(MAPPING).includes(tzId)) {
           const memo: TimeZone[] = [];
