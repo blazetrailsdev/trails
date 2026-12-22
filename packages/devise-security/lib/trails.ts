@@ -1,7 +1,9 @@
 import { Reloader, TopLevel, onLoad } from "@blazetrails/activesupport";
+import { Callbacks } from "@blazetrails/actionpack/action-dispatch";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined, include } from "@blazetrails/ruby-compat/include";
 import { rbFRequire } from "@blazetrails/ruby-compat/load";
+import { Trails } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { Helpers } from "./controllers/helpers.js";
 import { DeviseSecurity } from "./namespaces.js";
@@ -21,15 +23,22 @@ export class Engine extends TrailsEngine {
       include(this, Helpers);
     });
 
-    Reloader.toPrepare(async () => {
-      if (constDefined(TopLevel, "ApplicationRecord")) {
-        await rbFRequire(
-          DeviseSecurity.loadPath,
-          "devise-security/models/active_record/old_password",
-        );
-      }
-      Patches.apply();
-    });
+    if (Trails.RAILS_VERSION.STRING > "5") {
+      /** @inventedArm if — PERMANENT */
+      Reloader.toPrepare(async () => {
+        if (constDefined(TopLevel, "ApplicationRecord")) {
+          await rbFRequire(
+            DeviseSecurity.loadPath,
+            "devise-security/models/active_record/old_password",
+          );
+        }
+        Patches.apply();
+      });
+    } else {
+      (Callbacks as unknown as Pick<typeof Reloader, "toPrepare">).toPrepare(() => {
+        Patches.apply();
+      });
+    }
   }
 }
 

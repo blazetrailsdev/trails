@@ -15,18 +15,25 @@ interface SessionLimitable {
 Manager.afterSetUser(
   { except: "fetch" },
   async (record: SessionLimitable, warden: Proxy, options: Record<string, unknown>) => {
-    const scope = options.scope as string;
     if (
       record.deviseModules.includes("sessionLimitable") &&
-      (await warden.isAuthenticated(scope)) &&
+      (await warden.isAuthenticated(options.scope)) &&
       !rtest(record.isSkipSessionLimitable())
     ) {
       if (!rtest(options.skipSessionLimitable)) {
         const uniqueSessionId = Devise.friendlyToken();
-        hashAset(await warden.session(scope), "unique_session_id", uniqueSessionId);
+        hashAset(
+          await warden.session(options.scope as string),
+          "unique_session_id",
+          uniqueSessionId,
+        );
         await record.updateUniqueSessionIdBang(uniqueSessionId);
       } else {
-        hashAset(await warden.session(scope), "devise.skip_session_limitable", true);
+        hashAset(
+          await warden.session(options.scope as string),
+          "devise.skip_session_limitable",
+          true,
+        );
       }
     }
   },
@@ -44,7 +51,7 @@ Manager.afterSetUser(
     ) {
       const session = await warden.session(scope);
       if (
-        record.unique_session_id !== (hashAref(session, "unique_session_id") ?? null) &&
+        record.unique_session_id !== hashAref(session, "unique_session_id") &&
         !rtest(record.isSkipSessionLimitable()) &&
         !rtest(hashAref(session, "devise.skip_session_limitable"))
       ) {
