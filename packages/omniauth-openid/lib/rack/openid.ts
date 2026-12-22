@@ -105,12 +105,6 @@ npmHooks.removeAssociation = (handle) => {
   return store === undefined ? removeAssociation(handle) : store.removeAssociation(handle);
 };
 
-function urlencode(url: string): string {
-  const [base, query] = url.split("?");
-  const args = [...new URLSearchParams(query)];
-  return `${base}?${args.map(([key, val]) => `${CGI.escape(key)}=${CGI.escape(val)}`).join("&")}`;
-}
-
 function isTimeout(error: unknown): boolean {
   const code = (error as { code?: string } | null)?.code;
   return code === "ECONNABORTED" || code === "ETIMEDOUT";
@@ -335,15 +329,16 @@ export class CheckIDRequest {
       this.store,
       () =>
         new Promise((resolve, reject) =>
-          rp.authenticate(this.identifier, immediate, (error, authUrl) =>
-            error != null || authUrl == null
-              ? reject(
-                  isTimeout(error)
-                    ? new Timeout.Error(String(error))
-                    : new OpenIDError(error?.message ?? ""),
-                )
-              : resolve(urlencode(authUrl)),
-          ),
+          rp.authenticate(this.identifier, immediate, (error, authUrl) => {
+            if (isTimeout(error)) return reject(new Timeout.Error(String(error)));
+            if (error != null || authUrl == null)
+              return reject(new OpenIDError(error?.message ?? ""));
+            const [serverUrl, args] = authUrl.split("?");
+            const a = [...new URLSearchParams(args)].map(
+              ([key, val]) => `${CGI.escape(key)}=${CGI.escape(val)}`,
+            );
+            resolve(`${serverUrl}?${a.join("&")}`);
+          }),
         ),
     );
   }
