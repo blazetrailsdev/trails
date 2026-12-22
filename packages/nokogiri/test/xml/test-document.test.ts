@@ -16,6 +16,7 @@ import {
 } from "@blazetrails/ruby-compat";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { defineModule, extend, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Nokogiri } from "../../lib/namespaces.js";
 import { XML } from "../../lib/xml.js";
 import { Document } from "../../lib/xml/document.js";
@@ -673,14 +674,12 @@ describe("TestDocument", () => {
       document.decorateBang();
     };
 
-    // BLOCKED: nokogiri-xml-document-url-encoding-from-c-doc
-    it.skip("encoding", () => {
+    it("encoding", () => {
       const xml = Document.parse(STAFF, XML_FILE, "UTF-8");
       expect(xml.encoding).toBe("UTF-8");
     });
 
-    // BLOCKED: nokogiri-xml-document-url-encoding-from-c-doc
-    it.skip("encoding setter raising", () => {
+    it("encoding setter raising", () => {
       const doc = Document.parse(`<?xml version="1.0" encoding="UTF-8"?><root/>`);
       expect(doc.encoding).toBe("UTF-8");
 
@@ -943,8 +942,7 @@ describe("TestDocument", () => {
       expect(doc.root).toBeNull();
     });
 
-    // BLOCKED: nokogiri-libxml2-wasm-nsdef-write-and-create-int-subset
-    it.skip("remove namespaces", () => {
+    it("remove namespaces", () => {
       const doc = Document.parse(
         `<root xmlns:a="http://a.flavorjon.es/" xmlns:b="http://b.flavorjon.es/">\n  <a:foo>hello from a</a:foo>\n  <b:foo>hello from b</b:foo>\n  <container xmlns:c="http://c.flavorjon.es/">\n    <c:foo c:attr='attr-value'>hello from c</c:foo>\n  </container>\n</root>\n`,
       ) as Unported;
@@ -1220,16 +1218,14 @@ describe("TestDocument", () => {
       expect(out.string().length).toBeGreaterThan(0);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("create internal subset on existing subset", () => {
+    it("create internal subset on existing subset", () => {
       expect(pending(xml()).internalSubset).not.toBeNull();
       expect(() => pending(xml()).createInternalSubset("staff", null, "staff.dtd")).toThrow(
         RuntimeError,
       );
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("create internal subset", () => {
+    it("create internal subset", () => {
       const xml = pending(Document.parse("<root />"));
       expect(xml.internalSubset).toBeNull();
 
@@ -1479,15 +1475,20 @@ describe("TestDocument", () => {
         expect(target.root!.content).toBe("foo");
       });
 
-      // BLOCKED: nokogiri-libxml2-wasm-nsdef-write-and-create-int-subset
-      it.skip("raises an exception when assigning a non-element node as the root", () => {
+      it("raises an exception when assigning a non-element node as the root", () => {
         const doc = Document.parse("<root/>") as Unported;
         const dtd = doc.createInternalSubset("a", null, null);
         dtd.unlink();
 
+        let e!: TypeError;
         expect(() => {
-          doc.root = dtd;
-        }).toThrow(new TypeError("root must be a Nokogiri::XML::Element"));
+          try {
+            doc.root = dtd;
+          } catch (error) {
+            throw (e = error as TypeError);
+          }
+        }).toThrow(TypeError);
+        expect(e.message).toBe("root must be a Nokogiri::XML::Element");
 
         expect(doc.root!.name).toBe("root");
       });

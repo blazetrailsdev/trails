@@ -76,6 +76,41 @@ export function addDocEntity(): never {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function getIntSubset(): never {
+  throw new NotImplementedError("xmlGetIntSubset");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function removeNamespaces(): never {
+  throw new NotImplementedError("remove_namespaces!");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function createIntSubset(): never {
+  throw new NotImplementedError("xmlCreateIntSubset");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function getDocEncoding(doc: object): string | null {
+  return (doc as { encoding?: string }).encoding ?? null;
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function setDocEncoding(doc: object, encoding: string): void {
+  Object.assign(doc, { encoding });
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function encodeSpecialChars(string: string): string {
+  return string
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/\r/g, "&#13;");
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function newDocPI(): never {
   throw new NotImplementedError("xmlNewDocPI");
 }
@@ -374,6 +409,12 @@ export function addNextSiblingNode(this: XmlNode, node: XmlNode): void {
 export function addPreviousSiblingNode(this: XmlNode, node: XmlNode): void {
   defaultTreeAdapter.detachNode(_p5(node));
   defaultTreeAdapter.insertBefore(_p5(this).parentNode as Parse5Parent, _p5(node), _p5(this));
+}
+
+/** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
+export function replaceNode(this: XmlNode, node: XmlNode): void {
+  addPreviousSiblingNode.call(this, node);
+  unlink.call(this);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
