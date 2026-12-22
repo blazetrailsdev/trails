@@ -315,6 +315,13 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     return dir === "." ? tsFile : path.join(dir, tsFile);
   }
 
+  if (pkg === "devise-passwordless") {
+    const system = /^dummy_app_config\/shared_source\/all\/spec\//;
+    const rest = rubyFile.replace(/^devise\//, "").replace(system, "");
+    const suffix = system.test(rubyFile) ? ".system.test.ts" : ".test.ts";
+    return rest.replace(/_spec\.rb$/, "").replace(/_/g, "-") + suffix;
+  }
+
   if (pkg === "mail") {
     // Specs repeat the gem's `lib/mail` root as a leading `mail/`; drop it.
     const rest = rubyFile.replace(/^mail\//, "");

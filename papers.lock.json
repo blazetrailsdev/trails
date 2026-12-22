@@ -378,6 +378,23 @@
         "devise_invitable@v3.1.0"
       ]
     },
+    "@blazetrails/devise-passwordless": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/devise",
+        "@blazetrails/globalid",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/thor",
+        "@blazetrails/trailties",
+        "@blazetrails/warden"
+      ],
+      "upstreams": [
+        "devise-passwordless@v1.1.0"
+      ]
+    },
     "@blazetrails/devise-security": {
       "license": "MIT",
       "dependencies": [

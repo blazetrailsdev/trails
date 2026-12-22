@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>DummyApp</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <%= csrfMetaTags() %>
+    <%= cspMetaTag() %>
+  </head>
+
+  <body>
+    <p class="notice"><%= await notice %></p>
+    <p class="alert"><%= await alert %></p>
+    <%= yield %>
+  </body>
+</html>

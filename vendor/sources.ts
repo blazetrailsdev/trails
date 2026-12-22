@@ -1795,6 +1795,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "devise-passwordless",
+    origin: {
+      type: "git",
+      url: "https://github.com/abevoelker/devise-passwordless.git",
+      ref: "v1.1.0",
+    },
+    packages: [
+      {
+        name: "devise-passwordless",
+        libPath: "lib/devise",
+        extraLibPaths: ["app/controllers", "app/mailers", "lib/./generators"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "rails-controller-testing",
     origin: {
       type: "git",

@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": "."
+  },
+  "include": ["test"],
+  "exclude": ["test/generators/templates"],
+  "references": [
+    { "path": "./tsconfig.json" },
+    { "path": "../actionmailer" },
+    { "path": "../nokogiri" },
+    { "path": "../vitest-matchers" },
+    { "path": "../activerecord/tsconfig.test.json" }
+  ]
+}

@@ -633,6 +633,7 @@ const TRAILTIES_SUITES = [
   "activestorage",
   "devise",
   "devise-invitable",
+  "devise-passwordless",
   "devise-security",
   "geared-pagination",
   "lexxy",
@@ -1897,7 +1898,7 @@ describe("CI runs every tooling test suite", () => {
       expect(storage.sqlite_only).toBe("false");
       expect((await runGate("packages/trails-tsc/lib/index.ts")).ar_scope).toBe(TRAILTIES_SUITES);
       expect((await runGate("packages/devise/lib/a.ts")).ar_scope).toBe(
-        "packages/devise packages/devise-invitable packages/devise-security",
+        "packages/devise packages/devise-invitable packages/devise-passwordless packages/devise-security",
       );
       expect((await runGate("packages/turbo/lib/a.ts")).ar_scope).toBe(
         "packages/lexxy packages/turbo",

@@ -112,6 +112,11 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     collapse: ["generators/devise-invitable"],
     siblings: true,
   },
+  "devise-passwordless": {
+    root: "Devise",
+    collapse: ["app/controllers/devise", "app/mailers/devise", "generators/devise"],
+    siblings: true,
+  },
   "devise-security": {
     root: "DeviseSecurity",
     collapse: ["generators/devise-security", "validators"],

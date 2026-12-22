@@ -8454,6 +8454,19 @@ describe("extractFromProgram — classAttribute() generated accessors", () => {
     expect(mod.classMethods.some((m) => m.name === "defaultHtmlVersion")).toBe(true);
   });
 
+  it("credits mattrAccessor on an imported module to the file that reopens it", () => {
+    const info = extractFromFiles("/p", {
+      "namespaces.ts": `export const Devise = {} as { loginWithin: number };`,
+      "models/magic-link.ts": `
+        import { mattrAccessor } from "@blazetrails/activesupport";
+        import { Devise } from "../namespaces.js";
+        mattrAccessor.call(Devise, "loginWithin");
+      `,
+    });
+    const mod = info.modules["models/magic-link.ts:Devise"];
+    expect(mod.classMethods.filter((m) => m.name === "loginWithin").length).toBe(2);
+  });
+
   it("does not read a class nested in a callback as the class a function returns", () => {
     const info = extractFromFiles("/p", {
       "document.ts": `export class Document { css(): void {} }`,

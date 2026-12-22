@@ -44,6 +44,10 @@
       "ref": "v5.0.4",
       "sha": "9ea459de9aec5f1217ad738c58e0d23fb9f5beaa"
     },
+    "devise-passwordless": {
+      "ref": "v1.1.0",
+      "sha": "67f996f1ea60efd26d9594437855e83c5daedc48"
+    },
     "devise-security": {
       "ref": "v0.18.0",
       "sha": "29ac90938436471498353328b61ee82d3e946341"
