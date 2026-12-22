@@ -1,21 +1,21 @@
 import { minutes } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel, rbFSend } from "@blazetrails/ruby-compat/object";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { ApplicationController } from "./application-controller.js";
 
 export class UsersController extends ApplicationController {
+  declare userSession: () => Promise<Record<string, unknown>>;
+
   static {
     this.beforeAction(":authenticateUserBang");
   }
 
   async index(): Promise<void> {
-    ((await rbFSend(this, "userSession")) as Record<string, unknown>).cart = "Cart";
+    (await this.userSession()).cart = "Cart";
   }
 
   async expire(): Promise<void> {
-    ((await rbFSend(this, "userSession")) as Record<string, unknown>).last_request_at = minutes(31)
-      .ago()
-      .utc();
+    (await this.userSession()).last_request_at = minutes(31).ago().utc();
     await this.render({ plain: "User will be expired on next request" });
   }
 }

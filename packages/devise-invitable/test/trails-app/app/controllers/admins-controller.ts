@@ -1,10 +1,12 @@
 import { InvitationsController } from "@blazetrails/devise-invitable/app/controllers/devise/invitations-controller";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel, rbFSend } from "@blazetrails/ruby-compat/object";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 export class AdminsController extends InvitationsController {
+  declare authenticateAdminBang: (options: { force: boolean }) => unknown;
+
   override authenticateInviterBang(): unknown {
-    return rbFSend(this, "authenticateAdminBang", { force: true });
+    return this.authenticateAdminBang({ force: true });
   }
 }
 

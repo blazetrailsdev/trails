@@ -1,9 +1,11 @@
 import { ActionController } from "@blazetrails/actionpack";
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel, rbFSend } from "@blazetrails/ruby-compat/object";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Admin } from "../models/admin.js";
 
 export class ApplicationController extends ActionController.Base {
+  declare editAdminRegistrationPath: (resource: unknown) => string;
+
   static {
     this.protectFromForgery();
     this.beforeAction(":configurePermittedParameters", { if: ":isDeviseController" });
@@ -11,7 +13,7 @@ export class ApplicationController extends ActionController.Base {
 
   override async afterSignInPathFor(resource: unknown): Promise<string> {
     if (resource instanceof Admin) {
-      return rbFSend(this, "editAdminRegistrationPath", resource) as string;
+      return this.editAdminRegistrationPath(resource);
     } else {
       return await super.afterSignInPathFor(resource);
     }
