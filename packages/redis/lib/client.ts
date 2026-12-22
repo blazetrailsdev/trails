@@ -226,7 +226,7 @@ export class Config {
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   readonly writeTimeout: number;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  readonly reconnectAttempts: number[];
+  readonly reconnectAttempts: number[] | false;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   readonly sentinels: { host?: string; port?: number }[] | null;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -298,13 +298,30 @@ export class Config {
     this.connectTimeout = Number(options.connectTimeout ?? timeout);
     this.readTimeout = Number(options.readTimeout ?? timeout);
     this.writeTimeout = Number(options.writeTimeout ?? timeout);
-    const reconnectAttempts = options.reconnectAttempts ?? 0;
+    const reconnectAttempts = options.reconnectAttempts ?? false;
     this.reconnectAttempts =
       typeof reconnectAttempts === "number"
         ? new Array<number>(reconnectAttempts).fill(0)
-        : (reconnectAttempts as number[]);
+        : (reconnectAttempts as number[] | false);
     this.sentinels = (options.sentinels as Config["sentinels"]) ?? null;
     this.name = name;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async isRetryConnecting(attempt: number, _error: RedisClientError): Promise<boolean> {
+    if (this.reconnectAttempts) {
+      const pause = this.reconnectAttempts[attempt];
+      if (pause != null) {
+        if (pause > 0) await this.sleep(pause);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  sleep(duration: number): Promise<number> {
+    return rbFSleep(duration);
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -345,21 +362,6 @@ export class Config {
     if (this.path != null) return `unix://${this.path}${this.db === 0 ? "" : `?db=${this.db}`}`;
     const host = this.host.includes(":") ? `[${this.host}]` : this.host;
     return `${this.ssl ? "rediss" : "redis"}://${host}:${this.port}${this.db === 0 ? "" : `/${this.db}`}`;
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  async isRetryConnecting(attempt: number, _error: RedisClientError): Promise<boolean> {
-    const pause = this.reconnectAttempts[attempt];
-    if (pause != null) {
-      if (pause > 0) await this.sleep(pause);
-      return true;
-    }
-    return false;
-  }
-
-  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  sleep(duration: number): Promise<number> {
-    return rbFSleep(duration);
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */

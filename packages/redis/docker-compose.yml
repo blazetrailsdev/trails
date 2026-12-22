@@ -8,7 +8,8 @@ services:
   standalone:
     <<: *redis-image
     command: >-
-      redis-server --port 6381 --protected-mode no --save ""
+      redis-server --port 6381 --protected-mode no
+      --appendonly no --save "" --enable-debug-command yes
       --unixsocket /sockets/redis.sock --unixsocketperm 777
     volumes:
       - ${SOCKETS_DIR:-./tmp}:/sockets
@@ -23,7 +24,10 @@ services:
     depends_on:
       standalone:
         condition: service_healthy
-    command: redis-server --port 6382 --protected-mode no --save "" --replicaof 127.0.0.1 6381
+    command: >-
+      redis-server --port 6382 --protected-mode no
+      --appendonly no --save "" --enable-debug-command yes
+      --replicaof 127.0.0.1 6381
     healthcheck:
       <<: *healthcheck
       test: ["CMD-SHELL", "redis-cli -p 6382 info replication | grep -q master_link_status:up"]

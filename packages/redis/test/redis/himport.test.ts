@@ -18,6 +18,9 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
     await t.teardown();
   });
 
+  const commandError = (error: RedisClientError) =>
+    error.klass === "RedisClient::CommandError" ? error : null;
+
   Himport(t);
 
   it("himport wire shape", async () => {
@@ -173,9 +176,9 @@ describe.runIf(process.env.REDIS_URL)("TestHimport", () => {
         pipeline.himportSet("k1", "dupfs", ["v", "v"]);
       })) as RedisClientError[];
 
-      expect(results[0]).toBeInstanceOf(RedisClientError);
+      expect(commandError(results[0])).toBeInstanceOf(RedisClientError);
       expect(results[0].message).toMatch(/duplicate field/);
-      expect(results[1]).toBeInstanceOf(RedisClientError);
+      expect(commandError(results[1])).toBeInstanceOf(RedisClientError);
       expect(results[1].message).toMatch(/no such fieldset/);
     }));
 });
