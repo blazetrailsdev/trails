@@ -58,11 +58,11 @@ type Overridden =
   | "isSendPasswordChangeNotification"
   | "clearResetPasswordToken";
 
-export interface InvitationsProxy extends Relation<Invitation> {
+export type InvitationsProxy = Relation<Invitation> & {
   pending(): InvitationsProxy;
   provisioning(): InvitationsProxy;
   accepted(): InvitationsProxy;
-}
+};
 
 export type InvitableRecord = Omit<InviterRecord, "constructor"> &
   Omit<Invitable, Overridden> & {

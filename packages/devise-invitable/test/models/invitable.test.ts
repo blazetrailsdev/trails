@@ -197,7 +197,7 @@ describe("InvitableTest", () => {
     });
 
     expect(invitedUser.email).toEqual("private@email.com");
-    expect((await invitation.reload()).inviteKey).toEqual({});
+    expect((await invitation.reload()).inviteKey).toBeEmpty();
     expect(invitation.invite_key_digest).toEqual(inviteKeyDigest);
   });
 
@@ -294,7 +294,7 @@ describe("InvitableTest", () => {
     });
     const user = await User.inviteBang({ email: "valid@email.com", username: "name" });
     expect(user.isPersisted()).toBeTruthy();
-    expect(user.errors.isEmpty()).toBeTruthy();
+    expect(user.errors).toBeEmpty();
   });
 
   it("should allow non-string columns for invite key", async () => {
@@ -304,7 +304,7 @@ describe("InvitableTest", () => {
     });
     const user = await User.inviteBang({ email: "valid@email.com", profile_id: 1 });
     expect(user.isPersisted()).toBeTruthy();
-    expect(user.errors.isEmpty()).toBeTruthy();
+    expect(user.errors).toBeEmpty();
   });
 
   it("should not invite with some missing columns when invite key is an array", async () => {
@@ -316,7 +316,7 @@ describe("InvitableTest", () => {
     });
     const user = await User.inviteBang({ email: "valid@email.com" });
     expect(user.isNewRecord()).toBeTruthy();
-    expect(user.errors.isEmpty()).toBeFalsy();
+    expect(user.errors).not.toBeEmpty();
     expect(user.errors.get("username")).toBeTruthy();
     expect(user.errors.get("profile_id")).toBeTruthy();
     expect(user.errors.get("active")).toBeTruthy();
@@ -515,7 +515,7 @@ describe("InvitableTest", () => {
 
   it("should return a record with invitation token and no errors to send invitation by email", async () => {
     const invitedUser = await User.inviteBang({ email: "valid@email.com" });
-    expect(invitedUser.errors.isEmpty()).toBeTruthy();
+    expect(invitedUser.errors).toBeEmpty();
     expect(isPresent(await invitedUser.invitationToken)).toBeTruthy();
     expect(invitedUser.email).toEqual("valid@email.com");
     expect(invitedUser.isPersisted()).toBeTruthy();
@@ -523,7 +523,7 @@ describe("InvitableTest", () => {
 
   it("should set all attributes with no errors", async () => {
     const invitedUser = await User.inviteBang({ email: "valid@email.com", username: "first name" });
-    expect(invitedUser.errors.isEmpty()).toBeTruthy();
+    expect(invitedUser.errors).toBeEmpty();
     expect(invitedUser.username).toEqual("first name");
     expect(invitedUser.isPersisted()).toBeTruthy();
   });
@@ -535,7 +535,7 @@ describe("InvitableTest", () => {
       email: "valid@email.com",
       username: "a".repeat(50),
     });
-    expect(invitedUser.errors.isEmpty()).toBeTruthy();
+    expect(invitedUser.errors).toBeEmpty();
     User.validateOnInvite = validateOnInvite;
   });
 
@@ -557,7 +557,7 @@ describe("InvitableTest", () => {
       email: "valid@email.com",
       username: "a".repeat(50),
     });
-    expect(invitedUser.errors.isEmpty()).toBeFalsy();
+    expect(invitedUser.errors).not.toBeEmpty();
     expect(invitedUser.errors.get("password")).toHaveLength(0);
     User.validateOnInvite = validateOnInvite;
   });
@@ -576,7 +576,7 @@ describe("InvitableTest", () => {
     User.validateOnInvite = false;
     const user = newUser({ email: "valid@email.com", username: "a".repeat(50) });
     await user.inviteBang(null, { validate: false });
-    expect(user.errors.isEmpty()).toBeTruthy();
+    expect(user.errors).toBeEmpty();
     User.validateOnInvite = validateOnInvite;
   });
 
@@ -603,7 +603,7 @@ describe("InvitableTest", () => {
     User.validateOnInvite = true;
     const user = newUser({ email: "valid@email.com", username: "a".repeat(50) });
     await user.inviteBang(null, { validate: false });
-    expect(user.errors.isEmpty()).toBeTruthy();
+    expect(user.errors).toBeEmpty();
     User.validateOnInvite = validateOnInvite;
   });
 
@@ -694,7 +694,7 @@ describe("InvitableTest", () => {
     });
     expect(invitedUser.isNewRecord()).toBeTruthy();
     expect(invitedUser.username).toEqual("first name");
-    expect(invitedUser.errors.isEmpty()).toBeFalsy();
+    expect(invitedUser.errors).not.toBeEmpty();
   });
 
   it("should find a user to set his password based on invitation_token", async () => {
@@ -957,7 +957,7 @@ describe("InvitableTest", () => {
     const user = await User.inviteBang({ email: "valid@email.com" });
     user.testingAcceptedOrNotInvited = true;
     await user.isValid();
-    expect(user.errors.isEmpty()).toBeTruthy();
+    expect(user.errors).toBeEmpty();
   });
 
   it("should fail validation after accept if field is required in post-invited instance", async () => {
@@ -966,7 +966,7 @@ describe("InvitableTest", () => {
     expect(await user.acceptInvitationBang()).toBeTruthy();
     user = (await User.where({ email: "valid@email.com" }).first()) as User;
     await user.isValid();
-    expect(user.errors.isEmpty()).toBeFalsy();
+    expect(user.errors).not.toBeEmpty();
   });
 
   it("should pass validation after accept if field is required in post-invited instance", async () => {
@@ -977,7 +977,7 @@ describe("InvitableTest", () => {
     user = (await User.where({ email: "valid@email.com" }).first()) as User;
     user.bio = "Test";
     await user.isValid();
-    expect(user.errors.isEmpty()).toBeTruthy();
+    expect(user.errors).toBeEmpty();
   });
 
   it("should return instance with errors if invitation_token is nil", async () => {
@@ -987,7 +987,7 @@ describe("InvitableTest", () => {
       passwordConfirmation: "123456",
     });
     const user = await User.acceptInvitationBang();
-    expect(user.errors.isEmpty()).toBeFalsy();
+    expect(user.errors).not.toBeEmpty();
   });
 
   it("should count invited, created_by_invite, accepted and not accepted invitations", async () => {
@@ -1039,13 +1039,13 @@ describe("InvitableTest", () => {
 
   it("should set initial password following Devise.password_length", async () => {
     const user = await User.inviteBang({ email: "valid@email.com" });
-    expect(user.errors.isEmpty()).toBeTruthy();
+    expect(user.errors).toBeEmpty();
     expect(user.password!.length).toEqual(Devise.passwordLength.last());
   });
 
   it("should set initial passsword using :validatable with custom password_length", async () => {
     const user = await Validatable.inviteBang({ email: "valid@email.com" });
-    expect(user.errors.isEmpty()).toBeTruthy();
+    expect(user.errors).toBeEmpty();
     expect(user.password!.length).toEqual(Validatable.passwordLength.last());
   });
 });

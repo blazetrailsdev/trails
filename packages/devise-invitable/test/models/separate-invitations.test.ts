@@ -60,12 +60,12 @@ describe("SeparateInvitationsTest", () => {
 
     expect(invited.isNewRecord()).toBeTruthy();
     expect(await User.where({ email: "deferred@example.com" }).count()).toEqual(0);
-    expect(invitation.invite_key).toEqual({});
+    expect(invitation.invite_key).toBeEmpty();
     const payload = AcceptanceToken.decode(invited.rawInvitationToken!)!;
     expect(stringifyKeys(payload.inviteKey!)).toEqual({ email: "deferred@example.com" });
     expect(invitation.invitable_id).toBeNull();
     expect(invitation.resource_created_at).toBeNull();
-    expect(await User.noActiveInvitation().isInclude(registered)).toBeTruthy();
+    expect(await User.noActiveInvitation().pluck("id")).toContainEqual(registered.id);
   });
 
   it("an unsent resource-less invitation can be delivered later", async () => {
@@ -84,7 +84,7 @@ describe("SeparateInvitationsTest", () => {
     });
 
     expect((await invitation.reload()).invitation_sent_at).toBeTruthy();
-    expect(invitation.invite_key).toEqual({});
+    expect(invitation.invite_key).toBeEmpty();
     expect(invitation.isInvitationPeriodValid(days(1))).toBeTruthy();
     expect(Array.from(ActionMailer.Base.deliveries.at(-1)!.to() as string[])).toEqual([
       "deferred@example.com",
@@ -278,11 +278,12 @@ describe("SeparateInvitationsTest", () => {
   });
 
   it("invitation data has a bounded serialized size", async () => {
-    const error = await User.inviteBang({ email: "context@example.com" }, null, {
+    const invited = User.inviteBang({ email: "context@example.com" }, null, {
       invitationData: { value: "x".repeat(1_024) },
-    }).catch((e: unknown) => e as Error);
+    });
 
-    expect(error).toBeInstanceOf(InvitationDataTooLargeError);
+    await expect(invited).rejects.toThrow(InvitationDataTooLargeError);
+    const error = await invited.catch((e: unknown) => e as Error);
     expect((error as Error).message).toContain("1024 serialized bytes");
     expect(await Invitation.count()).toEqual(0);
   });
@@ -371,7 +372,7 @@ describe("SeparateInvitationsTest", () => {
       const pending = users.get(pendingUser.email)!;
       const active = users.get(activeUser.email)!;
       expect(await pending.pendingInvitations.size()).toEqual(1);
-      expect(await active.pendingInvitations.isEmpty()).toBeTruthy();
+      expect(await active.pendingInvitations.toArray()).toHaveLength(0);
       expect(await pending.isInvitationPending()).toBeTruthy();
       expect(await active.isInvitationPending()).toBeFalsy();
     });
@@ -380,12 +381,13 @@ describe("SeparateInvitationsTest", () => {
   it("resource attributes raise when placeholder creation is disabled", async () => {
     User.createResourceOnInvitation = false;
 
-    const error = await User.inviteBang({
+    const invited = User.inviteBang({
       email: "attributes@example.com",
       username: "invited",
-    }).catch((e: unknown) => e as Error);
+    });
 
-    expect(error).toBeInstanceOf(ResourceAttributesRequirePlaceholderError);
+    await expect(invited).rejects.toThrow(ResourceAttributesRequirePlaceholderError);
+    const error = await invited.catch((e: unknown) => e as Error);
     expect((error as Error).message).toContain("username");
     expect((error as Error).message).toContain("create_resource_on_invitation is disabled");
     expect(await Invitation.count()).toEqual(0);
@@ -394,16 +396,12 @@ describe("SeparateInvitationsTest", () => {
   it("resource attributes assigned by a block raise when placeholder creation is disabled", async () => {
     User.createResourceOnInvitation = false;
 
-    const error = await User.inviteBang(
-      { email: "attributes@example.com" },
-      null,
-      {},
-      (invitable) => {
-        invitable.username = "invited";
-      },
-    ).catch((e: unknown) => e as Error);
+    const invited = User.inviteBang({ email: "attributes@example.com" }, null, {}, (invitable) => {
+      invitable.username = "invited";
+    });
 
-    expect(error).toBeInstanceOf(ResourceAttributesRequirePlaceholderError);
+    await expect(invited).rejects.toThrow(ResourceAttributesRequirePlaceholderError);
+    const error = await invited.catch((e: unknown) => e as Error);
     expect((error as Error).message).toContain("username");
     expect(await Invitation.count()).toEqual(0);
   });

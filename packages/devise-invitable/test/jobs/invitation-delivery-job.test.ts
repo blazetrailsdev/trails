@@ -97,7 +97,7 @@ describe("InvitationDeliveryJobTest", () => {
     });
 
     expect((await invitation.reload()).invitation_sent_at).toBeTruthy();
-    expect(invitation.invite_key).toEqual({});
+    expect(invitation.invite_key).toBeEmpty();
     expect(Array.from(ActionMailer.Base.deliveries.at(-1)!.to() as string[])).toEqual([
       "stored@example.com",
     ]);
@@ -147,9 +147,9 @@ describe("InvitationDeliveryJobTest", () => {
     expect(await User.inviteMailBang({ email: "application-delivery@example.com" })).toEqual(
       "applicationDelivery",
     );
-    expect(send.mock.calls).toEqual([
-      ["invitationInstructions", expect.any(String), { validate: false }],
-    ]);
+    expect(send).toHaveBeenCalledExactlyOnceWith("invitationInstructions", expect.any(String), {
+      validate: false,
+    });
   });
 
   it("the default job uses the configured queue", () => {

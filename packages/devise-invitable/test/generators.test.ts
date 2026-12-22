@@ -50,15 +50,17 @@ describe("GeneratorsTest", () => {
 
   it("trails g devise_invitable:install", async () => {
     const output = await generate("devise-invitable:install", "-p");
-    expect(output).toMatch(/create.* {2}config\/locales\/devise-invitable\.en\.ts\n/);
+    expect(output.match(/create.* {2}config\/locales\/devise-invitable\.en\.ts\n/)).toBeTruthy();
     expect(output).toMatch(/create.*db\/migrate\/\d{14}_create_devise_invitations\.ts/);
   });
 
   it("trails g devise_invitable Octopussy", async () => {
     const output = await generate("devise-invitable", "Octopussy", "-p");
-    expect(output).toMatch(
-      /(inject|insert|File unchanged! The supplied flag value not found!).* {2}app\/models\/octopussy\.ts\n/,
-    );
+    expect(
+      output.match(
+        /(inject|insert|File unchanged! The supplied flag value not found!).* {2}app\/models\/octopussy\.ts\n/,
+      ),
+    ).toBeTruthy();
     expect(output).not.toMatch(/invoke.* {2}active-record\n/);
     expect(output).not.toMatch(/db\/migrate\/\d{14}_devise_invitable_add_to_octopussies\.ts/);
   });

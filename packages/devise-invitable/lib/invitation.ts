@@ -21,8 +21,7 @@ import { DeviseInvitable } from "./namespaces.js";
 type InviteKey = Record<string, unknown>;
 type Options = Record<string, unknown>;
 
-/** @noRailsEquivalent PERMANENT */
-export interface Invitation {
+type InvitationColumns = {
   invitation_token: string | null;
   invitation_created_at: Time | null;
   invitation_sent_at: Time | null;
@@ -38,8 +37,13 @@ export interface Invitation {
   invited_by_id: unknown;
   invited_by_type: string | null;
   invitable: InvitableRecord | null | Promise<InvitableRecord | null>;
-  setInvitable: (value: InvitableRecord | null) => Promise<unknown>;
   invitedBy: InviterRecord | null | Promise<InviterRecord | null>;
+};
+
+export interface Invitation extends InvitationColumns {
+  /** @noRailsEquivalent PERMANENT */
+  setInvitable: (value: InvitableRecord | null) => Promise<unknown>;
+  /** @noRailsEquivalent PERMANENT */
   setInvitedBy: (value: InviterRecord | null) => Promise<unknown>;
 }
 

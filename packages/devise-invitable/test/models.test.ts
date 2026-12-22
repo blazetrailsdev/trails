@@ -125,10 +125,8 @@ describe("ModelsTest", () => {
       settings.invitedByClassName = "Admin";
       settings.invitedByForeignKey = "inviter_id";
 
-      expect(warn.mock.calls.map(([message]) => message)).toEqual([
-        expect.stringContaining("invited_by_class_name"),
-        expect.stringContaining("invited_by_foreign_key"),
-      ]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("invited_by_class_name"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("invited_by_foreign_key"));
     } finally {
       settings.__mattr_invitedByClassName__ = null;
       settings.__mattr_invitedByForeignKey__ = null;
@@ -150,10 +148,8 @@ describe("ModelsTest", () => {
       }
     };
 
-    expect(warn.mock.calls.map(([message]) => message)).toEqual([
-      expect.stringContaining("invited_by_class_name"),
-      expect.stringContaining("invited_by_foreign_key"),
-    ]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("invited_by_class_name"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("invited_by_foreign_key"));
     expect(model.invitedByClassName).toEqual("Admin");
     expect(model.invitedByForeignKey).toEqual("inviter_id");
   });

@@ -45,14 +45,6 @@ describe("InvitationMailTest", () => {
   const htmlBody = async () => String((await mail()).htmlPart()!.body().decoded());
   const textBody = async () => String((await mail()).textPart()!.body().decoded());
 
-  const assertInvitationLinks = async () => {
-    const host = ActionMailer.Base.defaultUrlOptions.host as string;
-    const token = regexpEscape(urlEncode(Current.token));
-    const url = `http://${host}/users/invitation/accept\\?invitationToken=${token}`;
-    expect(await htmlBody()).toMatch(new RegExp(`<a href="${url}">`));
-    expect(await textBody()).toMatch(new RegExp(url));
-  };
-
   it("email sent after reseting the user password", async () => {
     expect(await mail()).not.toBeNull();
   });
@@ -103,13 +95,21 @@ describe("InvitationMailTest", () => {
 
   it("body should have link to confirm the account", async () => {
     await mail();
-    await assertInvitationLinks();
+    const host = ActionMailer.Base.defaultUrlOptions.host as string;
+    const token = regexpEscape(urlEncode(Current.token));
+    const url = `http://${host}/users/invitation/accept\\?invitationToken=${token}`;
+    expect(await htmlBody()).toMatch(new RegExp(`<a href="${url}">`));
+    expect(await textBody()).toMatch(new RegExp(url));
   });
 
   it("body should have link to confirm the account on resend", async () => {
     const { id } = await user();
     await ((await User.find(id)) as User).inviteBang();
-    await assertInvitationLinks();
+    const host = ActionMailer.Base.defaultUrlOptions.host as string;
+    const token = regexpEscape(urlEncode(Current.token));
+    const url = `http://${host}/users/invitation/accept\\?invitationToken=${token}`;
+    expect(await htmlBody()).toMatch(new RegExp(`<a href="${url}">`));
+    expect(await textBody()).toMatch(new RegExp(url));
   });
 
   it("body should have invitation due date when it exists", async () => {
