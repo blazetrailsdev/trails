@@ -112,7 +112,7 @@ describe("vite build with a target", () => {
   it("builds every zone into a client bundle", async () => {
     await writeFile(
       join(root, "app/assets/zone.js"),
-      `import { TZInfo } from "@blazetrails/tzinfo";
+      `const { TZInfo } = await import("@blazetrails/tzinfo");
 const source = TZInfo.DataSource.get();
 globalThis.zones = [source.getTimezoneInfo("Europe/London").identifier];
 try {
@@ -120,10 +120,16 @@ try {
 } catch (e) {
   globalThis.zones.push(e instanceof TZInfo.InvalidTimezoneIdentifier);
 }
+globalThis.loadZones = () => import("@blazetrails/tzinfo/data/all");
 `,
     );
     const config = CONFIG(`{ target: "node" }`);
-    await build("", config.replace("app/assets/app.css", "app/assets/zone.js"));
+    await build(
+      "",
+      config
+        .replace("app/assets/app.css", "app/assets/zone.js")
+        .replace("build: {", "build: { modulePreload: false,"),
+    );
 
     const assets = join(root, "public/assets/assets");
     const [file] = (await readdir(assets)).filter((name) => /^app-.*\.js$/.test(name));

@@ -1533,9 +1533,6 @@ importers:
       '@blazetrails/turbo':
         specifier: workspace:*
         version: link:../turbo
-      '@blazetrails/tzinfo':
-        specifier: workspace:*
-        version: link:../tzinfo
       '@hotwired/turbo-rails':
         specifier: 8.0.23
         version: 8.0.23

@@ -11,7 +11,8 @@
  * Node's `require` on the first lookup of its zone and passes its own
  * ruby-compat, which in a bundle or under vitest is not the copy Node would
  * resolve. `load-path.js`, exported as `@blazetrails/tzinfo/data/all`, runs
- * and provides them all, for a bundle with no filesystem.
+ * and provides them all, for a bundle with no filesystem. It imports tzinfo,
+ * which a bundler would otherwise be free to evaluate after it.
  *
  * Run with `pnpm tsx scripts/generate-tzinfo-data.ts <src> <out> <location> [js]`;
  * `<location>` is `TZInfo::Data::LOCATION`, the root of the load-path keys,
@@ -208,6 +209,7 @@ export async function generate(
         'import { include } from "@blazetrails/ruby-compat/include";',
         'import { rbProvide } from "@blazetrails/ruby-compat/load";',
         'import { TopLevel } from "@blazetrails/ruby-compat/object";',
+        'import "@blazetrails/tzinfo";',
         ...provided.map(([, rel], i) => `import definition${i} from "./${rel}.js";`),
         "",
         ...provided.flatMap(([key], i) => [
