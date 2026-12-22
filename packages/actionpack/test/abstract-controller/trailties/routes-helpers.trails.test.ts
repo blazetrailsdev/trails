@@ -9,6 +9,8 @@ import {
 import {
   constSet,
   include,
+  prepend,
+  rbCallSuper,
   rbClassInheritedP,
   rbModAncestors,
 } from "@blazetrails/ruby-compat/include";
@@ -262,6 +264,38 @@ describe("RoutesHelpers.with (trails)", () => {
     expect(rbObjRespondTo(new both(), "quxUrl")).toBe(true);
     expect(rbObjRespondTo(new foo(), "quxUrl")).toBe(false);
     expect((both as unknown as { _routes: unknown })._routes).toBe(other);
+  });
+
+  it("inherited includes a route set whose respondToMissing calls super once", () => {
+    const lazy = (): RouteSet => {
+      const routes = new RouteSet();
+      const hooks = {
+        respondToMissing(this: object, name: string, includeAll: boolean = false): boolean {
+          return rbCallSuper(this, hooks.respondToMissing, name, includeAll) as boolean;
+        },
+      };
+      prepend(routes.namedRoutes.urlHelpersModule, hooks);
+      return routes;
+    };
+    const app = lazy();
+    app.draw(function () {
+      this.get("bar", { to: "bar#index", as: "bar" });
+    });
+    const engine = lazy();
+    const LazyIsolated = constSet(TopLevel, "LazyIsolated", {});
+    Object.defineProperty(LazyIsolated, "trailtieRoutesUrlHelpers", {
+      value: (includePathHelpers?: boolean) => engine.urlHelpers(includePathHelpers),
+    });
+    const base = class {};
+    RoutesHelpers.with(app)(base);
+    const foo = constSet(LazyIsolated, "FooController", class extends base {});
+    RoutesHelpers.inherited(foo);
+    const below = constSet(TopLevel, "LazyBelow", class extends foo {});
+    RoutesHelpers.inherited(below);
+    for (const klass of [base, foo, below]) {
+      expect(rbObjRespondTo(new klass(), "missing")).toBe(false);
+    }
+    expect(rbObjRespondTo(new below(), "barUrl")).toBe(true);
   });
 
   it("redefines a getter-only _routes the class extended from UrlFor::ClassMethods", () => {

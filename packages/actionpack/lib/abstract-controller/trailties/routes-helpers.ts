@@ -7,6 +7,7 @@ import {
   includeForSubclasses,
   isModuleIncluded,
   constSet,
+  Kernel,
 } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -55,9 +56,18 @@ Object.defineProperty(RoutesHelpers, "with", {
         const previous = Object.getOwnPropertyDescriptor(owner, key);
         const isWired = (self: object): boolean =>
           self === cls || (self as { constructor?: unknown }).constructor === cls;
+        const isIncludedBelow = (self: object, method: unknown): boolean => {
+          for (let o: object | null = self; o && o !== owner; o = Object.getPrototypeOf(o)) {
+            if (Object.getOwnPropertyDescriptor(o, key)?.value === method) return true;
+          }
+          return false;
+        };
         const fallback = (self: object): unknown => {
           if (previous) return previous.get ? previous.get.call(self) : previous.value;
-          return Reflect.get(Object.getPrototypeOf(owner) as object, key, self);
+          return (
+            Reflect.get(Object.getPrototypeOf(owner) as object, key, self) ??
+            (Object.hasOwn(Kernel, key) ? Reflect.get(Kernel, key) : undefined)
+          );
         };
         if (typeof descriptor.value === "function") {
           const method = descriptor.value as (...args: unknown[]) => unknown;
@@ -66,7 +76,7 @@ Object.defineProperty(RoutesHelpers, "with", {
             enumerable: false,
             writable: true,
             value: function (this: object, ...args: unknown[]): unknown {
-              if (!isWired(this)) return method.apply(this, args);
+              if (!isWired(this) && !isIncludedBelow(this, method)) return method.apply(this, args);
               return (fallback(this) as (...args: unknown[]) => unknown).apply(this, args);
             },
           };
