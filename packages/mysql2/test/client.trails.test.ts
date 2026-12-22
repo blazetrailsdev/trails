@@ -598,6 +598,18 @@ describe("Mysql2::Client#initialize option writers", () => {
     await client.close();
   });
 
+  it("a JSON column is the document's String from query and Statement#execute", async () => {
+    const client = await newClient();
+    await client.query("CREATE TEMPORARY TABLE json_test (doc JSON)");
+    await client.query(`INSERT INTO json_test VALUES ('{"a": "é"}')`);
+    const stmt = await client.prepare("SELECT doc FROM json_test");
+    expect((await client.query("SELECT doc FROM json_test"))!.first()).toEqual({
+      doc: '{"a": "é"}',
+    });
+    expect((await stmt.execute())!.first()).toEqual({ doc: '{"a": "é"}' });
+    await client.close();
+  });
+
   it("Statement#execute raises when the bind count does not match", async () => {
     const client = await newClient();
     const stmt = await client.prepare("SELECT ?");
