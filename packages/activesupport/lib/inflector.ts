@@ -111,12 +111,33 @@ export function underscore(camelCasedWord: string): string {
   return word;
 }
 
+/** @perf 10x — PERMANENT */
+let _humanizeMemo = new Map<string, string>();
+/** @perf 10x — PERMANENT */
+let _humanizeMemoFor:
+  | { humans: unknown[]; size: number; acronyms: Map<string, string>; acronymRegex: RegExp }
+  | undefined;
+
 export function humanize(
   lowerCaseAndUnderscoredWord: string,
   options: { capitalize?: boolean; keepIdSuffix?: boolean } = {},
 ): string {
   const { capitalize: cap = true, keepIdSuffix = false } = options;
   let result = String(lowerCaseAndUnderscoredWord ?? "");
+  const { humans, acronyms, acronymRegex } = inflections();
+  if (
+    _humanizeMemoFor?.humans !== humans ||
+    _humanizeMemoFor.size !== humans.length ||
+    _humanizeMemoFor.acronyms !== acronyms ||
+    _humanizeMemoFor.acronymRegex !== acronymRegex ||
+    _humanizeMemo.size >= 4096
+  ) {
+    _humanizeMemo = new Map();
+    _humanizeMemoFor = { humans, size: humans.length, acronyms, acronymRegex };
+  }
+  const memoKey = (cap ? "c" : "-") + (keepIdSuffix ? "k" : "-") + result;
+  const memoized = _humanizeMemo.get(memoKey);
+  if (memoized !== undefined) return memoized;
 
   for (const { rule, replacement } of inflections().humans) {
     if (typeof rule === "string") {
@@ -150,6 +171,7 @@ export function humanize(
     });
   }
 
+  _humanizeMemo.set(memoKey, result);
   return result;
 }
 

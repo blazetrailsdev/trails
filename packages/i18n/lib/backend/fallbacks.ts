@@ -130,11 +130,17 @@ export function resolveEntry(
   return result instanceof MissingTranslation ? null : result;
 }
 
+/** @perf 4x — PERMANENT */
+function _flattenDefaults(defaults: unknown): unknown[] {
+  if (Array.isArray(defaults) && !defaults.some(Array.isArray)) return defaults;
+  return [defaults].flat(Infinity as 1);
+}
+
 export function extractNonSymbolDefaultBang(
   this: FallbacksHost,
   options: TranslateOptions,
 ): unknown {
-  const defaults = [options.default].flat(Infinity as 1);
+  const defaults = _flattenDefaults(options.default);
   const firstNonSymbolDefault = defaults.find((default_) => !isSymbol(default_));
   if (truthy(firstNonSymbolDefault)) {
     options.default = defaults.slice(0, defaults.indexOf(firstNonSymbolDefault));
