@@ -59,7 +59,6 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
         err = write.mock.calls.map(([chunk]) => String(chunk)).join("");
         write.mockRestore();
       }
-
       expect(results).toEqual(["PONG", "PONG"]);
       expect(err).toMatch(/falling back to RESP2/);
       expect(
@@ -72,9 +71,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
   it("pipelined falls back to resp2 when hello is unsupported", async () => {
     await RedisMock.start(withoutHello, {}, async (port) => {
       const redis = build({ port, protocol: 3 });
-
       const result = await redis.pipelined((pipeline) => pipeline.ping());
-
       expect(result).toEqual(["PONG"]);
       expect(redis._client.protocol).toBe(2);
     });
@@ -83,7 +80,6 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
   it("inherit socket is preserved after resp2 fallback", async () => {
     await RedisMock.start(withoutHello, {}, async (port) => {
       const redis = build({ port, protocol: 3, inheritSocket: true });
-
       expect(await redis.ping()).toBe("PONG");
       expect(redis._client.protocol).toBe(2);
       expect(
@@ -121,7 +117,6 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
         }
       }
     };
-
     await RedisMock.startWithHandler(handler, {}, async (port) => {
       const redis = build({ port, protocol: 3 });
       const messages: unknown[] = [];
@@ -132,7 +127,6 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
         });
       });
       await redis.subscribe("chan", subscriber);
-
       expect(messages).toEqual(["hi"]);
       expect(redis._client.protocol).toBe(2);
     });
@@ -148,7 +142,6 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await RedisMock.start(commands, {}, async (port) => {
       const redis = build({ port, protocol: 3 });
       redis._client = new PlainClient(new Config({ port, protocol: 2 }));
-
       await expect(redis.blpop("key", { timeout: 1 })).rejects.toThrow(CommandError);
     });
   });
@@ -156,9 +149,7 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
   it("without reconnect falls back to resp2 when hello is unsupported", async () => {
     await RedisMock.start(withoutHello, {}, async (port) => {
       const redis = build({ port, protocol: 3 });
-
       const result = await redis.withoutReconnect(() => redis.ping());
-
       expect(result).toBe("PONG");
       expect(redis._client.protocol).toBe(2);
     });
@@ -189,7 +180,6 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     await expect(
       (r() as unknown as { commandThatDoesntExist(): Promise<unknown> }).commandThatDoesntExist(),
     ).rejects.toThrow(CommandError);
-
     await r().info();
   });
 
@@ -203,10 +193,8 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     const freshClient = t._newClient();
     opened.push(freshClient);
     expect(!freshClient.isConnected()).toBeTruthy();
-
     await freshClient.ping();
     expect(freshClient.isConnected()).toBeTruthy();
-
     await freshClient.quit();
     expect(!freshClient.isConnected()).toBeTruthy();
   });

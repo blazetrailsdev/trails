@@ -6,6 +6,7 @@ import {
   TimeoutError,
 } from "@blazetrails/redis";
 import type { Pipeline } from "@blazetrails/redis/client";
+import { block } from "@blazetrails/ruby-compat/hash";
 import { afterEach, describe, expect, it } from "vitest";
 import { RedisMock, type Session } from "../support/redis-mock.js";
 
@@ -117,7 +118,7 @@ describe("Client against a scripted server", () => {
     );
   });
 
-  it("raises a protocol error out of a pipeline when exception is false", async () => {
+  it("raises a protocol error out of subscribe and a pipeline without exceptions", async () => {
     await serve(
       () => "foo\r\n",
       async (port) => {
@@ -125,6 +126,11 @@ describe("Client against a scripted server", () => {
         await expect(pong).rejects.toThrow(ProtocolError);
         await expect(pong).rejects.toThrow(`"f" (redis://127.0.0.1:${port})`);
         expect(connections).toBe(2);
+        const subscribed = client(port).subscribe(
+          "a",
+          block(() => {}),
+        );
+        await expect(subscribed).rejects.toThrow(`"f" (redis://127.0.0.1:${port})`);
       },
     );
   });

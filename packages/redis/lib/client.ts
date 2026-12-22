@@ -441,6 +441,8 @@ export class PubSub {
   /** @internal */
   private _raw: IORedis;
   /** @internal */
+  private _config: Config;
+  /** @internal */
   private _events = new Queue<unknown[] | RedisClientError>();
   /** @internal */
   private _channels: Record<string, Set<string>> = {
@@ -450,8 +452,9 @@ export class PubSub {
   };
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  constructor(raw: IORedis) {
+  constructor(raw: IORedis, config: Config) {
     this._raw = raw;
+    this._config = config;
     raw.on("message", (channel: string, message: string) =>
       this._events.push(["message", channel, message]),
     );
@@ -476,7 +479,7 @@ export class PubSub {
       if (this._raw.status === "wait") await this._raw.connect();
       await this._raw.call(type, ...channels);
     } catch (error) {
-      const redisError = _redisClientError(error, command);
+      const redisError = _redisClientError(error, command, this._config);
       if (redisError && !(redisError instanceof RedisClientConnectionError)) {
         this._events.push(redisError);
         return;
@@ -731,7 +734,7 @@ export class Client {
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   async pubsub(): Promise<PubSub> {
-    const sub = new PubSub(await this.ensureConnected(() => this._raw));
+    const sub = new PubSub(await this.ensureConnected(() => this._raw), this.config);
     this._raw = this._raw.duplicate();
     this._raw.on("error", () => {});
     return sub;

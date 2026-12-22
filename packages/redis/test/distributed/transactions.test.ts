@@ -266,7 +266,6 @@ describe.runIf(process.env.REDIS_URL)("TestDistributedTransactions", () => {
         (key) => redis.nodeFor(key).id !== redis.nodeFor(first).id,
       )!;
       otherDb = redis.nodeFor(otherTag)._client.db;
-
       await expect(
         redis.watch(
           first,

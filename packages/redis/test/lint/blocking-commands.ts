@@ -13,7 +13,6 @@ export function BlockingCommands(t: Generic): void {
     await r().rpush("{zap}foo", "s2");
     await r().rpush("{zap}bar", "s1");
     await r().rpush("{zap}bar", "s2");
-
     await r().zadd("{szap}foo", [0, "a", 1, "b", 2, "c"]);
     await r().zadd("{szap}bar", [0, "c", 1, "d", 2, "e"]);
   });
