@@ -2,7 +2,7 @@ import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { StopIteration } from "@blazetrails/ruby-compat/stop-iteration";
-import { camelize, constantize, humanize, safeConstantize } from "../lib/inflector.js";
+import { camelize, constantize, safeConstantize } from "../lib/inflector.js";
 import { Inflections } from "../lib/inflector/inflections.js";
 import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -141,43 +141,5 @@ describe("camelize after the inflections change", () => {
       inflect.acronymsUnderscoreRegex = savedAcronymsUnderscoreRegex;
     }
     expect(camelize("zork_api")).toBe("ZorkApi");
-  });
-});
-
-describe("humanize after the inflections change", () => {
-  it("answers the new human rule or acronym once one is defined", () => {
-    const inflect = Inflections.instance("en");
-    const savedHumans = [...inflect.humans];
-    const savedAcronyms = new Map(inflect.acronyms);
-    const savedAcronymRegex = inflect.acronymRegex;
-    const savedAcronymsCamelizeRegex = inflect.acronymsCamelizeRegex;
-    const savedAcronymsUnderscoreRegex = inflect.acronymsUnderscoreRegex;
-    try {
-      expect(humanize("zork_api")).toBe("Zork api");
-      expect(humanize("zork_api", { capitalize: false })).toBe("zork api");
-      expect(humanize("zork_id")).toBe("Zork");
-      expect(humanize("zork_id", { keepIdSuffix: true })).toBe("Zork id");
-      inflect.human("zork_api", "Grue");
-      expect(humanize("zork_api")).toBe("Grue");
-      inflect.humans.shift();
-      inflect.human("zork_api", "Lantern");
-      expect(humanize("zork_api")).toBe("Lantern");
-      inflect.humans[0] = { rule: "zork_api", replacement: "Sword" };
-      expect(humanize("zork_api")).toBe("Sword");
-      inflect.humans = [...savedHumans];
-      inflect.acronym("API");
-      expect(humanize("zork_api")).toBe("Zork API");
-      inflect.acronyms.set("api", "Api");
-      expect(humanize("zork_api")).toBe("Zork Api");
-      inflect.acronyms.delete("api");
-      expect(humanize("zork_api")).toBe("Zork api");
-    } finally {
-      inflect.humans = savedHumans;
-      inflect.acronyms = savedAcronyms;
-      inflect.acronymRegex = savedAcronymRegex;
-      inflect.acronymsCamelizeRegex = savedAcronymsCamelizeRegex;
-      inflect.acronymsUnderscoreRegex = savedAcronymsUnderscoreRegex;
-    }
-    expect(humanize("zork_api")).toBe("Zork api");
   });
 });

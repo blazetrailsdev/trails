@@ -17,7 +17,6 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
   const { TagBuilder } = await dist("actionview/dist/helpers/tag-helper.js");
   const { Model } = await dist("activemodel/dist/index.js");
   const { unwrappedHtmlEscape } = await dist("activesupport/dist/core-ext/tse/util.js");
-  const { humanize } = await dist("activesupport/dist/inflector.js");
   const { Fallbacks, Simple, backend } = await dist("i18n/dist/index.js");
   const { interpolate } = await dist("i18n/dist/interpolate/ruby.js");
   const { except } = await dist("ruby-compat/dist/hash.js");
@@ -60,7 +59,6 @@ async function load(checkout: string): Promise<[name: string, fn: Fn][]> {
     ["tagOption", () => tagBuilder.tagOption("action", form.action, true)],
     ["prefixTagOption", () => tagBuilder.prefixTagOption("data", "action", "popup#close", true)],
     ["unwrappedHtmlEscape, nothing to escape", () => unwrappedHtmlEscape(form.action)],
-    ["humanize", () => humanize("boost_message")],
     ["interpolate", () => interpolate("Create Boost", { model: "Boost" })],
     [
       "extractNonSymbolDefaultBang",
