@@ -1,3 +1,4 @@
+/.trails/
 /node_modules/
 /doc/
 /log/*.log
@@ -8,6 +9,7 @@
 /<%= this.dummyPath() %>/db/*.sqlite3
 /<%= this.dummyPath() %>/db/*.sqlite3-*
 <% } -%>
+/<%= this.dummyPath() %>/.trails/
 /<%= this.dummyPath() %>/log/*.log
 /<%= this.dummyPath() %>/storage/
 /<%= this.dummyPath() %>/tmp/
