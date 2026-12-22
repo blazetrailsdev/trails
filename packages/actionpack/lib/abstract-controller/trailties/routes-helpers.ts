@@ -102,7 +102,7 @@ Object.defineProperty(RoutesHelpers, "with", {
       const installed = new Map<string, PropertyDescriptor>();
       let isolated = isolatedPrototypes.get(proto);
       if (!isolated) isolatedPrototypes.set(proto, (isolated = Object.create(proto) as object));
-      isolatedHelpers.set(isolated, mod);
+      wiredHelpers.set(proto, mod);
       const isolate = (key: string): void => {
         Object.defineProperty(isolated, key, {
           value: undefined,
@@ -177,14 +177,13 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
   if (namespace !== undefined) {
     const isolated = isolatedPrototypes.get(Object.getPrototypeOf(proto) as object);
     if (isolated) Object.setPrototypeOf(proto, isolated);
+    namespacedPrototypes.add(proto);
     helpers = namespace.trailtieRoutesUrlHelpers!(includePathHelpers);
   } else {
-    for (
-      let o: object | null = proto;
-      o && !helpers;
-      o = Object.getPrototypeOf(o) as object | null
-    ) {
-      helpers = isolatedHelpers.get(o);
+    let isNamespaced = false;
+    for (let o: object | null = proto; o; o = Object.getPrototypeOf(o) as object | null) {
+      isNamespaced ||= namespacedPrototypes.has(o);
+      if (isNamespaced) helpers ??= wiredHelpers.get(o);
     }
   }
   if (helpers === undefined) return;
@@ -218,7 +217,9 @@ export interface RoutesHelpersControllerClass extends RoutesHelpersClassMethods 
 
 const isolatedPrototypes = new WeakMap<object, object>();
 
-const isolatedHelpers = new WeakMap<object, HelperMethodsModule | ClassModule>();
+const namespacedPrototypes = new WeakSet<object>();
+
+const wiredHelpers = new WeakMap<object, HelperMethodsModule | ClassModule>();
 
 const installedMembers = new WeakMap<object, Map<string, PropertyDescriptor>[]>();
 

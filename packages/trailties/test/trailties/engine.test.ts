@@ -1326,7 +1326,6 @@ export class MyMailer extends ActionMailer.Base {}
       const Bukkits = constGet(TopLevel, "Bukkits") as {
         tableNamePrefix: string;
         railtieNamespace(): typeof Engine;
-        MyMailer: new () => object;
       };
       expect(Bukkits.tableNamePrefix).toBe("bukkits_");
       expect(BukkitsEngine.engineName()).toBe("bukkits");

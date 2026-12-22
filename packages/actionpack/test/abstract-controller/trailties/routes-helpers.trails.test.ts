@@ -241,6 +241,15 @@ describe("RoutesHelpers.with (trails)", () => {
     expect(answers(bar)).toEqual([true, true, true]);
     expect(answers(class extends base {})).toEqual([false, true, true]);
     expect((bar as unknown as { _routes: unknown })._routes).toBe(app);
+
+    const application = class extends base {};
+    const session = constSet(Isolated, "Session", class extends application {});
+    RoutesHelpers.inherited(session);
+    expect(answers(session)).toEqual([true, true, true]);
+    expect((session as unknown as { _routes: unknown })._routes).toBe(engine);
+    const below = constSet(TopLevel, "IsolatedBelow", class extends session {});
+    RoutesHelpers.inherited(below);
+    expect((below as unknown as { _routes: unknown })._routes).toBe(app);
   });
 
   it("redefines a getter-only _routes the class extended from UrlFor::ClassMethods", () => {
