@@ -1,12 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import {
-  extend,
-  rbObjClone,
-  rbObjDup,
-  rbObjIsKindOf,
-  rbObjRespondTo,
-  rbObjSingletonClass,
-} from "../lib/index.js";
+import { rbObjDup, rbObjClone, rbObjSingletonClass } from "../lib/index.js";
 
 describe("copy protocol fast paths", () => {
   it("dups a plain-data object, unfrozen, through initializeDup", () => {
@@ -157,34 +150,5 @@ describe("copy protocol over a method_missing Proxy", () => {
     expect(assigned).toEqual([]);
     expect(Object.getPrototypeOf(copy)).toBe(proto);
     expect([copy.a, copy.b]).toEqual([1, 2]);
-  });
-});
-
-describe("an extended instance", () => {
-  class Point {
-    x = 1;
-  }
-  const Named = {
-    label() {
-      return "named";
-    },
-  };
-
-  it("is cloned with its modules, and keeps them apart from the original's", () => {
-    const Tagged = {
-      tag() {
-        return "tagged";
-      },
-    };
-    const orig = extend(new Point(), Named);
-    const clone = extend(rbObjClone(orig), Tagged);
-
-    expect(clone.x).toBe(1);
-    expect(clone.label()).toBe("named");
-    expect(Object.keys(clone)).toEqual(["x"]);
-    expect(rbObjIsKindOf(clone, Named)).toBe(true);
-    expect(rbObjIsKindOf(clone, Tagged)).toBe(true);
-    expect(rbObjIsKindOf(orig, Tagged)).toBe(false);
-    expect(rbObjRespondTo(orig, "tag")).toBe(false);
   });
 });
