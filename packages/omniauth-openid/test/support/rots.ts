@@ -4,7 +4,7 @@ import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
-import { base64ToNum, DiffieHellman, numToBase64 } from "../../lib/rack/openid.js";
+import { DiffieHellman } from "../../lib/rack/openid.js";
 
 const OPENID2_NS = "http://specs.openid.net/auth/2.0";
 const SREG_NS = "http://openid.net/extensions/sreg/1.1";
@@ -23,7 +23,7 @@ export type Storage = Map<string, Association>;
 
 export interface ServerOptions {
   storage?: Storage;
-  dhPrivate?: (consumerPubkey: bigint) => bigint;
+  dhPrivate?: (consumerPubkey: string) => bigint;
 }
 
 function appendArgs(url: string, args: Args): string {
@@ -121,22 +121,21 @@ class DiffieHellmanSHA1ServerSession {
   allowedAssocTypes = ["HMAC-SHA1"];
   hashFunc = Digest.SHA1;
   private dh: DiffieHellman;
-  private consumerPubkey: bigint;
+  private consumerPubkey: string;
 
   constructor(message: Args, dhPrivate: ServerOptions["dhPrivate"]) {
-    this.consumerPubkey = base64ToNum(message["dh_consumer_public"]);
-    this.dh = new DiffieHellman(
-      message["dh_modulus"] == null ? null : base64ToNum(message["dh_modulus"]),
-      message["dh_gen"] == null ? null : base64ToNum(message["dh_gen"]),
-      dhPrivate?.(this.consumerPubkey),
-    );
+    this.consumerPubkey = message["dh_consumer_public"];
+    this.dh = new DiffieHellman(dhPrivate?.(this.consumerPubkey));
   }
 
   answer(secret: Uint8Array): Args {
-    const macKey = this.dh.xorSecret(this.hashFunc, this.consumerPubkey, secret);
     return {
-      dh_server_public: numToBase64(this.dh.public),
-      enc_mac_key: Base64.strictEncode64(macKey),
+      dh_server_public: this.dh.public,
+      enc_mac_key: this.dh.xorSecret(
+        this.hashFunc,
+        this.consumerPubkey,
+        Base64.strictEncode64(secret),
+      ),
     };
   }
 }

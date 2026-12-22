@@ -5,12 +5,9 @@ import { MockRequest, type RackEnv } from "@blazetrails/rack";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import {
-  AssociationManager,
   Consumer,
   DiffieHellman,
   Memory,
-  Message,
-  numToBase64,
   OpenID,
   OpenIDError,
   type FailureResponse,
@@ -213,9 +210,9 @@ describe("Consumer#complete", () => {
     }
   });
 
-  it("raises for a namespace Message does not allow", async () => {
+  it("raises for a namespace check_for_fields does not know", async () => {
     await expect(complete(message("http://bogus/", [], []))).rejects.toThrow(
-      "Invalid null namespace: http://bogus/",
+      `check_for_fields doesn't know about namespace "http://bogus/"`,
     );
   });
 
@@ -259,50 +256,6 @@ describe("Consumer#complete", () => {
   });
 });
 
-describe("AssociationManager#extract_association", () => {
-  const answer = {
-    ns: OPENID2_NS,
-    assoc_type: "HMAC-SHA1",
-    session_type: "DH-SHA1",
-    assoc_handle: "h",
-    expires_in: "60",
-    mac_key: "c2VjcmV0",
-  };
-  const extract = (args: Record<string, string>) =>
-    new AssociationManager(new Memory(), "http://p/").extractAssociation(
-      Message.fromOpenidArgs(args),
-      AssociationManager.createSession("DH-SHA1"),
-    );
-
-  it.each([
-    [
-      { session_type: "no-encryption" },
-      "Session type mismatch. Expected DH-SHA1, got no-encryption",
-    ],
-    [
-      { assoc_type: "HMAC-SHA256" },
-      "Unsupported assoc_type for session DH-SHA1 returned: HMAC-SHA256",
-    ],
-    [{ expires_in: "soon" }, "Invalid expires_in field: soon"],
-    [
-      {},
-      `Malformed response for DH-SHA1 session: <${OPENID2_NS}>dh_server_public not in this message`,
-    ],
-  ])("refuses %o", (override, message) => {
-    expect(() => extract({ ...answer, ...override })).toThrow(message);
-  });
-
-  it("accepts an OpenID 1 provider's no-encryption answer", () => {
-    const { ns: _ns, session_type: _sessionType, ...openid1 } = answer;
-    expect(extract(openid1)).toEqual({
-      handle: "h",
-      secret: new TextEncoder().encode("secret"),
-      expiresIn: 60,
-      assocType: "HMAC-SHA1",
-    });
-  });
-});
-
 describe("Rack::OpenID association failures", () => {
   function provider(respond: () => HTTPResponse): (string | null)[] {
     const seen: (string | null)[] = [];
@@ -319,11 +272,19 @@ describe("Rack::OpenID association failures", () => {
     return seen;
   }
 
-  const dhAnswer = () => {
-    const secret = Base64.strictEncode64(new Uint8Array(32));
-    const server = numToBase64(new DiffieHellman().public);
-    return `ns:${OPENID2_NS}\nassoc_type:HMAC-SHA256\nsession_type:DH-SHA256\nassoc_handle:h\nexpires_in:60\ndh_server_public:${server}\nenc_mac_key:${secret}\n`;
+  const VALID: Record<string, string> = {
+    ns: OPENID2_NS,
+    assoc_type: "HMAC-SHA256",
+    session_type: "DH-SHA256",
+    assoc_handle: "h",
+    expires_in: "60",
+    dh_server_public: new DiffieHellman().public,
+    enc_mac_key: Base64.strictEncode64(new Uint8Array(32)),
   };
+  const kv = (args: Record<string, string>) =>
+    Object.entries(args)
+      .map(([k, v]) => `${k}:${v}\n`)
+      .join("");
 
   async function begin(store: Memory): Promise<unknown> {
     return new Consumer({}, store)
@@ -331,19 +292,32 @@ describe("Rack::OpenID association failures", () => {
       .redirectUrl("http://example.org/", "http://example.org/complete");
   }
 
-  it.each([
-    ["no assoc_type", 200, `ns:${OPENID2_NS}\nassoc_handle:h\n`],
-    ["an unknown ns", 200, "ns:http://bogus/\n"],
-    ["another error", 400, `ns:${OPENID2_NS}\nerror:no\n`],
-  ])("does not retry a weaker session on %s", async (_name, code, body) => {
-    const seen = provider(() => ({ code, headers: {}, body }));
+  it.each<[string, Record<string, string>]>([
+    ["assoc_type", { assoc_type: "" }],
+    ["session_type", { session_type: "no-encryption", mac_key: "AAAA" }],
+    ["assoc_handle", { assoc_handle: "" }],
+    ["expires_in", { expires_in: "soon" }],
+    ["dh_server_public", { dh_server_public: "" }],
+    ["enc_mac_key", { enc_mac_key: "AAAA" }],
+  ])("does not save or retry a weaker session on a bad %s", async (_name, override) => {
+    const store = new Memory();
+    const seen = provider(() => ({ code: 200, headers: {}, body: kv({ ...VALID, ...override }) }));
+
+    await expect(begin(store)).rejects.toThrow(OpenIDError);
+    expect(seen).toEqual(["DH-SHA256"]);
+    expect(store.associations.size).toBe(0);
+  });
+
+  it("does not retry a weaker session on another error", async () => {
+    const body = kv({ ns: OPENID2_NS, error: "no" });
+    const seen = provider(() => ({ code: 400, headers: {}, body }));
 
     await expect(begin(new Memory())).rejects.toThrow(OpenIDError);
     expect(seen).toEqual(["DH-SHA256"]);
   });
 
   it("rejects when the store throws", async () => {
-    provider(() => ({ code: 200, headers: {}, body: dhAnswer() }));
+    provider(() => ({ code: 200, headers: {}, body: kv(VALID) }));
     const store = new Memory();
     store.saveAssociation = () => {
       throw new Error("store is down");
@@ -351,36 +325,20 @@ describe("Rack::OpenID association failures", () => {
 
     await expect(begin(store)).rejects.toThrow(OpenIDError);
   });
-
-  it("names the network and status errors as ruby-openid does", async () => {
-    const request = () =>
-      new AssociationManager(new Memory(), "http://p/").requestAssociation(
-        "HMAC-SHA256",
-        "DH-SHA256",
-      );
-
-    provider(() => {
-      throw new Error("refused");
-    });
-    await expect(request()).rejects.toThrow("Unable to contact OpenID server: refused");
-    provider(() => ({ code: 500, headers: {}, body: "" }));
-    await expect(request()).rejects.toThrow("bad status code from server http://p/: 500");
-  });
 });
 
 describe("Rack::OpenID Diffie-Hellman association", () => {
   it("hashes a shared secret with a leading zero byte in its shortest form", () => {
-    const consumer = new DiffieHellman(null, null, 1021n);
-    const server = new DiffieHellman(null, null, 227n);
-    const xor = (algorithm: typeof Digest.SHA1, size: number) =>
-      Array.from(
-        consumer.xorSecret(algorithm, server.public, new Uint8Array(size).fill(0x6b)),
-        (b) => b.toString(16).padStart(2, "0"),
-      ).join("");
+    const consumer = new DiffieHellman(1021n);
+    const server = new DiffieHellman(227n);
+    const secret = (size: number) => Base64.strictEncode64(new Uint8Array(size).fill(0x6b));
+    const hex = (s: string) =>
+      Array.from(Base64.decode64(s), (b) => b.toString(16).padStart(2, "0")).join("");
 
-    expect(consumer.getSharedSecret(server.public).toString(2)).toHaveLength(1015);
-    expect(xor(Digest.SHA1, 20)).toBe("21bf014241de4835ad62b746d7da6bb18f148965");
-    expect(xor(Digest.SHA256, 32)).toBe(
+    expect(hex(consumer.xorSecret(Digest.SHA1, server.public, secret(20)))).toBe(
+      "21bf014241de4835ad62b746d7da6bb18f148965",
+    );
+    expect(hex(consumer.xorSecret(Digest.SHA256, server.public, secret(32)))).toBe(
       "95eeffaf5b90208aaab4e919b7a9bca62ad1a762fbad67795299b3f07a8c909f",
     );
   });
@@ -388,7 +346,7 @@ describe("Rack::OpenID Diffie-Hellman association", () => {
   it.each(["DH-SHA256", "DH-SHA1"])(
     "saves the provider's MAC key when a %s shared secret has a leading zero byte",
     async (sessionType) => {
-      const q = DiffieHellman.DEFAULT_MOD;
+      const q = DiffieHellman.MODULUS;
       const storage: Storage = new Map();
       const seen: (string | null)[] = [];
       const server = new ServerApp(
@@ -397,9 +355,13 @@ describe("Rack::OpenID Diffie-Hellman association", () => {
           storage,
           dhPrivate(consumerPubkey) {
             let priv = 1n;
-            let shared = consumerPubkey;
+            const base = Base64.decode64(consumerPubkey).reduce(
+              (n, x) => (n << 8n) | BigInt(x),
+              0n,
+            );
+            let shared = base;
             while (shared >> 1015n !== 0n || shared >> 1008n === 0n) {
-              shared = (shared * consumerPubkey) % q;
+              shared = (shared * base) % q;
               priv += 1n;
             }
             return priv;

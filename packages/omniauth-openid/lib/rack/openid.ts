@@ -15,7 +15,6 @@ import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { IndexError } from "@blazetrails/ruby-compat/index-error";
-import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbNilCheck } from "@blazetrails/ruby-compat/no-method-error";
 import { rbInspect, rbObjAsString, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -81,525 +80,48 @@ type Hooks = {
   removeAssociation(handle: string): boolean;
 };
 
-const OPENID1_NS = "http://openid.net/signon/1.0";
-const OPENID11_NS = "http://openid.net/signon/1.1";
-const OPENID1_NAMESPACES = [OPENID1_NS, OPENID11_NS];
-const OPENID2_NS = "http://specs.openid.net/auth/2.0";
-const OPENID_NS = ":openid_namespace";
-const NO_DEFAULT = ":no_default";
-
-/** @noRailsEquivalent PERMANENT */
-export class OpenIDError extends Error {}
-
-/** @noRailsEquivalent PERMANENT */
-export class ProtocolError extends OpenIDError {}
-
-/** @noRailsEquivalent PERMANENT */
-export class KVPostNetworkError extends OpenIDError {}
-
-/** @noRailsEquivalent PERMANENT */
-export class HTTPStatusError extends OpenIDError {}
-
-/** @noRailsEquivalent PERMANENT */
-export class InvalidOpenIDNamespace extends Error {}
-
-/** @noRailsEquivalent PERMANENT */
-export class KeyNotFound extends IndexError {}
-
-/** @noRailsEquivalent PERMANENT */
-export class ServerError extends OpenIDError {
-  /** @noRailsEquivalent PERMANENT */
-  errorText: string;
-  /** @noRailsEquivalent PERMANENT */
-  errorCode: string | null;
-  /** @noRailsEquivalent PERMANENT */
-  msg: Message;
-
-  constructor(errorText: string, errorCode: string | null, msg: Message) {
-    super(errorText);
-    this.errorText = errorText;
-    this.errorCode = errorCode;
-    this.msg = msg;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  static fromMessage(msg: Message): ServerError {
-    const errorText = msg.getArg(OPENID_NS, "error", "<no error message supplied>")!;
-    const errorCode = msg.getArg(OPENID_NS, "error_code");
-    return new this(errorText, errorCode, msg);
-  }
-}
-
-/** @noRailsEquivalent PERMANENT */
-export class Message {
-  /** @noRailsEquivalent PERMANENT */
-  args: Record<string, string> = {};
-  /** @noRailsEquivalent PERMANENT */
-  bareArgs: Record<string, string> = {};
-  /** @noRailsEquivalent PERMANENT */
-  implicit = false;
-  /** @noRailsEquivalent PERMANENT */
-  openidNsUri: string | null = null;
-
-  /** @noRailsEquivalent PERMANENT */
-  static fromPostArgs(args: Record<string, unknown>): Message {
-    const m = new Message();
-    const openidArgs: Record<string, string> = {};
-    for (const [key, value] of Object.entries(args)) {
-      if (Array.isArray(value)) {
-        throw new ArgumentError(
-          `Query dict must have one value for each key, not lists of values.  Query is ${rbInspect(args)}`,
-        );
-      }
-      if (!key.startsWith("openid.")) {
-        m.bareArgs[key] = value as string;
-      } else {
-        openidArgs[key.slice("openid.".length)] = value as string;
-      }
-    }
-    m._fromOpenidArgs(openidArgs);
-    return m;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  static fromOpenidArgs(openidArgs: Record<string, string>): Message {
-    const m = new Message();
-    m._fromOpenidArgs(openidArgs);
-    return m;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  _fromOpenidArgs(openidArgs: Record<string, string>): void {
-    for (const [key, value] of Object.entries(openidArgs)) {
-      if (key === "ns") this.setOpenidNamespace(value, false);
-      else this.args[key] = value;
-    }
-    if (this.getOpenidNamespace() == null) {
-      this.setOpenidNamespace(OPENID1_NS, true);
-    }
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  toPostArgs(): Record<string, string> {
-    const args = { ...this.bareArgs };
-    if (!this.implicit) args["openid.ns"] = this.openidNsUri!;
-    for (const [key, value] of Object.entries(this.args)) args[`openid.${key}`] = value;
-    return args;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  static fromKvform(kvformString: string): Message {
-    const pairs = kvformString.split("\n").filter((line) => line.includes(":"));
-    return Message.fromOpenidArgs(
-      Object.fromEntries(
-        pairs.map((line) => {
-          const [k, ...v] = line.split(":");
-          return [k.trim(), v.join(":").trim()];
-        }),
-      ),
-    );
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  static fromHttpResponse(response: { body: unknown; code?: number }, serverUrl: string): Message {
-    const msg = Message.fromKvform(String(response.body));
-    switch (response.code) {
-      case 200:
-      case 206:
-        return msg;
-      case 400:
-        throw ServerError.fromMessage(msg);
-      default:
-        throw new HTTPStatusError(`bad status code from server ${serverUrl}: ${response.code}`);
-    }
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  setOpenidNamespace(openidNsUri: string, implicit: boolean): void {
-    if (![...OPENID1_NAMESPACES, OPENID2_NS].includes(openidNsUri)) {
-      throw new InvalidOpenIDNamespace(`Invalid null namespace: ${openidNsUri}`);
-    }
-    this.implicit = implicit;
-    this.openidNsUri = openidNsUri;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  getOpenidNamespace(): string | null {
-    return this.openidNsUri;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  isOpenid1(): boolean {
-    return OPENID1_NAMESPACES.includes(this.openidNsUri!);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  isKey(namespace: string, nsKey: string): boolean {
-    if (namespace === OPENID_NS) namespace = this.openidNsUri!;
-    return namespace === this.openidNsUri && Object.hasOwn(this.args, nsKey);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  getArg(namespace: string, key: string, defaultValue: string | null = null): string | null {
-    if (namespace === OPENID_NS) namespace = this.openidNsUri!;
-    if (this.isKey(namespace, key)) return this.args[key];
-    if (defaultValue === NO_DEFAULT) {
-      throw new KeyNotFound(`<${namespace}>${key} not in this message`);
-    }
-    return defaultValue;
-  }
-}
-
-/** @noRailsEquivalent PERMANENT */
-export async function makeKvPost(requestMessage: Message, serverUrl: string): Promise<Message> {
-  const httpResponse = await new Promise<{ body: unknown; code?: number }>((resolve, reject) =>
-    http.post(serverUrl, requestMessage.toPostArgs(), (body, _headers, code) =>
-      code == null
-        ? reject(
-            new KVPostNetworkError(
-              `Unable to contact OpenID server: ${body instanceof Error ? body.message : String(body)}`,
-            ),
-          )
-        : resolve({ body, code }),
-    ),
-  );
-  return Message.fromHttpResponse(httpResponse, serverUrl);
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function numToBinary(n: bigint): Uint8Array {
-  let bits = n.toString(2);
-  const prepend = 8 - (bits.length % 8);
-  bits = "0".repeat(prepend) + bits;
-  return pack([bits], "B*");
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function numToBase64(l: bigint): string {
-  return Base64.strictEncode64(numToBinary(l));
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function fromBase64(s: string): Uint8Array {
-  const withoutNewlines = s.replace(/[\r\n]+/g, "");
-  if (!/^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(withoutNewlines)) {
-    throw new ArgumentError(`Malformed input: ${rbInspect(s)}`);
-  }
-  return Base64.decode64(withoutNewlines);
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function binaryToNum(s: Uint8Array): bigint {
-  return s.reduce((num, x) => (num << 8n) | BigInt(x), 0n);
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function base64ToNum(s: string): bigint {
-  return binaryToNum(fromBase64(s));
-}
-
 /** @noRailsEquivalent PERMANENT */
 export class DiffieHellman {
   /** @noRailsEquivalent PERMANENT */
-  static DEFAULT_MOD =
+  static MODULUS =
     155172898181473697471232257763715539915724801966915404479707795314057629378541917580651227423698188993727816152646631438561595825688188889951272158842675419950341258706556549803580104870537681476726513255747040765857479291291572334510643245094715007229621094194349783925984760375594985848253359305585439638443n;
   /** @noRailsEquivalent PERMANENT */
-  static DEFAULT_GEN = 2n;
+  private: bigint;
   /** @noRailsEquivalent PERMANENT */
-  modulus: bigint;
-  /** @noRailsEquivalent PERMANENT */
-  generator: bigint;
-  /** @noRailsEquivalent PERMANENT */
-  public!: bigint;
-  /** @noRailsEquivalent PERMANENT */
-  private!: bigint;
+  public: string;
 
-  /** @noRailsEquivalent PERMANENT */
-  static fromDefaults(): DiffieHellman {
-    return new DiffieHellman(DiffieHellman.DEFAULT_MOD, DiffieHellman.DEFAULT_GEN);
-  }
-
-  constructor(
-    modulus: bigint | null = null,
-    generator: bigint | null = null,
-    priv: bigint | null = null,
-  ) {
-    this.modulus = modulus == null ? DiffieHellman.DEFAULT_MOD : modulus;
-    this.generator = generator == null ? DiffieHellman.DEFAULT_GEN : generator;
-    this.setPrivate(
-      priv == null ? (BigInt(`0x${SecureRandom.hex(144)}`) % (this.modulus - 2n)) + 1n : priv,
-    );
+  constructor(priv = (BigInt(`0x${SecureRandom.hex(144)}`) % (DiffieHellman.MODULUS - 2n)) + 1n) {
+    this.private = priv;
+    this.public = Base64.strictEncode64(DiffieHellman.numToBinary(this.powermod(2n)));
   }
 
   /** @noRailsEquivalent PERMANENT */
-  getSharedSecret(composite: bigint): bigint {
-    return DiffieHellman.powermod(composite, this.private, this.modulus);
+  static numToBinary(n: bigint): Uint8Array {
+    const bits = n.toString(2);
+    return pack(["0".repeat(8 - (bits.length % 8)) + bits], "B*");
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  powermod(x: bigint): bigint {
+    let y = 1n;
+    for (let n = this.private; n !== 0n; n >>= 1n) {
+      if (n & 1n) y = (y * x) % DiffieHellman.MODULUS;
+      x = (x * x) % DiffieHellman.MODULUS;
+    }
+    return y;
   }
 
   /** @noRailsEquivalent PERMANENT */
   xorSecret(
     algorithm: { digest(text: Uint8Array): Uint8Array },
-    composite: bigint,
-    secret: Uint8Array,
-  ): Uint8Array {
-    const dhShared = this.getSharedSecret(composite);
-    const packedDhShared = numToBinary(dhShared);
-    const hashedDhShared = algorithm.digest(packedDhShared);
-    return DiffieHellman.strxor(secret, hashedDhShared);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  isUsingDefaultValues(): boolean {
-    return (
-      this.generator === DiffieHellman.DEFAULT_GEN && this.modulus === DiffieHellman.DEFAULT_MOD
-    );
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  setPrivate(priv: bigint): void {
-    this.private = priv;
-    this.public = DiffieHellman.powermod(this.generator, this.private, this.modulus);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  static strxor(s: Uint8Array, t: Uint8Array): Uint8Array {
-    if (s.length !== t.length) {
-      throw new ArgumentError(
-        `strxor: lengths don't match. Inputs were ${rbInspect(s)} and ${rbInspect(t)}`,
-      );
-    }
-    return s.map((sb, i) => sb ^ t[i]);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  static powermod(x: bigint, n: bigint, q: bigint): bigint {
-    let nP = n;
-    let yP = 1n;
-    let zP = x;
-    while (nP !== 0n) {
-      if ((nP & 1n) === 1n) {
-        yP = (yP * zP) % q;
-      }
-      nP = nP >> 1n;
-      zP = (zP * zP) % q;
-    }
-    return yP;
-  }
-}
-
-/** @noRailsEquivalent PERMANENT */
-export abstract class DiffieHellmanSession {
-  /** @noRailsEquivalent PERMANENT */
-  static sessionType: string;
-  /** @noRailsEquivalent PERMANENT */
-  static secretSize: number;
-  /** @noRailsEquivalent PERMANENT */
-  static allowedAssocTypes: string[];
-  /** @noRailsEquivalent PERMANENT */
-  static hashfunc: { digest(text: Uint8Array): Uint8Array };
-  /** @noRailsEquivalent PERMANENT */
-  dh: DiffieHellman;
-
-  constructor(dh: DiffieHellman | null = null) {
-    if (dh == null) {
-      dh = DiffieHellman.fromDefaults();
-    }
-    this.dh = dh;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  getRequest(): Record<string, string> {
-    const args: Record<string, string> = { dh_consumer_public: numToBase64(this.dh.public) };
-    if (!this.dh.isUsingDefaultValues()) {
-      args["dh_modulus"] = numToBase64(this.dh.modulus);
-      args["dh_gen"] = numToBase64(this.dh.generator);
-    }
-
-    return args;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  extractSecret(response: Message): Uint8Array {
-    const dhServerPublic64 = response.getArg(OPENID_NS, "dh_server_public", NO_DEFAULT)!;
-    const encMacKey64 = response.getArg(OPENID_NS, "enc_mac_key", NO_DEFAULT)!;
-    const dhServerPublic = base64ToNum(dhServerPublic64);
-    const encMacKey = fromBase64(encMacKey64);
-    return this.dh.xorSecret(
-      (this.constructor as typeof DiffieHellmanSession).hashfunc,
-      dhServerPublic,
-      encMacKey,
-    );
-  }
-}
-
-/** @noRailsEquivalent PERMANENT */
-export class DiffieHellmanSHA1Session extends DiffieHellmanSession {
-  /** @noRailsEquivalent PERMANENT */
-  static override sessionType = "DH-SHA1";
-  /** @noRailsEquivalent PERMANENT */
-  static override secretSize = 20;
-  /** @noRailsEquivalent PERMANENT */
-  static override allowedAssocTypes = ["HMAC-SHA1"];
-  /** @noRailsEquivalent PERMANENT */
-  static override hashfunc = Digest.SHA1;
-}
-
-/** @noRailsEquivalent PERMANENT */
-export class DiffieHellmanSHA256Session extends DiffieHellmanSession {
-  /** @noRailsEquivalent PERMANENT */
-  static override sessionType = "DH-SHA256";
-  /** @noRailsEquivalent PERMANENT */
-  static override secretSize = 32;
-  /** @noRailsEquivalent PERMANENT */
-  static override allowedAssocTypes = ["HMAC-SHA256"];
-  /** @noRailsEquivalent PERMANENT */
-  static override hashfunc = Digest.SHA256;
-}
-
-/** @noRailsEquivalent PERMANENT */
-export class NoEncryptionSession {
-  /** @noRailsEquivalent PERMANENT */
-  static sessionType = "no-encryption";
-  /** @noRailsEquivalent PERMANENT */
-  static allowedAssocTypes = ["HMAC-SHA1", "HMAC-SHA256"];
-
-  /** @noRailsEquivalent PERMANENT */
-  getRequest(): Record<string, string> {
-    return {};
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  extractSecret(response: Message): Uint8Array {
-    const macKey64 = response.getArg(OPENID_NS, "mac_key", NO_DEFAULT)!;
-    return fromBase64(macKey64);
-  }
-}
-
-type AssocSession = DiffieHellmanSession | NoEncryptionSession;
-type AssocSessionClass = typeof DiffieHellmanSession | typeof NoEncryptionSession;
-type Association = { handle: string; secret: Uint8Array; expiresIn: number; assocType: string };
-
-/** @noRailsEquivalent PERMANENT */
-export class AssociationManager {
-  /** @noRailsEquivalent PERMANENT */
-  store: Store;
-  /** @noRailsEquivalent PERMANENT */
-  serverUrl: string;
-  /** @noRailsEquivalent PERMANENT */
-  compatibilityMode: boolean;
-
-  /** @noRailsEquivalent PERMANENT */
-  static createSession(sessionType: string): AssocSession {
-    switch (sessionType) {
-      case "no-encryption":
-        return new NoEncryptionSession();
-      case "DH-SHA1":
-        return new DiffieHellmanSHA1Session();
-      case "DH-SHA256":
-        return new DiffieHellmanSHA256Session();
-      default:
-        throw new ArgumentError(`Unknown association session type: ${rbInspect(sessionType)}`);
-    }
-  }
-
-  constructor(store: Store, serverUrl: string, compatibilityMode = false) {
-    this.store = store;
-    this.serverUrl = serverUrl;
-    this.compatibilityMode = compatibilityMode;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  async requestAssociation(assocType: string, sessionType: string): Promise<Association> {
-    const [assocSession, args] = this.createAssociateRequest(assocType, sessionType);
-    const response = await makeKvPost(args, this.serverUrl);
-    return this.extractAssociation(response, assocSession);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  createAssociateRequest(assocType: string, sessionType: string): [AssocSession, Message] {
-    const assocSession = AssociationManager.createSession(sessionType);
-    const args: Record<string, string> = {
-      mode: "associate",
-      assoc_type: assocType,
-    };
-
-    if (!this.compatibilityMode) {
-      args["ns"] = OPENID2_NS;
-    }
-
-    const assocSessionType = (assocSession.constructor as AssocSessionClass).sessionType;
-    if (!this.compatibilityMode || assocSessionType !== "no-encryption") {
-      args["session_type"] = assocSessionType;
-    }
-
-    Object.assign(args, assocSession.getRequest());
-    const message = Message.fromOpenidArgs(args);
-    return [assocSession, message];
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  getOpenid1SessionType(assocResponse: Message): string {
-    let sessionType = assocResponse.getArg(OPENID_NS, "session_type");
-    if (sessionType === "no-encryption") {
-      warn(`WARNING: ${this.serverUrl} sent 'no-encryption'for OpenID 1.X`);
-    } else if (sessionType === "" || sessionType == null) {
-      sessionType = "no-encryption";
-    }
-
-    return sessionType;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  static extractExpiresIn(message: Message): number {
-    const expiresInStr = message.getArg(OPENID_NS, "expires_in", NO_DEFAULT)!;
-    if (!/^\d+$/.test(expiresInStr)) {
-      throw new ProtocolError(`Invalid expires_in field: ${expiresInStr}`);
-    }
-    return Number.parseInt(expiresInStr, 10);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  extractAssociation(assocResponse: Message, assocSession: AssocSession): Association {
-    const assocType = assocResponse.getArg(OPENID_NS, "assoc_type", NO_DEFAULT)!;
-    const assocHandle = assocResponse.getArg(OPENID_NS, "assoc_handle", NO_DEFAULT)!;
-    const expiresIn = AssociationManager.extractExpiresIn(assocResponse);
-
-    let sessionType: string;
-    if (assocResponse.isOpenid1()) {
-      sessionType = this.getOpenid1SessionType(assocResponse);
-    } else {
-      sessionType = assocResponse.getArg(OPENID2_NS, "session_type", NO_DEFAULT)!;
-    }
-
-    let klass = assocSession.constructor as AssocSessionClass;
-    if (klass.sessionType !== sessionType) {
-      if (assocResponse.isOpenid1() && sessionType === "no-encryption") {
-        assocSession = new NoEncryptionSession();
-        klass = NoEncryptionSession;
-      } else {
-        throw new ProtocolError(
-          `Session type mismatch. Expected ${klass.sessionType}, got ${sessionType}`,
-        );
-      }
-    }
-
-    if (!klass.allowedAssocTypes.includes(assocType)) {
-      throw new ProtocolError(
-        `Unsupported assoc_type for session ${klass.sessionType} returned: ${assocType}`,
-      );
-    }
-
-    let secret: Uint8Array;
-    try {
-      secret = assocSession.extractSecret(assocResponse);
-    } catch (why) {
-      if (!(why instanceof KeyNotFound || why instanceof ArgumentError)) throw why;
-      throw new ProtocolError(
-        `Malformed response for ${klass.sessionType} session: ${why.message}`,
-      );
-    }
-
-    return { handle: assocHandle, secret, expiresIn, assocType };
+    composite: string,
+    secret: string,
+  ): string {
+    const num = Base64.decode64(composite).reduce((n, x) => (n << 8n) | BigInt(x), 0n);
+    const hashed = algorithm.digest(DiffieHellman.numToBinary(this.powermod(num)));
+    const bytes = Base64.decode64(secret);
+    if (bytes.length !== hashed.length) throw new OpenIDError("strxor: lengths don't match.");
+    return Base64.strictEncode64(bytes.map((b, i) => b ^ hashed[i]));
   }
 }
 
@@ -612,34 +134,56 @@ const { associate, saveAssociation, loadAssociation, removeAssociation } = npmHo
 
 /** @noRailsEquivalent PERMANENT */
 npmHooks.associate = (provider, callback, strict, algorithm = "DH-SHA256") => {
-  const compatibilityMode = !provider.version.includes("2.0");
-  if (compatibilityMode) algorithm = "DH-SHA1";
+  const openid2 = provider.version.includes("2.0");
+  if (!openid2) algorithm = "DH-SHA1";
   const store = currentStore.getStore();
   if (store === undefined || algorithm.startsWith("no-encryption"))
     return associate(provider, callback, strict, algorithm);
-  new AssociationManager(store, provider.endpoint, compatibilityMode)
-    .requestAssociation(algorithm.replace("DH", "HMAC"), algorithm)
-    .then(async (assoc) => {
-      await store.saveAssociation(
-        provider,
-        assoc.assocType === "HMAC-SHA1" ? "sha1" : "sha256",
-        assoc.handle,
-        Base64.strictEncode64(assoc.secret),
-        assoc.expiresIn,
-      );
-      callback(null, { assoc_handle: assoc.handle });
-    })
-    .catch((why: unknown) => {
-      if (
-        why instanceof ServerError &&
-        why.errorCode === "unsupported-type" &&
-        !why.msg.isOpenid1()
-      ) {
+  const dh = new DiffieHellman();
+  const args = {
+    ...(openid2 ? { "openid.ns": OPENID2_NS } : {}),
+    "openid.mode": "associate",
+    "openid.assoc_type": algorithm.replace("DH", "HMAC"),
+    "openid.session_type": algorithm,
+    "openid.dh_consumer_public": dh.public,
+  };
+  new Promise<Record<string, string>>((resolve, reject) =>
+    http.post(provider.endpoint, args, (body, _headers, code) =>
+      code === 200 || code === 400
+        ? resolve(
+            Object.fromEntries(
+              Array.from(String(body).matchAll(/^([^:\n]*):(.*?)\r?$/gm), ([, k, v]) => [k, v]),
+            ),
+          )
+        : reject(new OpenIDError("HTTP request failed")),
+    ),
+  )
+    .then(async (response) => {
+      if (openid2 && response["error_code"] === "unsupported-type") {
         const fallback = algorithm === "DH-SHA1" ? "no-encryption-256" : "DH-SHA1";
         return npmHooks.associate(provider, callback, strict, fallback);
       }
-      callback(why);
-    });
+      if (
+        response["session_type"] !== algorithm ||
+        response["assoc_type"] !== args["openid.assoc_type"] ||
+        !/^\d+$/.test(response["expires_in"]) ||
+        !response["assoc_handle"] ||
+        !response["dh_server_public"] ||
+        !response["enc_mac_key"]
+      )
+        throw new OpenIDError(response["error"] ?? `Malformed response for ${algorithm} session`);
+      const [hashfunc, type] =
+        algorithm === "DH-SHA1" ? [Digest.SHA1, "sha1"] : [Digest.SHA256, "sha256"];
+      await store.saveAssociation(
+        provider,
+        type,
+        response["assoc_handle"],
+        dh.xorSecret(hashfunc, response["dh_server_public"], response["enc_mac_key"]),
+        Number(response["expires_in"]),
+      );
+      callback(null, response);
+    })
+    .catch(callback);
 };
 /** @noRailsEquivalent PERMANENT */
 npmHooks.saveAssociation = (provider, type, handle, secret, expiry, callback) => {
@@ -692,6 +236,8 @@ export abstract class Response {
   }
 }
 
+const OPENID1_NAMESPACES = ["http://openid.net/signon/1.0", "http://openid.net/signon/1.1"];
+const OPENID2_NS = "http://specs.openid.net/auth/2.0";
 const SREG_NS_URIS = ["http://openid.net/extensions/sreg/1.1", "http://openid.net/sreg/1.0"];
 const AX_NS_URI = "http://openid.net/srv/ax/1.0";
 const NS_ALIASES: Record<string, string> = { [SREG_NS_URIS[0]]: "sreg", [AX_NS_URI]: "ax" };
@@ -830,21 +376,11 @@ export class FetchResponse {
 export class FailureResponse extends Response {
   static override STATUS = "failure";
   /** @noRailsEquivalent PERMANENT */
-  message: string | null;
-  /** @noRailsEquivalent PERMANENT */
-  contact: string | null;
-  /** @noRailsEquivalent PERMANENT */
-  reference: string | null;
+  message: string;
 
-  constructor(
-    message: string | null,
-    contact: string | null = null,
-    reference: string | null = null,
-  ) {
+  constructor(message: string) {
     super();
     this.message = message;
-    this.contact = contact;
-    this.reference = reference;
   }
 }
 
@@ -914,101 +450,7 @@ export class CheckIDRequest {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export class IdResHandler {
-  /** @noRailsEquivalent PERMANENT */
-  message: Message;
-  /** @noRailsEquivalent PERMANENT */
-  currentUrl: string;
-  /** @noRailsEquivalent PERMANENT */
-  store: Store | null;
-  /** @noRailsEquivalent PERMANENT */
-  endpoint: Response["endpoint"];
-  /** @noRailsEquivalent PERMANENT */
-  _signedList: string[] | null = null;
-
-  constructor(
-    message: Message,
-    currentUrl: string,
-    store: Store | null = null,
-    endpoint: Response["endpoint"] = null,
-  ) {
-    this.store = store;
-    this.message = message;
-    this.endpoint = endpoint;
-    this.currentUrl = currentUrl;
-    this.idRes();
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  idRes(): void {
-    this.checkForFields();
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  openidNamespace(): string | null {
-    return this.message.getOpenidNamespace();
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  fetch(field: string, defaultValue: string | null = NO_DEFAULT): string | null {
-    return this.message.getArg(OPENID_NS, field, defaultValue);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  signedList(): string[] {
-    if (this._signedList == null) {
-      const signedListStr = this.fetch("signed", null);
-      if (signedListStr == null) {
-        throw new ProtocolError("Response missing signed list");
-      }
-
-      this._signedList = signedListStr.split(",");
-    }
-    return this._signedList;
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  checkForFields(): void {
-    const basicFields = ["return_to", "assoc_handle", "sig", "signed"];
-    const basicSigFields = ["return_to", "identity"];
-    let requireFields: string[];
-    let requireSigs: string[];
-
-    switch (this.openidNamespace()) {
-      case OPENID2_NS:
-        requireFields = [...basicFields, "op_endpoint"];
-        requireSigs = [
-          ...basicSigFields,
-          "response_nonce",
-          "claimed_id",
-          "assoc_handle",
-          "op_endpoint",
-        ];
-        break;
-      case OPENID1_NS:
-      case OPENID11_NS:
-        requireFields = [...basicFields, "identity"];
-        requireSigs = basicSigFields;
-        break;
-      default:
-        throw new RuntimeError(
-          `check_for_fields doesn't know about namespace ${rbInspect(this.openidNamespace())}`,
-        );
-    }
-
-    for (const field of requireFields) {
-      if (!this.message.isKey(OPENID_NS, field)) {
-        throw new ProtocolError(`Missing required field ${field}`);
-      }
-    }
-
-    for (const field of requireSigs) {
-      if (this.message.isKey(OPENID_NS, field) && !this.signedList().includes(field)) {
-        throw new ProtocolError(`${rbInspect(field)} not signed`);
-      }
-    }
-  }
-}
+export class OpenIDError extends Error {}
 
 /** @noRailsEquivalent PERMANENT */
 export class Consumer {
@@ -1028,75 +470,64 @@ export class Consumer {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  async complete(query: Record<string, string>, currentUrl: string): Promise<Response> {
-    const message = Message.fromPostArgs(query);
-    const mode = message.getArg(OPENID_NS, "mode", "invalid");
-    switch (mode) {
-      case "cancel":
-        return this.completeCancel(message, currentUrl);
-      case "error":
-        return this.completeError(message, currentUrl);
-      case "setup_needed":
-        return this.completeSetupNeeded(message, currentUrl);
-      case "id_res":
-        return this.completeIdRes(message, currentUrl);
-      default:
-        return this.completeInvalid(message, currentUrl);
-    }
-  }
+  checkForFields(query: Record<string, string>): void {
+    const openidNamespace = query["openid.ns"] ?? OPENID1_NAMESPACES[0];
+    const basicFields = ["return_to", "assoc_handle", "sig", "signed"];
+    const basicSigFields = ["return_to", "identity"];
+    let requireFields: string[];
+    let requireSigs: string[];
 
-  /** @noRailsEquivalent PERMANENT */
-  handleIdres(message: Message, currentUrl: string): IdResHandler {
-    return new IdResHandler(message, currentUrl, this.store);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  completeInvalid(message: Message, _unusedReturnTo: string | null): Response {
-    const mode = message.getArg(OPENID_NS, "mode", "<No mode set>");
-    return new FailureResponse(`Invalid openid.mode: ${mode}`);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  completeCancel(_unusedMessage: Message, _unusedReturnTo: string | null): Response {
-    return new CancelResponse();
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  completeError(message: Message, _unusedReturnTo: string | null): Response {
-    const error = message.getArg(OPENID_NS, "error");
-    const contact = message.getArg(OPENID_NS, "contact");
-    const reference = message.getArg(OPENID_NS, "reference");
-
-    return new FailureResponse(error, contact, reference);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  completeSetupNeeded(message: Message, _unusedReturnTo: string | null): Response {
-    if (message.isOpenid1()) {
-      return this.completeInvalid(message, null);
+    if (openidNamespace === OPENID2_NS) {
+      requireFields = [...basicFields, "op_endpoint"];
+      requireSigs = [
+        ...basicSigFields,
+        "response_nonce",
+        "claimed_id",
+        "assoc_handle",
+        "op_endpoint",
+      ];
+    } else if (OPENID1_NAMESPACES.includes(openidNamespace)) {
+      requireFields = [...basicFields, "identity"];
+      requireSigs = basicSigFields;
     } else {
-      const setupUrl = message.getArg(OPENID2_NS, "user_setup_url");
-      return new SetupNeededResponse(setupUrl);
+      throw new RuntimeError(
+        `check_for_fields doesn't know about namespace ${rbInspect(openidNamespace)}`,
+      );
     }
-  }
 
-  /** @noRailsEquivalent PERMANENT */
-  async completeIdRes(message: Message, currentUrl: string): Promise<Response> {
-    if (message.isOpenid1()) {
-      const setupUrl = message.getArg(OPENID_NS, "user_setup_url");
-      if (setupUrl != null) {
-        return new SetupNeededResponse(setupUrl);
+    for (const field of requireFields) {
+      if (!Object.hasOwn(query, `openid.${field}`)) {
+        throw new OpenIDError(`Missing required field ${field}`);
       }
     }
 
+    const signedList = query["openid.signed"].split(",");
+    for (const field of requireSigs) {
+      if (Object.hasOwn(query, `openid.${field}`) && !signedList.includes(field)) {
+        throw new OpenIDError(`${rbInspect(field)} not signed`);
+      }
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async complete(query: Record<string, string>, currentUrl: string): Promise<Response> {
+    const mode = query["openid.mode"];
+    const openid2 = query["openid.ns"] === OPENID2_NS;
+    const setupUrl = query["openid.user_setup_url"] ?? null;
+    if (mode === "cancel") return new CancelResponse();
+    if (openid2 ? mode === "setup_needed" : mode === "id_res" && setupUrl != null)
+      return new SetupNeededResponse(setupUrl);
+    if (mode === "error") return new FailureResponse(query["openid.error"] ?? "");
+    if (mode !== "id_res")
+      return new FailureResponse(`Invalid openid.mode: ${mode ?? "<No mode set>"}`);
     try {
-      this.handleIdres(message, currentUrl);
+      this.checkForFields(query);
     } catch (why) {
       if (!(why instanceof OpenIDError)) throw why;
       return new FailureResponse(why.message);
     }
-    const args = message.toPostArgs();
-    if (message.isOpenid1()) delete args["openid.claimed_id"];
+    const args = { ...query };
+    if (!openid2) delete args["openid.claimed_id"];
     const url = new URL(currentUrl);
     url.search = Utils.buildQuery(args);
     const rp = new openid.RelyingParty(currentUrl, null, false, false, []);
@@ -1108,7 +539,7 @@ export class Consumer {
             if (isTimeout(error)) return reject(new Timeout.Error(String(error)));
             if (error != null || result?.authenticated !== true || result.claimedIdentifier == null)
               return resolve(new FailureResponse(error?.message ?? "authentication failed"));
-            resolve(new SuccessResponse(result.claimedIdentifier, message.toPostArgs()));
+            resolve(new SuccessResponse(result.claimedIdentifier ?? null, query));
           }),
         ),
     );
