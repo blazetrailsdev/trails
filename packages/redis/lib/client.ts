@@ -348,7 +348,7 @@ export class Config {
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  async retryConnecting(attempt: number): Promise<boolean> {
+  async isRetryConnecting(attempt: number, _error: RedisClientError): Promise<boolean> {
     const pause = this.reconnectAttempts[attempt];
     if (pause != null) {
       if (pause > 0) await this.sleep(pause);
@@ -784,7 +784,7 @@ export class Client {
           if (
             (typeof retryable === "function" && !retryable(error)) ||
             this._disableReconnection ||
-            !(await this.config.retryConnecting(attempt))
+            !(await this.config.isRetryConnecting(attempt, error))
           ) {
             throw error;
           }

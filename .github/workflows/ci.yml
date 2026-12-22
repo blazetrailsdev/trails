@@ -1892,8 +1892,8 @@ jobs:
       - run: pnpm vitest run packages/activesupport/test/cache/stores/mem-cache-store.test.ts packages/activesupport/test/cache/stores/mem-cache-store.trails.test.ts
         env:
           MEMCACHE_SERVERS: localhost:11211
-      # redis-rb's test helper hard-codes these ports (test/helper.rb), and its
-      # hash-ring assertions depend on the node ids they yield.
+      # redis-rb's test helper hard-codes port 6381 (test/helper.rb), and
+      # its hash-ring assertions depend on the node ids that port yields.
       - run: docker compose -f packages/redis/docker-compose.yml up -d --wait
       - run: pnpm vitest run --no-file-parallelism packages/redis
         env:
