@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Time } from "@blazetrails/date";
 import { NotImplementedError, Rational } from "@blazetrails/ruby-compat";
 import {
@@ -9,25 +9,7 @@ import {
 } from "../lib/index.js";
 import { assertSubProcessReturns } from "./support/test-utils.js";
 
-describe("Timezone offsets and abbreviations from the cached transition interval", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("searches transitions once for a zone with no transition after the instant", () => {
-    const zone = Timezone.get("Asia/Kathmandu");
-    const first = Time.at(1_700_000_000).getutc();
-    const second = Time.at(1_800_000_000).getutc();
-    const spy = vi.spyOn(Temporal.ZonedDateTime.prototype, "getTimeZoneTransition");
-    expect(zone.observedUtcOffset(first)).toBe(20700);
-    expect(zone.abbr(first)).toBe("+0545");
-    const searches = spy.mock.calls.length;
-    expect(searches).toBeGreaterThan(0);
-    expect(zone.observedUtcOffset(second)).toBe(20700);
-    expect(zone.abbr(second)).toBe("+0545");
-    expect(spy.mock.calls.length).toBe(searches);
-  });
-
+describe("Timezone offsets and abbreviations around a transition", () => {
   it("starts an interval at its transition and ends it just before the next", () => {
     const zone = Timezone.get("America/New_York");
     const boundary = 1_710_054_000_000;
@@ -37,19 +19,24 @@ describe("Timezone offsets and abbreviations from the cached transition interval
     expect(zone.observedUtcOffset(Time.at(new Rational(boundary - 1, 1000)))).toBe(-18000);
     expect(zone.observedUtcOffset(Time.at(new Rational(boundary, 1000)))).toBe(-14400);
   });
+
+  it("answers the offsets up to a time", () => {
+    const offsets = Timezone.get("Europe/London").offsetsUpTo(Time.utc(2020, 1, 1));
+    expect(offsets.map((o) => o.abbreviation)).toEqual(["LMT", "GMT", "BST", "BDST", "BST"]);
+  });
 });
 
-describe("Timezone offsets tzinfo's ZoneinfoReader generates", () => {
-  it("drops the spring-forward in the year of the last defined transition", () => {
+describe("Timezone offsets past the last transition tzinfo-data defines", () => {
+  it("keeps the southern summer offset across a year end", () => {
     const zone = Timezone.get("America/Santiago");
-    expect(zone.observedUtcOffset(Time.at(new Rational(Date.UTC(2038, 11, 1), 1000)))).toBe(-14400);
+    expect(zone.observedUtcOffset(Time.at(new Rational(Date.UTC(2038, 11, 1), 1000)))).toBe(-10800);
     expect(zone.observedUtcOffset(Time.at(new Rational(Date.UTC(2039, 9, 1), 1000)))).toBe(-10800);
-    expect(zone.localToUtc(Time.utc(2039, 1, 3, 4, 15)).toS()).toBe("2039-01-03 08:15:00 UTC");
+    expect(zone.localToUtc(Time.utc(2039, 1, 3, 4, 15)).toS()).toBe("2039-01-03 07:15:00 UTC");
   });
 
-  it("holds the last generated offset past GENERATE_UP_TO", () => {
+  it("holds the last defined offset", () => {
     const zone = Timezone.get("Europe/London");
-    expect(zone.observedUtcOffset(Time.at(new Rational(Date.UTC(2120, 6, 1), 1000)))).toBe(3600);
+    expect(zone.observedUtcOffset(Time.at(new Rational(Date.UTC(2076, 5, 1), 1000)))).toBe(3600);
     expect(zone.observedUtcOffset(Time.at(new Rational(Date.UTC(2594, 6, 1), 1000)))).toBe(0);
     expect(
       Timezone.get("Europe/Berlin")

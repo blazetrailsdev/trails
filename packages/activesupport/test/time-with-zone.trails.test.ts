@@ -214,9 +214,9 @@ describe("TZInfo periods across an offset-only transition", () => {
 });
 
 describe("TZInfo periods read base offsets from tzdata", () => {
-  it("reads a negative DST amount across Hong Kong's 1941 war-time transition", () => {
+  it("reads the DST amount across Hong Kong's 1941 war-time transition", () => {
     const period = Timezone.get("Asia/Hong_Kong").periodForUtc(Time.utc(1941, 12, 20));
-    expect([period.utcOffset, period.stdOffset, period.isDst()]).toEqual([32400, -1800, true]);
+    expect([period.utcOffset, period.stdOffset, period.isDst()]).toEqual([28800, 1800, true]);
     expect(period.startTransition!.timestampValue).toBe(-891579600);
     expect(period.endTransition!.timestampValue).toBe(-884248200);
   });

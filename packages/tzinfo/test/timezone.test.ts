@@ -12,6 +12,10 @@ import {
   AmbiguousTime,
   Country,
   DataSource,
+  InvalidDataSource,
+  InvalidTimezoneIdentifier,
+  LinkedTimezone,
+  LinkedTimezoneInfo,
   TZInfo,
   TimezoneProxy,
   PeriodNotFound,
@@ -28,8 +32,10 @@ import {
 import {
   assertArraySameItems,
   assertEqualWithOffsetAndClass,
+  assertEqualWithOffsetAndTimezoneOffset,
   assertRaises,
   timeTypesHelpers,
+  type TimeTypesTimeHelper,
 } from "./support/test-utils.js";
 
 class BaseTestTimezone extends Timezone {
@@ -328,6 +334,262 @@ describe("TCTimezone", () => {
       assertRaisesAmbiguousTime(t, () => tz.periodForLocal(t, null));
     });
   });
+  it("utc to local", () => {
+    const o1 = new TimezoneOffset(0, 0, "GMT");
+    const o2 = new TimezoneOffset(0, 3600, "BST");
+
+    const period = new TransitionsTimezonePeriod(
+      new TimezoneTransition(o2, o1, Time.utc(2005, 3, 27, 2, 0, 0).toI()),
+      new TimezoneTransition(o1, o2, Time.utc(2005, 10, 30, 1, 0, 0).toI()),
+    );
+
+    timeTypesHelpers("unspecified_offset", (helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, "utc"),
+        ).utcToLocal(h.time(2005, 6, 18, 16, 24, 23, 0)),
+      );
+    });
+
+    timeTypesHelpers("utc", (helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, "utc"),
+        ).utcToLocal(h.time(2005, 6, 18, 16, 24, 23, 0, "utc")),
+      );
+    });
+
+    timeTypesHelpers("offset", (helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, "utc"),
+        ).utcToLocal(h.time(2005, 6, 18, 16, 24, 23, 0, 10800)),
+      );
+    });
+
+    timeTypesHelpers((helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, "utc"),
+        ).utcToLocal(h.time(2005, 6, 18, 16, 24, 23, 0, 0)),
+      );
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, new Rational(567, 1000)),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, new Rational(567, 1000), "utc"),
+        ).utcToLocal(h.time(2005, 6, 18, 16, 24, 23, new Rational(567, 1000), 0)),
+      );
+    });
+  });
+
+  it("utc to local zero offset not utc", () => {
+    const o1 = new TimezoneOffset(0, 0, "GMT");
+    const o2 = new TimezoneOffset(0, 3600, "BST");
+
+    const period = new TransitionsTimezonePeriod(
+      new TimezoneTransition(o1, o2, Time.utc(2016, 10, 30, 1, 0, 0).toI()),
+      new TimezoneTransition(o2, o1, Time.utc(2017, 3, 26, 1, 0, 0).toI()),
+    );
+
+    timeTypesHelpers("utc", (helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o1, 2016, 12, 31, 0, 0, 0, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2016, 12, 31, 0, 0, 0, 0, "utc"),
+        ).utcToLocal(h.time(2016, 12, 31, 0, 0, 0, 0, "utc")),
+      );
+    });
+  });
+
+  it("utc to local local time input", () => {
+    const o1 = new TimezoneOffset(0, 0, "GMT");
+    const o2 = new TimezoneOffset(0, 3600, "BST");
+
+    const period = new TransitionsTimezonePeriod(
+      new TimezoneTransition(o2, o1, Time.utc(2005, 3, 27, 2, 0, 0).toI()),
+      new TimezoneTransition(o1, o2, Time.utc(2005, 10, 30, 1, 0, 0).toI()),
+    );
+
+    timeTypesHelpers((helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, "utc"),
+        ).utcToLocal(
+          h.timeWithOffset(new TimezoneOffset(10800, 0, "TEST"), 2005, 6, 18, 16, 24, 23, 0),
+        ),
+      );
+    });
+  });
+
+  it("utc to local nil", () => {
+    const tz = Timezone.get("Europe/London");
+    const error = assertRaises(ArgumentError, () => tz.utcToLocal(null as unknown as Time));
+    expect(error.message).toMatch(/\butc_time\b/);
+  });
+
+  it("utc to local unsupported", () => {
+    const tz = Timezone.get("Europe/London");
+    const t = Time.utc(2004, 10, 31, 1, 30, 0).toI();
+
+    const error = assertRaises(ArgumentError, () => tz.utcToLocal(t as unknown as Time));
+    expect(error.message).toMatch(/\bInteger\b/);
+  });
+
+  it("to local", () => {
+    const o1 = new TimezoneOffset(0, 0, "GMT");
+    const o2 = new TimezoneOffset(0, 3600, "BST");
+
+    const period = new TransitionsTimezonePeriod(
+      new TimezoneTransition(o2, o1, Time.utc(2005, 3, 27, 2, 0, 0).toI()),
+      new TimezoneTransition(o1, o2, Time.utc(2005, 10, 30, 1, 0, 0).toI()),
+    );
+
+    timeTypesHelpers("utc", (helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, "utc"),
+        ).toLocal(h.time(2005, 6, 18, 16, 24, 23, 0, "utc")),
+      );
+    });
+
+    timeTypesHelpers("offset", (helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 14, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, 10800),
+        ).toLocal(h.time(2005, 6, 18, 16, 24, 23, 0, 10800)),
+      );
+    });
+
+    timeTypesHelpers((helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, h.expectedZeroOffset()),
+        ).toLocal(h.time(2005, 6, 18, 16, 24, 23, 0, 0)),
+      );
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 17, 24, 23, new Rational(567, 1000)),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(
+            2005,
+            6,
+            18,
+            16,
+            24,
+            23,
+            new Rational(567, 1000),
+            h.expectedZeroOffset(),
+          ),
+        ).toLocal(h.time(2005, 6, 18, 16, 24, 23, new Rational(567, 1000), 0)),
+      );
+    });
+  });
+
+  it("to local zero offset not utc", () => {
+    const o1 = new TimezoneOffset(0, 0, "GMT");
+    const o2 = new TimezoneOffset(0, 3600, "BST");
+
+    const period = new TransitionsTimezonePeriod(
+      new TimezoneTransition(o1, o2, Time.utc(2016, 10, 30, 1, 0, 0).toI()),
+      new TimezoneTransition(o2, o1, Time.utc(2017, 3, 26, 1, 0, 0).toI()),
+    );
+
+    timeTypesHelpers("utc", (helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o1, 2016, 12, 31, 0, 0, 0, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2016, 12, 31, 0, 0, 0, 0, "utc"),
+        ).toLocal(h.time(2016, 12, 31, 0, 0, 0, 0, "utc")),
+      );
+    });
+  });
+
+  it("to local local time input", () => {
+    const o1 = new TimezoneOffset(0, 0, "GMT");
+    const o2 = new TimezoneOffset(0, 3600, "BST");
+
+    const period = new TransitionsTimezonePeriod(
+      new TimezoneTransition(o2, o1, Time.utc(2005, 3, 27, 2, 0, 0).toI()),
+      new TimezoneTransition(o1, o2, Time.utc(2005, 10, 30, 1, 0, 0).toI()),
+    );
+
+    timeTypesHelpers((helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndTimezoneOffset(
+        h.timeWithOffset(o2, 2005, 6, 18, 14, 24, 23, 0),
+        new TestTimezone(
+          "Europe/London",
+          period,
+          [],
+          Timestamp.create(2005, 6, 18, 16, 24, 23, 0, 10800),
+        ).toLocal(
+          h.timeWithOffset(new TimezoneOffset(10800, 0, "TEST"), 2005, 6, 18, 16, 24, 23, 0),
+        ),
+      );
+    });
+  });
+
+  it("to local unsupported", () => {
+    const tz = Timezone.get("Europe/London");
+    const t = Time.utc(2004, 10, 31, 1, 30, 0).toI();
+
+    const error = assertRaises(ArgumentError, () => tz.toLocal(t as unknown as Time));
+    expect(error.message).toMatch(/\bInteger\b/);
+  });
+
   it("local to utc", () => {
     const o1 = new TimezoneOffset(0, 0, "GMT");
     const o2 = new TimezoneOffset(0, 3600, "BST");
@@ -714,6 +976,109 @@ describe("TCTimezone", () => {
 
     const error = assertRaises(ArgumentError, () => tz.localToUtc(t));
     expect(error.message).toMatch(/\bInteger\b/);
+  });
+
+  for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
+    it(`get valid data with ${encoding} encoded identifier`, () => {
+      const tz = Timezone.get("Europe/London");
+
+      expect(tz).toBeInstanceOf(DataTimezone);
+      expect(tz.identifier).toBe("Europe/London");
+    });
+
+    it(`get valid linked with ${encoding} encoded identifier`, () => {
+      const tz = Timezone.get("UTC");
+
+      /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect -- tc_timezone.rb:205 branches on the data source */
+      if (DataSource.get().getTimezoneInfo("UTC") instanceof LinkedTimezoneInfo) {
+        expect(tz).toBeInstanceOf(LinkedTimezone);
+      } else {
+        expect(tz).toBeInstanceOf(DataTimezone);
+      }
+      /* eslint-enable vitest/no-conditional-in-test, vitest/no-conditional-expect */
+
+      expect(tz.identifier).toBe("UTC");
+    });
+
+    it(`get valid three levels with ${encoding} encoded identifier`, () => {
+      const tz = Timezone.get("America/Argentina/Buenos_Aires");
+
+      expect(tz).toBeInstanceOf(DataTimezone);
+      expect(tz.identifier).toBe("America/Argentina/Buenos_Aires");
+    });
+
+    it(`get not exist with ${encoding} encoded identifier`, () => {
+      const error = assertRaises(InvalidTimezoneIdentifier, () => Timezone.get("Nowhere/Special"));
+      expect(error.message).toMatch(/\bNowhere\/Special/);
+    });
+
+    it(`get invalid with ${encoding} encoded identifier`, () => {
+      const error = assertRaises(InvalidTimezoneIdentifier, () =>
+        Timezone.get("../Definitions/UTC"),
+      );
+      expect(error.message).toMatch(/\W\.\.\/Definitions\/UTC\b/);
+    });
+
+    it(`get case with ${encoding} encoded identifier`, () => {
+      Timezone.get("Europe/Prague");
+      const error = assertRaises(InvalidTimezoneIdentifier, () => Timezone.get("Europe/prague"));
+      expect(error.message).toMatch(/\bEurope\/prague\b/);
+    });
+  }
+
+  it("get nil", () => {
+    const error = assertRaises(InvalidTimezoneIdentifier, () =>
+      Timezone.get(null as unknown as string),
+    );
+    expect(error.message).toMatch(/\bnil\b/);
+  });
+
+  for (const encoding of ["iso 8859 1", "utf 8", "utf 16"]) {
+    it(`get proxy valid with ${encoding} encoded identifier`, () => {
+      const identifier = "Europe/London";
+      const proxy = Timezone.getProxy(identifier);
+      expect(proxy).toBeInstanceOf(TimezoneProxy);
+      expect(proxy.identifier).toBe(identifier);
+    });
+
+    it(`get proxy not exist with ${encoding} encoded identifier`, () => {
+      const identifier = "Not/There";
+      const proxy = Timezone.getProxy(identifier);
+      expect(proxy).toBeInstanceOf(TimezoneProxy);
+      expect(proxy.identifier).toBe(identifier);
+    });
+
+    it(`get proxy invalid with ${encoding} encoded identifier`, () => {
+      const identifier = "../Invalid/Identifier";
+      const proxy = Timezone.getProxy(identifier);
+      expect(proxy).toBeInstanceOf(TimezoneProxy);
+      expect(proxy.identifier).toBe(identifier);
+    });
+  }
+
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
+  it.skip("get tainted loaded", () => {});
+
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
+  it.skip("get tainted and frozen loaded", () => {});
+
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
+  it.skip("get tainted not previously loaded", () => {});
+
+  // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
+  it.skip("get tainted and frozen not previously loaded", () => {});
+
+  it("all", () => {
+    const all = Timezone.all();
+    const expected = DataSource.get()
+      .timezoneIdentifiers()
+      .map((identifier) => Timezone.getProxy(identifier));
+    expect(all).toEqual(expected);
+  });
+
+  it("all identifiers", () => {
+    const all = Timezone.allIdentifiers();
+    expect(all).toEqual(DataSource.get().timezoneIdentifiers());
   });
 
   it("all data zones", () => {
@@ -1527,6 +1892,70 @@ describe("TCTimezone", () => {
     expect(marshalledTz.identifier).toBe("Europe/London");
   });
 
+  it("marshal linked", () => {
+    const tz = Timezone.get("UTC");
+    const marshalledTz = Marshal.load(Marshal.dump(tz)) as Timezone;
+
+    /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect -- tc_timezone.rb:1729 branches on the data source */
+    if (DataSource.get().getTimezoneInfo("UTC") instanceof LinkedTimezoneInfo) {
+      expect(marshalledTz).toBeInstanceOf(LinkedTimezone);
+    } else {
+      expect(marshalledTz).toBeInstanceOf(DataTimezone);
+    }
+    /* eslint-enable vitest/no-conditional-in-test, vitest/no-conditional-expect */
+
+    expect(marshalledTz.identifier).toBe("UTC");
+  });
+
+  it("get missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.get("Europe/London"));
+    expect(error.message).toBe("load_timezone_info not defined");
+  });
+
+  it("all missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.all());
+    expect(error.message).toMatch(/^(data|linked)_timezone_identifiers not defined$/);
+  });
+
+  it("all identifiers missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allIdentifiers());
+    expect(error.message).toMatch(/^(data|linked)_timezone_identifiers not defined$/);
+  });
+
+  it("all data zones missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allDataZones());
+    expect(error.message).toBe("data_timezone_identifiers not defined");
+  });
+
+  it("all data zone identifiers missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allDataZoneIdentifiers());
+    expect(error.message).toBe("data_timezone_identifiers not defined");
+  });
+
+  it("all linked zones missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allLinkedZones());
+    expect(error.message).toBe("linked_timezone_identifiers not defined");
+  });
+
+  it("all linked zone identifiers missing data source", () => {
+    DataSource.set(new DataSource());
+
+    const error = assertRaises(InvalidDataSource, () => Timezone.allLinkedZoneIdentifiers());
+    expect(error.message).toBe("linked_timezone_identifiers not defined");
+  });
+
   for (const method of ["abbreviation", "abbr"] as const) {
     it(method, () => {
       const tz = Timezone.get("America/New_York");
@@ -1578,6 +2007,7 @@ describe("TCTimezone", () => {
   });
 
   for (const [method, call] of [
+    ["to local", (tz: Timezone, t: unknown) => tz.toLocal(t as Time)],
     ["abbreviation", (tz: Timezone, t: unknown) => tz.abbreviation(t as Time)],
     ["abbr", (tz: Timezone, t: unknown) => tz.abbr(t as Time)],
     ["dst?", (tz: Timezone, t: unknown) => tz.isDst(t as Time)],
