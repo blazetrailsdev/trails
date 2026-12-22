@@ -13,9 +13,6 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   beforeEach((context) => t.setup(context));
   afterEach(() => t.teardown());
 
-  const times = (count: number, block: (j: number) => unknown[]) =>
-    Array.from({ length: count }, (_, j) => block(j)).flat();
-
   it("scan basic", async () => {
     await r().debug("populate", 1000);
     let cursor: unknown = 0;
@@ -119,7 +116,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   });
 
   it("sscan each enumerator", async () => {
-    const elements = times(100, (j) => [`ele:${j}`]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < 100; j++) elements.push(`ele:${j}`);
     await r().sadd("set", elements);
     const scanEnumerator = r().sscanEach("set");
     expect(scanEnumerator instanceof Enumerator).toBe(true);
@@ -130,7 +128,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   });
 
   it("sscan each enumerator match", async () => {
-    const elements = times(100, (j) => [`ele:${j}`]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < 100; j++) elements.push(`ele:${j}`);
     await r().sadd("set", elements);
     const keysFromScan = [
       ...new Set(await (r().sscanEach("set", { match: "ele:1?" }) as Enumerator).toA()),
@@ -140,7 +139,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   });
 
   it("sscan each enumerator block", async () => {
-    const elements = times(100, (j) => [`ele:${j}`]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < 100; j++) elements.push(`ele:${j}`);
     await r().sadd("set", elements);
     const keysFromScan: unknown[] = [];
     await r().sscanEach("set", {}, (key) => keysFromScan.push(key));
@@ -149,7 +149,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   });
 
   it("sscan each enumerator block match", async () => {
-    const elements = times(100, (j) => [`ele:${j}`]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < 100; j++) elements.push(`ele:${j}`);
     await r().sadd("set", elements);
     const keysFromScan: unknown[] = [];
     await r().sscanEach("set", { match: "ele:1?" }, (key) => keysFromScan.push(key));
@@ -163,7 +164,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
       let count = 1000;
       if (enc === "ziplist") count = 30;
-      const elements = times(count, (j) => [`key:${j}`, String(j)]);
+      const elements: unknown[] = [];
+      for (let j = 0; j < count; j++) elements.push(`key:${j}`, String(j));
       await r().hmset("hash", ...elements);
       let cursor: unknown = 0;
       const allKeyValues: unknown[] = [];
@@ -186,7 +188,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   it("hscan novalues", () =>
     t.targetVersion("7.4.0", async () => {
       const count = 1000;
-      const elements = times(count, (j) => [`key:${j}`, String(j)]);
+      const elements: unknown[] = [];
+      for (let j = 0; j < count; j++) elements.push(`key:${j}`, String(j));
       await r().hmset("hash", ...elements);
       let cursor: unknown = 0;
       const allKeys: unknown[] = [];
@@ -202,7 +205,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
   it("hscan each enumerator", async () => {
     const count = 1000;
-    const elements = times(count, (j) => [`key:${j}`, String(j)]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < count; j++) elements.push(`key:${j}`, String(j));
     await r().hmset("hash", ...elements);
     const scanEnumerator = r().hscanEach("hash");
     expect(scanEnumerator instanceof Enumerator).toBe(true);
@@ -214,7 +218,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
   it("hscan each enumerator match", async () => {
     const count = 100;
-    const elements = times(count, (j) => [`key:${j}`, String(j)]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < count; j++) elements.push(`key:${j}`, String(j));
     await r().hmset("hash", ...elements);
     const keysFromScan = uniq(
       await (r().hscanEach("hash", { match: "key:1?" }) as Enumerator).toA(),
@@ -225,7 +230,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
   it("hscan each block", async () => {
     const count = 1000;
-    const elements = times(count, (j) => [`key:${j}`, String(j)]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < count; j++) elements.push(`key:${j}`, String(j));
     await r().hmset("hash", ...elements);
     const keysFromScan: unknown[] = [];
     await r().hscanEach("hash", {}, (pair) => keysFromScan.push(pair));
@@ -235,7 +241,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
   it("hscan each block match", async () => {
     const count = 1000;
-    const elements = times(count, (j) => [`key:${j}`, String(j)]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < count; j++) elements.push(`key:${j}`, String(j));
     await r().hmset("hash", ...elements);
     const keysFromScan: unknown[] = [];
     await r().hscanEach("hash", { match: "key:1?" }, (pair) => keysFromScan.push(pair));
@@ -246,7 +253,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   it("hscan each block novalues", () =>
     t.targetVersion("7.4.0", async () => {
       const count = 1000;
-      const elements = times(count, (j) => [`key:${j}`, String(j)]);
+      const elements: unknown[] = [];
+      for (let j = 0; j < count; j++) elements.push(`key:${j}`, String(j));
       await r().hmset("hash", ...elements);
       const keys: unknown[] = [];
       const values: unknown[] = [];
@@ -265,7 +273,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
       let count = 1000;
       if (enc === "ziplist") count = 30;
-      const elements = times(count, (j) => [j, `key:${j}`]);
+      const elements: unknown[] = [];
+      for (let j = 0; j < count; j++) elements.push(j, `key:${j}`);
       await r().zadd("zset", elements);
       let cursor: unknown = 0;
       const allKeyScores: unknown[] = [];
@@ -288,7 +297,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
   it("zscan each enumerator", async () => {
     const count = 1000;
-    const elements = times(count, (j) => [j, `key:${j}`]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < count; j++) elements.push(j, `key:${j}`);
     await r().zadd("zset", elements);
     const scanEnumerator = r().zscanEach("zset");
     expect(scanEnumerator instanceof Enumerator).toBe(true);
@@ -300,7 +310,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
   it("zscan each enumerator match", async () => {
     const count = 1000;
-    const elements = times(count, (j) => [j, `key:${j}`]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < count; j++) elements.push(j, `key:${j}`);
     await r().zadd("zset", elements);
     const scoresFromScan = uniq(
       await (r().zscanEach("zset", { match: "key:1??" }) as Enumerator).toA(),
@@ -312,7 +323,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
   it("zscan each block", async () => {
     const count = 1000;
-    const elements = times(count, (j) => [j, `key:${j}`]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < count; j++) elements.push(j, `key:${j}`);
     await r().zadd("zset", elements);
     const scoresFromScan: unknown[] = [];
     await r().zscanEach("zset", {}, (pair) => scoresFromScan.push(pair));
@@ -322,7 +334,8 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
 
   it("zscan each block match", async () => {
     const count = 1000;
-    const elements = times(count, (j) => [j, `key:${j}`]);
+    const elements: unknown[] = [];
+    for (let j = 0; j < count; j++) elements.push(j, `key:${j}`);
     await r().zadd("zset", elements);
     const scoresFromScan: unknown[] = [];
     await r().zscanEach("zset", { match: "key:1??" }, (pair) => scoresFromScan.push(pair));
