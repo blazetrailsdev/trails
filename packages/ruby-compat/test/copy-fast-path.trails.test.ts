@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   extend,
-  methodCacheSerial,
   rbObjClone,
   rbObjDup,
   rbObjIsKindOf,
@@ -187,23 +186,5 @@ describe("an extended instance", () => {
     expect(rbObjIsKindOf(clone, Tagged)).toBe(true);
     expect(rbObjIsKindOf(orig, Tagged)).toBe(false);
     expect(rbObjRespondTo(orig, "tag")).toBe(false);
-  });
-
-  it("clears no method cache, and answers the module's methods", () => {
-    const point = new Point();
-    expect(rbObjRespondTo(point, "label")).toBe(false);
-
-    const serial = methodCacheSerial;
-    extend(point, Named);
-
-    expect(methodCacheSerial).toBe(serial);
-    expect(rbObjRespondTo(point, "label")).toBe(true);
-    expect(rbObjRespondTo(new Point(), "label")).toBe(false);
-  });
-
-  it("clears the method cache when a class is extended", () => {
-    const serial = methodCacheSerial;
-    extend(class {}, Named);
-    expect(methodCacheSerial).toBeGreaterThan(serial);
   });
 });

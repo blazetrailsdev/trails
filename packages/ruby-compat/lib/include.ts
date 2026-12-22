@@ -321,25 +321,8 @@ function trackIncludedModule(
       enumerable: false,
     });
   }
-  if (!set!.has(mod) && !_isInstance(proto)) rbClearMethodCache();
+  if (!set!.has(mod)) rbClearMethodCache();
   set!.add(mod);
-}
-
-/**
- * Whether `obj` is an instance of a class, not a class, a module or a
- * prototype. No method cache is keyed on one, so `extend`ing it clears none:
- * MRI's clears only the caches of its singleton class
- * (`vendor/ruby/v3.3.11/vm_method.c:295`).
- *
- * @perf 8% — PERMANENT
- */
-function _isInstance(obj: object): boolean {
-  return (
-    typeof obj !== "function" &&
-    !Object.hasOwn(obj, "constructor") &&
-    !Object.hasOwn(obj, FL_SINGLETON) &&
-    !isPlainHash(obj)
-  );
 }
 
 function isModuleMethodTablePresent(klass: { prototype: object }, mod: unknown): boolean {
@@ -2132,7 +2115,7 @@ export function extend<
     const desc = typeof klass === "function" ? "Class" : "object";
     throw new FrozenError(`can't modify frozen ${desc}: ${rbInspect(klass)}`, { receiver: klass });
   }
-  if (!_isInstance(klass)) rbClearMethodCache();
+  rbClearMethodCache();
   while (argc--) {
     extendObject(klass, argv[argc]);
   }
