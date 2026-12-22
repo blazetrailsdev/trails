@@ -76,4 +76,33 @@ describe("an example function called from a suite and a suite nested in it", () 
       ["should return '<expr>' as its version", true],
     ]);
   });
+
+  it("marks the examples of a suite the shared body itself opens", () => {
+    const info = extractTestsFromSource(
+      `
+        function sharedLoad(): void {
+          describe("with no args", () => {
+            it("defaults to .env", () => {});
+          });
+        }
+        function sharedOverwrite(): void {
+          sharedLoad();
+          describe("with multiple files", () => {
+            it("respects the file importance order", () => {});
+          });
+        }
+        describe("load", () => {
+          sharedLoad();
+        });
+        describe("overwrite", () => {
+          sharedOverwrite();
+        });
+      `,
+      "packages/dotenv/test/x.test.ts",
+    );
+    expect(info.testCases.map((tc) => [tc.path, !!tc.shared])).toEqual([
+      ["with no args > defaults to .env", true],
+      ["with multiple files > respects the file importance order", true],
+    ]);
+  });
 });

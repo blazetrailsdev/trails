@@ -598,6 +598,15 @@ describe("Mysql2::Client#initialize option writers", () => {
     await client.close();
   });
 
+  it("query and Statement#execute answer a JSON value as its String", async () => {
+    const client = await newClient();
+    const sql = "SELECT JSON_OBJECT('key', 'é') AS doc";
+    const stmt = await client.prepare(sql);
+    expect((await client.query(sql))!.first()).toEqual({ doc: '{"key": "é"}' });
+    expect((await stmt.execute())!.first()).toEqual({ doc: '{"key": "é"}' });
+    await client.close();
+  });
+
   it("Statement#execute raises when the bind count does not match", async () => {
     const client = await newClient();
     const stmt = await client.prepare("SELECT ?");

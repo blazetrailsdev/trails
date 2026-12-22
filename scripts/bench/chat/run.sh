@@ -3,14 +3,21 @@ set -euo pipefail
 export PATH="/opt/node/bin:$PATH"
 APP_NAME="${APP:-trails}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-TRAILS="$(cd "$HERE/../../.." && pwd)"
+TRAILS="$(cd "${TRAILS_DIR:-$HERE/../../..}" && pwd)"
 CHAT="$TRAILS/examples/chat"
+K6_SCRIPTS="$(cd "$HERE/../../../examples/chat/test/performance" && pwd)"
 OUT="${OUT:-$(mktemp -d -t chat-bench.XXXXXX)}"
-VUS="${VUS:-200}"
-WARMUP="${WARMUP:-30s}"
-DURATION="${DURATION:-2m}"
-PORT="${PORT:-3000}"
 PASS="${PASS:-plain}"
+if [ "$PASS" = alloc ]; then
+  VUS="${VUS:-2}" DURATION="${DURATION:-1m}"
+  K6_WORK=(-e ITERATIONS="${ITERATIONS:-480}" -e SEED=1)
+  K6_WARMUP=(-e ITERATIONS="${WARMUP_ITERATIONS:-160}" -e SEED=2)
+else
+  VUS="${VUS:-200}" DURATION="${DURATION:-2m}"
+  K6_WORK=(-e ITERATIONS=0 -e DURATION="$DURATION")
+  K6_WARMUP=(-e ITERATIONS=0 -e DURATION="${WARMUP:-30s}")
+fi
+PORT="${PORT:-3000}"
 BASE_URL="http://127.0.0.1:$PORT"
 SERVER_CPU="${SERVER_CPU:-0}"
 source "$HERE/../harness.sh"
@@ -26,13 +33,14 @@ case "$APP_NAME" in
     ;;
   *) echo "APP must be trails or rails" >&2; exit 2 ;;
 esac
-if [ "$PASS" = cable ]; then NODE_HOOKS="$(node_hooks plain)"; else NODE_HOOKS="$(node_hooks "$PASS")" || exit 2; fi
+if [ "$PASS" = cable ]; then NODE_HOOKS="--import $HERE/cable-hook.mjs"; else NODE_HOOKS="$(node_hooks "$PASS")" || exit 2; fi
 if [ "$APP_NAME" = rails ] && [ "$PASS" != plain ] && [ "$PASS" != cable ]; then
   echo "the cpu and alloc passes profile Node; run APP=rails with PASS=plain" >&2
   exit 2
 fi
 export APP_DIR="$CHAT"
 mkdir -p "$OUT/prof"
+K6_ENV=(-e BASE_URL="$BASE_URL" -e COOKIES="$CHAT/test/performance/cookies.txt")
 WEB="${UNIT:-chat-$$}-web"
 JOBS="${UNIT:-chat-$$}-jobs"
 
@@ -88,7 +96,7 @@ if [ "$PASS" = cable ]; then
     trails) bash "$START" reset; bash "$START" runner test/performance/create-signed-stream-names.ts >"$OUT/streams.json" ;;
     rails) bash "$START" reset; bash "$START" runner "$HERE/rails/create-signed-stream-names.rb" >"$OUT/streams.json" ;;
   esac
-  rm -f "$OUT/record.json" "$OUT/report.md"
+  rm -f "$OUT/record.json" "$OUT/report.md" "$OUT"/prof/*
   start_server
   CGROUP_DIR=""
   [ "$USE_SYSTEMD" = 1 ] && CGROUP_DIR="/sys/fs/cgroup/system.slice/$WEB.service"
@@ -103,13 +111,13 @@ if [ "$PASS" = cable ]; then
 fi
 
 start_server "$(node_hooks plain)"
-taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" smoke.js 2>&1 | tee "$OUT/smoke.log"
+taskset -c "$K6_CPUS" k6 run -q "${K6_ENV[@]}" "$K6_SCRIPTS/smoke.js" 2>&1 | tee "$OUT/smoke.log"
 drain_queue
 stop_server
 rm -f "$OUT"/prof/*
 
 start_server
-k6_run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" -e DURATION="$WARMUP" http.js >"$OUT/k6-warmup.log" 2>&1
+k6_run -q "${K6_ENV[@]}" -e VUS="$VUS" "${K6_WARMUP[@]}" "$K6_SCRIPTS/http.js" >"$OUT/k6-warmup.log" 2>&1
 drain_queue
 before="$(cpu_usec "$WEB")"
 worker_before="$(cpu_usec "$JOBS")"
@@ -118,8 +126,8 @@ start_ms="$(($(date +%s%N) / 1000000))"
 sample_rollup "$WEB" &
 sampler=$!
 k6_status=0
-taskset -c "$K6_CPUS" k6 run -q -e BASE_URL="$BASE_URL" -e VUS="$VUS" -e DURATION="$DURATION" \
-  --summary-export "$OUT/k6-summary.json" http.js >"$OUT/k6.log" 2>&1 || k6_status=$?
+taskset -c "$K6_CPUS" k6 run -q "${K6_ENV[@]}" -e VUS="$VUS" "${K6_WORK[@]}" \
+  --summary-export "$OUT/k6-summary.json" "$K6_SCRIPTS/http.js" >"$OUT/k6.log" 2>&1 || k6_status=$?
 [ "$k6_status" = 0 ] || [ "$k6_status" = 99 ] || exit "$k6_status"
 wait "$sampler" || true
 after="$(cpu_usec "$WEB")"

@@ -108,8 +108,6 @@ export class Statement {
           case "TIMESTAMP":
           case "TIME":
             return field.buffer();
-          case "JSON":
-            return field.string("utf8");
           default:
             return next();
         }

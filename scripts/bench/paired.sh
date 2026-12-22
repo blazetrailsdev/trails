@@ -42,7 +42,7 @@ one() {
     UNIT="sut-$name" OUT="$OUT/$name")
   case "$BENCH" in
     conduit) env APP_DIR="$(app_of "$tree")" "${env[@]}" bash "$HERE/conduit/run.sh" ;;
-    chat) env WORKER_CPU="${WORKER_CORES[$i]}" "${env[@]}" bash "$tree/scripts/bench/chat/run.sh" ;;
+    chat) env TRAILS_DIR="$tree" WORKER_CPU="${WORKER_CORES[$i]}" "${env[@]}" bash "$HERE/chat/run.sh" ;;
   esac >"$OUT/$name.log" 2>&1
 }
 
