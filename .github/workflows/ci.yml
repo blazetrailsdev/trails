@@ -423,7 +423,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$PRETTIER_FILES" = "__ALL__" ]; then
-            npx --yes prettier@3.8.1 --check .
+            npx --yes prettier@3.10.3 --check .
           elif [ -z "$PRETTIER_FILES" ]; then
             echo "No changed files to check with Prettier."
           else
@@ -434,7 +434,7 @@ jobs:
                   case $f in \"*\") f=${f:1:-1}; printf -v f '%b' "$f" ;; esac
                   [ -L "$f" ] || printf '%s\n' "$f"
                 done \
-              | xargs -r -d '\n' npx --yes prettier@3.8.1 --check --ignore-unknown
+              | xargs -r -d '\n' npx --yes prettier@3.10.3 --check --ignore-unknown
           fi
 
       - name: Raw control bytes (self-test)
@@ -1870,9 +1870,6 @@ jobs:
         image: mirror.gcr.io/library/redis:8.12
         ports:
           - 6379:6379
-          # redis-rb's test helper hard-codes port 6381 (test/helper.rb), and
-          # its hash-ring assertions depend on the node ids that port yields.
-          - 6381:6379
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 2s
@@ -1895,9 +1892,13 @@ jobs:
       - run: pnpm vitest run packages/activesupport/test/cache/stores/mem-cache-store.test.ts packages/activesupport/test/cache/stores/mem-cache-store.trails.test.ts
         env:
           MEMCACHE_SERVERS: localhost:11211
+      # redis-rb's test helper hard-codes port 6381 (test/helper.rb), and
+      # its hash-ring assertions depend on the node ids that port yields.
+      - run: docker compose -f packages/redis/docker-compose.yml up -d --wait
       - run: pnpm vitest run --no-file-parallelism packages/redis
         env:
           REDIS_URL: redis://localhost:6381/15
+          REDIS_SOCKET_PATH: ${{ github.workspace }}/packages/redis/tmp/redis.sock
       - run: pnpm vitest run packages/actioncable/test/subscription-adapter/redis.test.ts
         env:
           REDIS_URL: redis://localhost:6379/1

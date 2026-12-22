@@ -24,12 +24,10 @@ DSL.desc("Report code statistics (KLOCs, etc) from the application or engine");
 DSL.task(
   "stats",
   block(async () => {
-    const statDirectories = TopLevel.STATS_DIRECTORIES!.map(
-      ([name, dir]): DirectoryPair => [
-        name,
-        `${File.dirname(Rake.application!.rakefileLocation())}/${dir}`,
-      ],
-    ).filter(([, dir]) => File.isDirectory(dir));
+    const statDirectories = TopLevel.STATS_DIRECTORIES!.map(([name, dir]): DirectoryPair => [
+      name,
+      `${File.dirname(Rake.application!.rakefileLocation())}/${dir}`,
+    ]).filter(([, dir]) => File.isDirectory(dir));
 
     STDERR.puts(
       deprecator().warn(

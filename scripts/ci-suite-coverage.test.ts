@@ -546,7 +546,7 @@ function gateRegex(name: string): RegExp {
  *  INFRA_CARVEOUT_RE: bench, boot-graph, package-size, papers
  *  Carved out on the last 98 merged PRs' evidence: they were the only infra
  *  path on a diff that then ran every package lane. scripts/bench/ is read by
- *  perf.yml and release-perf.yml alone; boot-graph/ and package-size/ run in
+ *  release-perf.yml alone; boot-graph/ and package-size/ run in
  *  build-and-typecheck, which no package gate guards, and their tests ride
  *  UNIT_TESTS_RE's `scripts/`; papers/ has its own papers_affected gate.
  *  scripts/boot-graph/scc-map.json is in LINT_ALL_RE because

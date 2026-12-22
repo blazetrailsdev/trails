@@ -668,11 +668,9 @@ export const ClassMethods = {
     ...args: unknown[]
   ): string[][] {
     const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
-      | RelationBlock
-      | undefined;
+      RelationBlock | undefined;
     let opt = (rbObjIsKindOf(args.at(-1) ?? null, Hash) ? args.pop() : undefined) as
-      | { for?: string }
-      | undefined;
+      { for?: string } | undefined;
     opt ||= {};
     let names = args.map((arg) => rbObjAsString(arg));
     if (block !== undefined) names = names.concat(this.builtOptionNames(target, opt, block));

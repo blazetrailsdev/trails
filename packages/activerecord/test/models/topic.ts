@@ -461,20 +461,17 @@ export interface WebTopic {
   created_atWillChange(): unknown;
   created_atWas(): (TimeWithZone | RubyTime) | null;
   created_atPreviousChange():
-    | [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null]
-    | null;
+    [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null] | null;
   created_atPreviouslyWas(): (TimeWithZone | RubyTime) | null;
   restoreCreated_at(): void;
   clearCreated_atChange(): void;
   isSavedChangeToCreated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   savedChangeToCreated_at():
-    | [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null]
-    | null;
+    [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null] | null;
   created_atBeforeLastSave(): (TimeWithZone | RubyTime) | null;
   isWillSaveChangeToCreated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   created_atChangeToBeSaved():
-    | [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null]
-    | null;
+    [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null] | null;
   created_atInDatabase(): (TimeWithZone | RubyTime) | null;
   get group(): string;
   set group(value: string | number | boolean);
@@ -595,8 +592,8 @@ export interface WebTopic {
   isWillSaveChangeToTitle(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   titleChangeToBeSaved(): [string | null, string | null] | null;
   titleInDatabase(): string | null;
-  get "type"(): string;
-  set "type"(value: string | number | boolean);
+  get type(): string;
+  set type(value: string | number | boolean);
   typePreviouslyChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   typeChanged(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   typeChange(): [string, string] | null;
@@ -646,20 +643,17 @@ export interface WebTopic {
   updated_atWillChange(): unknown;
   updated_atWas(): (TimeWithZone | RubyTime) | null;
   updated_atPreviousChange():
-    | [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null]
-    | null;
+    [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null] | null;
   updated_atPreviouslyWas(): (TimeWithZone | RubyTime) | null;
   restoreUpdated_at(): void;
   clearUpdated_atChange(): void;
   isSavedChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   savedChangeToUpdated_at():
-    | [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null]
-    | null;
+    [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null] | null;
   updated_atBeforeLastSave(): (TimeWithZone | RubyTime) | null;
   isWillSaveChangeToUpdated_at(options?: { from?: unknown; to?: unknown }): boolean | undefined;
   updated_atChangeToBeSaved():
-    | [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null]
-    | null;
+    [(TimeWithZone | RubyTime) | null, (TimeWithZone | RubyTime) | null] | null;
   updated_atInDatabase(): (TimeWithZone | RubyTime) | null;
   get written_on(): TimeWithZone | RubyTime;
   set written_on(value: TimeWithZone | RubyTime | string);

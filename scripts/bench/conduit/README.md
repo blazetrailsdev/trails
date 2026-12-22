@@ -28,7 +28,7 @@ OUT=/tmp/rails APP=rails bash scripts/bench/conduit/run.sh          # the challe
 
 A warm-up that crosses the challenge's k6 thresholds is ignored. If the measured run crosses them, the
 record says `"thresholds_ok": false` and the report says so, and `run.sh` still writes both, then exits
-with k6's status (99), so the daily `perf.yml` job goes red on a breach.
+with k6's status (99), so a job that runs it goes red on a breach.
 
 `PASS=cpu` and `PASS=alloc`, the profile readers and the GC fields of `record.json` are described
 in [the bench README](../README.md#profiling-passes).
@@ -184,8 +184,9 @@ pairing the tag with the tag before it:
   About 45 minutes of c7i.4xlarge spot time including setup, roughly $0.20 per
   release, and nothing stored between releases.
 
-The daily `perf.yml` runs on a hosted runner and costs nothing in AWS; its
-only cost is runner minutes, so there is no saving in moving it to weekly.
+There is no scheduled run: performance is measured on releases only. The daily
+`perf.yml` was removed on 2026-12-21; `perf/history.jsonl` on `perf-data` keeps
+its records.
 
 ### Measured settings (RFC 0271)
 

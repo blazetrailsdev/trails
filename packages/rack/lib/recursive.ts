@@ -65,12 +65,10 @@ export class Recursive {
   }
 
   async include(env: Record<string, any>, path: string): Promise<[number, RackHeaders, any]> {
-    if (
-      !(
-        path.indexOf(this.scriptName) === 0 &&
-        (path[this.scriptName.length] === "/" || path[this.scriptName.length] === undefined)
-      )
-    ) {
+    if (!(
+      path.indexOf(this.scriptName) === 0 &&
+      (path[this.scriptName.length] === "/" || path[this.scriptName.length] === undefined)
+    )) {
       throw new ArgumentError(`can only include below ${this.scriptName}, not ${path}`);
     }
 

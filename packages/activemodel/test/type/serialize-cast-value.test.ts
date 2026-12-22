@@ -14,7 +14,7 @@ function DelegateClass(protoToForward: object): {
     constructor(readonly __getobj__: object) {}
   }
   const names = new Set<string>();
-  for (let proto: object | null = protoToForward; proto && proto !== Object.prototype; ) {
+  for (let proto: object | null = protoToForward; proto && proto !== Object.prototype;) {
     for (const name of Object.getOwnPropertyNames(proto)) names.add(name);
     proto = Object.getPrototypeOf(proto);
   }

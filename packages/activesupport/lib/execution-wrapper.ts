@@ -79,8 +79,7 @@ export class ExecutionWrapper {
 
   /** @missingRailsCall delete — PERMANENT */
   static runBang({ reset = false }: { reset?: boolean } = {}):
-    | CompletableExecution
-    | Promise<CompletableExecution> {
+    CompletableExecution | Promise<CompletableExecution> {
     if (reset) {
       let lostInstance = IsolatedExecutionState.get<ExecutionWrapper>(this.activeKey());
       while (lostInstance != null && lostInstance.#_fiber !== Fiber.current()) {

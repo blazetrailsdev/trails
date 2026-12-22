@@ -377,8 +377,7 @@ export class FixtureSet {
 
   private defaultFixtureModelClass(): BaseClass | null {
     const klass = safeConstantize(FixtureSet.defaultFixtureModelName(this.name, this.config)) as
-      | BaseClass
-      | undefined;
+      BaseClass | undefined;
     return klass && klass.prototype instanceof Base ? klass : null;
   }
 }

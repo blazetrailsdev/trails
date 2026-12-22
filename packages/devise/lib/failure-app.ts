@@ -380,9 +380,7 @@ export class FailureApp extends ActionController.Metal {
       const config = Trails.application!.config as object;
 
       this._relativeUrlRoot = ((Tryable.try(config, "relativeUrlRoot") as
-        | string
-        | null
-        | undefined) ??
+        string | null | undefined) ??
         Tryable.try(
           (config as { actionController: object }).actionController,
           "relativeUrlRoot",

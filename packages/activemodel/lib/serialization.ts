@@ -120,9 +120,7 @@ export interface SerializeOptions {
   except?: string | string[];
   methods?: string | string[];
   include?:
-    | Record<string, SerializeOptions>
-    | Array<string | Record<string, SerializeOptions>>
-    | string;
+    Record<string, SerializeOptions> | Array<string | Record<string, SerializeOptions>> | string;
 }
 
 export function readAttributeForSerialization(this: SerializationRecord, key: string): unknown {

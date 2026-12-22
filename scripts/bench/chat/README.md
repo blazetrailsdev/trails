@@ -190,19 +190,45 @@ plain, `SOCKETS=100` for cable):
 | cable | `memory_bytes_per_socket` | +2.91% | −15 to +19%        |
 | cable | `delivery_p95_ms`         | −4.47% | −20 to +7.9%       |
 
-Even at 25 VUs the plain pass is saturated (about 5 requests a second, p95 7 s),
-and a round swings about ten times as much as conduit's. The chat gates
-(`BENCH=chat` in `paired.mjs`) are therefore: CPU per request fails above +4%,
-web CPU per delivery above +3%; worker CPU per request warns above 20%, delivery
-p95 above 15%, memory per socket above 10%, p95 and RSS as conduit.
+Even at 25 VUs the plain pass is saturated (about 5 requests a second, p95 7 s), and a
+round swings about ten times as much as conduit's. The chat gates (`BENCH=chat` in
+`paired.mjs`) are therefore: CPU per request fails above +4%, web CPU per delivery above
++3%, allocated bytes per request above +8%; worker CPU per request warns above 20%,
+delivery p95 above 15%, memory per socket above 10%, p95 and RSS as conduit. They apply
+on the rig. The +8% has no rig A/A behind it: it comes from the hosted runner's 2-round
+A/A, which later runs contradicted (below), so treat it as provisional.
 
-**Hosted runner.** `release-perf.yml`'s `chat-alloc` job runs four alternating
-`PASS=alloc` runs at 200 VUs on a GitHub runner. An A/A of it (2 rounds) gave
-allocated bytes per request −0.33% on the mean and ±6% in a single round, about
-four times conduit's ±1.4%, so its gate is +8% (`MAX_ALLOC_PCT`); p95 swung up to
-+67% and is not gated. When the old ref has no chat bench the job records nothing and passes, and the release's `record` job finds no chat artifact. A 4-vCPU runner has no core left for k6 after the web and
-worker cores, so `run.sh` gives k6 every CPU off the web core.
+**Releases.** `release-perf.yml`'s `chat-alloc` job runs on a GitHub runner for each
+`v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs at 200 VUs,
+then four alternating `PASS=cable` runs at 100 sockets. The `record` job appends the new
+side's records to `perf/release-history.jsonl` on `perf-data`, and each pass's paired
+difference to `perf/release-paired.jsonl`, beside conduit's. A pass that fails has no
+paired difference, leaves the other's records in place, and neither affects conduit's
+job. When the old ref has no chat bench, or none for a pass, the job says so, records
+the new ref alone and makes no comparison. The seed is cached under a key of the seed
+scripts, `build.sh`, `config/database.ts` and `db/`.
 
-**Trails against Rails, plain pass** (one round, 200 VUs, both saturated): trails
-used 121 ms of web CPU per request and served 6.8 requests a second; Campfire used
-60 ms and served 12.6. Its cause is tracked as `chat-plain-pass-web-cpu-twice-rails`.
+Both differences are reported and gate nothing: the hosted runner is not calibrated for
+chat. An A/A of the alloc pass (2 rounds, 2026-12-20) gave allocated bytes per request
+−0.33% on the mean and ±6% in a single round, but on 2026-12-22 two runs of one build
+gave 38.3 and 51.0 MB, a third apart. `chat-release-perf-hosted-calibration` sets a
+gate. A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
+gives k6 the core the web process does not use (`K6_CPUS=2-3`), which it shares with the
+worker.
+
+**Trails against Rails**, 2026-12-22, one rig boot, trails `fd602ef16f`, two rounds
+of each pass (one at `VUS=2`):
+
+| pass               | metric                    | trails      | Rails       |
+| ------------------ | ------------------------- | ----------- | ----------- |
+| plain, `VUS=25`    | `cpu_us_per_req`          | 143, 155 ms | 79, 72 ms   |
+| plain, `VUS=25`    | `req_per_s`               | 5.8, 5.2    | 9.2, 9.8    |
+| plain, `VUS=25`    | `p95_ms`                  | 7.1, 7.1 s  | 4.5, 3.8 s  |
+| plain, `VUS=2`     | `cpu_us_per_req`          | 169 ms      | 79 ms       |
+| cable, 100 sockets | `cpu_us_per_delivery`     | 805, 788 µs | 641, 614 µs |
+| cable, 100 sockets | `delivery_p95_ms`         | 156, 135 ms | 173, 171 ms |
+| cable, 100 sockets | `memory_bytes_per_socket` | 195, 193 KB | 415, 450 KB |
+
+The 2-VU round shows that the CPU ratio does not come from queueing. The profile is in
+RFC 0381's Changelog, and the `chat-request-path-cost` RFC holds a story per hot site;
+`chat-plain-pass-web-cpu-twice-rails` tracks the ratio.

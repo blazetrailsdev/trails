@@ -1,11 +1,5 @@
 export type TokenKind =
-  | "text"
-  | "code"
-  | "expr"
-  | "blockExpr"
-  | "rawExpr"
-  | "comment"
-  | "typesMagic";
+  "text" | "code" | "expr" | "blockExpr" | "rawExpr" | "comment" | "typesMagic";
 
 const BLOCK_EXPR_RE = /((\s|\))do|\{)(\s*\|[^|]*\|)?\s*$/;
 export interface Token {

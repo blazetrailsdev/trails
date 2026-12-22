@@ -1050,7 +1050,9 @@ describe("ActiveStorage::ManyAttachedTest", { timeout: 30_000 }, () => {
     await t.assertNoEnqueuedJobs({ only: TransformJob }, () =>
       user.highlightsWithVariants.attach(fixtureFileUpload("racecar.jpg")),
     );
-    const variant = await (await attachmentAt(user.highlightsWithVariants, 0))
+    const variant = await (
+      await attachmentAt(user.highlightsWithVariants, 0)
+    )
       .variant("thumb")
       .processed();
 
@@ -1098,8 +1100,7 @@ describe("ActiveStorage::ManyAttachedTest", { timeout: 30_000 }, () => {
     await user.highlightsWithVariants.attach(fixtureFileUpload("racecar.jpg"));
     const variant = await (
       (await attachmentAt(user.highlightsWithVariants, 0)).representation("thumb") as
-        | Variant
-        | VariantWithRecord
+        Variant | VariantWithRecord
     ).processed();
 
     const image = await readImage(variant);
@@ -1114,8 +1115,7 @@ describe("ActiveStorage::ManyAttachedTest", { timeout: 30_000 }, () => {
     const error = await assertRaises([ArgumentError], {}, async () => {
       await (
         (await attachmentAt(user.highlightsWithVariants, 0)).representation("unknown") as
-          | Variant
-          | VariantWithRecord
+          Variant | VariantWithRecord
       ).processed();
     });
 

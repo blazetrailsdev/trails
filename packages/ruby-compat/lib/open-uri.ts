@@ -378,8 +378,7 @@ export const OpenURI = {
     }
     const resp = await fetch(target.toString(), { headers: header, redirect: "manual" });
     const contentLengthProc = options[":content_length_proc"] as
-      | ((length: number | null) => unknown)
-      | undefined;
+      ((length: number | null) => unknown) | undefined;
     if (contentLengthProc != null && resp.ok) {
       const length = resp.headers.get("Content-Length");
       contentLengthProc(length != null ? parseInt(length, 10) || 0 : null);

@@ -8,12 +8,7 @@ import { Browser } from "./browser.js";
 import { vite } from "./server.js";
 
 export type BrowserName =
-  | "chromium"
-  | "firefox"
-  | "webkit"
-  | "chrome"
-  | "headless_chrome"
-  | "headless_firefox";
+  "chromium" | "firefox" | "webkit" | "chrome" | "headless_chrome" | "headless_firefox";
 
 export interface DriverOptions {
   using?: BrowserName;

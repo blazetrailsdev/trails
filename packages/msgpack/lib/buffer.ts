@@ -351,9 +351,7 @@ export class Buffer {
 
   private feedFromIo(): number {
     let ioBuffer = rbFSend(this._io, this.ioPartialReadMethod, this.ioBufferSize) as
-      | string
-      | Uint8Array
-      | null;
+      string | Uint8Array | null;
     if (ioBuffer == null) {
       throw new EOFError("IO reached end of file");
     }
@@ -672,9 +670,7 @@ export class Buffer {
 
   private readFromIoToString(string: Uint8Array[], length: number): number {
     const ret = rbFSend(this._io, this.ioPartialReadMethod, Math.min(this.ioBufferSize, length)) as
-      | string
-      | Uint8Array
-      | null;
+      string | Uint8Array | null;
     if (ret == null) {
       return 0;
     }

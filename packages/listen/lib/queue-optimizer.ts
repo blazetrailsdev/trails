@@ -126,9 +126,11 @@ export class QueueOptimizer {
         const notSilenced = changes.filter(
           ([type, , , path]) => !this._config.isSilenced(path, type),
         );
-        return notSilenced.map(
-          ([, change, dir, path]): Change => [fetch(table, change, change), dir, path],
-        );
+        return notSilenced.map(([, change, dir, path]): Change => [
+          fetch(table, change, change),
+          dir,
+          path,
+        ]);
       }
     });
   }

@@ -195,7 +195,7 @@ export function collectImportedBaseDescendants(
   const modelRegistry = new Map<string, string>();
   const defaultModels = new Set<string>();
   const modelFiles = new Set<string>();
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
     for (const entry of pending) {
       const [name, parent, p, top] = entry;

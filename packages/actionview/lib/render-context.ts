@@ -3,8 +3,7 @@ import type { OutputBuffer } from "./buffers.js";
 import type { TemplateLocals, TemplateRegistry } from "./template-registry.js";
 
 export type RenderOptions<P extends string, A extends string = DeriveLocalName<P>> =
-  | RenderSingleOptions<P>
-  | RenderCollectionOptions<P, A>;
+  RenderSingleOptions<P> | RenderCollectionOptions<P, A>;
 
 type RenderSingleOptions<P extends string> = {
   partial: P;

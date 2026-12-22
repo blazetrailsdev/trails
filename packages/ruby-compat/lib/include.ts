@@ -865,8 +865,7 @@ export function publicInstanceMethods(mod: ModuleObject | AnyClass, includeSuper
     return [...names];
   }
   const sections = (mod as Record<symbol, unknown>)[moduleVisibility] as
-    | ModuleVisibility
-    | undefined;
+    ModuleVisibility | undefined;
   const names = sections
     ? [...sections.public]
     : Object.keys(mod).filter((name) => !/^[A-Z]/.test(name));
@@ -880,11 +879,9 @@ export function publicInstanceMethods(mod: ModuleObject | AnyClass, includeSuper
 }
 
 type CallableMethods<M extends object> = {
-  [K in keyof M as K extends string
-    ? M[K] extends AnyFunction
-      ? K
-      : never
-    : never]: unknown extends ThisParameterType<M[K]>
+  [
+    K in keyof M as K extends string ? (M[K] extends AnyFunction ? K : never) : never
+  ]: unknown extends ThisParameterType<M[K]>
     ? M[K]
     : M[K] extends (this: never, ...args: infer A) => infer R
       ? (...args: A) => R
@@ -977,8 +974,7 @@ function _includeIntoIncluders(mod: object, other: object): void {
   const table = typeof mod === "function" ? (mod as AnyClass).prototype : mod;
   for (const proto of _reopenableIncluders(mod)) {
     const klass = (Object.hasOwn(proto, "constructor") ? proto.constructor : undefined) as
-      | AnyClass
-      | undefined;
+      AnyClass | undefined;
     if (klass?.prototype !== proto || isModuleMethodTablePresent(klass, other)) continue;
     const copied = Object.entries(Object.getOwnPropertyDescriptors(table)).filter(
       ([name, desc]) => {
@@ -1160,7 +1156,7 @@ export function rbModAppendFeatures(klass: AnyClass | object, mod: ModuleObject 
       }
     }
   } else {
-    for (let ancestor: object | null = mod; ancestor && ancestor !== Object.prototype; ) {
+    for (let ancestor: object | null = mod; ancestor && ancestor !== Object.prototype;) {
       const modDescs = Object.getOwnPropertyDescriptors(ancestor) as Record<
         string | symbol,
         PropertyDescriptor
@@ -1458,7 +1454,7 @@ function _countTwoSeats(
   displacedSlot: symbol,
 ): boolean {
   if (copied !== undefined && copied.slot in receiver) return true;
-  for (let link: object | null = receiver, seats = 0; link; ) {
+  for (let link: object | null = receiver, seats = 0; link;) {
     if (Object.hasOwn(link, displacedSlot) && ++seats > 1) return true;
     link = Object.getPrototypeOf(link) as object | null;
   }

@@ -251,8 +251,7 @@ export abstract class AbstractReflection {
   counterCacheColumn(): string | null {
     return (this._counterCacheColumn ??= (() => {
       const counterCache = this._concrete().options.counterCache as
-        | { column: string | null }
-        | undefined;
+        { column: string | null } | undefined;
 
       if (this.belongsTo()) {
         if (counterCache) {
@@ -540,8 +539,7 @@ export class AssociationReflection extends MacroReflection {
   }
 
   foreignKey({ inferFromInverseOf = true }: { inferFromInverseOf?: boolean } = {}):
-    | string
-    | string[] {
+    string | string[] {
     if (this._foreignKeyCache !== null) return this._foreignKeyCache;
 
     if (this.options.foreignKey) {
@@ -883,9 +881,7 @@ export class AssociationReflection extends MacroReflection {
   }
 
   associationClass():
-    | typeof BelongsToAssociation
-    | typeof HasManyAssociation
-    | typeof HasOneAssociation {
+    typeof BelongsToAssociation | typeof HasManyAssociation | typeof HasOneAssociation {
     // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/reflection.rb:719
     throw new NotImplementedError();
   }

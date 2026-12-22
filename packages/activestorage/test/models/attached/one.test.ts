@@ -985,8 +985,7 @@ describe("ActiveStorage::OneAttachedTest", { timeout: 30_000 }, () => {
     await user.avatarWithVariants.attach(fixtureFileUpload("racecar.jpg"));
     const variant = await (
       (user.avatarWithVariants as unknown as Attachment).representation("thumb") as
-        | Variant
-        | VariantWithRecord
+        Variant | VariantWithRecord
     ).processed();
 
     const image = await readImage(variant);
@@ -1001,8 +1000,7 @@ describe("ActiveStorage::OneAttachedTest", { timeout: 30_000 }, () => {
     const error = await assertRaises([ArgumentError], {}, async () => {
       await (
         (user.avatarWithVariants as unknown as Attachment).representation("unknown") as
-          | Variant
-          | VariantWithRecord
+          Variant | VariantWithRecord
       ).processed();
     });
 

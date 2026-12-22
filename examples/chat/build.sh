@@ -8,6 +8,8 @@ pnpm install --frozen-lockfile
 pnpm build
 cd examples/chat
 pnpm build
+mkdir -p storage/db
+if [ "${SEEDED:-}" = true ]; then exit 0; fi
 
 export TRAILS_ENV=performance SECRET_KEY_BASE=dummy
 rm -rf storage/db/performance*.sqlite3* storage/bench-seed

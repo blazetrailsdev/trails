@@ -139,8 +139,7 @@ export class Base {
   }
 
   close({ reason = null, reconnect = true }: { reason?: string | null; reconnect?: unknown } = {}):
-    | boolean
-    | undefined {
+    boolean | undefined {
     this.transmit({
       type: INTERNAL.messageTypes.disconnect,
       reason,

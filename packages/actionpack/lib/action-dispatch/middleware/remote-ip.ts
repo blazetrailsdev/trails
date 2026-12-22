@@ -29,9 +29,7 @@ export const TRUSTED_PROXIES: readonly string[] = [
 export type Proxy = string | RegExp | IPAddr;
 
 export type CustomProxies =
-  | ReadonlyArray<Proxy>
-  | ReadonlySet<Proxy>
-  | (Iterable<Proxy> & { readonly length?: never });
+  ReadonlyArray<Proxy> | ReadonlySet<Proxy> | (Iterable<Proxy> & { readonly length?: never });
 
 interface ParsedIp {
   value: bigint;

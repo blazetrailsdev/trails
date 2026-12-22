@@ -20,8 +20,7 @@ export class RespondersControllerGenerator extends ScaffoldControllerGenerator {
   /** @internal */
   protected isFlash(): boolean {
     const ApplicationController = (TopLevel as Record<string, unknown>).ApplicationController as
-      | { responder: { prototype: object } }
-      | undefined;
+      { responder: { prototype: object } } | undefined;
     if (ApplicationController !== undefined) {
       return !rbModAncestors(ApplicationController.responder).includes(FlashResponder);
     } else {

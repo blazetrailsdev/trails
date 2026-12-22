@@ -112,7 +112,9 @@ describe("ActiveStorage::DiskControllerTest", { timeout: 30_000 }, () => {
     ActiveStorage.variableContentTypes = ["image/jpeg"];
     ActiveStorage.webImageContentTypes = ["image/png", "image/jpeg", "image/gif"];
     await withService("local_public", async () => {
-      const blob = await (await createFileBlob())
+      const blob = await (
+        await createFileBlob()
+      )
         .variant({ resizeToLimit: [100, 100] })
         .processed();
 

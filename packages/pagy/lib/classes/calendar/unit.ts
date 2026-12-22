@@ -128,13 +128,11 @@ export class Unit extends Pagy {
   assignUnitVariables(): void {
     this._order = this._options.order as string;
     [this._starting, this._ending] = (this._options.period ?? []) as [Time, Time];
-    if (
-      !(
-        this._starting instanceof TimeWithZone &&
-        this._ending instanceof TimeWithZone &&
-        this._starting.compareTo(this._ending)! <= 0
-      )
-    ) {
+    if (!(
+      this._starting instanceof TimeWithZone &&
+      this._ending instanceof TimeWithZone &&
+      this._starting.compareTo(this._ending)! <= 0
+    )) {
       throw new OptionError(
         this,
         "period",

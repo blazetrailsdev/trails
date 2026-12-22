@@ -297,9 +297,7 @@ export function jsonSharedTestCases(host: JSONSharedTestCasesHost): void {
     }
 
     static override get filterAttributes(): (
-      | string
-      | RegExp
-      | ((key: string, value: unknown) => unknown)
+      string | RegExp | ((key: string, value: unknown) => unknown)
     )[] {
       return [...super.filterAttributes, "password"];
     }

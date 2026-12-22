@@ -589,9 +589,7 @@ export class Cron {
 
     const r: number[] = [];
     for (const e of arr!.map((v) => this.expand(min, max, v)).flat(1) as (
-      | number
-      | null
-      | false
+      number | null | false
     )[]) {
       if (e === false) return false;
       nul = nul || e == null;

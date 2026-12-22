@@ -153,8 +153,7 @@ export function setMessageVerifiers(messageVerifiers: MessageVerifiers | null): 
 
 export function dbWarningsAction(): ((warning: SQLWarning) => void) | null {
   return rbObjIvarGet(ActiveRecord, "@db_warnings_action") as
-    | ((warning: SQLWarning) => void)
-    | null;
+    ((warning: SQLWarning) => void) | null;
 }
 
 export function setDbWarningsAction(action: DbWarningsAction): void {
@@ -216,9 +215,7 @@ export function setReadingRole(readingRole: string): void {
 
 export function asyncQueryExecutor(): "global_thread_pool" | "multi_thread_pool" | null {
   return rbObjIvarGet(ActiveRecord, "@async_query_executor") as
-    | "global_thread_pool"
-    | "multi_thread_pool"
-    | null;
+    "global_thread_pool" | "multi_thread_pool" | null;
 }
 
 export function setAsyncQueryExecutor(
@@ -260,9 +257,7 @@ export function globalExecutorConcurrency(): number | null {
 
 export function permanentConnectionCheckout(): true | "deprecated" | "disallowed" {
   return rbObjIvarGet(ActiveRecord, "@permanent_connection_checkout") as
-    | true
-    | "deprecated"
-    | "disallowed";
+    true | "deprecated" | "disallowed";
 }
 
 export function setPermanentConnectionCheckout(value: true | "deprecated" | "disallowed"): void {
@@ -442,9 +437,7 @@ export function setDumpSchemaAfterMigration(dumpSchemaAfterMigration: boolean): 
 
 export function dumpSchemas(): "schema_search_path" | "all" | (string & {}) {
   return rbObjIvarGet(ActiveRecord, "@dump_schemas") as
-    | "schema_search_path"
-    | "all"
-    | (string & {});
+    "schema_search_path" | "all" | (string & {});
 }
 
 export function setDumpSchemas(dumpSchemas: "schema_search_path" | "all" | (string & {})): void {

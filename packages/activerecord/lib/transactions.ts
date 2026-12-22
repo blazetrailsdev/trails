@@ -120,12 +120,9 @@ export function poolTransactionIsolationLevel(this: typeof Base): string | null 
 type CallbackFn = (...args: any[]) => any;
 
 type TransactionCallbackFilter<T extends typeof Model> =
-  | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
-  | CallbackObject
-  | string;
+  ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>) | CallbackObject | string;
 type TransactionCallbackArgs<T extends typeof Model> = (
-  | TransactionCallbackFilter<T>
-  | CallbackOptions
+  TransactionCallbackFilter<T> | CallbackOptions
 )[];
 type CallbackOptions = {
   on?: string | string[];

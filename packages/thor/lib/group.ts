@@ -92,8 +92,7 @@ export class Group {
 
   static invoke(this: GroupClass, ...names: unknown[]): void {
     const block = (rbObjIsKindOf(names.at(-1) ?? null, rbCProc) ? names.pop() : undefined) as
-      | InvocationBlock
-      | undefined;
+      InvocationBlock | undefined;
     const options = (rbObjIsKindOf(names.at(-1) ?? null, Hash) ? names.pop() : {}) as InvokeOptions;
     const verbose = fetch(options, "verbose", true);
 
@@ -126,8 +125,7 @@ export class Group {
 
   static invokeFromOption(this: GroupClass, ...names: unknown[]): void {
     const block = (rbObjIsKindOf(names.at(-1) ?? null, rbCProc) ? names.pop() : undefined) as
-      | InvocationBlock
-      | undefined;
+      InvocationBlock | undefined;
     const options = (rbObjIsKindOf(names.at(-1) ?? null, Hash) ? names.pop() : {}) as InvokeOptions;
     const verbose = fetch(options, "verbose", ":white");
 
@@ -432,8 +430,7 @@ export class Group {
     ...args: unknown[]
   ): unknown {
     const block = (rbObjIsKindOf(args.at(-1) ?? null, rbCProc) ? args.pop() : undefined) as
-      | ((...yielded: unknown[]) => unknown)
-      | undefined;
+      ((...yielded: unknown[]) => unknown) | undefined;
     return this.withPadding(() => {
       if (block !== undefined) {
         switch (block.length) {

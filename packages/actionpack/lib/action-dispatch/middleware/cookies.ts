@@ -728,9 +728,7 @@ export const cookiesSerializer = requestEnvAccessor<unknown>(Cookies.COOKIES_SER
 export function cookiesSameSiteProtection(this: RequestCookieMethodsHost): unknown {
   return (
     this.getHeader(Cookies.COOKIES_SAME_SITE_PROTECTION) as
-      | ((request: unknown) => unknown)
-      | undefined
-      | null
+      ((request: unknown) => unknown) | undefined | null
   )?.(this);
 }
 /** @internal */

@@ -1580,7 +1580,7 @@ function unescapeBytea(
       if (v2 !== -1) buffer.push((v1 << 4) | v2);
     }
   } else {
-    for (let i = 0; i < strtext.length; ) {
+    for (let i = 0; i < strtext.length;) {
       if (strtext[i] === "\\") {
         i++;
         if (strtext[i] === "\\") buffer.push(strtext.charCodeAt(i++));

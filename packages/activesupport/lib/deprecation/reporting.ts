@@ -77,8 +77,7 @@ function callerLocationsViaCallSites(start: number, length?: number): CallerLoca
       process?: { getBuiltinModule?: (id: string) => unknown };
     }
   ).process?.getBuiltinModule?.("node:util") as
-    | { getCallSites?: (frameCount?: number) => NodeCallSite[] }
-    | undefined;
+    { getCallSites?: (frameCount?: number) => NodeCallSite[] } | undefined;
   const getCallSites = nodeUtil?.getCallSites;
   if (typeof getCallSites !== "function") return [];
   let sites: NodeCallSite[];
