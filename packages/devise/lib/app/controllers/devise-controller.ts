@@ -1,5 +1,5 @@
 import { AbstractController, ActionController, Mime } from "@blazetrails/actionpack";
-import { I18n, constantize, isPresent, runLoadHooks } from "@blazetrails/activesupport";
+import { I18n, constantize, dasherize, isPresent, runLoadHooks } from "@blazetrails/activesupport";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { block as rbBlock, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
@@ -14,6 +14,7 @@ import {
   rbObjRespondTo,
   rtest,
 } from "@blazetrails/ruby-compat/object";
+import { constGet, rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
 import { ScopedViews } from "../../controllers/scoped-views.js";
 import { DeviseHelper } from "../helpers/devise-helper.js";
 import type { Mapping } from "../../mapping.js";
@@ -21,6 +22,13 @@ import { Devise } from "../../namespaces.js";
 
 type Options = Record<string, unknown>;
 type Format = { any(...args: unknown[]): unknown; all(block: () => unknown): unknown };
+
+let parent: object = Object;
+for (const name of Devise.parentController.split("::")) {
+  if (name === "") continue;
+  await rbAutoloadLoad(parent, name);
+  parent = constGet(parent, name) as object;
+}
 
 export class DeviseController extends (constantize(
   Devise.parentController,
@@ -58,6 +66,7 @@ export class DeviseController extends (constantize(
   declare private _deviseMapping?: Mapping | null;
   declare private _navigationalFormats?: unknown[];
 
+  /** @inventedArm dasherize — PERMANENT */
   override _prefixes(): string[] {
     let prefixes = rbIvarGet(this, "_prefixes") as string[] | null;
     prefixes ??= rbIvarSet(
@@ -66,7 +75,10 @@ export class DeviseController extends (constantize(
       rtest((this.constructor as typeof DeviseController).isScopedViews()) &&
         this.request &&
         this.deviseMapping()
-        ? [`${this.deviseMapping()!.scopedPath}/${this.controllerName()}`, ...super._prefixes()]
+        ? [
+            dasherize(`${this.deviseMapping()!.scopedPath}/${this.controllerName()}`),
+            ...super._prefixes(),
+          ]
         : super._prefixes(),
     ) as string[];
     return prefixes;

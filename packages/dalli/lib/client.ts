@@ -15,11 +15,16 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import {
   Dalli,
+  DalliError,
+  DeadlineExceededError,
+  MarshalError,
   NOT_FOUND,
   NetworkError,
   RetryableNetworkError,
+  RingError,
   UnmarshalError,
   UnexpectedReplyKeyError,
+  ValueOverMaxSize,
 } from "./dalli.js";
 import { Deadline } from "./deadline.js";
 import { KeyGrouping } from "./key-grouping.js";
@@ -116,6 +121,26 @@ export class Client {
     }
   }
 
+  async getMultiCas(
+    ...args: [...keys: unknown[]] | [...keys: unknown[], block: GetMultiCasBlock]
+  ): Promise<Map<string, [unknown, number | bigint]> | null> {
+    const block = typeof args.at(-1) === "function" ? (args.pop() as GetMultiCasBlock) : null;
+    const last = args.at(-1);
+    const { reqOptions = null } =
+      last != null && typeof last === "object" && !Array.isArray(last)
+        ? (args.pop() as { reqOptions?: RequestOptions })
+        : {};
+    this.validateRoutingTokensBang(reqOptions);
+
+    if (block !== null) {
+      return await this.pipelinedGets(args, reqOptions, block);
+    } else {
+      const hash = new Map<string, [unknown, number | bigint]>();
+      await this.pipelinedGets(args, reqOptions, (k, data) => hash.set(k, data));
+      return hash;
+    }
+  }
+
   async fetch(
     key: string,
     ttl: unknown = null,
@@ -183,6 +208,29 @@ export class Client {
       number | false;
   }
 
+  async setMulti(
+    hash: { [key: string]: unknown },
+    ttl: unknown = null,
+    reqOptions: RequestOptions = null,
+  ): Promise<void> {
+    const keys = Object.keys(hash);
+    if (keys.length === 0) return;
+
+    this.validateRoutingTokensBang(reqOptions);
+
+    await Instrumentation.trace(
+      "set_multi",
+      this.multiTraceAttrs("set_multi", keys.length, keys),
+      async () => {
+        if (this.ring().servers.length === 1) {
+          await this.singleServerSetMulti(hash, this.ttlOrDefault(ttl), reqOptions);
+        } else {
+          await this.pipelinedSets(hash, this.ttlOrDefault(ttl), reqOptions);
+        }
+      },
+    );
+  }
+
   async setCas(
     key: string,
     value: unknown,
@@ -242,6 +290,25 @@ export class Client {
 
   async delete(key: string, reqOptions: RequestOptions = null): Promise<boolean> {
     return await this.deleteCas(key, 0, reqOptions);
+  }
+
+  async deleteMulti(keys: string[], reqOptions: RequestOptions = null): Promise<number> {
+    if (keys.length === 0) return 0;
+
+    this.validateDeleteOptionsBang(reqOptions);
+    this.validateRoutingTokensBang(reqOptions);
+
+    return await Instrumentation.trace(
+      "delete_multi",
+      this.multiTraceAttrs("delete_multi", keys.length, keys),
+      async () => {
+        if (this.ring().servers.length === 1) {
+          return await this.singleServerDeleteMulti(keys, reqOptions);
+        } else {
+          return await this.pipelinedDeletes(keys, reqOptions);
+        }
+      },
+    );
   }
 
   async append(key: string, value: unknown, reqOptions: RequestOptions = null): Promise<boolean> {
@@ -403,52 +470,10 @@ export class Client {
       this.getMultiAttributes(keys),
       async (span) => {
         let hitCount = 0;
-        const grouping = Object.assign(Object.create(KeyGrouping) as typeof KeyGrouping, {
-          _ring: this.ring(),
-          _unrouted: null,
-          _unroutedOnFirstAttempt: null,
+        await this.pipelinedGets(keys, reqOptions, async (k, data) => {
+          hitCount += 1;
+          await block(k, data[0]);
         });
-        for (;;) {
-          try {
-            const callerKeys = this._keyManager.callerKeysByWireKey(keys);
-            const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
-            const replies = new Queue<[string, unknown]>();
-            const stopped = new AbortController();
-            let unmarshalError: UnmarshalError | null = null;
-            const push = (key: string, value: unknown) => replies.push([key, value]);
-            const requests = [...grouped].map(async ([server, wireKeys]) => {
-              try {
-                await server!.request("pipelinedGet", wireKeys, reqOptions, push, stopped.signal);
-              } catch (e) {
-                if (!(e instanceof UnmarshalError)) throw e;
-                unmarshalError ??= e;
-              }
-            });
-            const yields = (async () => {
-              for (let reply; (reply = await replies.pop()) !== null;) {
-                const k = this._keyManager.callerKey(callerKeys, reply[0]);
-                if (k === undefined) continue;
-                hitCount += 1;
-                await block(k, reply[1]);
-              }
-            })();
-            try {
-              await Promise.all([yields, Promise.all(requests).then(() => replies.close())]);
-            } finally {
-              stopped.abort();
-              replies.clear();
-              replies.close();
-              await Promise.allSettled(requests);
-              await yields;
-            }
-            if (unmarshalError !== null) throw unmarshalError;
-            break;
-          } catch (e) {
-            if (!(e instanceof RetryableNetworkError)) throw e;
-            Dalli.logger().debug(rbInspect(e));
-            Dalli.logger().debug("retrying pipelined gets because of timeout");
-          }
-        }
         this.recordHitMissMetrics(span, keys.length, hitCount);
         return null;
       },
@@ -468,28 +493,9 @@ export class Client {
         if (this.ring().servers.length === 1) {
           hash = await this.singleServerGetMulti(keys, reqOptions);
         } else {
-          for (;;) {
-            try {
-              const callerKeys = this._keyManager.callerKeysByWireKey(keys);
-              hash = new Map<string, unknown>();
-              const grouped = await this.ring().keysGroupedByServer([...callerKeys.keys()]);
-              for (const [server, wireKeys] of grouped) {
-                if (server === null) continue;
-                const results = (await server.request("readMultiReq", wireKeys, reqOptions)) as Map<
-                  string,
-                  unknown
-                >;
-                for (const [key, value] of this.resultsForCallerKeys(results, callerKeys)) {
-                  hash.set(key, value);
-                }
-              }
-              break;
-            } catch (e) {
-              if (!(e instanceof RetryableNetworkError)) throw e;
-              Dalli.logger().debug(rbInspect(e));
-              Dalli.logger().debug("retrying pipelined gets because of timeout");
-            }
-          }
+          const h = new Map<string, unknown>();
+          await this.pipelinedGets(keys, reqOptions, (k, data) => h.set(k, data[0]));
+          hash = h;
         }
         this.recordHitMissMetrics(span, keys.length, hash.size);
         return hash;
@@ -560,6 +566,60 @@ export class Client {
       if (callerKey !== undefined) hash.set(callerKey, value);
     }
     return hash;
+  }
+
+  /**
+   * @internal
+   * @missingRailsArgs debug — PERMANENT
+   */
+  private async singleServerSetMulti(
+    hash: { [key: string]: unknown },
+    ttl: number,
+    reqOptions: RequestOptions,
+  ): Promise<void> {
+    let retried = false;
+    for (;;) {
+      try {
+        const pairs = new Map(
+          Object.entries(hash).map(([k, v]) => [this._keyManager.validateKey(toS(k)), v]),
+        );
+        const server = await this.singleServer({ retried });
+        if (!server) throw new RingError("No server available");
+
+        await server.request("writeMultiReq", pairs, ttl, reqOptions);
+        return;
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying single-server set_multi because of network error");
+        retried = true;
+      }
+    }
+  }
+
+  /**
+   * @internal
+   * @missingRailsArgs debug — PERMANENT
+   */
+  private async singleServerDeleteMulti(
+    keys: string[],
+    reqOptions: RequestOptions = null,
+  ): Promise<number> {
+    let retried = false;
+    for (;;) {
+      try {
+        const validatedKeys = keys.map((k) => this._keyManager.validateKey(toS(k)));
+        const server = await this.singleServer({ retried });
+        if (!server) throw new RingError("No server available");
+
+        return (await server.request("deleteMultiReq", validatedKeys, reqOptions)) as number;
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying single-server delete_multi because of network error");
+        retried = true;
+      }
+    }
   }
 
   /** @internal */
@@ -815,9 +875,170 @@ export class Client {
       Dalli.logger().warn(message);
     }
   }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  keyGrouping() {
+    return Object.assign(Object.create(KeyGrouping) as typeof KeyGrouping, {
+      _ring: this.ring(),
+      _unrouted: null,
+      _unroutedOnFirstAttempt: null,
+    });
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  async pipelinedGets(
+    keys: unknown[],
+    reqOptions: RequestOptions,
+    block: GetMultiCasBlock,
+  ): Promise<Map<string, [unknown, number | bigint]> | null> {
+    if (keys.length === 0) return new Map();
+
+    const grouping = this.keyGrouping();
+    for (;;) {
+      try {
+        const callerKeys = this._keyManager.callerKeysByWireKey(keys.flat(Infinity));
+        const grouped = await grouping.groupsForKeys([...callerKeys.keys()], "get");
+        const replies = new Queue<[string, [unknown, number | bigint]]>();
+        const stopped = new AbortController();
+        let unmarshalError: UnmarshalError | null = null;
+        const push = (key: string, value: unknown, cas: number | bigint) =>
+          replies.push([key, [value, cas]]);
+        const requests = [...grouped].map(async ([server, wireKeys]) => {
+          try {
+            await server!.request("pipelinedGet", wireKeys, reqOptions, push, stopped.signal);
+          } catch (e) {
+            if (!(e instanceof UnmarshalError)) throw e;
+            unmarshalError ??= e;
+          }
+        });
+        const yields = (async () => {
+          for (let reply; (reply = await replies.pop()) !== null;) {
+            const k = this._keyManager.callerKey(callerKeys, reply[0]);
+            if (k === undefined) continue;
+            await block(k, reply[1]);
+          }
+        })();
+        try {
+          await Promise.all([yields, Promise.all(requests).then(() => replies.close())]);
+        } finally {
+          stopped.abort();
+          replies.clear();
+          replies.close();
+          await Promise.allSettled(requests);
+          await yields;
+        }
+        if (unmarshalError !== null) throw unmarshalError;
+        return null;
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying pipelined gets because of timeout");
+      }
+    }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  async pipelinedSets(
+    hash: { [key: string]: unknown },
+    ttl: number,
+    reqOptions: RequestOptions,
+  ): Promise<void> {
+    if (Object.keys(hash).length === 0) return;
+    const grouping = this.keyGrouping();
+    for (;;) {
+      try {
+        let valueError: DalliError | null = null;
+        const pairs = new Map(
+          Object.entries(hash).map(([k, v]) => [this._keyManager.validateKey(toS(k)), v]),
+        );
+        const groups = await grouping.groupsForKeys([...pairs.keys()], "set");
+        const requests = [...groups].map(async ([server, keysForServer]) => {
+          const sets: unknown[] = [];
+          for (const key of keysForServer) {
+            try {
+              sets.push(
+                await server!.request("pipelinedSet", key, pairs.get(key), ttl, reqOptions),
+              );
+            } catch (e) {
+              if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
+              if (e instanceof MarshalError || e instanceof ValueOverMaxSize) {
+                valueError ??= e;
+              } else if (e instanceof DalliError) {
+                Dalli.logger().debug(rbInspect(e));
+                Dalli.logger().debug(`unable to set key ${key} for server ${server!.name}`);
+              } else {
+                throw e;
+              }
+            }
+          }
+          try {
+            await server!.request("noop", sets);
+          } catch (e) {
+            if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
+            if (!(e instanceof DalliError)) throw e;
+            Dalli.logger().debug(rbInspect(e));
+            Dalli.logger().debug(`unable to complete pipelined set on server ${server!.name}`);
+          }
+        });
+        await Promise.allSettled(requests);
+        await Promise.all(requests);
+        grouping.raiseForUnroutedBang("written");
+        if (valueError !== null) throw valueError;
+        return;
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying pipelined sets because of network error");
+      }
+    }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  async pipelinedDeletes(keys: unknown[], reqOptions: RequestOptions): Promise<number> {
+    if (keys.length === 0) return 0;
+    const grouping = this.keyGrouping();
+    for (;;) {
+      try {
+        const validatedKeys = keys.map((k) => this._keyManager.validateKey(toS(k)));
+        const groups = await grouping.groupsForKeys(validatedKeys, "delete");
+        const requests = [...groups].map(async ([server, keysForServer]) => {
+          try {
+            return (await server!.request("deleteMultiReq", keysForServer, reqOptions)) as number;
+          } catch (e) {
+            if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
+            if (!(e instanceof DalliError)) throw e;
+            Dalli.logger().debug(rbInspect(e));
+            Dalli.logger().debug(`unable to complete pipelined delete on server ${server!.name}`);
+            return 0;
+          }
+        });
+        await Promise.allSettled(requests);
+        const deleted = (await Promise.all(requests)).reduce((sum, count) => sum + count, 0);
+        grouping.raiseForUnroutedBang("deleted");
+        return deleted;
+      } catch (e) {
+        if (!(e instanceof RetryableNetworkError)) throw e;
+        Dalli.logger().debug(rbInspect(e));
+        Dalli.logger().debug("retrying pipelined deletes because of network error");
+      }
+    }
+  }
 }
 
 Dalli.Client = Client;
 
 type CasBlock = (value: unknown) => unknown;
 type GetMultiBlock = (k: string, v: unknown) => unknown;
+type GetMultiCasBlock = (k: string, data: [unknown, number | bigint]) => unknown;

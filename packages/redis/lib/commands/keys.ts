@@ -1,3 +1,4 @@
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Block } from "../client.js";
@@ -37,18 +38,22 @@ export const Keys = {
     return Keys._scan.call(this, "scan", cursor, [], options);
   },
 
-  async scanEach(
+  scanEach(
     this: KeysHost,
-    options: ScanOptions,
-    block: (key: string) => unknown,
-  ): Promise<void> {
-    let cursor: unknown = 0;
-    for (;;) {
-      let keys: string[];
-      [cursor, keys] = await this.scan(cursor, options);
-      for (const key of keys) await block(key);
-      if (cursor === "0") break;
-    }
+    options: ScanOptions = {},
+    block: ((key: string) => unknown) | null = null,
+  ): Promise<void> | Enumerator {
+    if (!block) return toEnum(this, "scanEach", options);
+
+    return (async () => {
+      let cursor: unknown = 0;
+      for (;;) {
+        let keys: string[];
+        [cursor, keys] = await this.scan(cursor, options);
+        for (const key of keys) await block(key);
+        if (cursor === "0") break;
+      }
+    })();
   },
 
   persist(this: CommandHost, key: Key): Promise<boolean> {

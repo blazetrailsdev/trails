@@ -736,7 +736,7 @@ export function extractTestsFromSource(
       pending,
       ...(pending && underPermanentSkip(sourceFile, node) ? { permanent: true } : {}),
       ...(dynamic ? { dynamic: true } : {}),
-      ...(replayingShared && currentAncestors.length === 0 ? { shared: true } : {}),
+      ...(replayingShared ? { shared: true } : {}),
       ...(finalGate ? { gate: finalGate } : {}),
     });
   }

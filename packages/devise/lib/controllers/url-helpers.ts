@@ -1,4 +1,4 @@
-import { camelize } from "@blazetrails/activesupport";
+import { camelize, underscore } from "@blazetrails/activesupport";
 import { slice } from "@blazetrails/ruby-compat/hash";
 import { classModule, reopenable } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
@@ -37,6 +37,7 @@ export class UrlHelpers {
     }
   }
 
+  /** @inventedArm underscore — PERMANENT */
   static generateHelpersBang(routes: Record<string, (string | null)[]> | null = null): void {
     routes ??= (() => {
       const mappings = [
@@ -53,7 +54,7 @@ export class UrlHelpers {
       for (const pathOrUrl of ["path", "url"]) {
         for (const _action of actions) {
           const action = _action ? `${_action}_` : "";
-          const method = camelize(`${action}${moduleName}_${pathOrUrl}`, "lower");
+          const method = camelize(`${action}${underscore(moduleName)}_${pathOrUrl}`, "lower");
 
           rbModDefineMethod(
             this,
@@ -64,7 +65,7 @@ export class UrlHelpers {
               const context = routerName ? rbFSend(this, routerName) : this._deviseRouteContext();
               return rbFSend(
                 context,
-                camelize(`${action}${scope}_${moduleName}_${pathOrUrl}`, "lower"),
+                camelize(`${action}${scope}_${underscore(moduleName)}_${pathOrUrl}`, "lower"),
                 ...args,
               );
             },

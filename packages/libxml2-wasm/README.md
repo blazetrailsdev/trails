@@ -50,17 +50,27 @@ call and upstream does not export:
 - `xmlParseInNodeContext`
 - `xmlReadIO`
 - `xmlReplaceNode`
+- `xmlSAX2EntityDecl`
+- `xmlSAX2ExternalSubset`
 - `xmlSAX2GetEntity`
+- `xmlSAX2GetParameterEntity`
+- `xmlSAX2HasExternalSubset`
+- `xmlSAX2HasInternalSubset`
+- `xmlSAX2InternalSubset`
+- `xmlSAX2IsStandalone`
+- `xmlSAX2ResolveEntity`
 - `xmlSAX2StartDocument`
+- `xmlSAX2UnparsedEntityDecl`
 - `xmlSetStructuredErrorFunc`
 - `xmlSplitQName2`
 - `xmlStrdup`
 - `__xmlStructuredError`
 - `__xmlStructuredErrorContext`
 - `xmlSwitchEncodingName`
+- `xmlTextMerge`
 - `xmlXIncludeProcessTreeFlags`
 - `xmlXIncludeSetFlags`
-- `getValue`, `setValue`, `UTF8ToString`, `heapU8`
+- `malloc`, `getValue`, `setValue`, `UTF8ToString`, `heapU8`
 
 Those packages depend on it under the name `libxml2-wasm`, so
 `libxml2-wasm/lib/*` imports resolve here. Apart from the added exports it is

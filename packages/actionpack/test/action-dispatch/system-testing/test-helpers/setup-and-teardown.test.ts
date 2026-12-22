@@ -4,6 +4,7 @@ import { TopLevel } from "@blazetrails/activesupport";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { include } from "@blazetrails/ruby-compat/include";
 import { vite } from "../../../../lib/action-dispatch/system-testing/server.js";
+import { ScreenshotHelper } from "../../../../lib/action-dispatch/system-testing/test-helpers/screenshot-helper.js";
 import {
   SetupAndTeardown,
   type SetupAndTeardownHost,
@@ -15,9 +16,12 @@ class TestCase {
 }
 class SystemTestCase extends TestCase {}
 include(SystemTestCase, SetupAndTeardown);
+include(SystemTestCase, ScreenshotHelper);
 
-function build(attrs: SetupAndTeardownHost): SetupAndTeardownHost & SystemTestCase {
-  return Object.assign(new SystemTestCase(), attrs);
+function build(
+  attrs: Omit<SetupAndTeardownHost, "takeFailedScreenshot">,
+): SetupAndTeardownHost & SystemTestCase {
+  return Object.assign(new SystemTestCase() as SystemTestCase & SetupAndTeardownHost, attrs);
 }
 
 describe("ActionDispatch::SystemTesting::TestHelpers::SetupAndTeardown", () => {

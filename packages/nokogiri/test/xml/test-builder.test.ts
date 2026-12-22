@@ -48,6 +48,35 @@ describe("Nokogiri::XML::TestBuilder", () => {
     expect(doc.root!.content).toBe("value < 1");
   });
 
+  const namespacesDefinedOn = (node: Node) =>
+    Object.fromEntries(node.namespaceDefinitions.map((ns) => [`xmlns:${ns.prefix}`, ns.href]));
+
+  it("builder namespace", () => {
+    const doc = new Builder((xml: Builder) => {
+      xml.a({ "xmlns:a": "x" }, () => {
+        xml.b({ "xmlns:a": "x", "xmlns:b": "y" });
+      });
+    }).doc;
+
+    const b = doc.at("b")!;
+    expect(b).toBeTruthy();
+    expect(b.namespaces).toEqual({ "xmlns:a": "x", "xmlns:b": "y" });
+    expect(namespacesDefinedOn(b)).toEqual({ "xmlns:b": "y" });
+  });
+
+  it("builder namespace part deux", () => {
+    const doc = new Builder((xml: Builder) => {
+      xml.a({ "xmlns:b": "y" }, () => {
+        xml.b({ "xmlns:a": "x", "xmlns:b": "y", "xmlns:c": "z" });
+      });
+    }).doc;
+
+    const b = doc.at("b")!;
+    expect(b).toBeTruthy();
+    expect(b.namespaces).toEqual({ "xmlns:a": "x", "xmlns:b": "y", "xmlns:c": "z" });
+    expect(namespacesDefinedOn(b)).toEqual({ "xmlns:a": "x", "xmlns:c": "z" });
+  });
+
   it("builder namespaces part three", () => {
     const doc = new Builder((xml: Builder) => {
       xml.get("dnd").adventure({ "xmlns:dnd": "http://www.w3.org/dungeons#" }, () => {

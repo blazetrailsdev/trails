@@ -40,6 +40,8 @@ const GETKQ = 0x0d;
 const APPEND = 0x0e;
 const PREPEND = 0x0f;
 const STAT = 0x10;
+const SETQ = 0x11;
+const DELETEQ = 0x14;
 const TOUCH = 0x1c;
 const GAT = 0x1d;
 
@@ -293,8 +295,14 @@ export class Base {
   }
 
   /** @internal */
-  private finishRequest(_opkey: string): void {
-    this._connectionManager.finishRequestBang();
+  private finishRequest(opkey: string): void {
+    switch (opkey) {
+      case "pipelinedSet":
+        this._connectionManager.finishUnansweredRequestBang();
+        break;
+      default:
+        this._connectionManager.finishRequestBang();
+    }
   }
 
   /** @internal */
@@ -328,6 +336,7 @@ export class Base {
 
   /** @internal */
   private logMarshalErr(key: unknown, err: Error): void {
+    if (key instanceof Map) key = [...key.keys()].join("', '");
     Dalli.logger().error(`Marshalling error for key '${String(key)}': ${err.message}`);
     Dalli.logger().error(
       "You are trying to cache a Ruby object which cannot be serialized to memcached.",
@@ -460,6 +469,25 @@ export class Base {
     return await this.writeStorageReq(REPLACE, key, value, ttl, cas, options);
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  storageFrame(
+    opcode: number,
+    key: string,
+    rawValue: unknown,
+    ttl: unknown,
+    cas: number | bigint | null,
+    options: RequestOptions,
+  ): [Buffer, number] {
+    const [value, bitflags] = this._valueMarshaller.store(key, rawValue, options);
+    const extras = Buffer.alloc(8);
+    extras.writeUInt32BE(bitflags, 0);
+    extras.writeInt32BE(ttl == null ? 0 : TtlSanitizer.sanitize(ttl), 4);
+    return frame(opcode, key, extras, value, cas);
+  }
+
   /** @noRailsEquivalent PERMANENT */
   async writeStorageReq(
     mode: number,
@@ -469,11 +497,8 @@ export class Base {
     cas: number | bigint | null = null,
     options: RequestOptions = {},
   ): Promise<number | bigint | false> {
-    const [value, bitflags] = this._valueMarshaller.store(key, rawValue, options);
-    const extras = Buffer.alloc(8);
-    extras.writeUInt32BE(bitflags, 0);
-    extras.writeInt32BE(ttl == null ? 0 : TtlSanitizer.sanitize(ttl), 4);
-    const response = await this.perform(key, frame(mode, key, extras, value, cas));
+    const request = this.storageFrame(mode, key, rawValue, ttl, cas, options);
+    const response = await this.perform(key, request);
     switch (response.header.status) {
       case SUCCESS:
         return casOf(response);
@@ -633,11 +658,72 @@ export class Base {
     return results;
   }
 
+  /** @noRailsEquivalent PERMANENT */
+  async pipelinedSet(
+    key: string,
+    value: unknown,
+    ttl: unknown,
+    options: RequestOptions,
+  ): Promise<[Buffer, number]> {
+    return this.storageFrame(SETQ, key, value, ttl, null, options);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async writeMultiReq(
+    pairs: Map<string, unknown>,
+    ttl: unknown,
+    reqOptions: RequestOptions,
+  ): Promise<void> {
+    let valueError: MarshalError | ValueOverMaxSize | null = null;
+    const entries: [Buffer, number][] = [];
+    for (const [key, rawValue] of pairs) {
+      try {
+        entries.push(this.storageFrame(SETQ, key, rawValue, ttl, null, reqOptions));
+      } catch (e) {
+        if (!(e instanceof MarshalError || e instanceof ValueOverMaxSize)) throw e;
+        valueError ??= e;
+      }
+    }
+
+    if (entries.length > 0) await this.noop(entries);
+    if (valueError !== null) throw valueError;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async deleteMultiReq(keys: string[], _reqOptions: RequestOptions = null): Promise<number> {
+    let nonDeletions = 0;
+    const requests = keys.map((key) => frame(DELETEQ, key, "", ""));
+    await this.noop(requests, () => (nonDeletions += 1));
+    return keys.length - nonDeletions;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async noop(
+    requests: [Buffer, number][] = [],
+    onReply: (response: MemjsResponse) => void = () => {},
+    onClosed?: () => never,
+  ): Promise<void> {
+    const sock = this._connectionManager.sock!;
+    const quiet = Object.assign((r: MemjsResponse) => onReply(r), { quiet: true });
+    for (const [, seq] of requests) sock.onResponse(seq, quiet);
+    const [noop, noopSeq] = frame(NOOP, "", "", "");
+    try {
+      const buffer = Buffer.concat([...requests.map(([request]) => request), noop]);
+      const handler = Object.assign(() => {}, { onClosed });
+      await this.write([buffer, noopSeq], handler);
+    } finally {
+      for (const [, seq] of requests) {
+        delete sock.responseCallbacks[seq];
+        delete sock.errorCallbacks[seq];
+      }
+    }
+  }
+
   /** @internal */
   async pipelinedGet(
     keys: string[],
     options: RequestOptions,
-    block: (key: string, value: unknown) => unknown,
+    block: (key: string, value: unknown, cas: number | bigint) => unknown,
     stopped?: AbortSignal,
   ): Promise<void> {
     if (stopped?.aborted) this.raisePipelineClosed();
@@ -645,38 +731,21 @@ export class Base {
     stopped?.addEventListener("abort", abort);
     let error: unknown = null;
     const raw = this.isRawRequest(options);
-    const seqs: number[] = [];
-    const buffers: Buffer[] = [];
-    const sock = this._connectionManager.sock!;
-    for (const key of keys) {
-      const [request, seq] = frame(GETKQ, key, "", "");
-      seqs.push(seq);
-      buffers.push(request);
-      sock.onResponse(
-        seq,
-        Object.assign(
-          (response: MemjsResponse) => {
-            if (response.header.status !== SUCCESS) return;
-            try {
-              block(response.key.toString(), this.retrieve(response, raw));
-            } catch (e) {
-              error ??= e;
-            }
-          },
-          { quiet: true },
-        ),
-      );
-    }
-    const [noop, noopSeq] = frame(NOOP, "", "", "");
     try {
-      const handler = Object.assign(() => {}, { onClosed: () => this.raisePipelineClosed() });
-      await this.write([Buffer.concat([...buffers, noop]), noopSeq], handler);
+      await this.noop(
+        keys.map((key) => frame(GETKQ, key, "", "")),
+        (response) => {
+          if (response.header.status !== SUCCESS) return;
+          try {
+            block(response.key.toString(), this.retrieve(response, raw), casOf(response));
+          } catch (e) {
+            error ??= e;
+          }
+        },
+        () => this.raisePipelineClosed(),
+      );
     } finally {
       stopped?.removeEventListener("abort", abort);
-      for (const seq of seqs) {
-        delete sock.responseCallbacks[seq];
-        delete sock.errorCallbacks[seq];
-      }
     }
     if (error !== null) throw error;
   }

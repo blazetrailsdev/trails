@@ -2,7 +2,7 @@ import { createServer, type Server as NetServer, type Socket } from "node:net";
 import { createServer as createTlsServer } from "node:tls";
 
 export type Reply = string | unknown[] | Record<string, unknown> | null | "exit" | "close";
-export type Commands = Record<string, (...argv: string[]) => Reply>;
+export type Commands = Record<string, (...argv: string[]) => Reply | Promise<Reply>>;
 
 export interface MockOptions {
   host?: string;
@@ -203,14 +203,15 @@ export const RedisMock = {
         if (command?.toUpperCase() === "HELLO" && !("hello" in commands)) {
           if (/^\d+$/.test(argv[0] ?? "")) protocol = parseInt(argv[0], 10);
           const authIdx = argv.findIndex((a) => a.toUpperCase() === "AUTH");
-          if (authIdx >= 0 && commands.auth) commands.auth(argv[authIdx + 1], argv[authIdx + 2]);
+          if (authIdx >= 0 && commands.auth)
+            await commands.auth(argv[authIdx + 1], argv[authIdx + 2]);
           session.write("+OK\r\n");
           continue;
         }
 
         const blk = commands[command!.toLowerCase()] ?? (() => "+OK");
 
-        const response = blk(...argv) ?? "close";
+        const response = (await blk(...argv)) ?? "close";
 
         if (response === "exit") return "exit";
         if (response === "close") return "close";

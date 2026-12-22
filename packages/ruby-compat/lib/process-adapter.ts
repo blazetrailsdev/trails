@@ -927,6 +927,7 @@ interface NodeProcessLike {
   exitCode: number | string | undefined;
   execve?(file: string, args: string[], env: Record<string, string>): never;
   on(event: string, handler: () => void): void;
+  prependListener(event: string, handler: () => void): void;
   listenerCount(event: string): number;
   emit(event: string): boolean;
   off(event: string, handler: () => void): void;
@@ -1274,7 +1275,7 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     },
     signalListenerCount: (name) => proc.listenerCount(name),
     onExit: (handler) => {
-      proc.on("exit", handler);
+      proc.prependListener("exit", handler);
     },
     onSignal: (name, handler) => {
       proc.on(name, handler);

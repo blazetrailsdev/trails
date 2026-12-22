@@ -174,7 +174,7 @@ importers:
     dependencies:
       '@37signals/lexxy':
         specifier: 0.9.24
-        version: 0.9.24(@rails/activestorage@8.0.200)
+        version: 0.9.24(@rails/activestorage@8.1.401)
       '@blazetrails/actioncable':
         specifier: workspace:*
         version: link:../../packages/actioncable
@@ -305,8 +305,8 @@ importers:
         specifier: ^8.0.12
         version: 8.0.23
       '@rails/actioncable':
-        specifier: 8.0.200
-        version: 8.0.200
+        specifier: 8.1.401
+        version: 8.1.401
     devDependencies:
       '@blazetrails/activerecord-cli':
         specifier: workspace:*
@@ -886,7 +886,7 @@ importers:
         specifier: workspace:*
         version: link:../trailties
       pg:
-        specifier: '>=8.19.0'
+        specifier: ^8.19.0
         version: 8.23.1
       websocket-driver:
         specifier: ^0.7.4
@@ -905,8 +905,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
       '@rails/actioncable':
-        specifier: 8.0.200
-        version: 8.0.200
+        specifier: 8.1.401
+        version: 8.1.401
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -1033,10 +1033,10 @@ importers:
         specifier: workspace:*
         version: link:../useragent
       playwright:
-        specifier: '>=1.40.0'
+        specifier: ^1.40.0
         version: 1.60.0
       vitest:
-        specifier: '>=3.0.0'
+        specifier: ^3.0.0
         version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/msgpack':
@@ -1107,8 +1107,8 @@ importers:
         specifier: workspace:*
         version: link:../trails-tsc
       '@rails/actiontext':
-        specifier: 8.0.200
-        version: 8.0.200(trix@2.1.20)
+        specifier: 8.1.401
+        version: 8.1.401(trix@2.1.20)
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -1233,7 +1233,7 @@ importers:
         specifier: ^13.0.3
         version: 13.2.0
       expo-sqlite:
-        specifier: ^15.0.0 || ^16.0.0 || ^58.0.0
+        specifier: ^58.0.0
         version: 58.0.18(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       libsql:
         specifier: ^0.5.29
@@ -1546,8 +1546,8 @@ importers:
         specifier: ^2.0.0
         version: 2.5.0
       '@rails/actioncable':
-        specifier: 8.0.200
-        version: 8.0.200
+        specifier: 8.1.401
+        version: 8.1.401
       '@sqlite.org/sqlite-wasm':
         specifier: 3.54.1-build1
         version: 3.54.1-build1
@@ -1738,6 +1738,110 @@ importers:
       jsdom:
         specifier: 29.0.1
         version: 29.0.1(@noble/hashes@2.5.0)
+
+  packages/devise-passwordless:
+    dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../devise
+      '@blazetrails/globalid':
+        specifier: workspace:*
+        version: link:../globalid
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/thor':
+        specifier: workspace:*
+        version: link:../thor
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../warden
+    devDependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/nokogiri':
+        specifier: workspace:*
+        version: link:../nokogiri
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      playwright:
+        specifier: ^1.60.0
+        version: 1.60.0
+      vite:
+        specifier: ^7.3.1
+        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/devise-security:
+    dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../devise
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../warden
+    devDependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
+      '@blazetrails/controller-testing':
+        specifier: workspace:*
+        version: link:../controller-testing
+      '@blazetrails/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
+      '@blazetrails/rails-email-validator':
+        specifier: workspace:*
+        version: link:../rails-email-validator
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
 
   packages/did-you-mean:
     dependencies:
@@ -1958,7 +2062,7 @@ importers:
     dependencies:
       '@37signals/lexxy':
         specifier: 0.9.24
-        version: 0.9.24(@rails/activestorage@8.0.200)
+        version: 0.9.24(@rails/activestorage@8.1.401)
       '@blazetrails/actiontext':
         specifier: workspace:*
         version: link:../actiontext
@@ -2012,11 +2116,11 @@ importers:
         specifier: 8.0.23
         version: 8.0.23
       '@rails/actiontext':
-        specifier: 8.0.200
-        version: 8.0.200(trix@2.1.12)
+        specifier: 8.1.401
+        version: 8.1.401(trix@2.1.12)
       '@rails/activestorage':
-        specifier: 8.0.200
-        version: 8.0.200
+        specifier: 8.1.401
+        version: 8.1.401
       playwright:
         specifier: ^1.60.0
         version: 1.60.0
@@ -2209,7 +2313,7 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       vitest:
-        specifier: '>=3.0.0'
+        specifier: ^3.0.0
         version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/actionpack':
@@ -2567,6 +2671,25 @@ importers:
         specifier: 26.6.11
         version: 26.6.11
 
+  packages/rails-email-validator:
+    dependencies:
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/addressable':
+        specifier: workspace:*
+        version: link:../addressable
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/rake:
     dependencies:
       '@blazetrails/did-you-mean':
@@ -2819,7 +2942,7 @@ importers:
         specifier: ^13.0.3
         version: 13.2.0
       expo-sqlite:
-        specifier: ^15.0.0 || ^16.0.0 || ^58.0.0
+        specifier: ^58.0.0
         version: 58.0.18(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       libsql:
         specifier: ^0.5.29
@@ -3298,7 +3421,7 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       vitest:
-        specifier: '>=3.0.0'
+        specifier: ^3.0.0
         version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/warden:
@@ -3532,6 +3655,12 @@ importers:
       '@blazetrails/devise':
         specifier: workspace:*
         version: link:../../packages/devise
+      '@blazetrails/devise-passwordless':
+        specifier: workspace:*
+        version: link:../../packages/devise-passwordless
+      '@blazetrails/devise-security':
+        specifier: workspace:*
+        version: link:../../packages/devise-security
       '@blazetrails/did-you-mean':
         specifier: workspace:*
         version: link:../../packages/did-you-mean
@@ -3652,6 +3781,9 @@ importers:
       '@blazetrails/rackup':
         specifier: workspace:*
         version: link:../../packages/rackup
+      '@blazetrails/rails-email-validator':
+        specifier: workspace:*
+        version: link:../../packages/rails-email-validator
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../../packages/rake
@@ -5813,16 +5945,16 @@ packages:
   '@preact/signals-core@1.14.5':
     resolution: {integrity: sha512-vcRv7Ityz5JVmeiVqIluLFzT/PDS/AlhHUpw3/aUWqcVUs6bDGIPXE/6RSC4evBNWYvnniozg5Syfj33al3gkg==}
 
-  '@rails/actioncable@8.0.200':
-    resolution: {integrity: sha512-EDqWyxck22BHmv1e+mD8Kl6GmtNkhEPdRfGFT7kvsv1yoXd9iYrqHDVAaR8bKmU/syC5eEZ2I5aWWxtB73ukMw==}
+  '@rails/actioncable@8.1.401':
+    resolution: {integrity: sha512-eZdEy9UmnsaeDHr5G5nFhdgsaMo9EZVq2JMAjqtNmVDqnKWHwvTMt0Ah1CWBf7g7BDLR3WCDgHS2aOhbpjqkWw==}
 
-  '@rails/actiontext@8.0.200':
-    resolution: {integrity: sha512-p9SVulDmWKMChQpNYFrRBGa2aIfMSw8vyCRW9bwHzihFB8eAZ1NE6ak88nr037gwurbCBv4UVdnwndtuh2piAA==}
+  '@rails/actiontext@8.1.401':
+    resolution: {integrity: sha512-VOmnwhRVPiNAWoanXOJvHFrJ/W/cg2DcinBVz5bfMs2DiJ3sKQpdD7LmwLR6waDXCGAww6p9G7xyP0+z6/Xsdw==}
     peerDependencies:
       trix: ^2.0.0
 
-  '@rails/activestorage@8.0.200':
-    resolution: {integrity: sha512-V7GnZXsAMPDWVOBv4/XpHwj5sOw5bWjidWCuUbK3Zx1xt2pOfFaeJDUG7fEWb1MwP4aW1oVVlGkJBdXVyvru0A==}
+  '@rails/activestorage@8.1.401':
+    resolution: {integrity: sha512-PjUMgsCbXrKAhZj6mjvx5U7B/Nmtofe/drucyu8twMlLJkG+Ke1iLQGr8FDl2dOfJ+T5fUEXUpJQUbPZjSzkQw==}
 
   '@react-native/asset-utils@0.88.1':
     resolution: {integrity: sha512-BLb5FF7NgggGYiCsA7KKkK2qFhn0K+6iGXOI+4Ucd+G7Robzw9Gt4WsWwxLt+Od+G+/hyqfz8ASokyWFZ6VcLw==}
@@ -9977,7 +10109,7 @@ snapshots:
     optionalDependencies:
       typescript: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
 
-  '@37signals/lexxy@0.9.24(@rails/activestorage@8.0.200)':
+  '@37signals/lexxy@0.9.24(@rails/activestorage@8.1.401)':
     dependencies:
       '@lexical/clipboard': 0.44.0
       '@lexical/code': 0.44.0
@@ -9997,7 +10129,7 @@ snapshots:
       marked: 16.4.2
       prismjs: 1.30.0
     optionalDependencies:
-      '@rails/activestorage': 8.0.200
+      '@rails/activestorage': 8.1.401
 
   '@algolia/abtesting@1.16.1':
     dependencies:
@@ -11749,7 +11881,7 @@ snapshots:
   '@hotwired/turbo-rails@8.0.23':
     dependencies:
       '@hotwired/turbo': 8.0.23
-      '@rails/actioncable': 8.0.200
+      '@rails/actioncable': 8.1.401
 
   '@hotwired/turbo@8.0.23': {}
 
@@ -12201,19 +12333,19 @@ snapshots:
 
   '@preact/signals-core@1.14.5': {}
 
-  '@rails/actioncable@8.0.200': {}
+  '@rails/actioncable@8.1.401': {}
 
-  '@rails/actiontext@8.0.200(trix@2.1.12)':
+  '@rails/actiontext@8.1.401(trix@2.1.12)':
     dependencies:
-      '@rails/activestorage': 8.0.200
+      '@rails/activestorage': 8.1.401
       trix: 2.1.12
 
-  '@rails/actiontext@8.0.200(trix@2.1.20)':
+  '@rails/actiontext@8.1.401(trix@2.1.20)':
     dependencies:
-      '@rails/activestorage': 8.0.200
+      '@rails/activestorage': 8.1.401
       trix: 2.1.20
 
-  '@rails/activestorage@8.0.200':
+  '@rails/activestorage@8.1.401':
     dependencies:
       spark-md5: 3.0.2
 

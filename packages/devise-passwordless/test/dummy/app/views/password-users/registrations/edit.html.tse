@@ -1,0 +1,43 @@
+<h2>Edit <%= ActiveSupport.Inflector.humanize(String(resourceName())) %></h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: registrationPath(resourceName()), html: { method: "put" } }, async (f) => { %>
+  <%= await render("password-users/shared/error_messages", { resource: resource() }) %>
+
+  <div class="field">
+    <%= f.label("email") %><br />
+    <%= f.emailField("email", { autofocus: true, autocomplete: "email" }) %>
+  </div>
+
+  <% if (deviseMapping().isConfirmable() && resource().isPendingReconfirmation()) { %>
+    <div>Currently waiting confirmation for: <%= resource().unconfirmed_email %></div>
+  <% } %>
+
+  <div class="field">
+    <%= f.label("password") %> <i>(leave blank if you don't want to change it)</i><br />
+    <%= f.passwordField("password", { autocomplete: "new-password" }) %>
+    <% if (this.minimumPasswordLength != null && this.minimumPasswordLength !== false) { %>
+      <br />
+      <em><%= this.minimumPasswordLength %> characters minimum</em>
+    <% } %>
+  </div>
+
+  <div class="field">
+    <%= f.label("passwordConfirmation") %><br />
+    <%= f.passwordField("passwordConfirmation", { autocomplete: "new-password" }) %>
+  </div>
+
+  <div class="field">
+    <%= f.label("currentPassword") %> <i>(we need your current password to confirm your changes)</i><br />
+    <%= f.passwordField("currentPassword", { autocomplete: "current-password" }) %>
+  </div>
+
+  <div class="actions">
+    <%= f.submit("Update") %>
+  </div>
+<% }) %>
+
+<h3>Cancel my account</h3>
+
+<div>Unhappy? <%= buttonTo("Cancel my account", registrationPath(resourceName()), { data: { confirm: "Are you sure?", turboConfirm: "Are you sure?" }, method: "delete" }) %></div>
+
+<%= linkTo("Back", ":back") %>

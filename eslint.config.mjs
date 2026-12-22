@@ -175,6 +175,7 @@ export default defineConfig(
       "packages/vite-trails/templates/**",
       "packages/solid-queue/lib/generators/solid-queue/update/templates/**",
       "packages/solid-cable/lib/generators/solid-cable/update/templates/**",
+      "packages/devise-passwordless/test/generators/templates/**",
       // The Journey visualizer's shipped assets: fsm.js and fsm.css are
       // byte-for-byte copies of
       // vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/journey/visualizer/, and
@@ -1615,6 +1616,8 @@ export default defineConfig(
       "packages/chronic/**/*.{ts,tsx,mts,cts}",
       "packages/date/**/*.{ts,tsx,mts,cts}",
       "packages/devise/**/*.{ts,tsx,mts,cts}",
+      "packages/devise-passwordless/**/*.{ts,tsx,mts,cts}",
+      "packages/devise-security/**/*.{ts,tsx,mts,cts}",
       "packages/fugit/**/*.{ts,tsx,mts,cts}",
       "packages/hashie/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",

@@ -19,6 +19,8 @@ export const SUITES = [
   "pagy",
   "orm-adapter",
   "devise",
+  "devise-passwordless",
+  "devise-security",
   "activestorage",
   "actionmailbox",
   "actiontext",

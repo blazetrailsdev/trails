@@ -7,6 +7,7 @@ export declare const UTF8ToString: (
   maxBytesToRead?: number,
   ignoreNul?: boolean,
 ) => string;
+export declare const malloc: (size: number) => Pointer;
 export declare const __xmlStructuredError: () => Pointer;
 export declare const __xmlStructuredErrorContext: () => Pointer;
 export declare const htmlCreateFileParserCtxt: (
@@ -157,3 +158,40 @@ export declare const xmlStrdup: (cur: Pointer) => Pointer;
 export declare const xmlSwitchEncodingName: (ctxt: XmlParserCtxtPtr, encoding: Pointer) => number;
 export declare const xmlXIncludeProcessTreeFlags: (tree: XmlNodePtr, flags: number) => number;
 export declare const xmlXIncludeSetFlags: (ctxt: Pointer, flags: number) => number;
+export declare const xmlSAX2EntityDecl: (
+  ctx: Pointer,
+  name: Pointer,
+  type: number,
+  publicId: Pointer,
+  systemId: Pointer,
+  content: Pointer,
+) => void;
+export declare const xmlSAX2ExternalSubset: (
+  ctx: Pointer,
+  name: Pointer,
+  ExternalID: Pointer,
+  SystemID: Pointer,
+) => void;
+export declare const xmlSAX2GetParameterEntity: (ctx: Pointer, name: Pointer) => Pointer;
+export declare const xmlSAX2HasExternalSubset: (ctx: Pointer) => number;
+export declare const xmlSAX2HasInternalSubset: (ctx: Pointer) => number;
+export declare const xmlSAX2InternalSubset: (
+  ctx: Pointer,
+  name: Pointer,
+  ExternalID: Pointer,
+  SystemID: Pointer,
+) => void;
+export declare const xmlSAX2IsStandalone: (ctx: Pointer) => number;
+export declare const xmlSAX2ResolveEntity: (
+  ctx: Pointer,
+  publicId: Pointer,
+  systemId: Pointer,
+) => Pointer;
+export declare const xmlSAX2UnparsedEntityDecl: (
+  ctx: Pointer,
+  name: Pointer,
+  publicId: Pointer,
+  systemId: Pointer,
+  notationName: Pointer,
+) => void;
+export declare const xmlTextMerge: (first: XmlNodePtr, second: XmlNodePtr) => XmlNodePtr;

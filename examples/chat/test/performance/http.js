@@ -1,4 +1,5 @@
 /* global __ENV, __VU, __ITER, open */
+import exec from "k6/execution";
 import http from "k6/http";
 import { check, fail } from "k6";
 import { SharedArray } from "k6/data";
@@ -12,21 +13,31 @@ const PAGE_SIZE = 40;
 export const SEARCH_TERMS = ["deploy", "budget", "outage", "benchmark", "roadmap", "webhook"];
 
 const cookies = new SharedArray("cookies", () =>
-  open("cookies.txt")
+  open(__ENV.COOKIES || "cookies.txt")
     .split("\n")
     .filter((line) => line !== ""),
 );
 
 export const BASE_URL = __ENV.BASE_URL || "http://127.0.0.1:3000";
 
+const ITERATIONS = parseInt(__ENV.ITERATIONS || "0");
+const SEED = parseInt(__ENV.SEED || "1");
+
 export const options = {
   discardResponseBodies: false,
   scenarios: {
-    mix: {
-      executor: "constant-vus",
-      vus: parseInt(__ENV.VUS || "32"),
-      duration: __ENV.DURATION || "60s",
-    },
+    mix: ITERATIONS
+      ? {
+          executor: "shared-iterations",
+          vus: parseInt(__ENV.VUS || "32"),
+          iterations: ITERATIONS,
+          maxDuration: "30m",
+        }
+      : {
+          executor: "constant-vus",
+          vus: parseInt(__ENV.VUS || "32"),
+          duration: __ENV.DURATION || "60s",
+        },
   },
   thresholds: {
     checks: ["rate==1"],
@@ -34,8 +45,19 @@ export const options = {
   },
 };
 
+let next = Math.random;
+
+function seeded(state) {
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function random(n) {
-  return Math.floor(Math.random() * n);
+  return Math.floor(next() * n);
 }
 
 export function visitor() {
@@ -85,7 +107,7 @@ export function pageAfter(v) {
 export function postMessage(v) {
   const page = roomPage(v);
   const token = page.html().find('meta[name="csrf-token"]').attr("content");
-  const clientMessageId = `bench-${__VU}-${__ITER}-${random(1e9)}`;
+  const clientMessageId = `bench-${__VU}-${__ITER}-${Math.floor(Math.random() * 1e9)}`;
   const res = http.post(
     `${BASE_URL}/rooms/${v.room}/messages`,
     {
@@ -116,6 +138,7 @@ export function search(v) {
 }
 
 export default function () {
+  if (ITERATIONS) next = seeded(SEED * 1000003 + exec.scenario.iterationInTest);
   const v = visitor();
   const roll = random(Object.values(MIX).reduce((sum, weight) => sum + weight, 0));
   let bound = MIX.ROOM_PAGE;

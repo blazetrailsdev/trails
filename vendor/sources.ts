@@ -1777,6 +1777,22 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "devise-passwordless",
+    origin: {
+      type: "git",
+      url: "https://github.com/abevoelker/devise-passwordless.git",
+      ref: "v1.1.0",
+    },
+    packages: [
+      {
+        name: "devise-passwordless",
+        libPath: "lib/devise",
+        extraLibPaths: ["app/controllers", "app/mailers", "lib/./generators"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "rails-controller-testing",
     origin: {
       type: "git",
@@ -1837,6 +1853,40 @@ export const SOURCES: readonly UpstreamSource[] = [
         libPath: "lib/omniauth",
         libEntryFile: "lib/omniauth/rails_csrf_protection.rb",
         testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "devise-security",
+    origin: {
+      type: "git",
+      url: "https://github.com/devise-security/devise-security.git",
+      // RFC 0389 (devise-security-gem-port).
+      ref: "v0.18.0",
+    },
+    packages: [
+      {
+        name: "devise-security",
+        libPath: "lib/devise-security",
+        libEntryFile: "lib/devise-security.rb",
+        extraLibPaths: ["app/controllers", "lib/./generators"],
+        testPath: "test",
+      },
+    ],
+  },
+  {
+    name: "rails_email_validator",
+    origin: {
+      type: "git",
+      url: "https://github.com/phatworx/rails_email_validator.git",
+      // RFC 0389 (devise-security-gem-port), Open question 1.
+      ref: "v0.1.4",
+    },
+    packages: [
+      {
+        name: "rails-email-validator",
+        libPath: "lib",
+        testPath: "spec",
       },
     ],
   },

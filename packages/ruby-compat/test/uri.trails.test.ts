@@ -255,6 +255,13 @@ describe("URI.encode_www_form_component", () => {
     );
     expect(URI.encodeWwwFormComponent("é€", Encoding.US_ASCII)).toBe("%26%23233%3B%26%238364%3B");
   });
+
+  it("encode_www_form_component renders a Hash or an Array through to_s", () => {
+    expect(URI.encodeWwwFormComponent(Object.assign(Object.create(null), { a: "1" }))).toBe(
+      "%7B%22a%22%3D%3E%221%22%7D",
+    );
+    expect(URI.encodeWwwFormComponent(["a", 1])).toBe("%5B%22a%22%2C+1%5D");
+  });
 });
 
 describe("URI error class paths", () => {

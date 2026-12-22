@@ -290,6 +290,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "pg" ||
     pkg === "mysql2" ||
     pkg === "useragent" ||
+    pkg === "rails-email-validator" ||
     pkg === "chunky-png"
   ) {
     // Specs are reported relative to `spec`, so each repeats the gem's
@@ -312,6 +313,13 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     const base = path.basename(rest, ".rb").replace(/_spec$/, "");
     const tsFile = base.replace(/_/g, "-") + ".test.ts";
     return dir === "." ? tsFile : path.join(dir, tsFile);
+  }
+
+  if (pkg === "devise-passwordless") {
+    const system = /^dummy_app_config\/shared_source\/all\/spec\//;
+    const rest = rubyFile.replace(/^devise\//, "").replace(system, "");
+    const suffix = system.test(rubyFile) ? ".system.test.ts" : ".test.ts";
+    return rest.replace(/_spec\.rb$/, "").replace(/_/g, "-") + suffix;
   }
 
   if (pkg === "mail") {
@@ -1515,8 +1523,10 @@ export function main(
         const tc = file.testCases[ri];
         if (!tc.shared) continue;
         if (isTestCaseUnported(file.file, tc.description, tc.ancestors[0])) continue;
-        const nd = normalizeErb(tc.description);
-        const candidates = tsTests.flatMap((t, i) => (t.shared && t.desc === nd ? [i] : []));
+        const np = ` > ${normPath(tc.ancestors, tc.description)}`;
+        const candidates = tsTests.flatMap((t, i) =>
+          t.shared && np.endsWith(` > ${t.path}`) ? [i] : [],
+        );
         if (candidates.length === 0) continue;
         const idx =
           candidates.find(

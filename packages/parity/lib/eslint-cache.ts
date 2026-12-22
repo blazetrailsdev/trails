@@ -28,8 +28,6 @@ export const BASE_INPUTS = [
   "eslint",
   "scripts/boot-graph/scc-map.json",
   "vendor/sources.ts",
-  "tsconfig.json",
-  "packages/*/tsconfig*.json",
   "parity.config.ts",
   "packages/*/parity.config.ts",
   "packages/parity/eslint",
@@ -40,12 +38,25 @@ export const BASE_INPUTS = [
   "vendor/sources.lock.json",
 ];
 
-/** The gitignored outputs gate rules read: the ESLint manifests and the AR test-deps. */
-function generatedDirs(): string[] {
-  return [
-    generatedManifestDir(path.join(ROOT_DIR, "packages/parity/eslint")),
-    path.join(ROOT_DIR, "scripts/test-deps/output"),
-  ];
+const TYPE_INPUTS = ["tsconfig.json", "packages/*/tsconfig*.json"];
+
+/**
+ * The gitignored outputs a gate's rules read: the ESLint manifests and the AR
+ * test-deps. The gate with its own `--config` reads one manifest, and CI starts
+ * it while the tasks that write the others still run, so it is keyed by that
+ * one alone.
+ */
+export async function generatedInputs(eslintArgs: readonly string[]): Promise<string[]> {
+  const manifests = generatedManifestDir(path.join(ROOT_DIR, "packages/parity/eslint"));
+  if (eslintArgs.includes("--config")) {
+    const file = path.join(manifests, "rails-private-methods.json");
+    return fs.access(file).then(
+      () => [file],
+      () => [],
+    );
+  }
+  const dirs = [manifests, path.join(ROOT_DIR, "scripts/test-deps/output")];
+  return (await Promise.all(dirs.map(filesIn))).flat();
 }
 
 async function filesIn(dir: string): Promise<string[]> {
@@ -53,8 +64,11 @@ async function filesIn(dir: string): Promise<string[]> {
   return entries.filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
 }
 
-/** The content key of `inputs` (git pathspecs, tracked or untracked) and the generated outputs. */
-export async function cacheKey(inputs: readonly string[]): Promise<string> {
+/** The content key of `inputs` (git pathspecs, tracked or untracked) and the `generated` files. */
+export async function cacheKey(
+  inputs: readonly string[],
+  generated: readonly string[] = [],
+): Promise<string> {
   const { stdout } = await run(
     "git",
     ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...inputs],
@@ -73,15 +87,14 @@ export async function cacheKey(inputs: readonly string[]): Promise<string> {
       ),
     )
   ).filter((f) => f !== null);
-  const generated = (await Promise.all(generatedDirs().map(filesIn))).flat();
   const files = await contentFingerprint([...new Set([...present, ...generated])], ROOT_DIR);
   const vendored = await fs.readdir(path.join(ROOT_DIR, "vendor/ruby")).catch(() => []);
   return hashParts([files, ...vendored.sort()]).slice(0, 16);
 }
 
 /**
- * What a type-aware gate's verdict on a file also depends on: the linted paths
- * and the `lib/` of each package they sit in or depend on (dev dependencies
+ * What a type-aware gate's verdict on a file also depends on: the tsconfigs,
+ * the linted paths and the `lib/` of each package they sit in or depend on (dev dependencies
  * included, since tests import them), transitively. A gate run with its own
  * `--config` (`rails-private-jsdoc.config.mjs`) has no type-aware rule, so
  * ESLint's per-file content cache already covers what it lints: none.
@@ -103,7 +116,7 @@ export async function lintInputs(eslintArgs: readonly string[]): Promise<string[
       if (dep.startsWith("@blazetrails/")) queue.push(dep.slice("@blazetrails/".length));
     }
   }
-  return [...targets, ...[...seen].map((dir) => `packages/${dir}/lib`)];
+  return [...TYPE_INPUTS, ...targets, ...[...seen].map((dir) => `packages/${dir}/lib`)];
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -111,7 +124,10 @@ async function main(argv: string[]): Promise<number> {
   if (split !== 1) throw new Error("usage: eslint-cache.ts <gate> -- <eslint args>");
   const gate = argv[0];
   const eslintArgs = argv.slice(split + 1);
-  const key = await cacheKey([...BASE_INPUTS, ...(await lintInputs(eslintArgs))]);
+  const key = await cacheKey(
+    [...BASE_INPUTS, ...(await lintInputs(eslintArgs))],
+    await generatedInputs(eslintArgs),
+  );
   const root = path.join(
     (await sharedCacheDir(ROOT_DIR, process.env.PARITY_CACHE_DIR)) ?? path.join(ROOT_DIR, ".cache"),
     "eslint",

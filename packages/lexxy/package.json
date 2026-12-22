@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/lexxy",
-  "version": "0.1.0-alpha0.16",
+  "version": "0.1.0-alpha0.17",
   "description": "The Lexxy editor engine for Trails, mirroring the lexxy gem",
   "license": "MIT",
   "repository": {
@@ -56,8 +56,8 @@
     "@blazetrails/vitest-matchers": "workspace:*",
     "@hotwired/stimulus": "3.2.2",
     "@hotwired/turbo-rails": "8.0.23",
-    "@rails/actiontext": "8.0.200",
-    "@rails/activestorage": "8.0.200",
+    "@rails/actiontext": "8.1.401",
+    "@rails/activestorage": "8.1.401",
     "playwright": "^1.60.0",
     "prettier": "3.10.3",
     "prismjs": "1.30.0",

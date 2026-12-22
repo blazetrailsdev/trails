@@ -19,6 +19,7 @@ import {
   TimeInflector,
   TokenGenerator,
 } from "../lib/index.js";
+import { Helpers as MailersHelpers } from "../lib/mailers/helpers.js";
 
 describe("Devise module registry", () => {
   it("registers the gem's modules in Devise::ALL order", () => {
@@ -100,7 +101,7 @@ describe("Devise::Mapping", () => {
     expect(mapping.fullpath).toBe("/api/accounts");
     expect(mapping.controllers.get("sessions")).toBe("devise/sessions");
     expect(mapping.pathNames.get("registration")).toBe("");
-    expect(mapping.controllers.get("omniauthCallbacks")).toBe("devise/omniauth-callbacks");
+    expect(mapping.controllers.get("omniauthCallbacks")).toBe("devise/omniauth_callbacks");
     expect(new Mapping("accounts", { className: DeviseTrailsAccount }).className).toBe(
       "DeviseTrailsAccount",
     );
@@ -274,5 +275,19 @@ describe("Devise::TokenGenerator", () => {
     expect(seen).toHaveLength(2);
     expect(enc).toBe(seen[1]);
     expect(generator.digest(null, "confirmation_token", raw)).toBe(enc);
+  });
+});
+
+describe("Devise::Mailers::Helpers", () => {
+  it("looks a multi-word scope up in its kebab-case mailer directory", () => {
+    const mailer = {
+      constructor: { isScopedViews: () => true },
+      _deviseMapping: { scopedPath: "password_users" },
+      _prefixes: () => ["devise/mailer"],
+    };
+    expect(MailersHelpers.prototype.templatePaths.call(mailer as never)).toEqual([
+      "password-users/mailer",
+      "devise/mailer",
+    ]);
   });
 });

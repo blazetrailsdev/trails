@@ -199,7 +199,8 @@ class ENOENT extends SystemCallError {
 /**
  * `Errno::EISDIR`, defined by `set_syserr` (`vendor/ruby/v3.3.11/error.c:2700-2737`) as
  * {@link ENOTTY} is. The fs layer's own error carrying `code: "EISDIR"` is this
- * class to `rescue Errno::EISDIR`.
+ * class to `rescue Errno::EISDIR`. `func` is `syserr_initialize`'s third
+ * argument (`error.c:2796`), the C function `rb_syserr_fail_path` names.
  *
  * @noRailsEquivalent PERMANENT — Ruby core `Errno::EISDIR`, which Thor rescues
  * without defining.
@@ -208,8 +209,12 @@ class EISDIR extends SystemCallError {
   static readonly Errno = 21;
   readonly code = "EISDIR";
 
-  constructor(mesg?: string) {
-    super(mesg == null ? "Is a directory" : `Is a directory - ${mesg}`);
+  constructor(mesg?: string | null, func?: string) {
+    super(
+      mesg == null
+        ? "Is a directory"
+        : `Is a directory${func == null ? "" : ` @ ${func}`} - ${mesg}`,
+    );
     this.name = "Errno::EISDIR";
     this.errno = EISDIR.Errno;
   }

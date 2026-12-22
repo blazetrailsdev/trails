@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { derivedConstantPath, walkConstants } from "../../lib/api-compare/constant-table.js";
 
 describe("derivedConstantPath", () => {
@@ -82,6 +85,38 @@ describe("derivedConstantPath", () => {
 });
 
 describe("walkConstants", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("answers a file's seats from the shared cache, by its content", async () => {
+    const cache = await fs.mkdtemp(path.join(os.tmpdir(), "constant-seats-"));
+    try {
+      vi.stubEnv("PARITY_CACHE_DIR", cache);
+      vi.stubEnv("API_COMPARE_FORCE", "");
+      const walk = async () => {
+        vi.resetModules();
+        const table = await import("../../lib/api-compare/constant-table.js");
+        return table.walkConstants("globalid");
+      };
+      const parsed = await walk();
+      expect(parsed).toEqual(await walkConstants("globalid"));
+      const [entry] = (await fs.readdir(cache, { recursive: true })).filter((f) =>
+        f.endsWith(".json"),
+      );
+      const file = path.join(cache, entry);
+      expect(await walk()).toEqual(parsed);
+      const body = await fs.readFile(file, "utf8");
+      await fs.writeFile(file, body.replace('"BaseLocator"', '"Replayed"'));
+      const replayed = await walk();
+      expect(replayed.has("locator.ts::Replayed")).toBe(true);
+      expect(replayed.has("locator.ts::BaseLocator")).toBe(false);
+    } finally {
+      await fs.rm(cache, { recursive: true, force: true });
+    }
+  });
+
   it("walks a package's src and derives each exported class", async () => {
     const rows = await walkConstants("globalid");
     expect(rows.get("locator.ts::BaseLocator")).toBe("GlobalID::Locator::BaseLocator");

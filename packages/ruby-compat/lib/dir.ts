@@ -249,17 +249,14 @@ export class Dir {
 
   /**
    * `vendor/ruby/v3.3.11/dir.c:3504` `dir_s_home` with no user: `HOME`, as
-   * `rb_default_home_dir` reads it (`vendor/ruby/v3.3.11/file.c:3650-3652`).
-   * The password-database fallback for an unset `HOME` raises its
-   * `ArgumentError` (`file.c:3683`), as no host lookup is exposed.
+   * `rb_default_home_dir` reads it (`vendor/ruby/v3.3.11/file.c:3650-3652`),
+   * else its password-database fallback, which {@link File.expandPath} reads.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Dir.home`
    * (`vendor/ruby/v3.3.11/dir.c:3504`).
    */
   static home(): string {
-    const dir = env["HOME"];
-    if (dir == null) throw new ArgumentError("couldn't find HOME environment -- expanding `~'");
-    return dir;
+    return env["HOME"] ?? File.expandPath("~");
   }
 
   /**

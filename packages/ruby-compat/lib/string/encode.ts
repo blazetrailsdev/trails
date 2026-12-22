@@ -41,8 +41,8 @@ function dump(b: number[]): string {
  * given (`transcode.c:2772-2783`) and returned as it is otherwise; ASCII-8BIT
  * and ISO-8859-1 hold no invalid byte, so their scrub is the receiver. The
  * converters here are the ones between UTF-8, US-ASCII, ASCII-8BIT and
- * ISO-8859-1, from any encoding `TextDecoder` has a label for, or UTF-32, to
- * those through UTF-8, and from UTF-8 to UTF-16BE, UTF-16LE, ISO-2022-JP and Big5; `replace` is the `:replace` option; any other pair raises `Encoding::ConverterNotFoundError`, as
+ * ISO-8859-1, from any encoding `TextDecoder` has a label for, UTF-16 by its BOM, or UTF-32, to
+ * those through UTF-8, and from UTF-8 to UTF-16, UTF-16BE, UTF-16LE, ISO-2022-JP and Big5; `replace` is the `:replace` option; any other pair raises `Encoding::ConverterNotFoundError`, as
  * `rb_econv_open_exc` (`transcode.c:2097`) does for a pair MRI has no
  * transcoder for.
  *
@@ -92,11 +92,23 @@ export function encode(
       }
       return text;
     }
-    if (senc.decoderLabel === null) return null;
+    let { decoderLabel } = senc;
+    let text = "";
+    if (senc.name === "UTF-16") {
+      while (decoderLabel === null && str.length > 0) {
+        const bom = str.length > 1 ? (str[0] << 8) | str[1] : 0;
+        if (bom === 0xfeff) decoderLabel = "utf-16be";
+        else if (bom === 0xfffe) decoderLabel = "utf-16le";
+        else if (invalidReplace) text += "\ufffd";
+        else throw invalidByteSequence(Array.from(str), 0, Math.min(2, str.length), senc, denc);
+        str = str.subarray(2);
+      }
+      if (decoderLabel === null) return text;
+    }
+    if (decoderLabel === null) return null;
     try {
-      return new TextDecoder(senc.decoderLabel, { fatal: !invalidReplace, ignoreBOM: true }).decode(
-        str,
-      );
+      const decoder = new TextDecoder(decoderLabel, { fatal: !invalidReplace, ignoreBOM: true });
+      return text + decoder.decode(str);
     } catch {
       throw invalidByteSequence(Array.from(str), 0, 1, senc, denc);
     }
@@ -105,8 +117,9 @@ export function encode(
     const text = decodeLegacy(str);
     if (text !== null) return unicode(denc) ? text : encode(text, denc, opts);
   }
-  if (typeof str === "string" && (denc.name === "UTF-16BE" || denc.name === "UTF-16LE")) {
-    const [hi, lo] = denc.name === "UTF-16BE" ? [0, 1] : [1, 0];
+  if (typeof str === "string" && ["UTF-16", "UTF-16BE", "UTF-16LE"].includes(denc.name)) {
+    if (denc.name === "UTF-16" && str !== "") str = `\ufeff${str}`;
+    const [hi, lo] = denc.name === "UTF-16LE" ? [1, 0] : [0, 1];
     const dest = new Uint8Array(str.length * 2);
     for (let i = 0; i < str.length; i++) {
       dest[2 * i + hi] = str.charCodeAt(i) >> 8;
@@ -342,7 +355,8 @@ function invalidByteSequence(
   const errorBytes = b.slice(i, i + len);
   const lead = b[i];
   const truncated = senc === Encoding.UTF_8 && lead >= 0xc2 && lead <= 0xf4;
-  const incompleteInput = truncated && i + len === b.length;
+  const incompleteInput =
+    (truncated && i + len === b.length) || (senc.name === "UTF-16" && len === 1);
   const readagainBytes = truncated && !incompleteInput ? [b[i + len]] : null;
   let mesg = `${dump(errorBytes)} on ${senc}`;
   if (incompleteInput) mesg = `incomplete ${mesg}`;

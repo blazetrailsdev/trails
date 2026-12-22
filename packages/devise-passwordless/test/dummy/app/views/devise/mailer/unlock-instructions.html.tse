@@ -1,0 +1,7 @@
+<p>Hello <%= this.resource.email %>!</p>
+
+<p>Your account has been locked due to an excessive number of unsuccessful sign in attempts.</p>
+
+<p>Click the link below to unlock your account:</p>
+
+<p><%= linkTo("Unlock my account", unlockUrl(this.resource, { unlock_token: this.token })) %></p>

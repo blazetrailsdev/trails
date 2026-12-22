@@ -11,6 +11,7 @@ import {
   renderSeatBlock,
   runNode,
   seatedRows,
+  tabledPaths,
   splitKey,
   unreceiptedExclusions,
   walkedClassPaths,
@@ -409,5 +410,42 @@ describe("runNode", () => {
     );
     const outs = await Promise.all(runs);
     expect(outs.map((o) => o.stdout.trim())).toEqual(runs.map((_, i) => String(i)));
+  });
+
+  it("rejects a child that cannot start, and keeps the others", async () => {
+    const cwd = process.cwd();
+    const huge = runNode(["-e", `/*${"x".repeat(1 << 23)}*/`], { cwd });
+    const other = runNode(["-e", "console.log('alive')"], { cwd });
+    await expect(huge).rejects.toMatchObject({ stderr: expect.stringContaining("E2BIG") });
+    expect((await other).stdout).toBe("alive\n");
+  });
+
+  it("rejects a failed child with its own stdout and stderr", async () => {
+    const script = "console.log('out'); console.error('err'); process.exitCode = 3;";
+    await expect(runNode(["-e", script], { cwd: process.cwd() })).rejects.toMatchObject({
+      stdout: "out\n",
+      stderr: "err\n",
+    });
+  });
+});
+
+describe("tabledPaths", () => {
+  it("names each tabled path and the modules enclosing it", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "tabled-paths-"));
+    try {
+      await fs.writeFile(
+        path.join(dir, "constants.generated.ts"),
+        `defineConstants([[() => m0, "Mapper", "ActionDispatch::Routing::Mapper"]]);\n`,
+      );
+      await fs.writeFile(path.join(dir, "other.ts"), `const a = "Not::Read";\n`);
+      expect([...(await tabledPaths(dir))]).toEqual([
+        "ActionDispatch",
+        "ActionDispatch::Routing",
+        "ActionDispatch::Routing::Mapper",
+      ]);
+      expect((await tabledPaths(path.join(dir, "absent"))).size).toBe(0);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });

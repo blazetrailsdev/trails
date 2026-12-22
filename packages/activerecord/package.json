@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/activerecord",
-  "version": "0.1.0-alpha0.16",
+  "version": "0.1.0-alpha0.17",
   "description": "ORM layer mirroring Ruby's ActiveRecord, built on @blazetrails/arel and @blazetrails/activemodel",
   "license": "MIT",
   "repository": {
@@ -73,7 +73,7 @@
     "@blazetrails/pg": "workspace:*",
     "@blazetrails/sqlite3": "workspace:*",
     "better-sqlite3": "^13.0.3",
-    "expo-sqlite": "^15.0.0 || ^16.0.0 || ^58.0.0",
+    "expo-sqlite": "^58.0.0",
     "libsql": "^0.5.29"
   },
   "peerDependenciesMeta": {

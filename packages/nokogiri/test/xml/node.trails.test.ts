@@ -1,11 +1,12 @@
 import { rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, it, expect, vi } from "vitest";
 import { Document } from "../../lib/xml/document.js";
 import { HTML5 } from "../../lib/index.js";
 import { Nokogiri, XML } from "../../lib/namespaces.js";
-import { type Node, nokoXmlNodeWrap } from "../../lib/xml/node.js";
+import { Node, nokoXmlNodeWrap } from "../../lib/xml/node.js";
 import { Text } from "../../lib/xml/text.js";
 
 describe("Nokogiri::XML::Node attribute values", () => {
@@ -258,5 +259,80 @@ describe("Nokogiri::XML::Node#dup over libxml2", () => {
     duplicate.atCss("div")!.addChild("<b>hello there</b>");
     expect(duplicate.atCss("b")).not.toBeNull();
     expect(original.atCss("b")).toBeNull();
+  });
+});
+
+describe("Nokogiri::XML::Node over libxml2", () => {
+  it("get reads a DTD default and a name whose prefix is undeclared", () => {
+    const source = '<!DOCTYPE r [<!ATTLIST r d CDATA "dv">]><r xmlns:a="u" a:x="1" b:y="2"/>';
+    const root = Document.parse(source).root!;
+    expect(["d", "a:x", "b:y", "x", "a:d"].map((name) => root.get(name))).toEqual([
+      "dv",
+      "1",
+      "2",
+      null,
+      null,
+    ]);
+  });
+
+  it("replace merges a text node with its text siblings and keeps every wrapper valid", () => {
+    const doc = Document.parse("<r>a<b/>c</r>");
+    const c = doc.root!.children.at(2)!;
+    const text = new Text("T", doc);
+    doc.atXpath("//b")!.replace(text);
+    expect(doc.root!.toXml()).toBe("<r>aTc</r>");
+    expect([text.content, c.content]).toEqual(["aTc", "c"]);
+  });
+
+  it("serializes a document whose encoding is not UTF-8", () => {
+    const source = '<?xml version="1.0" encoding="ISO-8859-1"?>\n<r>&#233;&#8364;</r>\n';
+    const doc = Document.parse(source);
+    expect(doc.encoding).toBe("ISO-8859-1");
+    expect(doc.root!.toXml()).toBe("<r>\u00e9&#8364;</r>");
+
+    const io = new StringIO(new Uint8Array(0));
+    doc.root!.writeTo(io);
+    expect(Array.from(io.string())).toEqual(
+      Array.from("<r>\u00e9&#8364;</r>", (c) => c.charCodeAt(0)),
+    );
+  });
+
+  it("serializes to UTF-16 and reads it back", () => {
+    const xml = Document.parse("<r>\u00e9</r>").toXml({ encoding: "UTF-16" });
+    expect(xml).toBe('<?xml version="1.0" encoding="UTF-16"?>\n<r>\u00e9</r>\n');
+    const doc = Document.parse(new StringIO(encode(xml, "UTF-16") as Uint8Array));
+    expect([doc.encoding, doc.toXml()]).toEqual(["UTF-16", xml]);
+  });
+
+  it("add_child copies an unlinked text node that merges into its sibling", () => {
+    const doc = Document.parse("<r>a<b/>d</r>");
+    const d = doc.root!.children.at(2)!;
+    d.unlink();
+    doc.atXpath("//b")!.unlink();
+    doc.root!.addChild(d);
+    expect([d.content, doc.root!.toXml()]).toEqual(["ad", "<r>ad</r>"]);
+    doc.dispose();
+  });
+
+  it("reparenting into another document copies the node and moves its wrapper", () => {
+    const source = Document.parse('<r xmlns="u"><p><q/></p></r>');
+    const other = Document.parse("<o><x/></o>");
+    const p = source.atXpath("//u:p", { u: "u" })!;
+    other.atXpath("//x")!.replace(p);
+    expect(p.document).toBe(other);
+    expect(p.children.first()!.document).toBe(other);
+    expect(other.root!.toXml({ saveWith: Node.SaveOptions.AS_XML })).toBe(
+      '<o><p xmlns="u"><q/></p></o>',
+    );
+    expect(source.root!.children.length).toBe(0);
+    source.dispose();
+    expect(p.name).toBe("p");
+  });
+
+  it("reparenting refuses a cycle and a node type its parent cannot hold", () => {
+    const doc = Document.parse("<root><a><b/>t</a></root>");
+    const [a, b] = [doc.atXpath("//a")!, doc.atXpath("//b")!];
+    expect(() => b.next!.addChild(b)).toThrow("cannot reparent Nokogiri::XML::Element there");
+    expect(() => b.addChild(a)).toThrow("cycle detected: node 'a' is an ancestor of itself");
   });
 });

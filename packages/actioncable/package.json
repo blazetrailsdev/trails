@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/actioncable",
-  "version": "0.1.0-alpha0.16",
+  "version": "0.1.0-alpha0.17",
   "description": "Integrated WebSockets for Trails, mirroring the actioncable gem",
   "license": "MIT",
   "repository": {
@@ -49,7 +49,7 @@
   "peerDependencies": {
     "@blazetrails/pg": "workspace:*",
     "@blazetrails/redis": "workspace:*",
-    "pg": ">=8.19.0"
+    "pg": "^8.19.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/pg": {
@@ -67,7 +67,7 @@
     "@blazetrails/pg": "workspace:*",
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@rails/actioncable": "8.0.200",
+    "@rails/actioncable": "8.1.401",
     "@types/node": "26.6.11"
   },
   "mirrors": [

@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth",
-  "version": "0.1.0-alpha0.16",
+  "version": "0.1.0-alpha0.17",
   "description": "A generalized Rack framework for multiple-provider authentication, mirroring Ruby's omniauth",
   "license": "MIT",
   "repository": {
@@ -31,7 +31,7 @@
     "!dist/**/*.d.ts.map"
   ],
   "peerDependencies": {
-    "vitest": ">=3.0.0"
+    "vitest": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "vitest": {

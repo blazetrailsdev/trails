@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/sqlite3",
-  "version": "0.1.0-alpha0.16",
+  "version": "0.1.0-alpha0.17",
   "description": "The SQLite client, mirroring Ruby's sqlite3 gem",
   "license": "MIT AND BSD-3-Clause",
   "repository": {
@@ -50,7 +50,7 @@
   },
   "peerDependencies": {
     "better-sqlite3": "^13.0.3",
-    "expo-sqlite": "^15.0.0 || ^16.0.0 || ^58.0.0",
+    "expo-sqlite": "^58.0.0",
     "libsql": "^0.5.29"
   },
   "peerDependenciesMeta": {

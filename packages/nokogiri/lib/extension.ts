@@ -19,6 +19,7 @@ declare module "libxml2-wasm/lib/nodes.mjs" {
 for (const nodeType of [11, 19, 20]) {
   forNodeType(nodeType)(class extends libxml2.XmlTreeNode {});
 }
+forNodeType(13)(class extends libxml2.XmlNode {});
 
 const { addFunction, allocCStringArray, free, getValue, setValue } = cFunctions;
 
@@ -39,6 +40,65 @@ function withCStrings(
 
 function htmlTagLookup(tag: string): number {
   return withCStrings(cFunctions.htmlTagLookup, tag);
+}
+
+function takeCString(cString: number): string | null {
+  if (!cString) return null;
+  const string = cFunctions.UTF8ToString(cString);
+  free(cString);
+  return string;
+}
+
+function xmlCreateIntSubset(
+  doc: number,
+  name: string | null,
+  externalId: string | null,
+  systemId: string | null,
+): number {
+  return withCStrings(
+    (...strings) => cFunctions.xmlCreateIntSubset(doc, ...(strings as [number, number, number])),
+    name,
+    externalId,
+    systemId,
+  );
+}
+
+function xmlEncodeSpecialChars(doc: number, input: string): string {
+  return takeCString(
+    withCStrings((cInput) => cFunctions.xmlEncodeSpecialChars(doc, cInput), input),
+  )!;
+}
+
+function xmlGetNoNsProp(node: number, name: string): string | null {
+  return takeCString(withCStrings((cName) => cFunctions.xmlGetNoNsProp(node, cName), name));
+}
+
+function xmlGetNsProp(node: number, name: string, nameSpace: string): string | null {
+  return takeCString(
+    withCStrings((cName, cNs) => cFunctions.xmlGetNsProp(node, cName, cNs), name, nameSpace),
+  );
+}
+
+function xmlGetProp(node: number, name: string): string | null {
+  return takeCString(withCStrings((cName) => cFunctions.xmlGetProp(node, cName), name));
+}
+
+function xmlNodeSetName(node: number, name: string | null): void {
+  withCStrings((cName) => (cFunctions.xmlNodeSetName(node, cName), 0), name);
+}
+
+function xmlSplitQName2(name: string): [name: string | null, prefix: string | null] {
+  const buf = allocCStringArray([name]);
+  try {
+    const cName = cFunctions.xmlSplitQName2(getValue(buf, "*"), buf + 4);
+    return [takeCString(cName), takeCString(getValue(buf + 4, "*"))];
+  } finally {
+    free(buf);
+  }
+}
+
+function xmlStrdup(cur: string): number {
+  return withCStrings(cFunctions.xmlStrdup, cur);
 }
 
 function xmlNewDoc(version: string): number {
@@ -141,6 +201,34 @@ const XmlTreeCommonStruct = {
   setPrev: (ptr: number, prev: number): void => setValue(ptr + 28, prev, "*"),
 };
 
+class XmlNodeStruct extends cFunctions.XmlNodeStruct {
+  static setNamespace = (ptr: number, ns: number): void => setValue(ptr + 36, ns, "*");
+  static setNsDef = (ptr: number, ns: number): void => setValue(ptr + 48, ns, "*");
+}
+
+class XmlNsStruct extends cFunctions.XmlNsStruct {
+  static setNext = (ptr: number, next: number): void => setValue(ptr, next, "*");
+  static prefix_ = (ptr: number): number => getValue(ptr + 12, "*");
+  static setPrefix = (ptr: number, prefix: number): void => setValue(ptr + 12, prefix, "*");
+}
+
+const SAX_HANDLER_FIELDS =
+  "internalSubset isStandalone hasInternalSubset hasExternalSubset resolveEntity getEntity entityDecl notationDecl attributeDecl elementDecl unparsedEntityDecl setDocumentLocator startDocument endDocument startElement endElement reference characters ignorableWhitespace processingInstruction comment warning error fatalError getParameterEntity cdataBlock externalSubset initialized _private startElementNs endElementNs serror".split(
+    " ",
+  );
+
+const XmlSAXHandlerStruct = {
+  size: 4 * SAX_HANDLER_FIELDS.length,
+  set: (ptr: number, field: string, value: number): void =>
+    setValue(ptr + 4 * SAX_HANDLER_FIELDS.indexOf(field), value, "*"),
+};
+
+const XmlParserCtxtStruct = {
+  sax: (ptr: number): number => getValue(ptr, "*"),
+  setSax: (ptr: number, sax: number): void => setValue(ptr, sax, "*"),
+  setUserData: (ptr: number, userData: number): void => setValue(ptr + 4, userData, "*"),
+};
+
 const XmlAttributeStruct = {
   atype: (ptr: number): number => getValue(ptr + 40, "i32"),
   defaultValue: (ptr: number): number => getValue(ptr + 48, "*"),
@@ -170,6 +258,9 @@ const XmlDtdStruct = {
 const XmlDocStruct = {
   version: cFunctions.XmlDocStruct.version,
   extSubset: (ptr: number): number => getValue(ptr + 48, "*"),
+  encoding: (ptr: number): number => getValue(ptr + 60, "*"),
+  setEncoding: (ptr: number, encoding: number): void => setValue(ptr + 60, encoding, "*"),
+  URL: (ptr: number): number => getValue(ptr + 72, "*"),
 };
 
 const XmlErrorStruct: Record<string, (ptr: number) => number> = {
@@ -199,13 +290,25 @@ Nokogiri.LibXml2 = {
   XmlEntityStruct,
   XmlEnumerationStruct,
   XmlErrorStruct,
+  XmlNodeStruct,
+  XmlNsStruct,
+  XmlParserCtxtStruct,
+  XmlSAXHandlerStruct,
   XmlTreeCommonStruct,
   htmlTagLookup,
   xmlAddDocEntity,
+  xmlCreateIntSubset,
+  xmlEncodeSpecialChars,
+  xmlGetNoNsProp,
+  xmlGetNsProp,
+  xmlGetProp,
   xmlHashScan,
   xmlNewDoc,
   xmlNewDocPI,
+  xmlNodeSetName,
   xmlReadIO,
+  xmlSplitQName2,
+  xmlStrdup,
 } as LibXml2;
 
 Nokogiri.LIBXML_MEMORY_MANAGEMENT = "default";

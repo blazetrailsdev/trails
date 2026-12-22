@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Nokogiri } from "../lib/index.js";
+import { nokoIoCallbacks } from "../lib/readable.js";
 
 it("seats the vendored libxml2-wasm exports on Nokogiri.LibXml2", async () => {
   await Nokogiri.loadPath["nokogiri/extension"]();
@@ -22,7 +23,49 @@ it("seats the vendored libxml2-wasm exports on Nokogiri.LibXml2", async () => {
     expect(fn).toBeTypeOf("function");
   }
   const exported =
-    "__xmlStructuredError __xmlStructuredErrorContext htmlCreateFileParserCtxt htmlCreateMemoryParserCtxt htmlCreatePushParserCtxt htmlEntityLookup htmlNewDoc htmlNodeDump htmlParseChunk htmlParseDocument htmlReadIO htmlReadMemory xmlBuildURI xmlCreateFileParserCtxt xmlCreateIOParserCtxt xmlCreateIntSubset xmlCreateMemoryParserCtxt xmlCreatePushParserCtxt xmlCtxtGetLastError xmlCtxtGetOptions xmlCtxtSetOptions xmlEncodeSpecialChars xmlFreeNs xmlFreePropList xmlGetNoNsProp xmlGetNsProp xmlGetProp xmlHashScan xmlIsBlankNode xmlNewDtd xmlNodeAddContent xmlNodeDumpOutput xmlNodeGetBase xmlNodeGetSpacePreserve xmlNodeSetName xmlNodeSetSpacePreserve xmlParseChunk xmlParseDocument xmlReplaceNode xmlSAX2GetEntity xmlSAX2StartDocument xmlSetStructuredErrorFunc xmlSplitQName2 xmlStrdup xmlSwitchEncodingName";
+    "__xmlStructuredError __xmlStructuredErrorContext htmlCreateFileParserCtxt htmlCreateMemoryParserCtxt htmlCreatePushParserCtxt htmlEntityLookup htmlNewDoc htmlNodeDump htmlParseChunk htmlParseDocument htmlReadIO htmlReadMemory xmlBuildURI xmlCreateFileParserCtxt xmlCreateIOParserCtxt xmlCreateIntSubset xmlCreateMemoryParserCtxt xmlCreatePushParserCtxt xmlCtxtGetLastError xmlCtxtGetOptions xmlCtxtSetOptions xmlEncodeSpecialChars xmlFreeNs xmlFreePropList xmlGetNoNsProp xmlGetNsProp xmlGetProp xmlHashScan xmlIsBlankNode xmlNewDtd xmlNodeAddContent xmlNodeDumpOutput xmlNodeGetBase xmlNodeGetSpacePreserve xmlNodeSetName xmlNodeSetSpacePreserve xmlParseChunk xmlParseDocument xmlReplaceNode xmlSAX2EntityDecl xmlSAX2ExternalSubset xmlSAX2GetEntity xmlSAX2GetParameterEntity xmlSAX2HasExternalSubset xmlSAX2HasInternalSubset xmlSAX2InternalSubset xmlSAX2IsStandalone xmlSAX2ResolveEntity xmlSAX2StartDocument xmlSAX2UnparsedEntityDecl xmlSetStructuredErrorFunc xmlSplitQName2 xmlStrdup xmlSwitchEncodingName xmlTextMerge malloc";
   for (const fn of exported.split(" ")) expect(lib).toHaveProperty(fn, expect.any(Function));
   expect(lib.htmlTagLookup("div")).not.toBe(0);
+});
+
+it.each(["memory", "io"])("drives a SAX handler over a %s parser context", (source) => {
+  const lib = Nokogiri.LibXml2!;
+  const xml = "<r>text<a/></r>";
+  const events: string[] = [];
+  const sax = lib.malloc(lib.XmlSAXHandlerStruct.size);
+  lib.heapU8().fill(0, sax, sax + lib.XmlSAXHandlerStruct.size);
+  const handler = {
+    initialized: 0xdeedbeaf,
+    startDocument: lib.addFunction((ctx) => {
+      lib.xmlSAX2StartDocument(ctx);
+      events.push("startDocument");
+    }, "vi"),
+    startElementNs: lib.addFunction((_ctx, name) => {
+      events.push(`<${lib.UTF8ToString(name)}>`);
+    }, "viiiiiiiii"),
+    endElementNs: lib.addFunction((_ctx, name) => {
+      events.push(`</${lib.UTF8ToString(name)}>`);
+    }, "viiii"),
+    characters: lib.addFunction((_ctx, ch, len) => {
+      events.push(lib.UTF8ToString(ch, len));
+    }, "viii"),
+  };
+  for (const [field, value] of Object.entries(handler)) {
+    lib.XmlSAXHandlerStruct.set(sax, field, value);
+  }
+
+  const buffer = lib.allocCStringArray([xml]);
+  const io = { read: vi.fn().mockReturnValueOnce(xml).mockReturnValue(null) };
+  const ctxt =
+    source === "memory"
+      ? lib.xmlCreateMemoryParserCtxt(lib.getValue(buffer, "*"), xml.length)
+      : lib.xmlCreateIOParserCtxt(0, 0, ...nokoIoCallbacks(io), 0);
+  lib.free(lib.XmlParserCtxtStruct.sax(ctxt));
+  lib.XmlParserCtxtStruct.setSax(ctxt, sax);
+  lib.XmlParserCtxtStruct.setUserData(ctxt, ctxt);
+  lib.xmlParseDocument(ctxt);
+  lib.xmlFreeParserCtxt(ctxt);
+  lib.free(buffer);
+
+  expect(events).toEqual(["startDocument", "<r>", "text", "<a>", "</a>", "</r>"]);
 });

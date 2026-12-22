@@ -2,6 +2,7 @@ import { block, Hash, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import type { Block } from "../client.js";
@@ -153,19 +154,23 @@ export const Hashes = {
     });
   },
 
-  async hscanEach(
+  hscanEach(
     this: HashesHost,
     key: Key,
-    options: ScanOptions,
-    block: (value: unknown) => unknown,
-  ): Promise<void> {
-    let cursor: unknown = 0;
-    for (;;) {
-      let values: unknown[];
-      [cursor, values] = await this.hscan(key, cursor, options);
-      for (const value of values) await block(value);
-      if (cursor === "0") break;
-    }
+    options: ScanOptions = {},
+    block: ((value: unknown) => unknown) | null = null,
+  ): Promise<void> | Enumerator {
+    if (!block) return toEnum(this, "hscanEach", key, options);
+
+    return (async () => {
+      let cursor: unknown = 0;
+      for (;;) {
+        let values: unknown[];
+        [cursor, values] = await this.hscan(key, cursor, options);
+        for (const value of values) await block(value);
+        if (cursor === "0") break;
+      }
+    })();
   },
 
   hgetex(this: CommandHost, key: Key, ...fieldsAndOptions: unknown[]): Promise<unknown[]> {

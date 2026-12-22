@@ -1,0 +1,10 @@
+<h2>t('.submit_verification_code')</h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: [`:${resourceName()}`, ":paranoid_verification_code"], html: { method: "put" } }, async (f) => { %>
+  <%= await render({ partial: "devise/shared/error_messages", locals: { resource: resource() } }) %>
+
+  <p><%= f.label("paranoid_verification_code", t(".verification_code")) %><br />
+  <%= f.textField("paranoid_verification_code", { value: "" }) %></p>
+
+  <p><%= f.submit(t(".submit")) %></p>
+<% }) %>

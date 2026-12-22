@@ -38,7 +38,7 @@ export const Node = {
     return result;
   },
 
-  writeTo(this: Node, io: StringIO, ...options: unknown[]): void {
+  writeTo(this: Node, io: StringIO<string | Uint8Array>, ...options: unknown[]): void {
     if (!(this.document instanceof HTML5.Document)) {
       rbCallSuper(this, Node.writeTo, io, ...options);
       return;
