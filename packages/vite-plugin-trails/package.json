@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/tzinfo": "workspace:*",
     "@blazetrails/vite-trails": "workspace:*",
     "@blazetrails/zeitwerk": "workspace:*",
     "vite-plugin-ruby": "^5.2.6"
