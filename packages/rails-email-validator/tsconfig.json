@@ -9,6 +9,7 @@
   "references": [
     { "path": "../ruby-compat" },
     { "path": "../activesupport" },
-    { "path": "../activemodel" }
+    { "path": "../activemodel" },
+    { "path": "../addressable" }
   ]
 }

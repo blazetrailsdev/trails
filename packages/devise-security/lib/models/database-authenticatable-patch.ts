@@ -22,7 +22,7 @@ export class DatabaseAuthenticatablePatch {
   async updateWithPassword(
     this: DatabaseAuthenticatableRecord,
     params: Record<string, unknown>,
-    ...options: []
+    ...options: unknown[]
   ): Promise<unknown> {
     const currentPassword = hashDelete(params, "currentPassword") as string | null;
     const validPassword = this.isValidPassword(currentPassword);
@@ -32,9 +32,9 @@ export class DatabaseAuthenticatablePatch {
 
     let result;
     if (validPassword && isPresent(newPassword) && isPresent(newPasswordConfirmation)) {
-      result = await this.update(params, ...options);
+      result = await this.update(params, ...(options as []));
     } else {
-      this.assignAttributes(params, ...options);
+      this.assignAttributes(params, ...(options as []));
 
       if (isBlank(currentPassword)) {
         this.errors.add("currentPassword", ":blank");

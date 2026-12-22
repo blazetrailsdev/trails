@@ -13,6 +13,7 @@ import type { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbCFloat, rbCInteger } from "@blazetrails/ruby-compat/numeric-class";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import "../devise-security.js";
 import "../hooks/password-expirable.js";
@@ -85,11 +86,16 @@ export class PasswordExpirable {
     return this.password_changed_at == null;
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   isPasswordTooOld(this: PasswordExpirableRecord): boolean {
     if (this.isNewRecord()) return false;
     if (!this.isPasswordExpirationEnabled()) return false;
     if (this.isExpirePasswordOnDemand()) return false;
 
+    if (this.password_changed_at == null) throw new NoMethodError("undefined method '<' for nil");
     return cmp(this.password_changed_at, seconds(Number(this.expirePasswordAfter)).ago())! < 0;
   }
 

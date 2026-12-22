@@ -1,8 +1,8 @@
 import { resolveMx } from "node:dns/promises";
-import { domainToASCII } from "node:url";
 import { EachValidator } from "@blazetrails/activemodel";
 import type { ValidatableRecord } from "@blazetrails/activemodel/validator";
 import { isBlank } from "@blazetrails/activesupport";
+import { IDNA } from "@blazetrails/addressable/idna/pure";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/classpath";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
@@ -37,11 +37,17 @@ export class EmailValidator extends EachValidator {
     return mx.length > 0;
   }
 
-  /** @inventedArm if — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   convertIdn(domainPart: string | null): string | null {
     if (this.isAllowIdn()) {
-      const ascii = domainToASCII(domainPart ?? "");
-      if (ascii !== "") return ascii;
+      try {
+        return IDNA.toAscii(domainPart);
+      } catch (e) {
+        if (!IDNA.CONVERSION_ERRORS.some((klass) => e instanceof klass)) throw e;
+      }
     }
     return domainPart;
   }

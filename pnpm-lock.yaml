@@ -2630,6 +2630,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/addressable':
+        specifier: workspace:*
+        version: link:../addressable
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat

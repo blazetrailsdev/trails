@@ -94,7 +94,7 @@ export class SecureValidatable {
       base.validates(base.loginAttribute(), {
         uniqueness: {
           scope: base.authenticationKeys.slice(1),
-          caseSensitive: base.caseInsensitiveKeys != null,
+          caseSensitive: rtest(base.caseInsensitiveKeys),
         },
         if: validationCondition,
       });

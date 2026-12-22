@@ -817,6 +817,7 @@
       "dependencies": [
         "@blazetrails/activemodel",
         "@blazetrails/activesupport",
+        "@blazetrails/addressable",
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [

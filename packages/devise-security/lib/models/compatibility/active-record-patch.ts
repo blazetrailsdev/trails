@@ -1,9 +1,9 @@
-import { ActiveRecordError } from "@blazetrails/activerecord";
-import { Concern, Tryable, extend, isPresent } from "@blazetrails/activesupport";
+import { ActiveRecordError, gemVersion } from "@blazetrails/activerecord";
+import { Concern, TopLevel, Tryable, extend, isPresent } from "@blazetrails/activesupport";
+import { Gem } from "@blazetrails/ruby-compat/gem";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
-import { classModule } from "@blazetrails/ruby-compat/include";
+import { classModule, constDefined } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
-import { Trails } from "@blazetrails/trailties";
 
 type PatchedRecord = {
   updateColumn(name: string, value: unknown): Promise<unknown>;
@@ -27,14 +27,13 @@ export class ActiveRecordPatch {
 extend(ActiveRecordPatch, Concern);
 
 if (!(
-  Trails.RAILS_VERSION.MAJOR > 5 ||
-  (Trails.RAILS_VERSION.MAJOR === 5 && Trails.RAILS_VERSION.MINOR >= 1)
+  constDefined(TopLevel, "ActiveRecord") && gemVersion().compare(new Gem.Version("5.1.x"))! >= 0
 )) {
   rbModDefineMethod(
     ActiveRecordPatch,
     "isSavedChangeToEncrypted_password",
-    function (this: Record<string, unknown>): unknown {
-      return (this.encrypted_passwordChanged as () => unknown)();
+    function (this: { encrypted_passwordChanged(): unknown }): unknown {
+      return this.encrypted_passwordChanged();
     },
   );
 

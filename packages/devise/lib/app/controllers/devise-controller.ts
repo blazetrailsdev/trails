@@ -14,6 +14,7 @@ import {
   rbObjRespondTo,
   rtest,
 } from "@blazetrails/ruby-compat/object";
+import { rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
 import { ScopedViews } from "../../controllers/scoped-views.js";
 import { DeviseHelper } from "../helpers/devise-helper.js";
 import type { Mapping } from "../../mapping.js";
@@ -21,6 +22,8 @@ import { Devise } from "../../namespaces.js";
 
 type Options = Record<string, unknown>;
 type Format = { any(...args: unknown[]): unknown; all(block: () => unknown): unknown };
+
+await rbAutoloadLoad(Object, Devise.parentController);
 
 export class DeviseController extends (constantize(
   Devise.parentController,

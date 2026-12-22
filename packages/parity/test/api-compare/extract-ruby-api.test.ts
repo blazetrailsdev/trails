@@ -6218,6 +6218,16 @@ describe(
       expect(out.Adapter.superclass).not.toBe("AbstractAdapter");
     });
 
+    it("keeps the first superclass of a class defined twice", () => {
+      const out = extract("class Dup < First\nend\nclass Dup < Second\nend\nclass Dup\nend\n");
+      expect(out.Dup.superclass).toBe("First");
+    });
+
+    it("reads the superclass off the definition that names it", () => {
+      const out = extract("class Late\nend\nclass Late < Parent\nend\n");
+      expect(out.Late.superclass).toBe("Parent");
+    });
+
     it("marks a `.constantize` superclass as having no static superclass", () => {
       const out = extract("class Ctl < Devise.parent_controller.constantize\nend\n");
       expect(out.Ctl.superclass).toBeNull();

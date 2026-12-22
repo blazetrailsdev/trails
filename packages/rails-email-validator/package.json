@@ -36,6 +36,7 @@
   "dependencies": {
     "@blazetrails/activemodel": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/addressable": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
