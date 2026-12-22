@@ -7,7 +7,7 @@
  * timestamp is shifted to the current time by, and `signIn` the email address
  * and password the preview signs in with, when the app is first opened and
  * after Reset database. Each new Share app guest signs in with the next of
- * `guestSignIns`.
+ * `guestSignIns`. `isolate` marks one that needs `SharedArrayBuffer`.
  */
 export const EXAMPLES: Record<
   string,
@@ -19,6 +19,7 @@ export const EXAMPLES: Record<
     listed?: false;
     starter?: false;
     precache?: false;
+    isolate?: true;
     newest?: string;
     signIn?: [string, string];
     guestSignIns?: [string, string][];
@@ -50,6 +51,7 @@ export const EXAMPLES: Record<
     open: "/app/controllers/messages-controller.ts",
     path: "/",
     precache: false,
+    isolate: true,
     newest: "messages.created_at",
     signIn: ["mara@example.com", "secret123456"],
     guestSignIns: ["theo", "priya", "jonas", "lucia", "sam", "hana", "diego", "ines", "kofi"].map(

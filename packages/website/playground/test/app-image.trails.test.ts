@@ -81,23 +81,23 @@ describe("app image", () => {
       "SELECT created_at, updated_at FROM messages ORDER BY id",
     )) as { created_at: string; updated_at: string }[];
     expect(rows.map((r) => [r.created_at, r.updated_at])).toEqual([
-      ["2026-12-18 05:30:00.000000", "2026-12-18 05:30:00.000000"],
-      ["2026-12-19 08:00:00.123456", "2026-12-19 08:01:00"],
+      ["2026-12-18 05:29:57.000000", "2026-12-18 05:29:57.000000"],
+      ["2026-12-19 07:59:57.123456", "2026-12-19 07:59:58"],
     ]);
     expect(
       await image.getAllAsync("SELECT id FROM messages WHERE created_at < ?", [
-        "2026-12-19 08:00:00.123456",
+        "2026-12-19 07:59:57.123456",
       ]),
     ).toEqual([{ id: 1 }]);
     expect(await image.getFirstAsync("SELECT created_at, note FROM boosts")).toEqual({
-      created_at: "2026-12-19 08:02:00.000000",
+      created_at: "2026-12-19 08:00:00.000000",
       note: "x",
     });
     expect(await shiftDates(image, new Date("2027-01-01T00:00:00Z"))).toBe(false);
     await freshen(image);
     expect(await shiftDates(image, new Date("2026-12-20T08:00:00Z"))).toBe(true);
     expect(await image.getFirstAsync("SELECT MAX(created_at) AS at FROM messages")).toEqual({
-      at: "2026-12-20 08:00:00.123456",
+      at: "2026-12-20 07:59:57.123456",
     });
     await freshen(image);
     await db.execute("DELETE FROM messages");
@@ -107,7 +107,7 @@ describe("app image", () => {
     await db.execute("UPDATE trails_meta SET value = 'chats.created_at' WHERE key = 'newest'");
     expect(await shiftDates(image, now)).toBe(true);
     expect(await image.getFirstAsync("SELECT created_at FROM boosts")).toEqual({
-      created_at: "2026-12-20 08:02:00.000000",
+      created_at: "2026-12-20 08:00:00.000000",
     });
   });
 

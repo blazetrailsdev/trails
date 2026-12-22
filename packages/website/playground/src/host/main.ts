@@ -30,6 +30,7 @@ const CURRENT_KEY = `trails-browser:${example}:current`;
 const LEGACY_KEYS = ["files", "cookies", "tmp", "current"];
 const LEGACY_DB_KEY = "trails-browser:db";
 const LAYOUT_KEY = "trails-browser:layout";
+const ISOLATING_KEY = "trails-browser:isolating";
 const HINT_KEY = "trails-browser:hint-seen";
 const LONG_LINE = 600;
 const MAX_LINES = 3000;
@@ -50,8 +51,36 @@ const appName = () =>
   apps.find((a) => a.id === example)?.name ??
   (Object.hasOwn(EXAMPLES, example) ? EXAMPLES[example].title : example);
 
+const starterOf = () => apps.find((a) => a.id === example)?.starter ?? example;
+
+let isolated = crossOriginIsolated;
+/**
+ * Has the service worker isolate this page and reloads it, when the app needs
+ * `SharedArrayBuffer` and the browser did not isolate the runtime's frame by
+ * Document-Isolation-Policy. WebKit has no `credentialless`. A service worker
+ * from before this page takes over during the first reload, so there may be a
+ * second.
+ */
+async function isolate(): Promise<void> {
+  const starter = starterOf();
+  if (isolated) return sessionStorage.removeItem(ISOLATING_KEY);
+  if (!Object.hasOwn(EXAMPLES, starter) || !EXAMPLES[starter].isolate) return;
+  const tries = Number(sessionStorage.getItem(ISOLATING_KEY));
+  if (tries >= 2) return;
+  try {
+    const cache = await caches.open("trails-isolation");
+    const policy = /^Apple/.test(navigator.vendor) ? "require-corp" : "credentialless";
+    await cache.put(`${import.meta.env.BASE_URL}isolation`, new Response(policy));
+    sessionStorage.setItem(ISOLATING_KEY, String(tries + 1));
+  } catch (e) {
+    return log("warn", `This page could not be isolated, so images are not analyzed: ${String(e)}`);
+  }
+  location.reload();
+  return new Promise(() => {});
+}
+
 function templateFiles(): Promise<Record<string, string>> {
-  const starter = apps.find((a) => a.id === example)?.starter ?? example;
+  const starter = starterOf();
   return exampleFiles(Object.hasOwn(EXAMPLES, starter) ? starter : "blog");
 }
 
@@ -295,7 +324,6 @@ filter.addEventListener("change", () => {
 });
 
 let precacheExcept: string[] | null = null;
-let isolated = false;
 let booted = false;
 function precache(except: string[]): void {
   const unlisted = Object.entries(EXAMPLES)
@@ -1117,28 +1145,33 @@ addEventListener("message", (event: MessageEvent) => {
     open?: string | null;
   };
   switch (data.type) {
-    case "runtime:waiting":
-      runtime.contentWindow!.postMessage(
-        {
-          type: "host:image",
-          app: example,
-          tmp,
-          legacy:
-            document.body.dataset.storage === "memory" && mirrored ? { meta: {}, files } : legacy,
-          starters: Object.fromEntries(
-            Object.entries(EXAMPLES)
-              .filter(([id, e]) => e.listed !== false || id === example)
-              .map(([id, e]) => [id, e.title]),
-          ),
-          db: memoryDb,
-          reset: resetDb,
-          owner,
-          cookies,
-        },
-        location.origin,
-      );
-      resetDb = false;
+    case "runtime:waiting": {
+      const frame = runtime.contentWindow!;
+      isolated = data.isolated === true;
+      void isolate().then(() => {
+        frame.postMessage(
+          {
+            type: "host:image",
+            app: example,
+            tmp,
+            legacy:
+              document.body.dataset.storage === "memory" && mirrored ? { meta: {}, files } : legacy,
+            starters: Object.fromEntries(
+              Object.entries(EXAMPLES)
+                .filter(([id, e]) => e.listed !== false || id === example)
+                .map(([id, e]) => [id, e.title]),
+            ),
+            db: memoryDb,
+            reset: resetDb,
+            owner,
+            cookies,
+          },
+          location.origin,
+        );
+        resetDb = false;
+      }, console.error);
       break;
+    }
     case "console":
       log(data.level!, data.text!);
       break;
@@ -1162,7 +1195,6 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "storage":
       document.body.dataset.storage = data.storage;
-      isolated = data.isolated === true;
       if (data.storage === "memory") {
         log(
           "warn",
@@ -1351,6 +1383,7 @@ function loadApps(): void {
     ({ value }) => {
       apps = value;
       renderApps();
+      return isolate();
     },
     (e: unknown) => log("warn", `The app list did not load: ${String(e)}`),
   );

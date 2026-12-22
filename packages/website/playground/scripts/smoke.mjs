@@ -8,7 +8,7 @@ let server;
 let url = process.argv[2];
 const dist = process.env.DIST;
 const signaling =
-  !dist && (process.env.BROWSER ?? "chromium") === "chromium"
+  !dist && ["chromium", "firefox"].includes(process.env.BROWSER ?? "chromium")
     ? await (
         await import("../signaling/local.ts")
       ).localSignaling(undefined, {
@@ -434,6 +434,32 @@ try {
         if (path.endsWith("no-such-page") ? /Routes|postsPath/.test(text) : code !== 403)
           throw new Error(`a guest reached ${path}: ${code}`);
       }
+      const runtimeFrame = page.frames().find((f) => /\/runtime\.html/.test(f.url()));
+      await runtimeFrame.evaluate(() => {
+        globalThis.__smokeUpgrades = [];
+        globalThis.addEventListener("message", ({ data }) => {
+          if (data?.type === "host:socket") globalThis.__smokeUpgrades.push(data.url);
+        });
+      });
+      const dial = (path) =>
+        shared.locator("body").evaluate(
+          (_, href) =>
+            new Promise((resolve) => {
+              const socket = new globalThis.WebSocket(href);
+              socket.onclose = ({ code }) => resolve(code);
+              setTimeout(() => resolve("no close in 15s"), 15_000);
+            }),
+          new URL(path.replace("KEY", key), link).href.replace(/^http/, "ws"),
+        );
+      await dial("preview/KEY/no-such-socket");
+      const refused = await dial("preview/KEY/trails/cable");
+      if (refused !== 1006) throw new Error(`a guest's refused socket closed with ${refused}`);
+      const upgrades = await runtimeFrame.evaluate(() => globalThis.__smokeUpgrades);
+      if (upgrades.length !== 1 || !upgrades[0].endsWith("/no-such-socket"))
+        throw new Error(`the runtime was asked to upgrade ${upgrades.join(", ") || "nothing"}`);
+      const upgradeLogged = await page.locator("#console", { hasText: "/trails/cable" }).count();
+      if (upgradeLogged) throw new Error("the runtime logged a refused guest socket's upgrade");
+      console.log("a guest's socket to a path the host does not share closes with 1006");
       await shared.locator("nav a", { hasText: "New post" }).click();
       await shared.locator("input[name='post[title]']").fill("Shared from a guest");
       await shared.locator("input[type=submit]").click();
@@ -1355,7 +1381,7 @@ try {
   const chatUrl = `${url.split("#")[0]}#app=chat`;
   await page.goto("about:blank");
   const openedAt = Date.now();
-  await page.goto(chatUrl);
+  await page.goto(chatUrl, { waitUntil: "commit" });
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
   const chat = page.frameLocator("#preview");
   const submit = (action, fields, method = "post") =>
@@ -1396,6 +1422,45 @@ try {
     );
   }
   console.log("chat's seeded messages are shifted so the newest is from now");
+  const future = await runtimeFrame.evaluate(async () => {
+    const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
+    const columns = await db.getAllAsync(
+      "SELECT t.name AS name, c.name AS col FROM sqlite_master t, pragma_table_info(t.name) c WHERE t.type = 'table' AND c.type LIKE 'datetime%'",
+    );
+    const late = [];
+    for (const { name, col } of columns) {
+      const { at } = await db.getFirstAsync(
+        `SELECT MAX("${col}") AS at FROM "${name}" WHERE "${col}" > strftime('%Y-%m-%d %H:%M:%f', 'now')`,
+      );
+      if (at) late.push(`${name}.${col} ${at}`);
+    }
+    return late;
+  });
+  if (future.length) throw new Error(`chat has dates in the future: ${future.join(", ")}`);
+  console.log("chat has no date in the future");
+  const cable = chat.locator("turbo-cable-stream-source[connected]").first();
+  await cable.waitFor({ state: "attached", timeout: 60_000 });
+  await cable.evaluate(async (source) => {
+    globalThis.__smokeConsumer = source.subscription.consumer;
+    globalThis.__smokeConsumer.disconnect();
+    const form = new globalThis.FormData();
+    form.append("message[body]", "Sent while the tab was away");
+    form.append(
+      "authenticity_token",
+      document.querySelector('meta[name="csrf-token"]')?.content ?? "",
+    );
+    const response = await fetch(`${globalThis.location.pathname}/messages`, {
+      method: "POST",
+      body: form,
+      headers: { Accept: "text/vnd.turbo-stream.html" },
+    });
+    if (!response.ok) throw new Error(`the message was not sent: ${response.status}`);
+  });
+  const away = chat.locator(".message", { hasText: "Sent while the tab was away" });
+  if (await away.count()) throw new Error("chat's connection did not drop");
+  await chat.locator("body").evaluate(() => globalThis.__smokeConsumer.connect());
+  await away.waitFor({ timeout: 60_000 });
+  console.log("chat shows a message sent while its connection was down right after boot");
   const unrendered = /Exception while generating message representation.*/.exec(
     await page.locator("#console").innerText(),
   );
@@ -1469,27 +1534,23 @@ try {
   if (!thumbnails.length || thumbnails.some((shown) => !shown.startsWith("200 image/")))
     throw new Error(`chat's seeded pictures did not load: ${thumbnails.join(", ")}`);
   console.log(`chat shows the ${thumbnails.length} pictures its seed attached`);
-  const isolated = await runtimeFrame.evaluate(() => globalThis.crossOriginIsolated);
-  if (engine === "chromium" && !isolated) throw new Error("the runtime's frame is not isolated");
+  if (!(await runtimeFrame.evaluate(() => globalThis.crossOriginIsolated)))
+    throw new Error("the runtime's frame is not isolated");
   const moonShown = () =>
-    isolated
-      ? page.waitForFunction(
-          () => {
-            const images = document
-              .querySelector("#preview")
-              ?.contentDocument?.querySelectorAll(
-                ".message:not([data-pending-message]) img.message__attachment",
-              );
-            const moon = [...(images ?? [])].find((image) => image.src.endsWith("/moon.jpg"));
-            moon?.scrollIntoView();
-            return moon?.complete && moon.naturalWidth === 640;
-          },
-          null,
-          { timeout: 60_000 },
-        )
-      : chat
-          .locator(".message:not([data-pending-message])", { hasText: "moon.jpg" })
-          .waitFor({ timeout: 60_000 });
+    page.waitForFunction(
+      () => {
+        const images = document
+          .querySelector("#preview")
+          ?.contentDocument?.querySelectorAll(
+            ".message:not([data-pending-message]) img.message__attachment",
+          );
+        const moon = [...(images ?? [])].find((image) => image.src.endsWith("/moon.jpg"));
+        moon?.scrollIntoView();
+        return moon?.complete && moon.naturalWidth === 640;
+      },
+      null,
+      { timeout: 60_000 },
+    );
   await chat
     .locator('[data-controller~=composer] input[type="file"]')
     .first()
@@ -1500,18 +1561,14 @@ try {
     );
   await chat.locator('button[name="send"]').click();
   await moonShown();
-  if (isolated) {
-    const [{ metadata }] = await runtimeFrame.evaluate(async () => {
-      const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
-      return db.getAllAsync(
-        "SELECT metadata FROM active_storage_blobs WHERE filename = 'moon.jpg'",
-      );
-    });
-    const { width, height } = JSON.parse(metadata);
-    if (width !== 640 || height !== 640)
-      throw new Error(`chat's uploaded image was not analyzed: ${metadata}`);
-  }
-  console.log(`chat uploads an image and shows ${isolated ? "its thumbnail" : "a link to it"}`);
+  const [{ metadata }] = await runtimeFrame.evaluate(async () => {
+    const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
+    return db.getAllAsync("SELECT metadata FROM active_storage_blobs WHERE filename = 'moon.jpg'");
+  });
+  const { width, height } = JSON.parse(metadata);
+  if (width !== 640 || height !== 640)
+    throw new Error(`chat's uploaded image was not analyzed: ${metadata}`);
+  console.log("chat uploads an image, analyzes it and shows its thumbnail");
   await chat
     .locator("turbo-cable-stream-source[connected]")
     .first()
@@ -1656,14 +1713,44 @@ try {
     await page.waitForFunction(() => document.querySelector("#share-link").value !== "");
     const link = await page.locator("#share-link").inputValue();
     await page.locator("#share-dialog button[value=close]").click();
+    await page.locator("#repl-input").evaluate((input) => {
+      input.value =
+        'const app = Trails.application; const { call } = app; app.call = function (env) { if (env.PATH_INFO === "/session/new") { app.call = call; env.PATH_INFO = "/no-such-page"; } return call.call(this, env); }; "sign-in held"';
+      input.form.requestSubmit();
+    });
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("#console .result")].some(({ textContent }) =>
+        textContent.includes("sign-in held"),
+      ),
+    );
     const guests = await browser.newContext({ viewport: { width: 1200, height: 800 } });
     const guest = await guests.newPage();
     await guest.goto(link);
     const shared = guest.frameLocator("#share-view");
+    await shared.locator('input[name="password"]').waitFor({ timeout: 60_000 });
+    const guestId = new URL(guest.url()).searchParams.get("tab").slice(2, 10);
+    await page.waitForFunction(
+      (text) => document.querySelector("#console").textContent.includes(text),
+      `Share app guest ${guestId} was not signed in as theo@example.com`,
+    );
+    await shared.locator("body").evaluate(() => {
+      globalThis.location.pathname = /^.*?\/preview\/[^/]+/.exec(globalThis.location.pathname)[0];
+    });
     await shared
       .locator("#composer, [data-controller~=composer]")
       .first()
       .waitFor({ timeout: 60_000 });
+    console.log("a share guest whose sign-in failed is signed in on its next page");
+    const other = await guests.newPage();
+    await other.goto(link);
+    const direct = other.frameLocator("#share-view");
+    await direct
+      .locator("#composer, [data-controller~=composer], input[name=password]")
+      .first()
+      .waitFor({ state: "attached", timeout: 60_000 });
+    if (await direct.locator("input[name=password]").count())
+      throw new Error("a share guest was shown chat's login form");
+    await other.close();
     console.log("a share guest opens chat signed in as a seeded user, with no login form");
     await shared.locator("body").evaluate((_, path) => {
       const at = /^.*?\/preview\/[^/]+/.exec(globalThis.location.pathname)[0];
@@ -1713,15 +1800,6 @@ try {
   await kept.waitFor({ state: "attached", timeout: 60_000 });
   await kept.waitFor({ timeout: 180_000 });
   console.log("chat keeps its messages after the app restarts in the tab");
-  if (dist && !isolated) {
-    const vips = await page.evaluate(async () => {
-      const urls = [];
-      for (const name of await caches.keys())
-        for (const { url } of await (await caches.open(name)).keys()) urls.push(url);
-      return urls.find((url) => url.includes("/assets/starter-chat-vips"));
-    });
-    if (vips) throw new Error(`a tab that is not isolated precached ${vips}`);
-  }
   await moonShown();
   console.log("chat still shows the uploaded image after the app restarts in the tab");
   await menu("#reset-files");

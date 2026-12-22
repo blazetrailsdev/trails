@@ -173,6 +173,7 @@ export async function seedDone(db: Database): Promise<void> {
 }
 
 const DATETIME = /^(datetime|timestamp)/i;
+const TAIL = 2000;
 
 export async function shiftDates(db: Database, now: Date): Promise<boolean> {
   const newest = (await db.getFirstAsync(
@@ -180,10 +181,10 @@ export async function shiftDates(db: Database, now: Date): Promise<boolean> {
   )) as { value: string } | null;
   if (newest === null) return false;
   const [table, column] = newest.value.split(".");
-  const present = (await db.getFirstAsync(`SELECT 1 FROM pragma_table_info(?) WHERE name = ?`, [
+  const present = await db.getFirstAsync(`SELECT 1 FROM pragma_table_info(?) WHERE name = ?`, [
     table,
     column,
-  ])) as unknown;
+  ]);
   const row = present
     ? ((await db.getFirstAsync(`SELECT MAX(${quoted(column)}) AS at FROM ${quoted(table)}`)) as {
         at: string | null;
@@ -191,27 +192,37 @@ export async function shiftDates(db: Database, now: Date): Promise<boolean> {
     : null;
   const seconds =
     row?.at != null
-      ? Math.round((now.getTime() - Date.parse(`${row.at.slice(0, 19).replace(" ", "T")}Z`)) / 1000)
+      ? Math.floor(
+          (now.getTime() - TAIL - Date.parse(`${row.at.slice(0, 23).replace(" ", "T")}Z`)) / 1000,
+        )
       : NaN;
   await db.execAsync("BEGIN");
   try {
     if (Number.isFinite(seconds)) {
-      const tables = (await db.getAllAsync(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
-      )) as { name: string }[];
-      for (const { name } of tables) {
-        if (KEPT_BY_SEED.includes(name)) continue;
-        const columns = (await db.getAllAsync(`PRAGMA table_info(${quoted(name)})`)) as {
-          name: string;
-          type: string;
-        }[];
-        const shifted = columns
-          .filter((c) => DATETIME.test(c.type))
-          .map((c) => {
-            const col = quoted(c.name);
-            return `${col} = CASE WHEN ${col} IS NULL THEN NULL ELSE strftime('%Y-%m-%d %H:%M:%S', ${col}, '${seconds >= 0 ? "+" : ""}${seconds} seconds') || substr(${col}, 20) END`;
-          });
-        if (shifted.length) await db.execAsync(`UPDATE ${quoted(name)} SET ${shifted.join(", ")}`);
+      const dates = (await db.getAllAsync(
+        "SELECT t.name AS name, c.name AS col, c.type AS type FROM sqlite_master t, pragma_table_info(t.name) c WHERE t.type = 'table' AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+      )) as { name: string; col: string; type: string }[];
+      const columns = new Map<string, string[]>();
+      let last = 0;
+      for (const { name, col, type } of dates) {
+        if (KEPT_BY_SEED.includes(name) || !DATETIME.test(type)) continue;
+        columns.set(name, [...(columns.get(name) ?? []), quoted(col)]);
+        const { at } = (await db.getFirstAsync(
+          `SELECT MAX(julianday(${quoted(col)})) AS at FROM ${quoted(name)}`,
+        )) as { at: number | null };
+        last = Math.max(last, at ?? 0);
+      }
+      const from = `julianday('${row!.at}')`;
+      const by = `'${seconds >= 0 ? "+" : ""}${seconds} seconds'`;
+      const to = `julianday('${row!.at}', ${by})`;
+      const end = `julianday('${now.toISOString().slice(0, 23)}')`;
+      for (const [name, cols] of columns) {
+        const shifted = cols.map(
+          (col) => `${col} = CASE
+            WHEN julianday(${col}) > ${from} THEN substr(strftime('%Y-%m-%d %H:%M:%f', ${to} + (${end} - ${to}) * (julianday(${col}) - ${from}) / (${last} - ${from})) || '000', 1, max(length(${col}), 19))
+            WHEN ${col} IS NOT NULL THEN strftime('%Y-%m-%d %H:%M:%S', ${col}, ${by}) || substr(${col}, 20) END`,
+        );
+        await db.execAsync(`UPDATE ${quoted(name)} SET ${shifted.join(", ")}`);
       }
     }
     await db.execAsync("INSERT OR REPLACE INTO trails_meta VALUES ('dates_shifted', '1')");

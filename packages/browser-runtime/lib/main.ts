@@ -131,7 +131,7 @@ const files = await new Promise<HostMessage>((resolve) => {
     removeEventListener("message", listen);
     resolve(event.data as HostMessage);
   });
-  post({ type: "runtime:waiting" });
+  post({ type: "runtime:waiting", isolated: crossOriginIsolated });
 });
 
 function load<T>(promise: Promise<T>): Promise<T> {
@@ -161,7 +161,7 @@ const { sqlite, storage } = await load(
     files.legacy,
   ),
 );
-post({ type: "storage", storage, isolated: crossOriginIsolated });
+post({ type: "storage", storage });
 if (files.legacy && storage === "opfs") post({ type: "legacy-moved" });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 const imageDb = await sqlite.openDatabaseAsync("browser.db");
@@ -321,6 +321,7 @@ const guestJars = new Map<string, InstanceType<typeof CookieJar>>();
 const guestJar = (guest: string) =>
   guestJars.get(guest) ?? guestJars.set(guest, new CookieJar({})).get(guest)!;
 let guestAccounts: [string, string][] = [];
+const settledGuests = new Set<string>();
 
 const { getAsyncContext } = await load(import("@blazetrails/ruby-compat/async-context-adapter"));
 const asyncContext = getAsyncContext();
@@ -488,6 +489,32 @@ async function signInAs(
   return true;
 }
 
+async function signInGuest(
+  guest: string,
+  request: { method: string; headers: [string, string][] },
+) {
+  const jar = guestJar(guest);
+  if (settledGuests.has(guest) || guestAccounts.length === 0) return;
+  if (request.method !== "GET") {
+    settledGuests.add(guest);
+    return;
+  }
+  const page = request.headers.some(
+    ([name, value]) => name.toLowerCase() === "accept" && value.includes("text/html"),
+  );
+  if (!page) return;
+  const account = guestAccounts[[...guestJars.keys()].indexOf(guest) % guestAccounts.length];
+  const signedIn = await signInAs(account, jar).catch((e: unknown) => {
+    console.error(e);
+    return false;
+  });
+  if (signedIn) settledGuests.add(guest);
+  else
+    console.error(
+      `Share app guest ${guest.slice(0, 8)} was not signed in as ${account[0]}; its next page tries again`,
+    );
+}
+
 async function upgrade(request: Extract<SwRequest, { type: "sw:socket" }>, port: MessagePort) {
   const refuse = () => port.postMessage({ type: "close", code: 1006, reason: "" });
   if (!app) return refuse();
@@ -560,11 +587,8 @@ async function handle(request: SwRequest, port: MessagePort): Promise<void> {
       });
     try {
       const env = rackEnv(request.method, request.url, request.headers, request.body, previewPath);
-      const fresh = request.guest !== undefined && !guestJars.has(request.guest);
+      if (request.guest) await signInGuest(request.guest, request);
       const jar = request.guest ? guestJar(request.guest) : cookies;
-      if (fresh && guestAccounts.length > 0) {
-        await signInAs(guestAccounts[(guestJars.size - 1) % guestAccounts.length], jar);
-      }
       const cookie = jar.header();
       if (cookie) env.HTTP_COOKIE = cookie;
       else delete env.HTTP_COOKIE;

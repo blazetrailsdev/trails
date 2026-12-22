@@ -64,7 +64,7 @@ async function isolated(answer) {
   if (response.type === "opaqueredirect" || response.status === 0) return response;
   const headers = new Headers(response.headers);
   headers.set("document-isolation-policy", "isolate-and-credentialless");
-  return new Response(response.body, {
+  return new Response(NULL_BODY.has(response.status) ? null : response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
@@ -110,9 +110,45 @@ async function runtimeFor(tab) {
   return found;
 }
 
+const NULL_BODY = new Set([204, 205, 304]);
+const EMBEDDED = new Set(["document", "iframe", "worker", "sharedworker"]);
+
+async function embedded(request, answer) {
+  const [policy, response] = await Promise.all([embedderPolicy(), answer]);
+  if (!policy || response.type === "opaqueredirect" || response.status === 0) return response;
+  const headers = new Headers(response.headers);
+  headers.set("cross-origin-embedder-policy", policy);
+  const { pathname } = new URL(request.url);
+  if (request.destination === "document" && !pathname.startsWith(previewRoot)) {
+    headers.set("cross-origin-opener-policy", "same-origin");
+  }
+  return new Response(NULL_BODY.has(response.status) ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function embedderPolicy() {
+  try {
+    const hit = await caches.match(`${base}isolation`, { cacheName: "trails-isolation" });
+    return hit ? await hit.text() : null;
+  } catch {
+    return null;
+  }
+}
+
 self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (new URL(request.url).origin !== self.location.origin) return;
+  if (!EMBEDDED.has(request.destination)) return serve(event);
+  let answer = null;
+  serve({ request, respondWith: (response) => (answer = response) });
+  event.respondWith(embedded(request, answer ?? fetch(request)));
+});
+
+function serve(event) {
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
   if (url.pathname === pingPath) {
     event.respondWith(new Response(null, { status: 204, headers: { "x-trails-sw": "1" } }));
     return;
@@ -144,7 +180,7 @@ self.addEventListener("fetch", (event) => {
   if (cacheName && event.request.method === "GET" && url.pathname.startsWith(base)) {
     event.respondWith(offline(event.request, url));
   }
-});
+}
 
 function page(status, text) {
   return new Response(`<p style="font-family:system-ui">${text}</p>`, {
