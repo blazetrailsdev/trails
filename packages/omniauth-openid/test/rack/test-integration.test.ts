@@ -65,12 +65,12 @@ describe("integration", () => {
 
   setFetcher(new MockFetcher(RotsApp));
 
-  let app: Pool;
+  let _app: Pool;
   let response: MockResponse;
 
   async function process(...args: [string, Record<string, unknown>?]): Promise<void> {
     const env = MockRequest.envFor(...args);
-    response = await MockResponse.new(...(await app.call(env)));
+    response = await MockResponse.new(...(await _app.call(env)));
   }
 
   async function followRedirectBang(): Promise<void> {
@@ -132,7 +132,7 @@ describe("integration", () => {
 
   describe("openid", () => {
     it("with_get", async () => {
-      app = buildApp();
+      _app = app();
       await process("/", { ":method": "GET" });
       await followRedirectBang();
       expect(response.status).toEqual(200);
@@ -142,7 +142,7 @@ describe("integration", () => {
     });
 
     it("with_deprecated_identity", async () => {
-      app = buildApp();
+      _app = app();
       await process("/", {
         ":method": "GET",
         ":identity": `${RotsServerUrl}/john.doe?openid.success=true`,
@@ -155,7 +155,7 @@ describe("integration", () => {
     });
 
     it("with_post_method", async () => {
-      app = buildApp();
+      _app = app();
       await process("/", { ":method": "POST" });
       await followRedirectBang();
       expect(response.status).toEqual(200);
@@ -165,7 +165,7 @@ describe("integration", () => {
     });
 
     it("with_custom_return_to", async () => {
-      app = buildApp({ return_to: "http://example.org/complete" });
+      _app = app({ return_to: "http://example.org/complete" });
       await process("/", { ":method": "GET" });
       await followRedirectBang();
       expect(response.status).toEqual(200);
@@ -176,7 +176,7 @@ describe("integration", () => {
 
     it("with_get_nested_params_custom_return_to", async () => {
       const url = "http://example.org/complete?user[remember_me]=true";
-      app = buildApp({ return_to: url });
+      _app = app({ return_to: url });
       await process("/", { ":method": "GET" });
       await followRedirectBang();
       expect(response.status).toEqual(200);
@@ -188,7 +188,7 @@ describe("integration", () => {
 
     it("with_post_nested_params_custom_return_to", async () => {
       const url = "http://example.org/complete?user[remember_me]=true";
-      app = buildApp({ return_to: url });
+      _app = app({ return_to: url });
       await process("/", { ":method": "POST" });
 
       expect(response.status).toEqual(303);
@@ -210,7 +210,7 @@ describe("integration", () => {
     });
 
     it("with_post_method_custom_return_to", async () => {
-      app = buildApp({ return_to: "http://example.org/complete" });
+      _app = app({ return_to: "http://example.org/complete" });
       await process("/", { ":method": "POST" });
       await followRedirectBang();
       expect(response.status).toEqual(200);
@@ -220,7 +220,7 @@ describe("integration", () => {
     });
 
     it("with_custom_return_method", async () => {
-      app = buildApp({ method: "put" });
+      _app = app({ method: "put" });
       await process("/", { ":method": "GET" });
       await followRedirectBang();
       expect(response.status).toEqual(200);
@@ -230,7 +230,7 @@ describe("integration", () => {
     });
 
     it("with_simple_registration_fields", async () => {
-      app = buildApp({ required: ["nickname", "email"], optional: "fullname" });
+      _app = app({ required: ["nickname", "email"], optional: "fullname" });
       await process("/", { ":method": "GET" });
       await followRedirectBang();
       expect(response.status).toEqual(200);
@@ -240,7 +240,7 @@ describe("integration", () => {
     });
 
     it("with_attribute_exchange", async () => {
-      app = buildApp({
+      _app = app({
         required: ["http://axschema.org/namePerson/friendly", "http://axschema.org/contact/email"],
         optional: "http://axschema.org/namePerson",
       });
@@ -253,7 +253,7 @@ describe("integration", () => {
     });
 
     it("with_oauth", async () => {
-      app = buildApp({
+      _app = app({
         "oauth[consumer]": "www.example.com",
         "oauth[scope]": ["http://docs.google.com/feeds/", "http://spreadsheets.google.com/feeds/"],
       });
@@ -271,7 +271,7 @@ describe("integration", () => {
     });
 
     it("with_pape", async () => {
-      app = buildApp({
+      _app = app({
         "pape[preferred_auth_policies]": ["test_policy1", "test_policy2"],
         "pape[max_auth_age]": 600,
       });
@@ -290,7 +290,7 @@ describe("integration", () => {
 
     // PERMANENT-SKIP: vendor/rack-openid/v1.4.2/test/test_integration.rb:264 wraps the body in `skip`, because rots never sends a user_setup_url
     it.skip("with_immediate_mode_setup_needed", async () => {
-      app = buildApp({
+      _app = app({
         identifier: `${RotsServerUrl}/john.doe?openid.success=false`,
         immediate: true,
       });
@@ -308,7 +308,7 @@ describe("integration", () => {
     });
 
     it("with_realm_wildcard", async () => {
-      app = buildApp({ realm_domain: "*.example.org" });
+      _app = app({ realm_domain: "*.example.org" });
       await process("/", { ":method": "GET" });
 
       const location = response.getHeader("Location");
@@ -319,7 +319,7 @@ describe("integration", () => {
     });
 
     it("with_inferred_realm", async () => {
-      app = buildApp();
+      _app = app();
       await process("/", { ":method": "GET" });
 
       const location = response.getHeader("Location");
@@ -330,7 +330,7 @@ describe("integration", () => {
     });
 
     it("with_missing_id", async () => {
-      app = buildApp({ identifier: `${RotsServerUrl}/john.doe` });
+      _app = app({ identifier: `${RotsServerUrl}/john.doe` });
       await process("/", { ":method": "GET" });
       await followRedirectBang();
       expect(response.status).toEqual(400);
@@ -340,7 +340,7 @@ describe("integration", () => {
     });
 
     it("with_timeout", async () => {
-      app = buildApp({ identifier: RotsServerUrl });
+      _app = app({ identifier: RotsServerUrl });
       await process("/", { ":method": "GET" });
       expect(response.status).toEqual(400);
       expect(response.getHeader("X-Method")).toEqual("GET");
@@ -349,7 +349,7 @@ describe("integration", () => {
     });
 
     it("sanitize_query_string", async () => {
-      app = buildApp();
+      _app = app();
       await process("/", { ":method": "GET" });
       await followRedirectBang();
       expect(response.status).toEqual(200);
@@ -358,12 +358,12 @@ describe("integration", () => {
     });
 
     it("passthrough_standard_http_basic_auth", async () => {
-      app = buildApp();
+      _app = app();
       await process("/", { ":method": "GET", MOCK_HTTP_BASIC_AUTH: "1" });
       expect(response.status).toEqual(401);
     });
 
-    function buildApp(options: Record<string, unknown> = {}): Pool {
+    function app(options: Record<string, unknown> = {}): Pool {
       options["identifier"] ??= `${RotsServerUrl}/john.doe?openid.success=true`;
 
       const app: RackApp = async (env: RackEnv) => {
@@ -394,7 +394,7 @@ describe("integration", () => {
 
   describe("simple auth", () => {
     it("can login", async () => {
-      app = buildApp(`${RotsServerUrl}/john.doe?openid.success=true`);
+      _app = app(`${RotsServerUrl}/john.doe?openid.success=true`);
 
       await process("/dashboard");
       await followRedirectBang();
@@ -409,14 +409,14 @@ describe("integration", () => {
     });
 
     it("fails login", async () => {
-      app = buildApp(`${RotsServerUrl}/john.doe`);
+      _app = app(`${RotsServerUrl}/john.doe`);
 
       await process("/dashboard");
       await followRedirectBang();
       expect(response.getHeader("Location")).toMatch(RotsServerUrl);
     });
 
-    function buildApp(identifier: string): Pool {
+    function app(identifier: string): Pool {
       const app: RackApp = async (_env: RackEnv) => [
         200,
         { "Content-Type": "text/html" },
