@@ -1287,7 +1287,6 @@ describe("TCTimezone", () => {
     const now = Time.utc(2005, 6, 18, 16, 24, 23).localtime();
     const tz = new TestTimezone("Europe/London", period, [], now);
     vi.spyOn(Time, "now").mockReturnValue(now);
-
     expect(tz.currentPeriod()).toBe(period);
   });
 
@@ -1295,12 +1294,11 @@ describe("TCTimezone", () => {
     ["current period and time", "currentPeriodAndTime"],
     ["current time and period", "currentTimeAndPeriod"],
   ] as const) {
-    it(name, () => {
+    it(`${name}`, () => {
       const { o2, period } = britishSummerTime();
       const now = Time.utc(2005, 6, 18, 16, 24, 23).localtime();
       const tz = new TestTimezone("Europe/London", period, [], Timestamp.for(now));
       vi.spyOn(Time, "now").mockReturnValue(now);
-
       const current = tz[method]();
       expect(current.length).toBe(2);
       assertEqualWithOffsetAndTimezoneOffset(
@@ -2311,7 +2309,7 @@ describe("TCTimezone", () => {
   });
 
   for (const method of ["abbreviation", "abbr"] as const) {
-    it(method, () => {
+    it(`${method}`, () => {
       const tz = Timezone.get("America/New_York");
 
       timeTypesHelpers((h) => {
@@ -2364,7 +2362,7 @@ describe("TCTimezone", () => {
     ["observed utc offset", "observedUtcOffset"],
     ["utc offset", "utcOffset"],
   ] as const) {
-    it(name, () => {
+    it(`${name}`, () => {
       const tz = Timezone.get("America/New_York");
 
       timeTypesHelpers((h) => {
