@@ -1,0 +1,146 @@
+import {
+  Concern,
+  constantize,
+  extend,
+  isBlank,
+  mattrAccessor,
+  minutes,
+  stripHeredoc,
+  type Duration,
+} from "@blazetrails/activesupport";
+import { classModule, constSet } from "@blazetrails/ruby-compat/include";
+import { defineAccessorHalf } from "@blazetrails/ruby-compat/object";
+import { Devise } from "../namespaces.js";
+import "../strategies/magic-link-authenticatable.js";
+import "../hooks/magic-link-authenticatable.js";
+
+type Options = Record<string, unknown>;
+
+interface Tokenizer {
+  encode(resource: unknown, ...args: unknown[]): string;
+  decode(...args: unknown[]): Promise<[unknown, Options]>;
+}
+
+interface MagicLinkAuthenticatableClass {
+  passwordlessTokenizer: string;
+  passwordlessLoginWithin: Duration;
+  passwordlessExpireOldTokensOnSignIn: boolean;
+  _passwordlessTokenizerClass?: Tokenizer;
+  passwordlessTokenizerClass(): Tokenizer;
+  findForAuthentication(conditions: unknown): Promise<unknown>;
+}
+
+interface MagicLinkAuthenticatableRecord extends MagicLinkAuthenticatable {
+  sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+}
+
+export const ClassMethods = {
+  passwordlessTokenizerClass(this: MagicLinkAuthenticatableClass): Tokenizer {
+    if (!Object.hasOwn(this, "_passwordlessTokenizerClass")) {
+      this._passwordlessTokenizerClass =
+        typeof this.passwordlessTokenizer === "function"
+          ? this.passwordlessTokenizer
+          : ((this.passwordlessTokenizer.startsWith("::")
+              ? constantize(this.passwordlessTokenizer)
+              : constantize(`Devise::Passwordless::${this.passwordlessTokenizer}`)) as Tokenizer);
+    }
+    return this._passwordlessTokenizerClass!;
+  },
+
+  decodePasswordlessToken(
+    this: MagicLinkAuthenticatableClass,
+    ...args: unknown[]
+  ): Promise<[unknown, Options]> {
+    return this.passwordlessTokenizerClass().decode(...args);
+  },
+
+  findForMagicLinkAuthentication(
+    this: MagicLinkAuthenticatableClass,
+    conditions: unknown,
+  ): Promise<unknown> {
+    return this.findForAuthentication(conditions);
+  },
+};
+Devise.Models!.config(
+  ClassMethods,
+  "passwordlessTokenizer",
+  "passwordlessLoginWithin",
+  "passwordlessExpireOldTokensOnSignIn",
+);
+
+export class MagicLinkAuthenticatable {
+  /** @noRailsEquivalent PERMANENT */
+  static readonly [classModule] = true;
+  declare static ClassMethods: typeof ClassMethods;
+
+  isPasswordRequired(): boolean {
+    return false;
+  }
+
+  get password(): string | null {
+    return null;
+  }
+
+  encodePasswordlessToken(...args: unknown[]): string {
+    return (this.constructor as unknown as MagicLinkAuthenticatableClass)
+      .passwordlessTokenizerClass()
+      .encode(this, ...args);
+  }
+
+  async sendMagicLink(
+    this: MagicLinkAuthenticatableRecord,
+    { rememberMe = false, ...kwargs }: Options & { rememberMe?: unknown } = {},
+  ): Promise<void> {
+    const token = this.encodePasswordlessToken();
+    await this.sendDeviseNotification("magicLink", token, rememberMe, kwargs);
+  }
+
+  afterMagicLinkAuthentication(): void {}
+
+  isActiveForMagicLinkAuthentication(): boolean {
+    return true;
+  }
+
+  magicLinkInactiveMessage(): string {
+    return ":magic_link_invalid";
+  }
+}
+
+extend(MagicLinkAuthenticatable, Concern);
+Object.defineProperty(MagicLinkAuthenticatable, "ClassMethods", { value: ClassMethods });
+
+constSet(Devise.Models!, "MagicLinkAuthenticatable", MagicLinkAuthenticatable);
+
+mattrAccessor.call(Devise, "passwordlessTokenizer");
+Devise.passwordlessTokenizer = null;
+export function passwordlessTokenizer(): unknown {
+  const tokenizer = (Devise as unknown as { __mattr_passwordlessTokenizer__: unknown })
+    .__mattr_passwordlessTokenizer__;
+  if (isBlank(tokenizer)) {
+    Devise.Passwordless.deprecator().warn(
+      stripHeredoc(`        [Devise-Passwordless] \`Devise.passwordlessTokenizer\` is a required
+        config option. If you are upgrading to Devise-Passwordless 1.0 from
+        a previous install, you should use "MessageEncryptorTokenizer" for
+        backwards compatibility. New installs are templated with
+        "SignedGlobalIDTokenizer". Read the README for a comparison of
+        options and UPGRADING for upgrade instructions. Execution will
+        now proceed with a value of "MessageEncryptorTokenizer" but future
+        releases will raise an error if this option is unset.
+`),
+    );
+
+    return "MessageEncryptorTokenizer";
+  } else {
+    return tokenizer;
+  }
+}
+defineAccessorHalf(Devise, "passwordlessTokenizer", { get: passwordlessTokenizer });
+
+mattrAccessor.call(Devise, "passwordlessLoginWithin");
+Devise.passwordlessLoginWithin = minutes(20);
+
+mattrAccessor.call(Devise, "passwordlessSecretKey");
+Devise.passwordlessSecretKey = null;
+
+mattrAccessor.call(Devise, "passwordlessExpireOldTokensOnSignIn");
+Devise.passwordlessExpireOldTokensOnSignIn = false;

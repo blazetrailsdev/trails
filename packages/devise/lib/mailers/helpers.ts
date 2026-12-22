@@ -91,11 +91,14 @@ export class Helpers {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm dasherize — PERMANENT
+   */
   templatePaths(this: Host): string[] {
     const templatePath = [...this._prefixes()];
     if (this.constructor.isScopedViews())
-      templatePath.unshift(`${this._deviseMapping!.scopedPath}/mailer`);
+      templatePath.unshift(`${dasherize(this._deviseMapping!.scopedPath)}/mailer`);
     return templatePath;
   }
 

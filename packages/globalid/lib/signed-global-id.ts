@@ -75,7 +75,7 @@ export class SignedGlobalID extends GlobalID {
   }
 
   static pickVerifier(options: { verifier?: MessageVerifier }): MessageVerifier {
-    const v = options.verifier ?? _classVerifier;
+    const v = options.verifier ?? this.verifier;
     if (!v) {
       throw new Error(
         "Pass a `verifier:` option with a MessageVerifier instance, or set a default SignedGlobalID.verifier.",

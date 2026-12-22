@@ -1696,6 +1696,13 @@ export function extractFromProgram(
         .filter(ts.isIdentifier)
         .map((name) => name.text),
     );
+    // Ruby reopens a module another file owns to declare a `mattr_accessor` on it (devise-passwordless'
+    // `module Devise` in models/magic_link_authenticatable.rb); the port calls the macro on the import.
+    for (const st of sourceFile.statements) {
+      const bindings = ts.isImportDeclaration(st) ? st.importClause?.namedBindings : undefined;
+      if (bindings === undefined || !ts.isNamedImports(bindings)) continue;
+      for (const element of bindings.elements) fileConsts.add(element.name.text);
+    }
     const creditAttribute = (attr: ClassAttributeCall, retry: boolean): boolean => {
       const target =
         [attr.enclosing, attr.receiver]
@@ -6076,6 +6083,7 @@ export function extractClass(
       if (clause.token === ts.SyntaxKind.ExtendsKeyword) {
         let expr = clause.types[0] && unwrapTsExpression(clause.types[0].expression);
         if (!expr) continue;
+        while (ts.isNonNullExpression(expr)) expr = unwrapTsExpression(expr.expression);
         if (
           ts.isCallExpression(expr) &&
           ts.isPropertyAccessExpression(expr.expression) &&
