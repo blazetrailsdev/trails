@@ -3,7 +3,16 @@ import { createServer, type AddressInfo, type Server, type Socket } from "node:n
 import memjs from "memjs";
 import { onTestFinished } from "vitest";
 
-export const OP = { GET: 0x00, SET: 0x01, INCREMENT: 0x05, NOOP: 0x0a, VERSION: 0x0b, GETKQ: 0x0d };
+export const OP = {
+  GET: 0x00,
+  SET: 0x01,
+  INCREMENT: 0x05,
+  NOOP: 0x0a,
+  VERSION: 0x0b,
+  GETKQ: 0x0d,
+  SETQ: 0x11,
+  DELETEQ: 0x14,
+};
 
 export interface MockRequest {
   opcode: number;

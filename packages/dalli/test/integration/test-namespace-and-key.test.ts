@@ -92,11 +92,11 @@ describe("Namespace and key behavior", () => {
     describe("multi-get result keys with a namespace", () => {
       for (const [name, multiGet] of Object.entries(MULTI_GETS)) {
         if (multiGet === null) {
-          // BLOCKED: dalli-api-pipelined-getter
+          // BLOCKED: dalli-client-get-with-metadata-partial
           it.skip(`${name} returns binary keys that aren't valid UTF-8 under the caller's keys`, () => {});
-          // BLOCKED: dalli-api-pipelined-getter
+          // BLOCKED: dalli-client-get-with-metadata-partial
           it.skip(`${name} returns keys too long to send as is under the caller's keys`, () => {});
-          // BLOCKED: dalli-api-pipelined-getter
+          // BLOCKED: dalli-client-get-with-metadata-partial
           it.skip(`${name} returns one entry for a key given more than once`, () => {});
           continue;
         }

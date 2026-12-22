@@ -199,6 +199,15 @@ export class ConnectionManager {
     this._requestSent = false;
     this._failCount = 0;
   }
+
+  finishUnansweredRequestBang(): void {
+    if (!this._requestInProgress) {
+      throw new Error("[Dalli] No request in progress. This may be a bug in Dalli.");
+    }
+
+    this._requestInProgress = false;
+    this._requestSent = false;
+  }
   abortRequestBang(): void {
     this._requestInProgress = false;
     this._requestSent = false;

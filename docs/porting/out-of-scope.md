@@ -165,7 +165,10 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   answer for `protocol/meta.rb` (`Base#get`, `Base#set`, `Base#stats`) and the
   frame helpers beside them; in `protocol/connection-manager.ts`, `nextOpaque`,
   which numbers a binary request, and `SocketError`, which marks a failure of
-  memjs's socket.
+  memjs's socket; in `client.ts`, `pipelinedGets`, `pipelinedSets` and
+  `pipelinedDeletes`, which answer for `PipelinedGetter#process`,
+  `PipelinedSetter#process` and `PipelinedDeleter#process`, and `keyGrouping`,
+  which builds the `KeyGrouping` host they share.
 - These `Dalli::Client` methods need the meta protocol or its pipelining
   upstream. RFC 0398 ports each under its Rails name, emulated over memjs's
   binary operations:
