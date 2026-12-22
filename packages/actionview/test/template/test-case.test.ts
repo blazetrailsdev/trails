@@ -391,7 +391,9 @@ describe("ATestHelperTest", () => {
           });
         }
 
-        static override call(..._args: unknown[]): void {}
+        static override async call(): ReturnType<typeof Engine.call> {
+          return [200, {}, []];
+        }
       };
 
       set.draw(function (this: any) {

@@ -18,7 +18,7 @@ const { ActionDispatch } = await import("@blazetrails/actionpack");
 await import("@blazetrails/actionpack/testing");
 
 // Load fixtures from the engine
-if ("fixturePaths" in ActiveSupport.TestCase) {
+if (ActiveSupport.TestCase != null && "fixturePaths" in ActiveSupport.TestCase) {
   ActiveSupport.TestCase.fixturePaths = [File.expandPath("fixtures", import.meta.dirname)];
   ActionDispatch.IntegrationTest.fixturePaths = ActiveSupport.TestCase.fixturePaths;
   ActiveSupport.TestCase.fileFixturePath = File.expandPath("fixtures", import.meta.dirname) + "/files";

@@ -11,7 +11,32 @@
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
     "types": ["node"],
+<% if (this.isEngine() && this.isWithDummyApp()) { -%>
+    "outDir": "dist",
+    "plugins": [
+      {
+        "name": "@blazetrails/trails-tsc/ts-plugin",
+        "viewsDir": "app/views"
+      }
+    ]
+  },
+  "include": [
+    "Rakefile.ts",
+    "app",
+    "config",
+    "db",
+    "lib",
+    "test",
+    ".trails/template-registry-augmentation.d.ts",
+    ".trails/routes-augmentation.d.ts",
+    ".trails/views",
+    "<%= this.dummyPath() %>/.trails/template-registry-augmentation.d.ts",
+    "<%= this.dummyPath() %>/.trails/routes-augmentation.d.ts",
+    "<%= this.dummyPath() %>/.trails/autoload/*/constants.generated.d.ts"
+  ]
+<% } else { -%>
     "outDir": "dist"
   },
   "include": ["Rakefile.ts", "app", "config", "db", "lib", "test"]
+<% } -%>
 }

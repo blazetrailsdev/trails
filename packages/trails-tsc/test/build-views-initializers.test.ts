@@ -44,6 +44,7 @@ function application(cwd: string, initialized: boolean, helperNames: string[] = 
     },
     reloadRoutesUnlessLoaded: async () => true,
     routes: () => ({ namedRoutes: { helperNames: () => helperNames } }),
+    railties: () => [],
   };
   return { app, ran };
 }
