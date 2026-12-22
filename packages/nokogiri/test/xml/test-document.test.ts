@@ -4,6 +4,7 @@ import {
   ArgumentError,
   Dir,
   Exception,
+  File,
   NoMethodError,
   PP,
   Pathname,
@@ -15,6 +16,7 @@ import {
 } from "@blazetrails/ruby-compat";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { defineModule, extend, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { Nokogiri } from "../../lib/namespaces.js";
 import { XML } from "../../lib/xml.js";
 import { Document } from "../../lib/xml/document.js";
 import { Node } from "../../lib/xml/node.js";
@@ -255,8 +257,41 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
   });
 
   it("parse reads an IO", () => {
-    const doc = Document.parse({ read: () => "<root/>" });
+    const doc = Document.parse(new StringIO("<root/>"));
     expect(doc.root!.name).toBe("root");
+    doc.dispose();
+  });
+
+  it("parse streams an IO's bytes through xmlReadIO, honouring url and encoding", () => {
+    const bytes = Uint8Array.from(
+      `<!DOCTYPE r SYSTEM "missing.dtd"><r>\u00e9${"x".repeat(9000)}</r>`,
+      (c) => c.charCodeAt(0),
+    );
+    let pos = 0;
+    const io = {
+      read(length?: number): Uint8Array | null {
+        const chunk = bytes.subarray(pos, (pos += length!));
+        return chunk.length === 0 ? null : chunk;
+      },
+    };
+    const doc = Document.parse(
+      io,
+      "http://example.com/a/b.xml",
+      "ISO-8859-1",
+      ParseOptions.DEFAULT_XML | ParseOptions.DTDLOAD,
+    );
+    expect(doc.root!.content).toBe(`\u00e9${"x".repeat(9000)}`);
+    expect(doc.errors[0].message).toContain("http://example.com/a/missing.dtd");
+    doc.dispose();
+  });
+
+  it("parse keeps every byte of an IO whose read answers non-ASCII strings", () => {
+    const source = `<r>${"\u00e9\u{1f600}".repeat(9000)}</r>`;
+    let pos = 0;
+    const read = (length?: number) => source.slice(pos, (pos += length!)) || null;
+    const doc = Document.parse({ read });
+    expect(doc.root!.content).toBe("\u00e9\u{1f600}".repeat(9000));
+    expect(doc.errors).toEqual([]);
     doc.dispose();
   });
 
@@ -266,6 +301,25 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
     const doc = Document.parse(xml, null, null, ParseOptions.DEFAULT_XML | ParseOptions.XINCLUDE);
     expect(doc.css("a").size).toBe(2);
     doc.dispose();
+  });
+
+  it("a preloaded external DTD serves one parse", async () => {
+    const file = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
+    const options = ParseOptions.DEFAULT_XML | ParseOptions.DTDLOAD;
+    await Nokogiri.LibXml2!.preloadInputFile("vendor/nokogiri/v1.19.7/test/files/staff.dtd");
+    expect(Document.parse(File.read(file), file, null, options).externalSubset).not.toBeNull();
+    expect(Document.parse(File.read(file), file, null, options).externalSubset).toBeNull();
+  });
+
+  it("xinclude start and end nodes follow NOXINCNODE", () => {
+    const xml =
+      '<r xmlns:xi="http://www.w3.org/2001/XInclude"><a xml:id="x">t</a><xi:include xpointer="x"/></r>';
+    const options = ParseOptions.DEFAULT_XML | ParseOptions.XINCLUDE;
+    const types = (doc: Document) => doc.root!.children.map((child) => child.type);
+    expect(types(Document.parse(xml, null, null, options | ParseOptions.NOXINCNODE))).toEqual([
+      1, 1,
+    ]);
+    expect(types(Document.parse(xml, null, null, options))).toEqual([1, 19, 1, 20]);
   });
 
   it("parse treats an IO at eof as an empty document", () => {
@@ -1155,8 +1209,7 @@ describe("TestDocument", () => {
       expect(doc.root!.content).toBe("stuff");
     });
 
-    // BLOCKED: nokogiri-xml-document-to-html-writes-nothing
-    it.skip("manually adding reference entities", () => {
+    it("manually adding reference entities", () => {
       const d = new Document();
       const root = new Element("bar", d);
       const txt = new Text("foo", d);
@@ -1206,11 +1259,12 @@ describe("TestDocument", () => {
       expect(document.toHtml().startsWith("<!DOCTYPE bar>")).toBe(true);
     });
 
-    // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
-    it.skip("external subset", () => {
-      expect(pending(xml()).externalSubset).toBeNull();
-      const doc = pending(
-        Document.parse(STAFF, XML_FILE, undefined, undefined, (config) => config.dtdload()),
+    it("external subset", async () => {
+      expect(xml().externalSubset).toBeNull();
+      await Nokogiri.LibXml2!.preloadInputFile("vendor/nokogiri/v1.19.7/test/files/staff.dtd");
+      const file = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
+      const doc = Document.parse(File.read(file), file, undefined, undefined, (config) =>
+        config.dtdload(),
       );
       expect(doc.externalSubset).toBeTruthy();
     });
@@ -1248,7 +1302,7 @@ describe("TestDocument", () => {
         expect(copy.xpath("//employee")).not.toBeEmpty();
       });
 
-      // BLOCKED: nokogiri-xml-document-subset-version-dup-surface
+      // BLOCKED: nokogiri-xml-node-parse-in-context
       it.skip(`node ownership after document ${method}`, () => {
         const html = "<html><head></head><body><div>replace me</div></body></html>";
         const doc = pending(Document.parse(html));

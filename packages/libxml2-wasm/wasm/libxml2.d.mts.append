@@ -1,4 +1,5 @@
 
+export declare const heapU8: () => Uint8Array;
 export declare const getValue: (ptr: Pointer, type: string) => number;
 export declare const setValue: (ptr: Pointer, value: number, type: string) => void;
 export declare const UTF8ToString: (
@@ -6,6 +7,49 @@ export declare const UTF8ToString: (
   maxBytesToRead?: number,
   ignoreNul?: boolean,
 ) => string;
+export declare const __xmlStructuredError: () => Pointer;
+export declare const __xmlStructuredErrorContext: () => Pointer;
+export declare const htmlCreateFileParserCtxt: (
+  filename: Pointer,
+  encoding: Pointer,
+) => XmlParserCtxtPtr;
+export declare const htmlCreateMemoryParserCtxt: (
+  buffer: Pointer,
+  size: number,
+) => XmlParserCtxtPtr;
+export declare const htmlCreatePushParserCtxt: (
+  sax: Pointer,
+  user_data: Pointer,
+  chunk: Pointer,
+  size: number,
+  filename: Pointer,
+  enc: number,
+) => XmlParserCtxtPtr;
+export declare const htmlEntityLookup: (name: Pointer) => Pointer;
+export declare const htmlNewDoc: (URI: Pointer, ExternalID: Pointer) => XmlDocPtr;
+export declare const htmlNodeDump: (buf: Pointer, doc: XmlDocPtr, cur: XmlNodePtr) => number;
+export declare const htmlParseChunk: (
+  ctxt: XmlParserCtxtPtr,
+  chunk: Pointer,
+  size: number,
+  terminate: number,
+) => number;
+export declare const htmlParseDocument: (ctxt: XmlParserCtxtPtr) => number;
+export declare const htmlReadIO: (
+  ioread: Pointer,
+  ioclose: Pointer,
+  ioctx: Pointer,
+  URL: Pointer,
+  encoding: Pointer,
+  options: number,
+) => XmlDocPtr;
+export declare const htmlReadMemory: (
+  buffer: Pointer,
+  size: number,
+  URL: Pointer,
+  encoding: Pointer,
+  options: number,
+) => XmlDocPtr;
 export declare const htmlTagLookup: (tag: Pointer) => Pointer;
 export declare const xmlAddDocEntity: (
   doc: XmlDocPtr,
@@ -15,15 +59,80 @@ export declare const xmlAddDocEntity: (
   SystemID: Pointer,
   content: Pointer,
 ) => Pointer;
+export declare const xmlBuildURI: (URI: Pointer, base: Pointer) => Pointer;
 export declare const xmlCopyDoc: (doc: XmlDocPtr, recursive: number) => XmlDocPtr;
 export declare const xmlCopyNode: (node: XmlNodePtr, extended: number) => XmlNodePtr;
+export declare const xmlCreateFileParserCtxt: (filename: Pointer) => XmlParserCtxtPtr;
+export declare const xmlCreateIOParserCtxt: (
+  sax: Pointer,
+  user_data: Pointer,
+  ioread: Pointer,
+  ioclose: Pointer,
+  ioctx: Pointer,
+  enc: number,
+) => XmlParserCtxtPtr;
+export declare const xmlCreateIntSubset: (
+  doc: XmlDocPtr,
+  name: Pointer,
+  publicId: Pointer,
+  systemId: Pointer,
+) => XmlDtdPtr;
+export declare const xmlCreateMemoryParserCtxt: (buffer: Pointer, size: number) => XmlParserCtxtPtr;
+export declare const xmlCreatePushParserCtxt: (
+  sax: Pointer,
+  user_data: Pointer,
+  chunk: Pointer,
+  size: number,
+  filename: Pointer,
+) => XmlParserCtxtPtr;
+export declare const xmlCtxtGetLastError: (ctx: Pointer) => XmlErrorPtr;
+export declare const xmlCtxtGetOptions: (ctxt: XmlParserCtxtPtr) => number;
+export declare const xmlCtxtSetOptions: (ctxt: XmlParserCtxtPtr, options: number) => number;
 export declare const xmlDocCopyNode: (
   node: XmlNodePtr,
   doc: XmlDocPtr,
   extended: number,
 ) => XmlNodePtr;
+export declare const xmlEncodeSpecialChars: (doc: XmlDocPtr, input: Pointer) => Pointer;
+export declare const xmlFreeNs: (cur: XmlNsPtr) => void;
+export declare const xmlFreePropList: (cur: XmlAttrPtr) => void;
+export declare const xmlGetNoNsProp: (node: XmlNodePtr, name: Pointer) => Pointer;
+export declare const xmlGetNsProp: (
+  node: XmlNodePtr,
+  name: Pointer,
+  nameSpace: Pointer,
+) => Pointer;
+export declare const xmlGetProp: (node: XmlNodePtr, name: Pointer) => Pointer;
+export declare const xmlHashScan: (hash: Pointer, scan: Pointer, data: Pointer) => void;
+export declare const xmlIsBlankNode: (node: XmlNodePtr) => number;
 export declare const xmlNewDocFragment: (doc: XmlDocPtr) => XmlNodePtr;
 export declare const xmlNewDocPI: (doc: XmlDocPtr, name: Pointer, content: Pointer) => XmlNodePtr;
+export declare const xmlNewDtd: (
+  doc: XmlDocPtr,
+  name: Pointer,
+  publicId: Pointer,
+  systemId: Pointer,
+) => XmlDtdPtr;
+export declare const xmlNodeAddContent: (cur: XmlNodePtr, content: Pointer) => number;
+export declare const xmlNodeDumpOutput: (
+  buf: Pointer,
+  doc: XmlDocPtr,
+  cur: XmlNodePtr,
+  level: number,
+  format: number,
+  encoding: Pointer,
+) => void;
+export declare const xmlNodeGetBase: (doc: XmlDocPtr, cur: XmlNodePtr) => Pointer;
+export declare const xmlNodeGetSpacePreserve: (cur: XmlNodePtr) => number;
+export declare const xmlNodeSetName: (cur: XmlNodePtr, name: Pointer) => void;
+export declare const xmlNodeSetSpacePreserve: (cur: XmlNodePtr, val: number) => number;
+export declare const xmlParseChunk: (
+  ctxt: XmlParserCtxtPtr,
+  chunk: Pointer,
+  size: number,
+  terminate: number,
+) => number;
+export declare const xmlParseDocument: (ctxt: XmlParserCtxtPtr) => number;
 export declare const xmlParseInNodeContext: (
   node: XmlNodePtr,
   data: Pointer,
@@ -39,5 +148,12 @@ export declare const xmlReadIO: (
   encoding: Pointer,
   options: number,
 ) => XmlDocPtr;
+export declare const xmlReplaceNode: (old: XmlNodePtr, cur: XmlNodePtr) => XmlNodePtr;
+export declare const xmlSAX2GetEntity: (ctx: Pointer, name: Pointer) => Pointer;
+export declare const xmlSAX2StartDocument: (ctx: Pointer) => void;
+export declare const xmlSetStructuredErrorFunc: (ctx: Pointer, handler: Pointer) => void;
+export declare const xmlSplitQName2: (name: Pointer, prefix: Pointer) => Pointer;
+export declare const xmlStrdup: (cur: Pointer) => Pointer;
+export declare const xmlSwitchEncodingName: (ctxt: XmlParserCtxtPtr, encoding: Pointer) => number;
 export declare const xmlXIncludeProcessTreeFlags: (tree: XmlNodePtr, flags: number) => number;
 export declare const xmlXIncludeSetFlags: (ctxt: Pointer, flags: number) => number;

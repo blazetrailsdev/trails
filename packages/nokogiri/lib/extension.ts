@@ -1,74 +1,26 @@
 import * as libxml2 from "libxml2-wasm";
-import {
-  addFunction,
-  allocCStringArray,
-  error,
-  free,
-  getValue,
-  setValue,
-  UTF8ToString,
-  htmlTagLookup,
-  xmlAddDocEntity as _xmlAddDocEntity,
-  xmlCopyDoc,
-  xmlCopyNode,
-  xmlDocCopyNode,
-  xmlNewDocFragment,
-  xmlNewDocPI as _xmlNewDocPI,
-  xmlParseInNodeContext,
-  xmlReadIO,
-  xmlXIncludeProcessTreeFlags,
-  xmlXIncludeSetFlags,
-  xmlC14NExecute,
-  xmlOutputBufferClose,
-  xmlOutputBufferCreateIO,
-  xmlAddChild,
-  xmlAddNextSibling,
-  xmlAddPrevSibling,
-  xmlCtxtSetErrorHandler,
-  xmlDocGetRootElement,
-  xmlDocSetRootElement,
-  xmlFreeDtd,
-  xmlFreeNode,
-  xmlFreeParserCtxt,
-  xmlGetIntSubset,
-  xmlGetNodePath,
-  xmlHasNsProp,
-  xmlNewCDataBlock,
-  xmlNewDoc as _xmlNewDoc,
-  xmlNewDocComment,
-  xmlNewDocNode,
-  xmlNewDocText,
-  xmlNewNs,
-  xmlNewReference,
-  XmlDocStruct as _XmlDocStruct,
-  XmlNodeStruct,
-  xmlNodeSetContent,
-  XmlNsStruct,
-  xmlNewParserCtxt,
-  xmlReadMemory,
-  xmlReadString,
-  XmlTreeCommonStruct as _XmlTreeCommonStruct,
-  xmlSaveClose,
-  xmlSaveSetIndentString,
-  xmlSaveToIO,
-  xmlSaveTree,
-  xmlSearchNs,
-  xmlSetNs,
-  xmlUnlinkNode,
-} from "libxml2-wasm/lib/libxml2.mjs";
-import { createNode } from "libxml2-wasm/lib/nodes.mjs";
+import * as cFunctions from "libxml2-wasm/lib/libxml2.mjs";
+import { createNode, forNodeType } from "libxml2-wasm/lib/nodes.mjs";
+import { File } from "@blazetrails/ruby-compat/file";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Nokogiri, type LibXml2 } from "./namespaces.js";
 import { VersionInfo } from "./version/info.js";
 
 declare module "libxml2-wasm/lib/libxml2.mjs" {
-  export function addFunction(func: (...args: number[]) => number, sig: string): number;
+  export function addFunction(func: (...args: number[]) => number | void, sig: string): number;
   export function xmlOutputBufferCreateIO(handler: libxml2.XmlOutputBufferHandler): number;
 }
 
 declare module "libxml2-wasm/lib/nodes.mjs" {
   export function createNode(nodePtr: number): XmlNode;
+  export function forNodeType(nodeType: number): (constructor: typeof XmlNode) => typeof XmlNode;
 }
+
+for (const nodeType of [11, 19, 20]) {
+  forNodeType(nodeType)(class extends libxml2.XmlTreeNode {});
+}
+
+const { addFunction, allocCStringArray, free, getValue, setValue } = cFunctions;
 
 function withCStrings(
   process: (...args: number[]) => number,
@@ -86,11 +38,15 @@ function withCStrings(
 }
 
 function xmlNewDoc(version: string): number {
-  return withCStrings(_xmlNewDoc, version);
+  return withCStrings(cFunctions.xmlNewDoc, version);
 }
 
 function xmlNewDocPI(doc: number, name: string, content: string): number {
-  return withCStrings((cName, cContent) => _xmlNewDocPI(doc, cName, cContent), name, content);
+  return withCStrings(
+    (cName, cContent) => cFunctions.xmlNewDocPI(doc, cName, cContent),
+    name,
+    content,
+  );
 }
 
 function xmlAddDocEntity(
@@ -103,7 +59,7 @@ function xmlAddDocEntity(
 ): number {
   return withCStrings(
     (cName, cExternalId, cSystemId, cContent) =>
-      _xmlAddDocEntity(doc, cName, type, cExternalId, cSystemId, cContent),
+      cFunctions.xmlAddDocEntity(doc, cName, type, cExternalId, cSystemId, cContent),
     name,
     externalId,
     systemId,
@@ -111,8 +67,56 @@ function xmlAddDocEntity(
   );
 }
 
+function xmlReadIO(
+  ioread: number,
+  ioclose: number,
+  ioctx: number,
+  url: string | null,
+  encoding: string | null,
+  options: number,
+): number {
+  return withCStrings(
+    (cUrl, cEnc) => cFunctions.xmlReadIO(ioread, ioclose, ioctx, cUrl, cEnc, options),
+    url,
+    encoding,
+  );
+}
+
+const hashScans: [scan: (payload: number, data: unknown, name: string) => void, data: unknown][] =
+  [];
+const hashScanner = addFunction((payload, _data, name) => {
+  const [scan, data] = hashScans.at(-1)!;
+  scan(payload, data, cFunctions.UTF8ToString(name));
+}, "viii");
+
+function xmlHashScan<T>(
+  hash: number,
+  scan: (payload: number, data: T, name: string) => void,
+  data: T,
+): void {
+  hashScans.push([scan as (typeof hashScans)[number][0], data]);
+  try {
+    cFunctions.xmlHashScan(hash, hashScanner, 0);
+  } finally {
+    hashScans.pop();
+  }
+}
+
+const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
+  override open(filename: string): number | undefined {
+    const fd = super.open(filename);
+    this.removeBuffer(filename);
+    return fd;
+  }
+})({});
+libxml2.xmlRegisterInputProvider(inputProvider);
+
+async function preloadInputFile(filename: string): Promise<void> {
+  inputProvider.addBuffer(filename, await File.binreadAsync(filename));
+}
+
 const XmlTreeCommonStruct = {
-  ..._XmlTreeCommonStruct,
+  ...cFunctions.XmlTreeCommonStruct,
   setNext: (ptr: number, next: number): void => setValue(ptr + 24, next, "*"),
   setPrev: (ptr: number, prev: number): void => setValue(ptr + 28, prev, "*"),
 };
@@ -138,77 +142,48 @@ const XmlEntityStruct = {
 };
 
 const XmlDtdStruct = {
+  attributes: (ptr: number): number => getValue(ptr + 44, "*"),
   ExternalID: (ptr: number): number => getValue(ptr + 52, "*"),
   SystemID: (ptr: number): number => getValue(ptr + 56, "*"),
 };
 
 const XmlDocStruct = {
-  version: _XmlDocStruct.version,
+  version: cFunctions.XmlDocStruct.version,
   extSubset: (ptr: number): number => getValue(ptr + 48, "*"),
 };
 
+const XmlErrorStruct: Record<string, (ptr: number) => number> = {
+  domain: (ptr) => getValue(ptr, "i32"),
+  code: (ptr) => getValue(ptr + 4, "i32"),
+  message: (ptr) => getValue(ptr + 8, "*"),
+  level: (ptr) => getValue(ptr + 12, "i32"),
+  file: (ptr) => getValue(ptr + 16, "*"),
+  line: (ptr) => getValue(ptr + 20, "i32"),
+  str1: (ptr) => getValue(ptr + 24, "*"),
+  str2: (ptr) => getValue(ptr + 28, "*"),
+  str3: (ptr) => getValue(ptr + 32, "*"),
+  int1: (ptr) => getValue(ptr + 36, "i32"),
+  int2: (ptr) => getValue(ptr + 40, "i32"),
+  node: (ptr) => getValue(ptr + 48, "*"),
+};
+
 Nokogiri.LibXml2 = {
+  ...libxml2,
+  ...cFunctions,
+  createNode,
+  preloadInputFile,
   XmlAttributeStruct,
   XmlDocStruct,
   XmlDtdStruct,
   XmlEntityStruct,
   XmlEnumerationStruct,
-  ...libxml2,
-  addFunction,
-  allocCStringArray,
-  error,
-  free,
-  getValue,
-  setValue,
-  UTF8ToString,
-  htmlTagLookup,
-  xmlAddDocEntity,
-  xmlCopyDoc,
-  xmlCopyNode,
-  xmlDocCopyNode,
-  xmlNewDocFragment,
-  xmlNewDocPI,
-  xmlParseInNodeContext,
-  xmlReadIO,
-  xmlXIncludeProcessTreeFlags,
-  xmlXIncludeSetFlags,
-  xmlC14NExecute,
-  xmlOutputBufferClose,
-  xmlOutputBufferCreateIO,
-  xmlAddChild,
-  xmlAddNextSibling,
-  xmlAddPrevSibling,
-  xmlCtxtSetErrorHandler,
-  xmlDocGetRootElement,
-  xmlDocSetRootElement,
-  xmlFreeDtd,
-  xmlFreeNode,
-  xmlFreeParserCtxt,
-  xmlGetIntSubset,
-  xmlGetNodePath,
-  xmlHasNsProp,
-  createNode,
-  xmlNewCDataBlock,
-  xmlNewDoc,
-  xmlNewDocComment,
-  xmlNewDocNode,
-  xmlNewDocText,
-  xmlNewNs,
-  xmlNewReference,
-  XmlNodeStruct,
-  xmlNodeSetContent,
-  XmlNsStruct,
-  xmlNewParserCtxt,
-  xmlReadMemory,
-  xmlReadString,
+  XmlErrorStruct,
   XmlTreeCommonStruct,
-  xmlSaveClose,
-  xmlSaveSetIndentString,
-  xmlSaveToIO,
-  xmlSaveTree,
-  xmlSearchNs,
-  xmlSetNs,
-  xmlUnlinkNode,
+  xmlAddDocEntity,
+  xmlHashScan,
+  xmlNewDoc,
+  xmlNewDocPI,
+  xmlReadIO,
 } as LibXml2;
 
 Nokogiri.LIBXML_MEMORY_MANAGEMENT = "default";

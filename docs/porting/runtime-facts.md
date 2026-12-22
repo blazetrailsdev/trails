@@ -139,3 +139,12 @@ actionpack's cyclic graph never settled in Safari 18. `@blazetrails/mail`
 used outside a booted application awaits that load before its first
 `Mail::Multibyte` call, as its test setup file does; unawaited, `load` raises
 Rails' `IOError` "Couldn't load the Unicode tables for UTF8Handler".
+
+A parse with `DTDLOAD` needs the same step. libxml2 opens the external DTD
+with a synchronous `fopen` from inside the parse (`xmlFileOpenSafe`, libxml2
+2.15.1 `xmlIO.c:902-930`), and nokogiri then reads it off the document
+(`vendor/nokogiri/v1.19.7/ext/nokogiri/xml_node.c:918-934`). The caller awaits
+`Nokogiri.LibXml2.preloadInputFile(filename)` first, with the system id
+resolved against the document's URL; the parse stays synchronous. The bytes
+serve one open and are then dropped, so each parse reads the file again, as in
+C. Unawaited, the DTD is missing, as an unreadable file is in Ruby.
