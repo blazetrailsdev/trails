@@ -127,6 +127,8 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     };
     XmlNsStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlNsStruct & {
       setNext(ptr: number, next: number): void;
+      prefix_(ptr: number): number;
+      setPrefix(ptr: number, prefix: number): void;
     };
     XmlSAXHandlerStruct: { size: number; set(ptr: number, field: string, value: number): void };
     XmlParserCtxtStruct: {

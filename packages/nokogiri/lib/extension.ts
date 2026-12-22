@@ -188,6 +188,8 @@ class XmlNodeStruct extends cFunctions.XmlNodeStruct {
 
 class XmlNsStruct extends cFunctions.XmlNsStruct {
   static setNext = (ptr: number, next: number): void => setValue(ptr, next, "*");
+  static prefix_ = (ptr: number): number => getValue(ptr + 12, "*");
+  static setPrefix = (ptr: number, prefix: number): void => setValue(ptr + 12, prefix, "*");
 }
 
 const SAX_HANDLER_FIELDS = [

@@ -69,6 +69,7 @@ export class Node {
   static readonly PI_NODE = 7;
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
+  static readonly DOCUMENT_TYPE_NODE = 10;
   static readonly DOCUMENT_FRAG_NODE = 11;
   static readonly HTML_DOCUMENT_NODE = 13;
   static readonly DTD_NODE = 14;
@@ -435,7 +436,7 @@ export class Node {
     if (isParse5Node(this._node)) return Parse5.get.call(this, name);
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;
-    const attribute = String(name);
+    const attribute = stringValueCStr(String(name));
     let value: string | null;
 
     const colon = attribute.indexOf(":");
@@ -960,57 +961,20 @@ export class Node {
   /** @internal */
   protected addNextSiblingNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.addNextSiblingNode.call(this, node);
-    Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
-    const reparented = Nokogiri.LibXml2!.xmlAddNextSibling(this.pointerId, node.pointerId);
-    relinkNamespace(reparented, this.document);
+    reparentNodeWith(this, node, Nokogiri.LibXml2!.xmlAddNextSibling);
   }
 
   /** @internal */
   protected addPreviousSiblingNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.addPreviousSiblingNode.call(this, node);
-    Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
-    const reparented = Nokogiri.LibXml2!.xmlAddPrevSibling(this.pointerId, node.pointerId);
-    relinkNamespace(reparented, this.document);
+    reparentNodeWith(this, node, Nokogiri.LibXml2!.xmlAddPrevSibling);
   }
 
   /** @internal */
   protected replaceNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.replaceNode.call(this, node);
-    const libxml = Nokogiri.LibXml2!;
-    const { doc, next, type } = libxml.XmlTreeCommonStruct;
-    const pivot = this.pointerId;
-    const originalReparentee = node.pointerId;
-    let reparentee = originalReparentee;
-
-    if (type(reparentee) === Node.TEXT_NODE) {
-      nokoXmlDocumentPinNode(reparentee, node.document);
-      reparentee = libxml.xmlDocCopyNode(reparentee, doc(pivot), 1);
-      if (!reparentee) throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
-    }
-
-    libxml.xmlUnlinkNode(originalReparentee);
-
-    const nextText = next(pivot);
-    if (type(reparentee) === Node.TEXT_NODE && nextText && type(nextText) === Node.TEXT_NODE) {
-      const newNextText = libxml.xmlDocCopyNode(nextText, doc(pivot), 1);
-
-      libxml.xmlUnlinkNode(nextText);
-      nokoXmlDocumentPinNode(nextText, this.document);
-
-      libxml.xmlAddNextSibling(pivot, newNextText);
-    }
-
-    const reparented = xmlReplaceNodeWrapper(pivot, reparentee);
-    if (!reparented) throw new RuntimeError("Could not reparent node");
-
-    if (reparented !== originalReparentee) {
-      nodeCaches.get(node.document as object)?.delete(originalReparentee);
-      Object.assign(node, { _node: libxml.createNode(reparented) });
-      nodeCaches.get(this.document as object)?.set(reparented, node);
-    }
-
-    relinkNamespace(reparented, this.document);
-    nokoXmlDocumentPinNode(pivot, this.document);
+    reparentNodeWith(this, node, xmlReplaceNodeWrapper);
+    nokoXmlDocumentPinNode(this.pointerId, this.document);
   }
 
   /** @internal */
@@ -1052,9 +1016,7 @@ export class Node {
   /** @internal */
   addChildNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.addChildNode.call(this, node);
-    Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
-    const reparented = Nokogiri.LibXml2!.xmlAddChild(this.pointerId, node.pointerId);
-    relinkNamespace(reparented, this.document);
+    reparentNodeWith(this, node, Nokogiri.LibXml2!.xmlAddChild);
   }
 
   /** @internal */
@@ -1147,10 +1109,12 @@ function relinkNamespace(reparented: number, rbDocument: unknown): void {
     child = XmlNodeStruct.next(child);
   }
 
-  let attr = XmlNodeStruct.properties(reparented);
-  while (attr) {
-    relinkNamespace(attr, rbDocument);
-    attr = XmlNodeStruct.next(attr);
+  if (type === Node.ELEMENT_NODE) {
+    let attr = XmlNodeStruct.properties(reparented);
+    while (attr) {
+      relinkNamespace(attr, rbDocument);
+      attr = XmlNodeStruct.next(attr);
+    }
   }
 }
 
@@ -1210,6 +1174,139 @@ function nokoXmlNodeXincludeElementP(cNode: number): boolean {
       XmlNsStruct.href(XmlNodeStruct.namespace(cNode)),
     )
   );
+}
+
+/** @internal */
+function raiseIfAncestorOfSelf(self: number): void {
+  const { name_, parent } = Nokogiri.LibXml2!.XmlTreeCommonStruct;
+  for (let ancestor = parent(self); ancestor; ancestor = parent(ancestor)) {
+    if (self === ancestor) {
+      throw new RuntimeError(`cycle detected: node '${name_(self)}' is an ancestor of itself`);
+    }
+  }
+}
+
+/** @internal */
+function reparentNodeWith(
+  pivotObj: Node,
+  reparenteeObj: Node,
+  prf: (pivot: number, reparentee: number) => number,
+): Node {
+  const libxml = Nokogiri.LibXml2!;
+  const { doc, next, type } = libxml.XmlTreeCommonStruct;
+  const { XmlNodeStruct, XmlNsStruct } = libxml;
+  let originalNsPrefixIsDefault = false;
+
+  if (!(reparenteeObj instanceof Node)) {
+    throw new ArgumentError("node must be a Nokogiri::XML::Node");
+  }
+  if (reparenteeObj instanceof XML.Document) {
+    throw new ArgumentError("node must be a Nokogiri::XML::Node");
+  }
+
+  let reparentee = reparenteeObj.pointerId;
+  const pivot = pivotObj.pointerId;
+
+  const parent = prf === libxml.xmlAddChild ? pivot : libxml.XmlTreeCommonStruct.parent(pivot);
+
+  ok: if (parent) {
+    switch (type(parent)) {
+      case Node.DOCUMENT_NODE:
+      case Node.HTML_DOCUMENT_NODE:
+        switch (type(reparentee)) {
+          case Node.ELEMENT_NODE:
+          case Node.PI_NODE:
+          case Node.COMMENT_NODE:
+          case Node.DOCUMENT_TYPE_NODE:
+          case Node.TEXT_NODE:
+          case Node.CDATA_SECTION_NODE:
+          case Node.ENTITY_REF_NODE:
+            break ok;
+        }
+        break;
+      case Node.DOCUMENT_FRAG_NODE:
+      case Node.ENTITY_REF_NODE:
+      case Node.ELEMENT_NODE:
+        switch (type(reparentee)) {
+          case Node.ELEMENT_NODE:
+          case Node.PI_NODE:
+          case Node.COMMENT_NODE:
+          case Node.TEXT_NODE:
+          case Node.CDATA_SECTION_NODE:
+          case Node.ENTITY_REF_NODE:
+            break ok;
+        }
+        break;
+      case Node.ATTRIBUTE_NODE:
+        switch (type(reparentee)) {
+          case Node.TEXT_NODE:
+          case Node.ENTITY_REF_NODE:
+            break ok;
+        }
+        break;
+    }
+
+    throw new ArgumentError(`cannot reparent ${rbModName(rbObjClass(reparenteeObj))} there`);
+  }
+
+  const originalReparentee = reparentee;
+
+  if (doc(reparentee) !== doc(pivot) || type(reparentee) === Node.TEXT_NODE) {
+    if (type(reparentee) === Node.TEXT_NODE) {
+      nodeCaches.get(reparenteeObj.document as object)?.delete(reparentee);
+    }
+
+    const originalNs = XmlNodeStruct.namespace(reparentee);
+    if (originalNs && !XmlNsStruct.prefix(originalNs)) originalNsPrefixIsDefault = true;
+
+    nokoXmlDocumentPinNode(reparentee, reparenteeObj.document);
+
+    if (!(reparentee = libxml.xmlDocCopyNode(reparentee, doc(pivot), 1))) {
+      throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
+    }
+
+    const ns = XmlNodeStruct.namespace(reparentee);
+    if (originalNsPrefixIsDefault && ns && XmlNsStruct.prefix(ns)) {
+      libxml.free(XmlNsStruct.prefix_(ns));
+      XmlNsStruct.setPrefix(ns, 0);
+    }
+  }
+
+  libxml.xmlUnlinkNode(originalReparentee);
+
+  const nextText = next(pivot);
+  if (
+    prf !== libxml.xmlAddPrevSibling &&
+    prf !== libxml.xmlAddNextSibling &&
+    prf !== libxml.xmlAddChild &&
+    type(reparentee) === Node.TEXT_NODE &&
+    nextText &&
+    type(nextText) === Node.TEXT_NODE
+  ) {
+    const newNextText = libxml.xmlDocCopyNode(nextText, doc(pivot), 1);
+
+    libxml.xmlUnlinkNode(nextText);
+    nokoXmlDocumentPinNode(nextText, pivotObj.document);
+
+    libxml.xmlAddNextSibling(pivot, newNextText);
+  }
+
+  const reparented = prf(pivot, reparentee);
+  if (!reparented) throw new RuntimeError("Could not reparent node");
+
+  Object.assign(reparenteeObj, {
+    _node: libxml.createNode(reparented),
+    document: pivotObj.document,
+  });
+  const reparentedObj = nokoXmlNodeWrap(null, reparented, pivotObj.document);
+
+  reparentedObj.decorateBang();
+
+  raiseIfAncestorOfSelf(reparented);
+
+  relinkNamespace(reparented, pivotObj.document);
+
+  return reparentedObj;
 }
 
 /** @internal */
