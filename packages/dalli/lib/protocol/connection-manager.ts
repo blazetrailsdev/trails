@@ -3,7 +3,7 @@ import memjs from "memjs";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbFSleep } from "@blazetrails/ruby-compat/thread";
-import { Dalli, DalliError, NetworkError, RetryableNetworkError } from "../dalli.js";
+import { Dalli, NetworkError, RetryableNetworkError } from "../dalli.js";
 import type { SocketType } from "./server-config-parser.js";
 
 export interface MemjsResponse {
@@ -228,13 +228,8 @@ export class ConnectionManager {
       });
     } catch (error) {
       if (!(error instanceof SocketError)) throw error;
-      if (this.sock !== sock) {
-        throw new DalliError(
-          `The connection to ${this.name} closed while a request was reading its replies ` +
-            "(a request made from inside the get_multi block?)",
-        );
-      }
       const e = error.cause as Error;
+      if (this.sock !== sock) throw e;
       await this.errorOnRequestBang(e);
     }
   }

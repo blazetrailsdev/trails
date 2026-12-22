@@ -26,7 +26,7 @@ function socketOf(dc: Client): Socket {
   return (sock as unknown as { _socket: Socket })._socket;
 }
 
-const FAIL_FAST = { socketTimeout: 0.1, socketMaxFailures: 0, socketFailureDelay: 0 };
+const opts = { socketTimeout: 0.1, socketMaxFailures: 0, socketFailureDelay: 0, downRetryDelay: 0 };
 
 describe("Network", () => {
   describe("using the meta protocol", () => {
@@ -147,7 +147,7 @@ describe("Network", () => {
             await sleep(300);
           },
           async (port) => {
-            const dc = newClient(`localhost:${port}`, FAIL_FAST);
+            const dc = newClient(`localhost:${port}`, opts);
             await expect(dc.get("abc")).rejects.toThrow(NetworkError);
           },
         );
@@ -162,7 +162,7 @@ describe("Network", () => {
             await sleep(300);
           },
           async (port) => {
-            const dc = newClient(`localhost:${port}`, FAIL_FAST);
+            const dc = newClient(`localhost:${port}`, opts);
             let err: unknown = null;
             await expect(
               dc.get("abc").catch((e: unknown) => Promise.reject((err = e))),

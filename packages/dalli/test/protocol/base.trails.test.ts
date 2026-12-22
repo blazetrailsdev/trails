@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { Client } from "../../lib/client.js";
-import { DalliError, NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
+import { NetworkError, ValueOverMaxSize } from "../../lib/dalli.js";
 import "../helper.js";
 import { OP, fakeMemcached, miss, rawHit } from "../utils/memcached-mock.js";
 
@@ -100,7 +100,9 @@ describe("Dalli::Protocol::Base", () => {
     });
     const dc = new Client([address], { socketFailureDelay: 0, threadsafe: false });
 
-    await expect(dc.getMulti("a", "b", () => dc.get("c"))).rejects.toThrow(DalliError);
+    await expect(dc.getMulti("a", "b", () => dc.get("c"))).rejects.toThrow(
+      "closed while a get_multi was reading its replies",
+    );
     await dc.close();
   });
 

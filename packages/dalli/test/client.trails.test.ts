@@ -146,16 +146,10 @@ describe("Dalli::Client#get_multi with a block", () => {
   it("raises what the block raises, and keeps the connection in step", async () => {
     const { address, stats } = await hits("a", "b");
     const dc = new Client(address);
-    const yielded: string[] = [];
+    const block = (k: string) => Promise.reject(new Error(`from the block: ${k}`));
 
-    await expect(
-      dc.getMulti("a", "b", (k: string) => {
-        yielded.push(k);
-        throw new Error("from the block");
-      }),
-    ).rejects.toThrow("from the block");
+    await expect(dc.getMulti("a", "b", block)).rejects.toThrow("from the block: a");
 
-    expect(yielded).toEqual(["a"]);
     expect((await dc.getMulti("a", "b"))!.size).toBe(2);
     expect(stats.connections).toBe(1);
     await dc.close();

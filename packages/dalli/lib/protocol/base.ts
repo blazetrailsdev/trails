@@ -674,6 +674,9 @@ export class Base {
     const [noop, noopSeq] = frame(NOOP, "", "", "");
     try {
       await this.write([Buffer.concat([...buffers, noop]), noopSeq], () => undefined);
+    } catch (e) {
+      if (!(e instanceof DalliError)) this.raisePipelineClosed();
+      throw e;
     } finally {
       for (const seq of seqs) {
         delete sock.responseCallbacks[seq];
@@ -681,6 +684,14 @@ export class Base {
       }
     }
     if (error !== null) throw error;
+  }
+
+  /** @internal */
+  private raisePipelineClosed(): never {
+    throw new DalliError(
+      `The connection to ${this.name} closed while a get_multi was reading its replies ` +
+        "(a request made from inside the get_multi block?)",
+    );
   }
 }
 
