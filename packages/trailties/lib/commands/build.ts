@@ -52,12 +52,14 @@ export class BuildCommand extends Base {
     const cwd = Dir.pwd();
     const appRoot = APP_PATH === undefined ? cwd : File.expandPath("../..", APP_PATH);
     const check = this.options?.check !== false;
-    if (appRoot !== cwd) {
-      await requireApplicationBang();
-      const { buildViews } = await import("@blazetrails/trails-tsc");
-      await buildViews({ cwd, inPlace: true, types: check });
-    }
     if (this.options?.watch !== true) {
+      if (appRoot !== cwd) {
+        await requireApplicationBang();
+        const application = Trails.application!;
+        if (!application.isInitialized()) application.autoloaders.main.enableReloading();
+        const { buildViews } = await import("@blazetrails/trails-tsc");
+        await buildViews({ cwd, inPlace: true, types: check });
+      }
       await buildAutoload({ cwd: appRoot, views: true, types: check });
       const status = check ? await this.typecheck(cwd, appRoot) : 0;
       if (status !== 0) exit(status);
