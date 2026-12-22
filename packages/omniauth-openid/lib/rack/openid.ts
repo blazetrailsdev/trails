@@ -334,8 +334,11 @@ export class DiffieHellman {
 
 /** @noRailsEquivalent PERMANENT */
 export abstract class DiffieHellmanSession {
+  /** @noRailsEquivalent PERMANENT */
   static sessionType: string;
+  /** @noRailsEquivalent PERMANENT */
   static allowedAssocTypes: string[];
+  /** @noRailsEquivalent PERMANENT */
   static hashfunc: { digest(text: Uint8Array): Uint8Array };
   /** @noRailsEquivalent PERMANENT */
   dh: DiffieHellman;
@@ -374,21 +377,29 @@ export abstract class DiffieHellmanSession {
 
 /** @noRailsEquivalent PERMANENT */
 export class DiffieHellmanSHA1Session extends DiffieHellmanSession {
+  /** @noRailsEquivalent PERMANENT */
   static override sessionType = "DH-SHA1";
+  /** @noRailsEquivalent PERMANENT */
   static override allowedAssocTypes = ["HMAC-SHA1"];
+  /** @noRailsEquivalent PERMANENT */
   static override hashfunc = Digest.SHA1;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export class DiffieHellmanSHA256Session extends DiffieHellmanSession {
+  /** @noRailsEquivalent PERMANENT */
   static override sessionType = "DH-SHA256";
+  /** @noRailsEquivalent PERMANENT */
   static override allowedAssocTypes = ["HMAC-SHA256"];
+  /** @noRailsEquivalent PERMANENT */
   static override hashfunc = Digest.SHA256;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export class NoEncryptionSession {
+  /** @noRailsEquivalent PERMANENT */
   static sessionType = "no-encryption";
+  /** @noRailsEquivalent PERMANENT */
   static allowedAssocTypes = ["HMAC-SHA1", "HMAC-SHA256"];
 
   /** @noRailsEquivalent PERMANENT */
@@ -847,7 +858,7 @@ export class CheckIDRequest {
 export class IdResHandler {
   /** @noRailsEquivalent PERMANENT */
   message: Message;
-  /** @internal */
+  /** @noRailsEquivalent PERMANENT */
   _signedList: string[] | null = null;
 
   constructor(message: Message) {
