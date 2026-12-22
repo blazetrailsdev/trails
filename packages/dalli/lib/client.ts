@@ -438,7 +438,8 @@ export class Client {
               stopped.abort();
               replies.clear();
               replies.close();
-              await Promise.allSettled([yields, ...requests]);
+              await Promise.allSettled(requests);
+              await yields;
             }
             if (unmarshalError !== null) throw unmarshalError;
             break;

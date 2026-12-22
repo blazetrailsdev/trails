@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,7 +7,7 @@ import { StringMarshaller } from "../lib/protocol/string-marshaller.js";
 import { ValueMarshaller } from "../lib/protocol/value-marshaller.js";
 import { KeyManager } from "../lib/key-manager.js";
 import { Instrumentation } from "../lib/instrumentation.js";
-import { OP, buildReply, fakeMemcached, rawHit } from "./utils/memcached-mock.js";
+import { fakeMemcached, rawHit } from "./utils/memcached-mock.js";
 
 describe("Dalli::Client", () => {
   it("truncates a long key by character, never splitting a surrogate pair", () => {
@@ -102,17 +103,10 @@ describe("Dalli::Client#get_multi with a block", () => {
     Instrumentation._tracer = undefined;
   });
 
-  async function hits(...keys: string[]) {
-    return await fakeMemcached((socket, request) => {
-      if (request.opcode === OP.NOOP) socket.write(buildReply(request));
-      if (request.opcode === OP.GETKQ && keys.includes(request.key)) {
-        socket.write(rawHit(request, request.key));
-      }
-    });
-  }
-
   it("yields inside the span and records the hits and misses", async () => {
-    const { address } = await hits("a", "b");
+    const { address } = await fakeMemcached((socket, request) => {
+      if (request.key !== "c") socket.write(rawHit(request, "1"));
+    });
     const dc = new Client(address);
     const yielded: unknown[] = [];
 
@@ -125,11 +119,17 @@ describe("Dalli::Client#get_multi with a block", () => {
   });
 
   it("raises what the block raises at once, closing a connection with replies to come", async () => {
+    let drop = () => {};
     const { address, stats } = await fakeMemcached((socket, request) => {
       if (request.key === "a") socket.write(rawHit(request, "a"));
+      drop = () => socket.destroy();
     });
     const dc = new Client(address, { socketTimeout: 30 });
-    const block = (k: string) => Promise.reject(new Error(`from the block: ${k}`));
+    const block = async (k: string) => {
+      if (stats.connections === 2) drop();
+      await sleep(200);
+      throw new Error(`from the block: ${k}`);
+    };
 
     for (const connections of [1, 2]) {
       await expect(dc.getMulti("a", "b", block)).rejects.toThrow("from the block: a");
