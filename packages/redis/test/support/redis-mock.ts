@@ -1,17 +1,27 @@
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { createServer, type Server as NetServer, type Socket } from "node:net";
+import { createServer as createTlsServer } from "node:tls";
 
 export type Reply = string | unknown[] | Record<string, unknown> | null | "exit" | "close";
 export type Commands = Record<string, (...argv: string[]) => Reply>;
 
+export interface MockOptions {
+  host?: string;
+  concurrent?: boolean;
+  ssl?: boolean;
+  sslParams?: { cert?: { toPem(): string }; key?: { toPem(): string } };
+}
+
 export class Session {
   private buffer = Buffer.alloc(0);
+  private chunks: Buffer[] = [];
+  private buffered = 0;
   private waiters: (() => void)[] = [];
   private ended = false;
 
   constructor(readonly socket: Socket) {
     socket.on("data", (chunk: Buffer) => {
-      this.buffer = Buffer.concat([this.buffer, chunk]);
+      this.chunks.push(chunk);
+      this.buffered += chunk.length;
       this.wake();
     });
     socket.on("close", () => {
@@ -30,6 +40,7 @@ export class Session {
 
   async gets(): Promise<string | null> {
     for (;;) {
+      this.flatten();
       const index = this.buffer.indexOf("\n");
       if (index >= 0) return this.take(index + 1);
       if (this.ended) return null;
@@ -38,10 +49,11 @@ export class Session {
   }
 
   async read(bytes: number): Promise<string | null> {
-    while (this.buffer.length < bytes) {
+    while (this.buffered < bytes) {
       if (this.ended) return null;
       await this.wait();
     }
+    this.flatten();
     return this.take(bytes);
   }
 
@@ -56,7 +68,13 @@ export class Session {
   private take(bytes: number): string {
     const out = this.buffer.subarray(0, bytes).toString("binary");
     this.buffer = this.buffer.subarray(bytes);
+    this.buffered -= bytes;
     return out;
+  }
+
+  private flatten(): void {
+    if (this.chunks.length === 0) return;
+    this.buffer = Buffer.concat([this.buffer, ...this.chunks.splice(0)]);
   }
 
   private wait(): Promise<void> {
@@ -70,14 +88,18 @@ export class Session {
 
 export class Server {
   private server: NetServer;
+  private connectionEvent: "connection" | "secureConnection";
   private concurrent: boolean;
   private host: string;
   private sessions = new Set<Session>();
   private threads = new Set<Promise<unknown>>();
 
-  constructor(options: { host?: string; concurrent?: boolean; ssl?: boolean } = {}) {
-    if (options.ssl) throw new NotImplementedError("RedisMock::Server ssl: is not ported");
-    this.server = createServer();
+  constructor(options: MockOptions = {}) {
+    const { cert, key } = options.sslParams ?? {};
+    this.server = options.ssl
+      ? createTlsServer({ cert: cert?.toPem(), key: key?.toPem() })
+      : createServer();
+    this.connectionEvent = options.ssl ? "secureConnection" : "connection";
     this.host = options.host ?? "127.0.0.1";
     this.concurrent = options.concurrent ?? false;
   }
@@ -99,7 +121,7 @@ export class Server {
 
   run(block: (session: Session) => unknown): void {
     let queue = Promise.resolve();
-    this.server.on("connection", (socket) => {
+    this.server.on(this.connectionEvent, (socket: Socket) => {
       const session = new Session(socket);
       this.sessions.add(session);
       const serve = async () => {
@@ -128,7 +150,7 @@ export class Server {
 export const RedisMock = {
   async startWithHandler(
     blk: (session: Session) => unknown,
-    options: { host?: string; concurrent?: boolean },
+    options: MockOptions,
     block: (port: number) => unknown,
   ): Promise<unknown> {
     const server = new Server(options);
@@ -161,7 +183,7 @@ export const RedisMock = {
 
   start(
     commands: Commands,
-    options: { host?: string; concurrent?: boolean },
+    options: MockOptions,
     blk: (port: number) => unknown,
   ): Promise<unknown> {
     const handler = async (session: Session) => {

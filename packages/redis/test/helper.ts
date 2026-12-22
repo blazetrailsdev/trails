@@ -12,22 +12,20 @@ import {
   lessThanOrEqual,
   type Comparable,
 } from "@blazetrails/ruby-compat/comparable";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { expect } from "vitest";
 import { RedisMock, type Commands, type Session } from "./support/redis-mock.js";
 
 const url = new URL(process.env.REDIS_URL ?? "redis://127.0.0.1:6381");
 
 export const PORT = Number(url.port || 6379);
+export const MODULES_PORT = Number(process.env.REDIS_MODULES_PORT ?? PORT);
 export const DB = 15;
 export const TIMEOUT = Number(process.env.TIMEOUT ?? 1.0);
 export const LOW_TIMEOUT = Number(process.env.LOW_TIMEOUT ?? 0.01);
 export const PROTOCOL = Number(process.env.PROTOCOL ?? 3);
 export const OPTIONS: RedisOptions = Object.freeze({ port: PORT, db: DB, timeout: TIMEOUT });
 export const NODES = Object.freeze([`redis://127.0.0.1:${PORT}/${DB}`]);
-
-export function newClient(options: RedisOptions = {}): Redis {
-  return new Redis({ ...OPTIONS, host: "127.0.0.1", ...options });
-}
 
 export class Version implements Comparable {
   parts: string[];
@@ -176,7 +174,7 @@ export abstract class Generic<R extends AnyClient = AnyClient> {
     );
     if (loaded.includes(name)) return;
 
-    throw new Error(
+    throw new RuntimeError(
       `Redis module ${JSON.stringify(name)} is not loaded but the module test suite requires it. ` +
         `Bring up a module-capable server (Redis >= 8, or \`make start_modules\` for a Redis ` +
         `Stack instance). Modules loaded: ${JSON.stringify(loaded)}.`,
@@ -240,6 +238,66 @@ export class Client extends Generic<Redis> {
   }
 }
 
+export class Modules extends Generic<Redis> {
+  protected _formatOptions(options: RedisOptions): RedisOptions {
+    return { ...OPTIONS, port: MODULES_PORT, ...options };
+  }
+
+  protected _newClient(options: RedisOptions = {}): Redis {
+    return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
+  }
+}
+
+export class Sentinel extends Generic<Redis> {
+  static readonly MASTER_PORT = String(PORT);
+  static readonly SLAVE_PORT = "6382";
+  static readonly SENTINEL_PORT = "6400";
+  static readonly SENTINEL_PORTS = Object.freeze(["6400", "6401", "6402"]);
+  static readonly MASTER_NAME = "master1";
+  static readonly LOCALHOST = "127.0.0.1";
+
+  buildSentinelClient(options: RedisOptions = {}): Redis {
+    const opts = {
+      host: Sentinel.LOCALHOST,
+      port: Number(Sentinel.SENTINEL_PORT),
+      timeout: TIMEOUT,
+    };
+    return new Redis({ ...opts, ...options, protocol: PROTOCOL });
+  }
+
+  buildSlaveRoleClient(options: RedisOptions = {}): Redis {
+    return this._newClient({ ...options, role: "slave" });
+  }
+
+  async waitForQuorum(): Promise<void> {
+    const redis = this.buildSentinelClient();
+    try {
+      for (let i = 0; i < 50; i++) {
+        const reply = await redis.sentinel("ckquorum", Sentinel.MASTER_NAME).catch(() => null);
+        if (String(reply).startsWith("OK 3 usable Sentinels")) return;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new RuntimeError("ckquorum timeout");
+    } finally {
+      redis.close();
+    }
+  }
+
+  protected _formatOptions(options: RedisOptions = {}): RedisOptions {
+    return {
+      url: `redis://${Sentinel.MASTER_NAME}`,
+      sentinels: [{ host: Sentinel.LOCALHOST, port: Number(Sentinel.SENTINEL_PORT) }],
+      role: "master",
+      timeout: TIMEOUT,
+      ...options,
+    };
+  }
+
+  protected _newClient(options: RedisOptions = {}): Redis {
+    return new Redis({ ...this._formatOptions(options), protocol: PROTOCOL });
+  }
+}
+
 export class Distributed extends Generic<RedisDistributed> {
   static NODES = NODES;
 
@@ -249,12 +307,23 @@ export class Distributed extends Generic<RedisDistributed> {
     );
   }
 
-  protected _formatOptions(options: RedisOptions): RedisOptions {
+  _formatOptions(options: RedisOptions): RedisOptions {
     return { timeout: OPTIONS.timeout, ...options };
   }
 
   protected _newClient(options: RedisOptions = {}): RedisDistributed {
     return new RedisDistributed([...Distributed.NODES], {
+      ...this._formatOptions(options),
+      protocol: PROTOCOL,
+    });
+  }
+}
+
+export class DistributedModules extends Distributed {
+  static override NODES = Object.freeze([`redis://127.0.0.1:${MODULES_PORT}/${DB}`]);
+
+  protected override _newClient(options: RedisOptions = {}): RedisDistributed {
+    return new RedisDistributed([...DistributedModules.NODES], {
       ...this._formatOptions(options),
       protocol: PROTOCOL,
     });

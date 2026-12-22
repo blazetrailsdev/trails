@@ -1853,6 +1853,8 @@ function _modPow(base: bigint, exp: bigint, mod: bigint): bigint {
  * @noRailsEquivalent PERMANENT
  */
 export function pkeyRead<K extends RSA | EC = RSA | EC>(data: string | Uint8Array): K {
+  const text = typeof data === "string" ? data : new TextDecoder("latin1").decode(data);
+  if (text.includes("-----BEGIN")) data = text;
   try {
     return new RSA(data) as K;
   } catch (e) {

@@ -121,6 +121,7 @@ export interface HttpAdapter {
   connect?(options: HttpConnectOptions): Promise<HttpClientSocket>;
   getaddress?(host: string): Promise<string>;
   getaddrinfo?(host: string): Promise<string[]>;
+  readonly rootCertificates?: readonly string[] | undefined;
 }
 
 const registry = new Map<string, HttpAdapter>();
@@ -169,7 +170,13 @@ type NodeHttp = {
 type NodeNet = {
   connect(options: Record<string, unknown>): NodeSocket;
   rootCertificates?: readonly string[];
+  getCACertificates?(type: "default"): string[];
 };
+
+function _rootCertificates(tls: NodeNet): readonly string[] {
+  return tls.getCACertificates?.("default") ?? tls.rootCertificates ?? [];
+}
+
 type NodeDns = {
   promises: {
     lookup(host: string): Promise<{ address: string }>;
@@ -252,7 +259,7 @@ class _NodeClientSocket implements HttpClientSocket {
         ...(options.sslHostAddress !== null && { servername: options.sslHostAddress }),
         rejectUnauthorized: options.verifyPeer,
         ...(options.ca != null && {
-          ca: options.defaultPaths ? [...this.tls.rootCertificates!, ...options.ca] : options.ca,
+          ca: options.defaultPaths ? [..._rootCertificates(this.tls), ...options.ca] : options.ca,
         }),
         ...(options.minVersion !== undefined && { minVersion: options.minVersion }),
         ...(options.maxVersion !== undefined && { maxVersion: options.maxVersion }),
@@ -346,6 +353,9 @@ function tryAutoRegisterNode(): boolean {
       getaddress: async (host) => (await dns.promises.lookup(host)).address,
       getaddrinfo: async (host) =>
         (await dns.promises.lookup(host, { all: true })).map((ai) => ai.address),
+      get rootCertificates() {
+        return _rootCertificates(tls);
+      },
     });
     return true;
   } catch {
