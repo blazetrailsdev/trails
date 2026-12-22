@@ -196,12 +196,22 @@ and a round swings about ten times as much as conduit's. The chat gates
 web CPU per delivery above +3%; worker CPU per request warns above 20%, delivery
 p95 above 15%, memory per socket above 10%, p95 and RSS as conduit.
 
-**Hosted runner.** `release-perf.yml`'s `chat-alloc` job runs four alternating
-`PASS=alloc` runs at 200 VUs on a GitHub runner. An A/A of it (2 rounds) gave
-allocated bytes per request −0.33% on the mean and ±6% in a single round, about
-four times conduit's ±1.4%, so its gate is +8% (`MAX_ALLOC_PCT`); p95 swung up to
-+67% and is not gated. When the old ref has no chat bench the job records nothing and passes, and the release's `record` job finds no chat artifact. A 4-vCPU runner has no core left for k6 after the web and
-worker cores, so `run.sh` gives k6 every CPU off the web core.
+**Releases.** `release-perf.yml`'s `chat-alloc` job runs on a GitHub runner for each
+`v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs at 200
+VUs, then four alternating `PASS=cable` runs at 100 sockets. The `record` job appends
+the new side's records to `perf/release-history.jsonl` on `perf-data`, and each pass's
+paired difference to `perf/release-paired.jsonl`, beside conduit's. A pass that fails
+leaves the other's records in place, and neither affects conduit's job. When the old
+ref has no chat bench, or none for a pass, the job says so, records the new ref alone
+and makes no comparison. The seed is cached under a key of the seed scripts,
+`build.sh` and `db/`.
+
+An A/A of the alloc pass there (2 rounds) gave allocated bytes per request −0.33% on
+the mean and ±6% in a single round, about four times conduit's ±1.4%, so its gate is
++8% (`MAX_ALLOC_PCT`); p95 swung up to +67% and is not gated. The cable pass has no
+hosted-runner calibration, so its difference is reported and gates nothing. A 4-vCPU
+runner has no core left for k6 after the web and worker cores, so `run.sh` gives k6
+every CPU off the web core.
 
 **Trails against Rails, plain pass** (one round, 200 VUs, both saturated): trails
 used 121 ms of web CPU per request and served 6.8 requests a second; Campfire used

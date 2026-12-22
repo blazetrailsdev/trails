@@ -148,28 +148,78 @@ jobs:
           package-manager-cache: false
       - run: sudo apt-get update && sudo apt-get install -y sqlite3 jq
       - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: seed-old
+        with:
+          path: |
+            old/examples/chat/storage/bench-seed
+            old/examples/chat/test/performance/cookies.txt
+          key: chat-seed-old-${{ hashFiles('old/examples/chat/build.sh', 'old/examples/chat/test/performance/seed.ts', 'old/examples/chat/test/performance/create-dummy-cookies.ts', 'old/examples/chat/db/**') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: seed-new
+        with:
+          path: |
+            new/examples/chat/storage/bench-seed
+            new/examples/chat/test/performance/cookies.txt
+          key: chat-seed-new-${{ hashFiles('new/examples/chat/build.sh', 'new/examples/chat/test/performance/seed.ts', 'new/examples/chat/test/performance/create-dummy-cookies.ts', 'new/examples/chat/db/**') }}
       - name: Build both
+        env:
+          SEEDED_old: ${{ steps.seed-old.outputs.cache-hit }}
+          SEEDED_new: ${{ steps.seed-new.outputs.cache-hit }}
         run: |
           corepack enable
           for side in old new; do
-            if [ -f "$side/examples/chat/build.sh" ]; then bash "$side/examples/chat/build.sh"; fi
+            seeded="SEEDED_$side"
+            if [ -f "$side/examples/chat/build.sh" ]; then
+              SEEDED="${!seeded}" bash "$side/examples/chat/build.sh"
+            fi
           done
       - name: Alloc pass, old and new
         run: |
-          [ -f old/scripts/bench/chat/run.sh ] || { echo "the old ref has no chat bench"; exit 0; }
-          for run in r1-old r1-new r2-new r2-old; do
+          status=0
+          runs="r1-old r1-new r2-new r2-old"
+          if [ ! -f old/scripts/bench/chat/run.sh ]; then
+            echo "::notice::the old ref has no chat bench: recording the new ref alone, with no comparison"
+            runs="r1-new"
+          fi
+          for run in $runs; do
             side="${run#*-}"
             BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" \
-              OUT="$PWD/perf-out/$run" bash "$side/scripts/bench/chat/run.sh" || [ $? = 99 ]
+              OUT="$PWD/perf-out/http/$run" bash "$side/scripts/bench/chat/run.sh" || [ $? = 99 ] || status=1
           done
+          exit "$status"
+      - name: Cable pass, old and new
+        if: ${{ !cancelled() }}
+        env:
+          PASS: cable
+        run: |
+          status=0
+          runs="r1-old r1-new r2-new r2-old"
+          if [ ! -f old/scripts/bench/chat/cable.mjs ]; then
+            echo "::notice::the old ref has no chat cable bench: recording the new ref alone, with no comparison"
+            runs="r1-new"
+          fi
+          for run in $runs; do
+            side="${run#*-}"
+            BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" \
+              OUT="$PWD/perf-out/cable/$run" bash "$side/scripts/bench/chat/run.sh" || status=1
+          done
+          exit "$status"
       - name: Paired difference
+        if: ${{ !cancelled() }}
+        shell: bash
         env:
           BENCH: chat
-          GATE: alloc_bytes_per_req
           ROUNDS: "2"
         run: |
-          [ -d perf-out ] || exit 0
-          node new/scripts/bench/paired.mjs perf-out | tee perf-out/paired.json
+          status=0
+          for pass in http cable; do
+            [ -d "perf-out/$pass/r1-old" ] || continue
+            gate=none
+            [ "$pass" = http ] && gate=alloc_bytes_per_req
+            GATE="$gate" node new/scripts/bench/paired.mjs "perf-out/$pass" | tee "perf-out/$pass/paired.json" || status=1
+          done
+          exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
