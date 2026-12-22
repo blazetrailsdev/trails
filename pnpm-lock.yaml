@@ -3726,6 +3726,9 @@ importers:
       '@blazetrails/rackup':
         specifier: workspace:*
         version: link:../../packages/rackup
+      '@blazetrails/rails-email-validator':
+        specifier: workspace:*
+        version: link:../../packages/rails-email-validator
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../../packages/rake

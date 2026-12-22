@@ -88,6 +88,7 @@
     "@blazetrails/orm-adapter": "workspace:*",
     "@blazetrails/devise": "workspace:*",
     "@blazetrails/devise-security": "workspace:*",
+    "@blazetrails/rails-email-validator": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
     "@blazetrails/web-push": "workspace:*",
     "@blazetrails/chunky-png": "workspace:*",
