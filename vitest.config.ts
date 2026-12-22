@@ -1054,6 +1054,7 @@ export default defineConfig({
             "scripts/tasks/*.test.ts",
             "scripts/rails-find/*.test.ts",
             "scripts/papers/*.test.ts",
+            "scripts/deps/*.test.ts",
             "scripts/layout/*.test.ts",
             "scripts/package-size/*.test.ts",
             "eslint/*.test.mjs",
