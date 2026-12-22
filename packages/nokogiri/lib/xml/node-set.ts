@@ -1,6 +1,5 @@
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { include } from "@blazetrails/ruby-compat/include";
-import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 
 import { XML } from "../namespaces.js";
@@ -169,13 +168,7 @@ export class NodeSet implements Iterable<Node> {
 
   /** @missingRailsArgs join — PERMANENT */
   toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
-    if (this.isEmpty()) {
-      let encoding = options.encoding;
-      encoding ??= (this.document as Document).encoding;
-      return encoding == null ? "" : (encode("", encoding) as string);
-    } else {
-      return this.map((x) => x.toHtml(options)).join("");
-    }
+    return this.map((node) => node.toHtml(options)).join("");
   }
 
   /** @missingRailsArgs join — PERMANENT */

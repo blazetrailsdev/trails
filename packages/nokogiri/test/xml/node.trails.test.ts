@@ -1,5 +1,6 @@
 import { rbInspect, rbObjId } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, it, expect, vi } from "vitest";
 import { Document } from "../../lib/xml/document.js";
@@ -215,6 +216,19 @@ describe("Nokogiri::XML::Node over libxml2", () => {
     const doc = Document.parse(source);
     expect(doc.encoding).toBe("ISO-8859-1");
     expect(doc.root!.toXml()).toBe("<r>\u00e9&#8364;</r>");
+
+    const io = new StringIO(new Uint8Array(0));
+    doc.root!.writeTo(io);
+    expect(Array.from(io.string())).toEqual(
+      Array.from("<r>\u00e9&#8364;</r>", (c) => c.charCodeAt(0)),
+    );
+  });
+
+  it("serializes to UTF-16 and reads it back", () => {
+    const xml = Document.parse("<r>\u00e9</r>").toXml({ encoding: "UTF-16" });
+    expect(xml).toBe('<?xml version="1.0" encoding="UTF-16"?>\n<r>\u00e9</r>\n');
+    const doc = Document.parse(new StringIO(encode(xml, "UTF-16") as Uint8Array));
+    expect([doc.encoding, doc.toXml()]).toEqual(["UTF-16", xml]);
   });
 
   it("add_child copies an unlinked text node that merges into its sibling", () => {

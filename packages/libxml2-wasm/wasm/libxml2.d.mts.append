@@ -1,3 +1,4 @@
+
 export declare const heapU8: () => Uint8Array;
 export declare const getValue: (ptr: Pointer, type: string) => number;
 export declare const setValue: (ptr: Pointer, value: number, type: string) => void;
@@ -97,7 +98,11 @@ export declare const xmlEncodeSpecialChars: (doc: XmlDocPtr, input: Pointer) => 
 export declare const xmlFreeNs: (cur: XmlNsPtr) => void;
 export declare const xmlFreePropList: (cur: XmlAttrPtr) => void;
 export declare const xmlGetNoNsProp: (node: XmlNodePtr, name: Pointer) => Pointer;
-export declare const xmlGetNsProp: (node: XmlNodePtr, name: Pointer, nameSpace: Pointer) => Pointer;
+export declare const xmlGetNsProp: (
+  node: XmlNodePtr,
+  name: Pointer,
+  nameSpace: Pointer,
+) => Pointer;
 export declare const xmlGetProp: (node: XmlNodePtr, name: Pointer) => Pointer;
 export declare const xmlHashScan: (hash: Pointer, scan: Pointer, data: Pointer) => void;
 export declare const xmlIsBlankNode: (node: XmlNodePtr) => number;

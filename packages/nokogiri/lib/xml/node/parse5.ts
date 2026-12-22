@@ -2,6 +2,7 @@ import { defaultTreeAdapter, html, type DefaultTreeAdapterMap } from "parse5";
 
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
 import type { StringIO } from "@blazetrails/ruby-compat/string-io";
 
 import { HTML5, XML } from "../../namespaces.js";
@@ -219,11 +220,11 @@ export function set(this: XmlNode, name: unknown, value: unknown): void {
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
 export function nativeWriteTo(
   this: XmlNode,
-  io: StringIO,
+  io: StringIO<string | Uint8Array>,
   encoding: string | null,
   indentString: string,
   options: number,
-): StringIO {
+): StringIO<string | Uint8Array> {
   const format = (options & SaveOptions.FORMAT) !== 0;
   const xhtml = (options & SaveOptions.AS_XHTML) !== 0;
   const noEmpty = (options & SaveOptions.NO_EMPTY_TAGS) !== 0;
@@ -305,7 +306,8 @@ export function nativeWriteTo(
     }
     return out;
   };
-  io.write(dump(_p5(this)));
+  const fallback = (c: string): string => `&#${c.codePointAt(0)};`;
+  io.write(encode(dump(_p5(this)), encoding || "UTF-8", { fallback }));
   return io;
 }
 

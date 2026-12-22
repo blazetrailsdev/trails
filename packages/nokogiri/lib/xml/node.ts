@@ -43,6 +43,7 @@ import {
 import { ClassResolver } from "../class-resolver.js";
 import * as Parse5 from "./node/parse5.js";
 import { isParse5Node } from "./node/parse5.js";
+import { nokoIoWrite } from "../readable.js";
 
 export interface AttrNode {
   nodeName: string;
@@ -767,7 +768,6 @@ export class Node {
     return this.children.map((x) => x.toHtml(...(args as [{ saveWith?: number }?]))).join("");
   }
 
-  /** @missingRailsArgs new — PERMANENT */
   serialize(...args: unknown[]): string {
     const block =
       typeof args.at(-1) === "function" ? (args.pop() as (config: SaveOptions) => void) : undefined;
@@ -779,10 +779,12 @@ export class Node {
 
     options.encoding ||= (this.document as { encoding?: string | null } | null)?.encoding;
 
-    const io = new StringIO("");
+    const encoding = Encoding.find(options.encoding || "UTF-8")!;
+
+    const io = new StringIO<Uint8Array>(new Uint8Array(0));
 
     this.writeTo(io, options, block);
-    return io.string();
+    return encode(forceEncoding(io.string(), encoding), Encoding.UTF_8) as string;
   }
 
   toHtml(options: { saveWith?: number; encoding?: string | null } = {}): string {
@@ -795,7 +797,7 @@ export class Node {
   }
 
   writeXmlTo(
-    io: StringIO,
+    io: StringIO<string | Uint8Array>,
     options: { saveWith?: number; encoding?: string | null; indent?: number } = {},
   ): void {
     options.saveWith ||= SaveOptions.DEFAULT_XML;
@@ -823,7 +825,7 @@ export class Node {
     return this.toFormat(SaveOptions.DEFAULT_XHTML, options);
   }
 
-  writeTo(io: StringIO, ...options: unknown[]): void {
+  writeTo(io: StringIO<string | Uint8Array>, ...options: unknown[]): void {
     const block =
       typeof options.at(-1) === "function"
         ? (options.pop() as (config: SaveOptions) => void)
@@ -852,27 +854,19 @@ export class Node {
 
   /** @internal */
   nativeWriteTo(
-    io: StringIO,
+    io: StringIO<string | Uint8Array>,
     encoding: string | null,
     indentString: string,
     options: number,
-  ): StringIO {
+  ): StringIO<string | Uint8Array> {
     if (isParse5Node(this._node))
       return Parse5.nativeWriteTo.call(this, io, encoding, indentString, options);
     const libxml = Nokogiri.LibXml2!;
-    const chunks: Uint8Array[] = [];
-    const write = (buf: Uint8Array): number => (chunks.push(buf.slice()), buf.length);
+    const write = (cBuffer: Uint8Array): number => nokoIoWrite(io, cBuffer);
     const savectx = libxml.xmlSaveToIO({ write, close: () => true }, encoding, options);
     libxml.xmlSaveSetIndentString(savectx, indentString);
     libxml.xmlSaveTree(savectx, this.pointerId);
     libxml.xmlSaveClose(savectx);
-    const bytes = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
-    io.write(encode(forceEncoding(bytes, encoding ?? Encoding.UTF_8), Encoding.UTF_8) as string);
     return io;
   }
 
@@ -1246,7 +1240,7 @@ function reparentNodeWith(
         break;
     }
 
-    throw new ArgumentError(`cannot reparent ${rbModName(rbObjClass(reparenteeObj))} there`);
+    throw new ArgumentError(`cannot reparent ${rbObjClassname(reparenteeObj)} there`);
   }
 
   const originalReparentee = reparentee;

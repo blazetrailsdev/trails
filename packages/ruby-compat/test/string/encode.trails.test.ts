@@ -146,3 +146,22 @@ describe("String#encode to Big5 (big5.trans, glibc-BIG5-2.3.3.ucm)", () => {
     expect(Array.from(encode("é", "Big5", { undef: ":replace" }) as Uint8Array)).toEqual([0x3f]);
   });
 });
+
+describe("String#encode over UTF-16 (utf_16_32.trans)", () => {
+  const utf16 = (...b: number[]) => forceEncoding(binary(...b), "UTF-16");
+
+  it("writes a big-endian BOM before the first character and reads either BOM", () => {
+    expect(Array.from(encode("a𝄞", "UTF-16") as Uint8Array)).toEqual([
+      0xfe, 0xff, 0, 0x61, 0xd8, 0x34, 0xdd, 0x1e,
+    ]);
+    expect(encode("", "UTF-16")).toHaveLength(0);
+    expect(encode(utf16(0xfe, 0xff, 0, 0x61), "UTF-8")).toBe("a");
+    expect(encode(utf16(0xff, 0xfe, 0x61, 0), "UTF-8")).toBe("a");
+  });
+
+  it("raises without a BOM, or replaces up to one", () => {
+    expect(() => encode(utf16(0x61, 0), "UTF-8")).toThrow('"a\\x00" on UTF-16');
+    expect(() => encode(utf16(0xff), "UTF-8")).toThrow('incomplete "\\xFF" on UTF-16');
+    expect(encode(utf16(0x61, 0x62, 0xfe, 0xff, 0, 0x61), "UTF-8", replace)).toBe("\ufffda");
+  });
+});

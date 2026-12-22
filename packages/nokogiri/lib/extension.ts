@@ -192,44 +192,14 @@ class XmlNsStruct extends cFunctions.XmlNsStruct {
   static setPrefix = (ptr: number, prefix: number): void => setValue(ptr + 12, prefix, "*");
 }
 
-const SAX_HANDLER_FIELDS = [
-  "internalSubset",
-  "isStandalone",
-  "hasInternalSubset",
-  "hasExternalSubset",
-  "resolveEntity",
-  "getEntity",
-  "entityDecl",
-  "notationDecl",
-  "attributeDecl",
-  "elementDecl",
-  "unparsedEntityDecl",
-  "setDocumentLocator",
-  "startDocument",
-  "endDocument",
-  "startElement",
-  "endElement",
-  "reference",
-  "characters",
-  "ignorableWhitespace",
-  "processingInstruction",
-  "comment",
-  "warning",
-  "error",
-  "fatalError",
-  "getParameterEntity",
-  "cdataBlock",
-  "externalSubset",
-  "initialized",
-  "_private",
-  "startElementNs",
-  "endElementNs",
-  "serror",
-] as const;
+const SAX_HANDLER_FIELDS =
+  "internalSubset isStandalone hasInternalSubset hasExternalSubset resolveEntity getEntity entityDecl notationDecl attributeDecl elementDecl unparsedEntityDecl setDocumentLocator startDocument endDocument startElement endElement reference characters ignorableWhitespace processingInstruction comment warning error fatalError getParameterEntity cdataBlock externalSubset initialized _private startElementNs endElementNs serror".split(
+    " ",
+  );
 
 const XmlSAXHandlerStruct = {
   size: 4 * SAX_HANDLER_FIELDS.length,
-  set: (ptr: number, field: (typeof SAX_HANDLER_FIELDS)[number], value: number): void =>
+  set: (ptr: number, field: string, value: number): void =>
     setValue(ptr + 4 * SAX_HANDLER_FIELDS.indexOf(field), value, "*"),
 };
 

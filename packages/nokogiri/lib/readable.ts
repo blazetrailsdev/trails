@@ -89,3 +89,16 @@ function nokoIoClose(io: number): number {
   ios.delete(io);
   return 0;
 }
+
+/** @internal */
+export function nokoIoWrite(
+  io: { write(string: Uint8Array): number },
+  cBuffer: Uint8Array,
+): number {
+  try {
+    return io.write(cBuffer.slice());
+  } catch (e) {
+    if (e instanceof Exception && !(e instanceof StandardError)) throw e;
+    return -1;
+  }
+}
