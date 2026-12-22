@@ -1160,8 +1160,8 @@ export class Client {
     const typeCast = this.typeCast(queryOptions);
     const rowsAsArray = queryOptions.as === "array";
     return this.readTimeout != null
-      ? { sql, rowsAsArray, typeCast, timeout: this.readTimeout * 1000 }
-      : { sql, rowsAsArray, typeCast };
+      ? { sql, rowsAsArray, typeCast, jsonStrings: true, timeout: this.readTimeout * 1000 }
+      : { sql, rowsAsArray, typeCast, jsonStrings: true };
   }
 
   /** @internal */
