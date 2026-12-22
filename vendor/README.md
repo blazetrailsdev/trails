@@ -328,10 +328,20 @@ bump inside a line moves only `TINY` / `PRE`.
      Preflight's "Package mirrors fields" step fails a bump that skips it.
      `mirrors` names the ref the gates measure against, not a finished
      burn-down.
-     In the same commit, set `version` to the new version directory in the
-     `sources` entry of every `packages/*/parity.config.ts` (and
-     `examples/**/parity.config.ts`) naming the source: `checkPackageSources`
-     refuses to load the root `parity.config.ts` until they all agree.
+   - The npm pins that follow the ref, in every manifest that declares them,
+     then `pnpm install` and `pnpm papers --write`. `scripts/deps/coupled-pins.test.ts`
+     and `scripts/deps/coupled-trix-pin.test.ts` fail a flip that leaves one
+     behind:
+     - `rails`: `@rails/actioncable`, `@rails/actiontext` and
+       `@rails/activestorage`, at the version Rails' releaser gives the tag
+       (`v8.1.4.1` is `8.1.401`).
+     - `lexxy`: `@37signals/lexxy`, at the ref's version, and `trix` in
+       `packages/lexxy`, at the version the ref's
+       `test/dummy/app/views/trix_posts/_form.html.erb` loads.
+       In the same commit, set `version` to the new version directory in the
+       `sources` entry of every `packages/*/parity.config.ts` (and
+       `examples/**/parity.config.ts`) naming the source: `checkPackageSources`
+       refuses to load the root `parity.config.ts` until they all agree.
    - The dry-run report and, if one is needed, the seeded ledger
      (`vendor/<source>/bump-ledger/pairs/<package>.json` and `<source>.tests.json`).
    - `pnpm vendor:recite --check`, saved as
