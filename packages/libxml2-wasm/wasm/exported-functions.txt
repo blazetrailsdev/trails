@@ -95,8 +95,17 @@ _xmlRelaxNGValidateDoc
 _xmlRemoveProp
 _xmlReplaceNode
 _xmlResetLastError
+_xmlSAX2EntityDecl
+_xmlSAX2ExternalSubset
 _xmlSAX2GetEntity
+_xmlSAX2GetParameterEntity
+_xmlSAX2HasExternalSubset
+_xmlSAX2HasInternalSubset
+_xmlSAX2InternalSubset
+_xmlSAX2IsStandalone
+_xmlSAX2ResolveEntity
 _xmlSAX2StartDocument
+_xmlSAX2UnparsedEntityDecl
 _xmlSaveClose
 _xmlSaveDoc
 _xmlSaveSetIndentString
@@ -120,6 +129,7 @@ _xmlSetWinPathEnabled
 _xmlSplitQName2
 _xmlStrdup
 _xmlSwitchEncodingName
+_xmlTextMerge
 _xmlUnlinkNode
 _xmlXIncludeFreeContext
 _xmlXIncludeNewContext

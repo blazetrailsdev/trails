@@ -6,6 +6,9 @@ import type {
 import type { DefaultTreeAdapterMap, Token } from "parse5";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Encoding } from "@blazetrails/ruby-compat/encoding";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -66,6 +69,7 @@ export class Node {
   static readonly PI_NODE = 7;
   static readonly COMMENT_NODE = 8;
   static readonly DOCUMENT_NODE = 9;
+  static readonly DOCUMENT_TYPE_NODE = 10;
   static readonly DOCUMENT_FRAG_NODE = 11;
   static readonly HTML_DOCUMENT_NODE = 13;
   static readonly DTD_NODE = 14;
@@ -426,16 +430,14 @@ export class Node {
     );
   }
 
-  /** @inventedArm xmlHasNsProp — CONVERGEABLE nokogiri-node-get-calls-xml-get-prop */
   get(name: string | null): string | null {
     if (name == null) return null;
 
     if (isParse5Node(this._node)) return Parse5.get.call(this, name);
-    if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return null;
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;
-    const attribute = String(name);
-    let prop: number;
+    const attribute = stringValueCStr(String(name));
+    let value: string | null;
 
     const colon = attribute.indexOf(":");
     if (colon !== -1) {
@@ -444,17 +446,15 @@ export class Node {
 
       const ns = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(node), node, prefix);
       if (ns) {
-        prop = libxml.xmlHasNsProp(node, attrName, libxml.XmlNsStruct.href(ns));
+        value = libxml.xmlGetNsProp(node, attrName, libxml.XmlNsStruct.href(ns));
       } else {
-        prop = libxml.xmlHasNsProp(node, attribute, null);
+        value = libxml.xmlGetProp(node, attribute);
       }
     } else {
-      prop = libxml.xmlHasNsProp(node, attribute, null);
+      value = libxml.xmlGetNoNsProp(node, attribute);
     }
 
-    if (!prop) return null;
-
-    return (libxml.createNode(prop) as LibXmlAttribute).value;
+    return value;
   }
 
   attributeWithNs(name: string, namespace: string | null): Attr | null {
@@ -479,6 +479,7 @@ export class Node {
   }
 
   get internalSubset(): DTD | null {
+    if (isParse5Node(this._node)) return Parse5.getIntSubset();
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;
 
@@ -486,6 +487,32 @@ export class Node {
 
     const doc = libxml.XmlTreeCommonStruct.doc(node);
     const dtd = libxml.xmlGetIntSubset(doc);
+
+    if (!dtd) return null;
+
+    return nokoXmlNodeWrap(null, dtd, this.document) as unknown as DTD;
+  }
+
+  createInternalSubset(
+    name: string | null,
+    externalId: string | null,
+    systemId: string | null,
+  ): DTD | null {
+    if (isParse5Node(this._node)) return Parse5.createIntSubset();
+    const libxml = Nokogiri.LibXml2!;
+
+    const doc = libxml.XmlTreeCommonStruct.doc(this.pointerId);
+
+    if (libxml.xmlGetIntSubset(doc)) {
+      throw new RuntimeError("Document already has an internal subset");
+    }
+
+    const dtd = libxml.xmlCreateIntSubset(
+      doc,
+      name == null ? null : stringValueCStr(name),
+      externalId == null ? null : stringValueCStr(externalId),
+      systemId == null ? null : stringValueCStr(systemId),
+    );
 
     if (!dtd) return null;
 
@@ -576,14 +603,13 @@ export class Node {
     libxml.xmlNodeSetContent(this.pointerId, content);
   }
 
-  /** @missingRailsCall xmlEncodeSpecialChars — CONVERGEABLE nokogiri-libxml2-wasm-encode-special-chars */
   encodeSpecialChars(string: string): string {
-    return string
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/\r/g, "&#13;");
+    if (isParse5Node(this._node)) return Parse5.encodeSpecialChars(string);
+    const libxml = Nokogiri.LibXml2!;
+    return libxml.xmlEncodeSpecialChars(
+      libxml.XmlTreeCommonStruct.doc(this.pointerId),
+      stringValueCStr(string),
+    );
   }
 
   text(): string {
@@ -834,12 +860,19 @@ export class Node {
     if (isParse5Node(this._node))
       return Parse5.nativeWriteTo.call(this, io, encoding, indentString, options);
     const libxml = Nokogiri.LibXml2!;
-    const handler = new libxml.XmlStringOutputBufferHandler();
-    const savectx = libxml.xmlSaveToIO(handler, encoding, options);
+    const chunks: Uint8Array[] = [];
+    const write = (buf: Uint8Array): number => (chunks.push(buf.slice()), buf.length);
+    const savectx = libxml.xmlSaveToIO({ write, close: () => true }, encoding, options);
     libxml.xmlSaveSetIndentString(savectx, indentString);
     libxml.xmlSaveTree(savectx, this.pointerId);
     libxml.xmlSaveClose(savectx);
-    io.write(handler.result);
+    const bytes = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    io.write(encode(forceEncoding(bytes, encoding ?? Encoding.UTF_8), Encoding.UTF_8) as string);
     return io;
   }
 
@@ -928,26 +961,20 @@ export class Node {
   /** @internal */
   protected addNextSiblingNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.addNextSiblingNode.call(this, node);
-    Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
-    Nokogiri.LibXml2!.xmlAddNextSibling(this.pointerId, node.pointerId);
-    relinkNamespace(node);
+    reparentNodeWith(this, node, Nokogiri.LibXml2!.xmlAddNextSibling);
   }
 
   /** @internal */
   protected addPreviousSiblingNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.addPreviousSiblingNode.call(this, node);
-    Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
-    Nokogiri.LibXml2!.xmlAddPrevSibling(this.pointerId, node.pointerId);
-    relinkNamespace(node);
+    reparentNodeWith(this, node, Nokogiri.LibXml2!.xmlAddPrevSibling);
   }
 
-  /**
-   * @internal
-   * @missingRailsCall xmlReplaceNode — CONVERGEABLE nokogiri-libxml2-wasm-replace-node
-   */
+  /** @internal */
   protected replaceNode(node: Node): void {
-    this.addPreviousSiblingNode(node);
-    this.unlink();
+    if (isParse5Node(this._node)) return Parse5.replaceNode.call(this, node);
+    reparentNodeWith(this, node, xmlReplaceNodeWrapper);
+    nokoXmlDocumentPinNode(this.pointerId, this.document);
   }
 
   /** @internal */
@@ -989,9 +1016,7 @@ export class Node {
   /** @internal */
   addChildNode(node: Node): void {
     if (isParse5Node(this._node)) return Parse5.addChildNode.call(this, node);
-    Nokogiri.LibXml2!.xmlUnlinkNode(node.pointerId);
-    Nokogiri.LibXml2!.xmlAddChild(this.pointerId, node.pointerId);
-    relinkNamespace(node);
+    reparentNodeWith(this, node, Nokogiri.LibXml2!.xmlAddChild);
   }
 
   /** @internal */
@@ -1006,36 +1031,114 @@ export class Node {
   }
 }
 
-/**
- * @internal
- * @missingRailsCall xmlSplitQName2 — CONVERGEABLE nokogiri-relink-namespace-qname-and-nsdef-arms
- */
-function relinkNamespace(reparented: Node): void {
+/** @internal */
+function relinkNamespace(reparented: number, rbDocument: unknown): void {
   const libxml = Nokogiri.LibXml2!;
-  const cReparented = reparented.pointerId;
+  const { XmlNodeStruct, XmlNsStruct } = libxml;
+  const type = XmlNodeStruct.type(reparented);
+  const doc = XmlNodeStruct.doc(reparented);
 
-  if (reparented.type !== Node.ELEMENT_NODE) return;
+  if (type !== Node.ATTRIBUTE_NODE && type !== Node.ELEMENT_NODE) return;
 
-  const cNs = libxml.XmlNodeStruct.namespace(cReparented);
-  if (!cNs || !libxml.XmlNsStruct.prefix(cNs)) {
-    if (!reparented.name!.includes(":")) {
-      const ns = libxml.xmlSearchNs(libxml.XmlTreeCommonStruct.doc(cReparented), cReparented, null);
+  const reparentedNs = XmlNodeStruct.namespace(reparented);
+  if (!reparentedNs || !XmlNsStruct.prefix(reparentedNs)) {
+    const [name, prefix] = libxml.xmlSplitQName2(XmlNodeStruct.name_(reparented));
 
-      if (ns) libxml.xmlSetNs(cReparented, ns);
+    if (type === Node.ATTRIBUTE_NODE) {
+      if (prefix === null || prefix === "xmlns") return;
+    }
+
+    const ns = libxml.xmlSearchNs(doc, reparented, prefix);
+
+    if (ns) {
+      libxml.xmlNodeSetName(reparented, name);
+      libxml.xmlSetNs(reparented, ns);
     }
   }
 
-  if (!libxml.XmlTreeCommonStruct.parent(cReparented)) return;
+  const parent = XmlNodeStruct.parent(reparented);
+  if (type !== Node.ELEMENT_NODE || !parent) return;
 
-  const cDoc = libxml.XmlTreeCommonStruct.doc(cReparented);
-  const cParent = libxml.XmlTreeCommonStruct.parent(cReparented);
   if (
-    !libxml.XmlNodeStruct.namespace(cReparented) &&
-    cDoc !== cParent &&
-    (reparented.document as Document | null)?.namespaceInheritance === true
+    !XmlNodeStruct.namespace(reparented) &&
+    doc !== parent &&
+    (rbDocument as Document).namespaceInheritance === true
   ) {
-    libxml.xmlSetNs(cReparented, libxml.XmlNodeStruct.namespace(cParent));
+    libxml.xmlSetNs(reparented, XmlNodeStruct.namespace(parent));
   }
+
+  if (XmlNodeStruct.nsDef(reparented)) {
+    let curr = XmlNodeStruct.nsDef(reparented);
+    let prev = 0;
+
+    while (curr) {
+      const ns = libxml.xmlSearchNs(doc, parent, XmlNsStruct.prefix(curr) || null);
+      if (ns && ns !== curr && XmlNsStruct.href(ns) === XmlNsStruct.href(curr)) {
+        if (prev) {
+          XmlNsStruct.setNext(prev, XmlNsStruct.next(curr));
+        } else {
+          XmlNodeStruct.setNsDef(reparented, XmlNsStruct.next(curr));
+        }
+        nokoXmlDocumentPinNamespace(curr, rbDocument);
+      } else {
+        prev = curr;
+      }
+      curr = XmlNsStruct.next(curr);
+    }
+  }
+
+  const currentNs = XmlNodeStruct.namespace(reparented);
+  if (currentNs) {
+    const prefix = XmlNsStruct.prefix(currentNs);
+    const ns = libxml.xmlSearchNs(doc, reparented, prefix || null);
+    if (
+      ns &&
+      ns !== currentNs &&
+      XmlNsStruct.prefix(ns) === prefix &&
+      XmlNsStruct.href(ns) === XmlNsStruct.href(currentNs)
+    ) {
+      libxml.xmlSetNs(reparented, ns);
+    }
+  }
+
+  if (!XmlNodeStruct.namespace(reparented)) return;
+
+  let child = XmlNodeStruct.children(reparented);
+  while (child) {
+    relinkNamespace(child, rbDocument);
+    child = XmlNodeStruct.next(child);
+  }
+
+  if (type === Node.ELEMENT_NODE) {
+    let attr = XmlNodeStruct.properties(reparented);
+    while (attr) {
+      relinkNamespace(attr, rbDocument);
+      attr = XmlNodeStruct.next(attr);
+    }
+  }
+}
+
+/** @internal */
+function xmlReplaceNodeWrapper(pivot: number, newNode: number): number {
+  const libxml = Nokogiri.LibXml2!;
+  const { next, prev, type } = libxml.XmlTreeCommonStruct;
+
+  let retval = libxml.xmlReplaceNode(pivot, newNode);
+
+  if (retval === pivot) {
+    retval = newNode;
+  }
+
+  if (retval && type(retval) === Node.TEXT_NODE) {
+    if (prev(retval) && type(prev(retval)) === Node.TEXT_NODE) {
+      retval = libxml.xmlTextMerge(prev(retval), retval);
+    }
+    if (next(retval) && type(next(retval)) === Node.TEXT_NODE) {
+      retval = libxml.xmlTextMerge(retval, next(retval));
+    }
+  }
+
+  return retval;
 }
 
 /** @internal */
@@ -1074,6 +1177,139 @@ function nokoXmlNodeXincludeElementP(cNode: number): boolean {
 }
 
 /** @internal */
+function raiseIfAncestorOfSelf(self: number): void {
+  const { name_, parent } = Nokogiri.LibXml2!.XmlTreeCommonStruct;
+  for (let ancestor = parent(self); ancestor; ancestor = parent(ancestor)) {
+    if (self === ancestor) {
+      throw new RuntimeError(`cycle detected: node '${name_(self)}' is an ancestor of itself`);
+    }
+  }
+}
+
+/** @internal */
+function reparentNodeWith(
+  pivotObj: Node,
+  reparenteeObj: Node,
+  prf: (pivot: number, reparentee: number) => number,
+): Node {
+  const libxml = Nokogiri.LibXml2!;
+  const { doc, next, type } = libxml.XmlTreeCommonStruct;
+  const { XmlNodeStruct, XmlNsStruct } = libxml;
+  let originalNsPrefixIsDefault = false;
+
+  if (!(reparenteeObj instanceof Node)) {
+    throw new ArgumentError("node must be a Nokogiri::XML::Node");
+  }
+  if (reparenteeObj instanceof XML.Document) {
+    throw new ArgumentError("node must be a Nokogiri::XML::Node");
+  }
+
+  let reparentee = reparenteeObj.pointerId;
+  const pivot = pivotObj.pointerId;
+
+  const parent = prf === libxml.xmlAddChild ? pivot : libxml.XmlTreeCommonStruct.parent(pivot);
+
+  ok: if (parent) {
+    switch (type(parent)) {
+      case Node.DOCUMENT_NODE:
+      case Node.HTML_DOCUMENT_NODE:
+        switch (type(reparentee)) {
+          case Node.ELEMENT_NODE:
+          case Node.PI_NODE:
+          case Node.COMMENT_NODE:
+          case Node.DOCUMENT_TYPE_NODE:
+          case Node.TEXT_NODE:
+          case Node.CDATA_SECTION_NODE:
+          case Node.ENTITY_REF_NODE:
+            break ok;
+        }
+        break;
+      case Node.DOCUMENT_FRAG_NODE:
+      case Node.ENTITY_REF_NODE:
+      case Node.ELEMENT_NODE:
+        switch (type(reparentee)) {
+          case Node.ELEMENT_NODE:
+          case Node.PI_NODE:
+          case Node.COMMENT_NODE:
+          case Node.TEXT_NODE:
+          case Node.CDATA_SECTION_NODE:
+          case Node.ENTITY_REF_NODE:
+            break ok;
+        }
+        break;
+      case Node.ATTRIBUTE_NODE:
+        switch (type(reparentee)) {
+          case Node.TEXT_NODE:
+          case Node.ENTITY_REF_NODE:
+            break ok;
+        }
+        break;
+    }
+
+    throw new ArgumentError(`cannot reparent ${rbModName(rbObjClass(reparenteeObj))} there`);
+  }
+
+  const originalReparentee = reparentee;
+
+  if (doc(reparentee) !== doc(pivot) || type(reparentee) === Node.TEXT_NODE) {
+    if (type(reparentee) === Node.TEXT_NODE) {
+      nodeCaches.get(reparenteeObj.document as object)?.delete(reparentee);
+    }
+
+    const originalNs = XmlNodeStruct.namespace(reparentee);
+    if (originalNs && !XmlNsStruct.prefix(originalNs)) originalNsPrefixIsDefault = true;
+
+    nokoXmlDocumentPinNode(reparentee, reparenteeObj.document);
+
+    if (!(reparentee = libxml.xmlDocCopyNode(reparentee, doc(pivot), 1))) {
+      throw new RuntimeError("Could not reparent node (xmlDocCopyNode)");
+    }
+
+    const ns = XmlNodeStruct.namespace(reparentee);
+    if (originalNsPrefixIsDefault && ns && XmlNsStruct.prefix(ns)) {
+      libxml.free(XmlNsStruct.prefix_(ns));
+      XmlNsStruct.setPrefix(ns, 0);
+    }
+  }
+
+  libxml.xmlUnlinkNode(originalReparentee);
+
+  const nextText = next(pivot);
+  if (
+    prf !== libxml.xmlAddPrevSibling &&
+    prf !== libxml.xmlAddNextSibling &&
+    prf !== libxml.xmlAddChild &&
+    type(reparentee) === Node.TEXT_NODE &&
+    nextText &&
+    type(nextText) === Node.TEXT_NODE
+  ) {
+    const newNextText = libxml.xmlDocCopyNode(nextText, doc(pivot), 1);
+
+    libxml.xmlUnlinkNode(nextText);
+    nokoXmlDocumentPinNode(nextText, pivotObj.document);
+
+    libxml.xmlAddNextSibling(pivot, newNextText);
+  }
+
+  const reparented = prf(pivot, reparentee);
+  if (!reparented) throw new RuntimeError("Could not reparent node");
+
+  Object.assign(reparenteeObj, {
+    _node: libxml.createNode(reparented),
+    document: pivotObj.document,
+  });
+  const reparentedObj = nokoXmlNodeWrap(null, reparented, pivotObj.document);
+
+  reparentedObj.decorateBang();
+
+  raiseIfAncestorOfSelf(reparented);
+
+  relinkNamespace(reparented, pivotObj.document);
+
+  return reparentedObj;
+}
+
+/** @internal */
 export const unlinkedNodes = new WeakMap<object, Set<number>>();
 
 /** @internal */
@@ -1081,6 +1317,11 @@ export function nokoXmlDocumentPinNode(node: number, rbDocument: unknown): void 
   let tuple = unlinkedNodes.get(rbDocument as object);
   if (tuple === undefined) unlinkedNodes.set(rbDocument as object, (tuple = new Set()));
   tuple.add(node);
+}
+
+/** @internal */
+export function nokoXmlDocumentPinNamespace(ns: number, rbDocument: unknown): void {
+  nokoXmlDocumentPinNode(ns, rbDocument);
 }
 
 /** @internal */

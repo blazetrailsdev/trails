@@ -42,13 +42,36 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     typeof import("libxml2-wasm/lib/libxml2.mjs"),
     | "XmlDocStruct"
     | "XmlErrorStruct"
+    | "XmlNodeStruct"
+    | "XmlNsStruct"
     | "XmlTreeCommonStruct"
     | "xmlAddDocEntity"
+    | "xmlCreateIntSubset"
+    | "xmlEncodeSpecialChars"
+    | "xmlGetNoNsProp"
+    | "xmlGetNsProp"
+    | "xmlGetProp"
     | "xmlHashScan"
     | "xmlNewDoc"
     | "xmlNewDocPI"
+    | "xmlNodeSetName"
     | "xmlReadIO"
+    | "xmlSplitQName2"
+    | "xmlStrdup"
   > & {
+    xmlCreateIntSubset(
+      doc: number,
+      name: string | null,
+      externalId: string | null,
+      systemId: string | null,
+    ): number;
+    xmlEncodeSpecialChars(doc: number, input: string): string;
+    xmlGetNoNsProp(node: number, name: string): string | null;
+    xmlGetNsProp(node: number, name: string, nameSpace: string): string | null;
+    xmlGetProp(node: number, name: string): string | null;
+    xmlNodeSetName(node: number, name: string | null): void;
+    xmlSplitQName2(name: string): [name: string | null, prefix: string | null];
+    xmlStrdup(cur: string): number;
     xmlNewDoc(version: string): number;
     xmlNewDocPI(doc: number, name: string, content: string): number;
     xmlAddDocEntity(
@@ -91,7 +114,28 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       ExternalID(ptr: number): number;
       SystemID(ptr: number): number;
     };
-    XmlDocStruct: { version(ptr: number): string; extSubset(ptr: number): number };
+    XmlDocStruct: {
+      version(ptr: number): string;
+      extSubset(ptr: number): number;
+      encoding(ptr: number): number;
+      setEncoding(ptr: number, encoding: number): void;
+      URL(ptr: number): number;
+    };
+    XmlNodeStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlNodeStruct & {
+      setNamespace(ptr: number, ns: number): void;
+      setNsDef(ptr: number, ns: number): void;
+    };
+    XmlNsStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlNsStruct & {
+      setNext(ptr: number, next: number): void;
+      prefix_(ptr: number): number;
+      setPrefix(ptr: number, prefix: number): void;
+    };
+    XmlSAXHandlerStruct: { size: number; set(ptr: number, field: string, value: number): void };
+    XmlParserCtxtStruct: {
+      sax(ptr: number): number;
+      setSax(ptr: number, sax: number): void;
+      setUserData(ptr: number, userData: number): void;
+    };
     XmlErrorStruct: Record<string, (ptr: number) => number>;
     XmlDtdStruct: {
       attributes(ptr: number): number;

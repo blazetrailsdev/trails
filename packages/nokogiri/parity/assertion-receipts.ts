@@ -21,6 +21,16 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
           "xml/test_document.rb:683 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); a JS heap has no C allocations to check",
       },
     ],
+  "nokogiri:xml/test_document.rb › TestDocument › Nokogiri::XML::Document › encoding setter raising":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_document.rb:694 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
   "nokogiri:xml/test_document.rb › TestDocument › Nokogiri::XML::Document › ignore unknown namespace":
     [
       {

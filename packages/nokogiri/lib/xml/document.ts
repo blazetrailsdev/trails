@@ -24,6 +24,7 @@ import * as Searchable from "./searchable.js";
 import {
   Node,
   nodeCaches,
+  nokoXmlDocumentPinNamespace,
   nokoXmlDocumentPinNode,
   nokoXmlNamespaceWrap,
   nokoXmlNodeWrap,
@@ -71,23 +72,43 @@ export class Document extends Node {
   errors: SyntaxError[] = [];
   private _decorators: Map<unknown, object[]> | null = null;
   namespaceInheritance = false;
-  url: string | null = null;
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE nokogiri-xml-document-url-encoding-from-c-doc
-   */
-  private _encoding: string | null = null;
-
   private _doc: LibXmlDocument | Parse5Document | null;
 
   get encoding(): string | null {
-    nokoXmlDocumentUnwrap(this);
-    return this._encoding;
+    const doc = nokoXmlDocumentUnwrap(this);
+    if (isParse5Node(this._node)) return Parse5.getDocEncoding(doc);
+
+    const libxml = Nokogiri.LibXml2!;
+    const encoding = libxml.XmlDocStruct.encoding(this.pointerId);
+    if (!encoding) return null;
+    return libxml.UTF8ToString(encoding);
   }
 
   set encoding(encoding: string) {
+    const doc = nokoXmlDocumentUnwrap(this);
+    if (isParse5Node(this._node)) {
+      Parse5.setDocEncoding(doc, stringValueCStr(encoding));
+      return;
+    }
+
+    const libxml = Nokogiri.LibXml2!;
+    const newEncoding = libxml.xmlStrdup(stringValueCStr(encoding));
+
+    if (libxml.XmlDocStruct.encoding(this.pointerId)) {
+      libxml.free(libxml.XmlDocStruct.encoding(this.pointerId));
+    }
+
+    libxml.XmlDocStruct.setEncoding(this.pointerId, newEncoding);
+  }
+
+  get url(): string | null {
     nokoXmlDocumentUnwrap(this);
-    this._encoding = stringValueCStr(encoding);
+    const libxml = Nokogiri.LibXml2!;
+
+    const url = libxml.XmlDocStruct.URL(this.pointerId);
+    if (url) return libxml.UTF8ToString(url);
+
+    return null;
   }
 
   constructor(version: string | null = null, ..._args: unknown[]) {
@@ -211,7 +232,6 @@ export class Document extends Node {
     }
 
     const document = nokoXmlDocumentWrap(this, cDocument);
-    document.url = url;
     document.errors = rbErrors;
     return document;
   }
@@ -253,7 +273,6 @@ export class Document extends Node {
     }
 
     const document = nokoXmlDocumentWrap(this, cDocument);
-    document.url = url;
     document.errors = rbErrors;
     return document;
   }
@@ -389,6 +408,14 @@ export class Document extends Node {
     }
 
     return rbIo.result;
+  }
+
+  removeNamespacesBang(): this {
+    nokoXmlDocumentUnwrap(this);
+    if (isParse5Node(this._node)) return Parse5.removeNamespaces();
+
+    recursivelyRemoveNamespacesFromNode(this.pointerId, this);
+    return this;
   }
 
   /**
@@ -619,6 +646,39 @@ rbModUndefMethod(
 
 include(Document, Searchable);
 XML.Document = Document;
+
+/** @internal */
+function recursivelyRemoveNamespacesFromNode(node: number, rbDocument: Document): void {
+  const libxml = Nokogiri.LibXml2!;
+  const { XmlNodeStruct, XmlNsStruct } = libxml;
+  const type = XmlNodeStruct.type(node);
+
+  libxml.xmlSetNs(node, 0);
+
+  for (let child = XmlNodeStruct.children(node); child; child = XmlNodeStruct.next(child)) {
+    recursivelyRemoveNamespacesFromNode(child, rbDocument);
+  }
+
+  if (
+    (type === Node.ELEMENT_NODE || type === Node.XINCLUDE_START || type === Node.XINCLUDE_END) &&
+    XmlNodeStruct.nsDef(node)
+  ) {
+    let curr = XmlNodeStruct.nsDef(node);
+    while (curr) {
+      nokoXmlDocumentPinNamespace(curr, rbDocument);
+      curr = XmlNsStruct.next(curr);
+    }
+    XmlNodeStruct.setNsDef(node, 0);
+  }
+
+  if (type === Node.ELEMENT_NODE && XmlNodeStruct.properties(node)) {
+    let property = XmlNodeStruct.properties(node);
+    while (property) {
+      if (XmlNodeStruct.namespace(property)) XmlNodeStruct.setNamespace(property, 0);
+      property = XmlNodeStruct.next(property);
+    }
+  }
+}
 
 type C14nBlock = (node: Node | Namespace, parent: Node | null) => unknown;
 
