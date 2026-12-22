@@ -2,8 +2,8 @@ import { DateTime, Time } from "@blazetrails/date";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { uniq } from "@blazetrails/ruby-compat/array";
-import { Marshal, TopLevel, constSet } from "@blazetrails/ruby-compat";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { Marshal, RangeError, TopLevel, constSet, rbDbl2num } from "@blazetrails/ruby-compat";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -17,6 +17,8 @@ import {
   LinkedTimezone,
   LinkedTimezoneInfo,
   TZInfo,
+  TimeWithOffset,
+  TimestampWithOffset,
   TimezoneProxy,
   PeriodNotFound,
   Timestamp,
@@ -35,7 +37,9 @@ import {
   assertEqualWithOffsetAndTimezoneOffset,
   assertRaises,
   timeTypesHelpers,
-  type TimeTypesTimeHelper,
+  TimeTypesDateTimeHelper,
+  TimeTypesTimeHelper,
+  TimeTypesTimestampHelper,
 } from "./support/test-utils.js";
 
 class BaseTestTimezone extends Timezone {
@@ -247,6 +251,17 @@ function assertRaisesPeriodNotFound(time: unknown, block: () => unknown): void {
   expect(error.message).toBe(`${strftime(time, "%Y-%m-%d %H:%M:%S")} is an invalid local time.`);
 }
 
+function britishSummerTime(): { o2: TimezoneOffset; period: TransitionsTimezonePeriod } {
+  const o1 = new TimezoneOffset(0, 0, "GMT");
+  const o2 = new TimezoneOffset(0, 3600, "BST");
+
+  const period = new TransitionsTimezonePeriod(
+    new TimezoneTransition(o2, o1, Time.utc(2005, 3, 27, 2, 0, 0).toI()),
+    new TimezoneTransition(o1, o2, Time.utc(2005, 10, 30, 1, 0, 0).toI()),
+  );
+  return { o2, period };
+}
+
 function strftime(time: unknown, format: string): string {
   if (time instanceof Object && "strftime" in time) {
     return (time as { strftime(format: string): string }).strftime(format);
@@ -272,6 +287,7 @@ describe("TCTimezone", () => {
   afterEach(() => {
     Timezone.defaultDst = origDefaultDst;
     DataSource.set(origDataSource);
+    vi.restoreAllMocks();
   });
 
   it("default dst initial value", () => {
@@ -654,6 +670,30 @@ describe("TCTimezone", () => {
         ).localToUtc(h.time(2005, 6, 18, 16, 24, 23, new Rational(567, 1000))),
       );
     });
+  });
+
+  it("local to utc local time input", () => {
+    const ts = Timestamp.create(2005, 6, 18, 16, 24, 23, 0);
+    const tz = new TestTimezone("Europe/London", null, [britishSummerTime().period], ts);
+    const o = new TimezoneOffset(10800, 0, "TEST");
+
+    timeTypesHelpers((helper) => {
+      const h = helper as TimeTypesTimeHelper;
+      assertEqualWithOffsetAndClass(
+        h.outputTime(2005, 6, 18, 15, 24, 23, 0, "utc"),
+        tz.localToUtc(h.timeWithOffset(o, 2005, 6, 18, 16, 24, 23, 0)),
+      );
+    });
+  });
+
+  it("local to utc local timestamp without offset input", () => {
+    const ts = Timestamp.create(2005, 6, 18, 16, 24, 23, 0);
+    const tz = new TestTimezone("Europe/London", null, [britishSummerTime().period], ts);
+
+    assertEqualWithOffsetAndClass(
+      Timestamp.create(2005, 6, 18, 15, 24, 23, 0, "utc"),
+      tz.localToUtc(TimestampWithOffset.create(2005, 6, 18, 16, 24, 23)),
+    );
   });
 
   it("local to utc ambiguous", () => {
@@ -1068,6 +1108,30 @@ describe("TCTimezone", () => {
   // PERMANENT-SKIP: upstream — Object#taint is a no-op or undefined (test_utils.rb:524-534)
   it.skip("get tainted and frozen not previously loaded", () => {});
 
+  it("new no args", () => {
+    const tz = new Timezone();
+
+    assertRaisesUnknownTimezone(() => tz.identifier);
+    assertRaisesUnknownTimezone(() => tz.friendlyIdentifier());
+    assertRaisesUnknownTimezone(() => tz.now());
+    assertRaisesUnknownTimezone(() => tz.currentPeriodAndTime());
+    assertRaisesUnknownTimezone(() => tz.canonicalIdentifier);
+    assertRaisesUnknownTimezone(() => tz.canonicalZone());
+
+    timeTypesHelpers((h) => {
+      const time = h.time(2006, 1, 1, 1, 0, 0) as Time;
+      assertRaisesUnknownTimezone(() => tz.utcToLocal(time));
+      assertRaisesUnknownTimezone(() => tz.toLocal(time));
+      assertRaisesUnknownTimezone(() => tz.localToUtc(time));
+      assertRaisesUnknownTimezone(() => tz.periodFor(time));
+      assertRaisesUnknownTimezone(() => tz.periodForUtc(time));
+      assertRaisesUnknownTimezone(() => tz.periodsForLocal(time));
+      assertRaisesUnknownTimezone(() => tz.periodForLocal(time));
+      assertRaisesUnknownTimezone(() => tz.transitionsUpTo(time));
+      assertRaisesUnknownTimezone(() => tz.offsetsUpTo(time));
+    });
+  });
+
   it("all", () => {
     const all = Timezone.all();
     const expected = DataSource.get()
@@ -1206,6 +1270,47 @@ describe("TCTimezone", () => {
     expect(new TestTimezone("Etc/GMT+1").toString()).toBe("Etc - GMT+1");
     expect(new TestTimezone("UTC").toString()).toBe("UTC");
   });
+
+  it("now", () => {
+    const { o2, period } = britishSummerTime();
+    const now = Time.utc(2005, 6, 18, 16, 24, 23).localtime();
+    const tz = new TestTimezone("Europe/London", period, [], Timestamp.for(now));
+    vi.spyOn(Time, "now").mockReturnValue(now);
+
+    assertEqualWithOffsetAndTimezoneOffset(
+      (TimeWithOffset.new(2005, 6, 18, 17, 24, 23, 3600) as TimeWithOffset).setTimezoneOffset(o2),
+      tz.now(),
+    );
+  });
+
+  it("current period", () => {
+    const { period } = britishSummerTime();
+    const now = Time.utc(2005, 6, 18, 16, 24, 23).localtime();
+    const tz = new TestTimezone("Europe/London", period, [], now);
+    vi.spyOn(Time, "now").mockReturnValue(now);
+
+    expect(tz.currentPeriod()).toBe(period);
+  });
+
+  for (const [name, method] of [
+    ["current period and time", "currentPeriodAndTime"],
+    ["current time and period", "currentTimeAndPeriod"],
+  ] as const) {
+    it(name, () => {
+      const { o2, period } = britishSummerTime();
+      const now = Time.utc(2005, 6, 18, 16, 24, 23).localtime();
+      const tz = new TestTimezone("Europe/London", period, [], Timestamp.for(now));
+      vi.spyOn(Time, "now").mockReturnValue(now);
+
+      const current = tz[method]();
+      expect(current.length).toBe(2);
+      assertEqualWithOffsetAndTimezoneOffset(
+        (TimeWithOffset.new(2005, 6, 18, 17, 24, 23, 3600) as TimeWithOffset).setTimezoneOffset(o2),
+        current[0],
+      );
+      expect(current.at(-1)).toBe(period);
+    });
+  }
 
   it("compare", () => {
     expect(new TestTimezone("Europe/London").compareTo(new TestTimezone("Europe/London"))).toBe(0);
@@ -1515,6 +1620,13 @@ describe("TCTimezone", () => {
     });
   });
 
+  it("period for local nil", () => {
+    const tz = Timezone.get("Europe/London");
+
+    const error = assertRaises(ArgumentError, () => tz.periodForLocal(null as unknown as Time));
+    expect(error.message).toMatch(/\blocal_time\b/);
+  });
+
   it("period for local unsupported", () => {
     const tz = Timezone.get("Europe/London");
     const t = Time.utc(2004, 10, 31, 1, 30, 0).toI();
@@ -1554,6 +1666,201 @@ describe("TCTimezone", () => {
     const error = assertRaises(ArgumentError, () => tz.offsetsUpTo(to, from as unknown as Time));
     expect(error.message).toMatch(/\bInteger\b/);
   });
+
+  for (const [method, h] of [
+    ["localTime", new TimeTypesTimeHelper()],
+    ["localDatetime", new TimeTypesDateTimeHelper()],
+    ["localTimestamp", new TimeTypesTimestampHelper()],
+  ] as const) {
+    const name = `local ${h.type}`;
+    const notCalled = () => {
+      throw new BlockCalled("should not be called");
+    };
+
+    const o1 = new TimezoneOffset(-18000, 0, "EST");
+    const o2 = new TimezoneOffset(-18000, 3600, "EDT");
+
+    const t1 = new TimezoneTransition(o2, o1, Time.utc(2004, 4, 4, 8, 0, 0).toI());
+    const t2 = new TimezoneTransition(o1, o2, Time.utc(2004, 10, 31, 6, 0, 0).toI());
+    const t3 = new TimezoneTransition(o2, o1, Time.utc(2005, 4, 3, 8, 0, 0).toI());
+
+    const p1 = new TransitionsTimezonePeriod(t1, t2);
+    const p2 = new TransitionsTimezonePeriod(t2, t3);
+
+    const ts = Timestamp.create(2004, 10, 31, 1, 30, 0);
+    const tz = new TestTimezone("America/New_York", null, [p1, p2], ts);
+    const args = [2004, 10, 31, 1, 30, 0, 0] as const;
+
+    const assertLocal = (
+      offset: TimezoneOffset,
+      tz: Timezone,
+      args: readonly [number, number, number, number, number, number, number | Rational],
+      dst?: boolean | null,
+      block?: Parameters<Timezone["localTime"]>[8],
+    ) =>
+      assertEqualWithOffsetAndClass(
+        h.timeWithOffset(offset, ...args),
+        tz[method](...args, dst, block),
+      );
+
+    it(name, () => {
+      const { o2, period } = britishSummerTime();
+
+      for (const subSecond of [0, new Rational(567, 1000)]) {
+        const args = [2005, 6, 18, 16, 24, 23, subSecond] as const;
+        const tz = new TestTimezone("Europe/London", null, [period], Timestamp.create(...args));
+        assertLocal(o2, tz, args);
+      }
+    });
+
+    it(`${name} not found`, () => {
+      const ts = Timestamp.create(2004, 4, 4, 2, 30, 0);
+      const tz = new TestTimezone("America/New_York", null, [], ts);
+      assertRaisesPeriodNotFound(ts, () => tz[method](2004, 4, 4, 2, 30, 0));
+    });
+
+    it(`${name} ambiguous`, () => {
+      assertRaisesAmbiguousTime(ts, () => tz[method](...args));
+    });
+
+    for (const [dst, set, other] of [
+      [true, o2, o1],
+      [false, o1, o2],
+    ] as const) {
+      it(`${name} default dst set ${dst}`, () => {
+        Timezone.defaultDst = dst;
+
+        assertLocal(set, tz, args);
+        assertLocal(set, tz, args, dst);
+        assertLocal(other, tz, args, !dst);
+        assertRaisesAmbiguousTime(ts, () => tz[method](...args, null));
+        assertLocal(set, tz, args, undefined, notCalled);
+      });
+    }
+
+    it(`${name} default dst flag resolved`, () => {
+      assertLocal(o2, tz, args, true);
+      assertLocal(o1, tz, args, false);
+      assertLocal(o2, tz, args, true, notCalled);
+      assertLocal(o1, tz, args, false, notCalled);
+    });
+
+    it(`${name} default dst block called`, () => {
+      assertRaises(BlockCalled, () =>
+        tz[method](...args, undefined, (periods) => {
+          expect(periods).toEqual([p1, p2]);
+          throw new BlockCalled("should be raised");
+        }),
+      );
+
+      assertLocal(o2, tz, args, undefined, (periods) => periods[0]);
+      assertLocal(o1, tz, args, undefined, (periods) => periods.at(-1)!);
+      assertLocal(o2, tz, args, undefined, (periods) => [periods[0]]);
+      assertLocal(o1, tz, args, undefined, (periods) => [periods.at(-1)!]);
+    });
+
+    it(`${name} default dst cannot resolve`, () => {
+      const o0 = new TimezoneOffset(5040, 0, "LMT");
+      const o1 = new TimezoneOffset(5040, 0, "WMT");
+      const o2 = new TimezoneOffset(3600, 0, "CET");
+      const o3 = new TimezoneOffset(3600, 3600, "CEST");
+
+      const t1 = new TimezoneTransition(o1, o0, Time.utc(1879, 12, 31, 22, 36, 0).toI());
+      const t2 = new TimezoneTransition(o2, o1, Time.utc(1915, 8, 4, 22, 36, 0).toI());
+      const t3 = new TimezoneTransition(o3, o2, Time.utc(1916, 4, 30, 22, 0, 0).toI());
+
+      const p1 = new TransitionsTimezonePeriod(t1, t2);
+      const p2 = new TransitionsTimezonePeriod(t2, t3);
+
+      const args = [1915, 8, 4, 23, 40, 0, 0] as const;
+      const tz = new TestTimezone("Europe/Warsaw", null, [p1, p2], Timestamp.create(...args));
+
+      for (const dst of [true, false]) {
+        assertRaises(BlockCalled, () =>
+          tz[method](...args, dst, (periods) => {
+            expect(periods).toEqual([p1, p2]);
+            throw new BlockCalled("should be raised");
+          }),
+        );
+      }
+
+      assertLocal(o1, tz, args, undefined, (periods) => periods[0]);
+      assertLocal(o2, tz, args, undefined, (periods) => periods.at(-1)!);
+      assertLocal(o1, tz, args, undefined, (periods) => [periods[0]]);
+      assertLocal(o2, tz, args, undefined, (periods) => [periods.at(-1)!]);
+    });
+
+    it(`${name} block ambiguous`, () => {
+      assertRaisesAmbiguousTime(ts, () => tz[method](...args, undefined, () => null));
+      assertRaisesAmbiguousTime(ts, () => tz[method](...args, undefined, (periods) => periods));
+      assertRaisesAmbiguousTime(ts, () => tz[method](...args, undefined, () => []));
+      const error = assertRaises(AmbiguousTime, () =>
+        tz[method](...args, undefined, () => {
+          throw new AmbiguousTime("Custom ambiguous time message");
+        }),
+      );
+      expect(error.message).toBe("Custom ambiguous time message");
+    });
+
+    it(`${name} invalid days for specific month`, () => {
+      const o = new TimezoneOffset(18000, 0, "TEST");
+      const p = new OffsetTimezonePeriod(o);
+
+      for (const [month, day] of [
+        [2, 29],
+        [11, 31],
+      ]) {
+        const tz = new TestTimezone("Test", null, [p], Timestamp.create(2018, month, day));
+        const expected = h.timeWithOffset(o, 2018, month + 1, 1, 0, 0, 0, 0);
+        assertEqualWithOffsetAndClass(expected, tz[method](2018, month, day));
+      }
+    });
+
+    const subSeconds = [new Rational(-1, 10), new Rational(11, 10)];
+    for (const [unit, prefix, values, message] of [
+      ["month", [2018], [0, 13], "month must be between 1 and 12"],
+      ["day", [2018, 1], [0, 32], "day must be between 1 and 31"],
+      ["hour", [2018, 1, 1], [-1, 24], "hour must be between 0 and 23"],
+      ["minute", [2018, 1, 1, 0], [-1, 60], "minute must be between 0 and 59"],
+      ["second", [2018, 1, 1, 0, 0], [-1, 60], "second must be between 0 and 59"],
+      ["sub second", [2018, 1, 1, 0, 0, 0], subSeconds, "sub_second must be >= 0 and < 1"],
+    ] as const) {
+      it(`${name} ${unit} out of range`, () => {
+        const tz = Timezone.get("Europe/London");
+
+        for (const value of values) {
+          const args = [...prefix, value] as unknown as [number];
+          const error = assertRaises(RangeError, () => tz[method](...args));
+          expect(error.message).toBe(message);
+        }
+      });
+    }
+
+    for (const [unit, args] of [
+      ["year", [rbDbl2num(2018)]],
+      ["month", [2018, rbDbl2num(1)]],
+      ["day", [2018, 1, rbDbl2num(1)]],
+      ["hour", [2018, 1, 1, rbDbl2num(0)]],
+      ["minute", [2018, 1, 1, 0, rbDbl2num(0)]],
+      ["second", [2018, 1, 1, 0, 0, rbDbl2num(0)]],
+    ] as const) {
+      it(`${name} ${unit} not integer`, () => {
+        const tz = Timezone.get("Europe/London");
+
+        const error = assertRaises(ArgumentError, () => tz[method](...(args as [number])));
+        expect(error.message).toBe(`${unit} must be an Integer`);
+      });
+    }
+
+    it(`${name} sub second not zero integer or rational`, () => {
+      const tz = Timezone.get("Europe/London");
+
+      for (const subSecond of [null as unknown as number, 0.1, 1]) {
+        const error = assertRaises(ArgumentError, () => tz[method](2018, 1, 1, 0, 0, 0, subSecond));
+        expect(error.message).toBe("sub_second must be a Rational or the Integer 0");
+      }
+    });
+  }
 
   it("offsets up to utc and zero offset", () => {
     const o1 = new TimezoneOffset(-17900, 0, "TESTLMT");
@@ -1905,6 +2212,65 @@ describe("TCTimezone", () => {
     expect(marshalledTz.identifier).toBe("UTC");
   });
 
+  function strftimeAssertions(tz: Timezone, time: unknown): void {
+    const t = time as Time;
+    expect(tz.strftime("%H:%M:%S %Z", t)).toBe("23:12:02 BST");
+    expect(tz.strftime("%Z", t)).toBe("BST");
+    expect(tz.strftime("%%Z%Z", t)).toBe("%ZBST");
+    expect(tz.strftime("%Z %Z", t)).toBe("BST BST");
+    expect(tz.strftime("%Z %%Z %%%Z %%%%Z %%%%%Z", t)).toBe("BST %Z %BST %%Z %%BST");
+  }
+
+  it("strftime", () => {
+    const tz = Timezone.get("Europe/London");
+
+    timeTypesHelpers("utc", (h) => {
+      strftimeAssertions(tz, h.time(2006, 7, 15, 22, 12, 2, 0, "utc"));
+    });
+
+    timeTypesHelpers("offset", (h) => {
+      strftimeAssertions(tz, h.time(2006, 7, 15, 23, 12, 2, 0, 3600));
+      strftimeAssertions(tz, h.time(2006, 7, 15, 21, 12, 2, 0, -3600));
+    });
+
+    timeTypesHelpers((h) => {
+      strftimeAssertions(tz, h.time(2006, 7, 15, 22, 12, 2, 0, 0));
+    });
+  });
+
+  it("strftime handles percent in abbreviation", () => {
+    const o1 = new TimezoneOffset(0, 0, "GMT");
+    const o2 = new TimezoneOffset(0, 0, "%H:%M:%S");
+    const t = new TimezoneTransition(o2, o1, Time.utc(2017, 1, 1, 0, 0, 0).toI());
+    const ts = Timestamp.create(2017, 1, 15, 15, 50, 0, 0, "utc");
+    const tz = new TestTimezone("Test/Zone", new TransitionsTimezonePeriod(t, null), null, ts);
+
+    expect(tz.strftime("%Z", Time.utc(2017, 1, 15, 15, 50, 0))).toBe("%H:%M:%S");
+  });
+
+  it("strftime unspecified offset", () => {
+    const tz = Timezone.get("Europe/London");
+
+    timeTypesHelpers("unspecified_offset", (h) => {
+      const t = h.time(2006, 7, 15, 22, 12, 2, 0, null) as Time;
+      const error = assertRaises(ArgumentError, () => tz.strftime("%Z", t));
+      expect(error.message).toMatch(/\btime\b/);
+    });
+  });
+
+  it("strftime nil format", () => {
+    const tz = Timezone.get("Europe/London");
+    const t = Time.utc(2006, 7, 15, 22, 12, 2);
+    const error = assertRaises(ArgumentError, () => tz.strftime(null as unknown as string, t));
+    expect(error.message).toMatch(/\bformat\b/);
+  });
+
+  it("strftime nil time", () => {
+    const tz = Timezone.get("Europe/London");
+    const error = assertRaises(ArgumentError, () => tz.strftime("%Z", null as unknown as Time));
+    expect(error.message).toMatch(/\btime\b/);
+  });
+
   it("get missing data source", () => {
     DataSource.set(new DataSource());
 
@@ -2004,12 +2370,35 @@ describe("TCTimezone", () => {
     });
   });
 
+  for (const [name, method] of [
+    ["observed utc offset", "observedUtcOffset"],
+    ["utc offset", "utcOffset"],
+  ] as const) {
+    it(name, () => {
+      const tz = Timezone.get("America/New_York");
+
+      timeTypesHelpers((h) => {
+        expect(tz[method](h.time(2017, 1, 1, 0, 0, 0, 0, "utc") as Time)).toBe(-18000);
+        expect(tz[method](h.time(2017, 1, 1, 0, 0, 0, 0, 0) as Time)).toBe(-18000);
+        expect(tz[method](h.time(2017, 7, 1, 0, 0, 0, 0, "utc") as Time)).toBe(-14400);
+        expect(tz[method](h.time(2017, 7, 1, 0, 0, 0, 0, 0) as Time)).toBe(-14400);
+      });
+
+      timeTypesHelpers("offset", (h) => {
+        expect(tz[method](h.time(2016, 12, 31, 19, 0, 0, 0, -18000) as Time)).toBe(-18000);
+        expect(tz[method](h.time(2017, 6, 30, 20, 0, 0, 0, -14400) as Time)).toBe(-14400);
+      });
+    });
+  }
+
   for (const [method, call] of [
     ["to local", (tz: Timezone, t: unknown) => tz.toLocal(t as Time)],
     ["abbreviation", (tz: Timezone, t: unknown) => tz.abbreviation(t as Time)],
     ["abbr", (tz: Timezone, t: unknown) => tz.abbr(t as Time)],
     ["dst?", (tz: Timezone, t: unknown) => tz.isDst(t as Time)],
     ["base utc offset", (tz: Timezone, t: unknown) => tz.baseUtcOffset(t as Time)],
+    ["observed utc offset", (tz: Timezone, t: unknown) => tz.observedUtcOffset(t as Time)],
+    ["utc offset", (tz: Timezone, t: unknown) => tz.utcOffset(t as Time)],
   ] as const) {
     it(`${method} time with unspecified offset`, () => {
       const tz = Timezone.get("Europe/London");

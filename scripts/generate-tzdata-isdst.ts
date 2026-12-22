@@ -12,9 +12,7 @@
  *
  * The table is data, so it rots silently when tzdata revises a zone's history.
  * `generate-tzdata-isdst.test.ts` runs this script and asserts it still
- * produces the committed table, skipping where `ruby`/`tzinfo` is absent — the
- * regeneration guard `generate-canonical-zone-identifiers.ts` established for
- * the sibling table.
+ * produces the committed table, skipping where `ruby`/`tzinfo` is absent.
  *
  * Run with `pnpm tsx scripts/generate-tzdata-isdst.ts` to print the module for
  * writing over packages/date/lib/tzdata-isdst.ts.

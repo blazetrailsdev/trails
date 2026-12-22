@@ -61,7 +61,6 @@
     "scripts/deps/finish.test.ts",
     "scripts/deps/ranges.test.ts",
     "scripts/fixtures-compare/compare.test.ts",
-    "scripts/generate-canonical-zone-identifiers.test.ts",
     "scripts/generate-tzdata-abbreviations.test.ts",
     "scripts/generate-tzdata-isdst.test.ts",
     "scripts/layout/no-src.test.ts",
