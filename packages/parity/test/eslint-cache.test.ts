@@ -1,7 +1,8 @@
 import * as fs from "fs/promises";
+import * as os from "os";
 import * as path from "path";
-import { describe, it, expect } from "vitest";
-import { BASE_INPUTS, cacheKey, lintInputs } from "../lib/eslint-cache.js";
+import { describe, it, expect, vi } from "vitest";
+import { BASE_INPUTS, cacheKey, generatedInputs, lintInputs } from "../lib/eslint-cache.js";
 import { ROOT_DIR } from "../lib/output-dir.js";
 
 describe("eslint-cache", () => {
@@ -24,6 +25,30 @@ describe("eslint-cache", () => {
   it("keys an untyped gate by no linted path, so an edit re-lints only that file", async () => {
     const args = ["--config", "packages/parity/eslint/rails-private-jsdoc.config.mjs", "packages"];
     expect(await lintInputs(args)).toEqual([]);
+  });
+
+  it("keys an untyped gate by the one manifest it reads, not by those still being written", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "eslint-cache-"));
+    const args = ["--config", "x.mjs", "packages"];
+    vi.stubEnv("PARITY_OUTPUT_DIR", root);
+    try {
+      expect(await generatedInputs(args)).toEqual([]);
+      const manifest = path.join(root, "eslint", "rails-private-methods.json");
+      await fs.mkdir(path.dirname(manifest));
+      await fs.writeFile(manifest, "{}");
+      await fs.writeFile(path.join(root, "eslint", "rails-test-names.json"), "{}");
+      expect(await generatedInputs(args)).toEqual([manifest]);
+    } finally {
+      vi.unstubAllEnvs();
+      await fs.rm(root, { recursive: true, force: true });
+    }
+    expect(await lintInputs(["packages/arel/lib"])).toContain("packages/*/tsconfig*.json");
+    expect(BASE_INPUTS).not.toContain("packages/*/tsconfig*.json");
+  });
+
+  it("names a different cache when a generated input is added", async () => {
+    const generated = [path.join(ROOT_DIR, "package.json")];
+    expect(await cacheKey(BASE_INPUTS, generated)).not.toBe(await cacheKey(BASE_INPUTS));
   });
 
   it("names a different cache when an input changes", async () => {

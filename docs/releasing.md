@@ -14,8 +14,20 @@ version, by `.github/workflows/release.yml`.
    plus the Website build. All but Bun Tests block the merge. The `release`
    label does the same on any other PR. Merge it when green.
 2. `.github/workflows/release-tag.yml` tags the merge commit `v<version>` and
-   dispatches `release.yml` and `release-perf.yml` on the tag. If that job
-   fails before tagging, tag the merge commit by hand and push the tag
+   dispatches `release.yml` and `release-perf.yml` on the tag. It runs on any
+   push to `main` that changes a `packages/*/package.json`, and does nothing
+   if the version is already tagged. If it fails because a package is not at
+   the release version (one added while the release PR was open), do not tag
+   that commit by hand: `release.yml` refuses it too. Run
+   `pnpm release:bootstrap` if the package is not on npm yet ("Adding a
+   package"), then merge a PR with a second `pnpm release:version <version>`;
+   that push tags the release. If the tag was already pushed on the commit with
+   the stray package and nothing was published from it, first delete it on
+   origin and locally (`git push origin :refs/tags/v<version>` and
+   `git tag -d v<version>`), whichever version is released next:
+   `release:bootstrap` publishes at the version of the last tag it finds, and
+   `git fetch` does not remove a local tag. If the job fails before tagging
+   for another reason, tag the merge commit by hand and push the tag
    (`git tag v<version> <sha> && git push origin v<version>`); a hand-pushed
    tag still publishes and runs release perf. If either dispatch fails after
    the tag is pushed, re-running the job exits at "tag already exists", so

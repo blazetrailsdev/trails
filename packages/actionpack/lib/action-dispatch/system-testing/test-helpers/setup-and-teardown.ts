@@ -1,5 +1,5 @@
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { takeFailedScreenshot, type ScreenshotHelperHost } from "./screenshot-helper.js";
+import type { ScreenshotHelperHost } from "./screenshot-helper.js";
 
 export interface SetupAndTeardownHost extends ScreenshotHelperHost {
   /**
@@ -7,12 +7,13 @@ export interface SetupAndTeardownHost extends ScreenshotHelperHost {
    * @noRailsEquivalent PERMANENT
    */
   _context?: { close(): Promise<void> };
+  takeFailedScreenshot(): Promise<void>;
 }
 
 /** @internal */
 export async function beforeTeardown(this: SetupAndTeardownHost): Promise<void> {
   try {
-    await takeFailedScreenshot.call(this);
+    await this.takeFailedScreenshot();
   } finally {
     await rbCallSuper(this, beforeTeardown);
   }

@@ -886,7 +886,7 @@ importers:
         specifier: workspace:*
         version: link:../trailties
       pg:
-        specifier: '>=8.19.0'
+        specifier: ^8.19.0
         version: 8.23.1
       websocket-driver:
         specifier: ^0.7.4
@@ -1033,10 +1033,10 @@ importers:
         specifier: workspace:*
         version: link:../useragent
       playwright:
-        specifier: '>=1.40.0'
+        specifier: ^1.40.0
         version: 1.60.0
       vitest:
-        specifier: '>=3.0.0'
+        specifier: ^3.0.0
         version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/msgpack':
@@ -1233,7 +1233,7 @@ importers:
         specifier: ^13.0.3
         version: 13.2.0
       expo-sqlite:
-        specifier: ^15.0.0 || ^16.0.0 || ^58.0.0
+        specifier: ^58.0.0
         version: 58.0.18(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       libsql:
         specifier: ^0.5.29
@@ -1806,6 +1806,61 @@ importers:
         specifier: 29.0.1
         version: 29.0.1(@noble/hashes@2.5.0)
 
+  packages/devise-security:
+    dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../devise
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../warden
+    devDependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
+      '@blazetrails/controller-testing':
+        specifier: workspace:*
+        version: link:../controller-testing
+      '@blazetrails/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
+      '@blazetrails/rails-email-validator':
+        specifier: workspace:*
+        version: link:../rails-email-validator
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/did-you-mean:
     dependencies:
       '@blazetrails/ruby-compat':
@@ -2276,7 +2331,7 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       vitest:
-        specifier: '>=3.0.0'
+        specifier: ^3.0.0
         version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/actionpack':
@@ -2634,6 +2689,25 @@ importers:
         specifier: 26.6.11
         version: 26.6.11
 
+  packages/rails-email-validator:
+    dependencies:
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/addressable':
+        specifier: workspace:*
+        version: link:../addressable
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/rake:
     dependencies:
       '@blazetrails/did-you-mean':
@@ -2886,7 +2960,7 @@ importers:
         specifier: ^13.0.3
         version: 13.2.0
       expo-sqlite:
-        specifier: ^15.0.0 || ^16.0.0 || ^58.0.0
+        specifier: ^58.0.0
         version: 58.0.18(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.0(supports-color@8.1.1))(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       libsql:
         specifier: ^0.5.29
@@ -3365,7 +3439,7 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       vitest:
-        specifier: '>=3.0.0'
+        specifier: ^3.0.0
         version: 3.2.4(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.0))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/warden:
@@ -3602,6 +3676,9 @@ importers:
       '@blazetrails/devise-invitable':
         specifier: workspace:*
         version: link:../../packages/devise-invitable
+      '@blazetrails/devise-security':
+        specifier: workspace:*
+        version: link:../../packages/devise-security
       '@blazetrails/did-you-mean':
         specifier: workspace:*
         version: link:../../packages/did-you-mean
@@ -3722,6 +3799,9 @@ importers:
       '@blazetrails/rackup':
         specifier: workspace:*
         version: link:../../packages/rackup
+      '@blazetrails/rails-email-validator':
+        specifier: workspace:*
+        version: link:../../packages/rails-email-validator
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../../packages/rake

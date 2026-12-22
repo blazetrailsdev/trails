@@ -88,6 +88,8 @@ export const GATED_PACKAGES = [
   "responders",
   "devise",
   "devise-invitable",
+  "devise-security",
+  "rails-email-validator",
   "rack-attack",
   "redis",
   "dalli",

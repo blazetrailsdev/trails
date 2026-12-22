@@ -378,6 +378,23 @@
         "devise_invitable@v3.1.0"
       ]
     },
+    "@blazetrails/devise-security": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/actionpack",
+        "@blazetrails/activemodel",
+        "@blazetrails/activerecord",
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
+        "@blazetrails/devise",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/trailties",
+        "@blazetrails/warden"
+      ],
+      "upstreams": [
+        "devise-security@v0.18.0"
+      ]
+    },
     "@blazetrails/did-you-mean": {
       "license": "MIT",
       "dependencies": [
@@ -811,6 +828,18 @@
       ],
       "upstreams": [
         "rackup@v2.3.1"
+      ]
+    },
+    "@blazetrails/rails-email-validator": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/activemodel",
+        "@blazetrails/activesupport",
+        "@blazetrails/addressable",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "rails_email_validator@v0.1.4"
       ]
     },
     "@blazetrails/rake": {

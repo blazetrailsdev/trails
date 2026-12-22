@@ -126,6 +126,9 @@ describe("normalizeRailsKind", () => {
       expect(normalizeRailsKind(`expect_to_be_${predicate}`)).toBe("truthy");
       expect(normalizeRailsKind(`expect_not_to_be_${predicate}`)).toBe("falsy");
     }
+    expect(normalizeRailsKind("should_be_valid")).toBe("truthy");
+    expect(normalizeRailsKind("should_not_be_valid")).toBe("falsy");
+    expect(normalizeRailsKind("should_be_kind_of")).toBe("kindOf");
     expect(normalizeRailsKind("expect_to_be_empty")).toBe("empty");
     expect(normalizeRailsKind("expect_not_to_be_empty")).toBe("notEmpty");
     expect(normalizeRailsKind("expect_not_to_be_nil")).toBe("notNil");

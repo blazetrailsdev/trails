@@ -21,7 +21,7 @@ export class TimezoneProxy extends Timezone {
     return this._realTimezone ? this._realTimezone.identifier : this._identifier;
   }
 
-  override periodFor(time: Time): TimezonePeriod {
+  override periodFor(time: Time | DateTime | Timestamp): TimezonePeriod {
     return this.realTimezone().periodForUtc(time);
   }
 
@@ -29,7 +29,10 @@ export class TimezoneProxy extends Timezone {
     return this.realTimezone().periodsForLocal(localTime);
   }
 
-  override transitionsUpTo(to: Time, from: Time | null = null): TimezoneTransition[] {
+  override transitionsUpTo(
+    to: Time | DateTime | Timestamp,
+    from: Time | DateTime | Timestamp | null = null,
+  ): TimezoneTransition[] {
     return this.realTimezone().transitionsUpTo(to, from);
   }
 

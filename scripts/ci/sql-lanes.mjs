@@ -20,6 +20,7 @@ export const SUITES = [
   "orm-adapter",
   "devise",
   "devise-invitable",
+  "devise-security",
   "activestorage",
   "actionmailbox",
   "actiontext",

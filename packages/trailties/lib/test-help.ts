@@ -43,6 +43,12 @@ if (Trails.env.isProduction()) {
 /** @inventedArm if — PERMANENT */
 if (env.ENGINE_ROOT != null) setEngineRoot(env.ENGINE_ROOT);
 
+/** @inventedArm if — PERMANENT */
+if (env.TRAILS_TEST_PARALLELIZE_WITH === "processes") {
+  TestCase.parallelWorkerId = Number(env.VITEST_POOL_ID) - 1;
+  await TestDatabases.afterFork(TestCase.parallelWorkerId);
+}
+
 await import("./testing/maintain-test-schema.js");
 
 const root = Trails.root();
@@ -51,6 +57,7 @@ onLoad("active_support_test_case", function (this: typeof TestCase & FixtureHost
   include(this, TestDatabases);
   include(this, TestFixtures);
   include(this, QueryAssertions);
+  if (env.TRAILS_TEST_PARALLELIZE_WITH === "threads") TestCase.lockThreads = false;
 
   this.fixturePaths.push(`${root}/test/fixtures/`);
   this.fileFixturePath = `${root}/test/fixtures/files`;

@@ -100,7 +100,7 @@ describe("Devise::Mapping", () => {
     expect(mapping.fullpath).toBe("/api/accounts");
     expect(mapping.controllers.get("sessions")).toBe("devise/sessions");
     expect(mapping.pathNames.get("registration")).toBe("");
-    expect(mapping.controllers.get("omniauthCallbacks")).toBe("devise/omniauth-callbacks");
+    expect(mapping.controllers.get("omniauthCallbacks")).toBe("devise/omniauth_callbacks");
     expect(new Mapping("accounts", { className: DeviseTrailsAccount }).className).toBe(
       "DeviseTrailsAccount",
     );

@@ -1008,6 +1008,30 @@
       "models.ts::Invitable": "Devise::Models::Invitable"
     }
   },
+  "devise-security": {
+    "rows": 24,
+    "excluded": ["models/active-record/old-password.ts::OldPassword"],
+    "unwalked": ["patches.ts::Patches"],
+    "residue": {
+      "controllers/helpers.ts::ClassMethods": "DeviseSecurity::Controllers::Helpers::ClassMethods",
+      "controllers/helpers.ts::RecoverPasswordCaptcha": "DeviseSecurity::Controllers::Helpers::RecoverPasswordCaptcha",
+      "models/compatibility.ts::Compatibility": "Devise::Models::Compatibility",
+      "models/compatibility/active-record-patch.ts::ActiveRecordPatch": "Devise::Models::Compatibility::ActiveRecordPatch",
+      "models/compatibility/active-record-patch.ts::NotPersistedError": "Devise::Models::Compatibility::NotPersistedError",
+      "models/database-authenticatable-patch.ts::DatabaseAuthenticatablePatch": "Devise::Models::DatabaseAuthenticatablePatch",
+      "models/expirable.ts::ClassMethods": "Devise::Models::Expirable::ClassMethods",
+      "models/expirable.ts::Expirable": "Devise::Models::Expirable",
+      "models/paranoid-verification.ts::ParanoidVerification": "Devise::Models::ParanoidVerification",
+      "models/password-archivable.ts::ClassMethods": "Devise::Models::PasswordArchivable::ClassMethods",
+      "models/password-archivable.ts::PasswordArchivable": "Devise::Models::PasswordArchivable",
+      "models/password-expirable.ts::ClassMethods": "Devise::Models::PasswordExpirable::ClassMethods",
+      "models/password-expirable.ts::PasswordExpirable": "Devise::Models::PasswordExpirable",
+      "models/secure-validatable.ts::ClassMethods": "Devise::Models::SecureValidatable::ClassMethods",
+      "models/secure-validatable.ts::SecureValidatable": "Devise::Models::SecureValidatable",
+      "models/security-questionable.ts::SecurityQuestionable": "Devise::Models::SecurityQuestionable",
+      "models/session-limitable.ts::SessionLimitable": "Devise::Models::SessionLimitable"
+    }
+  },
   "did-you-mean": {
     "rows": 11,
     "excluded": ["spell-checkers/name-error-checkers.ts::NameErrorCheckers"],

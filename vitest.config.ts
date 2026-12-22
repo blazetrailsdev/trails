@@ -549,6 +549,9 @@ const alias = {
   "@blazetrails/orm-adapter/": path.resolve(__dirname, "packages/orm-adapter/lib") + "/",
   "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
   "@blazetrails/devise-invitable/": path.resolve(__dirname, "packages/devise-invitable/lib") + "/",
+  "@blazetrails/devise-security/": path.resolve(__dirname, "packages/devise-security/lib") + "/",
+  "@blazetrails/rails-email-validator/":
+    path.resolve(__dirname, "packages/rails-email-validator/lib") + "/",
   "@blazetrails/pagy/": path.resolve(__dirname, "packages/pagy/lib") + "/",
   "@blazetrails/geared-pagination/":
     path.resolve(__dirname, "packages/geared-pagination/lib") + "/",
@@ -717,6 +720,17 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/devise-invitable$/,
     replacement: path.resolve(__dirname, "packages/devise-invitable/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/devise-security$/,
+    replacement: path.resolve(__dirname, "packages/devise-security/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/rails-email-validator$/,
+    replacement: path.resolve(
+      __dirname,
+      "packages/rails-email-validator/lib/trails-email-validator.ts",
+    ),
   },
   {
     find: /^@blazetrails\/addressable$/,
@@ -951,6 +965,7 @@ export default defineConfig({
                   "packages/orm-adapter/test/**/*.test.ts",
                   "packages/devise/test/**/*.test.ts",
                   "packages/devise-invitable/test/**/*.test.ts",
+                  "packages/devise-security/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
                   "packages/actionmailbox/test/**/*.test.ts",
                   "packages/actiontext/test/**/*.test.ts",
@@ -970,6 +985,7 @@ export default defineConfig({
             "packages/devise/test/generators/**",
             "packages/devise-invitable/test/generators/**",
             "packages/devise-invitable/test/generators.test.ts",
+            "packages/devise-security/test/test-install-generator.test.ts",
             "packages/responders/test/generators/**",
           ],
           // Phase 0 sqlite template-clone (perf): build the canonical schema
@@ -1062,6 +1078,7 @@ export default defineConfig({
             "scripts/tasks/*.test.ts",
             "scripts/rails-find/*.test.ts",
             "scripts/papers/*.test.ts",
+            "scripts/deps/*.test.ts",
             "scripts/layout/*.test.ts",
             "scripts/package-size/*.test.ts",
             "eslint/*.test.mjs",
@@ -1080,6 +1097,7 @@ export default defineConfig({
             "packages/orm-adapter/**",
             "packages/devise/**",
             "packages/devise-invitable/**",
+            "packages/devise-security/**",
             "packages/activestorage/**",
             "packages/actionmailbox/**",
             "packages/actiontext/**",
@@ -1180,6 +1198,7 @@ export default defineConfig({
             "packages/devise/test/generators/**/*.test.ts",
             "packages/devise-invitable/test/generators/**/*.test.ts",
             "packages/devise-invitable/test/generators.test.ts",
+            "packages/devise-security/test/test-install-generator.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
             "packages/stimulus/test/generator.test.ts",
             "packages/jbuilder/test/jbuilder-generator.test.ts",

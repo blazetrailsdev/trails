@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/actionpack",
-  "version": "0.1.0-alpha0.16",
+  "version": "0.1.0-alpha0.17",
   "description": "ActionController and ActionDispatch — mirroring Rails ActionPack",
   "license": "MIT",
   "repository": {
@@ -49,9 +49,9 @@
   ],
   "peerDependencies": {
     "@blazetrails/rack-cache": "workspace:*",
-    "playwright": ">=1.40.0",
-    "vite": ">=7.0.0",
-    "vitest": ">=3.0.0"
+    "playwright": "^1.40.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/rack-cache": {

@@ -1,12 +1,14 @@
 import { indexWith } from "../core-ext/enumerable.js";
 
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
-import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import {
   basicObjRespondTo,
   rbDeclareIvar,
@@ -18,6 +20,8 @@ import {
   rbObjClass,
   rbFSend,
   rbObjClassname,
+  rbObjInstanceVariables,
+  rbObjRemoveInstanceVariable,
   rbObjRespondTo,
   rbProcCall,
 } from "@blazetrails/ruby-compat/object";
@@ -26,6 +30,7 @@ import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
@@ -203,9 +208,54 @@ export class Test {
       } else if (e instanceof Assertion) {
         this.failures.push(e);
       } else {
-        this.failures.push(new UnexpectedError(e as Error));
+        this.failures.push(new UnexpectedError(this.sanitizeException(e as Error)));
       }
     }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  sanitizeException(e: Error): Error {
+    try {
+      Marshal.dump(e);
+      return e;
+    } catch (error) {
+      if (!(e instanceof Exception) || error instanceof ArgumentError) return e;
+      return this.neuterException(e);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  neuterException(e: Error): Error {
+    const bt = excBacktrace(e);
+    let msg = e.message;
+
+    try {
+      return this.newException(e.constructor as new (msg: string) => Error, msg, bt);
+    } catch {
+      msg = `Neutered Exception ${rbObjClassname(e)}: ${msg}`;
+
+      return this.newException(RuntimeError, msg, bt, true);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  newException(
+    klass: new (msg: string) => Error,
+    msg: string,
+    bt: string[] | null,
+    kill = false,
+  ): Error {
+    const ne = new klass(msg);
+    excSetBacktrace(ne, bt);
+
+    if (kill) {
+      for (const v of rbObjInstanceVariables(ne)) {
+        rbObjRemoveInstanceVariable(ne, v);
+      }
+    }
+
+    Marshal.dump(ne);
+    return ne;
   }
 
   /** @noRailsEquivalent PERMANENT */

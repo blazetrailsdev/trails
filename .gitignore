@@ -65,6 +65,7 @@ coverage/
 
 packages/devise/test/trails-app/db/*.sqlite3*
 packages/devise-invitable/test/trails-app/db/*.sqlite3*
+packages/devise-security/test/dummy/db/*.sqlite3*
 
 # Scratch output from local screenshot/driver runs.
 tmp/

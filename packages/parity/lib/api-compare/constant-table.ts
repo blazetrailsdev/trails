@@ -9,6 +9,7 @@
  * hand-kept override list (open question 3), so it keeps its `rails-api.json`
  * source.
  */
+import * as path from "node:path";
 import ts from "typescript-5";
 import { Dir, File, getFs } from "@blazetrails/ruby-compat";
 import { Inflector, NameError, Registry, type Loader } from "@blazetrails/zeitwerk";
@@ -19,7 +20,15 @@ import {
   rubyFileToTs,
 } from "../conventions.js";
 import { isExportedAsCallableClass } from "./callable-class.js";
-import { DIR_TO_PACKAGES, packageDirPath } from "./config.js";
+import { DIR_TO_PACKAGES, ROOT_DIR, packageDirPath } from "./config.js";
+import {
+  contentFingerprint,
+  dependencyKey,
+  hashParts,
+  readShared,
+  sharedCacheDir,
+  writeShared,
+} from "../shared-cache.js";
 
 /** The `TS_CLASS_RENAMES` a Ruby path keeps: `Rails::Railtie` is `Rails::Trailtie`. */
 export const BRAND_RENAMES = ["Railtie", "Railties", "GemfileEntry"];
@@ -101,6 +110,11 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "devise-invitable": {
     root: "DeviseInvitable",
     collapse: ["generators/devise-invitable"],
+    siblings: true,
+  },
+  "devise-security": {
+    root: "DeviseSecurity",
+    collapse: ["generators/devise-security", "validators"],
     siblings: true,
   },
   warden: { root: "Warden", siblings: true },
@@ -259,31 +273,76 @@ function seatedNames(statement: ts.Statement): string[] {
   });
 }
 
-/** Walks `dir`'s `src/` as the loader does, and answers each exported class's derived row. */
-export async function walkConstants(dir: string): Promise<Map<string, string>> {
+function exportedSeats(abspath: string, source: string): string[] {
+  const parsed = ts.createSourceFile(abspath, source, ts.ScriptTarget.Latest);
+  return parsed.statements.flatMap((statement) => {
+    const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+    const exported = modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    const ambient = modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword);
+    const callable =
+      ts.isClassDeclaration(statement) && isExportedAsCallableClass(statement, parsed);
+    return (!exported && !callable) || ambient ? [] : seatedNames(statement);
+  });
+}
+
+const seatCache = (async () => {
+  const dir = await sharedCacheDir(ROOT_DIR, process.env.PARITY_CACHE_DIR);
+  if (dir === null || process.env.API_COMPARE_FORCE === "1") return null;
+  const code = ["constant-table.ts", "callable-class.ts"].map((f) =>
+    path.join(import.meta.dirname, f),
+  );
+  return {
+    dir: path.join(dir, "constant-seats"),
+    key: hashParts([await contentFingerprint(code, ROOT_DIR), await dependencyKey(ROOT_DIR)]),
+  };
+})();
+
+const seatsByDir = new Map<string, Promise<Map<string, string[]>>>();
+
+function packageSeats(dir: string): Promise<Map<string, string[]>> {
+  let seats = seatsByDir.get(dir);
+  if (seats === undefined) seatsByDir.set(dir, (seats = readPackageSeats(dir)));
+  return seats;
+}
+
+async function readPackageSeats(dir: string): Promise<Map<string, string[]>> {
   const loader = await loaderFor(dir);
   const src = srcRoot(dir);
-  const rows = new Map<string, string>();
+  const cache = await seatCache;
+  const body = cache && (await readShared(cache.dir, dir, cache.key));
+  const held = new Map(Object.entries(JSON.parse(body ?? "{}") as Record<string, string[]>));
+  const current: Record<string, string[]> = {};
+  const seats = new Map<string, string[]>();
+  let parsed = false;
   const walk = async (subdir: string): Promise<void> => {
     await loader._fs.ls(subdir, {}, async (_basename, abspath, ftype) => {
       if (ftype === "directory") return walk(abspath);
       const source = await getFs().readFile(abspath, "utf8");
-      const file = abspath.slice(src.length + 1);
-      const parsed = ts.createSourceFile(abspath, source, ts.ScriptTarget.Latest);
-      for (const statement of parsed.statements) {
-        const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
-        const exported = modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-        const ambient = modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword);
-        const callable =
-          ts.isClassDeclaration(statement) && isExportedAsCallableClass(statement, parsed);
-        if ((!exported && !callable) || ambient) continue;
-        for (const tsName of seatedNames(statement)) {
-          const fqn = await derivedConstantPath(dir, file, tsName);
-          if (fqn !== null) rows.set(`${file}::${tsName}`, fqn);
-        }
+      const hash = hashParts([source]);
+      let names = held.get(hash);
+      if (names === undefined) {
+        names = exportedSeats(abspath, source);
+        parsed = true;
       }
+      current[hash] = names;
+      seats.set(abspath.slice(src.length + 1), names);
     });
   };
   for (const root of loader.dirs() as readonly string[]) await walk(root);
+  if (cache && parsed) {
+    await writeShared(cache.dir, dir, cache.key, JSON.stringify(current), File.basename(ROOT_DIR));
+  }
+  return seats;
+}
+
+/** Walks `dir`'s `src/` as the loader does, and answers each exported class's derived row. */
+export async function walkConstants(dir: string): Promise<Map<string, string>> {
+  const rows = new Map<string, string>();
+  for (const [file, names] of await packageSeats(dir)) {
+    for (const tsName of names) {
+      const fqn = await derivedConstantPath(dir, file, tsName);
+      if (fqn !== null) rows.set(`${file}::${tsName}`, fqn);
+    }
+  }
   return rows;
 }

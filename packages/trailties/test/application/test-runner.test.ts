@@ -9,6 +9,7 @@ import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Minitest } from "@blazetrails/activesupport/testing/assertions";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
 import { camelize } from "@blazetrails/activesupport";
 import type { Generation } from "../support/isolation/abstract-unit.js";
@@ -21,7 +22,7 @@ class TestRunnerTest extends TestCase {
   runTestCommand(
     this: Host,
     arguments_ = "test/unit/test.test.ts",
-    opts: { stderr?: boolean } = {},
+    opts: { allowFailure?: boolean; stderr?: boolean } = {},
   ): Promise<string> {
     return this.trails("t", ...Shellwords.shellwords(arguments_), { allowFailure: true, ...opts });
   }
@@ -268,6 +269,166 @@ async function createScaffold(t: Host): Promise<void> {
   await t.runMigration();
 }
 
+const applicationSystemTestCase = `import "./test-helper.ts";
+import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
+
+await SystemTestCase.startApplication(
+  await import("vitest"),
+  await import("vite"),
+  await import("playwright"),
+);
+
+export class ApplicationSystemTestCase extends SystemTestCase {
+  static {
+    this.drivenBy("playwright", { screenSize: [1400, 1400] });
+  }
+}
+`;
+
+function generateApplicationSystemTestCaseFile(t: Host): Promise<string> {
+  return t.appFile("test/application-system-test-case.ts", applicationSystemTestCase);
+}
+
+function createParallelBlankTestFile(t: Host): Promise<string> {
+  return t.appFile(
+    "test/unit/parallel.test.ts",
+    `import "../test-helper.ts";
+import { describe, it } from "vitest";
+
+describe("ParallelTest", () => {
+  it("verify test order", () => {});
+});
+`,
+  );
+}
+
+async function createParallelProcessesTestFile(t: Host): Promise<string[]> {
+  const preamble = `import "../test-helper.ts";
+import { describe, it, expect, vi } from "vitest";
+import { File } from "@blazetrails/ruby-compat/file";
+
+const read = (path) =>
+  vi.waitFor(
+    async () => {
+      const content = await File.readAsync(path);
+      if (content === "") throw new Error(path + " is empty");
+      return content;
+    },
+    { timeout: 60_000 },
+  );
+`;
+  return [
+    await t.appFile(
+      "test/models/parallel-one.test.ts",
+      `${preamble}
+describe("ParallelTest", () => {
+  it("one", { timeout: 90_000 }, async () => {
+    expect(await read("tmp/pipe1")).toBe("x");
+
+    await File.writeAsync("tmp/pipe2", "y");
+  });
+});
+`,
+    ),
+    await t.appFile(
+      "test/models/parallel-two.test.ts",
+      `${preamble}
+describe("ParallelTest", () => {
+  it("two", { timeout: 90_000 }, async () => {
+    await File.writeAsync("tmp/pipe1", "x");
+
+    expect(await read("tmp/pipe2")).toBe("y");
+  });
+});
+`,
+    ),
+  ];
+}
+
+async function createParallelThreadsTestFile(t: Host): Promise<string[]> {
+  const preamble = `import "../test-helper.ts";
+import { describe, it, expect } from "vitest";
+
+const q1 = new BroadcastChannel("Q1");
+const q2 = new BroadcastChannel("Q2");
+const pop = (queue) =>
+  new Promise((resolve) => {
+    queue.onmessage = (event) => resolve(event.data);
+  });
+`;
+  return [
+    await t.appFile(
+      "test/models/parallel-one.test.ts",
+      `${preamble}
+describe("ParallelTest", () => {
+  it("one", { timeout: 90_000 }, async () => {
+    expect(await pop(q1)).toBe("x");
+
+    q2.postMessage("y");
+  });
+});
+`,
+    ),
+    await t.appFile(
+      "test/models/parallel-two.test.ts",
+      `${preamble}
+describe("ParallelTest", () => {
+  it("two", { timeout: 90_000 }, async () => {
+    const push = setInterval(() => q1.postMessage("x"), 10);
+
+    expect(await pop(q2)).toBe("y");
+    clearInterval(push);
+  });
+});
+`,
+    ),
+  ];
+}
+
+async function exerciseParallelizationRegardlessOfMachineCoreCount(
+  t: Host,
+  {
+    with: parallelizeWith,
+    threshold = 0,
+    transactionalFixtures = true,
+  }: { with: "processes" | "threads"; threshold?: number; transactionalFixtures?: boolean },
+): Promise<void> {
+  const path = `${await t.appPath()}/vite.config.ts`;
+  const config = await File.readAsync(path);
+  if (!config.includes("fileParallelism: false,")) {
+    throw new RuntimeError(`${path} does not set \`fileParallelism\``);
+  }
+  const pool = parallelizeWith === "threads" ? "threads" : "forks";
+  await File.writeAsync(
+    path,
+    config.replace(
+      "fileParallelism: false,",
+      `fileParallelism: true,\n    maxWorkers: 2,\n    pool: "${pool}",`,
+    ),
+  );
+  await t.addToEnvConfig(
+    "test",
+    `this.config.activeSupport.testParallelizationThreshold = ${threshold};`,
+  );
+  await t.appFile(
+    "test/test-helper.ts",
+    `TestCase.useTransactionalTests = ${transactionalFixtures};\n`,
+    "a",
+  );
+}
+
+async function runWithParallelWorkers(
+  t: Host,
+  parallelWorkers: string,
+  fileName: string,
+): Promise<string> {
+  const output = await rbFBackquote(
+    `cd ${await t.appPath()}; PARALLEL_WORKERS=${parallelWorkers} bin/trails t ${fileName} 2>&1`,
+  );
+  if (!Process.lastStatus!.isSuccess()) throw new RuntimeError(output);
+  return output;
+}
+
 function createEnvTest(t: Host): Promise<string> {
   return t.appFile(
     "test/unit/env.test.ts",
@@ -300,6 +461,8 @@ function it(name: string, block: (t: Host) => Promise<void>): void {
 it.skip = (name: string, _block: (t: Host) => Promise<void>): void => {
   test.skip(name, () => {});
 };
+
+it.skipIf = (condition: boolean) => (condition ? it.skip : it);
 
 describe.concurrent("TestRunnerTest", { timeout: 600_000 }, () => {
   let trailsEnv: string | undefined;
@@ -764,6 +927,241 @@ describe("PostTest", () => {
     ).toMatch(/Interrupt/);
   });
 
+  it("fail fast in parallel with processes", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, { with: "processes" });
+
+    await t.appFile(
+      "test/unit/parallel-one.test.ts",
+      `import "../test-helper.ts";
+import { describe, it, expect } from "vitest";
+
+describe("ParallelTest", () => {
+  it("verify fail fast", () => {
+    expect(false).toBe(true);
+  });
+});
+`,
+    );
+    await t.appFile(
+      "test/unit/parallel-two.test.ts",
+      `import "../test-helper.ts";
+import { describe, it, expect } from "vitest";
+
+describe("ParallelTest", () => {
+  for (let n = 0; n < 4; n++) {
+    it(\`verify fail fast \${n}\`, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(true).toBe(true);
+    });
+  }
+});
+`,
+    );
+
+    let testOutput = "";
+    const errorOutput = await capture(":stderr", async () => {
+      testOutput = await t.runTestCommand(
+        "test/unit/parallel-one.test.ts test/unit/parallel-two.test.ts --fail-fast --seed 31992",
+        { stderr: true },
+      );
+    });
+
+    const matches = testOutput.match(/(\d+) runs, (\d+) assertions, (\d+) failures/)!;
+
+    expect(errorOutput).toMatch(/Interrupt/);
+    expect(Number(matches[3])).toBe(1);
+    expect(Number(matches[1])).toBeLessThan(11);
+  });
+
+  it("run in parallel with processes", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, { with: "processes" });
+
+    const fileName = await createParallelProcessesTestFile(t);
+
+    await t.appFile(
+      "db/schema.ts",
+      `import { Schema } from "@blazetrails/activerecord";
+
+await Schema.define({ version: 1 }, async (ctx) => {
+  await ctx.createTable("users", (t) => {
+    t.string("name");
+  });
+});
+`,
+    );
+
+    const output = await t.runTestCommand(fileName.join(" "), { allowFailure: false });
+
+    expect(output).toMatch(/Finished in.*2 runs, 2 assertions, 0 failures, 0 errors, 0 skips/s);
+    expect(output).toMatch(/Running \d+ tests in parallel using \d+ processes/);
+    expect(output).not.toMatch("create_table(:users)");
+  });
+
+  it.skipIf(ENV["ARCONN"] !== "mysql2")(
+    "parallel testing when schema is not up to date",
+    async (t) => {
+      await t.useMysql2();
+      try {
+        await exerciseParallelizationRegardlessOfMachineCoreCount(t, { with: "processes" });
+
+        await t.trails("generate", "scaffold", "User", "name:string");
+        await t.trails("db:create");
+        await t.trails("db:migrate");
+
+        const output = await t.trails("test");
+
+        expect(output).toMatch(
+          /Finished in.*7 runs, 11 assertions, 0 failures, 0 errors, 0 skips/s,
+        );
+        expect(output).toMatch(/Running \d+ tests in parallel using \d+ processes/);
+      } finally {
+        await t.trails("db:drop").catch(() => null);
+      }
+    },
+  );
+
+  it("parallelization is disabled when number of tests is below threshold", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, {
+      with: "processes",
+      threshold: 100,
+    });
+
+    const fileName = await createParallelBlankTestFile(t);
+    const output = await t.runTestCommand(fileName, { allowFailure: false });
+
+    expect(output).toMatch(/Running \d+ tests in a single process/);
+    expect(output).not.toMatch(/Running \d+ tests in parallel using \d+ processes/);
+  });
+
+  it("parallel is enabled when PARALLEL WORKERS is set", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, {
+      with: "processes",
+      threshold: 100,
+    });
+
+    const fileName = await createParallelBlankTestFile(t);
+    const output = await runWithParallelWorkers(t, "5", fileName);
+
+    expect(output).toMatch(/Running \d+ tests in parallel using 5 processes/);
+  });
+
+  it("parallel is disabled when PARALLEL WORKERS is set to 1", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, {
+      with: "processes",
+      threshold: 100,
+    });
+
+    const fileName = await createParallelBlankTestFile(t);
+    const output = await runWithParallelWorkers(t, "1", fileName);
+
+    expect(output).not.toMatch(/Running \d+ tests in a single process/);
+    expect(output).not.toMatch(/Running \d+ tests in parallel using \d+ processes/);
+  });
+
+  it("run in parallel with process worker crash", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, { with: "processes" });
+
+    const fileName = await t.appFile(
+      "test/models/parallel.test.ts",
+      `import "../test-helper.ts";
+import { describe, it } from "vitest";
+import { Process } from "@blazetrails/ruby-compat/process";
+
+describe("ParallelTest", () => {
+  it("crash", () => {
+    Process.kill("KILL", Process.pid);
+  });
+});
+`,
+    );
+
+    const output = await t.runTestCommand(fileName);
+
+    expect(output).toMatch(/RuntimeError: result not reported/);
+  });
+
+  it("run in parallel with threads", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, {
+      with: "threads",
+      transactionalFixtures: false,
+    });
+
+    const fileName = await createParallelThreadsTestFile(t);
+
+    await t.appFile(
+      "db/schema.ts",
+      `import { Schema } from "@blazetrails/activerecord";
+
+await Schema.define({ version: 1 }, async (ctx) => {
+  await ctx.createTable("users", (t) => {
+    t.string("name");
+  });
+});
+`,
+    );
+
+    const output = await t.runTestCommand(fileName.join(" "), { allowFailure: false });
+
+    expect(output).toMatch(/Finished in.*2 runs, 2 assertions, 0 failures, 0 errors, 0 skips/s);
+    expect(output).not.toMatch("create_table(:users)");
+  });
+
+  it("run in parallel with unmarshalable exception", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, { with: "processes" });
+
+    const file = await t.appFile(
+      "test/fail.test.ts",
+      `import "./test-helper.ts";
+import { describe, it, expect } from "vitest";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+
+class BadError extends StandardError {
+  constructor() {
+    super();
+    this.proc = () => {};
+  }
+}
+TopLevel.BadError = BadError;
+
+describe("FailTest", () => {
+  it("fail", () => {
+    throw new BadError();
+    expect(true).toBe(true);
+  });
+});
+`,
+    );
+
+    const output = await t.runTestCommand(file);
+
+    expect(output).toMatch(
+      /RuntimeError: (Wrapped undumpable exception|result not reported|Neutered Exception)/,
+    );
+    expect(output).toMatch("1 runs, 0 assertions, 0 failures, 1 errors");
+  });
+
+  it("run in parallel with unknown object", async (t) => {
+    await exerciseParallelizationRegardlessOfMachineCoreCount(t, { with: "processes" });
+
+    await createScaffold(t);
+
+    await t.appFile(
+      "config/environments/test.ts",
+      `import { Trails } from "@blazetrails/trailties";
+
+Trails.application.configure(function () {
+  this.config.actionController.allowForgeryProtection = true;
+  this.config.actionDispatch.showExceptions = "none";
+});
+`,
+    );
+
+    const output = await t.trails("t", "-n", "should create user", { allowFailure: true });
+
+    expect(output).toMatch("ActionController::InvalidAuthenticityToken");
+  });
+
   it("run in test environment by default", async (t) => {
     await createEnvTest(t);
 
@@ -1005,6 +1403,117 @@ describe("AccountsTest", () => {
       `cd ${await t.appPath()}; echo ".tables" | bin/trails dbconsole`,
     );
     expect(output, "tables should be dumped").toMatch("ar_internal_metadata");
+  });
+
+  it("reset sessions before rollback on system tests", async (t) => {
+    await generateApplicationSystemTestCaseFile(t);
+
+    await t.appFile(
+      "test/system/reset-session-before-rollback.test.ts",
+      `import { ApplicationSystemTestCase } from "../application-system-test-case.ts";
+import { beforeEach, describe, it } from "vitest";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+
+class ResetSessionBeforeRollbackTest extends ApplicationSystemTestCase {
+  teardownFixtures() {
+    console.log("rollback");
+    return super.teardownFixtures();
+  }
+}
+registerSpecType(/^ResetSessionBeforeRollbackTest$/, ResetSessionBeforeRollbackTest);
+
+describe("ResetSessionBeforeRollbackTest", () => {
+  beforeEach(({ testCase }) => {
+    testCase._context = {
+      async close() {
+        console.log("reset sessions");
+      },
+    };
+  });
+
+  it("dummy", () => {});
+});
+`,
+    );
+
+    const output = await t.runTestCommand("test/system/reset-session-before-rollback.test.ts");
+    expect(output).toMatch("reset sessions\nrollback");
+    expect(output).toMatch("1 runs, 0 assertions, 0 failures, 0 errors, 0 skips");
+  });
+
+  it("reset sessions on failed system test screenshot", async (t) => {
+    await generateApplicationSystemTestCaseFile(t);
+
+    await t.appFile(
+      "test/system/reset-sessions-on-failed-system-test-screenshot.test.ts",
+      `import { ApplicationSystemTestCase } from "../application-system-test-case.ts";
+import { beforeEach, describe, it } from "vitest";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+
+class ResetSessionsOnFailedSystemTestScreenshotTest extends ApplicationSystemTestCase {
+  takeFailedScreenshot() {
+    throw new Error("screenshot failed");
+  }
+}
+registerSpecType(
+  /^ResetSessionsOnFailedSystemTestScreenshotTest$/,
+  ResetSessionsOnFailedSystemTestScreenshotTest,
+);
+
+describe("ResetSessionsOnFailedSystemTestScreenshotTest", () => {
+  beforeEach(({ testCase }) => {
+    testCase._context = {
+      async close() {
+        console.log("reset sessions called");
+      },
+    };
+  });
+
+  it("dummy", () => {});
+});
+`,
+    );
+
+    const output = await t.runTestCommand(
+      "test/system/reset-sessions-on-failed-system-test-screenshot.test.ts",
+    );
+    expect(output).toMatch("reset sessions called");
+  });
+
+  it("failed system test screenshot should be taken before other teardown", async (t) => {
+    await generateApplicationSystemTestCaseFile(t);
+
+    await t.appFile(
+      "test/system/failed-system-test-screenshot-should-be-taken-before-other-teardown.test.ts",
+      `import { ApplicationSystemTestCase } from "../application-system-test-case.ts";
+import { describe, it } from "vitest";
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+
+class FailedSystemTestScreenshotShouldBeTakenBeforeOtherTeardownTest extends ApplicationSystemTestCase {
+  takeFailedScreenshot() {
+    console.log("take_failed_screenshot called");
+    return super.takeFailedScreenshot();
+  }
+
+  teardown() {
+    console.log("test teardown called");
+    return super.teardown();
+  }
+}
+registerSpecType(
+  /^FailedSystemTestScreenshotShouldBeTakenBeforeOtherTeardownTest$/,
+  FailedSystemTestScreenshotShouldBeTakenBeforeOtherTeardownTest,
+);
+
+describe("FailedSystemTestScreenshotShouldBeTakenBeforeOtherTeardownTest", () => {
+  it("dummy", () => {});
+});
+`,
+    );
+    const output = await t.runTestCommand(
+      "test/system/failed-system-test-screenshot-should-be-taken-before-other-teardown.test.ts",
+    );
+    expect(output).toMatch(/take_failed_screenshot called\n.*test teardown called/);
   });
 
   it("system tests are not run with the default test command", async (t) => {
