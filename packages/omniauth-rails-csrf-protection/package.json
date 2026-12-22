@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth-rails-csrf-protection",
-  "version": "0.1.0-alpha0.16",
+  "version": "0.1.0-alpha0.17",
   "description": "Provides CSRF protection on the OmniAuth request endpoint on Rails applications, mirroring Ruby's omniauth-rails_csrf_protection",
   "license": "MIT",
   "repository": {
