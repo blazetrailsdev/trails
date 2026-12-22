@@ -63,6 +63,20 @@ describe("starterImages", () => {
           )) as number[][];
           const stored = names.filter((n) => String(n).startsWith("storage/files/"));
           expect(blobs).toBeGreaterThan(0);
+          const attached = (await db.execute(
+            "SELECT b.id, b.metadata FROM active_storage_blobs b JOIN active_storage_attachments a ON a.blob_id = b.id WHERE a.record_type = 'Message' AND b.content_type LIKE 'image/%'",
+          )) as [number, string][];
+          expect(attached).not.toEqual([]);
+          const variants = (await db.execute(
+            "SELECT blob_id FROM active_storage_variant_records",
+          )) as number[][];
+          for (const [id, metadata] of attached) {
+            expect(JSON.parse(metadata)).toMatchObject({
+              width: expect.any(Number),
+              height: expect.any(Number),
+            });
+            expect(variants).toContainEqual([id]);
+          }
           expect(stored).toHaveLength(blobs);
           expect(await db.execute("SELECT COUNT(*) FROM messages")).not.toEqual([[0]]);
         }

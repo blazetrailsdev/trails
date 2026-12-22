@@ -161,7 +161,7 @@ const { sqlite, storage } = await load(
     files.legacy,
   ),
 );
-post({ type: "storage", storage });
+post({ type: "storage", storage, isolated: crossOriginIsolated });
 if (files.legacy && storage === "opfs") post({ type: "legacy-moved" });
 (globalThis as { __expoSqlite?: unknown }).__expoSqlite = sqlite;
 const imageDb = await sqlite.openDatabaseAsync("browser.db");

@@ -295,6 +295,7 @@ filter.addEventListener("change", () => {
 });
 
 let precacheExcept: string[] | null = null;
+let isolated = false;
 let booted = false;
 function precache(except: string[]): void {
   const unlisted = Object.entries(EXAMPLES)
@@ -304,8 +305,8 @@ function precache(except: string[]): void {
   if (booted) flushPrecache();
 }
 function flushPrecache(): void {
-  const except = precacheExcept;
-  if (!except) return;
+  if (!precacheExcept) return;
+  const except = isolated ? precacheExcept : [...precacheExcept, "assets/starter-chat-vips"];
   precacheExcept = null;
   const post = (): void =>
     navigator.serviceWorker?.controller?.postMessage({ type: "sw:precache", except });
@@ -1111,6 +1112,7 @@ addEventListener("message", (event: MessageEvent) => {
     path?: string;
     problems?: Problem[];
     storage?: string;
+    isolated?: boolean;
     files?: Record<string, string>;
     open?: string | null;
   };
@@ -1160,6 +1162,7 @@ addEventListener("message", (event: MessageEvent) => {
       break;
     case "storage":
       document.body.dataset.storage = data.storage;
+      isolated = data.isolated === true;
       if (data.storage === "memory") {
         log(
           "warn",

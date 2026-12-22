@@ -362,8 +362,9 @@ pages can read.
 
 `wasm-vips` (Active Storage's image analyzer and variants) loads for the chat example only, and only
 where the browser gives the runtime's frame `SharedArrayBuffer`. The service worker serves that frame
-with `Document-Isolation-Policy: isolate-and-credentialless`, which Chromium supports. Firefox and
-WebKit do not, so there an uploaded image has no dimensions and chat shows a link to it.
+with `Document-Isolation-Policy: isolate-and-credentialless`, which Chromium supports from 137 on
+desktop and from a later version on Android. A browser that does not support it, such as Firefox or
+Safari, gives an uploaded image no dimensions, and chat shows a link to it.
 
 `libxml2-wasm` (Nokogiri) is **not** loaded in the playground. Node built-ins that framework packages
 import when they load (`zlib`, `net`, nodemailer's SMTP) are replaced by stub modules with the same

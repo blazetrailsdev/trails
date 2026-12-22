@@ -1445,6 +1445,30 @@ try {
     .locator(".message:not([data-pending-message])", { hasText: "Hello from the Lexxy composer" })
     .waitFor({ timeout: 60_000 });
   console.log("chat's Lexxy composer sends a message");
+  const pictured = await runtimeFrame.evaluate(async () => {
+    const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
+    return db.getAllAsync(
+      "SELECT m.id, m.room_id FROM messages m JOIN active_storage_attachments a ON a.record_id = m.id AND a.record_type = 'Message' JOIN memberships s ON s.room_id = m.room_id AND s.user_id = 1",
+    );
+  });
+  const thumbnails = await chat.locator("body").evaluate(async (_, pictured) => {
+    const base = /^.*?(?=\/rooms\/)/.exec(globalThis.location.pathname)[0];
+    const shown = [];
+    for (const { id, room_id } of pictured) {
+      const page = await (await fetch(`${base}/rooms/${room_id}/@${id}`)).text();
+      const image = new globalThis.DOMParser()
+        .parseFromString(page, "text/html")
+        .querySelector(`[data-message-id="${id}"] img.message__attachment`);
+      const response = image && (await fetch(image.getAttribute("src")));
+      const type = response?.headers.get("content-type");
+      shown.push(response ? `${response.status} ${type}` : `message ${id} has no image`);
+    }
+    await fetch(globalThis.location.href);
+    return shown;
+  }, pictured);
+  if (!thumbnails.length || thumbnails.some((shown) => !shown.startsWith("200 image/")))
+    throw new Error(`chat's seeded pictures did not load: ${thumbnails.join(", ")}`);
+  console.log(`chat shows the ${thumbnails.length} pictures its seed attached`);
   const isolated = await runtimeFrame.evaluate(() => globalThis.crossOriginIsolated);
   if (engine === "chromium" && !isolated) throw new Error("the runtime's frame is not isolated");
   const moonShown = () =>
@@ -1679,6 +1703,8 @@ try {
   }
   const storage = () => page.evaluate(() => document.body.dataset.storage);
   const stored = await storage();
+  if (engine !== "webkit" && stored !== "opfs")
+    throw new Error(`chat's tab opened its database from ${stored}, not opfs`);
   await page.reload();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
   if ((await storage()) !== stored)
@@ -1687,6 +1713,15 @@ try {
   await kept.waitFor({ state: "attached", timeout: 60_000 });
   await kept.waitFor({ timeout: 180_000 });
   console.log("chat keeps its messages after the app restarts in the tab");
+  if (dist && !isolated) {
+    const vips = await page.evaluate(async () => {
+      const urls = [];
+      for (const name of await caches.keys())
+        for (const { url } of await (await caches.open(name)).keys()) urls.push(url);
+      return urls.find((url) => url.includes("/assets/starter-chat-vips"));
+    });
+    if (vips) throw new Error(`a tab that is not isolated precached ${vips}`);
+  }
   await moonShown();
   console.log("chat still shows the uploaded image after the app restarts in the tab");
   await menu("#reset-files");
