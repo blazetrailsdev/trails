@@ -94,7 +94,7 @@ for pass in $PASSES; do
     [ "$PASSES $PAIRS" = "plain trails:trails" ] || dir="$pass-${pair%:*}-${pair#*:}"
     s=0
     ssh_rig bash -s -- "$(remote_args "$pass" "$pair" "$dir" "$BENCH" "${ROUNDS:-3}" \
-      "${VUS:-$([ "$BENCH" = chat ] && echo 200 || echo 4000)}" "${DURATION:-$([ "$BENCH" = chat ] && echo 2m || echo 3m)}" \
+      "${VUS:-$([ "$BENCH" = chat ] || echo 4000)}" "${DURATION:-$([ "$BENCH" = chat ] || echo 3m)}" \
       "${BENCH_RELEASE:-}" "${BENCH_ENV:-}")" <<'REMOTE' || s=$?
 set -euo pipefail
 export PATH="/opt/node/bin:/opt/ruby/bin:$PATH"
