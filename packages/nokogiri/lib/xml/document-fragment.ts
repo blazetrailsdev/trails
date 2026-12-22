@@ -3,7 +3,7 @@ import { defaultTreeAdapter } from "parse5";
 import { XML, Nokogiri } from "../namespaces.js";
 
 import { Document } from "./document.js";
-import { Node } from "./node.js";
+import { Node, nokoXmlDocumentPinNode } from "./node.js";
 import { NodeSet } from "./node-set.js";
 import { isParse5Node } from "./node/parse5.js";
 import * as Searchable from "./searchable.js";
@@ -22,11 +22,7 @@ export class DocumentFragment extends Node {
     return new this(new Document(), tags, null, options, block);
   }
 
-  /**
-   * @missingRailsCall namespace_declarations — PERMANENT
-   * @inventedArm createRoot — CONVERGEABLE nokogiri-xml-document-fragment-native-new
-   * @inventedArm createDocumentFragment — CONVERGEABLE nokogiri-xml-document-fragment-native-new
-   */
+  /** @missingRailsCall namespace_declarations — PERMANENT */
   constructor(
     document: Document | Node,
     tags: string | null = null,
@@ -37,7 +33,7 @@ export class DocumentFragment extends Node {
     super(
       isParse5Node(document._node)
         ? defaultTreeAdapter.createDocumentFragment()
-        : Nokogiri.LibXml2!.XmlDocument.create().createRoot("root"),
+        : nativeNew(document),
       document,
     );
     (this.document as Document).decorate(this);
@@ -56,7 +52,9 @@ export class DocumentFragment extends Node {
       this.errors = wrapperDoc.errors;
       children = wrapperDoc.xpath("/root/node()");
     }
-    children.each((child) => this.addChildNodeAndReparentAttrs(child));
+    children.each((child) => {
+      child.parent = this;
+    });
   }
 
   get name(): string {
@@ -130,6 +128,15 @@ export class DocumentFragment extends Node {
       })
       .join(" ");
   }
+}
+
+/** @internal */
+function nativeNew(rbDoc: Document | Node): Node["_node"] {
+  const libxml = Nokogiri.LibXml2!;
+  const cDoc = libxml.XmlTreeCommonStruct.doc(rbDoc.pointerId);
+  const cNode = libxml.xmlNewDocFragment(cDoc);
+  nokoXmlDocumentPinNode(cNode, rbDoc.document);
+  return libxml.createNode(cNode);
 }
 
 XML.DocumentFragment = DocumentFragment;

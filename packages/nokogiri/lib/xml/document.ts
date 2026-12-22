@@ -37,8 +37,18 @@ import { Text } from "./text.js";
 import { Comment } from "./comment.js";
 import { CDATA } from "./cdata.js";
 import { ParseOptions } from "./parse-options.js";
-import { type Readable, readSource } from "../readable.js";
-import { SyntaxError } from "./syntax-error.js";
+import {
+  nokoIoCallbacks,
+  nokoIoReadResetException,
+  nokoIoReadTakeException,
+  type Readable,
+} from "../readable.js";
+import {
+  nokoErrorArrayPusher,
+  nokoStructuredErrorFuncRestore,
+  nokoStructuredErrorFuncSaveAndSet,
+  SyntaxError,
+} from "./syntax-error.js";
 import { XPathVisitor } from "../css/xpath-visitor.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
@@ -165,14 +175,44 @@ export class Document extends Node {
     );
   }
 
-  /** @missingRailsCall xmlReadIO — CONVERGEABLE nokogiri-libxml2-wasm-xinclude-flags-and-read-io */
   static readIo(
     io: Readable,
     url: string | null,
     encoding: string | null,
     options: number,
   ): Document {
-    return this.readMemory(readSource(io), url, encoding, options);
+    const libxml = Nokogiri.LibXml2!;
+    const handlerState = { userData: 0, handler: 0 };
+    const rbErrors: SyntaxError[] = [];
+
+    nokoStructuredErrorFuncSaveAndSet(handlerState, rbErrors, nokoErrorArrayPusher);
+
+    const cUrl = url == null ? null : stringValueCStr(url);
+    const cEnc = encoding == null ? null : stringValueCStr(encoding);
+    nokoIoReadResetException();
+    const cDocument = libxml.xmlReadIO(...nokoIoCallbacks(io), cUrl, cEnc, options);
+    const rbIoReadException = nokoIoReadTakeException();
+
+    nokoStructuredErrorFuncRestore(handlerState);
+
+    if (rbIoReadException !== null) {
+      libxml.xmlFreeDoc(cDocument);
+      throw rbIoReadException.error;
+    }
+
+    if (!cDocument) {
+      const exception = SyntaxError.aggregate(rbErrors);
+      if (exception !== null) {
+        throw exception;
+      } else {
+        throw new RuntimeError("Could not parse document");
+      }
+    }
+
+    const document = nokoXmlDocumentWrap(this, cDocument);
+    document.url = url;
+    document.errors = rbErrors;
+    return document;
   }
 
   static readMemory(
@@ -227,20 +267,6 @@ export class Document extends Node {
     if (block !== undefined) block(options);
 
     this.processXincludes(options.toI());
-  }
-
-  /**
-   * @internal
-   * @missingRailsArgs xmlXIncludeProcessTreeFlags — CONVERGEABLE nokogiri-libxml2-wasm-xinclude-flags-and-read-io
-   */
-  private processXincludes(_options: number): void {
-    if (isParse5Node(this._node)) return Parse5.xincludeProcessTreeFlags();
-    try {
-      (this._doc as LibXmlDocument | null)?.processXInclude();
-    } catch (e) {
-      if (!(e instanceof Nokogiri.LibXml2!.XmlParseError)) throw e;
-      throw new SyntaxError(e.message);
-    }
   }
 
   get root(): Node | null {
@@ -595,18 +621,15 @@ XML.Document = Document;
 
 type C14nBlock = (node: Node | Namespace, parent: Node | null) => unknown;
 
-/**
- * @internal
- * @missingRailsCall xmlFreePropList — CONVERGEABLE nokogiri-libxml2-wasm-export-free-and-hash-scan
- * @missingRailsCall xmlFreeNs — CONVERGEABLE nokogiri-libxml2-wasm-export-free-and-hash-scan
- */
+/** @internal */
 function deallocNodeI2(key: number, node: number, doc: number): void {
   const libxml = Nokogiri.LibXml2!;
   switch (libxml.XmlTreeCommonStruct.type(node)) {
     case Node.ATTRIBUTE_NODE:
-      libxml.xmlFreeNode(node);
+      libxml.xmlFreePropList(node);
       break;
     case Node.NAMESPACE_DECL:
+      libxml.xmlFreeNs(node);
       break;
     case Node.DTD_NODE:
       libxml.xmlFreeDtd(node);

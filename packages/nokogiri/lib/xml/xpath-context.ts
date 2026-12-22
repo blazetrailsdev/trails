@@ -196,6 +196,12 @@ function libXmlPtr(node: XmlNode): number {
   return (node as unknown as { _nodePtr: number })._nodePtr;
 }
 
+function isLibXmlFragment(node: XmlNode): boolean {
+  return (
+    Nokogiri.LibXml2!.XmlTreeCommonStruct.type(libXmlPtr(node)) === XML.Node.DOCUMENT_FRAG_NODE
+  );
+}
+
 const LIBXML_TREE: Tree<LibXmlXPathNode> = {
   kind(node): NodeKind {
     if (node instanceof NamespaceNode) return "namespace";
@@ -203,6 +209,7 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
     if (node instanceof Nokogiri.LibXml2!.XmlAttribute) return "attribute";
     if (node instanceof Nokogiri.LibXml2!.XmlElement) return "element";
     if (node instanceof Nokogiri.LibXml2!.XmlComment) return "comment";
+    if (isLibXmlFragment(node)) return "root";
     if (node.eval("boolean(self::processing-instruction())") === true) {
       return "processing-instruction";
     }
@@ -211,6 +218,11 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
   parent(node) {
     if (node instanceof LibXmlRoot) return null;
     if (node instanceof NamespaceNode) return node.owner;
+    const libxml = Nokogiri.LibXml2!;
+    const parent = libxml.XmlTreeCommonStruct.parent(libXmlPtr(node));
+    if (parent && libxml.XmlTreeCommonStruct.type(parent) === XML.Node.DOCUMENT_FRAG_NODE) {
+      return libxml.createNode(parent);
+    }
     return node.parent ?? libXmlRoot(node.doc);
   },
   children(node) {
@@ -230,7 +242,8 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
       }
       return children;
     }
-    if (!(node instanceof Nokogiri.LibXml2!.XmlElement)) return [];
+    if (node instanceof NamespaceNode) return [];
+    if (!(node instanceof Nokogiri.LibXml2!.XmlElement || isLibXmlFragment(node))) return [];
     return node.find("node()");
   },
   attributes(node) {
@@ -251,7 +264,7 @@ const LIBXML_TREE: Tree<LibXmlXPathNode> = {
       node instanceof Nokogiri.LibXml2!.XmlAttribute
     )
       return node.name;
-    if (node instanceof LibXmlRoot) return "";
+    if (node instanceof LibXmlRoot || isLibXmlFragment(node)) return "";
     return node.eval("local-name()") as string;
   },
   qualifiedName(node) {

@@ -4,25 +4,28 @@ import { Nokogiri, XML } from "../namespaces.js";
 import type { AttributeDecl } from "./attribute-decl.js";
 import { Node, nokoXmlNodeWrap } from "./node.js";
 
+/** @internal */
+function elementCopier(
+  cNode: number,
+  [rbHash, rbDocument]: [Record<string, AttributeDecl>, unknown],
+  cName: string,
+): void {
+  const rbNode = nokoXmlNodeWrap(null, cNode, rbDocument);
+
+  rbHash[cName] = rbNode as AttributeDecl;
+}
+
 export class DTD extends Node {
-  /** @missingRailsCall xmlHashScan — CONVERGEABLE nokogiri-libxml2-wasm-export-free-and-hash-scan */
   /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override get attributes(): Record<string, AttributeDecl> {
     const libxml = Nokogiri.LibXml2!;
+    const dtd = this.pointerId;
+
     const hash: Record<string, AttributeDecl> = {};
 
-    for (
-      let cNode = libxml.XmlTreeCommonStruct.children(this.pointerId);
-      cNode;
-      cNode = libxml.XmlTreeCommonStruct.next(cNode)
-    ) {
-      if (libxml.XmlTreeCommonStruct.type(cNode) !== Node.ATTRIBUTE_DECL) continue;
-      hash[libxml.XmlTreeCommonStruct.name_(cNode)] = nokoXmlNodeWrap(
-        null,
-        cNode,
-        this.document,
-      ) as AttributeDecl;
-    }
+    if (!libxml.XmlDtdStruct.attributes(dtd)) return hash;
+
+    libxml.xmlHashScan(libxml.XmlDtdStruct.attributes(dtd), elementCopier, [hash, this.document]);
 
     return hash;
   }

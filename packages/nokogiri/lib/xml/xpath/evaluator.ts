@@ -567,18 +567,7 @@ class Evaluator<N> {
   private order(node: N): number {
     if (this.orderIndex === null) {
       this.orderIndex = new Map();
-      let i = 0;
-      const stack: N[] = [this.root(this.ctx.node)];
-      while (stack.length > 0) {
-        const n = stack.pop()!;
-        this.orderIndex.set(this.tree.key(n), i);
-        this.tree.attributes(n).forEach((a, j) => {
-          this.orderIndex!.set(this.tree.key(a), i + 0.5 + j * 1e-6);
-        });
-        i++;
-        const children = this.childrenOf(n);
-        for (let j = children.length - 1; j >= 0; j--) stack.push(children[j]);
-      }
+      this.indexOrder(this.root(this.ctx.node));
     }
     const index = this.orderIndex.get(this.tree.key(node));
     if (index !== undefined) return index;
@@ -590,7 +579,31 @@ class Evaluator<N> {
       });
       return this.orderIndex.get(this.tree.key(node)) ?? Number.MAX_SAFE_INTEGER;
     }
-    return Number.MAX_SAFE_INTEGER;
+    let top = node;
+    for (
+      let p = this.tree.parent(top);
+      p !== null && !this.orderIndex.has(this.tree.key(p));
+      p = this.tree.parent(top)
+    ) {
+      top = p;
+    }
+    this.indexOrder(top);
+    return this.orderIndex.get(this.tree.key(node)) ?? Number.MAX_SAFE_INTEGER;
+  }
+
+  private indexOrder(top: N): void {
+    let i = this.orderIndex!.size;
+    const stack: N[] = [top];
+    while (stack.length > 0) {
+      const n = stack.pop()!;
+      const order = i++;
+      this.orderIndex!.set(this.tree.key(n), order);
+      this.tree.attributes(n).forEach((a, j) => {
+        this.orderIndex!.set(this.tree.key(a), order + 0.5 + j * 1e-6);
+      });
+      const children = this.childrenOf(n);
+      for (let j = children.length - 1; j >= 0; j--) stack.push(children[j]);
+    }
   }
 
   /** @perf 10x — PERMANENT */

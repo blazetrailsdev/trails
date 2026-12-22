@@ -38,56 +38,16 @@ export const CSS = { name: "Nokogiri::CSS" } as {
 
 export type LibXml2 = typeof import("libxml2-wasm") & {
   XmlDocument: { getInstance(ptr: number): import("libxml2-wasm").XmlDocument };
-} & Pick<
+} & Omit<
     typeof import("libxml2-wasm/lib/libxml2.mjs"),
-    | "allocCStringArray"
-    | "free"
-    | "getValue"
-    | "setValue"
-    | "UTF8ToString"
-    | "htmlTagLookup"
-    | "xmlCopyDoc"
-    | "xmlCopyNode"
-    | "xmlDocCopyNode"
-    | "xmlNewDocFragment"
-    | "xmlParseInNodeContext"
+    | "XmlDocStruct"
+    | "XmlErrorStruct"
+    | "XmlTreeCommonStruct"
+    | "xmlAddDocEntity"
+    | "xmlHashScan"
+    | "xmlNewDoc"
+    | "xmlNewDocPI"
     | "xmlReadIO"
-    | "xmlXIncludeProcessTreeFlags"
-    | "xmlXIncludeSetFlags"
-    | "xmlC14NExecute"
-    | "xmlOutputBufferClose"
-    | "xmlAddChild"
-    | "xmlAddNextSibling"
-    | "xmlAddPrevSibling"
-    | "xmlUnlinkNode"
-    | "xmlNewParserCtxt"
-    | "xmlCtxtSetErrorHandler"
-    | "xmlReadString"
-    | "xmlFreeDtd"
-    | "xmlFreeNode"
-    | "xmlFreeParserCtxt"
-    | "xmlGetIntSubset"
-    | "error"
-    | "xmlSaveToIO"
-    | "xmlSaveSetIndentString"
-    | "xmlSaveTree"
-    | "xmlSaveClose"
-    | "xmlDocGetRootElement"
-    | "xmlDocSetRootElement"
-    | "xmlGetNodePath"
-    | "xmlHasNsProp"
-    | "xmlReadMemory"
-    | "xmlNewCDataBlock"
-    | "xmlNewDocComment"
-    | "xmlNewDocNode"
-    | "xmlNewDocText"
-    | "xmlNewNs"
-    | "xmlNewReference"
-    | "XmlNodeStruct"
-    | "xmlNodeSetContent"
-    | "XmlNsStruct"
-    | "xmlSearchNs"
-    | "xmlSetNs"
   > & {
     xmlNewDoc(version: string): number;
     xmlNewDocPI(doc: number, name: string, content: string): number;
@@ -99,6 +59,20 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       systemId: string | null,
       content: string | null,
     ): number;
+    xmlReadIO(
+      ioread: number,
+      ioclose: number,
+      ioctx: number,
+      url: string | null,
+      encoding: string | null,
+      options: number,
+    ): number;
+    xmlFileOpen(filename: string): Promise<void>;
+    xmlHashScan<T>(
+      hash: number,
+      scan: (payload: number, data: T, name: string) => void,
+      data: T,
+    ): void;
     XmlTreeCommonStruct: typeof import("libxml2-wasm/lib/libxml2.mjs").XmlTreeCommonStruct & {
       setNext(ptr: number, next: number): void;
       setPrev(ptr: number, prev: number): void;
@@ -118,11 +92,27 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       SystemID(ptr: number): number;
     };
     XmlDocStruct: { version(ptr: number): string; extSubset(ptr: number): number };
+    XmlErrorStruct: Record<
+      | "domain"
+      | "code"
+      | "message"
+      | "level"
+      | "file"
+      | "line"
+      | "str1"
+      | "str2"
+      | "str3"
+      | "int1"
+      | "int2"
+      | "node",
+      (ptr: number) => number
+    >;
     XmlDtdStruct: {
+      attributes(ptr: number): number;
       ExternalID(ptr: number): number;
       SystemID(ptr: number): number;
     };
-    addFunction(func: (...args: number[]) => number, sig: string): number;
+    addFunction(func: (...args: number[]) => number | void, sig: string): number;
     xmlOutputBufferCreateIO(handler: import("libxml2-wasm").XmlOutputBufferHandler): number;
     createNode(nodePtr: number): import("libxml2-wasm").XmlNode;
   };
