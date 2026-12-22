@@ -360,9 +360,12 @@ pages can read.
 | `@hotwired/turbo-rails`, `@rails/actioncable`                                                                                | 8.0.x         | Turbo Drive, Frames and Streams in the preview, and the Action Cable client        | The npm packages a trails app uses on any server.                                                                           |
 | Cloudflare Workers, Durable Objects and Calls TURN                                                                           | —             | Signaling, relays and the guest origins for **Share app**                          | Holds no app data. One Durable Object per share keeps each exchange separate.                                               |
 
-Two WebAssembly modules that trails uses elsewhere are **not** loaded in the playground:
-`libxml2-wasm` (Nokogiri, for the HTML sanitizer and Action Text) and `wasm-vips` (Active Storage
-variants). Node built-ins that framework packages import when they load (`zlib`, `net`,
+`wasm-vips` (Active Storage's image analyzer and variants) loads for the chat example only, and only
+where the browser gives the runtime's frame `SharedArrayBuffer`. The service worker serves that frame
+with `Document-Isolation-Policy: isolate-and-credentialless`, which Chromium supports. Firefox and
+WebKit do not, so there an uploaded image has no dimensions and chat shows a link to it.
+
+`libxml2-wasm` (Nokogiri) is **not** loaded in the playground. Node built-ins that framework packages import when they load (`zlib`, `net`,
 nodemailer's SMTP) are replaced by stub modules with the same exports, which throw only if called.
 
 ## What the browser cannot do, and how the playground copes

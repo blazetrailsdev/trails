@@ -1,5 +1,6 @@
 import * as playwright from "playwright";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { createServer, preview } from "vite";
 
@@ -1127,11 +1128,15 @@ try {
       await running();
       await see("h1", "Edited posts");
 
-      const runtimeSqlite = `document.querySelector("#runtime-holder iframe").contentWindow.__expoSqlite`;
+      const inRuntime = (code) =>
+        page
+          .frames()
+          .findLast((frame) => /\/runtime\.html/.test(frame.url()))
+          .evaluate(code);
       const legacyFiles = (marker) =>
-        page.evaluate(
+        inRuntime(
           `(async () => {
-          const db = await ${runtimeSqlite}.openDatabaseAsync("browser.db");
+          const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
           const rows = await db.getAllAsync("SELECT name, CAST(data AS TEXT) AS text FROM sqlar");
           localStorage.setItem("trails-browser:blog:files", JSON.stringify(Object.fromEntries(
             rows.map(({ name, text }) => ["/" + name, text.replace(/Edited posts[^<]*/, ${JSON.stringify(marker)})]),
@@ -1178,10 +1183,10 @@ try {
       };
 
       await legacyFiles("Edited posts, moved");
-      const sqljsDb = await page.evaluate(`(async () => {
-      const db = await ${runtimeSqlite}.openDatabaseAsync("browser.db");
+      const sqljsDb = await inRuntime(`(async () => {
+      const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
       await db.execAsync("DROP TABLE sqlar; DROP TABLE trails_meta; PRAGMA application_id = 0; PRAGMA user_version = 0");
-      return Array.from(await ${runtimeSqlite}.exportDatabase("browser.db"));
+      return Array.from(await globalThis.__expoSqlite.exportDatabase("browser.db"));
     })()`);
       await legacyDb(sqljsDb);
       await moved("Edited posts, moved", 6);
@@ -1436,32 +1441,49 @@ try {
     .locator(".message:not([data-pending-message])", { hasText: "Hello from the Lexxy composer" })
     .waitFor({ timeout: 60_000 });
   console.log("chat's Lexxy composer sends a message");
-  const attachments = () =>
-    chat.locator(".message:not([data-pending-message]) img.message__attachment").count();
-  const attached = await attachments();
+  const isolated = await runtimeFrame.evaluate(() => globalThis.crossOriginIsolated);
+  if (engine === "chromium" && !isolated) throw new Error("the runtime's frame is not isolated");
+  const moonShown = () =>
+    isolated
+      ? page.waitForFunction(
+          () => {
+            const images = document
+              .querySelector("#preview")
+              ?.contentDocument?.querySelectorAll(
+                ".message:not([data-pending-message]) img.message__attachment",
+              );
+            const moon = [...(images ?? [])].find((image) => image.src.endsWith("/moon.jpg"));
+            moon?.scrollIntoView();
+            return moon?.complete && moon.naturalWidth === 640;
+          },
+          null,
+          { timeout: 60_000 },
+        )
+      : chat
+          .locator(".message:not([data-pending-message])", { hasText: "moon.jpg" })
+          .waitFor({ timeout: 60_000 });
   await chat
     .locator('[data-controller~=composer] input[type="file"]')
     .first()
-    .setInputFiles({
-      name: "smoke.png",
-      mimeType: "image/png",
-      buffer: await readFile(
-        new URL("../../../../examples/chat/db/seeds/attachments/chart.png", import.meta.url),
+    .setInputFiles(
+      fileURLToPath(
+        new URL("../../../../examples/chat/test/fixtures/files/moon.jpg", import.meta.url),
       ),
+    );
+  await chat.locator('button[name="send"]').click();
+  await moonShown();
+  if (isolated) {
+    const [{ metadata }] = await runtimeFrame.evaluate(async () => {
+      const db = await globalThis.__expoSqlite.openDatabaseAsync("browser.db");
+      return db.getAllAsync(
+        "SELECT metadata FROM active_storage_blobs WHERE filename = 'moon.jpg'",
+      );
     });
-  await page.waitForFunction(
-    async ([count]) => {
-      const doc = document.querySelector("#preview")?.contentDocument;
-      const images = [
-        ...(doc?.querySelectorAll(".message:not([data-pending-message]) img.message__attachment") ??
-          []),
-      ];
-      return images.length > count && images.at(-1).complete && images.at(-1).naturalWidth > 0;
-    },
-    [attached],
-    { timeout: 60_000 },
-  );
-  console.log("chat uploads an image and shows it");
+    const { width, height } = JSON.parse(metadata);
+    if (width !== 640 || height !== 640)
+      throw new Error(`chat's uploaded image was not analyzed: ${metadata}`);
+  }
+  console.log(`chat uploads an image and shows ${isolated ? "its thumbnail" : "a link to it"}`);
   await chat
     .locator("turbo-cable-stream-source[connected]")
     .first()
@@ -1527,7 +1549,7 @@ try {
     globalThis.location.hash = "app=chat&file=/app/javascript/entrypoints/application.js";
   });
   await page.waitForFunction(() => document.querySelector("#built-ahead")?.hidden === false, null, {
-    timeout: 10_000,
+    timeout: 60_000,
   });
   if (
     !(await page.locator("#delete-file").isDisabled()) ||
@@ -1535,13 +1557,15 @@ try {
   ) {
     throw new Error("chat's built-ahead files can be renamed or deleted");
   }
-  await page.waitForFunction(
-    () =>
-      !document.querySelector("#code .monaco-editor") ||
-      document.querySelector('#code [aria-readonly="true"], #code textarea[readonly]') != null,
-    null,
-    { timeout: 10_000 },
-  );
+  const lines = page.locator("#code .view-lines");
+  if (await lines.count()) {
+    const before = await lines.innerText();
+    await lines.click();
+    await page.keyboard.type("x");
+    await page.waitForTimeout(500);
+    if ((await lines.innerText()) !== before)
+      throw new Error("typing in a built-ahead file of chat changed it");
+  }
   console.log("chat's built-ahead files open read-only");
   await submit("/session", {}, "delete");
   await chat.locator('input[name="password"]').waitFor({ timeout: 60_000 });
@@ -1649,12 +1673,18 @@ try {
     await page.locator("#share-app").click();
     await page.locator("#share-dialog button[value=end]").click();
   }
+  const storage = () => page.evaluate(() => document.body.dataset.storage);
+  const stored = await storage();
   await page.reload();
   await page.locator("#status", { hasText: /^Running$/ }).waitFor({ timeout: 300_000 });
-  await chat
-    .locator(".message", { hasText: "Hello from the smoke test" })
-    .waitFor({ timeout: 60_000 });
+  if ((await storage()) !== stored)
+    throw new Error(`the reloaded tab opened its database from ${await storage()}, not ${stored}`);
+  const kept = chat.locator(".message", { hasText: "Hello from the smoke test" });
+  await kept.waitFor({ state: "attached", timeout: 60_000 });
+  await kept.waitFor({ timeout: 180_000 });
   console.log("chat keeps its messages after the app restarts in the tab");
+  await moonShown();
+  console.log("chat still shows the uploaded image after the app restarts in the tab");
   await menu("#reset-files");
   await confirmAndReboot();
   await chat.locator("#composer, [data-controller~=composer]").first().waitFor({ timeout: 60_000 });

@@ -283,6 +283,7 @@ export default defineConfig(
     ],
     languageOptions: {
       globals: {
+        Headers: "readonly",
         self: "readonly",
         Response: "readonly",
         caches: "readonly",

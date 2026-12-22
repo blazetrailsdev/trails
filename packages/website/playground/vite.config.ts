@@ -57,6 +57,7 @@ const STARTER_SOURCES: [string, string][] = [
   ["/playground/templates/bookshelf/", "bookshelf"],
   ["/playground/templates/new/", "new"],
   ["/examples/chat/", "chat"],
+  ["/wasm-vips/lib/", "chat"],
 ];
 
 function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
@@ -67,6 +68,12 @@ function editorOnlyFileName(chunk: { moduleIds: string[] }): string {
   return chunk.moduleIds.some((id) => EDITOR_ONLY.some((dir) => id.includes(dir)))
     ? "assets/editor-[name]-[hash].js"
     : "assets/[name]-[hash].js";
+}
+
+function chatAssetFileName({ originalFileNames }: { originalFileNames: string[] }): string {
+  return originalFileNames.some((name) => name.includes("/wasm-vips/lib/"))
+    ? "assets/starter-chat-[name]-[hash][extname]"
+    : "assets/[name]-[hash][extname]";
 }
 
 function trailsDeclarations(): Plugin {
@@ -137,6 +144,7 @@ export default defineConfig(
         output: {
           entryFileNames: (chunk: { moduleIds: string[] }) => editorOnlyFileName(chunk),
           chunkFileNames: (chunk: { moduleIds: string[] }) => editorOnlyFileName(chunk),
+          assetFileNames: chatAssetFileName,
         },
       },
     },
@@ -153,6 +161,7 @@ export default defineConfig(
         },
         output: {
           chunkFileNames: (chunk: { moduleIds: string[] }) => editorOnlyFileName(chunk),
+          assetFileNames: chatAssetFileName,
         },
       },
     },

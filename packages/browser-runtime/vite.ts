@@ -78,7 +78,6 @@ function tabActionCable(): Plugin {
 const TAB_UNAVAILABLE_PREFIX = "\0tab-unavailable:";
 
 const TAB_UNAVAILABLE: Record<string, [message: string, exports: string[]]> = {
-  "wasm-vips": ["wasm-vips needs SharedArrayBuffer, which the playground does not serve", []],
   "@google-cloud/storage": [
     "@google-cloud/storage needs Node, and the playground runs in a browser tab",
     ["GaxiosError", "Storage"],
@@ -98,6 +97,19 @@ function tabUnavailable(): Plugin {
         "export default undefined;",
         ...names.map((name) => `export const ${name} = undefined;`),
       ].join("\n");
+    },
+  };
+}
+
+function tabVips(): Plugin {
+  const shim = resolve("lib/shims/wasm-vips.ts");
+  return {
+    name: "tab-vips",
+    enforce: "pre",
+    resolveId(id, importer) {
+      if (!/^wasm-vips(\/|$)/.test(id)) return null;
+      if (importer?.split("?")[0] !== shim) return id === "wasm-vips" ? shim : null;
+      return this.resolve(id, resolve("../image-processing/lib/vips.ts"), { skipSelf: true });
     },
   };
 }
@@ -288,6 +300,7 @@ export function runtimeConfig(from = ""): UserConfig {
       nodeBuiltinStubs(),
       tabActionCable(),
       tabUnavailable(),
+      tabVips(),
       trailsPackageUrls(chatOnly),
       runtimeAssets(),
       importMetaPaths(),
@@ -314,7 +327,7 @@ export function runtimeConfig(from = ""): UserConfig {
         "@rails/actioncable/src",
         "@hotwired/turbo-rails",
       ].map((name) => `${from}${name}`),
-      exclude: [`${from}@sqlite.org/sqlite-wasm`],
+      exclude: [`${from}@sqlite.org/sqlite-wasm`, "wasm-vips"],
       esbuildOptions: { keepNames: true, target: "esnext" },
     },
   };
