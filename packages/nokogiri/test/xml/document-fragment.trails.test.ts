@@ -29,7 +29,7 @@ describe("Nokogiri::XML::DocumentFragment (trails)", () => {
     expect(names(fragment.atXpath("./a")!, "..")).toEqual([]);
     expect(names(b, "ancestor::node()")).toEqual(["a"]);
     expect(names(b, "../..")).toEqual([]);
-    expect(names(fragment, ". | //z")).toEqual(["#document-fragment", "z"]);
+    expect(names(fragment, ". | .//a | .//b | //z").join(" ")).toBe("#document-fragment b a b z");
     expect(names(fragment, ". | /*")).toEqual(["#document-fragment", "root"]);
   });
 
