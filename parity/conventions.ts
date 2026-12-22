@@ -192,12 +192,6 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
   {
     reason: NOKOGIRI_NOT_CALLED_REASON,
-    names: ["block?"],
-    rubyFiles: ["html4/element_description.rb"],
-    packages: ["nokogiri"],
-  },
-  {
-    reason: NOKOGIRI_NOT_CALLED_REASON,
     names: [
       "implied_start_tag?",
       "implied_end_tag?",

@@ -21,7 +21,7 @@ describe("ApplicationTests::ValidatingServiceTest", { timeout: 600_000 }, () => 
 
   afterEach(() => t.teardownApp());
 
-  // BLOCKED: engine-models-seated-without-invented-initializers
+  // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "The application loader is Zeitwerk (`Rails.autoloaders`)".
   it.skip("boot application with model using active storage should not load active storage blob", async () => {
     await t.trails("active_storage:install");
 

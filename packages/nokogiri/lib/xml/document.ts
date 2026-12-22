@@ -55,6 +55,8 @@ import { XPathVisitor } from "../css/xpath-visitor.js";
 
 type Parse5Document = DefaultTreeAdapterMap["document"];
 
+const decoratorMethods = new WeakSet<object>();
+
 export class Document extends Node {
   declare css: (...args: unknown[]) => NodeSet;
   declare atCss: (...args: unknown[]) => Node | null;
@@ -456,17 +458,17 @@ export class Document extends Node {
   }
 
   override dup(level = 1): this {
-    const copy = rbObjDup(this);
+    const copy = this._undecorate(rbObjDup(this));
     return copy.initializeCopyWithArgs(this, level);
   }
 
-  clone(level = 1): this {
+  override clone(level = 1): this {
     const copy = rbObjClone(this);
     return copy.initializeCopyWithArgs(this, level);
   }
 
   /** @internal */
-  protected initializeCopyWithArgs(rbOther: Document, rbLevel: number): this {
+  protected override initializeCopyWithArgs(rbOther: Document, rbLevel: number): this {
     nokoXmlDocumentUnwrap(rbOther);
     const cSelf = isParse5Node(rbOther._node)
       ? Parse5.copyDoc(rbOther._doc as Parse5Document, rbLevel)
@@ -566,6 +568,17 @@ export class Document extends Node {
     return this._decorators.get(key)!;
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _undecorate<T extends object>(node: T): T {
+    for (const [name, value] of Object.entries(Object.getOwnPropertyDescriptors(node))) {
+      if (decoratorMethods.has(value.value)) Reflect.deleteProperty(node, name);
+    }
+    return node;
+  }
+
   /** @perf 1.9x — PERMANENT */
   decorate(node: object): void {
     if (this._decorators == null) return;
@@ -575,6 +588,8 @@ export class Document extends Node {
 
       for (const mod of list) {
         for (const [name, value] of Object.entries(mod)) {
+          if (typeof value !== "function") continue;
+          decoratorMethods.add(value);
           Object.defineProperty(node, name, { value, writable: true, configurable: true });
         }
       }

@@ -118,14 +118,6 @@ export class VersionInfo {
     return warnings;
   }
 
-  /**
-   * @missingRailsCall expand_path — PERMANENT
-   * @missingRailsCall join — PERMANENT
-   * @missingRailsCall dirname — PERMANENT
-   * @missingRailsCall shellescape — PERMANENT
-   * @missingRailsCall exist? — PERMANENT
-   * @missingRailsCall local — PERMANENT
-   */
   toHash(): {
     warnings: string[];
     nokogiri: { version: string };

@@ -1391,7 +1391,7 @@
     }
   },
   "nokogiri": {
-    "rows": 46,
+    "rows": 47,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1406,6 +1406,7 @@
       "css/xpath-visitor.ts::DoctypeConfig": "Nokogiri::CSS::XPathVisitor::DoctypeConfig",
       "css/xpath-visitor.ts::XPathVisitor": "Nokogiri::CSS::XPathVisitor",
       "gumbo.ts::Gumbo": "Nokogiri::Gumbo",
+      "html4/element-description.ts::ElementDescription": "Nokogiri::HTML4::ElementDescription",
       "html5.ts::HTML5": "Nokogiri::HTML5",
       "html5/builder.ts::Builder": "Nokogiri::HTML5::Builder",
       "html5/document-fragment.ts::DocumentFragment": "Nokogiri::HTML5::DocumentFragment",

@@ -4,6 +4,7 @@ import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, it, expect, vi } from "vitest";
 import { Document } from "../../lib/xml/document.js";
+import { HTML5 } from "../../lib/index.js";
 import { Nokogiri, XML } from "../../lib/namespaces.js";
 import { Node, nokoXmlNodeWrap } from "../../lib/xml/node.js";
 import { Text } from "../../lib/xml/text.js";
@@ -186,6 +187,78 @@ describe("Nokogiri::XML::PP::Node", () => {
     } finally {
       doc.dispose();
     }
+  });
+});
+
+describe("Nokogiri::XML::Node#dup over libxml2", () => {
+  const parse = () => Document.parse("<root><div><p>hello</p></div></root>");
+
+  it("is a deep, parentless copy in the same document by default, and shallow at level 0", () => {
+    const doc = parse();
+    const div = doc.atCss("div")!;
+    for (const copy of [div.dup(), div.clone(), div.dup(1)]) {
+      expect(copy).toBeInstanceOf(XML.Element);
+      expect(copy.pointerId).not.toBe(div.pointerId);
+      expect(copy.parent).toBeNull();
+      expect(copy.document).toBe(doc);
+      expect(copy.children.first()!.toHtml()).toBe("<p>hello</p>");
+    }
+    expect(div.dup(0).children.length).toBe(0);
+  });
+
+  it("copies into another document and runs that document's decorators", () => {
+    const doc1 = parse();
+    const doc2 = Document.parse("<div/>");
+    doc2.decorators(XML.Node).push({ awesome: () => true });
+    const copy = doc1.atCss("div")!.dup(1, doc2);
+    expect(copy.document).toBe(doc2);
+    expect(copy.children.length).toBe(1);
+    expect((copy as unknown as { awesome(): boolean }).awesome()).toBe(true);
+    doc2.root!.addChild(copy);
+    expect(doc2.atCss("div div p")!.parent).toBe(copy);
+    expect(doc1.atCss("div p")).not.toBeNull();
+  });
+
+  it("drops the source document's decorators on dup and keeps them on clone", () => {
+    const doc1 = parse();
+    doc1.decorators(XML.Node).push({ awesome: () => true });
+    const div = doc1.atCss("div")!;
+    expect("awesome" in div).toBe(true);
+    expect("awesome" in div.dup(1, Document.parse("<div/>"))).toBe(false);
+    expect("awesome" in div.clone(1, Document.parse("<div/>"))).toBe(true);
+    expect("awesome" in div.dup()).toBe(true);
+  });
+
+  it.each([
+    ["libxml2", (source: string) => Document.parse(source)],
+    ["parse5", (source: string) => HTML5.Document.parse(source)],
+  ])("dup drops methods another %s document installed", (_name, parseDoc) => {
+    const doc1 = parseDoc("<div><p>x</p></div>");
+    doc1.decorators(XML.Node).push({ awesome: () => true });
+    const doc2 = parseDoc("<div></div>");
+    const copy = doc1.atCss("p")!.clone(1, doc2);
+    expect(copy.document).toBe(doc2);
+    expect("awesome" in copy).toBe(true);
+    expect("awesome" in copy.dup()).toBe(false);
+  });
+
+  it("frees an unattached copy with its document", () => {
+    const doc = parse();
+    doc.root!.set("a", "1");
+    doc.atCss("div")!.dup();
+    (doc.root!.attributeNodes[0] as unknown as Node).dup();
+    expect(() => doc.dispose()).not.toThrow();
+  });
+
+  it("DocumentFragment#dup copies the children into a new document", () => {
+    const original = XML.DocumentFragment.parse("<div><p>hello</p></div>");
+    const duplicate = original.dup();
+    expect(duplicate).toBeInstanceOf(XML.DocumentFragment);
+    expect(duplicate.document).not.toBe(original.document);
+    expect(duplicate.toHtml()).toBe(original.toHtml());
+    duplicate.atCss("div")!.addChild("<b>hello there</b>");
+    expect(duplicate.atCss("b")).not.toBeNull();
+    expect(original.atCss("b")).toBeNull();
   });
 });
 

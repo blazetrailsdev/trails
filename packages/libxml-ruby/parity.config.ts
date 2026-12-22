@@ -29,7 +29,6 @@ export default {
     { testFile: "/test_namespaces.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_node_cdata.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_node_comment.rb", package: "libxml-ruby", reason: NOT_CALLED },
-    { testFile: "/test_node_copy.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_node_edit.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_node_pi.rb", package: "libxml-ruby", reason: NOT_CALLED },
     { testFile: "/test_node_text.rb", package: "libxml-ruby", reason: NOT_CALLED },

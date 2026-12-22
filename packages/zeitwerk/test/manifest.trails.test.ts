@@ -130,6 +130,20 @@ describe("autoload artifacts", () => {
     });
   });
 
+  it("records a constant that was assigned while its autoload was pending before an unload", async () => {
+    await withFiles(FILES, async () => {
+      await loader.pushDir(".");
+      loader.enableReloading();
+      await loader.setup();
+      (TopLevel as Record<string, unknown>).M = {};
+      await loader.unload();
+      const { constants, shadowed } = await buildManifest(loader);
+      expect(shadowed).toEqual([]);
+      expect(constants.M).toEqual({ path: "m.ts", export: "M", kind: "explicit", dirs: ["m"] });
+      expect(Object.keys(constants)).toContain("M::Y");
+    });
+  });
+
   it("setup reads an nsfile's row as the namespace its directory names", async () => {
     const files: [string, string?][] = [
       ["widget/parts/ns.ts", "export class Widget {}"],

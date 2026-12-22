@@ -25,12 +25,7 @@ it("seats the vendored libxml2-wasm exports on Nokogiri.LibXml2", async () => {
   const exported =
     "__xmlStructuredError __xmlStructuredErrorContext htmlCreateFileParserCtxt htmlCreateMemoryParserCtxt htmlCreatePushParserCtxt htmlEntityLookup htmlNewDoc htmlNodeDump htmlParseChunk htmlParseDocument htmlReadIO htmlReadMemory xmlBuildURI xmlCreateFileParserCtxt xmlCreateIOParserCtxt xmlCreateIntSubset xmlCreateMemoryParserCtxt xmlCreatePushParserCtxt xmlCtxtGetLastError xmlCtxtGetOptions xmlCtxtSetOptions xmlEncodeSpecialChars xmlFreeNs xmlFreePropList xmlGetNoNsProp xmlGetNsProp xmlGetProp xmlHashScan xmlIsBlankNode xmlNewDtd xmlNodeAddContent xmlNodeDumpOutput xmlNodeGetBase xmlNodeGetSpacePreserve xmlNodeSetName xmlNodeSetSpacePreserve xmlParseChunk xmlParseDocument xmlReplaceNode xmlSAX2EntityDecl xmlSAX2ExternalSubset xmlSAX2GetEntity xmlSAX2GetParameterEntity xmlSAX2HasExternalSubset xmlSAX2HasInternalSubset xmlSAX2InternalSubset xmlSAX2IsStandalone xmlSAX2ResolveEntity xmlSAX2StartDocument xmlSAX2UnparsedEntityDecl xmlSetStructuredErrorFunc xmlSplitQName2 xmlStrdup xmlSwitchEncodingName xmlTextMerge malloc";
   for (const fn of exported.split(" ")) expect(lib).toHaveProperty(fn, expect.any(Function));
-  const name = lib.allocCStringArray(["div"]);
-  try {
-    expect(lib.htmlTagLookup(name + 8)).not.toBe(0);
-  } finally {
-    lib.free(name);
-  }
+  expect(lib.htmlTagLookup("div")).not.toBe(0);
 });
 
 it.each(["memory", "io"])("drives a SAX handler over a %s parser context", (source) => {

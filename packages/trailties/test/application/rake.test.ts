@@ -73,8 +73,7 @@ describe("RakeTest", { timeout: 600_000 }, () => {
     expect(await t.trails("db:migrate", "-h")).toMatch(taskDescription);
   });
 
-  // BLOCKED: location-to-s-renders-ruby-frame-format
-  it.skip("task backtrace is silenced", async () => {
+  it("task backtrace is silenced", async () => {
     await rakeTasks(`DSL.task("boom", block(() => {
   throw new Error("boom");
 }));`);
