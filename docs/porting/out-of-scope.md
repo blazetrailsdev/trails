@@ -173,7 +173,7 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   | Method                                                                  | Emulation                                                                                                |
   | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
   | `append`, `prepend`                                                     | the binary append and prepend commands                                                                   |
-  | `gat`                                                                   | `touch`, then `get`                                                                                      |
+  | `gat`                                                                   | the binary get-and-touch command                                                                         |
   | `get_multi`, `get_multi_cas`, `set_multi`, `delete_multi`               | keys grouped per server through `Ring`, with the operations issued together                              |
   | `quiet`, `multi`                                                        | the block's writes are queued and flushed when it exits; a write's error is raised at the flush          |
   | `drain_deferred_responses`                                              | flushes the writes `quiet` left queued under the `defer_drain` option                                    |
@@ -181,6 +181,14 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   | `get_with_metadata`, `get_multi_with_metadata` and their `_result` pair | the value and cas; `hit_before`, `last_access` and `ttl_remaining` are `null`, as only meta reports them |
   | `with_deadline`                                                         | each memjs operation's timeout is clamped to the time the deadline has left                              |
 
+- `get_multi` with a block reads replies while the block runs, where Ruby reads
+  between yields. A request to the same server from inside the block waits for
+  those replies and then succeeds, where `raise_pipeline_closed` fires upstream.
+  With `threadsafe: false` the request closes the connection and raises, as
+  upstream does.
+- memjs opens plain TCP sockets only. `socket.rb`'s `Dalli::Socket::UNIX` and
+  `Dalli::Socket::SSLSocket` have no counterpart, so connecting to a Unix-socket
+  server, or with an `ssl_context`, raises `NotImplementedError`.
 - Tombstones (`delete` with `invalidate`) have no emulation: the binary
   protocol cannot express meta's `I` flag.
 - An assertion that only the meta wire can satisfy (a request line, a meta

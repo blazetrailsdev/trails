@@ -18,7 +18,7 @@ import {
 } from "./connection-manager.js";
 import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbInspect } from "@blazetrails/ruby-compat/object";
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
 import { TtlSanitizer } from "./ttl-sanitizer.js";
 import { ValueMarshaller } from "./value-marshaller.js";
@@ -37,8 +37,11 @@ const FLUSH = 0x08;
 const NOOP = 0x0a;
 const VERSION = 0x0b;
 const GETKQ = 0x0d;
+const APPEND = 0x0e;
+const PREPEND = 0x0f;
 const STAT = 0x10;
 const TOUCH = 0x1c;
+const GAT = 0x1d;
 
 const SUCCESS = 0x00;
 const KEY_NOT_FOUND = 0x01;
@@ -110,6 +113,9 @@ export class Base {
   private _valueMarshaller: ValueMarshaller | StringMarshaller;
   /** @internal */
   private _connectionManager: ConnectionManager;
+  /** @internal */
+  private _version: string | null = null;
+
   constructor(attribs: string, clientOptions: { [key: string]: unknown } = {}) {
     const [hostname, port, socketType, weight, userCreds] = ServerConfigParser.parse(attribs);
     this.weight = weight;
@@ -160,6 +166,22 @@ export class Base {
 
   async close(): Promise<void> {
     this._connectionManager.close();
+  }
+
+  upBang(): void {
+    this._connectionManager.upBang();
+  }
+
+  downBang(error: Error | null = null): never {
+    this._connectionManager.downBang(error);
+  }
+
+  isReconnectDownServer(): boolean {
+    return this._connectionManager.isReconnectDownServer();
+  }
+
+  raiseDownError(): never {
+    this._connectionManager.raiseDownError();
   }
 
   isConnected(): boolean {
@@ -278,22 +300,30 @@ export class Base {
   /** @internal */
   private async verifyState(_opkey: string): Promise<void> {
     this._connectionManager.confirmReadyBang();
-    if (!(await this.ensureConnectedBang())) this._connectionManager.raiseDownError();
+    if (!(await this.ensureConnectedBang())) this.raiseDownError();
   }
 
   /** @internal */
   private async ensureConnectedBang(): Promise<boolean> {
     if (this.isConnected()) return true;
-    if (!this._connectionManager.isReconnectDownServer()) return false;
+    if (!this.isReconnectDownServer()) return false;
 
     await this.connect();
     return this.isConnected();
   }
 
   /** @internal */
+  private isCacheNils(opts: RequestOptions): boolean {
+    if (!isPlainHash(opts)) return false;
+
+    return opts.cacheNils != null && opts.cacheNils !== false;
+  }
+
+  /** @internal */
   private async connect(): Promise<void> {
     await this._connectionManager.establishConnection();
-    this._connectionManager.upBang();
+    this._version = await this.version();
+    this.upBang();
   }
 
   /** @internal */
@@ -358,7 +388,22 @@ export class Base {
       case SUCCESS:
         return this.retrieve(response, this.isRawRequest(options));
       case KEY_NOT_FOUND:
-        return options?.cacheNils ? NOT_FOUND : null;
+        return this.isCacheNils(options) ? NOT_FOUND : null;
+      default:
+        this.raiseUnexpected(response);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async gat(key: string, ttl: unknown, options: RequestOptions = null): Promise<unknown> {
+    const extras = Buffer.alloc(4);
+    extras.writeInt32BE(TtlSanitizer.sanitize(ttl));
+    const response = await this.perform(key, frame(GAT, key, extras, ""));
+    switch (response.header.status) {
+      case SUCCESS:
+        return this.retrieve(response, this.isRawRequest(options));
+      case KEY_NOT_FOUND:
+        return this.isCacheNils(options) ? NOT_FOUND : null;
       default:
         this.raiseUnexpected(response);
     }
@@ -434,6 +479,35 @@ export class Base {
         return casOf(response);
       case KEY_NOT_FOUND:
       case KEY_EXISTS:
+      case ITEM_NOT_STORED:
+        return false;
+      default:
+        this.raiseUnexpected(response);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async append(key: string, value: string | Bytes, options?: RequestOptions): Promise<boolean> {
+    return await this.writeAppendPrependReq(APPEND, key, value, options);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async prepend(key: string, value: string | Bytes, options?: RequestOptions): Promise<boolean> {
+    return await this.writeAppendPrependReq(PREPEND, key, value, options);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  async writeAppendPrependReq(
+    mode: number,
+    key: string,
+    value: string | Bytes,
+    _options: RequestOptions = null,
+  ): Promise<boolean> {
+    const response = await this.perform(key, frame(mode, key, "", value));
+    switch (response.header.status) {
+      case SUCCESS:
+        return true;
+      case KEY_NOT_FOUND:
       case ITEM_NOT_STORED:
         return false;
       default:
@@ -555,6 +629,20 @@ export class Base {
     options: RequestOptions = null,
   ): Promise<Map<string, unknown>> {
     const results = new Map<string, unknown>();
+    await this.pipelinedGet(keys, options, (key, value) => results.set(key, value));
+    return results;
+  }
+
+  /** @internal */
+  async pipelinedGet(
+    keys: string[],
+    options: RequestOptions,
+    block: (key: string, value: unknown) => unknown,
+    stopped?: AbortSignal,
+  ): Promise<void> {
+    if (stopped?.aborted) this.raisePipelineClosed();
+    const abort = () => this._connectionManager.close();
+    stopped?.addEventListener("abort", abort);
     let error: unknown = null;
     const raw = this.isRawRequest(options);
     const seqs: number[] = [];
@@ -570,7 +658,7 @@ export class Base {
           (response: MemjsResponse) => {
             if (response.header.status !== SUCCESS) return;
             try {
-              results.set(response.key.toString(), this.retrieve(response, raw));
+              block(response.key.toString(), this.retrieve(response, raw));
             } catch (e) {
               error ??= e;
             }
@@ -581,15 +669,24 @@ export class Base {
     }
     const [noop, noopSeq] = frame(NOOP, "", "", "");
     try {
-      await this.write([Buffer.concat([...buffers, noop]), noopSeq], () => undefined);
+      const handler = Object.assign(() => {}, { onClosed: () => this.raisePipelineClosed() });
+      await this.write([Buffer.concat([...buffers, noop]), noopSeq], handler);
     } finally {
+      stopped?.removeEventListener("abort", abort);
       for (const seq of seqs) {
         delete sock.responseCallbacks[seq];
         delete sock.errorCallbacks[seq];
       }
     }
     if (error !== null) throw error;
-    return results;
+  }
+
+  /** @internal */
+  private raisePipelineClosed(): never {
+    throw new DalliError(
+      `The connection to ${this.name} closed while a get_multi was reading its replies ` +
+        "(a request made from inside the get_multi block?)",
+    );
   }
 }
 
