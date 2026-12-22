@@ -195,6 +195,38 @@ Step 2 matters as much as step 1: lint catches orphaned imports, but a
 duplicated guard — the same fix landed twice at slightly different offsets and
 merged cleanly, the second copy unreachable — needs a human reading the diff.
 
+## Finishing a Dependabot PR
+
+Dependabot edits manifests and `pnpm-lock.yaml` and runs no script of ours. Read
+the diff before you check the branch out: installing it runs code nobody here has
+read. Then, on the PR's branch:
+
+```bash
+pnpm install && pnpm vendor:fetch
+pnpm --filter @blazetrails/ruby-compat build
+pnpm deps:finish
+git commit -am "chore(deps): finish the bump [dependabot skip]"
+git push
+```
+
+`pnpm deps:finish` moves the ranges the generators write to what the workspace
+manifests declare, moves prettier's version in `.github/workflows/ci.yml` to
+`package.json`'s, and writes `papers.lock.json`. It changes nothing on a tree that
+needs nothing. `[dependabot skip]` in the message lets Dependabot still rebase
+over your commit.
+
+A published range may not admit a major, or a minor below 1.0, that CI does not
+install (`scripts/deps/ranges.test.ts`): semver lets either break. A line counts as
+installed when any workspace package installs it, so before you widen a range to a
+second line, check that the package's own tests run on it. A caret or
+tilde range inside the installed major passes, although CI runs one version of
+it. semver promises the rest are compatible, and an exact pin would give an app a
+second copy of a dependency, or a peer it cannot satisfy, on every patch release.
+When a release breaks that promise, narrow the range in the PR that finds it.
+
+`pnpm-lock.yaml` must stay one YAML document. GitHub's dependency graph does not
+read a two-document one, and Dependabot raises no alert without the graph.
+
 ## Measuring progress
 
 Primary signals: `pnpm run parity:api` (use `--package <name>` for one

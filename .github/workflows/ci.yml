@@ -775,7 +775,7 @@ jobs:
       # rails-comparison, the job that fetches vendor/.
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.full
         env:
-          OTHER_EXCLUDE: packages/parity/test/unported-live-test.test.ts,packages/parity/test/vendor-lock-citations.test.ts,packages/parity/test/vendor-citations.test.ts,packages/parity/test/vendor-mirrors.test.ts
+          OTHER_EXCLUDE: scripts/deps/coupled-trix-pin.test.ts,packages/parity/test/unported-live-test.test.ts,packages/parity/test/vendor-lock-citations.test.ts,packages/parity/test/vendor-citations.test.ts,packages/parity/test/vendor-mirrors.test.ts
         run: >
           pnpm vitest run
           scripts/guides-typecheck
@@ -785,6 +785,7 @@ jobs:
           scripts/test-deps
           scripts/rails-find
           scripts/papers
+          scripts/deps
           scripts/layout
           eslint/
           scripts/strip-asany.test.ts
@@ -2386,7 +2387,7 @@ jobs:
           test-compare after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/extract-ts-tests.ts && pnpm exec tsx packages/parity/lib/test-compare/compare.ts --gates --check
           assertions after test-compare: pnpm exec tsx packages/parity/lib/test-compare/lint-assertion-mismatches.ts --no-regen
           closure after ruby-tests: pnpm exec tsx packages/parity/lib/test-compare/closure-cli.ts --check
-          schema-tests: pnpm vitest run scripts/schema-compare packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts
+          schema-tests: pnpm vitest run scripts/schema-compare scripts/deps/coupled-trix-pin.test.ts packages/parity/test/vendor-lock-citations.test.ts packages/parity/test/unported-live-test.test.ts
           fixtures: pnpm exec tsx scripts/fixtures-compare/compare.ts --package activerecord --ci
           models: pnpm exec tsx scripts/fixtures-compare/compare.ts --models
           legacy-names: pnpm exec tsx packages/parity/lib/lint-legacy-script-names.ts

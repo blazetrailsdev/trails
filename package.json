@@ -152,6 +152,8 @@
     "test:assertions:ratchet": "pnpm parity:test:assertions",
     "test:stubs": "pnpm parity:test:stubs",
     "papers": "tsx scripts/papers/cli.ts",
+    "deps:drift": "tsx scripts/deps/drift-cli.ts",
+    "deps:finish": "tsx scripts/deps/finish-cli.ts && pnpm papers --write",
     "vendor:fetch": "parity vendor:fetch",
     "vendor:link": "bash scripts/link-vendor.sh",
     "vendor:mirrors": "parity vendor:mirrors",
