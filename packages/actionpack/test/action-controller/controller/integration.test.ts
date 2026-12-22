@@ -954,7 +954,9 @@ describe("ApplicationIntegrationTest", () => {
       return (this._routes ??= new RouteSet());
     }
 
-    static override call(): void {}
+    static override async call(): Promise<RackResponse> {
+      return [200, {}, []];
+    }
 
     static {
       Engine.register(this);

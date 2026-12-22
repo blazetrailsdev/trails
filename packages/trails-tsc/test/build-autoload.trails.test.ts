@@ -560,6 +560,7 @@ describe("buildAutoload", () => {
           isInitialized: () => true,
           reloadRoutesUnlessLoaded: async () => true,
           routes: () => ({ namedRoutes: { helperNames: () => [] } }),
+          railties: () => [],
         },
       };
       Dir.chdir(elsewhere);

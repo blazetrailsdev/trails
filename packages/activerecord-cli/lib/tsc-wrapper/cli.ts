@@ -586,6 +586,7 @@ export interface TypecheckOptions {
   schema?: string | readonly string[];
   noEmit?: boolean;
   pretty?: boolean;
+  tableNamePrefixes?: Readonly<Record<string, string>>;
 }
 
 export interface TypecheckResult {
@@ -600,6 +601,7 @@ export async function typecheck({
   schema = [],
   noEmit = false,
   pretty,
+  tableNamePrefixes,
 }: TypecheckOptions): Promise<TypecheckResult> {
   const args = (typeof schema === "string" ? [schema] : schema).flatMap((s) => ["--schema", s]);
   const schemaColumnsByTable = loadSchemaColumns(args);
@@ -611,6 +613,7 @@ export async function typecheck({
     schemaScopes,
     timeZoneAwareAttributes: await loadTimeZoneAwareAttributes(path.dirname(configPath)),
     fixtureFiles: await loadFixtureFiles(path.dirname(configPath)),
+    tableNamePrefixes,
     onModel: reporter.onModel,
   });
   reporter.flush();

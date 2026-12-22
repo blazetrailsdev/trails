@@ -1,5 +1,5 @@
 import type { TscPlugin, VirtualizeOutput } from "@blazetrails/tsc-core";
-import { camelize, singularize, underscore } from "@blazetrails/activesupport";
+import { camelize, dasherize, singularize, underscore } from "@blazetrails/activesupport";
 
 export interface FixtureFile {
   path: string;
@@ -108,7 +108,7 @@ export function createFixtureSetsPlugin(opts: FixtureSetsPluginOptions): TscPlug
           camelize(singularize(fsName));
         const shortName = className.split(/::|\./).pop()!;
         const modelFile = modelRegistry.get(shortName);
-        const modelPath = `/models/${underscore(className.replaceAll(".", "::"))}.ts`;
+        const modelPath = `/models/${dasherize(underscore(className.replaceAll(".", "::")))}.ts`;
         const modelType = modelFile?.endsWith(modelPath)
           ? `import(${JSON.stringify(relativeSpecifier(filePath, modelFile))}).${shortName}`
           : "unknown";

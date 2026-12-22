@@ -30,6 +30,7 @@ export interface ArModelsPluginOptions {
   modelSuperKeys?: ReadonlyMap<string, string>;
   onModel?: (missing: ModelTable) => void;
   timeZoneAwareAttributes?: boolean;
+  tableNamePrefixes?: Readonly<Record<string, string>>;
   constantTable?: ConstantTableRows;
 }
 
@@ -63,6 +64,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     modelSuperKeys,
     onModel,
     timeZoneAwareAttributes,
+    tableNamePrefixes,
     constantTable,
   } = opts;
   const files = new Set(modelFiles);
@@ -109,6 +111,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         modelSuperKeys,
         onModel,
         timeZoneAwareAttributes,
+        tableNamePrefixes,
         associationTargets,
       });
       return { ts: result.text, deltas: result.deltas };
