@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { TopLevel, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbAryBsearch } from "@blazetrails/ruby-compat/array";
@@ -25,19 +26,16 @@ export class DataSource {
     return DataSource.instance!;
   }
 
-  static set(dataSourceOrType: DataSource | "ruby" | "zoneinfo", ...args: unknown[]): DataSource {
+  static set(dataSourceOrType: DataSource | "ruby" | "zoneinfo", ..._args: unknown[]): DataSource {
     const { DataSources } = TopLevel.TZInfo! as unknown as {
-      DataSources: {
-        RubyDataSource: new () => DataSource;
-        ZoneinfoDataSource: new (...args: unknown[]) => DataSource;
-      };
+      DataSources: { RubyDataSource: new () => DataSource };
     };
     if (dataSourceOrType instanceof DataSource) {
       DataSource.instance = dataSourceOrType;
     } else if (dataSourceOrType === "ruby") {
       DataSource.instance = new DataSources.RubyDataSource();
     } else if (dataSourceOrType === "zoneinfo") {
-      DataSource.instance = new DataSources.ZoneinfoDataSource(...args);
+      throw new NotImplementedError("the :zoneinfo data source is not supported in trails");
     } else {
       throw new ArgumentError(
         "data_source_or_type must be a DataSource instance or a data source type (:ruby or :zoneinfo)",
@@ -49,11 +47,7 @@ export class DataSource {
   /** @internal */
   private static createDefaultDataSource(): DataSource {
     const TZInfo = TopLevel.TZInfo! as unknown as {
-      DataSources: {
-        RubyDataSource: new () => DataSource;
-        ZoneinfoDataSource: new () => DataSource;
-        ZoneinfoDirectoryNotFound: abstract new (...args: never[]) => Error;
-      };
+      DataSources: { RubyDataSource: new () => DataSource };
     };
     let hasTzinfoData = false;
 
@@ -66,16 +60,9 @@ export class DataSource {
 
     if (hasTzinfoData) return new TZInfo.DataSources.RubyDataSource();
 
-    try {
-      return new TZInfo.DataSources.ZoneinfoDataSource();
-    } catch (e) {
-      if (e instanceof TZInfo.DataSources.ZoneinfoDirectoryNotFound) {
-        throw new DataSourceNotFound(
-          "No source of timezone data could be found.\nPlease refer to https://tzinfo.github.io/datasourcenotfound for help resolving this error.",
-        );
-      }
-      throw e;
-    }
+    throw new DataSourceNotFound(
+      "No source of timezone data could be found.\nPlease refer to https://tzinfo.github.io/datasourcenotfound for help resolving this error.",
+    );
   }
 
   /** @internal */

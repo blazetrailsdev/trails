@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError, NotImplementedError } from "@blazetrails/ruby-compat";
-import { Timestamp, TimezoneOffset, TimezonePeriod, TimezoneTransition } from "../lib/index.js";
-import { assertRaises } from "./support/test-utils.js";
+import {
+  Timestamp,
+  TimestampWithOffset,
+  TimezoneOffset,
+  TimezonePeriod,
+  TimezoneTransition,
+} from "../lib/index.js";
+import {
+  assertEqualWithOffsetAndClass,
+  assertEqualWithOffsetAndTimezoneOffset,
+  assertRaises,
+} from "./support/test-utils.js";
 
 class TestTimezonePeriod extends TimezonePeriod {
   readonly #startTransition: TimezoneTransition | null;
@@ -24,13 +34,6 @@ class TestTimezonePeriod extends TimezonePeriod {
     this.#startTransition = startTransition;
     this.#endTransition = endTransition;
   }
-}
-
-function assertEqualWithOffsetAndClass(expected: Timestamp, actual: Timestamp | null) {
-  expect(actual).toBeInstanceOf(Timestamp);
-  expect(actual!.equals(expected)).toBe(true);
-  expect(actual!.utcOffset).toBe(expected.utcOffset);
-  expect(actual!.constructor).toBe(expected.constructor);
 }
 
 describe("TCTimezonePeriod", () => {
@@ -111,7 +114,7 @@ describe("TCTimezonePeriod", () => {
   it("starts at bounded", () => {
     const p = new TestTimezonePeriod(new TimezoneTransition(dst, std, 1136073600), null, dst);
 
-    assertEqualWithOffsetAndClass(Timestamp.utc(1136073600), p.startsAt());
+    assertEqualWithOffsetAndClass(Timestamp.utc(1136073600), p.startsAt()!);
   });
 
   it("starts at unbounded", () => {
@@ -123,12 +126,42 @@ describe("TCTimezonePeriod", () => {
   it("ends at bounded", () => {
     const p = new TestTimezonePeriod(null, new TimezoneTransition(std, dst, 1136160000), dst);
 
-    assertEqualWithOffsetAndClass(Timestamp.utc(1136160000), p.endsAt());
+    assertEqualWithOffsetAndClass(Timestamp.utc(1136160000), p.endsAt()!);
   });
 
   it("ends at unbounded", () => {
     const p = new TestTimezonePeriod(null, null, dst);
 
     expect(p.endsAt()).toBeNull();
+  });
+
+  it("local starts at bounded", () => {
+    const p = new TestTimezonePeriod(new TimezoneTransition(dst, std, 1136073600), null, dst);
+
+    assertEqualWithOffsetAndTimezoneOffset(
+      new TimestampWithOffset(1136073600, 0, -3600).setTimezoneOffset(dst),
+      p.localStartsAt()!,
+    );
+  });
+
+  it("local starts at unbounded", () => {
+    const p = new TestTimezonePeriod(null, null, dst);
+
+    expect(p.localStartsAt()).toBeNull();
+  });
+
+  it("local ends at bounded", () => {
+    const p = new TestTimezonePeriod(null, new TimezoneTransition(std, dst, 1136160000), dst);
+
+    assertEqualWithOffsetAndClass(
+      new TimestampWithOffset(1136160000, 0, -3600).setTimezoneOffset(dst),
+      p.localEndsAt()!,
+    );
+  });
+
+  it("local ends at unbounded", () => {
+    const p = new TestTimezonePeriod(null, null, dst);
+
+    expect(p.localEndsAt()).toBeNull();
   });
 });

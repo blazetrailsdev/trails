@@ -3236,6 +3236,9 @@ importers:
       '@blazetrails/activerecord':
         specifier: workspace:*
         version: link:../activerecord
+      '@blazetrails/tzinfo':
+        specifier: workspace:*
+        version: link:../tzinfo
       '@blazetrails/vite-trails':
         specifier: workspace:*
         version: link:../vite-trails

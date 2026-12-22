@@ -223,7 +223,7 @@ describe("rubyToConventionTs", () => {
   it("counts tzinfo's tc_ files in the denominator instead of dropping them as unported", () => {
     for (const file of [
       "tc_timezone.rb",
-      "data_sources/tc_zoneinfo_reader.rb",
+      "data_sources/tc_ruby_data_source.rb",
       "format1/tc_country_definer.rb",
       "format2/tc_timezone_definer.rb",
     ]) {

@@ -10,6 +10,7 @@ import {
   rbFLoad,
   rbFRequire,
   rbProvide,
+  registerFeatureLoad,
   rbRequireLoaded,
   rbFRequireFile,
   registerCompiledFiles,
@@ -299,5 +300,41 @@ describe("rbProvide", () => {
 
   it("leaves a feature it never provided unloaded", () => {
     expect(() => rbRequireLoaded("trails-test/never-provided")).toThrow(LoadError);
+  });
+});
+
+describe("registerFeatureLoad", () => {
+  it("loads a feature under its root on the first require only", async () => {
+    const load = vi.fn(() => true);
+    registerFeatureLoad("trails-test/sync", load);
+    expect(load).not.toHaveBeenCalled();
+    expect(rbRequireLoaded("trails-test/sync/a")).toEqual({});
+    rbRequireLoaded("trails-test/sync/a");
+    rbRequireLoaded("trails-test/sync");
+    expect(load.mock.calls).toEqual([["trails-test/sync/a"], ["trails-test/sync"]]);
+    expect(() => rbRequireLoaded("trails-test/synced")).toThrow(LoadError);
+  });
+
+  it("raises LoadError for a feature that is absent or that the platform cannot load", () => {
+    for (const code of ["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND"]) {
+      registerFeatureLoad(`trails-test/${code}`, () => {
+        throw Object.assign(new Error("Cannot find module"), { code });
+      });
+    }
+    registerFeatureLoad("trails-test/unloadable", () => false);
+    for (const feature of [
+      "trails-test/MODULE_NOT_FOUND",
+      "trails-test/ERR_MODULE_NOT_FOUND",
+      "trails-test/unloadable",
+    ]) {
+      expect(() => rbRequireLoaded(feature)).toThrow(LoadError);
+    }
+  });
+
+  it("raises what the feature itself raises", () => {
+    registerFeatureLoad("trails-test/broken", () => {
+      throw new TypeError("boom");
+    });
+    expect(() => rbRequireLoaded("trails-test/broken")).toThrow(new TypeError("boom"));
   });
 });

@@ -1986,6 +1986,10 @@
       "module": "crypto-adapter.js",
       "scc": null
     },
+    "registerFeatureLoad": {
+      "module": "load.js",
+      "scc": null
+    },
     "registerFsAdapter": {
       "module": "fs-adapter.js",
       "scc": null

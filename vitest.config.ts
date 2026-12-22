@@ -567,7 +567,7 @@ const alias = {
   "@blazetrails/mini-magick/": path.resolve(__dirname, "packages/mini-magick/lib") + "/",
   "@blazetrails/image-processing/": path.resolve(__dirname, "packages/image-processing/lib") + "/",
   "@blazetrails/chronic": path.resolve(__dirname, "packages/chronic/lib/chronic.ts"),
-  "@blazetrails/tzinfo/data": path.resolve(
+  "@blazetrails/tzinfo/data/all": path.resolve(
     __dirname,
     "packages/tzinfo/dist/tzinfo-data/load-path.js",
   ),

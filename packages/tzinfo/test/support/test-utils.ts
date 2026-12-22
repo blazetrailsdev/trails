@@ -1,7 +1,13 @@
 import { expect, vi } from "vitest";
 import { DateTime, Time } from "@blazetrails/date";
 import { Encoding, Rational, rbPlus } from "@blazetrails/ruby-compat";
-import { Timestamp } from "../../lib/index.js";
+import {
+  DateTimeWithOffset,
+  TimeWithOffset,
+  Timestamp,
+  TimestampWithOffset,
+  TimezoneOffset,
+} from "../../lib/index.js";
 
 type SubSecond = number | Rational;
 type UtcOffset = number | "utc" | null;
@@ -116,6 +122,29 @@ export class TimeTypesTimeHelper extends TimeTypesOutputHelper {
       return Time.new(year, month, day, hour, minute, sec, utcOffset);
     }
   }
+
+  timeWithOffset(
+    period: TimezoneOffset,
+    year: number,
+    month: number,
+    day: number,
+    hour: number,
+    minute: number,
+    second: number,
+    subSecond: SubSecond = 0,
+  ): TimeWithOffset {
+    return (
+      TimeWithOffset.new(
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        rbPlus(second, subSecond) as number | Rational,
+        period.observedUtcOffset,
+      ) as TimeWithOffset
+    ).setTimezoneOffset(period);
+  }
 }
 
 export class TimeTypesDateTimeHelper extends TimeTypesOutputHelper {
@@ -143,6 +172,27 @@ export class TimeTypesDateTimeHelper extends TimeTypesOutputHelper {
       rbPlus(second, subSecond) as number | Rational,
       new Rational(utcOffset ?? 0, 86400),
     );
+  }
+
+  timeWithOffset(
+    offset: TimezoneOffset,
+    year: number,
+    month: number,
+    day: number,
+    hour: number,
+    minute: number,
+    second: number,
+    subSecond: SubSecond = 0,
+  ): DateTimeWithOffset {
+    return new DateTimeWithOffset(
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      rbPlus(second, subSecond) as number | Rational,
+      new Rational(offset.observedUtcOffset, 86400),
+    ).setTimezoneOffset(offset);
   }
 }
 
@@ -172,6 +222,30 @@ export class TimeTypesTimestampHelper extends TimeTypesOutputHelper {
   ): Timestamp {
     return Timestamp.create(year, month, day, hour, minute, second, subSecond, utcOffset);
   }
+
+  timeWithOffset(
+    offset: TimezoneOffset,
+    year: number,
+    month: number,
+    day: number,
+    hour: number,
+    minute: number,
+    second: number,
+    subSecond: SubSecond = 0,
+  ): TimestampWithOffset {
+    return (
+      TimestampWithOffset.create(
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        subSecond,
+        offset.observedUtcOffset,
+      ) as TimestampWithOffset
+    ).setTimezoneOffset(offset);
+  }
 }
 
 export abstract class TimeTypesBaseTimeLikeHelper extends TimeTypesHelper {
@@ -185,6 +259,10 @@ export abstract class TimeTypesBaseTimeLikeHelper extends TimeTypesHelper {
 
   outputTime(...args: Parameters<TimeTypesTimeHelper["time"]>): Time {
     return this.timeHelper.time(...args);
+  }
+
+  timeWithOffset(...args: Parameters<TimeTypesTimeHelper["timeWithOffset"]>): TimeWithOffset {
+    return this.timeHelper.timeWithOffset(...args);
   }
 }
 
@@ -311,6 +389,15 @@ export function assertEqualWithOffset(
   if ("isUtc" in expected) {
     assertNilOrEqual(expected.isUtc(), (actual as Time | Timestamp).isUtc());
   }
+}
+
+export function assertEqualWithOffsetAndTimezoneOffset(
+  expected: TimeWithOffset | DateTimeWithOffset | TimestampWithOffset,
+  actual: TimeWithOffset | DateTimeWithOffset | TimestampWithOffset,
+) {
+  assertEqualWithOffset(expected, actual);
+  expect(actual.timezoneOffset).toBeInstanceOf(TimezoneOffset);
+  expect(actual.timezoneOffset!.equals(expected.timezoneOffset)).toBe(true);
 }
 
 export function assertEqualWithOffsetAndClass(

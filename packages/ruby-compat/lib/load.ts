@@ -399,11 +399,27 @@ export function rbProvide(feature: string): void {
   loadedFeatures.set(feature, {});
 }
 
+const featureLoads = new Map<string, (feature: string) => boolean>();
+
+/**
+ * Registers the synchronous `load_iseq_eval` (`vendor/ruby/v3.3.11/load.c:744`)
+ * of `root` and every feature under it, which {@link rbRequireLoaded} makes on
+ * the first require of one. `load` evaluates a feature whose modules Node can
+ * load without an await, and answers `false` where the platform cannot.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function registerFeatureLoad(root: string, load: (feature: string) => boolean): void {
+  featureLoads.set(root, load);
+}
+
 /**
  * The synchronous half of {@link rbFRequire}, a read of the features
  * `rb_feature_provided` (`vendor/ruby/v3.3.11/load.c:695`) consults: the exports of a feature it
  * loaded, or the `LoadError` it raised, or one whose `path` is `feature` when
- * the load step has not run.
+ * the load step has not run. A feature {@link registerFeatureLoad} covers is
+ * loaded here, on its first require.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -413,6 +429,20 @@ export function rbRequireLoaded(feature: string): Record<string, unknown> {
   if (exports !== undefined) return exports;
   const failure = loadFailures.get(feature);
   if (failure !== undefined) throw failure;
+  for (const [root, load] of featureLoads) {
+    if (feature !== root && !feature.startsWith(`${root}/`)) continue;
+    try {
+      if (!load(feature)) continue;
+    } catch (e) {
+      const code = (e as { code?: unknown } | null)?.code;
+      if (code !== "MODULE_NOT_FOUND" && code !== "ERR_MODULE_NOT_FOUND") throw e;
+      const error = new LoadError((e as Error).message, { cause: e });
+      error.path = feature;
+      throw error;
+    }
+    rbProvide(feature);
+    return rbRequireLoaded(feature);
+  }
   const error = new LoadError(`cannot load such file -- ${feature}`);
   error.path = feature;
   throw error;

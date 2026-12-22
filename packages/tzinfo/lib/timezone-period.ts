@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import type { Timestamp } from "./timestamp.js";
+import { TimestampWithOffset } from "./timestamp-with-offset.js";
 import type { TimezoneOffset } from "./timezone-offset.js";
 import type { TimezoneTransition } from "./timezone-transition.js";
 
@@ -64,6 +65,14 @@ export class TimezonePeriod {
     return this.timestamp(this.endTransition);
   }
 
+  localStartsAt(): TimestampWithOffset | null {
+    return this.timestampWithOffset(this.startTransition);
+  }
+
+  localEndsAt(): TimestampWithOffset | null {
+    return this.timestampWithOffset(this.endTransition);
+  }
+
   /** @internal */
   private raiseNotImplemented(methodName: string): never {
     throw new NotImplementedError(`Subclasses must override ${methodName}`);
@@ -72,6 +81,11 @@ export class TimezonePeriod {
   /** @internal */
   private timestamp(transition: TimezoneTransition | null): Timestamp | null {
     return transition ? transition.at() : null;
+  }
+
+  /** @internal */
+  private timestampWithOffset(transition: TimezoneTransition | null): TimestampWithOffset | null {
+    return transition ? TimestampWithOffset.setTimezoneOffset(transition.at(), this.offset) : null;
   }
 }
 
