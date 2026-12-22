@@ -1,0 +1,16 @@
+<h2>Send invitation</h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: adminPath() }, async (f) => { %>
+  <%= await render("devise/shared/error_messages", { resource: resource() }) %>
+
+  <div class="field">
+    <%= f.label("email") %><br />
+    <%= f.textField("email") %>
+  </div>
+
+  <div class="actions">
+    <%= f.submit("Send an invitation") %>
+  </div>
+<% }) %>
+
+<%= linkTo("Home", await afterSignInPathFor(resourceName())) %><br />

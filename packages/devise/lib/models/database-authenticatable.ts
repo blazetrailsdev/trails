@@ -16,15 +16,17 @@ type Overridden =
   | "authenticatableSalt"
   | "serializableHash"
   | "inspect"
-  | "isSendEmailChangedNotification";
+  | "isSendEmailChangedNotification"
+  | "isValidPassword";
 
 type DatabaseAuthenticatableRecord = Base &
   Omit<DatabaseAuthenticatable, Overridden> & {
     encrypted_password: string | null;
+    isValidPassword(password: string | null): boolean | Promise<boolean>;
     deviseEmailBeforeLastSave: unknown;
     isDeviseSavedChangeToEmail(): unknown;
     isDeviseSavedChangeToEncryptedPassword(): unknown;
-    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
 interface DatabaseAuthenticatableClass {
@@ -129,7 +131,7 @@ export class DatabaseAuthenticatable {
     }
 
     let result;
-    if (this.isValidPassword(currentPassword)) {
+    if (await this.isValidPassword(currentPassword)) {
       result = await this.update(params as Record<string, unknown>);
     } else {
       this.assignAttributes(params);
@@ -159,7 +161,7 @@ export class DatabaseAuthenticatable {
     currentPassword: string | null,
   ): Promise<unknown> {
     let result;
-    if (this.isValidPassword(currentPassword)) {
+    if (await this.isValidPassword(currentPassword)) {
       result = await this.destroy();
     } else {
       await this.isValid();
@@ -176,11 +178,11 @@ export class DatabaseAuthenticatable {
     return this.encrypted_password != null ? this.encrypted_password.slice(0, 29) : null;
   }
 
-  sendEmailChangedNotification(this: DatabaseAuthenticatableRecord): Promise<void> {
+  sendEmailChangedNotification(this: DatabaseAuthenticatableRecord): Promise<unknown> {
     return this.sendDeviseNotification("emailChanged", { to: this.deviseEmailBeforeLastSave });
   }
 
-  sendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): Promise<void> {
+  sendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): Promise<unknown> {
     return this.sendDeviseNotification("passwordChange");
   }
 

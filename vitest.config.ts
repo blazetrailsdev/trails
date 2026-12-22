@@ -550,6 +550,7 @@ const alias = {
   "@blazetrails/devise-passwordless/":
     path.resolve(__dirname, "packages/devise-passwordless/lib") + "/",
   "@blazetrails/devise/": path.resolve(__dirname, "packages/devise/lib") + "/",
+  "@blazetrails/devise-invitable/": path.resolve(__dirname, "packages/devise-invitable/lib") + "/",
   "@blazetrails/devise-security/": path.resolve(__dirname, "packages/devise-security/lib") + "/",
   "@blazetrails/rails-email-validator/":
     path.resolve(__dirname, "packages/rails-email-validator/lib") + "/",
@@ -721,6 +722,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/devise$/,
     replacement: path.resolve(__dirname, "packages/devise/lib/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/devise-invitable$/,
+    replacement: path.resolve(__dirname, "packages/devise-invitable/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/devise-security$/,
@@ -965,6 +970,7 @@ export default defineConfig({
                   "packages/lexxy/test/**/*.test.ts",
                   "packages/orm-adapter/test/**/*.test.ts",
                   "packages/devise/test/**/*.test.ts",
+                  "packages/devise-invitable/test/**/*.test.ts",
                   "packages/devise-passwordless/test/**/*.test.ts",
                   "packages/devise-security/test/**/*.test.ts",
                   "packages/activestorage/test/**/*.test.ts",
@@ -984,6 +990,8 @@ export default defineConfig({
             "packages/actionmailbox/test/generators/**",
             "packages/actiontext/test/generators/**",
             "packages/devise/test/generators/**",
+            "packages/devise-invitable/test/generators/**",
+            "packages/devise-invitable/test/generators.test.ts",
             "packages/devise-passwordless/test/generators/**",
             "packages/devise-security/test/test-install-generator.test.ts",
             "packages/responders/test/generators/**",
@@ -1096,6 +1104,7 @@ export default defineConfig({
             "packages/lexxy/**",
             "packages/orm-adapter/**",
             "packages/devise/**",
+            "packages/devise-invitable/**",
             "packages/devise-passwordless/**",
             "packages/devise-security/**",
             "packages/activestorage/**",
@@ -1197,6 +1206,8 @@ export default defineConfig({
             "packages/actionmailbox/test/generators/**/*.test.ts",
             "packages/actiontext/test/generators/**/*.test.ts",
             "packages/devise/test/generators/**/*.test.ts",
+            "packages/devise-invitable/test/generators/**/*.test.ts",
+            "packages/devise-invitable/test/generators.test.ts",
             "packages/devise-passwordless/test/generators/**/*.test.ts",
             "packages/devise-security/test/test-install-generator.test.ts",
             "packages/responders/test/generators/**/*.test.ts",

@@ -27,7 +27,7 @@ type RecoverableRecord = Base &
     reset_password_token: string | null;
     reset_password_sent_at: Time | null;
     isDeviseRespondToAndWillSaveChangeToAttribute(attribute: string): unknown;
-    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void>;
+    sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
 interface RecoverableClass {
@@ -181,7 +181,10 @@ export class Recoverable {
   }
 
   /** @internal */
-  sendResetPasswordInstructionsNotification(this: RecoverableRecord, token: string): Promise<void> {
+  sendResetPasswordInstructionsNotification(
+    this: RecoverableRecord,
+    token: string,
+  ): Promise<unknown> {
     return this.sendDeviseNotification("resetPasswordInstructions", token, {});
   }
 

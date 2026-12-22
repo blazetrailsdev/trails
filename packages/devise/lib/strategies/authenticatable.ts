@@ -64,7 +64,7 @@ export class Authenticatable extends Base {
       return true;
     } else {
       if (rtest(resource)) {
-        this.failBang(resource.unauthenticatedMessage());
+        this.failBang(await resource.unauthenticatedMessage());
       }
       return false;
     }

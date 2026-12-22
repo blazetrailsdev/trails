@@ -58,7 +58,7 @@ describe("TestControllerHelpersTest", () => {
   it("redirects if attempting to access a page with an unconfirmed account", async () => {
     await swap(Devise, { allowUnconfirmedAccessFor: days(0) }, async () => {
       const user = await createUser();
-      expect(user.isActiveForAuthentication()).toBeFalsy();
+      expect(await user.isActiveForAuthentication()).toBeFalsy();
 
       await tc.signIn(user);
       await tc.get("index");
@@ -69,7 +69,7 @@ describe("TestControllerHelpersTest", () => {
   it("returns nil if accessing current_user with an unconfirmed account", async () => {
     await swap(Devise, { allowUnconfirmedAccessFor: days(0) }, async () => {
       const user = await createUser();
-      expect(user.isActiveForAuthentication()).toBeFalsy();
+      expect(await user.isActiveForAuthentication()).toBeFalsy();
 
       await tc.signIn(user);
       await tc.get("accept", { params: { id: user } });

@@ -98,9 +98,9 @@ describe("LockableTest", () => {
   it("active_for_authentication? should be the opposite of locked?", async () => {
     const user = await createUser();
     await user.confirm();
-    expect(user.isActiveForAuthentication()).toBeTruthy();
+    expect(await user.isActiveForAuthentication()).toBeTruthy();
     await user.lockAccessBang();
-    expect(user.isActiveForAuthentication()).toBeFalsy();
+    expect(await user.isActiveForAuthentication()).toBeFalsy();
   });
 
   it("should unlock a user by cleaning locked_at, failed_attempts and unlock_token", async () => {
@@ -341,7 +341,7 @@ describe("LockableTest", () => {
       user.failed_attempts = Devise.maximumAttempts + 1;
       await user.lockAccessBang();
 
-      expect(user.unauthenticatedMessage()).toEqual(":invalid");
+      expect(await user.unauthenticatedMessage()).toEqual(":invalid");
     });
   });
 
@@ -349,13 +349,13 @@ describe("LockableTest", () => {
     await swap(Devise, { lastAttemptWarning: true, lockStrategy: "failedAttempts" }, async () => {
       const user = await createUser();
       user.failed_attempts = Devise.maximumAttempts - 2;
-      expect(user.unauthenticatedMessage()).toEqual(":invalid");
+      expect(await user.unauthenticatedMessage()).toEqual(":invalid");
 
       user.failed_attempts = Devise.maximumAttempts - 1;
-      expect(user.unauthenticatedMessage()).toEqual(":last_attempt");
+      expect(await user.unauthenticatedMessage()).toEqual(":last_attempt");
 
       user.failed_attempts = Devise.maximumAttempts;
-      expect(user.unauthenticatedMessage()).toEqual(":locked");
+      expect(await user.unauthenticatedMessage()).toEqual(":locked");
     });
   });
 
@@ -363,14 +363,14 @@ describe("LockableTest", () => {
     await swap(Devise, { lastAttemptWarning: false, lockStrategy: "failedAttempts" }, async () => {
       const user = await createUser();
       user.failed_attempts = Devise.maximumAttempts - 1;
-      expect(user.unauthenticatedMessage()).toEqual(":invalid");
+      expect(await user.unauthenticatedMessage()).toEqual(":invalid");
     });
   });
 
   it("should return locked message if user was programatically locked", async () => {
     const user = await createUser();
     await user.lockAccessBang();
-    expect(user.unauthenticatedMessage()).toEqual(":locked");
+    expect(await user.unauthenticatedMessage()).toEqual(":locked");
   });
 
   it("unlock_strategy_enabled? should return true for both, email, and time strategies if :both is used", async () => {

@@ -1,8 +1,9 @@
 import { Parameters } from "@blazetrails/actionpack";
 import { isPresent, stripHeredoc } from "@blazetrails/activesupport";
 import { keys, type Hash } from "@blazetrails/ruby-compat/hash";
+import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { Devise } from "./namespaces.js";
 
 type Block = (params: Parameters) => unknown;
@@ -32,6 +33,10 @@ export class ParameterSanitizer {
   /** @internal */
   private _permitted: Record<string, string[] | Block>;
 
+  /**
+   * @inlinedFrom DeviseInvitable::ParameterSanitizer#initialize devise_invitable/v3.1.0/lib/devise_invitable/parameter_sanitizer.rb:31-35
+   * @inventedArm if — PERMANENT
+   */
   constructor(resourceClass: ResourceClass, resourceName: string, params: Parameters) {
     this._authKeys = this.extractAuthKeys(resourceClass);
     this._params = params;
@@ -40,6 +45,21 @@ export class ParameterSanitizer {
 
     for (const [action, keys] of Object.entries(ParameterSanitizer.DEFAULT_PERMITTED_ATTRIBUTES)) {
       this.permit(action, { keys });
+    }
+
+    const { DeviseInvitable } = TopLevel;
+    if (
+      DeviseInvitable !== undefined &&
+      isModuleIncluded(new.target, DeviseInvitable.ParameterSanitizer)
+    ) {
+      this.permit("invite", {
+        keys: rbObjRespondTo(resourceClass, "inviteKeyFields")
+          ? (resourceClass as unknown as { inviteKeyFields(): string[] }).inviteKeyFields()
+          : [],
+      });
+      this.permit("acceptInvitation", {
+        keys: ["password", "passwordConfirmation", "invitationToken"],
+      });
     }
   }
 
@@ -124,3 +144,9 @@ export class ParameterSanitizer {
 }
 
 Devise.ParameterSanitizer = ParameterSanitizer;
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    DeviseInvitable?: { ParameterSanitizer?: object };
+  }
+}

@@ -1,5 +1,6 @@
 import { isBlank } from "@blazetrails/activesupport";
 import { rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../../../namespaces.js";
 import { DeviseController } from "../devise-controller.js";
 
@@ -62,7 +63,7 @@ export class PasswordsController extends DeviseController {
     if (resource.errors.isEmpty()) {
       if (this.isUnlockable(resource)) await resource.unlockAccessBang();
       if (this.isSignInAfterResetPassword()) {
-        const flashMessage = resource.isActiveForAuthentication()
+        const flashMessage = (await resource.isActiveForAuthentication())
           ? "updated"
           : "updated_not_active";
         await this.setFlashMessageBang("notice", flashMessage);
@@ -121,4 +122,4 @@ export class PasswordsController extends DeviseController {
   }
 }
 
-Devise.PasswordsController = PasswordsController;
+constSet(Devise, "PasswordsController", PasswordsController);

@@ -11,7 +11,7 @@ Manager.afterSetUser(
     if (
       record != null &&
       rbObjRespondTo(record, "isActiveForAuthentication") &&
-      rtest(record.isActiveForAuthentication()) &&
+      rtest(await record.isActiveForAuthentication()) &&
       (await warden.isAuthenticated(options.scope)) &&
       rbObjRespondTo(record, "updateLastActivityBang")
     ) {

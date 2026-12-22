@@ -249,11 +249,11 @@ export class Authenticatable {
   }
 
   /** @internal */
-  async sendDeviseNotification(notification: string, ...args: unknown[]): Promise<void> {
+  async sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown> {
     const message = rbFSend(this.deviseMailer(), notification, this, ...args) as {
       deliverNow(): Promise<unknown>;
     };
-    await message.deliverNow();
+    return await message.deliverNow();
   }
 
   /** @internal */

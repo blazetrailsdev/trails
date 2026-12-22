@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>TrailsApp</title>
+  <%= csrfMetaTags() %>
+</head>
+<body>
+  <%= contentTag("p", (await flash).get("notice"), { id: "notice" }) %>
+  <%= contentTag("p", (await flash).get("alert"), { id: "alert" }) %>
+
+  <%= yield %>
+</body>
+</html>

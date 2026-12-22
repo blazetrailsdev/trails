@@ -1616,6 +1616,7 @@ export default defineConfig(
       "packages/chronic/**/*.{ts,tsx,mts,cts}",
       "packages/date/**/*.{ts,tsx,mts,cts}",
       "packages/devise/**/*.{ts,tsx,mts,cts}",
+      "packages/devise-invitable/**/*.{ts,tsx,mts,cts}",
       "packages/devise-passwordless/**/*.{ts,tsx,mts,cts}",
       "packages/devise-security/**/*.{ts,tsx,mts,cts}",
       "packages/fugit/**/*.{ts,tsx,mts,cts}",
