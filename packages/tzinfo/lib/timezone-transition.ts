@@ -1,5 +1,6 @@
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { Timestamp } from "./timestamp.js";
+import { TimestampWithOffset } from "./timestamp-with-offset.js";
 import type { TimezoneOffset } from "./timezone-offset.js";
 
 export class TimezoneTransition {
@@ -17,6 +18,22 @@ export class TimezoneTransition {
 
   at(): Timestamp {
     return Timestamp.utc(this.timestampValue);
+  }
+
+  localEndAt(): TimestampWithOffset {
+    return new TimestampWithOffset(
+      this.timestampValue,
+      0,
+      this.previousOffset.observedUtcOffset,
+    ).setTimezoneOffset(this.previousOffset);
+  }
+
+  localStartAt(): TimestampWithOffset {
+    return new TimestampWithOffset(
+      this.timestampValue,
+      0,
+      this.offset.observedUtcOffset,
+    ).setTimezoneOffset(this.offset);
   }
 
   equals(tti: unknown): boolean {

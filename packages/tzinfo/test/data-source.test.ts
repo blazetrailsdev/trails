@@ -6,6 +6,7 @@ import {
   InvalidCountryCode,
   InvalidDataSource,
   InvalidTimezoneIdentifier,
+  TZInfo,
   TimezoneInfo,
 } from "../lib/index.js";
 import { assertRaises, assertSubProcessReturns } from "./support/test-utils.js";
@@ -133,12 +134,6 @@ describe("TCDataSource", () => {
     await assertSubProcessReturns(["TZInfo::DataSources::RubyDataSource"], async (puts) => {
       const { rbModName } = await import("@blazetrails/ruby-compat");
       const { TZInfo } = await import("../lib/index.js");
-      const tzinfoData = "@blazetrails/tzinfo/data";
-      const { loadPath } = (await import(tzinfoData)) as {
-        loadPath: Record<string, () => Promise<unknown>>;
-      };
-      Object.assign(TZInfo.loadPath, loadPath);
-      await TZInfo.DataSources.RubyDataSource.load();
 
       try {
         puts(rbModName(TZInfo.DataSource.get().constructor));
@@ -146,13 +141,83 @@ describe("TCDataSource", () => {
         puts(`Unexpected exception: ${e}`);
       }
     });
-  }, 60_000);
+  });
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("get default zoneinfo only", () => {});
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("get default ruby and zoneinfo", () => {});
+
+  it("get default no data", async () => {
+    await assertSubProcessReturns(["TZInfo::DataSourceNotFound"], async (puts) => {
+      const { rbModName } = await import("@blazetrails/ruby-compat");
+      const { TZInfo } = await import("../lib/tzinfo.js");
+
+      try {
+        const dataSource = TZInfo.DataSource.get();
+        puts(`No exception raised, returned ${dataSource} instead`);
+      } catch (e) {
+        puts(rbModName((e as Error).constructor));
+      }
+    });
+  });
 
   it("set instance", () => {
     DataSource.set(new DummyDataSource());
     const dataSource = DataSource.get();
     expect(dataSource).toBeInstanceOf(DummyDataSource);
   });
+
+  it("set standard ruby", () => {
+    DataSource.set("ruby");
+    const dataSource = DataSource.get();
+    expect(dataSource).toBeInstanceOf(TZInfo.DataSources.RubyDataSource);
+  });
+
+  it("set standard ruby not found", async () => {
+    await assertSubProcessReturns(
+      [
+        "TZInfo::DataSources::TZInfoDataNotFound",
+        "The tzinfo-data gem could not be found (require 'tzinfo/data' failed).",
+      ],
+      async (puts) => {
+        const { rbModName } = await import("@blazetrails/ruby-compat");
+        const { TZInfo } = await import("../lib/tzinfo.js");
+        try {
+          TZInfo.DataSources.RubyDataSource.set("ruby");
+          puts("No exception raised");
+        } catch (e) {
+          puts(rbModName((e as Error).constructor));
+          puts((e as Error).message);
+        }
+      },
+    );
+  });
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("set standard zoneinfo search", () => {});
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("set standard zoneinfo search zone1970", () => {});
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("set standard zoneinfo explicit", () => {});
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("set standard zoneinfo explicit zone1970", () => {});
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("set standard zoneinfo explicit alternate iso3166", () => {});
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("set standard zoneinfo search not found", () => {});
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("set standard zoneinfo explicit invalid", () => {});
+
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md § "tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)"
+  it.skip("set standard zoneinfo wrong arg count", () => {});
 
   it("set invalid datasource type", () => {
     const error = assertRaises(ArgumentError, () => DataSource.set("other" as "ruby"));

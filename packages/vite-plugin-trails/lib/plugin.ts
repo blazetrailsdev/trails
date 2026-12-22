@@ -59,6 +59,8 @@ const EXTERNAL = "trails-external:";
 const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
 const TRAILTIES = "@blazetrails/trailties";
 const LIBXML2 = /\/libxml2-wasm\/(?:lib|dist)\/libxml2raw\.mjs$/;
+/** @noRailsEquivalent PERMANENT */
+const TZINFO = /\/tzinfo\/dist\/index\.js$/;
 const LIBXML2_WASM = "./libxml2.wasm";
 const LIBXML2_CALLBACKS = ["ii", "iiii", "vii"];
 /** @noRailsEquivalent PERMANENT */
@@ -625,6 +627,9 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       const file = id.replace(/\?.*$/, "");
       if (!file.startsWith(`${root}/`) || file.includes("/node_modules/")) {
         if (isWorker && LIBXML2.test(file)) return precompiledLibxml2(this, code, wasm);
+        if (TZINFO.test(file)) {
+          return { code: `${code}\nimport "./tzinfo-data/load-path.js";`, map: null };
+        }
         if (!isOneBundle || !/\bimport(?:\.meta\.(?:dir|file)name|\s*\()/.test(code)) return null;
         return rewritePackageModule(this, root, code, file, isWorker);
       }

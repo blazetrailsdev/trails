@@ -186,3 +186,21 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
 - An assertion that only the meta wire can satisfy (a request line, a meta
   flag, a pipeline's state) is a `PERMANENT-SKIP` that cites this section. A
   behavior memjs can produce is ported, not skipped.
+
+## tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)
+
+tzinfo reads zones either from the tzinfo-data gem (`RubyDataSource`) or from
+the operating system's zone files (`ZoneinfoDataSource`). trails ships the
+generated tzinfo-data with `@blazetrails/tzinfo`, so
+`DataSource.createDefaultDataSource` always answers a `RubyDataSource`, and the
+reader is not ported: `zoneinfo_data_source.rb`, `zoneinfo_reader.rb` and
+`posix_time_zone_parser.rb` under
+`vendor/tzinfo/v2.0.6/lib/tzinfo/data_sources/`, and `transition_rule.rb` and
+`annual_rules.rb` beside them, which model the POSIX-TZ tail of a TZif file for
+those three alone.
+
+- `createDefaultDataSource` raises `DataSourceNotFound` when tzinfo-data is
+  absent, as the gem does when it finds no zoneinfo directory either.
+- `DataSource.set("zoneinfo")` raises `NotImplementedError`.
+- A `tc_data_source.rb` test that needs a `ZoneinfoDataSource` is parked as
+  `it.skip` under a `PERMANENT-SKIP:` line citing this section.
