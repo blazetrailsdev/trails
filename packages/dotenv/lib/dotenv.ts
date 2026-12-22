@@ -162,6 +162,7 @@ export const Dotenv = {
     });
   },
 
+  /** @inventedArm if — PERMANENT */
   modify<T>(...args: [env?: Env | Map<string, unknown>, block?: () => T] | [block: () => T]): T {
     const block = args.pop() as () => T;
     const [env = {}] = args as (Env | Map<string, unknown> | undefined)[];
