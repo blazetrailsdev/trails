@@ -170,6 +170,11 @@ export const NOT_EXERCISED: {
     reason: "reads the active version directory's tests against UNPORTED_FILES",
   },
   {
+    name: "lexxy trix pin",
+    covers: ["scripts/deps/coupled-trix-pin.test.ts"],
+    reason: "reads the vendored lexxy tree, not the Rails ref",
+  },
+  {
     name: "Mail parsers regeneration check",
     covers: ["pnpm mail:parsers"],
     reason: "TS-side only",
