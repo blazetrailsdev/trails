@@ -42,12 +42,10 @@ export function BlockingCommands(t: Generic): void {
       expect(await r().blmovem("{zap}foo", "{zap}bar", "LEFT", "RIGHT")).toEqual(["s1"]);
       expect(await r().lrange("{zap}foo", 0, -1)).toEqual(["s2"]);
       expect(await r().lrange("{zap}bar", 0, -1)).toEqual(["s1", "s2", "s1"]);
-
       expect(
         await r().blmovem("{zap}foo", "{zap}bar", "LEFT", "LEFT", { count: 5, order: "BULK" }),
       ).toEqual(["s2"]);
       expect(await r().lrange("{zap}bar", 0, -1)).toEqual(["s2", "s1", "s2", "s1"]);
-
       expect(
         await r().blmovem("{zap}bar", "{zap}foo", "RIGHT", "LEFT", { exactly: 2, order: "OBO" }),
       ).toEqual(["s2", "s1"]);
@@ -68,7 +66,6 @@ export function BlockingCommands(t: Generic): void {
     t.targetVersion("8.9", async () => {
       const timeout = LOW_TIMEOUT;
       expect(await r().blmovem("{zap}empty", "{zap}bar", "LEFT", "LEFT", { timeout })).toBeNull();
-
       expect(
         await r().blmovem("{zap}foo", "{zap}bar", "LEFT", "LEFT", {
           timeout,

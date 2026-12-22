@@ -38,7 +38,7 @@ describe("himport fieldset registry", () => {
       expect(redis._himportFieldsets).toBe(registry);
       expect(registry.size).toBe(0);
     });
-    expect(calls[2]).toEqual(["PREPARE", "__proto__", "f1"]);
+    expect(calls.slice(2, 4).join(" ")).toBe("PREPARE,__proto__,f1 SET,k,__proto__,v");
   });
 
   it("replays fieldsets to a new node in insertion order", async () => {

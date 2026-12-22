@@ -18,9 +18,10 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
     let cursor: unknown = 0;
     const allKeys: string[] = [];
     for (;;) {
-      const [next, keys] = await r().scan(cursor);
+      let keys: string[];
+      [cursor, keys] = await r().scan(cursor);
       allKeys.push(...keys);
-      if ((cursor = next) === "0") break;
+      if (cursor === "0") break;
     }
     expect(new Set(allKeys).size).toBe(1000);
   });
@@ -30,9 +31,10 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
     let cursor: unknown = 0;
     const allKeys: string[] = [];
     for (;;) {
-      const [next, keys] = await r().scan(cursor, { count: 5 });
+      let keys: string[];
+      [cursor, keys] = await r().scan(cursor, { count: 5 });
       allKeys.push(...keys);
-      if ((cursor = next) === "0") break;
+      if (cursor === "0") break;
     }
     expect(new Set(allKeys).size).toBe(1000);
   });
@@ -42,9 +44,10 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
     let cursor: unknown = 0;
     const allKeys: string[] = [];
     for (;;) {
-      const [next, keys] = await r().scan(cursor, { match: "key:1??" });
+      let keys: string[];
+      [cursor, keys] = await r().scan(cursor, { match: "key:1??" });
       allKeys.push(...keys);
-      if ((cursor = next) === "0") break;
+      if (cursor === "0") break;
     }
     expect(new Set(allKeys).size).toBe(100);
   });
@@ -58,9 +61,10 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
       let cursor: unknown = 0;
       const allKeys: string[] = [];
       for (;;) {
-        const [next, keys] = await r().scan(cursor, { type: "zset" });
+        let keys: string[];
+        [cursor, keys] = await r().scan(cursor, { type: "zset" });
         allKeys.push(...keys);
-        if ((cursor = next) === "0") break;
+        if (cursor === "0") break;
       }
       expect(new Set(allKeys).size).toBe(2);
     }));
@@ -151,7 +155,6 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   it("hscan with encoding", async () => {
     for (const enc of ["ziplist", "hashtable"]) {
       await r().del("set");
-
       let count = 1000;
       if (enc === "ziplist") count = 30;
       const elements = Array.from({ length: count }, (_, j) => [`key:${j}`, String(j)]).flat();
@@ -159,11 +162,11 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
       let cursor: unknown = 0;
       const allKeyValues: unknown[] = [];
       for (;;) {
-        const [next, keyValues] = await r().hscan("hash", cursor);
+        let keyValues: unknown[];
+        [cursor, keyValues] = await r().hscan("hash", cursor);
         allKeyValues.push(...keyValues);
-        if ((cursor = next) === "0") break;
+        if (cursor === "0") break;
       }
-
       const keys2: string[] = [];
       for (const [k, v] of allKeyValues as [string, string][]) {
         expect(k).toBe(`key:${v}`);
@@ -181,9 +184,10 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
       let cursor: unknown = 0;
       const allKeys: unknown[] = [];
       for (;;) {
-        const [next, keys] = await r().hscan("hash", cursor, { novalues: true });
+        let keys: unknown[];
+        [cursor, keys] = await r().hscan("hash", cursor, { novalues: true });
         allKeys.push(...keys);
-        if ((cursor = next) === "0") break;
+        if (cursor === "0") break;
       }
       expect(new Set(allKeys).size).toBe(count);
       expect(allKeys.every((k) => (k as string).startsWith("key:"))).toBe(true);
@@ -250,7 +254,6 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
   it("zscan with encoding", async () => {
     for (const enc of ["ziplist", "skiplist"]) {
       await r().del("zset");
-
       let count = 1000;
       if (enc === "ziplist") count = 30;
       const elements = Array.from({ length: count }, (_, j) => [j, `key:${j}`]).flat();
@@ -258,11 +261,11 @@ describe.runIf(process.env.REDIS_URL)("TestScanning", () => {
       let cursor: unknown = 0;
       const allKeyScores: unknown[] = [];
       for (;;) {
-        const [next, keyScores] = await r().zscan("zset", cursor);
+        let keyScores: unknown[];
+        [cursor, keyScores] = await r().zscan("zset", cursor);
         allKeyScores.push(...keyScores);
-        if ((cursor = next) === "0") break;
+        if (cursor === "0") break;
       }
-
       const keys2: string[] = [];
       for (const [k, v] of allKeyScores as Pair[]) {
         expect(typeof v === "number").toBe(true);
