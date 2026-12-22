@@ -1,4 +1,4 @@
-import { include, onLoad, type Extended } from "@blazetrails/activesupport";
+import { ActiveSupport, include, onLoad, type Extended } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { TestDatabases } from "@blazetrails/activerecord/test-databases";
@@ -42,6 +42,16 @@ if (Trails.env.isProduction()) {
 
 /** @inventedArm if — PERMANENT */
 if (env.ENGINE_ROOT != null) setEngineRoot(env.ENGINE_ROOT);
+
+/** @inventedArm if — PERMANENT */
+if (env.TRAILS_TEST_PARALLELIZE_WITH === "processes") {
+  TestCase.parallelWorkerId = Number(env.VITEST_POOL_ID) - 1;
+  if (ActiveSupport.parallelizeTestDatabases) {
+    await TestDatabases.createAndLoadSchema(TestCase.parallelWorkerId, {
+      envName: Trails.env.toString(),
+    });
+  }
+}
 
 await import("./testing/maintain-test-schema.js");
 

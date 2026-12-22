@@ -1,5 +1,6 @@
 import { STDERR, STDOUT } from "@blazetrails/ruby-compat/io";
-import { env } from "@blazetrails/ruby-compat/process-adapter";
+import { atExit, env } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Interrupt } from "@blazetrails/ruby-compat/signal-exception";
 import type { UserConsoleLog } from "vitest";
 import type { Reporter, TestCase, TestModule, Vitest } from "vitest/node";
@@ -16,10 +17,13 @@ export class VitestResult implements Result {
   assertions: number;
   /** @noRailsEquivalent PERMANENT */
   failureLocation: string;
+  /** @noRailsEquivalent PERMANENT */
+  testCase: TestCase;
 
-  constructor(testCase: TestCase) {
+  constructor(testCase: TestCase, unexpected?: Error) {
+    this.testCase = testCase;
     const result = testCase.result();
-    const error = result.errors?.[0];
+    const error = unexpected ?? result.errors?.[0];
     this.name = testCase.name;
     this.klass = testCase.parent.type === "suite" ? testCase.parent.fullName : "";
     this.time = (testCase.diagnostic()?.duration ?? 0) / 1000;
@@ -34,7 +38,7 @@ export class VitestResult implements Result {
       this.failure = result.note ?? "";
     } else if (error) {
       this.resultCode = error.name === "AssertionError" || error.name === "Assertion" ? "F" : "E";
-      this.failure = error.message;
+      this.failure = this.resultCode === "E" ? `${error.name}: ${error.message}` : error.message;
     } else {
       this.resultCode = ".";
       this.failure = null;
@@ -78,7 +82,11 @@ export default class VitestReporter implements Reporter {
 
   startTime = 0;
 
+  declare vitest: Vitest;
+
   interrupted = false;
+
+  cancelled = false;
 
   count = 0;
 
@@ -93,13 +101,32 @@ export default class VitestReporter implements Reporter {
   skips = 0;
 
   onInit(vitest: Vitest): void {
+    this.vitest = vitest;
+    atExit(() => {
+      const testModules = vitest.state.getTestModules();
+      if (this.cancelled || this.unreported(testModules).length === 0) return;
+      this.onTestRunEnd(testModules, []);
+    });
     vitest.config.includeTaskLocation = true;
+    vitest.config.globalSetup = [
+      vitest.config.globalSetup,
+      decodeURIComponent(
+        new URL(`./parallelize-executor${/\.[jt]s$/.exec(import.meta.url)![0]}`, import.meta.url)
+          .pathname,
+      ),
+    ].flat();
   }
 
   onTestRunStart(): void {
     this.startTime = performance.now();
     STDOUT.puts("# Running:");
     STDOUT.puts();
+  }
+
+  onTestModuleQueued(): void {
+    this.vitest.onCancel(() => {
+      this.cancelled = true;
+    });
   }
 
   onUserConsoleLog(log: UserConsoleLog): void {
@@ -115,7 +142,10 @@ export default class VitestReporter implements Reporter {
     ) {
       return;
     }
-    const result = new VitestResult(testCase);
+    this.record(new VitestResult(testCase));
+  }
+
+  record(result: VitestResult): void {
     this.results.push(result);
     this.reporter.prerecord({ name: result.klass }, result.name);
     try {
@@ -131,6 +161,11 @@ export default class VitestReporter implements Reporter {
     testModules: readonly TestModule[],
     unhandledErrors: readonly { message: string }[],
   ): void {
+    if (!this.cancelled) {
+      for (const testCase of this.unreported(testModules)) {
+        this.record(new VitestResult(testCase, new RuntimeError("result not reported")));
+      }
+    }
     this.reporter.report();
     const errors = [...testModules.flatMap((mod) => mod.errors()), ...unhandledErrors];
     const codes = this.results.map((result) => result.resultCode);
@@ -156,6 +191,13 @@ export default class VitestReporter implements Reporter {
       STDOUT.puts(missing ? `cannot load such file -- ${missing[1]}` : error.message);
     }
     STDOUT.puts(this.summary());
+  }
+
+  unreported(testModules: readonly TestModule[]): TestCase[] {
+    const reported = new Set(this.results.map((result) => result.testCase));
+    return testModules
+      .flatMap((testModule) => [...testModule.children.allTests("pending")])
+      .filter((testCase) => !reported.has(testCase));
   }
 
   statistics(): string {

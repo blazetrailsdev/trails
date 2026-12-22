@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect } from "vitest";
 import type { TestContext } from "vitest";
 import { getCurrentSuite, getFn, getHooks, setFn } from "vitest/suite";
 import { Time } from "@blazetrails/date";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { publicInstanceMethods, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -190,7 +191,11 @@ beforeEach(async (context: TestContext) => {
     const captureExceptions = async (): Promise<void> => {
       try {
         await run();
-      } catch (e) {
+      } catch (exception) {
+        const e =
+          TestCase.parallelWorkerId != null && exception instanceof Exception
+            ? context.testCase.sanitizeException(exception)
+            : exception;
         if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
           const body = captured.get(context.testCase)!;
           body.at = context.task.result?.errors?.length ?? 0;

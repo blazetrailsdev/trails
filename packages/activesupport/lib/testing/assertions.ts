@@ -1,7 +1,7 @@
 import { indexWith } from "../core-ext/enumerable.js";
 
 import { rbFArray } from "@blazetrails/ruby-compat/array";
-import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Exception } from "@blazetrails/ruby-compat/exception";
@@ -23,6 +23,8 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { env, stderr, SystemExit } from "@blazetrails/ruby-compat/process-adapter";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
@@ -206,6 +208,39 @@ export class Test {
         this.failures.push(new UnexpectedError(e as Error));
       }
     }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  sanitizeException(e: Error): Error {
+    try {
+      Marshal.dump(e);
+      return e;
+    } catch {
+      return this.neuterException(e);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  neuterException(e: Error): Error {
+    const bt = excBacktrace(e);
+    let msg = e.message;
+
+    try {
+      return this.newException(e.constructor as new (msg: string) => Error, msg, bt);
+    } catch {
+      msg = `Neutered Exception ${rbObjClassname(e)}: ${msg}`;
+
+      return this.newException(RuntimeError, msg, bt);
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  newException(klass: new (msg: string) => Error, msg: string, bt: string[] | null): Error {
+    const ne = new klass(msg);
+    excSetBacktrace(ne, bt);
+
+    Marshal.dump(ne);
+    return ne;
   }
 
   /** @noRailsEquivalent PERMANENT */

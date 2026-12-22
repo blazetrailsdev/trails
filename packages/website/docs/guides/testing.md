@@ -277,12 +277,34 @@ See [Action Cable Overview](./action-cable-overview.md).
 ## Running Tests in Parallel
 
 A generated app runs its test files one at a time: its Vitest config sets
-`fileParallelism: false`, because every file uses the same test database.
-Vitest can run files in parallel worker processes when that line is removed,
-but trails does not create a database per worker as Rails' `parallelize`
-does, so do that only for tests that do not share a database. Rails' threaded
-mode has no Node counterpart: a Node worker shares no memory with another, so
-every parallel run is the process kind.
+`fileParallelism: false`. To run them in parallel, turn it on in
+`vite.config.ts` and choose the number of workers and the kind of worker:
+
+```ts
+test: {
+  fileParallelism: true,
+  maxWorkers: 2,
+  pool: "forks",
+}
+```
+
+Vitest hands out test files, where Rails hands out single tests, so the tests
+of one file always run one after another.
+
+`trails test` runs in parallel only when there are more tests than
+`config.activeSupport.testParallelizationThreshold`, which is 50. Setting
+`PARALLEL_WORKERS` overrides both the number of workers and the threshold:
+
+```bash
+PARALLEL_WORKERS=15 bin/trails test
+```
+
+With `pool: "forks"`, each worker has its own database, named after the test
+database with the worker's number added. Set
+`config.activeSupport.parallelizeTestDatabases = false` to manage the
+databases yourself. With `pool: "threads"`, the workers share one database, as
+Rails' threaded mode does, but no memory: each worker thread loads the app
+again.
 
 ## Continuous Integration
 
