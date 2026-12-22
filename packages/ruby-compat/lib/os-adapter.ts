@@ -5,6 +5,7 @@ export interface OsAdapter {
   platform(): string;
   cwd(): string;
   availableParallelism(): number;
+  userInfo?(): { username: string; homedir: string } | null;
 }
 
 const registry = new Map<string, OsAdapter>();
@@ -35,6 +36,7 @@ type NodeOs = {
   tmpdir: () => string;
   platform: () => string;
   availableParallelism: () => number;
+  userInfo: () => { username: string; homedir: string };
 };
 
 function wrap(os: NodeOs): OsAdapter {
@@ -47,6 +49,13 @@ function wrap(os: NodeOs): OsAdapter {
       throw new Error("process.cwd() is unavailable in this runtime");
     },
     availableParallelism: () => os.availableParallelism(),
+    userInfo: () => {
+      try {
+        return os.userInfo();
+      } catch {
+        return null;
+      }
+    },
   };
 }
 

@@ -1651,7 +1651,13 @@ export class IO {
     const chunks: Uint8Array[] = [];
     let total = 0;
     for (;;) {
-      const read = getFs().readSync(this.fd, buffer, 0, buffer.length, this._pos);
+      let read: number;
+      try {
+        read = getFs().readSync(this.fd, buffer, 0, buffer.length, this._pos);
+      } catch (error) {
+        if (error instanceof Errno.EISDIR) throw new Errno.EISDIR(this.pathv, "io_fread");
+        throw error;
+      }
       if (read === 0) break;
       this._pos += read;
       chunks.push(buffer.slice(0, read));
@@ -1672,7 +1678,16 @@ export class IO {
    */
   private getbyte(): number | null {
     const buffer = new Uint8Array(1);
-    if (getFs().readSync(this.fd, buffer, 0, 1, this._pos) === 0) return null;
+    let r: number;
+    try {
+      r = getFs().readSync(this.fd, buffer, 0, 1, this._pos);
+    } catch (error) {
+      if (error instanceof Errno.EISDIR) {
+        throw new Errno.EISDIR(`fd:${this.fd} ${this.pathv ?? ""}`, "io_fillbuf");
+      }
+      throw error;
+    }
+    if (r === 0) return null;
     this._pos += 1;
     return buffer[0];
   }
