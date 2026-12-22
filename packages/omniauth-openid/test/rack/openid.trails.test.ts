@@ -4,14 +4,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MockRequest, type RackEnv } from "@blazetrails/rack";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import {
+  AssociationManager,
   Consumer,
   DiffieHellman,
   Memory,
+  Message,
   OpenID,
   type FailureResponse,
 } from "../../lib/rack/openid.js";
 import { signedAssertion } from "../support/assertion.js";
 import { ServerApp, type Storage } from "../support/rots.js";
+
+const OPENID2_NS = "http://specs.openid.net/auth/2.0";
 
 type Authenticate = (...args: unknown[]) => void;
 type Npm = {
@@ -159,7 +163,7 @@ describe("Rack::OpenID#call", () => {
 
 describe("Consumer#complete", () => {
   const OPENID1 = "http://openid.net/signon/1.1";
-  const OPENID2 = "http://specs.openid.net/auth/2.0";
+  const OPENID2 = OPENID2_NS;
   const RETURN_TO = "http://example.org/complete";
   const FIELDS: Record<string, string[]> = {
     [OPENID1]: ["return_to", "assoc_handle", "sig", "signed", "identity"],
@@ -206,15 +210,27 @@ describe("Consumer#complete", () => {
     }
   });
 
-  it("raises for a namespace check_for_fields does not know", async () => {
+  it("raises for a namespace Message does not allow", async () => {
     await expect(complete(message("http://bogus/", [], []))).rejects.toThrow(
-      `check_for_fields doesn't know about namespace "http://bogus/"`,
+      "Invalid null namespace: http://bogus/",
     );
   });
 
   it("refuses a mode other than id_res", async () => {
     expect((await complete({ "openid.mode": "bogus" })).message).toBe("Invalid openid.mode: bogus");
     expect((await complete({ "openid.mode": "error", "openid.error": "no" })).message).toBe("no");
+  });
+
+  it("answers setup_needed only where ruby-openid does", async () => {
+    const setup = { "openid.user_setup_url": "http://p/setup" };
+    const needed = { status: "setup_needed", setupUrl: "http://p/setup" };
+    expect(
+      await complete({ ...setup, "openid.ns": OPENID2, "openid.mode": "setup_needed" }),
+    ).toMatchObject(needed);
+    expect(await complete({ ...setup, "openid.mode": "id_res" })).toMatchObject(needed);
+    expect((await complete({ ...setup, "openid.mode": "setup_needed" })).message).toBe(
+      "Invalid openid.mode: setup_needed",
+    );
   });
 
   it("refuses a validly signed assertion whose claimed_id is not signed", async () => {
@@ -237,6 +253,50 @@ describe("Consumer#complete", () => {
 
     delete query["openid.ns"];
     expect((await consumer.complete(query, RETURN_TO)).status).toBe("failure");
+  });
+});
+
+describe("AssociationManager#extract_association", () => {
+  const answer = {
+    ns: OPENID2_NS,
+    assoc_type: "HMAC-SHA1",
+    session_type: "DH-SHA1",
+    assoc_handle: "h",
+    expires_in: "60",
+    mac_key: "c2VjcmV0",
+  };
+  const extract = (args: Record<string, string>) =>
+    new AssociationManager("http://p/").extractAssociation(
+      Message.fromOpenidArgs(args),
+      AssociationManager.createSession("DH-SHA1"),
+    );
+
+  it.each([
+    [
+      { session_type: "no-encryption" },
+      "Session type mismatch. Expected DH-SHA1, got no-encryption",
+    ],
+    [
+      { assoc_type: "HMAC-SHA256" },
+      "Unsupported assoc_type for session DH-SHA1 returned: HMAC-SHA256",
+    ],
+    [{ expires_in: "soon" }, "Invalid expires_in field: soon"],
+    [
+      {},
+      `Malformed response for DH-SHA1 session: <${OPENID2_NS}>dh_server_public not in this message`,
+    ],
+  ])("refuses %o", (override, message) => {
+    expect(() => extract({ ...answer, ...override })).toThrow(message);
+  });
+
+  it("accepts an OpenID 1 provider's no-encryption answer", () => {
+    const { ns: _ns, session_type: _sessionType, ...openid1 } = answer;
+    expect(extract(openid1)).toEqual({
+      handle: "h",
+      secret: new TextEncoder().encode("secret"),
+      expiresIn: 60,
+      assocType: "HMAC-SHA1",
+    });
   });
 });
 
@@ -287,7 +347,11 @@ describe("Rack::OpenID Diffie-Hellman association", () => {
           const requested = new URLSearchParams(body).get("openid.session_type");
           seen.push(requested);
           if (requested !== sessionType)
-            return { code: 400, headers: {}, body: "ns:x\nerror_code:unsupported-type\n" };
+            return {
+              code: 400,
+              headers: {},
+              body: `ns:${OPENID2_NS}\nerror_code:unsupported-type\n`,
+            };
           const env = MockRequest.envFor(url, { ":method": "POST", ":input": body });
           const [code, , responseBody] = server.call(env);
           return { code, headers: {}, body: [...(responseBody as Iterable<string>)].join("") };
