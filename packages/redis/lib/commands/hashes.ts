@@ -327,7 +327,7 @@ export const Hashes = {
     key: Key,
     fieldsetName: string,
     ...values: unknown[]
-  ): Promise<number> {
+  ): Promise<string> {
     values = values.flat(1);
     if (values.length === 0) throw new ArgumentError("values must not be empty");
 

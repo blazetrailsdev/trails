@@ -1,0 +1,52 @@
+x-redis-image: &redis-image
+  image: mirror.gcr.io/library/redis:${REDIS_VERSION:-8.12}
+  network_mode: host
+  environment:
+    SKIP_DROP_PRIVS: "1"
+
+services:
+  standalone:
+    <<: *redis-image
+    command: >-
+      redis-server --port 6381 --protected-mode no --save ""
+      --unixsocket /sockets/redis.sock --unixsocketperm 777
+    volumes:
+      - ${SOCKETS_DIR:-./tmp}:/sockets
+    healthcheck: &healthcheck
+      test: ["CMD", "redis-cli", "-p", "6381", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  replica:
+    <<: *redis-image
+    depends_on:
+      standalone:
+        condition: service_healthy
+    command: redis-server --port 6382 --protected-mode no --save "" --replicaof 127.0.0.1 6381
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "redis-cli -p 6382 info replication | grep -q master_link_status:up"]
+
+  sentinel:
+    <<: *redis-image
+    depends_on:
+      replica:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - |
+        for port in 6400 6401 6402; do
+          cp /redis/sentinel.conf /tmp/$$port.conf
+          redis-sentinel /tmp/$$port.conf --port $$port --protected-mode no &
+        done
+        wait
+    volumes:
+      - ./test/support/sentinel.conf:/redis/sentinel.conf:ro
+    healthcheck:
+      <<: *healthcheck
+      test:
+        - CMD-SHELL
+        - for port in 6400 6401 6402; do
+          redis-cli -p $$port sentinel ckquorum master1 | grep -q '^OK 3 usable' || exit 1; done
