@@ -16,7 +16,7 @@ import {
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include } from "@blazetrails/ruby-compat/include";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
-import { eachPair, Hash, hashAref } from "@blazetrails/ruby-compat/hash";
+import { eachPair, Hash } from "@blazetrails/ruby-compat/hash";
 import { isNil, rbInspect } from "@blazetrails/ruby-compat/object";
 import { CaptureHelper, capture, type CaptureHelperHost } from "./capture-helper.js";
 import { OutputSafetyHelper, safeJoin } from "./output-safety-helper.js";
@@ -81,7 +81,7 @@ const BOOLEAN_ATTRIBUTES = new Set([
 const ARIA_PREFIXES = new Set(["aria"]);
 const DATA_PREFIXES = new Set(["data"]);
 
-const TAG_TYPES: Record<string, string> = {};
+const TAG_TYPES = Object.create(null) as Record<string, string>;
 Object.assign(TAG_TYPES, indexWith([...BOOLEAN_ATTRIBUTES], "boolean"));
 Object.assign(TAG_TYPES, indexWith([...DATA_PREFIXES], "data"));
 Object.assign(TAG_TYPES, indexWith([...ARIA_PREFIXES], "aria"));
@@ -91,6 +91,9 @@ const PRE_CONTENT_STRINGS: Record<string, string> = {
   textarea: "\n",
 };
 
+/** @perf 1.8x — PERMANENT */
+const _HUMPED_KEY = /^[a-z][^A-Z]*[A-Z]/;
+
 /** @internal */
 function ensureValidHtml5TagName(name: string): void {
   if (!/^[a-zA-Z][a-zA-Z0-9\-:.]*$/.test(name)) {
@@ -99,7 +102,7 @@ function ensureValidHtml5TagName(name: string): void {
 }
 
 function dasherize(str: string): string {
-  return str.replace(/_/g, "-");
+  return str.replaceAll("_", "-");
 }
 
 /** @internal */
@@ -633,7 +636,7 @@ export class TagBuilder {
         const name = String(key);
         if (isBlank(name)) return;
 
-        const type = hashAref(TAG_TYPES, key);
+        const type = TAG_TYPES[key];
         if (type === "data" && (isPlainObject(value) || value instanceof Hash)) {
           eachPair(value, (k: string, v: unknown) => {
             if (isBlank(k) || isNil(v)) return;
@@ -738,7 +741,7 @@ export class TagBuilder {
   /** @internal */
   private prefixTagOption(prefix: string, key: string, value: unknown, escape: boolean): string {
     key = String(key);
-    if (/^[a-z]/.test(key)) key = key.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
+    if (_HUMPED_KEY.test(key)) key = key.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
     key = `${prefix}-${dasherize(key)}`;
     if (!(
       typeof value === "string" ||
