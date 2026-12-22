@@ -323,6 +323,65 @@ describe("RoutesHelpers.with (trails)", () => {
     }
   });
 
+  it("inherited seats the url helpers under the modules a class body included", () => {
+    const calls: string[] = [];
+    const hooks = (label: string) => {
+      const mod = {
+        respondToMissing(this: object, name: string, includeAll: boolean = false): boolean {
+          calls.push(label);
+          return rbCallSuper(this, mod.respondToMissing, name, includeAll) as boolean;
+        },
+      };
+      return mod;
+    };
+    const app = new RouteSet();
+    prepend(app.namedRoutes.urlHelpersModule, hooks("app"));
+    const engine = new RouteSet();
+    prepend(engine.namedRoutes.urlHelpersModule, hooks("engine"));
+    const SeatIsolated = constSet(TopLevel, "SeatIsolated", {});
+    Object.defineProperty(SeatIsolated, "trailtieRoutesUrlHelpers", {
+      value: (includePathHelpers?: boolean) => engine.urlHelpers(includePathHelpers),
+    });
+    const base = class {};
+    RoutesHelpers.with(app)(base);
+    const foo = constSet(SeatIsolated, "FooController", class extends base {});
+    RoutesHelpers.inherited(foo);
+
+    const one = constSet(TopLevel, "SeatOne", class extends foo {});
+    include(one, hooks("first"));
+    include(one, hooks("second"));
+    RoutesHelpers.inherited(one);
+    class Own extends foo {
+      respondToMissing(name: string, includeAll: boolean = false): boolean {
+        calls.push("own");
+        return rbCallSuper(this, Own.prototype.respondToMissing, name, includeAll) as boolean;
+      }
+    }
+    constSet(TopLevel, "SeatOwn", Own);
+    include(Own, hooks("first"));
+    RoutesHelpers.inherited(Own);
+
+    expect(rbObjRespondTo(new one(), "missing")).toBe(false);
+    expect(calls.splice(0)).toEqual(["second", "first", "app", "engine"]);
+    expect(rbObjRespondTo(new Own(), "missing")).toBe(false);
+    expect(calls.splice(0).sort()).toEqual(["app", "engine", "first", "own"]);
+
+    const mine = {
+      barUrl(this: object, options: object): string {
+        return `${rbCallSuper(this, mine.barUrl, options) as string}?mine`;
+      },
+    };
+    app.draw(function () {
+      this.get("bar", { to: "bar#index", as: "bar" });
+    });
+    const override = constSet(TopLevel, "SeatOverride", class extends foo {});
+    include(override, mine);
+    RoutesHelpers.inherited(override);
+    expect((new override() as unknown as typeof mine).barUrl({ host: "example.com" })).toBe(
+      "http://example.com/bar?mine",
+    );
+  });
+
   it("a class that includes the wired url helpers itself can override one and call super", () => {
     const app = new RouteSet();
     app.draw(function () {
