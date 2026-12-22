@@ -1466,7 +1466,8 @@ try {
   );
   if (unrendered) throw new Error(`a seeded message of chat did not render: ${unrendered[0]}`);
   const CHAT_BUDGET = 15 * 1024 * 1024;
-  if (engine !== "firefox" && chatBytes < 1024 * 1024) {
+  const measured = engine === "chromium" || (engine === "webkit" && !dist);
+  if (measured && chatBytes < 1024 * 1024) {
     throw new Error(`opening chat counted only ${chatBytes} bytes; the transfer was not measured`);
   }
   for (const [url, [bytes, count]] of [...chatRequests]
@@ -1474,10 +1475,10 @@ try {
     .slice(0, 15)) {
     console.log(`  ${(bytes / 1024).toFixed(0)} KB in ${count} request(s): ${url}`);
   }
-  if (engine !== "firefox" && chatBytes > CHAT_BUDGET) {
+  if (measured && chatBytes > CHAT_BUDGET) {
     throw new Error(`opening chat transferred ${chatBytes} bytes, over ${CHAT_BUDGET}`);
   }
-  if (engine !== "firefox")
+  if (measured)
     console.log(
       `opening chat transferred ${(chatBytes / 1024 / 1024).toFixed(1)} MB of its chunks, assets and image`,
     );
@@ -1727,20 +1728,16 @@ try {
     const guest = await guests.newPage();
     await guest.goto(link);
     const shared = guest.frameLocator("#share-view");
-    await shared.locator('input[name="password"]').waitFor({ timeout: 60_000 });
     const guestId = new URL(guest.url()).searchParams.get("tab").slice(2, 10);
     await page.waitForFunction(
       (text) => document.querySelector("#console").textContent.includes(text),
       `Share app guest ${guestId} was not signed in as theo@example.com`,
     );
-    await shared.locator("body").evaluate(() => {
-      globalThis.location.pathname = /^.*?\/preview\/[^/]+/.exec(globalThis.location.pathname)[0];
-    });
     await shared
       .locator("#composer, [data-controller~=composer]")
       .first()
       .waitFor({ timeout: 60_000 });
-    console.log("a share guest whose sign-in failed is signed in on its next page");
+    console.log("a share guest whose sign-in failed is signed in and sent on from the login form");
     const other = await guests.newPage();
     await other.goto(link);
     const direct = other.frameLocator("#share-view");

@@ -173,7 +173,9 @@ export async function seedDone(db: Database): Promise<void> {
 }
 
 const DATETIME = /^(datetime|timestamp)/i;
-const TAIL = 2000;
+const TAIL = 2_000_000;
+const microseconds = (col: string) =>
+  `(CAST(strftime('%s', ${col}) AS INTEGER) * 1000000 + CAST(substr(substr(${col}, 21) || '000000', 1, 6) AS INTEGER))`;
 
 export async function shiftDates(db: Database, now: Date): Promise<boolean> {
   const newest = (await db.getFirstAsync(
@@ -185,43 +187,37 @@ export async function shiftDates(db: Database, now: Date): Promise<boolean> {
     table,
     column,
   ]);
-  const row = present
-    ? ((await db.getFirstAsync(`SELECT MAX(${quoted(column)}) AS at FROM ${quoted(table)}`)) as {
-        at: string | null;
-      } | null)
-    : null;
-  const seconds =
-    row?.at != null
-      ? Math.floor(
-          (now.getTime() - TAIL - Date.parse(`${row.at.slice(0, 23).replace(" ", "T")}Z`)) / 1000,
-        )
-      : NaN;
+  const latest = async (name: string, col: string) => {
+    const row = (await db.getFirstAsync(
+      `SELECT MAX(${microseconds(col)}) AS at FROM ${quoted(name)}`,
+    )) as { at: number | null };
+    return row.at === null ? null : Number(row.at);
+  };
+  const from = present ? await latest(table, quoted(column)) : null;
   await db.execAsync("BEGIN");
   try {
-    if (Number.isFinite(seconds)) {
+    if (from !== null) {
       const dates = (await db.getAllAsync(
         "SELECT t.name AS name, c.name AS col, c.type AS type FROM sqlite_master t, pragma_table_info(t.name) c WHERE t.type = 'table' AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
       )) as { name: string; col: string; type: string }[];
       const columns = new Map<string, string[]>();
-      let last = 0;
+      let last = from;
       for (const { name, col, type } of dates) {
         if (KEPT_BY_SEED.includes(name) || !DATETIME.test(type)) continue;
         columns.set(name, [...(columns.get(name) ?? []), quoted(col)]);
-        const { at } = (await db.getFirstAsync(
-          `SELECT MAX(julianday(${quoted(col)})) AS at FROM ${quoted(name)}`,
-        )) as { at: number | null };
-        last = Math.max(last, at ?? 0);
+        last = Math.max(last, (await latest(name, quoted(col))) ?? 0);
       }
-      const from = `julianday('${row!.at}')`;
-      const by = `'${seconds >= 0 ? "+" : ""}${seconds} seconds'`;
-      const to = `julianday('${row!.at}', ${by})`;
-      const end = `julianday('${now.toISOString().slice(0, 23)}')`;
+      const end = now.getTime() * 1000;
+      const seconds = Math.floor((end - TAIL - from) / 1_000_000);
+      const to = from + seconds * 1_000_000;
+      const scale = last > from ? (end - to) / (last - from) : 0;
       for (const [name, cols] of columns) {
-        const shifted = cols.map(
-          (col) => `${col} = CASE
-            WHEN julianday(${col}) > ${from} THEN substr(strftime('%Y-%m-%d %H:%M:%f', ${to} + (${end} - ${to}) * (julianday(${col}) - ${from}) / (${last} - ${from})) || '000', 1, max(length(${col}), 19))
-            WHEN ${col} IS NOT NULL THEN strftime('%Y-%m-%d %H:%M:%S', ${col}, ${by}) || substr(${col}, 20) END`,
-        );
+        const shifted = cols.map((col) => {
+          const at = `min(${end}, CAST(round(${to} + (${microseconds(col)} - ${from}) * ${scale}) AS INTEGER))`;
+          return `${col} = CASE
+            WHEN ${microseconds(col)} > ${from} THEN strftime('%Y-%m-%d %H:%M:%S', ${at} / 1000000, 'unixepoch') || substr(printf('.%06d', ${at} % 1000000), 1, max(length(${col}) - 19, 0))
+            WHEN ${col} IS NOT NULL THEN strftime('%Y-%m-%d %H:%M:%S', ${col}, '${seconds >= 0 ? "+" : ""}${seconds} seconds') || substr(${col}, 20) END`;
+        });
         await db.execAsync(`UPDATE ${quoted(name)} SET ${shifted.join(", ")}`);
       }
     }

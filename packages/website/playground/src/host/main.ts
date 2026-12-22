@@ -54,15 +54,22 @@ const appName = () =>
 const starterOf = () => apps.find((a) => a.id === example)?.starter ?? example;
 
 let isolated = crossOriginIsolated;
+let warnedNotIsolated = false;
 async function isolate(): Promise<void> {
   const starter = starterOf();
   if (isolated) return sessionStorage.removeItem(ISOLATING_KEY);
   if (!Object.hasOwn(EXAMPLES, starter) || !EXAMPLES[starter].isolate) return;
   const tries = Number(sessionStorage.getItem(ISOLATING_KEY));
-  if (tries >= 2) return;
+  if (tries >= 3) {
+    if (!warnedNotIsolated)
+      log("warn", "This browser could not isolate the page, so images are not analyzed.");
+    warnedNotIsolated = true;
+    return;
+  }
   try {
     const cache = await caches.open("trails-isolation");
-    const policy = /^Apple/.test(navigator.vendor) ? "require-corp" : "credentialless";
+    const policy =
+      tries === 2 || /^Apple/.test(navigator.vendor) ? "require-corp" : "credentialless";
     await cache.put(`${import.meta.env.BASE_URL}isolation`, new Response(policy));
     sessionStorage.setItem(ISOLATING_KEY, String(tries + 1));
   } catch (e) {

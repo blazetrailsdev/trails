@@ -368,8 +368,15 @@ that header, such as Firefox or Safari, the page isolates itself the first time 
 stores the policy it needs in Cache Storage and reloads, and from then on the service worker serves
 the page with `Cross-Origin-Opener-Policy: same-origin`, and every document and worker with
 `Cross-Origin-Embedder-Policy` (`credentialless`, or `require-corp` in Safari, which has no
-`credentialless`). Under `require-corp` a preview in Safari shows an image from another site only if
-that site sends `Cross-Origin-Resource-Policy` or CORS headers.
+`credentialless`). This then applies to every app's preview in that browser, not only chat's:
+
+- Another site's page does not load in the preview, in an `<iframe>` or by following a link, unless
+  that site opts in with its own `Cross-Origin-Embedder-Policy` and `Cross-Origin-Resource-Policy`.
+- In Safari another site's images, scripts, styles and fonts load only if that site sends
+  `Cross-Origin-Resource-Policy`, or CORS headers for an element with `crossorigin`.
+
+**Reset files** and **Reset database** do not undo it. Clearing the site's data does, and also deletes
+the apps saved in that browser.
 
 `libxml2-wasm` (Nokogiri) is **not** loaded in the playground. Node built-ins that framework packages
 import when they load (`zlib`, `net`, nodemailer's SMTP) are replaced by stub modules with the same
