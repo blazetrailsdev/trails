@@ -44,6 +44,28 @@ function overwriteBang(...filenames: Filename[]): Env {
   return Dotenv.load(...filenames, { overwrite: true, ignore: false });
 }
 
+function restore(
+  env: Readonly<Env> | null = Dotenv._diff?.a ?? null,
+  kwargs: { safe?: boolean | null } = {},
+): typeof ENV | null {
+  const safe = Object.hasOwn(kwargs, "safe") ? kwargs.safe : Thread.current() === Thread.main;
+  if (env == null) return null;
+
+  const diff = new Dotenv.Diff({ b: env });
+  if (!diff.isAny()) return null;
+
+  if (safe == null || safe === false) {
+    throw new ThreadError(
+      "Dotenv.restore is not thread safe. Use `Dotenv.modify { }` to update ENV for the duration " +
+        "of the block in a thread safe manner, or call `Dotenv.restore(safe: true)` to ignore " +
+        "this error. ",
+    );
+  }
+  return Dotenv.instrument("restore", { diff }, () =>
+    envReplace(env as Record<string, string | null | undefined>),
+  );
+}
+
 export const Dotenv = {
   name: "Dotenv",
   VERSION,
@@ -111,27 +133,7 @@ export const Dotenv = {
     });
   },
 
-  restore(
-    env: Readonly<Env> | null = Dotenv._diff?.a ?? null,
-    kwargs: { safe?: boolean | null } = {},
-  ): typeof ENV | null {
-    const safe = Object.hasOwn(kwargs, "safe") ? kwargs.safe : Thread.current() === Thread.main;
-    if (env == null) return null;
-
-    const diff = new Dotenv.Diff({ b: env });
-    if (!diff.isAny()) return null;
-
-    if (safe == null || safe === false) {
-      throw new ThreadError(
-        "Dotenv.restore is not thread safe. Use `Dotenv.modify { }` to update ENV for the duration " +
-          "of the block in a thread safe manner, or call `Dotenv.restore(safe: true)` to ignore " +
-          "this error. ",
-      );
-    }
-    return Dotenv.instrument("restore", { diff }, () =>
-      envReplace(env as Record<string, string | null | undefined>),
-    );
-  },
+  restore,
 
   update(
     env: Env | Map<string, unknown> = {},
@@ -160,11 +162,9 @@ export const Dotenv = {
     });
   },
 
-  modify<T>(
-    ...args: [block: () => T] | [env: Env | Map<string, unknown> | undefined, block: () => T]
-  ): T {
+  modify<T>(...args: [env?: Env | Map<string, unknown>, block?: () => T] | [block: () => T]): T {
     const block = args.pop() as () => T;
-    const [env = {}] = args as [env?: Env | Map<string, unknown>];
+    const [env = {}] = args as (Env | Map<string, unknown> | undefined)[];
     return SEMAPHORE.synchronize(() => {
       const diff = new Dotenv.Diff();
       let deferred = false;
