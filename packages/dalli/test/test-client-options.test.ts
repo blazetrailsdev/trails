@@ -5,11 +5,15 @@ import { Client } from "../lib/client.js";
 import type { Base } from "../lib/protocol/base.js";
 import "./helper.js";
 
+function assertOperator(o1: Record<string, unknown>, _operator: "[]", o2: string): void {
+  expect(o1[o2]).toBeTruthy();
+}
+
 describe("Dalli client options", () => {
   it("not warn about valid options", () => {
     const dc = new Client("foo", { compress: true });
 
-    expect(dc["_options"].compress).toBeTruthy();
+    assertOperator(dc["_options"], "[]", "compress");
   });
 
   describe("caller options hash", () => {
@@ -121,13 +125,15 @@ describe("Dalli client options", () => {
     ] as const) {
       it(`rejects ${name}: ${rbInspect(value)} when the client is created`, () => {
         let error: unknown = null;
-        try {
-          new Client("foo", { [name]: value });
-        } catch (e) {
-          error = e;
-        }
+        expect(() => {
+          try {
+            new Client("foo", { [name]: value });
+          } catch (e) {
+            error = e;
+            throw e;
+          }
+        }).toThrow(ArgumentError);
 
-        expect(error).toBeInstanceOf(ArgumentError);
         expect((error as Error).message).toContain(name);
       });
     }

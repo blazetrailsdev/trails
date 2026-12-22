@@ -3,7 +3,7 @@ import { Dalli, NetworkError, RingError } from "./dalli.js";
 import type { Ring } from "./ring.js";
 import type { Base } from "./protocol/base.js";
 
-interface KeyGroupingHost {
+export interface KeyGroupingHost {
   _ring: Ring;
   _unrouted: string[] | null;
   _unroutedOnFirstAttempt: readonly string[] | null | undefined;

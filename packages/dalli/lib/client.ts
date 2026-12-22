@@ -484,7 +484,7 @@ export class Client {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private keyGrouping() {
+  keyGrouping() {
     return Object.assign(Object.create(KeyGrouping) as typeof KeyGrouping, {
       _ring: this.ring(),
       _unrouted: null,
@@ -496,7 +496,7 @@ export class Client {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private async pipelinedGets(
+  async pipelinedGets(
     keys: unknown[],
     reqOptions: RequestOptions,
     block: GetMultiCasBlock,
@@ -551,7 +551,7 @@ export class Client {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private async pipelinedSets(
+  async pipelinedSets(
     hash: { [key: string]: unknown },
     ttl: number,
     reqOptions: RequestOptions,
@@ -596,7 +596,7 @@ export class Client {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private async pipelinedDeletes(keys: unknown[], reqOptions: RequestOptions): Promise<number> {
+  async pipelinedDeletes(keys: unknown[], reqOptions: RequestOptions): Promise<number> {
     const grouping = this.keyGrouping();
     for (;;) {
       try {

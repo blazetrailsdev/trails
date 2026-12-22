@@ -154,7 +154,7 @@ describe("Pipelined Set", () => {
         "a value over value_max_bytes": [ValueOverMaxSize, "x".repeat(2048)],
       } as const)) {
         it(`stores every good key and raises for ${label} on a single server`, async () => {
-          const dc = singleServerClient({ valueMaxBytes: 1024, compress: false });
+          const dc = singleServerClient({ valueMaxBytes: 1024 });
           await dc.flush();
 
           const good: Record<string, string> = {};
@@ -169,7 +169,7 @@ describe("Pipelined Set", () => {
         });
 
         it(`logs keys but not values for ${label} on a single server`, async () => {
-          const dc = singleServerClient({ valueMaxBytes: 1024, compress: false });
+          const dc = singleServerClient({ valueMaxBytes: 1024 });
           const log = new StringIO();
           const oldLogger = Dalli.logger();
           Dalli.setLogger(new Logger(log));
@@ -186,7 +186,7 @@ describe("Pipelined Set", () => {
         });
 
         it(`stores every good key and raises for ${label} across servers`, async () => {
-          const dc = twoServerClient({ valueMaxBytes: 1024, compress: false });
+          const dc = twoServerClient({ valueMaxBytes: 1024 });
           await dc.flush();
 
           const good: Record<string, string> = {};

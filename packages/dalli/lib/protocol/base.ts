@@ -71,20 +71,6 @@ function frame(
   return [request, seq];
 }
 
-/** @noRailsEquivalent PERMANENT */
-function storageFrame(
-  opcode: number,
-  key: string,
-  [value, bitflags]: [Bytes | string, number],
-  ttl: unknown,
-  cas: number | bigint | null = null,
-): [Buffer, number] {
-  const extras = Buffer.alloc(8);
-  extras.writeUInt32BE(bitflags, 0);
-  extras.writeInt32BE(ttl == null ? 0 : TtlSanitizer.sanitize(ttl), 4);
-  return frame(opcode, key, extras, value, cas);
-}
-
 function integer(value: bigint): number | bigint {
   return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : value;
 }
@@ -477,6 +463,25 @@ export class Base {
     return await this.writeStorageReq(REPLACE, key, value, ttl, cas, options);
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  storageFrame(
+    opcode: number,
+    key: string,
+    rawValue: unknown,
+    ttl: unknown,
+    cas: number | bigint | null,
+    options: RequestOptions,
+  ): [Buffer, number] {
+    const [value, bitflags] = this._valueMarshaller.store(key, rawValue, options);
+    const extras = Buffer.alloc(8);
+    extras.writeUInt32BE(bitflags, 0);
+    extras.writeInt32BE(ttl == null ? 0 : TtlSanitizer.sanitize(ttl), 4);
+    return frame(opcode, key, extras, value, cas);
+  }
+
   /** @noRailsEquivalent PERMANENT */
   async writeStorageReq(
     mode: number,
@@ -486,8 +491,8 @@ export class Base {
     cas: number | bigint | null = null,
     options: RequestOptions = {},
   ): Promise<number | bigint | false> {
-    const stored = this._valueMarshaller.store(key, rawValue, options);
-    const response = await this.perform(key, storageFrame(mode, key, stored, ttl, cas));
+    const request = this.storageFrame(mode, key, rawValue, ttl, cas, options);
+    const response = await this.perform(key, request);
     switch (response.header.status) {
       case SUCCESS:
         return casOf(response);
@@ -657,8 +662,7 @@ export class Base {
     const entries: [Buffer, number][] = [];
     for (const [key, rawValue] of pairs) {
       try {
-        const stored = this._valueMarshaller.store(key, rawValue, reqOptions);
-        entries.push(storageFrame(SETQ, key, stored, ttl));
+        entries.push(this.storageFrame(SETQ, key, rawValue, ttl, null, reqOptions));
       } catch (e) {
         if (!(e instanceof MarshalError || e instanceof ValueOverMaxSize)) throw e;
         valueError ??= e;
@@ -685,7 +689,7 @@ export class Base {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private async writePipeline(
+  async writePipeline(
     requests: [Buffer, number][],
     onReply: (response: MemjsResponse) => void,
     onClosed?: () => never,
