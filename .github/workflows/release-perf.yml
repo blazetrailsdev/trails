@@ -212,7 +212,8 @@ jobs:
         shell: bash
         env:
           BENCH: chat
-          GATE: none
+          GATE_http: alloc_bytes_per_req
+          GATE_cable: heap_bytes_per_socket,memory_bytes_per_socket
           ROUNDS: "2"
           OUTCOME_http: ${{ steps.http.outcome }}
           OUTCOME_cable: ${{ steps.cable.outcome }}
@@ -220,12 +221,14 @@ jobs:
           status=0
           for pass in http cable; do
             [ -d "perf-out/$pass/r1-old" ] || continue
-            outcome="OUTCOME_$pass"
+            outcome="OUTCOME_$pass" gate="GATE_$pass"
             if [ "${!outcome}" != success ]; then
               echo "::notice::a $pass run failed: no $pass comparison"
               continue
             fi
-            node new/scripts/bench/paired.mjs "perf-out/$pass" | tee "perf-out/$pass/paired.json" || status=1
+            GATE="${!gate}" node new/scripts/bench/paired.mjs "perf-out/$pass" | tee "perf-out/$pass/paired.json" || status=1
+            jq -r --arg pass "$pass" '(.failed[] | "::error::chat \($pass): \(.)"), (.warned[] | "::warning::chat \($pass): \(.)")' \
+              "perf-out/$pass/paired.json"
           done
           exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
