@@ -1781,7 +1781,6 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/abevoelker/devise-passwordless.git",
-      // The pin's authority is tasks RFC 0388-devise-passwordless-gem-port.
       ref: "v1.1.0",
     },
     packages: [

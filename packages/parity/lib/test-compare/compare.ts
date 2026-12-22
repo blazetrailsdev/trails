@@ -316,8 +316,6 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
   }
 
   if (pkg === "devise-passwordless") {
-    // Unit specs repeat the gem's `lib/devise` root as a leading `devise/`, and
-    // the browser specs sit in the dummy app its rake task generates.
     const system = /^dummy_app_config\/shared_source\/all\/spec\//;
     const rest = rubyFile.replace(/^devise\//, "").replace(system, "");
     const suffix = system.test(rubyFile) ? ".system.test.ts" : ".test.ts";

@@ -20,8 +20,10 @@ export class Engine extends TrailsEngine {
 
     this.initializer("devise_passwordless.log_filter_check", () => {
       const params =
-        (Tryable.try(Tryable.try(Trails.application, "config"), "filterParameters") as
-          unknown[] | null) ?? [];
+        (Tryable.try(
+          Tryable.try(Tryable.try(Trails, "application"), "config"),
+          "filterParameters",
+        ) as unknown[] | null) ?? [];
 
       Devise.Passwordless.checkFilterParameters(params);
     });

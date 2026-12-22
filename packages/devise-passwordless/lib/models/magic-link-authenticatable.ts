@@ -118,7 +118,7 @@ export function passwordlessTokenizer(): unknown {
     .__mattr_passwordlessTokenizer__;
   if (isBlank(tokenizer)) {
     Devise.Passwordless.deprecator().warn(
-      stripHeredoc(`        [Devise-Passwordless] \`Devise.passwordlessTokenizer\` is a required
+      stripHeredoc(`        [Devise-Passwordless] \`Devise.passwordless_tokenizer\` is a required
         config option. If you are upgrading to Devise-Passwordless 1.0 from
         a previous install, you should use "MessageEncryptorTokenizer" for
         backwards compatibility. New installs are templated with
