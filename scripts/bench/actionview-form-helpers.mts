@@ -13,8 +13,8 @@ const ALLOC_RUNS = 21;
 const ALLOC_CALLS = 200;
 
 class Boost extends Model {
-  static lookupAncestors(): unknown[] {
-    return [this];
+  static lookupAncestors() {
+    return [this] as never[];
   }
 }
 
