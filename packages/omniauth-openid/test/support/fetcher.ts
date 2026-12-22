@@ -1,4 +1,3 @@
-// @ts-expect-error -- npm openid ships no types for its HTTP module
 import http from "openid/http.js";
 import { Utils } from "@blazetrails/rack";
 
@@ -25,6 +24,5 @@ function fetch(url: string, body: string | null, callback: Callback): void {
   fetcher.fetch(url, body).then((res) => callback(res.body, res.headers, res.code), callback);
 }
 
-http.get = (url: string, _params: unknown, callback: Callback) => fetch(url, null, callback);
-http.post = (url: string, data: Record<string, string>, callback: Callback) =>
-  fetch(url, Utils.buildQuery(data), callback);
+http.get = (url, _params, callback) => fetch(url, null, callback);
+http.post = (url, data, callback) => fetch(url, Utils.buildQuery(data), callback);

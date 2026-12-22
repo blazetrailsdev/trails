@@ -160,7 +160,13 @@ export class ServerApp {
     const assocHandle = openidRequest["assoc_handle"];
     const isValid = signatory.verify(assocHandle, { ...openidRequest, mode: "id_res" });
     signatory.invalidate(assocHandle, true);
-    return { ns: OPENID2_NS, is_valid: String(isValid) };
+    const response: Args = { ns: OPENID2_NS, is_valid: String(isValid) };
+    const invalidateHandle = openidRequest["invalidate_handle"];
+    if (invalidateHandle != null) {
+      const assoc = signatory.getAssociation(invalidateHandle, false);
+      if (assoc == null) response["invalidate_handle"] = invalidateHandle;
+    }
+    return response;
   }
 
   private processCheckidRequest(

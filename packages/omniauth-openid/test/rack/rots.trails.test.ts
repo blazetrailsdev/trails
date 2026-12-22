@@ -51,9 +51,11 @@ describe("rots", () => {
     const [, , body] = serverApp.call(
       MockRequest.envFor("http://localhost:9292/server/", {
         ":method": "POST",
-        ":input": query.replace("openid.mode=id_res", "openid.mode=check_authentication"),
+        ":input": `${query.replace("openid.mode=id_res", "openid.mode=check_authentication")}&openid.invalidate_handle=gone`,
       }),
     );
-    expect([...(body as Iterable<string>)].join("")).toContain("is_valid:false\n");
+    expect([...(body as Iterable<string>)].join("")).toContain(
+      "is_valid:false\ninvalidate_handle:gone\n",
+    );
   });
 });

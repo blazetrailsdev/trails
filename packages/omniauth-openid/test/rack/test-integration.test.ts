@@ -19,6 +19,7 @@ describe("integration", () => {
       url: string,
       body: string | null = null,
       headers: object | null = null,
+      _limit: number | null = null,
     ): Promise<HTTPResponse> {
       const opts: Record<string, unknown> = { ...headers };
       opts[":input"] = body;
