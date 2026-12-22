@@ -144,14 +144,7 @@ export interface TestFact extends Row {
 }
 
 export type Fact =
-  | ClassFact
-  | MemberFact
-  | CallFact
-  | CallArgsFact
-  | TagFact
-  | ArmFact
-  | ReceiptFact
-  | TestFact;
+  ClassFact | MemberFact | CallFact | CallArgsFact | TagFact | ArmFact | ReceiptFact | TestFact;
 
 export type FactKind = Fact["kind"];
 

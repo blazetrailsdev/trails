@@ -28,11 +28,7 @@ export const VALID_IP_HOSTNAME: RegExp[] = [
 ];
 
 export type HostPermission =
-  | string
-  | RegExp
-  | IPAddr
-  | ((host: string) => unknown)
-  | { caseEquals(host: string): unknown };
+  string | RegExp | IPAddr | ((host: string) => unknown) | { caseEquals(host: string): unknown };
 
 /** @internal */
 export class Permissions {
@@ -102,8 +98,7 @@ export interface HostAuthorizationOptions {
 }
 
 type RackApp =
-  | ((env: RackEnv) => Promise<RackResponse>)
-  | { call(env: RackEnv): Promise<RackResponse> };
+  ((env: RackEnv) => Promise<RackResponse>) | { call(env: RackEnv): Promise<RackResponse> };
 
 export class HostAuthorization {
   static ALLOWED_HOSTS_IN_DEVELOPMENT: (string | RegExp | IPAddr)[] = [

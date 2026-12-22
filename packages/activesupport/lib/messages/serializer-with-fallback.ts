@@ -13,11 +13,7 @@ import { ActiveSupport } from "../namespaces.js";
 
 /** @internal */
 export type Format =
-  | "marshal"
-  | "json"
-  | "json_allow_marshal"
-  | "message_pack"
-  | "message_pack_allow_marshal";
+  "marshal" | "json" | "json_allow_marshal" | "message_pack" | "message_pack_allow_marshal";
 
 export { ArgumentError, RuntimeError };
 

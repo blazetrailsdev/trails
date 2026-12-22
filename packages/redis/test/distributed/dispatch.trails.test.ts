@@ -35,11 +35,8 @@ describe.runIf(process.env.REDIS_URL)("Distributed dispatch", () => {
 
   it("names FCALL_RO when it cannot distribute", async () => {
     const r = build();
-    const keys = r.nodes.map(
-      (node) =>
-        Array.from({ length: 101 }, (_, i) => `fcall:${i}`).find(
-          (k) => r.nodeFor(k).id === node.id,
-        )!,
+    const keys = r.nodes.map((node) =>
+      Array.from({ length: 101 }, (_, i) => `fcall:${i}`).find((k) => r.nodeFor(k).id === node.id)!,
     );
     await expect(r.fcallRo("f", keys, [])).rejects.toThrow(
       new CannotDistribute("fcall_ro").message,

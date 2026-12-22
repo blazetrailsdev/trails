@@ -251,9 +251,9 @@ class ResourcesTest extends TestCase {
       options.shallowOptions = routeOptions;
     }
 
-    this.controller = new (constantize(
-      `${camelize(routeOptions.controller)}Controller`,
-    ) as new () => Base)();
+    this.controller = new (
+      constantize(`${camelize(routeOptions.controller)}Controller`) as new () => Base
+    )();
     include(rbObjSingletonClass(this.controller), this.routes!.urlHelpers());
     await this.get("index", { params: routeOptions });
     delete routeOptions.action;
@@ -388,9 +388,9 @@ class ResourcesTest extends TestCase {
     const routeOptions: Options = { ...(options.options ??= {}) };
     const controllerName =
       routeOptions.controller ?? options.controller ?? pluralize(singletonName);
-    this.controller = new (constantize(
-      `${camelize(controllerName)}Controller`,
-    ) as new () => Base)();
+    this.controller = new (
+      constantize(`${camelize(controllerName)}Controller`) as new () => Base
+    )();
     include(rbObjSingletonClass(this.controller), this.routes!.urlHelpers());
     await this.get("show", { params: routeOptions });
     delete routeOptions.action;

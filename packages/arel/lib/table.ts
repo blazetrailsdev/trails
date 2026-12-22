@@ -116,8 +116,7 @@ export class Table {
     if (this.klass != null) {
       name =
         (Object.getOwnPropertyDescriptor(this.klass.attributeAliases, name as string)?.value as
-          | string
-          | undefined) ?? name;
+          string | undefined) ?? name;
     }
     return new Attribute(table, name);
   }

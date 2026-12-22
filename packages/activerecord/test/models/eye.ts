@@ -6,9 +6,7 @@ import { Base } from "../../lib/base.js";
 function read<T extends Base>(eye: Eye, name: string): Promise<T | null> {
   return Promise.resolve(
     (eye.association(name) as unknown as { reader: unknown }).reader as
-      | T
-      | null
-      | Promise<T | null>,
+      T | null | Promise<T | null>,
   );
 }
 
@@ -66,9 +64,7 @@ constSet(TopLevel, "Eye", Eye);
 DescendantsTracker.registerSubclass(Base, Eye);
 export interface Eye {
   get irisWithReadOnlyForeignKey():
-    | IrisWithReadOnlyForeignKey
-    | null
-    | Promise<IrisWithReadOnlyForeignKey | null>;
+    IrisWithReadOnlyForeignKey | null | Promise<IrisWithReadOnlyForeignKey | null>;
   set irisWithReadOnlyForeignKey(value: IrisWithReadOnlyForeignKey | null);
 }
 export interface Eye {

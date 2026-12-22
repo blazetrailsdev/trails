@@ -431,9 +431,7 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   async removeIndex(
     tableName: string,
     columnName?:
-      | string
-      | string[]
-      | { name?: string; column?: string | string[]; ifExists?: boolean },
+      string | string[] | { name?: string; column?: string | string[]; ifExists?: boolean },
     options: { name?: string; column?: string | string[]; ifExists?: boolean } = {},
   ): Promise<unknown> {
     if (!(typeof columnName === "string" || Array.isArray(columnName))) {

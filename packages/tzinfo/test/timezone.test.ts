@@ -132,9 +132,10 @@ class OffsetsUpToTestTimezone extends BaseTestTimezone {
     if (!this.timesEqual(this._expectedTo, to)) {
       throw new Error(`Unexpected to ${to} in transitions_up_to (expecting ${this._expectedTo})`);
     }
-    if (
-      !((this._expectedFrom == null && from == null) || this.timesEqual(this._expectedFrom, from))
-    ) {
+    if (!(
+      (this._expectedFrom == null && from == null) ||
+      this.timesEqual(this._expectedFrom, from)
+    )) {
       throw new Error(
         `Unexpected from ${from} in transitions_up_to (expecting ${this._expectedFrom})`,
       );
@@ -200,9 +201,10 @@ class OffsetsUpToNoTransitionsTestTimezone extends BaseTestTimezone {
     if (!this.timesEqual(this._expectedTo, to)) {
       throw new Error(`Unexpected to ${to} in transitions_up_to (expecting ${this._expectedTo})`);
     }
-    if (
-      !((this._expectedFrom == null && from == null) || this.timesEqual(this._expectedFrom, from))
-    ) {
+    if (!(
+      (this._expectedFrom == null && from == null) ||
+      this.timesEqual(this._expectedFrom, from)
+    )) {
       throw new Error(
         `Unexpected from ${from} in transitions_up_to (expecting ${this._expectedFrom})`,
       );
@@ -940,9 +942,7 @@ describe("TCTimezone", () => {
     timeTypesHelpers((h) => {
       const t1 = h.time(2005, 2, 18, 16, 24, 23, 0, 0) as Time | DateTime | Timestamp;
       const t2 = h.time(2005, 2, 18, 16, 24, 23, new Rational(789, 1000), 0) as
-        | Time
-        | DateTime
-        | Timestamp;
+        Time | DateTime | Timestamp;
 
       expect(
         new TestTimezone(

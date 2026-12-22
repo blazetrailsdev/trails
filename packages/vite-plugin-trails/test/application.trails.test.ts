@@ -549,7 +549,7 @@ Trails.application.routes().draw(function () { this.get("/pages/home", { to: "pa
 
     await writeFile(join(root, "app/views/pages/_note.html.tse"), "a second note");
     let html = "";
-    for (const deadline = Date.now() + 30_000; Date.now() < deadline; ) {
+    for (const deadline = Date.now() + 30_000; Date.now() < deadline;) {
       html = await home();
       if (html.includes("second note")) break;
     }

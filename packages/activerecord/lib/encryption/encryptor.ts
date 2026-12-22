@@ -76,15 +76,13 @@ export class Encryptor {
         message.headers.compressed,
       );
     } catch (e) {
-      if (
-        !(
-          e instanceof EncodingError ||
-          e instanceof Encoding ||
-          e instanceof OpenSSL.Cipher.CipherError ||
-          e instanceof EncryptedContentIntegrity ||
-          e instanceof Decryption
-        )
-      ) {
+      if (!(
+        e instanceof EncodingError ||
+        e instanceof Encoding ||
+        e instanceof OpenSSL.Cipher.CipherError ||
+        e instanceof EncryptedContentIntegrity ||
+        e instanceof Decryption
+      )) {
         throw e;
       }
       throw new Decryption();

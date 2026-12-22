@@ -27,9 +27,7 @@ import { isBlank, squish } from "./string-utils.js";
 export type CallbackKind = "before" | "after" | "around";
 
 export type CallbackCondition<T extends object = object> =
-  | ((target: T, value?: unknown) => boolean | PromiseLike<boolean>)
-  | Value
-  | string;
+  ((target: T, value?: unknown) => boolean | PromiseLike<boolean>) | Value | string;
 
 export interface CallbackOptions<T extends object = object> {
   if?: CallbackCondition<T> | CallbackCondition<T>[];
@@ -56,9 +54,7 @@ export type AroundCallback<T extends object = object> = (
   next: () => void | Promise<void>,
 ) => void | Promise<void>;
 export type AnyCallback<T extends object = object> =
-  | BeforeCallback<T>
-  | AfterCallback<T>
-  | AroundCallback<T>;
+  BeforeCallback<T> | AfterCallback<T> | AroundCallback<T>;
 
 export type CallbackObject = object;
 
@@ -221,8 +217,7 @@ export class InstanceExec1 implements CallTemplate {
 export class InstanceExec2 implements CallTemplate {
   /** @internal */
   private readonly overrideBlock:
-    | ((target: object, block: (() => unknown) | null) => unknown)
-    | null;
+    ((target: object, block: (() => unknown) | null) => unknown) | null;
 
   constructor(block: ((target: object, block: (() => unknown) | null) => unknown) | null) {
     this.overrideBlock = block;
@@ -250,15 +245,11 @@ export class InstanceExec2 implements CallTemplate {
 
 export class ProcCall implements CallTemplate {
   readonly overrideTarget:
-    | ((target: object, value: unknown, block?: (() => unknown) | null) => unknown)
-    | Value
-    | null;
+    ((target: object, value: unknown, block?: (() => unknown) | null) => unknown) | Value | null;
 
   constructor(
     target:
-      | ((target: object, value: unknown, block?: (() => unknown) | null) => unknown)
-      | Value
-      | null,
+      ((target: object, value: unknown, block?: (() => unknown) | null) => unknown) | Value | null,
   ) {
     this.overrideTarget = target;
   }
@@ -280,9 +271,7 @@ export class ProcCall implements CallTemplate {
 
 function call(
   receiver:
-    | ((target: object, value: unknown, block?: (() => unknown) | null) => unknown)
-    | Value
-    | object,
+    ((target: object, value: unknown, block?: (() => unknown) | null) => unknown) | Value | object,
   target: object,
   value: unknown,
   block?: (() => unknown) | null,
@@ -1035,10 +1024,7 @@ interface CallbacksClass extends AnyClass {
 }
 
 export type FilterListEntry<T extends object = object> =
-  | AnyCallback<T>
-  | CallbackObject
-  | string
-  | CallbackOptions<T>;
+  AnyCallback<T> | CallbackObject | string | CallbackOptions<T>;
 
 interface InvokeSequenceState {
   current: CallbackSequence;

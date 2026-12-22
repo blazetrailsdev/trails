@@ -498,8 +498,7 @@ export function openapiDocument(
     for (const status of bare.keys()) {
       if (status in responses) continue;
       const headers = located(status, headersFor(sites.get(status))).headers as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
       responses[status] = headers ? { description: status, headers } : { description: status };
     }
     if (unrendered) responses.default = { description: "default", ...headersFor(undefined) };

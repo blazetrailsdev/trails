@@ -50,8 +50,7 @@ export function rbRegSUnion(
   ...args0: (string | RegExp)[] | [readonly (string | RegExp)[]]
 ): RegExp {
   const args = (args0.length === 1 && Array.isArray(args0[0]) ? args0[0] : args0) as readonly (
-    | string
-    | RegExp
+    string | RegExp
   )[];
   const argc = args.length;
 
@@ -178,7 +177,7 @@ function _lowerOptions(re: RegExp): string {
   const outside = new RegExp(`(${hex})|${escape}|\\(\\?<(?![=!])[^>]*>|[^]`, "y");
   let out = "";
   let inClass = false;
-  for (let i = 0; i < source.length; ) {
+  for (let i = 0; i < source.length;) {
     const pattern = inClass ? inside : outside;
     pattern.lastIndex = i;
     const m = pattern.exec(source)!;

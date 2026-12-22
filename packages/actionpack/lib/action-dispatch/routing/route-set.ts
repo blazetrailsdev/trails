@@ -939,8 +939,7 @@ export class RouteSet {
 
   defaultEnv(): RackEnv {
     const cachedOpts = this._defaultEnv?.["action_dispatch.routes.default_url_options"] as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     if (this._defaultEnv && cachedOpts && shallowEqual(cachedOpts, this.defaultUrlOptions)) {
       return this._defaultEnv;
     }

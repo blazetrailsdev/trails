@@ -137,8 +137,7 @@ export async function nodeBuiltinImports(packageDir: string): Promise<LeafViolat
 /** The dependency fields that would give the leaf a transitive edge. */
 export async function declaredDependencies(packageDir: string): Promise<string[]> {
   const manifest = JSON.parse(await readFile(path.join(packageDir, "package.json"), "utf-8")) as
-    | Record<string, Record<string, string> | undefined>
-    | undefined;
+    Record<string, Record<string, string> | undefined> | undefined;
   const declared: string[] = [];
   for (const field of ["dependencies", "peerDependencies"] as const) {
     for (const name of Object.keys(manifest?.[field] ?? {})) declared.push(`${field}: ${name}`);

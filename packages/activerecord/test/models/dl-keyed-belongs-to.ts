@@ -32,9 +32,7 @@ constSet(TopLevel, "DlKeyedBelongsTo", DlKeyedBelongsTo);
 DescendantsTracker.registerSubclass(Base, DlKeyedBelongsTo);
 export interface DlKeyedBelongsTo {
   get destroyAsyncParentSoftDelete():
-    | DestroyAsyncParentSoftDelete
-    | null
-    | Promise<DestroyAsyncParentSoftDelete | null>;
+    DestroyAsyncParentSoftDelete | null | Promise<DestroyAsyncParentSoftDelete | null>;
   set destroyAsyncParentSoftDelete(value: DestroyAsyncParentSoftDelete | null);
 }
 export interface DlKeyedBelongsTo {

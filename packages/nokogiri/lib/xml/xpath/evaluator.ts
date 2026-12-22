@@ -3,13 +3,7 @@ import { SyntaxError } from "./syntax-error.js";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
 export type NodeKind =
-  | "root"
-  | "element"
-  | "attribute"
-  | "namespace"
-  | "text"
-  | "comment"
-  | "processing-instruction";
+  "root" | "element" | "attribute" | "namespace" | "text" | "comment" | "processing-instruction";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Tree<N> {

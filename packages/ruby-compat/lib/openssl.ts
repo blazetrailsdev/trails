@@ -344,7 +344,7 @@ export class StoreContext {
   private _buildChain(now: Date): boolean {
     const chain = this.chain!;
     let numUntrusted = 1;
-    for (let x = chain[0]; ; ) {
+    for (let x = chain[0]; ;) {
       const ss = _nameEq(x.subject, x.issuer);
       if (ss && this._isTrusted(x)) return true;
       const issuer = ss
@@ -759,7 +759,7 @@ function _derRead(der: Uint8Array, at: number): { tag: number; value: Uint8Array
 
 function _derSeq(contents: Uint8Array): { tag: number; value: Uint8Array; raw: Uint8Array }[] {
   const children: { tag: number; value: Uint8Array; raw: Uint8Array }[] = [];
-  for (let at = 0; at < contents.length; ) {
+  for (let at = 0; at < contents.length;) {
     const child = _derRead(contents, at);
     if (child.end > contents.length) throw new ArgumentError("too long");
     children.push({ ...child, raw: contents.subarray(at, child.end) });

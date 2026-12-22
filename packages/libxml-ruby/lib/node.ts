@@ -39,7 +39,7 @@ const managedFinalizer = new FinalizationRegistry(
           ? LibXml2.XmlNodeStruct.properties(xcurrent)
           : 0;
       for (let x = xprops; x !== 0; x = LibXml2.XmlTreeCommonStruct.next(x)) stack.push(x);
-      for (let x = LibXml2.XmlTreeCommonStruct.children(xcurrent); x !== 0; ) {
+      for (let x = LibXml2.XmlTreeCommonStruct.children(xcurrent); x !== 0;) {
         stack.push(x);
         x = LibXml2.XmlTreeCommonStruct.next(x);
       }

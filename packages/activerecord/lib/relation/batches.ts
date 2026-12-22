@@ -312,8 +312,7 @@ export function ensureValidOptionsForBatchingBang(
 
   if (Array<string>(this.primaryKey).some((key) => !cursor.includes(key))) {
     const indexes = this.model.schemaCache().getCachedIndexes(this.tableName) as
-      | { unique: boolean; where?: string | null; columns: string[] }[]
-      | undefined;
+      { unique: boolean; where?: string | null; columns: string[] }[] | undefined;
     if (indexes !== undefined) {
       const uniqueIndex = indexes.find(
         (index) =>

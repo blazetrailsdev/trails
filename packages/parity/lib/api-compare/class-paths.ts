@@ -1496,7 +1496,7 @@ async function readBlobs(objects: readonly string[]): Promise<string[]> {
   batch.child.stdin!.end(`${objects.join("\n")}\n`);
   const { stdout } = await batch;
   const texts: string[] = [];
-  for (let at = 0; at < stdout.length; ) {
+  for (let at = 0; at < stdout.length;) {
     const start = stdout.indexOf("\n", at) + 1;
     const end = start + Number(stdout.toString("utf8", at, start).trim().split(" ").at(-1));
     texts.push(stdout.toString("utf8", start, end));

@@ -95,11 +95,13 @@ export class SameCollectionIterator extends CollectionIterator {
   }
 
   fromCollection(collection: Collection): SameCollectionIterator {
-    return new (this.constructor as new (
-      collection: Collection,
-      path: string,
-      variables: IterationVariables,
-    ) => SameCollectionIterator)(collection, this.path, this.variables);
+    return new (
+      this.constructor as new (
+        collection: Collection,
+        path: string,
+        variables: IterationVariables,
+      ) => SameCollectionIterator
+    )(collection, this.path, this.variables);
   }
 
   async eachWithInfo(
@@ -353,8 +355,7 @@ export class CollectionRenderer extends PartialRenderer implements ObjectRenderi
       })) as string | SafeBuffer;
       if (layout)
         content = (await layout.render(view, locals, null, {}, () => content)) as
-          | string
-          | SafeBuffer;
+          string | SafeBuffer;
       partialIteration.iterateBang();
       rendered.push(this.buildRenderedTemplate(content, _template));
     });

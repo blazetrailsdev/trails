@@ -15,8 +15,7 @@ type Data = string | Uint8Array | (() => unknown);
 
 export function createFile(this: ActionsHost, destination: string, ...args: unknown[]): unknown {
   const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
-    | (() => unknown)
-    | undefined;
+    (() => unknown) | undefined;
   const config = (rbObjIsKindOf(args.at(-1) ?? null, Hash) ? args.pop() : {}) as Record<
     string,
     unknown
@@ -63,8 +62,7 @@ export class CreateFile extends EmptyDirectory {
 
   async render(): Promise<string | Uint8Array> {
     return (this._render ??= (typeof this.data === "function" ? await this.data() : this.data) as
-      | string
-      | Uint8Array);
+      string | Uint8Array);
   }
 
   override async invokeBang(): Promise<string> {

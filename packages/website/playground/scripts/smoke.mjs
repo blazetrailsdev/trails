@@ -611,7 +611,7 @@ try {
       });
       virtualizerFailures = 1;
       await type(model);
-      for (const deadline = Date.now() + 30_000; virtualizerFailures; ) {
+      for (const deadline = Date.now() + 30_000; virtualizerFailures;) {
         if (Date.now() > deadline) throw new Error("the check loaded no model virtualizer to fail");
         await page.waitForTimeout(20);
       }
@@ -1258,7 +1258,7 @@ try {
     await small.frameLocator("#preview").locator("h1").first().waitFor({ timeout: 30_000 });
     if (dist && engine === "chromium") {
       let keys = null;
-      for (const deadline = Date.now() + 120_000; !keys && Date.now() < deadline; ) {
+      for (const deadline = Date.now() + 120_000; !keys && Date.now() < deadline;) {
         keys = await small.evaluate(async () => {
           const sw = await (await fetch("sw.js")).text();
           const { version, files } = JSON.parse(/const PRECACHE = (\{.*?\});/.exec(sw)[1]);

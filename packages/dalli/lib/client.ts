@@ -172,8 +172,7 @@ export class Client {
   ): Promise<number | false> {
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("set", key, value, this.ttlOrDefault(ttl), 0, reqOptions)) as
-      | number
-      | false;
+      number | false;
   }
 
   async setCas(
@@ -186,8 +185,7 @@ export class Client {
     cas = this.validateUint64Bang("cas", cas);
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("set", key, value, this.ttlOrDefault(ttl), cas, reqOptions)) as
-      | number
-      | false;
+      number | false;
   }
 
   async add(
@@ -198,8 +196,7 @@ export class Client {
   ): Promise<number | false> {
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("add", key, value, this.ttlOrDefault(ttl), reqOptions)) as
-      | number
-      | false;
+      number | false;
   }
 
   async replace(
@@ -221,8 +218,7 @@ export class Client {
     cas = this.validateUint64Bang("cas", cas);
     this.validateRoutingTokensBang(reqOptions);
     return (await this.perform("replace", key, value, this.ttlOrDefault(ttl), cas, reqOptions)) as
-      | number
-      | false;
+      number | false;
   }
 
   async deleteCas(
@@ -252,9 +248,7 @@ export class Client {
     this.validateRoutingTokensBang(reqOptions);
 
     return (await this.perform("incr", key, amt, this.ttlOrDefault(ttl), default_, reqOptions)) as
-      | number
-      | bigint
-      | null;
+      number | bigint | null;
   }
 
   async decr(
@@ -269,9 +263,7 @@ export class Client {
     this.validateRoutingTokensBang(reqOptions);
 
     return (await this.perform("decr", key, amt, this.ttlOrDefault(ttl), default_, reqOptions)) as
-      | number
-      | bigint
-      | null;
+      number | bigint | null;
   }
 
   async flush(delay: unknown = 0): Promise<(true | null)[]> {
@@ -638,9 +630,11 @@ export class Client {
     try {
       return Number(typeof value === "string" ? kernelInteger(value, 10) : toI(value));
     } catch (e) {
-      if (
-        !(e instanceof ArgumentError || e instanceof NoMethodError || e instanceof FloatDomainError)
-      ) {
+      if (!(
+        e instanceof ArgumentError ||
+        e instanceof NoMethodError ||
+        e instanceof FloatDomainError
+      )) {
         throw e;
       }
       throw new ArgumentError(`${name} must be an Integer, got ${rbInspect(value)}`);

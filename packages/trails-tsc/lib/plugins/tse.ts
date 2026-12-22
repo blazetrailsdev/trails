@@ -71,7 +71,7 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
   const runs: [number, number][] = [];
   let i = 0;
   let inRun = false;
-  for (let j = 0; j < emitted.length; ) {
+  for (let j = 0; j < emitted.length;) {
     const inserted = ["await ", "async "].find(
       (word) => emitted.startsWith(word, j) && !source.startsWith(word, i),
     );

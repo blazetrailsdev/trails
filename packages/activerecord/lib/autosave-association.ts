@@ -233,12 +233,10 @@ export async function saveHasOneAssociation(
   } else if (autosave !== false) {
     const primaryKey = kernelArray(computePrimaryKey(reflection, this)).map(String);
     const primaryKeyValue = primaryKey.map((key) => this._readAttribute(key));
-    if (
-      !(
-        (autosave && record.changedForAutosave()) ||
-        _isRecordChanged(reflection, record, primaryKeyValue)
-      )
-    )
+    if (!(
+      (autosave && record.changedForAutosave()) ||
+      _isRecordChanged(reflection, record, primaryKeyValue)
+    ))
       return;
 
     if (!reflection.throughReflection) {

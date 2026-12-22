@@ -40,13 +40,11 @@ interface ClusivityHost {
 }
 
 export function checkValidityBang(this: ClusivityHost): void {
-  if (
-    !(
-      rbObjRespondTo(this.delimiter(), "isInclude") ||
-      rbObjRespondTo(this.delimiter(), "call") ||
-      rbObjRespondTo(this.delimiter(), "toSym")
-    )
-  ) {
+  if (!(
+    rbObjRespondTo(this.delimiter(), "isInclude") ||
+    rbObjRespondTo(this.delimiter(), "call") ||
+    rbObjRespondTo(this.delimiter(), "toSym")
+  )) {
     throw new ArgumentError(ERROR_MESSAGE);
   }
 }

@@ -123,9 +123,10 @@ export class ISO8601Parser {
 
     const nonZero = Object.values(this.parts).filter((value) => value !== 0);
     const fractions = nonZero.filter((a) => a % 1 !== 0);
-    if (
-      !(fractions.length === 0 || (fractions.length === 1 && fractions.at(-1) === nonZero.at(-1)))
-    ) {
+    if (!(
+      fractions.length === 0 ||
+      (fractions.length === 1 && fractions.at(-1) === nonZero.at(-1))
+    )) {
       this.raiseParsingError("(only last part can be fractional)");
     }
 

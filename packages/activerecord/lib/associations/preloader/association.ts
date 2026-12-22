@@ -310,8 +310,8 @@ export class LoaderQuery {
     if (keys.size === 0) return [];
 
     if (Array.isArray(this.associationKeyName)) {
-      const queryConstraints = new Hash<string, Set<unknown>>(
-        (hsh, key) => hsh.set(key, new Set()).get(key)!,
+      const queryConstraints = new Hash<string, Set<unknown>>((hsh, key) =>
+        hsh.set(key, new Set()).get(key)!,
       );
 
       eachWithObject(keys, queryConstraints, (valuesSet, constraints) => {

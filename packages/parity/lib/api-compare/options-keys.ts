@@ -75,8 +75,7 @@ export function diffOptionKeys(
 }
 
 export type OptionKeyVerdict =
-  | { comparable: false }
-  | { comparable: true; missingInTs: string[]; extraInTs: string[] };
+  { comparable: false } | { comparable: true; missingInTs: string[]; extraInTs: string[] };
 
 /**
  * Verdict for a Ruby method's option keys against EVERY TS signature recorded

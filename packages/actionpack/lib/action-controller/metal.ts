@@ -46,9 +46,10 @@ export class MiddlewareStack extends AbstractMiddlewareStack {
 
     return [...(this.middlewares as Middleware[])]
       .reverse()
-      .reduce<
-        RackApp | RackAppObject
-      >((a, middleware) => (middleware.valid(action) ? middleware.build(a) : a), app as RackApp | RackAppObject);
+      .reduce<RackApp | RackAppObject>(
+        (a, middleware) => (middleware.valid(action) ? middleware.build(a) : a),
+        app as RackApp | RackAppObject,
+      );
   }
 
   /** @internal */

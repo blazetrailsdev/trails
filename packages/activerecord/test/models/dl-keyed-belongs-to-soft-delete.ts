@@ -31,8 +31,6 @@ constSet(TopLevel, "DlKeyedBelongsToSoftDelete", DlKeyedBelongsToSoftDelete);
 DescendantsTracker.registerSubclass(Base, DlKeyedBelongsToSoftDelete);
 export interface DlKeyedBelongsToSoftDelete {
   get destroyAsyncParentSoftDelete():
-    | DestroyAsyncParentSoftDelete
-    | null
-    | Promise<DestroyAsyncParentSoftDelete | null>;
+    DestroyAsyncParentSoftDelete | null | Promise<DestroyAsyncParentSoftDelete | null>;
   set destroyAsyncParentSoftDelete(value: DestroyAsyncParentSoftDelete | null);
 }

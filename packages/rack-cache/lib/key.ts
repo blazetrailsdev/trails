@@ -55,8 +55,7 @@ export class Key {
     parts = reject<string[]>(
       parts,
       ((this.constructor as typeof Key).queryStringIgnore ?? undefined) as
-        | ((part: string[]) => unknown)
-        | undefined,
+        ((part: string[]) => unknown) | undefined,
     );
     const pairs = parts.map(([k, v]) => `${escape(k)}=${escape(v)}`);
     return pairs.length === 0 ? null : pairs.join("&");

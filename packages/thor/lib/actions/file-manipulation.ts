@@ -28,8 +28,7 @@ type BufferHost = { outputBuffer: StringIO | null; _outputBuffer?: StringIO | nu
 
 export async function copyFile(this: FileHost, source: string, ...args: unknown[]): Promise<void> {
   const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
-    | ContentBlock
-    | undefined;
+    ContentBlock | undefined;
   const config = (rbObjIsKindOf(args.at(-1) ?? null, Hash) ? args.pop() : {}) as Record<
     string,
     unknown
@@ -69,8 +68,7 @@ export async function linkFile(
  */
 export async function get(this: FileHost, source: string, ...args: unknown[]): Promise<unknown> {
   const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
-    | ((render?: Uint8Array) => unknown)
-    | undefined;
+    ((render?: Uint8Array) => unknown) | undefined;
   const config = (rbObjIsKindOf(args.at(-1) ?? null, Hash) ? args.pop() : {}) as Record<
     string,
     unknown
@@ -106,8 +104,7 @@ export async function template(
   ...args: unknown[]
 ): Promise<unknown> {
   const block = (typeof args[args.length - 1] === "function" ? args.pop() : undefined) as
-    | ContentBlock
-    | undefined;
+    ContentBlock | undefined;
   const config = (rbObjIsKindOf(args.at(-1) ?? null, Hash) ? args.pop() : {}) as Record<
     string,
     unknown

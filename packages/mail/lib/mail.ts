@@ -214,7 +214,7 @@ export const Mail: MailConstants = {
   },
 
   unregisterObserver(observer: DeliveryObserver) {
-    for (let i = Mail._deliveryNotificationObservers.indexOf(observer); i !== -1; ) {
+    for (let i = Mail._deliveryNotificationObservers.indexOf(observer); i !== -1;) {
       Mail._deliveryNotificationObservers.splice(i, 1);
       i = Mail._deliveryNotificationObservers.indexOf(observer);
     }
@@ -227,7 +227,7 @@ export const Mail: MailConstants = {
   },
 
   unregisterInterceptor(interceptor: DeliveryInterceptor) {
-    for (let i = Mail._deliveryInterceptors.indexOf(interceptor); i !== -1; ) {
+    for (let i = Mail._deliveryInterceptors.indexOf(interceptor); i !== -1;) {
       Mail._deliveryInterceptors.splice(i, 1);
       i = Mail._deliveryInterceptors.indexOf(interceptor);
     }

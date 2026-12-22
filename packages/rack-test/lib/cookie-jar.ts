@@ -31,8 +31,7 @@ export class Cookie {
     const options = raw.slice(this.raw.length).replace(/^[;,] */, "");
 
     const first = Object.entries(Utils.parseQuery(this.raw, ";"))[0] as
-      | [string, string | null]
-      | undefined;
+      [string, string | null] | undefined;
     this.name = first ? first[0] : "";
     this.value = first == null ? undefined : (first[1] ?? undefined);
     this._options = {};

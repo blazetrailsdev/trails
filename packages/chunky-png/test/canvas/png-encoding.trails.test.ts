@@ -5,7 +5,7 @@ import { Color, Image } from "../../lib/chunky-png.js";
 const idat = (blob: Uint8Array): Uint8Array => {
   const view = new DataView(blob.buffer, blob.byteOffset, blob.byteLength);
   const parts: number[] = [];
-  for (let o = 8; o < blob.length; ) {
+  for (let o = 8; o < blob.length;) {
     const length = view.getUint32(o);
     const type = String.fromCharCode(...blob.subarray(o + 4, o + 8));
     if (type === "IDAT") parts.push(...blob.subarray(o + 8, o + 8 + length));

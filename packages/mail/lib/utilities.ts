@@ -382,14 +382,12 @@ export class Utilities {
       }
       return Utilities.transcodeToScrubbedUtf8(str);
     } catch (e) {
-      if (
-        !(
-          e instanceof UndefinedConversionError ||
-          e instanceof ArgumentError ||
-          e instanceof ConverterNotFoundError ||
-          e instanceof InvalidByteSequenceError
-        )
-      ) {
+      if (!(
+        e instanceof UndefinedConversionError ||
+        e instanceof ArgumentError ||
+        e instanceof ConverterNotFoundError ||
+        e instanceof InvalidByteSequenceError
+      )) {
         throw e;
       }
       warn(`WARNING: Encoding conversion failed ${e.message}`);
@@ -415,13 +413,11 @@ export class Utilities {
       }
       return Utilities.transcodeToScrubbedUtf8(str);
     } catch (e) {
-      if (
-        !(
-          e instanceof UndefinedConversionError ||
-          e instanceof ArgumentError ||
-          e instanceof ConverterNotFoundError
-        )
-      ) {
+      if (!(
+        e instanceof UndefinedConversionError ||
+        e instanceof ArgumentError ||
+        e instanceof ConverterNotFoundError
+      )) {
         throw e;
       }
       warn(`WARNING: Encoding conversion failed ${e.message}`);
@@ -435,13 +431,11 @@ export class Utilities {
       if (encoding != null) str = Utilities.charsetEncoder.encode(str, encoding);
       return Utilities.transcodeToScrubbedUtf8(str);
     } catch (e) {
-      if (
-        !(
-          e instanceof UndefinedConversionError ||
-          e instanceof ArgumentError ||
-          e instanceof ConverterNotFoundError
-        )
-      ) {
+      if (!(
+        e instanceof UndefinedConversionError ||
+        e instanceof ArgumentError ||
+        e instanceof ConverterNotFoundError
+      )) {
         throw e;
       }
       warn(`WARNING: Encoding conversion failed ${e.message}`);

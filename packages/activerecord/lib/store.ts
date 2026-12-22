@@ -141,8 +141,7 @@ interface StoreAccessorOptions {
 }
 
 type StoreAccessorArgs =
-  | Array<string | string[]>
-  | [...keys: Array<string | string[]>, options: StoreAccessorOptions];
+  Array<string | string[]> | [...keys: Array<string | string[]>, options: StoreAccessorOptions];
 
 export interface StoreOptions {
   accessors?: string[];

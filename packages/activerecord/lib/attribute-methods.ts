@@ -543,8 +543,7 @@ export function formatForInspect(
     }
 
     return _coreInspectionFilter.call(this as never).filterParam(name, inspectedValue) as
-      | string
-      | InspectionMask;
+      string | InspectionMask;
   }
 }
 

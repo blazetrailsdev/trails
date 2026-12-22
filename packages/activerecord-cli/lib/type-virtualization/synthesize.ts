@@ -124,7 +124,7 @@ export function synthesizeDeclares(
   const pendingAliases = info.calls.filter(
     (c): c is AliasAttributeCall => c.kind === "aliasAttribute",
   );
-  for (let progressed = true; progressed; ) {
+  for (let progressed = true; progressed;) {
     progressed = false;
     for (const call of pendingAliases) {
       if (info.existingMembers.has(call.name) || synthesizedInstanceNames.has(call.name)) continue;

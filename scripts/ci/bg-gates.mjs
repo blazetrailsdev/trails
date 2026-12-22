@@ -96,7 +96,7 @@ async function schedule() {
   };
 
   while (pending.length > 0) {
-    for (let i = 0; i < pending.length && running < jobs; ) {
+    for (let i = 0; i < pending.length && running < jobs;) {
       const task = pending[i];
       const failed = task.after.find((dep) => outcome.get(dep) === false);
       if (failed) {

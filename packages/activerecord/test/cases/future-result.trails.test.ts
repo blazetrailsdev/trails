@@ -530,8 +530,7 @@ function fakePool(outcome: Result | Error) {
   const pool = {
     calls: 0,
     lastArgs: undefined as
-      | { sql: string; name?: string | null; binds?: unknown[]; kwargs?: unknown }
-      | undefined,
+      { sql: string; name?: string | null; binds?: unknown[]; kwargs?: unknown } | undefined,
     scheduleQuery(futureResult: { executeOrSkip(): void }) {
       futureResult.executeOrSkip();
     },

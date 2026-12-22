@@ -67,8 +67,7 @@ export class Reloader extends ExecutionWrapper {
   }
 
   static runBang({ reset = false }: { reset?: boolean } = {}):
-    | CompletableExecution
-    | Promise<CompletableExecution> {
+    CompletableExecution | Promise<CompletableExecution> {
     if (this.checkBang()) {
       return super.runBang({ reset });
     } else {

@@ -153,9 +153,7 @@ constSet(TopLevel, "Comment", Comment);
 DescendantsTracker.registerSubclass(Base, Comment);
 export interface Comment {
   get specialPostWithDefaultScope():
-    | SpecialPostWithDefaultScope
-    | null
-    | Promise<SpecialPostWithDefaultScope | null>;
+    SpecialPostWithDefaultScope | null | Promise<SpecialPostWithDefaultScope | null>;
   set specialPostWithDefaultScope(value: SpecialPostWithDefaultScope | null);
 }
 export interface Comment {

@@ -842,8 +842,7 @@ export class SchemaStatements {
   typeToSql(type: ColumnType, options: ColumnOptions = {}): string {
     let sql: string;
     const native = (type == null ? undefined : this.nativeDatabaseTypes()[type]) as
-      | Record<string, any>
-      | undefined;
+      Record<string, any> | undefined;
     if (native === undefined) {
       sql = type == null ? "" : String(type);
     } else {

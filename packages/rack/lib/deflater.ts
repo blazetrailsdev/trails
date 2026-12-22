@@ -25,8 +25,7 @@ export class Deflater {
   private app: any;
   private compressibleTypes: string[] | null;
   private condition:
-    | ((env: Record<string, any>, status: number, headers: RackHeaders, body: any) => boolean)
-    | null;
+    ((env: Record<string, any>, status: number, headers: RackHeaders, body: any) => boolean) | null;
   private sync: boolean | null;
 
   constructor(app: any, options: DeflaterOptions = {}) {

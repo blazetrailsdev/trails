@@ -688,14 +688,10 @@ export interface Post {
   get verySpecialCommentWithPost(): VerySpecialComment | null | Promise<VerySpecialComment | null>;
   set verySpecialCommentWithPost(value: VerySpecialComment | null);
   get verySpecialCommentWithPostWithJoins():
-    | VerySpecialComment
-    | null
-    | Promise<VerySpecialComment | null>;
+    VerySpecialComment | null | Promise<VerySpecialComment | null>;
   set verySpecialCommentWithPostWithJoins(value: VerySpecialComment | null);
   get verySpecialCommentWithStringJoins():
-    | VerySpecialComment
-    | null
-    | Promise<VerySpecialComment | null>;
+    VerySpecialComment | null | Promise<VerySpecialComment | null>;
   set verySpecialCommentWithStringJoins(value: VerySpecialComment | null);
 }
 export interface Post {
