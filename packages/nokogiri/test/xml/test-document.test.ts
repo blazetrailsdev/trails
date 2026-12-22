@@ -286,11 +286,11 @@ describe("Nokogiri::XML::Document.parse (trails)", () => {
   });
 
   it("parse keeps every byte of an IO whose read answers non-ASCII strings", () => {
-    const source = `<r>${"\u00e9".repeat(9000)}</r>`;
+    const source = `<r>${"\u00e9\u{1f600}".repeat(9000)}</r>`;
     let pos = 0;
     const read = (length?: number) => source.slice(pos, (pos += length!)) || null;
     const doc = Document.parse({ read });
-    expect(doc.root!.content).toBe("\u00e9".repeat(9000));
+    expect(doc.root!.content).toBe("\u00e9\u{1f600}".repeat(9000));
     expect(doc.errors).toEqual([]);
     doc.dispose();
   });
