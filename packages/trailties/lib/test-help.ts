@@ -1,4 +1,4 @@
-import { ActiveSupport, include, onLoad, type Extended } from "@blazetrails/activesupport";
+import { include, onLoad, type Extended } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { TestDatabases } from "@blazetrails/activerecord/test-databases";
@@ -46,11 +46,7 @@ if (env.ENGINE_ROOT != null) setEngineRoot(env.ENGINE_ROOT);
 /** @inventedArm if — PERMANENT */
 if (env.TRAILS_TEST_PARALLELIZE_WITH === "processes") {
   TestCase.parallelWorkerId = Number(env.VITEST_POOL_ID) - 1;
-  if (ActiveSupport.parallelizeTestDatabases) {
-    await TestDatabases.createAndLoadSchema(TestCase.parallelWorkerId, {
-      envName: Trails.env.toString(),
-    });
-  }
+  await TestDatabases.afterFork(TestCase.parallelWorkerId);
 }
 
 await import("./testing/maintain-test-schema.js");
@@ -61,6 +57,7 @@ onLoad("active_support_test_case", function (this: typeof TestCase & FixtureHost
   include(this, TestDatabases);
   include(this, TestFixtures);
   include(this, QueryAssertions);
+  if (env.TRAILS_TEST_PARALLELIZE_WITH === "threads") TestCase.lockThreads = false;
 
   this.fixturePaths.push(`${root}/test/fixtures/`);
   this.fileFixturePath = `${root}/test/fixtures/files`;

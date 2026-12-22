@@ -931,7 +931,7 @@ describe("PostTest", () => {
     await exerciseParallelizationRegardlessOfMachineCoreCount(t, { with: "processes" });
 
     await t.appFile(
-      "test/unit/parallel.test.ts",
+      "test/unit/parallel-one.test.ts",
       `import "../test-helper.ts";
 import { describe, it, expect } from "vitest";
 
@@ -939,7 +939,15 @@ describe("ParallelTest", () => {
   it("verify fail fast", () => {
     expect(false).toBe(true);
   });
+});
+`,
+    );
+    await t.appFile(
+      "test/unit/parallel-two.test.ts",
+      `import "../test-helper.ts";
+import { describe, it, expect } from "vitest";
 
+describe("ParallelTest", () => {
   for (let n = 0; n < 4; n++) {
     it(\`verify fail fast \${n}\`, async () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -952,9 +960,10 @@ describe("ParallelTest", () => {
 
     let testOutput = "";
     const errorOutput = await capture(":stderr", async () => {
-      testOutput = await t.runTestCommand("test/unit/parallel.test.ts --fail-fast --seed 31992", {
-        stderr: true,
-      });
+      testOutput = await t.runTestCommand(
+        "test/unit/parallel-one.test.ts test/unit/parallel-two.test.ts --fail-fast --seed 31992",
+        { stderr: true },
+      );
     });
 
     const matches = testOutput.match(/(\d+) runs, (\d+) assertions, (\d+) failures/)!;
@@ -1104,6 +1113,7 @@ await Schema.define({ version: 1 }, async (ctx) => {
       "test/fail.test.ts",
       `import "./test-helper.ts";
 import { describe, it, expect } from "vitest";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 class BadError extends StandardError {
@@ -1112,6 +1122,7 @@ class BadError extends StandardError {
     this.proc = () => {};
   }
 }
+TopLevel.BadError = BadError;
 
 describe("FailTest", () => {
   it("fail", () => {

@@ -1,5 +1,6 @@
 import { indexWith } from "../core-ext/enumerable.js";
 
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
@@ -207,7 +208,7 @@ export class Test {
       } else if (e instanceof Assertion) {
         this.failures.push(e);
       } else {
-        this.failures.push(new UnexpectedError(e as Error));
+        this.failures.push(new UnexpectedError(this.sanitizeException(e as Error)));
       }
     }
   }
@@ -217,7 +218,8 @@ export class Test {
     try {
       Marshal.dump(e);
       return e;
-    } catch {
+    } catch (error) {
+      if (!(e instanceof Exception) || error instanceof ArgumentError) return e;
       return this.neuterException(e);
     }
   }

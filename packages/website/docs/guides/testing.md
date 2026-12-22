@@ -295,20 +295,27 @@ export default defineConfig({
 Vitest hands out test files, where Rails hands out single tests, so the tests
 of one file always run one after another.
 
-`trails test` runs in parallel only when there are more tests than
-`config.activeSupport.testParallelizationThreshold`, which is 50. Setting
-`PARALLEL_WORKERS` overrides both the number of workers and the threshold:
+Run them with `bin/trails test`. It runs in parallel only when the test files
+contain more than `config.activeSupport.testParallelizationThreshold` tests,
+which is 50. It counts the `it` and `test` calls written in the files before
+running them, so tests generated in a loop count once. Setting
+`PARALLEL_WORKERS` sets the number of workers and skips the threshold, even
+when `fileParallelism` is `false`:
 
 ```bash
 PARALLEL_WORKERS=15 bin/trails test
 ```
 
-With `pool: "forks"`, each worker has its own database, named after the test
-database with the worker's number added. Set
+With `pool: "forks"`, `bin/trails test` gives each worker its own database,
+named after the test database with the worker's number added. Set
 `config.activeSupport.parallelizeTestDatabases = false` to manage the
 databases yourself. With `pool: "threads"`, the workers share one database, as
 Rails' threaded mode does, but no memory: each worker thread loads the app
-again.
+again. No other pool is supported.
+
+Running `vitest` directly, as the generated `test` script does, skips all of
+this: every worker shares one test database. Keep `fileParallelism: false`, or
+pass `--no-file-parallelism`, when you run it that way.
 
 ## Continuous Integration
 

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect } from "vitest";
 import type { TestContext } from "vitest";
 import { getCurrentSuite, getFn, getHooks, setFn } from "vitest/suite";
 import { Time } from "@blazetrails/date";
-import { Exception } from "@blazetrails/ruby-compat/exception";
 import { publicInstanceMethods, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { iseqLocationSetup } from "@blazetrails/ruby-compat/method";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
@@ -135,7 +134,8 @@ function captureHooks(suite: Parameters<typeof getHooks>[0]): void {
         if (isolated && env["ISOLATION_TEST"] == null) return;
         try {
           return await hook.apply(this, args);
-        } catch (e) {
+        } catch (exception) {
+          const e = testCase?.sanitizeException(exception as Error) ?? exception;
           if (name === "beforeEach" && testCase !== undefined)
             (raised.get(testCase) ?? raised.set(testCase, []).get(testCase)!).push(e);
           throw e;
@@ -192,17 +192,12 @@ beforeEach(async (context: TestContext) => {
       try {
         await run();
       } catch (exception) {
-        const e =
-          TestCase.parallelWorkerId != null && exception instanceof Exception
-            ? context.testCase.sanitizeException(exception)
-            : exception;
+        const e = context.testCase.sanitizeException(exception as Error);
         if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
           const body = captured.get(context.testCase)!;
           body.at = context.task.result?.errors?.length ?? 0;
           body.count = Array.isArray(e) ? e.length : 1;
-          context.testCase.failures.push(
-            e instanceof Assertion ? e : new UnexpectedError(e as Error),
-          );
+          context.testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e));
         }
         throw e;
       }
@@ -218,12 +213,13 @@ beforeEach(async (context: TestContext) => {
   }
   try {
     for (const hook of Test.SETUP_METHODS) await rbFSend(testCase, hook);
-  } catch (e) {
+  } catch (exception) {
+    const e = testCase.sanitizeException(exception as Error);
     if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
       const body = captured.get(testCase)!;
       body.at = body.from;
       body.count = 1;
-      testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));
+      testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e));
     }
     throw e;
   }
