@@ -27,6 +27,7 @@
     "db",
     "lib",
     "test",
+    ".trails/template-registry-augmentation.d.ts",
     ".trails/views",
     "<%= this.dummyPath() %>/.trails/template-registry-augmentation.d.ts",
     "<%= this.dummyPath() %>/.trails/routes-augmentation.d.ts",

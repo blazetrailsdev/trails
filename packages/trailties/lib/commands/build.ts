@@ -7,6 +7,7 @@ import { Thread } from "@blazetrails/ruby-compat/thread";
 import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
 import { APP_PATH } from "../app-path.js";
+import { requireApplicationBang } from "../command/actions.js";
 import { Engine } from "../engine.js";
 import { Trails } from "../trails.js";
 
@@ -47,14 +48,17 @@ export class BuildCommand extends Base {
 
   /** @noRailsEquivalent PERMANENT */
   async perform(): Promise<void> {
-    const { buildAutoload, buildViews, watchAutoload, watchViews } =
-      await import("@blazetrails/trails-tsc");
+    const { buildAutoload, watchAutoload, watchViews } = await import("@blazetrails/trails-tsc");
     const cwd = Dir.pwd();
     const appRoot = APP_PATH === undefined ? cwd : File.expandPath("../..", APP_PATH);
     const check = this.options?.check !== false;
+    if (appRoot !== cwd) {
+      await requireApplicationBang();
+      const { buildViews } = await import("@blazetrails/trails-tsc");
+      await buildViews({ cwd, inPlace: true, types: check });
+    }
     if (this.options?.watch !== true) {
       await buildAutoload({ cwd: appRoot, views: true, types: check });
-      if (appRoot !== cwd) await buildViews({ cwd, inPlace: true, types: check });
       const status = check ? await this.typecheck(cwd, appRoot) : 0;
       if (status !== 0) exit(status);
       const openapi = this.options?.openapi;
