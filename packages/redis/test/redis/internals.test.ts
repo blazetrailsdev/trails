@@ -220,13 +220,9 @@ describe.runIf(process.env.REDIS_URL)("TestInternals", () => {
     return t.redisMock(commands, { host }, (redis) => redis.ping());
   }
 
-  it("connect ipv4", async () => {
-    await afTest("127.0.0.1");
-  });
+  it("connect ipv4", () => afTest("127.0.0.1"));
 
-  it("connect ipv6", async () => {
-    await afTest("::1");
-  });
+  it("connect ipv6", () => afTest("::1"));
 
   it("can be duped to create a new connection", async () => {
     const r2 = r().dup();
