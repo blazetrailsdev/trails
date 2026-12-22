@@ -5,6 +5,7 @@ import { ArgumentError } from "./argument-error.js";
 import { Encoding } from "./encoding.js";
 import { getFs, getPath } from "./fs-adapter.js";
 import type { FsStatResult } from "./fs-adapter.js";
+import { getOs } from "./os-adapter.js";
 import { IO } from "./io.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbGetPath, type PathLike } from "./get-path.js";
@@ -1200,9 +1201,11 @@ export class File extends IO {
    * `fileName` against `dirString` — the working directory when it is omitted.
    * A leading `~` or `~user` in either is that user's home directory
    * (`rb_file_expand_path_internal`, `file.c:3753-3786`).
-   * No host exposes a password database, so `rb_default_home_dir` (`:3650`)
-   * and `rb_home_dir_of` (`:3610`) are read by their arms for a build without
-   * `pwd.h`: `HOME` for the login user, and an `ArgumentError` for any other.
+   * `HOME` is `~`, else the password database's entry for the login user
+   * (`rb_default_home_dir`, `:3650`); `~user` reads the database alone
+   * (`rb_home_dir_of`, `:3610`). The host exposes the login user's entry and
+   * no other, so any other user raises. A host with no database takes the arm
+   * for a build without `pwd.h` (`:3631`).
    *
    * @noRailsEquivalent PERMANENT — Ruby core `File.expand_path`
    * (`vendor/ruby/v3.3.11/file.c:4126`).
@@ -1216,19 +1219,35 @@ export class File extends IO {
       let s = 1;
       while (s < fname.length && !isdirsep(fname[s])) s++;
       const user = fname.slice(1, s);
-      const home = user === "" || user === (env["USER"] ?? env["LOGNAME"]) ? env["HOME"] : null;
-      if (home == null) {
-        throw new ArgumentError(
-          user === ""
-            ? "couldn't find HOME environment -- expanding `~'"
-            : `user ${user} doesn't exist`,
-        );
+      let home: string | null | undefined;
+      if (user === "") {
+        home = env["HOME"];
+        if (home == null) {
+          const { userInfo } = getOs();
+          if (userInfo == null) {
+            throw new ArgumentError("couldn't find HOME environment -- expanding `~'");
+          }
+          home = userInfo()?.homedir;
+          if (home == null) {
+            throw new ArgumentError(`couldn't find home for uid \`${getProcessAdapter().uid?.()}'`);
+          }
+        }
+      } else {
+        const { userInfo } = getOs();
+        if (userInfo != null) {
+          const pwPtr = userInfo();
+          if (pwPtr?.username === user) home = pwPtr.homedir;
+        } else if (user.toLowerCase() === (env["USER"] ?? env["LOGNAME"])?.toLowerCase()) {
+          home = env["HOME"];
+        }
+        if (home == null) throw new ArgumentError(`user ${user} doesn't exist`);
       }
       if (!File.isAbsolutePath(home)) {
         throw new ArgumentError(user === "" ? "non-absolute home" : `non-absolute home of ${user}`);
       }
       return getPath().resolve(home, `./${fname.slice(s)}`);
     }
+    if (File.isAbsolutePath(fname)) return getPath().resolve(fname);
     return getPath().resolve(dirString == null ? getFs().cwd() : File.expandPath(dirString), fname);
   }
 
