@@ -949,7 +949,7 @@ export class Node {
   }
 
   /** @internal */
-  protected processXincludes(flags: number): void {
+  protected processXincludes(flags: number): this {
     if (isParse5Node(this._node)) return Parse5.xincludeProcessTreeFlags();
     const cNode = this.pointerId;
 
@@ -961,6 +961,8 @@ export class Node {
     }
 
     nokoXmlNodeProcessXincludeSubtree(cNode, flags);
+
+    return this;
   }
 
   /** @internal */

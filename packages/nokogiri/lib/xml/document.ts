@@ -39,6 +39,7 @@ import { CDATA } from "./cdata.js";
 import { ParseOptions } from "./parse-options.js";
 import {
   nokoIoCallbacks,
+  nokoIoReadRaiseException,
   nokoIoReadResetException,
   nokoIoReadTakeException,
   type Readable,
@@ -197,7 +198,7 @@ export class Document extends Node {
 
     if (rbIoReadException !== null) {
       libxml.xmlFreeDoc(cDocument);
-      throw rbIoReadException.error;
+      nokoIoReadRaiseException(rbIoReadException);
     }
 
     if (!cDocument) {

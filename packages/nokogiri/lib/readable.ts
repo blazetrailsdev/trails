@@ -74,6 +74,11 @@ export function nokoIoReadTakeException(): { error: unknown } | null {
 }
 
 /** @internal */
+export function nokoIoReadRaiseException(rbException: { error: unknown }): never {
+  throw rbException.error;
+}
+
+/** @internal */
 function nokoIoClose(io: number): number {
   ios.delete(io);
   return 0;
