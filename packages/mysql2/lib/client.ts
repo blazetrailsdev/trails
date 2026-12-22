@@ -490,6 +490,11 @@ function cast(
 
 /** @internal */
 export function bind(value: unknown): unknown {
+  if (typeof value === "function") {
+    throw new TypeError(
+      "Bind parameters must not contain function(s). To pass the body of a function as a string call .toString() first",
+    );
+  }
   if (value instanceof Number) return value.valueOf();
   if (value instanceof Time || value instanceof DateTime) {
     return value.strftime("%Y-%m-%d %H:%M:%S.%6N");

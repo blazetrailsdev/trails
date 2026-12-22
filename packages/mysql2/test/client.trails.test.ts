@@ -616,7 +616,9 @@ describe("Mysql2::Client#initialize option writers", () => {
     const client = await newClient();
     const stmt = await client.prepare("SELECT ?");
     for (const stream of [false, true]) {
-      await expect(stmt.execute(new Set([1]), { stream })).rejects.toThrow(/^Bind parameters must/);
+      for (const value of [new Set([1]), () => 1, undefined]) {
+        await expect(stmt.execute(value, { stream })).rejects.toThrow(/^Bind parameters must/);
+      }
       expect((await client.query("SELECT 1 AS a"))!.first()).toEqual({ a: 1 });
     }
     await client.close();
