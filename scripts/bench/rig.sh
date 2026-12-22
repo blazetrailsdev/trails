@@ -61,13 +61,16 @@ until ssh_rig test -f setup.done; do
   sleep 30
 done
 
-status=0
-ssh_rig bash -s -- "$(printf '%q ' "$REPO" "$OLD_REF" "$NEW_REF" "${ROUNDS:-3}" "${VUS:-$([ "$BENCH" = chat ] && echo 200 || echo 4000)}" "${DURATION:-$([ "$BENCH" = chat ] && echo 2m || echo 3m)}" \
-  "${BENCH_RELEASE:-}" "$BENCH" "$PASSES" "$PAIRS" "${BENCH_ENV:-}")" <<'REMOTE' || status=$?
+scp_rig() {
+  scp -q -r -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$work/known_hosts" \
+    -o ConnectTimeout=30 -i "$key" "ubuntu@$host:$1" "$2"
+}
+remote_args() { printf '%q ' "$@"; }
+
+ssh_rig bash -s -- "$(remote_args "$REPO" "$OLD_REF" "$NEW_REF" "$BENCH" "$PAIRS")" <<'REMOTE'
 set -euo pipefail
 export PATH="/opt/node/bin:/opt/ruby/bin:$PATH"
-repo=$1 bench=$8
-for e in ${11}; do export "$e"; done
+repo=$1 bench=$4
 for side in old new; do
   ref=$([ $side = old ] && echo "$2" || echo "$3")
   git -C ~/trails-$side fetch -q "$repo" "$ref"
@@ -80,22 +83,32 @@ for side in old new; do
     bash "$app/build.sh" >/tmp/build-$side.log 2>&1
   fi
 done
-case " ${10} " in *rails:*|*:rails*) bash ~/trails-new/scripts/bench/chat/rails/build.sh >/tmp/build-rails.log 2>&1 ;; esac
+case " $5 " in *rails:*|*:rails*) bash ~/trails-new/scripts/bench/chat/rails/build.sh >/tmp/build-rails.log 2>&1 ;; esac
 rm -rf ~/results/release
+REMOTE
+
 status=0
-for pass in $9; do
-  for pair in ${10}; do
-    old_app=${pair%:*} new_app=${pair#*:} old_dir=~/trails-old
-    [ "$old_app" = "$new_app" ] || old_dir=~/trails-new
-    out=~/results/release
-    [ "$9 ${10}" = "plain trails:trails" ] || out=~/results/release/$pass-$old_app-$new_app
-    BENCH=$bench PASS=$pass OLD_APP=$old_app NEW_APP=$new_app CHALLENGE_DIR=~/tdsc \
-      OLD_DIR=$old_dir NEW_DIR=~/trails-new OUT=$out ROUNDS=$4 VUS=$5 DURATION=$6 BENCH_RELEASE=${7:-} \
-      bash ~/trails-new/scripts/bench/paired.sh || status=$?
+for pass in $PASSES; do
+  for pair in $PAIRS; do
+    dir=""
+    [ "$PASSES $PAIRS" = "plain trails:trails" ] || dir="$pass-${pair%:*}-${pair#*:}"
+    s=0
+    ssh_rig bash -s -- "$(remote_args "$pass" "$pair" "$dir" "$BENCH" "${ROUNDS:-3}" \
+      "${VUS:-$([ "$BENCH" = chat ] && echo 200 || echo 4000)}" "${DURATION:-$([ "$BENCH" = chat ] && echo 2m || echo 3m)}" \
+      "${BENCH_RELEASE:-}" "${BENCH_ENV:-}")" <<'REMOTE' || s=$?
+set -euo pipefail
+export PATH="/opt/node/bin:/opt/ruby/bin:$PATH"
+for e in $9; do export "$e"; done
+old_app=${2%:*} new_app=${2#*:} old_dir=~/trails-old
+[ "$old_app" = "$new_app" ] || old_dir=~/trails-new
+BENCH=$4 PASS=$1 OLD_APP=$old_app NEW_APP=$new_app CHALLENGE_DIR=~/tdsc \
+  OLD_DIR=$old_dir NEW_DIR=~/trails-new OUT=~/results/release/$3 ROUNDS=$5 VUS=$6 DURATION=$7 BENCH_RELEASE=$8 \
+  bash ~/trails-new/scripts/bench/paired.sh
+REMOTE
+    [ "$s" = 0 ] || status=$s
+    mkdir -p "$OUT/$dir"
+    scp_rig "results/release/$dir/." "$OUT/$dir/" || { [ "$status" != 0 ] || status=1; }
+    [ "$s" != 255 ] || { echo "lost the rig during $pass $pair" >&2; exit "$status"; }
   done
 done
-exit "$status"
-REMOTE
-scp -q -r -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$work/known_hosts" -i "$key" \
-  "ubuntu@$host:results/release/." "$OUT/"
 exit "$status"

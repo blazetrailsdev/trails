@@ -15,6 +15,7 @@ const METRICS = {
   worker_cpu_us_per_req: { warn: env("WARN_WORKER_CPU_PCT", 20) },
   cpu_us_per_delivery: { fail: env("MAX_CABLE_CPU_PCT", 3) },
   memory_bytes_per_socket: { warn: env("WARN_SOCKET_MEMORY_PCT", 10) },
+  heap_bytes_per_socket: { fail: env("MAX_SOCKET_HEAP_PCT", 5) },
   delivery_p95_ms: { warn: env("WARN_DELIVERY_P95_PCT", 15) },
 };
 

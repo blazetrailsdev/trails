@@ -1,5 +1,5 @@
 /* global WebSocket, fetch, URLSearchParams */
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const env = process.env;
 const BASE_URL = env.BASE_URL ?? "http://127.0.0.1:3000";
@@ -24,6 +24,30 @@ const cgroupRead = async (file) => {
 const memoryBytes = async () => {
   const v = await cgroupRead("memory.current");
   return v === null ? null : Number(v.trim());
+};
+// The live heap of each process cable-hook.mjs is loaded in, by pid, after a full GC.
+const liveHeap = async () => {
+  const prof = `${out}/prof`;
+  const heap = new Map();
+  for (const f of await readdir(prof).catch(() => [])) {
+    const pid = f.match(/^heap-(\d+)\.ready$/)?.[1];
+    if (!pid) continue;
+    const file = `${prof}/heap-${pid}.json`;
+    await rm(file, { force: true });
+    try {
+      process.kill(Number(pid), "SIGPWR");
+    } catch {
+      continue;
+    }
+    let usage = null;
+    for (let i = 0; i < 300 && usage === null; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      usage = await readFile(file, "utf8").catch(() => null);
+    }
+    if (usage === null) throw new Error(`process ${pid} did not report its heap within 30 s`);
+    heap.set(pid, JSON.parse(usage).heapUsed);
+  }
+  return heap;
 };
 const cpuUsec = async () => {
   const v = await cgroupRead("cpu.stat");
@@ -84,6 +108,7 @@ async function until(cond, timeoutMs) {
   return cond();
 }
 
+const heapBefore = await liveHeap();
 const memoryBefore = await memoryBytes();
 const sockets = Array.from({ length: SOCKETS }, (_, i) => open(i));
 const expectedSubscriptions = SOCKETS * 6;
@@ -99,12 +124,15 @@ if (!allConfirmed || confirmed !== expectedSubscriptions) {
 }
 
 let memoryAfter = null;
+let heapPerSocket = null;
 let cpuBefore = null;
 let cpuAfter = null;
 let postFailures = 0;
 if (failures.length === 0) {
   await new Promise((r) => setTimeout(r, 2000));
   memoryAfter = await memoryBytes();
+  const [server] = [...(await liveHeap())].sort((a, b) => b[1] - a[1]);
+  if (server) heapPerSocket = Math.round((server[1] - heapBefore.get(server[0])) / SOCKETS);
 
   const poster = { Cookie: `session_token=${cookies[0]}` };
   const res = await fetch(`${BASE_URL}/rooms/1`, { headers: poster });
@@ -191,6 +219,9 @@ const record = {
     memoryBefore !== null && memoryAfter !== null
       ? Math.round((memoryAfter - memoryBefore) / SOCKETS)
       : null,
+  heap_bytes_per_socket: heapPerSocket,
+  memory_before_bytes: memoryBefore,
+  memory_after_bytes: memoryAfter,
   cable_polling_interval_ms: pollMs,
 };
 await writeFile(`${out}/record.json`, `${JSON.stringify(record)}\n`);
@@ -212,6 +243,7 @@ await writeFile(
     `| delivery p99 | ${f(record.delivery_p99_ms, " ms")} |`,
     `| web CPU per delivery | ${f(record.cpu_us_per_delivery, " µs")} |`,
     `| web memory per open socket | ${f(record.memory_bytes_per_socket, " B")} |`,
+    `| web live heap per open socket | ${f(record.heap_bytes_per_socket, " B")} |`,
     "",
     pollMs === null
       ? "Solid Cable's polling interval was not found."

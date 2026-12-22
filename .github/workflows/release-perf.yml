@@ -43,10 +43,11 @@ jobs:
           OLD: ${{ inputs.old_ref }}
           NEW: ${{ inputs.new_ref || github.ref_name }}
         run: |
-          new="$(git rev-parse "$NEW^{commit}" 2>/dev/null || git rev-parse "origin/$NEW")"
+          new="$(git rev-parse -q --verify "$NEW^{commit}" || git rev-parse "origin/$NEW")"
           old="${OLD:-$(git describe --tags --abbrev=0 --match 'v*' "$new^")}"
           echo "new=$new" >> "$GITHUB_OUTPUT"
-          echo "old=$(git rev-parse "$old^{commit}")" >> "$GITHUB_OUTPUT"
+          old="$(git rev-parse -q --verify "$old^{commit}" || git rev-parse "origin/$old")"
+          echo "old=$old" >> "$GITHUB_OUTPUT"
 
   alloc:
     needs: refs
@@ -127,8 +128,6 @@ jobs:
     permissions:
       contents: read
     env:
-      VUS: "200"
-      DURATION: 1m
       PASS: alloc
       K6_CPUS: "2-3"
       RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
@@ -180,14 +179,14 @@ jobs:
         run: |
           status=0
           runs="r1-old r1-new r2-new r2-old"
-          if [ ! -f old/scripts/bench/chat/run.sh ]; then
-            echo "::notice::the old ref has no chat bench: recording the new ref alone, with no comparison"
+          if [ ! -f old/examples/chat/build.sh ]; then
+            echo "::notice::the old ref has no chat app: recording the new ref alone, with no comparison"
             runs="r1-new"
           fi
           for run in $runs; do
             side="${run#*-}"
-            BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" \
-              OUT="$PWD/perf-out/http/$run" bash "$side/scripts/bench/chat/run.sh" || [ $? = 99 ] || status=1
+            BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" TRAILS_DIR="$PWD/$side" \
+              OUT="$PWD/perf-out/http/$run" bash new/scripts/bench/chat/run.sh || status=1
           done
           exit "$status"
       - name: Cable pass, old and new
@@ -198,14 +197,14 @@ jobs:
         run: |
           status=0
           runs="r1-old r1-new r2-new r2-old"
-          if [ ! -f old/scripts/bench/chat/cable.mjs ]; then
-            echo "::notice::the old ref has no chat cable bench: recording the new ref alone, with no comparison"
+          if [ ! -f old/examples/chat/test/performance/create-signed-stream-names.ts ]; then
+            echo "::notice::the old ref has no signed stream names for the cable bench: recording the new ref alone, with no comparison"
             runs="r1-new"
           fi
           for run in $runs; do
             side="${run#*-}"
-            BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" \
-              OUT="$PWD/perf-out/cable/$run" bash "$side/scripts/bench/chat/run.sh" || status=1
+            BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "$RELEASE")" TRAILS_DIR="$PWD/$side" \
+              OUT="$PWD/perf-out/cable/$run" bash new/scripts/bench/chat/run.sh || status=1
           done
           exit "$status"
       - name: Paired difference
