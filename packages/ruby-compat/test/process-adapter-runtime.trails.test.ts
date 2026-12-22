@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   __INTERNAL_resetProcessAdapter_TEST_ONLY,
+  atExit,
   getProcessAdapter,
   processAdapterConfig,
   runtime,
@@ -168,5 +169,34 @@ describe("the Bun stdio writes", () => {
     __INTERNAL_resetProcessAdapter_TEST_ONLY();
     getProcessAdapter().stdout.write("hi");
     expect(calls).toEqual(["hi"]);
+  });
+});
+
+describe("atExit", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+  });
+
+  it("runs newest first and before an exit listener registered earlier", () => {
+    const order: string[] = [];
+    const listeners = [() => order.push("listener")] as (() => void)[];
+    const methods: Record<PropertyKey, unknown> = {
+      on: (_event: string, handler: () => void) => listeners.push(handler),
+      prependListener: (_event: string, handler: () => void) => listeners.unshift(handler),
+    };
+    vi.stubGlobal(
+      "process",
+      new Proxy(realProcess, {
+        get: (target, key) => methods[key] ?? Reflect.get(target, key, target),
+      }),
+    );
+    __INTERNAL_resetProcessAdapter_TEST_ONLY();
+
+    atExit(() => order.push("first"));
+    atExit(() => order.push("second"));
+    listeners.forEach((listener) => listener());
+
+    expect(order).toEqual(["second", "first", "listener"]);
   });
 });

@@ -1,11 +1,12 @@
 import { Base, Migration } from "@blazetrails/activerecord";
 import { PendingMigrationError } from "@blazetrails/activerecord/migration";
-import { stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { env, stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails } from "../trails.js";
 
+/** @inventedArm if — PERMANENT */
 try {
-  await Migration.maintainTestSchemaBang();
+  if (env.TRAILS_TEST_PARALLELIZE_WITH == null) await Migration.maintainTestSchemaBang();
 } catch (e) {
   if (!(e instanceof PendingMigrationError)) throw e;
   stdout.write(`${e.toString().trim()}\n`);

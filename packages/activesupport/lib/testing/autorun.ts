@@ -134,7 +134,8 @@ function captureHooks(suite: Parameters<typeof getHooks>[0]): void {
         if (isolated && env["ISOLATION_TEST"] == null) return;
         try {
           return await hook.apply(this, args);
-        } catch (e) {
+        } catch (exception) {
+          const e = testCase === undefined ? exception : sanitize(testCase, exception);
           if (name === "beforeEach" && testCase !== undefined)
             (raised.get(testCase) ?? raised.set(testCase, []).get(testCase)!).push(e);
           throw e;
@@ -145,6 +146,12 @@ function captureHooks(suite: Parameters<typeof getHooks>[0]): void {
       hooks[i] = captureHookExceptions;
     });
   }
+}
+
+function sanitize(testCase: Test, e: unknown): unknown {
+  if (Test.PASSTHROUGH_EXCEPTIONS.some((klass) => e instanceof klass)) return e;
+  if (e instanceof Assertion) return e;
+  return testCase.sanitizeException(e as Error);
 }
 
 const collector = getCurrentSuite();
@@ -190,7 +197,8 @@ beforeEach(async (context: TestContext) => {
     const captureExceptions = async (): Promise<void> => {
       try {
         await run();
-      } catch (e) {
+      } catch (exception) {
+        const e = sanitize(context.testCase, exception);
         if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
           const body = captured.get(context.testCase)!;
           body.at = context.task.result?.errors?.length ?? 0;
@@ -213,7 +221,8 @@ beforeEach(async (context: TestContext) => {
   }
   try {
     for (const hook of Test.SETUP_METHODS) await rbFSend(testCase, hook);
-  } catch (e) {
+  } catch (exception) {
+    const e = sanitize(testCase, exception);
     if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
       const body = captured.get(testCase)!;
       body.at = body.from;

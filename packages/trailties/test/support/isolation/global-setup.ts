@@ -88,7 +88,9 @@ import "@blazetrails/trailties/all";\n`,
   for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
     const target = name.startsWith("@blazetrails/")
       ? File.join(TRAILS_FRAMEWORK_ROOT, "packages", name.slice("@blazetrails/".length))
-      : File.join(TRAILS_FRAMEWORK_ROOT, "node_modules", name);
+      : name === "playwright"
+        ? File.join(TRAILS_FRAMEWORK_ROOT, "packages/actionpack/node_modules", name)
+        : File.join(TRAILS_FRAMEWORK_ROOT, "node_modules", name);
     if (!File.isExist(target)) continue;
     await FileUtils.mkdirPAsync(File.dirname(File.join(appTemplatePath, "node_modules", name)));
     await FileUtils.lnSfAsync(target, File.join(appTemplatePath, "node_modules", name));
