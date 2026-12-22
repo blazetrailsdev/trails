@@ -9,7 +9,8 @@ import {
   type Duration,
 } from "@blazetrails/activesupport";
 import { classModule, constSet } from "@blazetrails/ruby-compat/include";
-import { defineAccessorHalf } from "@blazetrails/ruby-compat/object";
+import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
+import { defineAccessorHalf, rbClassInstanceMethods } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
 import "../strategies/magic-link-authenticatable.js";
 import "../hooks/magic-link-authenticatable.js";
@@ -73,12 +74,23 @@ export class MagicLinkAuthenticatable {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
 
-  isPasswordRequired(): boolean {
-    return false;
-  }
+  declare isPasswordRequired: () => boolean;
+  declare readonly password: string | null;
 
-  get password(): string | null {
-    return null;
+  static {
+    if (!rbClassInstanceMethods(this).includes("isPasswordRequired")) {
+      rbModDefineMethod(this, "isPasswordRequired", function (): boolean {
+        return false;
+      });
+    }
+
+    if (!rbClassInstanceMethods(this).includes("password")) {
+      rbModDefineMethod(this, "password", {
+        get(): string | null {
+          return null;
+        },
+      });
+    }
   }
 
   encodePasswordlessToken(...args: unknown[]): string {
@@ -113,9 +125,12 @@ constSet(Devise.Models!, "MagicLinkAuthenticatable", MagicLinkAuthenticatable);
 
 mattrAccessor.call(Devise, "passwordlessTokenizer");
 Devise.passwordlessTokenizer = null;
+const { get: storedPasswordlessTokenizer } = Object.getOwnPropertyDescriptor(
+  Devise,
+  "passwordlessTokenizer",
+) as { get: () => unknown };
 export function passwordlessTokenizer(): unknown {
-  const tokenizer = (Devise as unknown as { __mattr_passwordlessTokenizer__: unknown })
-    .__mattr_passwordlessTokenizer__;
+  const tokenizer = storedPasswordlessTokenizer.call(Devise);
   if (isBlank(tokenizer)) {
     Devise.Passwordless.deprecator().warn(
       stripHeredoc(`        [Devise-Passwordless] \`Devise.passwordless_tokenizer\` is a required

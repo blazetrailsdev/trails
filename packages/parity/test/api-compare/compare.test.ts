@@ -5177,6 +5177,13 @@ describe("augmentsForeignClass", () => {
     expect(augmentsForeignClass(src, "Local")).toBe(false);
     expect(augmentsForeignClass(src, "Message")).toBe(false);
   });
+
+  it("answers a class whose method is defined by its constant path", () => {
+    const reopen = 'rbModDefineMethod(Devise.Mapping!, "routes", {});';
+    expect(augmentsForeignClass(reopen, "Mapping")).toBe(true);
+    expect(augmentsForeignClass(reopen, "Devise")).toBe(false);
+    expect(augmentsForeignClass('Devise.Mapping!.addModule("x");', "Mapping")).toBe(false);
+  });
 });
 
 describe("superclassesMatch with a constantized Ruby superclass", () => {

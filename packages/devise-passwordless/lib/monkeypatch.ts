@@ -6,11 +6,6 @@ import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "./namespaces.js";
 
-declare module "@blazetrails/devise/mapping.js" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface Mapping {}
-}
-
 declare module "@blazetrails/actionpack" {
   namespace ActionController {
     interface Base {

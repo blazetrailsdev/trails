@@ -997,6 +997,20 @@
       "trails/routes.ts::RouteSet": "Devise::RouteSet"
     }
   },
+  "devise-passwordless": {
+    "rows": 11,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "generators/devise/passwordless/install-generator.ts::InstallGenerator": "Devise::Passwordless::Generators::InstallGenerator",
+      "models/magic-link-authenticatable.ts::ClassMethods": "Devise::Models::MagicLinkAuthenticatable::ClassMethods",
+      "passwordless.ts::ExpiredTokenError": "Devise::Passwordless::ExpiredTokenError",
+      "passwordless.ts::InvalidOrExpiredTokenError": "Devise::Passwordless::InvalidOrExpiredTokenError",
+      "passwordless.ts::InvalidTokenError": "Devise::Passwordless::InvalidTokenError",
+      "passwordless/tokenizers/message-encryptor-tokenizer.ts::MessageEncryptorTokenizer": "Devise::Passwordless::MessageEncryptorTokenizer",
+      "passwordless/tokenizers/signed-global-id-tokenizer.ts::SignedGlobalIDTokenizer": "Devise::Passwordless::SignedGlobalIDTokenizer"
+    }
+  },
   "devise-security": {
     "rows": 24,
     "excluded": ["models/active-record/old-password.ts::OldPassword"],

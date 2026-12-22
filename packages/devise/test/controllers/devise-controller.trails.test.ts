@@ -6,7 +6,7 @@ import { Devise } from "../../lib/index.js";
 import { SessionsController } from "../../lib/app/controllers/devise/sessions-controller.js";
 import { useDeviseSchema } from "../orm/active-record.js";
 import { User } from "../trails-app/app/active-record/user.js";
-import { teardown } from "../support/helpers.js";
+import { swap, teardown } from "../support/helpers.js";
 
 type Internals = Record<string, (...args: unknown[]) => unknown> & {
   request: { env: Record<string, unknown> };
@@ -72,5 +72,14 @@ describe("DeviseController", () => {
     } finally {
       delete (controller.constructor as { responder?: unknown }).responder;
     }
+  });
+
+  it("_prefixes looks a multi-word scope up in its kebab-case directory", async () => {
+    await swap(Devise, { scopedViews: true }, () => {
+      controller.request.env["devise.mapping"] = Object.create(Devise.mappings["user"], {
+        scopedPath: { value: "password_users" },
+      });
+      expect((controller._prefixes() as string[])[0]).toBe("password-users/sessions");
+    });
   });
 });
