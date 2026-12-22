@@ -185,6 +185,11 @@ export const NOT_EXERCISED: {
     reason: "reads the vendored tzinfo tree, not the Rails ref",
   },
   {
+    name: "devise-i18n locale generator freshness check",
+    covers: ["scripts/generate-devise-i18n-locales.test.ts"],
+    reason: "reads the vendored devise-i18n tree, not the Rails ref",
+  },
+  {
     name: "unicode-normalize tables generator freshness check",
     covers: ["scripts/generate-unicode-normalize-tables.test.ts"],
     reason: "reads the vendored Ruby tree, not the Rails ref",

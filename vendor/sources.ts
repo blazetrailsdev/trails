@@ -1777,6 +1777,46 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "devise-i18n",
+    origin: {
+      type: "git",
+      url: "https://github.com/tigrish/devise-i18n.git",
+      // RFC 0386 (devise-i18n-gem-port).
+      ref: "v1.12.1",
+    },
+    packages: [
+      {
+        name: "devise-i18n",
+        libPath: "lib/devise-i18n",
+        libEntryFile: "lib/devise-i18n.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "i18n-spec",
+    origin: {
+      type: "git",
+      url: "https://github.com/tigrish/i18n-spec.git",
+      // vendor/devise-i18n/v1.12.1/Gemfile.lock:66 resolves i18n-spec (0.6.0),
+      // whose matchers devise-i18n's locale_files_spec.rb runs. They are ported
+      // into @blazetrails/vitest-matchers/i18n-spec.
+      ref: "v0.6.0",
+    },
+    packages: [],
+  },
+  {
+    name: "iso",
+    origin: {
+      type: "git",
+      url: "https://github.com/tigrish/iso.git",
+      // vendor/devise-i18n/v1.12.1/Gemfile.lock:72 resolves iso (0.4.0).
+      ref: "v0.4.0",
+    },
+    packages: [],
+  },
+  {
     name: "devise-passwordless",
     origin: {
       type: "git",

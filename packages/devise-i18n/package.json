@@ -1,0 +1,66 @@
+{
+  "name": "@blazetrails/devise-i18n",
+  "version": "0.1.0-alpha0.17",
+  "description": "Translations for devise, mirroring the devise-i18n gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/devise-i18n"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/devise-i18n#readme",
+  "type": "module",
+  "main": "dist/devise-i18n.js",
+  "types": "dist/devise-i18n.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/devise-i18n.d.ts",
+      "default": "./dist/devise-i18n.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "app",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/app/views dist/.trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && node -e \"require('fs').cpSync('lib/rails/locales', 'dist/rails/locales', { recursive: true })\""
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/devise": "workspace:*",
+    "@blazetrails/i18n": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "devise-i18n",
+      "ref": "v1.12.1",
+      "sha": "f2713666732f5fb86bf4aa716c9a6c2b27828ca5"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

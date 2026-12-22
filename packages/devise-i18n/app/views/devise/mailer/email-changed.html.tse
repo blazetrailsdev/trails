@@ -1,0 +1,7 @@
+<p><%= t(".greeting", { recipient: this.email }) %></p>
+
+<% if (this.resource.hasUnconfirmed_email) { %>
+  <p><%= t(".message_unconfirmed", { email: this.resource.unconfirmed_email }) %></p>
+<% } else { %>
+  <p><%= t(".message", { email: this.resource.email }) %></p>
+<% } %>

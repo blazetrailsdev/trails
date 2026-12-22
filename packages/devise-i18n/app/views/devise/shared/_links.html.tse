@@ -1,0 +1,25 @@
+<%- if (controllerName() !== "sessions") { %>
+  <%= linkTo(t(".sign_in"), newSessionPath(resourceName())) %><br />
+<% } %>
+
+<%- if (deviseMapping().isRegisterable() && controllerName() !== "registrations") { %>
+  <%= linkTo(t(".sign_up"), newRegistrationPath(resourceName())) %><br />
+<% } %>
+
+<%- if (deviseMapping().isRecoverable() && controllerName() !== "passwords" && controllerName() !== "registrations") { %>
+  <%= linkTo(t(".forgot_your_password"), newPasswordPath(resourceName())) %><br />
+<% } %>
+
+<%- if (deviseMapping().isConfirmable() && controllerName() !== "confirmations") { %>
+  <%= linkTo(t(".didn_t_receive_confirmation_instructions"), newConfirmationPath(resourceName())) %><br />
+<% } %>
+
+<%- if (deviseMapping().isLockable() && resourceClass().isUnlockStrategyEnabled("email") && controllerName() !== "unlocks") { %>
+  <%= linkTo(t(".didn_t_receive_unlock_instructions"), newUnlockPath(resourceName())) %><br />
+<% } %>
+
+<%- if (deviseMapping().isOmniauthable()) { %>
+  <%- for (const provider of resourceClass().omniauthProviders) { %>
+    <%= buttonTo(t(".sign_in_with_provider", { provider: OmniAuth.Utils.camelize(provider) }), omniauthAuthorizePath(resourceName(), provider), { data: { turbo: false } }) %><br />
+  <% } %>
+<% } %>

@@ -19,6 +19,10 @@
     "./setup": {
       "types": "./dist/setup.d.ts",
       "default": "./dist/setup.js"
+    },
+    "./i18n-spec": {
+      "types": "./dist/i18n-spec/index.d.ts",
+      "default": "./dist/i18n-spec/index.js"
     }
   },
   "files": [
