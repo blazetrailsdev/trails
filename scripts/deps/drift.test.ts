@@ -158,7 +158,7 @@ describe("render", () => {
 
 describe("run", () => {
   it("reports stderr when an accepted exit wrote no output", async () => {
-    await expect(run("sh", ["-c", "echo ERR_X >&2; exit 1"], [1])).rejects.toThrow("ERR_X");
+    await expect(run("sh", ["-c", "printf 'E\\nx' >&2; exit 1"], [1])).rejects.toThrow("E\nx");
     expect(await run("sh", ["-c", "echo '{}'; exit 1"], [1])).toBe("{}\n");
   });
 });

@@ -239,7 +239,7 @@ export async function run(command: string, args: string[], accepted: number[]): 
   if (status.error) throw status.error;
   const out = typeof stdout === "string" ? stdout : new TextDecoder().decode(stdout);
   if (status.status !== 0 && (!accepted.includes(status.status ?? -1) || out.trim() === ""))
-    throw new Error(err.trim().split("\n").at(-1) || `${command} exited ${status.status}`);
+    throw new Error(err.trim() || `${command} exited ${status.status}`);
   return out;
 }
 
