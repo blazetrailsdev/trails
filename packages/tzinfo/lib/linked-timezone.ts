@@ -15,7 +15,7 @@ export class LinkedTimezone extends InfoTimezone {
     this.linkedTimezone = Timezone.get(info.linkToIdentifier);
   }
 
-  override periodFor(time: Time): TimezonePeriod {
+  override periodFor(time: Time | DateTime | Timestamp): TimezonePeriod {
     return this.linkedTimezone.periodFor(time);
   }
 
@@ -23,7 +23,10 @@ export class LinkedTimezone extends InfoTimezone {
     return this.linkedTimezone.periodsForLocal(localTime);
   }
 
-  override transitionsUpTo(to: Time, from: Time | null = null): TimezoneTransition[] {
+  override transitionsUpTo(
+    to: Time | DateTime | Timestamp,
+    from: Time | DateTime | Timestamp | null = null,
+  ): TimezoneTransition[] {
     return this.linkedTimezone.transitionsUpTo(to, from);
   }
 

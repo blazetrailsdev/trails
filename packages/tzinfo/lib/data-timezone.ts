@@ -7,7 +7,7 @@ import type { TimezonePeriod } from "./timezone-period.js";
 import type { TimezoneTransition } from "./timezone-transition.js";
 
 export class DataTimezone extends InfoTimezone {
-  override periodFor(time: Time): TimezonePeriod {
+  override periodFor(time: Time | DateTime | Timestamp): TimezonePeriod {
     if (time == null) throw new ArgumentError("time must be specified");
     const timestamp = Timestamp.for(time) as Timestamp;
     if (timestamp.utcOffset == null) {
@@ -23,7 +23,10 @@ export class DataTimezone extends InfoTimezone {
     );
   }
 
-  override transitionsUpTo(to: Time, from: Time | null = null): TimezoneTransition[] {
+  override transitionsUpTo(
+    to: Time | DateTime | Timestamp,
+    from: Time | DateTime | Timestamp | null = null,
+  ): TimezoneTransition[] {
     if (to == null) throw new ArgumentError("to must be specified");
     const toTimestamp = Timestamp.for(to) as Timestamp;
     const fromTimestamp = from != null ? (Timestamp.for(from) as Timestamp) : null;
