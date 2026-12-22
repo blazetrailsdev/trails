@@ -4,7 +4,7 @@
     "outDir": "dist-test",
     "rootDir": "."
   },
-  "include": ["test"],
+  "include": ["test", "lib/types/openid-http.d.ts"],
   "references": [
     { "path": "./tsconfig.json" },
     { "path": "../rack-session" },
