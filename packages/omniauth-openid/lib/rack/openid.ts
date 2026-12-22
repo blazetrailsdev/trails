@@ -80,7 +80,7 @@ type Hooks = {
 };
 
 /** @noRailsEquivalent PERMANENT */
-function numToBinary(n: bigint): Uint8Array {
+export function numToBinary(n: bigint): Uint8Array {
   const hex = n.toString(16);
   const bytes = Uint8Array.from(
     hex.padStart(hex.length + (hex.length % 2), "0").match(/../g)!,
@@ -112,8 +112,8 @@ export class DiffieHellman {
   generator: bigint;
   /** @noRailsEquivalent PERMANENT */
   public: bigint;
-  /** @internal */
-  _private: bigint;
+  /** @noRailsEquivalent PERMANENT */
+  private: bigint;
 
   constructor(
     modulus: bigint | null = null,
@@ -122,13 +122,13 @@ export class DiffieHellman {
   ) {
     this.modulus = modulus ?? DiffieHellman.DEFAULT_MOD;
     this.generator = generator ?? DiffieHellman.DEFAULT_GEN;
-    this._private = priv ?? (BigInt(`0x${SecureRandom.hex(144)}`) % (this.modulus - 2n)) + 1n;
-    this.public = DiffieHellman.powermod(this.generator, this._private, this.modulus);
+    this.private = priv ?? (BigInt(`0x${SecureRandom.hex(144)}`) % (this.modulus - 2n)) + 1n;
+    this.public = DiffieHellman.powermod(this.generator, this.private, this.modulus);
   }
 
   /** @noRailsEquivalent PERMANENT */
   getSharedSecret(composite: bigint): bigint {
-    return DiffieHellman.powermod(composite, this._private, this.modulus);
+    return DiffieHellman.powermod(composite, this.private, this.modulus);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -172,75 +172,70 @@ const npmHooks = openid as unknown as Hooks;
 const { associate, saveAssociation, loadAssociation, removeAssociation } = npmHooks;
 
 /** @noRailsEquivalent PERMANENT */
-async function requestAssociation(
-  provider: Provider,
-  sessionType: string,
-): Promise<Record<string, string>> {
-  const openid2 = provider.version.includes("2.0");
-  const [algorithm, type] =
-    sessionType === "DH-SHA1" ? [Digest.SHA1, "sha1"] : [Digest.SHA256, "sha256"];
-  const dh = new DiffieHellman();
-  const args = {
-    ...(openid2 ? { "openid.ns": OPENID2_NS } : {}),
-    "openid.mode": "associate",
-    "openid.assoc_type": sessionType.replace("DH", "HMAC"),
-    "openid.session_type": sessionType,
-    "openid.dh_modulus": numToBase64(dh.modulus),
-    "openid.dh_gen": numToBase64(dh.generator),
-    "openid.dh_consumer_public": numToBase64(dh.public),
-  };
-  const [body, code] = await new Promise<[unknown, number | undefined]>((resolve) =>
-    http.post(provider.endpoint, args, (body, _headers, code) => resolve([body, code])),
-  );
-  if ((code !== 200 && code !== 400) || typeof body !== "string")
-    throw new OpenIDError("HTTP request failed");
-
-  const response: Record<string, string> = {};
-  for (const line of body.split(/\r?\n/)) {
-    const colon = line.indexOf(":");
-    if (colon !== -1) response[line.slice(0, colon)] = line.slice(colon + 1);
-  }
-  if (openid2 && (response["error_code"] === "unsupported-type" || response["ns"] == null)) {
-    return new Promise((resolve, reject) =>
-      npmHooks.associate(
-        provider,
-        (error, answer) =>
-          error != null ? reject(error) : resolve(answer as Record<string, string>),
-        false,
-        sessionType === "DH-SHA1" ? "no-encryption-256" : "DH-SHA1",
-      ),
-    );
-  }
-  if (response["error"] != null) throw new OpenIDError(response["error"]);
-  for (const field of ["assoc_handle", "dh_server_public", "enc_mac_key"]) {
-    if (response[field] == null)
-      throw new OpenIDError(`Malformed response for ${sessionType} session: ${field}`);
-  }
-
-  const secret = dh.xorSecret(
-    algorithm,
-    base64ToNum(response["dh_server_public"]),
-    Base64.decode64(response["enc_mac_key"]),
-  );
-  await new Promise<void>((resolve, reject) =>
-    npmHooks.saveAssociation(
-      provider,
-      type,
-      response["assoc_handle"],
-      Base64.strictEncode64(secret),
-      Number(response["expires_in"]),
-      (error) => (error != null ? reject(error) : resolve()),
-    ),
-  );
-  return response;
-}
-
-/** @noRailsEquivalent PERMANENT */
 npmHooks.associate = (provider, callback, strict, algorithm = "DH-SHA256") => {
   if (!provider.version.includes("2.0")) algorithm = "DH-SHA1";
   if (currentStore.getStore() === undefined || algorithm.startsWith("no-encryption"))
     return associate(provider, callback, strict, algorithm);
-  requestAssociation(provider, algorithm).then(
+  const requestAssociation = async (): Promise<Record<string, string>> => {
+    const openid2 = provider.version.includes("2.0");
+    const [hashfunc, type] =
+      algorithm === "DH-SHA1" ? [Digest.SHA1, "sha1"] : [Digest.SHA256, "sha256"];
+    const dh = new DiffieHellman();
+    const args = {
+      ...(openid2 ? { "openid.ns": OPENID2_NS } : {}),
+      "openid.mode": "associate",
+      "openid.assoc_type": algorithm.replace("DH", "HMAC"),
+      "openid.session_type": algorithm,
+      "openid.dh_modulus": numToBase64(dh.modulus),
+      "openid.dh_gen": numToBase64(dh.generator),
+      "openid.dh_consumer_public": numToBase64(dh.public),
+    };
+    const [body, code] = await new Promise<[unknown, number | undefined]>((resolve) =>
+      http.post(provider.endpoint, args, (body, _headers, code) => resolve([body, code])),
+    );
+    if ((code !== 200 && code !== 400) || typeof body !== "string")
+      throw new OpenIDError("HTTP request failed");
+
+    const response: Record<string, string> = {};
+    for (const line of body.split(/\r?\n/)) {
+      const colon = line.indexOf(":");
+      if (colon !== -1) response[line.slice(0, colon)] = line.slice(colon + 1);
+    }
+    if (openid2 && (response["error_code"] === "unsupported-type" || response["ns"] == null)) {
+      return new Promise((resolve, reject) =>
+        npmHooks.associate(
+          provider,
+          (error, answer) =>
+            error != null ? reject(error) : resolve(answer as Record<string, string>),
+          false,
+          algorithm === "DH-SHA1" ? "no-encryption-256" : "DH-SHA1",
+        ),
+      );
+    }
+    if (response["error"] != null) throw new OpenIDError(response["error"]);
+    for (const field of ["assoc_handle", "expires_in", "dh_server_public", "enc_mac_key"]) {
+      if (response[field] == null)
+        throw new OpenIDError(`Malformed response for ${algorithm} session: ${field}`);
+    }
+
+    const secret = dh.xorSecret(
+      hashfunc,
+      base64ToNum(response["dh_server_public"]),
+      Base64.decode64(response["enc_mac_key"]),
+    );
+    await new Promise<void>((resolve, reject) =>
+      npmHooks.saveAssociation(
+        provider,
+        type,
+        response["assoc_handle"],
+        Base64.strictEncode64(secret),
+        Number(response["expires_in"]),
+        (error) => (error != null ? reject(error) : resolve()),
+      ),
+    );
+    return response;
+  };
+  requestAssociation().then(
     (answer) => callback(null, answer),
     (error: unknown) => callback(error),
   );
