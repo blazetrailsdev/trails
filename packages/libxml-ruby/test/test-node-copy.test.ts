@@ -26,7 +26,7 @@ describe("TestNodeCopy", () => {
       const c = child.copy(false);
       div1.append(c);
     });
-    expect(div1.toString()).toMatch(/foo/);
+    expect(/foo/.test(div1.toString())).toBeTruthy();
   });
 
   it("libxml node clone not segv", () => {
@@ -34,6 +34,6 @@ describe("TestNodeCopy", () => {
       const c = child.clone();
       div1.append(c);
     });
-    expect(div1.toString()).toMatch(/foo/);
+    expect(/foo/.test(div1.toString())).toBeTruthy();
   });
 });

@@ -1,5 +1,6 @@
+/* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect */
 import { describe, expect, it } from "vitest";
-import { HTML4, Nokogiri } from "../../lib/index.js";
+import { HTML4, Nokogiri, usesLibxml } from "../../lib/index.js";
 import type { ElementDescription as Description } from "../../lib/html4/element-description.js";
 
 const { ElementDescription } = HTML4;
@@ -20,32 +21,32 @@ describe("TestElementDescription", () => {
   });
 
   it("implied start tag?", () => {
-    expect(ElementDescription.get("a")!.isImpliedStartTag()).toBe(false);
+    expect(ElementDescription.get("a")!.isImpliedStartTag()).toBeFalsy();
   });
 
   it("implied end tag?", () => {
-    expect(ElementDescription.get("a")!.isImpliedEndTag()).toBe(false);
-    expect(ElementDescription.get("p")!.isImpliedEndTag()).toBe(true);
+    expect(ElementDescription.get("a")!.isImpliedEndTag()).toBeFalsy();
+    expect(ElementDescription.get("p")!.isImpliedEndTag()).toBeTruthy();
   });
 
   it("save end tag?", () => {
-    expect(ElementDescription.get("a")!.isSaveEndTag()).toBe(false);
-    expect(ElementDescription.get("br")!.isSaveEndTag()).toBe(true);
+    expect(ElementDescription.get("a")!.isSaveEndTag()).toBeFalsy();
+    expect(ElementDescription.get("br")!.isSaveEndTag()).toBeTruthy();
   });
 
   it("empty?", () => {
-    expect(ElementDescription.get("br")!.isEmpty()).toBe(true);
-    expect(ElementDescription.get("a")!.isEmpty()).toBe(false);
+    expect(ElementDescription.get("br")!).toBeEmpty();
+    expect(ElementDescription.get("a")!).not.toBeEmpty();
   });
 
   it("deprecated?", () => {
-    expect(ElementDescription.get("applet")!.isDeprecated()).toBe(true);
-    expect(ElementDescription.get("br")!.isDeprecated()).toBe(false);
+    expect(ElementDescription.get("applet")!.isDeprecated()).toBeTruthy();
+    expect(ElementDescription.get("br")!.isDeprecated()).toBeFalsy();
   });
 
   it("inline?", () => {
-    expect(ElementDescription.get("strong")!.isInline()).toBe(true);
-    expect(ElementDescription.get("div")!.isInline()).toBe(false);
+    expect(ElementDescription.get("strong")!.isInline()).toBeTruthy();
+    expect(ElementDescription.get("div")!.isInline()).toBeFalsy();
   });
 
   it("block?", () => {
@@ -59,12 +60,22 @@ describe("TestElementDescription", () => {
 
   it("subelements", () => {
     const subElements = ElementDescription.get("body")!.subElements;
-    expect(subElements.length).toBe(0);
+    if (usesLibxml(">= 2.14.0")) {
+      expect(subElements.length).toBe(0);
+    } else if (usesLibxml()) {
+      expect(subElements.length).toBe(65);
+    } else {
+      expect(subElements.length).toBe(105);
+    }
   });
 
   it("default sub element", () => {
     const subElement = ElementDescription.get("body")!.defaultSubElement;
-    expect(subElement).toBeNull();
+    if (usesLibxml(">= 2.14.0")) {
+      expect(subElement).toBeNull();
+    } else {
+      expect(subElement).toBe("div");
+    }
   });
 
   // BLOCKED: nokogiri-html4-document
@@ -86,7 +97,11 @@ describe("TestElementDescription", () => {
   it("deprecated attributes", () => {
     const attrs = ElementDescription.get("table")!.deprecatedAttributes;
     expect(attrs).toBeTruthy();
-    expect(attrs.length).toBe(0);
+    if (usesLibxml(">= 2.14.0")) {
+      expect(attrs.length).toBe(0);
+    } else {
+      expect(attrs.length).toBe(2);
+    }
   });
 
   it("required attributes", () => {
