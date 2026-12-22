@@ -28,15 +28,11 @@ export class PoolManager {
     return [...this._roleToShardMapping.values()].flatMap((shardMap) => [...shardMap.values()]);
   }
 
-  /** @missingRailsName roleToShardMapping — PERMANENT */
   eachPoolConfig(role: string | null = null, block?: (poolConfig: PoolConfig) => void): unknown {
     if (role != null) {
       return eachValue(this._roleToShardMapping.get(role)!, block);
     } else {
-      for (const shardMap of this._roleToShardMapping.values()) {
-        for (const pool of shardMap.values()) block!(pool);
-      }
-      return this._roleToShardMapping;
+      return eachValue(this._roleToShardMapping, (shardMap) => eachValue(shardMap, block));
     }
   }
 

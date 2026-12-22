@@ -113,7 +113,9 @@ function prepareStatement(
     stmt.setReturnArrays(true);
     stmt.setReadBigInts(true);
   }
+  /** @perf 1.6x — PERMANENT */
   let parameters: { names: (string | null)[]; bindNames: Set<string> } | null = null;
+  /** @perf 1.6x — PERMANENT */
   const bindParameters = () => {
     if (parameters !== null) return parameters;
     const names: (string | null)[] = [];
