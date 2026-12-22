@@ -2320,6 +2320,24 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
     expect(r["Pkg::Queue#pop"]).toMatchObject({ params: [], notes: "delegate" });
   });
 
+  it("names a delegate by its `prefix:`", () => {
+    const r = aliasParams({
+      "archivable.rb": `
+        module Pkg
+          module Archivable
+            delegate :present?, to: :password, prefix: true
+            delegate :size, to: :archive, prefix: :old
+            delegate :name, to: :owner, prefix: false
+          end
+        end
+      `,
+    });
+    expect(r["Pkg::Archivable#password_present?"]).toMatchObject({ notes: "delegate" });
+    expect(r["Pkg::Archivable#old_size"]).toMatchObject({ notes: "delegate" });
+    expect(r["Pkg::Archivable#name"]).toMatchObject({ notes: "delegate" });
+    expect(r["Pkg::Archivable#present?"]).toBeUndefined();
+  });
+
   it("leaves an alias to an out-of-package target empty (best effort)", () => {
     const r = aliasParams({
       "u.rb": `

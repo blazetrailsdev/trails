@@ -201,6 +201,8 @@ export const ROWLESS_PACKAGES = [
   "rack-openid",
   "responders",
   "devise",
+  "devise-security",
+  "rails-email-validator",
 ] as const;
 
 /**

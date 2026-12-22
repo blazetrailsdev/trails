@@ -172,7 +172,7 @@ export class Mapping {
   private defaultControllers(options: Options): void {
     const mod = (options.module as string | undefined) ?? "devise";
     this.controllers = new Hash<string, string>((h, k) => {
-      const v = `${mod}/${dasherize(underscore(k))}`;
+      const v = `${mod}/${underscore(k)}`;
       h.set(k, v);
       return v;
     });

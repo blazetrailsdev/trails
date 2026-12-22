@@ -1739,6 +1739,61 @@ importers:
         specifier: 29.0.1
         version: 29.0.1(@noble/hashes@2.5.0)
 
+  packages/devise-security:
+    dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../devise
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../warden
+    devDependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
+      '@blazetrails/controller-testing':
+        specifier: workspace:*
+        version: link:../controller-testing
+      '@blazetrails/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
+      '@blazetrails/rails-email-validator':
+        specifier: workspace:*
+        version: link:../rails-email-validator
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
   packages/did-you-mean:
     dependencies:
       '@blazetrails/ruby-compat':
@@ -2566,6 +2621,22 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
+
+  packages/rails-email-validator:
+    dependencies:
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
 
   packages/rake:
     dependencies:
@@ -3532,6 +3603,9 @@ importers:
       '@blazetrails/devise':
         specifier: workspace:*
         version: link:../../packages/devise
+      '@blazetrails/devise-security':
+        specifier: workspace:*
+        version: link:../../packages/devise-security
       '@blazetrails/did-you-mean':
         specifier: workspace:*
         version: link:../../packages/did-you-mean
