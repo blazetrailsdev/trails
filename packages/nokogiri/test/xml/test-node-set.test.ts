@@ -135,8 +135,7 @@ describe("TestNodeSet", () => {
         }
       });
 
-      // BLOCKED: nokogiri-xml-node-dup-over-xml-doc-copy-node
-      it.skip("wraps each node within a dup of the Node argument", () => {
+      it("wraps each node within a dup of the Node argument", () => {
         const { xml } = setup();
         const employees = xml.css("employee");
         const rval = employees.wrap(xml.createElement("wrapper"));

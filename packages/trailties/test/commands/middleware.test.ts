@@ -387,8 +387,7 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
     expect(() => app().config.middleware.use(Config)).toThrow(TypeError);
   });
 
-  // BLOCKED: rack-etag-digests-to-ary-response-bodies
-  it.skip("conditional get + etag middlewares handle http caching based on body", async () => {
+  it("conditional get + etag middlewares handle http caching based on body", async () => {
     const root = await t.appPath();
     await t.makeBasicApp((app) => {
       app.config.setRoot(root);

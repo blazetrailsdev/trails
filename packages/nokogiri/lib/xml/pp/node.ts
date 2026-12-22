@@ -9,6 +9,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import type { PP as PrettyPrinter } from "@blazetrails/ruby-compat/pp";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { PP } from "../../namespaces.js";
 
 interface NodeHost {
   inspectAttributes(): string[];
@@ -93,3 +94,5 @@ export const Node = {
     );
   },
 };
+
+PP.Node = Node;

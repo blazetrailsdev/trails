@@ -21,7 +21,6 @@ export interface Node extends XmlNode {
   get nextSibling(): Node | null;
   get parent(): Node | null;
   set parent(parentNode: Node | XmlDocumentFragment);
-  dup(level?: number, newParentDoc?: unknown): Node;
   get(name: string): string | null;
 }
 

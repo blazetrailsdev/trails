@@ -37,6 +37,10 @@ function withCStrings(
   }
 }
 
+function htmlTagLookup(tag: string): number {
+  return withCStrings(cFunctions.htmlTagLookup, tag);
+}
+
 function xmlNewDoc(version: string): number {
   return withCStrings(cFunctions.xmlNewDoc, version);
 }
@@ -115,6 +119,22 @@ async function preloadInputFile(filename: string): Promise<void> {
   inputProvider.addBuffer(filename, await File.binreadAsync(filename));
 }
 
+const HtmlElemDescStruct: LibXml2["HtmlElemDescStruct"] = {
+  name: (ptr) => getValue(ptr, "*"),
+  startTag: (ptr) => getValue(ptr + 4, "i8"),
+  endTag: (ptr) => getValue(ptr + 5, "i8"),
+  saveEndTag: (ptr) => getValue(ptr + 6, "i8"),
+  empty: (ptr) => getValue(ptr + 7, "i8"),
+  depr: (ptr) => getValue(ptr + 8, "i8"),
+  isinline: (ptr) => getValue(ptr + 10, "i8"),
+  desc: (ptr) => getValue(ptr + 12, "*"),
+  subelts: (ptr) => getValue(ptr + 16, "*"),
+  defaultsubelt: (ptr) => getValue(ptr + 20, "*"),
+  attrsOpt: (ptr) => getValue(ptr + 24, "*"),
+  attrsDepr: (ptr) => getValue(ptr + 28, "*"),
+  attrsReq: (ptr) => getValue(ptr + 32, "*"),
+};
+
 const XmlTreeCommonStruct = {
   ...cFunctions.XmlTreeCommonStruct,
   setNext: (ptr: number, next: number): void => setValue(ptr + 24, next, "*"),
@@ -172,6 +192,7 @@ Nokogiri.LibXml2 = {
   ...cFunctions,
   createNode,
   preloadInputFile,
+  HtmlElemDescStruct,
   XmlAttributeStruct,
   XmlDocStruct,
   XmlDtdStruct,
@@ -179,6 +200,7 @@ Nokogiri.LibXml2 = {
   XmlEnumerationStruct,
   XmlErrorStruct,
   XmlTreeCommonStruct,
+  htmlTagLookup,
   xmlAddDocEntity,
   xmlHashScan,
   xmlNewDoc,

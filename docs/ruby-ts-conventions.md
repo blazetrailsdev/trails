@@ -312,8 +312,6 @@ a genuine gap:
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
   - `implied_start_tag?`, `implied_end_tag?`, `save_end_tag?`, `deprecated?`, `default_sub_element`, `optional_attributes`, `deprecated_attributes`, `required_attributes`, `name`, `name=`, `startTag`, `startTag=`, `endTag`, `endTag=`, `saveEndTag`, `saveEndTag=`, `empty`, `empty=`, `depr`, `depr=`, `dtd`, `dtd=`, `isinline`, `isinline=`, `desc`, `desc=`, `subelts`, `subelts=`, `defaultsubelt`, `defaultsubelt=`, `attrs_opt`, `attrs_opt=`, `attrs_depr`, `attrs_depr=`, `attrs_req`, `attrs_req=`, `initialize` (only in: `html4/element_description_defaults.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
-  - `block?` (only in: `html4/element_description.rb`)
-- not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
   - `encoding_found` (only in: `html4/encoding_reader.rb`)
 - not called by trails (RFC 0259 § "Scoping nokogiri and libxml-ruby"). PERMANENT.
   - `finish` (only in: `html4/sax/push_parser.rb`)

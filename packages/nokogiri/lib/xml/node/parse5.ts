@@ -57,7 +57,7 @@ export function copyDoc(
   doc: DefaultTreeAdapterMap["document"],
   recursive: number,
 ): DefaultTreeAdapterMap["document"] {
-  return _cloneNode(doc, recursive);
+  return _cloneNode(doc, recursive === 0 ? 0 : 1);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -163,8 +163,8 @@ export function children(this: XmlNode): NodeSet {
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
-export function dup(this: XmlNode, level: number, newParentDoc: unknown): Html5Node {
-  return nokoXmlNodeWrap(null, _cloneNode(_p5(this), level), newParentDoc) as Html5Node;
+export function docCopyNode(node: Parse5Node, level: number): Parse5Node {
+  return _cloneNode(node, level);
 }
 
 /** @noRailsEquivalent CONVERGEABLE nokogiri-gumbo-builds-libxml-tree */
@@ -402,10 +402,12 @@ function _cloneNode<T extends object>(node: T, level: number): T {
     const copy: Record<string, unknown> = { ...n, parentNode: null };
     if ("attrs" in n) copy.attrs = (n.attrs as Parse5Attr[]).map((a) => ({ ...a }));
     if ("childNodes" in n) copy.childNodes = [];
+    if ("content" in n && n.content) copy.content = shallow(n.content);
     return copy;
   };
   const root = shallow(node);
-  if (level <= 0) return root as T;
+  if (level === 0 && "attrs" in root) root.attrs = [];
+  if (level === 0 || level === 2) return root as T;
   const stack: Array<[object, Record<string, unknown>]> = [[node, root]];
   while (stack.length > 0) {
     const [src, copy] = stack.pop()!;
@@ -418,9 +420,7 @@ function _cloneNode<T extends object>(node: T, level: number): T {
       });
     }
     if ("content" in src && src.content) {
-      const content = shallow(src.content);
-      copy.content = content;
-      stack.push([src.content, content]);
+      stack.push([src.content, copy.content as Record<string, unknown>]);
     }
   }
   return root as T;

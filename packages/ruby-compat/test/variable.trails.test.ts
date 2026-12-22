@@ -12,6 +12,8 @@ import {
   rbModConstMissing,
   rbModConstants,
   rbPathToClass,
+  rbAutoloadP,
+  rbAutoloadStr,
   rbModRemoveConst,
   resetConstants,
 } from "../lib/variable.js";
@@ -93,6 +95,16 @@ describe("rb_path_to_class", () => {
     expect(() => rbPathToClass("#<Class:0x01>")).toThrow(
       new ArgumentError("can't retrieve anonymous class #<Class:0x01>"),
     );
+  });
+});
+
+describe("rb_const_remove", () => {
+  it("removes the pending autoload of a constant assigned before it ran", () => {
+    const Shop: Record<string, unknown> = {};
+    rbAutoloadStr(Shop, "Widget", "/app/models/shop/widget.ts");
+    Shop.Widget = 1;
+    expect(rbModRemoveConst(Shop, "Widget")).toBe(1);
+    expect(rbAutoloadP(Shop, "Widget")).toBeNull();
   });
 });
 

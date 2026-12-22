@@ -220,8 +220,6 @@ describe("gate exemptions", () => {
 
   it("exempts exactly these units: the set only shrinks", () => {
     const pinned = {
-      protocolDefinition: ["nokogiri"],
-      protocolCall: ["nokogiri"],
       rubyCompatCalls: ["ruby-compat"],
       callArgsNaming: ["chat", "listen", "ruby-compat"],
     };
