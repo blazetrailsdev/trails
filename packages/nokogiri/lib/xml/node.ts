@@ -602,7 +602,8 @@ export class Node {
   }
 
   dup(level = 1, newParentDoc: unknown = this.document): this {
-    return rbObjDup(this).initializeCopyWithArgs(this, level, newParentDoc as Document);
+    const copy = (this.document as Document)._undecorate(rbObjDup(this));
+    return copy.initializeCopyWithArgs(this, level, newParentDoc as Document);
   }
 
   clone(level = 1, newParentDoc: unknown = this.document): this {

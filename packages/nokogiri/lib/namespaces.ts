@@ -27,6 +27,9 @@ export const HTML4 = { name: "Nokogiri::HTML4" } as {
 export const XPath = { name: "Nokogiri::XML::XPath" } as typeof XML.XPath;
 constSet(XML, "XPath", XPath);
 
+export const PP = { name: "Nokogiri::XML::PP" } as typeof XML.PP;
+constSet(XML, "PP", PP);
+
 export const SAX = { name: "Nokogiri::XML::SAX" } as typeof XML.SAX;
 constSet(XML, "SAX", SAX);
 

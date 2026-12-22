@@ -16,6 +16,7 @@ import type { Node as XmlNode } from "./xml/node.js";
 import type { NodeSet as XmlNodeSet } from "./xml/node-set.js";
 import type { ParseOptions as XmlParseOptions } from "./xml/parse-options.js";
 import type { CharacterData as PPCharacterData } from "./xml/pp/character-data.js";
+import type { Node as PPNode } from "./xml/pp/node.js";
 import type { ProcessingInstruction as XmlProcessingInstruction } from "./xml/processing-instruction.js";
 import type { Document as SaxDocument } from "./xml/sax/document.js";
 import type { Parser as SaxParser } from "./xml/sax/parser.js";
@@ -46,7 +47,7 @@ declare namespace XML {
   let Node: typeof XmlNode;
   let Element: typeof XmlElement;
   let CharacterData: typeof XmlCharacterData;
-  let PP: { name: string; CharacterData: typeof PPCharacterData };
+  let PP: { name: string; Node: typeof PPNode; CharacterData: typeof PPCharacterData };
   let EntityReference: typeof XmlEntityReference;
   let ProcessingInstruction: typeof XmlProcessingInstruction;
   let EntityDecl: typeof XmlEntityDecl;

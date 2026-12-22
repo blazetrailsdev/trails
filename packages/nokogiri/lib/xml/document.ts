@@ -429,7 +429,7 @@ export class Document extends Node {
   }
 
   override dup(level = 1): this {
-    const copy = rbObjDup(this);
+    const copy = this._undecorate(rbObjDup(this));
     return copy.initializeCopyWithArgs(this, level);
   }
 
@@ -537,6 +537,25 @@ export class Document extends Node {
     this._decorators ??= new Map();
     if (!this._decorators.has(key)) this._decorators.set(key, []);
     return this._decorators.get(key)!;
+  }
+
+  /**
+   * @internal
+   * @perf 1.9x — PERMANENT
+   */
+  _undecorate<T extends object>(node: T): T {
+    for (const [klass, list] of this._decorators ?? []) {
+      if (!(node instanceof (klass as typeof Node))) continue;
+
+      for (const mod of list) {
+        for (const [name, value] of Object.entries(mod)) {
+          if (Object.getOwnPropertyDescriptor(node, name)?.value === value) {
+            Reflect.deleteProperty(node, name);
+          }
+        }
+      }
+    }
+    return node;
   }
 
   /** @perf 1.9x — PERMANENT */

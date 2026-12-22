@@ -2,6 +2,7 @@ import { block } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
 import { XmlTreeNode } from "libxml2-wasm";
 import { HTML5, SaveOptions, XML } from "../../lib/index.js";
+import type { Attr } from "../../lib/xml/attr.js";
 
 const { Document, DocumentFragment } = HTML5;
 
@@ -129,6 +130,31 @@ describe("HTML5 node mutation", () => {
     const div = DocumentFragment.parse("<div><p>x</p></div>").atCss("div")!;
     expect(div.dup(0).toHtml()).toBe("<div></div>");
     expect(div.dup().toHtml()).toBe("<div><p>x</p></div>");
+  });
+
+  it("copies attributes and children at each level as xmlDocCopyNode does", () => {
+    const source = '<div class="a"><p id="b">x</p></div>';
+    const p5 = DocumentFragment.parse(source).atCss("div")!;
+    const libxml = XML.Document.parse(source).root!;
+    for (const level of [0, 1, 2]) {
+      const copies = [p5.dup(level), libxml.dup(level)];
+      const [actual, expected] = copies.map((copy) => [
+        copy.attributeNodes.length,
+        copy.children.length,
+        copy.css("p[id]").length,
+      ]);
+      expect(actual).toEqual(expected);
+    }
+  });
+
+  it("dups an attribute without its element", () => {
+    const div = DocumentFragment.parse('<div class="a"></div>').atCss("div")!;
+    const attr = div.attributeNodes[0] as unknown as Attr;
+    const copy = attr.dup();
+    expect(copy._parent).toBeNull();
+    copy.value = "b";
+    copy.remove();
+    expect(div.get("class")).toBe("a");
   });
 
   it("iterates a css result", () => {

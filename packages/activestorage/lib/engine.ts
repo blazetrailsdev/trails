@@ -18,6 +18,7 @@ import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
 import { Reflection, type Base } from "@blazetrails/activerecord";
 import { setMultipleFileFieldIncludeHidden } from "@blazetrails/actionview/helpers/form-helper";
 import type { TestCase } from "@blazetrails/activesupport/test-case";
@@ -328,6 +329,9 @@ export class Engine extends TrailsEngine {
           blob.service = blob.services.fetch(configChoice);
         }
       });
+
+      /** @inventedArm onSetup — PERMANENT */
+      await app.autoloaders.main.onSetup(() => rbAutoloadLoad(ActiveStorage, "Blob"));
     });
 
     this.initializer("active_storage.queues", () => {

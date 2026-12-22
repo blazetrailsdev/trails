@@ -217,6 +217,16 @@ describe("Nokogiri::XML::Node#dup over libxml2", () => {
     expect(doc1.atCss("div p")).not.toBeNull();
   });
 
+  it("drops the source document's decorators on dup and keeps them on clone", () => {
+    const doc1 = parse();
+    doc1.decorators(XML.Node).push({ awesome: () => true });
+    const div = doc1.atCss("div")!;
+    expect("awesome" in div).toBe(true);
+    expect("awesome" in div.dup(1, Document.parse("<div/>"))).toBe(false);
+    expect("awesome" in div.clone(1, Document.parse("<div/>"))).toBe(true);
+    expect("awesome" in div.dup()).toBe(true);
+  });
+
   it("frees an unattached copy with its document", () => {
     const doc = parse();
     doc.root!.set("a", "1");
