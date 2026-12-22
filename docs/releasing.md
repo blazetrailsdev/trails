@@ -22,9 +22,12 @@ version, by `.github/workflows/release.yml`.
    `pnpm release:bootstrap` if the package is not on npm yet ("Adding a
    package"), then merge a PR with a second `pnpm release:version <version>`;
    that push tags the release. If the tag was already pushed on the commit with
-   the stray package and nothing was published from it, delete the tag before
-   both steps, or release the next version instead. If the job fails before
-   tagging for another reason, tag the merge commit by hand and push the tag
+   the stray package and nothing was published from it, first delete it on
+   origin and locally (`git push origin :refs/tags/v<version>` and
+   `git tag -d v<version>`), whichever version is released next:
+   `release:bootstrap` publishes at the version of the last tag it finds, and
+   `git fetch` does not remove a local tag. If the job fails before tagging
+   for another reason, tag the merge commit by hand and push the tag
    (`git tag v<version> <sha> && git push origin v<version>`); a hand-pushed
    tag still publishes and runs release perf. If either dispatch fails after
    the tag is pushed, re-running the job exits at "tag already exists", so
