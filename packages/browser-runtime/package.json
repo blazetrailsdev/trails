@@ -30,7 +30,7 @@
     "@js-temporal/polyfill": "^0.5.1",
     "@noble/ciphers": "^2.0.0",
     "@noble/hashes": "^2.0.0",
-    "@rails/actioncable": "8.0.200",
+    "@rails/actioncable": "8.1.401",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "buffer": "^6.0.3",
     "path-browserify": "^1.0.1",
