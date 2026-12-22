@@ -79,6 +79,8 @@ export const MISSING_TAG_PACKAGES: readonly string[] = [
   "rack-openid",
   "responders",
   "devise",
+  "devise-security",
+  "rails-email-validator",
   "useragent",
   "connection-pool",
 ];

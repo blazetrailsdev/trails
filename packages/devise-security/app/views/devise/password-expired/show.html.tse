@@ -1,0 +1,16 @@
+<h2><%= t(".renew_your_password") %></h2>
+
+<%= await formFor(resource(), { as: resourceName(), url: [`:${resourceName()}`, ":password_expired"], html: { method: "put" } }, async (f) => { %>
+  <%= await render({ partial: "devise/shared/error_messages", locals: { resource: resource() } }) %>
+
+  <p><%= f.label("currentPassword", t(".current_password")) %><br />
+  <%= f.passwordField("currentPassword") %></p>
+
+  <p><%= f.label("password", t(".new_password")) %><br />
+  <%= f.passwordField("password") %></p>
+
+  <p><%= f.label("passwordConfirmation", t(".new_password_confirmation")) %><br />
+  <%= f.passwordField("passwordConfirmation") %></p>
+
+  <p><%= f.submit(t(".change_my_password")) %></p>
+<% }) %>

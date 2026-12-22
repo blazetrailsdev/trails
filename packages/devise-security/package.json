@@ -1,0 +1,72 @@
+{
+  "name": "@blazetrails/devise-security",
+  "version": "0.1.0-alpha0.16",
+  "description": "Security extension for devise, mirroring the devise-security gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/devise-security"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/devise-security#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "app",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/app/views dist/.trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) }); require('fs').cpSync('lib/config/locales', 'dist/config/locales', { recursive: true })\" && trails-tsc-views build-templates dist/generators"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/devise": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/warden": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/controller-testing": "workspace:*",
+    "@blazetrails/i18n": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/rails-email-validator": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "devise-security",
+      "ref": "v0.18.0",
+      "sha": "29ac90938436471498353328b61ee82d3e946341"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

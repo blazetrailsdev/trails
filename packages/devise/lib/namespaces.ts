@@ -4,6 +4,21 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
 
 /** @noRailsEquivalent PERMANENT */
+export interface DeviseModels {
+  Authenticatable?: typeof import("./models/authenticatable.js").Authenticatable;
+  DatabaseAuthenticatable?: typeof import("./models/database-authenticatable.js").DatabaseAuthenticatable;
+  Validatable?: typeof import("./models/validatable.js").Validatable;
+  Confirmable?: typeof import("./models/confirmable.js").Confirmable;
+  Lockable?: typeof import("./models/lockable.js").Lockable;
+  Recoverable?: typeof import("./models/recoverable.js").Recoverable;
+  Registerable?: typeof import("./models/registerable.js").Registerable;
+  Rememberable?: typeof import("./models/rememberable.js").Rememberable;
+  Timeoutable?: typeof import("./models/timeoutable.js").Timeoutable;
+  Trackable?: typeof import("./models/trackable.js").Trackable;
+  Omniauthable?: typeof import("./models/omniauthable.js").Omniauthable;
+}
+
+/** @noRailsEquivalent PERMANENT */
 export interface DeviseNamespace extends AutoloadModule {
   Delegator?: typeof import("./delegator.js").Delegator;
   Getter?: typeof import("./devise.js").Getter;
@@ -29,20 +44,7 @@ export interface DeviseNamespace extends AutoloadModule {
   OmniauthCallbacksController?: typeof import("./app/controllers/devise/omniauth-callbacks-controller.js").OmniauthCallbacksController;
   UnlocksController?: typeof import("./app/controllers/devise/unlocks-controller.js").UnlocksController;
   RegistrationsController?: typeof import("./app/controllers/devise/registrations-controller.js").RegistrationsController;
-  Models?: typeof import("./models.js").Models &
-    Extended<typeof Autoload> & {
-      Authenticatable?: typeof import("./models/authenticatable.js").Authenticatable;
-      DatabaseAuthenticatable?: typeof import("./models/database-authenticatable.js").DatabaseAuthenticatable;
-      Validatable?: typeof import("./models/validatable.js").Validatable;
-      Confirmable?: typeof import("./models/confirmable.js").Confirmable;
-      Lockable?: typeof import("./models/lockable.js").Lockable;
-      Recoverable?: typeof import("./models/recoverable.js").Recoverable;
-      Registerable?: typeof import("./models/registerable.js").Registerable;
-      Rememberable?: typeof import("./models/rememberable.js").Rememberable;
-      Timeoutable?: typeof import("./models/timeoutable.js").Timeoutable;
-      Trackable?: typeof import("./models/trackable.js").Trackable;
-      Omniauthable?: typeof import("./models/omniauthable.js").Omniauthable;
-    };
+  Models?: typeof import("./models.js").Models & Extended<typeof Autoload> & DeviseModels;
   Controllers: AutoloadModule & {
     Rememberable?: typeof import("./controllers/rememberable.js").Rememberable;
     SignInOut?: typeof import("./controllers/sign-in-out.js").SignInOut;

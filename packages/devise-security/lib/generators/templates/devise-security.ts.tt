@@ -1,0 +1,53 @@
+import { Devise } from "@blazetrails/devise";
+import "@blazetrails/devise-security";
+
+Devise.setup((config) => {
+  // ==> Security Extension
+  // Configure security extension for devise
+
+  // Should the password expire (e.g months(3))
+  // config.expirePasswordAfter = false;
+
+  // Need 1 char each of: A-Z, a-z, 0-9, and a punctuation mark or symbol
+  // You may use "digits" in place of "digit" and "symbols" in place of
+  // "symbol" based on your preference
+  // config.passwordComplexity = { digit: 1, lower: 1, symbol: 1, upper: 1 };
+
+  // How many passwords to keep in archive
+  // config.passwordArchivingCount = 5;
+
+  // Deny old passwords (true, false, number of old passwords to check)
+  // Examples:
+  // config.denyOldPasswords = false; // allow old passwords
+  // config.denyOldPasswords = true; // will deny all the old passwords
+  // config.denyOldPasswords = 3; // will deny new passwords that matches with the last 3 passwords
+  // config.denyOldPasswords = true;
+
+  // enable email validation for "secureValidatable". (true, false, validation options)
+  // dependency: see https://github.com/devise-security/devise-security/blob/master/README.md#e-mail-validation
+  // config.emailValidation = true;
+
+  // captcha integration for recover form
+  // config.captchaForRecover = true;
+
+  // captcha integration for sign up form
+  // config.captchaForSignUp = true;
+
+  // captcha integration for sign in form
+  // config.captchaForSignIn = true;
+
+  // captcha integration for unlock form
+  // config.captchaForUnlock = true;
+
+  // captcha integration for confirmation form
+  // config.captchaForConfirmation = true;
+
+  // Time period for account expiry from last_activity_at
+  // config.expireAfter = days(90);
+
+  // Allow password to equal the email
+  // config.allowPasswordsEqualToEmail = false;
+
+  // paranoid verification will regenerate verification code after failed attempt
+  // config.paranoidCodeRegenerateAfterAttempt = 10;
+});

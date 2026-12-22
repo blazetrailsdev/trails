@@ -57,6 +57,8 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/pagy", "../pagy/lib/index.ts"],
   ["@blazetrails/orm-adapter", "../orm-adapter/lib/index.ts"],
   ["@blazetrails/devise", "../devise/lib/index.ts"],
+  ["@blazetrails/devise-security", "../devise-security/lib/index.ts"],
+  ["@blazetrails/rails-email-validator", "../rails-email-validator/lib/trails-email-validator.ts"],
   ["@blazetrails/addressable", "../addressable/lib/uri.ts"],
   ["@blazetrails/autolink", "../autolink/lib/helpers.ts"],
   ["@blazetrails/jbuilder", "../jbuilder/lib/jbuilder.ts"],

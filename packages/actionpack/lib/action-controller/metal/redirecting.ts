@@ -28,6 +28,7 @@ import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { stringDelete } from "@blazetrails/ruby-compat/string/delete";
 import { rbCheckStringType } from "@blazetrails/ruby-compat/string/support";
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { Error as URIError, kernelURI } from "@blazetrails/ruby-compat/uri/common";
 import { Logger } from "../../abstract-controller/logger.js";
 import { UrlFor } from "./url-for.js";
@@ -173,7 +174,7 @@ export function _computeRedirectToLocation(
   let location: string;
   if (SCHEME_OR_PROTOCOL_RELATIVE_RE.test(rbCheckStringType(options) ?? "")) {
     location = rbCheckStringType(options)!;
-  } else if (typeof options === "string") {
+  } else if (!isSymbol(options) && typeof options === "string") {
     if (!(options.startsWith("/") || options.startsWith("?")) && options.length !== 0) {
       this._handlePathRelativeRedirect(options);
     }

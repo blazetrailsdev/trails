@@ -2320,6 +2320,24 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
     expect(r["Pkg::Queue#pop"]).toMatchObject({ params: [], notes: "delegate" });
   });
 
+  it("names a delegate by its `prefix:`", () => {
+    const r = aliasParams({
+      "archivable.rb": `
+        module Pkg
+          module Archivable
+            delegate :present?, to: :password, prefix: true
+            delegate :size, to: :archive, prefix: :old
+            delegate :name, to: :owner, prefix: false
+          end
+        end
+      `,
+    });
+    expect(r["Pkg::Archivable#password_present?"]).toMatchObject({ notes: "delegate" });
+    expect(r["Pkg::Archivable#old_size"]).toMatchObject({ notes: "delegate" });
+    expect(r["Pkg::Archivable#name"]).toMatchObject({ notes: "delegate" });
+    expect(r["Pkg::Archivable#present?"]).toBeUndefined();
+  });
+
   it("leaves an alias to an out-of-package target empty (best effort)", () => {
     const r = aliasParams({
       "u.rb": `
@@ -6198,6 +6216,16 @@ describe(
     it("does not read a ternary superclass whose then arm is not Object", () => {
       const out = extract("class Adapter < (flag ? Base : AbstractAdapter)\nend\n");
       expect(out.Adapter.superclass).not.toBe("AbstractAdapter");
+    });
+
+    it("keeps the first superclass of a class defined twice", () => {
+      const out = extract("class Dup < First\nend\nclass Dup < Second\nend\nclass Dup\nend\n");
+      expect(out.Dup.superclass).toBe("First");
+    });
+
+    it("reads the superclass off the definition that names it", () => {
+      const out = extract("class Late\nend\nclass Late < Parent\nend\n");
+      expect(out.Late.superclass).toBe("Parent");
     });
 
     it("marks a `.constantize` superclass as having no static superclass", () => {

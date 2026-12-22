@@ -1615,6 +1615,7 @@ export default defineConfig(
       "packages/chronic/**/*.{ts,tsx,mts,cts}",
       "packages/date/**/*.{ts,tsx,mts,cts}",
       "packages/devise/**/*.{ts,tsx,mts,cts}",
+      "packages/devise-security/**/*.{ts,tsx,mts,cts}",
       "packages/fugit/**/*.{ts,tsx,mts,cts}",
       "packages/hashie/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",
