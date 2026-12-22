@@ -570,13 +570,14 @@ export class Client {
             await server!.request("writeMultiReq", pairsForServer, ttl, reqOptions);
           } catch (e) {
             if (e instanceof NetworkError || e instanceof DeadlineExceededError) throw e;
-            if (!(e instanceof DalliError)) throw e;
             if (e instanceof MarshalError || e instanceof ValueOverMaxSize) {
               valueError ??= e;
-              return;
+            } else if (e instanceof DalliError) {
+              Dalli.logger().debug(rbInspect(e));
+              Dalli.logger().debug(`unable to complete pipelined set on server ${server!.name}`);
+            } else {
+              throw e;
             }
-            Dalli.logger().debug(rbInspect(e));
-            Dalli.logger().debug(`unable to complete pipelined set on server ${server!.name}`);
           }
         });
         await Promise.allSettled(requests);
