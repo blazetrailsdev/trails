@@ -16,6 +16,7 @@ import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import {
+  ensureFreshBuild,
   NOT_BUILT,
   OUT_OF_DATE,
   staleBuilds,
@@ -468,5 +469,56 @@ describe("staleBuildMessage", () => {
   it("omits the unbuilt paragraph when every package merely went stale", () => {
     const message = staleBuildMessage([{ dir: "arel", status: OUT_OF_DATE }]);
     expect(message).not.toContain("no dist at all");
+  });
+});
+
+describe("ensureFreshBuild", () => {
+  const compile = (packagesDir: string) => async () => {
+    build(path.join(packagesDir, "arel", "tsconfig.json"));
+  };
+
+  it("runs no build when dist is fresh", async () => {
+    const packagesDir = path.join(mkTmp(), "packages");
+    buildPackage(packagesDir, "arel");
+    const typeBuild = vi.fn(async () => {});
+    await ensureFreshBuild([rootFor(packagesDir, "arel")], {}, typeBuild);
+    expect(typeBuild).not.toHaveBeenCalled();
+  });
+
+  it("builds a stale package, and one whose dist is gone but whose build info is not", async () => {
+    const packagesDir = path.join(mkTmp(), "packages");
+    const arel = buildPackage(packagesDir, "arel");
+    const root = [rootFor(packagesDir, "arel")];
+    fs.writeFileSync(path.join(arel, "src/index.ts"), "export const a = 2;\n");
+    await ensureFreshBuild(root, {}, compile(packagesDir));
+    expect(await staleBuilds(root)).toEqual([]);
+
+    fs.rmSync(path.join(arel, "dist"), { recursive: true });
+    expect(await staleBuilds(root)).toEqual([{ dir: "arel", status: NOT_BUILT }]);
+    await ensureFreshBuild(root, {}, compile(packagesDir));
+    expect(await staleBuilds(root)).toEqual([]);
+  });
+
+  it("stops without building when CI is set", async () => {
+    const packagesDir = path.join(mkTmp(), "packages");
+    const arel = buildPackage(packagesDir, "arel");
+    fs.writeFileSync(path.join(arel, "src/index.ts"), "export const a = 2;\n");
+    const typeBuild = vi.fn(async () => {});
+    await expect(
+      ensureFreshBuild([rootFor(packagesDir, "arel")], { CI: "true" }, typeBuild),
+    ).rejects.toThrow("packages/arel — OutOfDate");
+    expect(typeBuild).not.toHaveBeenCalled();
+  });
+
+  it("raises the build's own failure", async () => {
+    const packagesDir = path.join(mkTmp(), "packages");
+    const arel = buildPackage(packagesDir, "arel");
+    fs.writeFileSync(path.join(arel, "src/index.ts"), "export const a = 2;\n");
+    const typeBuild = async () => {
+      throw new Error("index.ts(1,1): error TS1: no");
+    };
+    await expect(ensureFreshBuild([rootFor(packagesDir, "arel")], {}, typeBuild)).rejects.toThrow(
+      "error TS1: no",
+    );
   });
 });

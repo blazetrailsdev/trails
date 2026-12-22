@@ -1,12 +1,17 @@
-import { describe, it, expect } from "vitest";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import { afterEach, describe, it, expect } from "vitest";
 import {
   changedPackages,
+  failuresOf,
   isCurrent,
   objectsAt,
   passedUnits,
   plan,
   scopedPlanFiles,
   poolSize,
+  rerunCommand,
   runSchedule,
   steps,
   unitInputs,
@@ -14,6 +19,13 @@ import {
   type Schedule,
   type Step,
 } from "../lib/changed.js";
+import {
+  failingRows,
+  gateFailure,
+  gateFailures,
+  renderSummary,
+  type GateRun,
+} from "../lib/changed-summary.js";
 
 const flat = (s: Schedule): Step[] => [...s.first, ...s.units.flat(), ...s.last];
 const labels = (s: Schedule): string[] => flat(s).map((step) => step.label);
@@ -327,5 +339,139 @@ describe("per-unit results", () => {
     const objects = objectsAt("HEAD", ["packages/activesupport", "packages/activesupport/lib"]);
     expect(objects["packages/activesupport"]).toMatch(/^[0-9a-f]{40}$/);
     expect(objects["packages/activesupport/lib"]).toMatch(/^[0-9a-f]{40}$/);
+  });
+});
+
+describe("failingRows", () => {
+  it("reads the rows of each form a gate prints", () => {
+    expect(failingRows("a ratchet: 1 NEW\nImplement it.\n\n  + thor  a.ts  b  c\n")).toEqual([
+      "  + thor  a.ts  b  c",
+    ]);
+    expect(
+      failingRows("log\nError: debt rose:\n  thor/a.ts invented: 0 → 1\n    at main (x.ts:1)\n"),
+    ).toEqual(["Error: debt rose:", "  thor/a.ts invented: 0 → 1"]);
+    expect(
+      failingRows("/r/a.ts\n  1:2  warning  w  r\n  3:4  error  bad  rule\n\n✖ 2 problems\n"),
+    ).toEqual(["/r/a.ts:3:4  error  bad  rule"]);
+    expect(
+      failingRows("parity:api:detached: lib/a.ts:3 — @internal\nparity:api:detached: 1 block\n"),
+    ).toEqual(["parity:api:detached: lib/a.ts:3 — @internal"]);
+    expect(failingRows("\nparity:changed: legacy\na\nb\n\nc\nd\ne\nf\n")).toEqual([
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+    ]);
+  });
+});
+
+describe("the ending of a failed run", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  type Gate = { code: number; skipped?: string; log?: string };
+  function gates(run: Record<string, Gate>): GateRun {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "changed-summary-"));
+    dirs.push(dir);
+    fs.writeFileSync(
+      path.join(dir, "spec.json"),
+      JSON.stringify(Object.keys(run).map((id) => ({ id }))),
+    );
+    for (const [id, { log = "", ...status }] of Object.entries(run)) {
+      fs.writeFileSync(path.join(dir, `${id}.status`), JSON.stringify(status));
+      fs.writeFileSync(path.join(dir, `${id}.log`), log);
+    }
+    return gateFailures(dir, "thor");
+  }
+
+  const p = plan(["packages/activemodel/lib/a.ts"], new Set(["activemodel"]));
+  const [scoped, receipts] = steps(p, false).units[0];
+  const [manifest, naming] = steps(p, false).last;
+
+  it("shows the cause in the last 15 lines", () => {
+    const rows = Array.from({ length: 8 }, (_, i) => `  + thor  lib/a.ts  m${i}  call`);
+    const run = gates({
+      compare: { code: 0, log: "table\n".repeat(100) },
+      "call-mismatches": { code: 1, log: `1 NEW\n${rows.join("\n")}\n` },
+    });
+    const failures = failuresOf(
+      [{ ...scoped, unit: "thor", label: "thor" }],
+      () => "",
+      () => run,
+    );
+    const output = `${"noise\n".repeat(500)}${renderSummary(failures, "out/run.log")}\n`;
+    const tail = output.trimEnd().split("\n").slice(-15).join("\n");
+    expect(tail).toContain("thor: call-mismatches failed (3 more row(s) in the log)");
+    for (const row of rows.slice(0, 5)) expect(tail).toContain(row.trim());
+    expect(tail).not.toContain("m5");
+    expect(tail).toContain(
+      "rerun: COMPARISON_ONLY=call-mismatches bash scripts/ci/scoped-comparison.sh thor",
+    );
+    expect(tail).toContain("full output in out/run.log");
+    expect(tail.endsWith("parity:changed: FAILED for thor (call-mismatches)")).toBe(true);
+  });
+
+  it("counts a gate skipped by an earlier failure, the receipt audit included", () => {
+    const run = gates({
+      compare: { code: 1, log: "Error: no build\n" },
+      params: { code: 1, skipped: "compare" },
+      blocks: { code: 1, skipped: "compare" },
+    });
+    const failures = failuresOf(
+      [scoped, receipts],
+      () => "",
+      () => run,
+    );
+    expect(failures).toEqual([
+      { unit: "activemodel", failures: [expect.objectContaining({ gate: "compare" })], skipped: 3 },
+    ]);
+    expect(renderSummary(failures, "l")).toContain("activemodel: 3 gate(s) skipped");
+    expect(renderSummary(failures, "l")).not.toContain("params");
+  });
+
+  it("names the post-compare script that failed, with its own rows", () => {
+    const log =
+      "--- a.ts ---\n  - passed row\na.ts: passed in 0.1s\n" +
+      "--- b.ts ---\n  + thor  novel\nb.ts: FAILED (exit 1) in 0.2s\npost-compare gates failed: b.ts\n";
+    expect(gates({ "post-compare": { code: 1, log } }).failures).toEqual([
+      {
+        gate: "post-compare/b.ts",
+        rows: ["+ thor  novel"],
+        more: 0,
+        rerun: "COMPARISON_ONLY=post-compare/b.ts bash scripts/ci/scoped-comparison.sh thor",
+      },
+    ]);
+  });
+
+  it("falls back to the step's own output when no gate of the unit started", () => {
+    const none = () => gateFailures(path.join(os.tmpdir(), "no-such-gate-run"), "activemodel");
+    const [entry] = failuresOf([scoped], () => "::error::no lib", none);
+    expect(entry.failures).toEqual([
+      gateFailure(
+        "activemodel",
+        "::error::no lib",
+        "bash scripts/ci/scoped-comparison.sh activemodel",
+      ),
+    ]);
+  });
+
+  it("reruns the receipt audit over a fresh compare, and a repo-wide step as it ran", () => {
+    const run = gates({ compare: { code: 0 } });
+    const failures = failuresOf(
+      [receipts, naming],
+      () => "x",
+      () => run,
+    );
+    expect(failures.map((f) => f.unit)).toEqual(["activemodel", "repo-wide"]);
+    expect(rerunCommand(receipts)).toMatch(
+      /^PARITY_OUTPUT_DIR=(\S+) COMPARISON_ONLY=compare bash \S+ activemodel && PARITY_OUTPUT_DIR=\1 pnpm exec parity api:receipts/,
+    );
+    expect(rerunCommand(naming)).toBe("pnpm exec parity api:naming-shape");
+    expect(failuresOf([manifest, naming], () => "x")).toEqual([
+      expect.objectContaining({ unit: "repo-wide", skipped: 1 }),
+    ]);
   });
 });

@@ -59,7 +59,6 @@ import {
   TS_EXTRACT_PACKAGES,
   siblingUnits,
   PACKAGE_DIR_OVERRIDES,
-  APP_PACKAGE_ROOTS,
   packageRootDir,
   packageSrcDir,
   overlappingSubDirs,
@@ -98,12 +97,7 @@ import {
   type ResolutionShape,
 } from "@blazetrails/parity/shared-cache";
 import { extractorSchemaToken } from "./extractor-schema.js";
-import {
-  sourceDigest,
-  sourceDigestPath,
-  staleBuilds,
-  staleBuildMessage,
-} from "./build-freshness.js";
+import { ensureMeasurableBuild, sourceDigest, sourceDigestPath } from "./build-freshness.js";
 import {
   EVAL_CALLBACK_PREFIX,
   FOREIGN_READ_PREFIX,
@@ -671,16 +665,10 @@ export async function main(
   }
 
   fs.mkdirSync(CACHE_DIR, { recursive: true });
-  // Fail before any extraction if a sibling package's `dist` predates its
-  // sources: cross-package resolution reads those declarations, and `git
-  // checkout` never updates them, so a checkout-based baseline would silently
-  // mix two commits (see build-freshness.ts).
-  if (process.env.API_COMPARE_ALLOW_STALE_BUILD !== "1") {
-    const stale = await staleBuilds(
-      apiComparePackageRoots().filter((root) => !Object.hasOwn(APP_PACKAGE_ROOTS, root.dir)),
-    );
-    if (stale.length > 0) throw new Error(staleBuildMessage(stale));
-  }
+  // Cross-package resolution reads each sibling's `dist`, and `git checkout`
+  // never updates it, so a stale one would silently mix two commits (see
+  // build-freshness.ts).
+  await ensureMeasurableBuild(process.env);
   const digest = await sourceDigest(apiComparePackageRoots());
   const force = process.env.API_COMPARE_FORCE === "1";
   // Output-schema token folded into every cache key (local + shared). Stale

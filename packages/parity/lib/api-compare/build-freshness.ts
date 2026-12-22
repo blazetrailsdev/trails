@@ -51,6 +51,7 @@ import { createRequire } from "module";
 import { promisify } from "util";
 import { createHash } from "crypto";
 import ts from "typescript-5";
+import { APP_PACKAGE_ROOTS, apiComparePackageRoots, ROOT_DIR } from "./config.js";
 import type { PackageRoots } from "./config.js";
 
 /**
@@ -195,6 +196,12 @@ async function hasDeclarations(dir: string): Promise<boolean> {
  * to date) makes this throw rather than report it fresh.
  */
 export async function staleBuilds(roots: readonly PackageRoots[]): Promise<StaleBuild[]> {
+  return (await staleProjects(roots)).map(({ dir, status }) => ({ dir, status }));
+}
+
+type StaleProject = StaleBuild & Pick<Project, "configPath">;
+
+async function staleProjects(roots: readonly PackageRoots[]): Promise<StaleProject[]> {
   const seeds = new Map<string, Project>();
   for (const root of roots) {
     seeds.set(root.configPath, {
@@ -206,9 +213,9 @@ export async function staleBuilds(roots: readonly PackageRoots[]): Promise<Stale
   const candidates = referenceClosure([...seeds.values()]);
   const hasDist = await Promise.all(candidates.map((project) => hasDeclarations(project.distDir)));
   const built = candidates.filter((_, i) => hasDist[i]);
-  const stale: StaleBuild[] = candidates
+  const stale: StaleProject[] = candidates
     .filter((_, i) => !hasDist[i])
-    .map((project) => ({ dir: project.dir, status: NOT_BUILT }));
+    .map(({ dir, configPath }) => ({ dir, configPath, status: NOT_BUILT }));
 
   if (built.length > 0) {
     const { stdout } = await promisify(execFile)("node", [
@@ -238,7 +245,7 @@ export async function staleBuilds(roots: readonly PackageRoots[]): Promise<Stale
     }
     for (const project of built) {
       if (wouldBuild.has(path.resolve(project.configPath))) {
-        stale.push({ dir: project.dir, status: OUT_OF_DATE });
+        stale.push({ dir: project.dir, configPath: project.configPath, status: OUT_OF_DATE });
       }
     }
   }
@@ -387,4 +394,69 @@ export function staleBuildMessage(stale: StaleBuild[]): string {
     "is not a cache. Set API_COMPARE_ALLOW_STALE_BUILD=1 to measure anyway",
     "(totals are not a trustworthy baseline).",
   ].join("\n");
+}
+
+/** Where `tsc --build` records what it built for the project at `configPath`. */
+function buildInfoPath(configPath: string): string {
+  const options =
+    ts.getParsedCommandLineOfConfigFile(configPath, {}, PARSE_HOST)?.options ?? ({} as const);
+  if (options.tsBuildInfoFile !== undefined) return options.tsBuildInfoFile;
+  const projectDir = path.dirname(configPath);
+  const below = path.relative(options.rootDir ?? projectDir, projectDir);
+  const name = `${path.basename(configPath, ".json")}.tsbuildinfo`;
+  return path.join(options.outDir ?? projectDir, below, name);
+}
+
+/** What `pnpm typecheck` runs; throws with the compiler's output if it fails. */
+async function typeBuild(): Promise<void> {
+  try {
+    await promisify(execFile)("node", ["scripts/typecheck.mjs"], {
+      cwd: ROOT_DIR,
+      maxBuffer: 1 << 28,
+    });
+  } catch (error) {
+    const { stdout = "", stderr = "" } = error as { stdout?: string; stderr?: string };
+    throw new Error(
+      `the type build failed, so nothing was measured:\n${stdout}${stderr}\n` +
+        "Rerun it alone with `pnpm typecheck`. If a generated module is what is missing " +
+        "(`@blazetrails/tzinfo/data/all`), `pnpm build` generates it.",
+      { cause: error },
+    );
+  }
+}
+
+/**
+ * Leaves `roots` with a current build, or throws. With `CI` set a stale one is
+ * the job's error; elsewhere the type build runs first. `tsc --build` skips a
+ * project whose `dist` is gone but whose build info survived, so that goes too.
+ */
+export async function ensureFreshBuild(
+  roots: readonly PackageRoots[],
+  env: Record<string, string | undefined>,
+  build: () => Promise<void> = typeBuild,
+): Promise<void> {
+  const stale = await staleProjects(roots);
+  if (stale.length === 0) return;
+  if (env.CI) throw new Error(staleBuildMessage(stale));
+  console.error(
+    `parity: ${stale.length} package build(s) stale or missing; running the type build`,
+  );
+  for (const project of stale) {
+    if (project.status === NOT_BUILT)
+      await fs.rm(buildInfoPath(project.configPath), { force: true });
+  }
+  await build();
+  const left = await staleBuilds(roots);
+  if (left.length > 0) throw new Error(staleBuildMessage(left));
+}
+
+/** {@link ensureFreshBuild} for every package the extractor reads through its `dist`. */
+export async function ensureMeasurableBuild(
+  env: Record<string, string | undefined>,
+): Promise<void> {
+  if (env.API_COMPARE_ALLOW_STALE_BUILD === "1") return;
+  await ensureFreshBuild(
+    apiComparePackageRoots().filter((root) => !Object.hasOwn(APP_PACKAGE_ROOTS, root.dir)),
+    env,
+  );
 }

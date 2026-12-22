@@ -9,6 +9,9 @@ import {
   RULES,
   changesEveryPackage,
   exceedances,
+  isScoped,
+  lintJobs,
+  localScope,
   packageOf,
   raisedMarks,
   tally,
@@ -104,5 +107,33 @@ describe("promise-count gate", () => {
     expect(mark[RULES[0]]).toEqual({ a: 2 });
     expect(mark[RULES[2]]).toEqual({});
     expect(packageMajor(mark)).toEqual({ a: { [RULES[0]]: 2 }, b: { [RULES[1]]: 1 } });
+  });
+
+  it("is scoped only when no argument picks the packages", () => {
+    expect(isScoped([])).toBe(true);
+    for (const args of [["--all"], ["--tighten"], ["thor"], ["--only", "thor"], ["--changed", "x"]])
+      expect(isScoped(args)).toBe(false);
+  });
+
+  it("lints the changed packages locally, naming the files CI lints them all for", () => {
+    const files = [
+      "packages/thor/tsconfig.json",
+      "packages/thor/lib/a.ts",
+      "packages/gone/lib/a.ts",
+      "scripts/a.ts",
+      "eslint.config.mjs",
+    ];
+    expect(localScope(files, ["rack", "scripts", "thor"])).toEqual({
+      packages: ["scripts", "thor"],
+      widening: ["packages/thor/tsconfig.json", "eslint.config.mjs"],
+    });
+  });
+
+  it("bounds the pool by the cores and the free memory", () => {
+    const gb = 2 ** 30;
+    expect(lintJobs(24, 45 * gb)).toBe(8);
+    expect(lintJobs(24, 16 * gb)).toBe(5);
+    expect(lintJobs(24, 2 * gb)).toBe(1);
+    expect(lintJobs(4, 14 * gb)).toBe(1);
   });
 });
