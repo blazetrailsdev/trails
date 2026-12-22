@@ -323,9 +323,9 @@ const read = (path) =>
       `${preamble}
 describe("ParallelTest", () => {
   it("one", { timeout: 90_000 }, async () => {
-    expect(await read("tmp/pipe1")).toBe("x"); // blocks until two runs
+    expect(await read("tmp/pipe1")).toBe("x");
 
-    await File.writeAsync("tmp/pipe2", "y"); // Allow two to run
+    await File.writeAsync("tmp/pipe2", "y");
   });
 });
 `,
@@ -335,9 +335,9 @@ describe("ParallelTest", () => {
       `${preamble}
 describe("ParallelTest", () => {
   it("two", { timeout: 90_000 }, async () => {
-    await File.writeAsync("tmp/pipe1", "x"); // Allow one to run
+    await File.writeAsync("tmp/pipe1", "x");
 
-    expect(await read("tmp/pipe2")).toBe("y"); // blocks until one runs
+    expect(await read("tmp/pipe2")).toBe("y");
   });
 });
 `,
@@ -362,7 +362,7 @@ const pop = (queue) =>
       `${preamble}
 describe("ParallelTest", () => {
   it("one", { timeout: 90_000 }, async () => {
-    expect(await pop(q1)).toBe("x"); // blocks until two runs
+    expect(await pop(q1)).toBe("x");
 
     q2.postMessage("y");
   });
@@ -376,7 +376,7 @@ describe("ParallelTest", () => {
   it("two", { timeout: 90_000 }, async () => {
     const push = setInterval(() => q1.postMessage("x"), 10);
 
-    expect(await pop(q2)).toBe("y"); // blocks until one runs
+    expect(await pop(q2)).toBe("y");
     clearInterval(push);
   });
 });

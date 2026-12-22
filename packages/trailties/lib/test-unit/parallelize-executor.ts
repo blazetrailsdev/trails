@@ -33,7 +33,7 @@ export class ParallelizeExecutor {
 
   async start(vitest: Vitest): Promise<void> {
     await TestParser.requireParser();
-    if (this.shouldParallelize()) this._parallelized = true;
+    if (this.shouldParallelize()) this.parallelize();
     this.showExecutionInfo();
 
     if (this.isParallelized()) {
@@ -42,6 +42,10 @@ export class ParallelizeExecutor {
     } else {
       vitest.config.fileParallelism = false;
     }
+  }
+
+  private parallelize(): void {
+    this._parallelized = true;
   }
 
   private isParallelized(): boolean {

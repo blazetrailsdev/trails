@@ -7,6 +7,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import {
   basicObjRespondTo,
   rbDeclareIvar,
@@ -18,16 +19,17 @@ import {
   rbObjClass,
   rbFSend,
   rbObjClassname,
+  rbObjInstanceVariables,
+  rbObjRemoveInstanceVariable,
   rbObjRespondTo,
   rbProcCall,
 } from "@blazetrails/ruby-compat/object";
 import { env, stderr, SystemExit } from "@blazetrails/ruby-compat/process-adapter";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
-import { Marshal } from "@blazetrails/ruby-compat/marshal";
-import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
@@ -230,14 +232,25 @@ export class Test {
     } catch {
       msg = `Neutered Exception ${rbObjClassname(e)}: ${msg}`;
 
-      return this.newException(RuntimeError, msg, bt);
+      return this.newException(RuntimeError, msg, bt, true);
     }
   }
 
   /** @noRailsEquivalent PERMANENT */
-  newException(klass: new (msg: string) => Error, msg: string, bt: string[] | null): Error {
+  newException(
+    klass: new (msg: string) => Error,
+    msg: string,
+    bt: string[] | null,
+    kill = false,
+  ): Error {
     const ne = new klass(msg);
     excSetBacktrace(ne, bt);
+
+    if (kill) {
+      for (const v of rbObjInstanceVariables(ne)) {
+        rbObjRemoveInstanceVariable(ne, v);
+      }
+    }
 
     Marshal.dump(ne);
     return ne;
