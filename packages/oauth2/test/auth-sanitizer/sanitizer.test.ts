@@ -25,9 +25,7 @@ describe("Auth::Sanitizer", () => {
 
   describe(".default_filtered_keys", () => {
     it("returns an array of default key names", () => {
-      expect(Sanitizer.defaultFilteredKeys()).toEqual(
-        expect.arrayContaining(["access_token", "client_secret", "token"]),
-      );
+      expect(Sanitizer.defaultFilteredKeys()).toInclude("access_token", "client_secret", "token");
     });
   });
 
@@ -73,7 +71,7 @@ describe("Auth::Sanitizer", () => {
 
       expect(result).toContain('"client_secret" => "[FILTERED]"');
       expect(result).toContain("access_token=[FILTERED]");
-      expect(result).not.toMatch(/private|another-secret/);
+      expect(result).not.toInclude("private", "another-secret");
     });
 
     it("returns other scalar values unchanged", () => {

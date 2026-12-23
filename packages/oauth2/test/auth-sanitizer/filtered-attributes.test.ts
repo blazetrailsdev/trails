@@ -41,7 +41,9 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
     });
 
     it("keeps the inspect output shape provided by super", () => {
-      expect(instance.inspect().startsWith(`#<${PoroClass.name}:0x`)).toBe(true);
+      expect(instance.inspect()).toSatisfy((actual: string) =>
+        actual.startsWith(`#<${PoroClass.name}:0x`),
+      );
       expect(instance.inspect()).toContain("@secret=[FILTERED]");
       expect(instance.inspect()).toContain('@name="bolt"');
     });
@@ -80,7 +82,13 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
       it("filters modern symbol key labels", () => {
         const inspected = new DataClass({ ":password_digest": "$2a$secret" }).inspect();
 
-        expect(inspected).toMatch(/:password_digest\s*=>\s*\[FILTERED\]/);
+        /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect -- filtered_attributes_spec.rb:70 branches on the Ruby version's Hash#inspect */
+        if (inspected.includes("password_digest:")) {
+          expect(inspected).toContain("password_digest: [FILTERED]");
+        } else {
+          expect(inspected).toMatch(/:password_digest\s*=>\s*\[FILTERED\]/);
+        }
+        /* eslint-enable vitest/no-conditional-in-test, vitest/no-conditional-expect */
         expect(inspected).not.toContain("$2a$secret");
       });
 
