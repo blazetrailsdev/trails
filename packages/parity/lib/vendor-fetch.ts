@@ -1,6 +1,4 @@
-// Unified Ruby source fetcher, for the repository whose parity.config.ts is
-// nearest the working directory: it reads that config's `sources` and writes the
-// `vendor/` and `vendor/sources.lock.json` beside it.
+// Unified Ruby source fetcher.
 //
 // CLI:
 //   parity vendor:fetch [--source <name>] [--refresh]
@@ -390,6 +388,10 @@ export async function runFetch(opts: {
   await writeLockfile(lock, lockfilePath);
 }
 
+/**
+ * `vendor:fetch` for the repository whose `parity.config.ts` is nearest `cwd`:
+ * it reads that config's `sources` and writes the `vendor/` beside it.
+ */
 export async function main(argv: string[], cwd: string = process.cwd()): Promise<void> {
   const args = parseArgs(argv);
   const configFile = await findParityConfig(cwd);
