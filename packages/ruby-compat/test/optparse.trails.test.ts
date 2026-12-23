@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rbCFloat, rbCInteger, rbCNumeric } from "../lib/numeric-class.js";
 import { OptionParser } from "../lib/optparse.js";
 import { ARGV } from "../lib/process-adapter.js";
 
@@ -25,6 +26,17 @@ describe("TestOptionParserSummaryTest", () => {
 describe("OptionParser#summarize", () => {
   it("lists a name repeated in one switch once", () => {
     expect(new OptionParser().on("-a", "-a").summarize()).toEqual(["    -a\n"]);
+  });
+});
+
+describe("OptionParser::Switch::NoArgument", () => {
+  it("converts nil when the switch names a class", async () => {
+    const o = new OptionParser();
+    o.on("-i", rbCInteger).on("-f", rbCFloat).on("-n", rbCNumeric).on("-x");
+    const into = {};
+    await o.parse(["-i", "-f", "-x"], { into });
+    expect(into).toEqual({ i: null, f: null, x: true });
+    await expect(o.parse(["-n"])).rejects.toThrow("can't convert nil into Integer");
   });
 });
 

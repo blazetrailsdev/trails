@@ -187,6 +187,7 @@ class NoArgument extends Switch {
     error: (exc: ParseError) => void,
   ): [string | null, unknown] {
     if (arg != null) error(new NeedlessArgument(arg));
+    if (this.conv) return this.convArg(arg);
     return [arg, true];
   }
 }
