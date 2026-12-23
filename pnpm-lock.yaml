@@ -2819,7 +2819,7 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       ioredis:
-        specifier: ^6.0.0
+        specifier: 6.1.1
         version: 6.1.1(supports-color@10.2.2)
     devDependencies:
       '@blazetrails/vitest-matchers':

@@ -447,6 +447,8 @@ export class PubSub {
   private _stream: NodeJS.ReadWriteStream;
   /** @internal */
   private _events = new Queue<unknown[] | RedisClientError>();
+  /** @internal */
+  private _error: RedisClientError | null = null;
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   constructor(raw: IORedis, config: Config) {
@@ -471,15 +473,19 @@ export class PubSub {
       } catch (error) {
         const redisError = _redisClientError(error, null, this._config);
         if (redisError == null) throw error;
-        this._events.push(redisError);
+        this._stream.removeAllListeners("data");
+        this._error = redisError;
+        this._events.close();
         this._raw.disconnect();
       }
     });
-    raw.on("end", () =>
-      this._events.push(
-        new RedisClientConnectionError("RedisClient::ConnectionError", "Connection lost"),
-      ),
-    );
+    raw.on("end", () => {
+      this._error ??= new RedisClientConnectionError(
+        "RedisClient::ConnectionError",
+        "Connection was closed or lost",
+      );
+      this._events.close();
+    });
   }
 
   callV(command: unknown[]): null {
@@ -501,7 +507,7 @@ export class PubSub {
       timeout != null && timeout > 0
         ? await this._events.pop(false, { timeout })
         : await this._events.pop();
-    if (event instanceof RedisClientError && RETRYABLE_ERRORS.has(event.klass)) throw event;
+    if (event == null && this._error != null) throw this._error;
     return event;
   }
 
