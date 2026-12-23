@@ -129,7 +129,30 @@ export function createFixtureSetsPlugin(opts: FixtureSetsPluginOptions): TscPlug
         "}",
         "",
       ].join("\n");
-      return { ts: `${source}${source.endsWith("\n") ? "" : "\n"}${augmentation}` };
+      const ts = `${source}${source.endsWith("\n") ? "" : "\n"}${augmentation}`;
+      const insertedAtLine = source.split("\n").length - 1;
+      const lineCount = ts.split("\n").length - 1 - insertedAtLine;
+      return { ts, deltas: [{ insertedAtLine, lineCount }] };
+    },
+  };
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function withFixtureSets(
+  models: TscPlugin,
+  fixtureFiles: readonly FixtureFile[],
+  modelRegistry: ReadonlyMap<string, string>,
+): TscPlugin {
+  const fixtureSets = createFixtureSetsPlugin({ fixtureFiles, modelRegistry });
+  return {
+    name: models.name,
+    extensions: models.extensions,
+    virtualize(filePath, source) {
+      const modeled = models.virtualize(filePath, source);
+      const augmented = fixtureSets.virtualize(filePath, modeled?.ts ?? source);
+      return augmented
+        ? { ts: augmented.ts, deltas: [...(modeled?.deltas ?? []), ...augmented.deltas!] }
+        : modeled;
     },
   };
 }

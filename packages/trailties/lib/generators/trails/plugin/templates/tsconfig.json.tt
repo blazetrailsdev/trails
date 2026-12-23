@@ -16,7 +16,8 @@
     "plugins": [
       {
         "name": "@blazetrails/trails-tsc/ts-plugin",
-        "viewsDir": "app/views"
+        "viewsDir": "app/views",
+        "schema": "<%= this.dummyPath() %>/db/schema.ts"
       }
     ]
   },

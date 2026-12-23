@@ -534,4 +534,41 @@ describe("autoload artifacts", () => {
       }
     });
   });
+
+  it("loads an explicit namespace after a failed eager load the manifest was written during", async () => {
+    const g = globalThis as { $entered?: () => void; $gate?: Promise<void> };
+    const files: [string, string][] = [
+      ["app/admin.ts", "globalThis.$entered(); await globalThis.$gate;\nexport class Admin {}"],
+      ["app/admin/thing.ts", 'throw new globalThis.Error("boom");'],
+    ];
+    await withFiles(files, async () => {
+      const entered = new Promise<void>((resolve) => (g.$entered = resolve));
+      let open!: () => void;
+      g.$gate = new Promise<void>((resolve) => (open = resolve));
+      try {
+        await loader.pushDir("app");
+        await loader.setup();
+        const eagerLoad = loader.eagerLoad();
+        const failed = expect(eagerLoad).rejects.toThrow("boom");
+        await entered;
+        let written = false;
+        const writing = writeArtifacts(loader).then(() => (written = true));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(written).toBe(false);
+        open();
+        await failed;
+        await writing;
+        await loader.unload();
+
+        File.write("app/admin/thing.ts", "export class Thing {}");
+        await loader.setup();
+        await loader.eagerLoad();
+        const admin = new Cref(Object, "Admin").get() as object;
+        expect(new Cref(admin, "Thing").get()).toBeTypeOf("function");
+      } finally {
+        delete g.$entered;
+        delete g.$gate;
+      }
+    });
+  });
 });

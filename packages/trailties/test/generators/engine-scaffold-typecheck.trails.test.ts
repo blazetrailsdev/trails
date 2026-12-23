@@ -1,14 +1,54 @@
 import { describe, expect, it } from "vitest";
+import ts from "typescript-5";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { init } from "@blazetrails/trails-tsc/ts-plugin";
 import { quietly } from "@blazetrails/activesupport/testing/stream";
 import { TRAILS_FRAMEWORK_ROOT } from "../support/isolation/paths.js";
 import { PluginHelpers } from "../support/plugin-helpers.js";
 
 async function appendTo(file: string, text: string): Promise<void> {
   await File.writeAsync(file, `${await File.readAsync(file)}${text}`);
+}
+
+async function editorDiagnostics(): Promise<string[]> {
+  const cwd = Dir.pwd();
+  const { config } = ts.readConfigFile(File.join(cwd, "tsconfig.json"), ts.sys.readFile);
+  const { fileNames, options } = ts.parseJsonConfigFileContent(config, ts.sys, cwd);
+  const host: ts.LanguageServiceHost = {
+    getScriptFileNames: () => fileNames,
+    getScriptVersion: () => "1",
+    getScriptSnapshot: (file) => {
+      const text = ts.sys.readFile(file);
+      return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text);
+    },
+    getCurrentDirectory: () => cwd,
+    getCompilationSettings: () => options,
+    getDefaultLibFileName: (o) => ts.getDefaultLibFilePath(o),
+    fileExists: ts.sys.fileExists,
+    readFile: ts.sys.readFile,
+    readDirectory: ts.sys.readDirectory,
+    directoryExists: ts.sys.directoryExists,
+    getDirectories: ts.sys.getDirectories,
+    realpath: ts.sys.realpath,
+  };
+  const service = await new Promise<ts.LanguageService>((resolve) => {
+    const created = init({ typescript: ts }).create({
+      languageService: ts.createLanguageService(host),
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => cwd, refreshDiagnostics: () => resolve(created) },
+      config: config.compilerOptions.plugins[0],
+    });
+  });
+  return fileNames.flatMap((file) =>
+    service.getSemanticDiagnostics(file).map((d) => {
+      const before = ts.sys.readFile(file)!.slice(0, d.start).split("\n");
+      const message = ts.flattenDiagnosticMessageText(d.messageText, "\n");
+      return `${file.slice(cwd.length + 1)}(${before.length},${before.at(-1)!.length + 1}): error TS${d.code}: ${message}`;
+    }),
+  );
 }
 
 describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
@@ -76,6 +116,38 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
       }
     });
   }
+
+  it("reports in the editor what trails build reports inside a --mountable engine", async () => {
+    const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+    try {
+      await new PluginHelpers().withNewPlugin(`${root}/bukkits`, "--mountable", async () => {
+        await quietly(() =>
+          rbFBackquote(`bin/trails g scaffold product_line title:string;
+            bin/trails g model admin/thing name:string;
+            bin/trails db:migrate`),
+        );
+        await appendTo(
+          "app/models/bukkits/admin/thing.ts",
+          "export const name: string | null = new Thing().name;\n",
+        );
+        expect(await rbFBackquote("bin/trails build 2>&1")).toBe("");
+        expect(await editorDiagnostics()).toEqual([]);
+
+        const model = "app/models/bukkits/product-line.ts";
+        const line = (await File.readAsync(model)).split("\n").length;
+        await appendTo(model, "export const title: number = new ProductLine().title;\n");
+        const message = "error TS2322: Type 'string | null' is not assignable to type 'number'.";
+        expect(await rbFBackquote("bin/trails build 2>&1")).toContain(
+          `${model}(${line},14): ${message}`,
+        );
+        expect(await editorDiagnostics()).toEqual([
+          expect.stringContaining(`${model}(${line},14): ${message}`),
+        ]);
+      });
+    } finally {
+      await FileUtils.rmRfAsync(root);
+    }
+  });
 
   it("types an isolated engine's route helpers on its own classes and the host's mounted proxy", async () => {
     const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));

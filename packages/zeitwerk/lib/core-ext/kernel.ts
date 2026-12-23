@@ -47,7 +47,7 @@ export async function _installResolveHook(loader: Loader): Promise<void> {
   }
   _resolveHookInstalled = true;
 
-  adapter.registerGenerationalLoader((path) => _reloadingLoader(path)?._generation);
+  adapter.registerGenerationalLoader(_generationOf);
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -64,6 +64,18 @@ function _reloadingLoader(path: string): Loader | undefined {
     }
   }
   return undefined;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function _generationOf(path: string): number | undefined {
+  const loader = _reloadingLoader(path);
+  if (loader === undefined) return undefined;
+  for (const [realRoot, rootDir] of Object.entries(loader._realRoots)) {
+    if (!path.startsWith(`${realRoot}${getPath().sep}`)) continue;
+    const loaded = loader._loadedGenerations[rootDir + path.slice(realRoot.length)];
+    if (loaded !== undefined) return loaded === 1 ? undefined : loaded;
+  }
+  return loader._generation;
 }
 
 /** @noRailsEquivalent PERMANENT */

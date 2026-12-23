@@ -177,6 +177,11 @@ export class Loader {
    * @noRailsEquivalent PERMANENT
    */
   _realRoots: Record<string, string>;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _loadedGenerations: Record<string, number>;
 
   /** @inlinedFrom Zeitwerk::Loader::Config#initialize zeitwerk/v2.8.1/lib/zeitwerk/loader/config.rb:100-117 */
   constructor() {
@@ -219,6 +224,7 @@ export class Loader {
     this.dirsAutoloadMonitor = new Monitor();
     this._generation = 1;
     this._realRoots = {};
+    this._loadedGenerations = {};
 
     Registry.loaders.register(this);
   }

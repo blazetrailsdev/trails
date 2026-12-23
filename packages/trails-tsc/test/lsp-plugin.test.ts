@@ -181,4 +181,42 @@ describe("lspPluginInit models", () => {
       expect(host.getScriptVersion(post)).not.toBe("1");
     },
   );
+
+  it(
+    "reports a diagnostic below a model's inserted declarations at its source line",
+    { timeout: 30_000 },
+    async () => {
+      const app = path.resolve(import.meta.dirname, "plugins/fixtures/declare-free");
+      const post = path.join(app, "app/models/post.ts");
+      const files = Object.fromEntries(
+        [
+          "app/models/base.ts",
+          "app/models/application-record.ts",
+          "app/models/post.ts",
+          "db/schema.ts",
+        ]
+          .map((rel) => path.join(app, rel))
+          .map((file) => [file, fs.readFileSync(file, "utf8")]),
+      );
+      files[post] += 'export const broken: number = "x";\n';
+      const host = makeHost(files);
+      host.getDefaultLibFileName = () => "/lib.d.ts";
+      const service = init({ typescript: ts }).create({
+        ...baseInfo(host),
+        languageService: ts.createLanguageService(host),
+        project: { getCurrentDirectory: () => app },
+      });
+      const starts = (): (number | undefined)[] =>
+        service
+          .getSemanticDiagnostics(post)
+          .filter((d) => d.code === 2322)
+          .map((d) => d.start);
+      expect(starts()).toEqual([files[post].indexOf("broken")]);
+      await vi.waitFor(() => expect(host.getScriptVersion(post)).not.toBe("1"), {
+        timeout: 20_000,
+      });
+      expect(host.readFile(post)).toContain("get title()");
+      expect(starts()).toEqual([files[post].indexOf("broken")]);
+    },
+  );
 });

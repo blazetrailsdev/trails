@@ -25,6 +25,7 @@ export const Callbacks = {
 
       this.log(() => `constant ${cref} loaded from file ${file}`);
       if (this.isReloadingEnabled()) this.toUnload[file] = cref;
+      else this._loadedGenerations[file] = this._generation;
       if (Object.keys(this.onLoadCallbacks).length !== 0) {
         await this.runOnLoadCallbacks(cref.path(), cref.get(), file);
       }

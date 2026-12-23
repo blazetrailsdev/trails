@@ -153,7 +153,7 @@ export async function writeArtifacts(
   loader: Loader,
   outDir: string = ".trails/autoload",
 ): Promise<string> {
-  const manifest = await buildManifest(loader);
+  const manifest = await loader.mutex.synchronize(() => buildManifest(loader));
   const root = manifestRoot(loader);
   const dir = File.join(File.expandPath(outDir, root), loader.tag);
   const fs = getFs();

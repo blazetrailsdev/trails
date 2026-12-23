@@ -98,6 +98,66 @@ describe("activerecord-cli ts-plugin inputs", () => {
     expect(text()).not.toContain("get title()");
   });
 
+  it("types fixture accessors and a namespace's table prefix, and re-reads both", () => {
+    const model = "/app/app/models/admin/post.ts";
+    const helper = "/app/test/test-helper.ts";
+    const files: Record<string, string> = {
+      [model]:
+        'import { Base } from "@blazetrails/activerecord";\nexport class Post extends Base {}\n',
+      [helper]:
+        'import { TestCase } from "@blazetrails/activesupport/test-case";\nTestCase.fixtures(":all");\nexport const broken: number = "x";\n',
+      "/app/db/schema.ts":
+        'await Schema.get(8).define({ version: 1 }, async (ctx) => {\n  await ctx.createTable("admin_posts", {}, (t) => {\n    t.string("title");\n  });\n});\n',
+      "/app/test/fixtures/admin/posts.yml": "one:\n  title: t\n",
+      "/app/test/fixtures/files/upload.yml": "ignored: 1\n",
+      "/app/.trails/table-name-prefixes.generated.json": '{ "app/models/admin/post.ts": "admin_" }',
+    };
+    const versions: Record<string, number> = {};
+    const edit = (f: string, text: string): void => {
+      files[f] = text;
+      versions[f] = (versions[f] ?? 0) + 1;
+    };
+    const host = {
+      getScriptFileNames: () => [model, helper],
+      getScriptVersion: (f: string) => String(versions[f] ?? 0),
+      getScriptSnapshot: (f: string) =>
+        files[f] === undefined ? undefined : ts.ScriptSnapshot.fromString(files[f]),
+      readFile: (f: string) => files[f],
+      readDirectory: (dir: string, extensions: string[]) =>
+        Object.keys(files).filter(
+          (f) => f.startsWith(`${dir}/`) && extensions.some((ext) => f.endsWith(ext)),
+        ),
+      getCurrentDirectory: () => "/app",
+      getCompilationSettings: () => ({ noLib: true, noResolve: true }),
+      getDefaultLibFileName: () => "/lib.d.ts",
+      fileExists: (f: string) => files[f] !== undefined,
+    } as unknown as ts.LanguageServiceHost;
+    const service = init({ typescript: ts }).create({
+      languageService: ts.createLanguageService(host),
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => "/app" },
+      config: {},
+    });
+    const text = (f: string): string => {
+      const snap = host.getScriptSnapshot(f)!;
+      return snap.getText(0, snap.getLength());
+    };
+    expect(text(model)).toContain("get title()");
+    expect(text(helper)).toMatch(/"admin_posts": __TrailsFixtureSetAccessor<.*, "one">;/u);
+    expect(text(helper)).not.toContain("upload");
+    const [broken] = service.getSemanticDiagnostics(helper).filter((d) => d.code === 2322);
+    expect(broken.start).toBe(files[helper].indexOf("broken"));
+    const names = service.getNavigationTree(helper).childItems?.map((item) => item.text);
+    expect(names).toEqual(["broken", "TestCase"]);
+
+    const before = host.getScriptVersion(helper);
+    edit("/app/test/fixtures/admin/posts.yml", "one:\n  title: t\n\ntwo:\n  title: u\n");
+    expect(host.getScriptVersion(helper)).not.toBe(before);
+    expect(text(helper)).toContain('"one" | "two"');
+    edit("/app/.trails/table-name-prefixes.generated.json", "{}");
+    expect(text(model)).not.toContain("get title()");
+  });
+
   it("reads a model extending an aliased Base and ignores extends clauses in strings", () => {
     const files = new Map([
       [

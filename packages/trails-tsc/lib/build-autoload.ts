@@ -2,6 +2,7 @@ import ts from "typescript-5";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { block } from "@blazetrails/ruby-compat/hash";
@@ -126,6 +127,7 @@ export async function buildAutoload({
 /** @noRailsEquivalent PERMANENT */
 export async function watchAutoload(
   onError: (err: Error) => void = () => {},
+  lock: Mutex = new Mutex(),
 ): Promise<{ close(): Promise<void> }> {
   const loaders = [...Registry.loaders];
   const dirs = loaders.flatMap((loader) => Object.keys(loader.roots));
@@ -137,7 +139,9 @@ export async function watchAutoload(
     block(async (_modified: string[], added: string[], removed: string[]) => {
       if (added.length === 0 && removed.length === 0) return;
       try {
-        for (const loader of loaders) await writeArtifacts(loader);
+        await lock.synchronize(async () => {
+          for (const loader of loaders) await writeArtifacts(loader);
+        });
       } catch (err) {
         onError(err instanceof Error ? err : new Error(String(err)));
       }

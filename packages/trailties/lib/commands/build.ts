@@ -3,7 +3,10 @@ import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { exit, runtime, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { safeConstantize } from "@blazetrails/activesupport";
 import { invoke } from "../command.js";
@@ -62,12 +65,15 @@ export class BuildCommand extends Base {
         await buildViews({ cwd, inPlace: true, types: check });
       }
       await buildAutoload({ cwd: appRoot, views: true, types: check });
-      const status = check ? await this.typecheck(cwd, appRoot, await this.tableNamePrefixes()) : 0;
+      const status = check
+        ? await this.typecheck(cwd, appRoot, await this.tableNamePrefixes(cwd))
+        : 0;
       if (status !== 0) exit(status);
       const openapi = this.options?.openapi;
       if (openapi != null) await invoke("openapi", openapi === "check" ? ["--check"] : []);
       return;
     }
+    const lock = new Mutex();
     let checking: Thread | null = null;
     let prefixes: Record<string, string> = {};
     const recheck = (): Thread => {
@@ -75,7 +81,7 @@ export class BuildCommand extends Base {
       return (checking = new Thread(async () => {
         await previous?.join();
         try {
-          prefixes = await this.tableNamePrefixes();
+          prefixes = await lock.synchronize(() => this.tableNamePrefixes(cwd));
         } catch (err) {
           report(err as Error);
         }
@@ -95,7 +101,7 @@ export class BuildCommand extends Base {
       );
     }
     await buildAutoload({ cwd: appRoot });
-    const autoload = await watchAutoload(report);
+    const autoload = await watchAutoload(report, lock);
     const interrupted = new Promise<void>((resolve) => trap("INT", () => resolve()));
     if (check) await recheck().join();
     await interrupted;
@@ -103,7 +109,7 @@ export class BuildCommand extends Base {
     await autoload.close();
   }
 
-  private async tableNamePrefixes(): Promise<Record<string, string>> {
+  private async tableNamePrefixes(cwd: string): Promise<Record<string, string>> {
     const prefixes: Record<string, string> = {};
     const Base = safeConstantize("ActiveRecord::Base") as typeof ActiveRecordBase | null;
     if (Base == null || !Trails.application?.isInitialized()) return prefixes;
@@ -120,6 +126,16 @@ export class BuildCommand extends Base {
       }
     } finally {
       await main.unload();
+    }
+    const rows = Object.entries(prefixes)
+      .filter(([, prefix]) => prefix !== "")
+      .map(([file, prefix]) => [getPath().relative!(cwd, file), prefix] as const)
+      .sort(([a], [b]) => (a < b ? -1 : 1));
+    const text = `${JSON.stringify(Object.fromEntries(rows), null, 2)}\n`;
+    const out = File.join(cwd, ".trails/table-name-prefixes.generated.json");
+    if (!(await File.isExistAsync(out)) || (await File.readAsync(out)) !== text) {
+      await FileUtils.mkdirPAsync(File.dirname(out));
+      await File.writeAsync(out, text);
     }
     return prefixes;
   }

@@ -90,6 +90,13 @@ or through its import, at the file's own URL: no `zeitwerk=` is stamped and no
 resolve hook runs in that process. A `registerCompiledFiles` table that brings
 its own import replaces the one registered for the same root.
 
+**A loader with reloading disabled keeps each loaded file at the generation it
+was loaded at.** `unload` leaves its constants seated and its files in
+`$LOADED_FEATURES`, so a later static import of such a file must reach the same
+module instance; only a file not loaded yet, one that raised included, is
+imported at the new generation (`Loader#_loadedGenerations`). `writeArtifacts`
+walks with the loader's own `autoloads`, so it holds `Loader#mutex`.
+
 `Config#tag` draws its random default on first read, not in the constructor:
 workerd refuses random bytes while modules evaluate, which is when a bundled
 application constructs its loaders.
