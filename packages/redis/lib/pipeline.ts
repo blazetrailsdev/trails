@@ -1,6 +1,6 @@
-import { include } from "@blazetrails/ruby-compat/include";
+import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbCBasicObject, rbInspect } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { Block, Client, Pipeline } from "./client.js";
 import { Commands, type AllCommands } from "./commands.js";
@@ -102,9 +102,13 @@ export class FutureNotReady extends RuntimeError {
   constructor() {
     super("Value will be available once the pipeline executes.");
   }
+
+  exception(): this {
+    return Object.isFrozen(this) ? rbObjDup(this) : this;
+  }
 }
 
-export class Future<T = unknown> {
+export class Future<T = unknown> extends rbCBasicObject {
   static readonly FutureNotReady: FutureNotReady = Object.freeze(new FutureNotReady());
 
   /** @internal */
@@ -117,6 +121,7 @@ export class Future<T = unknown> {
   protected _exception: boolean;
 
   constructor(command: unknown[], coerce: Block, exception: boolean) {
+    super();
     this._command = command;
     this._object = Future.FutureNotReady;
     this._coerce = coerce;
@@ -138,7 +143,9 @@ export class Future<T = unknown> {
   }
 
   get value(): T {
-    if (this._exception && this._object instanceof Error) throw this._object;
+    if (this._exception && this._object instanceof Error) {
+      throw this._object instanceof FutureNotReady ? this._object.exception() : this._object;
+    }
     return this._object as T;
   }
 }
