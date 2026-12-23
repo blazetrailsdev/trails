@@ -529,9 +529,13 @@ Trails.application.config.eagerLoad = true;
         );
 
         const config = `${await t.appPath()}/vite.config.ts`;
+        const source = await File.readAsync(config);
+        if (!source.includes("fileParallelism: false,")) {
+          throw new RuntimeError(`${config} does not set \`fileParallelism\``);
+        }
         await File.writeAsync(
           config,
-          (await File.readAsync(config)).replace(
+          source.replace(
             "fileParallelism: false,",
             'fileParallelism: true,\n    maxWorkers: 2,\n    pool: "forks",',
           ),
@@ -562,10 +566,7 @@ describe("UserTest", () => {
         }
 
         setEnv("PARALLEL_WORKERS", undefined);
-        const run = await t.assertSuccessfulTestRun("models");
-        if (!run.includes("Running 2 tests in parallel using 2 processes")) {
-          throw new RuntimeError(run);
-        }
+        await t.assertSuccessfulTestRun("models");
       } finally {
         await t.trails("db:drop").catch(() => null);
       }

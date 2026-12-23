@@ -130,7 +130,6 @@ describe("buildViews initializers", () => {
       fs.mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true });
       fs.writeFileSync(path.join(cwd, rel), body);
     };
-    const controllers = path.join(cwd, "engine/app/controllers");
     write(
       "engine/app/controllers/bukkits/plans-controller.ts",
       "export class PlansController {}\n",
@@ -139,7 +138,7 @@ describe("buildViews initializers", () => {
     write("app/views/bukkits/plans/index.html.tse", "engine");
     write("app/views/layouts/bukkits/application.html.tse", "layout");
     write(
-      "engine/test/controllers/bukkits/plans-controller.test.ts",
+      "test/support/plans-test-case.ts",
       `export class PlansControllerTest {
   static { include(this, (constGet(Object, "Bukkits::Engine") as any).routes().urlHelpers()); }
 }
@@ -149,17 +148,30 @@ export class OtherTest {
 export class ImportedTest {
   static { include(this, Engine.routes().urlHelpers()); }
 }
+export class ScopedTest {
+  static { include(this, Bukkits.Engine.instance().routes().urlHelpers()); }
+}
 export class HostTest {
   static { include(this, Trails.application.routes().urlHelpers()); }
 }
 `,
     );
-    const engineRoutes = { namedRoutes: { helperNames: () => ["plansPath"] } };
+    const engineRoutes = { namedRoutes: { helperNames: () => ["plansPath", "plansUrl"] } };
+    write(
+      "engine/app/mailers/bukkits/plan-mailer.ts",
+      'import { ActionMailer } from "@blazetrails/actionmailer";\nexport class PlanMailer extends ActionMailer.Base {}\n',
+    );
+    write(
+      "engine/test/own.test.ts",
+      "export class OwnTest {\n  static { include(this, Engine.routes().urlHelpers()); }\n}\n",
+    );
     class Engine {
       config = { defaultScope: { module: "bukkits" } };
       isolated = () => true;
       root = () => path.join(cwd, "engine");
-      paths = () => ({ get: () => ({ existent: () => [controllers] }) });
+      paths = () => ({
+        get: (dir: string) => ({ existent: () => [path.join(cwd, "engine", dir)] }),
+      });
       routes = () => engineRoutes;
     }
     class Mounted {
@@ -168,13 +180,14 @@ export class HostTest {
       }
       bukkits() {}
     }
+    Object.defineProperty(Engine, "name", { value: "Bukkits::Engine" });
     global.TrailsTscBase = class {};
     const { app } = application(cwd, true, ["auditsPath"]);
     seats.Trails = {
       Engine,
       application: {
         ...app,
-        paths: () => ({ get: () => ({ existent: () => [path.join(cwd, "app/controllers")] }) }),
+        paths: () => ({ get: () => ({ existent: () => [] }) }),
         railties: () => [new Engine()],
         routes: () => ({ ...app.routes(), mountedHelpers: () => Mounted }),
       },
@@ -187,30 +200,39 @@ export class HostTest {
       "utf8",
     );
     const interfaces = Object.fromEntries(
-      [...augmentation.matchAll(/interface (\w+)[^{]*\{\n(.*?)\n\s*\}/gsu)].map((m) => [
-        m[1],
-        m[2],
-      ]),
+      [
+        ...augmentation
+          .replace(/(actionmailer" \{\n\s*interface )Base/u, "$1MailerBase")
+          .matchAll(/interface (\w+)[^{]*\{\n(.*?)\n\s*\}/gsu),
+      ].map((m) => [m[1], m[2]]),
     );
     expect(Object.keys(interfaces)).toEqual([
       "Base",
       "API",
+      "MailerBase",
       "IntegrationTest",
       "SystemTestCase",
       "PlansController",
+      "PlanMailer",
       "PlansControllerTest",
       "ImportedTest",
+      "ScopedTest",
     ]);
     expect(interfaces.Base).toMatch(/^\s*auditsPath\(/mu);
     expect(interfaces.Base).not.toMatch(/^\s*plansPath\(/mu);
     expect(interfaces.Base).toMatch(/readonly bukkits: .*\{ plansPath\(/u);
-    expect(interfaces.PlansController.trim()).toBe("plansPath(...args: unknown[]): string;");
+    expect(interfaces.PlansController).toMatch(/^\s*plansPath\(.*\n\s*plansUrl\(/u);
+    expect(interfaces.PlanMailer.trim()).toBe("plansUrl(...args: unknown[]): string;");
+    expect(interfaces.MailerBase).not.toMatch(/^\s*auditsPath\(/mu);
+    expect(interfaces.MailerBase).toMatch(/readonly bukkits: /u);
     expect(augmentation).toContain('"../engine/app/controllers/bukkits/plans-controller.js"');
 
     const shim = (rel: string) =>
       fs.readFileSync(path.join(cwd, ".trails/views", `${rel}.html.tse.ts`), "utf8");
     for (const rel of ["bukkits/plans/index", "layouts/bukkits/application"]) {
-      expect(shim(rel)).toContain("{ plansPath(...args: unknown[]): string; readonly bukkits");
+      expect(shim(rel)).toContain(
+        "{ plansPath(...args: unknown[]): string; plansUrl(...args: unknown[]): string; readonly bukkits",
+      );
     }
     expect(shim("audits/show")).toContain(
       "{ auditsPath(...args: unknown[]): string; readonly bukkits",

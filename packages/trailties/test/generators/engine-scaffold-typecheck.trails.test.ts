@@ -59,14 +59,35 @@ export class ${name} extends ActionController.Base {
           host,
           controller("HostsController", "this.bukkits.productLinesPath()"),
         );
+        const mailer = (
+          name: string,
+          body: string,
+        ) => `import { ActionMailer } from "@blazetrails/actionmailer";
+
+export class ${name} extends ActionMailer.Base {
+  link() {
+    return ${body};
+  }
+}
+`;
+        await File.writeAsync(
+          "app/mailers/bukkits/own-mailer.ts",
+          mailer("OwnMailer", "[this.productLinesUrl(), this.mainApp.bukkitsUrl()]"),
+        );
+        const hostMailer = "test/dummy/app/mailers/hosts-mailer.ts";
+        await File.writeAsync(hostMailer, mailer("HostsMailer", "this.bukkits.productLinesUrl()"));
         expect(await rbFBackquote("bin/trails build 2>&1")).toBe("");
 
         await File.writeAsync(host, controller("HostsController", "this.productLinesPath()"));
+        await File.writeAsync(hostMailer, mailer("HostsMailer", "this.productLinesUrl()"));
         const output = await rbFBackquote("bin/trails build 2>&1");
         expect(output).toMatch(
           /hosts-controller\.ts.*Property 'productLinesPath' does not exist on type 'HostsController'/,
         );
-        expect(output).not.toMatch(/own-controller/);
+        expect(output).toMatch(
+          /hosts-mailer\.ts.*Property 'productLinesUrl' does not exist on type 'HostsMailer'/,
+        );
+        expect(output).not.toMatch(/own-(controller|mailer)/);
       });
     } finally {
       await FileUtils.rmRfAsync(root);
