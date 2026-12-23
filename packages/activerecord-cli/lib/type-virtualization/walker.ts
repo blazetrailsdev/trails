@@ -80,6 +80,7 @@ export interface ClassInfo {
   serializedColumns: Set<string>;
   skipTimeZoneConversionForAttributes?: Set<string>;
   tableName?: string;
+  tableNamePrefix?: string;
 }
 
 export interface WalkOptions {

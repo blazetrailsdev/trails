@@ -68,15 +68,16 @@ export async function buildAutoload({
     application.autoloaders?.main?.enableReloading();
   }
   if (views && application != null) {
+    const viewsDirs: string[] = [];
     for (const dir of application.paths?.().get("app/views")?.existent() ?? []) {
       if ((await File.isDirectoryAsync(dir)) && `${dir}/`.includes("/app/views/")) {
-        await buildViews({
-          cwd: application.config.root?.toString() ?? cwd,
-          viewsDir: dir,
-          inPlace: true,
-          types,
-        });
+        viewsDirs.push(dir);
       }
+    }
+    if (types && viewsDirs.length === 0) viewsDirs.push("app/views");
+    for (const viewsDir of viewsDirs) {
+      const root = application.config.root?.toString() ?? cwd;
+      await buildViews({ cwd: root, viewsDir, inPlace: true, types });
     }
   }
   if (application != null && !application.isInitialized?.()) {

@@ -67,6 +67,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/jbuilder", "../jbuilder/lib/jbuilder.ts"],
   ["@blazetrails/lexxy", "../lexxy/lib/lexxy.ts"],
   ["@blazetrails/hashie", "../hashie/lib/hashie.ts"],
+  ["@blazetrails/oauth2", "../oauth2/lib/oauth2.ts"],
   ["@blazetrails/omniauth", "../omniauth/lib/index.ts"],
   [
     "@blazetrails/omniauth-rails-csrf-protection",

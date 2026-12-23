@@ -86,7 +86,11 @@ describe("virtualize — deltas", () => {
       my_engine_product_lines: { title: "string" },
       a_b_product_lines: { title: "string" },
     };
-    const tableNamePrefixes = { bukkits: "bukkits_", my_engine: "my_engine_", "a/b": "a_b_" };
+    const tableNamePrefixes = {
+      "app/models/bukkits/product-line.ts": "bukkits_",
+      "app/models/my-engine/product-line.ts": "my_engine_",
+      "app/models/a/b/product-line.ts": "a_b_",
+    };
     for (const file of [
       "app/models/bukkits/product-line.ts",
       "app/models/my-engine/product-line.ts",
@@ -100,6 +104,25 @@ describe("virtualize — deltas", () => {
       tableNamePrefixes,
     });
     expect(text).not.toMatch(/get title/);
+  });
+
+  test("tableNamePrefixes prefixes only the default table name of a base class", () => {
+    const models: ModelTable[] = [];
+    const src =
+      "export class ProductLine extends Base {}\n" +
+      "export class Special extends ProductLine {}\n" +
+      'export class Own extends Base { static override tableName = "mine"; }\n';
+    virtualize(src, "app/models/bukkits/product-line.ts", {
+      isModelClass: () => true,
+      tableNamePrefixes: { "app/models/bukkits/product-line.ts": "bukkits_" },
+      onModel: (m) => models.push({ ...m, superName: m.superName ?? "Root" }),
+    });
+    models.push({ ...models[0], className: "Base", superName: undefined, abstract: true });
+    expect(missingTables(models, {}).map((m) => m.tableName)).toEqual([
+      "bukkits_product_lines",
+      "bukkits_product_lines",
+      "mine",
+    ]);
   });
 
   test("schemaColumnsByTable injects declares for columns without attribute()", () => {

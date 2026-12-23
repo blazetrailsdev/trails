@@ -28,6 +28,7 @@ import { BundleHelper } from "./bundle-helper.js";
 import { TSort } from "@blazetrails/ruby-compat/tsort";
 
 export type AppBaseOptions = GeneratorOptions & {
+  devServer?: "in-process";
   appPath: string;
   name?: string;
   database?: DatabaseName;
@@ -536,6 +537,7 @@ ${requireStatements.join("\n")}`;
   packageEntries(): PackageEntry[] {
     return [
       this.trailsPackageEntry(),
+      this.assetPipelinePackageEntry(),
       this.databasePackageEntry(),
       this.javascriptPackageEntry(),
       this.hotwirePackageEntry(),
@@ -574,11 +576,10 @@ ${requireStatements.join("\n")}`;
 
   /** @internal */
   protected assetPipelinePackageEntry(): PackageEntry | undefined {
-    if (!this.skipAssetPipeline()) {
-      return PackageEntry.floats(
-        "@blazetrails/vite-plugin-trails",
-        "The asset pipeline for Trails, served by Vite",
-      );
+    if (!this.skipAssetPipeline() || this.options.devServer === "in-process") {
+      const name = "@blazetrails/vite-plugin-trails";
+      if (this.trailsPrerelease()) return this.trailsPackageEntry([name])[0];
+      return PackageEntry.floats(name, "The asset pipeline for Trails, served by Vite");
     }
   }
 
@@ -592,8 +593,8 @@ ${requireStatements.join("\n")}`;
    * @missingRailsArgs github — PERMANENT
    * @missingRailsArgs version — PERMANENT
    */
-  trailsPackageEntry(): PackageEntry[] {
-    return this.trailsPackages().map((name) => {
+  trailsPackageEntry(names = this.trailsPackages()): PackageEntry[] {
+    return names.map((name) => {
       let entry: PackageEntry;
       if (this.options.dev) {
         entry = PackageEntry.path(
@@ -1070,7 +1071,6 @@ const TRAILS_PACKAGES: TrailsPackage[] = [
   ["@blazetrails/activerecord-cli"],
   ["@blazetrails/sqlite3", (g) => g.options.skipActiveRecord || g.database.name !== "sqlite3"],
   ["@blazetrails/trails-tsc"],
-  ["@blazetrails/vite-plugin-trails"],
   ["@blazetrails/image-processing", (g) => g.options.skipActiveStorage],
 ];
 

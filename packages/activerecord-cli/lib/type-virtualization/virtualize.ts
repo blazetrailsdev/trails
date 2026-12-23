@@ -6,8 +6,7 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { pluralize, underscore } from "@blazetrails/activesupport";
-import { synthesizeDeclares, tableNameFor } from "./synthesize.js";
+import { defaultTableName, synthesizeDeclares } from "./synthesize.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
 const INCLUDED_ALIAS = "__TrailsIncluded";
@@ -51,6 +50,7 @@ export interface ModelTable {
   superName?: string;
   superKey?: string;
   tableName?: string;
+  tableNamePrefix?: string;
   dynamicTableName: boolean;
   abstract: boolean;
   optedOut: boolean;
@@ -89,7 +89,8 @@ export function missingTables(
     if (!parentOf(base) && !rooted) continue;
     if (base !== m && base.optedOut) continue;
     if (m.dynamicTableName || base.dynamicTableName) continue;
-    const tableName = m.tableName ?? base.tableName ?? pluralize(underscore(base.className));
+    const tableName =
+      m.tableName ?? base.tableName ?? defaultTableName(base.className, base.tableNamePrefix);
     const scope = scopeFor(scopes, function* () {
       const seen = new Set<ModelTable>();
       let cur: ModelTable | undefined = m;
@@ -139,16 +140,7 @@ export function virtualize(
   using retained = ts.tsParser().createSourceFile(fileName, originalText);
   const sf = retained.sourceFile;
   const classes = walk(sf, options);
-  const namespace = /\/models\/(.+)\/[^/]+$/.exec(fileName)?.[1];
-  const prefix =
-    namespace === undefined ? undefined : options.tableNamePrefixes?.[underscore(namespace)];
-  if (prefix !== undefined) {
-    for (const info of classes) {
-      if (info.tableName === undefined && !info.dynamicTableName) {
-        info.tableName = `${prefix}${tableNameFor(info)}`;
-      }
-    }
-  }
+  for (const info of classes) info.tableNamePrefix = options.tableNamePrefixes?.[fileName];
   const { superNameOf: inFileSuperNameOf, ancestorsOf } = buildInheritance(classes);
   const superNameOf: ReadonlyMap<string, string> = (() => {
     if (!options.globalSuperNameOf) return inFileSuperNameOf;
@@ -203,6 +195,7 @@ export function virtualize(
       superName: inFileSuperNameOf.get(info.name),
       superKey: options.modelSuperKeys?.get(classKey(fileName, info.name)),
       tableName: info.tableName,
+      tableNamePrefix: info.tableNamePrefix,
       dynamicTableName: info.dynamicTableName,
       abstract: info.abstract,
       optedOut: info.skip || info.noSchema,

@@ -490,9 +490,9 @@ export class PluginGenerator extends AppBase {
   }
 
   /** @internal */
-  override trailsPackageEntry(): PackageEntry[] {
+  override trailsPackageEntry(names = this.trailsPackages()): PackageEntry[] {
     if (this.trailsPrerelease()) {
-      return super.trailsPackageEntry().map((entry) => {
+      return super.trailsPackageEntry(names).map((entry) => {
         const dup = rbObjDup(entry);
         dup.comment =
           "Your gem is dependent on a prerelease version of Trails. Once you can lock this\ndependency down to a specific version, move it to your gemspec.\n";
@@ -502,14 +502,17 @@ export class PluginGenerator extends AppBase {
     return [];
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm assign — PERMANENT
+   */
   protected simplifyPackageEntries(
     ...packageEntries: Array<PackageEntry | PackageEntry[] | undefined>
   ): PackageEntry[] {
     return packageEntries
       .flat()
       .filter((entry) => entry != null)
-      .map((entry) => PackageEntry.floats(entry.name));
+      .map((entry) => Object.assign(PackageEntry.floats(entry.name), { options: entry.options }));
   }
 
   /** @internal */

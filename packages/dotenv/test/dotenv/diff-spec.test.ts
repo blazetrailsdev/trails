@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "../spec-helper.js";
 
 import { Dotenv } from "../../lib/dotenv.js";
 

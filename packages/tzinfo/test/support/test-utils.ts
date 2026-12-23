@@ -1,6 +1,6 @@
 import { expect, vi } from "vitest";
 import { DateTime, Time } from "@blazetrails/date";
-import { Encoding, Rational, rbPlus } from "@blazetrails/ruby-compat";
+import { Encoding, Rational, rbEql, rbPlus } from "@blazetrails/ruby-compat";
 import {
   DateTimeWithOffset,
   TimeWithOffset,
@@ -341,13 +341,18 @@ export function timeTypesHelpers(
   }
 }
 
+export function timeTypesTest(...args: Parameters<typeof timeTypesHelpers>): void {
+  timeTypesHelpers(...args);
+}
+
 export function testEncodings(...names: string[]): TestEncoding[] {
   return names.map((n) => new TestEncoding(n));
 }
 
 export function assertArraySameItems(expected: readonly unknown[], actual: readonly unknown[]) {
   const condition =
-    expected.length === actual.length && expected.filter((x) => !actual.includes(x)).length === 0;
+    expected.length === actual.length &&
+    expected.filter((x) => !actual.some((y) => rbEql(x, y))).length === 0;
   expect(condition).toBeTruthy();
 }
 

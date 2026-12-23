@@ -733,7 +733,8 @@ export class Time extends rbCTime {
 
   static #zoneLocaltime(zone: object, time: Time): Time | null {
     if (!rbObjRespondTo(zone, "utcToLocal")) return null;
-    const local = (zone as { utcToLocal(tm: Time): unknown }).utcToLocal(time);
+    const tm = Time.#atInstant(time.#epochNs - BigInt(time.nsec), "UTC");
+    const local = (zone as { utcToLocal(tm: Time): unknown }).utcToLocal(tm);
     const s =
       local instanceof Time
         ? local.toI() + (local.#localZone ? 0 : local.utcOffset)
@@ -747,7 +748,7 @@ export class Time extends rbCTime {
       rbObjClass(time) as typeof Time,
     );
     t.#zoneObject = zone;
-    Time.#zoneSetDst(zone, t, time);
+    Time.#zoneSetDst(zone, t, tm);
     return t;
   }
 

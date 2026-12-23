@@ -79,4 +79,30 @@ describe("Trailtie (trails-only)", () => {
     expect(list.indexOf(Late)).toBeGreaterThan(list.indexOf(Early));
     expect(list.every((s) => !s.isAbstractRailtie())).toBe(true);
   });
+
+  it("sends a class-level read or write of an instance attribute to the instance", () => {
+    class Foo extends Trailtie {
+      declare static files: string[];
+      declare static plain: number;
+      declare static greet: (name: string) => string;
+      private _files: string[] = [];
+      get files(): string[] {
+        return this._files;
+      }
+      set files(files: string[]) {
+        this._files = files;
+      }
+      greet(name: string): string {
+        return `hello ${name}`;
+      }
+    }
+    Trailtie.register(Foo);
+    Foo.files = ["a"];
+    Foo.files.push("b");
+    expect(Object.hasOwn(Foo, "files")).toBe(false);
+    expect(Foo.instance().files).toEqual(["a", "b"]);
+    expect(Foo.greet("you")).toBe("hello you");
+    Foo.plain = 1;
+    expect(Object.hasOwn(Foo, "plain")).toBe(true);
+  });
 });

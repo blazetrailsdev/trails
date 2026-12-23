@@ -1,11 +1,13 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath } from "node:url";
+<% if (this.assetPipelinePackageEntry()) { -%>
 import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
+<% } -%>
 import { defineConfig } from "vite";
 
 export default defineConfig({
   root: "app",
-  plugins: [trailsPlugin(<% if (this.options.devServer === "in-process") { %>{ server: true }<% } %>)],
+  plugins: [<% if (this.assetPipelinePackageEntry()) { %>trailsPlugin(<% if (this.options.devServer === "in-process") { %>{ server: true }<% } %>)<% } %>],
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
     fileParallelism: false,

@@ -1072,7 +1072,7 @@
     }
   },
   "dotenv": {
-    "rows": 8,
+    "rows": 10,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -1082,8 +1082,10 @@
       "missing-keys.ts::MissingKeys": "Dotenv::MissingKeys",
       "parser.ts::FormatError": "Dotenv::FormatError",
       "parser.ts::Parser": "Dotenv::Parser",
+      "replay-logger.ts::ReplayLogger": "Dotenv::ReplayLogger",
       "substitutions/command.ts::Command": "Dotenv::Substitutions::Command",
-      "substitutions/variable.ts::Variable": "Dotenv::Substitutions::Variable"
+      "substitutions/variable.ts::Variable": "Dotenv::Substitutions::Variable",
+      "trails.ts::Trails": "Dotenv::Trails"
     }
   },
   "et-orbi": {
@@ -1466,6 +1468,25 @@
       "xml/text.ts::Text": "Nokogiri::XML::Text",
       "xml/xpath-context.ts::XPathContext": "Nokogiri::XML::XPathContext",
       "xml/xpath/syntax-error.ts::SyntaxError": "Nokogiri::XML::XPath::SyntaxError"
+    }
+  },
+  "oauth2": {
+    "rows": 14,
+    "excluded": [],
+    "unwalked": [],
+    "residue": {
+      "auth-sanitizer/core.ts::Error": "OAuth2::AUTH_SANITIZER::Error",
+      "auth-sanitizer/core.ts::Sanitizer": "OAuth2::AUTH_SANITIZER",
+      "auth-sanitizer/filtered-attributes.ts::ClassMethods": "OAuth2::AUTH_SANITIZER::FilteredAttributes::ClassMethods",
+      "auth-sanitizer/filtered-attributes.ts::FilteredAttributes": "OAuth2::AUTH_SANITIZER::FilteredAttributes",
+      "auth-sanitizer/thing-filter.ts::ThingFilter": "OAuth2::AUTH_SANITIZER::ThingFilter",
+      "auth-sanitizer/version.ts::Version": "OAuth2::AUTH_SANITIZER::Version",
+      "snaky-hash/snake.ts::Snake": "SnakyHash::Snake",
+      "snaky-hash/snake.ts::SnakyModulizer": "SnakyHash::Snake::SnakyModulizer",
+      "snaky-hash/snaky-hash.ts::Error": "SnakyHash::Error",
+      "snaky-hash/string-keyed.ts::StringKeyed": "SnakyHash::StringKeyed",
+      "snaky-hash/symbol-keyed.ts::SymbolKeyed": "SnakyHash::SymbolKeyed",
+      "snaky-hash/version.ts::Version": "SnakyHash::Version"
     }
   },
   "omniauth": {
@@ -2156,7 +2177,7 @@
   },
   "turbo": { "rows": 4, "excluded": [], "unwalked": [], "residue": {} },
   "tzinfo": {
-    "rows": 54,
+    "rows": 55,
     "excluded": [],
     "unwalked": [],
     "residue": {
@@ -2197,6 +2218,7 @@
       "info-timezone.ts::InfoTimezone": "TZInfo::InfoTimezone",
       "linked-timezone.ts::LinkedTimezone": "TZInfo::LinkedTimezone",
       "offset-timezone-period.ts::OffsetTimezonePeriod": "TZInfo::OffsetTimezonePeriod",
+      "ruby-core-support.ts::RubyCoreSupport": "TZInfo::RubyCoreSupport",
       "string-deduper.ts::ConcurrentStringDeduper": "TZInfo::ConcurrentStringDeduper",
       "string-deduper.ts::StringDeduper": "TZInfo::StringDeduper",
       "string-deduper.ts::UnaryMinusGlobalStringDeduper": "TZInfo::UnaryMinusGlobalStringDeduper",

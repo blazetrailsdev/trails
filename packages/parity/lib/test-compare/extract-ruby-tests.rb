@@ -2549,7 +2549,7 @@ class TestExtractor
     recv = recv[1] if recv.is_a?(Array) && recv[0] == :method_add_arg
     return nil unless recv.is_a?(Array) &&
       ((recv[0] == :fcall && %w[expect expect_any_instance_of].include?(ident_name(recv[1]))) ||
-       (recv[0] == :vcall && ident_name(recv[1]) == "is_expected"))
+       (recv[0] == :vcall && %w[is_expected block_is_expected].include?(ident_name(recv[1]))))
     matcher = (positional_args(node[4]) || node[4])&.first
     matcher = matcher[1] if matcher.is_a?(Array) && matcher[0] == :method_add_block
     if matcher.is_a?(Array) && matcher[0] == :binary && matcher[1].is_a?(Array) &&

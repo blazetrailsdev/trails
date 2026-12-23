@@ -298,6 +298,8 @@ describe("vendor/sources.ts", () => {
       "omniauth",
       "omniauth-rails-csrf-protection",
       "devise-security",
+      "oauth2",
+      "snaky-hash",
       "dotenv",
     ]);
     expect(apiComparePackages()).toContain("i18n");

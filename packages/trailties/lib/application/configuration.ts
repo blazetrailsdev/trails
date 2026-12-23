@@ -57,9 +57,6 @@ type WeekDay =
   ":sunday" | ":monday" | ":tuesday" | ":wednesday" | ":thursday" | ":friday" | ":saturday";
 type LogLevel = "debug" | "info" | "warn" | "error" | "fatal" | "unknown";
 
-/** @noRailsEquivalent PERMANENT */
-export const LOAD_DEFAULTS_VERSION = "8.1";
-
 /**
  * @internal
  * @noRailsEquivalent PERMANENT

@@ -1,7 +1,13 @@
 import { TestCase } from "@blazetrails/activesupport/test-case";
+<% if (!this.assetPipelinePackageEntry()) { -%>
+import { setLoadImporter } from "@blazetrails/ruby-compat/load";
+<% } -%>
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 
 if (env.TRAILS_ENV == null) setEnv("TRAILS_ENV", "test");
+<% if (!this.assetPipelinePackageEntry()) { -%>
+setLoadImporter((url) => import(url));
+<% } -%>
 await import("../config/environment.ts");
 await import("@blazetrails/trailties/test-help");
 

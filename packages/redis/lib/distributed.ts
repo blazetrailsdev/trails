@@ -993,7 +993,7 @@ export class Distributed {
   }
 
   hexpire(...args: Parameters<Redis["hexpire"]>): ReturnType<Redis["hexpire"]> {
-    return this.nodeFor(args[0]).hexpire(...args) as ReturnType<Redis["hexpire"]>;
+    return this.nodeFor(args[0]).hexpire(...args);
   }
 
   httl(...args: Parameters<Redis["httl"]>): ReturnType<Redis["httl"]> {
@@ -1009,7 +1009,7 @@ export class Distributed {
   }
 
   hpexpire(...args: Parameters<Redis["hpexpire"]>): ReturnType<Redis["hpexpire"]> {
-    return this.nodeFor(args[0]).hpexpire(...args) as ReturnType<Redis["hpexpire"]>;
+    return this.nodeFor(args[0]).hpexpire(...args);
   }
 
   hpttl(...args: Parameters<Redis["hpttl"]>): ReturnType<Redis["hpttl"]> {

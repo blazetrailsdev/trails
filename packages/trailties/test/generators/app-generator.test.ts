@@ -23,7 +23,6 @@ import {
   linkFrameworkPackages,
   runAppUpdate,
 } from "./generators-test-helper.js";
-import { VERSION } from "../../lib/gem-version.js";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import { Generators } from "../../lib/generators.js";
@@ -133,7 +132,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
   it("app update", async () => {
     await t.runGenerator();
 
-    const defaultsPath = `config/initializers/new-framework-defaults-${VERSION.MAJOR}-${VERSION.MINOR}.ts`;
+    const defaultsPath = `config/initializers/new-framework-defaults-${Trails.RAILS_VERSION.MAJOR}-${Trails.RAILS_VERSION.MINOR}.ts`;
 
     t.assertNoFile(defaultsPath);
     t.assertNoFile("config/initializers/cors.ts");
@@ -169,7 +168,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
         {},
         () => runAppUpdate.call(t, t.destinationRoot, { flags: "--pretend --force" }),
       );
-      const defaultsPath = `config/initializers/new-framework-defaults-${VERSION.MAJOR}-${VERSION.MINOR}.ts`;
+      const defaultsPath = `config/initializers/new-framework-defaults-${Trails.RAILS_VERSION.MAJOR}-${Trails.RAILS_VERSION.MINOR}.ts`;
       t.assertNoFile(defaultsPath);
     });
   });
