@@ -2416,6 +2416,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
       '@blazetrails/hashie':
         specifier: workspace:*
         version: link:../hashie
@@ -2429,9 +2432,6 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
     devDependencies:
-      '@blazetrails/date':
-        specifier: workspace:*
-        version: link:../date
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers

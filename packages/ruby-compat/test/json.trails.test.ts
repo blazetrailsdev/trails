@@ -200,4 +200,9 @@ describe("JSON.generate of a Hash", () => {
   it("writes an empty Hash", () => {
     expect(JSON.generate(new Hash())).toBe("{}");
   });
+
+  it("is a plain object for a caller's own options", () => {
+    expect(new Hash().set("a", 1).toJSON({ escape: false })).not.toBeInstanceOf(Hash);
+    expect(new Hash().set("a", 1).toJSON({ escape: false })).toEqual({ a: 1 });
+  });
 });

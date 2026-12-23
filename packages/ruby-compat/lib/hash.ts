@@ -1266,6 +1266,9 @@ export type DefaultProc<K, V> = (hash: Hash<K, V>, key: K) => V;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type MapBoundaryReturn = any;
 
+/** @noRailsEquivalent PERMANENT — the `rb_obj_is_kind_of(opts, CState)` test (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1217`). */
+export const generatorState: unique symbol = Symbol("JSON::State");
+
 /**
  * A Ruby `Hash` carrying the `default` / `default_proc` seat a plain JS object
  * has nowhere to put: `Hash.new(obj)` stores a value returned for every miss,
@@ -1493,7 +1496,7 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   toJSON(state?: unknown): Record<string, V> {
-    if (state !== null && typeof state === "object") return this as never;
+    if ((state as { [generatorState]?: true } | null)?.[generatorState]) return this as never;
     const result = Object.create(null) as Record<string, V>;
     for (const [key, value] of this) {
       result[isSymbol(key) ? symbolToS(key) : String(key)] = value;

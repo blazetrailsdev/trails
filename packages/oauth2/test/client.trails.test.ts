@@ -1,8 +1,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Logger } from "@blazetrails/ruby-compat/logger";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AdapterRequest } from "../lib/connection.js";
 import { OAuth2 } from "../lib/oauth2.js";
 
 type Handler = (req: IncomingMessage, res: ServerResponse, body: string) => void;
@@ -130,5 +133,110 @@ describe("OAuth2::Client over fetch", () => {
     for (const secret of ["tok-secret", "ref-secret", "client-secret", "pkce-secret"]) {
       expect(output).not.toContain(secret);
     }
+  });
+
+  const params = (entries: Record<string, string>) => new Hash().update(entries) as never;
+
+  it("sends every pair of Hash params", async () => {
+    const sent: Record<string, string>[] = [];
+    const site = await listen((_req, res, body) => {
+      sent.push(Object.fromEntries(new URLSearchParams(body)));
+      res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end('{"access_token":"tok","refresh_token":"ref"}');
+    });
+    const client = new OAuth2.Client("abc", "def", { site });
+    const token = await client.getToken(params({ a: "1" }));
+    await client.authCode().getToken("c", params({ a: "1" }));
+    await client.clientCredentials().getToken(params({ a: "1" }));
+    await client.password().getToken("u", "p", params({ a: "1" }));
+    await token!.refresh(params({ a: "1" }));
+    expect(sent).toEqual([
+      { a: "1" },
+      { a: "1", grant_type: "authorization_code", code: "c" },
+      { a: "1", grant_type: "client_credentials" },
+      { a: "1", grant_type: "password", username: "u", password: "p" },
+      { a: "1", grant_type: "refresh_token", refresh_token: "ref" },
+    ]);
+  });
+
+  it("reads Hash params in the authorize and revoke URLs", async () => {
+    let revoked: string | undefined;
+    const site = await listen((req, res) => {
+      revoked = req.url;
+      res.end();
+    });
+    const client = new OAuth2.Client("abc", "def", { site });
+    expect(client.authCode().authorizeUrl(params({ a: "1" }))).toContain("a=1");
+    expect(client.implicit().authorizeUrl(params({ a: "1" }))).toContain("a=1");
+    expect(() => client.authCode().authorizeUrl(params({ client_secret: "x" }))).toThrow(
+      /client_secret is not allowed/,
+    );
+    await client.revokeToken("tok", "access_token", params({ a: "1" }));
+    expect(revoked).toBe("/oauth/revoke?a=1&token=tok&token_type_hint=access_token");
+  });
+
+  const adapted = (
+    adapter: (init: AdapterRequest) => void,
+    connectionOpts: Record<string, unknown> = {},
+  ) =>
+    new OAuth2.Client(
+      "abc",
+      "def",
+      { site: "https://api.example.com", connectionOpts },
+      (builder) =>
+        builder.adapter(async (_url, init) => {
+          adapter(init);
+          return { status: 200, headers: [], arrayBuffer: async () => "ok" };
+        }),
+    );
+
+  it("refuses openTimeout with the default adapter and gives it to another", async () => {
+    const connectionOpts = { request: { openTimeout: 1 } };
+    const client = new OAuth2.Client("abc", "def", { site: "http://127.0.0.1:1", connectionOpts });
+    await expect(client.request("get", "/")).rejects.toThrow(NotImplementedError);
+
+    let seen: AdapterRequest | undefined;
+    await adapted((init) => (seen = init), connectionOpts).request("get", "/");
+    expect(seen!.openTimeout).toBe(1);
+    expect(seen!.signal).toBeUndefined();
+  });
+
+  it.each(["DEPTH_ZERO_SELF_SIGNED_CERT", "CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID"])(
+    "does not raise ConnectionError for the TLS failure %s",
+    async (code) => {
+      const failure = new TypeError("fetch failed", { cause: { code, message: code } });
+      const client = adapted(() => {
+        throw failure;
+      });
+      await expect(client.request("get", "/")).rejects.toBe(failure);
+    },
+  );
+
+  describe("extractAccessToken", () => {
+    const getToken = async (extractAccessToken: () => unknown) => {
+      const site = await listen((_req, res) => {
+        res.writeHead(200, { "Content-Type": "application/json" }).end('{"access_token":"tok"}');
+      });
+      vi.spyOn(process.stderr, "write").mockReturnValue(true);
+      const client = new OAuth2.Client("abc", "def", { site, raiseErrors: false });
+      return client.getToken({}, {}, extractAccessToken);
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("may return a promise", async () => {
+      await expect(getToken(async () => "token")).resolves.toBe("token");
+      await expect(getToken(() => Promise.reject(new Error("no")))).resolves.toBeNull();
+    });
+
+    it("rescues a StandardError only", async () => {
+      await expect(
+        getToken(() => {
+          throw new NotImplementedError("no");
+        }),
+      ).rejects.toThrow(NotImplementedError);
+    });
   });
 });

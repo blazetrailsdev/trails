@@ -1,6 +1,6 @@
 import { JWT } from "@blazetrails/jwt";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Hash } from "@blazetrails/ruby-compat/hash";
+import { Hash, merge } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
@@ -36,11 +36,11 @@ export class Assertion extends Base {
 
   /** @internal */
   private buildRequest(assertion: string, requestOpts: Params = {}): Params {
-    return {
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: assertion,
-      ...requestOpts,
-    };
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- requestOpts may be a Hash or Mash (Map), which merge dispatches
+    return merge(
+      { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: assertion },
+      requestOpts,
+    );
   }
 
   /** @internal */

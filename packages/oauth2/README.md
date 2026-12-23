@@ -55,9 +55,11 @@ const client = new OAuth2.Client("id", "secret", { site: "https://provider.examp
 - `connectionOpts: { request: { timeout: 5 } }` sets a timeout in seconds. A
   timeout raises `OAuth2.TimeoutError`, and a failed connection
   `OAuth2.ConnectionError`.
-- `fetch` has no per-request TLS or proxy settings, so using the default adapter
-  with `ssl` or `proxy` options raises `NotImplementedError`. Pass an adapter that supports
-  them.
+- `fetch` has no per-request TLS, proxy or connect-timeout settings, so using the
+  default adapter with `ssl`, `proxy` or `request.openTimeout` raises
+  `NotImplementedError`. Pass an adapter that supports them.
+- A TLS certificate failure is thrown as `fetch` reports it, not as
+  `OAuth2.ConnectionError`.
 - `fetch` refuses a `GET` or `HEAD` request with a body.
 
 A redirect to another origin raises `OAuth2.Error`. With

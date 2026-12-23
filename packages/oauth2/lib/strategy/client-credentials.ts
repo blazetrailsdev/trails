@@ -1,3 +1,4 @@
+import { merge } from "@blazetrails/ruby-compat/hash";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import type { AccessToken } from "../access-token.js";
 import type { AccessTokenOptions, Params } from "../client.js";
@@ -12,7 +13,8 @@ export class ClientCredentials extends Base {
     params: Params = {},
     opts: AccessTokenOptions = {},
   ): Promise<T | null> {
-    params = { ...params, grant_type: "client_credentials" };
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash or Mash (Map), which merge dispatches
+    params = merge(params, { grant_type: "client_credentials" });
     return this._client.getToken<T>(params, opts);
   }
 }

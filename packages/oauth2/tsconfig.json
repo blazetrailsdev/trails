@@ -8,6 +8,7 @@
   "include": ["lib"],
   "references": [
     { "path": "../activesupport" },
+    { "path": "../date" },
     { "path": "../hashie" },
     { "path": "../jwt" },
     { "path": "../rack" },

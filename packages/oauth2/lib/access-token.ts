@@ -1,3 +1,4 @@
+import { Time } from "@blazetrails/date";
 import { Utils } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import {
@@ -34,37 +35,6 @@ import type { Response } from "./response.js";
 /** @noRailsEquivalent PERMANENT */
 export type Mode =
   string | ((verb: string) => string | null) | Record<string, string | null | undefined>;
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function _iso8601(time: string): number {
-  const match =
-    /^\s*(-?\d+)-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d(?::?\d\d)?)?\s*$/i.exec(
-      time,
-    );
-  if (match == null) throw new ArgumentError(`invalid xmlschema format: ${rbInspect(time)}`);
-  const [year, mon, day, hour, min, sec] = match.slice(1, 7).map(Number);
-  const zone = match[7]?.toUpperCase();
-  const date = new Date(0);
-  if (zone === undefined) {
-    date.setFullYear(year, mon - 1, day);
-    date.setHours(hour, min, sec);
-    return Math.floor(date.getTime() / 1000);
-  }
-  date.setUTCFullYear(year, mon - 1, day);
-  date.setUTCHours(hour, min, sec);
-  const [, sign, hours, minutes = "0"] = /^([+-])(\d\d):?(\d\d)?$/.exec(zone) ?? ["", "+", "0"];
-  const offset = (Number(hours) * 60 + Number(minutes)) * 60 * (sign === "-" ? -1 : 1);
-  return Math.floor(date.getTime() / 1000) - offset;
-}
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-const _now = () => Math.floor(Date.now() / 1000);
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface AccessToken extends FilteredAttributes {}
@@ -209,7 +179,7 @@ You may need to set \`snaky: false\`. See inline documentation for more info.
       attributes.expiresLatency = Number(toI(this.expiresLatency));
     }
     if (rtest(this.expiresIn) && this.expiresIn !== 0 && !rtest(this.expiresAt)) {
-      attributes.expiresAt = _now() + this.expiresIn;
+      attributes.expiresAt = Time.now().toI() + this.expiresIn;
     }
     if (rtest(this.expiresAt) && rtest(this.expiresLatency)) {
       attributes.expiresAt = this.expiresAt - this.expiresLatency;
@@ -241,7 +211,7 @@ You may need to set \`snaky: false\`. See inline documentation for more info.
   }
 
   isExpired(): boolean {
-    return this.isExpires() && this.expiresAt! <= _now();
+    return this.isExpires() && this.expiresAt! <= Time.now().toI();
   }
 
   async refresh(
@@ -253,8 +223,8 @@ You may need to set \`snaky: false\`. See inline documentation for more info.
       throw new Error({ ":error": "A refresh_token is not available" });
     }
 
-    params.grant_type = "refresh_token";
-    params.refresh_token = this.refreshToken;
+    hashAset(params, "grant_type", "refresh_token");
+    hashAset(params, "refresh_token", this.refreshToken);
     const newToken = (await this.client.getToken(params, accessTokenOpts, null, block))!;
     newToken.options = this.options;
     if (!rtest(newToken.refreshToken)) {
@@ -399,7 +369,7 @@ You may need to set \`snaky: false\`. See inline documentation for more info.
   /** @internal */
   private convertExpiresAt(expiresAt: unknown): number {
     try {
-      return _iso8601(rbObjAsString(expiresAt));
+      return Time.iso8601(rbObjAsString(expiresAt)).toI();
     } catch (e) {
       if (!(e instanceof ArgumentError)) throw e;
       return Number(toI(expiresAt));

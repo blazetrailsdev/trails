@@ -2,7 +2,7 @@
    namespace of module functions; ESM syntax cannot spell `JSON.dump`. */
 import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
-import { Hash } from "./hash.js";
+import { Hash, generatorState } from "./hash.js";
 import { rbCString, rbObjClass, rbObjClassname, toS } from "./object.js";
 import { rbCheckStringType } from "./string/support.js";
 import { StandardError } from "./standard-error.js";
@@ -210,7 +210,7 @@ export namespace JSON {
           throw new NestingError(`nesting of ${depth - 1} is too deep`);
         }
         let buffer = "{";
-        const pairs = value instanceof Hash ? hashPairs(value) : Object.entries(value as object);
+        const pairs = value instanceof Hash ? hashPairs(value) : Object.entries(value);
         pairs.forEach(([key, val], i) => {
           if (i > 0) buffer += ",";
           buffer += objectNl + indent.repeat(depth);
@@ -238,6 +238,9 @@ export namespace JSON {
    * @noRailsEquivalent PERMANENT
    */
   export class State {
+    /** @noRailsEquivalent PERMANENT */
+    readonly [generatorState] = true;
+
     /** @noRailsEquivalent PERMANENT */
     depth: number;
 

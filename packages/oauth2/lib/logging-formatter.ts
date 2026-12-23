@@ -32,7 +32,6 @@ export class Formatter {
   });
 
   #logger: LogTarget;
-  #filters: [string | RegExp, string][] = [];
   #options: Required<FormatterOptions>;
 
   /** @noRailsEquivalent PERMANENT */
@@ -43,10 +42,7 @@ export class Formatter {
 
   /** @noRailsEquivalent PERMANENT */
   request(env: Env): void {
-    this._log(
-      "request",
-      () => `${env.method.toUpperCase()} ${this._applyFilters(String(env.url))}`,
-    );
+    this._log("request", () => `${env.method.toUpperCase()} ${String(env.url)}`);
 
     if (this._isLog("headers", "request")) this._logHeaders("request", env.requestHeaders);
     if (rtest(env.body) && this._isLog("bodies", "request")) this._logBody("request", env.body);
@@ -58,11 +54,6 @@ export class Formatter {
 
     if (this._isLog("headers", "response")) this._logHeaders("response", env.responseHeaders!);
     if (rtest(env.body) && this._isLog("bodies", "response")) this._logBody("response", env.body);
-  }
-
-  /** @noRailsEquivalent PERMANENT */
-  filter(filterWord: string | RegExp, filterReplacement: string): void {
-    this.#filters.push([filterWord, filterReplacement]);
   }
 
   /**
@@ -101,22 +92,6 @@ export class Formatter {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  _applyFilters(output: string): string {
-    for (const [pattern, replacement] of this.#filters) {
-      output = output.replaceAll(
-        typeof pattern === "string" || pattern.global
-          ? pattern
-          : new RegExp(pattern.source, `${pattern.flags}g`),
-        replacement,
-      );
-    }
-    return output;
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
   _log(type: string, block: () => string): void {
     const level = this.#options.logLevel as LogLevel;
     this.#logger[LOG_LEVELS.includes(level) ? level : "info"](type, block);
@@ -127,7 +102,7 @@ export class Formatter {
    * @noRailsEquivalent PERMANENT
    */
   _logHeaders(type: string, headers: Headers): void {
-    this._log(type, () => this._applyFilters(this._dumpHeaders(headers)));
+    this._log(type, () => this._dumpHeaders(headers));
   }
 
   /**
@@ -135,6 +110,6 @@ export class Formatter {
    * @noRailsEquivalent PERMANENT
    */
   _logBody(type: string, body: unknown): void {
-    this._log(type, () => this._applyFilters(this.dumpBody(body)));
+    this._log(type, () => this.dumpBody(body));
   }
 }

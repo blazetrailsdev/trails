@@ -41,6 +41,7 @@ export interface AdapterRequest {
   body?: unknown;
   redirect: "manual";
   signal?: AbortSignal;
+  openTimeout?: number;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -438,6 +439,9 @@ const TIMEOUT_CODES = new Set([
   "UND_ERR_BODY_TIMEOUT",
 ]);
 
+const TLS_CODES =
+  /^(?:CERT_|CRL_|UNABLE_TO_|ERR_TLS_|ERR_SSL_)|SELF_SIGNED|^(?:EPROTO|HOSTNAME_MISMATCH|INVALID_CA|INVALID_PURPOSE|PATH_LENGTH_EXCEEDED)$/;
+
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -450,7 +454,7 @@ function _wrapAdapterError(e: unknown): unknown {
   if (cause.name === "TimeoutError" || TIMEOUT_CODES.has(cause.code ?? "")) {
     return new TimeoutError(new globalThis.Error(cause.message || cause.code, { cause: e }));
   }
-  if (cause.code == null) return e;
+  if (cause.code == null || TLS_CODES.test(cause.code)) return e;
   return new ConnectionFailed(new globalThis.Error(cause.message || cause.code, { cause: e }));
 }
 
@@ -603,13 +607,19 @@ export class Connection {
         "The default fetch adapter takes no :ssl or :proxy option; pass an adapter from the connection block",
       );
     }
-    const timeout = env.request.timeout ?? env.request.openTimeout;
+    if (this.#fetch == null && env.request.openTimeout != null) {
+      throw new NotImplementedError(
+        "The default fetch adapter takes no :open_timeout option; pass an adapter from the connection block",
+      );
+    }
+    const { timeout, openTimeout } = env.request;
     const init: AdapterRequest = {
       method: env.method.toUpperCase(),
       headers: env.requestHeaders.toJSON(),
       redirect: "manual",
     };
     if (rtest(env.body)) init.body = env.body;
+    if (openTimeout != null) init.openTimeout = openTimeout;
     if (timeout != null) init.signal = AbortSignal.timeout(timeout * 1000);
     try {
       const response = await adapter(env.url.toString(), init);

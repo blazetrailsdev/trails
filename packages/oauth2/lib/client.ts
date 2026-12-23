@@ -1,5 +1,16 @@
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
-import { Hash, deleteIf, hashAref, hashDelete, merge, update } from "@blazetrails/ruby-compat/hash";
+import {
+  Hash,
+  deleteIf,
+  eachPair,
+  hashAref,
+  hashAset,
+  hashDelete,
+  merge,
+  update,
+} from "@blazetrails/ruby-compat/hash";
+import { Exception } from "@blazetrails/ruby-compat/exception";
+import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { include, rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
@@ -191,7 +202,8 @@ export class Client {
   }
 
   authorizeUrl(params: Params | null = {}): string {
-    params = { ...params, ...this.redirectionParams() };
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash or Mash (Map), which merge dispatches
+    params = merge(params ?? {}, this.redirectionParams());
     return this.connection.buildUrl(this.options.authorizeUrl, params).toString();
   }
 
@@ -276,7 +288,11 @@ export class Client {
     const response = await this.request(this.httpMethod(), this.tokenUrl(), reqOpts, block);
 
     if (extractAccessToken != null) {
-      return this.parseResponseLegacy(response, accessTokenOpts, extractAccessToken) as T | null;
+      return (await this.parseResponseLegacy(
+        response,
+        accessTokenOpts,
+        extractAccessToken,
+      )) as T | null;
     } else {
       return this.parseResponse(response, accessTokenOpts) as T | null;
     }
@@ -288,9 +304,11 @@ export class Client {
     params: Params = {},
     block?: RequestBlock,
   ): Promise<Response> {
-    params.tokenMethod ??= "postWithQueryString";
-    params.token = token;
-    if (tokenTypeHint != null) params.token_type_hint = tokenTypeHint;
+    if (!rtest(hashAref(params, "tokenMethod"))) {
+      hashAset(params, "tokenMethod", "postWithQueryString");
+    }
+    hashAset(params, "token", token);
+    if (tokenTypeHint != null) hashAset(params, "token_type_hint", tokenTypeHint);
 
     const reqOpts = this.paramsToReqOpts(params);
 
@@ -364,15 +382,16 @@ export class Client {
   private parseSnakyParamsHeaders(
     params: Params,
   ): [unknown, unknown, unknown, unknown, Params, object] {
-    params = Object.fromEntries(
-      Object.entries(params).map(([key, value]) => {
-        if (Client.RESERVED_PARAM_KEYS.includes(camelized(key))) {
-          return [camelized(key), value];
-        } else {
-          return [key, value];
-        }
-      }),
-    );
+    const pairs: [string, unknown][] = [];
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash or Mash (Map), which eachPair dispatches
+    eachPair(params, (key, value) => {
+      if (Client.RESERVED_PARAM_KEYS.includes(camelized(key))) {
+        pairs.push([camelized(key), value]);
+      } else {
+        pairs.push([key, value]);
+      }
+    });
+    params = Object.fromEntries(pairs);
     const parse = Object.hasOwn(params, "parse")
       ? hashDelete(params, "parse")
       : Response.DEFAULT_OPTIONS.parse;
@@ -454,8 +473,9 @@ export class Client {
 
     const safeLocation = rbObjDup(currentLocation);
     safeLocation.path = `///${authority}${protocolRelativeLocation.path}`;
-    safeLocation.query = protocolRelativeLocation.query;
-    safeLocation.fragment = protocolRelativeLocation.fragment;
+    if (rbObjRespondTo(safeLocation, "query=")) safeLocation.query = protocolRelativeLocation.query;
+    if (rbObjRespondTo(safeLocation, "fragment="))
+      safeLocation.fragment = protocolRelativeLocation.fragment;
     return safeLocation;
   }
 
@@ -521,12 +541,16 @@ export class Client {
   }
 
   /** @internal */
-  private parseResponseLegacy(
+  private async parseResponseLegacy(
     response: Response,
     accessTokenOpts: AccessTokenOptions,
     extractAccessToken: ExtractAccessToken,
-  ): unknown {
-    const accessToken = this.buildAccessTokenLegacy(response, accessTokenOpts, extractAccessToken);
+  ): Promise<unknown> {
+    const accessToken = await this.buildAccessTokenLegacy(
+      response,
+      accessTokenOpts,
+      extractAccessToken,
+    );
 
     if (rtest(accessToken)) return accessToken;
 
@@ -571,16 +595,17 @@ export class Client {
   }
 
   /** @internal */
-  private buildAccessTokenLegacy(
+  private async buildAccessTokenLegacy(
     response: Response,
     accessTokenOpts: AccessTokenOptions,
     extractAccessToken: ExtractAccessToken,
-  ): unknown {
+  ): Promise<unknown> {
     const parsed = response.parsed();
     try {
       // eslint-disable-next-line blazetrails/ruby-compat-native-required -- either side may be a Hash or Mash (Map), which merge dispatches
-      return rbProcCall(extractAccessToken, this, merge(parsed as Params, accessTokenOpts));
-    } catch {
+      return await rbProcCall(extractAccessToken, this, merge(parsed as Params, accessTokenOpts));
+    } catch (e) {
+      if (e instanceof Exception && !(e instanceof StandardError)) throw e;
       return null;
     }
   }

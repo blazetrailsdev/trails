@@ -689,6 +689,7 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/activesupport",
+        "@blazetrails/date",
         "@blazetrails/hashie",
         "@blazetrails/jwt",
         "@blazetrails/rack",

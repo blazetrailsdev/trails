@@ -1,4 +1,5 @@
 import type {} from "@blazetrails/vitest-matchers";
+import { Time } from "@blazetrails/date";
 import { hasKey, hashAref, hashDelete, keys } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
@@ -17,7 +18,7 @@ type Client = InstanceType<typeof OAuth2.Client>;
 type Setting = "silenceExtraTokensWarning" | "silenceNoTokensWarning";
 
 const VERBS = ["get", "post", "put", "patch", "delete"] as const;
-const now = () => Math.floor(Date.now() / 1000);
+const now = () => Time.now().toI();
 
 const withSetting = (setting: Setting, value: boolean): void => {
   let original: unknown;
@@ -654,7 +655,7 @@ describe("OAuth2::AccessToken", () => {
       const hash: Params = { access_token: token, expiresLatency, expiresIn };
 
       afterEach(() => {
-        vi.useRealTimers();
+        vi.restoreAllMocks();
       });
 
       it("sets it via options", () => {
@@ -671,7 +672,7 @@ describe("OAuth2::AccessToken", () => {
       });
 
       it("reduces expires_at by the given amount", () => {
-        vi.useFakeTimers({ now: expiresAt * 1000, toFake: ["Date"] });
+        vi.spyOn(Time, "now").mockReturnValue(Time.at(expiresAt));
         const target = AccessToken.fromHash(client, hash);
         expect(target.expiresAt).toBe(expiresAt + expiresIn - expiresLatency);
       });
@@ -833,7 +834,7 @@ describe("OAuth2::AccessToken", () => {
     const build = (options: Params = {}) => new AccessToken(client, token, options);
 
     afterEach(() => {
-      vi.useRealTimers();
+      vi.restoreAllMocks();
     });
 
     it("is false if there is no expires_in or expires_at", () => {
@@ -850,12 +851,12 @@ describe("OAuth2::AccessToken", () => {
 
     it("is true if expires_at is in the past", () => {
       const access = build({ refreshToken: "abaca", expiresIn: 600 });
-      vi.useFakeTimers({ now: Date.now() + 10_800_000, toFake: ["Date"] });
+      vi.spyOn(Time, "now").mockReturnValue(Time.now().plus(10_800));
       expect(access.isExpired()).toBeTruthy();
     });
 
     it("is true if expires_at is now", () => {
-      vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+      vi.spyOn(Time, "now").mockReturnValue(Time.now());
       const access = build({ refreshToken: "abaca", expiresAt: now() });
       expect(access.isExpired()).toBeTruthy();
     });

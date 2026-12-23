@@ -35,13 +35,13 @@
   },
   "dependencies": {
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
     "@blazetrails/hashie": "workspace:*",
     "@blazetrails/jwt": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
-    "@blazetrails/date": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {
