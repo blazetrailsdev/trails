@@ -1,5 +1,5 @@
 import { describe } from "@blazetrails/activesupport/testing/autorun";
-import { getCurrentSuite } from "vitest/suite";
+import { TestRunner } from "vitest";
 import { rbClassInheritedP, constSet } from "@blazetrails/ruby-compat/include";
 import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -194,7 +194,7 @@ export function fixtures(
 ): Record<string, unknown> {
   const { usesTransaction, useTransactionalTests, useInstantiatedFixtures } = options ?? {};
 
-  const klass = describe(getCurrentSuite().suite) as TestCaseClass;
+  const klass = describe(TestRunner.getCurrentSuite().suite) as TestCaseClass;
   declared.add(klass);
   klass.usesTransaction(
     ...(usesTransaction ?? []).map((name) => `test_${name.replace(/\s+/g, "_")}`),

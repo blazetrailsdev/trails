@@ -184,9 +184,10 @@ describe("WorkerTest", () => {
     ActiveSupport.errorReporter.subscribe(subscriber);
 
     try {
-      vi.spyOn(ClaimedExecution.prototype as never, "finished").mockRejectedValue(
-        new StatementInvalid("transient DB glitch"),
-      );
+      vi.spyOn(
+        ClaimedExecution.prototype as unknown as Record<string, () => unknown>,
+        "finished",
+      ).mockRejectedValue(new StatementInvalid("transient DB glitch"));
 
       await AddToBufferJob.performLater("hey!");
 
@@ -244,9 +245,10 @@ describe("WorkerTest", () => {
   it("worker stops and releases the claim when finishing a job fails", async () => {
     SolidQueue.onThreadError = () => {};
 
-    vi.spyOn(ClaimedExecution.prototype as never, "finished").mockRejectedValue(
-      new StatementInvalid("transient DB glitch"),
-    );
+    vi.spyOn(
+      ClaimedExecution.prototype as unknown as Record<string, () => unknown>,
+      "finished",
+    ).mockRejectedValue(new StatementInvalid("transient DB glitch"));
 
     await AddToBufferJob.performLater("hey!");
 

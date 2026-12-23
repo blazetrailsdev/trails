@@ -10,7 +10,7 @@ const keepModuleUrls: Plugin = {
   name: "keep-module-urls",
   enforce: "pre",
   transform(code, id) {
-    if (!code.includes("import.meta.url")) return null;
+    if (id.startsWith("\0") || !code.includes("import.meta.url")) return null;
     return code
       .replace(/import\(new URL\(("[^"]+"), import\.meta\.url\)\.href\)/g, (_match, path) => {
         adapterUrlImports++;
