@@ -812,14 +812,14 @@ export function defineModule<
     private: privateSection ? Object.keys(privateSection) : [],
   };
   assertSectionsDisjoint(sections);
-  /** @perf 30x — PERMANENT */
-  const mod = {} as Pub & Prot & Priv;
-  for (const section of [publicSection, protectedSection, privateSection]) {
-    if (section === undefined) continue;
-    for (const key of Reflect.ownKeys(section)) {
-      Object.defineProperty(mod, key, Object.getOwnPropertyDescriptor(section, key)!);
-    }
-  }
+  const mod = Object.defineProperties(
+    {},
+    {
+      ...Object.getOwnPropertyDescriptors(publicSection),
+      ...Object.getOwnPropertyDescriptors(protectedSection ?? {}),
+      ...Object.getOwnPropertyDescriptors(privateSection ?? {}),
+    },
+  ) as Pub & Prot & Priv;
   Object.defineProperty(mod, moduleVisibility, { value: sections });
   return mod;
 }
@@ -1421,7 +1421,7 @@ function _isTwoSeated(receiver: object, method: AnyFunction, displacedSlot: symb
   return _countTwoSeats(receiver, copied, displacedSlot);
 }
 
-/** @perf 30x — PERMANENT */
+/** @perf 1.5x — PERMANENT */
 function _slotHolder(receiver: object, slot: symbol): object | null {
   const proto = Object.hasOwn(receiver, slot)
     ? null
@@ -1444,7 +1444,7 @@ function _slotHolder(receiver: object, slot: symbol): object | null {
   return holder;
 }
 
-/** @perf 30x — PERMANENT */
+/** @perf 1.5x — PERMANENT */
 const _slotHolderMemo = new WeakMap<
   object,
   { serial: number; holders: Map<symbol, object | null> }

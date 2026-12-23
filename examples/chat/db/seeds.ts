@@ -147,7 +147,7 @@ if (!["production", "performance", "test"].includes(String(Trails.env)))
       rooms.set(
         key,
         klass === Open
-          ? await (await Open.createBang({ name, creator })).reload()
+          ? await Open.createBang({ name, creator })
           : await klass.createFor({ name, creator }, { users: members!.map((m) => users.get(m)!) }),
       );
     }
