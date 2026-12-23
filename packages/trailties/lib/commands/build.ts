@@ -95,6 +95,8 @@ export class BuildCommand extends Base {
     await autoload.close();
   }
 
+  private tableNamePrefixesOnce?: Promise<Record<string, string>>;
+
   private async tableNamePrefixes(): Promise<Record<string, string>> {
     const prefixes: Record<string, string> = {};
     const application = Trails.application;
@@ -127,7 +129,7 @@ export class BuildCommand extends Base {
     }
     const { typecheck } = await import("@blazetrails/activerecord-cli/tsc");
     const schema = File.join(appRoot, "db/schema.ts");
-    const tableNamePrefixes = await this.tableNamePrefixes();
+    const tableNamePrefixes = await (this.tableNamePrefixesOnce ??= this.tableNamePrefixes());
     await File.writeAsync(
       File.join(cwd, ".trails/table-name-prefixes.json"),
       `${JSON.stringify(tableNamePrefixes, null, 2)}\n`,

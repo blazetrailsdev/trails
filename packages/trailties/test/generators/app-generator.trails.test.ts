@@ -78,6 +78,17 @@ describe("AppGenerator (trails-only)", () => {
     }
   });
 
+  it("links vite-plugin-trails as it links trails under dev, edge and main", async () => {
+    for (const option of ["dev", "edge", "main"]) {
+      const generator = new AppGenerator([option], { [option]: true }, { destinationRoot: tmpDir });
+      const [plugin, trails] = ["vite-plugin-trails", "trails"].map((name) =>
+        generator.packageEntries().find((e) => e.name === `@blazetrails/${name}`)!,
+      );
+      expect(Object.keys(plugin.options)).not.toEqual([]);
+      expect(Object.keys(plugin.options)).toEqual(Object.keys(trails.options));
+    }
+  });
+
   it("writes the dependency ranges the workspace's own manifests declare", async () => {
     await new AppGenerator(
       ["my-app"],
