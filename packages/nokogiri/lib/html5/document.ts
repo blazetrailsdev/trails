@@ -30,7 +30,7 @@ export class Document extends Html4Document {
 
   constructor(uri: string | null = null, externalId: string | null = null) {
     wrappedCDocument.current ??= htmlNewDoc(uri, externalId);
-    super();
+    super(uri, externalId);
   }
 
   override get url(): string | null {
