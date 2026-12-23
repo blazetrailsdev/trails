@@ -1,5 +1,8 @@
-import { include, type Included } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { constDefined, include, type Included } from "@blazetrails/ruby-compat/include";
+import { puts } from "@blazetrails/ruby-compat/io";
+import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { TopLevel, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Event, reopenTime } from "../logstash-event/event.js";
 import { MethodAndPath } from "./helpers/method-and-path.js";
 
@@ -21,12 +24,17 @@ export class Logstash {
     return event.toJSON();
   }
 
-  /**
-   * @missingRailsCall require — PERMANENT
-   * @missingRailsCall puts — PERMANENT
-   */
   loadDependencies(): void {
-    reopenTime();
+    try {
+      if (!constDefined(TopLevel, "LogStash")) {
+        throw new LoadError("cannot load such file -- logstash-event");
+      }
+      reopenTime();
+    } catch (error) {
+      if (!(error instanceof LoadError)) throw error;
+      puts.call(stdout, "You need to install the logstash-event gem to use the logstash output.");
+      throw error;
+    }
   }
 }
 

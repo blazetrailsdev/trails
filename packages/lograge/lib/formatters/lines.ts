@@ -1,3 +1,8 @@
+import { constDefined } from "@blazetrails/ruby-compat/include";
+import { puts } from "@blazetrails/ruby-compat/io";
+import { LoadError } from "@blazetrails/ruby-compat/load-error";
+import { stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Lines as TopLevelLines } from "../lines/lines.js";
 
 export class Lines {
@@ -7,12 +12,16 @@ export class Lines {
     return TopLevelLines.dump(data) as string;
   }
 
-  /**
-   * @missingRailsCall require — PERMANENT
-   * @missingRailsCall puts — PERMANENT
-   */
-  loadDependencies(): boolean {
-    return false;
+  loadDependencies(): void {
+    try {
+      if (!constDefined(TopLevel, "Lines")) {
+        throw new LoadError("cannot load such file -- lines");
+      }
+    } catch (error) {
+      if (!(error instanceof LoadError)) throw error;
+      puts.call(stdout, "You need to install the lines gem to use this output.");
+      throw error;
+    }
   }
 }
 
