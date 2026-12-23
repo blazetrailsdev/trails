@@ -36,6 +36,7 @@
   "omniauth-oauth2",
   "omniauth-openid",
   "omniauth-rails-csrf-protection",
+  "pundit",
   "raabro",
   "rack",
   "rack-attack",

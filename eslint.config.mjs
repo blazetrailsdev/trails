@@ -1624,6 +1624,7 @@ export default defineConfig(
       "packages/mysql2/**/*.{ts,tsx,mts,cts}",
       "packages/nokogiri/**/*.{ts,tsx,mts,cts}",
       "packages/pagy/**/*.{ts,tsx,mts,cts}",
+      "packages/pundit/**/*.{ts,tsx,mts,cts}",
       "packages/rack/**/*.{ts,tsx,mts,cts}",
       "packages/rack-attack/**/*.{ts,tsx,mts,cts}",
       "packages/rack-cache/**/*.{ts,tsx,mts,cts}",

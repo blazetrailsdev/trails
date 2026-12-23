@@ -8,6 +8,23 @@ export default defineConfig([
   { ignores: [".trails/", "dist/", "log/", "node_modules/", "public/assets/", "storage/", "tmp/"] },
   js.configs.recommended,
   tseslint.configs.recommended,
+  {
+    files: ["**/*.ts"],
+    plugins: { "@typescript-eslint": tseslint.plugin },
+    languageOptions: {
+      parserOptions: {
+        projectService: { allowDefaultProject: ["vite.config.ts"] },
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      // Report a promise nothing waits for: `this.authorize(post)` without `await`
+      "@typescript-eslint/no-floating-promises": "error",
+      // Report a promise used as a condition: `if (!policy(post).isEdit())` is never true.
+      // Trails awaits the async actions and callbacks you pass it, so those are allowed.
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: false }],
+    },
+  },
 
   // Overwrite or add rules to create your own house style
   //

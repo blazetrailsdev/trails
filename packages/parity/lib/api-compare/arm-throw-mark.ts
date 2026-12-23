@@ -91,6 +91,7 @@ export const GATED_PACKAGES = enrolledHere([
   "snaky-hash",
   "auth-sanitizer",
   "responders",
+  "pundit",
   "devise",
   "devise-i18n",
   "devise-invitable",

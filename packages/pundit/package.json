@@ -1,0 +1,77 @@
+{
+  "name": "@blazetrails/pundit",
+  "version": "0.1.0-alpha0.17",
+  "description": "Object-oriented authorization for Trails applications, mirroring Ruby's pundit",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/pundit"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/pundit#readme",
+  "type": "module",
+  "main": "dist/pundit.js",
+  "types": "dist/pundit.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/pundit.d.ts",
+      "default": "./dist/pundit.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "peerDependencies": {
+    "@blazetrails/trailties": "workspace:*",
+    "vitest": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/trailties": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) })\" && trails-tsc-views build-templates dist/generators"
+  },
+  "dependencies": {
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/thor": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "pundit",
+      "ref": "v2.5.2",
+      "sha": "2d665d67a26f794987df926e49676948fe115289"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1682,6 +1682,19 @@
       "type-map.ts::TypeMap": "PG::TypeMap"
     }
   },
+  "pundit": {
+    "rows": 20,
+    "excluded": ["rspec.ts::PermitMatcher"],
+    "unwalked": ["authorization.ts::Authorization"],
+    "residue": {
+      "generators/pundit/install/install-generator.ts::InstallGenerator": "Pundit::Generators::InstallGenerator",
+      "generators/pundit/policy/policy-generator.ts::PolicyGenerator": "Pundit::Generators::PolicyGenerator",
+      "generators/rspec/policy-generator.ts::PolicyGenerator": "Rspec::Generators::PolicyGenerator",
+      "generators/test-unit/policy-generator.ts::PolicyGenerator": "TestUnit::Generators::PolicyGenerator",
+      "rspec.ts::DSL": "Pundit::RSpec::DSL",
+      "rspec.ts::Matchers": "Pundit::RSpec::Matchers"
+    }
+  },
   "raabro": { "rows": 3, "excluded": [], "unwalked": [], "residue": {} },
   "rack": {
     "rows": 64,

@@ -1,0 +1,29 @@
+import { permissions } from "@blazetrails/pundit/rspec";
+import { describe, it } from "vitest";
+import "<%= this.helperPath() %>";
+
+describe("<%= this.className() %>Policy", () => {
+  // it("refuses a stranger", async () => {
+  //   await expect(<%= this.className().split("::").pop() %>Policy).not.toPermit(user, record);
+  // });
+
+  permissions(".scope", () => {
+    it.todo("add some examples to (or delete) this file");
+  });
+
+  permissions("isShow", () => {
+    it.todo("add some examples to (or delete) this file");
+  });
+
+  permissions("isCreate", () => {
+    it.todo("add some examples to (or delete) this file");
+  });
+
+  permissions("isUpdate", () => {
+    it.todo("add some examples to (or delete) this file");
+  });
+
+  permissions("isDestroy", () => {
+    it.todo("add some examples to (or delete) this file");
+  });
+});

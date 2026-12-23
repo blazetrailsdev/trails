@@ -304,6 +304,7 @@ describe("vendor/sources.ts", () => {
       "oauth2",
       "snaky-hash",
       "dotenv",
+      "pundit",
     ]);
     expect(apiComparePackages()).toContain("i18n");
     expect(Object.keys(libPathsManifest())).toContain("i18n");

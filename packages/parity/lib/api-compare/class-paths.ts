@@ -226,6 +226,7 @@ const SEATED_PACKAGES = new Set([
   "snaky-hash",
   "auth-sanitizer",
   "responders",
+  "pundit",
   "web-push",
   "zeitwerk",
 ]);
@@ -342,6 +343,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   "devise-invitable": ["generators/", "invitation-delivery-job.ts", "invitation.ts"],
   "devise-passwordless": ["generators/"],
   "devise-security": ["generators/", "models/active-record/"],
+  pundit: ["generators/", "rspec.ts", "trailtie.ts"],
   responders: ["generators/"],
   "solid-cable": ["generators/"],
   "solid-cache": ["generators/"],

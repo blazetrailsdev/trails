@@ -1,0 +1,14 @@
+import { describe, it } from "vitest";
+import "<%= "../".repeat(this.classPath().length + 1) %>test-helper<%= this.ext() %>";
+
+describe("<%= this.className() %>PolicyTest", () => {
+  it.todo("scope");
+
+  it.todo("show");
+
+  it.todo("create");
+
+  it.todo("update");
+
+  it.todo("destroy");
+});
