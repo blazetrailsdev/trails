@@ -13,12 +13,15 @@
  * absent from the mark is held at 0. A finding converges by awaiting,
  * returning or `Thread`-owning the promise, never by raising a mark.
  *
- * `--changed <ref>` first fails any mark raised above the mark committed at
- * `<ref>`, then lints the packages holding a file that differs from `<ref>`,
- * or every package when the rules, the config or a tsconfig changed. With no
- * packages named every package is linted. `--only a,b` and `--except a,b`
- * narrow the set, so CI can split the run across jobs: the mark is per
- * package, so each job checks exactly its own packages.
+ * With no arguments it lints the packages that differ from the merge base with
+ * `origin/main`, uncommitted and untracked files included; `--all` lints every
+ * package, and named packages lint those. `--changed <ref>`, which CI runs,
+ * lints the packages holding a file that differs from `<ref>`, or every package
+ * when {@link changesEveryPackage} holds of one. Both of these first fail any
+ * mark raised above the mark committed at the ref. `--only a,b` and
+ * `--except a,b` narrow the set, so CI can split the run across jobs: the mark
+ * is per package, so each job checks exactly its own packages. `--tighten` and
+ * the two filters start from every package unless one is named.
  *
  * Hard rules: no node:* imports, no process.*, async fs only, no third-party
  * runtime deps. The entry point throws on failure, which is the exit status.
@@ -27,14 +30,16 @@
 import { execFile } from "child_process";
 import { ESLint } from "eslint";
 import * as fs from "fs/promises";
+import * as os from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
 import parityConfig from "../../../parity.config.js";
 import { readPackageMarks, writePackageMarks } from "./api-compare/baseline-json.js";
+import { pool } from "./pool.js";
 
 export const description =
-  "gate the floating, swallowed and constructor promise marks (--tighten narrows)";
+  "gate the floating, swallowed and constructor promise marks (--all, --tighten)";
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const MARK_GATE = "promise-count";
@@ -131,6 +136,44 @@ async function changedPackages(ref: string): Promise<string[]> {
   return [...new Set(files.map(packageOf).filter((p): p is string => p !== null))].sort();
 }
 
+const BASE = "origin/main";
+
+/** Whether `args` leave the choice of packages to what differs from {@link BASE}. */
+export function isScoped(args: readonly string[]): boolean {
+  return args.length === 0;
+}
+
+/** The packages of `all` that hold one of `files`, and the files CI lints every package for. */
+export function localScope(
+  files: readonly string[],
+  all: readonly string[],
+): { packages: string[]; widening: string[] } {
+  const held = new Set(files.map(packageOf));
+  return {
+    packages: all.filter((pkg) => held.has(pkg)),
+    widening: files.filter(changesEveryPackage),
+  };
+}
+
+async function mergeBase(): Promise<string> {
+  try {
+    return (await git(["merge-base", BASE, "HEAD"])).trim();
+  } catch (error) {
+    throw new Error(
+      `promise-count gate: no merge base with ${BASE}; fetch it, name the packages or pass --all`,
+      { cause: error },
+    );
+  }
+}
+
+async function workingFiles(ref: string): Promise<string[]> {
+  const [diffed, untracked] = await Promise.all([
+    git(["diff", "--name-only", "--no-renames", ref]),
+    git(["ls-files", "--others", "--exclude-standard"]),
+  ]);
+  return `${diffed}${untracked}`.split("\n").filter((f) => f !== "");
+}
+
 /** `rule::package` rows whose mark is above the mark committed at `base`; an unmarked base package is 0, and a rule `base` does not mark is seeded. */
 export function raisedMarks(base: Counts, mark: Counts): string[] {
   const rows: string[] = [];
@@ -202,35 +245,74 @@ export async function measureOne(pkg: string): Promise<Counts> {
   );
 }
 
+const GB = 2 ** 30;
+
+/**
+ * How many packages are linted at once: a third of the cores, each lint keeping
+ * about two busy, held to the free memory. `activerecord` peaks at 6 GB and the
+ * others at about 2, so 6 GB are kept for one lane and 2.5 for each other.
+ */
+export function lintJobs(cores: number, freeBytes: number): number {
+  const byMemory = 1 + Math.floor((freeBytes - 6 * GB) / (2.5 * GB));
+  return Math.max(1, Math.min(Math.floor(cores / 3), byMemory));
+}
+
+async function largestFirst(packages: readonly string[]): Promise<string[]> {
+  const sizes = new Map<string | null, number>();
+  for (const file of (await git(["ls-files", "--", "packages", "scripts"])).split("\n")) {
+    if (!/\.tsx?$/.test(file)) continue;
+    const pkg = packageOf(file);
+    sizes.set(pkg, (sizes.get(pkg) ?? 0) + 1);
+  }
+  return [...packages].sort((a, b) => (sizes.get(b) ?? 0) - (sizes.get(a) ?? 0));
+}
+
 /**
  * Each package is linted in a child process: the TypeScript programs a typed
  * lint builds outlive their ESLint instance, so one process over every package
- * exhausts the 10 GB heap.
+ * exhausts the 10 GB heap. After a child fails no other starts.
  */
-export async function measure(packages: string[]): Promise<Counts> {
+export async function measure(
+  packages: string[],
+  jobs = lintJobs(os.availableParallelism(), os.freemem()),
+): Promise<Counts> {
   const counts = tally([]);
-  for (const pkg of packages) {
-    const { stdout } = await promisify(execFile)(
-      "pnpm",
-      [
-        "exec",
-        "tsx",
-        "-e",
-        `import('./packages/parity/lib/promise-count.ts').then((m) => m.measureOne(${JSON.stringify(pkg)})).then((c) => console.log(JSON.stringify(c)))`,
-      ],
-      { cwd: ROOT_DIR, maxBuffer: 1 << 26 },
-    );
-    const one = JSON.parse(stdout.trim().split("\n").at(-1)!) as Counts;
-    for (const rule of RULES) Object.assign(counts[rule], one[rule]);
-  }
+  const errors: unknown[] = [];
+  await pool(await largestFirst(packages), jobs, async (pkg) => {
+    if (errors.length > 0) return;
+    try {
+      const { stdout } = await promisify(execFile)(
+        "pnpm",
+        [
+          "exec",
+          "tsx",
+          "-e",
+          `import('./packages/parity/lib/promise-count.ts').then((m) => m.measureOne(${JSON.stringify(pkg)})).then((c) => console.log(JSON.stringify(c)))`,
+        ],
+        { cwd: ROOT_DIR, maxBuffer: 1 << 26 },
+      );
+      const one = JSON.parse(stdout.trim().split("\n").at(-1)!) as Counts;
+      for (const rule of RULES) Object.assign(counts[rule], one[rule]);
+    } catch (error) {
+      errors.push(error);
+    }
+  });
+  if (errors.length > 0) throw errors[0];
   return counts;
+}
+
+function gateError(message: string): Error {
+  const error = new Error(message);
+  error.stack = message;
+  return error;
 }
 
 export async function main(args: string[] = []): Promise<string> {
   const byPackage = await readPackageMarks<Record<string, number>>(MARK_GATE, parityConfig);
   const mark = ruleMajor(byPackage);
   const changed = args.indexOf("--changed");
-  const ref = changed >= 0 ? args[changed + 1] : undefined;
+  const scoped = isScoped(args);
+  const ref = scoped ? await mergeBase() : changed >= 0 ? args[changed + 1] : undefined;
   const listAfter = (flag: string) => {
     const at = args.indexOf(flag);
     return at < 0 ? null : args[at + 1].split(",").filter((p) => p !== "");
@@ -241,16 +323,37 @@ export async function main(args: string[] = []): Promise<string> {
     ["--changed", "--only", "--except"].map((f) => args.indexOf(f) + 1).filter((i) => i > 0),
   );
   const named = args.filter((a, i) => !a.startsWith("--") && !valued.has(i));
+  const local = scoped ? localScope(await workingFiles(ref!), await allPackages()) : null;
   const packages = (
-    ref !== undefined ? await changedPackages(ref) : named.length > 0 ? named : await allPackages()
+    local !== null
+      ? local.packages
+      : ref !== undefined
+        ? await changedPackages(ref)
+        : named.length > 0
+          ? named
+          : await allPackages()
   ).filter((p) => (only === null || only.includes(p)) && (except === null || !except.includes(p)));
+  const scope = `scoped to what differs from ${BASE}`;
+  const linted =
+    local === null
+      ? `${packages.length} package(s)`
+      : `${packages.length} package(s) linted, ${scope}` +
+        `${packages.length > 0 ? `: ${packages.join(", ")}` : ""}; --all lints every package`;
+  if (local !== null && local.widening.length > 0) {
+    console.log(
+      `promise-count gate: ${local.widening[0]} can move every package's count, so CI lints ` +
+        "them all. `pnpm parity:promises --all` does so locally.",
+    );
+  }
   const base = ref === undefined ? null : await markAt(ref);
   const raised = base === null ? [] : raisedMarks(base, mark);
   if (raised.length > 0) {
-    throw new Error(
-      `promise-count gate: ${raised.length} mark(s) raised above ${ref}. The mark is ` +
+    throw gateError(
+      `promise-count gate: ${raised.length} mark(s) raised above ${scoped ? BASE : ref}. The mark is ` +
         "ONLY-SHRINK; converge the finding instead:\n" +
-        raised.map((row) => `  ${row}`).join("\n"),
+        raised.map((row) => `  ${row}`).join("\n") +
+        "\npromise-count gate: FAILED (0 package(s) linted" +
+        `${scoped ? `, ${scope}` : ""})`,
     );
   }
   const current = await measure(packages);
@@ -265,11 +368,12 @@ export async function main(args: string[] = []): Promise<string> {
   }
   const grew = exceedances(mark, current);
   if (grew.length > 0) {
-    throw new Error(
+    throw gateError(
       `promise-count gate: ${grew.length} rule/package pair(s) above the mark. ` +
         "Await, return or Thread-own the promise; never raise the mark:\n" +
-        grew.map((row) => `  ${row}`).join("\n"),
+        grew.map((row) => `  ${row}`).join("\n") +
+        `\npromise-count gate: FAILED (${linted})`,
     );
   }
-  return `promise-count gate: OK (${packages.length} package(s))`;
+  return `promise-count gate: OK (${linted})`;
 }

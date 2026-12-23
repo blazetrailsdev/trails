@@ -292,7 +292,7 @@ export async function gate(baseBranch = "origin/main", manifests?: Manifests): P
         `docs/porting/naming-shape.md § "A \`?\` or \`_\` in a name":\n${failures.join("\n")}`,
     );
   }
-  return `naming-shape gate: OK (${checked} changed file(s) in ${ENROLLED.join(", ")})`;
+  return `naming-shape gate: OK (${checked} changed file(s), ${ENROLLED.length} packages held)`;
 }
 
 /** The Ruby `file:line` a row's name pairs with, or null for an invented name. */

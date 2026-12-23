@@ -18,16 +18,37 @@
  * it read. A later run skips a unit whose pass still holds, and the pre-push
  * hook reads the same entries (`pre-push.ts`). A change no gate can see
  * (`inert.ts`) runs no unit, and the objects are those of the tree without it.
+ *
+ * Off CI a stale `dist` is built once, before any unit starts. The whole output
+ * is kept in {@link LOG}, and a failed run ends with `changed-summary.ts`.
  */
 import { execFile, execFileSync, spawn } from "child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "fs";
 import { availableParallelism, tmpdir } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { promisify } from "util";
 import parityConfig from "../../../parity.config.js";
+import { ensureMeasurableBuild } from "./api-compare/build-freshness.js";
+import {
+  gateFailure,
+  gateFailures,
+  renderSummary,
+  type GateRun,
+  type UnitFailures,
+} from "./changed-summary.js";
 import { packageTestGlobs } from "./config.js";
 import { changesBetween } from "./inert.js";
+import { pool } from "./pool.js";
 
 export const description =
   "run the comparison gate stack scoped to each changed package (--full, --force, --jobs=<n>)";
@@ -114,6 +135,8 @@ export interface Step {
   cmd: string;
   args: string[];
   env?: Record<string, string>;
+  /** The gate that writes what the step reads: another step's label, or a gate of its unit. */
+  after?: string;
 }
 
 export interface Schedule {
@@ -133,6 +156,12 @@ const UNIT_OUTPUTS = path.join(ROOT_DIR, "packages/parity/lib/output/changed");
  */
 export function unitOutputDir(unit: string): string {
   return path.join(UNIT_OUTPUTS, unit);
+}
+
+const LOG = path.join(UNIT_OUTPUTS, "parity-changed.log");
+
+function gateDir(unit: string): string {
+  return path.join(unitOutputDir(unit), "gates");
 }
 
 /**
@@ -163,7 +192,7 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
         unit: pkg,
         cmd: "bash",
         args: ["scripts/ci/scoped-comparison.sh", pkg],
-        env: { ...env, COMPARISON_UNSCOPED_RAN: "1" },
+        env: { ...env, CI_BG_DIR: gateDir(pkg), COMPARISON_ONLY: "", COMPARISON_UNSCOPED_RAN: "1" },
       },
     ];
     if (AUDITED.includes(pkg)) {
@@ -173,6 +202,7 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
         cmd: "pnpm",
         args: ["exec", "parity", "api:receipts", "--package", pkg, "--gate"],
         env,
+        after: "compare",
       });
     }
     out.units.push(unit);
@@ -180,7 +210,12 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
   if (p.run.length + p.skipped.length > 0) {
     out.last.push(
       { label: "whole Ruby manifest", cmd: "pnpm", args: ["exec", "parity", "api:ruby-extract"] },
-      { label: "naming-shape", cmd: "pnpm", args: ["exec", "parity", "api:naming-shape"] },
+      {
+        label: "naming-shape",
+        cmd: "pnpm",
+        args: ["exec", "parity", "api:naming-shape"],
+        after: "whole Ruby manifest",
+      },
     );
   }
   return out;
@@ -195,18 +230,6 @@ export function poolSize(argv: readonly string[], env: string | undefined, cores
   if (!/^[1-9]\d*$/.test(given ?? ""))
     throw new Error(`parity:changed: ${source} takes a whole number above 0, got "${given}"`);
   return Number(given);
-}
-
-async function pool<T>(
-  items: readonly T[],
-  size: number,
-  work: (item: T) => Promise<void>,
-): Promise<void> {
-  const queue = items.values();
-  const lane = async (): Promise<void> => {
-    for (const item of queue) await work(item);
-  };
-  await Promise.all(Array.from({ length: Math.min(size, items.length) }, lane));
 }
 
 /**
@@ -425,20 +448,70 @@ export function enrolledPackages(): Set<string> {
   return new Set(Object.keys(JSON.parse(out) as Record<string, string>));
 }
 
-async function sh(step: Step, env: NodeJS.ProcessEnv, output?: Buffer[]): Promise<number> {
-  const heading = `\nparity:changed: ${step.label}\n`;
-  if (output === undefined) process.stdout.write(heading);
-  else output.push(Buffer.from(heading));
+/** The command that reruns `step` alone, after the gate it reads if a unit owns that. */
+export function rerunCommand(step: Step): string {
+  if (step.cmd === "bash") return [step.cmd, ...step.args].join(" ");
+  const dir = step.env?.PARITY_OUTPUT_DIR;
+  const set = dir === undefined ? "" : `PARITY_OUTPUT_DIR=${dir} `;
+  const command = `${set}${[step.cmd, ...step.args].join(" ")}`;
+  return step.unit === undefined || step.after === undefined
+    ? command
+    : `${set}COMPARISON_ONLY=${step.after} bash scripts/ci/scoped-comparison.sh ${step.unit} && ${command}`;
+}
+
+/**
+ * The failures of `failed`, per unit, those of the steps no unit owns under
+ * `repo-wide`. A step whose `after` did not pass is counted as skipped.
+ */
+export function failuresOf(
+  failed: readonly Step[],
+  outputOf: (step: Step) => string,
+  gates: (unit: string) => GateRun = (unit) => gateFailures(gateDir(unit), unit),
+): UnitFailures[] {
+  const out = new Map<string, UnitFailures>();
+  const labels = new Set(failed.map((s) => s.label));
+  for (const step of failed) {
+    const own = step.env === undefined ? undefined : step.unit;
+    const run = own === undefined ? undefined : gates(own);
+    const unit = own ?? "repo-wide";
+    const entry = out.get(unit) ?? { unit, failures: [], skipped: 0 };
+    out.set(unit, entry);
+    if (
+      step.after !== undefined &&
+      !(run?.passed.includes(step.after) ?? !labels.has(step.after))
+    ) {
+      entry.skipped++;
+    } else if (run !== undefined && step.label === own && run.failures.length > 0) {
+      entry.failures.push(...run.failures);
+      entry.skipped += run.skipped;
+    } else {
+      entry.failures.push(gateFailure(step.label, outputOf(step), rerunCommand(step)));
+    }
+  }
+  return [...out.values()];
+}
+
+async function sh(
+  step: Step,
+  env: NodeJS.ProcessEnv,
+  output: Buffer[],
+  print: (chunk: Buffer) => void,
+): Promise<number> {
+  const add = (chunk: Buffer): void => {
+    output.push(chunk);
+    print(chunk);
+  };
+  add(Buffer.from(`\nparity:changed: ${step.label}\n`));
   return new Promise<number>((resolve) => {
     const child = spawn(step.cmd, step.args, {
       cwd: ROOT_DIR,
       env: { ...env, ...step.env },
-      stdio: output === undefined ? "inherit" : ["ignore", "pipe", "pipe"],
+      stdio: ["ignore", "pipe", "pipe"],
     });
-    child.stdout?.on("data", (chunk: Buffer) => output?.push(chunk));
-    child.stderr?.on("data", (chunk: Buffer) => output?.push(chunk));
+    child.stdout.on("data", add);
+    child.stderr.on("data", add);
     child.on("error", (error) => {
-      console.error(`parity:changed: ${step.label}: ${error.message}`);
+      add(Buffer.from(`parity:changed: ${step.label}: ${error.message}\n`));
       resolve(1);
     });
     child.on("close", (code) => resolve(code ?? 1));
@@ -467,35 +540,62 @@ export async function main(argv: string[]): Promise<number> {
       `parity:changed: skip ${pkg} (only Markdown, citations or untagged comments changed, which no gate reads)`,
     );
   }
-  const failed: string[] = [];
+  const failures: UnitFailures[] = [];
   const unowned: string[] = [];
   if (p.shared.length > 0 && !full) {
+    const shared = p.shared.join(", ");
     console.error(
-      `parity:changed: ${p.shared.join(", ")} changed. Other packages call into it, and a ` +
+      `parity:changed: ${shared} changed. Other packages call into it, and a ` +
         "scoped run cannot see them. Run `pnpm parity:changed --full` to add the unscoped " +
         "pnpm parity:api compare.",
     );
     if (p.run.length === 0) return 1;
-    unowned.push(`${p.shared.join(", ")} (needs --full)`);
-    failed.push(...unowned);
+    unowned.push(`${shared} (needs --full)`);
+    const rows = ["other packages call into it, and a scoped run cannot see them"];
+    const rerun = "pnpm parity:changed --full";
+    failures.push({
+      unit: shared,
+      failures: [{ gate: "needs --full", rows, more: 0, rerun }],
+      skipped: 0,
+    });
   }
 
   const result = readResult();
   const skip = passedUnits(p, result, tree, force, objectsAt);
   for (const unit of skip) console.log(`parity:changed: skip ${unit} (passed on these inputs)`);
+  const units = p.run.filter((u) => !skip.has(u));
+  rmSync(UNIT_OUTPUTS, { recursive: true, force: true });
+  mkdirSync(UNIT_OUTPUTS, { recursive: true });
+  const emit = (chunk: Buffer | string): void => {
+    process.stdout.write(chunk);
+    appendFileSync(LOG, chunk);
+  };
+  if (units.length > 0 || full) {
+    try {
+      await ensureMeasurableBuild(process.env);
+    } catch (error) {
+      emit(`${error instanceof Error ? error.message : String(error)}\n`);
+      emit(`parity:changed: full output in ${path.relative(ROOT_DIR, LOG)}\n`);
+      emit("parity:changed: FAILED before any gate ran: there is no current build\n");
+      return 1;
+    }
+  }
   const unitFailed = new Set<string>();
   const inputs = new Map<string, Record<string, string>>();
-  const units = p.run.filter((u) => !skip.has(u));
   await pool(units, jobs, async (unit) => {
     let closure: string[] = [];
     try {
       closure = await mixinClosure(unit);
     } catch (error) {
       const { stdout, stderr } = error as { stdout?: string; stderr?: string };
-      console.error(
-        `parity:changed: ${unit}: the mixin closure failed: ${stdout || stderr || String(error)}`,
-      );
-      failed.push(`${unit} (mixin closure)`);
+      const output = stdout || stderr || String(error);
+      emit(`parity:changed: ${unit}: the mixin closure failed: ${output}\n`);
+      const rerun = `COMPARISON_PRINT_MIXINS=1 bash scripts/ci/scoped-comparison.sh ${unit}`;
+      failures.push({
+        unit,
+        failures: [gateFailure("mixin closure", output, rerun)],
+        skipped: 0,
+      });
       unitFailed.add(unit);
     }
     inputs.set(unit, objectsAt(tree, unitInputs(unit, closure)));
@@ -503,33 +603,34 @@ export async function main(argv: string[]): Promise<number> {
   const schedule = steps(p, full, skip);
   const atOnce = Math.min(jobs, units.length);
   if (atOnce > 1) {
-    console.log(
-      `parity:changed: ${units.length} units, ${atOnce} at a time, each printed as it ends`,
-    );
+    emit(`parity:changed: ${units.length} units, ${atOnce} at a time, each printed as it ends\n`);
   }
   const unitEnv = {
     ...process.env,
     CI_BG_JOBS:
       process.env.CI_BG_JOBS || String(Math.max(2, Math.floor((cores - 1) / Math.max(1, atOnce)))),
   };
-  const outputs = new Map<string, Buffer[]>(atOnce > 1 ? units.map((unit) => [unit, []]) : []);
+  const outputs = new Map<Step, Buffer[]>();
+  const outputOf = (step: Step): Buffer => Buffer.concat(outputs.get(step) ?? []);
   const pooled = new Set(schedule.units.flat());
-  rmSync(UNIT_OUTPUTS, { recursive: true, force: true });
   const failedSteps = await runSchedule(
     schedule,
     jobs,
-    (step) =>
-      pooled.has(step) ? sh(step, unitEnv, outputs.get(step.unit!)) : sh(step, process.env),
-    ([{ unit }]) => {
-      const output = outputs.get(unit!);
-      if (output !== undefined) process.stdout.write(Buffer.concat(output));
+    (step) => {
+      const output: Buffer[] = [];
+      outputs.set(step, output);
+      const held = pooled.has(step) && atOnce > 1;
+      return sh(step, pooled.has(step) ? unitEnv : process.env, output, held ? () => {} : emit);
+    },
+    (unit) => {
+      if (atOnce > 1) for (const step of unit) emit(outputOf(step));
     },
   );
   for (const step of failedSteps) {
-    failed.push(step.label);
     if (step.unit !== undefined) unitFailed.add(step.unit);
     else unowned.push(step.label);
   }
+  failures.push(...failuresOf(failedSteps, (step) => outputOf(step).toString("utf8")));
   for (const unit of units.filter((u) => !unitFailed.has(u))) {
     rmSync(unitOutputDir(unit), { recursive: true, force: true });
   }
@@ -545,16 +646,12 @@ export async function main(argv: string[]): Promise<number> {
   result.failed = unowned;
   writeFileSync(resultFile(), JSON.stringify(result));
 
-  console.log("");
-  if (failed.length > 0) {
-    console.error(`parity:changed: FAILED for ${failed.join(", ")}`);
-    for (const dir of units.map(unitOutputDir).filter((d) => existsSync(d))) {
-      console.error(`parity:changed: manifests kept in ${path.relative(ROOT_DIR, dir)}`);
-    }
+  if (failures.length > 0) {
+    emit(`\n${renderSummary(failures, path.relative(ROOT_DIR, LOG))}\n`);
     return 1;
   }
   const passed = [...p.run, ...(full ? ["parity:api"] : [])].join(", ");
-  console.log(`parity:changed: OK (${passed || "no unit to compare"})`);
+  emit(`\nparity:changed: OK (${passed || "no unit to compare"})\n`);
   return 0;
 }
 

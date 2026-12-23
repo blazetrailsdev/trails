@@ -5,6 +5,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export CI_BG_DIR="${CI_BG_DIR:-$(mktemp -d)}"
 
 pkg="${1:?usage: scoped-comparison.sh <package>}"
+if [ -n "${COMPARISON_ONLY:-}" ]; then
+  PARITY_OUTPUT_DIR="${PARITY_OUTPUT_DIR:-packages/parity/lib/output/changed/$pkg}"
+fi
 if [ -n "${PARITY_OUTPUT_DIR:-}" ]; then
   mkdir -p "$PARITY_OUTPUT_DIR"
   PARITY_OUTPUT_DIR="$(cd "$PARITY_OUTPUT_DIR" && pwd)"
@@ -118,6 +121,12 @@ if [ -z "${COMPARISON_UNSCOPED_RAN:-}" ]; then
   spec+=$'\n'"$unscoped"
 else
   unscoped_reasons=("${unscoped_reasons[0]}")
+fi
+if [ -n "${COMPARISON_ONLY:-}" ]; then
+  spec=$(node scripts/ci/bg-gates.mjs only "${COMPARISON_ONLY%%/*}" <<<"$spec")
+  if [[ "$COMPARISON_ONLY" == */* ]]; then
+    spec=$(sed -E "s#^(post-compare .* --package [^ ]+) .*#\1 ${COMPARISON_ONLY#*/}#" <<<"$spec")
+  fi
 fi
 printf "unscoped %s\n" "${unscoped_reasons[@]}"
 node scripts/ci/bg-gates.mjs start <<<"$spec"

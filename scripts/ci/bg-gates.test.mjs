@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSpec } from "./bg-gates.mjs";
+import { only, parseSpec } from "./bg-gates.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "bg-gates.mjs");
 
@@ -38,6 +38,15 @@ describe("parseSpec", () => {
     expect(() => parseSpec("a: true\na: true")).toThrow(/duplicate/);
     expect(() => parseSpec("a after b: true\nb: true")).toThrow(/not listed before/);
     expect(() => parseSpec("a after zz: true")).toThrow(/not listed before/);
+  });
+});
+
+describe("only", () => {
+  it("keeps a task and every task it comes after, in spec order", () => {
+    const spec = "a: true\nb: true\nc after a: true\nd after b,c: echo a\ne after d: true";
+    expect(only(spec, "d")).toBe("a: true\nb: true\nc after a: true\nd after b,c: echo a");
+    expect(only(spec, "c")).toBe("a: true\nc after a: true");
+    expect(() => only(spec, "z")).toThrow("no task z in the spec");
   });
 });
 

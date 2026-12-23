@@ -320,8 +320,17 @@ reseed: a package absent from the mark is held at 0, a finding converges by
 awaiting, returning or handing the promise to a `Thread` (async
 `initialize` work moves to `static async new` behind a `protected`
 constructor), and `pnpm parity:promises:tighten` writes each mark DOWN
-after a convergence. CI runs `pnpm parity:promises:ci` over the packages
-the PR changes.
+after a convergence.
+
+With no arguments it lints the packages that differ from the merge base with
+`origin/main`, uncommitted and untracked files included, and its last line says
+how many. Name packages to lint those, or pass `--all` to lint every one, which
+takes minutes; `:tighten` with no package does too. CI runs
+`pnpm parity:promises:ci` over the packages the PR changes, and widens that to
+every package when the PR touches the rules, the lint config, a tsconfig, the
+root `package.json`, the lockfile or a mark. A local run says so and stays with
+the changed packages. Packages are linted side by side, as many as a third of the
+cores and the free memory allow.
 
 ## Hot-path code (`@perf`)
 
@@ -378,6 +387,17 @@ stops a push that changes a compared package's `lib` or `test` until this has
 passed every unit of that package on that content, and a push whose tree
 fails `pnpm typecheck`. A rerun skips a unit whose recorded pass still holds;
 `--force` reruns every unit.
+
+A failed run ends with each gate that failed, its first five failing rows and the
+command that reruns that gate with only the gates it reads
+(`COMPARISON_ONLY=<gate> bash scripts/ci/scoped-comparison.sh <unit>`). A gate an
+earlier failure skipped is only counted. The full output is in
+`packages/parity/lib/output/changed/parity-changed.log`.
+
+Off CI, `parity:api`, every gate that regenerates its manifests through it, and
+`parity:changed` when it has a unit to run, run the type build (`pnpm typecheck`)
+first when a `dist` is stale or missing, and stop on its errors. With `CI` set a stale
+`dist` stops the command instead. `parity:api:naming-shape` run alone checks neither.
 
 A change no gate can read is inert (`packages/parity/lib/inert.ts`): any Markdown
 file, and an edit to a TypeScript file that only rewrites a Markdown citation, or a

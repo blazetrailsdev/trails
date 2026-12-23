@@ -50,6 +50,17 @@ export function parseSpec(text) {
   return tasks;
 }
 
+/** The lines of spec `text` for the task `id` and every task it comes after. */
+export function only(text, id) {
+  const tasks = parseSpec(text);
+  if (!tasks.some((task) => task.id === id)) throw new Error(`bg-gates: no task ${id} in the spec`);
+  const kept = new Set([id]);
+  for (const task of tasks.toReversed())
+    if (kept.has(task.id)) for (const dep of task.after) kept.add(dep);
+  const lines = text.split("\n").filter((line) => kept.has(line.trim().match(SPEC_LINE)?.[1]));
+  return lines.join("\n");
+}
+
 function writeStatus(id, status) {
   const tmp = `${statusPath(id)}.tmp`;
   writeFileSync(tmp, JSON.stringify(status));
@@ -206,11 +217,13 @@ async function waitAll(ids) {
 const [command, ...args] = process.argv.slice(2);
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (command === "start") start(readFileSync(0, "utf8"));
+  else if (command === "only" && args.length === 1)
+    console.log(only(readFileSync(0, "utf8"), args[0]));
   else if (command === "schedule") await schedule();
   else if (command === "wait" && args.length > 0) process.exitCode = await waitAll(args);
   else if (command === "summary") process.exitCode = summary();
   else {
-    console.error("usage: bg-gates.mjs start < spec | wait ID... | summary");
+    console.error("usage: bg-gates.mjs start < spec | only ID < spec | wait ID... | summary");
     process.exit(2);
   }
 }
