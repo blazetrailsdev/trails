@@ -513,7 +513,7 @@
       "upstreams": [
         "rails-html-sanitizer@v1.7.2",
         "loofah@v2.25.3",
-        "crass@v1.0.6"
+        "crass@v1.0.10"
       ]
     },
     "@blazetrails/i18n": {

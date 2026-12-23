@@ -934,7 +934,10 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rgrove/crass.git",
-      ref: "v1.0.6",
+      // Ahead of the 1.0.6 Rails' `Gemfile.lock` resolves: sanitize 7.0.4 needs
+      // `crass ~> 1.0.9`, and 1.0.7 to 1.0.10 are security fixes. loofah's
+      // `crass ~> 1.0.2` accepts it.
+      ref: "v1.0.10",
     },
     packages: [
       {

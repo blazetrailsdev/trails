@@ -9,7 +9,11 @@ export interface Node {
 export interface TokenizerOptions {
   preserveComments?: boolean;
   preserveHacks?: boolean;
+  unicodeRanges?: boolean;
+  maximumDepth?: number;
 }
+
+const FLOAT_MAX_10_EXP = 308;
 
 const RE_COMMENT_CLOSE = /\*\//;
 const RE_DIGIT = /[0-9]+/;
@@ -44,17 +48,15 @@ export class Tokenizer {
   }
 
   consume(): Node | null {
-    if (this.s.isEos()) return null;
+    while (true) {
+      if (this.s.isEos()) return null;
 
-    this.s.mark();
+      this.s.mark();
 
-    const commentToken = this.consumeComments();
-    if (commentToken !== null) {
-      if (this._options.preserveComments) {
-        return commentToken;
-      } else {
-        return this.consume();
-      }
+      const commentToken = this.consumeComments();
+      if (commentToken === null) break;
+
+      if (this._options.preserveComments) return commentToken;
     }
 
     if (this.s.scan(RE_WHITESPACE) !== null) return this.createToken("whitespace");
@@ -63,7 +65,7 @@ export class Tokenizer {
 
     switch (char) {
       case '"':
-        return this.consumeString();
+        return this.consumeString(char);
 
       case "#":
         if (RE_NAME.test(this.s.peek()) || this.isValidEscape(this.s.peek(2))) {
@@ -84,7 +86,7 @@ export class Tokenizer {
         }
 
       case "'":
-        return this.consumeString();
+        return this.consumeString(char);
 
       case "(":
         return this.createToken("(");
@@ -97,14 +99,13 @@ export class Tokenizer {
           this.s.consume();
           return this.createToken("substring_match");
         } else if (this._options.preserveHacks && RE_NAME_START.test(this.s.peek())) {
-          this.s.reconsume();
           return this.consumeIdent();
         } else {
           return this.createToken("delim", { value: char });
         }
 
       case "+":
-        if (this.isStartNumber()) {
+        if (this.isStartNumber(char + this.s.peek(2))) {
           this.s.reconsume();
           return this.consumeNumeric();
         } else {
@@ -134,7 +135,7 @@ export class Tokenizer {
       }
 
       case ".":
-        if (this.isStartNumber()) {
+        if (this.isStartNumber(char + this.s.peek(2))) {
           this.s.reconsume();
           return this.consumeNumeric();
         } else {
@@ -169,7 +170,7 @@ export class Tokenizer {
         return this.createToken("[");
 
       case "\\":
-        if (this.isValidEscape()) {
+        if (this.isValidEscape(char + this.s.peek())) {
           this.s.reconsume();
           return this.consumeIdent();
         } else {
@@ -195,7 +196,7 @@ export class Tokenizer {
 
       case "U":
       case "u":
-        if (RE_UNICODE_RANGE_START.test(this.s.peek(2))) {
+        if (this._options.unicodeRanges && RE_UNICODE_RANGE_START.test(this.s.peek(2))) {
           this.s.consume();
           return this.consumeUnicodeRange();
         } else {
@@ -242,9 +243,7 @@ export class Tokenizer {
     let text = "";
 
     while (!this.s.isEos()) {
-      if (this.isValidEscape()) {
-        text += this.consumeEscaped();
-      } else if (this.isValidEscape(this.s.peek(2))) {
+      if (this.isValidEscape(this.s.peek(2))) {
         this.s.consume();
         text += this.consumeEscaped();
       } else {
@@ -332,10 +331,8 @@ export class Tokenizer {
 
       const char = this.s.consume();
 
-      if (this.isValidEscape()) {
+      if (this.isValidEscape(char + this.s.peek())) {
         result += this.consumeEscaped();
-      } else if (char === "*" && this._options.preserveHacks) {
-        result += this.s.consume();
       } else {
         this.s.reconsume();
         return result;
@@ -374,7 +371,7 @@ export class Tokenizer {
     const type = number[2];
 
     if (type === "integer") {
-      value = Math.trunc(value);
+      value = Math.trunc(value) + 0;
     }
 
     if (this.isStartIdentifier(this.s.peek(3))) {
@@ -469,7 +466,7 @@ export class Tokenizer {
       } else if (char === '"' || char === "'" || char === "(" || RE_NON_PRINTABLE.test(char)) {
         return this.createToken("bad_url", { error: true, value: value + this.consumeBadUrl() });
       } else if (char === "\\") {
-        if (this.isValidEscape()) {
+        if (this.isValidEscape(char + this.s.peek())) {
           value += this.consumeEscaped();
         } else {
           return this.createToken("bad_url", { error: true, value: value + this.consumeBadUrl() });
@@ -485,19 +482,30 @@ export class Tokenizer {
   convertStringToNumber(str: string): number {
     const matches = RE_NUMBER_STR.exec(str)!.groups!;
 
-    const s = matches.sign === "-" ? -1n : 1n;
+    const s = matches.sign === "-" ? -1 : 1;
     const i = BigInt(matches.integer || "0");
     const f = BigInt(matches.fractional || "0");
     const d = matches.fractional !== undefined ? matches.fractional.length : 0;
     const t = matches.exponentSign === "-" ? -1 : 1;
     const e = parseInt(matches.exponent || "0", 10);
 
-    let value = Number(`${s * (i * 10n ** BigInt(d) + f)}e${t * e - d}`);
+    const exponent = t * e;
+    let value: number;
 
-    if (value > Number.MAX_VALUE) {
-      value = Number.MAX_VALUE;
-    } else if (value < -Number.MAX_VALUE) {
-      value = -Number.MAX_VALUE;
+    if (i === 0n && f === 0n) {
+      value = s * 0.0;
+    } else if (exponent - d > FLOAT_MAX_10_EXP + 1) {
+      value = s * Number.MAX_VALUE;
+    } else if (exponent + matches.integer.length < -325) {
+      value = s * 0.0;
+    } else {
+      value = Number(`${BigInt(s) * (i * 10n ** BigInt(d) + f)}e${exponent - d}`);
+
+      if (value > Number.MAX_VALUE) {
+        value = Number.MAX_VALUE;
+      } else if (value < -Number.MAX_VALUE) {
+        value = -Number.MAX_VALUE;
+      }
     }
 
     return value;

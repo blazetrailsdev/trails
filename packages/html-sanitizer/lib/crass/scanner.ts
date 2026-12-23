@@ -34,6 +34,8 @@ export class Scanner {
   consumeRest(): string {
     const result = this._scanner.rest();
 
+    this._scanner.terminate();
+
     this.current = Array.from(result).at(-1) ?? null;
     this.pos = this._len;
 
@@ -62,6 +64,8 @@ export class Scanner {
   }
 
   reset(): void {
+    this._scanner.reset();
+
     this.current = null;
     this._len = this._chars.length;
     this.marker = 0;
