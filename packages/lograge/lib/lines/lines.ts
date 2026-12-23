@@ -12,7 +12,7 @@ type ToHash = { toHash(): Record<string, unknown> };
 type LinesParser = { parse(source: string, opts: ParseOptions): Record<string, unknown> };
 
 type LinesGenerator = {
-  generate(obj: Record<string, unknown>, opts: GenerateOptions): string;
+  generate(obj: Record<string, unknown> | Map<unknown, unknown>, opts: GenerateOptions): string;
 };
 
 type LinesIO = { write(string: string): unknown };
@@ -66,9 +66,15 @@ export const Lines = {
     return Lines.parser.parse(typeof source === "string" ? source : source.toStr(), opts);
   },
 
-  generate(obj: Record<string, unknown> | ToHash, options: GenerateOptions = {}): string {
+  generate(
+    obj: Record<string, unknown> | Map<unknown, unknown> | ToHash,
+    options: GenerateOptions = {},
+  ): string {
     const opts = { ...Lines.generateDefaultOptions, ...options };
-    return Lines.generator.generate(isPlainHash(obj) ? obj : (obj as ToHash).toHash(), opts);
+    return Lines.generator.generate(
+      isPlainHash(obj) || obj instanceof Map ? obj : (obj as ToHash).toHash(),
+      opts,
+    );
   },
 
   load(source: unknown, proc: Proc | null = null, options: ParseOptions = {}): unknown {
@@ -101,7 +107,7 @@ export const Lines = {
   },
 
   dump(
-    obj: Record<string, unknown>,
+    obj: Record<string, unknown> | Map<unknown, unknown> | ToHash,
     anIO: LinesIO | { toIo(): LinesIO } | number | null = null,
     limit: number | null = null,
   ): unknown {
