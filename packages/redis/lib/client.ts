@@ -502,10 +502,6 @@ export class SentinelConfig extends Config {
     return this._config != null;
   }
 
-  /**
-   * @internal
-   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
-   */
   config(): Promise<Config> {
     return this._mutex.synchronize(
       async () =>
