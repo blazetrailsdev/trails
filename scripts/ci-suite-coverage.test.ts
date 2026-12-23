@@ -2025,10 +2025,10 @@ describe("CI runs every tooling test suite", () => {
     async () => {
       const runGate = await gateRunner();
       expect((await runGate("packages/zeitwerk/lib/a.ts")).unit_packages).toBe(
-        "packages/omniauth packages/vite-plugin-trails packages/zeitwerk",
+        "packages/lograge packages/omniauth packages/request-store packages/vite-plugin-trails packages/zeitwerk",
       );
       expect((await runGate("packages/trailties/lib/a.ts")).unit_packages).toBe(
-        "packages/omniauth packages/vite-plugin-trails",
+        "packages/lograge packages/omniauth packages/request-store packages/vite-plugin-trails",
       );
       expect((await runGate("packages/nokogiri/lib/a.ts")).unit_packages.split(" ")).toContain(
         "packages/vite-plugin-trails",

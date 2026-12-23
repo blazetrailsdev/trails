@@ -33,6 +33,10 @@
       "types": "./dist/trails.d.ts",
       "default": "./dist/trails.js"
     },
+    "./rack/logger": {
+      "types": "./dist/rack/logger.d.ts",
+      "default": "./dist/rack/logger.js"
+    },
     "./trailties/*": {
       "types": "./dist/trailties/*.d.ts",
       "default": "./dist/trailties/*.js"

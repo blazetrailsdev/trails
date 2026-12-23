@@ -1173,6 +1173,11 @@ export const INHERITANCE_SKIP_CLASSES: RubyOnlyClass[] = [
       'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
   },
   {
+    fqn: "Time",
+    reason:
+      "PERMANENT: logstash's reopen (logstash/event.rb:9-17) of the class `packages/date` owns; packages/lograge/parity.config.ts says why it is not ported.",
+  },
+  {
     fqn: "Data",
     reason:
       'PERMANENT: an activesupport core-class reopen with no trails class — docs/porting/out-of-scope.md, "Core extensions are not installed on native prototypes".',
