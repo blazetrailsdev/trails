@@ -1,13 +1,15 @@
 import { extend } from "@blazetrails/ruby-compat/include";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { DSL, permissions } from "../lib/rspec.js";
 import { double } from "./spec-helper.js";
 import { Post } from "./support/models.js";
 import { PostPolicy } from "./support/policies.js";
 
 describe("Pundit RSpec DSL", () => {
-  let fakeRspec: { describe: ReturnType<typeof vi.fn> } & typeof DSL;
+  let fakeRspec: {
+    describe: Mock<(description: string, metadata: object, block: () => unknown) => unknown>;
+  } & typeof DSL;
   const block = () => "block content";
 
   let user: unknown;

@@ -189,8 +189,8 @@ export interface PolicyMatchers<R = unknown> {
 }
 
 declare module "vitest" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface Assertion<T> extends PolicyMatchers<T> {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, unused-imports/no-unused-vars
+  interface Matchers<R, T> extends PolicyMatchers<R> {}
 }
 
 expect.extend({
