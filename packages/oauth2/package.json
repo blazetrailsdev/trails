@@ -38,6 +38,7 @@
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "devDependencies": {
+    "@blazetrails/date": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*"
   },
   "engines": {
