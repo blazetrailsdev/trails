@@ -11,6 +11,7 @@ import type { BlessScanOptions } from "./commands/bless.js";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { BaseConnectionError, CommandError, ConnectionError, SubscriptionError } from "./errors.js";
+import { SentinelConfig } from "./client.js";
 import { HashRing } from "./hash-ring.js";
 import { Redis, type RedisOptions } from "./redis.js";
 import { VERSION } from "./version.js";
@@ -1330,6 +1331,9 @@ export class Distributed {
   }
 
   async function(subcommand: string, ...args: unknown[]): Promise<unknown> {
+    for (const { _client } of this.nodes) {
+      if (_client.config instanceof SentinelConfig) await _client.config.resolve();
+    }
     const functionNodes = uniq(this.nodes, (node) => {
       const config = node._client.config;
       return [config.path, config.host, config.port];
