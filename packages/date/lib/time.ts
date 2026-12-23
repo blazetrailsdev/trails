@@ -13,7 +13,6 @@ import {
   dNewByFrags,
   dfLocalToUtc,
   decodeYear,
-  fToR,
   jdLocalToUtc,
   of2str,
   SubMinuteOffsetZonedDateTime,
@@ -115,12 +114,6 @@ function zoneAbbreviation(zoned: Temporal.ZonedDateTime): string {
   if (abbreviation !== undefined) return abbreviation;
   const offset = zoned.offset;
   return offset.endsWith(":00") ? offset.slice(0, 3) : offset.replace(":", "");
-}
-
-function subsecNanoseconds(sec: number | Rational): number {
-  const fraction = (sec instanceof Rational ? sec : fToR(sec)).mod(1);
-  if (fraction.isZero()) return 0;
-  return Number(fraction.mul(1_000_000_000).div(1));
 }
 
 /**
@@ -247,10 +240,8 @@ function parseFixedDigits(str: string, ptr: number, n: number): number | null {
   return Number(str.slice(ptr, ptr + n));
 }
 
-/** `TIME_SCALE_NUMDIGITS` (`vendor/ruby/v3.3.11/time.c:2683-2685`). */
 const TIME_SCALE_NUMDIGITS = 9;
 
-/** `time_init_parse` (`vendor/ruby/v3.3.11/time.c:2590`). */
 function timeInitParse(
   str: string,
   precision: number,
@@ -417,12 +408,7 @@ let seatedTime: {
   subnano: Rational;
 } | null = null;
 
-/**
- * The `subsecx` {@link timeInitParse} hands `time_init_vtm`
- * (`vendor/ruby/v3.3.11/time.c:2700-2711`), already in nanoseconds.
- *
- * @perf 2.5x — PERMANENT
- */
+/** @perf 2.5x — PERMANENT */
 let seatedSubsecx: number | Rational | null = null;
 
 /** @noRailsEquivalent PERMANENT */
@@ -1508,17 +1494,12 @@ export class Time extends rbCTime {
     else if (typeof sec === "string") sec = obj2vint(sec);
     const integralSec = typeof sec === "number" && Number.isSafeInteger(sec);
     let nsec = 0;
-    if (typeof subsecx === "number") {
-      nsec = subsecx;
-      this.#subnano = NO_SUBNANO;
-    } else if (subsecx !== null) {
-      nsec = Number(subsecx.div(1));
-      this.#subnano = subsecx.add(-nsec);
-    } else if (integralSec) {
-      this.#subnano = NO_SUBNANO;
-    } else {
-      nsec = subsecNanoseconds(sec);
-      this.#subnano = numExact(sec).mod(1).mul(1_000_000_000).add(-nsec);
+    this.#subnano = NO_SUBNANO;
+    if (typeof subsecx === "number") nsec = subsecx;
+    else if (subsecx !== null || !integralSec) {
+      const subsec = subsecx ?? numExact(sec).mod(1).mul(1_000_000_000);
+      nsec = Number(subsec.div(1));
+      this.#subnano = subsec.add(-nsec);
     }
     const wholeSec = sec instanceof Rational ? Number(sec.div(1)) : Math.floor(sec);
     obj2ubits(month, 4);
