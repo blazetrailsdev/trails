@@ -1417,7 +1417,7 @@
     }
   },
   "nokogiri": {
-    "rows": 47,
+    "rows": 49,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1463,7 +1463,9 @@
       "xml/pp/node.ts::Node": "Nokogiri::XML::PP::Node",
       "xml/processing-instruction.ts::ProcessingInstruction": "Nokogiri::XML::ProcessingInstruction",
       "xml/sax/document.ts::Document": "Nokogiri::XML::SAX::Document",
+      "xml/sax/parser-context.ts::ParserContext": "Nokogiri::XML::SAX::ParserContext",
       "xml/sax/parser.ts::Parser": "Nokogiri::XML::SAX::Parser",
+      "xml/sax/parser.ts::Parser.Attribute": "Nokogiri::XML::SAX::Parser::Attribute",
       "xml/syntax-error.ts::SyntaxError": "Nokogiri::XML::SyntaxError",
       "xml/text.ts::Text": "Nokogiri::XML::Text",
       "xml/xpath-context.ts::XPathContext": "Nokogiri::XML::XPathContext",

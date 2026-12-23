@@ -26,7 +26,8 @@ describe("Nokogiri top-level conveniences", () => {
       relatedClass(className: string): unknown;
     };
     expect(parser.relatedClass("Document")).toBe(SAX.Document);
-    expect(parser.relatedClass("ParserContext")).toBeNull();
+    expect(parser.relatedClass("ParserContext")).toBe(SAX.ParserContext);
+    expect(parser.relatedClass("NoSuchClass")).toBeNull();
   });
 
   it("DTD#keys and Document#inspect_attributes are the class's own", () => {

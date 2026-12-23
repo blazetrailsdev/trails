@@ -1,6 +1,7 @@
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Nokogiri } from "./namespaces.js";
+import type { Parser } from "./xml/sax/parser.js";
 
 export interface Readable {
   read(length?: number): string | Uint8Array | null;
@@ -101,4 +102,36 @@ export function nokoIoWrite(
     if (e instanceof Exception && !(e instanceof StandardError)) throw e;
     return -1;
   }
+}
+
+type SaxState = { rbSaxParser: Parser; exception: { error: unknown } | null };
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export const saxStates = new Map<number, SaxState>();
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function nokoXmlSaxParserProtect(
+  ctxt: number,
+  rbSaxParser: Parser,
+  parse: (ctxt: number) => number,
+): number {
+  const state: SaxState = { rbSaxParser, exception: null };
+  saxStates.set(ctxt, state);
+  nokoIoReadResetException();
+  let status: number;
+  try {
+    status = parse(ctxt);
+  } finally {
+    saxStates.delete(ctxt);
+  }
+  const rbIoReadException = nokoIoReadTakeException();
+  if (state.exception !== null) throw state.exception.error;
+  if (rbIoReadException !== null) nokoIoReadRaiseException(rbIoReadException);
+  return status;
 }

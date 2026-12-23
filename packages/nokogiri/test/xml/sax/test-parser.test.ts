@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { StringIO } from "@blazetrails/ruby-compat";
 import { Document } from "../../../lib/xml/sax/document.js";
 import { Parser } from "../../../lib/xml/sax/parser.js";
 
@@ -39,7 +40,7 @@ describe("Nokogiri::XML::SAX::Parser", () => {
     }
     new Parser(new Handler()).parse("<root>hello world</root>");
     expect(texts).toContain("hello world");
-    new Parser(new Handler()).parse({ read: () => new TextEncoder().encode("<r>\u00e9</r>") });
+    new Parser(new Handler()).parse(new StringIO("<r>\u00e9</r>"));
     expect(texts).toContain("\u00e9");
   });
 

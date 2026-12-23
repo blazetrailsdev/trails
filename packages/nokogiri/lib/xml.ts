@@ -20,6 +20,7 @@ import type { Node as PPNode } from "./xml/pp/node.js";
 import type { ProcessingInstruction as XmlProcessingInstruction } from "./xml/processing-instruction.js";
 import type { Document as SaxDocument } from "./xml/sax/document.js";
 import type { Parser as SaxParser } from "./xml/sax/parser.js";
+import type { ParserContext as SaxParserContext } from "./xml/sax/parser-context.js";
 import type { SyntaxError as XmlSyntaxError } from "./xml/syntax-error.js";
 import type { Text as XmlText } from "./xml/text.js";
 import type { XPathContext as XmlXPathContext } from "./xml/xpath-context.js";
@@ -66,7 +67,12 @@ declare namespace XML {
   let DocumentFragment: typeof XmlDocumentFragment;
   let SyntaxError: typeof XmlSyntaxError;
   let XPath: { name: string; SyntaxError: typeof XPathSyntaxError };
-  let SAX: { name: string; Document: typeof SaxDocument; Parser: typeof SaxParser };
+  let SAX: {
+    name: string;
+    Document: typeof SaxDocument;
+    Parser: typeof SaxParser;
+    ParserContext: typeof SaxParserContext;
+  };
 }
 
 export { XML };

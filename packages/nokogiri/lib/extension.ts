@@ -2,6 +2,7 @@ import * as libxml2 from "libxml2-wasm";
 import * as cFunctions from "libxml2-wasm/lib/libxml2.mjs";
 import { createNode, forNodeType } from "libxml2-wasm/lib/nodes.mjs";
 import { File } from "@blazetrails/ruby-compat/file";
+import { b } from "@blazetrails/ruby-compat/string/b";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { Nokogiri, type LibXml2 } from "./namespaces.js";
 import { VersionInfo } from "./version/info.js";
@@ -36,6 +37,33 @@ function withCStrings(
   } finally {
     free(buf);
   }
+}
+
+function withBuffer(
+  process: (buffer: number, size: number) => number,
+  string: string | Uint8Array,
+): number {
+  const bytes = b(string);
+  const buffer = cFunctions.malloc(bytes.length + 1);
+  cFunctions.heapU8().set(bytes, buffer);
+  cFunctions.heapU8()[buffer + bytes.length] = 0;
+  try {
+    return process(buffer, bytes.length);
+  } finally {
+    free(buffer);
+  }
+}
+
+function xmlCreateMemoryParserCtxt(buffer: string | Uint8Array): number {
+  return withBuffer(cFunctions.xmlCreateMemoryParserCtxt, buffer);
+}
+
+function xmlCreateFileParserCtxt(filename: string): number {
+  return withCStrings(cFunctions.xmlCreateFileParserCtxt, filename);
+}
+
+function xmlSwitchEncodingName(ctxt: number, encoding: string): number {
+  return withCStrings((cEncoding) => cFunctions.xmlSwitchEncodingName(ctxt, cEncoding), encoding);
 }
 
 function htmlTagLookup(tag: string): number {
@@ -227,6 +255,17 @@ const XmlParserCtxtStruct = {
   sax: (ptr: number): number => getValue(ptr, "*"),
   setSax: (ptr: number, sax: number): void => setValue(ptr, sax, "*"),
   setUserData: (ptr: number, userData: number): void => setValue(ptr + 4, userData, "*"),
+  myDoc: (ptr: number): number => getValue(ptr + 8, "*"),
+  version: (ptr: number): number => getValue(ptr + 20, "*"),
+  encoding: (ptr: number): number => getValue(ptr + 24, "*"),
+  standalone: (ptr: number): number => getValue(ptr + 28, "i32"),
+  input: (ptr: number): number => getValue(ptr + 36, "*"),
+  setDisableSAX: (ptr: number, disableSAX: number): void => setValue(ptr + 212, disableSAX, "i32"),
+};
+
+const XmlParserInputStruct = {
+  line: (ptr: number): number => getValue(ptr + 28, "i32"),
+  col: (ptr: number): number => getValue(ptr + 32, "i32"),
 };
 
 const XmlAttributeStruct = {
@@ -293,11 +332,14 @@ Nokogiri.LibXml2 = {
   XmlNodeStruct,
   XmlNsStruct,
   XmlParserCtxtStruct,
+  XmlParserInputStruct,
   XmlSAXHandlerStruct,
   XmlTreeCommonStruct,
   htmlTagLookup,
   xmlAddDocEntity,
+  xmlCreateFileParserCtxt,
   xmlCreateIntSubset,
+  xmlCreateMemoryParserCtxt,
   xmlEncodeSpecialChars,
   xmlGetNoNsProp,
   xmlGetNsProp,
@@ -309,6 +351,7 @@ Nokogiri.LibXml2 = {
   xmlReadIO,
   xmlSplitQName2,
   xmlStrdup,
+  xmlSwitchEncodingName,
 } as LibXml2;
 
 Nokogiri.LIBXML_MEMORY_MANAGEMENT = "default";

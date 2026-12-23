@@ -16,10 +16,11 @@ import "./xml/document-fragment.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 import { Document as SaxDocument } from "./xml/sax/document.js";
 import { Parser as SaxParser } from "./xml/sax/parser.js";
+import { ParserContext as SaxParserContext } from "./xml/sax/parser-context.js";
 import "./xml/xpath-context.js";
 
 export { XML } from "./xml.js";
-export const SAX = { Document: SaxDocument, Parser: SaxParser };
+export const SAX = { Document: SaxDocument, Parser: SaxParser, ParserContext: SaxParserContext };
 export type { Node, Document };
 export type { AttrNode } from "./xml/node.js";
 export type { SyntaxError };
