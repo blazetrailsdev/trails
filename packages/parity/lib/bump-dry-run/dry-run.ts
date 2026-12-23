@@ -475,7 +475,6 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
         d.moved.length,
       ]);
     }
-    await fs.mkdir(path.dirname(testLedgerFile), { recursive: true });
     await fs.writeFile(testLedgerFile, serializeLedger(testRows));
     ledgeredSteps = await runSteps(
       childEnv,
