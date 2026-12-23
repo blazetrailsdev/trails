@@ -71,10 +71,10 @@ importers:
         version: 8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)
       '@vitest/coverage-v8':
         specifier: ^3.2.7
-        version: 3.2.7(supports-color@8.1.1)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
+        version: 3.2.7(supports-color@8.1.1)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
       '@vitest/eslint-plugin':
         specifier: ^1.6.12
-        version: 1.6.28(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
+        version: 1.6.28(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
       ajv:
         specifier: ^8.18.0
         version: 8.20.0
@@ -137,7 +137,7 @@ importers:
         version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
       vitest:
         specifier: ^3.2.7
-        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   examples/browser-sqlite:
     dependencies:
@@ -168,7 +168,7 @@ importers:
         version: 1.60.0
       vite:
         specifier: ^6.0.0
-        version: 6.4.6(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 6.4.6(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   examples/chat:
     dependencies:
@@ -334,7 +334,7 @@ importers:
         version: 5.2.6(vite@7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
       vitest:
         specifier: ^3.2.7
-        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   examples/chat/packages/platform-agent:
     dependencies:
@@ -463,7 +463,7 @@ importers:
         version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
       vitest:
         specifier: ^3.2.7
-        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   examples/cloudflare-worker:
     dependencies:
@@ -509,7 +509,7 @@ importers:
         version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
       wrangler:
         specifier: ^4.176.0
-        version: 4.176.0(@types/node@26.6.12)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
+        version: 4.176.0(@types/node@26.6.12)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
 
   examples/conduit:
     dependencies:
@@ -661,7 +661,7 @@ importers:
         version: 5.2.6(vite@7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
       vitest:
         specifier: ^3.2.7
-        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   examples/homepage:
     dependencies:
@@ -860,7 +860,7 @@ importers:
         version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
       vitest:
         specifier: ^3.2.7
-        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   packages/actioncable:
     dependencies:
@@ -1037,7 +1037,7 @@ importers:
         version: 1.60.0
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/msgpack':
         specifier: workspace:*
@@ -1053,7 +1053,7 @@ importers:
         version: link:../vitest-matchers
       vite:
         specifier: ^7.0.0
-        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   packages/actiontext:
     dependencies:
@@ -1893,7 +1893,7 @@ importers:
         version: 1.60.0
       vite:
         specifier: ^7.3.1
-        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   packages/devise-security:
     dependencies:
@@ -1973,7 +1973,7 @@ importers:
         version: link:../trailties
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/rake':
         specifier: workspace:*
@@ -2248,7 +2248,7 @@ importers:
         version: 2.1.12
       vite:
         specifier: ^7.3.1
-        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   packages/libxml-ruby:
     dependencies:
@@ -2440,7 +2440,7 @@ importers:
         version: link:../ruby-compat
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/actionpack':
         specifier: workspace:*
@@ -3480,7 +3480,7 @@ importers:
         version: link:../trailties
       vite:
         specifier: ^7.0.0
-        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
     devDependencies:
       '@blazetrails/activerecord':
         specifier: workspace:*
@@ -3496,7 +3496,7 @@ importers:
         version: link:../zeitwerk
       vite-plugin-ruby:
         specifier: ^5.2.6
-        version: 5.2.6(vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
+        version: 5.2.6(vite@7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/vite-trails:
     dependencies:
@@ -3536,10 +3536,10 @@ importers:
         version: link:../vitest-matchers
       vite:
         specifier: ^7.3.1
-        version: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
       vite-plugin-ruby:
         specifier: ^5.2.6
-        version: 5.2.6(vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
+        version: 5.2.6(vite@7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/vitest-matchers:
     dependencies:
@@ -3548,7 +3548,7 @@ importers:
         version: link:../ruby-compat
       vitest:
         specifier: ^3.0.0
-        version: 3.2.7(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   packages/warden:
     dependencies:
@@ -3692,7 +3692,7 @@ importers:
         version: 1.6.4(@algolia/client-search@5.50.1)(@types/node@26.6.12)(axios@1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(lightningcss@1.32.0)(postcss@8.5.8)(search-insights@2.17.3)(terser@5.47.1)(typescript@5.9.3)
       vitest:
         specifier: ^3.2.7
-        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+        version: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   packages/zeitwerk:
     dependencies:
@@ -6373,10 +6373,6 @@ packages:
   '@sinonjs/fake-timers@15.5.0':
     resolution: {integrity: sha512-i7HpIYIsUmdSTQbtBjs2b3VqMgDsVDWfzVPV3MuUrXVqJNZmzFB8YJeM9SPms2bGg5zg7HvKH31sPS1WoLLRFg==}
 
-  '@smithy/core@3.42.0':
-    resolution: {integrity: sha512-qyh3zXvxCWOLWa6cyQEsyEDDIwUoBExz6cp5Aj2LOwbO3mgrFB8POL0wggbCXRrUt7gRDkgmVH3w2TP/UBiuFA==}
-    engines: {node: '>=18.0.0'}
-
   '@smithy/core@3.43.3':
     resolution: {integrity: sha512-rCI4izVySauHo8TDsINIL/iaNoobsAG3jDJC+7+vDv7z1m5RCDaVR7kD5LbACVAG6f2Q62O6D5YOPYQsIUputw==}
     engines: {node: '>=18.0.0'}
@@ -6609,9 +6605,6 @@ packages:
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
-
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
@@ -6673,24 +6666,12 @@ packages:
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
 
-  '@typescript-eslint/project-service@8.75.0':
-    resolution: {integrity: sha512-3D9zcinMobQCS9X/hdSJORXEgdzG57172peZak1I3bJiHQaZqBFyhDWdf+oUUcnOtytrL/vCZGUqGF40QsfEIQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
   '@typescript-eslint/project-service@8.76.0':
     resolution: {integrity: sha512-2gboj5OdZnSy8fa18oda9Tq1Ci12bkES1zKI1CGS3a2jHWaFQblglQdH6jbupOp7edEcEhrEG4Z03NaX4zEVpg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@typescript-eslint/scope-manager@8.75.0':
-    resolution: {integrity: sha512-c3F79eSLeoPUA1fHaazW9yaGGWms685tI776J97YYaQhcf+k5FggeOeQdc8TAkXixsSOMSbwFkCzCG21Dc/xeg==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
   '@typescript-eslint/scope-manager@8.76.0':
     resolution: {integrity: sha512-KVbsme1Zf4klZYq/1gzE3J2jtE/k34FrFv/Fx7il62SkIaL+d+nMOKDK8fe4wuaDpcAFMWsV5lZQeCdpV6AKfA==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
-  '@typescript-eslint/tsconfig-utils@8.75.0':
-    resolution: {integrity: sha512-e5qNxB9FM2WS11K68FG6wG8IOqu7chP+UF8a9iRE3qqUCn3xyJfTYtwV9UGkkjeYnIfRRhEKgAKLUuEJw/Wb5A==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
   '@typescript-eslint/tsconfig-utils@8.76.0':
@@ -6711,15 +6692,6 @@ packages:
     resolution: {integrity: sha512-24hyaXm6fNuSu0vsfyRuhVRqh0EVlKEu0cSswcC2+j/1TwZgEkiP7ubE+u9D4NRO0HyUpdC/I6K+BrFfG4VU+g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@typescript-eslint/typescript-estree@8.75.0':
-    resolution: {integrity: sha512-/YV664D7yeU8cQDrEFZTBJQYJVHcCBS1KF5SvpxBdrLlSxC1Y/UYFZ63sg5EvsKa4ttmyVtWJ6esDn0oiShwiw==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      '@typescript/native': npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
-    peerDependenciesMeta:
-      '@typescript/native':
-        optional: true
-
   '@typescript-eslint/typescript-estree@8.76.0':
     resolution: {integrity: sha512-EMNEt7arO9LBf2STCerEOuEmw8MPdIt3LDBAbvPM3w4vSrJomCto6p2kZ4QGUvPH8dEV86FyHLeZ5hEJ3Yoj7g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
@@ -6732,21 +6704,11 @@ packages:
       tsrs:
         optional: true
 
-  '@typescript-eslint/utils@8.75.0':
-    resolution: {integrity: sha512-VEYPv7w9qaqhXWmrueSMdKvlMUyPKYzXuIaJNQsns/l/fcS/2mZ3RmL1RyW9fnO3Q+odgu7SF/Qv1idQigaAlQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-    peerDependencies:
-      eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
-
   '@typescript-eslint/utils@8.76.0':
     resolution: {integrity: sha512-jFiCteg98LbMXBmGG9/5LKd2o9YrM030MzvxST6mWAIZcVCAIqIqWq9R3OhUiglBWujn4DVwJid5dG3Afckq6g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
-
-  '@typescript-eslint/visitor-keys@8.75.0':
-    resolution: {integrity: sha512-uuz/zMKujKQzgU4k5ehS/H85l1tWgRq6W4Lk2YsQqPeNwM4YuiP1ri/jlhow3UZvGOdbVuphzKLojMml5YTEJQ==}
-    engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
   '@typescript-eslint/visitor-keys@8.76.0':
     resolution: {integrity: sha512-6UpwGN+GRJHab+ultfBzfKzUMZL4yaRAWvcpZt/l8ZavFItPL25s+c+NmhkodlvngWmvVcrWMG6/g+aRClQmjg==}
@@ -8368,15 +8330,6 @@ packages:
   jsc-safe-url@0.2.4:
     resolution: {integrity: sha512-0wM3YBWtYePOjfyXQH5MWQ8H7sdk5EXSwZvmSLKk2RboVQ2Bu239jycHDz5J/8Blf3K0Qnoy2b6xD+z10MFB+Q==}
 
-  jsdom@29.0.1:
-    resolution: {integrity: sha512-z6JOK5gRO7aMybVq/y/MlIpKh8JIi68FBKMUtKkK2KH/wMSRlCxQ682d08LB9fYXplyY/UXG8P4XXTScmdjApg==}
-    engines: {node: ^20.19.0 || ^22.13.0 || >=24.0.0}
-    peerDependencies:
-      canvas: ^3.0.0
-    peerDependenciesMeta:
-      canvas:
-        optional: true
-
   jsdom@29.1.1:
     resolution: {integrity: sha512-ECi4Fi2f7BdJtUKTflYRTiaMxIB0O6zfR1fX0GXpUrf6flp8QIYn1UT20YQqdSOfk2dfkCwS8LAFoJDEppNK5Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24.0.0}
@@ -8637,10 +8590,6 @@ packages:
 
   lru-cache@10.4.3:
     resolution: {integrity: sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==}
-
-  lru-cache@11.2.7:
-    resolution: {integrity: sha512-aY/R+aEsRelme17KGQa/1ZSIpLpNYYrhcrepKTZgE+W3WM16YMCaPwOHLHsmopZHELU0Ojin1lPVxKR0MihncA==}
-    engines: {node: 20 || >=22}
 
   lru-cache@11.6.3:
     resolution: {integrity: sha512-bRx0MIfLd1NVOLmgnbTRw81pAj6UkXquFg2M3n6e2f8Bsw2C3Woh0gNMIgYdeZ8pbiPCEGAMBC1iy1FOjVLosg==}
@@ -11134,14 +11083,14 @@ snapshots:
 
   '@cloudflare/workers-types@5.20261217.1': {}
 
-  '@cloudflare/workers-utils@0.67.0(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))':
+  '@cloudflare/workers-utils@0.67.0(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       chalk: 5.3.0
       dotenv: 16.3.1
       undici: 8.13.1
     optionalDependencies:
-      vitest: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+      vitest: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
@@ -12812,11 +12761,6 @@ snapshots:
     dependencies:
       '@sinonjs/commons': 3.0.1
 
-  '@smithy/core@3.42.0':
-    dependencies:
-      '@smithy/types': 4.21.0
-      tslib: 2.9.1
-
   '@smithy/core@3.43.3':
     dependencies:
       '@smithy/types': 4.21.0
@@ -12824,25 +12768,25 @@ snapshots:
 
   '@smithy/credential-provider-imds@4.6.0':
     dependencies:
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@smithy/fetch-http-handler@5.8.1':
     dependencies:
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@smithy/node-http-handler@4.14.2':
     dependencies:
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
   '@smithy/signature-v4@5.7.6':
     dependencies:
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
@@ -13058,17 +13002,13 @@ snapshots:
     dependencies:
       undici-types: 7.24.6
 
-  '@types/node@26.6.11':
-    dependencies:
-      undici-types: 8.9.0
-
   '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
   '@types/nodemailer@8.0.2':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/openid@2.0.5': {}
 
@@ -13145,15 +13085,6 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/project-service@8.75.0(supports-color@8.1.1)':
-    dependencies:
-      '@typescript-eslint/tsconfig-utils': 8.75.0
-      '@typescript-eslint/types': 8.75.0
-      debug: 4.4.3(supports-color@8.1.1)
-      typescript: 6.0.3
-    transitivePeerDependencies:
-      - supports-color
-
   '@typescript-eslint/project-service@8.76.0(supports-color@8.1.1)':
     dependencies:
       '@typescript-eslint/tsconfig-utils': 8.76.0
@@ -13163,19 +13094,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/scope-manager@8.75.0':
-    dependencies:
-      '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/visitor-keys': 8.75.0
-
   '@typescript-eslint/scope-manager@8.76.0':
     dependencies:
       '@typescript-eslint/types': 8.76.0
       '@typescript-eslint/visitor-keys': 8.76.0
-
-  '@typescript-eslint/tsconfig-utils@8.75.0':
-    dependencies:
-      typescript: 6.0.3
 
   '@typescript-eslint/tsconfig-utils@8.76.0':
     dependencies:
@@ -13195,24 +13117,10 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/types@8.75.0': {}
+  '@typescript-eslint/types@8.75.0':
+    optional: true
 
   '@typescript-eslint/types@8.76.0': {}
-
-  '@typescript-eslint/typescript-estree@8.75.0(supports-color@8.1.1)':
-    dependencies:
-      '@typescript-eslint/project-service': 8.75.0(supports-color@8.1.1)
-      '@typescript-eslint/tsconfig-utils': 8.75.0
-      '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/visitor-keys': 8.75.0
-      debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.9
-      semver: 7.8.6
-      tinyglobby: 0.2.17
-      ts-api-utils: 2.5.0
-      typescript: 6.0.3
-    transitivePeerDependencies:
-      - supports-color
 
   '@typescript-eslint/typescript-estree@8.76.0(supports-color@8.1.1)':
     dependencies:
@@ -13229,18 +13137,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.75.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)':
-    dependencies:
-      '@eslint-community/eslint-utils': 4.9.1(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))
-      '@typescript-eslint/scope-manager': 8.75.0
-      '@typescript-eslint/types': 8.75.0
-      '@typescript-eslint/typescript-estree': 8.75.0(supports-color@8.1.1)
-      eslint: 10.17.0(jiti@2.6.1)(supports-color@8.1.1)
-      typescript: 6.0.3
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - supports-color
-
   '@typescript-eslint/utils@8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)':
     dependencies:
       '@eslint-community/eslint-utils': 4.9.1(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))
@@ -13253,11 +13149,6 @@ snapshots:
       - '@typescript/native'
       - supports-color
       - tsrs
-
-  '@typescript-eslint/visitor-keys@8.75.0':
-    dependencies:
-      '@typescript-eslint/types': 8.75.0
-      eslint-visitor-keys: 5.0.1
 
   '@typescript-eslint/visitor-keys@8.76.0':
     dependencies:
@@ -13334,7 +13225,7 @@ snapshots:
       vite: 5.4.21(@types/node@26.6.12)(lightningcss@1.32.0)(terser@5.47.1)
       vue: 3.5.32(typescript@5.9.3)
 
-  '@vitest/coverage-v8@3.2.7(supports-color@8.1.1)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))':
+  '@vitest/coverage-v8@3.2.7(supports-color@8.1.1)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       '@ampproject/remapping': 2.3.0
       '@bcoe/v8-coverage': 1.0.2
@@ -13349,22 +13240,23 @@ snapshots:
       std-env: 3.10.0
       test-exclude: 7.0.2
       tinyrainbow: 2.0.0
-      vitest: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+      vitest: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
 
-  '@vitest/eslint-plugin@1.6.28(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))':
+  '@vitest/eslint-plugin@1.6.28(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
-      '@typescript-eslint/scope-manager': 8.75.0
-      '@typescript-eslint/utils': 8.75.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)
+      '@typescript-eslint/scope-manager': 8.76.0
+      '@typescript-eslint/utils': 8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)
       eslint: 10.17.0(jiti@2.6.1)(supports-color@8.1.1)
       typescript: 6.0.3
     optionalDependencies:
       '@typescript-eslint/eslint-plugin': 8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1)
-      vitest: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+      vitest: 3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+      - tsrs
 
   '@vitest/expect@3.2.7':
     dependencies:
@@ -13373,14 +13265,6 @@ snapshots:
       '@vitest/utils': 3.2.7
       chai: 5.3.3
       tinyrainbow: 2.0.0
-
-  '@vitest/mocker@3.2.7(vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))':
-    dependencies:
-      '@vitest/spy': 3.2.7
-      estree-walker: 3.0.3
-      magic-string: 0.30.21
-    optionalDependencies:
-      vite: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
   '@vitest/mocker@3.2.7(vite@7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
@@ -15127,33 +15011,6 @@ snapshots:
 
   jsc-safe-url@0.2.4: {}
 
-  jsdom@29.0.1(@noble/hashes@2.5.1):
-    dependencies:
-      '@asamuzakjp/css-color': 5.1.11
-      '@asamuzakjp/dom-selector': 7.1.1
-      '@bramus/specificity': 2.4.2
-      '@csstools/css-syntax-patches-for-csstree': 1.1.17(css-tree@3.2.1)
-      '@exodus/bytes': 1.15.0(@noble/hashes@2.5.1)
-      css-tree: 3.2.1
-      data-urls: 7.0.0(@noble/hashes@2.5.1)
-      decimal.js: 10.6.0
-      html-encoding-sniffer: 6.0.0(@noble/hashes@2.5.1)
-      is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.6.3
-      parse5: 8.1.1
-      saxes: 6.0.0
-      symbol-tree: 3.2.4
-      tough-cookie: 6.0.1
-      undici: 7.30.2
-      w3c-xmlserializer: 5.0.0
-      webidl-conversions: 8.0.1
-      whatwg-mimetype: 5.0.0
-      whatwg-url: 16.0.1(@noble/hashes@2.5.1)
-      xml-name-validator: 5.0.0
-    transitivePeerDependencies:
-      - '@noble/hashes'
-    optional: true
-
   jsdom@29.1.1(@noble/hashes@2.5.1):
     dependencies:
       '@asamuzakjp/css-color': 5.1.11
@@ -15379,8 +15236,6 @@ snapshots:
   loupe@3.2.1: {}
 
   lru-cache@10.4.3: {}
-
-  lru-cache@11.2.7: {}
 
   lru-cache@11.6.3: {}
 
@@ -16069,7 +15924,7 @@ snapshots:
 
   path-scurry@3.0.0:
     dependencies:
-      lru-cache: 11.2.7
+      lru-cache: 11.6.3
       minipass: 7.1.3
 
   path-to-regexp@6.3.0: {}
@@ -16964,27 +16819,6 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite-node@3.2.4(patch_hash=abca2a4290af4785436bab54bffbe5bdac965e7dfee989301ca0a8ebc6b07510)(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
-    dependencies:
-      cac: 6.7.14
-      debug: 4.4.3(supports-color@8.1.1)
-      es-module-lexer: 1.7.0
-      pathe: 2.0.3
-      vite: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
-    transitivePeerDependencies:
-      - '@types/node'
-      - jiti
-      - less
-      - lightningcss
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - supports-color
-      - terser
-      - tsx
-      - yaml
-
   vite-node@3.2.4(patch_hash=abca2a4290af4785436bab54bffbe5bdac965e7dfee989301ca0a8ebc6b07510)(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
     dependencies:
       cac: 6.7.14
@@ -17027,12 +16861,6 @@ snapshots:
       - tsx
       - yaml
 
-  vite-plugin-ruby@5.2.6(vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)):
-    dependencies:
-      obug: 2.2.1
-      tinyglobby: 0.2.17
-      vite: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
-
   vite-plugin-ruby@5.2.6(vite@7.3.1(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
       obug: 2.2.1
@@ -17050,23 +16878,6 @@ snapshots:
       lightningcss: 1.32.0
       terser: 5.47.1
 
-  vite@6.4.6(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
-    dependencies:
-      esbuild: 0.25.12
-      fdir: 6.5.0(picomatch@4.0.7)
-      picomatch: 4.0.7
-      postcss: 8.5.33
-      rollup: 4.59.0
-      tinyglobby: 0.2.17
-    optionalDependencies:
-      '@types/node': 26.6.11
-      fsevents: 2.3.3
-      jiti: 2.6.1
-      lightningcss: 1.32.0
-      terser: 5.47.1
-      tsx: 4.23.16
-      yaml: 2.9.1
-
   vite@6.4.6(@types/node@26.6.12)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
     dependencies:
       esbuild: 0.25.12
@@ -17077,23 +16888,6 @@ snapshots:
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 26.6.12
-      fsevents: 2.3.3
-      jiti: 2.6.1
-      lightningcss: 1.32.0
-      terser: 5.47.1
-      tsx: 4.23.16
-      yaml: 2.9.1
-
-  vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
-    dependencies:
-      esbuild: 0.27.3
-      fdir: 6.5.0(picomatch@4.0.7)
-      picomatch: 4.0.7
-      postcss: 8.5.33
-      rollup: 4.59.0
-      tinyglobby: 0.2.17
-    optionalDependencies:
-      '@types/node': 26.6.11
       fsevents: 2.3.3
       jiti: 2.6.1
       lightningcss: 1.32.0
@@ -17171,49 +16965,7 @@ snapshots:
       - typescript
       - universal-cookie
 
-  vitest@3.2.7(@types/node@26.6.11)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/expect': 3.2.7
-      '@vitest/mocker': 3.2.7(vite@7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
-      '@vitest/pretty-format': 3.2.7
-      '@vitest/runner': 3.2.7
-      '@vitest/snapshot': 3.2.7
-      '@vitest/spy': 3.2.7
-      '@vitest/utils': 3.2.7
-      chai: 5.3.3
-      debug: 4.4.3(supports-color@8.1.1)
-      expect-type: 1.3.0
-      magic-string: 0.30.21
-      pathe: 2.0.3
-      picomatch: 4.0.7
-      std-env: 3.10.0
-      tinybench: 2.9.0
-      tinyexec: 0.3.2
-      tinyglobby: 0.2.17
-      tinypool: 1.1.1
-      tinyrainbow: 2.0.0
-      vite: 7.3.1(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
-      vite-node: 3.2.4(patch_hash=abca2a4290af4785436bab54bffbe5bdac965e7dfee989301ca0a8ebc6b07510)(@types/node@26.6.11)(jiti@2.6.1)(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
-      why-is-node-running: 2.3.0
-    optionalDependencies:
-      '@types/node': 26.6.11
-      jsdom: 29.0.1(@noble/hashes@2.5.1)
-    transitivePeerDependencies:
-      - jiti
-      - less
-      - lightningcss
-      - msw
-      - sass
-      - sass-embedded
-      - stylus
-      - sugarss
-      - supports-color
-      - terser
-      - tsx
-      - yaml
-
-  vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
+  vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@10.2.2)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/expect': 3.2.7
@@ -17240,7 +16992,7 @@ snapshots:
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 26.6.12
-      jsdom: 29.0.1(@noble/hashes@2.5.1)
+      jsdom: 29.1.1(@noble/hashes@2.5.1)
     transitivePeerDependencies:
       - jiti
       - less
@@ -17255,7 +17007,7 @@ snapshots:
       - tsx
       - yaml
 
-  vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
+  vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/expect': 3.2.7
@@ -17282,7 +17034,7 @@ snapshots:
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 26.6.12
-      jsdom: 29.0.1(@noble/hashes@2.5.1)
+      jsdom: 29.1.1(@noble/hashes@2.5.1)
     transitivePeerDependencies:
       - jiti
       - less
@@ -17377,12 +17129,12 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261216.1
       '@cloudflare/workerd-windows-64': 1.20261216.1
 
-  wrangler@4.176.0(@types/node@26.6.12)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)):
+  wrangler@4.176.0(@types/node@26.6.12)(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261216.1)
       '@cloudflare/workers-types': 5.20261216.1
-      '@cloudflare/workers-utils': 0.67.0(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.0.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
+      '@cloudflare/workers-utils': 0.67.0(vitest@3.2.7(@types/node@26.6.12)(jiti@2.6.1)(jsdom@29.1.1(@noble/hashes@2.5.1))(lightningcss@1.32.0)(supports-color@8.1.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
       '@cspotcode/source-map-support': 0.8.1
       '@types/yargs': 17.0.24
       cloudflare: 5.2.0

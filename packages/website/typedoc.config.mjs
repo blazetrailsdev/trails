@@ -23,7 +23,7 @@ export default {
   entryPoints: apiPackageDirs().map((dir) => `../${dir}`),
   entryPointStrategy: "packages",
   out: "docs/api",
-  plugin: ["typedoc-plugin-markdown", "./scripts/typedoc-dangling-symbol-ids.mjs"],
+  plugin: ["typedoc-plugin-markdown"],
   readme: "none",
   githubPages: false,
   excludeInternal: true,
