@@ -1960,7 +1960,6 @@ export function neededUnits(only?: string): readonly string[] {
   return units.filter((unit) => PACKAGES.includes(unit));
 }
 
-/** Whether a run over `only` checks `ruby-compat`, which only trails holds. */
 function portsCore(only?: string): boolean {
   return (only ?? "ruby-compat") === "ruby-compat" && TS_ONLY_PACKAGES.includes("ruby-compat");
 }

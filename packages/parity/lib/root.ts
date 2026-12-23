@@ -1,8 +1,4 @@
-/**
- * The repository a parity command runs in: the directory of the root
- * `parity.config.ts` nearest the working directory, and that config, loaded
- * once. `bin/parity.js` moves to it before it imports a gate.
- */
+/** The root of the repository a parity command runs in, and its `parity.config.ts`. */
 import { dirname } from "path";
 
 import { importParityConfig, requireParityConfig, type ParityConfig } from "./config.js";

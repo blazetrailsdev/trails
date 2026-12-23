@@ -411,7 +411,6 @@ function buildInfoPath(configPath: string): string {
   return path.join(options.outDir ?? projectDir, below, name);
 }
 
-/** Trails' own type build where the repository has one, else `tsc --build` over its root project. */
 async function typeBuild(): Promise<void> {
   const own = "scripts/typecheck.mjs";
   const args = existsSync(path.join(ROOT_DIR, own)) ? [own] : [TSC, "--build"];

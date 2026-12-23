@@ -538,10 +538,7 @@ export function packageFolders(root: string): string[] {
     .map((d) => path.join(packages, d.name));
 }
 
-/**
- * The files under `root` that say which Ruby `config` vendors: the lock file,
- * which the first fetch writes, and `vendor/sources.ts` where there is one.
- */
+/** The lock file, present or not, and the `vendor/sources.ts` that say which Ruby `config` vendors. */
 export function vendoredSourceFiles(config: ParityConfig, root: string): string[] {
   if (config.sources.length === 0) return [];
   const sources = path.join(root, "vendor/sources.ts");

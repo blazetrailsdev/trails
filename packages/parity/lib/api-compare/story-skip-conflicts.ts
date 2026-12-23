@@ -8,6 +8,7 @@
 import * as path from "path";
 import { readdir, readFile } from "fs/promises";
 import { fileURLToPath } from "url";
+import { ROOT_DIR } from "../root.js";
 import { SOURCES } from "../vendored.js";
 import { SCOPED_SKIP_GROUPS, rubyMethodToTsIgnoringSkip } from "@blazetrails/parity/conventions";
 import { unportedSourceEntry } from "@blazetrails/parity/unported-files";
@@ -147,7 +148,7 @@ export async function main(_argv: string[] = []): Promise<number> {
     [
       TASKS_DIR,
       RFCS_DIR,
-      fileURLToPath(new URL("../../../../tasks", import.meta.url)),
+      path.join(ROOT_DIR, "tasks"),
       HOME && path.join(HOME, "github/blazetrailsdev/tasks"),
     ].filter((c): c is string => !!c),
   );

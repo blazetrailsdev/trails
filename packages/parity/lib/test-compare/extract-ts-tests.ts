@@ -42,7 +42,6 @@ export function getPackageTestFiles(): Record<string, string[]> {
   return result;
 }
 
-/** The rows of `modules` in a `packages/<dir>` this repository holds: the tables name trails' own. */
 function heldModules(modules: Readonly<Record<string, string>>): [string, string][] {
   return Object.entries(modules).filter(([, file]) =>
     fs.existsSync(path.join(ROOT_DIR, ...file.split("/").slice(0, 2))),
