@@ -1,8 +1,9 @@
+import { LogStash } from "./namespace.js";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { hashAset, hashDelete, isInclude } from "@blazetrails/ruby-compat/hash";
-import { rbObjClone } from "@blazetrails/ruby-compat/include";
+import { constSet, rbObjClone } from "@blazetrails/ruby-compat/include";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { isPlainHash, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -173,6 +174,8 @@ export class Event {
     if (!tags.includes(value)) tags.push(value);
   }
 }
+constSet(LogStash, "Event", Event);
+constSet(Event, "DeprecatedMethod", DeprecatedMethod);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([

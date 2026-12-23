@@ -1,3 +1,4 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { RequestId } from "@blazetrails/actionpack";
 import { Reloader } from "@blazetrails/activesupport";
 import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
@@ -18,6 +19,7 @@ export class Trailtie extends BaseTrailtie {
     });
   }
 }
+constSet(RequestStore, "Trailtie", Trailtie);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Trailtie, null, "RequestStore::Trailtie"]]);

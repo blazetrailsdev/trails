@@ -1,12 +1,13 @@
-import { rbToHashType } from "@blazetrails/ruby-compat/hash";
-import { isPlainHash, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { stringValue } from "@blazetrails/ruby-compat/string/support";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel, isPlainHash, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Error, ParseError } from "./common.js";
 import { Generator, type GenerateOptions } from "./generator.js";
 import { Parser, type ParseOptions } from "./parser.js";
 import { VERSION } from "./version.js";
 
 type Proc = (result: unknown) => unknown;
+
+type ToHash = { toHash(): Record<string, unknown> };
 
 type LinesParser = { parse(source: string, opts: ParseOptions): Record<string, unknown> };
 
@@ -62,19 +63,14 @@ export const Lines = {
     _generator = generator;
   },
 
-  /** @missingRailsName toStr — PERMANENT */
   parse(source: string | { toStr(): string }, options: ParseOptions = {}): Record<string, unknown> {
     const opts = { ...Lines.parseDefaultOptions, ...options };
-    return Lines.parser.parse(stringValue(source), opts);
+    return Lines.parser.parse(typeof source === "string" ? source : source.toStr(), opts);
   },
 
-  /** @missingRailsName toHash — PERMANENT */
-  generate(
-    obj: Record<string, unknown> | { toHash(): object },
-    options: GenerateOptions = {},
-  ): string {
+  generate(obj: Record<string, unknown> | ToHash, options: GenerateOptions = {}): string {
     const opts = { ...Lines.generateDefaultOptions, ...options };
-    return Lines.generator.generate(rbToHashType(obj) as Record<string, unknown>, opts);
+    return Lines.generator.generate(isPlainHash(obj) ? obj : (obj as ToHash).toHash(), opts);
   },
 
   load(source: unknown, proc: Proc | null = null, options: ParseOptions = {}): unknown {
@@ -129,3 +125,5 @@ export const Lines = {
     }
   },
 };
+
+constSet(TopLevel, "Lines", Lines);

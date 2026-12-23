@@ -1,3 +1,4 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { BodyProxy, type RackApp, type RackEnv, type RackResponse } from "@blazetrails/rack";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import { RequestStore } from "./request-store.js";
@@ -32,6 +33,7 @@ export class Middleware {
     }
   }
 }
+constSet(RequestStore, "Middleware", Middleware);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Middleware, null, "RequestStore::Middleware"]]);

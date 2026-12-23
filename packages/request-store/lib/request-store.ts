@@ -1,3 +1,5 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { VERSION } from "./version.js";
@@ -65,3 +67,5 @@ export const RequestStore = {
     return hashDelete(RequestStore.store, key, block);
   },
 };
+
+constSet(TopLevel, "RequestStore", RequestStore);

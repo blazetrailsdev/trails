@@ -1,3 +1,5 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { LogStash } from "../namespace.js";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 
@@ -39,6 +41,7 @@ export function exec(str: string, obj: unknown, block?: FieldBlock): unknown {
 }
 
 export const FieldReference = { name: "LogStash::Util::FieldReference", compile, exec };
+constSet(LogStash.Util, "FieldReference", FieldReference);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => FieldReference, null, "LogStash::Util::FieldReference"]]);
