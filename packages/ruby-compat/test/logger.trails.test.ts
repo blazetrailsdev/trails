@@ -35,6 +35,7 @@ describe("Logger", () => {
   });
 
   it("holds progname in @progname", () => {
+    expect(rbObjInstanceVariables(new Logger(null))).toContain("@progname");
     expect(rbObjInstanceVariables(new Logger(null))).not.toContain("@_progname");
   });
 });

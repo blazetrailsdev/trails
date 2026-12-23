@@ -19,7 +19,7 @@ describe("Auth::Sanitizer", () => {
 
   it("finds a word boundary where Ruby does", () => {
     expect(Sanitizer.sanitize("ключ=abc", { filteredKeys: ["ключ"] })).toBe("ключ=[FILTERED]");
-    expect(Sanitizer.sanitize("étoken=abc")).toBe("étoken=abc");
+    expect(Sanitizer.sanitize("étoken=abc ①token=abc")).toBe("étoken=abc ①token=[FILTERED]");
     expect(Sanitizer.sanitize("--k=2", { filteredKeys: ["--k"] })).toBe("--k=2");
   });
 

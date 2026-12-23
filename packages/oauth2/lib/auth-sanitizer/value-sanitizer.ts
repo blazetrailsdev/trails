@@ -7,7 +7,7 @@ import { scrub } from "@blazetrails/ruby-compat/string/scrub";
 import { Sanitizer } from "./core.js";
 import { ThingFilter } from "./thing-filter.js";
 
-const W = "[\\p{L}\\p{M}\\p{N}\\p{Pc}]";
+const W = "[\\p{Alphabetic}\\p{M}\\p{Nd}\\p{Pc}]";
 const B = `(?:(?<=${W})(?!${W})|(?<!${W})(?=${W}))`;
 
 export class ValueSanitizer {

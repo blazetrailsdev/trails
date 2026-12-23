@@ -84,7 +84,6 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
           return `custom(secret -> "${this.secret}")`;
         }
       }
-
       class CustomClass extends CustomBaseClass {}
       include(CustomClass, Sanitizer.FilteredAttributes);
       CustomClass.filteredAttributes("secret");
