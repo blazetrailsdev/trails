@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { rbFSend, rbModName } from "@blazetrails/ruby-compat/object";
-import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { Rake } from "@blazetrails/rake";
 import { Application, Trails } from "@blazetrails/trailties";
@@ -86,6 +86,20 @@ describe("Dotenv::Trails outside its spec", () => {
       "Dotenv::Trailtie is deprecated! Use Dotenv::Trails instead.",
       expect.anything(),
     );
+  });
+
+  it("saves on a TestCase's setup and restores on its teardown", () => {
+    class SavedTest extends TestCase {}
+    const testCase = new SavedTest("test");
+    onTestFinished(() => {
+      setEnv("DOTENV", undefined);
+      Dotenv.save();
+    });
+    setEnv("DOTENV", "before");
+    rbFSend(testCase, "runCallbacks", "setup");
+    setEnv("DOTENV", "during");
+    rbFSend(testCase, "runCallbacks", "teardown");
+    expect(ENV["DOTENV"]).toBe("before");
   });
 
   it("warns instead of raising when teardown cannot restore", () => {
