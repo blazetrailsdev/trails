@@ -35,6 +35,14 @@ export const NATIVE_API_WATCH: readonly NativeApiWatch[] = [
   { helper: "take", native: "Iterator.prototype.take" },
   { helper: "drop", native: "Iterator.prototype.drop" },
   { helper: "sum", native: "Math.sumPrecise" },
-  { helper: "Base64", native: "Uint8Array.fromBase64" },
-  { helper: "Base64", native: "Uint8Array.prototype.toBase64" },
+  {
+    helper: "Base64",
+    native: "Uint8Array.fromBase64",
+    acknowledged: "unpack1-hex-fast-path",
+  },
+  {
+    helper: "Base64",
+    native: "Uint8Array.prototype.toBase64",
+    acknowledged: "unpack1-hex-fast-path",
+  },
 ];
