@@ -1,5 +1,5 @@
 import { Base64 } from "@blazetrails/ruby-compat/base64";
-import { merge } from "@blazetrails/ruby-compat/hash";
+import { fetch, merge } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { AUTH_SANITIZER } from "./auth-sanitizer.js";
@@ -54,22 +54,25 @@ export class Authenticator {
     const result: Params = {};
     if (this.id != null) result["client_id"] = this.id;
     if (this.secret != null) result["client_secret"] = this.secret;
-    return { ...result, ...params };
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash or Mash (Map), which merge dispatches
+    return merge(result, params);
   }
 
   /** @internal */
   private applyClientId(params: Params): Params {
     const result: Params = {};
     if (this.id != null) result["client_id"] = this.id;
-    return { ...result, ...params };
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash or Mash (Map), which merge dispatches
+    return merge(result, params);
   }
 
   /** @internal */
   private applyBasicAuth(params: Params): Params {
-    let headers = Object.hasOwn(params, "headers") ? params.headers : {};
+    let headers = fetch<unknown>(params, "headers", {});
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- either side may be a Hash or Mash (Map), which merge dispatches
     headers = merge(this.basicAuthHeader(), headers as Params);
-    return { ...params, headers };
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash or Mash (Map), which merge dispatches
+    return merge(params, { headers });
   }
 
   /** @internal */

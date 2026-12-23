@@ -1266,7 +1266,11 @@ export type DefaultProc<K, V> = (hash: Hash<K, V>, key: K) => V;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type MapBoundaryReturn = any;
 
-/** @noRailsEquivalent PERMANENT — the `rb_obj_is_kind_of(opts, CState)` test (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:1217`). */
+/**
+ * `vendor/ruby/v3.3.11/ext/json/generator/generator.c:1217`
+ *
+ * @noRailsEquivalent PERMANENT
+ */
 export const generatorState: unique symbol = Symbol("JSON::State");
 
 /**

@@ -1,6 +1,6 @@
 import { JWT } from "@blazetrails/jwt";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Hash, merge } from "@blazetrails/ruby-compat/hash";
+import { Hash, hasKey, hashAref, merge } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
@@ -47,7 +47,8 @@ export class Assertion extends Base {
   private buildAssertion(claims: Params, encodingOpts: EncodingOptions): string {
     if (
       !rbObjIsKindOf(encodingOpts, Hash) ||
-      ["algorithm", "key"].some((key) => !Object.hasOwn(encodingOpts, key))
+      // eslint-disable-next-line blazetrails/ruby-compat-native-required -- encodingOpts may be a Hash or Mash (Map), which hasKey dispatches
+      ["algorithm", "key"].some((key) => !hasKey(encodingOpts, key))
     ) {
       throw new ArgumentError(
         rbObjAsString({
@@ -57,9 +58,15 @@ export class Assertion extends Base {
     }
 
     const headers: Params = {};
-    if (Object.hasOwn(encodingOpts, "kid")) headers.kid = encodingOpts.kid;
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- encodingOpts may be a Hash or Mash (Map), which hasKey dispatches
+    if (hasKey(encodingOpts, "kid")) headers.kid = hashAref(encodingOpts, "kid");
 
-    return JWT.encode(claims, encodingOpts.key, encodingOpts.algorithm, headers);
+    return JWT.encode(
+      claims,
+      hashAref(encodingOpts, "key"),
+      hashAref(encodingOpts, "algorithm") as EncodingOptions["algorithm"],
+      headers,
+    );
   }
 }
 
