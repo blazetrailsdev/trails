@@ -104,7 +104,9 @@ export class Client {
     "tokenMethod",
   ]);
 
+  /** @noRailsEquivalent PERMANENT */
   declare static filteredAttributes: (...attributes: string[]) => void;
+  /** @noRailsEquivalent PERMANENT */
   declare static filteredAttributeNames: () => string[];
 
   readonly id: string | null;
@@ -496,7 +498,10 @@ export class Client {
     return safeOpts;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs casecmp — PERMANENT
+   */
   private isAuthorizationHeader(key: unknown): boolean {
     return casecmp(rbObjAsString(key), "Authorization") === 0;
   }

@@ -82,7 +82,7 @@ describe("SnakyHash::Snake", () => {
 
     it("can dump", () => {
       expect(dump).toBe(
-        '{"0":4,"1":"a","very_fine_hat":{"3":"v","5":7,"very_fine_hat":"feathers"}}',
+        '{"1":"a","0":4,"very_fine_hat":{"3":"v","5":7,"very_fine_hat":"feathers"}}',
       );
     });
 

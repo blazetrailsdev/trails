@@ -55,8 +55,10 @@ export type Adapter = (url: string, init: AdapterRequest) => Promise<AdapterResp
 
 /** @noRailsEquivalent PERMANENT */
 export class ConnectionFailed extends StandardError {
+  /** @noRailsEquivalent PERMANENT */
   readonly wrappedException: Error | null;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(exc: Error | string) {
     super(typeof exc === "string" ? exc : exc.message);
     this.wrappedException = typeof exc === "string" ? null : exc;
@@ -65,8 +67,10 @@ export class ConnectionFailed extends StandardError {
 
 /** @noRailsEquivalent PERMANENT */
 export class TimeoutError extends StandardError {
+  /** @noRailsEquivalent PERMANENT */
   readonly wrappedException: Error | null;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(exc: Error | string = "timeout") {
     super(typeof exc === "string" ? exc : exc.message);
     this.wrappedException = typeof exc === "string" ? null : exc;
@@ -77,21 +81,25 @@ export class TimeoutError extends StandardError {
 export class Headers extends Hash<string, string> {
   private names = new Map<string, string>();
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(hash: object | null = null) {
     super();
     if (hash != null) this.update(hash);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override get(key: string): string | undefined {
     return super.get(this.names.get(key.toLowerCase()) ?? key);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override set(key: string, val: unknown): this {
     const lower = key.toLowerCase();
     if (!this.names.has(lower)) this.names.set(lower, key);
     return super.set(this.names.get(lower)!, Array.isArray(val) ? val.join(", ") : (val as string));
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override delete(key: string): never {
     const lower = key.toLowerCase();
     const name = this.names.get(lower);
@@ -100,14 +108,17 @@ export class Headers extends Hash<string, string> {
     return super.delete(name) as never;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override has(key: string): boolean {
     return this.names.has(key.toLowerCase());
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override isKey(key: string): boolean {
     return this.has(key);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   override update(other: object): this {
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- other may be a Hash (Map), which eachPair dispatches
     eachPair(other as Record<string, string>, (key, value) => {
@@ -116,6 +127,7 @@ export class Headers extends Hash<string, string> {
     return this;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   initializeCopy(orig: Headers): this {
     this.names = new Map();
     super.clear();
@@ -262,13 +274,17 @@ export const FlatParamsEncoder: ParamsEncoder = {
 /** @noRailsEquivalent PERMANENT */
 export class Env {
   method: string;
+  /** @noRailsEquivalent PERMANENT */
   url: Generic;
   body: unknown;
+  /** @noRailsEquivalent PERMANENT */
   requestHeaders: Headers;
   status: number | null = null;
+  /** @noRailsEquivalent PERMANENT */
   responseHeaders: Headers | null = null;
   request: RequestOptions;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(
     method: string,
     url: Generic,
@@ -290,8 +306,10 @@ export class Env {
 
 /** @noRailsEquivalent PERMANENT */
 export class ConnectionResponse {
+  /** @noRailsEquivalent PERMANENT */
   readonly env: Env;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(env: Env) {
     this.env = env;
   }
@@ -312,12 +330,15 @@ export class ConnectionResponse {
 /** @noRailsEquivalent PERMANENT */
 export class ConnectionRequest {
   readonly method: string;
+  /** @noRailsEquivalent PERMANENT */
   path: string | null = null;
   params: Params;
   headers: Headers;
+  /** @noRailsEquivalent PERMANENT */
   options: RequestOptions;
   body: unknown = null;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(method: string, params: Params, headers: Headers, options: RequestOptions) {
     this.method = method;
     this.params = params;
@@ -325,6 +346,7 @@ export class ConnectionRequest {
     this.options = options;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   url(path: string, params: Params | null = null): void {
     const [target, query = null] = path.split("#", 1)[0].split(/\?(.*)/s, 2);
     this.path = target;
@@ -344,6 +366,7 @@ export interface Handler {
 
 /** @noRailsEquivalent PERMANENT */
 export class UrlEncoded implements Handler {
+  /** @noRailsEquivalent PERMANENT */
   static mimeType = "application/x-www-form-urlencoded";
 
   onRequest(env: Env): void {
@@ -362,6 +385,7 @@ export class UrlEncoded implements Handler {
 export class ResponseLogger implements Handler {
   private formatter: Formatter;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(logger: unknown, options: LoggerOptions = {}) {
     const { formatter: formatterClass = Formatter, ...rest } = options;
     this.formatter = new formatterClass({ logger, options: rest });
@@ -399,13 +423,16 @@ function wrapAdapterError(e: unknown): unknown {
 export class Connection {
   readonly headers: Headers = new Headers();
   readonly params: Params = Object.create(null) as Params;
+  /** @noRailsEquivalent PERMANENT */
   readonly options: RequestOptions;
   readonly ssl: Record<string, unknown>;
   readonly proxy: unknown;
+  /** @noRailsEquivalent PERMANENT */
   readonly handlers: Handler[] = [];
   private fetch: Adapter | null = null;
   private _urlPrefix!: Generic;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor(
     url: string | null = null,
     options: ConnectionOptions = {},
@@ -420,6 +447,7 @@ export class Connection {
     if (block) block(this);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   get urlPrefix(): Generic {
     return this._urlPrefix;
   }
@@ -436,6 +464,7 @@ export class Connection {
     this._urlPrefix = uri;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   get host(): string | null {
     return this.urlPrefix.host;
   }
@@ -445,15 +474,18 @@ export class Connection {
     this.handlers.push(new UrlEncoded());
   }
 
+  /** @noRailsEquivalent PERMANENT */
   response(name: string, logger: unknown = null, options: LoggerOptions = {}): void {
     if (name !== "logger") throw new ArgumentError(`${name} is not a response middleware`);
     this.handlers.push(new ResponseLogger(logger, options));
   }
 
+  /** @noRailsEquivalent PERMANENT */
   adapter(fetch: Adapter): void {
     this.fetch = fetch;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   buildUrl(url: string | Generic | null = null, extraParams: object | null = null): Generic {
     const uri = this.buildExclusiveUrl(url);
     const queryValues = Object.assign(
@@ -467,6 +499,7 @@ export class Connection {
     return uri;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   async runRequest(
     method: string,
     url: string,

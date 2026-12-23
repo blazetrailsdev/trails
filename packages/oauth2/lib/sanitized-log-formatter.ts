@@ -71,7 +71,10 @@ export class SanitizedLogFormatter extends Formatter {
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs scrub — PERMANENT
+   */
   private redactCodeInString(body: string): string {
     return scrub(body)
       .replace(/\bcode=[^&\s"']+/g, () => `code=${this.label}`)
@@ -97,17 +100,20 @@ export class SanitizedLogFormatter extends Formatter {
   }
 
   /** @internal */
-  private withCodeContext(env: Env, block: () => void): void {
+  private withCodeContext<T>(env: Env, block: () => T): T {
     const previous = this.codeContext;
     this.codeContext = previous || this.isAuthorizationCodeRequest(env);
     try {
-      block();
+      return block();
     } finally {
       this.codeContext = previous;
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs scrub — PERMANENT
+   */
   private isAuthorizationCodeRequest(env: Env): boolean {
     const url = env.url;
     if (url != null) {
@@ -134,7 +140,22 @@ export class SanitizedLogFormatter extends Formatter {
   ): unknown {
     if (node == null) return node;
 
-    if (Array.isArray(node)) {
+    if (rbObjIsKindOf(node, Hash)) {
+      if (seen.has(node)) return seen.get(node);
+
+      const copy = new Hash<unknown, unknown>();
+      seen.set(node, copy);
+      codeSensitive ||= this.isAuthorizationCodeContext(node);
+      for (const [key, value] of hashPairs(node)) {
+        copy.set(
+          key,
+          this.isRedactKey(key, { redactCode: codeSensitive })
+            ? this.label
+            : this.redactStructured(value, { seen, codeSensitive }),
+        );
+      }
+      return copy;
+    } else if (Array.isArray(node)) {
       if (seen.has(node)) return seen.get(node);
 
       const copy: unknown[] = [];
@@ -152,21 +173,6 @@ export class SanitizedLogFormatter extends Formatter {
         for (const element of node) {
           copy.push(this.redactStructured(element, { seen, codeSensitive }));
         }
-      }
-      return copy;
-    } else if (rbObjIsKindOf(node, Hash)) {
-      if (seen.has(node)) return seen.get(node);
-
-      const copy = new Hash<unknown, unknown>();
-      seen.set(node, copy);
-      codeSensitive ||= this.isAuthorizationCodeContext(node);
-      for (const [key, value] of hashPairs(node)) {
-        copy.set(
-          key,
-          this.isRedactKey(key, { redactCode: codeSensitive })
-            ? this.label
-            : this.redactStructured(value, { seen, codeSensitive }),
-        );
       }
       return copy;
     } else {

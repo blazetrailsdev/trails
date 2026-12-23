@@ -1486,11 +1486,14 @@ export class Hash<K, V> extends Map<K, V> {
    * The `JSON.stringify` protocol: a `Map`'s entries are not properties, so
    * without it a Hash stringifies as `{}` where `Hash#to_json`
    * (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:430` `mHash_to_json`)
-   * writes each pair under its key's `to_s`, a Symbol's being its name.
+   * writes each pair under its key's `to_s`, a Symbol's being its name. An
+   * object lists integer-like keys first, so `JSON.generate`, which passes its
+   * `State`, gets the Hash itself and writes the pairs in insertion order.
    *
    * @noRailsEquivalent PERMANENT
    */
-  toJSON(): Record<string, V> {
+  toJSON(state?: unknown): Record<string, V> {
+    if (state !== null && typeof state === "object") return this as never;
     const result = Object.create(null) as Record<string, V>;
     for (const [key, value] of this) {
       result[isSymbol(key) ? symbolToS(key) : String(key)] = value;

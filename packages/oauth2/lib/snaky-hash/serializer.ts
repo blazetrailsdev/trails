@@ -39,32 +39,38 @@ export class Modulizer {
 
   static toExtendedMod(): ExtendedMod {
     return {
+      /** @noRailsEquivalent PERMANENT */
       loadValueExtensions(this: Host) {
         if (!Object.hasOwn(this, "_loadValueExtensions"))
           this._loadValueExtensions = new Extensions();
         return this._loadValueExtensions!;
       },
 
+      /** @noRailsEquivalent PERMANENT */
       loadExtensions(this: Host) {
         return this.loadValueExtensions();
       },
 
+      /** @noRailsEquivalent PERMANENT */
       dumpValueExtensions(this: Host) {
         if (!Object.hasOwn(this, "_dumpValueExtensions"))
           this._dumpValueExtensions = new Extensions();
         return this._dumpValueExtensions!;
       },
 
+      /** @noRailsEquivalent PERMANENT */
       dumpExtensions(this: Host) {
         return this.dumpValueExtensions();
       },
 
+      /** @noRailsEquivalent PERMANENT */
       loadHashExtensions(this: Host) {
         if (!Object.hasOwn(this, "_loadHashExtensions"))
           this._loadHashExtensions = new Extensions();
         return this._loadHashExtensions!;
       },
 
+      /** @noRailsEquivalent PERMANENT */
       dumpHashExtensions(this: Host) {
         if (!Object.hasOwn(this, "_dumpHashExtensions"))
           this._dumpHashExtensions = new Extensions();
@@ -112,6 +118,7 @@ export class Serializer {
   static readonly ConvenienceInstanceMethods: typeof ConvenienceInstanceMethods =
     ConvenienceInstanceMethods;
 
+  /** @noRailsEquivalent PERMANENT */
   static [extended](base: typeof Mash): void {
     const extendedModule = Modulizer.toExtendedMod();
     extend(base, extendedModule);
@@ -168,7 +175,10 @@ export class Serializer {
     return this.dumpExtensions().run(value);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsCall new — PERMANENT
+   */
   loadHash(hash: object): unknown {
     const ran = this.loadHashExtensions().run((this as unknown as SerializedClass).get(hash));
     if (!rbObjIsKindOf(ran, Hash)) return this.loadValue(ran);

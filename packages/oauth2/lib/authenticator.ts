@@ -11,7 +11,9 @@ type Params = Record<string, unknown>;
 export interface Authenticator extends FilteredAttributes {}
 
 export class Authenticator {
+  /** @noRailsEquivalent PERMANENT */
   declare static filteredAttributes: (...attributes: string[]) => void;
+  /** @noRailsEquivalent PERMANENT */
   declare static filteredAttributeNames: () => string[];
 
   readonly mode: string;

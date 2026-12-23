@@ -71,15 +71,22 @@ export class OAuth2 {
   static readonly MAX_STORED_SIGN_INS: number = 3;
   static readonly CallbackError: typeof CallbackError = CallbackError;
 
+  /** @noRailsEquivalent PERMANENT */
   declare static args: (args?: unknown) => unknown[] | undefined;
+  /** @noRailsEquivalent PERMANENT */
   declare static option: (name: string, value?: unknown) => unknown;
+  /** @noRailsEquivalent PERMANENT */
   declare static configure: (
     options?: Params | null,
     block?: (options: Options) => unknown,
   ) => unknown;
+  /** @noRailsEquivalent PERMANENT */
   declare static uid: Fetcher;
+  /** @noRailsEquivalent PERMANENT */
   declare static info: Fetcher;
+  /** @noRailsEquivalent PERMANENT */
   declare static extra: Fetcher;
+  /** @noRailsEquivalent PERMANENT */
   declare static credentials: Fetcher;
 
   accessToken: AccessToken | null = null;
@@ -87,16 +94,12 @@ export class OAuth2 {
   /** @internal */
   _storedSignIn: Params | null = null;
 
-  static inherited(subclass: ClassMethodsHost): void {
-    Strategy[included](subclass);
-  }
-
   /** @noRailsEquivalent PERMANENT */
   static defaultOptions(this: ClassMethodsHost): Options {
     if (this !== (OAuth2 as unknown) && !Object.hasOwn(this, "_defaultOptions")) {
       this.defaultOptions = OAuth2.defaultOptions;
       ClassMethods.defaultOptions.call(this);
-      OAuth2.inherited(this);
+      Strategy[included](this);
     }
     return ClassMethods.defaultOptions.call(this);
   }
@@ -319,7 +322,10 @@ export class OAuth2 {
     return token.isExpired() ? await token.refreshBang() : token;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs to_hash — PERMANENT
+   */
   protected async buildAccessToken(): Promise<AccessToken | null> {
     const verifier = ((this.request().params as Params)["code"] ?? null) as string | null;
     const redirectUri = fetch(await this.storedSignIn(), "redirect_uri") ?? this.callbackUrl();

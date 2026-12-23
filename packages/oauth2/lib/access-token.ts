@@ -81,7 +81,9 @@ export class AccessToken {
     ...AccessToken.TOKEN_KEYS_SYM,
   ];
 
+  /** @noRailsEquivalent PERMANENT */
   declare static filteredAttributes: (...attributes: string[]) => void;
+  /** @noRailsEquivalent PERMANENT */
   declare static filteredAttributeNames: () => string[];
 
   readonly client: Client;

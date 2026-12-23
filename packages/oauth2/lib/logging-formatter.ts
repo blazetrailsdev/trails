@@ -23,6 +23,7 @@ export interface LoggerOptions extends FormatterOptions {
 
 /** @noRailsEquivalent PERMANENT */
 export class Formatter {
+  /** @noRailsEquivalent PERMANENT */
   static readonly DEFAULT_OPTIONS: Readonly<Required<FormatterOptions>> = Object.freeze({
     headers: true,
     bodies: false,
@@ -33,11 +34,13 @@ export class Formatter {
   protected filters: [string | RegExp, string][] = [];
   protected options: Required<FormatterOptions>;
 
+  /** @noRailsEquivalent PERMANENT */
   constructor({ logger, options }: { logger: unknown; options: FormatterOptions }) {
     this.logger = logger as LogTarget;
     this.options = { ...Formatter.DEFAULT_OPTIONS, ...options };
   }
 
+  /** @noRailsEquivalent PERMANENT */
   request(env: Env): void {
     this.log("request", () => `${env.method.toUpperCase()} ${this.applyFilters(String(env.url))}`);
 
@@ -45,6 +48,7 @@ export class Formatter {
     if (rtest(env.body) && this.isLog("bodies", "request")) this.logBody("request", env.body);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   response(env: Env): void {
     this.log("response", () => `Status ${env.status}`);
 
@@ -52,6 +56,7 @@ export class Formatter {
     if (rtest(env.body) && this.isLog("bodies", "response")) this.logBody("response", env.body);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   filter(filterWord: string | RegExp, filterReplacement: string): void {
     this.filters.push([filterWord, filterReplacement]);
   }
@@ -65,6 +70,7 @@ export class Formatter {
     return lines.join("\n");
   }
 
+  /** @noRailsEquivalent PERMANENT */
   dumpBody(body: unknown): string {
     if (typeof body === "string") return body;
     let output = "";

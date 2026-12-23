@@ -4,6 +4,7 @@ import { Hash } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { kernelURI as URI } from "@blazetrails/ruby-compat/uri";
+import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Connection,
@@ -1001,7 +1002,7 @@ describe("OAuth2::Client", () => {
       expect(ex.message).toBe(
         'invalid_request: é\n{"error":"invalid_request","error_description":"��"}',
       );
-      expect(typeof ex.message).toBe("string");
+      expect(rbObjEncoding(ex.message).name).toBe("UTF-8");
     });
 
     it("parses OAuth2 standard error response", async () => {
