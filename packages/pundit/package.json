@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/pundit",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "Object-oriented authorization for Trails applications, mirroring Ruby's pundit",
   "license": "MIT",
   "repository": {
