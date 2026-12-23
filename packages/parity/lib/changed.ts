@@ -77,7 +77,6 @@ export interface Plan {
 
 const PACKAGE_FILES = ["package.json", "tsconfig.json", "tsconfig.test.json"];
 
-/** The files and directories a one-gem repository's comparison reads; none with a `packages/`. */
 const ROOT_INPUTS: readonly string[] = parityConfig.packages
   .filter((p) => p.name === ROOT_PACKAGE_NAME)
   .flatMap((p) => [
@@ -187,7 +186,6 @@ function gateDir(unit: string): string {
   return path.join(unitOutputDir(unit), "comparison/gates");
 }
 
-/** The `parity` command `args`, on this package's own bin: `pnpm exec` may first install. */
 function parity(label: string, ...args: string[]): Step {
   return { label, cmd: "node", args: [PARITY_BIN, ...args] };
 }

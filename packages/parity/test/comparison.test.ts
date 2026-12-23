@@ -12,7 +12,6 @@ const LIB = "packages/parity/lib/";
 const because = (reason: string, ...names: string[]) =>
   Object.fromEntries(names.map((name) => [name, reason]));
 
-/** What `rails-comparison` runs and `parity comparison` does not: a step or task name, or a `lib/` invocation. */
 const NOT_IN_COMMAND: Record<string, string> = {
   ...because(
     "sets the job up or hands its files on, and checks nothing",
@@ -43,7 +42,6 @@ const NOT_IN_COMMAND: Record<string, string> = {
   ),
 };
 
-/** What a scoped `parity comparison` runs and `scoped-comparison.sh` does not. */
 const NOT_IN_SCRIPT = because(
   "ci.yml runs it for the two packages it audits, never scoped",
   "api-compare/receipt-audit.ts --gate",
@@ -51,7 +49,6 @@ const NOT_IN_SCRIPT = because(
 
 const IGNORED_FLAG = /^--(?:package(?:=.*)?|no-regen|report=.*)$/;
 
-/** One invocation of a `lib/` module, by its file and the flags that change what it checks. */
 function keys([file, ...args]: string[]): string[] {
   const module = file.replace(LIB, "");
   if (args.some((a) => a.endsWith("rails-private-jsdoc.config.mjs"))) return ["rails-private"];
@@ -198,9 +195,13 @@ describe("annotations", () => {
     ]);
   });
 
-  it("annotates the gate when no row names a file of the repository", async () => {
-    expect(await annotations(failure("50% off", "and more"), "thor")).toEqual([
-      "::error title=g::50%25 off%0Aand more",
+  it("points a row that names no file at the package's config", async () => {
+    const rows = failure("+ thor  novel: 0 → 50%", "and more");
+    expect(await annotations(rows, null)).toEqual([
+      "::error file=packages/thor/parity.config.ts,line=14,title=g::+ thor  novel: 0 → 50%25%0Aand more",
+    ]);
+    expect(await annotations(failure("broken"), null)).toEqual([
+      "::error file=parity.config.ts,line=1,title=g::broken",
     ]);
   });
 });

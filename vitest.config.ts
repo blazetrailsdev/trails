@@ -965,11 +965,6 @@ export default defineConfig({
     globals: true,
     includeTaskLocation: true,
     clearMocks: false,
-    // Keyed by a file's content, the aliases, and the contents of this file and
-    // what it imports (`autoloadPlugin` included); an entry that resolved a path
-    // now gone is dropped. Not noticed: a new file that would win over one
-    // already resolved, and an edited package.json `exports`. Only a changed
-    // lockfile empties it; else run `pnpm exec vitest --clearCache`.
     fsModuleCache: true,
     maxWorkers: TEST_FORKS,
     isolate: AR_SPLIT !== "cases",

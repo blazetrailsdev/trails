@@ -19,7 +19,6 @@ export const description = "the pre-push hook: type errors, and whether parity:c
 
 const CODE_RE = /\.(ts|tsx|mts|cts)$|(^|\/)tsconfig[^/]*\.json$|(^|\/)package\.json$/;
 
-/** The `packages/<dir>` whose `lib` or `test` holds `file`, or a one-gem repository's package. */
 function comparedDir(file: string): string | undefined {
   if (ROOT_PACKAGE_DIRS.some((dir) => file.startsWith(`${dir}/`))) return ROOT_PACKAGE_NAME;
   return /^packages\/([^/]+)\/(?:lib|test)\//.exec(file)?.[1];

@@ -385,21 +385,26 @@ const escaped = (text: string): string =>
 const property = (text: string): string =>
   escaped(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
 
-/** GitHub's annotation for each failing row of `failure`, or one for the gate if no row has a file. */
+/**
+ * GitHub's annotation for each failing row of `failure`. If no row names a
+ * file, as in a gate that prints counts, one at the package's config.
+ */
 export async function annotations(failure: GateFailure, scope: string | null): Promise<string[]> {
+  const annotate = ({ file, line }: { file: string; line: number }, text: string): string =>
+    `::error file=${property(file)},line=${line},title=${property(failure.gate)}::${escaped(text)}`;
   const out: string[] = [];
-  let pkg = scope;
+  let unit = parityConfig.packages.find((p) => p.name === scope);
   for (const row of failure.rows) {
-    const word = row.split(/[\s:]+/).find((w) => parityConfig.packages.some((p) => p.name === w));
-    pkg = word ?? pkg;
-    const at = await locate(row, pkg);
-    if (at !== null)
-      out.push(
-        `::error file=${property(at.file)},line=${at.line},title=${property(failure.gate)}::${escaped(row)}`,
-      );
+    const words = row.split(/[\s:]+/);
+    unit = parityConfig.packages.find((p) => words.includes(p.name)) ?? unit;
+    const at = await locate(row, unit?.name ?? null);
+    if (at !== null) out.push(annotate(at, row));
   }
   if (out.length > 0) return out;
-  return [`::error title=${property(failure.gate)}::${escaped(failure.rows.join("\n"))}`];
+  const file = path.join(unit ? packageRegisterDir(unit) : "parity", "../parity.config.ts");
+  const lines = (await readFile(path.join(ROOT_DIR, file), "utf8")).split("\n");
+  const line = Math.max(1, lines.findIndex((l) => l.includes(`"${unit?.name}"`)) + 1);
+  return [annotate({ file, line }, failure.rows.join("\n"))];
 }
 
 /** Where a scoped run of `pkg` writes when `PARITY_OUTPUT_DIR` names no directory. */
