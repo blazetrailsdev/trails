@@ -5,6 +5,8 @@ import {
   PipelinedConnection,
   RedisClientError,
 } from "@blazetrails/redis";
+import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbCBasicObject, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { Interrupt } from "@blazetrails/ruby-compat/signal-exception";
@@ -232,7 +234,7 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
       }).toThrow(FutureNotReady);
 
       expect(second).not.toBe(first);
-      expect(first.stack ?? null).not.toBeNull();
+      expect(excBacktrace(first)).not.toBeNull();
     });
   });
 
@@ -279,7 +281,7 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
       p.info();
     });
 
-    expect(Object.getPrototypeOf(result[0]) === Object.prototype).toBeTruthy();
+    expect(rbObjIsKindOf(result[0], Hash)).toBeTruthy();
   });
 
   it("config get in a pipeline returns hash", async () => {
@@ -287,7 +289,7 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
       p.config("get", "*");
     });
 
-    expect(Object.getPrototypeOf(result[0]) === Object.prototype).toBeTruthy();
+    expect(rbObjIsKindOf(result[0], Hash)).toBeTruthy();
   });
 
   it("hgetall in a pipeline returns hash", async () => {
@@ -393,14 +395,16 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
     const future = pipeline.ping();
 
     expect(futures.at(-1)).toBe(future);
-    expect(callV).toHaveBeenCalledWith(["ping"], expect.any(Function));
+    expect(callV).toHaveBeenCalledExactlyOnceWith(["ping"], expect.any(Function));
   });
 
   it("nested transaction preserves client defaults", async () => {
     const client = { db: 2, timeout: 3 } as unknown as RawPipeline;
     const migrate = ["migrate", "127.0.0.1", 6379, "key", 2, 3];
     const callV = vi
-      .fn()
+      .fn((command: unknown[], _block: (result: unknown) => void): void => {
+        throw new Error(`unexpected invocation: ${command}`);
+      })
       .mockImplementationOnce((_command, block) => block("OK"))
       .mockImplementationOnce((_command, block) => block("QUEUED"))
       .mockImplementationOnce((_command, block) => block(["OK"]));

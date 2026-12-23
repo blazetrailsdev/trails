@@ -110,7 +110,7 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
       const library = reply[0];
       expect(library["library_name"]).toBe("mylib");
       expect(library["engine"]).toBe("LUA");
-      expect(library["library_code"]).toBeUndefined();
+      expect(library["library_code"] ?? null).toBeNull();
 
       const functions = sortBy(library.functions as Reply[], (fn) => fn["name"]);
       expect(functions.map((fn) => fn["name"])).toEqual(["myfunc", "myfunc_ro"]);

@@ -573,6 +573,7 @@ export {
   excBacktraceLocations,
   excSetBacktrace,
   rbFCaller,
+  rbMakeException,
 } from "./backtrace-location.js";
 export { ThreadError } from "./thread-error.js";
 export { Timeout } from "./timeout.js";

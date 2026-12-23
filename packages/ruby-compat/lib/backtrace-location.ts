@@ -210,6 +210,28 @@ export function excSetBacktrace(exc: Error, bt: string | string[] | null): strin
 }
 
 /**
+ * `rb_make_exception` and the backtrace half of `setup_exception`
+ * (`vendor/ruby/v3.3.11/eval.c:833`, `:553`), which `raise exc` runs before it
+ * jumps: the exception to throw is what `exc`'s own `exception` method
+ * answers, with a backtrace set when it has none. Native `throw` does neither.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbMakeException(exc: unknown): Error {
+  const exception = (exc as { exception?: unknown } | null | undefined)?.exception;
+  const mesg = typeof exception === "function" ? (exception.call(exc) as unknown) : exc;
+  if (!(mesg instanceof Error)) throw new TypeError("exception object expected");
+  if (excBacktrace(mesg) === null) {
+    (Error as { captureStackTrace?: (exc: object, fn: unknown) => void }).captureStackTrace?.(
+      mesg,
+      rbMakeException,
+    );
+  }
+  return mesg;
+}
+
+/**
  * `Kernel#caller` (`vendor/ruby/v3.3.11/vm_backtrace.c:1233` `rb_f_caller`): the
  * frames above the method calling it, each as `Exception#backtrace` spells it.
  *

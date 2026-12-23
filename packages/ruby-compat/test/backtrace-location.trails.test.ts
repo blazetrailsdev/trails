@@ -7,6 +7,7 @@ import {
   excBacktrace,
   excBacktraceLocations,
   excSetBacktrace,
+  rbMakeException,
 } from "../lib/backtrace-location.js";
 
 describe("Thread::Backtrace::Location", () => {
@@ -181,6 +182,29 @@ describe("Exception#set_backtrace", () => {
     expect(() => excSetBacktrace(exc, ["a", 1] as never)).toThrow(
       "backtrace must be Array of String",
     );
+  });
+});
+
+describe("rbMakeException", () => {
+  const raised = (exc: unknown): Error => rbMakeException(exc);
+
+  it("answers the exception itself and keeps its backtrace", () => {
+    const error = new Error("boom");
+    const bt = excBacktrace(error);
+    expect(raised(error)).toBe(error);
+    expect(excBacktrace(error)).toEqual(bt);
+  });
+
+  it("answers what exception answers, with a backtrace from the raise site", () => {
+    const answered = Object.create(Error.prototype) as Error;
+    expect(excBacktrace(answered)).toBeNull();
+    expect(raised({ exception: () => answered })).toBe(answered);
+    expect(excBacktrace(answered)![0]).toMatch(/raised/);
+  });
+
+  it("raises TypeError for anything but an exception", () => {
+    expect(() => rbMakeException(1)).toThrow(TypeError);
+    expect(() => rbMakeException({ exception: () => 1 })).toThrow("exception object expected");
   });
 });
 

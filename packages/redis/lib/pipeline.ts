@@ -1,3 +1,4 @@
+import { rbMakeException } from "@blazetrails/ruby-compat/backtrace-location";
 import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbCBasicObject, rbInspect } from "@blazetrails/ruby-compat/object";
@@ -143,12 +144,7 @@ export class Future<T = unknown> extends rbCBasicObject {
   }
 
   get value(): T {
-    if (this._exception && this._object instanceof Error) {
-      if (!(this._object instanceof FutureNotReady)) throw this._object;
-      const error = this._object.exception();
-      Error.captureStackTrace?.(error);
-      throw error;
-    }
+    if (this._exception && this._object instanceof Error) throw rbMakeException(this._object);
     return this._object as T;
   }
 }
