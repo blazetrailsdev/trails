@@ -44,6 +44,11 @@ describe("a repository that is one gem", () => {
       .then((r) => ({ code: "code" in r ? r.code : 0, output: r.stdout + r.stderr }));
   };
 
+  const readSummary = async () => {
+    const file = `${root}/parity/output/comparison/package-summary.json`;
+    return JSON.parse(await fs.readFile(file, "utf-8")) as { packages: object[]; files: object[] };
+  };
+
   const reds = async (command: string, text: string) => {
     expect(await parity(command)).toEqual({ code: 1, output: expect.stringContaining(text) });
   };
@@ -100,16 +105,13 @@ describe("a repository that is one gem", () => {
   it("runs the whole stack, and one package's, and writes the summary trailmap reads", async () => {
     const whole = await parity("comparison");
     expect(whole).toEqual({ code: 0, output: expect.stringContaining("test-ratchet: exit 0") });
-    const summary = JSON.parse(
-      await fs.readFile(path.join(root, "parity/output/comparison/package-summary.json"), "utf-8"),
-    ) as { packages: object[]; files: object[] };
+    const summary = await readSummary();
     const schema = path.join(ROOT_DIR, "packages/parity/lib/package-summary.schema.json");
     const validate = new Ajv().compile(JSON.parse(await fs.readFile(schema, "utf-8")) as object);
     expect(validate(summary), JSON.stringify(validate.errors)).toBe(true);
     expect(summary.packages).toEqual([expect.objectContaining({ name: "fixture-gem" })]);
-    expect(summary.files).toEqual([
-      expect.objectContaining({ tsPath: "lib/greeter.ts", methodsMatched: 3, testsMatched: 1 }),
-    ]);
+    const greeter = { tsPath: "lib/greeter.ts", methodsMatched: 3, testsMatched: 1 };
+    expect(summary.files).toEqual([expect.objectContaining(greeter)]);
     const scoped = await parity("comparison --package fixture-gem");
     expect(scoped).toEqual({ code: 0, output: expect.stringContaining("assertions: exit 0") });
     expect((await git(root, "status", "--porcelain")).stdout).toBe("");
@@ -142,6 +144,17 @@ describe("a repository that is one gem", () => {
     ]);
     await reds("parity:api:extra:gate", "novel");
     await reds("parity:test:ratchet --package fixture-gem", "greeter.test.ts:9: skip with no");
+  }, 60_000);
+
+  it("lists the skips beside the source when the package sets no testRoot", async () => {
+    const config = path.join(root, "parity.config.ts");
+    const text = await fs.readFile(config, "utf-8");
+    await fs.writeFile(config, text.replace('testRoot: "test/",', ""));
+    const skip = '// PERMANENT-SKIP: upstream\nit.skip("waves", () => {});\n';
+    await fs.writeFile(`${root}/lib/greeter.test.ts`, skip);
+    expect((await parity("packages")).code).toBe(0);
+    const upstream = [{ file: "lib/greeter.test.ts", line: 1, testName: "waves" }];
+    expect((await readSummary()).packages).toMatchObject([{ permanentSkips: { upstream } }]);
   }, 60_000);
 
   it("refuses a command that only trails has", async () => {

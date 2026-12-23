@@ -171,7 +171,7 @@ describe("schedule", () => {
     const ended: string[] = [];
     const ran: string[] = [];
     let [running, peak] = [0, 0];
-    const statuses = await schedule(
+    await schedule(
       gates,
       2,
       async ({ id }) => {
@@ -186,7 +186,6 @@ describe("schedule", () => {
     expect(ran).toEqual(["a", "b", "e"]);
     expect(peak).toBe(2);
     expect(ended).toEqual(["a 1", "b 0", "c a", "d c", "e 0"]);
-    expect(gates.map((g) => statuses.get(g.id)?.code)).toEqual([1, 0, 1, 1, 0]);
   });
 });
 
@@ -217,8 +216,7 @@ describe("annotations", () => {
     expect(await annotations(rows, null)).toEqual([
       "::error file=packages/thor/parity.config.ts,line=14,title=g::+ thor  novel: 0 → 50%25%0Aand more",
     ]);
-    const named = "+ date  novel: 0 → 1";
-    const [scoped] = await annotations(failure(named), "thor");
+    const [scoped] = await annotations(failure("+ date  novel: 0 → 1"), "thor");
     expect(scoped).toContain("file=packages/thor/parity.config.ts,");
     expect(await annotations(failure("broken"), null)).toEqual([
       "::error file=parity.config.ts,line=1,title=g::broken",

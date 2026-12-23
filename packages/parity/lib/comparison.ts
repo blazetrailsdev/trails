@@ -62,16 +62,11 @@ const PRIVATES = "api-compare/build-rails-privates-manifest.ts";
 const TS_TESTS = "test-compare/extract-ts-tests.ts [pkg]";
 const TEST_COMPARE = "test-compare/compare.ts";
 
-export const gate = (
-  id: string,
-  after: string,
-  runs: string | string[],
-  more?: Partial<Gate>,
-): Gate => ({
+export const gate = (id: string, after: string, runs: string | string[], as?: Partial<Gate>) => ({
   id,
   after: after.split(" ").filter((dep) => dep !== ""),
   runs: [runs].flat(),
-  ...more,
+  ...as,
 });
 
 const WHOLE = { in: "whole" } as const;
@@ -280,7 +275,7 @@ export async function schedule(
   jobs: number,
   run: (gate: Gate) => Promise<number>,
   ended: (gate: Gate, status: GateStatus) => Promise<void>,
-): Promise<Map<string, GateStatus>> {
+): Promise<void> {
   const statuses = new Map<string, GateStatus>();
   const pending = new Set(gates);
   const running = new Map<string, Promise<void>>();
@@ -307,7 +302,6 @@ export async function schedule(
       await ended(gates[printed], statuses.get(gates[printed].id)!);
     if (running.size > 0) await Promise.race(running.values());
   }
-  return statuses;
 }
 
 async function runGate(id: string, commands: readonly Command[], log: string): Promise<number> {

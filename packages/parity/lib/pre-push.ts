@@ -102,10 +102,8 @@ export function main(): number {
     const { files, inert, tree } = changesBetween(base, sha, ROOT_DIR);
     const seen = files.filter((f) => !inert.has(f));
 
-    if (
-      isTrails(ROOT_DIR) &&
-      files.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))
-    ) {
+    const typed = isTrails(ROOT_DIR) ? files : [];
+    if (typed.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))) {
       const dirty = git("status", "--porcelain", "-uall")
         .split("\n")
         .map((line) => line.slice(2).trim());
