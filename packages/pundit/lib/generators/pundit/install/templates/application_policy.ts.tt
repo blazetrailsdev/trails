@@ -23,8 +23,8 @@ export class ApplicationPolicy {
 <% } -%>
   static Scope = class {
 <% if (ts) { -%>
-    readonly user: unknown;
-    readonly scope: unknown;
+    protected readonly user: unknown;
+    protected readonly scope: unknown;
 
 <% } -%>
     constructor(user<%= ts ? ": unknown" : "" %>, scope<%= ts ? ": unknown" : "" %>) {

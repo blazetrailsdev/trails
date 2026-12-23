@@ -95,7 +95,7 @@ export class PostPolicy extends ApplicationPolicy {
   }
 
   static Scope = class extends ApplicationPolicy.Scope {
-    declare readonly scope: Relation<Post>;
+    declare protected readonly scope: Relation<Post>;
 
     resolve() {
       return this.scope.where({ published: true });

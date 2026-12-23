@@ -1,3 +1,5 @@
+import { Parameters } from "@blazetrails/actionpack";
+import { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
@@ -11,7 +13,7 @@ import {
   type PolicyClass,
 } from "../lib/pundit.js";
 import { double } from "./spec-helper.js";
-import type { Controller } from "./support/lib/controller.js";
+import { Controller } from "./support/lib/controller.js";
 import { Post } from "./support/models.js";
 import { PostPolicy } from "./support/policies.js";
 
@@ -187,6 +189,26 @@ describe("Pundit (trails-only)", () => {
     const record = { policyClass: (() => class {})() };
     expect(Pundit.policyScope(user, record)).toBeNull();
     expect(() => Pundit.policyScopeBang(user, record)).toThrow(NotDefinedError);
+  });
+
+  it("splats the permitted attributes as Ruby does", async () => {
+    const permitted = async (answer: unknown): Promise<unknown> => {
+      class AnsweringPolicy {
+        constructor(_user: unknown, _record: unknown) {}
+        permittedAttributes(): unknown {
+          return answer;
+        }
+      }
+      const params = new Parameters({ post: { title: "Hello", votes: 5, t: "x" } });
+      const controller = new Controller(user, "update", params);
+      controller.policies().set(post, new AnsweringPolicy(user, post));
+      return (await controller.permittedAttributes(post)).toH();
+    };
+    const hash = (attributes: object) => new HashWithIndifferentAccess({ ...attributes });
+    expect(await permitted(["title", "votes"])).toEqual(hash({ title: "Hello", votes: 5 }));
+    expect(await permitted("title")).toEqual(hash({ title: "Hello" }));
+    expect(await permitted(null)).toEqual(hash({}));
+    expect(await permitted(undefined)).toEqual(hash({}));
   });
 
   it("types an unawaited predicate as an error in a condition", () => {

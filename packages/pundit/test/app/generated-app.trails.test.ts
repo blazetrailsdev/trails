@@ -18,6 +18,28 @@ export class ApplicationController extends ActionController.Base {
 }
 `;
 
+const POST_POLICY = `import type { Relation } from "@blazetrails/activerecord";
+import type { Post } from "../models/post.ts";
+import { ApplicationPolicy } from "./application-policy.ts";
+
+export class PostPolicy extends ApplicationPolicy {
+  static Scope = class extends ApplicationPolicy.Scope {
+    declare protected readonly scope: Relation<Post>;
+
+    resolve() {
+      return this.scope.where({ title: "Hello" });
+    }
+  };
+}
+`;
+
+const SCOPE_READER = `import { ApplicationPolicy } from "./application-policy.ts";
+
+export class ScopeReader {
+  static scope = new ApplicationPolicy.Scope(null, null).scope;
+}
+`;
+
 const WITHOUT_OPTIONAL_PEERS = `import { registerHooks } from "node:module";
 registerHooks({
   resolve(specifier, context, next) {
@@ -83,6 +105,7 @@ describe("Pundit in a generated app", { timeout: 300_000 }, () => {
       show,
       "<% if (await policy(this.post).isEdit()) { %>Edit<% } %>\n<%= String(await policyScope(this.post)) %>\n",
     );
+    write("app/policies/post-policy.ts", POST_POLICY);
     await succeed("npm", "run", "build");
 
     write(
@@ -94,8 +117,10 @@ describe("Pundit in a generated app", { timeout: 300_000 }, () => {
         "",
       ].join("\n"),
     );
+    write("app/policies/scope-reader.ts", SCOPE_READER);
     const [output, passed] = await app.run("npm", "run", "build");
     expect(passed).toBe(false);
+    expect(output).toMatch(/scope-reader\.ts\(\d+,\d+\): error TS2445/);
     expect(output.match(/show\.html\.tse\(\d+,\d+\): error TS\d+/g)).toEqual([
       expect.stringMatching(/\(1,\d+\): error TS2801/),
       expect.stringMatching(/\(2,\d+\): error TS2801/),

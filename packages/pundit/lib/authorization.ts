@@ -4,6 +4,7 @@ import {
   upcaseFirst,
   type HashWithIndifferentAccess,
 } from "@blazetrails/activesupport";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { defineModule, type Included } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbModToS, rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -160,9 +161,7 @@ export const Authorization = defineModule(
       const methodName = rbObjRespondTo(policy, `permittedAttributesFor${upcaseFirst(action)}`)
         ? `permittedAttributesFor${upcaseFirst(action)}`
         : "permittedAttributes";
-      return this.punditParamsFor(record).permit(
-        ...((await rbFSend(policy, methodName)) as unknown[]),
-      );
+      return this.punditParamsFor(record).permit(...rbFArray(await rbFSend(policy, methodName)));
     },
 
     punditParamsFor(this: AuthorizationHost, record: unknown): PermitParams {
