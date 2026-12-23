@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -5,6 +6,7 @@ import { Queue } from "@blazetrails/ruby-compat/queue";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import {
   BaseConnectionError,
+  BaseError,
   CommandError,
   Redis,
   SubscribedClient,
@@ -1334,6 +1336,33 @@ describe("TestKeyspaceNotificationsManager", () => {
       expect(resubscriber.isAlive()).toBeFalsy();
     } finally {
       release.push(true);
+    }
+  });
+
+  it("owned client never runs the source clients transport retries", async () => {
+    const server = createServer();
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as { port: number }).port;
+    await new Promise((resolve) => server.close(resolve));
+    const source = new Redis({ host: "127.0.0.1", port, timeout: 1, reconnectAttempts: [30] });
+    try {
+      const manager = source.keyspaceNotifications({
+        errorHandler: () => {},
+        reconnectAttempts: [],
+      });
+      managers.push(manager);
+
+      const started = performance.now();
+      const subscribing = manager.subscribeKeyspace("k", { db: DB }, () => {});
+      await expect(subscribing).rejects.toThrow(BaseError);
+      const error = await subscribing.catch((error: unknown) => error);
+      const elapsed = (performance.now() - started) / 1000;
+
+      expect(error).toBeInstanceOf(BaseConnectionError);
+      expect(elapsed, "subscribe waited out a transport-level retry ladder").toBeLessThan(4);
+      await waitUntil(() => !manager._thread!.isAlive(), { timeout: 2 });
+    } finally {
+      source.close();
     }
   });
 

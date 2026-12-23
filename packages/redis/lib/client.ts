@@ -7,6 +7,7 @@ import {
   SentinelConnector,
   type RedisOptions,
 } from "ioredis";
+import { Decoder, RESP_TYPES } from "ioredis/built/resp/decoder.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getHttpAsync } from "@blazetrails/ruby-compat/http-adapter";
@@ -443,75 +444,70 @@ export class PubSub {
   /** @internal */
   private _config: Config;
   /** @internal */
+  private _stream: NodeJS.ReadWriteStream;
+  /** @internal */
   private _events = new Queue<unknown[] | RedisClientError>();
   /** @internal */
-  private _channels: Record<string, Set<string>> = {
-    subscribe: new Set(),
-    psubscribe: new Set(),
-    ssubscribe: new Set(),
-  };
+  private _error: RedisClientError | null = null;
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   constructor(raw: IORedis, config: Config) {
     this._raw = raw;
     this._config = config;
-    raw.on("message", (channel: string, message: string) =>
-      this._events.push(["message", channel, message]),
-    );
-    raw.on("pmessage", (pattern: string, channel: string, message: string) =>
-      this._events.push(["pmessage", pattern, channel, message]),
-    );
-    raw.on("smessage", (channel: string, message: string) =>
-      this._events.push(["smessage", channel, message]),
-    );
-    raw.on("end", () =>
-      this._events.push(
-        new RedisClientConnectionError("RedisClient::ConnectionError", "Connection lost"),
-      ),
-    );
+    this._stream = (raw as unknown as { stream: NodeJS.ReadWriteStream }).stream;
+    const push = (reply: unknown) =>
+      this._events.push(_decode(reply, null) as unknown[] | RedisClientError);
+    const decoder = new Decoder({
+      onReply: push,
+      onErrorReply: push,
+      onPush: push,
+      getTypeMapping: () => ({
+        [RESP_TYPES.SIMPLE_STRING]: Buffer,
+        [RESP_TYPES.BLOB_STRING]: Buffer,
+      }),
+    });
+    this._stream.removeAllListeners("data");
+    this._stream.on("data", (chunk: Buffer) => {
+      try {
+        decoder.write(chunk);
+      } catch (error) {
+        const redisError = _redisClientError(error, null, this._config);
+        if (redisError == null) throw error;
+        this._stream.removeAllListeners("data");
+        this._error = redisError;
+        this._events.close();
+        this._raw.disconnect();
+      }
+    });
+    raw.on("end", () => {
+      this._error ??= new RedisClientConnectionError(
+        "RedisClient::ConnectionError",
+        "Connection was closed or lost",
+      );
+      this._events.close();
+    });
   }
 
-  async callV(command: unknown[]): Promise<void> {
-    const [name, ...channels] = _generate(command).map(String);
-    const type = name.toLowerCase();
-    const set = this._channels[type.replace(/^(p|s)?un/, "$1")];
-    try {
-      if (this._raw.status === "wait") await this._raw.connect();
-      await this._raw.call(type, ...channels);
-    } catch (error) {
-      const redisError = _redisClientError(error, command, this._config);
-      if (redisError && !(redisError instanceof RedisClientConnectionError)) {
-        this._events.push(redisError);
-        return;
-      }
-      throw redisError ?? error;
+  callV(command: unknown[]): null {
+    const [name, ...args] = _generate(command);
+    if (!this._stream.writable) {
+      throw new RedisClientConnectionError(
+        "RedisClient::ConnectionError",
+        "Connection was closed or lost",
+        command,
+      );
     }
-    const count = () =>
-      set === this._channels.ssubscribe
-        ? set.size
-        : this._channels.subscribe.size + this._channels.psubscribe.size;
-    if (type.includes("unsubscribe")) {
-      const targets = channels.length === 0 ? [...set] : channels;
-      if (targets.length === 0) this._events.push([type, null, count()]);
-      for (const channel of targets) {
-        set.delete(channel);
-        this._events.push([type, channel, count()]);
-      }
-    } else {
-      for (const channel of channels) {
-        set.add(channel);
-        this._events.push([type, channel, count()]);
-      }
-    }
+    this._stream.write(new _RawCommand(String(name), args).toWritable(this._stream));
+    return null;
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  async nextEvent(timeout: number | null = null): Promise<unknown[] | null> {
+  async nextEvent(timeout: number | null = null): Promise<unknown[] | RedisClientError | null> {
     const event =
       timeout != null && timeout > 0
         ? await this._events.pop(false, { timeout })
         : await this._events.pop();
-    if (event instanceof RedisClientError) throw event;
+    if (event == null && this._error != null) throw this._error;
     return event;
   }
 

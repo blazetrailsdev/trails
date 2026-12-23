@@ -3,9 +3,11 @@ import {
   OutOfMemoryError,
   ProtocolError,
   Redis,
+  SubscriptionError,
   TimeoutError,
 } from "@blazetrails/redis";
 import type { Pipeline } from "@blazetrails/redis/client";
+import type { Subscription } from "@blazetrails/redis/subscribe.js";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { afterEach, describe, expect, it } from "vitest";
 import { RedisMock, type Session } from "../support/redis-mock.js";
@@ -130,8 +132,41 @@ describe("Client against a scripted server", () => {
           "a",
           block(() => {}),
         );
-        await expect(subscribed).rejects.toThrow(ProtocolError);
+        await expect(subscribed).rejects.toMatchObject({ klass: "RedisClient::ProtocolError" });
         await expect(subscribed).rejects.toThrow(`"f" (redis://127.0.0.1:${port})`);
+      },
+    );
+  });
+
+  it("skips a connection-class error reply while subscribed", async () => {
+    await serve(
+      () => "-READONLY replica\r\n*3\r\n$11\r\nunsubscribe\r\n$1\r\na\r\n:0\r\n",
+      async (port) => {
+        const unsubscribed: unknown[] = [];
+        await client(port).subscribe(
+          "a",
+          block((on: Subscription) => {
+            on.unsubscribe((channel, total) => unsubscribed.push([channel, total]));
+          }),
+        );
+        expect(unsubscribed).toEqual([["a", 0]]);
+      },
+    );
+  });
+
+  it("raises a subscription error out of a subscribe closed while waiting", async () => {
+    await serve(
+      () => "*3\r\n$9\r\nsubscribe\r\n$1\r\na\r\n:1\r\n",
+      async (port) => {
+        const r = client(port);
+        const subscribed = r.subscribe(
+          "a",
+          block((on: Subscription) => {
+            on.subscribe(() => void setTimeout(() => r.close(), 20));
+          }),
+        );
+        await expect(subscribed).rejects.toThrow(SubscriptionError);
+        await expect(subscribed).rejects.toThrow("This client is closed");
       },
     );
   });
