@@ -29,8 +29,6 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
     await r().function("load", FUNCTIONS_LIB);
   };
 
-  const list = async (...args: unknown[]) => (await r().function("list", ...args)) as Reply[];
-
   it("script exists", async () => {
     const a = await toSha("return 1");
     const b = succ(a);
@@ -83,9 +81,14 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
   it("evalsha with options hash", async () => {
     expect(await r().evalsha(await toSha("return #KEYS"), {})).toBe(0);
     expect(await r().evalsha(await toSha("return #ARGV"), {})).toBe(0);
-    const [keys, argv] = [await toSha("return KEYS"), await toSha("return ARGV")];
-    expect(await r().evalsha(keys, { keys: ["k1", "k2"] })).toEqual(["k1", "k2"]);
-    expect(await r().evalsha(argv, { argv: ["a1", "a2"] })).toEqual(["a1", "a2"]);
+    expect(await r().evalsha(await toSha("return KEYS"), { keys: ["k1", "k2"] })).toEqual([
+      "k1",
+      "k2",
+    ]);
+    expect(await r().evalsha(await toSha("return ARGV"), { argv: ["a1", "a2"] })).toEqual([
+      "a1",
+      "a2",
+    ]);
   });
 
   it("function load", () =>
@@ -101,7 +104,7 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
     t.targetVersion("7.0.0", async () => {
       await loadFunctions();
 
-      const reply = await list();
+      const reply = (await r().function("list")) as Reply[];
       expect(reply.length).toBe(1);
 
       const library = reply[0];
@@ -120,13 +123,21 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
     t.targetVersion("7.0.0", async () => {
       await loadFunctions();
 
-      expect(await list({ libraryname: "nosuchlib" })).toEqual([]);
+      expect(await r().function("list", { libraryname: "nosuchlib" })).toEqual([]);
 
-      const reply = await list({ libraryname: "mylib", withcode: true });
+      const reply = (await r().function("list", {
+        libraryname: "mylib",
+        withcode: true,
+      })) as Reply[];
       expect(reply.length).toBe(1);
       expect(reply[0]["library_code"]).toBe(FUNCTIONS_LIB);
 
-      const positional = await list("LIBRARYNAME", "mylib", "WITHCODE");
+      const positional = (await r().function(
+        "list",
+        "LIBRARYNAME",
+        "mylib",
+        "WITHCODE",
+      )) as Reply[];
       expect(positional.length).toBe(1);
       expect(positional[0]["library_code"]).toBe(FUNCTIONS_LIB);
     }));
@@ -136,7 +147,7 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
       await loadFunctions();
 
       expect(await r().function("delete", "mylib")).toBe("OK");
-      expect(await list()).toEqual([]);
+      expect(await r().function("list")).toEqual([]);
       await expect(r().function("delete", "mylib")).rejects.toThrow(CommandError);
     }));
 
@@ -144,13 +155,13 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
     t.targetVersion("7.0.0", async () => {
       await loadFunctions();
 
-      expect((await list()).length).toBe(1);
+      expect(((await r().function("list")) as Reply[]).length).toBe(1);
       expect(await r().function("flush")).toBe("OK");
-      expect(await list()).toEqual([]);
+      expect(await r().function("list")).toEqual([]);
 
       await r().function("load", FUNCTIONS_LIB);
       expect(await r().function("flush", "ASYNC")).toBe("OK");
-      expect(await list()).toEqual([]);
+      expect(await r().function("list")).toEqual([]);
     }));
 
   it("function dump and restore", () =>
@@ -162,7 +173,9 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
 
       await r().function("flush");
       expect(await r().function("restore", payload)).toBe("OK");
-      expect((await list()).map((library) => library["library_name"])).toEqual(["mylib"]);
+      expect(
+        ((await r().function("list")) as Reply[]).map((library) => library["library_name"]),
+      ).toEqual(["mylib"]);
 
       await expect(r().function("restore", payload)).rejects.toThrow(CommandError);
       expect(await r().function("restore", payload, { policy: "replace" })).toBe("OK");
@@ -218,8 +231,10 @@ describe.runIf(process.env.REDIS_URL)("TestScripting", () => {
       await loadFunctions();
 
       expect(await r().fcallRo("myfunc_ro", ["k1"], ["a1"])).toEqual([["k1"], ["a1"]]);
-      const options = { keys: ["k1"], argv: ["a1"] };
-      expect(await r().fcallRo("myfunc_ro", options)).toEqual([["k1"], ["a1"]]);
+      expect(await r().fcallRo("myfunc_ro", { keys: ["k1"], argv: ["a1"] })).toEqual([
+        ["k1"],
+        ["a1"],
+      ]);
 
       await expect(r().fcallRo("myfunc")).rejects.toThrow(CommandError);
     }));

@@ -25,7 +25,7 @@ vi.mock("@blazetrails/redis/pipeline.js", async (importOriginal) => {
 });
 
 type RawPipeline = ConstructorParameters<typeof PipelinedConnection>[0];
-type Unported = Record<
+type MethodMissing = Record<
   "doesntExist" | "doesntExistAgain" | "zincryby",
   (...args: unknown[]) => Future
 >;
@@ -132,7 +132,7 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
     let second!: Future<boolean>;
     await expect(
       r().pipelined((p) => {
-        (p as unknown as Unported).doesntExist();
+        (p as unknown as MethodMissing).doesntExist();
         first = p.isSadd("foo", 1);
         second = p.isSadd("foo", 1);
       }),
@@ -147,7 +147,7 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
     let second!: Future<boolean>;
     let third!: Future<boolean>;
     await r().pipelined({ exception: false }, (p) => {
-      first = (p as unknown as Unported).doesntExist();
+      first = (p as unknown as MethodMissing).doesntExist();
       second = p.isSadd("foo", 1);
       third = p.isSadd("foo", 1);
     });
@@ -174,10 +174,10 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
 
   it("nested pipelining returns without raising exception", async () => {
     const result = await r().pipelined({ exception: false }, (p1) => {
-      (p1 as unknown as Unported).doesntExist();
+      (p1 as unknown as MethodMissing).doesntExist();
       p1.set("foo", "42");
       p1.pipelined((p2) => {
-        (p2 as unknown as Unported).doesntExistAgain();
+        (p2 as unknown as MethodMissing).doesntExistAgain();
         p2.set("bar", "99");
       });
     });
@@ -240,7 +240,7 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
     await expect(
       r().pipelined((p) => {
         p.zadd("set", "1", "one");
-        (p as unknown as Unported).zincryby("set", "fail", "one");
+        (p as unknown as MethodMissing).zincryby("set", "fail", "one");
       }),
     ).rejects.toThrow(CommandError);
   });
