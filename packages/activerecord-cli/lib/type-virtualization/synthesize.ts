@@ -279,8 +279,12 @@ function primaryKeyTsType(type: string): string {
     : tsTypeFor(type);
 }
 
+export function defaultTableName(className: string, prefix = ""): string {
+  return `${prefix}${pluralize(underscore(className))}`;
+}
+
 export function tableNameFor(info: ClassInfo): string {
-  return info.tableName ?? pluralize(underscore(info.name));
+  return info.tableName ?? defaultTableName(info.name, info.tableNamePrefix);
 }
 
 function isForeignKeyColumn(col: string, value: SchemaColumnValue): boolean {

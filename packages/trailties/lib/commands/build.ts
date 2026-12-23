@@ -3,12 +3,13 @@ import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indiffere
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { exit, runtime, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { safeConstantize, underscore } from "@blazetrails/activesupport";
 import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
 import { APP_PATH } from "../app-path.js";
 import { requireApplicationBang } from "../command/actions.js";
-import { Engine } from "../engine.js";
 import { Trails } from "../trails.js";
 
 function report(err: Error): void {
@@ -94,6 +95,29 @@ export class BuildCommand extends Base {
     await autoload.close();
   }
 
+  private async tableNamePrefixes(): Promise<Record<string, string>> {
+    const prefixes: Record<string, string> = {};
+    const application = Trails.application;
+    if (!application?.isInitialized()) return prefixes;
+    const { main } = application.autoloaders;
+    const loaded = main._setup;
+    await main.setup();
+    const cpaths = await main.allExpectedCpaths();
+    for (const [dir, cpath] of Object.entries(cpaths)) {
+      if (cpath === "Object" || !(await File.isDirectoryAsync(dir))) continue;
+      for (const file of [`${dir}.ts`, `${dir}.js`]) {
+        if (Object.hasOwn(cpaths, file) && safeConstantize(cpath) == null) {
+          await main.loadFile(file);
+        }
+      }
+      const mod = safeConstantize(cpath);
+      if (mod == null || !rbObjRespondTo(mod, "tableNamePrefix")) continue;
+      prefixes[underscore(cpath)] = (mod as { tableNamePrefix: string }).tableNamePrefix;
+    }
+    if (!loaded) await main.unload();
+    return prefixes;
+  }
+
   private async typecheck(cwd: string, appRoot: string): Promise<number> {
     if (runtime() === "bun") {
       stderr.write(
@@ -103,14 +127,11 @@ export class BuildCommand extends Base {
     }
     const { typecheck } = await import("@blazetrails/activerecord-cli/tsc");
     const schema = File.join(appRoot, "db/schema.ts");
-    const tableNamePrefixes: Record<string, string> = {};
-    for (const engine of Trails.application?.railties() ?? []) {
-      if (!(engine instanceof Engine)) continue;
-      const klass = engine.constructor as typeof Engine;
-      const module = engine.config.defaultScope?.module;
-      if (!klass.isolated() || typeof module !== "string") continue;
-      tableNamePrefixes[module] = `${klass.engineName()}_`;
-    }
+    const tableNamePrefixes = await this.tableNamePrefixes();
+    await File.writeAsync(
+      File.join(cwd, ".trails/table-name-prefixes.json"),
+      `${JSON.stringify(tableNamePrefixes, null, 2)}\n`,
+    );
     const { exitStatus, output } = await typecheck({
       configPath: File.join(cwd, "tsconfig.json"),
       schema: (await File.isExistAsync(schema)) ? schema : [],

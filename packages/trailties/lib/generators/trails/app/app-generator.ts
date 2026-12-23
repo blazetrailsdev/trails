@@ -44,7 +44,6 @@ export interface AppGeneratorOptions extends Omit<AppBaseOptions, "database" | "
   database?: AppDatabase;
   packageManager?: PackageManager;
   sqliteDriver?: SqliteDriver;
-  devServer?: "in-process";
 }
 
 const TRAILS = "trails";
@@ -919,7 +918,7 @@ export class AppGenerator extends AppBase {
   async deleteNewFrameworkDefaults(): Promise<void> {
     if (!this.options.update) {
       await this.removeFile(
-        `config/initializers/new-framework-defaults-${VERSION.MAJOR}-${VERSION.MINOR}.ts`,
+        `config/initializers/new-framework-defaults-${Trails.RAILS_VERSION.MAJOR}-${Trails.RAILS_VERSION.MINOR}.ts`,
       );
     }
   }

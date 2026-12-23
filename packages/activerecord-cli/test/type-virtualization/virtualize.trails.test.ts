@@ -102,6 +102,39 @@ describe("virtualize — deltas", () => {
     expect(text).not.toMatch(/get title/);
   });
 
+  test("tableNamePrefixes takes the prefix of the nearest module parent", () => {
+    const src = "export class Thing extends Base {}\n";
+    const titled = (file: string, table: string) =>
+      /get title/.test(
+        virtualize(src, file, {
+          schemaColumnsByTable: { [table]: { title: "string" } },
+          tableNamePrefixes: { bukkits: "app_bukkits_", "bukkits/own": "own_" },
+        }).text,
+      );
+    expect(titled("/models/app/models/bukkits/admin/thing.ts", "app_bukkits_things")).toBe(true);
+    expect(titled("/x/app/models/bukkits/own/deep/thing.ts", "own_things")).toBe(true);
+    expect(titled("/x/app/models/bukkits/own/deep/thing.ts", "app_bukkits_things")).toBe(false);
+  });
+
+  test("tableNamePrefixes prefixes only the default table name of a base class", () => {
+    const models: ModelTable[] = [];
+    const src =
+      "export class ProductLine extends Base {}\n" +
+      "export class Special extends ProductLine {}\n" +
+      'export class Own extends Base { static override tableName = "mine"; }\n';
+    virtualize(src, "app/models/bukkits/product-line.ts", {
+      isModelClass: () => true,
+      tableNamePrefixes: { bukkits: "bukkits_" },
+      onModel: (m) => models.push({ ...m, superName: m.superName ?? "Root" }),
+    });
+    models.push({ ...models[0], className: "Base", superName: undefined, abstract: true });
+    expect(missingTables(models, {}).map((m) => m.tableName)).toEqual([
+      "bukkits_product_lines",
+      "bukkits_product_lines",
+      "mine",
+    ]);
+  });
+
   test("schemaColumnsByTable injects declares for columns without attribute()", () => {
     const src =
       "export class Post extends Base {\n" +
