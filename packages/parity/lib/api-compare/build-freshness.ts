@@ -416,8 +416,7 @@ async function typeBuild(): Promise<void> {
     const { stdout = "", stderr = "" } = error as { stdout?: string; stderr?: string };
     throw new Error(
       `the type build failed, so nothing was measured:\n${stdout}${stderr}\n` +
-        "Rerun it alone with `pnpm typecheck`. If a generated module is what is missing " +
-        "(`@blazetrails/tzinfo/data/all`), `pnpm build` generates it.",
+        "Rerun it alone with `pnpm typecheck`.",
       { cause: error },
     );
   }

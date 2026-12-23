@@ -19,12 +19,18 @@ export function runSteps(
   log?: (line: string) => void,
 ): Promise<string[]>;
 
-export const IO: Record<string, { inputs: string[]; outputs: string[] }>;
+export interface StepIO {
+  inputs: string[];
+  outputs: string[];
+}
+
+export const IO: Record<string, StepIO>;
 
 export function stepHash(
   step: string[],
   packages?: string,
   memo?: Map<string, Promise<string>>,
+  io?: StepIO,
 ): Promise<string | null>;
 
 export function runCached(
@@ -35,5 +41,6 @@ export function runCached(
     stamps?: string;
     log?: (line: string) => void;
     memo?: Map<string, Promise<string>>;
+    io?: StepIO;
   },
 ): Promise<number>;

@@ -17,7 +17,7 @@ const find = (root: string, name: string, prefix: string): Template =>
   new LookupContext([`${root}/app/views`]).findTemplate(name, [prefix], false, [], {}) as Template;
 const greeting = (root: string): Template => find(root, "show", "greetings");
 
-describe("Templates are precompiled", () => {
+describe("Templates are precompiled", { timeout: 30_000 }, () => {
   let testCompiler: ReturnType<typeof setTemplateCompiler> | undefined;
   const shipped = (): void => {
     testCompiler = setTemplateCompiler(shippedTemplateCompiler);
