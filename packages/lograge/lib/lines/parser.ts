@@ -33,7 +33,7 @@ export interface ParseOptions {
 export class Parser {
   static readonly DOT_DOT_DOT_MATCH = /\.\.\./;
 
-  static readonly LITERAL_MATCH = /[^=\s}\]]+/;
+  static readonly LITERAL_MATCH = /[^= \t\r\n\f\v}\]]+/;
   static readonly SINGLE_QUOTE_MATCH = /(?:\\.|[^'])*/;
   static readonly DOUBLE_QUOTE_MATCH = /(?:\\.|[^"])*/;
 

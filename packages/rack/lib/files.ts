@@ -97,7 +97,6 @@ export class Files {
   private defaultMime: string | null;
   private head: Head;
 
-  /** @missingRailsArgs new — PERMANENT */
   constructor(
     root: string | null,
     headers: Record<string, string> | null = {},

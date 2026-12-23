@@ -23,6 +23,7 @@ import {
   rbObjAsString,
   rbObjRespondTo,
   rbProcCall,
+  rtest,
 } from "@blazetrails/ruby-compat/object";
 import { Cee } from "./formatters/cee.js";
 import { Graylog2 } from "./formatters/graylog2.js";
@@ -110,12 +111,11 @@ export function setBeforeFormat(block: BeforeFormat): void {
 
 export function beforeFormat(data: Data, payload: Data): Data {
   let result: Data | null | undefined | void = null;
-  if (classVariables.beforeFormat != null)
+  if (rtest(classVariables.beforeFormat))
     result = rbProcCall(classVariables.beforeFormat, data, payload) as Data | null;
-  return result ?? data;
+  return rtest(result) ? (result as Data) : data;
 }
 
-/** @missingRailsArgs ignore — PERMANENT */
 export function ignoreActions(actions: string | string[] | null | undefined): void {
   Lograge.ignore((event) => {
     const params = event.payload;
@@ -146,10 +146,7 @@ export function ignoreNothing(): void {
 }
 
 export function isIgnore(event: Event): boolean {
-  return Lograge.ignoreTests().some((ignoreTest) => {
-    const ignored = rbProcCall(ignoreTest, event);
-    return ignored != null && ignored !== false;
-  });
+  return Lograge.ignoreTests().some((ignoreTest) => rtest(rbProcCall(ignoreTest, event)));
 }
 
 export function removeExistingLogSubscriptions(): void {
@@ -224,7 +221,8 @@ export function setIgnores(): void {
 }
 
 export function setFormatter(): void {
-  Lograge.formatter = Lograge.logrageConfig().formatter ?? new Lograge.Formatters.KeyValue();
+  const { formatter } = Lograge.logrageConfig();
+  Lograge.formatter = rtest(formatter) ? formatter : new Lograge.Formatters.KeyValue();
 }
 
 export function attachToActionController(): void {
@@ -259,9 +257,21 @@ export function extendBaseClass(klass: ControllerClass): void {
   rbModDefineMethod(
     klass,
     "appendInfoToPayload",
-    async function (this: object, payload: Data): Promise<void> {
-      await appendPayloadMethod.call(this, payload);
-      payload.customPayload = await rbProcCall(customPayloadMethod, this);
+    function (this: object, payload: Data): void | Promise<void> {
+      const setCustomPayload = (): void | Promise<void> => {
+        const customPayload = rbProcCall(customPayloadMethod, this);
+        if (typeof (customPayload as PromiseLike<unknown> | null)?.then === "function") {
+          return Promise.resolve(customPayload).then((value) => {
+            payload.customPayload = value;
+          });
+        }
+        payload.customPayload = customPayload;
+      };
+
+      const appended = appendPayloadMethod.call(this, payload);
+      return typeof (appended as PromiseLike<void> | undefined)?.then === "function"
+        ? Promise.resolve(appended).then(setCustomPayload)
+        : setCustomPayload();
     },
   );
 }
@@ -270,7 +280,8 @@ export function setLogrageLogOptions(): void {
   Lograge.logger = Lograge.logrageConfig().logger ?? null;
   Lograge.setCustomOptions(Lograge.logrageConfig().customOptions ?? null);
   Lograge.setBeforeFormat(Lograge.logrageConfig().beforeFormat ?? null);
-  Lograge.logLevel = Lograge.logrageConfig().logLevel ?? "info";
+  const { logLevel } = Lograge.logrageConfig();
+  Lograge.logLevel = rtest(logLevel) ? logLevel : "info";
 }
 
 export function disableRackCacheVerboseOutput(): void {
@@ -297,7 +308,7 @@ function isRackCacheHashlike(app: LogrageApplication): boolean {
 }
 
 export function supportDeprecatedConfig(): void {
-  if (Lograge.logrageConfig().logFormat == null) return;
+  if (!rtest(Lograge.logrageConfig().logFormat)) return;
 
   let legacyLogFormat = Lograge.logrageConfig().logFormat!;
   const warning = "config.lograge.logFormat is deprecated. Use config.lograge.formatter instead.";

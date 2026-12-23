@@ -70,6 +70,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
     ">=": ["greaterThanOrEqual"],
   },
   "PG::Result": { "[]": ["get"] },
+  "LogStash::Event": { "[]": ["get"], "[]=": ["set"] },
   "Chronic::RepeaterTime::Tick": { "*": ["multiply"] },
   "EtOrbi::EoTime": {
     "==": ["equals"],

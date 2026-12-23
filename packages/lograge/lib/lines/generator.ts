@@ -30,7 +30,7 @@ export interface GenerateOptions {
 }
 
 const SINGLE_QUOTE_MATCH = /'/;
-const STRING_ESCAPE_MATCH = /[\s"=:{}[\]]/;
+const STRING_ESCAPE_MATCH = /[ \t\r\n\f\v"=:{}[\]]/;
 
 export const Generator = {
   name: "Lines::Generator",

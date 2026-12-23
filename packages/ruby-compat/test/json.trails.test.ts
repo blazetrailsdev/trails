@@ -92,6 +92,42 @@ describe("JSON.prettyGenerate", () => {
   });
 });
 
+describe("JSON.dump", () => {
+  it("writes NaN and Infinity, which generate raises for", () => {
+    expect(JSON.dump([NaN, -Infinity])).toBe("[NaN,-Infinity]");
+    expect(() => JSON.generate([NaN])).toThrow(JSON.GeneratorError);
+  });
+
+  it("has no nesting limit", () => {
+    let nested: unknown[] = [];
+    for (let i = 0; i < 150; i++) nested = [nested];
+    expect(JSON.dump(nested)).toBe("[".repeat(151) + "]".repeat(151));
+    expect(() => JSON.generate(nested)).toThrow(JSON.NestingError);
+  });
+
+  it("writes nil for a member that holds undefined", () => {
+    expect(JSON.dump({ a: undefined, b: null })).toBe('{"a":null,"b":null}');
+    expect(JSON.dump(undefined)).toBe("null");
+  });
+
+  it("writes an object with no to_json as its to_s, and an exception as its message", () => {
+    class Dto {
+      a = 1;
+    }
+    expect(JSON.dump({ x: new Dto() })).toMatch(/^\{"x":"#<Dto:0x[0-9a-f]{16}>"\}$/);
+    expect(JSON.dump({ x: new TypeError("boom") })).toBe('{"x":"boom"}');
+  });
+
+  it("writes a Map as an object", () => {
+    expect(JSON.dump(new Map([["a", new Map([["b", 1]])]]))).toBe('{"a":{"b":1}}');
+  });
+
+  it("raises GeneratorError for bytes that are not valid UTF-8", () => {
+    expect(JSON.dump(Uint8Array.of(0x68, 0x69))).toBe('"hi"');
+    expect(() => JSON.dump({ x: Uint8Array.of(0xff) })).toThrow(JSON.GeneratorError);
+  });
+});
+
 describe("JSON::Fragment", () => {
   it("writes its json verbatim from generate and from a Coder", () => {
     const fragment = new JSON.Fragment('{"a":[1,2]}');

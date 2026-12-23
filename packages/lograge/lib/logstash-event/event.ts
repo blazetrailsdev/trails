@@ -96,7 +96,6 @@ export class Event {
     throw new DeprecatedMethod();
   }
 
-  /** @noRailsEquivalent PERMANENT */
   get(str: string): unknown {
     if (str.startsWith("+")) {
       return null;
@@ -105,7 +104,6 @@ export class Event {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT */
   set<T>(str: string, value: T): T {
     const r = FieldReference.exec(str, this.data, (obj, key) => hashAset(obj, key, value));
 

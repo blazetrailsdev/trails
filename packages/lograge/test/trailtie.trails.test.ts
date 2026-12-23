@@ -108,7 +108,46 @@ describe("Lograge::Trailtie", () => {
       "rack.input": new StringIO(""),
     });
 
-    expect(logOutput.string()).toMatch(/^method=GET path=\/users .*status=200 .*actionSeen=index/);
+    expect(logOutput.string()).toMatch(
+      /^method=GET path=\/users format=html .*status=200 .*actionSeen=index/,
+    );
+  });
+
+  it("logs a custom payload under a controller override that calls super synchronously", async () => {
+    const logOutput = new StringIO();
+    Lograge.logger = messageLogger(logOutput);
+    class BaseController extends ActionController.Base {
+      async index(): Promise<void> {
+        await this.render({ plain: "ok" });
+      }
+    }
+    class UsersController extends BaseController {}
+    Lograge.logrageConfig().customPayload((controller: UsersController) => ({
+      actionSeen: controller.actionName,
+    }));
+    Lograge.extendBaseClass(BaseController);
+    const overrideSynchronously = (klass: typeof BaseController) => {
+      klass.prototype.appendInfoToPayload = function (payload) {
+        void BaseController.prototype.appendInfoToPayload.call(this, payload);
+      };
+    };
+    overrideSynchronously(UsersController);
+    const env = () => ({
+      REQUEST_METHOD: "GET",
+      PATH_INFO: "/users",
+      "rack.input": new StringIO(""),
+    });
+
+    await (UsersController.action("index") as RackApp)(env());
+    expect(logOutput.string()).toMatch(/actionSeen=index/);
+
+    class RaisingController extends BaseController {}
+    Lograge.logrageConfig().customPayload(() => {
+      throw new Error("boom");
+    });
+    Lograge.extendBaseClass(BaseController);
+    overrideSynchronously(RaisingController);
+    await expect((RaisingController.action("index") as RackApp)(env())).rejects.toThrow("boom");
   });
 
   it("instruments channels and connections, and silences the cable server's logger", async () => {

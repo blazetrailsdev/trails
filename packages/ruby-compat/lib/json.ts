@@ -323,7 +323,7 @@ export namespace JSON {
   export class NestingError extends ParserError {}
 
   /** `json_object_i` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:837`) names each key. */
-  function hashPairs(hash: Hash<unknown, unknown>): [string, unknown][] {
+  function hashPairs(hash: Hash<unknown, unknown> | Map<unknown, unknown>): [string, unknown][] {
     return Array.from(hash, ([key, value]) => [
       isSymbol(key) ? symbolToS(key) : String(key),
       value,
@@ -349,7 +349,7 @@ export namespace JSON {
     if (typeof obj === "string") return rawGenerateJsonString(obj);
     if (obj instanceof Uint8Array) return generateJsonBytes(obj);
     if (obj instanceof Hash) obj = obj.toJSON(new State(depth));
-    if (obj instanceof Hash) {
+    if (obj instanceof Hash || obj instanceof Map) {
       depth += 1;
       if (maxNesting !== 0 && depth > maxNesting) {
         throw new NestingError(`nesting of ${depth - 1} is too deep`);

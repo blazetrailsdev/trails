@@ -32,8 +32,6 @@ let _generator: LinesGenerator = Generator;
 
 export const Lines = {
   name: "Lines",
-  /** @noRailsEquivalent PERMANENT */
-  VERSION,
   Error,
   ParseError,
   Generator,
@@ -126,4 +124,5 @@ export const Lines = {
   },
 };
 
+constSet(Lines, "VERSION", VERSION);
 constSet(TopLevel, "Lines", Lines);

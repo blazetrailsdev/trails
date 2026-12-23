@@ -8,7 +8,7 @@ import {
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbFSend, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { Lograge } from "../namespaces.js";
 
 type Payload = Record<string, unknown>;
@@ -101,8 +101,13 @@ export class Base extends LogSubscriber {
 
   /** @internal */
   protected customOptions(event: Event): Data {
-    const options = Lograge.customOptions(event) ?? {};
-    return this.mergeOptions(rbObjDup(options), (event.payload.customPayload as Data | null) ?? {});
+    const customOptions = Lograge.customOptions(event);
+    const options = rtest(customOptions) ? customOptions : {};
+    const { customPayload } = event.payload;
+    return this.mergeOptions(
+      rbObjDup(options),
+      rtest(customPayload) ? (customPayload as Data) : {},
+    );
   }
 
   /** @internal */

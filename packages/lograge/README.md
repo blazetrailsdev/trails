@@ -40,6 +40,11 @@ Every option is set on `config.lograge`.
 | `logLevel`              | The level the lines are logged at. The default is `"info"`                                                |
 | `keepOriginalTrailsLog` | `true` keeps Trails' own request log. Give `logger` its own file when you set it                          |
 
+If a controller overrides `appendInfoToPayload` and the `customPayload` block is
+`async`, the override must return what `super` returns, so that the request waits
+for it. An override that drops it logs the line without the custom payload. A
+block that is not `async` needs nothing.
+
 The formatters are `Cee`, `Graylog2`, `Json`, `KeyValue`, `KeyValueDeep`,
 `L2met`, `Lines`, `Logstash`, `LTSV` and `Raw`. All of them work without
 installing another package.

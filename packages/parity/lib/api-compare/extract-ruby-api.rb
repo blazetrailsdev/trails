@@ -5731,6 +5731,8 @@ class ApiExtractor
       literal.match?(/\Ar?str:/) ? literal.sub("str:", "sym:") : "?"
     when :vcall, :fcall then "id:#{ident_name(node[1]) || "?"}"
     when :call, :command, :command_call, :method_add_arg, :method_add_block
+      return "?" if lambda_block?(node)
+
       name = nested_call_name(node)
       return "?" unless name
 
@@ -5745,6 +5747,13 @@ class ApiExtractor
     when :paren then describe_args(node[1], flags).first || "?"
     else "?"
     end
+  end
+
+  # `lambda { … }` and `proc do … end` are the literal `->` by another name, so
+  # they take its opaque descriptor instead of reading as a call named `lambda`.
+  def lambda_block?(node)
+    node[0] == :method_add_block && nested_call_receiver(node).nil? &&
+      %w[lambda proc].include?(nested_call_name(node))
   end
 
   def describe_binary(node, flags)
