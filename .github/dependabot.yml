@@ -34,10 +34,6 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
-    # Each entry spells its update types: they suppress version updates only, where
-    # `versions` also suppresses security updates. The comment above an entry names
-    # the story, RFC or vendor/sources.ts ref that holds it
-    # (scripts/deps/dependabot.test.ts).
     ignore:
       # RFC 0284: a major is a story before anyone bumps it.
       - dependency-name: "*"

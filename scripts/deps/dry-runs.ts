@@ -57,7 +57,6 @@ export function planDryRuns(sources: readonly SourceDrift[], known: readonly Res
   return { run: queue.slice(0, LIMIT), waiting: queue.slice(LIMIT), reported };
 }
 
-/** The PR ceiling, and what a bump PR changes beyond the port: the flip, the re-citation, the guides. */
 const CEILING = 1000;
 const FIXED = 300;
 const PER_TEST = 12;

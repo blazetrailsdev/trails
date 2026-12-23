@@ -7,7 +7,6 @@ import { committedResults, planDryRuns, type Result } from "./dry-runs.js";
 const report = await collect();
 stdout.write(render(report));
 
-/** `--plan <out> <earlier>`: also writes the week's dry runs, given the earlier runs' results. */
 const [flag, out, earlier] = argv.slice(2);
 if (flag === "--plan") {
   const results = JSON.parse(await getFs().readFile(earlier, "utf-8")) as Result[];

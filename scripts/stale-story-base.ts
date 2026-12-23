@@ -12,9 +12,7 @@ async function git(root: string, args: string[], accepted: number[] = [0]): Prom
 }
 
 interface Run {
-  /** `github.event_name`; absent outside GitHub Actions. */
   event?: string;
-  /** The base ci.yml passes, on a pull request only. */
   base?: string;
 }
 

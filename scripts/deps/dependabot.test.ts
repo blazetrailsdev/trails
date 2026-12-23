@@ -17,7 +17,6 @@ interface Entry {
   comment: string;
 }
 
-/** The npm entry's ignores, each with the comment above it. */
 function ignoresOf(text: string): Entry[] {
   const document = parseDocument(text);
   const npm = (document.get("updates") as YAMLSeq<YAMLMap>).items.find(
@@ -35,10 +34,6 @@ function ignoresOf(text: string): Entry[] {
   });
 }
 
-/**
- * Whether `comment` names a story, an RFC or a vendored source that exists. A
- * landed story passes, so closing one never reds a PR that did not touch this.
- */
 function namesHolder(comment: string, stories: readonly IndexStory[], rfcs: readonly string[]) {
   const story = /\bStory ([a-z0-9-]+)/i.exec(comment)?.[1];
   const rfc = /\bRFC (\d{4})\b/.exec(comment)?.[1];

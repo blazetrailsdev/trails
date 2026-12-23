@@ -903,7 +903,6 @@ const RUNTIME_PACKAGES = [
 ];
 const RUNTIME_GLOB = `packages/{${RUNTIME_PACKAGES.join(",")}}`;
 
-/** The files repo-checks leaves to the job that fetches vendor/. */
 const VENDOR_EXCLUDE = process.env.OTHER_EXCLUDE?.split(",") ?? [];
 
 const AR_SPLIT = process.env.AR_SPLIT;
