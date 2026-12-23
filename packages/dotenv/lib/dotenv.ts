@@ -43,6 +43,8 @@ type Instrumenter = {
 declare module "./namespaces.js" {
   interface DotenvNamespace {
     instrumenter: Instrumenter | null;
+    /** @internal */
+    _diff: Diff | null;
     load: typeof load;
     loadBang: typeof loadBang;
     overwrite: typeof overwrite;

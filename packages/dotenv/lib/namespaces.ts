@@ -1,9 +1,7 @@
-import type { Diff } from "./diff.js";
-
 /** @noRailsEquivalent PERMANENT */
 export interface DotenvNamespace {
   name: string;
-  Diff: typeof Diff;
+  Diff: typeof import("./diff.js").Diff;
   Environment: typeof import("./environment.js").Environment;
   Error: typeof import("./missing-keys.js").Error;
   FormatError: typeof import("./parser.js").FormatError;
@@ -17,8 +15,6 @@ export interface DotenvNamespace {
   Trails: typeof import("./trails.js").Trails;
   Trailtie: typeof import("./trails.js").Trails;
   VERSION: typeof import("./version.js").VERSION;
-  /** @internal */
-  _diff: Diff | null;
 }
 
 export const Dotenv = {

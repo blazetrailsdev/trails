@@ -130,6 +130,20 @@ console.log(JSON.stringify(process.env.DOTENV_BOOT));`;
       expect(await node({}, "--input-type=module", "-e", source)).toBe("script");
     });
 
+    it("warns that dotenv/trails-now is deprecated, and loads", async () => {
+      await write("now/.env", "DOTENV_BOOT=now\n");
+      const source = `process.chdir("now");
+const { stderr } = process;
+let warned = "";
+stderr.write = (chunk) => ((warned += chunk), true);
+await import("@blazetrails/dotenv/trails-now");
+console.log(JSON.stringify([process.env.DOTENV_BOOT, warned.split("\\n")[0]]));`;
+      expect(await node({}, "--input-type=module", "-e", source)).toEqual([
+        "now",
+        '[DEPRECATION] `require "dotenv/trails-now"` is deprecated. Use `require "dotenv/load"` instead.',
+      ]);
+    });
+
     it.each(["dotenv", "trails", "log-subscriber", "autorestore", "namespaces"])(
       "evaluates %s.js as an entry module",
       async (name) => {
