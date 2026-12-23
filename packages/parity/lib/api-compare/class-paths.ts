@@ -338,7 +338,6 @@ const LAZY_DIRS: Record<string, string[]> = {
   "devise-invitable": ["generators/", "invitation-delivery-job.ts", "invitation.ts"],
   "devise-passwordless": ["generators/"],
   "devise-security": ["generators/", "models/active-record/"],
-  dotenv: ["replay-logger.ts", "trails.ts"],
   responders: ["generators/"],
   "solid-cable": ["generators/"],
   "solid-cache": ["generators/"],
