@@ -80,6 +80,10 @@ export const LINT_ALL_RE =
   /^(eslint\.config\.mjs$|(packages\/parity\/)?eslint\/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vendor\/|packages\/activerecord\/test\/support\/stubbed-ddl-methods\.ts$|scripts\/boot-graph\/scc-map\.json$)/;
 export const LINTABLE_RE = /\.(m|c)?(t|j)sx?$/;
 const PRETTIER_ALL_RE = /^(\.prettierrc\.json|\.prettierignore|package\.json)$/;
+/** A script a package's tests read counts as a change to those packages. */
+const READ_BY = {
+  "scripts/deps/range-owners.json": ["packages/trailties/test/", "packages/activerecord-cli/test/"],
+};
 const DOCS_RE = /^docs\/|^examples\/|^README\.md$|^(packages\/[^/]+\/)?CLAUDE\.md$/;
 const THOR_ONLY_RE = /^(packages\/thor\/|vendor\/thor\/)/;
 const ACTIONCABLE_ONLY_RE = /^packages\/actioncable\//;
@@ -295,8 +299,9 @@ export function gates({
  * over main since the last completed scheduled run; `deps` widens the example, website and chat gates
  * to the packages they depend on.
  */
-function scopedGates(files, additive, manifests, packageGates, deps = false) {
+function scopedGates(changed, additive, manifests, packageGates, deps = false) {
   const out = {};
+  const files = changed.flatMap((f) => [f, ...(READ_BY[f] ?? [])]);
   const infraAll = files.filter(
     (f) => !INFRA_CARVEOUT_RE.test(f) && !(ADDITIVE_CANDIDATE_RE.test(f) && additive(f)),
   );

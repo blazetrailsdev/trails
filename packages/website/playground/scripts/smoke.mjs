@@ -1333,22 +1333,37 @@ try {
     await second.close();
     console.log("a second page on the same app boots on the holder's copy");
 
-    const noOpfs = await browser.newContext();
-    await guardOverlaps(noOpfs);
-    await noOpfs.addInitScript(() => {
-      delete globalThis.StorageManager.prototype.getDirectory;
-    });
-    const bare = await noOpfs.newPage();
-    await bare.goto(url);
-    await bare
-      .locator("#status", { hasText: /^Running$/ })
-      .waitFor({ state: "attached", timeout: 120_000 });
-    await bare.frameLocator("#preview").locator("h1", { hasText: "Posts" }).waitFor();
-    if ((await bare.evaluate(() => document.body.dataset.storage)) !== "memory") {
-      throw new Error("a browser without OPFS did not report the in-memory fallback");
+    for (const [stub, which] of [
+      [
+        () => {
+          delete globalThis.StorageManager.prototype.getDirectory;
+        },
+        "a browser without OPFS",
+      ],
+      [
+        () => {
+          globalThis.StorageManager.prototype.getDirectory = () =>
+            Promise.reject(new globalThis.DOMException("unknown transient reason", "UnknownError"));
+        },
+        "a private window whose OPFS rejects",
+      ],
+    ]) {
+      const noOpfs = await browser.newContext();
+      await guardOverlaps(noOpfs);
+      await noOpfs.addInitScript(stub);
+      const bare = await noOpfs.newPage();
+      await bare.goto(url);
+      await bare
+        .locator("#status", { hasText: /^Running$/ })
+        .waitFor({ state: "attached", timeout: 120_000 });
+      await bare.frameLocator("#preview").locator("h1", { hasText: "Posts" }).waitFor();
+      if ((await bare.evaluate(() => document.body.dataset.storage)) !== "memory") {
+        throw new Error(`${which} did not report the in-memory fallback`);
+      }
+      await bare.locator("#app-list [data-app]").nth(1).waitFor({ state: "attached" });
+      await noOpfs.close();
+      console.log(`${which} runs on SQLite in memory and says so`);
     }
-    await noOpfs.close();
-    console.log("a browser without OPFS runs on SQLite in memory and says so");
 
     for (const [stub, expected] of [
       [

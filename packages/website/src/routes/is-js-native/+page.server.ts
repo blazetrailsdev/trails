@@ -1,7 +1,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 
-import { REPO_ROOT } from "$lib/parity";
+import { REPO_ROOT } from "#lib/parity.ts";
 
 export async function load() {
   const { version } = JSON.parse(

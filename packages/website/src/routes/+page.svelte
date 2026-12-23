@@ -2,9 +2,9 @@
   import "@fontsource-variable/bricolage-grotesque";
   import "@fontsource-variable/instrument-sans";
   import "@fontsource-variable/jetbrains-mono";
-  import "$lib/brand.css";
-  import { base } from "$app/paths";
-  import { LANDING_TILES as tiles } from "$lib/landing-tiles";
+  import "#lib/brand.css";
+  import { resolve } from "$app/paths";
+  import { LANDING_TILES as tiles } from "#lib/landing-tiles.ts";
 
   let { data } = $props();
 
@@ -26,17 +26,17 @@
   }
 
   const repo = "https://github.com/blazetrailsdev/trails";
-  const guides = `${base}/docs/guides/`;
+  const guides = resolve("docs/guides/");
 
   const navLeft = [
     { label: "Source", href: repo },
-    { label: "API", href: `${base}/docs/api/README` },
-    { label: "Playground", href: `${base}/playground/` },
+    { label: "API", href: resolve("docs/api/README") },
+    { label: "Playground", href: resolve("playground/") },
   ];
   const navRight = [
-    { label: "Docs", href: `${base}/docs/` },
+    { label: "Docs", href: resolve("docs/") },
     { label: "Guides", href: guides },
-    { label: "JS-native", href: `${base}/is-js-native` },
+    { label: "JS-native", href: resolve("/is-js-native") },
   ];
 
   const railsGems = new Set([
@@ -62,7 +62,7 @@
 
   <nav class="nav">
     <ul class="left">{#each navLeft as l}<li><a href={l.href}>{l.label}</a></li>{/each}</ul>
-    <a href="{base}/" class="mark" title="BlazeTrails home">
+    <a href={resolve("/")} class="mark" title="BlazeTrails home">
       <span class="wm" aria-hidden="true"><span class="blaze">blaze</span><span class="trails">trails</span></span>
       <span class="sr-only">blazetrails</span>
     </a>
@@ -72,7 +72,7 @@
   <header class="hero">
     <h1>Convention over configuration.<br />Now with types.</h1>
     <p class="lede">trails is Rails in TypeScript: the same names and conventions, plus a compiler that catches what your agents get wrong.</p>
-    <p class="js-native"><a href="{base}/is-js-native">Coming from JavaScript? See how trails is JS-native<span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+    <p class="js-native"><a href={resolve("/is-js-native")}>Coming from JavaScript? See how trails is JS-native<span class="arrow" aria-hidden="true">&rarr;</span></a></p>
     <span class="pill">trails {data.version} &middot; measured at {data.measuredAt}</span>
     <div class="stage" id="caught">
       <div class="pane">
@@ -94,7 +94,7 @@
   <section class="company">
     <h2>All the familiar gems, dressed in TypeScript.</h2>
     <p class="intro">Keep your mental model: the same patterns, classes, API, params and app structure, now in TypeScript on the JavaScript runtime.</p>
-    <ul class="tiles">{#each tiles as t}<li><a href="{base}/docs/api/@blazetrails/{t}/README"><span>{t}</span>{#if data.coverage[t] && data.coverage[t] !== "—"}<small>{data.coverage[t]} of the {railsGems.has(t) ? "Rails" : "Ruby gem"} API names</small>{/if}</a></li>{/each}</ul>
+    <ul class="tiles">{#each tiles as t}<li><a href={resolve(`docs/api/@blazetrails/${t}/README`)}><span>{t}</span>{#if data.coverage[t] && data.coverage[t] !== "—"}<small>{data.coverage[t]} of the {railsGems.has(t) ? "Rails" : "Ruby gem"} API names</small>{/if}</a></li>{/each}</ul>
     <p class="small"><strong>And more.</strong> We&rsquo;re bringing all the friends along.</p>
     <p class="fine">Percentages count the upstream gem&rsquo;s public classes, modules, methods and constants that trails matches by name, measured at {data.measuredAt}.</p>
     <p class="fine"><strong>Rails API:</strong> gems the Rails project owns, like Active Record or Solid Queue. <strong>Ruby gem API:</strong> gems Rails depends on, like rack or i18n.</p>
@@ -127,7 +127,7 @@
   <section class="band">
     <div class="card">
       <h2>Built for Rails developers, new and seasoned.</h2>
-      <p class="small"><strong>Bring the Rails you know, or learn it as you go, and let agents write the types.</strong> Use the Rails vocabulary to write apps at the speed of agents. Deploy serverless to <a href="{repo}/tree/{data.buildRef}/examples/serverless-lambda">Lambda</a> or <a href="{repo}/tree/{data.buildRef}/examples/cloudflare-worker">Cloudflare</a>. Use Active Record in a <a href="{repo}/tree/{data.buildRef}/examples/react-native-notes">React Native app</a>. Run <a href="{base}/playground/">the full stack in a browser tab</a>, on SQLite (<a href="{repo}/tree/{data.buildRef}/packages/website/playground">source</a>).</p>
+      <p class="small"><strong>Bring the Rails you know, or learn it as you go, and let agents write the types.</strong> Use the Rails vocabulary to write apps at the speed of agents. Deploy serverless to <a href="{repo}/tree/{data.buildRef}/examples/serverless-lambda">Lambda</a> or <a href="{repo}/tree/{data.buildRef}/examples/cloudflare-worker">Cloudflare</a>. Use Active Record in a <a href="{repo}/tree/{data.buildRef}/examples/react-native-notes">React Native app</a>. Run <a href={resolve("playground/")}>the full stack in a browser tab</a>, on SQLite (<a href="{repo}/tree/{data.buildRef}/packages/website/playground">source</a>).</p>
     </div>
   </section>
 
@@ -153,7 +153,7 @@
         <button class="copy" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
       </div>
     </div>
-    <p class="small">Building interactive pages? trails ports <a href="{base}/docs/api/@blazetrails/turbo/README">Turbo</a> and <a href="{base}/docs/api/@blazetrails/stimulus/README">Stimulus</a>, so your app can update its pages over the wire with server-rendered HTML and little custom JavaScript.</p>
+    <p class="small">Building interactive pages? trails ports <a href={resolve("docs/api/@blazetrails/turbo/README")}>Turbo</a> and <a href={resolve("docs/api/@blazetrails/stimulus/README")}>Stimulus</a>, so your app can update its pages over the wire with server-rendered HTML and little custom JavaScript.</p>
   </section>
 
   <section class="ai" id="ai">
