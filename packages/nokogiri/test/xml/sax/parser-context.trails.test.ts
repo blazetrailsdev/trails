@@ -71,6 +71,8 @@ it("raises for invalid input, encodings, parsers and filenames", async () => {
   await expect(ParserContext.file("vendor", "nonsense")).rejects.toThrow("unknown encoding name");
   expect(() => ParserContext.memory("a", 99)).toThrow("Invalid libxml2 encoding id ");
   expect(() => ParserContext.memory("a", 1.5)).toThrow("Cannot resolve 1.5 to an Encoding");
+  await expect(ParserContext.file("no/such")).rejects.toThrow("failed to create xml sax parser");
+  expect((await ParserContext.file("vendor")).parseWith(new Parser())).toBeNull();
   const document = new Doc();
   await new Parser(document).parseFile("vendor/nokogiri/v1.19.7/test/files/staff.xml");
   expect(document.endDocumentCalled).toBe(true);

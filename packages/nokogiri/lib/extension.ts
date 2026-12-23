@@ -204,7 +204,11 @@ const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
 libxml2.xmlRegisterInputProvider(inputProvider);
 
 async function preloadInputFile(filename: string): Promise<void> {
-  inputProvider.addBuffer(filename, await File.binreadAsync(filename));
+  try {
+    inputProvider.addBuffer(filename, await File.binreadAsync(filename));
+  } catch {
+    if (await File.isDirectoryAsync(filename)) inputProvider.addBuffer(filename, new Uint8Array());
+  }
 }
 
 const HtmlElemDescStruct: LibXml2["HtmlElemDescStruct"] = {
