@@ -28,11 +28,11 @@ describe("UserAgent: nil", () => {
     expect(useragent.os()).toEqual(null);
   });
 
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
-  it("not to be bot", () => {
-    expect(useragent.isBot()).not.toBe(true);
+  it("expect(@useragent).not_to be_bot", () => {
+    expect(useragent.isBot()).toBeFalsy();
   });
 });
 
@@ -57,11 +57,11 @@ describe("UserAgent: ''", () => {
     expect(useragent.os()).toEqual(null);
   });
 
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
-  it("not to be bot", () => {
-    expect(useragent.isBot()).not.toBe(true);
+  it("expect(@useragent).not_to be_bot", () => {
+    expect(useragent.isBot()).toBeFalsy();
   });
 });
 
@@ -86,11 +86,11 @@ describe("UserAgent: 'Mozilla/4.0 (compatible)'", () => {
     expect(useragent.os()).toEqual(null);
   });
 
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
-  it("not to be bot", () => {
-    expect(useragent.isBot()).not.toBe(true);
+  it("expect(@useragent).not_to be_bot", () => {
+    expect(useragent.isBot()).toBeFalsy();
   });
 });
 
@@ -115,11 +115,11 @@ describe("UserAgent: 'Mozilla/5.0'", () => {
     expect(useragent.os()).toEqual(null);
   });
 
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
-  it("not to be bot", () => {
-    expect(useragent.isBot()).not.toBe(true);
+  it("expect(@useragent).not_to be_bot", () => {
+    expect(useragent.isBot()).toBeFalsy();
   });
 });
 
@@ -150,17 +150,17 @@ describe("UserAgent: 'Rails Testing'", () => {
     expect(useragent.browser()).toEqual("Rails");
   });
 
-  it("to be nil", () => {
+  it("expect(@useragent.version).to be_nil", () => {
     expect(useragent.version()).toBeNil();
   });
-  it("to be nil", () => {
+  it("expect(@useragent.platform).to be_nil", () => {
     expect(useragent.platform()).toBeNull();
   });
-  it("to be nil", () => {
+  it("expect(@useragent.os).to be_nil", () => {
     expect(useragent.os()).toBeNull();
   });
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -177,14 +177,14 @@ describe("UserAgent: 'Python-urllib/2.7'", () => {
     expect(useragent.version()).toEqualRuby("2.7");
   });
 
-  it("to be nil", () => {
+  it("expect(@useragent.platform).to be_nil", () => {
     expect(useragent.platform()).toBeNull();
   });
-  it("to be nil", () => {
+  it("expect(@useragent.os).to be_nil", () => {
     expect(useragent.os()).toBeNull();
   });
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -201,14 +201,14 @@ describe("UserAgent: 'check_http/v1.4.15 (nagios-plugins 1.4.15)'", () => {
     expect(useragent.version()).toEqualRuby("v1.4.15");
   });
 
-  it("to be nil", () => {
+  it("expect(@useragent.platform).to be_nil", () => {
     expect(useragent.platform()).toBeNull();
   });
-  it("to be nil", () => {
+  it("expect(@useragent.os).to be_nil", () => {
     expect(useragent.os()).toBeNull();
   });
-  it("not to be mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+  it("expect(@useragent).not_to be_mobile", () => {
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
