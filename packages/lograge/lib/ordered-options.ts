@@ -20,7 +20,7 @@ interface Options {
   customPayloadMethod?: (controller: never) => unknown;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the class/interface merge types the keys `method_missing` answers
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface OrderedOptions extends Options {}
 
 export class OrderedOptions extends BaseOrderedOptions {

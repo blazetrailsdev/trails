@@ -1939,9 +1939,6 @@ export const SOURCES: readonly UpstreamSource[] = [
       { name: "lines", libPath: "lib/lines", libEntryFile: "lib/lines.rb", testPath: "spec" },
     ],
   },
-  // The logstash-event gem has no repository of its own: `logstash-event.gemspec`
-  // picks these four lib files and `spec/event.rb` out of logstash. `libPath` names
-  // a directory that holds no Ruby, so nothing else of logstash is extracted.
   {
     name: "logstash",
     origin: { type: "git", url: "https://github.com/elastic/logstash.git", ref: "v1.2.2" },

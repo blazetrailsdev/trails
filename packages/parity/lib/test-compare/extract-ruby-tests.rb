@@ -2001,8 +2001,6 @@ class TestExtractor
     rack_release.start_with?(lit[1][1][1])
   end
 
-  # `lograge_spec.rb:16-20` runs its first arm where Rails defines
-  # `ActiveSupport::EventReporter::LogSubscriber`, which 8.2 adds.
   def event_reporter_log_subscribers_condition(cond)
     return nil unless cond.is_a?(Array) && %i[var_ref vcall].include?(cond[0]) &&
                       cond[1].is_a?(Array) && cond[1][1] == "event_reporter_log_subscribers"
@@ -2553,7 +2551,6 @@ class TestExtractor
     end
   end
 
-  # The insist gem's `insist { actual } == expected` (logstash's specs).
   def insist_block?(node)
     return false unless node.is_a?(Array) && node[0] == :method_add_block
     callee = node[1]
@@ -3217,7 +3214,6 @@ def select_package_test_files!(pkg_name, pkg_dir, test_files)
 
   test_files.concat(Dir.glob(File.join(pkg_dir, "test.rb"))) if pkg_name == "erubi"
 
-  # logstash-event.gemspec takes this one spec out of logstash's tree.
   test_files.replace(Dir.glob(File.join(pkg_dir, "event.rb"))) if pkg_name == "logstash-event"
 
   if pkg_name == "solid-cache"

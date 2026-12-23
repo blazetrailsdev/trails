@@ -3,7 +3,7 @@ import { RequestId } from "@blazetrails/actionpack";
 import { Reloader as ActionDispatchReloader } from "@blazetrails/actionpack/action-dispatch";
 import { Reloader } from "@blazetrails/activesupport";
 import { MethodOverride } from "@blazetrails/rack";
-import { TopLevel, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Trailtie as BaseTrailtie } from "@blazetrails/trailties/trailtie";
 import type { Application } from "@blazetrails/trailties";
 import { Middleware } from "./middleware.js";
@@ -31,9 +31,11 @@ export class Trailtie extends BaseTrailtie {
         constDefined(TopLevel.ActionDispatch!, "Reloader") &&
         rbObjRespondTo(ActionDispatchReloader, "toCleanup")
       ) {
-        rbFSend(ActionDispatchReloader, "toCleanup", () => {
-          RequestStore.clearBang();
-        });
+        (ActionDispatchReloader as unknown as { toCleanup(block: () => void): void }).toCleanup(
+          () => {
+            RequestStore.clearBang();
+          },
+        );
       }
     });
   }
