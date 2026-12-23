@@ -1,6 +1,5 @@
-import { classModule, constSet } from "@blazetrails/ruby-compat/include";
+import { classModule } from "@blazetrails/ruby-compat/include";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { FilteredAttributes } from "./filtered-attributes.js";
 import { ThingFilter } from "./thing-filter.js";
 import { VERSION, Version } from "./version.js";
@@ -49,10 +48,8 @@ export class Sanitizer {
   }
 }
 
-constSet(TopLevel, "Auth", { Sanitizer });
-
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
-  [() => Sanitizer, null, "Auth::Sanitizer"],
-  [() => Error, null, "Auth::Sanitizer::Error"],
+  [() => Sanitizer, null, "OAuth2::AUTH_SANITIZER"],
+  [() => Error, null, "OAuth2::AUTH_SANITIZER::Error"],
 ]);

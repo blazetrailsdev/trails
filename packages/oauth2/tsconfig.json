@@ -6,12 +6,5 @@
     "rootDir": "lib"
   },
   "include": ["lib"],
-  "references": [
-    {
-      "path": "../hashie"
-    },
-    {
-      "path": "../ruby-compat"
-    }
-  ]
+  "references": [{ "path": "../hashie" }, { "path": "../ruby-compat" }]
 }

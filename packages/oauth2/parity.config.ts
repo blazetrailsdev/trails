@@ -21,7 +21,7 @@ export default {
     { name: "auth-sanitizer", version: "v0.2.7" },
   ],
   units: [
-    { name: "oauth2", tsRoot: "packages/oauth2/lib", testRoot: "packages/oauth2/test/", testGlobs: ["packages/oauth2/test/*.test.ts"], privates: true },
+    { name: "oauth2", tsRoot: "packages/oauth2/lib", testRoot: "packages/oauth2/test/", testGlobs: ["packages/oauth2/test/{,strategy/,examples/}*.test.ts"], privates: true },
     { name: "snaky-hash", tsRoot: "packages/oauth2/lib/snaky-hash", testRoot: "packages/oauth2/test/snaky-hash/", testGlobs: ["packages/oauth2/test/snaky-hash/**/*.test.ts"], privates: true },
     { name: "auth-sanitizer", tsRoot: "packages/oauth2/lib/auth-sanitizer", testRoot: "packages/oauth2/test/auth-sanitizer/", testGlobs: ["packages/oauth2/test/auth-sanitizer/**/*.test.ts"], privates: true },
   ],

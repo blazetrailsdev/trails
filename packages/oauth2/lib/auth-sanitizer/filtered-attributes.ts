@@ -29,15 +29,11 @@ export class ClassMethods {
 
 const INSPECTED_STRING_VALUE = /"(?:(?:\\.)|[^"\\])*"/;
 const INSPECTED_REDACTABLE_VALUE = new RegExp(
-  [
-    /(@([A-Za-z_]\w*[!?=]?)=)/,
-    /([,{]\s*([A-Za-z_]\w*[!?=]?):\s*)/,
-    /([,{]\s*:([A-Za-z_]\w*[!?=]?)\s*=>\s*)/,
-    /([,{]\s*"([A-Za-z_]\w*[!?=]?)"\s*=>\s*)/,
-  ]
-    .map((arm) => arm.source)
-    .join("|")
-    .replace(/^.*$/, `(?:$&)${INSPECTED_STRING_VALUE.source}`),
+  String.raw`(?:(@([A-Za-z_]\w*[!?=]?)=)|` +
+    String.raw`([,{]\s*([A-Za-z_]\w*[!?=]?):\s*)|` +
+    String.raw`([,{]\s*:([A-Za-z_]\w*[!?=]?)\s*=>\s*)|` +
+    String.raw`([,{]\s*"([A-Za-z_]\w*[!?=]?)"\s*=>\s*))` +
+    INSPECTED_STRING_VALUE.source,
   "g",
 );
 
@@ -89,6 +85,6 @@ export class FilteredAttributes {
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([
-  [() => FilteredAttributes, null, "Auth::Sanitizer::FilteredAttributes"],
-  [() => ClassMethods, null, "Auth::Sanitizer::FilteredAttributes::ClassMethods"],
+  [() => FilteredAttributes, null, "OAuth2::AUTH_SANITIZER::FilteredAttributes"],
+  [() => ClassMethods, null, "OAuth2::AUTH_SANITIZER::FilteredAttributes::ClassMethods"],
 ]);

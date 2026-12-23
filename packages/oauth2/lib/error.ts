@@ -1,36 +1,42 @@
 import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import {
+  isPlainHash,
+  rbCheckFuncall,
+  rbObjAsString,
+  rbObjRespondTo,
+  rtest,
+} from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 
 export class Error extends StandardError {
   readonly response: unknown;
   readonly body: unknown;
-  readonly code: string | null;
-  readonly description: string | null;
+  readonly code: unknown;
+  readonly description: unknown;
 
   constructor(response: unknown) {
     super();
     this.response = response;
     this.code = null;
     this.description = null;
-    const { parsed, body } = Object(response) as { parsed: unknown; body: unknown };
-    if (rbObjRespondTo(response, "parsed") && typeof parsed === "function") {
-      const parsedResponse: unknown = parsed.call(response);
+    if (!isPlainHash(response) && rbObjRespondTo(response, "parsed")) {
+      const parsedResponse = rbCheckFuncall(response, "parsed");
       if (rbObjIsKindOf(parsedResponse, Hash)) {
-        this.code = hashAref(parsedResponse as object, "error") as string | null;
-        this.description = hashAref(parsedResponse as object, "error_description") as string | null;
+        this.code = hashAref(parsedResponse as object, "error");
+        this.description = hashAref(parsedResponse as object, "error_description");
       }
     } else if (rbObjIsKindOf(response, Hash)) {
-      this.code = hashAref(response as object, "error") as string | null;
-      this.description = hashAref(response as object, "error_description") as string | null;
+      this.code = hashAref(response as object, "error");
+      this.description = hashAref(response as object, "error_description");
     }
     this.body =
-      rbObjRespondTo(response, "body") && typeof body === "function"
-        ? body.call(response)
+      !isPlainHash(response) && rbObjRespondTo(response, "body")
+        ? rbCheckFuncall(response, "body")
         : this.response;
     const messageOpts = this.parseErrorDescription(this.code, this.description);
     this.message = this.errorMessage(this.body, messageOpts);
@@ -64,14 +70,14 @@ export class Error extends StandardError {
 
   /** @internal */
   private parseErrorDescription(
-    code: string | null,
-    description: string | null,
+    code: unknown,
+    description: unknown,
   ): { errorDescription?: string } {
     if (!(rtest(code) || rtest(description))) return {};
 
     let errorDescription = "";
-    if (rtest(code)) errorDescription += `${code}: `;
-    if (rtest(description)) errorDescription += description;
+    if (rtest(code)) errorDescription += `${rbObjAsString(code)}: `;
+    if (rtest(description)) errorDescription += stringValue(description);
 
     return { errorDescription };
   }

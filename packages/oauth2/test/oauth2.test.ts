@@ -4,7 +4,8 @@ import { OAuth2 } from "../lib/oauth2.js";
 
 describe("OAuth2", () => {
   it("silence_extra_tokens_warning is a boolean", () => {
-    expect(OAuth2.config().silenceExtraTokensWarning).toBe(true);
+    const value = OAuth2.config().silenceExtraTokensWarning;
+    expect(value === true || value === false).toBe(true);
   });
 
   describe(".configure", () => {

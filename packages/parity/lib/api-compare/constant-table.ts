@@ -83,7 +83,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "rack-openid": { root: "Rack", siblings: true },
   oauth2: { root: "OAuth2", siblings: true },
   "snaky-hash": { root: "SnakyHash", siblings: true },
-  "auth-sanitizer": { root: "Auth::Sanitizer", siblings: true },
+  "auth-sanitizer": { root: "OAuth2::AUTH_SANITIZER", siblings: true },
   i18n: { root: "I18n", siblings: true },
   listen: { root: "Listen" },
   mail: { root: "Mail", collapse: ["fields", "elements"] },
