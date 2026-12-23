@@ -230,7 +230,7 @@ export class Node {
     return this;
   }
 
-  append(nodeOrTags: Node | NodeSet | DocumentFragment | string): this {
+  append(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
     this.addChild(nodeOrTags);
     return this;
   }

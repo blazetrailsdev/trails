@@ -607,7 +607,6 @@ export class Document extends Node {
     }
   }
 
-  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override append(nodeOrTags: unknown): Node | NodeSet {
     return this.addChild(nodeOrTags);
   }
