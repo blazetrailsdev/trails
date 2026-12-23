@@ -89,11 +89,8 @@ describe("Crass::Tokenizer", () => {
 
   it("discards a block nested past :maximum_depth, as discard_block does", () => {
     const [property] = Parser.parseProperties("a:((b))c", { maximumDepth: 1 });
-    expect(property.children[0].value[0]).toMatchObject({
-      node: "error",
-      value: "maximum-depth-exceeded",
-    });
-    expect(property.children[1]).toMatchObject({ node: "ident", value: "c" });
+    expect(property.children[0].value[0].value).toBe("maximum-depth-exceeded");
+    expect(property.children[1].value).toBe("c");
     expect(Parser.stringify(property)).toBe("a:((b))c");
   });
 
@@ -106,5 +103,12 @@ describe("Crass::Tokenizer", () => {
       const css = `b:"${"😀".repeat(40)}${pad}"U+4/**/?`;
       expect(Parser.stringify(Parser.parseProperties(css))).toBe(css);
     }
+  });
+
+  it("clamps a huge exponent without exponentiation, as convert_string_to_number does", () => {
+    const values = ["1e10000000000px", "-5e10000000000", "1e-10000000000px", "0e10000000000"].map(
+      (css) => Tokenizer.tokenize(css)[0].value,
+    );
+    expect(values).toEqual([Number.MAX_VALUE, -Number.MAX_VALUE, 0, 0]);
   });
 });

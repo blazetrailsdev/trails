@@ -934,10 +934,9 @@ export const SOURCES: readonly UpstreamSource[] = [
     origin: {
       type: "git",
       url: "https://github.com/rgrove/crass.git",
-      // Ahead of the 1.0.6 the target Rails `Gemfile.lock` resolves: sanitize
-      // 7.0.4 requires `crass ~> 1.0.9`, and 1.0.7 to 1.0.10 fix ways past a
-      // CSS sanitizer (GHSA-pq4g-8rxf-4g29, GHSA-r354-rvfx-wqvc) and denials of
-      // service. loofah asks for `crass ~> 1.0.2`, so it takes the same port.
+      // Ahead of the 1.0.6 Rails' `Gemfile.lock` resolves: sanitize 7.0.4 needs
+      // `crass ~> 1.0.9`, and 1.0.7 to 1.0.10 are security fixes. loofah's
+      // `crass ~> 1.0.2` accepts it.
       ref: "v1.0.10",
     },
     packages: [

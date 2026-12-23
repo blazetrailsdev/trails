@@ -1,5 +1,6 @@
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { b } from "@blazetrails/ruby-compat/string/b";
+import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { stringValue, strlen } from "@blazetrails/ruby-compat/string/support";
 
@@ -11,6 +12,11 @@ export interface StringifyOptions {
 }
 
 type Kind = string | null;
+
+interface StringBuffer {
+  pieces: string[];
+  bytesize: number;
+}
 
 interface StringifyState {
   kind?: Kind;
@@ -134,9 +140,9 @@ export class Parser {
     });
   }
 
-  /** @missingRailsArgs append_separator — PERMANENT */
+  /** @missingRailsArgs append_separator — CONVERGEABLE call-args-reads-a-frozen-string-literal-as-its-literal */
   static stringify(nodes: Node | null | (Node | null)[], options: StringifyOptions = {}): string {
-    const string: string[] = [];
+    const string: StringBuffer = { pieces: [], bytesize: 0 };
     const state: StringifyState = {};
 
     this.stringifyNodes(nodes, options, string, state);
@@ -145,12 +151,13 @@ export class Parser {
       this.appendSeparator(string, "\n");
     }
 
-    return string.join("");
+    return string.pieces.join("");
   }
 
   /** @internal */
-  private static appendSeparator(string: string[], separator: string): void {
-    string.push(separator);
+  private static appendSeparator(string: StringBuffer, separator: string): void {
+    string.pieces.push(separator);
+    string.bytesize += rbStrBytesize(separator);
   }
 
   /** @internal */
@@ -194,14 +201,14 @@ export class Parser {
   }
 
   /** @internal */
-  private static isRangeFuses(string: string[], text: string): boolean {
-    let tail = "";
+  private static isRangeFuses(string: StringBuffer, text: string): boolean {
+    let bytes = b("");
 
-    for (let index = string.length - 1; index >= 0 && tail.length < 64; index--) {
-      tail = this.utf8(string[index].slice(-64)) + tail;
+    for (let index = string.pieces.length - 1; index >= 0 && bytes.length < 64; index--) {
+      bytes = Uint8Array.from([...b(string.pieces[index].slice(-65)), ...bytes]);
     }
 
-    tail = this.utf8(forceEncoding(b(tail), Encoding.UTF_8) as string);
+    let tail = this.utf8(forceEncoding(bytes.slice(-64), Encoding.UTF_8));
     if (tail.length > 15) tail = tail.slice(-15);
 
     const match = Parser.RE_UNICODE_RANGE_PREFIX.exec(tail);
@@ -223,7 +230,7 @@ export class Parser {
   }
 
   /** @internal */
-  private static stringFor(_string: string[], value: unknown): string {
+  private static stringFor(_string: StringBuffer, value: unknown): string {
     if (typeof value === "string") {
       return value;
     } else if (Number.isInteger(value)) {
@@ -237,7 +244,7 @@ export class Parser {
   private static stringifyNodes(
     nodes: Node | null | (Node | null)[],
     options: StringifyOptions,
-    string: string[],
+    string: StringBuffer,
     state: StringifyState,
   ): void {
     if (!Array.isArray(nodes)) nodes = [nodes];
@@ -317,10 +324,10 @@ export class Parser {
 
   /**
    * @internal
-   * @missingRailsArgs append_separator — PERMANENT
+   * @missingRailsArgs append_separator — CONVERGEABLE call-args-reads-a-frozen-string-literal-as-its-literal
    */
   private static stringifyToken(
-    string: string[],
+    string: StringBuffer,
     state: StringifyState,
     raw: string,
     first: Kind,
@@ -361,7 +368,7 @@ export class Parser {
     } else if (
       !adjacent &&
       state.uEnd != null &&
-      string.length - state.uEnd < 64 &&
+      string.bytesize - state.uEnd < 64 &&
       /^[-+?0-9A-Fa-f]/.test(text) &&
       this.isRangeFuses(string, text)
     ) {
@@ -403,7 +410,8 @@ export class Parser {
       if (separate) this.appendSeparator(string, "/**/");
     }
 
-    string.push(raw);
+    string.pieces.push(raw);
+    string.bytesize += rbStrBytesize(raw);
 
     const pos = source?.pos;
     const original = source?.raw;
@@ -414,7 +422,7 @@ export class Parser {
     state.raw = text;
     state.edited = edited;
 
-    if (/[Uu\\]/.test(text)) state.uEnd = string.length;
+    if (/[Uu\\]/.test(text)) state.uEnd = string.bytesize;
 
     if (last !== null && text.includes("\\")) {
       state.hexEscape = Parser.TRAILING_HEX_ESCAPE.test(text);
@@ -472,7 +480,11 @@ export class Parser {
   }
 
   /** @internal */
-  private static utf8(string: string): string {
+  private static utf8(string: string | Uint8Array): string {
+    if (typeof string !== "string") {
+      return new TextDecoder("utf-8", { ignoreBOM: true }).decode(string);
+    }
+
     return string.replace(/\p{Cs}/gu, "\ufffd");
   }
 

@@ -265,19 +265,15 @@ describe("Crass::Parser", () => {
     it("should not consume a delimiter that follows a `*` in a name when :preserve_hacks is true", () => {
       const tree = parse("color:red*;position:fixed", { preserveHacks: true });
 
-      expect(tree.filter((n) => n.node === "property").map((n) => n.name)).toEqual([
-        "color",
-        "position",
-      ]);
+      const names = tree.filter((n) => n.node === "property").map((n) => n.name);
+      expect(names).toEqual(["color", "position"]);
     });
 
     it("should not consume a quote that follows a `*` in a name when :preserve_hacks is true", () => {
       const tree = parse('color:red*"a";position:fixed;"b"', { preserveHacks: true });
 
-      expect(tree.filter((n) => n.node === "property").map((n) => n.name)).toEqual([
-        "color",
-        "position",
-      ]);
+      const names = tree.filter((n) => n.node === "property").map((n) => n.name);
+      expect(names).toEqual(["color", "position"]);
     });
   });
 });
