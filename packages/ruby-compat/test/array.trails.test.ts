@@ -741,6 +741,10 @@ describe("deleteAt", () => {
 });
 
 describe("aryJoin", () => {
+  it("joins an element by its to_str", () => {
+    expect(aryJoin(["a", { toStr: () => "b" }], ", ")).toBe("a, b");
+  });
+
   it("sends each element to_s, so a Symbol contributes its name", () => {
     expect(aryJoin([":analyze", ":verbose"], ", ")).toBe("analyze, verbose");
     expect(aryJoin([":a", "b", null, 1], ", ")).toBe("a, b, , 1");

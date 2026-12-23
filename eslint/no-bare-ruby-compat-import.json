@@ -33,6 +33,7 @@
   "net-smtp",
   "oauth2",
   "omniauth",
+  "omniauth-oauth2",
   "omniauth-openid",
   "omniauth-rails-csrf-protection",
   "raabro",

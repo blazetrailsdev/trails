@@ -217,6 +217,7 @@ const SEATED_PACKAGES = new Set([
   "omniauth",
   "omniauth-rails-csrf-protection",
   "omniauth-openid",
+  "omniauth-oauth2",
   "rack-openid",
   "oauth2",
   "snaky-hash",

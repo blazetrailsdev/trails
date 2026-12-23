@@ -1625,6 +1625,7 @@ export default defineConfig(
       "packages/omniauth/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-rails-csrf-protection/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth-oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/oauth2/**/*.{ts,tsx,mts,cts}",
       "packages/i18n/**/*.{ts,tsx,mts,cts}",
       "packages/image-processing/**/*.{ts,tsx,mts,cts}",

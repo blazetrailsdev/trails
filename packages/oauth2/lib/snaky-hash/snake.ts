@@ -2,16 +2,17 @@ import { Mash } from "@blazetrails/hashie/mash.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import {
   classModule,
+  extend,
   include,
   included,
   rbObjDup,
   rbObjIsKindOf,
 } from "@blazetrails/ruby-compat/include";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { Serializer } from "./serializer.js";
 
 type Conversions = {
   convertKey(key: unknown): unknown;
@@ -85,15 +86,12 @@ export class Snake {
     this.#serializer = serializer;
   }
 
-  /**
-   * @missingRailsCall extend — CONVERGEABLE oauth2-snaky-hash-serializer
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @noRailsEquivalent PERMANENT */
   [included](base: SnakyClass): void {
     const conversionsModule = SnakyModulizer.toMod(this.#keyType);
     include(base, conversionsModule);
     if (this.#serializer) {
-      throw new NotImplementedError("SnakyHash::Serializer is not ported");
+      extend(base, Serializer);
     }
   }
 }

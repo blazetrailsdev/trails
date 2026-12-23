@@ -80,6 +80,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   omniauth: { root: "OmniAuth", siblings: true },
   "omniauth-rails-csrf-protection": { root: "OmniAuth", siblings: true },
   "omniauth-openid": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
+  "omniauth-oauth2": { root: "OmniAuth", collapse: ["omniauth"], siblings: true },
   "rack-openid": { root: "Rack", siblings: true },
   oauth2: { root: "OAuth2", siblings: true },
   "snaky-hash": { root: "SnakyHash", siblings: true },

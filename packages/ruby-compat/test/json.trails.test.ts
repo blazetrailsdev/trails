@@ -184,3 +184,25 @@ describe("JSON.parse bignum", () => {
     ]);
   });
 });
+
+describe("JSON.generate of a Hash", () => {
+  const hash = () =>
+    new Hash<unknown, unknown>().set("1", "a").set(0, [new Hash().set("b", 1).set("2", 2)]);
+
+  it("writes the pairs in insertion order, integer-like keys included", () => {
+    expect(JSON.generate(hash())).toBe('{"1":"a","0":[{"b":1,"2":2}]}');
+    expect(JSON.generate({ hash: hash() })).toBe('{"hash":{"1":"a","0":[{"b":1,"2":2}]}}');
+    expect(JSON.prettyGenerate(new Hash<unknown, unknown>().set("1", 1).set("0", 0))).toBe(
+      '{\n  "1": 1,\n  "0": 0\n}',
+    );
+  });
+
+  it("writes an empty Hash", () => {
+    expect(JSON.generate(new Hash())).toBe("{}");
+  });
+
+  it("is a plain object for a caller's own options", () => {
+    expect(new Hash().set("a", 1).toJSON({ escape: false })).not.toBeInstanceOf(Hash);
+    expect(new Hash().set("a", 1).toJSON({ escape: false })).toEqual({ a: 1 });
+  });
+});

@@ -688,7 +688,11 @@
     "@blazetrails/oauth2": {
       "license": "MIT",
       "dependencies": [
+        "@blazetrails/activesupport",
+        "@blazetrails/date",
         "@blazetrails/hashie",
+        "@blazetrails/jwt",
+        "@blazetrails/rack",
         "@blazetrails/ruby-compat"
       ],
       "upstreams": [
@@ -707,6 +711,18 @@
       ],
       "upstreams": [
         "omniauth@v2.4.2"
+      ]
+    },
+    "@blazetrails/omniauth-oauth2": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/oauth2",
+        "@blazetrails/omniauth",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "omniauth-oauth2@v1.10.2"
       ]
     },
     "@blazetrails/omniauth-openid": {
