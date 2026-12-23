@@ -11,12 +11,10 @@ export class ActionController extends Base {
     this.processMainEvent(event);
   }
 
-  /** @missingRailsCall store — PERMANENT */
   redirectTo(event: Event): void {
     IsolatedExecutionState.set("lograge_location", event.payload.location);
   }
 
-  /** @missingRailsCall store — PERMANENT */
   unpermittedParameters(event: Event): void {
     if (IsolatedExecutionState.get("lograge_unpermitted_params") == null) {
       IsolatedExecutionState.set("lograge_unpermitted_params", []);
@@ -66,10 +64,7 @@ export class ActionController extends Base {
     return data;
   }
 
-  /**
-   * @internal
-   * @missingRailsCall store — PERMANENT
-   */
+  /** @internal */
   protected override extractLocation(): Record<string, unknown> {
     const location = IsolatedExecutionState.get<string | null>("lograge_location");
     if (location == null) return {};
@@ -78,10 +73,7 @@ export class ActionController extends Base {
     return { location: this.stripQueryString(location) };
   }
 
-  /**
-   * @internal
-   * @missingRailsCall store — PERMANENT
-   */
+  /** @internal */
   protected override extractUnpermittedParams(): Record<string, unknown> {
     const unpermittedParams = IsolatedExecutionState.get("lograge_unpermitted_params");
     if (unpermittedParams == null) return {};

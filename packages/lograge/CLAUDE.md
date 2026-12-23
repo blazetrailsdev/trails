@@ -12,9 +12,9 @@ railtie that empty it when a request ends. lograge keeps two entries in it,
 `:58-72`).
 
 Each entry is the key of the same name in `IsolatedExecutionState`
-(`packages/activesupport/lib/isolated-execution-state.ts`), so the four methods
-that call `RequestStore.store` carry `@missingRailsCall store — PERMANENT`. The
-Node handler's pool reuses its threads and does not clear that state, so
+(`packages/activesupport/lib/isolated-execution-state.ts`). `parity:api:calls`
+does not flag the four methods that call `RequestStore.store`, so they carry no
+receipt and this section is it. The Node handler's pool reuses its threads and does not clear that state, so
 `lib/trailtie.ts` deletes both keys from `app.executor.toComplete`, in place of
 request_store's middleware and railtie. RFC `0415-paper-trail-gem-port` § Design 3
 has the same mapping for paper_trail. Ruled by the operator on 2026-12-23. Do not
