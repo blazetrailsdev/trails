@@ -4,15 +4,15 @@
  * apps and the gems they ship included.
  *
  * Each enrolled package (one with a vendored lib path) runs
- * `scripts/ci/scoped-comparison.sh <pkg>`; the others are skipped with a note.
+ * `parity comparison --package <pkg>`; the others are skipped with a note.
  * `--jobs=<n>` (or `PARITY_CHANGED_JOBS`) sets how many run at once, by default
  * a quarter of the cores; 1 runs them in turn. Each writes to its own
  * `output/changed/<pkg>`, kept if it fails, and prints as one block when it
  * ends if others run beside it. `--full` also runs the unscoped `pnpm parity:api` compare, so a
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
- * The gates that read the whole repo run first, the receipt audit after the
- * package it covers, and the naming-shape gate last, over a whole Ruby manifest. CI's full job stays the backstop.
+ * The gates that read the whole repo run first, and the naming-shape gate last,
+ * over a whole Ruby manifest. CI's full job stays the backstop.
  *
  * Each run records, per unit, whether it passed and the objects of every input
  * it read. A later run skips a unit whose pass still holds, and the pre-push
@@ -22,7 +22,7 @@
  * Off CI a stale `dist` is built once, before any unit starts. The whole output
  * is kept in {@link LOG}, and a failed run ends with `changed-summary.ts`.
  */
-import { execFile, execFileSync, spawn } from "child_process";
+import { execFileSync, spawn } from "child_process";
 import {
   appendFileSync,
   copyFileSync,
@@ -36,7 +36,6 @@ import {
 import { availableParallelism, tmpdir } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import { promisify } from "util";
 import { ROOT_DIR, parityConfig } from "./root.js";
 import { ensureMeasurableBuild } from "./api-compare/build-freshness.js";
 import {
@@ -46,9 +45,20 @@ import {
   type GateRun,
   type UnitFailures,
 } from "./changed-summary.js";
-import { packageTestGlobs } from "./config.js";
+import { ROOT_PACKAGE_NAME } from "./api-compare/config.js";
+import { PARITY_BIN } from "./api-compare/gate-regen.js";
+import { mixinClosure, scopedOutputDir } from "./comparison.js";
+import {
+  configOutputDir,
+  isTrails,
+  libPathsFromConfig,
+  packageRegisterDir,
+  packageTestGlobs,
+} from "./config.js";
 import { changesBetween } from "./inert.js";
 import { pool } from "./pool.js";
+import { runFetch } from "./vendor-fetch.js";
+import { SOURCES, VENDOR_DIR } from "./vendored.js";
 
 export const description =
   "run the comparison gate stack scoped to each changed package (--full, --force, --jobs=<n>)";
@@ -64,6 +74,17 @@ export interface Plan {
   /** The units, enrolled or not, that only an inert file changed. */
   inert: string[];
 }
+
+const LOCK_FILES = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock"];
+
+const ROOT_INPUTS: readonly string[] = parityConfig.packages
+  .filter((p) => p.name === ROOT_PACKAGE_NAME)
+  .flatMap((p) => [
+    p.tsRoot,
+    (p.testRoot ?? p.tsRoot).replace(/\/$/, ""),
+    packageRegisterDir(p),
+    ...["package.json", "tsconfig.json", "tsconfig.test.json", ...LOCK_FILES],
+  ]);
 
 const FOLDER_RE = /^(?:(?:examples\/[^/]+\/)?packages|examples)\/[^/]+(?=\/)/;
 
@@ -87,6 +108,11 @@ function unitsOf(file: string): string[] {
 export function changedPackages(files: string[]): string[] {
   const pkgs = new Set<string>();
   for (const f of files) {
+    if (ROOT_PACKAGE_NAME !== undefined) {
+      const inputs = [...ROOT_INPUTS, ...GLOBAL_INPUTS];
+      if (inputs.some((i) => f === i || f.startsWith(`${i}/`))) pkgs.add(ROOT_PACKAGE_NAME);
+      continue;
+    }
     const folder = FOLDER_RE.exec(f)?.[0];
     if (folder === undefined) continue;
     const units = unitsOf(f);
@@ -122,11 +148,9 @@ export function plan(
   };
 }
 
-const AUDITED = ["activerecord", "activemodel"];
-
-const UNSCOPED_GATES = {
-  reasons: ["packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts"],
-  legacy: ["packages/parity/lib/lint-legacy-script-names.ts"],
+const UNSCOPED_GATES: Readonly<Record<string, string>> = {
+  reasons: "parity:api:reasons",
+  ...(isTrails(ROOT_DIR) ? { legacy: "legacy-names" } : {}),
 };
 
 export interface Step {
@@ -148,20 +172,22 @@ export interface Schedule {
   last: Step[];
 }
 
-const UNIT_OUTPUTS = path.join(ROOT_DIR, "packages/parity/lib/output/changed");
+const UNIT_OUTPUTS = path.join(configOutputDir(parityConfig, ROOT_DIR, "comparison"), "changed");
 
 /**
  * Where a unit's manifests go, so no two units read each other's. They are
  * about 60 MB a unit, so only a failed unit's outlive the run.
  */
-export function unitOutputDir(unit: string): string {
-  return path.join(UNIT_OUTPUTS, unit);
-}
+export const unitOutputDir = scopedOutputDir;
 
 const LOG = path.join(UNIT_OUTPUTS, "parity-changed.log");
 
 function gateDir(unit: string): string {
-  return path.join(unitOutputDir(unit), "gates");
+  return path.join(unitOutputDir(unit), "comparison/gates");
+}
+
+function parity(label: string, ...args: string[]): Step {
+  return { label, cmd: "node", args: [PARITY_BIN, ...args] };
 }
 
 /**
@@ -172,51 +198,28 @@ function gateDir(unit: string): string {
 export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Schedule {
   const out: Schedule = { first: [], units: [], last: [] };
   if (full) {
-    out.first.push({
-      label: "parity:api (unscoped)",
-      cmd: "env",
-      args: ["API_COMPARE_FORCE=1", "pnpm", "parity:api"],
-    });
+    out.first.push({ ...parity("parity:api (unscoped)", "api"), env: { API_COMPARE_FORCE: "1" } });
   }
   const run = p.run.filter((pkg) => !skip.has(pkg));
   if (p.run.length + p.inert.length > 0) {
-    for (const [label, args] of Object.entries(UNSCOPED_GATES)) {
-      out.first.push({ label, unit: run[0], cmd: "pnpm", args: ["exec", "tsx", ...args] });
+    for (const [label, gate] of Object.entries(UNSCOPED_GATES)) {
+      out.first.push({ ...parity(label, gate), unit: run[0] });
     }
   }
   for (const pkg of run) {
-    const env = { PARITY_OUTPUT_DIR: unitOutputDir(pkg) };
-    const unit: Step[] = [
+    out.units.push([
       {
-        label: pkg,
+        ...parity(pkg, "comparison", "--package", pkg, "--no-repo-wide"),
         unit: pkg,
-        cmd: "bash",
-        args: ["scripts/ci/scoped-comparison.sh", pkg],
-        env: { ...env, CI_BG_DIR: gateDir(pkg), COMPARISON_ONLY: "", COMPARISON_UNSCOPED_RAN: "1" },
+        env: { PARITY_OUTPUT_DIR: unitOutputDir(pkg) },
       },
-    ];
-    if (AUDITED.includes(pkg)) {
-      unit.push({
-        label: `${pkg} receipts`,
-        unit: pkg,
-        cmd: "pnpm",
-        args: ["exec", "parity", "api:receipts", "--package", pkg, "--gate"],
-        env,
-        after: "compare",
-      });
-    }
-    out.units.push(unit);
+    ]);
   }
   if (p.run.length + p.skipped.length > 0) {
-    out.last.push(
-      { label: "whole Ruby manifest", cmd: "pnpm", args: ["exec", "parity", "api:ruby-extract"] },
-      {
-        label: "naming-shape",
-        cmd: "pnpm",
-        args: ["exec", "parity", "api:naming-shape"],
-        after: "whole Ruby manifest",
-      },
-    );
+    out.last.push(parity("whole Ruby manifest", "api:ruby-extract"), {
+      ...parity("naming-shape", "api:naming-shape"),
+      after: "whole Ruby manifest",
+    });
   }
   return out;
 }
@@ -258,8 +261,6 @@ export async function runSchedule(
   );
 }
 
-const execFileAsync = promisify(execFile);
-
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT_DIR, encoding: "utf8" });
 }
@@ -293,8 +294,6 @@ const GLOBAL_INPUTS = [
   "parity/unscoped.ts",
   "vendor/sources.lock.json",
   "vendor/sources.ts",
-  "scripts/ci/scoped-comparison.sh",
-  "scripts/ci/bg-gates.mjs",
 ];
 
 /** The folder that holds `unit`'s source root. */
@@ -327,6 +326,7 @@ export function unitInputs(unit: string, closure: readonly string[]): string[] {
   const paths = new Set(GLOBAL_INPUTS);
   const tsRoot = parityConfig.packages.find((u) => u.name === unit)?.tsRoot;
   if (tsRoot !== undefined) paths.add(tsRoot);
+  for (const input of ROOT_INPUTS) paths.add(input);
   for (const u of parityConfig.packages) {
     const folder = unitFolder(u.name);
     if (folder !== undefined) paths.add(`${folder}/parity.config.ts`);
@@ -400,16 +400,6 @@ export function objectsAt(tree: string, files: string[]): Record<string, string>
   return out;
 }
 
-/** The unit names `scoped-comparison.sh` folds into `unit`'s run as its mixin closure. */
-async function mixinClosure(unit: string): Promise<string[]> {
-  const { stdout } = await execFileAsync("bash", ["scripts/ci/scoped-comparison.sh", unit], {
-    cwd: ROOT_DIR,
-    encoding: "utf8",
-    env: { ...process.env, COMPARISON_PRINT_MIXINS: "1" },
-  });
-  return JSON.parse(stdout.trim().split("\n").at(-1) ?? "[]") as string[];
-}
-
 export function readResult(): Result {
   const file = resultFile();
   if (!existsSync(file)) return { units: {}, failed: [] };
@@ -440,23 +430,13 @@ function workingTree(): string {
 }
 
 export function enrolledPackages(): Set<string> {
-  const out = execFileSync("pnpm", ["--silent", "vendor:fetch", "--print-lib-paths"], {
-    cwd: ROOT_DIR,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  return new Set(Object.keys(JSON.parse(out) as Record<string, string>));
+  return new Set(Object.keys(libPathsFromConfig(parityConfig, ROOT_DIR)));
 }
 
-/** The command that reruns `step` alone, after the gate it reads if a unit owns that. */
+/** The command that reruns `step` alone. */
 export function rerunCommand(step: Step): string {
-  if (step.cmd === "bash") return [step.cmd, ...step.args].join(" ");
-  const dir = step.env?.PARITY_OUTPUT_DIR;
-  const set = dir === undefined ? "" : `PARITY_OUTPUT_DIR=${dir} `;
-  const command = `${set}${[step.cmd, ...step.args].join(" ")}`;
-  return step.unit === undefined || step.after === undefined
-    ? command
-    : `${set}COMPARISON_ONLY=${step.after} bash scripts/ci/scoped-comparison.sh ${step.unit} && ${command}`;
+  const force = step.env?.API_COMPARE_FORCE === undefined ? [] : ["API_COMPARE_FORCE=1"];
+  return [...force, "pnpm exec parity", ...step.args.slice(1)].join(" ");
 }
 
 /**
@@ -471,7 +451,7 @@ export function failuresOf(
   const out = new Map<string, UnitFailures>();
   const labels = new Set(failed.map((s) => s.label));
   for (const step of failed) {
-    const own = step.env === undefined ? undefined : step.unit;
+    const own = step.label === step.unit ? step.unit : undefined;
     const run = own === undefined ? undefined : gates(own);
     const unit = own ?? "repo-wide";
     const entry = out.get(unit) ?? { unit, failures: [], skipped: 0 };
@@ -572,6 +552,7 @@ export async function main(argv: string[]): Promise<number> {
   };
   if (units.length > 0 || full) {
     try {
+      await runFetch({ offline: true, sources: SOURCES, vendorDir: VENDOR_DIR });
       await ensureMeasurableBuild(process.env);
     } catch (error) {
       emit(`${error instanceof Error ? error.message : String(error)}\n`);
@@ -587,10 +568,9 @@ export async function main(argv: string[]): Promise<number> {
     try {
       closure = await mixinClosure(unit);
     } catch (error) {
-      const { stdout, stderr } = error as { stdout?: string; stderr?: string };
-      const output = stdout || stderr || String(error);
+      const output = String(error);
       emit(`parity:changed: ${unit}: the mixin closure failed: ${output}\n`);
-      const rerun = `COMPARISON_PRINT_MIXINS=1 bash scripts/ci/scoped-comparison.sh ${unit}`;
+      const rerun = `pnpm exec parity comparison --package ${unit}`;
       failures.push({
         unit,
         failures: [gateFailure("mixin closure", output, rerun)],
@@ -607,8 +587,9 @@ export async function main(argv: string[]): Promise<number> {
   }
   const unitEnv = {
     ...process.env,
-    CI_BG_JOBS:
-      process.env.CI_BG_JOBS || String(Math.max(2, Math.floor((cores - 1) / Math.max(1, atOnce)))),
+    PARITY_GATE_JOBS:
+      process.env.PARITY_GATE_JOBS ||
+      String(Math.max(2, Math.floor((cores - 1) / Math.max(1, atOnce)))),
   };
   const outputs = new Map<Step, Buffer[]>();
   const outputOf = (step: Step): Buffer => Buffer.concat(outputs.get(step) ?? []);

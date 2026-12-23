@@ -107,13 +107,33 @@ none until you pass `--write` — it used to write by default, and a single
 verification run once produced 200 files that a `git add -A` swept into a
 commit.
 
+## The whole stack in one command
+
+`parity comparison` runs every comparison gate over the repository, and
+`parity comparison --package <name>` the same stack scoped to one package.
+`GATES` in `lib/comparison.ts` lists them; the ones that read files only trails
+has are left out elsewhere.
+
+- `--only=<gate>` runs one gate and the gates it reads, and
+  `--only=post-compare/<script>` one post-compare script.
+- `PARITY_GATE_JOBS=<n>` sets how many gates run at once, by default the cores
+  less one.
+- With `GITHUB_ACTIONS=true` each gate is a log group, and each failing row is an
+  annotation on its file and line. GitHub shows the first ten of a step.
+- A whole run ends by writing `package-summary.json`, the file trailmap reads, to
+  the config's `outputDirs.comparison` (by default `parity/output/comparison`).
+
+`parity changed` and `parity pre-push` run through it, so they work in any
+repository with a root `parity.config.ts`. Outside trails `pre-push` leaves the
+type check to the repository.
+
 ## Moving the generated output
 
 `PARITY_OUTPUT_DIR=<dir>` moves everything the API and test comparers generate
 to `<dir>/api-compare`, `<dir>/test-compare` and `<dir>/eslint` (the gitignored
 ESLint manifests; the committed ones stay). `lib/output-dir.ts` resolves it.
-Give each `scripts/ci/scoped-comparison.sh <pkg>` its own directory and several
-can run at once, as `pnpm parity:changed` does: it gives each changed package
+Give each `parity comparison --package <pkg>` its own directory and several can
+run at once, as `pnpm parity:changed` does: it gives each changed package
 `lib/output/changed/<pkg>` and runs `--jobs=<n>` of them together (or
 `PARITY_CHANGED_JOBS`, by default a quarter of the cores; 1 runs them in turn).
 Only a failed package's directory outlives the run. Unset, the paths are the ones the config's `outputDirs` names.

@@ -127,13 +127,13 @@ describe("steps", () => {
 
   it("runs the repo-wide steps first, each unit's own steps in the pool, and the naming gate last", () => {
     const schedule = steps(p, true);
-    expect(schedule.first.map((s) => [s.cmd, ...s.args].join(" "))).toEqual([
-      "env API_COMPARE_FORCE=1 pnpm parity:api",
-      "pnpm exec tsx packages/parity/lib/api-compare/lint-missing-rails-call-reasons.ts",
-      "pnpm exec tsx packages/parity/lib/lint-legacy-script-names.ts",
+    expect(schedule.first.map(rerunCommand)).toEqual([
+      "API_COMPARE_FORCE=1 pnpm exec parity api",
+      "pnpm exec parity parity:api:reasons",
+      "pnpm exec parity legacy-names",
     ]);
     expect(schedule.units.map((unit) => unit.map((s) => s.label))).toEqual([
-      ["activemodel", "activemodel receipts"],
+      ["activemodel"],
       ["ruby-compat"],
       ["thor"],
     ]);
@@ -141,12 +141,11 @@ describe("steps", () => {
     expect(labels(steps(p, false))[0]).toBe("reasons");
   });
 
-  it("gives each unit its own output directory, which its receipt audit reads", () => {
+  it("gives each unit its own output directory, and leaves the repo-wide gates out of it", () => {
     for (const step of steps(p, false).units.flat()) {
       expect(step.env?.PARITY_OUTPUT_DIR).toBe(unitOutputDir(step.unit!));
     }
-    expect(steps(p, false).units.every(([s]) => s.env?.COMPARISON_UNSCOPED_RAN === "1")).toBe(true);
-    expect(steps(p, false).units.every(([s]) => s.env?.COMPARISON_ONLY === "")).toBe(true);
+    expect(steps(p, false).units.every(([s]) => s.args.includes("--no-repo-wide"))).toBe(true);
   });
 
   it("runs the naming-shape gate for a package that is not enrolled", () => {
@@ -272,7 +271,6 @@ describe("per-unit results", () => {
         "packages/parity/lib",
         "parity.config.ts",
         "vendor/sources.lock.json",
-        "scripts/ci/bg-gates.mjs",
       ]),
     );
   });
@@ -423,7 +421,7 @@ describe("the ending of a failed run", () => {
   }
 
   const p = plan(["packages/activemodel/lib/a.ts"], new Set(["activemodel"]));
-  const [scoped, receipts] = steps(p, false).units[0];
+  const [scoped] = steps(p, false).units[0];
   const [manifest, naming] = steps(p, false).last;
 
   it("shows the cause in the last 15 lines", () => {
@@ -442,21 +440,25 @@ describe("the ending of a failed run", () => {
     expect(tail).toContain("thor: call-mismatches failed (3 more row(s) in the log)");
     for (const row of rows.slice(0, 5)) expect(tail).toContain(row.trim());
     expect(tail).not.toContain("m5");
+    const whole = gateFailure("g", `${rows.join("\n")}${"x".repeat(250)}`, "", true);
+    expect(whole.rows).toHaveLength(8);
+    expect(whole.rows[7]).toBe(`${rows[7].trim()}${"x".repeat(250)}`);
     expect(tail).toContain(
-      "rerun: COMPARISON_ONLY=call-mismatches bash scripts/ci/scoped-comparison.sh thor",
+      "rerun: pnpm exec parity comparison --package thor --only=call-mismatches",
     );
     expect(tail).toContain("full output in out/run.log");
     expect(tail.endsWith("parity:changed: FAILED for thor (call-mismatches)")).toBe(true);
   });
 
-  it("counts a gate skipped by an earlier failure, the receipt audit included", () => {
+  it("counts the gates skipped by an earlier failure", () => {
     const run = gates({
       compare: { code: 1, log: "Error: no build\n" },
       params: { code: 1, skipped: "compare" },
       blocks: { code: 1, skipped: "compare" },
+      receipts: { code: 1, skipped: "compare" },
     });
     const failures = failuresOf(
-      [scoped, receipts],
+      [scoped],
       () => "",
       () => run,
     );
@@ -476,7 +478,7 @@ describe("the ending of a failed run", () => {
         gate: "post-compare/b.ts",
         rows: ["+ thor  novel"],
         more: 0,
-        rerun: "COMPARISON_ONLY=post-compare/b.ts bash scripts/ci/scoped-comparison.sh thor",
+        rerun: "pnpm exec parity comparison --package thor --only=post-compare/b.ts",
       },
     ]);
   });
@@ -488,22 +490,12 @@ describe("the ending of a failed run", () => {
       gateFailure(
         "activemodel",
         "::error::no lib",
-        "bash scripts/ci/scoped-comparison.sh activemodel",
+        "pnpm exec parity comparison --package activemodel --no-repo-wide",
       ),
     ]);
   });
 
-  it("reruns the receipt audit over a fresh compare, and a repo-wide step as it ran", () => {
-    const run = gates({ compare: { code: 0 } });
-    const failures = failuresOf(
-      [receipts, naming],
-      () => "x",
-      () => run,
-    );
-    expect(failures.map((f) => f.unit)).toEqual(["activemodel", "repo-wide"]);
-    expect(rerunCommand(receipts)).toMatch(
-      /^PARITY_OUTPUT_DIR=(\S+) COMPARISON_ONLY=compare bash \S+ activemodel && PARITY_OUTPUT_DIR=\1 pnpm exec parity api:receipts/,
-    );
+  it("reruns a repo-wide step as it ran", () => {
     expect(rerunCommand(naming)).toBe("pnpm exec parity api:naming-shape");
     expect(failuresOf([manifest, naming], () => "x")).toEqual([
       expect.objectContaining({ unit: "repo-wide", skipped: 1 }),
