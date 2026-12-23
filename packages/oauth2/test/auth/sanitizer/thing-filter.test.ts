@@ -1,25 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { include, rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
-import type { FilteredAttributes } from "../../../lib/filtered-attributes.js";
-import { OAuth2 } from "../../../lib/oauth2.js";
-
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-interface PoroClass extends FilteredAttributes {}
-class PoroClass {
-  declare static filteredAttributes: (...attributes: string[]) => void;
-  declare static filteredAttributeNames: () => string[];
-
-  constructor(
-    readonly secret: string,
-    readonly name: string,
-  ) {
-    this._thingFilter = new OAuth2.AUTH_SANITIZER.ThingFilter(PoroClass.filteredAttributeNames(), {
-      label: OAuth2.AUTH_SANITIZER.filteredLabel(),
-    });
-  }
-}
-include(PoroClass, OAuth2.AUTH_SANITIZER.FilteredAttributes);
-PoroClass.filteredAttributes("secret");
+import { rbObjClone, rbObjDup } from "@blazetrails/ruby-compat/include";
+import { PoroClass } from "../../auth-sanitizer/support/poro-class.js";
 
 describe("OAuth2::AUTH_SANITIZER::ThingFilter", () => {
   describe("#initialize", () => {
@@ -40,7 +21,6 @@ describe("OAuth2::AUTH_SANITIZER::ThingFilter", () => {
 
     it("can be duplicated", () => {
       const copy = rbObjDup(instance);
-
       expect(copy).not.toBe(instance);
       expect(copy.inspect()).toContain("@secret=[FILTERED]");
       expect(copy.inspect()).toContain('@name="bolt"');
@@ -48,7 +28,6 @@ describe("OAuth2::AUTH_SANITIZER::ThingFilter", () => {
 
     it("can be cloned", () => {
       const copy = rbObjClone(instance);
-
       expect(copy).not.toBe(instance);
       expect(copy.inspect()).toContain("@secret=[FILTERED]");
       expect(copy.inspect()).toContain('@name="bolt"');

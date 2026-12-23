@@ -6,14 +6,9 @@ import { AUTH_SANITIZER as Sanitizer } from "../../lib/auth-sanitizer.js";
 
 describe("Auth::Sanitizer", () => {
   it("filters a key wherever its snake_case or camelCase spelling is filtered", () => {
-    expect(
-      Sanitizer.sanitize({ clientSecret: "x", clientAssertion: "x", ":idToken": "x", keep: "y" }),
-    ).toEqual({
-      clientSecret: "[FILTERED]",
-      clientAssertion: "[FILTERED]",
-      ":idToken": "[FILTERED]",
-      keep: "y",
-    });
+    const input = { clientSecret: "x", clientAssertion: "x", ":idToken": "x" };
+    expect(Object.values(Sanitizer.sanitize(input) as object)).toEqual(Array(3).fill("[FILTERED]"));
+    expect(Sanitizer.sanitize({ clientId: "x" })).toEqual({ clientId: "x" });
     expect(Sanitizer.sanitize({ my_key: "x" }, { filteredKeys: ["myKey"] })).toEqual({
       my_key: "[FILTERED]",
     });

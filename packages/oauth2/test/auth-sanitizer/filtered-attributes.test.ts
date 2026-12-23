@@ -1,31 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
 import { AUTH_SANITIZER as Sanitizer } from "../../lib/auth-sanitizer.js";
-import type { FilteredAttributes } from "../../lib/auth-sanitizer/filtered-attributes.js";
-
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-interface PoroClass extends FilteredAttributes {}
-class PoroClass {
-  declare static filteredAttributes: (...attributes: string[]) => void;
-  declare static filteredAttributeNames: () => string[];
-
-  constructor(
-    readonly secret: string,
-    readonly name: string,
-  ) {
-    this._thingFilter = new Sanitizer.ThingFilter(PoroClass.filteredAttributeNames(), {
-      label: Sanitizer.filteredLabel(),
-    });
-  }
-}
-include(PoroClass, Sanitizer.FilteredAttributes);
-PoroClass.filteredAttributes("secret");
+import { Poro, PoroClass } from "./support/poro-class.js";
 
 describe("Auth::Sanitizer::FilteredAttributes", () => {
-  let instance: PoroClass;
-  beforeEach(() => {
-    instance = new PoroClass("super-secret", "bolt");
-  });
+  const instance = new PoroClass("super-secret", "bolt");
 
   describe("#inspect", () => {
     it("filters secret by default", () => {
@@ -47,16 +26,9 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
     });
 
     describe("when sensitive values are nested in hash inspect output", () => {
-      // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-      interface DataClass extends FilteredAttributes {}
-      class DataClass {
-        declare static filteredAttributes: (...attributes: string[]) => void;
-        declare static filteredAttributeNames: () => string[];
-
+      class DataClass extends Poro {
         constructor(readonly identityData: object) {
-          this._thingFilter = new Sanitizer.ThingFilter(DataClass.filteredAttributeNames(), {
-            label: Sanitizer.filteredLabel(),
-          });
+          super();
         }
       }
       include(DataClass, Sanitizer.FilteredAttributes);
@@ -108,27 +80,17 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
     });
 
     describe("when super inspect uses an unsupported custom shape", () => {
-      class CustomBaseClass {
-        constructor(readonly secret: string) {}
+      class CustomBaseClass extends Poro {
+        constructor(readonly secret: string) {
+          super();
+        }
 
-        inspect(): string {
+        override inspect(): string {
           return `custom(secret -> "${this.secret}")`;
         }
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-      interface CustomClass extends FilteredAttributes {}
-      class CustomClass extends CustomBaseClass {
-        declare static filteredAttributes: (...attributes: string[]) => void;
-        declare static filteredAttributeNames: () => string[];
-
-        constructor(secret: string) {
-          super(secret);
-          this._thingFilter = new Sanitizer.ThingFilter(CustomClass.filteredAttributeNames(), {
-            label: Sanitizer.filteredLabel(),
-          });
-        }
-      }
+      class CustomClass extends CustomBaseClass {}
       include(CustomClass, Sanitizer.FilteredAttributes);
       CustomClass.filteredAttributes("secret");
 
@@ -138,9 +100,8 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
     });
 
     describe("when filter is changed", () => {
-      let originalFilter: string[];
+      const originalFilter = PoroClass.filteredAttributeNames();
       beforeEach(() => {
-        originalFilter = PoroClass.filteredAttributeNames();
         PoroClass.filteredAttributes("vanilla");
       });
 
@@ -159,9 +120,8 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
     });
 
     describe("when filter is empty", () => {
-      let originalFilter: string[];
+      const originalFilter = PoroClass.filteredAttributeNames();
       beforeEach(() => {
-        originalFilter = PoroClass.filteredAttributeNames();
         PoroClass.filteredAttributes();
       });
 
@@ -195,15 +155,9 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
     });
 
     describe("when no filtered_attributes have ever been declared on the class", () => {
-      // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-      interface BareClass extends FilteredAttributes {}
-      class BareClass {
-        declare static filteredAttributeNames: () => string[];
-
+      class BareClass extends Poro {
         constructor(readonly name: string) {
-          this._thingFilter = new Sanitizer.ThingFilter(BareClass.filteredAttributeNames(), {
-            label: Sanitizer.filteredLabel(),
-          });
+          super();
         }
       }
       include(BareClass, Sanitizer.FilteredAttributes);

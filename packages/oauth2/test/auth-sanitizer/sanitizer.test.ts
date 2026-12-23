@@ -46,7 +46,6 @@ describe("Auth::Sanitizer", () => {
       };
 
       const result = Sanitizer.sanitize(input);
-
       expect(result).toEqual({
         client_secret: "[FILTERED]",
         grant_type: "refresh_token",
@@ -60,7 +59,6 @@ describe("Auth::Sanitizer", () => {
         { my_secret: "private" },
         { filteredKeys: ["my_secret"], label: "[HIDDEN]" },
       );
-
       expect(result).toEqual({ my_secret: "[HIDDEN]" });
     });
 
@@ -68,7 +66,6 @@ describe("Auth::Sanitizer", () => {
       const result = Sanitizer.sanitize(
         '{"client_secret" => "private", access_token=another-secret}',
       );
-
       expect(result).toContain('"client_secret" => "[FILTERED]"');
       expect(result).toContain("access_token=[FILTERED]");
       expect(result).not.toInclude("private", "another-secret");
