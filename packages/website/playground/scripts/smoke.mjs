@@ -1360,9 +1360,7 @@ try {
       if ((await bare.evaluate(() => document.body.dataset.storage)) !== "memory") {
         throw new Error(`${which} did not report the in-memory fallback`);
       }
-      if (await bare.locator("#console", { hasText: "The app list did not load" }).count()) {
-        throw new Error(`${which} did not list the apps`);
-      }
+      await bare.locator("#app-list [data-app]").nth(1).waitFor({ state: "attached" });
       await noOpfs.close();
       console.log(`${which} runs on SQLite in memory and says so`);
     }

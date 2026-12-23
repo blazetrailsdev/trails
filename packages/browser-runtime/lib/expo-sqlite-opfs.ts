@@ -108,7 +108,12 @@ async function hasOpfs(): Promise<boolean> {
   if (typeof navigator.storage?.getDirectory !== "function") return false;
   return navigator.storage.getDirectory().then(
     () => true,
-    () => false,
+    (e: unknown) => {
+      console.warn(
+        `This tab could not open the browser's private file system: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return false;
+    },
   );
 }
 
