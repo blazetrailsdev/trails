@@ -39,6 +39,7 @@ interface AuthorizationHost {
   _punditPolicyScoped: boolean | string | null | undefined;
   pundit(): Context;
   punditUser(): unknown;
+  currentUser(): unknown;
   isPunditPolicyAuthorized(): boolean;
   policies(): Hash<unknown, unknown>;
   policy(record: unknown): object;
@@ -69,7 +70,7 @@ export const Authorization = defineModule(
     },
 
     punditUser(): unknown {
-      return rbFSend(this, "currentUser");
+      return (this as unknown as AuthorizationHost).currentUser();
     },
 
     punditResetBang(this: AuthorizationHost): void {

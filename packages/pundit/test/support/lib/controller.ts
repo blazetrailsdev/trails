@@ -33,13 +33,21 @@ export class Controller {
     include(this, Authorization);
   }
 
-  currentUser: unknown;
+  private _currentUser: unknown;
   readonly actionName: string;
   readonly params: unknown;
 
   constructor(currentUser: unknown, actionName: string, params: unknown) {
-    this.currentUser = currentUser;
+    this._currentUser = currentUser;
     this.actionName = actionName;
     this.params = params;
+  }
+
+  currentUser(): unknown {
+    return this._currentUser;
+  }
+
+  setCurrentUser(currentUser: unknown): void {
+    this._currentUser = currentUser;
   }
 }

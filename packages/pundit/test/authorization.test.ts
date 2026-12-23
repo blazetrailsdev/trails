@@ -172,7 +172,7 @@ describe("Pundit::Authorization", () => {
 
   describe("#pundit_user", () => {
     it("returns the same thing as current_user", () => {
-      expect(controller.punditUser()).toBe(controller.currentUser);
+      expect(controller.punditUser()).toBe(controller.currentUser());
     });
   });
 
@@ -296,7 +296,7 @@ describe("Pundit::Authorization", () => {
     it("allows authorize to react to a user change", async () => {
       expect(await controller.authorize(post)).toBeTruthy();
 
-      controller.currentUser = double();
+      controller.setCurrentUser(double());
       controller.punditResetBang();
       await expect(controller.authorize(post)).rejects.toThrow(NotAuthorizedError);
     });
@@ -305,7 +305,7 @@ describe("Pundit::Authorization", () => {
       expect(controller.policy<DummyCurrentUserPolicy>(DummyCurrentUser).user).toBe(user);
 
       const newUser = double("new user");
-      controller.currentUser = newUser;
+      controller.setCurrentUser(newUser);
       controller.punditResetBang();
       expect(controller.policy<DummyCurrentUserPolicy>(DummyCurrentUser).user).toBe(newUser);
     });
@@ -314,7 +314,7 @@ describe("Pundit::Authorization", () => {
       expect(controller.policyScope(DummyCurrentUser)).toBe(user);
 
       const newUser = double("new user");
-      controller.currentUser = newUser;
+      controller.setCurrentUser(newUser);
       controller.punditResetBang();
       expect(controller.policyScope(DummyCurrentUser)).toBe(newUser);
     });
@@ -323,7 +323,7 @@ describe("Pundit::Authorization", () => {
       expect(controller.pundit().user).toBe(user);
 
       const newUser = double();
-      controller.currentUser = newUser;
+      controller.setCurrentUser(newUser);
       await expect(() => controller.punditResetBang()).toChange(() => controller.pundit().user, {
         from: user,
         to: newUser,
