@@ -827,8 +827,8 @@ ActiveSupport.Duration = Duration;
 Object.defineProperty(rbCNumeric, Symbol.hasInstance, {
   value(this: typeof rbCNumeric, other: unknown): boolean {
     /** @perf 50x — PERMANENT */
-    const isPrimitive = typeof other !== "object" || other === null;
-    if (isPrimitive && this !== rbCNumeric && this !== rbCInteger && this !== rbCFloat) {
+    const isObject = typeof other === "object" && other !== null;
+    if (!isObject && this !== rbCNumeric && this !== rbCInteger && this !== rbCFloat) {
       return false;
     }
     return rbObjIsKindOf(other, this) || (other instanceof Duration && other.isA(this));
