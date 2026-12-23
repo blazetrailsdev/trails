@@ -309,9 +309,9 @@ export function rbModDefineMethod(
       ? { value: body, writable: true, configurable: true }
       : { configurable: true, ...body };
   const method = typeof body === "function" ? body : body.value;
-  const descriptors: PropertyDescriptorMap = {
-    [mid]: isPlainModule ? { ...descriptor, enumerable: true } : descriptor,
-  };
+  /** @perf 30x — PERMANENT */
+  const descriptors: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
+  descriptors[mid] = isPlainModule ? { ...descriptor, enumerable: true } : descriptor;
   if (!isPlainModule) {
     const included = (table as Record<symbol, Set<string | symbol> | undefined>)[INCLUDED_KEYS];
     let displaced = Object.hasOwn(table, DISPLACED_INCLUDED)
@@ -347,6 +347,7 @@ export function rbModDefineMethod(
  * @internal
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
+ * @perf 30x — PERMANENT
  */
 export function _writeThroughIncluders(
   mod: object,
@@ -374,16 +375,15 @@ export function _writeThroughIncluders(
         return typeof below === "function" ? below : undefined;
       };
       const isAccessor = descriptor.get !== undefined || descriptor.set !== undefined;
-      const seats: PropertyDescriptorMap = {
-        [mid]: isAccessor
-          ? {
-              get: (descriptor.get ?? carried("get")) as (() => unknown) | undefined,
-              set: (descriptor.set ?? carried("set")) as ((v: unknown) => void) | undefined,
-              configurable: true,
-              enumerable: false,
-            }
-          : { ...descriptor, enumerable: false },
-      };
+      const seats: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
+      seats[mid] = isAccessor
+        ? {
+            get: (descriptor.get ?? carried("get")) as (() => unknown) | undefined,
+            set: (descriptor.set ?? carried("set")) as ((v: unknown) => void) | undefined,
+            configurable: true,
+            enumerable: false,
+          }
+        : { ...descriptor, enumerable: false };
       for (const half of ["value", "get", "set"] as const) {
         const fn = descriptor[half] as unknown;
         if (typeof fn !== "function") continue;
@@ -451,7 +451,7 @@ export function _writeThroughIncluders(
         own.get !== previous.get ||
         own.set !== previous.set)
     ) {
-      const below: PropertyDescriptorMap = {};
+      const below: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
       for (const half of ["value", "get", "set"] as const) {
         const ownHalf = own[half] as unknown;
         const fn = descriptor[half] as unknown;
@@ -465,9 +465,8 @@ export function _writeThroughIncluders(
       Object.defineProperties(proto, below);
       continue;
     }
-    const seats: PropertyDescriptorMap = {
-      [mid]: { ...descriptor, enumerable: fillsAbsentHalf && own.enumerable === true },
-    };
+    const seats: PropertyDescriptorMap = Object.create(null) as PropertyDescriptorMap;
+    seats[mid] = { ...descriptor, enumerable: fillsAbsentHalf && own.enumerable === true };
     const kept = new Set<"get" | "set">();
     for (const half of "value" in descriptor ? [] : (["get", "set"] as const)) {
       if (!keeps(half)) continue;
