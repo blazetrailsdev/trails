@@ -1,3 +1,6 @@
+import "../../actionview/test/support/setup-compile-template.js";
+import "../../nokogiri/test/support/setup-extension.js";
+import "@blazetrails/activesupport/testing/autorun";
 import { afterEach, beforeEach, expect } from "vitest";
 import { Logger } from "@blazetrails/activesupport";
 import { Test, _takeAssertions } from "@blazetrails/activesupport/testing/assertions";

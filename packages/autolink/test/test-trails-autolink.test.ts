@@ -1,3 +1,4 @@
+import "../../nokogiri/test/support/setup-extension.js";
 import { describe, expect, it } from "vitest";
 import type { SafeBuffer } from "@blazetrails/activesupport";
 import { isHtmlSafe, urlEncode } from "@blazetrails/activesupport";

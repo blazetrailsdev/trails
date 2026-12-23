@@ -1,3 +1,4 @@
+import "@blazetrails/activesupport/testing/autorun";
 import "@blazetrails/activesupport";
 import "@blazetrails/actionpack";
 import { Builder, Lint, type MockResponse, type RackEnv } from "@blazetrails/rack";

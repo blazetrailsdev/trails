@@ -1,3 +1,4 @@
+import "../test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import { Time } from "@blazetrails/date";
 import { HttpCacheResponder } from "../../lib/index.js";

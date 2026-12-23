@@ -1,3 +1,4 @@
+import "./helper.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { resetConstants, TopLevel, constSet } from "@blazetrails/ruby-compat";

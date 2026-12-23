@@ -6,8 +6,20 @@
   },
   "include": ["test"],
   "references": [
-    { "path": "./tsconfig.json" },
-    { "path": "../actionview" },
-    { "path": "../vitest-matchers" }
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../actionview"
+    },
+    {
+      "path": "../vitest-matchers"
+    },
+    {
+      "path": "../nokogiri/tsconfig.test.json"
+    },
+    {
+      "path": "../actionview/tsconfig.test.json"
+    }
   ]
 }

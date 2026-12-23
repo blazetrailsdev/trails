@@ -1,3 +1,4 @@
+import "./helper.js";
 import { describe, it, expect } from "vitest";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import { Verifier } from "../lib/verifier.js";

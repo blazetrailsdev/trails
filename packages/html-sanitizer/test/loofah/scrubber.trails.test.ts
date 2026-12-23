@@ -1,3 +1,4 @@
+import "./helper.js";
 import { describe, expect, test } from "vitest";
 
 import type { NodeSet } from "@blazetrails/nokogiri";
