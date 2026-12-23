@@ -54,7 +54,8 @@ export interface PapersResult {
   writes: Map<string, string>;
 }
 
-const LICENSE_FILE = /^(MIT-LICENSE|APACHE-LICENSE|LICEN[CS]E|COPYING|BSDL)(\.(md|txt))?$/i;
+const LICENSE_FILE =
+  /^(MIT-LICENSE|APACHE-LICENSE|LICEN[CS]E|COPYING|BSDL|MIT(?=\.md$))(\.(md|txt))?$/i;
 const TABLE_START = "<!-- papers:third-party-ports:start -->";
 const TABLE_END = "<!-- papers:third-party-ports:end -->";
 export const LOCK_FILE = "papers.lock.json";
@@ -152,7 +153,7 @@ async function readUpstream(source: UpstreamSource, root: string): Promise<Upstr
       files
         .filter((f) => !/Apache License/.test(f.text))
         .flatMap((f) => f.text.split("\n"))
-        .map((line) => line.trim())
+        .map((line) => line.trim().replace(/^- /, ""))
         .filter((line) => /^(copyright\b|©)|is copyrighted free software/i.test(line))
         .filter((line) => !/^copyright (holders|notice|license|of)\b|\[yyyy\]|,$/i.test(line)),
     ),

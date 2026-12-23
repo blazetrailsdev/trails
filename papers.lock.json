@@ -685,6 +685,18 @@
         "nokogiri@v1.19.7"
       ]
     },
+    "@blazetrails/oauth2": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/hashie",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "oauth2@v2.1.0",
+        "snaky_hash@v2.0.9",
+        "auth-sanitizer@v0.2.7"
+      ]
+    },
     "@blazetrails/omniauth": {
       "license": "MIT",
       "dependencies": [

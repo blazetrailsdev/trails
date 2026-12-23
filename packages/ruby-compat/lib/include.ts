@@ -80,6 +80,7 @@ import {
   rbModUndefMethod,
   rbModToS,
   rbObjClassname,
+  rbObjInspect,
   UNDEF_METHOD_NAMES,
   reopened,
   rbSeatSuper,
@@ -2210,6 +2211,7 @@ export interface KernelModule {
   initializeDup(this: object, orig: unknown): object;
   initializeClone(this: object, orig: unknown): object;
   freeze(this: object): object;
+  inspect(this: object): string;
   respondToMissing(this: object, mid: string, priv?: boolean): boolean;
   methodMissing(this: object, mid: string, ...args: unknown[]): never;
   abort: typeof abort;
@@ -2270,6 +2272,10 @@ export const Kernel = {
   /** @noRailsEquivalent PERMANENT */
   freeze(this: object): object {
     return Object.freeze(this);
+  },
+  /** `rb_obj_inspect` (vendor/ruby/v3.3.11/object.c:783). @noRailsEquivalent PERMANENT */
+  inspect(this: object): string {
+    return rbObjInspect(this);
   },
   /** `obj_respond_to_missing` (vendor/ruby/v3.3.11/vm_method.c:3009). @noRailsEquivalent PERMANENT */
   respondToMissing(this: object, _mid: string, _priv?: boolean): boolean {

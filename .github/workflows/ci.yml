@@ -893,6 +893,7 @@ jobs:
           packages/omniauth
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
+          packages/oauth2
           packages/html-sanitizer
           packages/i18n
           packages/mail
@@ -1238,6 +1239,7 @@ jobs:
           packages/omniauth
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
+          packages/oauth2
           packages/i18n
           packages/mail
           packages/actionmailer

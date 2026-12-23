@@ -214,6 +214,15 @@ snaky_hash back to older releases.
 Both suites were run against these pins on ruby 3.3.11: devise 5.0.4's (878 runs)
 and omniauth 2.4.2's (579 examples), with no failures.
 
+## `vendor/oauth2/`, `vendor/snaky_hash/`, `vendor/auth-sanitizer/`, `vendor/omniauth-oauth2/` — the OAuth 2 anchors
+
+RFC 0413 ports `oauth2` (**2.1.0**) with the two gems it needs, `snaky_hash`
+(**2.0.9**) and `auth-sanitizer` (**0.2.7**), to `packages/oauth2`, and
+`omniauth-oauth2` (**1.10.2**) to a package of its own. The published `oauth2`
+and `omniauth-oauth2` gems ship no tests, so each source comes from its Git tag.
+`oauth2` 2.1.0 requires `snaky_hash >= 2.0.9` and `auth-sanitizer >= 0.2.5`, and
+`snaky_hash` 2.0.9 accepts hashie below 6, which the vendored 5.2.0 meets.
+
 ## `vendor/omniauth-rails_csrf_protection/` — the OmniAuth CSRF anchor
 
 The omniauth-gem-port RFC also ports `omniauth-rails_csrf_protection`
