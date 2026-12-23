@@ -96,7 +96,6 @@ export function appModelsPlugin(
   files: ReadonlyMap<string, string>,
   schema?: { path: string; text: string },
   caches: Caches = { extends: new Map() },
-  tableNamePrefixes?: Readonly<Record<string, string>>,
 ): AppModelsPlugin {
   const {
     modelKeys,
@@ -137,7 +136,6 @@ export function appModelsPlugin(
     defaultModels,
     schemaColumnsByTable: schema === undefined ? {} : caches.schema!.columns,
     constantTable,
-    tableNamePrefixes,
   });
   return {
     ...plugin,
@@ -159,7 +157,6 @@ export function init(modules: { typescript: typeof ts }): {
     create(info) {
       const cwd = info.project.getCurrentDirectory().replace(/\/$/u, "");
       const schemaPath = `${cwd}/${info.config.schema ?? "db/schema.ts"}`;
-      const prefixesPath = `${cwd}/.trails/table-name-prefixes.json`;
       const host = info.languageServiceHost;
       const origGetSnapshot = host.getScriptSnapshot.bind(host);
       const origReadFile = host.readFile?.bind(host);
@@ -174,7 +171,8 @@ export function init(modules: { typescript: typeof ts }): {
       };
 
       const inputsKey = (): string =>
-        [...host.getScriptFileNames().filter((f) => isInput(f)), schemaPath, prefixesPath]
+        [...host.getScriptFileNames(), schemaPath]
+          .filter((f) => isInput(f))
           .map((f) => `${f}@${origGetVersion(f)}`)
           .join("\0");
 
@@ -192,7 +190,6 @@ export function init(modules: { typescript: typeof ts }): {
           if (isInput(f)) files.set(f, textOf(f) ?? "");
         }
         const schemaText = textOf(schemaPath);
-        const prefixesText = textOf(prefixesPath);
         let plugin: AppModelsPlugin | null;
         try {
           plugin = appModelsPlugin(
@@ -200,10 +197,9 @@ export function init(modules: { typescript: typeof ts }): {
             files,
             schemaText === undefined ? undefined : { path: schemaPath, text: schemaText },
             caches,
-            prefixesText === undefined ? undefined : JSON.parse(prefixesText),
           );
         } catch (err) {
-          log(`could not read ${schemaPath} or ${prefixesPath}: ${message(err)}`);
+          log(`could not read ${schemaPath}: ${message(err)}`);
           plugin = null;
         }
         const tables = host
@@ -211,7 +207,7 @@ export function init(modules: { typescript: typeof ts }): {
           .filter((f) => CONSTANT_TABLE.test(f))
           .map((f) => `${f}@${origGetVersion(f)}`)
           .join(",");
-        const version = `${origGetVersion(schemaPath)}:${prefixesText}:${tables}:${[...(plugin?.models ?? [])].join(",")}`;
+        const version = `${origGetVersion(schemaPath)}:${tables}:${[...(plugin?.models ?? [])].join(",")}`;
         current = { key, plugin, version };
         return current;
       };

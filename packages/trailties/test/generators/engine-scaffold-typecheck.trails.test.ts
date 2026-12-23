@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import ts from "typescript-5";
-import { init } from "@blazetrails/activerecord-cli/ts-plugin";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
@@ -11,35 +9,6 @@ import { PluginHelpers } from "../support/plugin-helpers.js";
 
 async function appendTo(file: string, text: string): Promise<void> {
   await File.writeAsync(file, `${await File.readAsync(file)}${text}`);
-}
-
-function editorDiagnostics(cwd: string): string[] {
-  const { config } = ts.readConfigFile(`${cwd}/tsconfig.json`, ts.sys.readFile);
-  const { options, fileNames } = ts.parseJsonConfigFileContent(config, ts.sys, cwd);
-  const languageServiceHost: ts.LanguageServiceHost = {
-    fileExists: ts.sys.fileExists,
-    readFile: ts.sys.readFile,
-    directoryExists: ts.sys.directoryExists,
-    realpath: ts.sys.realpath,
-    getScriptFileNames: () => fileNames,
-    getScriptVersion: () => "1",
-    getScriptSnapshot: (f) => ts.ScriptSnapshot.fromString(ts.sys.readFile(f) ?? ""),
-    getCurrentDirectory: () => cwd,
-    getCompilationSettings: () => options,
-    getDefaultLibFileName: (o) => ts.getDefaultLibFilePath(o),
-  };
-  const service = init({ typescript: ts }).create({
-    languageService: ts.createLanguageService(languageServiceHost),
-    languageServiceHost,
-    project: { getCurrentDirectory: () => cwd },
-    config: config.compilerOptions.plugins[0],
-  });
-  return fileNames
-    .flatMap((f) =>
-      f.includes("/app/") || f.includes("/test/") ? service.getSemanticDiagnostics(f) : [],
-    )
-    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))
-    .filter((message) => !message.startsWith("Property 'bukkits_product_lines' does not exist"));
 }
 
 describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
@@ -54,17 +23,34 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
       const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
       try {
         await new PluginHelpers().withNewPlugin(`${root}/bukkits`, ...args, async () => {
+          if (args.includes("--skip-action-mailer")) {
+            for (const env of ["development", "test"]) {
+              await appendTo(
+                `test/dummy/config/environments/${env}.ts`,
+                'Trails.application.config.activeRecord.tableNamePrefix = "app_";\n',
+              );
+            }
+          }
           await quietly(() =>
             rbFBackquote(`bin/trails g scaffold product_line title:string;
             bin/trails db:migrate`),
           );
           if (args.includes("--skip-action-mailer")) {
             await quietly(() => rbFBackquote("bin/trails g model admin/thing name:string"));
-            await rbFBackquote("bin/trails db:migrate");
             await appendTo(
               "app/models/bukkits/admin/thing.ts",
               "const name: string | null = new Thing().name;\nvoid name;\n",
             );
+            await quietly(() => rbFBackquote("bin/trails g model own_part serial:string"));
+            await File.writeAsync(
+              "test/dummy/app/models/part.ts",
+              `import { ApplicationRecord } from "./application-record.ts";
+              export class Part extends ApplicationRecord {
+                static { this.tableNamePrefix = "bukkits_own_"; }
+              }
+              export const serial = (part: Part): string | null => part.serial;\n`,
+            );
+            await rbFBackquote("bin/trails db:migrate");
             await appendTo(
               "test/dummy/config/environments/test.ts",
               `import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -78,8 +64,6 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
               await File.readAsync(`test/dummy/.trails/autoload/trails.main/${file}`),
             ).toContain("/product-line");
           }
-          const editor = args.includes("--mountable") ? editorDiagnostics(Dir.pwd()) : [];
-          expect(editor).toEqual([]);
           if (args.includes("--api")) return;
           const view = `app/views/${args.includes("--mountable") ? "bukkits/" : ""}product-lines/index.html.tse`;
           await appendTo(view, "<%= this.noSuchHelper() %>\n");

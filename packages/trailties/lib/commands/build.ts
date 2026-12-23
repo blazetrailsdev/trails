@@ -1,11 +1,11 @@
+import type { Base as ActiveRecordBase } from "@blazetrails/activerecord";
 import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { exit, runtime, stderr, trap } from "@blazetrails/ruby-compat/process-adapter";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
-import { safeConstantize, underscore } from "@blazetrails/activesupport";
+import { safeConstantize } from "@blazetrails/activesupport";
 import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
 import { APP_PATH } from "../app-path.js";
@@ -69,18 +69,20 @@ export class BuildCommand extends Base {
       return;
     }
     let checking: Thread | null = null;
+    const recheck = (): Thread => {
+      const previous = checking;
+      return (checking = new Thread(async () => {
+        await previous?.join();
+        await this.typecheck(cwd, appRoot);
+      }));
+    };
     const handles = [];
     for (const root of appRoot === cwd ? [cwd] : [appRoot, cwd]) {
       handles.push(
         await watchViews({
           cwd: root,
           onRebuild: ({ kind }) => {
-            if (kind !== "change" || !check) return;
-            const previous = checking;
-            checking = new Thread(async () => {
-              await previous?.join();
-              await this.typecheck(cwd, appRoot);
-            });
+            if (kind === "change" && check) recheck();
           },
           onError: report,
         }),
@@ -89,34 +91,32 @@ export class BuildCommand extends Base {
     await buildAutoload({ cwd: appRoot });
     const autoload = await watchAutoload(report);
     const interrupted = new Promise<void>((resolve) => trap("INT", () => resolve()));
-    if (check) await this.typecheck(cwd, appRoot);
+    if (check) await recheck().join();
     await interrupted;
     for (const handle of handles) handle.close();
     await autoload.close();
   }
 
-  private tableNamePrefixesOnce?: Promise<Record<string, string>>;
-
   private async tableNamePrefixes(): Promise<Record<string, string>> {
     const prefixes: Record<string, string> = {};
-    const application = Trails.application;
-    if (!application?.isInitialized()) return prefixes;
-    const { main } = application.autoloaders;
-    const loaded = main._setup;
+    const Base = safeConstantize("ActiveRecord::Base") as typeof ActiveRecordBase | null;
+    if (Base == null || !Trails.application?.isInitialized()) return prefixes;
+    const { main } = Trails.application.autoloaders;
     await main.setup();
-    const cpaths = await main.allExpectedCpaths();
-    for (const [dir, cpath] of Object.entries(cpaths)) {
-      if (cpath === "Object" || !(await File.isDirectoryAsync(dir))) continue;
-      for (const file of [`${dir}.ts`, `${dir}.js`]) {
-        if (Object.hasOwn(cpaths, file) && safeConstantize(cpath) == null) {
-          await main.loadFile(file);
-        }
+    try {
+      await main.eagerLoad();
+      for (const [file, cpath] of Object.entries(await main.allExpectedCpaths())) {
+        const klass = safeConstantize(cpath) as typeof ActiveRecordBase | null;
+        if (!(klass?.prototype instanceof Base)) continue;
+        const prefix = klass.fullTableNamePrefix() ?? "";
+        const global = Base.tableNamePrefix ?? "";
+        prefixes[file] = prefix.startsWith(global) ? prefix.slice(global.length) : prefix;
       }
-      const mod = safeConstantize(cpath);
-      if (mod == null || !rbObjRespondTo(mod, "tableNamePrefix")) continue;
-      prefixes[underscore(cpath)] = (mod as { tableNamePrefix: string }).tableNamePrefix;
+    } catch (err) {
+      report(err as Error);
+    } finally {
+      await main.unload();
     }
-    if (!loaded) await main.unload();
     return prefixes;
   }
 
@@ -129,15 +129,10 @@ export class BuildCommand extends Base {
     }
     const { typecheck } = await import("@blazetrails/activerecord-cli/tsc");
     const schema = File.join(appRoot, "db/schema.ts");
-    const tableNamePrefixes = await (this.tableNamePrefixesOnce ??= this.tableNamePrefixes());
-    await File.writeAsync(
-      File.join(cwd, ".trails/table-name-prefixes.json"),
-      `${JSON.stringify(tableNamePrefixes, null, 2)}\n`,
-    );
     const { exitStatus, output } = await typecheck({
       configPath: File.join(cwd, "tsconfig.json"),
       schema: (await File.isExistAsync(schema)) ? schema : [],
-      tableNamePrefixes,
+      tableNamePrefixes: await this.tableNamePrefixes(),
     });
     if (output !== "") stderr.write(output);
     return exitStatus;

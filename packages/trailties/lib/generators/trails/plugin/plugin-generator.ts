@@ -502,7 +502,10 @@ export class PluginGenerator extends AppBase {
     return [];
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm assign — PERMANENT
+   */
   protected simplifyPackageEntries(
     ...packageEntries: Array<PackageEntry | PackageEntry[] | undefined>
   ): PackageEntry[] {

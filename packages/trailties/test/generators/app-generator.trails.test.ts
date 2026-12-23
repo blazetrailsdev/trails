@@ -73,6 +73,9 @@ describe("AppGenerator (trails-only)", () => {
         const text = await File.readAsync(File.join(tmpDir, name, file));
         expect(text.includes("@blazetrails/vite-plugin-trails"), `${name} ${file}`).toBe(wired);
       }
+      expect(await File.readAsync(File.join(tmpDir, name, "vite.config.ts"))).toContain(
+        wired ? "plugins: [trailsPlugin(" : "plugins: [],",
+      );
       const helper = await File.readAsync(File.join(tmpDir, name, "test/test-helper.ts"));
       expect(helper.includes("setLoadImporter"), name).toBe(!wired);
     }

@@ -110,6 +110,16 @@ describe("vite.rake", () => {
     );
   });
 
+  it("vite:install adds RubyPlugin to the empty plugins of an app without an asset pipeline", async () => {
+    stubRun();
+    const config = rootDir.join("vite.config.ts").toString();
+    await File.writeAsync(config, "export default { plugins: [] };\n");
+
+    await install();
+
+    expect(await File.readAsync(config)).toMatch(/plugins: \[RubyPlugin\(\),? ?\]/);
+  });
+
   it("vite:install leaves a vite.config.ts whose plugins it cannot find", async () => {
     stubRun();
     const config = rootDir.join("vite.config.ts").toString();

@@ -6,7 +6,6 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { underscore } from "@blazetrails/activesupport";
 import { defaultTableName, synthesizeDeclares } from "./synthesize.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
@@ -133,18 +132,6 @@ function baseClassOf(
   return base;
 }
 
-function tableNamePrefixFor(
-  fileName: string,
-  prefixes: Readonly<Record<string, string>> = {},
-): string | undefined {
-  const namespace = /^(?:.*\/)?app\/models\/(.+)\/[^/]+$/.exec(fileName)?.[1] ?? "";
-  const parents = underscore(namespace).split("/");
-  for (; parents.length > 0; parents.pop()) {
-    if (Object.hasOwn(prefixes, parents.join("/"))) return prefixes[parents.join("/")];
-  }
-  return undefined;
-}
-
 export function virtualize(
   originalText: string,
   fileName: string,
@@ -153,8 +140,7 @@ export function virtualize(
   using retained = ts.tsParser().createSourceFile(fileName, originalText);
   const sf = retained.sourceFile;
   const classes = walk(sf, options);
-  const tableNamePrefix = tableNamePrefixFor(fileName, options.tableNamePrefixes);
-  for (const info of classes) info.tableNamePrefix = tableNamePrefix;
+  for (const info of classes) info.tableNamePrefix = options.tableNamePrefixes?.[fileName];
   const { superNameOf: inFileSuperNameOf, ancestorsOf } = buildInheritance(classes);
   const superNameOf: ReadonlyMap<string, string> = (() => {
     if (!options.globalSuperNameOf) return inFileSuperNameOf;

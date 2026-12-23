@@ -86,7 +86,11 @@ describe("virtualize — deltas", () => {
       my_engine_product_lines: { title: "string" },
       a_b_product_lines: { title: "string" },
     };
-    const tableNamePrefixes = { bukkits: "bukkits_", my_engine: "my_engine_", "a/b": "a_b_" };
+    const tableNamePrefixes = {
+      "app/models/bukkits/product-line.ts": "bukkits_",
+      "app/models/my-engine/product-line.ts": "my_engine_",
+      "app/models/a/b/product-line.ts": "a_b_",
+    };
     for (const file of [
       "app/models/bukkits/product-line.ts",
       "app/models/my-engine/product-line.ts",
@@ -102,20 +106,6 @@ describe("virtualize — deltas", () => {
     expect(text).not.toMatch(/get title/);
   });
 
-  test("tableNamePrefixes takes the prefix of the nearest module parent", () => {
-    const src = "export class Thing extends Base {}\n";
-    const titled = (file: string, table: string) =>
-      /get title/.test(
-        virtualize(src, file, {
-          schemaColumnsByTable: { [table]: { title: "string" } },
-          tableNamePrefixes: { bukkits: "app_bukkits_", "bukkits/own": "own_" },
-        }).text,
-      );
-    expect(titled("/models/app/models/bukkits/admin/thing.ts", "app_bukkits_things")).toBe(true);
-    expect(titled("/x/app/models/bukkits/own/deep/thing.ts", "own_things")).toBe(true);
-    expect(titled("/x/app/models/bukkits/own/deep/thing.ts", "app_bukkits_things")).toBe(false);
-  });
-
   test("tableNamePrefixes prefixes only the default table name of a base class", () => {
     const models: ModelTable[] = [];
     const src =
@@ -124,7 +114,7 @@ describe("virtualize — deltas", () => {
       'export class Own extends Base { static override tableName = "mine"; }\n';
     virtualize(src, "app/models/bukkits/product-line.ts", {
       isModelClass: () => true,
-      tableNamePrefixes: { bukkits: "bukkits_" },
+      tableNamePrefixes: { "app/models/bukkits/product-line.ts": "bukkits_" },
       onModel: (m) => models.push({ ...m, superName: m.superName ?? "Root" }),
     });
     models.push({ ...models[0], className: "Base", superName: undefined, abstract: true });
