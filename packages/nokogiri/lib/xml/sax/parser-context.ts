@@ -47,7 +47,7 @@ export class ParserContext {
       return encoding;
     } else if (encoding == null) {
       return null;
-    } else if (typeof encoding === "number") {
+    } else if (Number.isInteger(encoding)) {
       warn(
         "Passing an integer to Nokogiri::XML::SAX::ParserContext.io is deprecated. Use an Encoding object instead. This will become an error in a future release.",
         { uplevel: 2, category: ":deprecated" },
@@ -55,7 +55,7 @@ export class ParserContext {
 
       if (encoding === Parser.ENCODINGS["NONE"]) return null;
 
-      encoding = Parser.REVERSE_ENCODINGS[encoding] ?? null;
+      encoding = Parser.REVERSE_ENCODINGS[encoding as number] ?? null;
       if (encoding === null) throw new ArgumentError("Invalid libxml2 encoding id ");
       return Encoding.find(encoding);
     } else if (typeof encoding === "string") {

@@ -25,6 +25,16 @@ it("stops at an exception raised by a handler or the IO", () => {
   expect(after.endDocumentCalled).toBe(true);
 });
 
+it("keeps the outer parser when a callback parses with the same context", () => {
+  const document = new Doc();
+  new Parser(document).parse("<a><b/></a>", (ctx) => {
+    vi.spyOn(document, "startElement").mockImplementationOnce(() => {
+      ctx.parseWith(new Parser());
+    });
+  });
+  expect(document.startElement).toHaveBeenCalled();
+});
+
 it.each(["ISO-8859-1", Encoding.find("ISO-8859-1"), 10])("decodes with encoding %s", (enc) => {
   const xml = "<?xml version='1.0' encoding='UTF-8'?>\n<content>B\xF6hnhardt</content>";
   const bytes = Uint8Array.from(xml, (c) => c.charCodeAt(0));
@@ -60,6 +70,7 @@ it("raises for invalid input, encodings, parsers and filenames", async () => {
   expect(() => new ParserContext("a").parseWith(null!)).toThrow("argument must be a Nokogiri");
   await expect(ParserContext.file("vendor", "nonsense")).rejects.toThrow("unknown encoding name");
   expect(() => ParserContext.memory("a", 99)).toThrow("Invalid libxml2 encoding id ");
+  expect(() => ParserContext.memory("a", 1.5)).toThrow("Cannot resolve 1.5 to an Encoding");
   const document = new Doc();
   await new Parser(document).parseFile("vendor/nokogiri/v1.19.7/test/files/staff.xml");
   expect(document.endDocumentCalled).toBe(true);

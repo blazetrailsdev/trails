@@ -76,7 +76,7 @@ export class Parser {
     this.document = doc;
     this._warned = false;
 
-    this._handler = allocate(this);
+    this._handler = nokoXmlSaxParserAllocate(this);
     this.initializeNative();
   }
 
@@ -129,12 +129,25 @@ export class Parser {
     const libxml = Nokogiri.LibXml2!;
 
     cHandler ??= {
-      ...Object.fromEntries(
-        Object.entries(callbacks).map(([field, [sig, callback]]) => [
-          field,
-          nokoXmlSaxParserCallback(sig, callback),
-        ]),
+      startDocument: nokoXmlSaxParserCallback("vi", nokoXmlSaxParserStartDocumentCallback),
+      endDocument: nokoXmlSaxParserCallback("vi", nokoXmlSaxParserEndDocumentCallback),
+      startElement: nokoXmlSaxParserCallback("viii", nokoXmlSaxParserStartElementCallback),
+      endElement: nokoXmlSaxParserCallback("vii", nokoXmlSaxParserEndElementCallback),
+      startElementNs: nokoXmlSaxParserCallback(
+        "viiiiiiiii",
+        nokoXmlSaxParserStartElementNsCallback,
       ),
+      endElementNs: nokoXmlSaxParserCallback("viiii", nokoXmlSaxParserEndElementNsCallback),
+      characters: nokoXmlSaxParserCallback("viii", nokoXmlSaxParserCharactersCallback),
+      comment: nokoXmlSaxParserCallback("vii", nokoXmlSaxParserCommentCallback),
+      warning: nokoXmlSaxParserCallback("viii", nokoXmlSaxParserWarningCallback),
+      error: nokoXmlSaxParserCallback("viii", nokoXmlSaxParserErrorCallback),
+      cdataBlock: nokoXmlSaxParserCallback("viii", nokoXmlSaxParserCdataBlockCallback),
+      processingInstruction: nokoXmlSaxParserCallback(
+        "viii",
+        nokoXmlSaxParserProcessingInstructionCallback,
+      ),
+      reference: nokoXmlSaxParserCallback("vii", nokoXmlSaxParserReferenceCallback),
       getEntity: libxml.addFunction(libxml.xmlSAX2GetEntity, "iii"),
       internalSubset: libxml.addFunction(libxml.xmlSAX2InternalSubset, "viiii"),
       externalSubset: libxml.addFunction(libxml.xmlSAX2ExternalSubset, "viiii"),
@@ -161,7 +174,7 @@ let cHandler: Record<string, number> | null = null;
 const handlers = new FinalizationRegistry<number>((handler) => Nokogiri.LibXml2!.free(handler));
 
 /** @internal */
-function allocate(self: Parser): number {
+function nokoXmlSaxParserAllocate(self: Parser): number {
   const libxml = Nokogiri.LibXml2!;
   const handler = libxml.malloc(libxml.XmlSAXHandlerStruct.size);
   libxml.heapU8().fill(0, handler, handler + libxml.XmlSAXHandlerStruct.size);
@@ -176,132 +189,144 @@ function rbstrOrQnil(str: number): string | null {
 
 type Callback = (doc: Document, ctxt: number, ...args: number[]) => void;
 
-const callbacks: Record<string, [sig: string, callback: Callback]> = {
-  startDocument: [
-    "vi",
-    (doc, ctxt) => {
-      const libxml = Nokogiri.LibXml2!;
-      const { XmlParserCtxtStruct, XmlParserInputStruct } = libxml;
+/** @internal */
+const nokoXmlSaxParserStartDocumentCallback: Callback = (doc, ctxt) => {
+  const libxml = Nokogiri.LibXml2!;
+  const { XmlParserCtxtStruct, XmlParserInputStruct } = libxml;
 
-      libxml.xmlSAX2StartDocument(ctxt);
+  libxml.xmlSAX2StartDocument(ctxt);
 
-      const cStandalone = XmlParserCtxtStruct.standalone(ctxt);
-      if (cStandalone !== -1) {
-        const input = XmlParserCtxtStruct.input(ctxt);
-        const encoding =
-          rbstrOrQnil(XmlParserCtxtStruct.encoding(ctxt)) ??
-          (input ? rbstrOrQnil(XmlParserInputStruct.encoding(input)) : null);
-        const version = rbstrOrQnil(XmlParserCtxtStruct.version(ctxt));
-        let standalone: string | null = null;
-        switch (cStandalone) {
-          case 0:
-            standalone = "no";
-            break;
-          case 1:
-            standalone = "yes";
-            break;
-        }
+  const cStandalone = XmlParserCtxtStruct.standalone(ctxt);
+  if (cStandalone !== -1) {
+    const input = XmlParserCtxtStruct.input(ctxt);
+    const encoding =
+      rbstrOrQnil(XmlParserCtxtStruct.encoding(ctxt)) ??
+      (input ? rbstrOrQnil(XmlParserInputStruct.encoding(input)) : null);
+    const version = rbstrOrQnil(XmlParserCtxtStruct.version(ctxt));
+    let standalone: string | null = null;
+    switch (cStandalone) {
+      case 0:
+        standalone = "no";
+        break;
+      case 1:
+        standalone = "yes";
+        break;
+    }
 
-        doc.xmldecl(version, encoding, standalone);
-      }
+    doc.xmldecl(version, encoding, standalone);
+  }
 
-      doc.startDocument();
-    },
-  ],
-  endDocument: ["vi", (doc) => doc.endDocument()],
-  startElement: [
-    "viii",
-    (doc, _ctxt, name, atts) => {
-      const { getValue, UTF8ToString } = Nokogiri.LibXml2!;
-      const attributes: [string, string | null][] = [];
-      if (atts) {
-        for (let i = 0; getValue(atts + 4 * i, "*"); i += 2) {
-          attributes.push([
-            UTF8ToString(getValue(atts + 4 * i, "*")),
-            rbstrOrQnil(getValue(atts + 4 * (i + 1), "*")),
-          ]);
-        }
-      }
-      doc.startElement(UTF8ToString(name), attributes);
-    },
-  ],
-  endElement: ["vii", (doc, _ctxt, name) => doc.endElement(Nokogiri.LibXml2!.UTF8ToString(name))],
-  startElementNs: [
-    "viiiiiiiii",
-    (
-      doc,
-      _ctxt,
-      localname,
-      prefix,
-      uri,
-      nbNamespaces,
-      namespaces,
-      nbAttributes,
-      _nbDefaulted,
-      attributes,
-    ) => {
-      const { getValue, UTF8ToString } = Nokogiri.LibXml2!;
-      const attributeAry = xmlSaxParserMarshalAttributes(nbAttributes, attributes);
-      const nsList: [string | null, string | null][] = [];
-      if (namespaces) {
-        for (let i = 0; i < nbNamespaces * 2; i += 2) {
-          nsList.push([
-            rbstrOrQnil(getValue(namespaces + 4 * i, "*")),
-            rbstrOrQnil(getValue(namespaces + 4 * (i + 1), "*")),
-          ]);
-        }
-      }
-      doc.startElementNamespace(
-        UTF8ToString(localname),
-        attributeAry,
-        rbstrOrQnil(prefix),
-        rbstrOrQnil(uri),
-        nsList,
-      );
-    },
-  ],
-  endElementNs: [
-    "viiii",
-    (doc, _ctxt, localname, prefix, uri) =>
-      doc.endElementNamespace(
-        Nokogiri.LibXml2!.UTF8ToString(localname),
-        rbstrOrQnil(prefix),
-        rbstrOrQnil(uri),
-      ),
-  ],
-  characters: [
-    "viii",
-    (doc, _ctxt, ch, len) => doc.characters(Nokogiri.LibXml2!.UTF8ToString(ch, len)),
-  ],
-  comment: ["vii", (doc, _ctxt, value) => doc.comment(Nokogiri.LibXml2!.UTF8ToString(value))],
-  warning: ["viii", (doc, _ctxt, msg, args) => doc.warning(rbVsprintf(msg, args))],
-  error: ["viii", (doc, _ctxt, msg, args) => doc.error(rbVsprintf(msg, args))],
-  cdataBlock: [
-    "viii",
-    (doc, _ctxt, value, len) => doc.cdataBlock(Nokogiri.LibXml2!.UTF8ToString(value, len)),
-  ],
-  processingInstruction: [
-    "viii",
-    (doc, _ctxt, name, content) =>
-      doc.processingInstruction(Nokogiri.LibXml2!.UTF8ToString(name), rbstrOrQnil(content)),
-  ],
-  reference: [
-    "vii",
-    (doc, ctxt, name) => {
-      const { UTF8ToString, XmlEntityStruct, XmlTreeCommonStruct, xmlSAX2GetEntity } =
-        Nokogiri.LibXml2!;
-      const entity = xmlSAX2GetEntity(ctxt, name);
+  doc.startDocument();
+};
 
-      if (entity && XmlEntityStruct.content(entity)) {
-        doc.reference(
-          XmlTreeCommonStruct.name_(entity),
-          UTF8ToString(XmlEntityStruct.content(entity)),
-        );
-      } else {
-        doc.reference(UTF8ToString(name), null);
-      }
-    },
-  ],
+/** @internal */
+const nokoXmlSaxParserEndDocumentCallback: Callback = (doc) => {
+  doc.endDocument();
+};
+
+/** @internal */
+const nokoXmlSaxParserStartElementCallback: Callback = (doc, _ctxt, name, atts) => {
+  const { getValue, UTF8ToString } = Nokogiri.LibXml2!;
+  const attributes: [string, string | null][] = [];
+  if (atts) {
+    for (let i = 0; getValue(atts + 4 * i, "*"); i += 2) {
+      attributes.push([
+        UTF8ToString(getValue(atts + 4 * i, "*")),
+        rbstrOrQnil(getValue(atts + 4 * (i + 1), "*")),
+      ]);
+    }
+  }
+  doc.startElement(UTF8ToString(name), attributes);
+};
+
+/** @internal */
+const nokoXmlSaxParserEndElementCallback: Callback = (doc, _ctxt, name) => {
+  doc.endElement(Nokogiri.LibXml2!.UTF8ToString(name));
+};
+
+/** @internal */
+const nokoXmlSaxParserStartElementNsCallback: Callback = (
+  doc,
+  _ctxt,
+  localname,
+  prefix,
+  uri,
+  nbNamespaces,
+  namespaces,
+  nbAttributes,
+  _nbDefaulted,
+  attributes,
+) => {
+  const { getValue, UTF8ToString } = Nokogiri.LibXml2!;
+  const attributeAry = xmlSaxParserMarshalAttributes(nbAttributes, attributes);
+  const nsList: [string | null, string | null][] = [];
+  if (namespaces) {
+    for (let i = 0; i < nbNamespaces * 2; i += 2) {
+      nsList.push([
+        rbstrOrQnil(getValue(namespaces + 4 * i, "*")),
+        rbstrOrQnil(getValue(namespaces + 4 * (i + 1), "*")),
+      ]);
+    }
+  }
+  doc.startElementNamespace(
+    UTF8ToString(localname),
+    attributeAry,
+    rbstrOrQnil(prefix),
+    rbstrOrQnil(uri),
+    nsList,
+  );
+};
+
+/** @internal */
+const nokoXmlSaxParserEndElementNsCallback: Callback = (doc, _ctxt, localname, prefix, uri) => {
+  doc.endElementNamespace(
+    Nokogiri.LibXml2!.UTF8ToString(localname),
+    rbstrOrQnil(prefix),
+    rbstrOrQnil(uri),
+  );
+};
+
+/** @internal */
+const nokoXmlSaxParserCharactersCallback: Callback = (doc, _ctxt, ch, len) => {
+  doc.characters(Nokogiri.LibXml2!.UTF8ToString(ch, len));
+};
+
+/** @internal */
+const nokoXmlSaxParserCommentCallback: Callback = (doc, _ctxt, value) => {
+  doc.comment(Nokogiri.LibXml2!.UTF8ToString(value));
+};
+
+/** @internal */
+const nokoXmlSaxParserWarningCallback: Callback = (doc, _ctxt, msg, args) => {
+  doc.warning(rbVsprintf(msg, args));
+};
+
+/** @internal */
+const nokoXmlSaxParserErrorCallback: Callback = (doc, _ctxt, msg, args) => {
+  doc.error(rbVsprintf(msg, args));
+};
+
+/** @internal */
+const nokoXmlSaxParserCdataBlockCallback: Callback = (doc, _ctxt, value, len) => {
+  doc.cdataBlock(Nokogiri.LibXml2!.UTF8ToString(value, len));
+};
+
+/** @internal */
+const nokoXmlSaxParserProcessingInstructionCallback: Callback = (doc, _ctxt, name, content) => {
+  doc.processingInstruction(Nokogiri.LibXml2!.UTF8ToString(name), rbstrOrQnil(content));
+};
+
+/** @internal */
+const nokoXmlSaxParserReferenceCallback: Callback = (doc, ctxt, name) => {
+  const { UTF8ToString, XmlEntityStruct, XmlTreeCommonStruct, xmlSAX2GetEntity } =
+    Nokogiri.LibXml2!;
+  const entity = xmlSAX2GetEntity(ctxt, name);
+
+  if (entity && XmlEntityStruct.content(entity)) {
+    doc.reference(XmlTreeCommonStruct.name_(entity), UTF8ToString(XmlEntityStruct.content(entity)));
+  } else {
+    doc.reference(UTF8ToString(name), null);
+  }
 };
 
 /** @internal */

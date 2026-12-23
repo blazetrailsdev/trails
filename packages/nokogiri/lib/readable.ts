@@ -122,13 +122,15 @@ export function nokoXmlSaxParserProtect(
   parse: (ctxt: number) => number,
 ): number {
   const state: SaxState = { rbSaxParser, exception: null };
+  const previous = saxStates.get(ctxt);
   saxStates.set(ctxt, state);
   nokoIoReadResetException();
   let status: number;
   try {
     status = parse(ctxt);
   } finally {
-    saxStates.delete(ctxt);
+    if (previous === undefined) saxStates.delete(ctxt);
+    else saxStates.set(ctxt, previous);
   }
   const rbIoReadException = nokoIoReadTakeException();
   if (state.exception !== null) throw state.exception.error;
