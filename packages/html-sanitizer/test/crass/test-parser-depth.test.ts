@@ -3,13 +3,12 @@ import { describe, expect, it } from "vitest";
 import { Crass } from "../../lib/crass.js";
 import type { Node } from "../../lib/crass/tokenizer.js";
 
-const CHILD_KEYS = ["value", "children", "prelude", "block", "tokens"];
-
 function findNode(tree: Node[], type: string): Node | null {
   for (const node of tree) {
+    if (typeof node !== "object") continue;
     if (node.node === type) return node;
 
-    for (const key of CHILD_KEYS) {
+    for (const key of ["value", "children", "prelude", "block", "tokens"]) {
       const child = node[key];
       if (!Array.isArray(child)) continue;
       const found = findNode(child, type);
@@ -24,7 +23,8 @@ function countTokenSlots(tree: Node[]): number {
   let total = 0;
 
   for (const node of tree) {
-    for (const key of CHILD_KEYS) {
+    if (typeof node !== "object") continue;
+    for (const key of ["value", "children", "prelude", "block", "tokens"]) {
       const child = node[key];
       if (!Array.isArray(child)) continue;
       if (key === "tokens") total += child.length;

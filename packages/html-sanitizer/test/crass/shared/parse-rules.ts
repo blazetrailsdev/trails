@@ -275,11 +275,10 @@ export function behavesLikeParsingAListOfRules(
   it("should parse a compact exponent payload through the public API without exponentiation", () => {
     const tree = Crass.parseProperties("width:1e10000000000px");
 
-    const propertyNode = tree.find((node) => node.node === "property")!;
-    const children: Node[] = propertyNode.children;
-    const dimensionNode = children.find((node) => node.node === "dimension")!;
+    const property = tree.find((node) => node.node === "property")!;
+    const dimension = (property.children as Node[]).find((node) => node.node === "dimension")!;
 
-    expect(dimensionNode.value).toEqual(Number.MAX_VALUE);
+    expect(dimension.value).toEqual(Number.MAX_VALUE);
   });
 
   it("should parse a class selector that looks like an exponent", () => {

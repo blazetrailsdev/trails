@@ -95,7 +95,7 @@ describe("Crass::Tokenizer multi-byte input", () => {
 });
 
 describe("Crass::Tokenizer non-ASCII performance", () => {
-  function bestTime(block: () => void, runs = 3): number {
+  function bestTime(runs = 3, block: () => void): number {
     block();
 
     return Math.min(
@@ -113,8 +113,8 @@ describe("Crass::Tokenizer non-ASCII performance", () => {
     const ascii = "a:b;".repeat(n);
     const utf8 = "\u{1f600}:\u{1f600};".repeat(n);
 
-    const asciiTime = bestTime(() => CP.parseProperties(ascii));
-    const utf8Time = bestTime(() => CP.parseProperties(utf8));
+    const asciiTime = bestTime(undefined, () => CP.parseProperties(ascii));
+    const utf8Time = bestTime(undefined, () => CP.parseProperties(utf8));
 
     expect(
       utf8Time,
