@@ -62,7 +62,7 @@ export class Execution extends Record {
           await this.transaction(async () => {
             const jobIds = await this.where({ id: new Range(null, lastId) })
               .limit(batchSize)
-              .order("job_id")
+              .order(":job_id")
               .lock()
               .pluck("job_id");
             discarded = await this.discardJobs(jobIds);
@@ -100,7 +100,7 @@ export class Execution extends Record {
     return await this.where({
       job_id: (Array.isArray(jobs) ? jobs : await jobs.toArray()).map((job) => job.id),
     })
-      .order("job_id")
+      .order(":job_id")
       .lock()
       .pluck("job_id");
   }

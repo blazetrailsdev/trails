@@ -52,7 +52,7 @@ export class ClassMethods {
     const retrieveCount = count * 3;
 
     return await this.uncached(async () => {
-      const candidates = this.order("id").limit(retrieveCount);
+      const candidates = this.order(":id").limit(retrieveCount);
 
       let candidateIds: unknown[];
       if (cacheFull) {

@@ -30,7 +30,7 @@ export const Stats = {
 
   /** @internal */
   async connectionStats(this: StoreHost): Promise<ConnectionStats> {
-    const oldestCreatedAt = await Entry.order("id").pick("created_at");
+    const oldestCreatedAt = await Entry.order(":id").pick("created_at");
 
     return {
       maxAge: this.maxAge,

@@ -17,7 +17,7 @@ export class Boost extends ApplicationRecord {
     this.belongsTo("booster", { className: "User", default: () => Current.user ?? null });
 
     this.scope("ordered", function () {
-      return this.order("created_at");
+      return this.order(":created_at");
     });
   }
 }

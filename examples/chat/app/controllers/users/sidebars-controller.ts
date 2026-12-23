@@ -28,7 +28,7 @@ export class SidebarsController extends ApplicationController {
     return User.active()
       .where()
       .not({ id: excludeUserIds })
-      .order("created_at")
+      .order(":created_at")
       .limit(Math.max(SidebarsController.DIRECT_PLACEHOLDERS - excludeUserIds.length, 0));
   }
 

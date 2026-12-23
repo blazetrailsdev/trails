@@ -33,7 +33,7 @@ export class BlockedExecution extends Execution {
   static async unblock(limit: number): Promise<unknown> {
     return await SolidQueue.instrument("release_many_blocked", { limit }, async (payload) => {
       const concurrencyKeys = await this.expired()
-        .order("concurrency_key")
+        .order(":concurrency_key")
         .distinct()
         .limit(limit)
         .pluck("concurrency_key");

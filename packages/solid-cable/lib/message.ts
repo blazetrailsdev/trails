@@ -31,7 +31,7 @@ export class Message extends Record {
       function (channels: Iterable<string>, lastId: number | string | null) {
         return this.where({ channel_hash: Message.channelHashesFor(channels) })
           .where({ id: new Range((toI(lastId) as number) + 1, null) })
-          .order("id");
+          .order(":id");
       },
     );
   }

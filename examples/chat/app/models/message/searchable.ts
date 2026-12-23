@@ -52,7 +52,7 @@ WHERE idx.body MATCH ? ORDER BY idx.rowid DESC LIMIT 1000
     if (ids.length < size && probe.length === 1000) {
       return await relation.lastPageOfMatches(size);
     } else {
-      return await Page.load(relation.where({ id: ids }).reorder("id") as never, "last", size);
+      return await Page.load(relation.where({ id: ids }).reorder(":id") as never, "last", size);
     }
   },
 

@@ -122,7 +122,7 @@ export class Room extends ApplicationRecord {
   }
 
   static async original(): Promise<Room | null> {
-    return await this.order("created_at").first();
+    return await this.order(":created_at").first();
   }
 
   async destroyLater(): Promise<void> {
