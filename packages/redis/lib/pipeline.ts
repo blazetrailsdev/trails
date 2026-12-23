@@ -144,7 +144,10 @@ export class Future<T = unknown> extends rbCBasicObject {
 
   get value(): T {
     if (this._exception && this._object instanceof Error) {
-      throw this._object instanceof FutureNotReady ? this._object.exception() : this._object;
+      if (!(this._object instanceof FutureNotReady)) throw this._object;
+      const error = this._object.exception();
+      Error.captureStackTrace?.(error);
+      throw error;
     }
     return this._object as T;
   }

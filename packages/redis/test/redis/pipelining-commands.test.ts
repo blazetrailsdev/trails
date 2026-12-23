@@ -232,7 +232,7 @@ describe.runIf(process.env.REDIS_URL)("TestPipeliningCommands", () => {
       }).toThrow(FutureNotReady);
 
       expect(second).not.toBe(first);
-      expect(first.stack).not.toBeNull();
+      expect(first.stack ?? null).not.toBeNull();
     });
   });
 
