@@ -4,8 +4,10 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export CI_BG_DIR="${CI_BG_DIR:-$(mktemp -d)}"
 
-# COMPARISON_ONLY=<gate>, or post-compare/<script>, runs that gate and those it is after.
 pkg="${1:?usage: scoped-comparison.sh <package>}"
+if [ -n "${COMPARISON_ONLY:-}" ]; then
+  PARITY_OUTPUT_DIR="${PARITY_OUTPUT_DIR:-packages/parity/lib/output/changed/$pkg}"
+fi
 if [ -n "${PARITY_OUTPUT_DIR:-}" ]; then
   mkdir -p "$PARITY_OUTPUT_DIR"
   PARITY_OUTPUT_DIR="$(cd "$PARITY_OUTPUT_DIR" && pwd)"
@@ -121,19 +123,7 @@ else
   unscoped_reasons=("${unscoped_reasons[0]}")
 fi
 if [ -n "${COMPARISON_ONLY:-}" ]; then
-  want=" ${COMPARISON_ONLY%%/*} "
-  kept=""
-  while IFS= read -r line; do
-    [[ "$line" =~ ^([a-z-]+)(\ after\ ([^:]+))?: ]]
-    [[ "$want" == *" ${BASH_REMATCH[1]} "* ]] || continue
-    want+="${BASH_REMATCH[3]//,/ } "
-    kept="$line"$'\n'"$kept"
-  done < <(tac <<<"$spec")
-  if ! grep -q "^${COMPARISON_ONLY%%/*}[ :]" <<<"$kept"; then
-    echo "::error::COMPARISON_ONLY names no gate of $pkg: $COMPARISON_ONLY"
-    exit 1
-  fi
-  spec="${kept%$'\n'}"
+  spec=$(node scripts/ci/bg-gates.mjs only "${COMPARISON_ONLY%%/*}" <<<"$spec")
   if [[ "$COMPARISON_ONLY" == */* ]]; then
     spec=$(sed -E "s#^(post-compare .* --package [^ ]+) .*#\1 ${COMPARISON_ONLY#*/}#" <<<"$spec")
   fi

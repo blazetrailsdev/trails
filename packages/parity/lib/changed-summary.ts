@@ -68,7 +68,6 @@ export function gateFailure(gate: string, output: string, rerun: string): GateFa
   };
 }
 
-/** Each gate `post-compare-gates.ts` reports as failed, with its own part of the output. */
 function postCompareFailures(output: string): [script: string, output: string][] {
   return output
     .split(/^(?=--- \S+ ---$)/m)

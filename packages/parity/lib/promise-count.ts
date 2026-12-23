@@ -166,7 +166,6 @@ async function mergeBase(): Promise<string> {
   }
 }
 
-/** The files of the working tree that differ from `ref`, untracked ones included. */
 async function workingFiles(ref: string): Promise<string[]> {
   const [diffed, untracked] = await Promise.all([
     git(["diff", "--name-only", "--no-renames", ref]),
@@ -258,7 +257,6 @@ export function lintJobs(cores: number, freeBytes: number): number {
   return Math.max(1, Math.min(Math.floor(cores / 3), byMemory));
 }
 
-/** `packages`, those with the most files first, so that no long lint starts last. */
 async function largestFirst(packages: readonly string[]): Promise<string[]> {
   const sizes = new Map<string | null, number>();
   for (const file of (await git(["ls-files", "--", "packages", "scripts"])).split("\n")) {
@@ -303,7 +301,6 @@ export async function measure(
   return counts;
 }
 
-/** A failure whose last line is `message`'s, with no stack frames below it. */
 function gateError(message: string): Error {
   const error = new Error(message);
   error.stack = message;
@@ -336,10 +333,11 @@ export async function main(args: string[] = []): Promise<string> {
           ? named
           : await allPackages()
   ).filter((p) => (only === null || only.includes(p)) && (except === null || !except.includes(p)));
+  const scope = `scoped to what differs from ${BASE}`;
   const linted =
     local === null
       ? `${packages.length} package(s)`
-      : `${packages.length} package(s) linted, scoped to what differs from ${BASE}` +
+      : `${packages.length} package(s) linted, ${scope}` +
         `${packages.length > 0 ? `: ${packages.join(", ")}` : ""}; --all lints every package`;
   if (local !== null && local.widening.length > 0) {
     console.log(
@@ -354,7 +352,8 @@ export async function main(args: string[] = []): Promise<string> {
       `promise-count gate: ${raised.length} mark(s) raised above ${scoped ? BASE : ref}. The mark is ` +
         "ONLY-SHRINK; converge the finding instead:\n" +
         raised.map((row) => `  ${row}`).join("\n") +
-        "\npromise-count gate: FAILED (0 package(s) linted)",
+        "\npromise-count gate: FAILED (0 package(s) linted" +
+        `${scoped ? `, ${scope}` : ""})`,
     );
   }
   const current = await measure(packages);

@@ -160,7 +160,6 @@ export function unitOutputDir(unit: string): string {
 
 const LOG = path.join(UNIT_OUTPUTS, "parity-changed.log");
 
-/** Where a unit's `bg-gates.mjs` run keeps each gate's status and output. */
 function gateDir(unit: string): string {
   return path.join(unitOutputDir(unit), "gates");
 }

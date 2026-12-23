@@ -396,7 +396,6 @@ export function staleBuildMessage(stale: StaleBuild[]): string {
   ].join("\n");
 }
 
-/** Where `tsc --build` records what it built for the project at `configPath`. */
 function buildInfoPath(configPath: string): string {
   const options =
     ts.getParsedCommandLineOfConfigFile(configPath, {}, PARSE_HOST)?.options ?? ({} as const);
@@ -407,7 +406,6 @@ function buildInfoPath(configPath: string): string {
   return path.join(options.outDir ?? projectDir, below, name);
 }
 
-/** What `pnpm typecheck` runs; throws with the compiler's output if it fails. */
 async function typeBuild(): Promise<void> {
   try {
     await promisify(execFile)("node", ["scripts/typecheck.mjs"], {

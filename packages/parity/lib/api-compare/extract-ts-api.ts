@@ -665,9 +665,6 @@ export async function main(
   }
 
   fs.mkdirSync(CACHE_DIR, { recursive: true });
-  // Cross-package resolution reads each sibling's `dist`, and `git checkout`
-  // never updates it, so a stale one would silently mix two commits (see
-  // build-freshness.ts).
   await ensureMeasurableBuild(process.env);
   const digest = await sourceDigest(apiComparePackageRoots());
   const force = process.env.API_COMPARE_FORCE === "1";
