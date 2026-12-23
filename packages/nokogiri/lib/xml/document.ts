@@ -279,18 +279,6 @@ export class Document extends Node {
     return document;
   }
 
-  /** @missingRailsCall safeProcessXinclude — CONVERGEABLE nokogiri-do-xinclude-safe-copy-arm */
-  doXinclude(
-    options: ParseOptions | number = ParseOptions.DEFAULT_XML,
-    { safeCopy: _safeCopy = true }: { safeCopy?: boolean } = {},
-    block?: (options: ParseOptions) => void,
-  ): void {
-    if (typeof options === "number") options = new ParseOptions(options);
-    if (block !== undefined) block(options);
-
-    this.processXincludes(options.toI());
-  }
-
   get root(): Node | null {
     nokoXmlDocumentUnwrap(this);
     const root = isParse5Node(this._node)
@@ -617,6 +605,10 @@ export class Document extends Node {
     } else {
       return super.addChild(coerced);
     }
+  }
+
+  override append(nodeOrTags: unknown): Node | NodeSet {
+    return this.addChild(nodeOrTags);
   }
 
   fragment(tags: string | null = null): DocumentFragment {

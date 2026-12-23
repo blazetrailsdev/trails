@@ -28,6 +28,7 @@ import type { Attr } from "./attr.js";
 import type { DTD } from "./dtd.js";
 import type { Document } from "./document.js";
 import type { DocumentFragment } from "./document-fragment.js";
+import type { ParseOptions } from "./parse-options.js";
 import { Namespace } from "./namespace.js";
 import { NodeSet } from "./node-set.js";
 import { Node as PPNode } from "./pp/node.js";
@@ -43,6 +44,7 @@ import { ClassResolver } from "../class-resolver.js";
 import * as Parse5 from "./node/parse5.js";
 import { isParse5Node } from "./node/parse5.js";
 import { nokoIoWrite } from "../readable.js";
+import { usesLibxml } from "../version/info.js";
 
 export interface AttrNode {
   nodeName: string;
@@ -228,6 +230,11 @@ export class Node {
     return this;
   }
 
+  append(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
+    this.addChild(nodeOrTags);
+    return this;
+  }
+
   addPreviousSibling(nodeOrTags: Node | NodeSet | DocumentFragment | string): Node | NodeSet {
     if (
       this.parent?.isDocument() &&
@@ -349,6 +356,36 @@ export class Node {
     }
 
     this.setNamespace(ns);
+  }
+
+  /** @internal */
+  private static readonly XINCLUDE_NAMESPACES = Object.freeze({
+    xi2001: "http://www.w3.org/2001/XInclude",
+    xi2003: "http://www.w3.org/2003/XInclude",
+  });
+
+  /** @internal */
+  private static readonly XINCLUDE_QUERY =
+    "descendant-or-self::xi2001:include[not(ancestor::xi2001:include) and not(ancestor::xi2003:include)] | " +
+    "descendant-or-self::xi2003:include[not(ancestor::xi2001:include) and not(ancestor::xi2003:include)]";
+
+  doXinclude(
+    options: ParseOptions | number = XML.ParseOptions.DEFAULT_XML,
+    { safeCopy = true }: { safeCopy?: boolean } = {},
+    block?: (options: ParseOptions) => void,
+  ): this {
+    if (typeof options === "number") options = new XML.ParseOptions(options);
+    if (block !== undefined) block(options);
+
+    if (safeCopy && usesLibxml()) {
+      this.xpath(Node.XINCLUDE_QUERY, Node.XINCLUDE_NAMESPACES).each((includeNode) => {
+        includeNode.safeProcessXinclude(options.toI());
+      });
+    } else {
+      this.processXincludes(options.toI());
+    }
+
+    return this;
   }
 
   get namespaceScopes(): Namespace[] {
@@ -1015,6 +1052,29 @@ export class Node {
     nokoXmlNodeProcessXincludeSubtree(cNode, flags);
 
     return this;
+  }
+
+  /** @internal */
+  protected safeProcessXinclude(flags: number): null {
+    if (isParse5Node(this._node)) return Parse5.xincludeProcessTreeFlags();
+    const libxml = Nokogiri.LibXml2!;
+    const cNode = this.pointerId;
+
+    if (!libxml.XmlTreeCommonStruct.parent(cNode)) {
+      throw new RuntimeError("cannot process XInclude on an unlinked <xi:include> node");
+    }
+
+    const cCopy = libxml.xmlDocCopyNode(cNode, libxml.XmlTreeCommonStruct.doc(cNode), 1);
+    if (!cCopy) {
+      throw new RuntimeError("Could not copy node for xinclude substitution");
+    }
+
+    libxml.xmlReplaceNode(cNode, cCopy);
+    nokoXmlDocumentPinNode(cNode, this.document);
+
+    nokoXmlNodeProcessXincludeSubtree(cCopy, flags);
+
+    return null;
   }
 
   /** @internal */
