@@ -208,7 +208,7 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   - Under a `namespace`, `fetch_with_lock` stores the value under the key it
     read. Upstream applies the namespace a second time
     (`vendor/dalli/v5.5.0/lib/dalli/client.rb:1115`), so it never reads the
-    value back.
+    value back. The difference is permanent (operator ruling, 2026-12-23).
 - `get_multi` with a block reads replies while the block runs, where Ruby reads
   between yields. A request to the same server from inside the block waits for
   those replies and then succeeds, where `raise_pipeline_closed` fires upstream.
