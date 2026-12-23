@@ -189,7 +189,8 @@ protocol and its pipelining, is not ported (operator ruling, 2026-12-21).
   on a miss, `add` a lock key (`Base#lockKey`) that lives for `lock_ttl` or
   `vivify_ttl`. The client whose `add` succeeds reads the key again and, if it
   is still missing, has won. `fetch_with_lock` deletes the lock key once it has
-  stored the value. Five differences from upstream follow:
+  stored the value, and ignores a network error from that delete, as the lock
+  key expires by itself. Five differences from upstream follow:
   - `recache_threshold` and `recache_ttl` are validated but have no effect: the
     binary protocol does not report an item's remaining TTL, so a value is
     regenerated on expiry, not before it.

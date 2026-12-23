@@ -237,7 +237,7 @@ export class Client {
   }
 
   /** @missingRailsArgs debug — PERMANENT */
-  async fetchWithLock<T>(
+  async fetchWithLock(
     key: string,
     {
       ttl = null,
@@ -250,7 +250,7 @@ export class Client {
       recacheThreshold?: unknown;
       reqOptions?: RequestOptions;
     } = {},
-    block?: () => T | Promise<T>,
+    block?: () => unknown,
   ): Promise<unknown> {
     for (;;) {
       try {
