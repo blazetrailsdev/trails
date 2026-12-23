@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Time } from "@blazetrails/date";
 import {
   AmbiguousTime,
+  DataSource,
   PeriodNotFound,
   Timestamp,
   Timezone,
   TimezoneOffset,
+  TZInfo,
 } from "../lib/index.js";
 import {
   assertArraySameItems,
@@ -14,9 +16,23 @@ import {
   timeTypesTest,
   type TimeTypesTimeHelper,
 } from "./support/test-utils.js";
+import { loadPath } from "./tzinfo-data2/load-path.js";
 
 // prettier-ignore
 describe("TCTimezoneLondon", () => {
+  let origDataSource: DataSource;
+
+  beforeAll(async () => {
+    Object.assign(TZInfo.loadPath, loadPath);
+    await TZInfo.DataSources.RubyDataSource.load();
+    origDataSource = DataSource.get();
+    DataSource.set(new TZInfo.DataSources.RubyDataSource());
+  });
+
+  afterAll(() => {
+    DataSource.set(origDataSource);
+  });
+
   it("2004", () => {
     const tz = Timezone.get("Europe/London");
 

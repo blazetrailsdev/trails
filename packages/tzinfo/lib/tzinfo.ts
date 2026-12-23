@@ -71,7 +71,6 @@ export {
   LinkedTimezoneInfo,
   OffsetTimezonePeriod,
   PeriodNotFound,
-  RubyCoreSupport,
   Timestamp,
   TimestampWithOffset,
   TimeWithOffset,
@@ -89,7 +88,6 @@ export {
 };
 
 export const TZInfo = {
-  RubyCoreSupport,
   VERSION,
   Timestamp,
   WithOffset,
@@ -154,6 +152,7 @@ export const TZInfo = {
   /** @noRailsEquivalent PERMANENT */
   loadPath: {} as Record<string, () => Promise<unknown>>,
 };
+constSet(TZInfo, "RubyCoreSupport", RubyCoreSupport);
 constSet(TopLevel, "TZInfo", TZInfo);
 
 declare module "@blazetrails/ruby-compat/object" {

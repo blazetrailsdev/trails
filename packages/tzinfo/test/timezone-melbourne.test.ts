@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Time } from "@blazetrails/date";
 import {
   AmbiguousTime,
@@ -20,10 +20,17 @@ import { loadPath } from "./tzinfo-data2/load-path.js";
 
 // prettier-ignore
 describe("TCTimezoneMelbourne", () => {
+  let origDataSource: DataSource;
+
   beforeAll(async () => {
     Object.assign(TZInfo.loadPath, loadPath);
     await TZInfo.DataSources.RubyDataSource.load();
+    origDataSource = DataSource.get();
     DataSource.set(new TZInfo.DataSources.RubyDataSource());
+  });
+
+  afterAll(() => {
+    DataSource.set(origDataSource);
   });
 
   it("2004", () => {
