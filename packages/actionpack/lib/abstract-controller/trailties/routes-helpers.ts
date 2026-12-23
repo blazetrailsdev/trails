@@ -128,7 +128,8 @@ Object.defineProperty(RoutesHelpers, "with", {
       for (const m of includedModules(cls)) {
         const source = typeof m === "function" ? (m as ClassModule).prototype : m;
         if (source === null || typeof source !== "object") continue;
-        for (const member of Object.values(Object.getOwnPropertyDescriptors(source))) {
+        for (const name of Object.getOwnPropertyNames(source)) {
+          const member = Object.getOwnPropertyDescriptor(source, name)!;
           if (typeof member.value === "function") includedMembers.add(member.value);
           if (member.get !== undefined) includedMembers.add(member.get);
         }
@@ -203,7 +204,8 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
   const superMethods = new Map<string, unknown>();
   for (const mod of includedModules(klass)) {
     const members = typeof mod === "function" ? (mod as ClassModule).prototype : (mod as object);
-    for (const [key, member] of Object.entries(Object.getOwnPropertyDescriptors(members))) {
+    for (const key of Object.getOwnPropertyNames(members)) {
+      const member = Object.getOwnPropertyDescriptor(members, key)!;
       const own = Object.getOwnPropertyDescriptor(proto, key);
       if (key === "constructor" || !own) continue;
       if (own.value === member.value && own.get === member.get) included.set(key, own);
@@ -211,7 +213,7 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
   }
   for (const [key, own] of included) {
     delete (proto as Record<string, unknown>)[key];
-    const seats: PropertyDescriptorMap = {};
+    const seats = Object.create(null) as PropertyDescriptorMap;
     rbSeatSuper(superclass, key, own.value, seats);
     for (const slot of Object.getOwnPropertySymbols(seats)) {
       superMethods.set(key, (seats as Record<symbol, PropertyDescriptor>)[slot].value);
@@ -220,7 +222,7 @@ export function inherited(klass: RoutesHelpersControllerClass, includePathHelper
   for (const mod of helpers) include(klass, mod);
   for (const [key, own] of included) {
     for (let method: unknown = own.value; typeof method === "function";) {
-      const seats: PropertyDescriptorMap = {};
+      const seats = Object.create(null) as PropertyDescriptorMap;
       rbSeatSuper(proto, key, method, seats);
       const [slot] = Object.getOwnPropertySymbols(seats);
       if (slot === undefined) break;

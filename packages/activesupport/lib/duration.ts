@@ -22,6 +22,8 @@ import {
   rbFloatTypeP,
 } from "@blazetrails/ruby-compat/numeric";
 import {
+  rbCFloat,
+  rbCInteger,
   rbCNumeric,
   rbObjRespondTo,
   rbFSend,
@@ -824,6 +826,11 @@ ActiveSupport.Duration = Duration;
 
 Object.defineProperty(rbCNumeric, Symbol.hasInstance, {
   value(this: typeof rbCNumeric, other: unknown): boolean {
+    /** @perf 50x — PERMANENT */
+    const isObject = typeof other === "object" && other !== null;
+    if (!isObject && this !== rbCNumeric && this !== rbCInteger && this !== rbCFloat) {
+      return false;
+    }
     return rbObjIsKindOf(other, this) || (other instanceof Duration && other.isA(this));
   },
 });
