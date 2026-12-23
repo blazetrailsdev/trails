@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Benchmark } from "../lib/benchmark.js";
 import { Logger } from "../lib/logger.js";
+import { rbObjIvarGet } from "../lib/object.js";
 import { StringIO } from "../lib/string-io.js";
 
 describe("Logger", () => {
@@ -31,6 +32,10 @@ describe("Logger", () => {
   it("with_level overrides the level for the block", () => {
     const logger = new Logger(null);
     expect(logger.withLevel(":fatal", () => logger.level)).toBe(Logger.FATAL);
+  });
+
+  it("holds progname in @progname", () => {
+    expect(rbObjIvarGet(new Logger(null, { progname: "app" }), "@progname")).toBe("app");
   });
 });
 

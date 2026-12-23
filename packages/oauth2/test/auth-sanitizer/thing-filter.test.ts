@@ -13,7 +13,6 @@ describe("Auth::Sanitizer::ThingFilter", () => {
 
   describe("FilteredAttributes integration", () => {
     const instance = new PoroClass("super-secret", "bolt");
-
     it("filters configured attributes in inspect", () => {
       expect(instance.inspect()).toContain("@secret=[FILTERED]");
       expect(instance.inspect()).toContain('@name="bolt"');

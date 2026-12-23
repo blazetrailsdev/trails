@@ -66,7 +66,7 @@ export class Logger {
 
   /** @noRailsEquivalent PERMANENT */
   set progname(progname: string | null) {
-    this._progname = progname;
+    rbObjIvarSet(this, "@progname", progname);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -296,5 +296,6 @@ export class Logger {
 }
 
 Logger.prototype.log = Logger.prototype.add;
+rbDeclareIvar(Logger, "@progname", "_progname");
 rbDeclareIvar(Logger, "@level", "_level");
 rbDeclareIvar(Logger, "@formatter", "_formatter");

@@ -9,11 +9,9 @@ import type { SanitizedLogger } from "../../lib/auth-sanitizer/sanitized-logger.
 
 class BareLogger {
   readonly messages: unknown[] = [];
-
   add(_severity: unknown, message: unknown = null, _progname: unknown = null): void {
     this.messages.push(message);
   }
-
   debug(msg: unknown = null, block?: () => unknown): void {
     this.messages.push(block ? block() : msg);
   }

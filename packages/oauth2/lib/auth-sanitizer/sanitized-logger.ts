@@ -148,11 +148,7 @@ Object.setPrototypeOf(
       return (...args: unknown[]) => receiver.methodMissing(name, ...args);
     },
     set(target, name, value, receiver: SanitizedLogger) {
-      if (
-        typeof name === "symbol" ||
-        !Object.hasOwn(receiver, "_logger") ||
-        !receiver.respondToMissing(`${name}=`)
-      ) {
+      if (typeof name === "symbol" || !Object.hasOwn(receiver, "_logger")) {
         return Reflect.set(target, name, value, receiver);
       }
       receiver.methodMissing(`${name}=`, value);

@@ -36,7 +36,6 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
 
       it("filters symbol labels", () => {
         const inspected = new DataClass({ ":id": 1, ":password_digest": "$2a$secret" }).inspect();
-
         expect(inspected).toContain("password_digest");
         expect(inspected).toMatch(/(?:password_digest:|:password_digest\s*=>)\s*\[FILTERED\]/);
         expect(inspected).not.toContain("$2a$secret");
@@ -44,14 +43,12 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
 
       it("filters string hash keys", () => {
         const inspected = new DataClass({ password_digest: "$2a$secret" }).inspect();
-
         expect(inspected).toMatch(/"password_digest"\s*=>\s*\[FILTERED\]/);
         expect(inspected).not.toContain("$2a$secret");
       });
 
       it("filters modern symbol key labels", () => {
         const inspected = new DataClass({ ":password_digest": "$2a$secret" }).inspect();
-
         /* eslint-disable vitest/no-conditional-in-test, vitest/no-conditional-expect -- filtered_attributes_spec.rb:70 branches on the Ruby version's Hash#inspect */
         if (inspected.includes("password_digest:")) {
           expect(inspected).toContain("password_digest: [FILTERED]");
@@ -65,12 +62,10 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
       it("only filters exact configured names", () => {
         try {
           DataClass.filteredAttributes("password");
-
           const inspected = new DataClass({
             ":password_digest": "$2a$secret",
             ":password": "plain",
           }).inspect();
-
           expect(inspected).toMatch(/(?:password:|:password\s*=>)\s*\[FILTERED\]/);
           expect(inspected).toContain("$2a$secret");
         } finally {

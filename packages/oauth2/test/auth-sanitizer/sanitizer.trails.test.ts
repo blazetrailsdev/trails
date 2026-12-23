@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Logger } from "@blazetrails/ruby-compat/logger";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { AUTH_SANITIZER as Sanitizer } from "../../lib/auth-sanitizer.js";
 
 describe("Auth::Sanitizer", () => {
-  it("filters a key wherever its snake_case or camelCase spelling is filtered", () => {
+  it("filters a key in its camelCase spelling", () => {
     const input = { clientSecret: "x", clientAssertion: "x", ":idToken": "x" };
     expect(Object.values(Sanitizer.sanitize(input) as object)).toEqual(Array(3).fill("[FILTERED]"));
-    expect(Sanitizer.sanitize({ clientId: "x" })).toEqual({ clientId: "x" });
-    expect(Sanitizer.sanitize({ my_key: "x" }, { filteredKeys: ["myKey"] })).toEqual({
-      my_key: "[FILTERED]",
-    });
     const string = `{"clientSecret":"abc"} {"clientSecret"=>"abc"} {clientSecret: "abc"} clientSecret=abc`;
     expect(Sanitizer.sanitize(string)).not.toContain("abc");
   });
@@ -18,6 +15,12 @@ describe("Auth::Sanitizer", () => {
   it("filters to the end of a value holding a character only JS counts as space or newline", () => {
     expect(Sanitizer.sanitize("token=a\u00a0b")).toBe("token=[FILTERED]");
     expect(Sanitizer.sanitize('{"token":"a\u2028b"}')).toBe('{"token":"[FILTERED]"}');
+  });
+
+  it("finds a word boundary where Ruby does", () => {
+    expect(Sanitizer.sanitize("ключ=abc", { filteredKeys: ["ключ"] })).toBe("ключ=[FILTERED]");
+    expect(Sanitizer.sanitize("étoken=abc")).toBe("étoken=abc");
+    expect(Sanitizer.sanitize("--k=2", { filteredKeys: ["--k"] })).toBe("--k=2");
   });
 
   it("writes a label holding $ as it is", () => {
@@ -35,10 +38,9 @@ describe("Auth::Sanitizer", () => {
   });
 
   it("filters a binary String and keeps its other bytes", () => {
-    const bytes = Uint8Array.from([0xff, ...new TextEncoder().encode("token=abc123&a=b")]);
-    expect(Sanitizer.sanitize(bytes)).toEqual(
-      Uint8Array.from([0xff, ...new TextEncoder().encode("token=[FILTERED]&a=b")]),
-    );
+    const bytes = (text: string) => Uint8Array.from([0xff, ...new TextEncoder().encode(text)]);
+    const result = Sanitizer.sanitize(bytes("token=abc123&a=é"), { label: "[ФИЛЬТР]" });
+    expect(result).toEqual(bytes("token=[ФИЛЬТР]&a=é"));
   });
 
   it("reads and writes the attributes of the wrapped logger through method_missing", () => {
@@ -48,6 +50,8 @@ describe("Auth::Sanitizer", () => {
     expect(underlying.datetimeFormat).toBe("%Y");
     expect(logger.datetimeFormat).toBe("%Y");
     expect(logger.isDebug()).toBe(true);
-    expect((logger as unknown as Record<string, unknown>).nonexistent).toBeUndefined();
+    const unknown = logger as unknown as Record<string, unknown>;
+    expect(unknown.nonexistent).toBeUndefined();
+    expect(() => (unknown.nonexistent = 1)).toThrow(NoMethodError);
   });
 });

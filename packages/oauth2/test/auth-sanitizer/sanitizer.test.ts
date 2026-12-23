@@ -44,7 +44,6 @@ describe("Auth::Sanitizer", () => {
         grant_type: "refresh_token",
         nested: [{ access_token: "also-private", keep: "visible" }],
       };
-
       const result = Sanitizer.sanitize(input);
       expect(result).toEqual({
         client_secret: "[FILTERED]",

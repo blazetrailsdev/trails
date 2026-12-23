@@ -1,10 +1,14 @@
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { Hash, hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { camelized, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
 import { scrub } from "@blazetrails/ruby-compat/string/scrub";
 import { Sanitizer } from "./core.js";
 import { ThingFilter } from "./thing-filter.js";
+
+const W = "[\\p{L}\\p{M}\\p{N}\\p{Pc}]";
+const B = `(?:(?<=${W})(?!${W})|(?<!${W})(?=${W}))`;
 
 export class ValueSanitizer {
   /** @internal */
@@ -16,12 +20,7 @@ export class ValueSanitizer {
   }: { filteredKeys?: unknown; label?: unknown; [option: string]: unknown } = {}) {
     filteredKeys = rbFArray(filteredKeys).flatMap((key) => {
       const name = rbObjAsString(key);
-      const camelized = name.replace(/_([a-z\d])/g, (_, c: string) => c.toUpperCase());
-      const underscored = name.replace(
-        /([a-z\d])([A-Z])/g,
-        (_, a: string, b: string) => `${a}_${b.toLowerCase()}`,
-      );
-      return [...new Set([name, camelized, underscored])];
+      return [...new Set([name, camelized(name)])];
     });
     this._thingFilter = new ThingFilter(filteredKeys, { label });
   }
@@ -43,8 +42,13 @@ export class ValueSanitizer {
     } else if (typeof value === "string") {
       return this.sanitizeString(value);
     } else if (value instanceof Uint8Array) {
-      const message = Array.from(value, (byte) => String.fromCharCode(byte)).join("");
-      return Uint8Array.from(this.sanitizeString(message), (char) => char.charCodeAt(0));
+      const chars = Array.from(value, (b) => String.fromCodePoint(b < 0x80 ? b : 0x100000 + b));
+      return Uint8Array.from(
+        Array.from(this.sanitizeString(chars.join(""))).flatMap((char) => {
+          const b = char.codePointAt(0)! - 0x100000;
+          return b >= 0x80 && b <= 0xff ? b : [...new TextEncoder().encode(char)];
+        }),
+      );
     } else {
       return value;
     }
@@ -77,18 +81,18 @@ export class ValueSanitizer {
       (_, $1: string, $2: string, $3: string, $4: string) =>
         `${$1}${$2}${$1}${$3}${$4}${this._thingFilter.label}${$4}`,
     );
-    const key = this._thingFilter.patternSource;
+    const key = regexpEscapeUnicode(this._thingFilter.patternSource);
     const label = this._thingFilter.label;
     sanitized = sanitized.replace(
       new RegExp(String.raw`((?:"(?:${key})"|:${key})[ \t-\r]*=>[ \t-\r]*")[^"]*(")`, "gi"),
       (_, $1: string, $2: string) => `${$1}${label}${$2}`,
     );
     sanitized = sanitized.replace(
-      new RegExp(String.raw`(?<!["'])((?:\b(?:${key})):[ \t-\r]*")[^"]*(")`, "gi"),
+      new RegExp(String.raw`(?<!["'])((?:${B}(?:${key})):[ \t-\r]*")[^"]*(")`, "giu"),
       (_, $1: string, $2: string) => `${$1}${label}${$2}`,
     );
     return sanitized.replace(
-      new RegExp(String.raw`(\b(?:${key})=)([^& \t-\r">]+)`, "gi"),
+      new RegExp(String.raw`(${B}(?:${key})=)([^& \t-\r">]+)`, "giu"),
       (_, $1: string) => `${$1}${label}`,
     );
   }
