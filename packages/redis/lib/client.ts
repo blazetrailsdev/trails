@@ -175,18 +175,16 @@ class _RawCommand extends Command {
 
 type SSLContext = InstanceType<typeof OpenSSL.SSL.SSLContext>;
 type TlsOptions = Exclude<NonNullable<RedisOptions["tls"]>, string>;
-type Pem = { toPem(): string };
 
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
 async function _tlsOptions(config: Config, context: SSLContext): Promise<Partial<RedisOptions>> {
-  const { ca, defaultPaths, minVersion, maxVersion } = await context._setup();
+  const { ca, defaultPaths, cert, key, ciphers, minVersion, maxVersion } = await context._setup();
   const roots = defaultPaths ? ((await getHttpAsync()).rootCertificates ?? []) : [];
-  const chain = [context.cert ?? [], context.extraChainCert ?? []].flat() as Pem[];
   const tls: TlsOptions = {
     ca: [...roots, ...(ca ?? [])],
-    cert: context.cert != null ? chain.map((cert) => cert.toPem()).join("") : undefined,
-    key: (context.key as Pem | null)?.toPem(),
-    ciphers: context.ciphers ?? undefined,
+    cert,
+    key,
+    ciphers,
     minVersion,
     maxVersion,
     secureOptions: context.options,
