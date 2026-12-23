@@ -1906,12 +1906,6 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "omniauth-oauth2",
         libPath: "lib/omniauth",
         testPath: "spec",
-        compareApi: false,
-        apiExcludedReason:
-          "packages/omniauth-oauth2 does not exist yet; omniauth-oauth2-strategy (RFC 0413) creates it.",
-        compareTests: false,
-        testsExcludedReason:
-          "packages/omniauth-oauth2 does not exist yet; omniauth-oauth2-strategy (RFC 0413) creates it.",
       },
     ],
   },

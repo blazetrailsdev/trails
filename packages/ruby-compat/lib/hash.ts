@@ -407,7 +407,7 @@ export function update<T>(
     const other = rbToHashType(arg);
     for (const [key, value] of other instanceof Map ? other : Object.entries(other)) {
       if (plain && key !== "__proto__") {
-        (hash as Record<string, T>)[key] = value;
+        hash[key] = value;
       } else if (hash instanceof Map) {
         hash.set(
           key,
@@ -706,6 +706,7 @@ export function hashAset<T>(hash: object, key: unknown, val: T): T | Promise<T> 
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
  */
 export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
+  if (hash instanceof Hash) return hash.deleteIf(block as never) as never;
   for (const key of Object.keys(hash)) {
     const rejected = block(key, hash[key]);
     if (rejected != null && rejected !== false) delete hash[key];
@@ -721,6 +722,7 @@ export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Recor
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#keep_if` (`vendor/ruby/v3.3.11/hash.c:2844`).
  */
 export function keepIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
+  if (hash instanceof Hash) return hash.keepIf(block as never) as never;
   for (const key of Object.keys(hash)) {
     const kept = block(key, hash[key]);
     if (kept == null || kept === false) delete hash[key];
@@ -1484,11 +1486,14 @@ export class Hash<K, V> extends Map<K, V> {
    * The `JSON.stringify` protocol: a `Map`'s entries are not properties, so
    * without it a Hash stringifies as `{}` where `Hash#to_json`
    * (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:430` `mHash_to_json`)
-   * writes each pair under its key's `to_s`, a Symbol's being its name.
+   * writes each pair under its key's `to_s`, a Symbol's being its name. An
+   * object lists integer-like keys first, so `JSON.generate`, which passes its
+   * `State`, gets the Hash itself and writes the pairs in insertion order.
    *
    * @noRailsEquivalent PERMANENT
    */
-  toJSON(): Record<string, V> {
+  toJSON(state?: unknown): Record<string, V> {
+    if (state !== null && typeof state === "object") return this as never;
     const result = Object.create(null) as Record<string, V>;
     for (const [key, value] of this) {
       result[isSymbol(key) ? symbolToS(key) : String(key)] = value;

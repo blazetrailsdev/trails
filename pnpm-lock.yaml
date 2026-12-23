@@ -2413,9 +2413,18 @@ importers:
 
   packages/oauth2:
     dependencies:
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
       '@blazetrails/hashie':
         specifier: workspace:*
         version: link:../hashie
+      '@blazetrails/jwt':
+        specifier: workspace:*
+        version: link:../jwt
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
@@ -2457,6 +2466,31 @@ importers:
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+
+  packages/omniauth-oauth2:
+    dependencies:
+      '@blazetrails/oauth2':
+        specifier: workspace:*
+        version: link:../oauth2
+      '@blazetrails/omniauth':
+        specifier: workspace:*
+        version: link:../omniauth
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@blazetrails/rack-session':
+        specifier: workspace:*
+        version: link:../rack-session
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
@@ -3874,6 +3908,9 @@ importers:
       '@blazetrails/omniauth':
         specifier: workspace:*
         version: link:../../packages/omniauth
+      '@blazetrails/omniauth-oauth2':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-oauth2
       '@blazetrails/omniauth-openid':
         specifier: workspace:*
         version: link:../../packages/omniauth-openid

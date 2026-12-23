@@ -382,6 +382,11 @@ const alias = {
   "@blazetrails/hashie": path.resolve(__dirname, "packages/hashie/lib/hashie.ts"),
   "@blazetrails/oauth2/": path.resolve(__dirname, "packages/oauth2/lib") + "/",
   "@blazetrails/oauth2": path.resolve(__dirname, "packages/oauth2/lib/oauth2.ts"),
+  "@blazetrails/omniauth-oauth2/": path.resolve(__dirname, "packages/omniauth-oauth2/lib") + "/",
+  "@blazetrails/omniauth-oauth2": path.resolve(
+    __dirname,
+    "packages/omniauth-oauth2/lib/omniauth-oauth2.ts",
+  ),
   "@blazetrails/omniauth-openid/": path.resolve(__dirname, "packages/omniauth-openid/lib") + "/",
   "@blazetrails/omniauth-openid": path.resolve(
     __dirname,
@@ -718,6 +723,10 @@ const aliasEntries = [
     replacement: path.resolve(__dirname, "packages/omniauth/lib/index.ts"),
   },
   {
+    find: /^@blazetrails\/omniauth-oauth2$/,
+    replacement: path.resolve(__dirname, "packages/omniauth-oauth2/lib/omniauth-oauth2.ts"),
+  },
+  {
     find: /^@blazetrails\/omniauth-openid$/,
     replacement: path.resolve(__dirname, "packages/omniauth-openid/lib/omniauth-openid.ts"),
   },
@@ -887,6 +896,7 @@ const RUNTIME_PACKAGES = [
   "net-smtp",
   "oauth2",
   "omniauth",
+  "omniauth-oauth2",
   "omniauth-openid",
   "parity",
   "pg",

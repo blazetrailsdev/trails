@@ -398,6 +398,16 @@ describe("Hash#delete_if", () => {
   });
 });
 
+describe("Hash#delete_if and Hash#keep_if on a Hash", () => {
+  it("are sent to the receiver", () => {
+    const hash = new Hash<string, number>().set("a", 1).set("b", 2);
+    expect(deleteIf(hash as never, (k) => k === "a")).toBe(hash);
+    expect([...hash.keys()]).toEqual(["b"]);
+    expect(keepIf(hash as never, (k) => k === "a")).toBe(hash);
+    expect(hash.size).toBe(0);
+  });
+});
+
 describe("Hash#keep_if", () => {
   it("mutates and returns the receiver, keeping the pairs the block answers truthily for", () => {
     const hash = { foo: 0, bar: 1, baz: 2 };

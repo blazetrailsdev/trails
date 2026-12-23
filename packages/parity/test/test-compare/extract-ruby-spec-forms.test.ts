@@ -39,6 +39,12 @@ describe("Ruby extractor minitest spec forms", () => {
         r.must_be :<, 3
       end
 
+      it "block_is_expected with a block" do
+        block_is_expected { get_token }.not_to raise_error
+        block_is_expected { get_token }.to raise_error(ArgumentError)
+        block_is_expected.to raise_error(ArgumentError)
+      end
+
       it "any instance expectations" do
         expect_any_instance_of(Foo).to receive(:bar)
         allow_any_instance_of(Foo).to receive(:baz)
@@ -65,6 +71,14 @@ describe("Ruby extractor minitest spec forms", () => {
 
   it("keeps must_be with an operand as an operator", () => {
     expect(cases["operators"]).toEqual({ count: 1, kinds: ["must_be"] });
+  });
+
+  it("reads block_is_expected with and without a block", () => {
+    expect(cases["block_is_expected with a block"].kinds).toEqual([
+      "expect_not_to_raise_error",
+      "expect_to_raise_error",
+      "expect_to_raise_error",
+    ]);
   });
 
   it("counts expect_any_instance_of as a receive expectation and allow_any_instance_of as none", () => {
