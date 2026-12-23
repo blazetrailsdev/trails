@@ -35,7 +35,9 @@ export type RedisOptions = Record<string, unknown> & {
   ssl?: boolean;
   sslParams?: Record<string, unknown>;
   role?: string;
-  sentinels?: { host?: string; port?: number }[];
+  sentinels?: (string | { host?: string; port?: number })[];
+  sentinelUsername?: string;
+  sentinelPassword?: string;
 };
 
 const SERVER_URL_OPTIONS = Object.freeze(["url", "host", "port", "path"]);

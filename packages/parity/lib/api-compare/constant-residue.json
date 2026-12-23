@@ -1790,6 +1790,7 @@
       "client.ts::PubSub",
       "client.ts::RedisClientConnectionError",
       "client.ts::RedisClientError",
+      "client.ts::SentinelConfig",
       "redis.ts::Redis"
     ],
     "unwalked": [

@@ -1,16 +1,14 @@
 import { once } from "node:events";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import {
-  Command,
-  Redis as IORedis,
-  ReplyError,
-  SentinelConnector,
-  type RedisOptions,
-} from "ioredis";
+import { Command, Redis as IORedis, ReplyError, type RedisOptions } from "ioredis";
 import { Decoder, RESP_TYPES } from "ioredis/built/resp/decoder.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { eachSlice } from "@blazetrails/ruby-compat/enumerable";
+import { fetch } from "@blazetrails/ruby-compat/hash";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getHttpAsync } from "@blazetrails/ruby-compat/http-adapter";
+import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
+import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { OpenSSL, verifyCertificateIdentity } from "@blazetrails/ruby-compat/openssl";
@@ -57,12 +55,15 @@ export class RedisClientConnectionError extends RedisClientError {}
 const CONNECTION_ERRORS = new Set([
   "RedisClient::ConnectionError",
   "RedisClient::CannotConnectError",
+  "RedisClient::FailoverError",
   "RedisClient::ReadTimeoutError",
   "RedisClient::ReadOnlyError",
 ]);
 
 const RETRYABLE_ERRORS = new Set([...CONNECTION_ERRORS, "RedisClient::ProtocolError"]);
 
+const CONNECTION_ERROR = "RedisClient::ConnectionError";
+const SENTINEL_DELAY = 0.25;
 const DEFAULT_RECONNECT_ATTEMPTS = 2;
 
 const COMMAND_ERRORS: Record<string, string> = {
@@ -197,7 +198,6 @@ async function _tlsOptions(config: Config, context: SSLContext): Promise<Partial
         ? undefined
         : new Error("certificate verify failed (hostname mismatch)"),
   };
-  if (config.sentinels != null) return { tls, sentinelTLS: tls };
   return { tls: { ...tls, ..._servername(config.host) } };
 }
 
@@ -207,32 +207,15 @@ function _servername(host: string | null | undefined): { servername?: string } {
   return { servername: host };
 }
 
-type Endpoint = { host?: string; port?: number };
-
-/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-class _SentinelConnector extends (SentinelConnector as unknown as new (options: unknown) => {
-  options: RedisOptions;
-  connectToSentinel(endpoint: Endpoint, options?: RedisOptions): unknown;
-  sentinelNatResolve(item: Endpoint | null): Endpoint | null;
-}) {
-  override connectToSentinel(endpoint: Endpoint, options?: RedisOptions): unknown {
-    const { sentinelTLS } = this.options;
-    const tls = sentinelTLS && { ...sentinelTLS, ..._servername(endpoint.host) };
-    return super.connectToSentinel(endpoint, { ...options, tls });
-  }
-
-  override sentinelNatResolve(item: Endpoint | null): Endpoint | null {
-    const resolved = super.sentinelNatResolve(item);
-    return resolved && { ...resolved, ..._servername(resolved.host) };
-  }
-}
-
 /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
 export class Config {
   readonly id: string | null;
-  readonly host: string | null;
-  readonly port: number | null;
-  readonly path: string | null;
+  /** @internal */
+  private _host: string | null;
+  /** @internal */
+  private _port: number | null;
+  /** @internal */
+  private _path: string | null;
   readonly db: number;
   readonly username: string | null;
   readonly password: string | null;
@@ -246,15 +229,9 @@ export class Config {
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   readonly reconnectAttempts: number[] | false;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  readonly sentinels: { host?: string; port?: number }[] | null;
-  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  readonly name: string | null;
-  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   readonly ssl: boolean;
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   readonly sslParams: Record<string, unknown> | null;
-  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
-  readonly role: string;
   /** @internal */
   private _sslContext: SSLContext | null = null;
 
@@ -267,26 +244,14 @@ export class Config {
     let username = (options.username as string | undefined) ?? null;
     let password = (options.password as string | undefined) ?? null;
     let ssl = Boolean(options.ssl);
-    let name = (options.name as string | undefined) ?? null;
-    if (options.sentinels != null) {
-      const role = options.role ?? "master";
-      if (!["master", "replica", "slave"].includes(role as string)) {
-        throw new ArgumentError(
-          `Expected role to be either :master or :replica, got: ${rbInspect(role)}`,
-        );
-      }
-    }
     const url = options.url as string | undefined;
     if (url != null) {
       const uri = new URL(url);
       if (uri.protocol === "unix:") {
         path = uri.pathname;
       } else if (uri.protocol === "redis:" || uri.protocol === "rediss:") {
-        if (!Object.hasOwn(options, "ssl") && options.sentinels == null) {
-          ssl = uri.protocol === "rediss:";
-        }
+        if (!Object.hasOwn(options, "ssl")) ssl = uri.protocol === "rediss:";
         if (uri.hostname && options.host == null) host = uri.hostname.replace(/^\[|\]$/g, "");
-        if (uri.hostname && options.sentinels != null) name ??= uri.hostname;
         if (uri.port && options.port == null) port = Number(uri.port);
         if (uri.username && options.username == null) username = decodeURIComponent(uri.username);
         if (uri.password && options.password == null) password = decodeURIComponent(uri.password);
@@ -296,36 +261,47 @@ export class Config {
         throw new ArgumentError(`Invalid URL: ${JSON.stringify(url)}`);
       }
     }
-    if (options.sentinels != null && name == null) {
-      throw new ArgumentError(
-        "RedisClient::SentinelConfig requires either a name or an url with a host",
-      );
-    }
     const timeout = Number(options.timeout ?? 1.0);
     this.id = (options.id as string | undefined) ?? null;
-    this.host = path == null ? host : null;
-    this.port = path == null ? port : null;
-    this.path = path;
+    this._host = path == null ? host : null;
+    this._port = path == null ? port : null;
+    this._path = path;
     this.db = db;
     this.username = username;
     this.password = password;
     this.ssl = ssl;
     this.sslParams = (options.sslParams as Config["sslParams"]) ?? null;
-    this.role = (options.role as string | undefined) ?? "master";
     this.protocol = Number(options.protocol ?? 3);
     this.connectTimeout = Number(options.connectTimeout ?? timeout);
     this.readTimeout = Number(options.readTimeout ?? timeout);
     this.writeTimeout = Number(options.writeTimeout ?? timeout);
-    let reconnectAttempts = options.reconnectAttempts ?? false;
-    if (options.sentinels != null && reconnectAttempts === false) {
-      reconnectAttempts = DEFAULT_RECONNECT_ATTEMPTS;
-    }
+    const reconnectAttempts = options.reconnectAttempts ?? false;
     this.reconnectAttempts =
       typeof reconnectAttempts === "number"
         ? new Array<number>(reconnectAttempts).fill(0)
         : (reconnectAttempts as number[] | false);
-    this.sentinels = (options.sentinels as Config["sentinels"]) ?? null;
-    this.name = name;
+  }
+
+  get host(): string | null {
+    return this._host;
+  }
+
+  get port(): number | null {
+    return this._port;
+  }
+
+  get path(): string | null {
+    return this._path;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  isResolved(): boolean {
+    return true;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  isSentinel(): this is SentinelConfig {
+    return false;
   }
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
@@ -393,16 +369,7 @@ export class Config {
   /** @internal */
   ioredisOptions(): RedisOptions {
     return {
-      ...(this.sentinels
-        ? {
-            sentinels: this.sentinels,
-            name: this.name ?? undefined,
-            role: this.role === "master" ? "master" : "slave",
-            Connector: _SentinelConnector as unknown as RedisOptions["Connector"],
-          }
-        : this.path != null
-          ? { path: this.path }
-          : { host: this.host!, port: this.port! }),
+      ...(this.path != null ? { path: this.path } : { host: this.host!, port: this.port! }),
       db: this.db,
       username: this.username ?? undefined,
       password: this.password ?? undefined,
@@ -410,13 +377,281 @@ export class Config {
       protocol: this.protocol === 2 ? 2 : 3,
       replyMapping: this.protocol === 2 ? undefined : "resp3",
       tls: this.ssl ? {} : undefined,
-      enableTLSForSentinelMode: this.ssl,
       connectTimeout: Math.ceil(this.connectTimeout * 1000),
       lazyConnect: true,
       retryStrategy: () => null,
       maxRetriesPerRequest: 0,
       enableOfflineQueue: true,
     };
+  }
+}
+
+type Reply = Record<string, string>;
+
+/** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+export class SentinelConfig extends Config {
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  readonly name: string;
+  /** @internal */
+  private _role: string;
+  /** @internal */
+  private _clientConfig: Record<string, unknown>;
+  /** @internal */
+  private _extraConfig: Record<string, unknown>;
+  /** @internal */
+  private _toListOfHash: ((reply: unknown) => Reply[]) | null = null;
+  /** @internal */
+  private _mutex = new Mutex();
+  /** @internal */
+  private _sentinels = new Map<Config, Client>();
+  /** @internal */
+  private _sentinelConfigs: Config[];
+  /** @internal */
+  private _config: Config | null = null;
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  constructor({
+    sentinels,
+    sentinelPassword = null,
+    sentinelUsername = null,
+    role = "master",
+    name = null,
+    url = null,
+    ...clientConfig
+  }: Record<string, unknown>) {
+    if (!["master", "replica", "slave"].includes(role as string)) {
+      throw new ArgumentError(
+        `Expected role to be either :master or :replica, got: ${rbInspect(role)}`,
+      );
+    }
+
+    if (url != null) {
+      const { username, password, db, host } = new Config({ url });
+      clientConfig = { username, password, db, ...clientConfig };
+      if (new URL(url as string).hostname) name ??= host;
+    }
+
+    if (name == null) {
+      throw new ArgumentError(
+        "RedisClient::SentinelConfig requires either a name or an url with a host",
+      );
+    }
+
+    if (clientConfig.reconnectAttempts == null || clientConfig.reconnectAttempts === false) {
+      clientConfig.reconnectAttempts = DEFAULT_RECONNECT_ATTEMPTS;
+    }
+    super(clientConfig);
+    this.name = name as string;
+    this._role = role as string;
+    this._clientConfig = clientConfig;
+    this._extraConfig = { username: sentinelUsername, password: sentinelPassword, db: null };
+    if (clientConfig.protocol === 2) {
+      this._toListOfHash = (reply) =>
+        Array.isArray(reply)
+          ? reply.map((l: string[]) => Object.fromEntries(eachSlice(l, 2)))
+          : (reply as Reply[]);
+    }
+    this._sentinelConfigs = this.sentinelsToConfigs(sentinels as unknown[]);
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  get sentinels(): Config[] {
+    return [...this._sentinelConfigs];
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async reset(): Promise<void> {
+    await this._mutex.synchronize(() => {
+      this._config = null;
+    });
+  }
+
+  override get host(): string | null {
+    return this._config != null ? this._config.host : this.name;
+  }
+
+  override get port(): number | null {
+    return this._config != null ? this._config.port : super.port;
+  }
+
+  override get path(): string | null {
+    return null;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  override async isRetryConnecting(attempt: number, error: RedisClientError): Promise<boolean> {
+    if (error.klass !== "RedisClient::ReadTimeoutError") await this.reset();
+    return super.isRetryConnecting(attempt, error);
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  override isSentinel(): this is SentinelConfig {
+    return true;
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  async checkRoleBang(role: unknown): Promise<void> {
+    if (this._role === "master") {
+      if (role !== "master") {
+        await this.sleep(SENTINEL_DELAY);
+        throw new RedisClientConnectionError(
+          "RedisClient::FailoverError",
+          "Expected to connect to a master, but the server is a replica",
+        );
+      }
+    } else if (role !== "slave") {
+      await this.sleep(SENTINEL_DELAY);
+      throw new RedisClientConnectionError(
+        "RedisClient::FailoverError",
+        "Expected to connect to a replica, but the server is a master",
+      );
+    }
+  }
+
+  /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
+  override isResolved(): boolean {
+    return this._config != null;
+  }
+
+  config(): Promise<Config> {
+    return this._mutex.synchronize(
+      async () =>
+        (this._config ??= await (this._role === "master"
+          ? this.resolveMaster()
+          : this.resolveReplica())),
+    );
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
+  sentinelsToConfigs(sentinels: unknown[]): Config[] {
+    return sentinels.map((sentinel) =>
+      typeof sentinel === "string"
+        ? new Config({ ...this._clientConfig, ...this._extraConfig, url: sentinel })
+        : new Config({ ...this._clientConfig, ...this._extraConfig, ...(sentinel as object) }),
+    );
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
+  async resolveMaster(): Promise<Config> {
+    try {
+      const config = await this.eachSentinel(async (sentinelClient) => {
+        const [host, port] =
+          ((await sentinelClient.call("SENTINEL", "get-master-addr-by-name", this.name)) as
+            string[] | null) ?? [];
+        if (host == null || port == null) return null;
+
+        await this.refreshSentinels(sentinelClient);
+
+        return new Config({ host, port: kernelInteger(port), ...this._clientConfig });
+      });
+      if (config != null) return config;
+    } catch (error) {
+      if (!(error instanceof RedisClientConnectionError)) throw error;
+      throw new RedisClientConnectionError(CONNECTION_ERROR, "No sentinels available");
+    }
+    throw new RedisClientConnectionError(
+      CONNECTION_ERROR,
+      `Couldn't locate a replica for role: ${this.name}`,
+    );
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
+  sentinelClient(sentinelConfig: Config): Client {
+    const client = this._sentinels.get(sentinelConfig) ?? sentinelConfig.newClient();
+    this._sentinels.set(sentinelConfig, client);
+    return client;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
+  async resolveReplica(): Promise<Config> {
+    try {
+      const config = await this.eachSentinel(async (sentinelClient) => {
+        const reply = await sentinelClient.call("SENTINEL", "replicas", this.name);
+        const replicas = (this._toListOfHash?.(reply) ?? (reply as Reply[])).filter((r) => {
+          const flags = String(r.flags ?? "").split(",");
+          return !(flags.includes("s_down") || flags.includes("o_down"));
+        });
+        if (replicas.length === 0) return null;
+
+        const replica = replicas[Math.floor(Math.random() * replicas.length)];
+        return new Config({
+          host: replica.ip,
+          port: kernelInteger(replica.port),
+          ...this._clientConfig,
+        });
+      });
+      if (config != null) return config;
+    } catch (error) {
+      if (!(error instanceof RedisClientConnectionError)) throw error;
+      throw new RedisClientConnectionError(CONNECTION_ERROR, "No sentinels available");
+    }
+    throw new RedisClientConnectionError(
+      CONNECTION_ERROR,
+      `Couldn't locate a replica for role: ${this.name}`,
+    );
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
+  async eachSentinel(
+    block: (sentinelClient: Client) => Promise<Config | null>,
+  ): Promise<Config | null> {
+    let lastError: RedisClientError | null = null;
+
+    for (const sentinelConfig of [...this._sentinelConfigs]) {
+      const sentinelClient = this.sentinelClient(sentinelConfig);
+      let success = true;
+      try {
+        const config = await block(sentinelClient);
+        if (config != null) return config;
+      } catch (error) {
+        if (!(error instanceof RedisClientError)) throw error;
+        lastError = error;
+        success = false;
+        await this.sleep(SENTINEL_DELAY);
+      } finally {
+        if (success) {
+          const others = this._sentinelConfigs.filter((other) => other !== sentinelConfig);
+          this._sentinelConfigs = [sentinelConfig, ...others];
+        }
+        sentinelClient.close();
+      }
+    }
+
+    if (lastError != null) throw lastError;
+    return null;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
+  async refreshSentinels(sentinelClient: Client): Promise<void> {
+    const reply = await sentinelClient.call("SENTINEL", "sentinels", this.name);
+    const sentinels = (this._toListOfHash?.(reply) ?? (reply as Reply[])).map((sentinel) => ({
+      host: fetch(sentinel, "ip"),
+      port: kernelInteger(fetch(sentinel, "port")),
+    }));
+    const newSentinels = sentinels.filter(
+      ({ host, port }) =>
+        !this._sentinelConfigs.some((config) => config.host === host && config.port === port),
+    );
+
+    this._sentinelConfigs.push(...this.sentinelsToConfigs(newSentinels));
   }
 }
 
@@ -537,8 +772,8 @@ export class Client {
     return new Config({ protocol, ...kwargs });
   }
 
-  static sentinel({ protocol = 3, ...kwargs }: Record<string, unknown> = {}): Config {
-    return new Config({ protocol, ...kwargs });
+  static sentinel({ protocol = 3, ...kwargs }: Record<string, unknown> = {}): SentinelConfig {
+    return new SentinelConfig({ protocol, ...kwargs });
   }
 
   /** @missingRailsName class — PERMANENT */
@@ -549,6 +784,7 @@ export class Client {
     const redisError = this.translateErrorClass(error.klass, { mapping });
     const translated = new redisError(error.message);
     translated.stack = error.stack;
+    translated.cause = error;
     throw translated;
   }
 
@@ -578,6 +814,8 @@ export class Client {
   private _raw: IORedis;
   /** @internal */
   private _inheritSocket = false;
+  /** @internal */
+  private _closing = false;
   /** @internal */
   private _disableReconnection = false;
 
@@ -628,11 +866,19 @@ export class Client {
     return this.config.password;
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it
+   */
+  call(...command: unknown[]): Promise<unknown> {
+    return this.ensureConnected(() =>
+      this.send(command, Math.ceil(this.config.readTimeout * 1000)),
+    );
+  }
+
   async callV(command: unknown[], block?: Block): Promise<unknown> {
     try {
-      const reply = await this.ensureConnected(() =>
-        this.send(command, Math.ceil(this.config.readTimeout * 1000)),
-      );
+      const reply = await this.call(...command);
       return block ? block(reply) : reply;
     } catch (rawError) {
       if (!(rawError instanceof RedisClientError)) throw rawError;
@@ -687,16 +933,14 @@ export class Client {
   ): Promise<unknown[] | null> {
     try {
       if (watch != null) {
-        const call = (command: unknown[]) =>
-          this.ensureConnected(() => this.send(command, Math.ceil(this.config.readTimeout * 1000)));
         return await this.ensureConnected(async () => {
-          await call(["watch", ...watch]);
+          await this.call("watch", ...watch);
           try {
             const transaction = new Pipeline();
             await block(transaction);
             return await this.execPipeline(transaction, true, true);
           } catch (error) {
-            if (this.isConnected()) await call(["unwatch"]);
+            if (this.isConnected()) await this.call("unwatch");
             throw error;
           }
         }, false);
@@ -738,7 +982,10 @@ export class Client {
 
   /** @noRailsEquivalent CONVERGEABLE port-redis-client-and-rebase-redis-on-it */
   close(): void {
-    if (this._raw.status !== "wait" && this._raw.status !== "end") this._raw.disconnect();
+    if (this._raw.status !== "wait" && this._raw.status !== "end") {
+      this._closing = true;
+      this._raw.disconnect();
+    }
   }
 
   inheritSocketBang(): void {
@@ -753,12 +1000,32 @@ export class Client {
     const condition = (this._raw as unknown as { condition?: { select?: number } }).condition;
     if (condition != null) condition.select = this.config.db;
     const context = await this.config.sslContext();
+    if (this.config.isSentinel()) {
+      try {
+        const { host, port } = await this.config.config();
+        Object.assign(this._raw.options, { host, port });
+      } catch (error) {
+        if (!(error instanceof RedisClientConnectionError)) throw error;
+        throw new RedisClientConnectionError("RedisClient::CannotConnectError", error.message);
+      }
+    }
     try {
       if (context != null)
         Object.assign(this._raw.options, await _tlsOptions(this.config, context));
       await this._raw.connect();
+      if (this.config.isSentinel()) {
+        const reply = await this.send(["ROLE"], Math.ceil(this.config.readTimeout * 1000));
+        await this.config.checkRoleBang(Array.isArray(reply) ? reply[0] : reply);
+      }
     } catch (error) {
       if (this._raw.status !== "end") this._raw.disconnect();
+      if (
+        error instanceof RedisClientError &&
+        (!(error instanceof RedisClientConnectionError) ||
+          error.klass === "RedisClient::FailoverError")
+      ) {
+        throw error;
+      }
       throw new RedisClientConnectionError(
         "RedisClient::CannotConnectError",
         (error as Error).message,
@@ -785,6 +1052,8 @@ export class Client {
     } else if (retryable !== false) {
       for (let attempt = 0; ; attempt++) {
         try {
+          if (this._closing) await _close(this._raw);
+          this._closing = false;
           if (this._raw.status === "wait" || this._raw.status === "end") await this.connect();
           return await block();
         } catch (error) {
