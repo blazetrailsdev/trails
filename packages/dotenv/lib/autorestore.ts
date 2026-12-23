@@ -4,15 +4,7 @@ import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { Dotenv } from "./dotenv.js";
 
 if ("__vitest_worker__" in globalThis) {
-  const { afterEach, beforeAll } = await import("vitest");
-
-  beforeAll(() => {
-    Dotenv.save();
-  });
-
-  afterEach(() => {
-    Dotenv.restore();
-  });
+  await import("@blazetrails/dotenv/testing/autorestore");
 }
 
 onLoad("active_support_test_case", () => {
