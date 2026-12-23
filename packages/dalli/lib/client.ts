@@ -13,6 +13,7 @@ import {
   rbObjClassname,
   rbObjId,
   toS,
+  rtest,
 } from "@blazetrails/ruby-compat/object";
 import {
   Dalli,
@@ -265,7 +266,7 @@ export class Client {
       try {
         return await block();
       } finally {
-        if (!this._options.deferDrain) {
+        if (!rtest(this._options.deferDrain)) {
           for (const s of this._ring?.servers ?? []) {
             if (!s.isQuietResponsesPending()) continue;
 

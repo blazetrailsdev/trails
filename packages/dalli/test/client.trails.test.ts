@@ -177,7 +177,7 @@ describe("Dalli::Client#get_with_metadata", () => {
     const found = { value: null, cas: 0, wonRecache: false, stale: false, lostRecache: false };
 
     expect(await dc.getWithMetadata("k")).toEqual({ ...found, miss: true });
-    const options = { returnHitStatus: true, returnLastAccess: true, returnTtlRemaining: true };
+    const options = { returnHitStatus: 0, returnLastAccess: "", returnTtlRemaining: true };
     const fields = { hitBefore: null, lastAccess: null, ttlRemaining: null };
     expect(await dc.getWithMetadata("k", options)).toEqual({ ...found, miss: true, ...fields });
     await expect(dc.getWithMetadata("k", { recacheTtl: "x" })).rejects.toThrow(ArgumentError);

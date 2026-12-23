@@ -32,8 +32,8 @@ describe("Quiet behavior", () => {
       return dc;
     }
 
-    function assertOperator(o1: Thread, op: "[]", o2: string) {
-      expect(o1 === Thread.current() && op === "[]" && Fiber.get(o2)).toBeTruthy();
+    function assertOperator(o1: typeof Fiber, _operator: "[]", o2: string) {
+      expect(o1.get(o2)).toBeTruthy();
     }
 
     it("supports the use of set in a quiet block", async () => {
@@ -42,7 +42,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         expect(await dc.set(key, value)).toBeNull();
       });
@@ -84,7 +84,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         expect(await dc.add(key, value)).toBeNull();
 
@@ -104,7 +104,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         expect(await dc.replace(key, value)).toBeNull();
 
@@ -124,7 +124,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         expect(await dc.delete(existing)).toBeNull();
 
@@ -144,7 +144,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         expect(await dc.append(key, "abc")).toBeNull();
       });
@@ -161,7 +161,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         expect(await dc.prepend(key, "abc")).toBeNull();
       });
@@ -178,7 +178,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         expect(await dc.incr(key, incr)).toBeNull();
       });
@@ -195,7 +195,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         expect(await dc.decr(key, incr)).toBeNull();
       });
@@ -209,7 +209,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.quiet(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         const arr = await dc.flush(90);
 
@@ -230,7 +230,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.multi(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         await dc.delete("non_existent_key");
       });
@@ -251,7 +251,7 @@ describe("Quiet behavior", () => {
 
       expect(Fiber.get(QUIET)).toBeFalsy();
       await dc.multi(async () => {
-        assertOperator(Thread.current(), "[]", QUIET);
+        assertOperator(Fiber, "[]", QUIET);
 
         await expect(dc.get("a")).rejects.toThrow(NotPermittedMultiOpError);
       });

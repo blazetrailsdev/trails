@@ -22,7 +22,7 @@ import {
 import { ServerConfigParser } from "./server-config-parser.js";
 import { StringMarshaller } from "./string-marshaller.js";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
-import { isPlainHash, rbInspect } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { ServersArgNormalizer } from "../servers-arg-normalizer.js";
 import { TtlSanitizer } from "./ttl-sanitizer.js";
 import { ValueMarshaller } from "./value-marshaller.js";
@@ -336,7 +336,7 @@ export class Base {
         return this.isNoCas(args[1]);
       case "metaGet": {
         const options = args[1] as RequestOptions;
-        return !(options != null && (options.vivifyTtl != null || options.recacheTtl != null));
+        return !(options != null && (rtest(options.vivifyTtl) || rtest(options.recacheTtl)));
       }
       default:
         return Base.RESEND_SAFE_OPS.includes(opkey);
@@ -451,7 +451,10 @@ export class Base {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  async finishWrite(key: string, frameAndOpaque: [Buffer, number]): Promise<MemjsResponse | null> {
+  async performUnlessQuiet(
+    key: string,
+    frameAndOpaque: [Buffer, number],
+  ): Promise<MemjsResponse | null> {
     if (!this.isQuiet()) return await this.perform(key, frameAndOpaque);
 
     const [request] = frameAndOpaque;
@@ -540,9 +543,9 @@ export class Base {
       lostRecache: false,
       miss,
     };
-    if (options.returnHitStatus) result.hitBefore = null;
-    if (options.returnLastAccess) result.lastAccess = null;
-    if (options.returnTtlRemaining) result.ttlRemaining = null;
+    if (rtest(options.returnHitStatus)) result.hitBefore = null;
+    if (rtest(options.returnLastAccess)) result.lastAccess = null;
+    if (rtest(options.returnTtlRemaining)) result.ttlRemaining = null;
     if (!miss) result.value = this.retrieve(response, this.isRawRequest(options));
     else if (this.isCacheNils(options)) result.value = NOT_FOUND;
     return result;
@@ -609,7 +612,7 @@ export class Base {
     options: RequestOptions = {},
   ): Promise<number | bigint | false | null> {
     const request = this.storageFrame(mode, key, rawValue, ttl, cas, options);
-    const response = await this.finishWrite(key, request);
+    const response = await this.performUnlessQuiet(key, request);
     if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
@@ -648,7 +651,7 @@ export class Base {
     value: string | Bytes,
     _options: RequestOptions = null,
   ): Promise<boolean | null> {
-    const response = await this.finishWrite(key, frame(mode, key, "", value));
+    const response = await this.performUnlessQuiet(key, frame(mode, key, "", value));
     if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
@@ -667,7 +670,7 @@ export class Base {
     cas: number | bigint | null,
     _options: RequestOptions = null,
   ): Promise<boolean | null> {
-    const response = await this.finishWrite(key, frame(DELETE, key, "", "", cas));
+    const response = await this.performUnlessQuiet(key, frame(DELETE, key, "", "", cas));
     if (response === null) return null;
     switch (response.header.status) {
       case SUCCESS:
@@ -716,7 +719,7 @@ export class Base {
     extras.writeBigUInt64BE(BigInt(initial ?? 0), 8);
     if (initial == null) extras.writeUInt32BE(0xffffffff, 16);
     else extras.writeInt32BE(TtlSanitizer.sanitize(ttl), 16);
-    const response = await this.finishWrite(
+    const response = await this.performUnlessQuiet(
       key,
       frame(incr ? INCREMENT : DECREMENT, key, extras, ""),
     );
@@ -735,7 +738,7 @@ export class Base {
   async flush(delay = 0): Promise<true | null> {
     const extras = Buffer.alloc(4);
     extras.writeUInt32BE(delay);
-    const response = await this.finishWrite("", frame(FLUSH, "", extras, ""));
+    const response = await this.performUnlessQuiet("", frame(FLUSH, "", extras, ""));
     if (response === null) return null;
     const { status } = response.header;
     if (status !== SUCCESS) throw new ServerError(`flush failed: status ${status}`);
