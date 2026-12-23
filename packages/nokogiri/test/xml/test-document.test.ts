@@ -410,6 +410,16 @@ describe("Nokogiri::XML::Document decorators (trails)", () => {
     doc.dispose();
   });
 
+  it("decorate adds no instance variable", () => {
+    const doc = Document.parse("<root/>");
+    const node = doc.root!;
+    const ivars = Object.keys(node);
+    doc.decorators(Node).push({ decorated: () => "yes" });
+    doc.decorate(node);
+    expect(Object.keys(node)).toEqual(ivars);
+    doc.dispose();
+  });
+
   it("decorate is a no-op before any decorator is registered", () => {
     const doc = Document.parse("<root/>");
     const node = doc.root!;

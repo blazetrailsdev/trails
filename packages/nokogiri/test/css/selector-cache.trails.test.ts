@@ -6,15 +6,13 @@ const key = (selector: string, options: ConstructorParameters<typeof XPathVisito
   SelectorCache.key({ selector, visitor: new XPathVisitor(options) });
 
 describe("Nokogiri::CSS::SelectorCache", () => {
-  it("key is the same for equal selectors and configs, whatever the namespace order", () => {
-    expect(key("a")).toBe(key("a"));
-    expect(key("a", { namespaces: { x: "1", y: "2" } })).toBe(
-      key("a", { namespaces: { y: "2", x: "1" } }),
-    );
+  it("finds a stored selector by an equal config, whatever the namespace order", () => {
+    SelectorCache.set(key("a", { namespaces: { x: "1", y: "2" } }), ["//a"]);
+    expect(SelectorCache.get(key("a", { namespaces: { y: "2", x: "1" } }))).toEqual(["//a"]);
   });
 
-  it("key differs when the selector or any config value differs", () => {
-    const keys = [
+  it("keeps an entry for each selector and config", () => {
+    const keys = () => [
       key("a"),
       key("b"),
       key("a", { prefix: "./" }),
@@ -25,20 +23,31 @@ describe("Nokogiri::CSS::SelectorCache", () => {
       key("a", { namespaces: { x: "2" } }),
       key("a", { namespaces: { y: "1" } }),
     ];
-    expect(new Set(keys).size).toBe(keys.length);
+    SelectorCache.clearCache();
+    keys().forEach((k, i) => {
+      expect(SelectorCache.get(k)).toBeUndefined();
+      SelectorCache.set(k, [String(i)]);
+    });
+    expect(keys().map((k) => SelectorCache.get(k))).toEqual(keys().map((_, i) => [String(i)]));
   });
 
-  it("key does not change when the caller's namespaces do", () => {
+  it("does not follow a change to the caller's namespaces", () => {
     const namespaces: Record<string, string> = { x: "1" };
-    const before = key("mutated", { namespaces });
+    SelectorCache.set(key("mutated", { namespaces }), ["//mutated"]);
     namespaces.x = "2";
-    expect(key("mutated", { namespaces })).not.toBe(before);
-    expect(key("mutated", { namespaces: { x: "1" } })).toBe(before);
+    expect(SelectorCache.get(key("mutated", { namespaces }))).toBeUndefined();
+    expect(SelectorCache.get(key("mutated", { namespaces: { x: "1" } }))).toEqual(["//mutated"]);
+  });
+
+  it("retains a key only once it is set", () => {
+    expect(key("unset")).not.toBe(key("unset"));
+    const stored = key("unset");
+    SelectorCache.set(stored, ["//unset"]);
+    expect(key("unset")).toBe(stored);
   });
 
   it("clear_cache drops the cached expressions", () => {
     SelectorCache.set(key("a"), ["//a"]);
-    expect(SelectorCache.get(key("a"))).toEqual(["//a"]);
     SelectorCache.clearCache();
     expect(SelectorCache.get(key("a"))).toBeUndefined();
   });

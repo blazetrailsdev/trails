@@ -63,6 +63,14 @@ describe("XPathContext", () => {
     expect(() => context.evaluate("//*[nokogiri-builtin:local-name-is('p')]")).toThrow(SyntaxError);
   });
 
+  it("asks the handler for a function before the builtins", () => {
+    const doc = Document.parse("<p>1</p>");
+    const handler = { "local-name-is": () => false };
+    const expression = "count(//*[nokogiri-builtin:local-name-is('p')])";
+    expect(new XPathContext(doc).evaluate(expression)).toBe(1);
+    expect(new XPathContext(doc).evaluate(expression, handler)).toBe(0);
+  });
+
   it("answers numbers, strings and booleans", () => {
     const doc = Document.parse(html, null, null, {});
     const context = new XPathContext(doc);

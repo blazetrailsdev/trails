@@ -5,11 +5,11 @@ type Namespaces = XPathVisitor["namespaces"];
 type Key = readonly [selector: string, config: ReturnType<XPathVisitor["config"]>];
 
 let cache = new Map<Key, string[]>();
-/** @perf 6x — PERMANENT */
-const _keys = new Map<string, Key[]>();
+/** @perf 5x — PERMANENT */
+const keys = new Map<string, Key[]>();
 
-/** @perf 6x — PERMANENT */
-function _sameNamespaces(a: Namespaces, b: Namespaces): boolean {
+/** @perf 5x — PERMANENT */
+function sameNamespaces(a: Namespaces, b: Namespaces): boolean {
   if (a === b) return true;
   if (a === null || b === null) return false;
   const prefixes = Object.keys(a);
@@ -25,12 +25,15 @@ export const SelectorCache = {
   },
 
   set(key: Key, value: string[]): string[] {
+    const stored = keys.get(key[0]);
+    if (stored === undefined) keys.set(key[0], [key]);
+    else if (!stored.includes(key)) stored.push(key);
     cache.set(key, value);
     return value;
   },
 
   clearCache(createNewObject = false): void {
-    _keys.clear();
+    keys.clear();
     if (createNewObject) {
       cache = new Map();
     } else {
@@ -40,25 +43,18 @@ export const SelectorCache = {
 
   key({ selector, visitor }: { selector: string; visitor: XPathVisitor }): Key {
     const config = visitor.config();
-    let interned = _keys.get(selector);
-    if (interned === undefined) _keys.set(selector, (interned = []));
-    for (const key of interned) {
-      const other = key[1];
-      if (
-        other.builtins === config.builtins &&
-        other.doctype === config.doctype &&
-        other.prefix === config.prefix &&
-        _sameNamespaces(other.namespaces, config.namespaces)
-      ) {
-        return key;
-      }
-    }
-    const key: Key = [
-      selector,
-      { ...config, namespaces: config.namespaces && { ...config.namespaces } },
-    ];
-    interned.push(key);
-    return key;
+    const stored = keys
+      .get(selector)
+      ?.find(
+        ([, other]) =>
+          other.builtins === config.builtins &&
+          other.doctype === config.doctype &&
+          other.prefix === config.prefix &&
+          sameNamespaces(other.namespaces, config.namespaces),
+      );
+    return (
+      stored ?? [selector, { ...config, namespaces: config.namespaces && { ...config.namespaces } }]
+    );
   },
 };
 

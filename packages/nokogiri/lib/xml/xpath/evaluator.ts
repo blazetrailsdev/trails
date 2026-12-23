@@ -1,8 +1,6 @@
 import { SyntaxError } from "./syntax-error.js";
 
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
-/** @noRailsEquivalent PERMANENT */
-export const NOKOGIRI_BUILTIN_URI = "https://www.nokogiri.org/default_ns/ruby/builtins";
 
 export type NodeKind =
   | "root"
@@ -721,7 +719,7 @@ class Evaluator<N> {
     }
   }
 
-  /** @perf 3x — PERMANENT */
+  /** @perf 1.5x — PERMANENT */
   private test(ast: Ast, node: N, position: number, size: number): boolean {
     if (ast.type === "path" && !ast.absolute && ast.filter === null && ast.steps.length === 1) {
       const step = ast.steps[0];
@@ -961,14 +959,6 @@ class Evaluator<N> {
   ): Value<N> {
     if (ast.name === "not" && ast.args.length === 1) {
       return !this.test(ast.args[0], node, position, size);
-    }
-    if (
-      ast.name === "nokogiri-builtin:local-name-is" &&
-      ast.args.length === 1 &&
-      ast.args[0].type === "literal" &&
-      this.ctx.namespaces.get("nokogiri-builtin") === NOKOGIRI_BUILTIN_URI
-    ) {
-      return this.tree.localName(node) === ast.args[0].value;
     }
     let resolved = this.functionCache.get(ast);
     if (resolved === undefined) {
