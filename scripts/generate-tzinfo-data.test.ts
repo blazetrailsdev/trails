@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,4 +38,27 @@ describe("generate-tzinfo-data", () => {
       await rm(out, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it("replaces the last run's files in place and removes those it no longer writes", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "tzinfo-data2-"));
+    const out = path.join(dir, "tzinfo-data");
+    try {
+      const written = await generate(SRC, out, null, "js");
+      const loadPath = path.join(out, "load-path.js");
+      const text = await readFile(loadPath, "utf8");
+      await writeFile(loadPath, "stale");
+      await writeFile(path.join(out, "gone.js"), "stale");
+      expect(await generate(SRC, out, null, "js")).toEqual(written);
+      expect(await readFile(loadPath, "utf8")).toBe(text);
+      const files = await readdir(dir, { withFileTypes: true, recursive: true });
+      expect(
+        files
+          .filter((e) => e.isFile())
+          .map((e) => path.join(e.parentPath, e.name))
+          .sort(),
+      ).toEqual(written);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

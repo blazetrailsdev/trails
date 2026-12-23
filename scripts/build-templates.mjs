@@ -231,9 +231,13 @@ async function compilerClosure(packages) {
  * @param {string[]} step
  * @param {string} [packages]
  */
-export async function stepHash([name, script], packages = PACKAGES, memo = new Map()) {
+export async function stepHash(
+  [name, script],
+  packages = PACKAGES,
+  memo = new Map(),
+  io = IO[`${name} ${script}`],
+) {
   const cwd = path.join(packages, name);
-  const io = IO[`${name} ${script}`];
   const manifest = JSON.parse(await readFile(path.join(cwd, "package.json"), "utf8"));
   for (const out of io.outputs) {
     try {
@@ -259,10 +263,10 @@ export async function stepHash([name, script], packages = PACKAGES, memo = new M
 export async function runCached(
   step,
   run,
-  { packages = PACKAGES, stamps = STAMPS, log = console.log, memo = new Map() } = {},
+  { packages = PACKAGES, stamps = STAMPS, log = console.log, memo = new Map(), io } = {},
 ) {
   const stamp = path.join(stamps, step.join("-").replace(/[/:]/g, "-"));
-  const before = await stepHash(step, packages, memo);
+  const before = await stepHash(step, packages, memo, io);
   if (before !== null && (await readFile(stamp, "utf8").catch(() => null)) === before) {
     log(`${step.join(" ")}: unchanged`);
     return 0;
@@ -270,7 +274,7 @@ export async function runCached(
   await rm(stamp, { force: true });
   const code = await run(step);
   if (code !== 0) return code;
-  const after = await stepHash(step, packages, new Map());
+  const after = await stepHash(step, packages, new Map(), io);
   if (after !== null) {
     await mkdir(stamps, { recursive: true });
     await writeFile(stamp, after);
