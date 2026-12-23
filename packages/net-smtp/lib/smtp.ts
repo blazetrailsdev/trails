@@ -851,11 +851,13 @@ export const SMTPSession = SMTP;
 
 async function _startSsl(io: Connection, options: HttpSslOptions): Promise<void> {
   const hostname = options.sslHostAddress!;
-  const { ca, defaultPaths, minVersion, maxVersion } = options;
+  const { ca, defaultPaths, cert, key, ciphers, minVersion, maxVersion } = options;
   io.options.tls = {
     ...(ca != null ? { ca: defaultPaths ? [...rootCertificates, ...ca] : ca } : {}),
     rejectUnauthorized: options.verifyPeer,
     secureOptions: options.options,
+    ...(cert !== undefined ? { cert, key } : {}),
+    ...(ciphers !== undefined ? { ciphers } : {}),
     ...(minVersion !== undefined ? { minVersion } : {}),
     ...(maxVersion !== undefined ? { maxVersion } : {}),
     ...(isIP(hostname) === 0 ? { servername: hostname } : {}),

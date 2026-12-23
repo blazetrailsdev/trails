@@ -25,6 +25,19 @@ describe("TimerTask", () => {
     expect(runs).toBe(after);
   });
 
+  it("execution_interval= takes effect on the next run, and rejects a non-positive value", async () => {
+    const task = new TimerTask({ executionInterval: 0.03 }, (self) => {
+      runs += 1;
+      self.executionInterval = 60;
+    });
+    let runs = 0;
+    expect(() => (task.executionInterval = 0)).toThrow("must be greater than zero");
+    task.execute();
+    await sleep(200);
+    task.shutdown();
+    expect([runs, task.executionInterval]).toEqual([1, 60]);
+  });
+
   it("posts each run to the given executor", async () => {
     let posts = 0;
     let runs = 0;

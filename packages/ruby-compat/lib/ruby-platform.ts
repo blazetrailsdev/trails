@@ -54,6 +54,22 @@ export function RUBY_ENGINE(): string {
 export const RUBY_VERSION = "3.3.11";
 
 /**
+ * `RUBY_PATCHLEVEL` (`vendor/ruby/v3.3.11/version.c:108`), of the MRI version
+ * {@link RUBY_VERSION} names.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const RUBY_PATCHLEVEL = 205;
+
+/**
+ * `RUBY_RELEASE_DATE` (`vendor/ruby/v3.3.11/version.c:99`), of the MRI version
+ * {@link RUBY_VERSION} names.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export const RUBY_RELEASE_DATE = "2026-03-26";
+
+/**
  * `RUBY_DESCRIPTION` (`vendor/ruby/v3.3.11/version.c:177`): the version and
  * the platform, without MRI's release date and revision, which a JS host has
  * no value for. A function, as {@link RUBY_PLATFORM} is.

@@ -28,8 +28,7 @@ type Executor = { post(task: () => unknown): unknown };
  * @noRailsEquivalent PERMANENT
  */
 export class TimerTask {
-  /** @noRailsEquivalent PERMANENT */
-  readonly executionInterval: number;
+  private _executionInterval!: number;
   private readonly _runNow: boolean;
   private readonly _executor: Executor;
   private readonly _task: (task: TimerTask) => unknown;
@@ -53,13 +52,24 @@ export class TimerTask {
     task: (task: TimerTask) => unknown,
   ) {
     if (typeof task !== "function") throw new ArgumentError("no block given");
-    if (!(executionInterval > 0)) {
-      throw new ArgumentError("execution_interval must be greater than zero");
-    }
     this.executionInterval = executionInterval;
     this._runNow = runNow;
     this._executor = executor ?? globalIoExecutor();
     this._task = task;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  get executionInterval(): number {
+    return this._executionInterval;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  set executionInterval(value: number) {
+    if (!(value > 0)) {
+      throw new ArgumentError("must be greater than zero");
+    } else {
+      this._executionInterval = value;
+    }
   }
 
   /** @noRailsEquivalent PERMANENT */
