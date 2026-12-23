@@ -41,9 +41,7 @@ describe("Auth::Sanitizer::FilteredAttributes", () => {
     });
 
     it("keeps the inspect output shape provided by super", () => {
-      expect(instance.inspect()).toSatisfy((actual: string) =>
-        actual.startsWith(`#<${PoroClass.name}:0x`),
-      );
+      expect(instance.inspect()).toStartWith(`#<${PoroClass.name}:0x`);
       expect(instance.inspect()).toContain("@secret=[FILTERED]");
       expect(instance.inspect()).toContain('@name="bolt"');
     });

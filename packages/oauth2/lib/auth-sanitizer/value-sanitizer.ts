@@ -6,9 +6,6 @@ import { scrub } from "@blazetrails/ruby-compat/string/scrub";
 import { Sanitizer } from "./core.js";
 import { ThingFilter } from "./thing-filter.js";
 
-const underscore = (name: string): string =>
-  name.replace(/([a-z\d])([A-Z])/g, (_, a: string, b: string) => `${a}_${b.toLowerCase()}`);
-
 export class ValueSanitizer {
   /** @internal */
   private _thingFilter: ThingFilter;
@@ -20,7 +17,11 @@ export class ValueSanitizer {
     filteredKeys = rbFArray(filteredKeys).flatMap((key) => {
       const name = rbObjAsString(key);
       const camelized = name.replace(/_([a-z\d])/g, (_, c: string) => c.toUpperCase());
-      return [...new Set([name, camelized, underscore(name)])];
+      const underscored = name.replace(
+        /([a-z\d])([A-Z])/g,
+        (_, a: string, b: string) => `${a}_${b.toLowerCase()}`,
+      );
+      return [...new Set([name, camelized, underscored])];
     });
     this._thingFilter = new ThingFilter(filteredKeys, { label });
   }
@@ -51,10 +52,11 @@ export class ValueSanitizer {
 
   /** @internal */
   private isSensitiveKey(key: unknown): boolean {
-    return (
-      this._thingFilter.isFiltered(key) ||
-      this._thingFilter.isFiltered(underscore(rbObjAsString(key)))
+    const underscored = rbObjAsString(key).replace(
+      /([a-z\d])([A-Z])/g,
+      (_, a: string, b: string) => `${a}_${b.toLowerCase()}`,
     );
+    return this._thingFilter.isFiltered(key) || this._thingFilter.isFiltered(underscored);
   }
 
   /**
