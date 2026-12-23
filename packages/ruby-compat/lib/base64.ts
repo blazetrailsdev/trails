@@ -24,6 +24,7 @@ function _b64Xtable(): Int8Array {
  * `Base64` (`vendor/ruby/v3.3.11/lib/base64.rb:184`), narrowed to the members Rails
  * calls on it.
  *
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby stdlib `Base64`
  * (`vendor/ruby/v3.3.11/lib/base64.rb:184`), which Rails uses but does not define.
  */

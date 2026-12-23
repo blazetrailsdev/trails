@@ -729,7 +729,11 @@ export function unpack(
 const UNPACK_ARRAY = 0;
 const UNPACK_1 = 2;
 
-/** `pack_unpack_internal` (`vendor/ruby/v3.3.11/pack.c:936`). */
+/**
+ * `pack_unpack_internal` (`vendor/ruby/v3.3.11/pack.c:936`).
+ *
+ * @perf 9x — PERMANENT
+ */
 function packUnpackInternal(
   str: string | Uint8Array,
   fmt: string,
@@ -951,6 +955,11 @@ function packUnpackInternal(
       if (fmt[p - 1] === "*" || len > (send - s) * 2) len = (send - s) * 2;
       let bits = 0;
       let bitstr = "";
+      if (len % 2 === 0 && "toHex" in ptr) {
+        bitstr = ptr.subarray(s, s + len / 2).toHex();
+        s += len / 2;
+        len = 0;
+      }
       for (let i = 0; i < len; i++) {
         if (i & 1) bits <<= 4;
         else bits = ptr[s++];

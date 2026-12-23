@@ -1826,8 +1826,25 @@ const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unkn
 const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
   .__lookupGetter__;
 
+/** @perf 8x — PERMANENT */
+function _plainArrayClone(obj: unknown[]): unknown[] | null {
+  if (Object.getPrototypeOf(obj) !== Array.prototype) return null;
+  if (!Object.isExtensible(obj) && !Object.isFrozen(obj)) return null;
+  const n = obj.length;
+  const keys = Reflect.ownKeys(obj);
+  if (keys.length !== n + 1 || keys[n] !== "length") return null;
+  if (n > 0 && keys[n - 1] !== String(n - 1)) return null;
+  if (Object.keys(obj).length !== n) return null;
+  for (let i = 0; i < n; i++) {
+    if (_lookupGetter.call(obj, i as never) !== undefined) return null;
+    if (obj[i] === undefined && _lookupSetter.call(obj, i as never) !== undefined) return null;
+  }
+  return obj.slice();
+}
+
 /** @perf 2.8x — PERMANENT */
 function _plainDataClone(obj: object): object | null {
+  if (Array.isArray(obj)) return _plainArrayClone(obj);
   const keys = Object.getOwnPropertyNames(obj);
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
   if (Object.keys(obj).length !== keys.length) return null;

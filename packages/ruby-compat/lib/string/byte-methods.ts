@@ -29,7 +29,8 @@ function strEnsureBytePos(b: number[], pos: number): void {
  * @noRailsEquivalent PERMANENT
  */
 export function rbStrBytesize(str: string | Uint8Array): number {
-  return typeof str === "string" ? new TextEncoder().encode(str).length : str.length;
+  if (typeof str !== "string") return str.length;
+  return str.isWellFormed() ? new TextEncoder().encode(str).length : bytes(str).length;
 }
 
 /**
