@@ -1,4 +1,4 @@
-import "../../nokogiri/test/support/setup-extension.js";
+import "./test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   ArgumentError,

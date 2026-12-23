@@ -1,3 +1,4 @@
+import "./helper.js";
 import { GlobalID } from "../lib/global-id.js";
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { assertEqual } from "@blazetrails/activesupport/testing/assertions";

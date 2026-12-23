@@ -1,4 +1,4 @@
-import "../../../nokogiri/test/support/setup-extension.js";
+import "./helper.js";
 import { describe, expect, test } from "vitest";
 
 import type { NodeSet } from "@blazetrails/nokogiri";

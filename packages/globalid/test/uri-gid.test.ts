@@ -1,3 +1,4 @@
+import "./helper.js";
 import { describe, expect, it } from "vitest";
 import { URI } from "@blazetrails/ruby-compat";
 import { GID, MissingModelIdError, InvalidComponentError, BadURIError } from "../lib/uri/gid.js";

@@ -1,4 +1,4 @@
-import "../../nokogiri/test/support/setup-extension.js";
+import "./test-helper.js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Html5Node } from "@blazetrails/nokogiri";
 import { ArgumentError, stderr } from "@blazetrails/ruby-compat";

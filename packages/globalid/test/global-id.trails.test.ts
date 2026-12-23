@@ -1,3 +1,4 @@
+import "./helper.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { GlobalID } from "../lib/global-id.js";
 import { Locator } from "../lib/locator.js";

@@ -1,4 +1,4 @@
-import "../../nokogiri/test/support/setup-extension.js";
+import "./test-helper.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { File, StringIO, Thread, TypeError } from "@blazetrails/ruby-compat";
 import { LibXML } from "../lib/libxml-ruby.js";
