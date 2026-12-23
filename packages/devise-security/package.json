@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/devise-security",
-  "version": "0.1.0-alpha0.17",
+  "version": "0.1.0-alpha0.18",
   "description": "Security extension for devise, mirroring the devise-security gem",
   "license": "MIT",
   "repository": {
