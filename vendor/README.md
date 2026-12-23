@@ -255,6 +255,10 @@ starting it. Run `API_COMPARE_FORCE=1 pnpm parity:api --calls` first: the
 active pass reads the cached Ruby manifest, and a stale one aborts it with
 "`@inlinedFrom` names no Ruby body" (RFC 0191 retrospective).
 
+The `Upstream drift` workflow dry-runs up to five newer tags a week that no hold
+stops and that have no report yet, and links each report from the "Upstream
+drift" issue. Commit the report you act on. The artifact expires.
+
 The dry run supersedes hand-running `parity:api:drift` for scoping. The drift
 report (`pnpm parity:api:drift --ref <tag>`, writing
 `output/version-drift.json`) is still there for a method-level read of the

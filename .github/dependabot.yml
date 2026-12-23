@@ -4,6 +4,7 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+      day: monday
     commit-message:
       prefix: ci
     groups:
@@ -15,15 +16,109 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
+      day: tuesday
+    open-pull-requests-limit: 1
+    versioning-strategy: increase
+    rebase-strategy: disabled
     commit-message:
       prefix: ci
     groups:
+      npm-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
       npm-security:
         applies-to: security-updates
         patterns:
           - "*"
     ignore:
+      # RFC 0284: a major is a story before anyone bumps it.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # RFC 0284: a minor reformats the tree, and that commit ships alone.
+      - dependency-name: prettier
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # vendor/rails: the npm release of the vendored ref.
+      - dependency-name: "@rails/*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # vendor/lexxy: the vendored ref, and the trix it pins. packages/actiontext's trix moves by hand.
+      - dependency-name: "@37signals/lexxy"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # vendor/lexxy: the vendored ref, and the trix it pins. packages/actiontext's trix moves by hand.
+      - dependency-name: trix
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # RFC 0125 moves the three compilers.
       - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # RFC 0125 moves the three compilers.
       - dependency-name: typescript-5
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # RFC 0125 moves the three compilers.
       - dependency-name: typescript-6
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # RFC 0284: an Expo SDK minor moves these together.
+      - dependency-name: expo
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # RFC 0284: an Expo SDK minor moves these together.
+      - dependency-name: "expo-*"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # RFC 0284: an Expo SDK minor moves these together.
+      - dependency-name: babel-preset-expo
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # RFC 0284: an Expo SDK minor moves these together.
+      - dependency-name: react-native
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # Story website-playground-webkit-smoke-on-playwright-1-65.
+      - dependency-name: playwright
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # Story website-playground-webkit-smoke-on-playwright-1-65.
+      - dependency-name: playwright-core
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      # RFC 0284: 0.8 rejects the versionless handshake Rails' gem accepts (packages/actioncable/README.md).
+      - dependency-name: websocket-driver
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch

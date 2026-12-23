@@ -5,8 +5,8 @@ import { SOURCES, type UpstreamSource } from "../../vendor/sources.js";
 import { COUPLED_PINS, declaredRanges } from "./coupled-pins.js";
 import { installedVersions, type Manifest, manifests, ROOT } from "./workspace.js";
 
-const STEPS = ["patch", "minor", "major"] as const;
-type Step = (typeof STEPS)[number];
+export const STEPS = ["patch", "minor", "major"] as const;
+export type Step = (typeof STEPS)[number];
 
 /** `null` for a commit pin. A prerelease's letters land in its prefix, so it matches no pin's. */
 export function tagVersion(tag: string): { prefix: string; parts: number[] } | null {
@@ -85,7 +85,7 @@ export function holdOf(source: UpstreamSource, locks: readonly Lock[]): Hold | n
   return null;
 }
 
-interface SourceDrift {
+export interface SourceDrift {
   name: string;
   ref: string;
   available: NewerTag[];
@@ -140,9 +140,9 @@ export interface Report {
   manifests: readonly Manifest[];
 }
 
-const code = (text: string): string => `\`${text.replace(/[`|\s]+/g, " ").trim()}\``;
+export const code = (text: string): string => `\`${text.replace(/[`|\s]+/g, " ").trim()}\``;
 
-function table(header: readonly string[], rows: readonly (readonly string[])[]): string {
+export function table(header: readonly string[], rows: readonly (readonly string[])[]): string {
   if (rows.length === 0) return "None.";
   const line = (cells: readonly string[]) => `| ${cells.join(" | ")} |`;
   return [line(header), line(header.map(() => "---")), ...rows.map(line)].join("\n");

@@ -11,6 +11,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import type { ParityExemptions } from "../packages/parity/lib/config.js";
 import path from "node:path";
+import { parse as parseYaml } from "yaml";
 
 // Three or more kebab segments: two-segment names collide with ordinary prose
 // ("has-one", "type-map") far too often to be worth matching.
@@ -28,6 +29,8 @@ const PROVENANCE_PHRASE = /regression for|\blanded\b|added by|introduced by|port
 
 // Frontmatter `status:` of a story file, matched before any body prose.
 const STORY_STATUS = /^status:\s*"?([a-z-]+)"?\s*$/m;
+
+const CLOSED_REASON = /^closed-reason: (.+)$/m;
 
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*+|\*)(.*)$/;
 const SENTENCE = /(?<=[.;:)])\s+(?=[A-Z(`])|\.\s+/;
@@ -49,6 +52,8 @@ export interface StoryReference {
   file: string;
   line: number;
   slug: string;
+  /** The citing sentence, which a moved or re-wrapped citation keeps. */
+  text: string;
 }
 
 interface Block {
@@ -123,7 +128,7 @@ function blockReferences(blocks: readonly Block[], file: string): StoryReference
     for (const sentence of text.split(SENTENCE)) {
       if (PROVENANCE_PHRASE.test(sentence)) continue;
       for (const slug of new Set(sentence.match(STORY_SLUG) ?? [])) {
-        refs.push({ file, line: block.line, slug });
+        refs.push({ file, line: block.line, slug, text: sentence });
       }
     }
   }
@@ -183,6 +188,56 @@ export async function collectMarkdownFiles(
   return acc;
 }
 
+/**
+ * The citations of one file at a commit, by the scan `scanStoryReferences`
+ * gives its path; none for a path that scan does not read.
+ */
+export function extractFileReferences(source: string, file: string): StoryReference[] {
+  const segments = file.split("/");
+  const dirs = segments.slice(0, -1);
+  if (file.endsWith(".md"))
+    return dirs.some((dir) => MARKDOWN_SKIP_DIRS.has(dir))
+      ? []
+      : extractMarkdownStoryReferences(source, file);
+  const scanned =
+    /\.(ts|mjs)$/.test(file) &&
+    SOURCE_ROOTS.includes(segments[0]) &&
+    !dirs.some((dir) => SKIP_DIRS.has(dir)) &&
+    !SKIP_FILES.has(file);
+  return scanned ? extractStoryReferences(source, file) : [];
+}
+
+/**
+ * The `refs` that `base` does not already hold. Each base citation excuses one:
+ * the same sentence in the same file, then the same sentence in another file (a
+ * move), then the same story in the same file (a reworded sentence).
+ */
+export function addedReferences(
+  refs: readonly StoryReference[],
+  base: readonly StoryReference[],
+): StoryReference[] {
+  let added = [...refs];
+  const unclaimed = new Set(base);
+  for (const same of [
+    (a: StoryReference, b: StoryReference) => a.file === b.file && a.text === b.text,
+    (a: StoryReference, b: StoryReference) => a.text === b.text,
+    (a: StoryReference, b: StoryReference) => a.file === b.file,
+  ])
+    added = added.filter((ref) => {
+      const match = [...unclaimed].find((old) => old.slug === ref.slug && same(ref, old));
+      if (match) unclaimed.delete(match);
+      return !match;
+    });
+  return added;
+}
+
+/** `file:line`, then the cited story, its status and why it closed. */
+export function describeStale(ref: StoryReference, stories: readonly IndexStory[]): string {
+  const story = stories.find(({ id }) => id === ref.slug);
+  const reason = story?.closedReason ? `: ${story.closedReason}` : "";
+  return `${ref.file}:${ref.line} cites ${ref.slug}, which is ${story?.status}${reason}`;
+}
+
 /** Every pending citation in the source roots this check covers. */
 export async function scanStoryReferences(repoRoot: string): Promise<StoryReference[]> {
   const refs: StoryReference[] = [];
@@ -224,6 +279,7 @@ export function staleExemptions(
 export interface IndexStory {
   id: string;
   status: string;
+  closedReason?: string;
 }
 
 /**
@@ -254,8 +310,12 @@ export async function loadStories(tasksDir: string): Promise<IndexStory[]> {
     }
     for (const entry of entries) {
       if (!entry.endsWith(".md")) continue;
-      const status = STORY_STATUS.exec(await readFile(path.join(dir, entry), "utf8"))?.[1];
-      if (status) stories.push({ id: entry.slice(0, -3), status });
+      const text = await readFile(path.join(dir, entry), "utf8");
+      const status = STORY_STATUS.exec(text)?.[1];
+      if (!status) continue;
+      const reason = status === "closed" ? CLOSED_REASON.exec(text)?.[1] : undefined;
+      const closedReason = reason && (parseYaml(reason) as string | null);
+      stories.push({ id: entry.slice(0, -3), status, ...(closedReason ? { closedReason } : {}) });
     }
   }
   if (stories.length === 0) {

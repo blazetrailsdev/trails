@@ -153,6 +153,7 @@
     "test:stubs": "pnpm parity:test:stubs",
     "papers": "tsx scripts/papers/cli.ts",
     "deps:drift": "tsx scripts/deps/drift-cli.ts",
+    "deps:dry-runs": "tsx scripts/deps/dry-runs-cli.ts",
     "deps:finish": "tsx scripts/deps/finish-cli.ts && pnpm papers --write",
     "vendor:fetch": "parity vendor:fetch",
     "vendor:link": "bash scripts/link-vendor.sh",

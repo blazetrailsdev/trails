@@ -865,14 +865,17 @@ const RUBY_COMPAT_IN_OTHER = ["include", "logger.trails"];
 // tzinfo (packages/activesupport/package.json, tsconfig.json references).
 const RUNTIME_PACKAGES = [
   "addressable",
+  "bcrypt",
+  "builder",
   "chronic",
+  "chunky-png",
   "dalli",
   "date",
   "did-you-mean",
+  "dotenv",
   "hashie",
-  "oauth2",
-  "omniauth",
   "i18n",
+  "image-processing",
   "jwt",
   "listen",
   "marcel",
@@ -880,6 +883,10 @@ const RUNTIME_PACKAGES = [
   "mini-mime",
   "msgpack",
   "net-smtp",
+  "oauth2",
+  "omniauth",
+  "omniauth-openid",
+  "parity",
   "pg",
   "rack",
   "rack-cache",
@@ -887,9 +894,13 @@ const RUNTIME_PACKAGES = [
   "rack-protection",
   "rack-proxy",
   "rack-session",
+  "rack-test",
   "rackup",
+  "rails-email-validator",
   "rake",
   "redis",
+  "rqrcode",
+  "rqrcode-core",
   "tsc-core",
   "tse-compiler",
   "useragent",
@@ -898,6 +909,8 @@ const RUNTIME_PACKAGES = [
   "web-push",
 ];
 const RUNTIME_GLOB = `packages/{${RUNTIME_PACKAGES.join(",")}}`;
+
+const VENDOR_EXCLUDE = process.env.OTHER_EXCLUDE?.split(",") ?? [];
 
 const AR_SPLIT = process.env.AR_SPLIT;
 const AR_ISOLATED_CASES = [
@@ -1110,7 +1123,7 @@ export default defineConfig({
             "vendor/*.test.ts",
           ],
           exclude: [
-            ...(process.env.OTHER_EXCLUDE ? process.env.OTHER_EXCLUDE.split(",") : []),
+            ...VENDOR_EXCLUDE,
             "packages/activerecord/**",
             "packages/solid-queue/**",
             "packages/solid-cable/**",
@@ -1132,7 +1145,7 @@ export default defineConfig({
             "packages/jbuilder/test/jbuilder-generator.test.ts",
             "packages/jbuilder/test/scaffold-*.test.ts",
             "packages/thor/**",
-            `${RUNTIME_GLOB}/**`,
+            `${RUNTIME_GLOB}/test/**`,
             "packages/ruby-compat/test/*/**",
             `packages/ruby-compat/test/!(${RUBY_COMPAT_IN_OTHER.join("|")}).test.ts`,
             "packages/et-orbi/**",
@@ -1279,6 +1292,7 @@ export default defineConfig({
           globals: true,
           include: ["packages/ruby-compat/test/**/*.test.ts", `${RUNTIME_GLOB}/test/**/*.test.ts`],
           exclude: [
+            ...VENDOR_EXCLUDE,
             ...SHARED_EXCLUDE,
             ...(process.env.REDIS_URL ? [] : ["packages/redis/test/**"]),
             ...(process.env.MEMCACHE_SERVERS ? [] : ["packages/dalli/test/integration/**"]),
