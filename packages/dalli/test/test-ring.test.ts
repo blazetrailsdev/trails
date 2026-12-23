@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
+import type { Client } from "../lib/client.js";
 import { RingError } from "../lib/dalli.js";
 import type { Base } from "../lib/protocol/base.js";
 import { Ring } from "../lib/ring.js";
-import { assertError } from "./helper.js";
+import { assertError, withClosedClient } from "./helper.js";
+import { memcached } from "./utils/memcached-manager.js";
 
 type Entry = NonNullable<Ring["continuum"]>[number];
 
@@ -93,6 +95,14 @@ describe("Ring", () => {
         const ring = new Ring(servers, {});
         await assertError(RingError, /No server available/, () => ring.serverForKey("test"));
       });
+
+      it("return the server when it's alive", async () => {
+        await memcached(19_191, async (mc) => {
+          const ring = mc["ring"]();
+
+          expect((await ring.serverForKey("test")).port).toBe(ring.servers[0].port);
+        });
+      });
     });
 
     describe("containing multiple servers", () => {
@@ -100,6 +110,14 @@ describe("Ring", () => {
         const servers = ["localhost:12345", "localhost:12346"];
         const ring = new Ring(servers, {});
         await assertError(RingError, /No server available/, () => ring.serverForKey("test"));
+      });
+
+      it("return an alive server when at least one is alive", async () => {
+        await memcached(19_191, async (mc) => {
+          const ring = mc["ring"]();
+
+          expect(await (await ring.serverForKey("test")).isAlive()).toBeTruthy();
+        });
       });
 
       it("maps hashes to the same server as a binary search of the continuum", () => {
@@ -139,6 +157,22 @@ describe("Ring", () => {
 
           expect(await ring.serverForKey(key)).toBe(expected);
         }
+      });
+    });
+
+    it("detect when a dead server is up again", async () => {
+      const aliveCount = async (dc: Client) =>
+        Object.values(await dc.stats()).filter((stats) => stats != null).length;
+      await memcached(19_997, async () => {
+        const downRetryDelay = 0;
+        const servers = "localhost:19997,localhost:19998";
+        await withClosedClient(servers, { downRetryDelay }, async (dc) => {
+          expect(await aliveCount(dc)).toBe(1);
+
+          await memcached(19_998, async () => {
+            expect(await aliveCount(dc)).toBe(2);
+          });
+        });
       });
     });
   });

@@ -92,7 +92,27 @@ describe("Retrying a request with a namespace", () => {
       });
     });
 
-    // BLOCKED: dalli-client-fetch-with-lock-add-emulation
-    it.skip("reads the same key on the retry of get_with_metadata and fetch_with_lock", () => {});
+    it("reads the same key on the retry of get_with_metadata and fetch_with_lock", async () => {
+      await memcachedPersistent({}, async (plain) => {
+        await plain.flush();
+        await plain.set("app:x", "right", 0, { raw: true });
+        await plain.set("app:app:x", "wrong", 0, { raw: true });
+        const dc = namespacedClient();
+
+        try {
+          await withOneTransientFailure(dc, async () => {
+            expect(bytes((await dc.getWithMetadata("x", { raw: true })).value)).toBe("right");
+          });
+          await withOneTransientFailure(dc, async () => {
+            const reqOptions = { raw: true };
+            expect(bytes(await dc.fetchWithLock("x", { reqOptions }, () => "computed"))).toBe(
+              "right",
+            );
+          });
+        } finally {
+          await dc.close();
+        }
+      });
+    });
   });
 });

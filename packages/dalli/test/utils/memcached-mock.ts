@@ -6,10 +6,12 @@ import { onTestFinished } from "vitest";
 export const OP = {
   GET: 0x00,
   SET: 0x01,
+  FLUSH: 0x08,
   INCREMENT: 0x05,
   NOOP: 0x0a,
   VERSION: 0x0b,
   GETKQ: 0x0d,
+  STAT: 0x10,
   SETQ: 0x11,
   DELETEQ: 0x14,
 };
@@ -18,14 +20,16 @@ export interface MockRequest {
   opcode: number;
   opaque: number;
   key: string;
+  extras: Buffer;
+  value: Buffer;
 }
 
 export function buildReply(
-  { opcode, opaque }: MockRequest,
+  { opcode, opaque }: Pick<MockRequest, "opcode" | "opaque">,
   status = 0,
   value: string | Buffer = "",
   key = "",
-  extras = Buffer.alloc(0),
+  extras: Buffer = Buffer.alloc(0),
 ): Buffer {
   const reply = memjs.Utils.makeRequestBuffer(opcode, key, extras, value, opaque);
   reply[0] = 0x81;
@@ -39,13 +43,15 @@ export const rawHit = (request: MockRequest, value: string) =>
 export const miss = (request: MockRequest) => buildReply(request, 0x0001);
 export const versionReply = (request: MockRequest) => buildReply(request, 0, "1.6.45");
 
-function parseRequest(data: Buffer): [MockRequest, Buffer] | null {
+export function parseRequest(data: Buffer): [MockRequest, Buffer] | null {
   if (data.length < 24 || data.length < 24 + data.readUInt32BE(8)) return null;
   const keyAt = 24 + data[4];
   const request = {
     opcode: data[1],
     opaque: data.readUInt32BE(12),
     key: data.subarray(keyAt, keyAt + data.readUInt16BE(2)).toString(),
+    extras: data.subarray(24, keyAt),
+    value: data.subarray(keyAt + data.readUInt16BE(2), 24 + data.readUInt32BE(8)),
   };
   return [request, data.subarray(24 + data.readUInt32BE(8))];
 }
