@@ -73,8 +73,6 @@ export class Trails extends TopLevelTrailtie {
   declare static root: () => Pathname;
   declare static deprecator: () => Deprecation;
 
-  static readonly TEST_RAKE_TASKS = /^(default$|test(:|$)|parallel:spec|spec(:|$))/m;
-
   declare files: Options["files"];
   declare overwrite: Overwrite;
   declare autorestore: boolean;
@@ -95,24 +93,6 @@ export class Trails extends TopLevelTrailtie {
       "logger",
       { to: "config.dotenv" },
     );
-
-    this.initializer("dotenv", { after: "initialize_logger" }, function (this: Trails) {
-      if (this.logger instanceof ReplayLogger) {
-        this.logger = TaggedLogging.new(TopLevelTrails.logger!).tagged("dotenv");
-      }
-    });
-
-    this.initializer("dotenv.deprecator", function (this: Trails, app: Application) {
-      if (rbObjRespondTo(app, "deprecators")) app.deprecators.set("dotenv", this.deprecator());
-    });
-
-    this.initializer("dotenv.autorestore", async function (this: Trails) {
-      if (this.autorestore) await import("./autorestore.js");
-    });
-
-    this.config.beforeConfiguration(() => {
-      this.load();
-    });
   }
 
   constructor() {
@@ -171,12 +151,34 @@ export class Trails extends TopLevelTrailtie {
     return this._env;
   }
 
+  static readonly TEST_RAKE_TASKS = /^(default$|test(:|$)|parallel:spec|spec(:|$))/m;
+
   deprecator(): Deprecation {
     return (this._deprecator ??= new Deprecation());
   }
 
   static load(): Record<string, unknown> {
     return this.instance().load();
+  }
+
+  static {
+    this.initializer("dotenv", { after: "initialize_logger" }, function (this: Trails) {
+      if (this.logger instanceof ReplayLogger) {
+        this.logger = TaggedLogging.new(TopLevelTrails.logger!).tagged("dotenv");
+      }
+    });
+
+    this.initializer("dotenv.deprecator", function (this: Trails, app: Application) {
+      if (rbObjRespondTo(app, "deprecators")) app.deprecators.set("dotenv", this.deprecator());
+    });
+
+    this.initializer("dotenv.autorestore", async function (this: Trails) {
+      if (this.autorestore) await import("./autorestore.js");
+    });
+
+    this.config.beforeConfiguration(() => {
+      this.load();
+    });
   }
 }
 
