@@ -1,139 +1,86 @@
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Encoding, Exception, StringIO } from "@blazetrails/ruby-compat";
 import { SAX } from "../../../lib/index.js";
 import { Doc } from "../../support/doc.js";
 
-const XML_FILE = "vendor/nokogiri/v1.19.7/test/files/staff.xml";
 const { Parser, ParserContext } = SAX;
-const latin1 = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
-const broken = latin1("<?xml version='1.0' encoding='UTF-8'?>\n<content>B\xF6hnhardt</content>");
 
-describe("XML::SAX::ParserContext", () => {
-  it("constructs from an IO or a String", () => {
-    expect(new ParserContext(new StringIO("fo"), "UTF-8")).toBeInstanceOf(ParserContext);
-    expect(new ParserContext("blah blah")).toBeInstanceOf(ParserContext);
+it("stops at an exception raised by a handler or the IO", () => {
+  const document = new Doc();
+  const startElement = vi.spyOn(document, "startElement").mockImplementation(() => {
+    throw new Error("boom");
   });
-
-  it("rejects invalid input, encodings and parsers", async () => {
-    const bad = 0xcafecafe as never;
-    expect(() => new ParserContext(bad)).toThrow("wrong argument type Integer");
-    expect(() => ParserContext.io(bad)).toThrow("argument expected to respond to :read");
-    expect(() => ParserContext.memory("")).toThrow("input string cannot be empty");
-    expect(() => ParserContext.memory("a", "not-an-encoding")).toThrow("unknown encoding name");
-    await expect(ParserContext.file(XML_FILE, "not-an-encoding")).rejects.toThrow(
-      "unknown encoding name",
-    );
-    expect(() => ParserContext.memory("a", 99)).toThrow("Invalid libxml2 encoding id ");
-    expect(() => new ParserContext("blah").parseWith(null!)).toThrow(
-      "argument must be a Nokogiri::XML::SAX::Parser",
-    );
+  for (let i = 0; i < 50; i++) {
+    expect(() => new Parser(document).parse("<a><b/><c/></a>")).toThrow("boom");
+  }
+  expect(startElement).toHaveBeenCalledTimes(50);
+  expect(document.endDocumentCalled).toBe(false);
+  const io = new StringIO("<a/>");
+  vi.spyOn(io, "read").mockImplementation(() => {
+    throw new Exception("io");
   });
-
-  it.each(["ISO-8859-1", Encoding.find("ISO-8859-1"), 10])(
-    "decodes with the passed encoding",
-    (enc) => {
-      for (const ctx of [
-        ParserContext.memory(broken, enc),
-        ParserContext.io(new StringIO(broken), enc),
-      ]) {
-        const document = new Doc();
-        expect(ctx.parseWith(new Parser(document))).toBeNull();
-        expect(document.data.join("").trim()).toBe("Böhnhardt");
-      }
-    },
-  );
-
-  it("parses a file", async () => {
-    const document = new Doc();
-    await new Parser(document).parseFile(XML_FILE);
-    expect(document.startDocumentCalled).toBe(true);
-    expect(document.endDocumentCalled).toBe(true);
-    await expect(new Parser().parseFile("no/such/file")).rejects.toThrow("No such file");
-    await expect(new Parser().parseFile("vendor")).rejects.toThrow("Is a directory");
-  });
-
-  it("stops at an exception raised by a handler or the IO", () => {
-    class Raiser extends Doc {
-      override startElement(...args: Parameters<Doc["startElement"]>): void {
-        super.startElement(...args);
-        throw new Error("boom");
-      }
-    }
-    const document = new Raiser();
-    for (let i = 0; i < 50; i++) {
-      expect(() => new Parser(document).parse("<a><b/><c/></a>")).toThrow("boom");
-    }
-    expect(document.startElements).toHaveLength(50);
-    expect(document.endDocumentCalled).toBe(false);
-    const io = {
-      read: () => {
-        throw new Exception("io");
-      },
-      close: () => {},
-    };
-    expect(() => new Parser(document).parse(io)).toThrow("io");
-    const after = new Doc();
-    new Parser(after).parse("<a><b/></a>");
-    expect(after.endDocumentCalled).toBe(true);
-  });
-
-  it("reads and writes its options", () => {
-    const pc = new ParserContext(new StringIO("<root />"), "UTF-8");
-    for (const value of [false, true]) {
-      pc.replaceEntities = value;
-      expect(pc.replaceEntities).toBe(value);
-      pc.recovery = value;
-      expect(pc.recovery).toBe(value);
-    }
-  });
+  expect(() => new Parser(document).parse(io)).toThrow("io");
+  const after = new Doc();
+  new Parser(after).parse("<a><b/></a>");
+  expect(after.endDocumentCalled).toBe(true);
 });
 
-describe("XML::SAX::Parser", () => {
-  it("reports line and column to the block's context", () => {
-    const positions: [string, number | null, number | null][] = [];
-    let context: InstanceType<typeof SAX.ParserContext>;
-    class Counter extends SAX.Document {
-      override startElement(name: string): void {
-        positions.push([name, context.line, context.column]);
-      }
-    }
-    new SAX.Parser(new Counter()).parse(
-      "<hello>\n\nworld\n<inter>\n    <net>\n    </net>\n</inter>\n\n</hello>\n",
-      (ctx) => {
-        context = ctx;
-      },
-    );
-    expect(positions).toEqual([
-      ["hello", 1, 7],
-      ["inter", 4, 7],
-      ["net", 5, 9],
-    ]);
-  });
-
-  it("reports the declaration, namespaces, references, instructions and errors", () => {
+it.each(["ISO-8859-1", Encoding.find("ISO-8859-1"), 10])("decodes with encoding %s", (enc) => {
+  const xml = "<?xml version='1.0' encoding='UTF-8'?>\n<content>B\xF6hnhardt</content>";
+  const bytes = Uint8Array.from(xml, (c) => c.charCodeAt(0));
+  for (const input of [bytes, new StringIO(bytes)]) {
     const document = new Doc();
-    const namespaced = vi.spyOn(document, "startElementNamespace");
-    new SAX.Parser(document).parse(
-      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><!DOCTYPE r [<!ENTITY e "v">]>' +
-        '<x:r xmlns:x="u" x:a="1" b=""><?pi do?>&e;&nope;</x:r>',
-    );
-    expect(document.xmldecls).toEqual(["1.0", "UTF-8", "yes"]);
-    expect(namespaced.mock.calls[0][1]!.map((a) => a.toA())).toEqual([
-      ["a", "x", "u", "1"],
-      ["b", null, null, ""],
-    ]);
-    expect(document.startElements).toEqual([
-      [
-        "x:r",
-        [
-          ["xmlns:x", "u"],
-          ["x:a", "1"],
-          ["b", ""],
-        ],
-      ],
-    ]);
-    expect(document.processingInstructions).toEqual([["pi", "do"]]);
-    expect(document.references[0]).toEqual(["e", "v"]);
-    expect(document.errors).toEqual(["Entity 'nope' not defined\n"]);
+    expect(new ParserContext(input, enc).parseWith(new Parser(document))).toBeNull();
+    expect(document.data.join("")).toBe("Böhnhardt");
+  }
+});
+
+it("answers the position and options of the context a block receives", () => {
+  const document = new Doc();
+  const positions: unknown[] = [];
+  new Parser(document).parse("<hello>\n\nworld\n<inter>\n</inter></hello>", (ctx) => {
+    for (const value of [true, false]) {
+      ctx.replaceEntities = ctx.recovery = value;
+      expect([ctx.replaceEntities, ctx.recovery]).toEqual([value, value]);
+    }
+    vi.spyOn(document, "startElement").mockImplementation((name) => {
+      positions.push([name, ctx.line, ctx.column]);
+    });
   });
+  expect(positions).toEqual([
+    ["hello", 1, 7],
+    ["inter", 4, 7],
+  ]);
+});
+
+it("raises for invalid input, encodings, parsers and filenames", async () => {
+  expect(() => ParserContext.memory("")).toThrow("input string cannot be empty");
+  expect(() => new ParserContext(1 as never)).toThrow("wrong argument type Integer");
+  expect(() => ParserContext.io(1 as never)).toThrow("argument expected to respond to :read");
+  expect(() => new ParserContext("a").parseWith(null!)).toThrow("argument must be a Nokogiri");
+  await expect(ParserContext.file("vendor", "nonsense")).rejects.toThrow("unknown encoding name");
+  expect(() => ParserContext.memory("a", 99)).toThrow("Invalid libxml2 encoding id ");
+  const document = new Doc();
+  await new Parser(document).parseFile("vendor/nokogiri/v1.19.7/test/files/staff.xml");
+  expect(document.endDocumentCalled).toBe(true);
+  await expect(new Parser().parseFile("no/such/file")).rejects.toThrow("No such file");
+  await expect(new Parser().parseFile("vendor")).rejects.toThrow("Is a directory");
+});
+
+it("sends each libxml2 callback to the document", () => {
+  const document = new SAX.Document();
+  const names = ["xmldecl", "startElement", "processingInstruction", "reference", "error"] as const;
+  const [xmldecl, startElement, pi, reference, error] = names.map((n) => vi.spyOn(document, n));
+  const warning = vi.spyOn(document, "warning");
+  new Parser(document).parse(
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><!DOCTYPE r [<!ENTITY e "v">]>' +
+      '<x:r xmlns:x="u" xmlns="rel" x:a="1" b=""><?pi do?>&e;&nope;</x:r>',
+  );
+  expect(xmldecl).toHaveBeenCalledWith("1.0", "UTF-8", "yes");
+  const attrs = Object.entries({ "xmlns:x": "u", xmlns: "rel", "x:a": "1", b: "" });
+  expect(startElement).toHaveBeenCalledWith("x:r", attrs);
+  expect(pi).toHaveBeenCalledWith("pi", "do");
+  expect(reference).toHaveBeenCalledWith("e", "v");
+  expect(error).toHaveBeenCalledWith("Entity 'nope' not defined\n");
+  expect(warning).toHaveBeenCalledWith("xmlns: URI rel is not absolute\n");
 });

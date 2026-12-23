@@ -62,6 +62,8 @@ export class Parser {
 
   document: Document;
   encoding: Encoding | string | number | null;
+  /** @internal */
+  protected _warned: boolean;
 
   /**
    * @internal
@@ -72,6 +74,7 @@ export class Parser {
   constructor(doc: Document = new Document(), encoding: Parser["encoding"] = null) {
     this.encoding = encoding;
     this.document = doc;
+    this._warned = false;
 
     this._handler = allocate(this);
     this.initializeNative();
@@ -178,13 +181,16 @@ const callbacks: Record<string, [sig: string, callback: Callback]> = {
     "vi",
     (doc, ctxt) => {
       const libxml = Nokogiri.LibXml2!;
-      const { XmlParserCtxtStruct } = libxml;
+      const { XmlParserCtxtStruct, XmlParserInputStruct } = libxml;
 
       libxml.xmlSAX2StartDocument(ctxt);
 
       const cStandalone = XmlParserCtxtStruct.standalone(ctxt);
       if (cStandalone !== -1) {
-        const encoding = rbstrOrQnil(XmlParserCtxtStruct.encoding(ctxt));
+        const input = XmlParserCtxtStruct.input(ctxt);
+        const encoding =
+          rbstrOrQnil(XmlParserCtxtStruct.encoding(ctxt)) ??
+          (input ? rbstrOrQnil(XmlParserInputStruct.encoding(input)) : null);
         const version = rbstrOrQnil(XmlParserCtxtStruct.version(ctxt));
         let standalone: string | null = null;
         switch (cStandalone) {

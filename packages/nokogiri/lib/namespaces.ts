@@ -175,7 +175,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
       input(ptr: number): number;
       setDisableSAX(ptr: number, disableSAX: number): void;
     };
-    XmlParserInputStruct: { line(ptr: number): number; col(ptr: number): number };
+    XmlParserInputStruct: Record<"line" | "col" | "encoding", (ptr: number) => number>;
     XmlErrorStruct: Record<string, (ptr: number) => number>;
     XmlDtdStruct: {
       attributes(ptr: number): number;

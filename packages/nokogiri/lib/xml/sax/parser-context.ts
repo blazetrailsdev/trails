@@ -20,8 +20,6 @@ import { Parser } from "./parser.js";
 export class ParserContext {
   /** @internal */
   private readonly _ctxt!: number;
-  /** @internal */
-  private _private: Parser | null = null;
 
   constructor(input: string | Uint8Array | Readable, encoding: Parser["encoding"] = null) {
     if (["read", "close"].every((x) => rbObjRespondTo(input, x))) {
@@ -58,8 +56,7 @@ export class ParserContext {
       if (encoding === Parser.ENCODINGS["NONE"]) return null;
 
       encoding = Parser.REVERSE_ENCODINGS[encoding] ?? null;
-      if (encoding === null)
-        throw new ArgumentError(`Invalid libxml2 encoding id ${encoding ?? ""}`);
+      if (encoding === null) throw new ArgumentError("Invalid libxml2 encoding id ");
       return Encoding.find(encoding);
     } else if (typeof encoding === "string") {
       return Encoding.find(encoding);
@@ -74,8 +71,22 @@ export class ParserContext {
       throw new TypeError("argument expected to respond to :read");
     }
 
-    const cContext = Nokogiri.LibXml2!.xmlCreateIOParserCtxt(0, 0, ...nokoIoCallbacks(rbIo), 0);
-    return nokoXmlSaxParserContextWrap(this, cContext, rbEncoding);
+    if (rbEncoding !== null && !(rbEncoding instanceof Encoding)) {
+      throw new TypeError("argument must be an Encoding object");
+    }
+
+    const libxml = Nokogiri.LibXml2!;
+    const cContext = libxml.xmlCreateIOParserCtxt(0, 0, ...nokoIoCallbacks(rbIo), 0);
+    if (!cContext) throw new RuntimeError("failed to create xml sax parser context");
+
+    nokoXmlSaxParserContextSetEncoding(cContext, rbEncoding);
+
+    if (libxml.XmlParserCtxtStruct.sax(cContext)) {
+      libxml.free(libxml.XmlParserCtxtStruct.sax(cContext));
+      libxml.XmlParserCtxtStruct.setSax(cContext, 0);
+    }
+
+    return nokoXmlSaxParserContextWrap(this, cContext);
   }
 
   /** @internal */
@@ -83,10 +94,23 @@ export class ParserContext {
     rbPath: string,
     rbEncoding: Encoding | null,
   ): Promise<ParserContext> {
+    if (rbEncoding !== null && !(rbEncoding instanceof Encoding)) {
+      throw new TypeError("argument must be an Encoding object");
+    }
+
     const libxml = Nokogiri.LibXml2!;
     await libxml.preloadInputFile(stringValueCStr(rbPath));
     const cContext = libxml.xmlCreateFileParserCtxt(stringValueCStr(rbPath));
-    return nokoXmlSaxParserContextWrap(this, cContext, rbEncoding);
+    if (!cContext) throw new RuntimeError("failed to create xml sax parser context");
+
+    nokoXmlSaxParserContextSetEncoding(cContext, rbEncoding);
+
+    if (libxml.XmlParserCtxtStruct.sax(cContext)) {
+      libxml.free(libxml.XmlParserCtxtStruct.sax(cContext));
+      libxml.XmlParserCtxtStruct.setSax(cContext, 0);
+    }
+
+    return nokoXmlSaxParserContextWrap(this, cContext);
   }
 
   /** @internal */
@@ -99,8 +123,22 @@ export class ParserContext {
     }
     if (rbInput.length === 0) throw new RuntimeError("input string cannot be empty");
 
-    const cContext = Nokogiri.LibXml2!.xmlCreateMemoryParserCtxt(rbInput);
-    return nokoXmlSaxParserContextWrap(this, cContext, rbEncoding);
+    if (rbEncoding !== null && !(rbEncoding instanceof Encoding)) {
+      throw new TypeError("argument must be an Encoding object");
+    }
+
+    const libxml = Nokogiri.LibXml2!;
+    const cContext = libxml.xmlCreateMemoryParserCtxt(rbInput);
+    if (!cContext) throw new RuntimeError("failed to create xml sax parser context");
+
+    nokoXmlSaxParserContextSetEncoding(cContext, rbEncoding);
+
+    if (libxml.XmlParserCtxtStruct.sax(cContext)) {
+      libxml.free(libxml.XmlParserCtxtStruct.sax(cContext));
+      libxml.XmlParserCtxtStruct.setSax(cContext, 0);
+    }
+
+    return nokoXmlSaxParserContextWrap(this, cContext);
   }
 
   parseWith(rbSaxParser: Parser): null {
@@ -111,7 +149,6 @@ export class ParserContext {
     const libxml = Nokogiri.LibXml2!;
     libxml.XmlParserCtxtStruct.setSax(this._ctxt, rbSaxParser._handler);
     libxml.XmlParserCtxtStruct.setUserData(this._ctxt, this._ctxt);
-    this._private = rbSaxParser;
 
     libxml.xmlSetStructuredErrorFunc(0, 0);
 
@@ -125,7 +162,19 @@ export class ParserContext {
   }
 
   set replaceEntities(rbValue: boolean) {
-    setOption(this._ctxt, ParseOptions.NOENT, rbValue);
+    const libxml = Nokogiri.LibXml2!;
+    const ctxt = this._ctxt;
+    let error: number;
+
+    if (rbValue) {
+      error = libxml.xmlCtxtSetOptions(ctxt, libxml.xmlCtxtGetOptions(ctxt) | ParseOptions.NOENT);
+    } else {
+      error = libxml.xmlCtxtSetOptions(ctxt, libxml.xmlCtxtGetOptions(ctxt) & ~ParseOptions.NOENT);
+    }
+
+    if (error) {
+      throw new RuntimeError(`failed to set parser context options (${error.toString(16)})`);
+    }
   }
 
   get recovery(): boolean {
@@ -133,7 +182,22 @@ export class ParserContext {
   }
 
   set recovery(rbValue: boolean) {
-    setOption(this._ctxt, ParseOptions.RECOVER, rbValue);
+    const libxml = Nokogiri.LibXml2!;
+    const ctxt = this._ctxt;
+    let error: number;
+
+    if (rbValue) {
+      error = libxml.xmlCtxtSetOptions(ctxt, libxml.xmlCtxtGetOptions(ctxt) | ParseOptions.RECOVER);
+    } else {
+      error = libxml.xmlCtxtSetOptions(
+        ctxt,
+        libxml.xmlCtxtGetOptions(ctxt) & ~ParseOptions.RECOVER,
+      );
+    }
+
+    if (error) {
+      throw new RuntimeError(`failed to set parser context options (${error.toString(16)})`);
+    }
   }
 
   get line(): number | null {
@@ -162,32 +226,10 @@ const contexts = new FinalizationRegistry<number>((ctxt) => {
 });
 
 /** @internal */
-function setOption(ctxt: number, option: number, rbValue: boolean): void {
-  const libxml = Nokogiri.LibXml2!;
-  const options = libxml.xmlCtxtGetOptions(ctxt);
-  const error = libxml.xmlCtxtSetOptions(ctxt, rbValue ? options | option : options & ~option);
-
-  if (error) {
-    throw new RuntimeError(`failed to set parser context options (${error.toString(16)})`);
-  }
-}
-
-/** @internal */
 function nokoXmlSaxParserContextWrap(
   klass: { prototype: ParserContext },
   cContext: number,
-  rbEncoding: Encoding | null,
 ): ParserContext {
-  const libxml = Nokogiri.LibXml2!;
-  if (!cContext) throw new RuntimeError("failed to create xml sax parser context");
-
-  nokoXmlSaxParserContextSetEncoding(cContext, rbEncoding);
-
-  if (libxml.XmlParserCtxtStruct.sax(cContext)) {
-    libxml.free(libxml.XmlParserCtxtStruct.sax(cContext));
-    libxml.XmlParserCtxtStruct.setSax(cContext, 0);
-  }
-
   const rbContext = Object.assign(Object.create(klass.prototype) as ParserContext, {
     _ctxt: cContext,
   });

@@ -266,6 +266,7 @@ const XmlParserCtxtStruct = {
 const XmlParserInputStruct = {
   line: (ptr: number): number => getValue(ptr + 28, "i32"),
   col: (ptr: number): number => getValue(ptr + 32, "i32"),
+  encoding: (ptr: number): number => getValue(ptr + 44, "*"),
 };
 
 const XmlAttributeStruct = {
