@@ -1959,6 +1959,54 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "oauth2",
+    origin: { type: "git", url: "https://github.com/ruby-oauth/oauth2.git", ref: "v2.1.0" },
+    packages: [
+      { name: "oauth2", libPath: "lib/oauth2", libEntryFile: "lib/oauth2.rb", testPath: "spec" },
+    ],
+  },
+  {
+    name: "snaky_hash",
+    origin: { type: "git", url: "https://github.com/ruby-oauth/snaky_hash.git", ref: "v2.0.9" },
+    packages: [
+      {
+        name: "snaky-hash",
+        libPath: "lib/snaky_hash",
+        libEntryFile: "lib/snaky_hash.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "auth-sanitizer",
+    origin: { type: "git", url: "https://github.com/ruby-oauth/auth-sanitizer.git", ref: "v0.2.7" },
+    packages: [
+      {
+        name: "auth-sanitizer",
+        libPath: "lib/auth/sanitizer",
+        extraLibPaths: ["lib/./auth_sanitizer"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "omniauth-oauth2",
+    origin: { type: "git", url: "https://github.com/omniauth/omniauth-oauth2.git", ref: "v1.10.2" },
+    packages: [
+      {
+        name: "omniauth-oauth2",
+        libPath: "lib/omniauth",
+        testPath: "spec",
+        compareApi: false,
+        apiExcludedReason:
+          "packages/omniauth-oauth2 does not exist yet; omniauth-oauth2-strategy (RFC 0413) creates it.",
+        compareTests: false,
+        testsExcludedReason:
+          "packages/omniauth-oauth2 does not exist yet; omniauth-oauth2-strategy (RFC 0413) creates it.",
+      },
+    ],
+  },
+  {
     name: "rack-openid",
     origin: {
       type: "git",
