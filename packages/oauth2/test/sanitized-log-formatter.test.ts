@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Env, Headers } from "../lib/connection.js";
 import { OAuth2 } from "../lib/oauth2.js";
 
-type Privates = { codeContext: boolean; isAuthorizationCodeRequest(env: Env): boolean };
+type Privates = { _codeContext: boolean; isAuthorizationCodeRequest(env: Env): boolean };
 
 describe("OAuth2::SanitizedLogFormatter", () => {
   let formatter: InstanceType<typeof OAuth2.SanitizedLogFormatter>;
@@ -14,7 +14,7 @@ describe("OAuth2::SanitizedLogFormatter", () => {
   });
 
   const dump = (body: unknown, { codeContext = false } = {}): string => {
-    (formatter as unknown as Privates).codeContext = codeContext;
+    (formatter as unknown as Privates)._codeContext = codeContext;
     return formatter.dumpBody(body);
   };
 

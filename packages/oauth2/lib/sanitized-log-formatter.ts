@@ -7,8 +7,11 @@ import type { Generic } from "@blazetrails/ruby-compat/uri";
 import type { Env } from "./connection.js";
 import { Formatter, type FormatterOptions } from "./logging-formatter.js";
 
-/** @noRailsEquivalent PERMANENT */
-function hashPairs(node: unknown): [unknown, unknown][] {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _hashPairs(node: unknown): [unknown, unknown][] {
   const pairs: [unknown, unknown][] = [];
   // eslint-disable-next-line blazetrails/ruby-compat-native-required -- node may be a Hash (Map), which eachPair dispatches
   eachPair(node as Record<string, unknown>, (key, value) => pairs.push([key, value]));
@@ -150,7 +153,7 @@ export class SanitizedLogFormatter extends Formatter {
       const copy = new Hash<unknown, unknown>();
       seen.set(node, copy);
       codeSensitive ||= this.isAuthorizationCodeContext(node);
-      for (const [key, value] of hashPairs(node)) {
+      for (const [key, value] of _hashPairs(node)) {
         copy.set(
           key,
           this.isRedactKey(key, { redactCode: codeSensitive })
@@ -196,7 +199,7 @@ export class SanitizedLogFormatter extends Formatter {
   private isAuthorizationCodeContext(node: unknown): boolean {
     return (
       rbObjIsKindOf(node, Hash) &&
-      hashPairs(node).some(
+      _hashPairs(node).some(
         ([key, value]) =>
           rbObjAsString(key) === "grant_type" && rbObjAsString(value) === "authorization_code",
       )

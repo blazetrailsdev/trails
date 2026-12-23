@@ -305,7 +305,7 @@ describe("OAuth2::Response", () => {
     const body = '<?xml version="1.0" standalone="yes" ?><foo><bar>baz</bar></foo>';
 
     it("tries to load multi_xml.rb and use it", () => {
-      expect((Response as unknown as { parsers: Params }).parsers["xml"]).not.toBeNil();
+      expect((Response as unknown as { _parsers: Params })._parsers["xml"]).not.toBeNil();
     });
 
     it("is able to parse xml", () => {

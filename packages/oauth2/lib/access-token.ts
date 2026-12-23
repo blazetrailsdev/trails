@@ -35,8 +35,11 @@ import type { Response } from "./response.js";
 export type Mode =
   string | ((verb: string) => string | null) | Record<string, string | null | undefined>;
 
-/** @noRailsEquivalent PERMANENT */
-function iso8601(time: string): number {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _iso8601(time: string): number {
   const match =
     /^\s*(-?\d+)-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(Z|[+-]\d\d(?::?\d\d)?)?\s*$/i.exec(
       time,
@@ -57,8 +60,11 @@ function iso8601(time: string): number {
   return Math.floor(date.getTime() / 1000) - offset;
 }
 
-/** @noRailsEquivalent PERMANENT */
-const now = () => Math.floor(Date.now() / 1000);
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+const _now = () => Math.floor(Date.now() / 1000);
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface AccessToken extends FilteredAttributes {}
@@ -203,7 +209,7 @@ You may need to set \`snaky: false\`. See inline documentation for more info.
       attributes.expiresLatency = Number(toI(this.expiresLatency));
     }
     if (rtest(this.expiresIn) && this.expiresIn !== 0 && !rtest(this.expiresAt)) {
-      attributes.expiresAt = now() + this.expiresIn;
+      attributes.expiresAt = _now() + this.expiresIn;
     }
     if (rtest(this.expiresAt) && rtest(this.expiresLatency)) {
       attributes.expiresAt = this.expiresAt - this.expiresLatency;
@@ -235,7 +241,7 @@ You may need to set \`snaky: false\`. See inline documentation for more info.
   }
 
   isExpired(): boolean {
-    return this.isExpires() && this.expiresAt! <= now();
+    return this.isExpires() && this.expiresAt! <= _now();
   }
 
   async refresh(
@@ -393,7 +399,7 @@ You may need to set \`snaky: false\`. See inline documentation for more info.
   /** @internal */
   private convertExpiresAt(expiresAt: unknown): number {
     try {
-      return iso8601(rbObjAsString(expiresAt));
+      return _iso8601(rbObjAsString(expiresAt));
     } catch (e) {
       if (!(e instanceof ArgumentError)) throw e;
       return Number(toI(expiresAt));

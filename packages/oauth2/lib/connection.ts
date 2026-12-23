@@ -142,16 +142,22 @@ export class Headers extends Hash<string, string> {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
-function escape(s: unknown): string {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _escape(s: unknown): string {
   return encodeURIComponent(rbObjAsString(s)).replace(
     /[!'()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
 }
 
-/** @noRailsEquivalent PERMANENT */
-function unescape(s: string): string {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _unescape(s: string): string {
   return s.replaceAll("+", " ").replace(/(?:%[0-9a-f]{2})+/gi, (m) =>
     strNew(
       m
@@ -162,52 +168,64 @@ function unescape(s: string): string {
   );
 }
 
-/** @noRailsEquivalent PERMANENT */
-function sortedPairs(params: object): [string, unknown][] {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _sortedPairs(params: object): [string, unknown][] {
   const pairs: [string, unknown][] = [];
   // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash (Map), which eachPair dispatches
   eachPair(params as Params, (key, value) => pairs.push([key, value]));
   return pairs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** @noRailsEquivalent PERMANENT */
-function encodePair(parent: string, value: unknown): string {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _encodePair(parent: string, value: unknown): string {
   if (rbObjIsKindOf(value, Hash)) {
-    return sortedPairs(value as object)
-      .map(([key, val]) => encodePair(`${parent}%5B${escape(key)}%5D`, val))
+    return _sortedPairs(value as object)
+      .map(([key, val]) => _encodePair(`${parent}%5B${_escape(key)}%5D`, val))
       .join("&");
   } else if (Array.isArray(value)) {
     const newParent = `${parent}%5B%5D`;
     if (value.length === 0) return newParent;
-    return value.map((val) => encodePair(newParent, val)).join("&");
+    return value.map((val) => _encodePair(newParent, val)).join("&");
   } else if (value == null) {
     return parent;
   } else {
-    return `${parent}=${escape(value)}`;
+    return `${parent}=${_escape(value)}`;
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
-function queryPairs(query: string): [string, string | null][] {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _queryPairs(query: string): [string, string | null][] {
   return query
     .split("&")
     .filter((pair) => pair !== "")
     .map((pair) => {
       const index = pair.indexOf("=");
       return index === -1
-        ? [unescape(pair), null]
-        : [unescape(pair.slice(0, index)), unescape(pair.slice(index + 1))];
+        ? [_unescape(pair), null]
+        : [_unescape(pair.slice(0, index)), _unescape(pair.slice(index + 1))];
     });
 }
 
-/** @noRailsEquivalent PERMANENT */
-function dehash(hash: Params, depth: number): unknown {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _dehash(hash: Params, depth: number): unknown {
   for (const [key, value] of Object.entries(hash)) {
-    if (rbObjIsKindOf(value, Hash)) hash[key] = dehash(value as Params, depth + 1);
+    if (rbObjIsKindOf(value, Hash)) hash[key] = _dehash(value as Params, depth + 1);
   }
   const keys = Object.keys(hash);
   return depth > 0 && keys.length > 0 && keys.every((k) => /^\d+$/.test(k))
-    ? sortedPairs(hash).map(([, value]) => value)
+    ? _sortedPairs(hash).map(([, value]) => value)
     : hash;
 }
 
@@ -215,15 +233,15 @@ function dehash(hash: Params, depth: number): unknown {
 export const NestedParamsEncoder: ParamsEncoder = {
   encode(params) {
     if (params == null) return null;
-    return sortedPairs(params)
-      .map(([key, value]) => encodePair(escape(key), value))
+    return _sortedPairs(params)
+      .map(([key, value]) => _encodePair(_escape(key), value))
       .join("&");
   },
 
   decode(query) {
     if (query == null) return null;
     const params = Object.create(null) as Params;
-    for (const [key, value] of queryPairs(query)) {
+    for (const [key, value] of _queryPairs(query)) {
       let context: Params | unknown[] = params;
       const subkeys = key.match(/[^[\]]+(?:\]?\[\])?/g) ?? [];
       for (const [i, match] of subkeys.entries()) {
@@ -252,7 +270,7 @@ export const NestedParamsEncoder: ParamsEncoder = {
         }
       }
     }
-    return dehash(params, 0) as Params;
+    return _dehash(params, 0) as Params;
   },
 };
 
@@ -260,13 +278,13 @@ export const NestedParamsEncoder: ParamsEncoder = {
 export const FlatParamsEncoder: ParamsEncoder = {
   encode(params) {
     if (params == null) return null;
-    return sortedPairs(params)
+    return _sortedPairs(params)
       .map(([key, value]) => {
-        const encodedKey = escape(key);
+        const encodedKey = _escape(key);
         if (value == null) return encodedKey;
-        if (!Array.isArray(value)) return `${encodedKey}=${escape(value)}`;
+        if (!Array.isArray(value)) return `${encodedKey}=${_escape(value)}`;
         if (value.length === 0) return `${encodedKey}=`;
-        return value.map((subValue) => `${encodedKey}=${escape(subValue)}`).join("&");
+        return value.map((subValue) => `${encodedKey}=${_escape(subValue)}`).join("&");
       })
       .join("&");
   },
@@ -274,7 +292,7 @@ export const FlatParamsEncoder: ParamsEncoder = {
   decode(query) {
     if (query == null) return null;
     const params = Object.create(null) as Params;
-    for (const [key, pairValue] of queryPairs(query)) {
+    for (const [key, pairValue] of _queryPairs(query)) {
       const value = pairValue ?? true;
       const current = params[key];
       if (Array.isArray(current)) current.push(value);
@@ -420,8 +438,11 @@ const TIMEOUT_CODES = new Set([
   "UND_ERR_BODY_TIMEOUT",
 ]);
 
-/** @noRailsEquivalent PERMANENT */
-function wrapAdapterError(e: unknown): unknown {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _wrapAdapterError(e: unknown): unknown {
   if (!(e instanceof globalThis.Error)) return e;
   if (e.name === "TimeoutError" && !(e instanceof StandardError)) return new TimeoutError(e);
   const cause = e.cause as { code?: string; message?: string; name?: string } | undefined;
@@ -468,10 +489,10 @@ export class Connection {
 
   set urlPrefix(url: string | Generic) {
     const uri = URI.parse(String(url));
-    Object.assign(this.params, this.#paramsEncoder().decode(uri.query));
+    Object.assign(this.params, this._paramsEncoder().decode(uri.query));
     uri.query = null;
     if (uri.user != null && uri.password != null) {
-      const [user, password] = [unescape(uri.user), unescape(uri.password)];
+      const [user, password] = [_unescape(uri.user), _unescape(uri.password)];
       this.headers.set("Authorization", `Basic ${Base64.strictEncode64(`${user}:${password}`)}`);
       uri.userinfo = null;
     }
@@ -501,15 +522,15 @@ export class Connection {
 
   /** @noRailsEquivalent PERMANENT */
   buildUrl(url: string | Generic | null = null, extraParams: object | null = null): Generic {
-    const uri = this.#buildExclusiveUrl(url);
+    const uri = this._buildExclusiveUrl(url);
     const queryValues = Object.assign(
       Object.create(null) as Params,
       this.params,
-      this.#paramsEncoder().decode(uri.query),
+      this._paramsEncoder().decode(uri.query),
     );
-    if (extraParams != null) mergeParams(queryValues, extraParams);
+    if (extraParams != null) _mergeParams(queryValues, extraParams);
     uri.query =
-      Object.keys(queryValues).length === 0 ? null : this.#paramsEncoder().encode(queryValues);
+      Object.keys(queryValues).length === 0 ? null : this._paramsEncoder().encode(queryValues);
     return uri;
   }
 
@@ -532,23 +553,31 @@ export class Connection {
     if (rtest(body)) req.body = body;
     if (block) block(req);
 
-    const uri = this.#buildExclusiveUrl(req.path);
+    const uri = this._buildExclusiveUrl(req.path);
     uri.query =
       (req.options.paramsEncoder ?? NestedParamsEncoder).encode(
-        mergeParams(Object.create(null) as Params, req.params),
+        _mergeParams(Object.create(null) as Params, req.params),
       ) || null;
     const env = new Env(method, uri, req.body, req.headers, req.options);
     for (const handler of this.handlers) handler.onRequest?.(env);
-    await this.#perform(env);
+    await this._perform(env);
     for (const handler of [...this.handlers].reverse()) handler.onComplete?.(env);
     return new ConnectionResponse(env);
   }
 
-  #paramsEncoder(): ParamsEncoder {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _paramsEncoder(): ParamsEncoder {
     return this.options.paramsEncoder ?? NestedParamsEncoder;
   }
 
-  #buildExclusiveUrl(url: string | Generic | null): Generic {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _buildExclusiveUrl(url: string | Generic | null): Generic {
     if (url === "") url = null;
     const base = rbObjDup(this.urlPrefix);
     if (url != null && base.path != null && !base.path.endsWith("/")) base.path = `${base.path}/`;
@@ -563,7 +592,11 @@ export class Connection {
     return uri;
   }
 
-  async #perform(env: Env): Promise<void> {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  async _perform(env: Env): Promise<void> {
     const adapter = this.#fetch ?? (globalThis.fetch as unknown as Adapter);
     if (this.#fetch == null && (Object.keys(this.ssl).length > 0 || this.proxy != null)) {
       throw new NotImplementedError(
@@ -587,15 +620,18 @@ export class Connection {
         const current = env.responseHeaders.get(key);
         env.responseHeaders.set(key, current == null ? value : `${current}, ${value}`);
       }
-      env.body = data instanceof ArrayBuffer ? decodeBody(new Uint8Array(data)) : data;
+      env.body = data instanceof ArrayBuffer ? _decodeBody(new Uint8Array(data)) : data;
     } catch (e) {
-      throw wrapAdapterError(e);
+      throw _wrapAdapterError(e);
     }
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
-function mergeParams(params: Params, other: object): Params {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _mergeParams(params: Params, other: object): Params {
   // eslint-disable-next-line blazetrails/ruby-compat-native-required -- other may be a Hash (Map), which eachPair dispatches
   eachPair(other as Params, (key, value) => {
     params[key] = value;
@@ -603,8 +639,11 @@ function mergeParams(params: Params, other: object): Params {
   return params;
 }
 
-/** @noRailsEquivalent PERMANENT */
-function decodeBody(data: Uint8Array): string | Uint8Array {
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _decodeBody(data: Uint8Array): string | Uint8Array {
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
   } catch {

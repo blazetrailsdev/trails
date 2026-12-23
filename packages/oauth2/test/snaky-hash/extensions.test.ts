@@ -13,7 +13,7 @@ describe("SnakyHash::Extensions", () => {
   describe("#add", () => {
     it("adds a new extension", () => {
       extensions.add("test", () => 1);
-      const added = rbObjIvarGet(extensions, "@extensions") as Map<string, () => unknown>;
+      const added = rbObjIvarGet(extensions, "@_extensions") as Map<string, () => unknown>;
       expect(added.get("test")).toBeInstanceOf(Function);
       expect(added.get("test")!()).toBe(1);
     });

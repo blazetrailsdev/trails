@@ -43,21 +43,21 @@ export class Formatter {
 
   /** @noRailsEquivalent PERMANENT */
   request(env: Env): void {
-    this.#log(
+    this._log(
       "request",
-      () => `${env.method.toUpperCase()} ${this.#applyFilters(String(env.url))}`,
+      () => `${env.method.toUpperCase()} ${this._applyFilters(String(env.url))}`,
     );
 
-    if (this.#isLog("headers", "request")) this.#logHeaders("request", env.requestHeaders);
-    if (rtest(env.body) && this.#isLog("bodies", "request")) this.#logBody("request", env.body);
+    if (this._isLog("headers", "request")) this._logHeaders("request", env.requestHeaders);
+    if (rtest(env.body) && this._isLog("bodies", "request")) this._logBody("request", env.body);
   }
 
   /** @noRailsEquivalent PERMANENT */
   response(env: Env): void {
-    this.#log("response", () => `Status ${env.status}`);
+    this._log("response", () => `Status ${env.status}`);
 
-    if (this.#isLog("headers", "response")) this.#logHeaders("response", env.responseHeaders!);
-    if (rtest(env.body) && this.#isLog("bodies", "response")) this.#logBody("response", env.body);
+    if (this._isLog("headers", "response")) this._logHeaders("response", env.responseHeaders!);
+    if (rtest(env.body) && this._isLog("bodies", "response")) this._logBody("response", env.body);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -65,7 +65,11 @@ export class Formatter {
     this.#filters.push([filterWord, filterReplacement]);
   }
 
-  #dumpHeaders(headers: Headers): string {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _dumpHeaders(headers: Headers): string {
     const lines: string[] = [];
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- headers is a Hash (Map), which eachPair dispatches
     eachPair(headers as unknown as Record<string, string>, (k, v) =>
@@ -84,12 +88,20 @@ export class Formatter {
     return out.string();
   }
 
-  #isLog(option: "headers" | "bodies", type: "request" | "response"): boolean {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _isLog(option: "headers" | "bodies", type: "request" | "response"): boolean {
     const value = this.#options[option];
     return rtest(rbObjIsKindOf(value, Hash) ? hashAref(value as object, type) : value);
   }
 
-  #applyFilters(output: string): string {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _applyFilters(output: string): string {
     for (const [pattern, replacement] of this.#filters) {
       output = output.replaceAll(
         typeof pattern === "string" || pattern.global
@@ -101,16 +113,28 @@ export class Formatter {
     return output;
   }
 
-  #log(type: string, block: () => string): void {
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _log(type: string, block: () => string): void {
     const level = this.#options.logLevel as LogLevel;
     this.#logger[LOG_LEVELS.includes(level) ? level : "info"](type, block);
   }
 
-  #logHeaders(type: string, headers: Headers): void {
-    this.#log(type, () => this.#applyFilters(this.#dumpHeaders(headers)));
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _logHeaders(type: string, headers: Headers): void {
+    this._log(type, () => this._applyFilters(this._dumpHeaders(headers)));
   }
 
-  #logBody(type: string, body: unknown): void {
-    this.#log(type, () => this.#applyFilters(this.dumpBody(body)));
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _logBody(type: string, body: unknown): void {
+    this._log(type, () => this._applyFilters(this.dumpBody(body)));
   }
 }
