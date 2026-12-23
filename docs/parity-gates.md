@@ -395,7 +395,7 @@ earlier failure skipped is only counted. The full output is in
 `packages/parity/lib/output/changed/parity-changed.log`.
 
 Off CI, `parity:api`, every gate that regenerates its manifests through it,
-`parity:api:naming-shape` when it has a changed file to label, and `parity:changed`
+`parity:api:naming-shape` when it has a changed file to label or runs with `--list`, and `parity:changed`
 when it has a unit to run, run the type build (`pnpm typecheck`) first when a `dist` is
 stale or missing, and stop on its errors. With `CI` set a stale `dist` stops the command
 instead.

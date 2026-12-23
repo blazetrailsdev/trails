@@ -3,6 +3,7 @@ import * as fs from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { STEPS } from "../../../../scripts/build-templates.mjs";
 import { buildDist } from "../support/isolation/build-dist.js";
 
 const ROOT = join(import.meta.dirname, "../../../..");
@@ -25,18 +26,28 @@ async function workspace(): Promise<string> {
       include: ["lib"],
     }),
     "packages/probe/package.json": JSON.stringify({ name: "probe", type: "module" }),
-    "packages/trailties/package.json": JSON.stringify({ name: "trailties", type: "module" }),
     "packages/trailties/test/probe.test.ts": `import { expect, it } from "vitest";
 import { probe } from "../../probe/lib/index.js";
 it("reads the framework", () => { expect(probe).toBe(process.env.PROBE); });
 `,
   };
+  for (const [name, script] of [["tzinfo", "build:data"], ...STEPS])
+    files[`packages/${name}/package.json`] = JSON.stringify({
+      name,
+      type: "module",
+      scripts: { [script]: "true" },
+    });
   for (const [file, text] of Object.entries(files)) {
     await fs.mkdir(join(root, file, ".."), { recursive: true });
     await fs.writeFile(join(root, file), text);
   }
   await fs.cp(join(ROOT, CHILD), join(root, CHILD), { recursive: true });
-  await fs.symlink(join(ROOT, "node_modules"), join(root, "node_modules"));
+  await fs.mkdir(join(root, "scripts"));
+  for (const script of ["typecheck.mjs", "tzinfo-data.mjs", "build-templates.mjs"])
+    await fs.cp(join(ROOT, "scripts", script), join(root, "scripts", script));
+  await fs.mkdir(join(root, "node_modules"));
+  for (const name of [".bin", "typescript", "vitest"])
+    await fs.symlink(join(ROOT, "node_modules", name), join(root, "node_modules", name));
   await fs.mkdir(join(root, "packages/probe/lib"));
   return root;
 }

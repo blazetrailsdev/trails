@@ -1,11 +1,14 @@
 import { spawn } from "child_process";
+import { join } from "path";
 
-const ROOT = new URL("../../../../../", import.meta.url);
+const ROOT = decodeURIComponent(new URL("../../../../../", import.meta.url).pathname);
 
-function run(script: string, cwd: string): Promise<void> {
-  const file = decodeURIComponent(new URL(script, ROOT).pathname);
+function run(script: string, root: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [file], { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [join(root, script)], {
+      cwd: root,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     const output: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => output.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => output.push(chunk));
@@ -23,9 +26,9 @@ function run(script: string, cwd: string): Promise<void> {
   });
 }
 
-export async function buildDist(cwd = decodeURIComponent(ROOT.pathname)): Promise<void> {
-  await run("scripts/typecheck.mjs", cwd);
-  await run("scripts/build-templates.mjs", cwd);
+export async function buildDist(root = ROOT): Promise<void> {
+  await run("scripts/typecheck.mjs", root);
+  await run("scripts/build-templates.mjs", root);
 }
 
 export default async function setup(project: {

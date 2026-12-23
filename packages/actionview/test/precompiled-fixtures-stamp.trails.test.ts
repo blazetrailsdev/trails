@@ -38,7 +38,7 @@ describe("the precompiled fixtures' stamp", () => {
   it("builds once while nothing changes, whatever the mtimes say", async () => {
     expect(await run()).toBe(1);
     expect(await run()).toBe(0);
-    await fs.utimes(join(dir, "app/show.html.tse"), new Date(), new Date());
+    await fs.utimes(join(dir, "app/show.html.tse"), new Date("2020-01-01"), new Date("2020-01-01"));
     expect(await run()).toBe(0);
   });
 
@@ -80,7 +80,14 @@ describe("the precompiled fixtures' stamp", () => {
   it("reads the compiler and the packages it depends on", async () => {
     const packages = join(import.meta.dirname, "../..");
     const inputs = await compilerInputs(packages);
-    for (const name of ["trails-tsc", "tsc-core", "tse-compiler", "actionview", "activesupport"]) {
+    for (const name of [
+      "trails-tsc",
+      "tsc-core",
+      "tse-compiler",
+      "actionview",
+      "actionpack",
+      "jbuilder",
+    ]) {
       expect(inputs).toContain(join(packages, name, "lib"));
       expect(inputs).toContain(join(packages, name, "dist"));
     }

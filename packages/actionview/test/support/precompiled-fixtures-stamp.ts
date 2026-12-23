@@ -55,8 +55,16 @@ export async function compilerInputs(packages: string): Promise<string[]> {
     const dir = path.join(packages, name);
     const text = await fs.readFile(path.join(dir, "package.json"), "utf8").catch(() => null);
     if (text === null) continue;
-    const manifest = JSON.parse(text) as { name: string; dependencies?: Record<string, string> };
-    byName.set(manifest.name, { dir, dependencies: Object.keys(manifest.dependencies ?? {}) });
+    const manifest = JSON.parse(text) as {
+      name: string;
+      dependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+    };
+    const peers = name === "trails-tsc" ? manifest.peerDependencies : {};
+    byName.set(manifest.name, {
+      dir,
+      dependencies: Object.keys({ ...manifest.dependencies, ...peers }),
+    });
   }
   const seen = new Set<string>();
   const todo = ["trails-tsc", "actionview"].map((n) => `@blazetrails/${n}`);
