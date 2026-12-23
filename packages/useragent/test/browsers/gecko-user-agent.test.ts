@@ -60,7 +60,7 @@ describe("Mozilla/5.0 (Macintosh; Intel Mac OS X 10.6; rv:2.0b8) Gecko/20100101 
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -94,7 +94,7 @@ describe("Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10.6; en-US; rv:1.9.2.13) Ge
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -128,7 +128,7 @@ describe("UserAgent: 'Mozilla/5.0 (X11; U; Linux i686; en-US; rv:1.9.0.1) Gecko/
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -158,7 +158,7 @@ describe("UserAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:27.0) Gecko/20100101 Fi
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 

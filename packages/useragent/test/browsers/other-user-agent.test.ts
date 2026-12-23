@@ -29,10 +29,10 @@ describe("UserAgent: nil", () => {
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
   it("expect(@useragent).not_to be_bot", () => {
-    expect(useragent.isBot()).not.toBe(true);
+    expect(useragent.isBot()).toBeFalsy();
   });
 });
 
@@ -58,10 +58,10 @@ describe("UserAgent: ''", () => {
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
   it("expect(@useragent).not_to be_bot", () => {
-    expect(useragent.isBot()).not.toBe(true);
+    expect(useragent.isBot()).toBeFalsy();
   });
 });
 
@@ -87,10 +87,10 @@ describe("UserAgent: 'Mozilla/4.0 (compatible)'", () => {
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
   it("expect(@useragent).not_to be_bot", () => {
-    expect(useragent.isBot()).not.toBe(true);
+    expect(useragent.isBot()).toBeFalsy();
   });
 });
 
@@ -116,10 +116,10 @@ describe("UserAgent: 'Mozilla/5.0'", () => {
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
   it("expect(@useragent).not_to be_bot", () => {
-    expect(useragent.isBot()).not.toBe(true);
+    expect(useragent.isBot()).toBeFalsy();
   });
 });
 
@@ -160,7 +160,7 @@ describe("UserAgent: 'Rails Testing'", () => {
     expect(useragent.os()).toBeNull();
   });
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -184,7 +184,7 @@ describe("UserAgent: 'Python-urllib/2.7'", () => {
     expect(useragent.os()).toBeNull();
   });
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -208,7 +208,7 @@ describe("UserAgent: 'check_http/v1.4.15 (nagios-plugins 1.4.15)'", () => {
     expect(useragent.os()).toBeNull();
   });
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 

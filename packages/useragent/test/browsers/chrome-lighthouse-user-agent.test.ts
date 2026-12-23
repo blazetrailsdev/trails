@@ -15,6 +15,6 @@ describe("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
   });
 
   it("expect(@useragent).to be_bot", () => {
-    expect(useragent.isBot()).toBe(true);
+    expect(useragent.isBot()).toBeTruthy();
   });
 });

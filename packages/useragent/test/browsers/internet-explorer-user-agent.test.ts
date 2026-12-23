@@ -208,7 +208,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; Triden
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -230,10 +230,10 @@ describe("UserAgent: 'Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.2; ARM; Tr
   });
 
   it("expect(@useragent).to be_compatibility_view", () => {
-    expect(useragent.isCompatibilityView()).toBe(true);
+    expect(useragent.isCompatibilityView()).toBeTruthy();
   });
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -258,7 +258,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.2; ARM; T
     expect(useragent.isCompatibilityView()).toBeFalsy();
   });
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -280,7 +280,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident
   });
 
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -305,7 +305,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident
     expect(useragent.isCompatibilityView()).toBeFalsy();
   });
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -327,10 +327,10 @@ describe("UserAgent: 'Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.1; WOW64; 
   });
 
   it("expect(@useragent).to be_compatibility_view", () => {
-    expect(useragent.isCompatibilityView()).toBe(true);
+    expect(useragent.isCompatibilityView()).toBeTruthy();
   });
   it("expect(@useragent).not_to be_mobile", () => {
-    expect(useragent.isMobile()).not.toBe(true);
+    expect(useragent.isMobile()).toBeFalsy();
   });
 });
 
@@ -452,7 +452,7 @@ describe("UserAgent: 'Mozilla/4.0 (compatible; MSIE 7.0; Windows Phone OS 7.0; T
   });
 
   it("expect(@useragent).to be_mobile", () => {
-    expect(useragent.isMobile()).toBe(true);
+    expect(useragent.isMobile()).toBeTruthy();
   });
 });
 
@@ -474,7 +474,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows Phone 8.0; Tri
   });
 
   it("expect(@useragent).to be_mobile", () => {
-    expect(useragent.isMobile()).toBe(true);
+    expect(useragent.isMobile()).toBeTruthy();
   });
 });
 
@@ -494,7 +494,7 @@ describe("Mozilla/5.0 (MSIE 8.0; Windows NT 6.0; Trident/7.0; rv:11.0) like Geck
   });
 
   it("expect(@useragent).to be_compatibility_view", () => {
-    expect(useragent.isCompatibilityView()).toBe(true);
+    expect(useragent.isCompatibilityView()).toBeTruthy();
   });
 });
 
@@ -514,7 +514,7 @@ describe("Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; WOW64; Trident/7.0;
   });
 
   it("expect(@useragent).to be_compatibility_view", () => {
-    expect(useragent.isCompatibilityView()).toBe(true);
+    expect(useragent.isCompatibilityView()).toBeTruthy();
   });
 });
 

@@ -16,7 +16,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google
   });
 
   it("expect(@useragent).to be_bot", () => {
-    expect(useragent.isBot()).toBe(true);
+    expect(useragent.isBot()).toBeTruthy();
   });
 });
 
@@ -28,7 +28,7 @@ describe("UserAgent: 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com
   });
 
   it("expect(@useragent).to be_bot", () => {
-    expect(useragent.isBot()).toBe(true);
+    expect(useragent.isBot()).toBeTruthy();
   });
 });
 
@@ -38,7 +38,7 @@ describe("UserAgent: 'Twitterbot/1.0'", () => {
   });
 
   it("expect(@useragent).to be_bot", () => {
-    expect(useragent.isBot()).toBe(true);
+    expect(useragent.isBot()).toBeTruthy();
   });
 });
 
@@ -50,7 +50,7 @@ describe("UserAgent: Mozilla/5.0 (iPhone; CPU iPhone OS 8_1 like Mac OS X) Apple
   });
 
   it("expect(@useragent).to be_bot", () => {
-    expect(useragent.isBot()).toBe(true);
+    expect(useragent.isBot()).toBeTruthy();
   });
 });
 
@@ -62,6 +62,6 @@ describe("UserAgent: Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) A
   });
 
   it("expect(@useragent).to be_bot", () => {
-    expect(useragent.isBot()).toBe(true);
+    expect(useragent.isBot()).toBeTruthy();
   });
 });

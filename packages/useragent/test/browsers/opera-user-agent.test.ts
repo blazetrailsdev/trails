@@ -180,7 +180,7 @@ describe("UserAgent: 'Opera/9.80 (J2ME/MIDP; Opera Mini/9 (Compatible; MSIE:9.0;
   sharedOperaBrowser();
 
   it("expect(@useragent).to be_mobile", () => {
-    expect(useragent.isMobile()).toBe(true);
+    expect(useragent.isMobile()).toBeTruthy();
   });
 });
 
@@ -194,7 +194,7 @@ describe("UserAgent: 'Opera/9.80 (J2ME/MIDP; Opera Mini/9.80 (J2ME/23.377; U; en
   sharedOperaBrowser();
 
   it("expect(@useragent).to be_mobile", () => {
-    expect(useragent.isMobile()).toBe(true);
+    expect(useragent.isMobile()).toBeTruthy();
   });
 });
 
