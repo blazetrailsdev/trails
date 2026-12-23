@@ -532,7 +532,7 @@ export class SentinelConfig extends Config {
 
         await this.refreshSentinels(sentinelClient);
 
-        return new Config({ ...this._clientConfig, host, port });
+        return new Config({ host, port: kernelInteger(port), ...this._clientConfig });
       });
       if (config != null) return config;
     } catch (error) {
@@ -564,7 +564,11 @@ export class SentinelConfig extends Config {
         if (replicas.length === 0) return null;
 
         const replica = replicas[Math.floor(Math.random() * replicas.length)];
-        return new Config({ ...this._clientConfig, host: replica.ip, port: replica.port });
+        return new Config({
+          host: replica.ip,
+          port: kernelInteger(replica.port),
+          ...this._clientConfig,
+        });
       });
       if (config != null) return config;
     } catch (error) {
