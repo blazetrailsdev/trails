@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { DalliError, MarshalError } from "../../lib/dalli.js";
-import { bytes, isOpAddsetSucceeds, isOpReplaceSucceeds, memcachedPersistent } from "../helper.js";
+import {
+  bytes,
+  isOpAddsetSucceeds,
+  isOpReplaceSucceeds,
+  memcachedPersistent,
+  singleServerClient,
+} from "../helper.js";
 
 describe("operations", () => {
   describe("using the meta protocol", () => {
@@ -470,6 +476,20 @@ describe("operations", () => {
 
           expect(await dc.get("counter")).toBeNull();
         });
+      });
+
+      it("raises for a bad amount inside a quiet block without discarding earlier quiet writes", async () => {
+        const dc = singleServerClient();
+        await dc.flush();
+        await dc.set("counter", "10", 0, { raw: true });
+
+        await dc.quiet(async () => {
+          await dc.set("earlier", "kept");
+          await expect(dc.incr("counter", 0.9)).rejects.toThrow(ArgumentError);
+        });
+
+        expect(await dc.get("earlier")).toBe("kept");
+        expect(bytes(await dc.get("counter", { raw: true }))).toBe("10");
       });
     });
 

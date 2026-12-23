@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MULTI_GETS,
   assertCallerKeys,
+  bytes,
   memcachedPersistent,
   withOneAndTwoServers,
 } from "../helper.js";
@@ -56,12 +57,6 @@ describe("Encoding", () => {
     });
 
     for (const [name, multiGet] of Object.entries(MULTI_GETS)) {
-      if (multiGet === null) {
-        // BLOCKED: dalli-encoding-multi-get-cas-and-metadata-arms
-        it.skip(`${name} returns binary and Unicode keys with the caller's encoding`, () => {});
-        continue;
-      }
-
       it(`${name} returns binary and Unicode keys with the caller's encoding`, async () => {
         await withOneAndTwoServers({}, async (dc) => {
           const expected = { "\xff": 1, "caf\xe8": 2, café: 3, ["é".repeat(130)]: 4, ascii: 5 };
@@ -71,6 +66,34 @@ describe("Encoding", () => {
         });
       });
     }
+
+    it("stores raw UTF-16 values as their bytes", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        const utf16 = new Uint8Array(Buffer.from("hé", "utf16le"));
+
+        expect(await dc.set("utf16", utf16, 0, { raw: true })).toBeTruthy();
+        expect(await dc.get("utf16", { raw: true })).toEqual(utf16);
+
+        await dc.quiet(() => dc.set("quiet_utf16", utf16, 0, { raw: true }));
+
+        expect(await dc.get("quiet_utf16", { raw: true })).toEqual(utf16);
+      });
+    });
+
+    it("keeps earlier quiet writes when a later value is UTF-16", async () => {
+      await memcachedPersistent({}, async (dc) => {
+        const utf16 = new Uint8Array(Buffer.from("x", "utf16le"));
+        await dc.quiet(async () => {
+          await dc.set("before", "1", 0, { raw: true });
+          await dc.set("utf16", utf16, 0, { raw: true });
+          await dc.set("after", "3", 0, { raw: true });
+        });
+
+        expect(bytes(await dc.get("before", { raw: true }))).toBe("1");
+        expect(await dc.get("utf16", { raw: true })).toEqual(utf16);
+        expect(bytes(await dc.get("after", { raw: true }))).toBe("3");
+      });
+    });
 
     it("appends and prepends UTF-16 values as their bytes", async () => {
       await memcachedPersistent({}, async (dc) => {
