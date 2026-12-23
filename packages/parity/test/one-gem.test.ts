@@ -15,13 +15,16 @@ const GATES = `parity:api:arms:throws, parity:api:blocks, parity:api:calls --no-
   parity:api:exports, parity:api:extra:gate, parity:api:inlined, parity:api:naming-shape --all,
   parity:api:params, parity:api:parents, parity:api:pins, parity:api:pins:ledger,
   parity:api:predicates, parity:api:reasons, parity:api:sends, parity:class-paths:check,
-  parity:import-cycles, parity:lint:counts, parity:promises --all`;
+  parity:import-cycles, parity:lint:counts, parity:promises --all, parity:api:returns --gate,
+  parity:test --check, parity:test:assertions, parity:test:ratchet --package fixture-gem`;
 
-const GREETER_TEST = `import { expect, it } from "vitest";
+const GREETER_TEST = `import { describe, expect, it } from "vitest";
 import { Greeter } from "../lib/greeter.js";
 
-it("greets by name", () => {
-  expect(new Greeter("Ada").greet()).toBe("Hello, Ada");
+describe("GreeterTest", () => {
+  it("greets by name", () => {
+    expect(new Greeter("Ada").greet()).toBe("Hello, Ada");
+  });
 });
 `;
 
@@ -33,13 +36,13 @@ describe("a repository that is one gem", () => {
     run("node", [BIN, ...command.split(" ")], {
       cwd,
       env: { ...process.env, CI: "", PARITY_OUTPUT_DIR: "", PARITY_CACHE_DIR: `${root}/.cache` },
-    }).then(
-      ({ stdout, stderr }) => ({ code: 0, output: stdout + stderr }),
-      (e: { code: number; stdout: string; stderr: string }) => ({
-        code: e.code,
-        output: e.stdout + e.stderr,
-      }),
-    );
+    })
+      .catch((e: { code: number; stdout: string; stderr: string }) => e)
+      .then((r) => ({ code: "code" in r ? r.code : 0, output: r.stdout + r.stderr }));
+
+  const reds = async (command: string, text: string) => {
+    expect(await parity(command)).toEqual({ code: 1, output: expect.stringContaining(text) });
+  };
 
   beforeAll(async () => {
     root = await realpath(await mkdtemp(path.join(tmpdir(), "parity-one-gem-")));
@@ -70,12 +73,12 @@ describe("a repository that is one gem", () => {
 
   it("compares its API and tests and passes every ratchet gate", async () => {
     const api = await parity("api --calls", path.join(root, "lib"));
-    expect(api.output).toContain("Overall: 3/3 methods (100%)");
-    expect(api.code).toBe(0);
+    expect(api).toEqual({
+      code: 0,
+      output: expect.stringContaining("Overall: 3/3 methods (100%)"),
+    });
     const tests = await parity("test");
-    expect(tests.output).toContain("Overall: 1/1 tests");
-    expect(tests.code).toBe(0);
-
+    expect(tests).toEqual({ code: 0, output: expect.stringContaining("Overall: 1/1 tests") });
     const queue = GATES.split(/,\s+/);
     const failed: string[] = [];
     const worker = async () => {
@@ -89,23 +92,24 @@ describe("a repository that is one gem", () => {
     expect((await git(root, "status", "--porcelain")).stdout).toBe("");
   }, 180_000);
 
-  it("reds promises and lint:counts on a new finding", async () => {
+  it("reds a gate on a new finding", async () => {
     await appendFile(
       path.join(root, "lib/greeter.ts"),
       "export async function later(_x: any): Promise<void> {}\nlater(1);\n",
     );
-    const [promises, counts] = await Promise.all([parity("promises"), parity("lint:counts")]);
-    expect(promises.output).toContain("no-floating-promises");
-    expect(promises.code).toBe(1);
-    expect(counts.output).toContain("no-explicit-any");
-    expect(counts.code).toBe(1);
+    await appendFile(path.join(root, "test/greeter.test.ts"), 'it.skip("waves", () => {});\n');
+    await Promise.all([
+      reds("parity:promises", "no-floating-promises"),
+      reds("parity:lint:counts", "no-explicit-any"),
+      parity("api --calls"),
+      parity("test"),
+    ]);
+    await reds("parity:api:extra:gate", "novel");
+    await reds("parity:test:ratchet --package fixture-gem", "greeter.test.ts:9: skip with no");
   }, 60_000);
 
   it("refuses a command that only trails has", async () => {
-    for (const name of ["pipeline:query", "stats:sync", "guards"]) {
-      const { code, output } = await parity(name);
-      expect(output).toContain(`"${name}" runs only in the trails repository`);
-      expect(code).toBe(1);
-    }
+    for (const name of ["pipeline:query", "stats:sync", "guards"])
+      await reds(name, `"${name}" runs only in the trails repository`);
   }, 60_000);
 });

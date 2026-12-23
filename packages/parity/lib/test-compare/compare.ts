@@ -94,11 +94,12 @@ import {
   testLedgerProblems,
   testRowKey,
 } from "../api-compare/bump-ledger.js";
+import { enrolledHere } from "../api-compare/config.js";
 import { outputDir } from "../output-dir.js";
 
 const OUTPUT_DIR = outputDir("test-compare");
 
-export const GATE_ENFORCED_PACKAGES = new Set(["activerecord"]);
+export const GATE_ENFORCED_PACKAGES = new Set(enrolledHere(["activerecord"]));
 
 export function gateMismatchOffenders<T extends { package: string; totalGateMismatch: number }>(
   results: T[],

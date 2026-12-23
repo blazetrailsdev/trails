@@ -230,7 +230,7 @@ export const GATED_PACKAGES: readonly string[] = [
  * until its own burndown, exactly like `novel`'s enrollment: only-grow, and no
  * package leaves to turn a red run green.
  */
-export const INLINED_FROM_PACKAGES = trailsOnly(["arel"]);
+export const INLINED_FROM_PACKAGES = enrolledHere(["arel"]);
 
 /**
  * The dimensions every mark row carries, compared by {@link exceedances},

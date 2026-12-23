@@ -225,7 +225,6 @@ export interface ParityConfig {
   unportedFiles?: readonly UnportedFile[];
 }
 
-/** A tool whose output directory the config names. */
 export type OutputTool = "api-compare" | "test-compare";
 
 /** The absolute directory `tool` writes to for a `config` whose file sits in `root`. */
@@ -640,7 +639,6 @@ export function isTrails(root: string): boolean {
   return existsSync(path.join(root, "packages/parity/bin/parity.js"));
 }
 
-/** {@link findParityConfig}, throwing where there is none. */
 export async function requireParityConfig(cwd: string): Promise<string> {
   const file = await findParityConfig(cwd);
   if (file === null) throw new Error(`no parity.config.ts found at or above ${cwd}`);

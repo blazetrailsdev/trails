@@ -31,6 +31,7 @@ import {
   renderUnmarked,
   violations,
 } from "./assertion-ratchet.js";
+import { isTrails } from "../config.js";
 import { baseOutputs } from "../main-artifact.js";
 import { PARITY_BIN } from "../api-compare/gate-regen.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "../api-compare/scope.js";
@@ -41,7 +42,7 @@ export const description = "gate the assertion-level only-shrink ratchet";
 
 const ARTIFACT_PATH = path.join(outputDir("test-compare"), "convention-comparison.json");
 
-const BASE_COMMAND = ["pnpm", "exec", "parity", "test", "--json"];
+const BASE_BIN = isTrails(ROOT_DIR) ? "packages/parity/bin/parity.js" : PARITY_BIN;
 
 export const NO_REGEN_FLAG = "--no-regen";
 export const REGEN_SKIP_ENV = "TEST_COMPARE_SKIP_REGEN";
@@ -135,7 +136,7 @@ export async function main(argv: string[] = []): Promise<number> {
       }
     }
     const scope = scopeOf(argv);
-    const base = await baseOutputs(BASE_COMMAND, ROOT_DIR, process.env);
+    const base = await baseOutputs(["node", BASE_BIN, "test", "--json"], ROOT_DIR, process.env);
     let code: number;
     try {
       console.log(`assertion-mismatch ratchet: comparing against ${base.sha}.`);

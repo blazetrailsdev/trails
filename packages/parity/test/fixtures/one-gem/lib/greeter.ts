@@ -1,9 +1,5 @@
 export class Greeter {
-  private _name: string;
-
-  constructor(name: string) {
-    this._name = name;
-  }
+  constructor(private _name: string) {}
 
   greet(greeting: string = "Hello"): string {
     return this.shout(greeting);

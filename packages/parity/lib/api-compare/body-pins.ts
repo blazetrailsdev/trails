@@ -79,10 +79,7 @@ export const ARTIFACT_PATH = path.join(OUTPUT_DIR, "body-hashes.json");
  * per line; `PACKAGE_DIR_OVERRIDES` maps a Ruby namespace to the package that
  * ports it, so a shard holds every namespace its package ports.
  */
-export const MANIFEST_PATHSPECS = [
-  ":(glob)packages/*/parity/body-pins.json",
-  "parity/body-pins.json",
-];
+export const MANIFEST_PATHS = [":(glob)packages/*/parity/body-pins.json", "parity/body-pins.json"];
 
 export function manifestFile(pkg: string): string {
   return path.join(packageDirPath(PACKAGE_DIR_OVERRIDES[pkg] ?? pkg), "parity", "body-pins.json");
