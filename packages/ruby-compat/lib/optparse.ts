@@ -4,13 +4,15 @@ import { STDOUT } from "./io.js";
 import { kernelFloat } from "./kernel-float.js";
 import { kernelInteger } from "./kernel-integer.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
-import { abort, argv as ARGV, env, exit, rbProgname } from "./process-adapter.js";
+import { abort, ARGV, env, exit, rbProgname } from "./process-adapter.js";
 import { toF } from "./numeric.js";
 import { rational } from "./rational.js";
 import { RuntimeError } from "./runtime-error.js";
 import { Shellwords } from "./shellwords.js";
 
 type SwitchBlock = (value: unknown) => unknown;
+type SummarizeArgs = [Set<string>, Set<string>, number, number, string];
+type ErrorBlock = (exc: ParseError) => void;
 type Into = { into?: Record<string, unknown> | null };
 type SwitchConv = (...m: (string | null | undefined)[]) => unknown;
 type SwitchType = abstract new (...args: never[]) => unknown;
@@ -113,9 +115,18 @@ abstract class Switch {
   }
 
   /** `Switch#summarize`, `vendor/ruby/v3.3.11/lib/optparse.rb:603-638`. */
-  summarize(width: number, max: number, indent: string, block: (l: string) => void): void {
-    const sopts = this.short ?? [];
-    const lopts = [...(this.long ?? [])];
+  summarize(
+    sdone: Set<string>,
+    ldone: Set<string>,
+    width: number,
+    max: number,
+    indent: string,
+    block: (l: string) => void,
+  ): void {
+    const sopts = (this.short ?? []).filter((s) => !sdone.has(s));
+    const lopts = (this.long ?? []).filter((s) => !ldone.has(s));
+    for (const s of sopts) sdone.add(s);
+    for (const s of lopts) ldone.add(s);
     if (sopts.length === 0 && lopts.length === 0) return;
 
     const left = [sopts.join(", ")];
@@ -199,11 +210,7 @@ class RequiredArgument extends Switch {
 
 /** `Switch::OptionalArgument`, `vendor/ruby/v3.3.11/lib/optparse.rb:749`. */
 class OptionalArgument extends Switch {
-  parse(
-    arg: string | null,
-    _argv: string[],
-    error: (exc: ParseError) => void,
-  ): [string | null, unknown] {
+  parse(arg: string | null, _argv: string[], error: ErrorBlock): [string | null, unknown] {
     if (arg != null) return this.convArg(...this.parseArg(arg, error));
     return this.convArg(arg);
   }
@@ -211,11 +218,7 @@ class OptionalArgument extends Switch {
 
 /** `Switch::PlacedArgument`, `vendor/ruby/v3.3.11/lib/optparse.rb:770`. */
 class PlacedArgument extends Switch {
-  parse(
-    arg: string | null,
-    argv: string[],
-    error: (exc: ParseError) => void,
-  ): [string | null, unknown] {
+  parse(arg: string | null, argv: string[], error: ErrorBlock): [string | null, unknown] {
     const val = arg ?? argv[0];
     if (arg == null && (val == null || /^-./.test(val))) return [null, null];
     const [rest, value] = this.convArg(...this.parseArg(val, error));
@@ -309,12 +312,17 @@ class List {
   }
 
   /** `List#summarize`, `vendor/ruby/v3.3.11/lib/optparse.rb:943-959`. */
-  summarize(width: number, max: number, indent: string, block: (l: string) => void): void {
-    for (const opt of this.list) {
-      if (opt instanceof Switch) opt.summarize(width, max, indent, block);
-      else if (opt === "") block("");
-      else for (const line of opt.match(/[^\n]*\n|[^\n]+$/g)!) block(line);
+  summarize(args: SummarizeArgs, block: (l: string) => void): void {
+    const sum: string[] = [];
+    for (const opt of [...this.list].reverse()) {
+      if (opt instanceof Switch) {
+        const s: string[] = [];
+        opt.summarize(...args, (l) => s.push(l));
+        sum.push(...s.reverse());
+      } else if (opt === "") sum.push("");
+      else sum.push(...opt.match(/[^\n]*\n|[^\n]+$/g)!.reverse());
     }
+    for (const l of sum.reverse()) block(l);
   }
 
   /** `List#add_banner`, `vendor/ruby/v3.3.11/lib/optparse.rb:961-967`. */
@@ -395,7 +403,7 @@ export class OptionParser {
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/lib/optparse.rb:1148 */
   summaryIndent: string;
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/lib/optparse.rb:1223 */
-  defaultArgv: string[] = ARGV as string[];
+  defaultArgv: string[] = ARGV;
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/lib/optparse.rb:1265-1267 */
   version: string | (string | number)[] | null = null;
   /** @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/lib/optparse.rb:1272-1274 */
@@ -411,10 +419,10 @@ export class OptionParser {
   }
 
   /**
-   * `OptionParser#add_officious` (`vendor/ruby/v3.3.11/lib/optparse.rb:1156-1161`),
+   * @noRailsEquivalent PERMANENT — `OptionParser#add_officious` (`vendor/ruby/v3.3.11/lib/optparse.rb:1156-1161`),
    * with `Officious`'s `--help` and `--version` (`:1050-1101`).
    */
-  private addOfficious(): void {
+  addOfficious(): void {
     const long = this.base.long;
     const help = () => {
       STDOUT.puts(this.help());
@@ -635,7 +643,7 @@ export class OptionParser {
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1619-1622`. */
   async order(
-    argv: readonly string[] = this.defaultArgv,
+    argv: readonly string[] = [],
     { into = null }: Into = {},
     nonopt?: (arg: string) => unknown,
   ): Promise<string[]> {
@@ -653,39 +661,27 @@ export class OptionParser {
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1728-1731`. */
-  async permute(
-    argv: readonly string[] = this.defaultArgv,
-    { into = null }: Into = {},
-  ): Promise<string[]> {
-    return this.permuteBang([...argv], { into });
+  async permute(argv: readonly string[] = [], options: Into = {}): Promise<string[]> {
+    return this.permuteBang([...argv], options);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1737-1742`. */
-  async permuteBang(
-    argv: string[] = this.defaultArgv,
-    { into = null }: Into = {},
-  ): Promise<string[]> {
+  async permuteBang(argv: string[] = this.defaultArgv, options: Into = {}): Promise<string[]> {
     const nonopts: string[] = [];
-    await this.orderBang(argv, { into }, (arg) => nonopts.push(arg));
+    await this.orderBang(argv, options, (arg) => nonopts.push(arg));
     argv.unshift(...nonopts);
     return argv;
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1751-1754`. */
-  async parse(
-    argv: readonly string[] = this.defaultArgv,
-    { into = null }: Into = {},
-  ): Promise<string[]> {
-    return this.parseBang([...argv], { into });
+  async parse(argv: readonly string[] = [], options: Into = {}): Promise<string[]> {
+    return this.parseBang([...argv], options);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/optparse.rb:1760-1766`. */
-  async parseBang(
-    argv: string[] = this.defaultArgv,
-    { into = null }: Into = {},
-  ): Promise<string[]> {
-    if (env.POSIXLY_CORRECT != null) return this.orderBang(argv, { into });
-    else return this.permuteBang(argv, { into });
+  async parseBang(argv: string[] = this.defaultArgv, options: Into = {}): Promise<string[]> {
+    if (env.POSIXLY_CORRECT != null) return this.orderBang(argv, options);
+    else return this.permuteBang(argv, options);
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -718,8 +714,9 @@ export class OptionParser {
     max = width - 1,
     indent = this.summaryIndent,
   ): string[] {
+    const args: SummarizeArgs = [new Set(), new Set(), width, max, indent];
     for (const el of [...this._stack].reverse()) {
-      el.summarize(width, max, indent, (l) => to.push(l.endsWith("\n") ? l : l + "\n"));
+      el.summarize(args, (l) => to.push(l.endsWith("\n") ? l : l + "\n"));
     }
     return to;
   }

@@ -95,6 +95,23 @@ describe("TestOptionParserReqArg", () => {
 });
 
 describe("TestOptionParserSummaryTest", () => {
+  it("short clash", async () => {
+    let r = "";
+    const o = new OptionParser();
+    o.on("-f", "--first-option", "description 1", "description 2", () => (r = "first-option"));
+    o.on("-t", "--test-option", () => (r = "test-option"));
+    o.on("-t", "--another-test-option", () => (r = "another-test-option"));
+    o.separator("this is\nseparator");
+    o.on("-l", "--last-option", () => (r = "last-option"));
+    const s = o.summarize();
+    await o.parse(["-t"]);
+    expect(s.filter((l) => /^\s*-t,/.test(l))[0]).toMatch(new RegExp(`--${r}`));
+    expect(s[0]).toMatch(/first-option/);
+    expect(s[0]).toMatch(/description 1/);
+    expect(s[1]).toMatch(/description 2/);
+    expect(s.at(-1)).toMatch(/last-option/);
+  });
+
   it("ver", () => {
     const o = new OptionParser("foo bar");
     o.programName = "foo";

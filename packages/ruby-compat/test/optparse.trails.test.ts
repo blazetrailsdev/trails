@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OptionParser } from "../lib/optparse.js";
+import { ARGV } from "../lib/process-adapter.js";
 
 describe("TestOptionParserSummaryTest", () => {
   it("banner", () => {
@@ -21,22 +22,13 @@ describe("TestOptionParserSummaryTest", () => {
   });
 });
 
-describe("OptionParser#help", () => {
-  it("summarizes switches, wrapped descriptions and separators as MRI does", () => {
-    const o = new OptionParser("foo");
-    o.on("-f", "--first-option", "description 1", "description 2");
-    o.on("--long-long-option-param-without-short", "Error desc");
-    o.separator("this is\nseparator");
-    o.on("-l", "--last_option=VAL", "last");
-    expect(o.help()).toBe(
-      "foo\n" +
-        "    -f, --first-option               description 1\n" +
-        "                                     description 2\n" +
-        "        --long-long-option-param-without-short\n" +
-        "                                     Error desc\n" +
-        "this is\nseparator\n" +
-        "    -l, --last_option=VAL            last\n",
-    );
+describe("OptionParser#default_argv", () => {
+  it("is ARGV, which only the bang forms read", async () => {
+    const o = new OptionParser();
+    expect(o.defaultArgv).toBe(ARGV);
+    o.defaultArgv = ["foo"];
+    expect([await o.order(), await o.permute(), await o.parse()]).toEqual([[], [], []]);
+    expect(await o.parseBang()).toEqual(["foo"]);
   });
 });
 

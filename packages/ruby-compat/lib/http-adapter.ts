@@ -105,7 +105,7 @@ export interface HttpConnectOptions {
 export interface HttpSslOptions {
   sslHostAddress: string | null;
   verifyPeer: boolean;
-  verifyHostname?: boolean;
+  verifyHostname: boolean;
   options?: number;
   ca?: string[] | null;
   defaultPaths?: boolean;
@@ -264,7 +264,7 @@ class _NodeClientSocket implements HttpClientSocket {
         ...(options.sslHostAddress !== null && { servername: options.sslHostAddress }),
         rejectUnauthorized: options.verifyPeer,
         checkServerIdentity: (host: string, cert: unknown) =>
-          options.verifyHostname === false
+          !options.verifyHostname
             ? undefined
             : this.tls.checkServerIdentity(options.sslHostAddress ?? host, cert),
         ...(options.cert !== undefined && { cert: options.cert, key: options.key }),
