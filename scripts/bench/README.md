@@ -9,6 +9,8 @@ pnpm tsx scripts/bench/activerecord-load-records.mts
 pnpm tsx scripts/bench/activerecord-relation-delegation.mts
 pnpm tsx scripts/bench/activerecord-relation-clone.mts
 NODE_OPTIONS=--expose-gc pnpm tsx scripts/bench/actionview-form-helpers.mts [old checkout]
+pnpm tsx scripts/bench/actionpack-form-url.mts [old checkout]
+ruby --yjit scripts/bench/actionpack-form-url.rb     # the same cases on the vendored Rails
 ```
 
 `ruby-compat-dispatch.mts` is the bench RFC 0267's figures come from: 200,000
@@ -44,6 +46,12 @@ loads both builds in one process, runs 1,200 alternating slices of each case, an
 each side's 10th-percentile time and the median old/new ratio. Those ratios are the `@perf`
 receipts of trails#11725. Two identical builds read 0.96x to 1.03x. With `--expose-gc` it
 also prints the bytes each call allocates.
+
+`actionpack-form-url.mts` times what one form of `examples/chat` costs in Action Pack: a named
+route helper with a non-empty `defaultUrlOptions`, which keeps it off `OptimizedUrlHelper`'s short
+path, and `maskedAuthenticityToken` with its steps. Given the path of another built checkout, it
+pairs the two builds as `actionview-form-helpers.mts` does. `actionpack-form-url.rb` runs the same
+cases on the Rails in `vendor/rails`, and needs the gems Action Pack depends on.
 
 ## conduit
 
