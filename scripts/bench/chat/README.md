@@ -222,7 +222,7 @@ default three rounds has one of 2.0%, and the gate is twice that: +4%. No three 
 rounds average above +3.6%. To read a smaller change, run more rounds.
 
 The chat gates (`BENCH=chat` in `paired.mjs`) are: CPU per request fails above +4%, web CPU per
-delivery above +3%, allocated bytes per request above +2%, live heap per socket above +3%;
+delivery above +5.5%, allocated bytes per request above +2%, live heap per socket above +3%;
 worker CPU per request warns above 5%, delivery p95 above 15%, memory per socket above 10%, p95
 and RSS as conduit. The allocation and live-heap limits come from the hosted runner's A/A below,
 the others from the rig's.
@@ -264,8 +264,7 @@ The same comparison on one rig boot, 2026-12-22, four cable rounds: live heap pe
 +0.54% (+0.27 to +1.2%), memory per socket −17.9% (−30 to +9.7%), delivery p95 −0.76%, and web
 CPU per delivery +3.48% (+0.63 to +5.0%).
 
-That CPU rise was noise. Ten rounds of each row on another rig boot, 2026-12-23, without
-waiting for the queue to drain:
+That CPU rise was noise. Ten rounds of each row on another rig boot, 2026-12-23:
 
 | old → new, `MESSAGES`                | `cpu_us_per_delivery` | single round  |
 | ------------------------------------ | --------------------- | ------------- |
@@ -273,9 +272,18 @@ waiting for the queue to drain:
 | v0.1.0-alpha0.16 → `59e0fdb734`, 300 | −0.45%                | −4.3 to +2.7% |
 | `59e0fdb734` A/A, 300                | −0.03%                | −2.0 to +1.8% |
 
+To save rig time, these rounds ran a local copy of `run.sh` without the cable pass's closing
+`drain_queue`. The worker ran throughout, and CPU per delivery is read before that call, so it
+is measured as usual, and all 60 runs received every delivery. What was skipped is the check,
+on both sides alike, that every queued job finished and none failed.
+
 CPU profiles of both builds, two 300-message rounds each, differ by less than 0.35% of busy
-CPU in every function's self time. At 100 messages a round swings about twice as much as at
-300, so run at least ten rounds, or `MESSAGES=300`, before reading a change under 5%.
+CPU in every function's self time.
+
+The +5.5% gate comes from the 100-message row: its standard deviation is 4.7% per round, so
+2.7% for the mean of three rounds, and the gate is twice that. At the +3% it was before, 12 of
+the 120 ways to pick three of those ten rounds would have failed. At 300 messages the deviation
+is 2.3% per round, so `MESSAGES=300 MAX_CABLE_CPU_PCT=3` reads a smaller change.
 
 A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
 gives k6 the core the web process does not use (`K6_CPUS=2-3`), which it shares with the
