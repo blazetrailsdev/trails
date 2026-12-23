@@ -45,6 +45,6 @@
   },
   "devDependencies": {
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.11"
+    "@types/node": "26.6.12"
   }
 }
