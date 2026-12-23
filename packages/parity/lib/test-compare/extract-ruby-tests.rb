@@ -3001,7 +3001,7 @@ class TestExtractor
   end
 
   def unescape_name_quotes(name, double_quoted = true)
-    quote = double_quoted ? /\\(['"])/ : /\\(')/
+    quote = double_quoted ? /\\(['"\\])/ : /\\(['\\])/
     return name unless name&.match?(quote)
     unescaped = name.gsub(quote, '\\1')
     @interpolated_names[unescaped] = @interpolated_names.delete(name).gsub(quote, '\\1') if @interpolated_names&.key?(name)

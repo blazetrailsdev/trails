@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vitest";
 
+import { Dir, getFs } from "@blazetrails/ruby-compat";
 import { Crass } from "../../lib/crass.js";
 import { Parser as CP } from "../../lib/crass/parser.js";
 import { Tokenizer as CT } from "../../lib/crass/tokenizer.js";
 
+const filepaths = await Dir.globAsync("vendor/crass/v1.0.10/test/support/serialization/*.css");
+
 describe("Serialization", () => {
+  for (const filepath of filepaths) {
+    it(`should parse and serialize ${filepath}`, async () => {
+      const input = await getFs().readFile(filepath, "utf8");
+
+      const tree = Crass.parse(input, { preserveComments: true, preserveHacks: true });
+
+      expect(CP.stringify(tree)).toBe(input);
+    });
+  }
+
   it("should not omit a trailing semicolon when serializing a `@charset` rule", () => {
     const css = '@charset "utf-8";';
     const tree = Crass.parse(css);
