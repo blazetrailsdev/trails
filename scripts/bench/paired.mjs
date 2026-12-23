@@ -12,7 +12,7 @@ const METRICS = {
   peak_rss_bytes: { warn: env("WARN_RSS_PCT", 5) },
   rss_anon_bytes: { warn: env("WARN_RSS_PCT", 5) },
   req_per_s: {},
-  worker_cpu_us_per_req: { warn: env("WARN_WORKER_CPU_PCT", 20) },
+  worker_cpu_us_per_req: { warn: env("WARN_WORKER_CPU_PCT", 5) },
   cpu_us_per_delivery: { fail: env("MAX_CABLE_CPU_PCT", 3) },
   memory_bytes_per_socket: { warn: env("WARN_SOCKET_MEMORY_PCT", 10) },
   heap_bytes_per_socket: { fail: env("MAX_SOCKET_HEAP_PCT", 3) },

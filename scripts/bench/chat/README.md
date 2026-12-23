@@ -198,30 +198,34 @@ BENCH=chat OLD_REF=main NEW_REF=<branch> PASSES="plain cable" \
 
 `PASSES` and `PAIRS` (old app:new app) are looped on one rig, each into
 `$OUT/<pass>-<old>-<new>`; `BENCH_ENV` (for example `SOCKETS=600`) is exported on
-the rig. A cable round takes about 15 minutes and a plain round about 10, plus
+the rig. A cable round takes about 15 minutes and so does a plain round, plus
 about 35 minutes of setup, so set `RIG_MINUTES` above that total. `rig.sh`
 copies each pass and pair back as it finishes, so a run the rig's self-shutdown or a spot
 interruption cuts short loses only the pair in progress.
 
-**Calibration**, 2026-12-21, A/A on the rig, 10 rounds per pass (`VUS=25` for
-plain, `SOCKETS=100` for cable):
+**Calibration**, A/A on the rig, 10 rounds per pass: plain 2026-12-23 (480 iterations at
+`VUS=2`), cable 2026-12-21 (`SOCKETS=100`):
 
-| pass  | metric                    | mean   | worst single round |
-| ----- | ------------------------- | ------ | ------------------ |
-| plain | `cpu_us_per_req`          | +1.38% | −5.5 to +9.5%      |
-| plain | `p95_ms`                  | +0.91% | ±10%               |
-| plain | `rss_anon_bytes`          | +1.04% | −4.0 to +6.6%      |
-| plain | `worker_cpu_us_per_req`   | +8.85% | −21 to +63%        |
-| cable | `cpu_us_per_delivery`     | +0.50% | −2.9 to +4.9%      |
-| cable | `memory_bytes_per_socket` | +2.91% | −15 to +19%        |
-| cable | `delivery_p95_ms`         | −4.47% | −20 to +7.9%       |
+| pass  | metric                    | mean   | single round  |
+| ----- | ------------------------- | ------ | ------------- |
+| plain | `cpu_us_per_req`          | +0.06% | −5.8 to +7.3% |
+| plain | `p95_ms`                  | −0.17% | −5.8 to +5.7% |
+| plain | `rss_anon_bytes`          | −0.26% | −5.6 to +4.6% |
+| plain | `worker_cpu_us_per_req`   | +0.33% | −1.8 to +3.1% |
+| cable | `cpu_us_per_delivery`     | +0.50% | −2.9 to +4.9% |
+| cable | `memory_bytes_per_socket` | +2.91% | −15 to +19%   |
+| cable | `delivery_p95_ms`         | −4.47% | −20 to +7.9%  |
 
-Even at 25 VUs the plain pass is saturated (about 5 requests a second, p95 7 s), and a
-round swings about ten times as much as conduit's. The chat gates (`BENCH=chat` in
-`paired.mjs`) are therefore: CPU per request fails above +4%, web CPU per delivery above
-+3%, allocated bytes per request above +2%, live heap per socket above +3%; worker CPU per request warns above 20%,
-delivery p95 above 15%, memory per socket above 10%, p95 and RSS as conduit. The allocation
-and live-heap limits come from the hosted runner's A/A below, the others from the rig's.
+All 20 plain runs sent 601 requests, with none failed or timed out, and p95 was 0.9 to 1.1 s.
+CPU per request has a standard deviation of 3.5% per round, so the mean of `paired.sh`'s
+default three rounds has one of 2.0%, and the gate is twice that: +4%. No three of the ten
+rounds average above +3.6%. To read a smaller change, run more rounds.
+
+The chat gates (`BENCH=chat` in `paired.mjs`) are: CPU per request fails above +4%, web CPU per
+delivery above +3%, allocated bytes per request above +2%, live heap per socket above +3%;
+worker CPU per request warns above 5%, delivery p95 above 15%, memory per socket above 10%, p95
+and RSS as conduit. The allocation and live-heap limits come from the hosted runner's A/A below,
+the others from the rig's.
 
 **Releases.** `release-perf.yml`'s `chat-alloc` job runs on a GitHub runner for each
 `v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs,
