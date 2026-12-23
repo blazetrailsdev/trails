@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterAll, describe, it, expect } from "vitest";
 import { virtualize } from "../../activerecord-cli/lib/type-virtualization/virtualize.js";
 import { tsApi } from "../../activerecord-cli/lib/type-virtualization/ts-api.js";
 import {
@@ -6,6 +6,8 @@ import {
   collectScopeSources,
   hoistInlineImports,
 } from "./materialize-model-declares.js";
+
+afterAll(() => tsApi().close());
 
 describe("INLINE_IMPORT_RE", () => {
   it("does not misparse a dynamic-import .then() call site as a named import", () => {
