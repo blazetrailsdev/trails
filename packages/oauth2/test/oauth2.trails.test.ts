@@ -29,6 +29,9 @@ describe("OAuth2", () => {
     expect([error.code, error.description]).toEqual(["i_am_a_teapot", "Short"]);
     expect(error.message).toMatch(/^i_am_a_teapot: Short\n\{/);
     expect(new OAuth2.Error([200, "Success"]).body).toEqual([200, "Success"]);
+    const data = { parsed: "p", body: "b", error: false, error_description: "Short" };
+    expect(new OAuth2.Error(data).body).toBe(data);
+    expect(new OAuth2.Error(data).message).toMatch(/^Short\n/);
   });
 
   it("takes the filtered label from the config", () => {

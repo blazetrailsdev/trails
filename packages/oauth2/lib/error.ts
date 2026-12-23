@@ -1,7 +1,7 @@
 import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
@@ -17,8 +17,9 @@ export class Error extends StandardError {
     this.response = response;
     this.code = null;
     this.description = null;
-    if (rbObjRespondTo(response, "parsed")) {
-      const parsedResponse = (response as { parsed(): unknown }).parsed();
+    const { parsed, body } = Object(response) as { parsed: unknown; body: unknown };
+    if (rbObjRespondTo(response, "parsed") && typeof parsed === "function") {
+      const parsedResponse: unknown = parsed.call(response);
       if (rbObjIsKindOf(parsedResponse, Hash)) {
         this.code = hashAref(parsedResponse as object, "error") as string | null;
         this.description = hashAref(parsedResponse as object, "error_description") as string | null;
@@ -27,9 +28,10 @@ export class Error extends StandardError {
       this.code = hashAref(response as object, "error") as string | null;
       this.description = hashAref(response as object, "error_description") as string | null;
     }
-    this.body = rbObjRespondTo(response, "body")
-      ? (response as { body(): unknown }).body()
-      : this.response;
+    this.body =
+      rbObjRespondTo(response, "body") && typeof body === "function"
+        ? body.call(response)
+        : this.response;
     const messageOpts = this.parseErrorDescription(this.code, this.description);
     this.message = this.errorMessage(this.body, messageOpts);
   }
@@ -65,11 +67,11 @@ export class Error extends StandardError {
     code: string | null,
     description: string | null,
   ): { errorDescription?: string } {
-    if (!(code != null || description != null)) return {};
+    if (!(rtest(code) || rtest(description))) return {};
 
     let errorDescription = "";
-    if (code != null) errorDescription += `${code}: `;
-    if (description != null) errorDescription += description;
+    if (rtest(code)) errorDescription += `${code}: `;
+    if (rtest(description)) errorDescription += description;
 
     return { errorDescription };
   }

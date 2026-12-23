@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SnakyHash } from "../../lib/snaky-hash/snaky-hash.js";
-import { itBehavesLikeASnakyHashInstance } from "./support/a-snaky-hash-instance.js";
+import { itBehavesLikeASnakyHashInstance } from "./support/a-snaked-hash-instance.js";
 
 describe("SnakyHash::SymbolKeyed", () => {
   itBehavesLikeASnakyHashInstance(SnakyHash.SymbolKeyed);

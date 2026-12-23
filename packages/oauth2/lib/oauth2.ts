@@ -1,4 +1,4 @@
-import { classModule } from "@blazetrails/ruby-compat/include";
+import { classModule, constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { casecmp } from "@blazetrails/ruby-compat/string/case-mapping";
@@ -67,10 +67,4 @@ export class OAuth2 {
 
 OAuth2.AUTH_SANITIZER.filteredLabelProvider = () => OAuth2.config().get("filteredLabel");
 
-TopLevel.OAuth2 = OAuth2;
-
-declare module "@blazetrails/ruby-compat/object" {
-  interface TopLevelConstants {
-    OAuth2?: typeof OAuth2;
-  }
-}
+constSet(TopLevel, "OAuth2", OAuth2);

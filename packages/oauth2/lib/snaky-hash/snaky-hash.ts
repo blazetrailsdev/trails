@@ -1,4 +1,4 @@
-import { classModule } from "@blazetrails/ruby-compat/include";
+import { classModule, constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Snake } from "./snake.js";
@@ -23,13 +23,7 @@ export class SnakyHash {
   static readonly VERSION: string = VERSION;
 }
 
-TopLevel.SnakyHash = SnakyHash;
-
-declare module "@blazetrails/ruby-compat/object" {
-  interface TopLevelConstants {
-    SnakyHash?: typeof SnakyHash;
-  }
-}
+constSet(TopLevel, "SnakyHash", SnakyHash);
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Error, null, "SnakyHash::Error"]]);
