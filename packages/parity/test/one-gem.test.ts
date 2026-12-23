@@ -120,9 +120,8 @@ describe("a repository that is one gem", () => {
     await git(root, "commit", "--quiet", "--all", "--message", "change");
     const head = (await git(root, "rev-parse", "HEAD")).stdout.trim();
     const push = `refs/heads/x ${head} refs/heads/x ${"0".repeat(40)}\n`;
-    expect((await parity("pre-push", root, push)).output).toContain(
-      "not passed on this fixture-gem",
-    );
+    const { code, output } = await parity("pre-push", root, push);
+    expect([code, output]).toEqual([1, expect.stringContaining("not passed on this fixture-gem")]);
     const changed = await parity("changed");
     expect(changed).toEqual({ code: 0, output: expect.stringContaining("fixture-gem") });
     expect((await parity("pre-push", root, push)).code).toBe(0);

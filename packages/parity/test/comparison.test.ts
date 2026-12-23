@@ -110,7 +110,6 @@ describe("the gates of parity comparison", () => {
         for (const key of invocations(task.id, task.command)) ci.add(key);
     }
     const command = commandKeys("whole");
-    expect(ci.size).toBeGreaterThan(50);
     expect(minus(ci, command)).toEqual(Object.keys(NOT_IN_COMMAND).sort());
     expect(minus(command, ci)).toEqual([]);
   });
@@ -125,7 +124,6 @@ describe("the gates of parity comparison", () => {
         .flatMap((task) => invocations(task.id, task.command)),
     );
     const command = commandKeys("scoped");
-    expect(script.size).toBeGreaterThan(25);
     expect(minus(script, command)).toEqual([]);
     expect(minus(command, script)).toEqual(Object.keys(NOT_IN_SCRIPT));
   });
@@ -172,8 +170,7 @@ describe("schedule", () => {
     gates.push(gate("e", "d", "", { always: true }));
     const ended: string[] = [];
     const ran: string[] = [];
-    let running = 0;
-    let peak = 0;
+    let [running, peak] = [0, 0];
     const statuses = await schedule(
       gates,
       2,

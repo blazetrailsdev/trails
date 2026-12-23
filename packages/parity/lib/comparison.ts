@@ -32,8 +32,7 @@ import {
   testPathsManifest,
 } from "./vendored.js";
 
-export const description =
-  "run the whole comparison gate stack, or one package's (--package <name>, --only=<gate>)";
+export const description = "run the comparison gate stack, or one package's (--package, --only)";
 
 const LIB = import.meta.dirname;
 
@@ -190,7 +189,6 @@ function rubyCommand(script: string, pkg: string | null, closure: readonly strin
     const rows = Object.entries(table).filter(([key]) => pkg === null || keys.includes(key));
     return JSON.stringify(Object.fromEntries(rows));
   };
-  const lock = path.join(VENDOR_DIR, "sources.lock.json");
   return {
     cmd: "ruby",
     args: [path.join(LIB, script)],
@@ -205,7 +203,7 @@ function rubyCommand(script: string, pkg: string | null, closure: readonly strin
       PARITY_CONFIG_PATH: path.join(ROOT_DIR, "parity.config.ts"),
       VENDOR_ROOT: VENDOR_DIR,
       API_COMPARE_FORCE: "1",
-      ...(SOURCES.length === 0 ? {} : { LOCKFILE_PATH: lock }),
+      ...(SOURCES.length > 0 && { LOCKFILE_PATH: path.join(VENDOR_DIR, "sources.lock.json") }),
     },
   };
 }

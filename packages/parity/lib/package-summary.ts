@@ -1,6 +1,6 @@
 /**
  * The per-package summary trailmap's package pages read (RFC 0222, "Data"):
- * `pnpm parity:packages` writes `packages/parity/lib/output/package-summary.json`
+ * `pnpm parity:packages` writes `package-summary.json` to `outputDirs.comparison`
  * with
  *
  *   - `packages[]` — one entry per `packages/<pkg>/package.json`: its Rails
@@ -548,7 +548,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
   }>(path.join(outputDir("api-compare", root), "param-name-mismatches.json"));
 
   const single = folders.get(ROOT_PACKAGE_NAME ?? "") === root;
-  const [sourceDir, ...testDirs] = single ? ROOT_PACKAGE_DIRS : ["lib", "."];
+  const [sourceDir, testDir = sourceDir] = single ? ROOT_PACKAGE_DIRS : ["lib", "."];
   const sendCounts = await measureSends(path.join(root, single ? sourceDir : "packages"));
 
   const packages: PackageSummary[] = [];
@@ -571,8 +571,7 @@ export async function summarize(root = ROOT_DIR): Promise<Summary> {
     }
 
     const permanentSkips: Record<string, SkipTest[]> = {};
-    const tests = await Promise.all(testDirs.map((d) => listFiles(path.join(dir, d), isTest)));
-    for (const f of tests.flat()) {
+    for (const f of await listFiles(path.join(dir, testDir), isTest)) {
       const text = await fs.readFile(f, "utf-8");
       if (!text.includes("PERMANENT-SKIP:")) continue;
       for (const [anchor, rows] of Object.entries(permanentSkipsIn(rel(f), text, claudeSections))) {
